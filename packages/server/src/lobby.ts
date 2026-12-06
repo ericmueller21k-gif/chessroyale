@@ -1747,6 +1747,17 @@ export class LobbyCore {
   }
 
   /**
+   * A Battle Tower party's floor (the review of #1283): the carried items of members no longer in the room (they left, were kicked, or
+   * never came before the battle began) that haven't landed are dropped (MatchRunner.dropTowerItems), so they never land and are never
+   * used: each stays in its holder's `tower_items`. Called as the battle begins and as anyone leaves it.
+   */
+  private dropGoneItems() {
+    if (!this.r.party || !this.runner) return;
+    const here = new Set(this.r.humans.flatMap((h) => this.r.accounts?.[h.id] ?? []));
+    this.runner.dropTowerItems(here);
+  }
+
+  /**
    * A Battle Tower party's floor: each member's carried item that has landed since last asked (Dec 5, the seal's shop, step 2; chess
    * tower-items.ts), once each, for its Durable Object to use it from their `tower_items` (tower-shop.ts useTowerItem): as it lands,
    * whatever the floor's end ("a floor lost or left after the item landed still uses it"). `uid`: its holder's account.
@@ -1852,6 +1863,8 @@ export class LobbyCore {
       else this.r.placements[id] = runner.retire(id);
     } else how = "out";
     this.r.humans = this.r.humans.filter((x) => x.id !== id);
+    // (A Battle Tower party's floor: their item, if it hasn't landed, is dropped now and stays theirs: never used for a floor they left.)
+    this.dropGoneItems();
     delete this.r.last[id];
     this.r.left = [
       ...(this.r.left ?? []),
@@ -2183,6 +2196,8 @@ export class LobbyCore {
       // (A 50 v 50's parties: each on one team, those still here.)
       ...(this.r.crowdParties ? { together: Object.values(this.r.crowdParties).map((p) => p.ids.filter((id) => this.human(id))) } : {}),
     });
+    // (A Battle Tower party's floor: the items of members who never came are dropped as it begins, so they stay theirs.)
+    this.dropGoneItems();
     const now = this.io.now();
     if (this.r.auto) {
       const waiting = this.r.humans.filter((h) => h.connected && h.joinedAt !== undefined);

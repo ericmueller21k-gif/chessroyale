@@ -117,18 +117,21 @@ export type PieceItemId = keyof typeof PIECE_ITEMS;
 export const isPieceItem = (v: unknown): v is PieceItemId => typeof v === "string" && Object.hasOwn(PIECE_ITEMS, v);
 
 /**
- * What the match's top bar says of a piece item that hasn't landed yet (greyed, nothing hidden: Eric's rule): when it will. Its numbers
- * are TOWER_SHOP.pieces'.
+ * What the match's top bar says of a piece item that hasn't landed yet (greyed, nothing hidden: Eric's rule): what it waits for now, one
+ * condition at a time (the review of #1283). The Bishop and the Knight wait for their move first ("Waiting: move 10"; `crowdMoves`, your
+ * moves made), then for you to be down in material ("Waiting: 2 pawns down"); the Extra Pawn for a pawn lost. Its numbers are
+ * TOWER_SHOP.pieces'.
  */
-export function pieceItemWait(id: PieceItemId): string {
+export function pieceItemWait(id: PieceItemId, crowdMoves: number): string {
   const s = TOWER_SHOP.pieces;
+  const down = (n: number) => (n === 1 ? "Waiting: a pawn down" : `Waiting: ${n} pawns down`);
   switch (id) {
     case "extra-pawn":
       return "Waiting: a pawn lost";
     case "reinforcement-bishop":
-      return s.bishopBehind === 1 ? "Waiting: a pawn down" : `Waiting: ${s.bishopBehind} pawns down`;
+      return crowdMoves < s.bishopAfter ? `Waiting: move ${s.bishopAfter}` : down(s.bishopBehind);
     case "comeback-knight":
-      return `Waiting: ${s.knightBehind} pawns behind`;
+      return crowdMoves < s.knightAfter ? `Waiting: move ${s.knightAfter}` : down(s.knightBehind);
   }
 }
 

@@ -1576,17 +1576,18 @@ export const TOWER_SHOP = {
     "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 10, unlockAfter: 0, ready: true },
     "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 15, unlockAfter: 0, ready: false },
     cleanse: { name: "Cleanse", line: "Tap the God King once to clear the board of the bosses' effects.", price: 20, unlockAfter: 0, ready: false },
-    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank if you're a pawn or more behind after your 10th move.", price: 25, unlockAfter: 5, ready: true },
-    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 pawns behind after your 12th move.", price: 35, unlockAfter: 10, ready: true },
+    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank if you're 2 or more pawns down after your 10th move.", price: 25, unlockAfter: 5, ready: true },
+    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 or more pawns down after your 12th move.", price: 35, unlockAfter: 10, ready: true },
     "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
   },
   /**
    * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
    * places anything; our engine picks where a piece lands, so it brings you back without being instantly game-winning". An item lands as
    * your turn begins, once its rule holds: the Extra Pawn once you have fewer than 8 pawns (a ninth is a position no game can reach, and
-   * the engine refuses it), on your third rank in front of a pawn of yours; the Reinforcement Bishop after your `bishopAfter`th move while you're `bishopBehind` pawn or more behind
-   * in material (Dec 6: so it lands at most 2 pawns up, never a whole piece up in a level game), on your back rank; the Comeback Knight after your `knightAfter`th move while you're `knightBehind` pawns or more behind in material
-   * (P 1, N and B 3, R 5, Q 9), on your half of the board. Never while you're in check. The squares it may take (pure, the same on the
+   * the engine refuses it), on your third rank in front of a pawn of yours; the Reinforcement Bishop after your `bishopAfter`th move while you're `bishopBehind` pawns or more down
+   * in material, on your back rank; the Comeback Knight after your `knightAfter`th move while you're `knightBehind` pawns or more down in material (P 1, N and B 3, R 5, Q 9),
+   * on your half of the board. Both then leave you at most 1 pawn up in material, never a whole piece up in a level game (the director's
+   * call, Dec 6: bishopBehind 1 to 2); the Bishop's edge is landing from move 10, the Knight's its squares. Never while you're in check. The squares it may take (pure, the same on the
    * server, the host and solo): empty, no boss's mark on them, a position the engine can read (no check on his king, never more pieces
    * than promotions could make), the piece not left hanging, no more of your material hanging than before, and no mate in one it didn't
    * leave already; `looks` of them (seeded), each searched at `nodes`. The engine takes the one whose gain (your expected score after,
@@ -1594,7 +1595,7 @@ export const TOWER_SHOP = {
    * `target`; none in it, the nearest to it (a bishop or knight is a whole piece: from an even position the engine reads one as far more
    * than 2 pawns, so it takes the square worth least). No square yet: it waits for a later turn. An item that never lands stays yours.
    */
-  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 1, knightAfter: 12, knightBehind: 2 },
+  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2 },
 } as const;
 
 /**

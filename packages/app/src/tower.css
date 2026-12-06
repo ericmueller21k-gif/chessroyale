@@ -1451,8 +1451,8 @@
   font-size: 16px;
   line-height: 19px;
 }
-/* (10 px on a phone's line: the widest, "Comeback Knight · Waiting: 2 pawns behind", fits a 360 px phone's line with a tenth to spare for an
-   iPhone's wider fonts; measured in e2e/battle-tower.spec.ts.) */
+/* (10 px on a phone's line: the widest, "Reinforcement Bishop · Waiting: 2 pawns down", fits a 360 px phone's line with room to spare for
+   an iPhone's wider fonts; every item's words measured in e2e/battle-tower.spec.ts.) */
 .ti-chip {
   display: inline-flex;
   align-items: center;

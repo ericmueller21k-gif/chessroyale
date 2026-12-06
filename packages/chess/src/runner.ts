@@ -203,7 +203,7 @@ import {
   stepIs,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
-import { itemStep, itemsOf } from "./tower-items.ts";
+import { dropItems, itemStep, itemsOf } from "./tower-items.ts";
 import { mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings } from "@chessroyale/core";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
@@ -3204,5 +3204,17 @@ export class MatchRunner {
   withdraw(id: string): void {
     this.state = { ...this.state, players: this.state.players.filter((p) => p.id !== id) };
     this.groups = new Map([...this.groups].map(([b, ids]) => [b, ids.filter((x) => x !== id)]));
+  }
+
+  /**
+   * A Battle Tower party floor's piece items whose holders are gone from the room (`here`: the accounts still in it; the lobby's
+   * LobbyCore asks as the battle begins and as anyone leaves): each not landed yet is dropped (MatchState.towerItems' `gone`), so it never
+   * lands, is never used and stays its holder's (the review of #1283). Landed ones stay landed. Returns how many were dropped now.
+   */
+  dropTowerItems(here: ReadonlySet<string>): number {
+    if (!this.settings.towerItems?.length) return 0;
+    const { items, dropped } = dropItems(this.battle, here);
+    if (dropped) this.state = { ...this.state, towerItems: items };
+    return dropped;
   }
 }

@@ -10,18 +10,20 @@ import { ItemPiece } from "./TowerItem.tsx";
  * state has the item landed as its moment begins, and the screen shows it landing only as the piece comes down (LESSONS, "A storm that
  * showed before its scene": a layer drawn from the rules' state waits for its moment too).
  */
-function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: number }): number | null {
+function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: number; square: string }): number | null {
   // (Landed as this turn began: while he still "thinks" over it (the step's engines), its moment is still to come.)
   if (landed.at !== boss.crowdMoves || phase.kind !== "boss") return null;
   if (phase.thinking || phase.intro || !phase.until) return Infinity;
-  const m = momentsOf(boss, phase.until).find((x) => x.kind === "item");
+  // (Its own moment, by its square: a party's second item can land at the same turn's start, after the first. The review of #1283.)
+  const m = momentsOf(boss, phase.until).find((x) => x.kind === "item" && x.square === landed.square);
   return m ? m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs : null;
 }
 
 /**
  * The item you carry into this floor, in the match's top bar (Eric's design: "the match's top bar shows the carried item, greyed until it
- * lands"): its piece and name, greyed with when it will land until it has (its moment's drop on screen), then lit. Yours only (`holder`:
- * solo's "you", or your account on a party floor). Nothing when you carry none. One size whatever it says (tower.css `.ti-chip`).
+ * lands"): its piece and name, greyed with what it waits for now (pieceItemWait: its move, then its material) until it has landed (its
+ * moment's drop on screen), then lit. Yours only (`holder`: solo's "you", or your account on a party floor). Nothing when you carry none.
+ * One size whatever it says (tower.css `.ti-chip`).
  */
 export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder: string | null; phase: GameView["phase"] }) {
   const mine = boss.towerItems?.find((i) => i.holder === holder);
@@ -38,7 +40,7 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   const def = towerItem(id);
   const landed = !!mine.landed && (at === null || Date.now() >= at);
   const piece = isPieceItem(id) ? PIECE_ITEMS[id] : "p";
-  const wait = isPieceItem(id) ? pieceItemWait(id) : "";
+  const wait = isPieceItem(id) ? pieceItemWait(id, boss.crowdMoves) : "";
   return (
     <span class={`ti-chip${landed ? " ti-landed" : ""}`} data-tower-item={id} data-landed={landed ? "1" : "0"} role="status" aria-label={landed ? `${def.name}: landed` : `${def.name}: ${wait}`}>
       <ItemPiece side={boss.crowdSide} piece={piece} />

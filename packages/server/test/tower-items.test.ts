@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, towerPool, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, DEFAULT_SETTINGS, mulberry32, towerPool, type Settings, type TowerItemId } from "@chessroyale/core";
+import type { MatchRunner } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
 import { commitPartyFloor, finishTowerFloor, newTowerRun, preparePartyFloor, startTowerFloor, stopTower, towerResponse, useFloorItem, type Fight } from "../src/tower.ts";
 import { carriedItem, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
-import type { LobbyRecord } from "../src/lobby.ts";
+import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { partyLobby } from "../src/boss-party.ts";
+import { library } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
@@ -156,6 +159,67 @@ describe("a party floor: each member's item is their own", () => {
     expect(await held(sql, cy.id)).toEqual(["reinforcement-bishop:1"]);
     for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
   });
+});
+
+describe("a party floor: an item whose holder is gone before it lands is dropped and stays theirs (the review of #1283)", () => {
+  it("through the floor's room (LobbyCore): a leaver's, a kicked member's and a no-show's items never land and stay held; the one still in it lands and is used", async () => {
+    const sql = await world();
+    let now = Date.now();
+    const people = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now), await signedIn(sql, "cy@example.com", now), await signedIn(sql, "di@example.com", now)];
+    const uids = people.map((u) => u.id);
+    const items: TowerItemId[] = ["extra-pawn", "reinforcement-bishop", "comeback-knight", "extra-pawn"];
+    for (const [i, u] of uids.entries()) await give(sql, u, items[i]!);
+    const read = await preparePartyFloor(sql, uids, now, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    expect(read.prep.settings.towerItems?.map((t) => t.holder)).toEqual(uids);
+    const fight: Fight = { id: "f00000000000000078", startedAt: now, lobby: "FLOOR" };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    // (The floor's room as the Durable Object makes it, with ?item=1's start: a pawn down, every item's rule holding at once, so each
+    // one still carried lands as the first turn begins.)
+    const overrides = JSON.parse(JSON.stringify({ ...read.prep.settings, towerItemTest: true }));
+    const start = { id: 1, members: uids.map((userId, seat) => ({ id: `m${seat}`, seat, pass: `pass${seat}`, userId })), bots: 0, leaderSeat: 0, boss: "", difficulty: "normal" as const };
+    const core = new LobbyCore(newLobbyRecord("FLOOR", now, overrides, partyLobby(start, "TOWER", now, { fight: fight.id })), { now: () => now, send: () => undefined }, library, mulberry32(3), {
+      ...DEFAULT_SETTINGS,
+      ...overrides,
+      boardIntroSeconds: 0,
+    } as Settings);
+    const runner = () => (core as unknown as { runner: MatchRunner | null }).runner;
+    const advance = (ms: number) => {
+      const to = now + ms;
+      while (core.nextAlarm !== null && core.nextAlarm <= to) {
+        now = Math.max(now, core.nextAlarm);
+        core.alarm();
+      }
+      now = to;
+    };
+    // (Ann, Bo and Cy come; Di never does: the floor begins without them once the wait is over.)
+    for (const seat of [0, 1, 2]) expect(core.connect(undefined, `M${seat}`, "phone", false, 1500, undefined, uids[seat], null, null, false, { pass: `pass${seat}`, seat }).ok).toBe(true);
+    for (let i = 0; i < 4000 && core.record.phase === "lobby"; i++) advance(50);
+    expect(core.record.phase).not.toBe("lobby");
+    // (Di's item dropped as the battle began.)
+    expect(runner()!.state.towerItems?.map((t) => !!t.gone)).toEqual([false, false, false, true]);
+    // (Before the first turn begins, Bo leaves and the party kicks Cy.)
+    core.message("p2", { t: "leave" });
+    core.revokePartyMember("m2");
+    expect(core.record.humans.map((h) => h.id)).toEqual(["p1"]);
+    expect(runner()!.state.towerItems?.map((t) => !!t.gone)).toEqual([false, true, true, true]);
+    expect(runner()!.state.towerItems?.some((t) => t.landed)).toBe(false);
+    // (The first turn: Ann's item lands (no host engine answers: the server's own square); the others never do, on this turn or later.)
+    for (let i = 0; i < 400 && core.record.phase !== "play"; i++) advance(500);
+    expect(core.record.phase).toBe("play");
+    advance(30_000);
+    const plays = runner()!.state.towerItems!;
+    expect(plays.map((t) => (t.landed ? "landed" : t.gone ? "gone" : "waiting"))).toEqual(["landed", "gone", "gone", "gone"]);
+    expect(runner()!.state.boss!.powers!.events.filter((e) => e.kind === "item").map((e) => (e as { item?: string }).item)).toEqual(["extra-pawn"]);
+    // (The room sends only Ann's to be used; written, Bo's, Cy's and Di's stay in their hands for their next floor.)
+    const uses = core.takeItemUses();
+    expect(uses).toEqual([{ uid: uids[0], item: "extra-pawn" }]);
+    expect(core.takeItemUses()).toEqual([]);
+    const rec = { code: "FLOOR", towerQueue: uses.map((use) => ({ fight: fight.id, use })) } as unknown as LobbyRecord;
+    expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now, async () => undefined)).toEqual({ written: 1, failure: null });
+    expect(await Promise.all(uids.map((u) => held(sql, u)))).toEqual([[], ["reinforcement-bishop:1"], ["comeback-knight:1"], ["extra-pawn:1"]]);
+    for (const u of uids) expect(await ledgerMismatches(sql, u)).toEqual([]);
+  }, 60_000);
 });
 
 describe("the seal's card says when the shop rests (the review of #1276, m4)", () => {

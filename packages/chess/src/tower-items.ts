@@ -187,10 +187,25 @@ export async function itemFrom(engines: readonly EngineLike[], fen: string, cand
 
 // ---------------- In the match ----------------
 
-/** The floor's items (settings.towerItems, in its order) with their landings so far (MatchState.towerItems): the screens' view. */
+/** The floor's items (settings.towerItems, in its order) with their landings so far, or gone (MatchState.towerItems): the screens' view. */
 export function itemsOf(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] {
   const kept = b.state.towerItems ?? [];
-  return (b.settings.towerItems ?? []).map((c, i) => ({ item: c.item, holder: c.holder, ...(kept[i]?.landed ? { landed: kept[i]!.landed } : {}) }));
+  return (b.settings.towerItems ?? []).map((c, i) => ({ item: c.item, holder: c.holder, ...(kept[i]?.landed ? { landed: kept[i]!.landed } : kept[i]?.gone ? { gone: true as const } : {}) }));
+}
+
+/**
+ * A party floor's items whose holders are no longer in the room (`here`: the accounts still in it; the room's MatchRunner.dropTowerItems):
+ * each not landed yet is dropped (`gone`), so it never lands and is never used, and stays its holder's (the review of #1283: a member who
+ * left, was kicked or never came). The view as it is now, and how many were dropped.
+ */
+export function dropItems(b: Pick<Battle, "settings" | "state">, here: ReadonlySet<string>): { items: TowerItemPlay[]; dropped: number } {
+  let dropped = 0;
+  const items = itemsOf(b).map((p) => {
+    if (p.landed || p.gone || here.has(p.holder)) return p;
+    dropped++;
+    return { ...p, gone: true as const };
+  });
+  return { items, dropped };
 }
 
 /** What the step asks: the item (its place in settings.towerItems and id) and the positions it may land as. */
@@ -208,8 +223,9 @@ export interface ItemEnv {
 const boardOf = (b: Battle) => b.boards.get(b.state.boards[0]!)!;
 
 /**
- * The piece item due now and its candidates, or null: none (none carried, all landed, the battle over or the bosses to move, no rule
- * holding, no square yet). The first not landed, in settings' order, whose rule holds and that has a square. Worked out once a position.
+ * The piece item due now and its candidates, or null: none (none carried, all landed or gone, the battle over or the bosses to move, no
+ * rule holding, no square yet). The first not landed nor gone (its holder left: dropItems), in settings' order, whose rule holds and that
+ * has a square. Worked out once a position.
  */
 function dueItem(b: Battle, env: ItemEnv): ItemAsk | null {
   const boss = b.state.boss;
@@ -218,13 +234,13 @@ function dueItem(b: Battle, env: ItemEnv): ItemAsk | null {
   if (!listed.length) return null;
   const fen = boardOf(b).fen;
   const kept = b.state.towerItems ?? [];
-  const key = `${fen}|${boss.crowdMoves}|${kept.map((k) => k.landed?.square ?? "").join()}`;
+  const key = `${fen}|${boss.crowdMoves}|${kept.map((k) => k.landed?.square ?? (k.gone ? "-" : "")).join()}`;
   const memo = b.memo.get(ITEM_STEP) as { key: string; ask: ItemAsk | null } | undefined;
   if (memo?.key === key) return memo.ask;
   let ask: ItemAsk | null = null;
   for (let index = 0; index < listed.length && !ask; index++) {
     const id = listed[index]!.item;
-    if (!isPieceItem(id) || kept[index]?.landed || !itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
+    if (!isPieceItem(id) || kept[index]?.landed || kept[index]?.gone || !itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
     const candidates = itemCandidates(id, fen, boss.crowdSide, boss.powers.seed, boss.crowdMoves, env.marked(b, fen));
     if (candidates.length) ask = { index, item: id, candidates };
   }
