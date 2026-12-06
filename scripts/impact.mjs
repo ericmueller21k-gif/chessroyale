@@ -5,7 +5,6 @@
 //   node scripts/impact.mjs <paths...>        the files you plan to change (folders count as every file in them)
 //   node scripts/impact.mjs --diff [base]     the files changed since where your branch left origin/main (or since <base>),
 //                                             committed or not, new files included
-//   npm run impact -- <paths...>              the same
 // Options: --json (the map as JSON, for scripts), --all (every test and page, uncut), --fetch (update the remote
 // claude/* branches first: about 30 s the first time).
 //

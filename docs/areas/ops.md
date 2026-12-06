@@ -171,7 +171,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     limit on jobs at once (20 on GitHub Free) queues the rest.
   - **Not a required check yet;** if it becomes one, require `result` (one name, whatever the shard count).
 - **The impact map** (Dec 6, [decision](../decisions/2026-12-06-impact-map.md)): `scripts/impact.mjs` (plain Node, no
-  install; `npm run impact -- <paths>`), deterministic, about 5 s. Given the files a change will touch (or `--diff [base]`: what
+  install), deterministic, about 5 s. Given the files a change will touch (or `--diff [base]`: what
   changed since the branch left origin/main, new files too), it prints: (1) the area pages that name each path, with the line
   (the pages' backticked paths, full, shortened like `core/streak.ts` or by folder; a file named on more than 5 pages, like
   settings.ts, is "shared", and `--diff` then names the pages of the exports its diff changes; a small `FALLBACK` table for the

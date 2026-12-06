@@ -25,4 +25,4 @@ Calls made:
   full; boss rules and art boss; docs, CSS, art and sound files, the Handbook's copy and settings' numbers light (settings in `--diff` is
   full when a changed export is a price, odds or reward); a server file holding tables is full only when its diff changes their SQL. A hint:
   the director decides.
-- `npm run impact` adds a line to package.json, a shared foundation, so this PR runs every e2e spec once.
+- No `npm run impact` alias (the director, Dec 6): a line in package.json, a shared foundation, would make this PR run every e2e spec once, and `node scripts/impact.mjs` is as short.
