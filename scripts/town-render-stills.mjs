@@ -1,9 +1,11 @@
 // The town's render pass (Dec 6): stills of the same spots, build against build, pixel by pixel. The page's clock is Playwright's
 // fake one (`page.clock`), stepped a frame at a time, so a seeded town (world.ts `createTown`) walks the same way in either build and
 // a still at frame N is the same scene. Spots: day and night on the promenade, the park with a crowd, snow, a turn east at night.
-// Per size: a phone (Playwright's iPhone 13) and a computer's window (1360 x 948). Writes `<out>/<size>-<spot>.png`.
+// Per size: a phone (Playwright's iPhone 13) and a computer's window (1360 x 948). Writes `<out>/<size>-<spot>.png`. Dec 6 (the town
+// engine): dusk and three spots with the camera part way round (`turn-*`), where the walls are drawn in strips at a slant.
 //
 //   node scripts/town-render-stills.mjs out=stills/base [base=http://localhost:8790] [only=day,night] [extra=&msaa=0]
+//   node scripts/town-render-stills.mjs out=stills/same scene=1   (one build: each spot's held frame by the scene and by the CPU)
 //   node scripts/town-render-stills.mjs compare=stills/base,stills/after[,stills/base2]   (base2: a second run of base's build, to
 //     leave out what moves on its own from run to run)
 import { chromium, devices } from "playwright";
@@ -15,6 +17,9 @@ const BASE = arg("base", "http://localhost:8790");
 const OUT = arg("out", "stills/shots");
 const EXTRA = arg("extra", "");
 const ONLY = arg("only", "");
+// (`scene=1`, Dec 6, the town engine: each spot's held frame drawn by the scene and by the CPU's strips, `<out>/scene/` and `<out>/cpu/`,
+// then compared: the same frame, so only how the walls were drawn differs.)
+const SAME = arg("scene", "") === "1";
 const SIZES = [
   { name: "phone", ctx: { ...devices["iPhone 13"] } },
   { name: "computer", ctx: { viewport: { width: 1360, height: 948 }, deviceScaleFactor: 1 } },
@@ -26,6 +31,11 @@ const SPOTS = [
   { id: "park", q: "sky=day&snow=0&crowd=12", at: "28,26", heading: 0, secs: 6 },
   { id: "snow", q: "sky=dusk&snow=1", at: "40,14", heading: 90, secs: 5 },
   { id: "east-night", q: "sky=night&snow=0&crowd=6", at: "50,14", heading: 90, secs: 5 },
+  // (Dec 6, the town engine: dusk, and the camera part way round, where most walls are drawn in strips at a slant.)
+  { id: "dusk", q: "sky=dusk&snow=0", at: "22,17", heading: 0, secs: 4 },
+  { id: "turn-day", q: "sky=day&snow=0", at: "22,17", heading: 35, secs: 4 },
+  { id: "turn-night", q: "sky=night&snow=0", at: "40,14", heading: 62, secs: 4 },
+  { id: "turn-snow", q: "sky=dusk&snow=1", at: "30,22", heading: 215, secs: 4 },
 ];
 
 const raw = async (f) => {
@@ -118,6 +128,19 @@ async function still(browser, size, spot) {
     await page.evaluate(() => window.__townHold(true));
     await page.waitForTimeout(100);
     const box = page.locator("canvas.town-canvas");
+    if (SAME) {
+      // (The held frame drawn again by the scene, then again with the walls' strips worked out on the CPU: nothing else changes.)
+      await page.evaluate(() => window.__townBench(1));
+      await page.waitForTimeout(100);
+      await box.screenshot({ path: `${OUT}/scene/${size.name}-${spot.id}.png` });
+      await page.evaluate(() => {
+        window.__townScene(true);
+        window.__townBench(1);
+      });
+      await page.waitForTimeout(100);
+      await box.screenshot({ path: `${OUT}/cpu/${size.name}-${spot.id}.png` });
+      return;
+    }
     await box.screenshot({ path: `${OUT}/${size.name}-${spot.id}.png` });
   } finally {
     await ctx.close();
@@ -131,10 +154,12 @@ if (cmp) {
   console.log(`worst difference: ${worst}`);
 } else {
   mkdirSync(OUT, { recursive: true });
+  if (SAME) for (const d of ["scene", "cpu"]) mkdirSync(`${OUT}/${d}`, { recursive: true });
   const browser = await chromium.launch();
   try {
     for (const size of SIZES) for (const spot of SPOTS) if (!ONLY || ONLY.split(",").includes(spot.id)) await still(browser, size, spot);
   } finally {
     await browser.close();
   }
+  if (SAME) console.log(`worst difference: ${await compare(`${OUT}/cpu`, `${OUT}/scene`)}`);
 }

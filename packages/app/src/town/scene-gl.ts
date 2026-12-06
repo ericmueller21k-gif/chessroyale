@@ -51,43 +51,45 @@ void sceneVertex(int id, out vec2 pos, out vec2 uv, out vec4 col, out uint flags
   float x1 = ${t(W_.x1)}, y1 = ${t(W_.y1)}, k1 = ${t(W_.k1)};
   float s0 = ${t(W_.s0)}, s1 = ${t(W_.s1)}, n = ${t(W_.strips)};
   float pw = ${t(W_.pw)}, ph = ${t(W_.ph)}, foot = ${t(W_.foot)};
-  // (Strip j's picture columns: stripCols.)
+  // Strip j's two edges, its columns i = j and j + 1 of n (stripCols), each where it stands (wallAt) and its scale. Worked out from
+  // the nearer end of the wall (x0 + t (x1 - x0), or back from x1), and a wall's own ends taken as they are, so an end or a strip's edge
+  // (a vertical line on screen: a whole column of pixels decided by it) comes out where float64's did, not a float32 division away.
   float p0 = s0 * pw;
   float pr = (s1 - s0) * pw;
-  float fj = float(j);
-  float u0 = p0 + (fj * pr) / n;
-  float u1 = p0 + ((fj + 1.0) * pr) / n;
-  // (Where they stand: wallAt at each, then wallAffine's slope and scale.)
-  float ds = s1 - s0;
-  if (ds == 0.0) ds = 1.0;
+  int ni = int(n + 0.5);
+  float uE[2];
   vec3 q[2];
   for (int e = 0; e < 2; e++) {
-    float sv = clamp((e == 0 ? u0 : u1) / pw, s0, s1);
-    float s = (sv - s0) / ds;
+    int i = j + e;
+    float fi = float(i);
+    uE[e] = i == 0 ? p0 : p0 + (fi * pr) / n;
+    // (s: clamp(u / pw, s0, s1) - s0 over s1 - s0, which is i / n.)
+    float s = i == 0 ? 0.0 : i == ni ? 1.0 : fi / n;
     float a = (1.0 - s) * k0;
     float cc = s * k1;
     float d = a + cc;
     if (d == 0.0) d = 1.0;
+    vec2 at = s <= 0.5 ? vec2(x0, y0) + (cc / d) * vec2(x1 - x0, y1 - y0) : vec2(x1, y1) - (a / d) * vec2(x1 - x0, y1 - y0);
     float kd = (1.0 - s) * k1 + s * k0;
     if (kd == 0.0) kd = 1.0;
-    q[e] = vec3((a * x0 + cc * x1) / d, (a * y0 + cc * y1) / d, (k0 * k1) / kd);
+    q[e] = vec3(at, i == 0 ? k0 : i == ni ? k1 : (k0 * k1) / kd);
   }
   float lo = s0 * pw;
   float hi = s1 * pw;
-  float ua = clamp(u0, lo, hi);
-  float du = max(1e-3, clamp(u1, lo, hi) - ua);
+  float ua = clamp(uE[0], lo, hi);
+  float du = max(1e-3, clamp(uE[1], lo, hi) - ua);
   float sc = (${t(W_.tall)} > 0.5 ? max(q[0].z, q[1].z) : (q[0].z + q[1].z) / 2.0) / ${glsl(TOWN_FEEL.housePxPerSquare)};
-  float m0 = (q[1].x - q[0].x) / du;
-  float m1 = (q[1].y - q[0].y) / du;
-  float sw = u1 - u0;
+  vec2 m = (q[1].xy - q[0].xy) / du;
+  float sw = uE[1] - uE[0];
   // (drawT's seam: each strip but the last half a pixel wider on screen, its picture stretched over it.)
-  float dw = sw;
-  if (${t(W_.seam)} > 0.5 && fj < n - 1.0) dw += 0.6 / max(0.01, sqrt(m0 * m0 + m1 * m1));
+  float seam = 0.0;
+  if (${t(W_.seam)} > 0.5 && j < ni - 1) seam = 0.6 / max(0.01, length(m));
   bool right = c == 1 || c == 2;
-  float X = right ? u0 + dw : u0;
   float Y = c >= 2 ? ph : 0.0;
-  pos = ${t(W_.scale)} * vec2(q[0].x + (X - ua) * m0, q[0].y + (X - ua) * m1 + sc * (Y - foot));
-  float U = right ? u0 + sw : u0;
+  // (Its corner: xa + (X - ua) m, X = u0 or u0 + sw + seam; the right one from xb, as xa + du m is xb.)
+  vec2 xy = right ? q[1].xy + ((uE[0] - ua) + (sw - du) + seam) * m : q[0].xy + (uE[0] - ua) * m;
+  pos = ${t(W_.scale)} * vec2(xy.x, xy.y + sc * (Y - foot));
+  float U = right ? uE[1] : uE[0];
   uv = vec2((${t(W_.ox)} + U * ${t(W_.kt)}) / ${t(W_.tw)}, (${t(W_.oy)} + Y * ${t(W_.kt)}) / ${t(W_.th)});
 }
 `;
