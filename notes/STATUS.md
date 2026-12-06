@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 20:35: Dice review MERGE AFTER FIXES (B1 airborne pawns vs piece faces + items; M1 free leave keeps rolled die; M2 holds/edits reveal hidden/tracked pieces; m1-m4, nits). Fix round brief notes/briefs/dice-block-fix-prompt.txt (Opus xhigh, weekly). Pre-existing: Alfil slamFrom no promotion guard (file for god-king lane). Main d80a2b7b green; c02642b7 and 1a32cef9 running.
 - Dec 6 20:24: MERGED #1307 shop 900x700 (386/0/0).
 - Dec 6 20:20: MERGED #1306 small-phone boss result (1376/0/0) -> main c02642b7. Check that main run.
 - Dec 6 20:15: #1307 shop 900x700 fix opened (0fa3f482, director-built; check fails without, passes with), subscribed. Town render pass queued after the Dice fix round.
