@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAUNCH } from "@chessroyale/core";
+import { GLOBAL_CHAT_BOTS, LAUNCH, SHOP_FREE } from "@chessroyale/core";
 import { wranglerConfig } from "./wrangler-config.ts";
 
 /**
@@ -26,6 +26,11 @@ describe("launch flags", () => {
   it("while LAUNCH.launched is on, wrangler.jsonc lets no test token in (and nothing of the tests' is on)", () => {
     // (Before launch they're expected: the director's scripts and the residents use them. The next test keeps the check honest meanwhile.)
     if (LAUNCH.launched) expect(launchProblems(wranglerConfig().vars as Vars)).toEqual([]);
+  });
+
+  it("while LAUNCH.launched is on, the beta's switches are off: no bots in the global chat, and the shop isn't free", () => {
+    // (Eric, Oct 9: "off when the game goes live". The pass 3 audit's #50, Dec 6: nothing checked either one.)
+    if (LAUNCH.launched) expect({ GLOBAL_CHAT_BOTS, SHOP_FREE }).toEqual({ GLOBAL_CHAT_BOTS: false, SHOP_FREE: false });
   });
 
   it("the check itself finds each one (so the guard isn't empty before launch)", () => {
