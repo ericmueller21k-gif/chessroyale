@@ -730,7 +730,7 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
     else if (folder) why = "names its folder";
     else if (area.length) why = `about ${area.join(", ")}`;
     else if (tests) why = "an e2e file is changing";
-    if (why) lessonsOut.push({ line: l.n, section: l.section, title: l.title, why, strength: named.length || folder ? 2 : 1 });
+    if (why) lessonsOut.push({ line: l.n, section: l.section, title: l.title, why, strength: named.length || folder ? 3 : area.length ? 2 : 1 });
   }
   lessonsOut.sort((a, b) => b.strength - a.strength || a.line - b.line);
 
