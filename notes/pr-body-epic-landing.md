@@ -17,7 +17,14 @@ switch and directions A and C taken out.
 - `crate-open.css`: the shockwave's styles. The flash reaches 1200 px past the stage, because the mockup's 600 px left a visible edge on a
   1920 px window.
 - `scripts/crate-open-frames.ts` (`q=`, `reduced=1`) and `scripts/crate-open-perf.mjs` (`q=`) can now play a rider landing.
-- Docs: `docs/decisions/2026-12-06-epic-landing.md`, `docs/areas/shop.md`.
+- **A flake on main, fixed at its cause** (the director's add-on): `e2e/helpers.ts` `expectOpeningStart` checked "the spin goes one
+  way" up to the strip's furthest point. Since Dec 5 (#1277) a boss crate's opening may tease, and a rider landing always does: the strip
+  rocks on the rider's edge and may slide back, by design. A `shoot` rocks back and then goes further, so the check failed (PR #1281's
+  run, shop.spec.ts:1614, "the spin goes one way at 5343 ms … Expected <= -3702.72, Received -3702.7"). The tease's path now gives
+  `plainMs` and `span` (tease.ts), the stage carries `data-tease-at` and `data-tease-x`, `watchOpening` records the strip's own clock,
+  and a new crate test switch `?tease=shoot|back|miss` forces a tease (app-only, read as the page opened, only where the crate switches
+  apply).
+- Docs: `docs/decisions/2026-12-06-epic-landing.md`, `docs/areas/shop.md`, `docs/areas/ops.md` (the `tease` switch).
 
 ### What players will see
 
@@ -40,7 +47,8 @@ are `crate-banner.spec.ts`, `shop.spec.ts`, `claw.spec.ts` and `welcome-crate.sp
 come from the traced shared modules (`sound.ts`, the app's shared pieces): `boss-character`, `boss-smoke`, `front-door`, `home-layout`,
 `icon-editor`, `lobby-chat`, `profile`, `votes` and `xp-rewards`.
 
-Run locally: crate-banner, claw and welcome-crate in full (15 passed); shop.spec's crate tests (`--grep "[Cc]rate"`, 28 passed); app unit
+Run locally: crate-banner, claw and welcome-crate in full (15 passed); after the flake fix, shop.spec's Boingo test and crate-banner's
+"choose either crate" (2 passed); shop.spec's crate tests (`--grep "[Cc]rate"`, 28 passed); app unit
 tests (all pass from the repo root); `npm run typecheck`.
 
 ### Frame times (`scripts/crate-open-perf.mjs`, an emulated iPhone 13 with its CPU slowed 4x)
@@ -63,6 +71,14 @@ The long frames both branches share come at the page's start (before the opening
   and the second lands on a Common box, which doesn't. No test switch lands on a rider, and adding one would touch odds (full lane).
 - `e2e/crate-banner.spec.ts`, "the Transcendent banner fits its words": each opening also checks `.cox-shock.trans` and its animations
   as the banner shows.
+- `e2e/helpers.ts` `expectOpeningStart`: old: one way (never back by more than 0.5 px) up to the strip's furthest point. New: with no
+  tease, the same. With a tease, one way up to its plain spin's end on the strip's clock, then the strip stays on the tease's two tiles
+  (±0.5 px) for more than 10 frames. The rest of the Dec 2 check is unchanged. Cause: the tease rocks by design (above).
+- `e2e/shop.spec.ts`, "Boingo's Boss Crate bought in his Funhouse": it now opens with `?tease=shoot`, so its frame check meets a tease
+  on every run, and it checks that the opening teased. With the old helpers it failed every time ("the spin goes one way at 5193 ms",
+  x -3702.39, the same as main's flake); with the fix it passes.
+- `packages/app/test/crate-open.test.ts`: new test checking that every tease's path (each way, a box landing and a rider landing) goes one
+  way through `plainMs` and then stays within `span`, the assumptions the e2e check relies on.
 - No check was removed.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
