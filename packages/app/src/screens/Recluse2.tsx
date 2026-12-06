@@ -51,8 +51,8 @@ type Slot = { x: number; y: number; s: number };
  * right), the rest the gap between the rows (a watched board's name in it).
  */
 type Rows = { tag: number; mini: number; big: number };
-/** A phone's. */
-const PHONE: Rows = { tag: 0.06, mini: 0.26, big: 0.65 };
+/** A phone's (Eric, Dec 6: the three small boards shrunk so yours is bigger; its hearts keep the room at its right, big ≤ 0.8). */
+const PHONE: Rows = { tag: 0.045, mini: 0.15, big: 0.8 };
 /**
  * A computer's (Eric, Nov 16): the big board as big as the room for the three above it allows, so it stands three quarters of
  * phase 1's board, its bottom edge and middle where that board's were (the dock under it); the small ones at least a phone's.
