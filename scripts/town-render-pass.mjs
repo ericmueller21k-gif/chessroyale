@@ -40,12 +40,9 @@ async function open(browser) {
     } catch {}
   });
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/?sky=${SKY}&report=300${EXTRA}`);
-  const town = page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first();
-  await town.waitFor({ timeout: 60_000 });
-  await page.waitForTimeout(1500);
+  // (Opened at /town itself: from home's button the address becomes /town and `?sky` is lost, so the town would take the clock's sky.)
+  await page.goto(`${BASE}/town?sky=${SKY}&report=300${EXTRA}`);
   const cdp = await ctx.newCDPSession(page);
-  await town.click();
   await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.dataset.ready === "1", null, { timeout: 180_000 });
   await page.waitForTimeout(2500);
   await page.evaluate(() => window.__townHush(true));
