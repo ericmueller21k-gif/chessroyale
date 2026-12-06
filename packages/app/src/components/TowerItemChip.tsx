@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { ITEM_BEATS } from "@chessroyale/chess";
-import { PIECE_ITEMS, isPieceItem, isTowerItem, pieceItemWait, towerItem } from "@chessroyale/core";
+import { DICE_ITEM, PIECE_ITEMS, isPieceItem, isTowerItem, pieceItemWait, towerItem } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { momentsOf } from "./BossPowers.tsx";
 import { ItemPiece } from "./TowerItem.tsx";
@@ -21,6 +21,9 @@ export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: 
   return m ? m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs : null;
 }
 
+/** The Dice Block's chip until it's rolled: where you roll it. */
+export const DICE_WAIT = "Roll from the God King";
+
 /**
  * The item you carry into this floor, in the match's top bar (Eric's design: "the match's top bar shows the carried item, greyed until it
  * lands"): its piece and name, greyed with what it waits for now (pieceItemWait: its move, then its material) until it has landed (its
@@ -40,6 +43,19 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   if (!mine || !isTowerItem(mine.item)) return null;
   const id = mine.item;
   const def = towerItem(id);
+  // (The Dice Block, Dec 6: rolled from the God King's menu, so the chip says where; lit once rolled.)
+  if (id === DICE_ITEM) {
+    const rolled = !!mine.roll;
+    return (
+      <span class={`ti-chip${rolled ? " ti-landed" : ""}`} data-tower-item={id} data-landed={rolled ? "1" : "0"} role="status" aria-label={`${def.name}: ${rolled ? "Rolled" : DICE_WAIT}`}>
+        <span class="ti-piece ti-dice" aria-hidden="true" />
+        <span class="ti-words">
+          <span class="ti-name">{def.name}</span>
+          <span class="ti-wait">{rolled ? "Rolled" : DICE_WAIT}</span>
+        </span>
+      </span>
+    );
+  }
   const landed = !!mine.landed && (at === null || Date.now() >= at);
   const piece = isPieceItem(id) ? PIECE_ITEMS[id] : "p";
   const wait = isPieceItem(id) ? pieceItemWait(id, boss.crowdMoves) : "";

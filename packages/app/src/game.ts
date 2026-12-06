@@ -443,6 +443,12 @@ export interface GameView {
    */
   callKing(strike?: boolean): void;
   /**
+   * A Battle Tower floor (Dec 6): roll your Dice Block (chess tower-dice.ts), from the God King's menu on your turn, once a floor, never in
+   * check. Your turn as dealt is set aside, the roll lands, and your turn begins again with its full clock: the roll doesn't use your move.
+   * Left out: no Dice Block here (not a tower floor).
+   */
+  rollDice?(): void;
+  /**
    * Testing, admins only: bring the boss's ultimate as the next crowd turn begins (no warning). Safe at any moment:
    * it does nothing when the ultimate is spent or the battle's over (online, the server checks the admin too).
    */

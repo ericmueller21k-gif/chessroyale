@@ -24,6 +24,7 @@ import { Hud } from "./Hud.tsx";
 import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots } from "../components/BossDock.tsx";
+import { diceDockLine } from "../components/DiceBlock.tsx";
 import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } from "../components/BossCharacter.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { ordinal } from "./StageBreak.tsx";
@@ -447,6 +448,8 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // this list): it's drawn again when one of them changes, not every frame (Lights out's prompt, every frame).
   const snacking = !!snack && t >= tl.claimAt + SNACK.grabAt && t < tl.bannerAt;
   const momentLine = moment ? dockLine(moment) : null;
+  // (The Dice Block (Dec 6): "Rolling the Dice Block…" while its roll is weighed and tumbles, then what came of it: DiceBlock.tsx.)
+  const diceLine = diceDockLine(boss, moment);
   // (A turn of his with no move to show: Alfil's fusion was his move.)
   const noMove = !intro && !thinking && !victim && !boss.lastMove ? noMoveLine(mover) : null;
   // (Lights out, before its first round, as the night falls: the dock as on every other screen, your clock held, what
@@ -493,6 +496,11 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 <>
                   {/* (Only his picture here, as the line always had: the name would push "Not scored." out of a phone's dock.) */}
                   <BossFace boss={own("clown")} class="boss-tag-face" label={own("clown").name} live /> Plays <strong>your</strong> move{funPlayed ? <>: <strong>{funMove.san}</strong></> : "…"}
+                </>
+              ) : diceLine ? (
+                <>
+                  <span class="gk-dice-mini" aria-hidden="true" />
+                  <strong data-dice-dock="">{diceLine}</strong>
                 </>
               ) : momentLine ? (
                 <>
@@ -551,7 +559,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         }
       />
     ),
-    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, snacking, funPlayed, momentLine, burnLine, left, noMove, hush, layout.strip, gagAt],
+    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
   );
   return (
     <div class={`screen game boss-screen${bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>

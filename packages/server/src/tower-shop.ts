@@ -1,4 +1,4 @@
-import { TOWER_SHOP, floorTickets, isTowerItem, itemNote, pausedLine, shopItems, shopStock, towerItem, type ShopItemView, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
+import { DICE_ITEM, TOWER_SHOP, floorTickets, isTowerItem, itemNote, pausedLine, shopItems, shopStock, towerItem, type ShopItemView, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
 
@@ -55,6 +55,25 @@ export const TOWER_SHOP_LINES = {
   /** A buy while a floor you're playing has used its item (a free leave would give it back: usedMidFloor). */
   midFloor: "Finish the floor you're playing before you buy another item.",
 } as const;
+
+/**
+ * Whether the seal says his hint after this Dice Block buy (Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap
+ * the king to use it"; his words are the app's, TowerShop.tsx SEAL_HINT): once a run ("the flag lives with the run, on the server, so a
+ * reload doesn't repeat it"). The run is your open solo climb, else an open party copy, else none yet (said once until a climb begins);
+ * `tower_shop.hinted_run` keeps the one it was last said for, so a new climb hears it again.
+ */
+async function sealHint(sql: Sql, userId: string, now: number): Promise<boolean> {
+  const run = await sql.first<{ id: string }>("SELECT id FROM tower_runs WHERE user_id = ? AND status = 'open' ORDER BY kind = 'solo' DESC, updated_at DESC LIMIT 1", userId);
+  const key = run?.id ?? "none";
+  return !!(await sql.first(
+    `INSERT INTO tower_shop (user_id, roll, at, hinted_run) VALUES (?, 0, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE SET hinted_run = excluded.hinted_run WHERE tower_shop.hinted_run IS NULL OR tower_shop.hinted_run != excluded.hinted_run
+     RETURNING user_id`,
+    userId,
+    now,
+    key,
+  ));
+}
 
 /** A floor's tickets op's key: once per floor (its fight id) and account (its ledger id). */
 const ticketsOpId = (fight: string, account: string) => `tower-tickets:${fight}:${account}`;
@@ -330,7 +349,9 @@ export async function buyTowerItem(
   const after = await towerShopState(sql, userId, opts.best, items);
   // (Refused by the guard (a race: two tabs, a floor cleared meanwhile): why, from the card as it is now. The review of #1276, m3.)
   if (out === "refused") return { status: 409, body: { message: (await midNow()) ? TOWER_SHOP_LINES.midFloor : refusedWhy(after, id, roll), shop: after } };
-  return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after } };
+  // (The Dice Block is used from the God King's menu: the seal says so, once a run.)
+  const hint = id === DICE_ITEM && (await sealHint(sql, userId, now));
+  return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after, ...(hint ? { hint: true } : {}) } };
 }
 
 /**
@@ -349,7 +370,14 @@ function refusedWhy(shop: TowerShopState, id: TowerItemId, roll: number): string
  * counter doesn't change under it), or takes the guest's if it has none. (Tickets and carried items move with the ledger: mergeMoves.)
  */
 export const towerShopMoves = (from: string, to: string): Stmt[] => [
-  stmt("INSERT INTO tower_shop (user_id, roll, at) SELECT ?, roll, at FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO NOTHING", to, from),
+  // (The account keeps its own counter. The run the seal's hint was said for comes too (the review of #1305): the guest's runs move to
+  // the account (towerMoves), so the hint isn't said again in a run that heard it; an account that has a row keeps its own, or takes the
+  // guest's where it has none.)
+  stmt(
+    "INSERT INTO tower_shop (user_id, roll, at, hinted_run) SELECT ?, roll, at, hinted_run FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
+    to,
+    from,
+  ),
   stmt("DELETE FROM tower_shop WHERE user_id = ?", from),
 ];
 

@@ -1515,3 +1515,18 @@ check judging on the clock. A run that frame starts also took away the first-tim
 **The fix:** the frame's check counts from the first frame that saw the press, and a second finger stamped before the hold time takes back
 a run a frame started; the hint waits until the run is settled. The spec now pinches on a busy page too (first finger stamped 400 ms
 back): the old code walked in 3 runs out of 3. docs/decisions/2026-12-05-town-pinch-walk.md.
+
+## A Dice Block rolled with every power off (Dec 6, 2026)
+
+**What happened:** the independent review of #1305 (the Dice Block) rolled against bosses whose powers were live and found three bugs
+the PR's tests had passed. A piece face landed while Alfil's Slam had two of your pawns in the air, and nine white pawns came down, a
+position Stockfish refuses. The boss moves caught or moved pieces that Smudgy's camouflage hides and pieces under Hollow's dark. A drag
+on a floor of three left Don Dough's gold on an empty square. The piece items had the same Slam gap.
+
+**Why:** the runner tests rolled with every boss power off (`triggerFrom: 99`, `test: ""`) and against three bosses only. The guards were
+written against the board as it stands, and the powers that keep pieces off it, hide them or track them never ran beside a roll.
+
+**The fix:** one set of marks every landing reads (`ItemMarks`: marked, hidden or tracked, in the air), from the runner, for the rolls and
+the piece items alike. The test that let them through now rolls against every tower boss alone with his passive on and his trigger live,
+plus floors of three, each rolled where something is in the air, hidden or tracked, with the kit's checks on every position. With the new
+marks switched off it fails three ways. docs/decisions/2026-12-06-dice-block-review-fixes.md.
