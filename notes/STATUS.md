@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 13:07: main green on 653857b9 (audit D, 1374/0/0). Audit C PR #1300 (full-e2e: account.ts is sign-in code; sw-template shared) + review session_01JuCWRt8AaJBkmt5kVRZmrh (high) → notes/review-audit-c.md. Audit B still running (6 commits). Crates PRs await Eric.
 - Dec 6 12:27: Audits B (tower bosses, boss lane) and C (app bugs, targeted) briefed, starting both at high on weekly. Main e2e on 653857b9 running. Crates PRs 1297/1298/1299 still await Eric.
 - Dec 6 12:09: #1295 audit D MERGED (full run 1374/0/0; review B1 + m1/m2/m4 done). Follow-up queued: m3 typing + m5 tests. shop.spec:1631 flake did not repeat.
 - Dec 6 11:50: #1295 review MERGE AFTER FIXES: B1 fixed by API helper (fa68d990), m1/m2/m4 by director (f9c11ca5; 64 server tests pass). m3+m5 follow-up queued. Merge on clean full run (flaky 0).
