@@ -39,6 +39,7 @@ import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
 import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { TOWN_ASKED } from "../test-switches.ts";
 import { GroundGL, type GroundFrame, type GroundPaint } from "./ground-gl.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
@@ -113,7 +114,7 @@ export const stepGlsl = (): string =>
  */
 const snowGlsl = (): string => {
   const f = TOWN_FEEL.snow;
-  const above = Array.from({ length: f.capTexels }, (_, i) => `clear = min(clear, smoothAt(slot, q - vec2(0.0, ${glsl(i + 1)} / n.y)).a);`).join(" ");
+  const above = Array.from({ length: TOWN_ASKED.draw.snowCap ?? f.capTexels }, (_, i) => `clear = min(clear, smoothAt(slot, q - vec2(0.0, ${glsl(i + 1)} / n.y)).a);`).join(" ");
   return `uint sn = (v_flags >> 24u) & 3u;
     if (sn != 0u && u_snow.a > 0.0 && c.a > 0.5) {
       float k = ${glsl(f.cover)};
@@ -493,8 +494,11 @@ export function painterGL(cv: HTMLCanvasElement, onLost: (lost: boolean) => void
     // software instead (no GPU, or one it won't use: SwiftShader, the headless tests' renderer), that one fails, and the
     // context is made without multisampling: the same picture but for the edges, at about half a frame's cost there
     // (SwiftShader clears and resolves four samples a pixel on the CPU). docs/decisions/2026-10-30-town-webgl.md.
-    const attrs = { alpha: true, premultipliedAlpha: true, stencil: true, depth: false, preserveDrawingBuffer: false };
-    gl = cv.getContext("webgl2", { ...attrs, antialias: true, failIfMajorPerformanceCaveat: true }) ?? cv.getContext("webgl2", { ...attrs, antialias: false });
+    // (Dec 6, the render pass: `?opaque`, the canvas without alpha (every frame covers every pixel, so the page needn't blend it over
+    // what's under it), and `?msaa=0`, no multisampling: each changes pixels, so each only with its switch, test-switches.ts `drawAsked`.)
+    const D = TOWN_ASKED.draw;
+    const attrs = D.opaque ? { alpha: false, stencil: true, depth: false, preserveDrawingBuffer: false } : { alpha: true, premultipliedAlpha: true, stencil: true, depth: false, preserveDrawingBuffer: false };
+    gl = cv.getContext("webgl2", { ...attrs, antialias: D.msaa, failIfMajorPerformanceCaveat: true }) ?? cv.getContext("webgl2", { ...attrs, antialias: false });
   } catch {
     gl = null;
   }
