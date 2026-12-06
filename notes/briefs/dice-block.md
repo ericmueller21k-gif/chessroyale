@@ -82,3 +82,11 @@ These go into `docs/decisions/` with the build. Each can be changed in settings.
 
 ## Step 2: build (xhigh, full lane: a stored item, board changes, the server)
 This comes after Eric picks from the mockup. It's a full-lane build: the `full-e2e` label, then an independent review.
+
+## Eric, Dec 6: hints and reaction lines
+These are shared with the whole tower shop (notes/briefs/tower-shop-v2-design.md, its last section):
+- The seal's "tap your king" line, once a run, after your first buy.
+- The bosses' shared reaction lines when you use something. Each Dice Block result (a piece, a freeze, fire, an ult) triggers the
+  matching category.
+
+The mockup shows one reaction bubble after a roll.

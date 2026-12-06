@@ -71,3 +71,28 @@ questions for Eric. Aim for about 90 minutes.
 then the items you carry underneath (if you have any). Engine lines, the Dice Block's Roll, Cleanse and the rest are used there. The
 piece items, which land by themselves, show there with when they'll land. The Dice Block (notes/briefs/dice-block.md) is one of the v2
 items: fit it into the rarity and price table.
+
+## Eric, Dec 6: teaching "tap your king", and the bosses' reaction lines
+
+**1. The seal's hint, once a run.** "We just need an easy way, but not obnoxious way, to let people know you tap the king to use it."
+- After the first item you buy in a run, the seal says one line in his bubble, something like "Tap your king to use it."
+- Once a run: a new Battle Tower run gets it again, and it never repeats within a run.
+- Nothing else nags: no arrows, no popups.
+- The flag lives with the run, on the server, so a reload doesn't repeat it.
+
+**2. The bosses react when you use something.** Every boss shares one set of about 30 to 40 lines ("maybe it's like 30 or 40 total").
+When you use an item or a power from the God King's menu, or an item lands, the boss on the board says one line in his usual bubble.
+- **Categories:**
+  - one of his pieces frozen;
+  - one on fire;
+  - one stunned;
+  - a piece dropped in for you;
+  - a general power used;
+  - "unfair!";
+  - shrugging it off ("You think that's going to help you?").
+- **The piece lines are filled in by the piece:** "Another {piece}?", "A measly pawn's not going to save you." Each line names its
+  piece word, or works for any piece.
+- **The pick:** random within the right category, never the same line twice in a floor. With 2 or 3 bosses on the board, one of them
+  says it, the one whose piece was hit when there is one.
+- Lines are plain and short, follow `docs/rules/writing.md`, and fit the bubble at 360 px.
+- The design drafts all of them for Eric to read before they're built.
