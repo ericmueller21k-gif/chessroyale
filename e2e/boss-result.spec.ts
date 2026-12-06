@@ -27,14 +27,17 @@ async function watchDuo(page: Page) {
       const r = cv.getBoundingClientRect();
       const k = r.width / cv.width;
       const flip = getComputedStyle(cv).transform !== "none" || getComputedStyle(cv.parentElement!).transform !== "none";
-      return flip ? r.right - a * k : r.left + (z + 1) * k;
+      // (Its left too, for his attack's gutter. On the layout's 1/64 px grid, as formats.spec.ts reads it: art set on 16 px can read 15.997.)
+      const g = (v: number) => Math.round(v * 64) / 64;
+      return flip ? { right: r.right - a * k, left: g(r.right - (z + 1) * k) } : { right: r.left + (z + 1) * k, left: g(r.left + a * k) };
     };
     const frame = () => {
       const duo = document.querySelector(".results-duo");
       if (duo) {
         const attack = document.querySelector<HTMLCanvasElement>(".rd-attack canvas");
         const fig = document.querySelector<HTMLCanvasElement>(".results-duo .boss-char-sprite");
-        const right = attack ? painted(attack) : fig ? painted(fig) : null;
+        const span = attack ? painted(attack) : fig ? painted(fig) : null;
+        const right = span ? span.right : null;
         const pawn = document.querySelector(".results-duo .you-pawn-hop")?.getBoundingClientRect();
         const jolt = document.querySelector(".results-duo .rd-pawn");
         w.__duo.push({
@@ -47,6 +50,7 @@ async function watchDuo(page: Page) {
           // (In the row's own px: a computer's short window zooms the result's column, Nov 25.)
           gap: right !== null && pawn ? (pawn.left - right) / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1) : null,
           past: right !== null && pawn ? right - pawn.right : null,
+          left: span ? span.left : null,
         });
       }
       requestAnimationFrame(frame);
@@ -54,7 +58,7 @@ async function watchDuo(page: Page) {
     requestAnimationFrame(frame);
   });
 }
-type DuoSample = { top: number; stage: string; frame: string | null; figureHidden: boolean; shift: number; gap: number | null; past: number | null };
+type DuoSample = { top: number; stage: string; frame: string | null; figureHidden: boolean; shift: number; gap: number | null; past: number | null; left: number | null };
 const duoSamples = (page: Page) => page.evaluate(() => (window as unknown as { __duo: DuoSample[] }).__duo);
 
 async function resultOf(page: Page, project: string, name: string) {
@@ -130,6 +134,8 @@ test("a boss battle's victory and defeat screens: the title in the pixel type, n
   for (const x of s) {
     if (x.stage !== "on" && x.gap !== null) expect(x.gap, `16 px between the boss and your pawn (${x.stage})`).toBeGreaterThanOrEqual(16);
     if (x.stage === "on" && x.past !== null) expect(x.past, `his attack never passes your pawn (${x.frame})`).toBeLessThanOrEqual(0);
+    // (Dec 6: his attack's painted pixels inside the 16 px gutter too, as his figure's are. Hollow's arm swung to 4 px past the edge at 390.)
+    if (x.stage === "on" && x.left !== null) expect(x.left, `his attack inside the left gutter (${x.frame})`).toBeGreaterThanOrEqual(16);
   }
   await resultOf(page, testInfo.project.name, "defeat");
   await expect(page.getByRole("button", { name: "Play again" })).toBeVisible();
