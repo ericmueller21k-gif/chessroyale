@@ -53,6 +53,14 @@ join is what the brief asked for, and a reload picks up a change of clothes.
 - Local e2e here needed `PLAYWRIGHT_BROWSERS_PATH` pointed at a scratch folder that links the pinned headless shell (build 1194) to the
   installed one (1243), as in STATUS (Dec 4). Nothing in the repository changed for it.
 
+### After the review (notes/review-audit-d.md: MERGE AFTER FIXES)
+- **B1:** `e2e/squads-watch.spec.ts` "who's watching": Wes was a bot that only claimed a look; now he has an account that owns and wears
+  the wizard hat and shades, and a bot that only sends a look shows none (old: claimed look shown → new: owned look shown, claimed not).
+- **m1:** a Squads party (no looks shown) reads no locker. **m2:** a party's `look` message is dropped (the app sends none); a change of
+  clothes shows at the next hello. `looks-from-locker.test.ts`: the look message after a real locker change no longer updates (old:
+  showed the new hat → new: unchanged until the next hello). **m4:** the read cost in the decision note said exactly.
+- **m3** (type the cores' look as `ItemLook`) and **m5** (crowd, admin and failed-read test cases) go to a follow-up.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR
