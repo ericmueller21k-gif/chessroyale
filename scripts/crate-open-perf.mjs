@@ -1,7 +1,8 @@
 // The crate opening's frame times (crate-open/, on its preview page: the game's CrateOpening with a fake roll), played in real time
 // on an emulated iPhone 13 with the CPU slowed (default 4x, CDP), per tier (fischer=1: Legendary and Mythic through Fischer Random,
 // as in the game; otherwise each tier's box). Frame times from requestAnimationFrame (only the measuring runs a frame loop).
-//   node scripts/crate-open-perf.mjs [tiers=rare,mythic] [cpu=4] [fischer=1]
+//   node scripts/crate-open-perf.mjs [tiers=rare,mythic] [cpu=4] [fischer=1] [q=<more query>]
+// q=: more of the preview page's query, e.g. a rider landing (the shockwave, Dec 6): tiers=mythic "q=look=boss&rider=shopping-cart&tease=back".
 import { chromium, devices } from "@playwright/test";
 import { createServer } from "vite";
 
@@ -9,6 +10,7 @@ const args = process.argv.slice(2);
 const arg = (k) => args.find((a) => a.startsWith(`${k}=`))?.slice(k.length + 1);
 const tiers = (arg("tiers") ?? "common,rare,legendary,mythic").split(",");
 const cpu = Number(arg("cpu") ?? 4);
+const more = arg("q") ? `&${arg("q")}` : "";
 const server = await createServer({ root: "packages/app", configFile: "packages/app/vite.config.ts", server: { port: 5197, strictPort: false }, logLevel: "error" });
 await server.listen();
 const url = server.resolvedUrls.local[0];
@@ -18,12 +20,12 @@ const page = await ctx.newPage();
 page.on("console", (m) => m.text().startsWith("build") && console.log(m.text()));
 const cdp = await ctx.newCDPSession(page);
 const fischer = arg("fischer") === "1";
-const runMs = fischer ? 16000 : 7000;
+const runMs = fischer ? 16000 : more.includes("tease") ? 11000 : 7000;
 // (A first visit lets the dev server finish optimizing its dependencies, which reloads the page once.)
 await page.goto(`${url}crate-open-preview.html?capture=1`);
 await page.waitForTimeout(4000);
 for (const tier of tiers) {
-  await page.goto(`${url}crate-open-preview.html?tier=${tier}&fischer=${fischer ? 1 : 0}&delay=300`);
+  await page.goto(`${url}crate-open-preview.html?tier=${tier}&fischer=${fischer ? 1 : 0}&delay=300${more}`);
   await page.waitForSelector(".cox-play");
   await page.waitForTimeout(500);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
