@@ -330,7 +330,10 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
           const r = cv.getBoundingClientRect();
           const k = r.width / cv.width;
           const flip = getComputedStyle(cv).transform !== "none" || getComputedStyle(cv.parentElement!).transform !== "none";
-          return flip ? { x: r.right - (z + 1) * k, r: r.right - a * k } : { x: r.left + a * k, r: r.left + (z + 1) * k };
+          // (On the layout's own grid, 1/64 px (Chromium's LayoutUnit): `a * k` is a float product, and art set exactly on the 16 px
+          // gutter read 15.997 on main, Dec 6. Anything finer than 1/64 px is the same place on screen.)
+          const g = (v: number) => Math.round(v * 64) / 64;
+          return flip ? { x: g(r.right - (z + 1) * k), r: g(r.right - a * k) } : { x: g(r.left + a * k), r: g(r.left + (z + 1) * k) };
         };
         const tick = () => {
           const boss = !!document.querySelector(".results-duo .boss-char .bc-bubble");
