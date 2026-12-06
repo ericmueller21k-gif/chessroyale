@@ -23093,10 +23093,12 @@ button.sq-tiny {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (Its gaps, the rank's and the pill's padding are tight since the flag came, Dec 6: at 360 px every name that fit before still fits beside
+   its flag (docs/decisions/2026-12-06-country-flags.md; before: gaps 8, 6 and 3 px, the pill's padding 6 px).) */
 .dv-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   width: var(--dv-w);
   min-width: 220px;
   height: 34px;
@@ -23120,7 +23122,7 @@ button.sq-tiny {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   overflow: hidden;
 }
 .dv-name {
@@ -23134,14 +23136,28 @@ button.sq-tiny {
   flex: none;
   font-size: 11px;
   line-height: 16px;
-  padding: 0 6px;
+  padding: 0 3px;
+}
+/* A player's country flag (Dec 6; components/CountryFlag.tsx): the emoji at the name's size, whole, right after the name; a long name is
+   cut before it. Windows draws it with the Twemoji flags font (added only there); every other system with its own emoji. */
+.cf-flag {
+  font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* (In a strip: 12 px, a touch smaller than the name (Eric: "it really can be small"), one narrow space after it.) */
+.dv-flag {
+  flex: none;
+  font-size: 12px;
+  margin-left: -2px;
 }
 /* (The rank in a strip: the emblem and the pill, one button that opens the Ranks pop-up; the strip's height, a tap target the strip's.) */
 .dv-rank-btn {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
   height: 34px;
   padding: 0;
   border: 0;

@@ -67,6 +67,17 @@ export interface Profile {
   guest?: { crowdPlayed: boolean };
   /** A chargeback's one-time message is due (payments PR 9; screens/Coins.tsx ChargebackNotice). */
   chargebackNotice?: true;
+  /**
+   * Your 1 v 1 flag (Dec 6; Settings' "1 V 1"): your country (null: none known yet) and whether "Show my flag" is on. A guest's too, on
+   * its account (the device's). Missing from an older server.
+   */
+  flag?: Flag;
+}
+
+/** Your 1 v 1 flag's settings (users.country, flag_off). */
+export interface Flag {
+  country: string | null;
+  show: boolean;
 }
 
 /** The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): account, fair play and game updates; events, sponsors and offers. */
@@ -1040,6 +1051,26 @@ export function noteGuestCrowdPlayed(): void {
   const p = state.profile;
   if (p && limitedGuest() && !p.guest?.crowdPlayed) set({ profile: { ...p, guest: { crowdPlayed: true } } });
 }
+/**
+ * Settings' "1 V 1" rows (Dec 6): "Show my flag" and the country, either. Shown at once; saved one at a time in the order changed, and
+ * the server's answer to the last stands. Not saved (offline, an error): the rows go back to what's stored.
+ */
+let flagSaves: Promise<unknown> = Promise.resolve();
+let flagAsked = 0;
+export async function saveFlag(patch: { show?: boolean; country?: string }): Promise<void> {
+  const p = state.profile;
+  if (!p?.flag) return;
+  const before = p.flag;
+  const n = ++flagAsked;
+  set({ profile: { ...p, flag: { ...before, ...patch } } });
+  const save = flagSaves.then(() => api<{ flag: Flag }>("/api/me/flag", { method: "POST", body: JSON.stringify(patch) }));
+  flagSaves = save.catch(() => undefined);
+  const flag = await save.then((a) => a.flag).catch(() => null);
+  const now = state.profile;
+  if (n !== flagAsked || !now || now.user.id !== p.user.id) return;
+  set({ profile: { ...now, flag: flag ?? before } });
+}
+
 /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */
 export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> {
   const p = state.profile;

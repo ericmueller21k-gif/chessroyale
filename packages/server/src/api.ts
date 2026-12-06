@@ -31,7 +31,7 @@ import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -56,6 +56,7 @@ import {
   recordResult,
   resetNameAndIcon,
   setChatOn,
+  setFlag,
   setChatPicks,
   shopState,
   signInIfAnswered,
@@ -525,13 +526,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
       const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
-      const [me, guest] = await Promise.all([profile(sql, current, admins, { ...leaves, after: settled }), guestAnswer(current)]);
+      // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
+      const [me, guest] = await Promise.all([profile(sql, current, admins, { ...leaves, after: settled, country: countryOf(request) }), guestAnswer(current)]);
       return new Response(JSON.stringify({ ...me, ...guest, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
     headers.append("set-cookie", sessionCookie(g.token));
-    const [me, guest] = await Promise.all([profile(sql, g.user, admins, leaves), guestAnswer(g.user)]);
+    const [me, guest] = await Promise.all([profile(sql, g.user, admins, { ...leaves, country: countryOf(request) }), guestAnswer(g.user)]);
     return new Response(JSON.stringify({ ...me, ...guest }), { headers });
   }
   // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
@@ -768,6 +770,20 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
+  }
+
+  // POST /api/me/flag {show?, country?}: the 1 v 1 flag's settings (Settings, "1 V 1"; Dec 6, docs/decisions/2026-12-06-country-flags.md):
+  // "Show my flag" and the country picked (one of core's COUNTRY_CODES). Any account's, a guest's too (its account is the device's), and
+  // never a name: a device that answered "too young" may set it. The answer is the flag as saved.
+  if (path === "/api/me/flag" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { show?: unknown; country?: unknown } | null;
+    const show = typeof b?.show === "boolean" ? b.show : undefined;
+    const country = b?.country === undefined ? undefined : cleanCountry(b.country);
+    if (country === null) return json({ message: "Pick a country from the list." }, 400);
+    if (show === undefined && country === undefined) return json({ message: "Nothing to change." }, 400);
+    await setFlag(sql, current.id, { ...(show !== undefined ? { show } : {}), ...(country ? { country } : {}) });
+    const row = await sql.first<{ country: string | null; flag_off: number | null }>("SELECT country, flag_off FROM users WHERE id = ?", current.id);
+    return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
   }
 
   // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)

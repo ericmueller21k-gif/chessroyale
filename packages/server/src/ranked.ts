@@ -7,7 +7,7 @@
  */
 import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
 import type { Color, DuelConduct, DuelOutcome, DuelPlayerView, DuelResult, DuelReason } from "@chessroyale/chess/duel";
-import { DELETED_ID, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { DELETED_ID, flagsOf, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { lockerState } from "./locker.ts";
 import { marksOf, rankOf } from "./ranked-schema.ts";
 export { marksOf, rankedLeaves } from "./ranked-schema.ts";
@@ -64,11 +64,17 @@ export async function duelEntrant(
   // (The colors' read alongside the others; one that fails is no history: a coin flip, as before Nov 25.)
   const colors = recentColors(sql, user.id).catch((): SeatColor[] => []);
   const { record } = await rankedRecordOf(sql, user.id);
+  // (The 1 v 1 flag, Dec 6: the account's country unless "Show my flag" is off; off or none, no field. A read that fails: no flag.)
+  const flag = flagsOf(sql, [user.id])
+    .then((f) => f.get(user.id) ?? null)
+    .catch(() => null);
   const look = await lockerState(sql, user.id, admin)
     .then((l) => l.look)
     .catch(() => ({}));
   const { rating, rd } = ratingNow(record, now);
-  return { player: { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record) }, rating, rd: Math.round(rd), games: record.games, colors: await colors };
+  const shown = await flag;
+  const player: DuelPlayerView = { uid: user.id, name: seatName(user.name, "Player"), look, rank: await rankOf(sql, record), ...(shown ? { flag: shown } : {}) };
+  return { player, rating, rd: Math.round(rd), games: record.games, colors: await colors };
 }
 
 /** A player's color in each of their last ranked games (colorHistoryGames), newest first: "w" where they had White. */
