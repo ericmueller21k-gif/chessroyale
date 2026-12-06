@@ -207,16 +207,18 @@ self.addEventListener("fetch", (event) => {
   }
 
   // (Not its source archive, which the game never fetches: from the network, like any other file not precached.)
+  // (Here and in the music below, the app's page sent in a file's place (a deploy caught half way, the site's gate) is passed on, never
+  // kept as that file, and one kept so before is fetched again: audit pass 3, item 30, a page kept in these caches stayed for good.)
   if (url.pathname.startsWith("/engine/maia/") && !url.pathname.endsWith(".tar.gz")) {
     event.respondWith(
       caches.open(MAIA).then((cache) =>
-        cache.match(request).then(
-          (cached) =>
-            cached ||
-            fetch(request).then((res) => {
-              if (res.ok && res.status === 200) cache.put(request, res.clone());
-              return res;
-            }),
+        cache.match(request).then((cached) =>
+          cached && !isPage(cached)
+            ? cached
+            : fetch(request).then((res) => {
+                if (res.ok && res.status === 200 && !isPage(res)) void cache.put(request, res.clone()).catch(() => undefined);
+                return res;
+              }),
         ),
       ),
     );
@@ -228,13 +230,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.open(MUSIC_CACHE).then((cache) =>
         cache.match(request).then((cached) =>
-          cached && hash && cached.headers.get(HASH_HEADER) === hash
+          cached && hash && cached.headers.get(HASH_HEADER) === hash && !isPage(cached)
             ? cached
             : fetch(request).then((res) => {
-                if (hash && res.ok && res.status === 200) {
+                if (hash && res.ok && res.status === 200 && !isPage(res)) {
                   const headers = new Headers(res.headers);
                   headers.set(HASH_HEADER, hash);
-                  void cache.put(request, new Response(res.clone().body, { status: 200, statusText: res.statusText, headers }));
+                  void cache.put(request, new Response(res.clone().body, { status: 200, statusText: res.statusText, headers })).catch(() => undefined);
                 }
                 return res;
               }),
