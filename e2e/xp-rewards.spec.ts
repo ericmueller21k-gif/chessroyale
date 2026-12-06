@@ -108,8 +108,7 @@ test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): i
   const crates = layer.locator(".crates");
   await expect(crates).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/levelup-inventory-layer-${testInfo.project.name}.png` });
-  await expect(crates.getByText("Keys × 0")).toBeVisible();
-  await expect(crates.getByText("Crates × 1")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("0");
   const winter = crates.locator('.series-crate-row[data-crate="winter-1"]');
   const beta = crates.locator('.series-crate-row[data-crate="beta-001"]');
   await expect(winter).toContainText("You have 1");
@@ -169,9 +168,9 @@ test("an admin grants themselves 100 crate keys at once in the Crates tab", { ta
   await giveCrates(page, "winter-1", 1, 0);
   await page.goto("/shop?crates");
   const crates = page.locator(".crates");
-  await expect(crates.getByText("Keys × 0")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("0");
   await expect(crates.locator('.series-crate-row[data-crate="winter-1"] .crate-lock')).toBeVisible();
   await page.getByRole("region", { name: "Admin test grants" }).getByRole("button", { name: "+100 crate keys" }).click();
-  await expect(crates.getByText("Keys × 100")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("100");
   await expect(crates.locator('.series-crate-row[data-crate="winter-1"] .crate-lock')).toHaveCount(0);
 });

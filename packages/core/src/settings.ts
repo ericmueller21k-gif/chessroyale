@@ -7149,6 +7149,13 @@ export const SQUADS: SquadsSettings = {
 export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: false };
 
 /**
+ * The Crates tab's page background (Eric, Dec 6; docs/decisions/2026-12-06-crates-tab-build.md): "purple" (the arcade card mockup's
+ * sky-to-lilac check, night colors in dark mode) or "blue" (the crate room's blue, the same in both modes). `?cratesbg=blue|purple` in
+ * the address overrides it, so both can be compared on a phone.
+ */
+export const CRATES_TAB: { readonly background: "purple" | "blue" } = { background: "purple" };
+
+/**
  * Boss battle music (Eric, Nov 11: "Wire boss battle music into the game"; docs/decisions/2026-11-11-boss-music.md;
  * `packages/app/src/music.ts`). Each boss's theme (`packages/app/public/music/themes.json`) plays from the moment the
  * battle starts (the intro's end) until its result, on its own gain into the game's sound, under its effects.
