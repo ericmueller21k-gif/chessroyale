@@ -2290,8 +2290,10 @@ function startTown(
   };
   // A resize runs after the frame's drawing (before its paint) and clears the canvas: draw again at once, so no frame
   // shows it blank.
+  // (Only while there's a town to draw, as the frames: Dec 6, audit pass 3 item 44. Under the loading card or inside a building entered
+  // straight, the iOS address bar or the town chat's keyboard resizing it drew a town not yet built: "the roof … isn't baked".)
   const ro = new ResizeObserver(() => {
-    if (resize()) draw(performance.now());
+    if (resize() && drawable()) draw(performance.now());
   });
   ro.observe(box);
   resize();
@@ -2491,8 +2493,10 @@ function startTown(
   };
   /** The frames start again. `gap`: after a pause (a hidden tab, a test's hold): the recorder and the pill start afresh. Back from a
    * room (`resume`) they don't: the room's frames led up to this one, and its time is seen. */
+  /** The town can be drawn: built, on the GPU, and showing (not inside a building). Held, squeezed or a hidden tab stop only the frames. */
+  const drawable = () => alive && !failed && !loading && !refilling && !away;
   const run = (gap = true) => {
-    if (raf || !alive || failed || document.hidden || held || away || loading || refilling || squeezed) return;
+    if (raf || !drawable() || document.hidden || held || squeezed) return;
     if (gap) {
       rec?.pause();
       FPS?.restart();
