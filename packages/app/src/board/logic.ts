@@ -627,6 +627,17 @@ export function premoveQueueTurn(fen: string, moves: readonly string[] | undefin
   return r.refused ? { play: null, rest: [], refused: r.refused } : { play: null, rest: [] };
 }
 
+// ---------------- The promotion picker ----------------
+
+/**
+ * (Dec 6, audit pass 3 item 39) Where the board stands for its promotion picker: the position and whether you may move. A picker opens
+ * at one; it shows only while the board is still there, so a new position (the other side moved, a new board) or the board stopping
+ * taking moves closes it, and no later tap plays a move from a position that's gone.
+ */
+export const promoAt = (fen: string, interactive: boolean | undefined): string => `${interactive ? 1 : 0} ${fen}`;
+/** The picker that shows now (null: none): the one open, if it opened where the board still stands. */
+export const promoNow = <P extends { at: string }>(p: P | null, at: string): P | null => (p && p.at === at ? p : null);
+
 // ---------------- When the board draws again ----------------
 
 /**

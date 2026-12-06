@@ -493,3 +493,18 @@ describe("when the board draws again (boardInputs)", () => {
     expect(boardInputs({ ...plain, animate: true, interactive: false, small: false, turn: 0, lastMove: null })).toEqual(boardInputs(plain));
   });
 });
+
+describe("the promotion picker closes when the board moves on (Dec 6, audit pass 3 item 39)", () => {
+  it("shows only on the position, and while the board takes moves, it opened on", async () => {
+    const { promoAt, promoNow } = await import("../src/board/logic.ts");
+    const fen = "8/4P3/8/8/8/8/k7/4K3 b - - 0 1";
+    // A premove's picker: White's pawn to e8 picked ahead while Black is to move.
+    const open = { from: "e7", to: "e8", at: promoAt(fen, true) };
+    expect(promoNow(open, promoAt(fen, true))).toBe(open);
+    // Black moved: a tap on the picker would add e7e8 for a position that's gone.
+    expect(promoNow(open, promoAt(applyMove(fen, "a2a3")!, true))).toBeNull();
+    // The board stopped taking moves (the clock ran out, a pause, a cut): closed.
+    expect(promoNow(open, promoAt(fen, false))).toBeNull();
+    expect(promoNow(null, promoAt(fen, true))).toBeNull();
+  });
+});

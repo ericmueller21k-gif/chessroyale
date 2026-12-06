@@ -24,7 +24,7 @@ import { BOARD } from "@chessroyale/core";
 import { haptic, hapticAtLift, hapticAtPress, type LiftTick } from "../haptics.ts";
 import { applyMove, inCheck, isChess960Fen, pieceAt, sideToMove, touchesDark } from "@chessroyale/chess";
 import { BoardTurn, coordLabel, type QuarterTurn } from "../board-view.ts";
-import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, premoveSquares, pressDown, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
+import { BRUSHES, FILES, NO_MARKS, SLIDE_MS, arrowColor, boardInputs, boardSize, cellOf, destsFor, drawArrows, follow, gestureMoves, highlightColor, marksEmpty, pieceClass, pickedUp, pieceCloseTo, positionKey, premoveDests, premovePieces, premoveQueueTurn, promoAt, promoNow, premoveSquares, pressDown, pressMove, pressUp, readPieces, refusedMove, slidePiece, squareAtPoint, stillRunning, toggleArrow, toggleSquare, userArrowShape, USER_ARROW, type BoardPiece, type Box, type PieceCode, type Premove, type Press, type PressBoard } from "./logic.ts";
 import type { BoardProps } from "./types.ts";
 import { boardMarksOn, premovesOn } from "../prefs.ts";
 import { addPremove, dropYours, onYours, setMarks, setQueue, yours } from "./yours.ts";
@@ -70,6 +70,8 @@ function inCheckDrawn(fen: string): boolean {
 type Local = { pieces: Map<string, PieceCode>; last: [string, string] };
 /** A pawn taken to its last rank, its piece still to pick (`premove`: one moved ahead, kept under `key`). */
 type Promotion = { from: string; to: string; dark?: boolean; premove?: { key: string; side: "w" | "b"; many: boolean } };
+/** A picker open, and where the board stood as it opened (`promoAt`). */
+type PromotionAt = Promotion & { at: string };
 
 /** What the board's drawing layer tells the board around it (the same object for the board's life). */
 interface BoardActs {
@@ -101,7 +103,21 @@ export function OwnBoard(props: BoardProps) {
   onRefusedRef.current = props.onRefused;
   const stoppedRef = useRef(props.stopped);
   stoppedRef.current = props.stopped;
-  const [promotion, setPromotion] = useState<Promotion | null>(null);
+  // The promotion picker: shown only where the board stood as it opened (a new position or the board stopping closes it).
+  const at = promoAt(fen, interactive);
+  const atRef = useRef(at);
+  atRef.current = at;
+  const [opened, setOpened] = useState<PromotionAt | null>(null);
+  const promotion = promoNow(opened, at);
+  // (And forgotten, as the dark square below is: it never comes back when the board does.)
+  useLayoutEffect(() => setOpened(null), [at]);
+  // (Escape cancels it, as a tap on the board around its pieces does.)
+  useEffect(() => {
+    if (!promotion) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpened(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [promotion]);
   // Hollow's dark: a dark square tapped (selected without picking anything up).
   const [darkSel, setDarkSel] = useState<string | null>(null);
   const darkOn = !!interactive && !!dark?.length && !!onDarkTry;
@@ -122,7 +138,7 @@ export function OwnBoard(props: BoardProps) {
   // A new position or the dark changing: no dark square stays selected.
   useLayoutEffect(() => setDarkSel(null), [fen, dark?.join(), interactive]);
 
-  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: setPromotion, selectDark: setDarkSel, local }), []);
+  const acts = useMemo<BoardActs>(() => ({ move: (uci, how) => onMoveRef.current?.(uci, how), darkTry: (uci) => onDarkRef.current?.(uci), refused: onRefusedRef, stopped: stoppedRef, promote: (p) => setOpened({ ...p, at: atRef.current }), selectDark: setDarkSel, local }), []);
   // (The same element while nothing it shows has changed: Preact leaves it, and everything in it, alone.)
   const layer = useMemo(
     () => <BoardLayer fen={fen} orientation={orientation} lastMove={lastMove} interactive={interactive} moves={moves} arrows={arrows} small={small} animate={animate} marks={marks} dark={dark} darkOn={darkOn} darkSel={darkSel} turn={turn} elephants={elephants} gold={gold} decor={decor} premove={premove} acts={acts} />,
@@ -136,7 +152,7 @@ export function OwnBoard(props: BoardProps) {
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (
-        <div class="promo" role="dialog" aria-label="Promote to">
+        <div class="promo" role="dialog" aria-label="Promote to" onClick={(e) => e.target === e.currentTarget && setOpened(null)}>
           {(["q", "r", "b", "n"] as const).map((p) => (
             <button
               type="button"
@@ -144,7 +160,7 @@ export function OwnBoard(props: BoardProps) {
               class={`promo-piece ${promoWhite ? "white" : "black"} ${p}`}
               onClick={() => {
                 const pr = promotion;
-                setPromotion(null);
+                setOpened(null);
                 const uci = pr.from + pr.to + p;
                 if (pr.premove) addPremove(pr.premove.key, { from: pr.from, to: pr.to, promo: p }, pr.premove.many);
                 else if (pr.dark) onDarkRef.current?.(uci);
