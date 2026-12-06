@@ -620,8 +620,9 @@ export function App() {
   };
   const { config, profile, soloKept } = useAccount();
   // (A guest where sign-in is set up has no shop or town, Dec 2: an address that opens one (/shop, /town, /tower) goes home, with the
-  // sign-up prompt. The server refuses them anyway.)
-  const guestOut = limitedGuest() && (!!showShop || showTown);
+  // sign-up prompt. The server refuses them anyway.) Only once your profile is in: the options arrive first, and until the profile
+  // does, a signed-in player looked like a guest, so /town?report sent Eric home with the prompt (Dec 6).
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
