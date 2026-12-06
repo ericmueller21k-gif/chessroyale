@@ -8432,7 +8432,18 @@ html body:has(.crates-tab),
     radial-gradient(140% 70% at 50% 30%, #1c2580 0%, #0f1452 55%, #080a24 100%);
 }
 /* (The blue is the same in both modes, as the crate room is: the page over it takes the dark mode's colors.) */
-.screen.shop:has(> .crates-bg-blue) {
+.fd-root:has(.crates-bg-blue) .fd-right {
+  --fd-panel: #1b1e25;
+  --fd-panel-2: #232731;
+  --fd-text: #eef0f4;
+  --fd-sub: #b9bec9;
+  --fd-muted: #9aa0ac;
+  --fd-dim: #6b7280;
+  --fd-line: #2d313b;
+  --fd-gold-text: #f2c14e;
+}
+.screen.shop:has(> .crates-bg-blue),
+.fd-root:has(.crates-bg-blue) .fd-right {
   --surface: #20232a;
   --surface-2: #2a2e37;
   --text: #eef0f4;

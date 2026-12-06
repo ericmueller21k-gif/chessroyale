@@ -20,7 +20,8 @@ right end; "More crates" and "Show unowned" spaced evenly in from the sides; the
 - The background covers the tab's list only. A crate's page keeps the crate room as before.
 - The head (back button, coins, the three tabs) keeps its font, because it is shared by all three tabs and a font change would move it
   when you switch tabs. The tab's own content uses Archivo and the pixel headings.
-- On blue, the head and tabs take dark mode's colors in light mode too, as the crate room does, so the text stays readable.
+- On blue, the head, the tabs and the computer's friends and chat column take dark mode's colors in light mode too, as the crate room
+  does, so the text stays readable. The coins pill and the side menu keep theirs.
 - "Check Show unowned to see the crates you don't have." is removed, as the mockup Eric picked listed. That edits a check in the guard test
   of his "Show unowned" exception (`e2e/shop.spec.ts`); his pick of that mockup is the OK, and eric.md says so.
 - The coin boost cell shows its minutes ("120 min") while on, or "Off" greyed. The bonus cell shows the level-ups left, greyed at 0.
