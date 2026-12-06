@@ -110,7 +110,9 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     const hero = (await page.locator(content).first().boundingBox())!;
     const column = (await page.locator(".crates, .crate-page").first().boundingBox())!;
     const vw = page.viewportSize()!.width;
-    expect(b.x + b.width, `${name}: at the right of the page's column`).toBeGreaterThan(column.x + column.width - 12);
+    // (The Crates tab's ring is in the coins pill at the top since Dec 6, at its right end; a crate's page keeps its corner.)
+    const right = content === ".crates-score" ? (await page.locator(".shop-coins-buy").boundingBox())! : column;
+    expect(b.x + b.width, `${name}: at the right of the page's column (the tab: of the coins pill)`).toBeGreaterThan(right.x + right.width - 12);
     expect(b.x + b.width, `${name}: not off the page`).toBeLessThanOrEqual(vw);
     expect(b.y, `${name}: near the top`).toBeLessThan(hero.y);
     expect(b.width, `${name}: a full tap target`).toBeGreaterThanOrEqual(40);
@@ -138,7 +140,7 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     expect(await sideways(), `${name}: nothing sideways`).toBe(0);
   };
   // The Crates tab, then each crate's own page.
-  await near("the Crates tab", ".crate-stock");
+  await near("the Crates tab", ".crates-score");
   for (const id of ["beta-001", "winter-1"]) {
     await page.locator(`.crate-row[data-crate="${id}"]`).click();
     await expect(page.locator(".crate-hero")).toBeVisible();
@@ -381,7 +383,7 @@ test("crates: a bonus crate's card after the item's, the crate and its key in th
   await expect(layer).toHaveCount(0);
   await page.getByRole("button", { name: "‹ Crates" }).click();
   await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1");
-  await expect(page.getByText("Keys × 1")).toBeVisible();
+  await expect(page.getByTestId("keys-stat").locator("b")).toHaveText("1");
   // The bonus Winter Crate: "1 bonus"; its own opening gives none, even with the switch on.
   await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1 (1 bonus)");
   await page.locator('.crate-row[data-crate="winter-1"]').click();

@@ -8354,19 +8354,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   font-size: 9px;
   line-height: 1;
 }
-/* The Crates tab's boost lines (Nov 26), beside Keys and Crates: always there, greyed while off (shown, not hidden). */
-.stock.boost-stock.off {
-  opacity: 0.55;
-}
 .boost-crate-row.none {
   opacity: 0.55;
 }
 /* A series crate you can't open yet (Nov 9: none held, or no key): the Welcome Crate's padlock on its corner. */
 .crate-lock {
   z-index: 1;
-}
-.crates-how {
-  margin: 0;
 }
 /* "Boss crates" and its "Show unowned" box on one line (Nov 24); the box's whole label is the tap target, 44 px tall. */
 .boss-crates-head {
@@ -8392,9 +8385,6 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   accent-color: var(--accent, #2a3cbd);
   cursor: pointer;
 }
-.no-boss-crates {
-  margin: 0;
-}
 /* The Crates tab's sections (Nov 25): Ready to open, More crates; each a titled list, rows as before. */
 .crates-section {
   display: grid;
@@ -8403,6 +8393,182 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .crates-section > .ff-title,
 .crates-none {
   margin: 0;
+}
+/*
+ * The Crates tab (Eric, Dec 6; docs/decisions/2026-12-06-crates-tab-build.md): the treasure shelf mockup on the arcade card's purple
+ * page (or the crate room's blue: CRATES_TAB / ?cratesbg=), with nothing white behind the sections or the rows. Two fonts: the pixel
+ * headings and Archivo. The background is a fixed layer behind the page, so it fills the window however long the list is.
+ */
+.crates-tab {
+  gap: 16px;
+  font-family: Archivo, sans-serif;
+}
+/* (The body's and the front door's own color would paint over a layer under the page: they step aside while the tab shows.) */
+html body:has(.crates-tab),
+.fd-root:has(.crates-tab) {
+  background: transparent;
+}
+.crates-tab::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  min-height: 100vh; /* (a phone's tallest window, its address bar hidden) */
+  z-index: -1;
+  pointer-events: none;
+}
+.crates-bg-purple::before {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.035) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #14234a 0%, #231a4a 50%, #3a1838 100%);
+}
+:root[data-theme="light"] .crates-bg-purple::before {
+  background:
+    repeating-conic-gradient(rgba(90, 70, 200, 0.06) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #bfe4ff 0%, #dcd6ff 45%, #ffdcec 100%);
+}
+.crates-bg-blue::before {
+  background:
+    radial-gradient(120% 420px at 50% 0%, rgba(122, 140, 255, 0.55) 0%, transparent 70%),
+    radial-gradient(140% 70% at 50% 30%, #1c2580 0%, #0f1452 55%, #080a24 100%);
+}
+/* (The blue is the same in both modes, as the crate room is: the page over it takes the dark mode's colors.) */
+.screen.shop:has(> .crates-bg-blue) {
+  --surface: #20232a;
+  --surface-2: #2a2e37;
+  --text: #eef0f4;
+  --muted: #9aa2b1;
+  --line: #343946;
+  --accent: #f4b740;
+  color: var(--text);
+  color-scheme: dark;
+}
+.crates-tab > :is(.crates-ready, .token-stock) > .ff-title {
+  text-align: center;
+}
+.crates-tab .ff-title {
+  color: #cdbdff;
+}
+:root[data-theme="light"] .crates-bg-purple .ff-title {
+  color: #4a2fb0;
+}
+.crates-bg-blue .ff-title {
+  color: #ffe1a6;
+  text-shadow: 2px 2px 0 #080a24;
+}
+/* The scoreboard (the arcade card's top): keys, the coin boost and the Crate Bonus, a cell each, centered on the page. */
+.crates-score {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  justify-self: center;
+  width: 100%;
+  max-width: 440px;
+  padding: 8px 4px;
+  border: 2px solid #fff;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ffb547 0%, #ff7a8a 52%, #9b6bff 100%);
+  box-shadow: 0 4px 0 rgba(60, 30, 120, 0.25);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(40, 10, 60, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+.score-cell {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.score-cell + .score-cell {
+  border-left: 2px solid rgba(255, 255, 255, 0.45);
+}
+.score-cell.off > * {
+  opacity: 0.55;
+}
+.score-art {
+  width: 34px;
+  height: 34px;
+}
+.score-art > * {
+  width: 100%;
+  height: 100%;
+}
+.score-cell b {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.score-cell small {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+/* The tokens stand on a wooden shelf, each count in a red badge on its coin's corner (the treasure shelf). */
+.crates-tab .token-stock {
+  gap: 10px;
+}
+.crates-tab .token-grid {
+  gap: 10px 4px;
+  padding-bottom: 10px;
+  border-bottom: 10px solid #9a5a26;
+  border-radius: 0 0 4px 4px;
+  box-shadow: inset 0 -4px 0 #c27a3a;
+}
+.crates-tab .token-cell {
+  position: relative;
+}
+.crates-tab .token-cell .token-art {
+  width: 42px;
+  height: 42px;
+}
+.crates-tab .token-count {
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: #e0532f;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.crates-tab .token-cell.none {
+  opacity: 1;
+}
+.crates-tab .token-cell.none .token-art {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.crates-tab .token-cell.none .token-count {
+  background: #9b93a8;
+}
+.crates-tab .crates-none {
+  padding: 18px 12px;
+  border: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+/* More crates and Show unowned, pulled in from the page's sides (the space shared evenly), still apart. */
+.crates-tab .boss-crates-head {
+  justify-content: space-evenly;
+}
+.crates-tab .show-unowned {
+  font-weight: 700;
+}
+/* The gambling ring in the coins pill at the top, at its right end, where a tap gets more coins (Eric, Dec 6). The pill is the head's
+   wide middle column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
+.shop-head {
+  position: relative;
+}
+.shop-head > .gamble-ring {
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
 }
 /* Choosing a level's boss crate (Nov 9): every live boss's crate as a tile, its token on the corner. */
 .boss-pick-grid {
