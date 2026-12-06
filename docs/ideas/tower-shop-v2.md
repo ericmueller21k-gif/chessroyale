@@ -438,8 +438,8 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
   squares it takes the one worth least, as the pieces already do.
 - **Items must get used** (Eric: "we need to make sure items get used ... maybe you can sell items"). Director's call: the seal buys back
   any item you hold for half what you paid, rounded down, from the counter. This frees a slot without forcing a use. Eric can override.
-- **New God King commands: none for now.** Eric didn't know what Guard and Calm meant, and he wants smaller steps. The director's call is to
-  ship the shop's items first and offer these again after his playtests.
+- **Guard and Calm: no** (Eric, Dec 6: "let's pass on those"). The God King's own built-in powers stay Play move and Strike. Every item
+  you buy (Dice Block, Crystal Ball, and the rest) is still used from his menu, under "Your items".
 - **Prices: as designed.** The shop's pull (about half a floor more a climb) is tuned after Eric's playtests, not before.
 
 ## Mockups
