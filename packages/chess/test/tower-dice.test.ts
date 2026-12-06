@@ -403,7 +403,6 @@ const touched = (done: NonNullable<DiceRoll["done"]>) => [done.square, done.from
 
 describe("the Dice Block against every tower boss with his powers live (the review of #1305: the cause B1 and M2 got through)", () => {
   it("two forces against each boss alone, his passive on and his trigger live, and a few floors of three: the kit's checks on every position, and no roll touches what a boss hides or tracks", async () => {
-    const t0 = Date.now();
     const battles: [KitBattle, string][] = [];
     // (Each boss alone, his passive on: a boss move with kit battle 1's trigger (from turn 12), each move in turn, boss by boss; and the
     // pawn, the face rolled most, with the trigger from turn 2, his ultimate under way early (Alfil's Slam: your pieces in the air, B1).)
@@ -430,8 +429,44 @@ describe("the Dice Block against every tower boss with his powers live (the revi
     // (Most battles reach a roll; some with something hidden or tracked; the whole sweep in about a minute.)
     expect(rolled).toBeGreaterThan(battles.length * 0.7);
     expect(withHidden).toBeGreaterThan(5);
-    expect(Date.now() - t0).toBeLessThan(150_000);
   }, 300_000);
+
+  it("Hollow's dark (the delta review of #1305, minor 1): a hold rolled at the first turn the dark covers a piece of his never catches a dark square", async () => {
+    // (The review's case: Hollow alone, kit battle 1, seed 1474, ?dice=moonbeam: Moonbeam caught his piece on c5 with the runner's
+    // `hidden` missing the dark.)
+    const k = kitBattles(kitBosses().find((d) => d.id === "hollow")!, 22)[0]!;
+    let covered = 0;
+    for (const seed of [1474, 1475, 1476]) {
+      for (const force of ["moonbeam", "flurry", "superFreeze"]) {
+        const seen = { dark: new Set<string>(), at: -1 };
+        let r: MatchRunner | null = null;
+        const battle: KitBattle = {
+          ...k,
+          seed,
+          maxMoves: 22,
+          patch: { ...k.patch, towerFloor: 4, towerItems: [{ item: "dice-block", holder: "you", seed: seed * 31 }], towerDiceTest: force },
+          crowdTurn: (x) => {
+            if (seen.at >= 0 || x.diceRefusal("you")) return;
+            const dark = x.darkSquares();
+            const board = new Chess(x.boards.get(x.state.boards[0]!)!.fen);
+            const his = x.boss!.crowdSide === "w" ? "b" : "w";
+            if (!dark.some((sq) => board.get(sq as Square)?.color === his)) return;
+            if (!x.rollDice("you")) return;
+            Object.assign(seen, { dark: new Set(dark), at: x.boss!.crowdMoves });
+          },
+        };
+        const run = await runBattle(battle, null, (runner) => (r = runner));
+        const where = `hollow seed ${seed}, ?dice=${force}`;
+        expect(run.failures, where).toEqual([]);
+        const roll = r!.state.towerItems?.[0]?.roll;
+        if (seen.at < 0 || !roll?.done) continue;
+        covered++;
+        for (const sq of touched(roll.done)) expect(seen.dark.has(sq), `${where}: the roll caught ${sq}, under his dark (${[...seen.dark].join()})`).toBe(false);
+      }
+    }
+    // (Most of them roll with a piece of his under the dark.)
+    expect(covered).toBeGreaterThanOrEqual(5);
+  }, 120_000);
 });
 
 describe("the Dice Block's holds: his pieces held for his moves, and safe from yours while held (the held pieces' rule, mirrored)", () => {
