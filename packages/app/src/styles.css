@@ -13295,6 +13295,23 @@ button.fd-logo {
   opacity: 0.55;
   cursor: default;
 }
+/* Settings' Country (1 V 1; Dec 6): the picker at the row's right, its flags drawn by the flags font where Windows needs it. */
+.fd-country select {
+  flex: none;
+  width: 44%;
+  max-width: 220px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: 15px "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  text-overflow: ellipsis;
+}
+.fd-country select:disabled {
+  cursor: default;
+}
 .fd-toggle-text {
   display: flex;
   flex-direction: column;

@@ -16,6 +16,12 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   player's emblem (24 px; an empty box in placements) by the pill, one button: a tap opens Ranks (`RanksSheet` in `DuelRankPill.tsx`,
   over `components/Sheet.tsx`): every rank from core's `rankSteps()`, highest first, with its emblem and starting RP, Placement last, the
   tapped player's row marked. Tests: `ranked-1v1.spec.ts` "ranks in the game", core `ranked.test.ts`.
+- **Country flags** (Dec 6; [2026-12-06-country-flags.md](../decisions/2026-12-06-country-flags.md)): each strip shows the player's flag
+  (`components/CountryFlag.tsx`, the emoji at 12 px) 2 px after the name, whole, the name cut before it; only in the game's strips (never
+  the stage). It comes from the account as the player joins (`DuelPlayerView.flag?`; [accounts.md](accounts.md), "The 1 v 1 flag"), and
+  your own in a bot or town game from your profile. To fit it, the strip's gaps are 5 px (4 inside the name area, 1 in the rank button)
+  and the pill's padding 3 px, so every name that fit at 360 px before still fits. Windows gets the Twemoji flags font, added only where
+  flags don't draw. Tests: `ranked-1v1.spec.ts` "ranks in the game" and "Settings' 1 V 1", `server/test/country-flag.test.ts`.
 - **The board on a computer** (Oct 29; docs/decisions/2026-10-29-desktop-board-size.md, [board.md](board.md)): the window's height
   less the room over and under it, never wider than its column. Its vote happens on the same board. **Its frame on a computer with a
   mouse** (Nov 25, mockup round 2: [2026-11-25-duel-layout.md](../decisions/2026-11-25-duel-layout.md); `Duel.tsx` `DuelWide`): no title
@@ -454,7 +460,8 @@ reloads once). HTTP: POST `/api/1v1/play[?ticket=&pool=&clock=]`, POST
 game in full), `game` (a phase change, a sync, the end), `picks`, `move` (with the clocks), `moveNo` (with the game),
 `draw`, `presence`, `outcome`, `chat`, `chatLog`, `chatNo`, `error`, `closed`, each with the server's `now`; it sends
 `hello`, `pick`, `move` (with its ply), `resign`, `draw`, `drawNo`, `chat`, `chatPrefs`, `sync`. The versus moment ends
-by the clock (`voteAt`); everything else comes as a message.
+by the clock (`voteAt`); everything else comes as a message. A player (`DuelPlayerView`) is their uid, name, look and rank, and their
+flag (`flag?`, two capital letters, Dec 6) only while their "Show my flag" is on.
 
 ## Data stored
 

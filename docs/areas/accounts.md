@@ -264,6 +264,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   again; after the 90 days the button shows greyed with the closing's date.
 - **The default pawn color** (Nov 7; `users.pawn_color`, NULL: white): PATCH `/api/me` `{pawn}` (only "white" or "black"); shown on the profile and
   in the town's presence (`town-here.ts`). A guest keeps it on the device (`brc.pawnColor`, `prefs.ts`). See `core/src/pawn-color.ts`.
+- **The 1 v 1 flag** (Dec 6; [2026-12-06-country-flags.md](../decisions/2026-12-06-country-flags.md)): `users.country` (two capital
+  letters, core's `COUNTRY_CODES`) and `users.flag_off` (1 off; NULL on, the default). The country is the request's (`countryOf`,
+  Cloudflare's) the first time GET or POST `/api/me` sees the account (`profile`'s `country`), saved once, so travel or a VPN never changes
+  it; XX and T1 save nothing. Settings → 1 V 1 ("Show my flag", "Country", greyed while off) posts `/api/me/flag {show?, country?}`, any
+  account's, a guest's and a too-young device's too. GET `/api/me` answers `flag: {country, show}`. Others see it only in 1 v 1's strips
+  ([ranked.md](ranked.md)). The download's account row has both; deleting removes the row. Tests: `server/test/country-flag.test.ts`.
 - **Names** pass the server's name filter (since Dec 3 chat's list, and no invisible characters or direction overrides:
   [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
   seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,

@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 3, 2026";
+export const UPDATED = "December 6, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -137,6 +137,17 @@ export function Privacy() {
         }
         why="to run your account on every device you sign in on."
         kept={`until you delete your account. A guest account, one you never signed in to, is deleted the same way once it goes ${GUEST.idleDays} days without being used.`}
+      />
+      <Item
+        title="Your country"
+        what={
+          <p>
+            The country you first played from, as Cloudflare sees your connection, or the one you pick in Settings. Its flag shows after
+            your name in 1 v 1 games, and you can turn it off in Settings (Show my flag).
+          </p>
+        }
+        why="to show your flag in 1 v 1 games."
+        kept="until you delete your account."
       />
       <Item
         title="Signing in"
@@ -292,7 +303,8 @@ export function Privacy() {
         Your profile shows your name, icon, the items you wear, when you joined, when you were last online (unless you hide it in
         Settings), your ratings, ranks, stats and recent matches, and whether you're banned. Your hidden ratings are never shown. Your
         friends also see whether you're online or in a match, unless you hide it. Nobody sees your email, how you sign in or whom
-        you've blocked. In matches and chat, players see your name, icon, look, rating and picks. In a Weekly Cup, anyone can see who
+        you've blocked. In matches and chat, players see your name, icon, look, rating and picks, and in 1 v 1 your country's flag unless you
+        turn it off. In a Weekly Cup, anyone can see who
         entered, the standings, the games and who won the prizes.
       </p>
 
