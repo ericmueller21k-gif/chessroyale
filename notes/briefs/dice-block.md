@@ -90,3 +90,31 @@ These are shared with the whole tower shop (notes/briefs/tower-shop-v2-design.md
   matching category.
 
 The mockup shows one reaction bubble after a roll.
+
+## Eric, Dec 6: the boss move's odds come in tiers (replaces call 7's "about 10% ult")
+Eric: "most of the time it gives you one of the lower strength ones, but then sometimes you might get the pawn fuse, sometimes you might
+get an ultimate ... like a 50, 25, 12.5 type of thing ... I don't actually know how we measure the strength of some of their moves ...
+I'm sure it's fine, whatever you come up with."
+
+**The director's call:**
+- **The reel shows every move in the pool** in a fast shuffle (the Carrot Patch's spin, sped up), then stops on the one drawn.
+- **The pool can hold every boss power that can be cast for the player.** Alfil's Tusks (two of your pawns fuse into a bishop) is one
+  of the strong ones.
+  - Still never: the Board Saw, the Stranger's ult, the Hidden Boss's ult, anything about the clock, and anything that changes the whole
+    board.
+- **Each move's tier comes from the engine, not from guesses.** The mockup helper measures every candidate's gain in pawns over about
+  a dozen near-level positions: 20,000 nodes, your expected score before against after, `bouncePawnLogit`, as Alfil's Slam and the
+  piece items measure. Each move is then placed in a tier:
+
+  | Tier | Gain | Chance of a boss-move roll | Chance of all rolls |
+  | --- | --- | --- | --- |
+  | Weak | under 0.75 pawns | 55% | about 18% |
+  | Decent | 0.75 to 1.5 | 30% | about 10% |
+  | Strong (Tusks and the like) | over 1.5 | 12% | about 4% |
+  | Ultimate (a boss's ult, whatever it measures) | | 3% | about 1% |
+
+- Within a tier, every move is equally likely.
+- The tiers and their odds are settings (`TOWER_SHOP.dice.tiers`). The table of measured gains goes in the decision note, so moves can
+  be re-tiered later from numbers.
+- **The mockup's pool table** gives each move: its boss, what it does for you, whether the code can cast it for the player, its
+  measured gain, its tier, and in or out with why.
