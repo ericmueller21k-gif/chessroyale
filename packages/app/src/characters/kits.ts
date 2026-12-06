@@ -1239,7 +1239,7 @@ export const BOSS_KITS: Record<string, BossKit> = {
       light: "recluseGlow",
     },
     lines: { entrance: RECLUSE_LINES.intro, rattled: RECLUSE_LINES.rattled, victory: RECLUSE_LINES.victory, ultimate: RECLUSE_LINES.bullet },
-    chance: { entrance: 1, rattled: 0.3, victory: 1 },
+    chance: { entrance: 1, rattled: 0.15, victory: 1 },
     fall: RECLUSE_LINES.fall,
     // (His real "Best by test.", word for word: only when he's White and the battle's game opened 1.e4.)
     lineOf: (beat, boss) => (beat === "entrance" && boss.crowdSide === "b" && boss.board.history[0] === "e2e4" ? RECLUSE_LINES.introE4 : undefined),
@@ -1431,7 +1431,7 @@ export const RECLUSE_CHILD_KIT: BossKit = {
     victory: RECLUSE_CHILD_LINES.victory,
     defeat: RECLUSE_CHILD_LINES.beaten,
   },
-  chance: { entrance: 1, capture: 0.35, hurt: 0.4, check: 0.5, rattled: 0.3, smug: 0.2, victory: 1, defeat: 1 },
+  chance: { entrance: 1, capture: 0.175, hurt: 0.2, check: 0.25, rattled: 0.15, smug: 0.1, victory: 1, defeat: 1 },
   // (Beaten: the kid's half of this fight's exchange as he grows up, the man answering once grown: RecluseChild.ts. Nov 14.)
   lineOf: (beat, boss) => (beat === "defeat" ? growUpExchange(boss).kid : undefined),
   // (His face as the child: the man's window, moved down to the child's head, 45 px lower in the same drawing space.)
