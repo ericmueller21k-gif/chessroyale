@@ -22,14 +22,24 @@
 //   6. a lane hint (CLAUDE.md, "Test lanes"): full, boss, targeted or light, with the path and the reason. The director decides.
 // Its test: packages/server/test/impact.test.ts. Docs: docs/areas/ops.md, "The impact map".
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { globToRegExp, gitRepo, readAreas, readModule, resolveImport, select, specFiles, importsOf } from "../e2e/ci-select.mjs";
+import { globToRegExp, gitRepo, importsOf, isTraced, readAreas, readModule, resolveImport, select, specFiles } from "../e2e/ci-select.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+/** A branch this many commits ahead of main is likely built on history main never took (a squashed PR's): said so. */
+export const STALE_AHEAD = 40;
 /** How far back a branch counts as open work (days). */
 export const BRANCH_DAYS = 3;
+/**
+ * Planning a change to a traced module (every core module but index.ts) that exports more than this many names: CI
+ * follows only what the diff changes, and following every name (settings.ts: hundreds) takes most of a minute, so the map
+ * leaves its e2e to `--diff`.
+ */
+export const TRACE_PLAN_MAX = 40;
+/** A module more unit tests import directly than this is everywhere (settings.ts): CI runs those, not you. */
+export const WIDE_TESTS = 20;
 /** How many entries a list shows before "and N more" (--all shows every one). */
 const CUT = 12;
 
@@ -37,6 +47,10 @@ const CODE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const UNIT_TEST = /^packages\/[^/]+\/test\/.*\.test\.tsx?$/;
 const E2E_SPEC = /^e2e\/[^/]+\.spec\.ts$/;
 const isTest = (p) => UNIT_TEST.test(p) || E2E_SPEC.test(p);
+/** Docs and notes (Markdown anywhere, docs/, reports/, .claude/). */
+const isDoc = (p) => /\.md$|^docs\/|^reports\/|^\.claude\//.test(p);
+/** Code a player's game runs (not a test, a doc or a dev script): what decides an area's rules and lessons. */
+const isGameCode = (p) => !isTest(p) && !isDoc(p) && /^packages\/[^/]+\/(?:src|public|internal|index\.html)/.test(p);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Small helpers
@@ -112,6 +126,11 @@ export function pathToken(raw) {
   return null;
 }
 
+/** A folder with more files than this names none of them in particular. */
+const BIG_FOLDER = 30;
+/** A file named (in full or by its ending) on more pages than this is shared (settings.ts, styles.css): no one page is its. */
+export const SHARED_PAGES = 5;
+
 /** Package roots and their src/test folders name everything in them: too broad to say a page is about a file. */
 const BROAD = /^(?:packages(?:\/[\w-]+(?:\/(?:src|test))?)?|e2e|scripts|docs|src|test)$/;
 
@@ -119,12 +138,12 @@ const BROAD = /^(?:packages(?:\/[\w-]+(?:\/(?:src|test))?)?|e2e|scripts|docs|src
  * How strongly a token names `path`: 3 the file itself, 2 by a path ending (`town/TowerDesk.tsx`) or a folder or glob
  * that holds it, 1 its file name alone (`TowerBar.tsx`) or a short folder (`town/`), 0 not at all.
  */
-export function tokenScore(tok, path) {
+export function tokenScore(tok, path, folderSize = null) {
   // (Pages shorten a package's path: `core/streak.ts`, `server/test/streak.test.ts`, `app/tower.ts`.)
   const short = /^(core|chess|server|app|anticheat|sim|maia-worker)\/(.+)$/.exec(tok.t);
   if (short && tok.kind !== "glob") {
     const [, pkg, rest] = short;
-    const full = Math.max(tokenScore({ ...tok, t: `packages/${pkg}/${rest}` }, path), tokenScore({ ...tok, t: `packages/${pkg}/src/${rest}` }, path));
+    const full = Math.max(tokenScore({ ...tok, t: `packages/${pkg}/${rest}` }, path, folderSize), tokenScore({ ...tok, t: `packages/${pkg}/src/${rest}` }, path, folderSize));
     if (full) return Math.max(full, 2);
   }
   const { kind, t } = tok;
@@ -141,7 +160,8 @@ export function tokenScore(tok, path) {
     return 0;
   }
   if (BROAD.test(t)) return 0;
-  if (path.startsWith(t + "/")) return t.split("/").length >= 3 ? 2 : 1;
+  // (A big folder, `packages/app/src/screens/`, says little about one file in it.)
+  if (path.startsWith(t + "/")) return t.split("/").length >= 3 && !(folderSize?.(t) > BIG_FOLDER) ? 2 : 1;
   if (path.includes("/" + t + "/")) return t.includes("/") ? 2 : 1;
   return 0;
 }
@@ -196,14 +216,18 @@ export const FALLBACK = [
 ];
 
 /** The pages that name `path`, strongest first: [{ page, score, count, line: { n, text }, how }]. */
-export function pagesFor(path, pages) {
+export function pagesFor(path, pages, folderSize = null) {
+  // (An area page is its own page; other docs are read for what they are, not mapped to an area.)
+  const own = pages.find((p) => p.page === path);
+  if (own) return [{ page: own.page, title: own.title, score: 3, count: 1, line: null, how: "it is the area page" }];
+  if (isDoc(path)) return [];
   const hits = [];
   for (const pg of pages) {
     let best = null;
     let count = 0;
     for (const ln of pg.lines)
       for (const tok of ln.toks) {
-        const s = tokenScore(tok, path);
+        const s = tokenScore(tok, path, folderSize);
         if (!s) continue;
         count++;
         if (!best || s > best.score) best = { score: s, n: ln.n, text: ln.text, tok: tok.t };
@@ -214,6 +238,7 @@ export function pagesFor(path, pages) {
   // (A file named on some page in full or by its ending: a page that has only its bare name likely means another file.)
   const top = hits[0]?.score ?? 0;
   const out = top >= 2 ? hits.filter((h) => h.score >= 2) : hits;
+  if (out.length > SHARED_PAGES) return [{ page: null, shared: out.map((h) => h.page), score: 0, count: out.length, line: null, how: `named on ${out.length} pages (a shared file): read the page of the part you change` }];
   if (out.length) return out;
   for (const [re, page, why] of FALLBACK) if (re.test(path)) return [{ page, title: pages.find((p) => p.page === page)?.title ?? page, score: 0, count: 0, line: null, how: `no page names it; by the fallback table: ${why}` }];
   return [];
@@ -477,10 +502,23 @@ export function otherBranches(paths, { root = ROOT, days = BRANCH_DAYS, now = Da
   for (const r of recent) {
     if (tryGit(["merge-base", "--is-ancestor", r.ref, "origin/main"], root) !== null) continue;
     const changed = (tryGit(["-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", `origin/main...${r.ref}`], root) ?? "").split("\n").filter(Boolean);
-    const shared = changed.filter((f) => want.has(f));
-    if (shared.length) out.push({ branch: r.branch, updated: new Date(r.time).toISOString().slice(0, 16).replace("T", " "), shared });
+    let shared = changed.filter((f) => want.has(f));
+    // (A file whose branch version is main's now, or was main's once since the branch began (its work landed another way,
+    // through a PR it was part of), isn't open work.)
+    if (shared.length) {
+      const differ = new Set((tryGit(["-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", "origin/main", r.ref, "--", ...shared], root) ?? "").split("\n").filter(Boolean));
+      shared = shared.filter((f) => {
+        if (!differ.has(f)) return false;
+        const blob = tryGit(["rev-parse", `${r.ref}:${f}`], root)?.trim();
+        return !blob || !tryGit(["log", "--format=%h", "-1", `--since=${days * 10}.days`, `--find-object=${blob}`, "origin/main", "--", f], root)?.trim();
+      });
+    }
+    if (shared.length) {
+      const ahead = Number(tryGit(["rev-list", "--count", `origin/main..${r.ref}`], root) ?? 0);
+      out.push({ branch: r.branch, updated: new Date(r.time).toISOString().slice(0, 16).replace("T", " "), ahead, shared });
+    }
   }
-  return { known: refs.length, recent: recent.length, branches: out.sort((a, b) => b.shared.length - a.shared.length || a.branch.localeCompare(b.branch)) };
+  return { known: refs.length, recent: recent.length, branches: out.sort((a, b) => (a.ahead > STALE_AHEAD) - (b.ahead > STALE_AHEAD) || b.shared.length - a.shared.length || a.branch.localeCompare(b.branch)) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -503,6 +541,7 @@ export const LIGHT_LANE = [
   [/\.css$/, "CSS"],
   [/^packages\/core\/src\/settings\.ts$/, "numbers in settings (full lane if they're prices, odds or rewards)"],
   [/^packages\/app\/src\/handbook\/content\.ts$/, "copy (the players' Handbook)"],
+  [/\.(?:wav|mp3|ogg|png|webp|gif|svg|jpg|woff2?)$/, "art or sound files (no logic)"],
 ];
 const LANES = ["light", "targeted", "boss", "full"];
 
@@ -553,12 +592,29 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
   const pages = readPages(root);
 
   // 1. Area pages.
-  const byPath = new Map(paths.map((p) => [p, pagesFor(p, pages)]));
+  const b = base ?? mergeBase(root);
+  const sizes = new Map();
+  for (const f of files) for (let i = f.indexOf("/"); i > 0; i = f.indexOf("/", i + 1)) sizes.set(f.slice(0, i), (sizes.get(f.slice(0, i)) ?? 0) + 1);
+  const byPath = new Map(paths.map((p) => [p, pagesFor(p, pages, (d) => sizes.get(d) ?? 0)]));
+  // (A shared file in a diff: the pages that name the exports its diff changes, `WEEKLY_CUP` in settings.ts.)
+  const diffOf = mode === "diff" ? (p) => tryGit(["diff", b, "--", p], root) : null;
+  const shared = [];
+  for (const [p, hits] of byPath) {
+    if (!hits[0]?.shared) continue;
+    shared.push({ path: p, pages: hits[0].shared });
+    const names = diffOf ? [...new Set([...(diffOf(p) ?? "").matchAll(/^@@[^@]*@@\s*(?:export\s+)?(?:const|function|class|let|enum)\s+([\w$]+)/gm)].map((x) => x[1]))] : [];
+    const found = [];
+    for (const pg of pages)
+      for (const ln of pg.lines)
+        if (names.some((n) => ln.text.includes("`" + n + "`")) && !found.some((f) => f.page === pg.page)) found.push({ page: pg.page, title: pg.title, score: 2, count: 1, line: { n: ln.n, text: ln.text }, how: `names ${names.filter((n) => ln.text.includes("`" + n + "`")).map((n) => `\`${n}\``).join(", ")}` });
+    byPath.set(p, found);
+  }
   const pageMap = new Map();
   for (const [p, hits] of byPath)
     for (const h of hits) {
-      const e = pageMap.get(h.page) ?? { page: h.page, title: h.title, score: 0, paths: [] };
+      const e = pageMap.get(h.page) ?? { page: h.page, title: h.title, score: 0, codeScore: 0, paths: [] };
       e.score = Math.max(e.score, h.score);
+      if (isGameCode(p) || h.how === "it is the area page") e.codeScore = Math.max(e.codeScore, h.score);
       e.paths.push({ path: p, line: h.line, how: h.how });
       pageMap.set(h.page, e);
     }
@@ -566,18 +622,16 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
   for (const pg of pagesOut) pg.rules = pages.find((x) => x.page === pg.page)?.rules ?? null;
 
   // 2a. e2e: what a pull request changing these runs (ci-select), and each path's own area specs.
-  const b = base ?? mergeBase(root);
   const repo = gitRepo(b, null, root);
-  const planRepo = {
-    ...repo,
-    // (Planning: a traced module you haven't changed yet counts as changed in every export, so its users are found.)
-    before: (p) => {
-      const was = repo.before(p);
-      return mode === "plan" && paths.includes(p) && was === repo.after(p) ? null : was;
-    },
-  };
+  const graph = codeGraph(files, root);
+  // (Planning: a traced module you haven't changed yet counts as changed in every export, so its users are found; one
+  // that exports too much to follow is left to --diff.)
+  const unchanged = (p) => mode === "plan" && repo.before(p) === repo.after(p);
+  const deferred = paths.filter((p) => isTraced(p, areas) && unchanged(p) && graph.namesOf(p).size > TRACE_PLAN_MAX);
+  const planRepo = { ...repo, before: (p) => (paths.includes(p) && unchanged(p) ? null : repo.before(p)) };
   const all = specFiles(join(root, "e2e"));
-  const picked = select(paths, areas, all, planRepo);
+  const forSelect = paths.filter((p) => !deferred.includes(p));
+  const picked = forSelect.length ? select(forSelect, areas, all, planRepo) : { full: null, specs: [], why: [] };
   const smoke = new Set(areas.smoke);
   const areaList = Object.entries(areas.areas).map(([name, a]) => ({ name, res: a.paths.map(globToRegExp), specs: a.specs }));
   const ownAreas = new Map(paths.map((p) => [p, areaList.filter((a) => a.res.some((re) => re.test(p)))]));
@@ -590,11 +644,11 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
     smoke: [...smoke].sort(),
     local: paths.filter((p) => E2E_SPEC.test(p) && all.includes(p)),
     why: picked.why,
+    deferred,
     areas: [...new Set([...ownAreas.values()].flat().map((a) => a.name))],
   };
 
   // 2b. Unit tests.
-  const graph = codeGraph(files, root);
   const code = paths.filter((p) => CODE.test(p));
   const ut = unitTestsFor(code, files, root, graph);
   const direct = new Set();
@@ -604,6 +658,15 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
     for (const [t, via] of r.hop) if (!direct.has(t)) hop.set(t, via);
   }
   for (const t of direct) hop.delete(t);
+  // (A module most tests import, settings.ts: its direct tests go to CI, but those named for it and the changed ones.)
+  const wide = new Set(code.filter((p) => ut.get(p).direct.size > WIDE_TESTS));
+  for (const t of [...direct]) {
+    const mine = [...ut].filter(([p, r]) => r.direct.has(t));
+    if (mine.length && mine.every(([p]) => wide.has(p)) && !paths.includes(t)) {
+      direct.delete(t);
+      hop.set(t, `imports ${mine.map(([p]) => p.slice(p.lastIndexOf("/") + 1)).join(", ")}, which ${mine.length === 1 ? "is" : "are"} imported by many tests`);
+    }
+  }
   // (A test named for a changed module, `server/test/streak.test.ts` for `core/src/streak.ts`, is its test too: run it locally.)
   const stems = new Set(code.map((p) => p.slice(p.lastIndexOf("/") + 1).replace(/\.\w+$/, "")));
   for (const [t] of hop) if (stems.has(t.slice(t.lastIndexOf("/") + 1).replace(/\.test\.tsx?$/, ""))) {
@@ -618,9 +681,10 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
 
   // 3. Eric's rules.
   const rules = readEntries("docs/rules/eric.md", root);
-  const covering = new Set([...e2e.specs, ...unit.local, ...unit.ci.map((x) => x.test)]);
+  // (The tests that cover this change in particular: a long one-hop list, through settings.ts, says nothing about a rule.)
+  const covering = new Set([...e2e.specs, ...unit.local, ...(unit.ci.length <= WIDE_TESTS * 2 ? unit.ci.map((x) => x.test) : [])]);
   const sections = new Set();
-  for (const pg of pagesOut) if (pg.score >= 1) for (const s of RULE_SECTIONS[pg.page] ?? []) sections.add(s);
+  for (const pg of pagesOut) if (pg.codeScore >= 2) for (const s of RULE_SECTIONS[pg.page] ?? []) sections.add(s);
   const sees = paths.some((p) => PLAYER_SEES.test(p));
   const reads = paths.some((p) => PLAYER_READS.test(p));
   if (sees) sections.add("Every screen");
@@ -642,8 +706,8 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
   // 4. Lessons: those naming a path or its folder, then those about its area (by the area's words).
   const lessons = readEntries(".claude/LESSONS.md", root);
   const folders = new Set(paths.map((p) => p.slice(0, p.lastIndexOf("/"))).filter(Boolean));
-  const areaWords = pagesOut.filter((pg) => pg.score >= 2 && AREA_WORDS[pg.page]).map((pg) => [pg.page, AREA_WORDS[pg.page]]);
-  const testing = paths.some((p) => isTest(p) || p.startsWith("e2e/"));
+  const areaWords = pagesOut.filter((pg) => pg.codeScore >= 2 && AREA_WORDS[pg.page]).map((pg) => [pg.page, AREA_WORDS[pg.page]]);
+  const testing = paths.some((p) => p.startsWith("e2e/"));
   const lessonsOut = [];
   for (const l of lessons) {
     const named = paths.filter((p) => l.toks.some((tok) => tokenScore(tok, p) >= 2));
@@ -654,7 +718,7 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
     if (named.length) why = `names ${named.map((p) => `\`${p}\``).join(", ")}`;
     else if (folder) why = "names its folder";
     else if (area.length) why = `about ${area.join(", ")}`;
-    else if (tests) why = "a test is changing";
+    else if (tests) why = "an e2e file is changing";
     if (why) lessonsOut.push({ line: l.n, section: l.section, title: l.title, why, strength: named.length || folder ? 2 : 1 });
   }
   lessonsOut.sort((a, b) => b.strength - a.strength || a.line - b.line);
@@ -664,10 +728,9 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
 
   // 6. The lane.
   const bossAreas = areaList.filter((a) => a.res.some((re) => re.source.includes("packages\\/chess\\/src\\/bosses") || re.source.includes("packages/chess/src/bosses"))).flatMap((a) => a.res);
-  const diffOf = mode === "diff" ? (p) => tryGit(["diff", b, "--", p], root) : null;
   const lane = laneHint(paths, { root, bossAreas, diffOf });
 
-  return { mode, base: b, paths, unknown: paths.filter((p) => !known.includes(p)), pages: pagesOut, byPath: Object.fromEntries(byPath), e2e, unit, rules: rulesOut, guardEdits, lessons: lessonsOut, branches: others, lane };
+  return { mode, base: b, paths, unknown: paths.filter((p) => !known.includes(p)), pages: pagesOut, shared, byPath: Object.fromEntries(byPath), e2e, unit, rules: rulesOut, guardEdits, lessons: lessonsOut, branches: others, lane };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -697,7 +760,8 @@ export function format(m, { all = false } = {}) {
       return `    ${x.path}  ${x.line ? `→ ${where}: ${clip(plain(x.line.text), 120)}` : x.how}`;
     });
   }
-  const noPage = m.paths.filter((p) => !m.byPath[p].length);
+  for (const x of m.shared) out.push(`  ${x.path}: named on ${x.pages.length} pages (a shared file): read the page of the part you change${m.mode === "diff" ? " (above: the pages naming what your diff changes)" : ""}: ${x.pages.map((p) => p.replace(/^docs\/areas\//, "")).join(", ")}`);
+  const noPage = m.paths.filter((p) => !m.byPath[p].length && !isDoc(p) && !m.shared.some((x) => x.path === p));
   if (noPage.length) out.push(`  No page names: ${noPage.join(", ")}`);
 
   out.push("", "2. Tests that cover it (★ run locally; CI runs the rest)");
@@ -706,11 +770,12 @@ export function format(m, { all = false } = {}) {
   cut(m.e2e.specs, (s) => `    ${m.e2e.local.includes(s) ? "★" : " "} ${s}`);
   out.push(`    smoke set (every pull request): ${m.e2e.smoke.join(", ")}`);
   if (m.e2e.specs.length) out.push("    (Run an area spec locally only for the checks you add or change: CLAUDE.md, \"Locally, run only the tests being written or changed\".)");
+  for (const p of m.e2e.deferred) out.push(`    traced: ${p} exports too much to follow before it changes: CI runs the specs of whatever uses what your diff changes; run --diff once you've changed it`);
   const tracedWhy = m.e2e.why.filter((w) => /used by|nothing else uses|every spec: it/.test(w.runs));
   for (const w of tracedWhy) out.push(`    traced: ${w.path}: ${clip(w.runs, 220)}`);
   out.push(`  unit tests: ${m.unit.local.length} direct, ${m.unit.ci.length} through one local module`);
   cut(m.unit.local, (t) => `    ★ ${t}`);
-  cut(m.unit.ci, (x) => `      ${x.test}  (via ${x.via})`);
+  cut(m.unit.ci, (x) => `      ${x.test}  (${x.via.startsWith("imports ") ? x.via : `via ${x.via}`})`);
   const untested = Object.entries(m.unit.byPath).filter(([p, r]) => !r.direct.length && !r.hop && !isTest(p) && /^packages\/[^/]+\/src\//.test(p));
   if (untested.length) out.push(`  no unit test imports: ${untested.map(([p]) => p).join(", ")}`);
 
@@ -729,16 +794,18 @@ export function format(m, { all = false } = {}) {
   out.push("", "4. Lessons that apply (.claude/LESSONS.md; read all of it before changing what a player sees)");
   if (!m.lessons.length) out.push("  (none names these paths)");
   cut(m.lessons, (l) => `  - .claude/LESSONS.md:${l.line} ${l.title}  (${l.why})`);
-  for (const pg of m.pages.filter((p) => p.rules?.items.length && p.score >= 1)) {
+  const ruled = m.pages.filter((p) => p.rules?.items.length && p.codeScore >= 2);
+  for (const pg of all ? ruled : ruled.slice(0, 3)) {
     out.push(`  ${pg.page}:${pg.rules.line} Rules for this area (${pg.rules.items.length}):`);
     cut(pg.rules.items, (it) => `    - ${pg.page}:${it.n} ${clip(it.text, 130)}`);
   }
+  if (!all && ruled.length > 3) out.push(`  Also: ${ruled.slice(3).map((pg) => `${pg.page}:${pg.rules.line}`).join(", ")} (Rules for this area)`);
 
   out.push("", `5. Other work touching the same files (origin/claude/*, last ${BRANCH_DAYS} days, not merged)`);
   if (!m.branches) out.push("  (skipped)");
   else {
     if (!m.branches.branches.length) out.push(`  none (${m.branches.recent} recent of ${m.branches.known} known branch${m.branches.known === 1 ? "" : "es"}${m.branches.known < 3 ? "; run with --fetch to update them" : ""})`);
-    for (const x of m.branches.branches) out.push(`  ${x.branch} (updated ${x.updated} UTC): ${x.shared.join(", ")}`);
+    for (const x of m.branches.branches) out.push(`  ${x.branch} (updated ${x.updated} UTC${x.ahead > STALE_AHEAD ? `; ${x.ahead} commits not in main: maybe old history, look before you worry` : ""}): ${clip(x.shared.join(", "), 400)}`);
   }
 
   out.push("", "6. Lane hint (CLAUDE.md, \"Test lanes\"; the director decides)");
