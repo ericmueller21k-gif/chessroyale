@@ -3,7 +3,7 @@
  * alone, so the same resident is the same person on every run and every machine (RESIDENTS in packages/core/src/settings.ts).
  * Pure: no network, no clock. Tested in packages/server/test/residents-program.test.ts.
  */
-import { RESIDENTS, botRatingOf, mulberry32, type DuelZone, type PawnColor, type Rng } from "@chessroyale/core";
+import { RESIDENTS, botRatingOf, hashString, mulberry32, residentRegion, residentSeed, type DuelZone, type PawnColor, type Rng } from "@chessroyale/core";
 
 export type ResidentSettings = typeof RESIDENTS;
 export type Behavior = keyof ResidentSettings["behaviors"];
@@ -31,13 +31,6 @@ export interface Profile {
   icon: string;
 }
 
-/** FNV-1a over a string: a 32-bit seed. */
-export function hashString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
 /** A seed from several parts (a resident's seed, a day, a minute…). */
 export function seedOf(...parts: (string | number)[]): number {
   return hashString(parts.join("|"));
@@ -56,10 +49,10 @@ export function drawShare<K extends string>(rng: Rng, shares: Readonly<Record<K,
 export const between = (rng: Rng, min: number, max: number) => min + rng() * (max - min);
 
 export function profileOf(name: string, index: number, s: ResidentSettings = RESIDENTS): Profile {
-  const seed = hashString(`resident:${name}`);
+  const seed = residentSeed(name);
   const rng = mulberry32(seed);
-  const region = drawShare(rng, Object.fromEntries(s.regions.map((r) => [r.name, r.share])) as Record<string, number>);
-  const offsets = s.regions.find((r) => r.name === region)!.offsets;
+  // (Its region is the server's draw too: its flag's country is one of the region's (core's residentCountry).)
+  const { name: region, offsets } = residentRegion(rng, s.regions);
   const utcOffset = offsets[Math.floor(rng() * offsets.length)]!;
   const keenness = Math.round(between(rng, s.keenness.min, s.keenness.max) * 100) / 100;
   const behavior = drawShare(rng, s.behaviors);

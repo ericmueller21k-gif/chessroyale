@@ -1018,6 +1018,10 @@ async function signInOnce(
         ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
+        // (The 1 v 1 flag, Dec 6: the guest's "Show my flag" off always carries, as it's the player's own choice; the guest's country
+        // only where the account has none, as the account's is its own pick or its first-seen guess. The review of #1290, M2.)
+        stmt("UPDATE users SET flag_off = 1 WHERE id = ? AND (SELECT flag_off FROM users WHERE id = ?) = 1", owner.id, current.id),
+        stmt("UPDATE users SET country = (SELECT country FROM users WHERE id = ?) WHERE id = ? AND country IS NULL", current.id, owner.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
       // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
@@ -1588,15 +1592,15 @@ export async function profile(
   };
   const chatOn = chatOnRow?.chat_on === 1;
   // (The flag's first country (GET or POST /api/me's `opts.country`, Cloudflare's for the request): saved once, while the account has none,
-  // so travel or a VPN never changes it later. A write that fails is tried again at the next load.)
+  // so travel or a VPN never changes it later. A write that fails is tried again at the next load. The answer is the country stored, so a
+  // load that lost the race to another (another tab, or a pick in Settings) shows the one saved first: the review of #1290, m1.)
   let country = cleanCountry(chatOnRow?.country);
   const guess = cleanCountry(opts.country);
   if (!country && guess && chatOnRow) {
     const saved = await sql
-      .run("UPDATE users SET country = ? WHERE id = ? AND country IS NULL", guess, user.id)
-      .then(() => true)
+      .first<{ country: string | null }>("UPDATE users SET country = COALESCE(country, ?) WHERE id = ? RETURNING country", guess, user.id)
       .catch((e: unknown) => void console.log(`flag's country for ${user.id}: ${String(e)}`));
-    if (saved) country = guess;
+    if (saved) country = cleanCountry(saved.country);
   }
   return {
     user: {

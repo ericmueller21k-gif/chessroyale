@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // (The engine server is a Container, which needs the Workers runtime: not here.)
 vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false, countRecluseNoResult: async () => undefined, serverAllMovesAt: async () => null }));
 import { COUNTRY_CODES, cleanCountry, flagEmoji, shownFlag } from "@chessroyale/core";
-import { createGuest, ensureSchema, flagsOf, getUser } from "../src/accounts.ts";
+import { createGuest, ensureSchema, flagsOf, getUser, profile, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { duelEntrant } from "../src/ranked.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -79,6 +79,23 @@ describe("the first country: where the account first connected from, saved once"
     expect((await d.me("CA")).body.flag).toEqual({ country: "CA", show: true });
     expect((await d.me("US")).body.flag).toEqual({ country: "CA", show: true });
   });
+
+  it("a load that lost the race (another tab saved first) answers with the country saved, never its own guess (#1290's review, m1)", async () => {
+    const { sql } = await world();
+    const g = (await createGuest(sql, Date.UTC(2026, 11, 6))).user;
+    // (Another tab's first load saves FR between this load's read and its write.)
+    const racing: Sql = {
+      run: (q, ...p) => sql.run(q, ...p),
+      all: (q, ...p) => sql.all(q, ...p),
+      batch: (s) => sql.batch(s),
+      first: async (q, ...p) => {
+        if (q.startsWith("UPDATE users SET country")) await sql.run("UPDATE users SET country = 'FR' WHERE id = ?", g.id);
+        return sql.first(q, ...p);
+      },
+    };
+    expect((await profile(racing, g, undefined, { country: "DE" })).flag).toEqual({ country: "FR", show: true });
+    expect(await sql.first("SELECT country FROM users WHERE id = ?", g.id)).toEqual({ country: "FR" });
+  });
 });
 
 describe("Settings' 1 V 1: POST /api/me/flag", () => {
@@ -135,6 +152,40 @@ describe("1 v 1's player info carries the flag only while it shows", () => {
     const flags = await flagsOf(sql, ids);
     expect([...flags.entries()].sort()).toEqual([[ids[0], "US"], [ids[3], "JP"]].sort());
     expect((await flagsOf(sql, [])).size).toBe(0);
+  });
+});
+
+describe("a guest signing in to an existing account (the review of #1290, M2)", () => {
+  it("the guest's Show my flag off carries; its country fills only an account that has none; the account's own country stays", async () => {
+    const { sql } = await world();
+    const T = Date.UTC(2026, 11, 6);
+    const flagOf = (id: string) => sql.first<{ country: string | null; flag_off: number | null }>("SELECT country, flag_off FROM users WHERE id = ?", id);
+    const set = (id: string, country: string | null, off: number | null) => sql.run("UPDATE users SET country = ?, flag_off = ? WHERE id = ?", country, off, id);
+    /** An account made earlier, with this flag. */
+    const account = async (email: string, country: string | null, off: number | null) => {
+      const u = await signInWithIdentity(sql, (await createGuest(sql, T - 60_000)).user, "email", email, {}, T - 60_000);
+      await set(u.id, country, off);
+      return u.id;
+    };
+    /** A guest on a new device, with this flag, signs in to it: the guest's row goes. */
+    const guestSignsIn = async (email: string, country: string | null, off: number | null) => {
+      const g = (await createGuest(sql, T)).user;
+      await set(g.id, country, off);
+      expect((await signInWithIdentity(sql, g, "email", email, {}, T)).id).not.toBe(g.id);
+      expect(await getUser(sql, g.id)).toBeNull();
+    };
+    // The review's case: the account's flag never touched (US, on); the guest turned it off. Off wins; the account's country stays.
+    const a = await account("a@example.com", "US", null);
+    await guestSignsIn("a@example.com", "DE", 1);
+    expect(await flagOf(a)).toEqual({ country: "US", flag_off: 1 });
+    // An account with no country yet (made before flags) takes the guest's, and stays on.
+    const b = await account("b@example.com", null, null);
+    await guestSignsIn("b@example.com", "FR", null);
+    expect(await flagOf(b)).toEqual({ country: "FR", flag_off: null });
+    // An account turned off stays off when the guest's is on; a guest with no country takes nothing from it.
+    const c = await account("c@example.com", "GB", 1);
+    await guestSignsIn("c@example.com", null, null);
+    expect(await flagOf(c)).toEqual({ country: "GB", flag_off: 1 });
   });
 });
 
