@@ -196,8 +196,22 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
           sub: parseFloat(getComputedStyle(sub).fontSize),
         });
       }
+      // (From the banner on, Dec 6, the Mythic Crate: the banner's own flash, which strip shows, the second strip's place.)
+      const two = [...document.querySelectorAll<HTMLElement>(".crate-opening .cox-stage")].find((s) => s.querySelectorAll(".cox-track.sharp > *").length === 30);
+      const fb = stage?.querySelector<HTMLElement>(".fb-flash");
+      if (stage || (window as any).__two.length) {
+        (window as any).__two.push({
+          t: performance.now(),
+          flash: fb && getComputedStyle(fb).display !== "none" ? Number(getComputedStyle(fb).opacity) : 0,
+          banner: !!stage,
+          strip: !!document.querySelector(".crate-opening .cox-stage:not(.cox-wait):not(.cox-ahead):not(.cox-bonus)"),
+          shown: !!two && !two.matches(".cox-wait, .cox-ahead"),
+          x: two ? new DOMMatrixReadOnly(getComputedStyle(two.querySelector(".cox-track.sharp")!).transform).m41 : null,
+        });
+      }
       requestAnimationFrame(tick);
     };
+    (window as any).__two = [];
     requestAnimationFrame(tick);
   });
   const widths = test.info().project.name === "desktop" ? [1024, 1280, 1920] : [320, 390, 430];
@@ -219,6 +233,18 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
     const log = await page.evaluate(() => (window as any).__fb as Record<string, number>[]);
     // (See the item, so the next opening doesn't resume at this one's reveal.)
     await page.getByRole("button", { name: "▶ Done" }).click({ timeout: 15_000 });
+    // (Dec 6, Eric on the Mythic Crate: "a random white flash of a container" as the banner came up, and the second strip "goes way too
+    // fast ... it kind of glitches". The banner's flash lit only its box here: none. Then a strip on every frame (the room showed empty
+    // between the two), and the second strip shown at rest, still CRATE_OPEN.stillMs, its pull-back, then the spin, as the first.)
+    const two = await page.evaluate(() => ((window as any).__two as { t: number; flash: number; banner: boolean; strip: boolean; shown: boolean; x: number | null }[]).splice(0));
+    expect(Math.max(...two.map((f) => f.flash)), `${width}: the banner's flash box`).toBe(0);
+    const up = two.findIndex((f) => f.shown);
+    const moves = two.findIndex((f) => f.shown && f.x !== 0);
+    expect(up, `${width}: the second strip shows`).toBeGreaterThan(0);
+    expect(two.slice(0, up).every((f) => f.strip), `${width}: a strip on every frame until the second shows`).toBe(true);
+    expect(two[up]!.x, `${width}: the second strip shows at rest`).toBe(0);
+    expect(two[moves]!.t - two[up]!.t, `${width}: the second strip still from its first frame shown`).toBeGreaterThanOrEqual(CRATE_OPEN.stillMs - 20);
+    expect(two[moves]!.x!, `${width}: its first move is the pull-back`).toBeGreaterThan(0);
     expect(log.length, `${width}`).toBeGreaterThan(20);
     const worst = (k: string) => Math.max(...log.map((r) => r[k]!));
     const least = (k: string) => Math.min(...log.map((r) => r[k]!));
