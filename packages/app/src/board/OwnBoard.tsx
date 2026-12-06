@@ -139,7 +139,8 @@ export function OwnBoard(props: BoardProps) {
     }
     setOpened(null);
   };
-  useEffect(() => {
+  // (In a layout effect, as every key listener: keydown-layout-effect.test.ts, the lost Escape.)
+  useLayoutEffect(() => {
     if (!promotion) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && cancelPromo();
     window.addEventListener("keydown", onKey);
