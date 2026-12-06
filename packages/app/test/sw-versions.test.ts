@@ -190,6 +190,58 @@ describe("a deploy while a tab is open: the new worker takes over", () => {
   });
 });
 
+describe("the Maia box and the music (audit pass 3, item 30: a page kept in their caches stayed on the device for good)", () => {
+  const page = () => new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  const MAIA_FILE = "/engine/maia/maia.wasm";
+  const SONG = "/music/kept.mp3";
+
+  it("the app's page sent for one (a deploy caught half way, the site's gate): passed on, never kept; the next ask fetches it again and keeps the file", async () => {
+    const c = V("c");
+    const store = await device([c]);
+    await store.named.get("brc-music")!.delete(SONG);
+    let paged = true;
+    const sw = worker(c, store, [], (p) => (paged ? page() : new Response(`file ${p}`, { headers: { "content-type": "application/octet-stream" } })));
+    for (const path of [MAIA_FILE, SONG]) expect((await sw.get(path))!.headers.get("content-type")).toContain("text/html");
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(await store.named.get("brc-maia-new")!.match(MAIA_FILE)).toBeUndefined();
+    expect(await store.named.get("brc-music")!.match(SONG)).toBeUndefined();
+    paged = false;
+    for (const path of [MAIA_FILE, SONG]) expect(await (await sw.get(path))!.text()).toBe(`file ${path}`);
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(await (await store.named.get("brc-maia-new")!.match(MAIA_FILE))!.text()).toBe(`file ${MAIA_FILE}`);
+    expect(await (await store.named.get("brc-music")!.match(SONG))!.text()).toBe(`file ${SONG}`);
+  });
+
+  it("a page kept there by an older worker is never answered: fetched again", async () => {
+    const c = V("c");
+    const store = await device([c]);
+    await store.named.get("brc-maia-new")!.put(MAIA_FILE, page());
+    const pageSong = page();
+    pageSong.headers.set("x-brc-hash", "aaaaaaaaaaaa");
+    await store.named.get("brc-music")!.put(SONG, pageSong);
+    const sw = worker(c, store, [], (p) => new Response(`file ${p}`));
+    for (const path of [MAIA_FILE, SONG]) expect(await (await sw.get(path))!.text()).toBe(`file ${path}`);
+    expect(sw.fetched).toEqual([MAIA_FILE, SONG]);
+  });
+
+  it("a copy that fails (no room left) still answers the file", async () => {
+    const c = V("c");
+    const store = await device([c]);
+    for (const name of ["brc-maia-new", "brc-music"]) store.named.get(name)!.put = () => Promise.reject(new Error("QuotaExceededError"));
+    const failed = vi.fn();
+    process.on("unhandledRejection", failed);
+    try {
+      const sw = worker(c, store, [], (p) => new Response(`file ${p}`));
+      await store.named.get("brc-music")!.delete(SONG);
+      for (const path of [MAIA_FILE, SONG]) expect(await (await sw.get(path))!.text()).toBe(`file ${path}`);
+      await new Promise((ok) => setTimeout(ok, 10));
+    } finally {
+      process.off("unhandledRejection", failed);
+    }
+    expect(failed).not.toHaveBeenCalled();
+  });
+});
+
 describe("the baked town's files (Nov 28: Chess Town's pictures, each named by its contents)", () => {
   const HOME = "/town-pictures/home-alfil.0123456789ab.png";
   const ROW = "/town-pictures/row-south-st-s.player.ba9876543210.png";
