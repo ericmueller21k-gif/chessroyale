@@ -205,15 +205,12 @@ async function send(page: Page, text: string) {
 /** The two chat bubbles' fills in the header's icon (top, bottom). */
 const bubbleFills = (p: Page) => p.locator("button.tc-mode .tc-bub").evaluateAll((els) => els.map((e) => getComputedStyle(e).fill));
 
-/** Every chip showing: its face's box, and what it points to. */
+/** Every chip showing: its face's box, and what it points to. (Dec 6, round 3: drawn on the overlay's canvas; the town's hook.) */
 const chips = (p: Page) =>
-  p.locator(".town-chip").evaluateAll((els) =>
-    els
-      .filter((e) => getComputedStyle(e).display !== "none")
-      .map((e) => {
-        const r = e.querySelector(".town-chip-face")!.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height, name: e.querySelector("button")!.getAttribute("aria-label")! };
-      }),
+  p.evaluate(() =>
+    (window as unknown as { __townChips: () => { shown: { x: number; y: number; w: number; h: number; name: string }[] } })
+      .__townChips()
+      .shown.map(({ x, y, w, h, name }) => ({ x, y, w, h, name })),
   );
 
 /** Press and hold on the map where the box lies, then drag: the box is picked up and put down at the end. */

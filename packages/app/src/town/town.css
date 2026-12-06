@@ -208,52 +208,25 @@
   pointer-events: none;
   z-index: 5;
 }
-/* An edge chip: the boss's face in a ring of its home's color, an arrow on the ring pointing at the home. */
-.town-chip {
+/* The edge chips (Dec 6, round 3): drawn on one canvas the box's size, made once and never moved (Town.tsx drawChips; their look:
+   CHIP_LOOK); taps on it are hit-tested by the town (chipAt). Their buttons, one a chip shown ("Go to …"), out of sight for the keyboard
+   and screen readers. */
+.town-chips {
   position: absolute;
   left: 0;
   top: 0;
-  width: 0;
-  height: 0;
-}
-.town-chip-rot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-}
-.town-chip-arrow {
-  position: absolute;
-  left: -7px;
-  top: -41px;
-  width: 0;
-  height: 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 11px solid var(--town-chip, #3b2f25);
-}
-.town-chip-face {
-  position: absolute;
-  left: -23px;
-  top: -23px;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border-radius: 50%;
-  overflow: hidden;
-  background: #fff;
-  border: 3px solid var(--town-chip, #3b2f25);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  pointer-events: auto;
-  cursor: pointer;
-}
-.town-chip-face canvas {
-  display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
+  display: block;
   pointer-events: none;
+}
+.town-chip-list {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /*
  * The first-time hint (Dec 4, hint.ts; Eric: "the white's the way to go"): a white bubble with a tail, over your pawn, the look of the
@@ -726,7 +699,8 @@ button.town-pic.player {
   -webkit-user-select: none;
   cursor: default;
 }
-.town-inside .town-chip {
+.town-inside .town-chips,
+.town-inside .town-chip-list {
   visibility: hidden;
 }
 .town-fade {
@@ -896,53 +870,13 @@ button.town-pic.player {
 .tm-big canvas {
   display: block;
 }
-/* You: a bright dot with a white ring, its arrow ahead of it (up the map is north; turned by the camera's heading). */
+/* You on the large map (Dec 6, round 3): a see-through canvas over its portraits, your dot drawn on it (minimap.ts MapDot: its look,
+   DOT_LOOK); on the small map your dot is drawn on the map's own canvas. Neither moves: a moving element reworked the page's layers. */
 .tm-you {
   position: absolute;
   left: 0;
   top: 0;
-  width: 0;
-  height: 0;
   pointer-events: none;
-  will-change: transform;
-}
-.tm-you::before {
-  content: "";
-  position: absolute;
-  left: -3.5px;
-  top: -3.5px;
-  width: 7px;
-  height: 7px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: #ff3b30;
-  border: 1.5px solid #fff;
-}
-.tm-you::after {
-  content: "";
-  position: absolute;
-  left: -3.5px;
-  top: -10px;
-  width: 0;
-  height: 0;
-  border-left: 3.5px solid transparent;
-  border-right: 3.5px solid transparent;
-  border-bottom: 5.5px solid #ff3b30;
-}
-.tm-you-big::before {
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
-  border-width: 2px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-}
-.tm-you-big::after {
-  left: -6px;
-  top: -17px;
-  border-left-width: 6px;
-  border-right-width: 6px;
-  border-bottom-width: 9px;
 }
 .tm-scrim {
   position: absolute;
