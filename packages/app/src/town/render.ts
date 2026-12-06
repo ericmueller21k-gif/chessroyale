@@ -3105,30 +3105,41 @@ export class Renderer {
   /** (WebGL) A board's 64 squares' corners this frame, light squares first (BOARD_ORDER), for `quads`. */
   private readonly boardPts = new Float64Array(64 * 8);
   private stillSet: TablePiece[] | null = null;
+  /** (`paintBoard`) A game's pieces on the board this frame, far first; the slab's quad being filled (`boardQuad`). */
+  private readonly livePcs: TablePiece[] = [];
+  private readonly slabQ = new Float64Array(12);
+  /** One quad of a board's slab (`slabQ`: four points, x and z from the table's middle and their lift), filled in `fill`. */
+  private boardQuad(g: Ctx, dx: number, dz: number, shift: number, fill: string): void {
+    const a = this.bp;
+    const q = this.slabQ;
+    const v = this.view;
+    g.beginPath();
+    for (let n = 0; n < 4; n++) {
+      if (!proj(v, dx + q[n * 3]!, dz + q[n * 3 + 1]!, q[n * 3 + 2]!, a)) return;
+      if (n === 0) g.moveTo(a.x - shift, a.y);
+      else g.lineTo(a.x - shift, a.y);
+    }
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+  }
   /** The slab, the board and `pcs` on it, into `g` in the screen's coordinates (`now` < 0: the pieces at rest). */
   private paintBoard(g: Ctx, dx: number, dz: number, top: number, thick: number, shift: number, pcs: readonly TablePiece[], now: number): void {
     const { view: v } = this;
     const B = TABLE_BOARD;
     const pal = PARK_TABLE.palette;
-    const a = this.bp;
     const b = this.bq;
-    const quad = (pts: readonly (readonly [number, number, number])[], fill: string) => {
-      g.beginPath();
-      for (let n = 0; n < pts.length; n++) {
-        const [x, z, l] = pts[n]!;
-        if (!proj(v, dx + x, dz + z, l, a)) return;
-        if (n === 0) g.moveTo(a.x - shift, a.y);
-        else g.lineTo(a.x - shift, a.y);
-      }
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-    };
     const h = B.half;
     const base = g.globalAlpha;
-    quad([[-h, -h, top], [h, -h, top], [h, -h, top - thick], [-h, -h, top - thick]], pal["4"]!);
-    quad([[-h, -h, top], [h, -h, top], [h, h, top], [-h, h, top]], pal["2"]!);
-    quad([[-h, h, top], [h, h, top], [h, h - 0.03, top], [-h, h - 0.03, top]], pal["1"]!);
+    // (The slab's front, the board's top and its far lip: each four points (x, z, lift) in `q`, filled by `boardQuad`. Written in
+    // place, Dec 6: these were three arrays of arrays and a closure made for every board every frame.)
+    const q = this.slabQ;
+    q[0] = -h, q[1] = -h, q[2] = top, q[3] = h, q[4] = -h, q[5] = top, q[6] = h, q[7] = -h, q[8] = top - thick, q[9] = -h, q[10] = -h, q[11] = top - thick;
+    this.boardQuad(g, dx, dz, shift, pal["4"]!);
+    q[0] = -h, q[1] = -h, q[2] = top, q[3] = h, q[4] = -h, q[5] = top, q[6] = h, q[7] = h, q[8] = top, q[9] = -h, q[10] = h, q[11] = top;
+    this.boardQuad(g, dx, dz, shift, pal["2"]!);
+    q[0] = -h, q[1] = h, q[2] = top, q[3] = h, q[4] = h, q[5] = top, q[6] = h, q[7] = h - 0.03, q[8] = top, q[9] = -h, q[10] = h - 0.03, q[11] = top;
+    this.boardQuad(g, dx, dz, shift, pal["1"]!);
     // The board: the light squares in one fill and the dark in another, over the grid's points. (WebGL, Nov 27: its 64 quads straight
     // into the stream, `quads`, the same triangles as the path's fill.)
     const quads = g === this.ctx ? this.paint.quads : undefined;
@@ -3178,9 +3189,28 @@ export class Renderer {
     const hb = B.board;
     const sq = (2 * hb) / 8;
     // (At rest, the pieces' far-first order is worked out once a set, Nov 27: not copied and sorted every frame.)
-    const live = now < 0 ? farFirst(pcs) : pcs.filter((q) => !q.gone || now < q.gone).sort((p1, p2) => p2.g - p1.g);
+    // (A game on: the pieces still on the board, far rank first, into a list kept from frame to frame (Dec 6: it was a new array
+    // filtered and sorted every frame). An insertion sort, stable as the engine's sort is: two on one rank keep the set's order.)
+    let live: readonly TablePiece[];
+    if (now < 0) live = farFirst(pcs);
+    else {
+      const l = this.livePcs;
+      l.length = 0;
+      for (let i = 0; i < pcs.length; i++) {
+        const p = pcs[i]!;
+        if (p.gone && now >= p.gone) continue;
+        let j = l.length - 1;
+        while (j >= 0 && l[j]!.g < p.g) {
+          l[j + 1] = l[j]!;
+          j--;
+        }
+        l[j + 1] = p;
+      }
+      live = l;
+    }
     g.imageSmoothingEnabled = false;
-    for (const q of live) {
+    for (let i = 0; i < live.length; i++) {
+      const q = live[i]!;
       const t = now < 0 ? 1 : clamp((now - q.t0) / f.tableSlideMs, 0, 1);
       const e = t * t * (3 - 2 * t);
       const pf = q.fx + (q.f - q.fx) * e;
