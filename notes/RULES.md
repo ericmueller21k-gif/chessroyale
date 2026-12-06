@@ -307,3 +307,10 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - ERIC'S ASK (Dec 6): report to him on the FIRST helper after impact.mjs lands that uses it: did it run it, what it printed, what it
   caught or missed, time and tokens compared to similar helpers, and whether it's worth it or needs changes. Not when the script lands.
 - Opus: 2 at once (Eric, Dec 6: "we have to stick to 2 Opus ... for another day"); the impact script helper was a one-off exception.
+
+## Every brief carries the impact map (Dec 6, #1284 merged)
+Paste into every helper brief, under "Before you start":
+- Run `node scripts/impact.mjs <the files you plan to change>` first and read what it names (area pages with lines, ★ tests to run
+  locally, Eric's rules and guard tests, lessons, other branches on the same files, a lane hint). Before pushing, run
+  `node scripts/impact.mjs --diff`. In your final report, say what it printed that you used, what it missed or got wrong, and about
+  how long it saved or cost you (Eric asked for a report on the first helpers that use it).

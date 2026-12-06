@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 6 01:55: #1284 impact map merged (ada19094; 38/0/0 flaky 0). Brief line added to RULES.md. #1283 CI running (full suite).
 - Dec 6 01:40: #1282 seal shop merged (14dbcfc8; 1371/0/0, flaky 0). #1283 tower shop step 2 opened (full-e2e; head 62027af2): director call, the Reinforcement Bishop waits until a pawn down (bishopBehind 1; was a whole piece up at move 10), merged main (one Buy greys while resting). xhigh review of #1283 waits for the epic helper to finish (2-Opus rule). #1284 impact map opened (npm alias dropped so it runs 4 specs, not all). Tower helper and impact helper archived. Eric report: first helper that runs impact.mjs = the #1283 reviewer or the country flags build.
 - Dec 6 01:15: MERGED #1281 (audit 50/51; re-run 1371/0/0).
 - Dec 6 01:05: MAIN GREEN at 7542679a (#1280; 1371/0/0): five ride sounds live. #1281 re-run in progress (watcher).
