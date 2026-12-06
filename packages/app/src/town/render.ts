@@ -45,6 +45,7 @@ import { ROW_GROUND, STREET_GROUND, STREET_GROUND_KEY } from "./street.ts";
 /** The lots' squares (a camera standing in one, backed up to a front, sees from your square only). */
 const ROW_LOT = STREET_GROUND.map((g) => +(g === STREET_GROUND_KEY.L));
 import { affine, boxPoint, faceStep, geomOf, newPlan, planBox, setSolidTop, worldNormal, type BoxInst, type BoxPlan, type WallPlan } from "./boxes.ts";
+import { wallAffine, wallBox, wallReach } from "./scene.ts";
 import { flatFace } from "./box-geom.ts";
 import type { Step } from "./kit/prims.ts";
 import { seenEither, seenFrom, seenReady, seenWorked, type Seen } from "./seen.ts";
@@ -154,6 +155,8 @@ const groundKindAt = (k: number): number => {
 const LIGHT_SCALE = TOWN_ASKED.draw.lightHalf ? 0.5 : 1;
 /** `?ground=cpu` (anyone's): the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
 const GROUND_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("ground") === "cpu";
+/** (Dec 6, the town engine) `?scene=cpu`: the walls' strips worked out and drawn here, the old way (scene.ts), to compare. */
+const SCENE_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("scene") === "cpu";
 /** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
 const snowOf = (on: boolean): readonly number[] => {
   const g = TOWN_FEEL.snow.ground;
@@ -2389,7 +2392,7 @@ export class Renderer {
     if (alpha <= 0.004) return;
     const glow = this.lightK > 0.01 ? this.wallGlowOf(side.ch, side.lights) : null;
     this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k, this.capsOf(b));
-    const bb = this.bb;
+    const bb = this.wallBB(w, side.ch, true);
     this.box(it, (w.k0 + w.k1) / 2, bb[0]!, bb[1]!, bb[2]!, bb[3]!, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, bb[1]!);
   }
   /** A side's or back's picture (one frame), made once. */
@@ -2407,47 +2410,60 @@ export class Renderer {
     return lights.length ? (this.wallGlow.get(ch) ?? null) : null;
   }
 
-  /** Where on screen a wall's picture column `s` of the way along stands (perspective-correct between its ends): into wq. */
-  private wallAt(w: WallPlan, s0: number): void {
-    // (Its drawn part only: a wall cut at the camera's near plane runs s0..s1 of its picture between its ends.)
-    const s = (s0 - w.s0) / (w.s1 - w.s0 || 1);
-    const a = (1 - s) * w.k0;
-    const c = s * w.k1;
-    const d = a + c || 1;
-    const q = this.wq;
-    q[0] = (a * w.x0 + c * w.x1) / d;
-    q[1] = (a * w.y0 + c * w.y1) / d;
-    q[2] = (w.k0 * w.k1) / ((1 - s) * w.k1 + s * w.k0 || 1);
-  }
-  private readonly wq = new Float64Array(3);
   /**
    * The affine (this.M) drawing a wall's picture columns u0..u1 between where they stand: its foot exact at both, its height at the
-   * nearer end's scale (`tall`: so a strip's top steps up under the roof's eave, never down from it) or their mean.
+   * nearer end's scale (`tall`: so a strip's top steps up under the roof's eave, never down from it) or their mean (scene.ts `wallAffine`,
+   * whose formulas the scene's shader shares).
    */
   private wallAffine(w: WallPlan, ch: Character, u0: number, u1: number, tall: boolean): void {
-    const pw = ch.w;
-    this.wallAt(w, clamp(u0 / pw, w.s0, w.s1));
-    const xa = this.wq[0]!;
-    const ya = this.wq[1]!;
-    const ka = this.wq[2]!;
-    this.wallAt(w, clamp(u1 / pw, w.s0, w.s1));
-    const xb = this.wq[0]!;
-    const yb = this.wq[1]!;
-    const kb = this.wq[2]!;
-    const ua = clamp(u0, w.s0 * pw, w.s1 * pw);
-    const du = Math.max(1e-3, clamp(u1, w.s0 * pw, w.s1 * pw) - ua);
-    const sc = (tall ? Math.max(ka, kb) : (ka + kb) / 2) / TOWN_FEEL.housePxPerSquare;
-    const m = this.M;
-    m[0] = (xb - xa) / du;
-    m[1] = (yb - ya) / du;
-    m[2] = 0;
-    m[3] = sc;
-    m[4] = xa - ua * m[0];
-    m[5] = ya - ua * m[1] - ch.foot[1] * sc;
+    wallAffine(w, ch, u0, u1, tall, this.M, this.wq);
   }
+  private readonly wq = new Float64Array(3);
   private readonly M = new Float64Array(6);
-  /** The last wall's box on screen (x0, y0, x1, y1). */
+  /** The last wall's box on screen (x0, y0, x1, y1); stale (the scene drew it: worked out only when it's read, `wallBox`). */
   private readonly bb = new Float64Array(4);
+  private bbStale = false;
+  private readonly bbM = new Float64Array(6);
+  private readonly bbU = new Float64Array(2);
+  /** The box of the wall last drawn (`bb`), worked out now if the scene drew it. */
+  private wallBB(w: WallPlan, ch: Character, tall: boolean): Float64Array {
+    if (this.bbStale) wallBox(w, ch, tall, this.bb, this.bbM, this.wq, this.bbU);
+    this.bbStale = false;
+    return this.bb;
+  }
+  /**
+   * (Dec 6, the town engine) Walls drawn by the scene (scene.ts, scene-gl.ts): the GPU makes each wall's strips from its plan's numbers,
+   * the same pixels as the strips drawn here one by one. `?scene=cpu` (or a painter without it): drawn here, the old way.
+   */
+  sceneOn = !SCENE_CPU;
+  /** A wall's box against the lights (scratch). */
+  private readonly reachBB = new Float64Array(4);
+
+  /**
+   * (The scene) What wall `w` covers cut out of the lights already in the layer, as each strip's `coverT` would: the whole wall's shape,
+   * unclipped. A strip's cut was clipped to the boxes of the lights its box touches, but a light's pixels lie inside its box and the
+   * layer holds nothing else, so outside them there's nothing to cut: the same pixels. False: the layer can't (the strips cut it).
+   */
+  private wallCut(img: HTMLCanvasElement, w: WallPlan, ch: Character, alpha: number, tall: boolean): boolean {
+    if (this.nLit === 0 || alpha <= 0.02) return true;
+    // (Only where it may cover a light: its ends' box, a little too big, never too small.)
+    const r = this.reachBB;
+    wallReach(w, ch, r);
+    const u = this.litUnion;
+    if (!(r[0]! < u[2]! && r[2]! > u[0]! && r[1]! < u[3]! && r[3]! > u[1]!)) return true;
+    const b = this.litBox;
+    let hit = false;
+    for (let k = 0; k < this.nLit * 4 && !hit; k += 4) hit = r[0]! < b[k + 2]! && r[2]! > b[k]! && r[1]! < b[k + 3]! && r[3]! > b[k + 1]!;
+    if (!hit) return true;
+    const g = this.layer!.g;
+    if (!g.wall) return false;
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+    g.globalAlpha = Math.min(1, alpha);
+    const ok = g.wall(img, w, ch, tall, false, this.lightDPR);
+    g.restore();
+    return ok;
+  }
 
   /** A wall in its strips (its shade over each), cutting what it covers out of the lights behind; its own lights. */
   private drawWall(w: WallPlan, img: HTMLCanvasElement, ch: Character, alpha: number, glow: Glow | null, tall: boolean, now: number, phase: number, snow: 0 | 2 = 0): void {
@@ -2460,16 +2476,29 @@ export class Renderer {
     const bb = this.bb;
     bb[0] = bb[1] = Infinity;
     bb[2] = bb[3] = -Infinity;
+    this.bbStale = false;
     this.ctx.imageSmoothingEnabled = Math.max(w.k0, w.k1) / TOWN_FEEL.housePxPerSquare < 1.5;
+    // (The scene: the wall in one row, its cut in another. Where either can't, its strips are drawn here.)
+    let drawn = false;
+    let cut = false;
+    if (this.sceneOn && this.ctx.wall) {
+      if (alpha <= 0.004) drawn = true;
+      else {
+        this.ctx.globalAlpha = alpha;
+        drawn = this.ctx.wall(img, w, ch, tall, true, this.DPR);
+      }
+      cut = this.wallCut(img, w, ch, alpha, tall);
+      this.bbStale = drawn && cut;
+    }
     const p0 = w.s0 * pw;
     const pr = (w.s1 - w.s0) * pw;
-    for (let j = 0; j < n; j++) {
+    for (let j = 0; j < n && !this.bbStale; j++) {
       const u0 = p0 + (j * pr) / n;
       const u1 = p0 + ((j + 1) * pr) / n;
       this.wallAffine(w, ch, u0, u1, tall);
       const m = this.M;
-      this.drawT(img, m, u0, 0, u1 - u0, ch.h, u0, 0, u1 - u0, ch.h, alpha, j < n - 1);
-      this.coverT(img, m, u0, 0, u1 - u0, ch.h, alpha);
+      if (!drawn) this.drawT(img, m, u0, 0, u1 - u0, ch.h, u0, 0, u1 - u0, ch.h, alpha, j < n - 1);
+      if (!cut) this.coverT(img, m, u0, 0, u1 - u0, ch.h, alpha);
       // (Its box: the strip's corners.)
       for (let c = 0; c < 4; c++) {
         const X = c & 1 ? u1 : u0;

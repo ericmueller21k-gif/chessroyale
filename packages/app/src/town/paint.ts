@@ -12,6 +12,8 @@
  * the far softening done the GPU's way.
  */
 import type { GroundFrame } from "./ground-gl.ts";
+import type { WallPlan } from "./boxes.ts";
+import type { WallArt } from "./scene.ts";
 
 /** The part of CanvasRenderingContext2D the town draws with (render.ts, sky-draw.ts). Both backends speak it. */
 export type Ctx = Pick<
@@ -75,6 +77,12 @@ export type Ctx = Pick<
    * transform, from the face's one picture.
    */
   drawPoly?(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void;
+  /**
+   * (WebGL; Dec 6, the town engine: scene.ts, scene-gl.ts) A wall in its strips (render.ts `drawWall`'s), drawn by the GPU from its
+   * plan's numbers: the same pixels as its strips drawn one by one through `drawImage`, at the context's alpha, smoothing, composite,
+   * step and snow, `scale` device pixels a CSS pixel. False where it can't (a clip on): the caller draws the strips.
+   */
+  wall?(img: CanvasImageSource, w: WallPlan, ch: WallArt, tall: boolean, seam: boolean, scale: number): boolean;
 };
 
 /** A light layer (render.ts's lights at dusk and night): drawn into with `g`, laid on the world with `ctx.drawImage(src, …)`. */

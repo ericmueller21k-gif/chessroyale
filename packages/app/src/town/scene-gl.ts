@@ -1,0 +1,161 @@
+/**
+ * The town's scene on the GPU (Dec 6, the town engine, PR 1: walls; scene.ts has the rows and the CPU's copy of the math).
+ *
+ * How a wall reaches the screen in the same draw as everything else: the painter's vertex buffer (paint-gl.ts) begins with
+ * `SCENE_IDS` vertex ids that hold nothing (`CAP` rows of `SLOTS`), the slots. A stream that holds a wall draws with an index list
+ * (`sceneIndices`): its own vertices in order, and where the wall was drawn, its row's slots for its strips (two triangles a strip, the
+ * fan the painter's quads use). The vertex shader takes any id below `u_scene` as a slot: its row (id / SLOTS) and its strip and corner
+ * (the rest) give it everything (`sceneGlsl`), read from the rows' texture (RGBA float, `ROW_TEXELS` a row, `ROWS_A_LINE` rows a line),
+ * sent once a flush, only the rows written since. The fragment shader is the painter's own: the same atlas, step, snow and composite.
+ *
+ * So a frame of the town is still a handful of draw calls, and a wall costs the CPU one row (24 numbers) and six indices a strip, not
+ * 24 affines and 144 vertices of 12 floats each (and as many again at night for its cut out of the light layer).
+ */
+import { TOWN_FEEL } from "./feel.ts";
+import { ROWS_A_LINE, ROWS_W, ROW_FLOATS, ROW_TEXELS, SLOTS, SceneRows, W_ } from "./scene.ts";
+
+/** Rows a flush can hold (more: the painter draws what it holds and starts again). */
+export const CAP = 512;
+/** The vertex ids the slots take at the start of the painter's vertex buffer. */
+export const SCENE_IDS = CAP * SLOTS;
+/** The texture unit the rows are on (the atlas is on 0, a texture of its own on 1, the ground's on 2 and 3). */
+export const ROWS_UNIT = 4;
+
+const glsl = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+const t = (k: number) => `R${(k / 4) | 0}.${"xyzw"[k % 4]}`;
+
+/**
+ * The vertex shader's part: `sceneVertex(id, …)` turns slot `id` into its corner's place (device pixels), texture point, color and
+ * flags, with render.ts's formulas (scene.ts `wallAt`, `wallAffine`, `stripCols`; the painter's `drawImage` and `uvOf`), term for term.
+ */
+export const sceneGlsl = (): string => `
+uniform highp sampler2D u_rows;
+uniform int u_scene;
+vec4 sceneRow(int r, int k) {
+  return texelFetch(u_rows, ivec2((r % ${ROWS_A_LINE}) * ${ROW_TEXELS} + k, r / ${ROWS_A_LINE}), 0);
+}
+void sceneVertex(int id, out vec2 pos, out vec2 uv, out vec4 col, out uint flags) {
+  int r = id / ${SLOTS};
+  int l = id - r * ${SLOTS};
+  int j = l >> 2;
+  int c = l & 3;
+  vec4 R0 = sceneRow(r, 0);
+  vec4 R1 = sceneRow(r, 1);
+  vec4 R2 = sceneRow(r, 2);
+  vec4 R3 = sceneRow(r, 3);
+  vec4 R4 = sceneRow(r, 4);
+  vec4 R5 = sceneRow(r, 5);
+  flags = uint(${t(W_.flagsLo)}) | (uint(${t(W_.flagsHi)}) << 16u);
+  col = vec4(${t(W_.alpha)} / 255.0);
+  float x0 = ${t(W_.x0)}, y0 = ${t(W_.y0)}, k0 = ${t(W_.k0)};
+  float x1 = ${t(W_.x1)}, y1 = ${t(W_.y1)}, k1 = ${t(W_.k1)};
+  float s0 = ${t(W_.s0)}, s1 = ${t(W_.s1)}, n = ${t(W_.strips)};
+  float pw = ${t(W_.pw)}, ph = ${t(W_.ph)}, foot = ${t(W_.foot)};
+  // (Strip j's picture columns: stripCols.)
+  float p0 = s0 * pw;
+  float pr = (s1 - s0) * pw;
+  float fj = float(j);
+  float u0 = p0 + (fj * pr) / n;
+  float u1 = p0 + ((fj + 1.0) * pr) / n;
+  // (Where they stand: wallAt at each, then wallAffine's slope and scale.)
+  float ds = s1 - s0;
+  if (ds == 0.0) ds = 1.0;
+  vec3 q[2];
+  for (int e = 0; e < 2; e++) {
+    float sv = clamp((e == 0 ? u0 : u1) / pw, s0, s1);
+    float s = (sv - s0) / ds;
+    float a = (1.0 - s) * k0;
+    float cc = s * k1;
+    float d = a + cc;
+    if (d == 0.0) d = 1.0;
+    float kd = (1.0 - s) * k1 + s * k0;
+    if (kd == 0.0) kd = 1.0;
+    q[e] = vec3((a * x0 + cc * x1) / d, (a * y0 + cc * y1) / d, (k0 * k1) / kd);
+  }
+  float lo = s0 * pw;
+  float hi = s1 * pw;
+  float ua = clamp(u0, lo, hi);
+  float du = max(1e-3, clamp(u1, lo, hi) - ua);
+  float sc = (${t(W_.tall)} > 0.5 ? max(q[0].z, q[1].z) : (q[0].z + q[1].z) / 2.0) / ${glsl(TOWN_FEEL.housePxPerSquare)};
+  float m0 = (q[1].x - q[0].x) / du;
+  float m1 = (q[1].y - q[0].y) / du;
+  float sw = u1 - u0;
+  // (drawT's seam: each strip but the last half a pixel wider on screen, its picture stretched over it.)
+  float dw = sw;
+  if (${t(W_.seam)} > 0.5 && fj < n - 1.0) dw += 0.6 / max(0.01, sqrt(m0 * m0 + m1 * m1));
+  bool right = c == 1 || c == 2;
+  float X = right ? u0 + dw : u0;
+  float Y = c >= 2 ? ph : 0.0;
+  pos = ${t(W_.scale)} * vec2(q[0].x + (X - ua) * m0, q[0].y + (X - ua) * m1 + sc * (Y - foot));
+  float U = right ? u0 + sw : u0;
+  uv = vec2((${t(W_.ox)} + U * ${t(W_.kt)}) / ${t(W_.tw)}, (${t(W_.oy)} + Y * ${t(W_.kt)}) / ${t(W_.th)});
+}
+`;
+
+/** The rows on the GPU: their texture (made again after a lost context), and the frame's rows on the CPU. */
+export class SceneGL {
+  readonly rows = new SceneRows(CAP);
+  private tex: WebGLTexture | null = null;
+  /** (Tests, the report) Rows taken in the last frame, and the most in one flush so far. */
+  last = 0;
+  peak = 0;
+
+  /** Makes the rows' texture (after `init`: a new context, or the old one back). */
+  make(gl: WebGL2RenderingContext): void {
+    this.tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + ROWS_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROWS_W, CAP / ROWS_A_LINE);
+    gl.activeTexture(gl.TEXTURE0);
+    this.rows.reset();
+    this.rows.sent();
+  }
+
+  /** The rows written since they were last sent, sent (whole lines of the texture), and the texture bound on its unit. */
+  send(gl: WebGL2RenderingContext): void {
+    const R = this.rows;
+    gl.activeTexture(gl.TEXTURE0 + ROWS_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    if (R.hi > R.lo) {
+      const l0 = Math.floor(R.lo / ROWS_A_LINE);
+      const l1 = Math.ceil(R.hi / ROWS_A_LINE);
+      // (Numbers, not colors: the painter's premultiplying of what it uploads (paint-gl.ts `init`) off for them.)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, l0, ROWS_W, l1 - l0, gl.RGBA, gl.FLOAT, R.f, l0 * ROWS_A_LINE * ROW_FLOATS);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      R.sent();
+    }
+    if (R.used > this.peak) this.peak = R.used;
+    gl.activeTexture(gl.TEXTURE0);
+  }
+}
+
+/**
+ * A stream's index list for one draw (into `idx`, from 0; returns how many): its `n` vertices (at `at` in the vertex buffer) in order,
+ * and its walls where they were drawn (`segs`: the vertex count when each was drawn, its row, its strips; `nSeg` of them), each strip
+ * two triangles of its row's slots, 0 1 2 and 0 2 3 (the painter's fan for a quad).
+ */
+export function sceneIndices(idx: Uint32Array, segs: Int32Array, nSeg: number, n: number, at: number): number {
+  let o = 0;
+  let v = 0;
+  for (let s = 0; s < nSeg * 3; s += 3) {
+    const pos = segs[s]!;
+    for (; v < pos; v++) idx[o++] = at + v;
+    const base = segs[s + 1]! * SLOTS;
+    const strips = segs[s + 2]!;
+    for (let j = 0; j < strips; j++) {
+      const b = base + j * 4;
+      idx[o] = b;
+      idx[o + 1] = b + 1;
+      idx[o + 2] = b + 2;
+      idx[o + 3] = b;
+      idx[o + 4] = b + 2;
+      idx[o + 5] = b + 3;
+      o += 6;
+    }
+  }
+  for (; v < n; v++) idx[o++] = at + v;
+  return o;
+}

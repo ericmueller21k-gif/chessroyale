@@ -41,6 +41,9 @@ import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
 import { GroundGL, type GroundFrame, type GroundPaint } from "./ground-gl.ts";
+import { ROWS_UNIT, SCENE_IDS, SceneGL, sceneGlsl, sceneIndices } from "./scene-gl.ts";
+import { STRIPS, writeWall, type WallArt } from "./scene.ts";
+import type { WallPlan } from "./boxes.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
 const VF = 12;
@@ -144,7 +147,18 @@ out vec4 v_col;
 flat out uint v_flags;
 out vec4 v_p0;
 out vec2 v_p1;
+${sceneGlsl()}
 void main() {
+  // (Dec 6, the town engine: an id below u_scene is a slot of the scene's, a wall's strip corner worked out here: scene-gl.ts.)
+  if (gl_VertexID < u_scene) {
+    vec2 pos;
+    sceneVertex(gl_VertexID, pos, v_uv, v_col, v_flags);
+    vec2 c = pos / u_size * 2.0 - 1.0;
+    gl_Position = vec4(c.x, c.y * u_flip, 0.0, 1.0);
+    v_p0 = vec4(0.0);
+    v_p1 = vec2(0.0);
+    return;
+  }
   vec2 c = a_pos / u_size * 2.0 - 1.0;
   gl_Position = vec4(c.x, c.y * u_flip, 0.0, 1.0);
   v_uv = a_uv;
@@ -353,20 +367,31 @@ interface Stream {
   w: number;
   h: number;
   flip: number;
+  /**
+   * (Dec 6, the town engine) The scene's walls drawn into it (scene-gl.ts): three numbers each (the vertex count when it was drawn,
+   * its row, its strips), `nSeg` of them, and their indices so far (`sx`). Positions in `s0`, `s1` count these indices too.
+   */
+  segs: Int32Array;
+  nSeg: number;
+  sx: number;
 }
 
 const newStream = (fb: WebGLFramebuffer | null, flip: number): Stream => {
   const f = new Float32Array(VF * 6 * 2048);
-  return { f, u: new Uint32Array(f.buffer), n: 0, modes: 0, s0: -1, s1: -1, head: 0, tail: 0, atlas: false, big: null, fb, w: 1, h: 1, flip };
+  return { f, u: new Uint32Array(f.buffer), n: 0, modes: 0, s0: -1, s1: -1, head: 0, tail: 0, atlas: false, big: null, fb, w: 1, h: 1, flip, segs: new Int32Array(3 * 256), nSeg: 0, sx: 0 };
 };
 /** The modes only the soft build of the shader draws. */
 const SOFT_MODES = (1 << M_SOFTLINE) | (1 << M_SOFTIMG);
 /** A draw of mode bit `bit` added to `st`, its vertices from `start` to `st.n` (Stream's `modes`, `s0` to `tail`). */
 function addMode(st: Stream, bit: number, start: number): void {
+  addModeAt(st, bit, start + st.sx, st.n + st.sx);
+}
+/** The same, from draw position `from` to `to` (vertices and the scene's indices before them: a stream's place in its one draw). */
+function addModeAt(st: Stream, bit: number, from: number, to: number): void {
   st.modes |= bit;
   if (bit & SOFT_MODES) {
-    if (st.s0 < 0) st.s0 = start;
-    st.s1 = st.n;
+    if (st.s0 < 0) st.s0 = from;
+    st.s1 = to;
     st.tail = 0;
   } else if (st.s0 < 0) st.head |= bit;
   else st.tail |= bit;
@@ -374,6 +399,8 @@ function addMode(st: Stream, bit: number, start: number): void {
 /** A stream emptied: no draws, no modes. */
 function emptied(st: Stream): void {
   st.n = 0;
+  st.nSeg = 0;
+  st.sx = 0;
   st.modes = 0;
   st.s0 = st.s1 = -1;
   st.head = st.tail = 0;
@@ -735,15 +762,18 @@ class GLPainter implements Painter {
    * never over a range a draw sent earlier may still be reading (until then every draw wrote from 0, so the driver waited for the GPU
    * or copied the buffer); when the next won't fit, the buffer is orphaned (`bufferData`: fresh storage) and writing starts at 0.
    */
-  private vboAt = 0;
-  /** Room for `n` vertices in a row in the buffer (bound): where they go. */
+  private vboAt = SCENE_IDS;
+  /**
+   * Room for `n` vertices in a row in the buffer (bound): where they go. (Dec 6, the town engine) The buffer's first `SCENE_IDS` vertices
+   * are the scene's slots (scene-gl.ts): never written, as the shader works their corners out, but there so their ids are in range.
+   */
   private vboRoom(n: number): number {
     const { gl } = this;
-    const bytes = n * VF * 4;
+    const bytes = (SCENE_IDS + n) * VF * 4;
     if (bytes > this.vboSize || (this.vboAt + n) * VF * 4 > this.vboSize) {
-      if (bytes > this.vboSize) this.vboSize = Math.max(bytes, this.vboSize * 2, 1 << 22);
+      if (bytes > this.vboSize) this.vboSize = Math.max(bytes, SCENE_IDS * VF * 4 + Math.max(n * VF * 4, (this.vboSize - SCENE_IDS * VF * 4) * 2, 1 << 22));
       gl.bufferData(gl.ARRAY_BUFFER, this.vboSize, gl.STREAM_DRAW);
-      this.vboAt = 0;
+      this.vboAt = SCENE_IDS;
     }
     const at = this.vboAt;
     this.vboAt += n;
@@ -822,6 +852,9 @@ class GLPainter implements Painter {
       gl.useProgram(prog);
       gl.uniform1i(gl.getUniformLocation(prog, "A"), 0);
       gl.uniform1i(gl.getUniformLocation(prog, "T"), 1);
+      // (The scene's slots and its rows' texture: scene-gl.ts.)
+      gl.uniform1i(gl.getUniformLocation(prog, "u_scene"), SCENE_IDS);
+      gl.uniform1i(gl.getUniformLocation(prog, "u_rows"), ROWS_UNIT);
       this.progs.push({ p: prog, uSize: gl.getUniformLocation(prog, "u_size"), uFlip: gl.getUniformLocation(prog, "u_flip"), uTSize: gl.getUniformLocation(prog, "u_tsize"), uSnow: gl.getUniformLocation(prog, "u_snow") });
     }
     this.vao = gl.createVertexArray();
@@ -829,7 +862,10 @@ class GLPainter implements Painter {
     this.vbo = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     this.vboSize = 0;
-    this.vboAt = 0;
+    this.vboAt = SCENE_IDS;
+    this.ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ebo);
+    this.scene.make(gl);
     const B = VF * 4;
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, B, 0);
@@ -885,6 +921,7 @@ class GLPainter implements Painter {
     if (this.lost) return;
     const { gl, cv, main } = this;
     this.frameNo++;
+    this.scene.rows.reset();
     this.drawing = true;
     this.calls = 0;
     this.ups = 0;
@@ -908,6 +945,10 @@ class GLPainter implements Painter {
     if (this.lost) return;
     for (let i = 0; i < this.layerList.length; i++) this.flush(this.layerList[i]!.stream);
     this.flush(this.main);
+    this.scene.last = this.scene.rows.used + this.sceneUsed;
+    this.sceneUsed = 0;
+    this.scene.rows.reset();
+    this.scene.rows.sent();
     this.drawCalls = this.calls;
     this.uploads = this.ups;
     this.inFrames += this.ups;
@@ -1439,7 +1480,7 @@ class GLPainter implements Painter {
   /** Room for `n` more vertices in `st`. */
   room(st: Stream, n: number): void {
     // (A layer about to be drawn on while the canvas still holds a draw of it: the canvas's draws go first.)
-    if (st !== this.main && st.n === 0 && this.main.big?.stream === st) this.flush(this.main);
+    if (st !== this.main && st.n === 0 && st.nSeg === 0 && this.main.big?.stream === st) this.flush(this.main);
     if ((st.n + n) * VF <= st.f.length) return;
     if (n * VF * 2 > st.f.length || st.n * VF > st.f.length / 2) {
       const f = new Float32Array(Math.max(st.f.length * 2, (st.n + n) * VF * 2));
@@ -1451,7 +1492,10 @@ class GLPainter implements Painter {
 
   /** Draws a stream's triangles in one call. */
   flush(st: Stream): void {
-    if (st.n === 0 || this.lost) return emptied(st);
+    if ((st.n === 0 && st.nSeg === 0) || this.lost) {
+      emptied(st);
+      return this.sceneFree();
+    }
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, st.fb);
     gl.viewport(0, 0, st.w, st.h);
@@ -1464,7 +1508,20 @@ class GLPainter implements Painter {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlas);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     const at = this.vboRoom(st.n);
-    gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, st.f, 0, st.n * VF);
+    if (st.n) gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, st.f, 0, st.n * VF);
+    // (Dec 6, the town engine) With the scene's walls in it: one draw through an index list, its vertices and the walls' slots in the
+    // order they were drawn (scene-gl.ts); the draw's positions (s0, s1) count both.
+    let k = st.n;
+    let indexed = false;
+    if (st.nSeg) {
+      indexed = true;
+      k = st.n + st.sx;
+      if (this.idx.length < k) this.idx = new Uint32Array(Math.max(k, this.idx.length * 2));
+      sceneIndices(this.idx, st.segs, st.nSeg, st.n, at);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ebo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idx, gl.STREAM_DRAW, 0, k);
+      this.scene.send(gl);
+    }
     // (The canvas's draws keep to its stencil's clip; a layer has none.)
     if (st === this.main && this.g.level > 0) {
       gl.enable(gl.STENCIL_TEST);
@@ -1475,16 +1532,21 @@ class GLPainter implements Painter {
     } else gl.disable(gl.STENCIL_TEST);
     // The least build of the shader that draws every mode the triangles hold (the same pixels: `fsFor`). (Dec 6, the render pass) The
     // soft build only from the first soft draw to the last: the rest of a frame drawn after the far band's pictures needn't run it.
-    if (st.s0 < 0 || !(st.head | st.tail)) this.drawRange(st, st.modes, at, st.n);
+    const o = indexed ? 0 : at;
+    if (st.s0 < 0 || !(st.head | st.tail)) this.drawRange(st, st.modes, o, k, indexed);
     else {
-      if (st.s0 > 0) this.drawRange(st, st.head, at, st.s0);
-      this.drawRange(st, SOFT_MODES, at + st.s0, st.s1 - st.s0);
-      if (st.s1 < st.n) this.drawRange(st, st.tail, at + st.s1, st.n - st.s1);
+      if (st.s0 > 0) this.drawRange(st, st.head, o, st.s0, indexed);
+      this.drawRange(st, SOFT_MODES, o + st.s0, st.s1 - st.s0, indexed);
+      if (st.s1 < k) this.drawRange(st, st.tail, o + st.s1, k - st.s1, indexed);
     }
     emptied(st);
+    this.sceneFree();
   }
-  /** Vertices `first` to `first + n - 1` of the buffer, `st`'s, with the least build of the shader that draws `modes`. */
-  private drawRange(st: Stream, modes: number, first: number, n: number): void {
+  /**
+   * Vertices `first` to `first + n - 1` of the buffer, `st`'s, with the least build of the shader that draws `modes`; `indexed`: the
+   * index list's `first` to `first + n - 1` (a stream with the scene's walls in it).
+   */
+  private drawRange(st: Stream, modes: number, first: number, n: number, indexed: boolean): void {
     const { gl } = this;
     const pg = this.progs[modes & SOFT_MODES ? 2 : modes & (1 << M_TEX) ? 1 : 0]!;
     gl.useProgram(pg.p);
@@ -1492,8 +1554,48 @@ class GLPainter implements Painter {
     gl.uniform1f(pg.uFlip, st.flip);
     if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
     if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
-    gl.drawArrays(gl.TRIANGLES, first, n);
+    if (indexed) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, first * 4);
+    else gl.drawArrays(gl.TRIANGLES, first, n);
     this.calls++;
+  }
+
+  // ---- The scene (Dec 6, the town engine; scene.ts, scene-gl.ts).
+
+  /** The scene's rows and their texture. */
+  readonly scene = new SceneGL();
+  private ebo: WebGLBuffer | null = null;
+  private idx = new Uint32Array(1 << 15);
+  /** Rows given back inside this frame (the report's count: `scene.last`). */
+  private sceneUsed = 0;
+  /** Every row back, once no stream holds a wall not yet drawn. */
+  private sceneFree(): void {
+    if (this.scene.rows.used === 0 || this.main.nSeg) return;
+    for (let i = 0; i < this.layerList.length; i++) if (this.layerList[i]!.stream.nSeg) return;
+    this.sceneUsed += this.scene.rows.used;
+    this.scene.rows.reset();
+  }
+  /** A row for a wall about to be drawn (with none left, every stream holding one is drawn first); -1: none. */
+  sceneRow(): number {
+    const r = this.scene.rows.take();
+    if (r >= 0) return r;
+    this.flush(this.main);
+    for (let i = 0; i < this.layerList.length; i++) this.flush(this.layerList[i]!.stream);
+    return this.scene.rows.take();
+  }
+  /** Wall row `r` (its `strips`) drawn into `st` here, after what it holds. */
+  sceneAdd(st: Stream, r: number, strips: number): void {
+    if ((st.nSeg + 1) * 3 > st.segs.length) {
+      const s = new Int32Array(st.segs.length * 2);
+      s.set(st.segs);
+      st.segs = s;
+    }
+    const o = st.nSeg++ * 3;
+    st.segs[o] = st.n;
+    st.segs[o + 1] = r;
+    st.segs[o + 2] = strips;
+    const from = st.n + st.sx;
+    st.sx += strips * 6;
+    addModeAt(st, 1 << M_TEX, from, st.n + st.sx);
   }
 
   /**
@@ -1900,7 +2002,7 @@ export class GLCtx {
     this.clipOn = s.clipOn;
     if (s.level < this.level) {
       // (What was drawn inside the clip goes first; letting the clip go costs nothing more.)
-      if (this.st.n) this.P.flush(this.st);
+      if (this.st.n || this.st.nSeg) this.P.flush(this.st);
       this.level = s.level;
     }
   }
@@ -2775,6 +2877,37 @@ export class GLCtx {
     }
     this.emitPoly(4, flags);
   }
+  /**
+   * (paint.ts `Ctx.wall`; Dec 6, the town engine) Wall `w` (its picture `img`, art `ch`) in its strips, drawn by the scene's shader
+   * (scene-gl.ts) as render.ts's strips through `drawImage` draw it: at this context's alpha, smoothing, composite, step and snow,
+   * `scale` device pixels a CSS pixel; `tall` and `seam` as render.ts's. False where it can't (a clip on, more strips than its slots,
+   * no row): the caller draws the strips itself.
+   */
+  wall(img: CanvasImageSource, w: WallPlan, ch: WallArt, tall: boolean, seam: boolean, scale: number): boolean {
+    if (this.clipOn || w.strips > STRIPS || w.strips < 1) return false;
+    const e = this.P.entry(img);
+    const a = this.globalAlpha;
+    if (!e || a <= 0) return true;
+    const st = this.st;
+    this.P.room(st, 0);
+    const tp = this.uvOf(e, 0, 0, 0, 0);
+    // (Counted as the strips' draws would be: one a strip, `farDraws`.)
+    if (tp.k !== 1) this.P.farNow += w.strips - 1;
+    let slot = this.P.slot(st, tp.tex);
+    // (Its row after its texture's slot, which may draw what the stream holds. With none left, everything held is drawn first, and the
+    // texture's slot taken again in the stream started afresh.)
+    let r = this.P.scene.rows.take();
+    if (r < 0) {
+      r = this.P.sceneRow();
+      if (r < 0) return false;
+      slot = this.P.slot(st, tp.tex);
+    }
+    const flags = M_TEX | (slot << 9) | (this.imageSmoothingEnabled ? 64 : 0) | (this.comp() << 7) | (this.step < 0 ? STEP_DARK : this.step > 0 ? STEP_LIGHT : 0) | (this.snow << 24);
+    writeWall(this.P.scene.rows.f, r, w, ch, tp, a, flags, scale, tall, seam);
+    this.P.sceneAdd(st, r, w.strips);
+    return true;
+  }
+
   /** (paint.ts `Ctx.drawPoly`) A picture's pixels inside a convex polygon, each corner (x, y) showing the picture's (x + ox, y + oy). */
   drawPoly(img: CanvasImageSource, pts: ArrayLike<number>, n: number, ox: number, oy: number): void {
     const e = this.P.entry(img);
