@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
-import { memo } from "preact/compat";
+import { createPortal, memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   BOSS_CRATES,
@@ -63,6 +63,9 @@ import {
   CRATE_BONUS,
   bonusPool,
   frameClass,
+  CRATES_TAB,
+  boostLine,
+  crateBonusLine,
   type BonusRoll,
   type BossCrateDef,
   type CrateDef,
@@ -93,7 +96,8 @@ import { testParams } from "../test-switches.ts";
 import { haptic } from "../haptics.ts";
 import { welcomeResumeRow, welcomeRows, welcomeRowsShown, type WelcomeRowView } from "../welcome-rows.ts";
 import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate-rows.ts";
-import { BoostCrateDialog, BoostCrateRow, BoostStock } from "../components/BoostCrate.tsx";
+import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
+import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)
@@ -187,6 +191,15 @@ const TEASE_ASKED = (() => {
   return TEASES.find((x) => x === t);
 })();
 
+/**
+ * The Crates tab's page background (Eric, Dec 6): settings' `CRATES_TAB.background`, or `?cratesbg=blue|purple` in the address (to
+ * compare the two on a phone). As the page opened.
+ */
+const CRATES_BG = (() => {
+  const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
+  return b === "blue" || b === "purple" ? b : CRATES_TAB.background;
+})();
+
 /** A crate's name with its series on a line of its own ("Beta Crate", then "Series 001"): no line ends on the " · ". */
 function CrateName({ name }: { name: string }) {
   const [head, series] = name.split(" · ");
@@ -227,6 +240,9 @@ export function CratesPanel() {
   const [showUnowned, setShowUnowned] = useState(readShowUnowned);
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
+  // (The gambling ring sits in the coins pill at the top of the page, at its right end (Eric, Dec 6): the screen's head, over this list.)
+  const [head, setHead] = useState<Element | null>(null);
+  const toHead = (el: HTMLElement | null) => void (el && setHead(el.closest(".screen")?.querySelector(".shop-head") ?? null));
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
   if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} onBack={() => setOpen(null)} />;
   if (welcomeOpen !== null) {
@@ -256,32 +272,15 @@ export function CratesPanel() {
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
   return (
-    <div class="crates">
-      <GamblingWarning />
-      <div class="crate-stock">
-        <span class="stock">
-          <span class="stock-art">
-            <KeyArt />
-          </span>
-          Keys × {count(locker?.keys)}
-        </span>
-        <span class="stock">Crates × {count(locker?.crates)}</span>
-      </div>
-      <BoostStock minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
+    // (Dec 6, Eric's pick: the treasure shelf on the arcade card's purple, or the crate room's blue; docs/decisions/2026-12-06-crates-tab-build.md.)
+    <div class={`crates crates-tab crates-bg-${CRATES_BG}`} data-bg={CRATES_BG} ref={toHead}>
+      {head ? createPortal(<GamblingWarning />, head) : <GamblingWarning />}
+      <CratesScore keys={locker?.keys ?? 0} minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
       <section class="crates-section crates-ready" aria-label="Ready to open">
-        <h3 class="ff-title">Ready to open</h3>
-        {readyWelcome.map(welcomeRow)}
-        {picks > 0 && pickRow}
-        {heldSeries.map(seriesRow)}
-        {boostCrates > 0 && boostRow}
-        {heldBoss.map(bossRow)}
-        {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
-      </section>
-      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
-      <section class="crates-section crates-more" aria-label="More crates">
-        {/* "More crates" and its "Show unowned" box on one line (Nov 24's box, Nov 25's section). */}
-        <div class="boss-crates-head">
-          <h3 class="ff-title">More crates</h3>
+        {/* "Ready to open" centered, "Show unowned" at the row's right, its right edge on the crate rows' (Eric, Dec 6: "move show
+            unowned to the top right next to ready to open"). Where the title wouldn't clear the box, it moves left. */}
+        <div class="crates-ready-head">
+          <h3 class="ff-title">Ready to open</h3>
           <label class="show-unowned">
             <input
               type="checkbox"
@@ -295,6 +294,17 @@ export function CratesPanel() {
             Show unowned
           </label>
         </div>
+        {readyWelcome.map(welcomeRow)}
+        {picks > 0 && pickRow}
+        {heldSeries.map(seriesRow)}
+        {boostCrates > 0 && boostRow}
+        {heldBoss.map(bossRow)}
+        {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
+      </section>
+      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
+      {/* More crates has no heading or line of its own since Eric's Dec 6 follow-up: under the tokens, the page's one gap, then the
+          Welcome Crates still to earn and, with "Show unowned" ticked, the crates you don't hold. Empty, it takes no room. */}
+      <section class="crates-section crates-more" aria-label="More crates">
         {/* Welcome Crates still to earn (their meters filling: you're earning into them), then, with "Show unowned" only, every crate you
             don't hold: the series crates and the Mythic Crate (greyed, a padlock; their pages still show what's inside), the Coin Boost
             Crate and the boss crate choice with none (greyed), and the boss crates. (Eric, Dec 2: unticked, it "shouldn't be showing all
@@ -307,11 +317,6 @@ export function CratesPanel() {
         {showUnowned && picks === 0 && pickRow}
         {/* (A boss in the game for admins first, Timber: his crate on an admin's list only, or one you hold.) */}
         {moreBoss.map(bossRow)}
-        {!showUnowned && <p class="small muted no-boss-crates">{SHOW_UNOWNED_LINE}</p>}
-        <p class="small muted crates-how">
-          Each crate opens with a crate key. Crates and keys come from leveling up and the daily reward, and an opening sometimes gives a bonus crate (with its key if it needs one). A daily quest
-          sometimes gives a Coin Boost Crate (no key needed) or a Crate Bonus.
-        </p>
       </section>
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
@@ -320,8 +325,37 @@ export function CratesPanel() {
   );
 }
 
-/** More crates' line with "Show unowned" unticked (Dec 2): every crate you hold is under Ready to open. */
-const SHOW_UNOWNED_LINE = "Check Show unowned to see the crates you don't have.";
+/**
+ * The Crates tab's scoreboard (Eric, Dec 6: the arcade card's top part): your keys, the coin boost (its minutes, or "Off", greyed while
+ * off and always there) and the Crate Bonus's level-ups, each a picture, a number and a label. The long lines are the cells' titles.
+ */
+function CratesScore({ keys, minutes, levels }: { keys: number; minutes: number; levels: number }) {
+  return (
+    <div class="crates-score">
+      <span class="score-cell" data-testid="keys-stat" title="Crate keys">
+        <span class="score-art">
+          <KeyArt />
+        </span>
+        <b>{keys}</b>
+        <small>Keys</small>
+      </span>
+      <span class={`score-cell${minutes > 0 ? "" : " off"}`} data-testid="boost-line" title={boostLine(minutes)}>
+        <span class="score-art">
+          <CoinBoostCrateArt />
+        </span>
+        <b>{minutes > 0 ? `${minutes} min` : "Off"}</b>
+        <small>Coin boost</small>
+      </span>
+      <span class={`score-cell${levels > 0 ? "" : " off"}`} data-testid="crate-bonus-line" title={crateBonusLine(levels)}>
+        <span class="score-art">
+          <CrateBonusArt />
+        </span>
+        <b>{levels}</b>
+        <small>Bonus level-ups</small>
+      </span>
+    </div>
+  );
+}
 
 /** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key), greyed at none. */
 function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
@@ -453,12 +487,11 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
           return (
             <span key={b.id} class={`token-cell${n ? "" : " none"}`} data-boss={b.id} title={`${tokenBossName(b.id)} token`}>
               <TokenArt boss={b.id} />
-              <span class="token-count">× {n}</span>
+              <span class="token-count">{n}</span>
             </span>
           );
         })}
       </div>
-      <p class="small muted">From boss battles. Spend them on a boss's crate in its shop in the town.</p>
     </section>
   );
 }

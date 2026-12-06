@@ -225,7 +225,7 @@ test("the Welcome Crates: the first given on the first visit (its notice, Go to 
   await expect(page.locator(".welcome-crate-hero .welcome-progress")).toHaveText("Opened");
   // Both used: no Welcome Crate rows at all (Nov 25).
   await page.goto("/shop?crates");
-  await expect(page.locator(".crates-more .no-boss-crates")).toBeVisible();
+  await expect(page.locator(".crates-ready").getByRole("checkbox", { name: "Show unowned" })).toBeVisible();
   await expect(page.locator(".welcome-crate-row")).toHaveCount(0);
   await shot(page, "both-opened");
   locker = await lockerNow(page);

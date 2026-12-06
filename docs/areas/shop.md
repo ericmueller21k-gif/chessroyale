@@ -256,9 +256,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     you a token, a square box in the gambling warning's look (the locker's dialog), the token turning in it, **"You got a Babur token!"**
     (`tokenGotLine`: "an Alfil token", "a Boingo token") and **OK** (Escape or a tap outside close it too). Solo: the finish's answer.
     Online: `GET /api/boss/token?battle=CODE`, asked at 0.7, 2.2, 5.2, 11 and 21 s after the results while the room writes them.
-  - **The inventory** (the Crates tab, `TokenStock`): under Keys and Crates, **"Boss tokens"**: every live boss's token with "× N",
-    greyed at none (shown, not hidden), an admin's admins-first boss's too; "From boss battles. Spend them on a boss's crate in its shop
-    in the town." **Keys are counted now** (`wallets.crate_keys`; the Crates tab's "Keys × ∞" became the real count), and a boss crate
+  - **The inventory** (the Crates tab, `TokenStock`): under Ready to open, **"Boss tokens"**: every live boss's token with its count in a
+    badge (Dec 6; "× N" before), greyed at none (shown, not hidden), an admin's admins-first boss's too. **Keys are counted now** (`wallets.crate_keys`; the Crates tab's "Keys × ∞" became the real count), and a boss crate
     bought with one takes one; since Nov 9 every series crate takes one to open too.
   - **The token pictures** are the drawings from `claude/boss-art` (`scripts/boss-art/out/token-<name>/`), copied into
     `components/tokens/` (only their import lines changed, and the `!`s the app's typecheck asks for), one chunk loaded the first time a
@@ -328,14 +327,26 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   page's "Boss Crate" card (a random boss's: the crimson chest with the "?" seal, `BossCrateArt` in Items.tsx) is another item and keeps
   its picture.
 - **The Crates tab's order** (Eric, Nov 25: "refactor this page a bit ... put the admin stuff all the way at the bottom";
-  [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: Keys × N and Crates × N; **Ready to
+  [2026-11-25-crates-page-tidy.md](../decisions/2026-11-25-crates-page-tidy.md)), top to bottom: the scoreboard; **Ready to
   open** (a ready Welcome Crate, "Choose your boss crate" when one waits, the series and boss crates you hold; none: "Nothing to open right
-  now."); **Boss tokens**; **More crates** with "Show unowned" beside its title (Welcome Crates still to earn, with their meters; with the box
+  now." in a dashed box), with "Show unowned" at its title row's right (since Dec 6); **Boss tokens**; then, with no heading since Dec 6, **More crates** (Welcome Crates still to earn, with their meters; with the box
   checked, every crate you don't hold: the series crates and the Mythic Crate greyed with a padlock, the Coin Boost Crate and "Boss crate
-  choice" greyed at none, the boss crates; unchecked, those are hidden and one line says "Check Show unowned to see the crates you don't
-  have." Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
+  choice" greyed at none, the boss crates; unchecked, those are hidden. Eric, Dec 2: [decision](../decisions/2026-12-02-crates-show-unowned-all.md)); and, admins only, **Admin: test grants** last. Each crate is in one place: Ready to open while you hold it. **A used
   Welcome Crate's row is gone** (Eric's own exception to "nothing hidden": `welcomeRowsShown` in `welcome-rows.ts`): once opened and its
   reveal seen; its page and its ride stay.
+- **The Crates tab's look** (Eric, Dec 6, the treasure shelf mockup with the arcade card's purple and scoreboard;
+  [2026-12-06-crates-tab-build.md](../decisions/2026-12-06-crates-tab-build.md)): the page sits on a fixed background layer
+  (`.crates-tab::before`), **purple** (a sky-to-lilac pixel check, night colors in dark mode) or **blue** (the crate room's blue, the same in
+  both modes, the page over it in dark mode's colors). `CRATES_TAB.background` in settings.ts picks it (purple), and `?cratesbg=blue|purple`
+  overrides it for a side-by-side look. Nothing white sits behind the sections or the rows; the crate rows are as before. At the top, the
+  **scoreboard** (`CratesScore`, centered, at most 440 px wide): an orange-to-purple card with three cells, each a picture, a number and a label:
+  **Keys**, **Coin boost** (its minutes, or "Off" greyed while off and always there) and **Bonus level-ups** (greyed at 0); the long lines
+  ("Coin boost: off", "Crate bonus: 4 level-ups left") are the cells' titles. "Ready to open" and "Boss tokens" are centered. The tokens
+  each have their count in a red badge on the coin's corner (grey at none, the coin greyed). Eric's Dec 6 follow-up took away the wooden
+  plank under them and the More crates heading: "Show unowned" sits at the right of Ready to open's row, its right edge on the crate rows'
+  ("Ready to open" moves left of center only where it wouldn't clear the box), and under the tokens is the page's one gap, then the
+  crates you don't hold when it's ticked. Two fonts: the pixel headings and Archivo. Gone (Dec 6): "Crates × N", the tokens' line,
+  the "Check Show unowned" line and the paragraph about keys. The gambling ring sits in the coins pill (below).
 - **The HunChess Welcome Crate** (Eric, Nov 6; [2026-11-06-welcome-crate.md](../decisions/2026-11-06-welcome-crate.md); core's
   `welcome.ts`, the server's `welcome.ts`, `WELCOME_GIFT` in settings):
   - **Two**, each once per account, ever (`WELCOME_GIFT.milestones`, their stored keys 5 and 25): **the first given on a signed-in
@@ -375,7 +386,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   it in with the coins (`leg.eventChestIn`) and out as it opens (`leg.eventChestOut`, op `event-chest:<account>`).
 - **The gambling warning** (Eric, Nov 1; `components/GamblingWarning.tsx`): a small red ring, see-through in the middle, with a bubbly
   solid-red "!" in it, always at the top right of the crate pages: the Crates tab and each crate's own page (not the opening or the
-  reveal). It sits over the page's corner (`gamble-ring` in `styles.css`: out of the flow, a 40 px tap target round a 30 px ring), so it
+  reveal). On the Crates tab (Eric, Dec 6) it sits inside the coins pill at the top, at its right end past the "+" (a portal from
+  `CratesPanel` into `.shop-head`, placed over the pill's own room, so the pill keeps one size on all three tabs). On a crate's page it sits over the page's corner (`gamble-ring` in `styles.css`: out of the flow, a 40 px tap target round a 30 px ring), so it
   takes no room and moves nothing. A tap opens a short message box (the locker's dialog look, `role="dialog"`): **"Crates are chance, like
   gambling. Only spend money you're okay losing."**, with a Close button (Escape and a tap outside close it too). Eric approved the
   wording; the ring and the box are the same in light and dark. Guard: `e2e/crate-banner.spec.ts`, "the gambling warning's red ring…".
