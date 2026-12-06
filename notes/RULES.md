@@ -301,3 +301,9 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - MERGE ON GREEN (Eric, Dec 5): a PR green with 0 flaky on its own run merges right away; no waiting for main's run between merges. Check every main run; red -> fix forward at once or revert; while main is red only that fix merges. docs/decisions/2026-12-05-merge-on-green.md.
 - A QUESTION TO ERIC NEVER PARKS HIS ASK (Dec 5, the pawn-size miss): when a build hits a choice, pick the option closest to his words, build it, and tell him which one and how to reverse it. Dec 4 his 'pawn is a midget' ask was turned into an abstract ratio rule, hit a guard conflict, I asked A/B/C, he never saw/answered, and it sat 24 h while other jobs went first.
 - BEFORE SENDING ERIC A SHEET: check it against what HE asked (his words), not only against the brief.
+- Briefs (Dec 6, after measuring the seal helper: 79% of its time ran tests and stills): a helper runs locally only the tests it wrote
+  or changed (plus @perf where the rules ask); CI runs the rest. Don't ask a helper to run a whole area spec locally. Once
+  `scripts/impact.mjs` lands, every brief says to run it on the planned files at the start and with `--diff` before pushing.
+- ERIC'S ASK (Dec 6): report to him on the FIRST helper after impact.mjs lands that uses it: did it run it, what it printed, what it
+  caught or missed, time and tokens compared to similar helpers, and whether it's worth it or needs changes. Not when the script lands.
+- Opus: 2 at once (Eric, Dec 6: "we have to stick to 2 Opus ... for another day"); the impact script helper was a one-off exception.
