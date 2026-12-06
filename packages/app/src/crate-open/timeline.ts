@@ -18,7 +18,8 @@ export const SETTLE_MS = 220;
  * Every beat, in ms from the opening's first frame: the pull-back (`pullMs`, Nov 27: the strip eased back a few px, a rubber band
  * drawn) and then the spin from `spinAt`. `spinMs` (CRATE_OPEN.spinMs) is the only one a player would feel as "length". `box`: a
  * crate's present drops in, shakes and opens; without it (Fischer Random's second strip) the beam comes straight up out of the winning
- * tile. `pull`: the first strip's pull-back (CRATE_OPEN.pullMs; the second strip, under its banner, starts at once).
+ * tile. `pull`: the strip's pull-back (CRATE_OPEN.pullMs): the first strip's, and since Dec 6 Transcendent's second strip's too (it
+ * started at once, at full speed, out of its banner).
  */
 export function timeline(spinMs: number = CRATE_OPEN.spinMs, box = true, pull = box, hold = 0) {
   const pullMs = pull ? CRATE_OPEN.pullMs : 0;
