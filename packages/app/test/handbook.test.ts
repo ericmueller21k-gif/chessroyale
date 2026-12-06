@@ -344,7 +344,7 @@ describe("the credits (in the terms)", () => {
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
     // Every other credit's notice is in that file.
     const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
-    for (const x of ["SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    for (const x of ["SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt", "country-flag-emoji-polyfill", "Twemoji", "CC BY 4.0"]) expect(file, x).toContain(x);
     // No one else's sounds or music, so no notice for any (FluidR3_GM's went with the Stranger's sampled parts, Dec 4).
     expect(file).not.toMatch(/FluidR3|Frank Wen|CC0|royalty free/);
     // (The chess pieces are HunChess's own since Dec 1, 2026: no one else's notice for them, here or in the credits.)

@@ -7769,7 +7769,9 @@ export const AUTOCHESS: AutoChessSettings = {
  *   an even spread over `top.min`-`top.max` in `step`s (Dec 2, AntiCheat's delta 2 review: the pool's players are mostly rated high and
  *   meet nobody but residents, so residents reach them; docs/decisions/2026-12-02-residents-spread.md). Up to `strength.maiaTop` a
  *   resident plays Maia at its rating; past it, Maia at the top with a share of Stockfish's moves (`strength`).
- * - `regions`: home time zones (a share each; whole-hour offsets from UTC, one drawn per resident). `hourWeights`: how likely a
+ * - `regions`: home time zones (a share each; whole-hour offsets from UTC, one drawn per resident), and `countries`, the weights of the
+ *   countries its residents' 1 v 1 flags show (core's residentCountry, saved by the residents route before a resident's first GET /api/me,
+ *   so its flag fits the hours it plays; docs/decisions/2026-12-06-country-flags.md). `hourWeights`: how likely a
  *   resident is to be on at each local hour (evening peak 18-23, a lunch bump), `weekend` times more on Saturdays and Sundays.
  * - `keenness`: each resident's chance of playing on a given day; `sessions` a day (1-3) of `sessionMinutes` (10-60), at least
  *   `restMinutes` apart, never more than `maxMinutesPerDay`. When too few keen residents are free for the target, the scheduler
@@ -7802,10 +7804,10 @@ export const RESIDENTS = {
    */
   strength: { maiaTop: 2500, fullAt: 2900, maxShare: 0.5, nodes: 50_000 },
   regions: [
-    { name: "americas", share: 55, offsets: [-8, -7, -6, -5, -5, -4, -3] },
-    { name: "europe", share: 25, offsets: [0, 1, 1, 2] },
-    { name: "asia-oceania", share: 15, offsets: [5, 7, 8, 9, 10, 11] },
-    { name: "elsewhere", share: 5, offsets: [-3, 1, 2, 3, 4] },
+    { name: "americas", share: 55, offsets: [-8, -7, -6, -5, -5, -4, -3], countries: { US: 72, CA: 9, BR: 6, MX: 6, AR: 3, CO: 2, CL: 2 } },
+    { name: "europe", share: 25, offsets: [0, 1, 1, 2], countries: { GB: 25, DE: 17, FR: 12, ES: 10, IT: 9, NL: 8, PL: 8, SE: 5, IE: 3, RO: 3 } },
+    { name: "asia-oceania", share: 15, offsets: [5, 7, 8, 9, 10, 11], countries: { IN: 30, AU: 20, PH: 15, SG: 8, JP: 7, ID: 7, MY: 5, KR: 4, NZ: 4 } },
+    { name: "elsewhere", share: 5, offsets: [-3, 1, 2, 3, 4], countries: { TR: 25, ZA: 20, NG: 15, AE: 15, EG: 10, IL: 10, KE: 5 } },
   ],
   hourWeights: [0.5, 0.3, 0.15, 0.08, 0.05, 0.05, 0.1, 0.25, 0.35, 0.4, 0.45, 0.55, 0.8, 0.75, 0.5, 0.55, 0.65, 0.8, 1, 1.15, 1.25, 1.25, 1.05, 0.8],
   weekend: 1.3,

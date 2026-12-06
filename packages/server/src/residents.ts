@@ -30,7 +30,7 @@
  * is on (503, `RESIDENTS_PAUSED`).
  */
 
-import { CRATES, JUDGE_REPLAY, RANKED_1V1, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
+import { CRATES, JUDGE_REPLAY, RANKED_1V1, residentCountry, rollCrate, tierItems, type CrateDef, type Rng } from "@chessroyale/core";
 import { cleanName, createSession, d1Sql, ensureSchema, getUser, sha256, stmt, updateProfile, type Sql, type User } from "./accounts.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { adminSession, type AdminEnv } from "./admin.ts";
@@ -452,6 +452,10 @@ export async function handleResidents(
   const r = await residentAccount(sql, body?.name, body?.look, now, opts.rng);
   if ("error" in r) return json({ message: r.error }, r.status);
   await residentLabel(sql, r.user.id, body?.label, body?.before, now);
+  // (Its 1 v 1 flag's country, once: its own (core's residentCountry, from its name, as the program's profile is), saved before the
+  // program's first GET /api/me, so the first-seen guess never gives every resident the residents' host's country. A player in fair
+  // play's silent pool meets mostly residents, and one flag on nearly every opponent would tell them so. The review of #1290, M1.)
+  await sql.run("UPDATE users SET country = ? WHERE id = ? AND country IS NULL", residentCountry(cleanName(body?.name)!), r.user.id);
   if (r.created) console.log(`resident ${r.user.id} (${r.user.name}) made by ${who}, ${r.seeded.length} items`);
   const answer: ResidentAnswer = { id: r.user.id, name: r.user.name, email: r.user.email!, created: r.created, seeded: r.seeded };
   // (An admin on the site isn't signed in as it: that would sign them out of their own account in that browser.)

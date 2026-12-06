@@ -13295,6 +13295,23 @@ button.fd-logo {
   opacity: 0.55;
   cursor: default;
 }
+/* Settings' Country (1 V 1; Dec 6): the picker at the row's right, its flags drawn by the flags font where Windows needs it. */
+.fd-country select {
+  flex: none;
+  width: 50%;
+  max-width: 220px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: 14px "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  text-overflow: ellipsis;
+}
+.fd-country select:disabled {
+  cursor: default;
+}
 .fd-toggle-text {
   display: flex;
   flex-direction: column;
@@ -23093,10 +23110,12 @@ button.sq-tiny {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (Its gaps, the rank's and the pill's padding are tight since the flag came, Dec 6: at 360 px every name that fit before still fits beside
+   its flag (docs/decisions/2026-12-06-country-flags.md; before: gaps 8, 6 and 3 px, the pill's padding 6 px).) */
 .dv-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   width: var(--dv-w);
   min-width: 220px;
   height: 34px;
@@ -23120,7 +23139,7 @@ button.sq-tiny {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   overflow: hidden;
 }
 .dv-name {
@@ -23134,14 +23153,28 @@ button.sq-tiny {
   flex: none;
   font-size: 11px;
   line-height: 16px;
-  padding: 0 6px;
+  padding: 0 3px;
+}
+/* A player's country flag (Dec 6; components/CountryFlag.tsx): the emoji at the name's size, whole, right after the name; a long name is
+   cut before it. Windows draws it with the Twemoji flags font (added only there); every other system with its own emoji. */
+.cf-flag {
+  font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* (In a strip: 12 px, a touch smaller than the name (Eric: "it really can be small"), one narrow space after it.) */
+.dv-flag {
+  flex: none;
+  font-size: 12px;
+  margin-left: -2px;
 }
 /* (The rank in a strip: the emblem and the pill, one button that opens the Ranks pop-up; the strip's height, a tap target the strip's.) */
 .dv-rank-btn {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
   height: 34px;
   padding: 0;
   border: 0;
@@ -23515,8 +23548,10 @@ button.sq-tiny {
   .dv-mode .dv-control {
     overflow: visible;
   }
+  /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
+     flag; the name area shrinks only once the chip has no more to give.) */
   .dv-status.dv-chip {
-    flex: 0 1 auto;
+    flex: 0 1000 auto;
     min-width: 0;
     padding: 4px 10px;
     border-radius: 999px;

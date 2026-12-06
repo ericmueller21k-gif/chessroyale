@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { WEEKLY_CUP, WEEKLY_CUP_TEXT, roundStartAt, roundsFor } from "@chessroyale/core";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
-import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
+import { d1Sql, ensureSchema, flagsOf, type Sql } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
 import { BOARD_STUCK, NO_ANSWER, STEP_FAILED, applyResult, boardOrder, entriesOf, eventRow, finishEvent, gamesOf, logEvent, openGames, pairable, planRound, playersOf, pointsOf, startRound, type EventRow, type GameReport } from "./events.ts";
 import { isPaused } from "./kill-switches.ts";
@@ -160,9 +160,12 @@ async function pairNext(env: Env, sql: Sql, ev: EventRow, games: Awaited<ReturnT
   }
   const startsAt = env.TEST_SWITCHES === "1" ? now + TEST_ROUND_START_MS : roundStartAt(now);
   const people = await playersOf(sql, entries.filter(pairable), now);
+  // (The 1 v 1 flag, Dec 6: each player's unless "Show my flag" is off. A read that fails: no flags.)
+  const flags = await flagsOf(sql, [...people.keys()]).catch(() => new Map<string, string>());
   const view = (uid: string): DuelPlayerView => {
     const p = people.get(uid);
-    return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank };
+    const flag = flags.get(uid);
+    return { uid, name: p?.name ?? "Player", look: p?.look ?? null, rank: p!.rank, ...(flag ? { flag } : {}) };
   };
   const boards: { board: number; white: string; black: string; code: string }[] = [];
   // (By points, at random within the same points: board numbers never show the hidden ratings.)

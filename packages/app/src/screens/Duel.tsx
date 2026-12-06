@@ -11,6 +11,7 @@ import { Avatar } from "../components/Items.tsx";
 import { BrainLoadingCard } from "../components/BrainLoading.tsx";
 import { MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
+import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
 import { DuelOverlay, DuelVote } from "../components/DuelVote.tsx";
@@ -246,7 +247,7 @@ function rankLine(snap: DuelSnapshot): string | null {
 }
 
 /**
- * A player's strip: pawn, name, rank, and their clock (always in the same place, readable at a glance). `lead`: what sits just before the
+ * A player's strip: pawn, name (and their flag), rank, and their clock (always in the same place, readable at a glance). `lead`: what sits just before the
  * clock on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
  */
 function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked }: { p: DuelSide; c: Color; you: boolean; ranked: boolean; ms: number; running: boolean; clockShownNow: boolean; away: boolean; lead?: ComponentChildren; tail?: ComponentChildren }) {
@@ -258,6 +259,8 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
       </span>
       <span class="dv-strip-who">
         <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" />
+        {/* (Their country's flag, Dec 6: right after the name and always whole; a long name is cut before it.) */}
+        {p.flag && <CountryFlag code={p.flag} class="dv-flag" />}
         {/* (A ranked game's rank: the emblem and the Ranks pop-up. A town or bot game has no rank to show or open: its pill alone, as
             before, so the emblem's box never takes a bot's or a casual player's name room; town.spec, a bot's whole name.) */}
         {ranked ? <DuelRankButton rank={you ? yourRankShown(p.rank) : p.rank} who={you ? "You" : p.name} /> : <DuelRankPill rank={you ? yourRankShown(p.rank) : p.rank} />}
