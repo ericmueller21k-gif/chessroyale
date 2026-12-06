@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, dropsToken, tokenGotLine } from "@chessroyale/core";
+import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken, tokenGotLine } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -277,7 +277,7 @@ describe("buying a boss's crate", () => {
     const o = await openBossCrate(sql, id, birdie.id, T0 + MIN);
     expect(o.ok).toBe(true);
     if (!o.ok) return;
-    expect(birdie.items).toContain(o.item.def);
+    expect(itemChance(birdie, o.item.def), o.item.def).toBeGreaterThan(0);
     expect([held(db, id), items(db, id).map((i) => i.crate)]).toEqual([[], ["boss-birdie"]]);
   });
 
@@ -372,7 +372,7 @@ describe("holding and opening a boss crate (Eric, Nov 2: it's in your inventory;
     const r = await openBossCrate(sql, id, babur.id, T0 + MIN);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(babur.items).toContain(r.item.def);
+    expect(itemChance(babur, r.item.def), r.item.def).toBeGreaterThan(0);
     expect(r.roll.def).toBe(r.item.def);
     expect(items(db, id)).toEqual([{ def: r.item.def, crate: "boss-tiger" }]);
     expect(held(db, id)).toEqual([]);
@@ -465,7 +465,7 @@ describe("holding and opening a boss crate (Eric, Nov 2: it's in your inventory;
     // (A forced Fischer Random is a free crate's test switch: a boss crate ignores it.)
     const opened = await call(env, "/api/locker/open", { crate: babur.id, fischer: true, shiny: true }, cookie);
     expect(opened.status).toBe(200);
-    expect(babur.items).toContain((opened.body.item as { def: string }).def);
+    expect(itemChance(babur, (opened.body.item as { def: string }).def)).toBeGreaterThan(0);
     expect((opened.body.locker as { bossCrates: unknown }).bossCrates).toEqual({});
     expect(await call(env, "/api/locker/open", { crate: babur.id }, cookie)).toEqual({ status: 400, body: { message: "You have no Babur's Boss Crate to open." } });
     // The shop resting: no buys, no opens (with enough for a buy, and a crate held: both would go through otherwise); nothing changes.
