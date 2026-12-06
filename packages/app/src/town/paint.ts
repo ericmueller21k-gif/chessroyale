@@ -11,6 +11,7 @@
  * 2D context can't say in one call: a frame's start and end, a light layer, a canvas drawn before being drawn again, and
  * the far softening done the GPU's way.
  */
+import type { GroundFrame } from "./ground-gl.ts";
 
 /** The part of CanvasRenderingContext2D the town draws with (render.ts, sky-draw.ts). Both backends speak it. */
 export type Ctx = Pick<
@@ -196,6 +197,11 @@ export interface Painter {
    * render.ts builds the path.
    */
   readonly quads?: (pts: Float64Array, order: Int32Array, from: number, to: number, only: Uint8Array | null) => void;
+  /**
+   * (WebGL; Dec 6, the town's stutter) The ground's squares drawn on the GPU (ground-gl.ts): one mesh made once, the camera's numbers
+   * a frame; inside the canvas's clip, after what's drawn before it. False (or undefined): render.ts works the squares out itself.
+   */
+  readonly ground?: (f: GroundFrame) => boolean;
   /**
    * (WebGL; Nov 30) The color the shader takes the pictures drawn with `Ctx.snow` toward (0 to 255 each), or null: no snow (those
    * draws as painted). `snowColor`: what it holds now (the tests' hook).

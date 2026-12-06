@@ -604,18 +604,20 @@ export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok
   return path.reverse();
 }
 
-/** Where a walker is this frame: its position in squares (unwrapped near its square) and the hobble. */
-export interface Pose {
-  x: number;
-  y: number;
+/** Where a walker is this frame: its position in squares (unwrapped near its square) and the hobble. (A class, made by `newPose`: an
+ * object literal's `x` and `y` box every fraction stored, camera.ts `Pt`, Dec 6.) */
+export class Pose {
+  x = 0;
+  y = 0;
   /** 0 to 1 to 0 over a step. */
-  hop: number;
+  hop = 0;
   /** -1 to 1 over a step. */
-  tilt: number;
+  tilt = 0;
   /** Taking a step, and how far through it (0 to 1, even in time; 0 standing): a ride's move plays one cycle a step (Oct 31). */
-  step: boolean;
-  t: number;
+  step = false;
+  t = 0;
 }
+export const newPose = (): Pose => new Pose();
 
 /**
  * Where you stood in the town when you challenged a boss (its square, the way you faced): the battle's "Back to town" puts you
