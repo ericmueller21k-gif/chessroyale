@@ -939,7 +939,23 @@ class GLPainter implements Painter {
         stream.h = h;
         self.layerTex(l);
       },
+      clear() {
+        self.clearLayer(l);
+      },
     };
+  }
+
+  /** A layer cleared whole (its draws so far go first). */
+  private clearLayer(l: { fb: WebGLFramebuffer | null; stream: Stream }): void {
+    if (this.lost || !l.fb) return;
+    const { gl } = this;
+    this.flush(l.stream);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, l.fb);
+    gl.disable(gl.STENCIL_TEST);
+    gl.colorMask(true, true, true, true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   /** A layer's texture and framebuffer (made, or made again at its size; a new one is clear). */

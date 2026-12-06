@@ -910,6 +910,8 @@ export class Renderer {
    */
   private litBox = new Float32Array(4 * 512);
   private nLit = 0;
+  /** (Dec 6, the render pass) The lit boxes' union (x0, y0, x1, y1, as `litBox` holds them): what overlaps none of it overlaps no light. */
+  private readonly litUnion = new Float64Array(4);
 
   /**
    * The street town's boxes (Nov 5, round 3; boxes.ts): each one, its plan this frame, which is each place's (a home's; null the
@@ -2603,6 +2605,8 @@ export class Renderer {
       x1 = Math.max(x1, x);
       y1 = Math.max(y1, y);
     }
+    const u = this.litUnion;
+    if (!(x0 < u[2]! && x1 > u[0]! && y0 < u[3]! && y1 > u[1]!)) return;
     const b = this.litBox;
     let cx0 = Infinity;
     let cy0 = Infinity;
@@ -2673,6 +2677,11 @@ export class Renderer {
     b[k + 1] = y;
     b[k + 2] = x + w;
     b[k + 3] = y + h;
+    const u = this.litUnion;
+    u[0] = Math.min(u[0]!, b[k]!);
+    u[1] = Math.min(u[1]!, b[k + 1]!);
+    u[2] = Math.max(u[2]!, b[k + 2]!);
+    u[3] = Math.max(u[3]!, b[k + 3]!);
     const T = TOWN_FEEL.lightTilePx;
     const tx1 = Math.min(L.nx - 1, Math.floor((x + w) / T));
     const ty1 = Math.min(L.ny - 1, Math.floor((y + h) / T));
@@ -3252,7 +3261,14 @@ export class Renderer {
       L.cv.size(canvas.width, canvas.height);
       L.tiles.fill(0);
     }
-    this.eachRun(L, this.clearRun, true);
+    // (Dec 6, the render pass: cleared whole in one step where the painter can, as nothing outside the tiles a light touched isn't clear.)
+    if (L.cv.clear) {
+      L.cv.clear();
+      L.tiles.fill(0);
+    } else this.eachRun(L, this.clearRun, true);
+    const u = this.litUnion;
+    u[0] = u[1] = Infinity;
+    u[2] = u[3] = -Infinity;
     const T = TOWN_FEEL.lightTilePx;
     const nx = Math.ceil(this.W / T);
     const ny = Math.ceil(this.H / T);
@@ -3340,6 +3356,8 @@ export class Renderer {
    */
   private cover(img: CanvasImageSource, x: number, y: number, w: number, h: number, a: number, flip = 1, tilt = 0, px = 0, py = 0, cut = Infinity): void {
     if (this.nLit === 0 || a <= 0.02) return;
+    const u = this.litUnion;
+    if (!(x < u[2]! && x + w > u[0]! && y < u[3]! && y + h > u[1]!)) return;
     // The lights it overlaps: only their boxes are cut (the clip below), so a big picture over a small light (the
     // Colosseum over a far home's window) costs only that light's size.
     const b = this.litBox;
