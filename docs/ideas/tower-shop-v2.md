@@ -15,7 +15,7 @@ setting Eric tunes from play.
 | Eric, Dec 6 | Here |
 | --- | --- |
 | About 20 items, with different strengths, costs and odds, rotating, and it scales | [The items](#the-items), [The shop's rules](#the-shops-rules) |
-| One item for every piece: the pawn often, the rook less, the queen rarely, and the queen dear | Extra Pawn, Pawn Pair, Reinforcement Bishop, Comeback Knight, Reserve Rook, Queen's Return |
+| One item for every piece: the pawn often, the rook less, the queen rarely, and the queen pricey | Extra Pawn, Pawn Pair, Reinforcement Bishop, Comeback Knight, Reserve Rook, Queen's Return |
 | Cleanse is a staple that usually comes up | The heaviest weight (16) and cheap (6) |
 | One free refresh every visit, so you can buy, refresh and see 3 new | [The refresh](#the-free-refresh) |
 | Hold up to 3 items, engine lines at most 1 | [Holding](#holding-and-using) |
@@ -422,7 +422,7 @@ Each step is its own PR. "Full" is CLAUDE.md's full lane: the `full-e2e` label, 
 ## Open questions for Eric
 
 1. **Is "Crystal Ball" the name?** I recommend it. Other names I'd take: Foresight, or the God King's Eye.
-2. **The queen: insurance or a plain dear queen?** I recommend insurance, which means it lands only when you're 6 or more pawns down. A
+2. **The queen: insurance or a plain, pricey queen?** I recommend insurance, which means it lands only when you're 6 or more pawns down. A
    queen dropped into a level game ends it.
 3. **Which new God King commands?** I recommend Guard first, then Calm.
 4. **How much should the shop help?** As priced, a typical climber wins about half a floor more a climb, or about 2 with an Extra Life.
