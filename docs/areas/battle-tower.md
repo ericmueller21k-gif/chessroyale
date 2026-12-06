@@ -5,7 +5,7 @@ board layer (PR 1); every boss on it (PRs 2-5); several bosses in the match runn
 climb's rules (PR 8: core `tower.ts`, a floor's start from the deal); saving (PR 9: server `tower.ts`, the routes); the solo battle (PR 10); the
 town's tower is the tower, no screen of its own (PR 11b); the party (PR 12: a copy each, climbing on together, alone after; the clerk's
 three ways); two lives (Nov 20); Tickets and the seal's shop (Dec 5, step 1 of the tower shop; a shop page since Dec 6: below); the
-piece items (Dec 5, step 2: below).**
+piece items (Dec 5, step 2: below); the Dice Block (Dec 6: below).**
 The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-battle-tower-design.md](../decisions/2026-11-18-battle-tower-design.md).
 
 ## What it will be
@@ -258,9 +258,10 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - Test switch `?item=1` (TEST_SWITCHES, a test game): the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the move and
   material rules hold at once. Players' text: the card's lines (`TOWER_SHOP.items`: "2 or more pawns down"), the Handbook's "The Battle
   Tower's shop".
-- Calls made: [2026-12-05-tower-piece-items.md](../decisions/2026-12-05-tower-piece-items.md). Checks: chess `tower-items.test.ts` (the
-  squares over 160 seeded positions, checked with chess.js: never check, hanging, a mate in one it made or a ninth pawn; never a marked
-  square; the rules; the pick; each item landing once through the runner with the boss kit's checks on every position; the host's answer
+- Calls made: [2026-12-05-tower-piece-items.md](../decisions/2026-12-05-tower-piece-items.md). Since the Dice Block's review (Dec 6) the
+  guard counts your pieces in the air and a piece never lands on a square a boss hides or tracks (`ItemMarks`, below). Checks: chess
+  `tower-items.test.ts` (the squares over 160 seeded positions, checked with chess.js: never check, hanging, a mate in one it made or a
+  ninth pawn; never a marked square; the rules; the pick; each item landing once through the runner with the boss kit's checks on every position; the host's answer
   checked and the fallback; a gone holder's item dropped; real Stockfish's gains), core `tower-shop.test.ts` (the waiting words), server
   `tower-items.test.ts` (carried in, used once on every path, kept when it never lands, given back by a free leave in the leave's own
   batch, a buy refused while a used item's floor is under way, a party member's own; a leaver's, a kicked member's and a no-show's kept,
@@ -269,6 +270,50 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   reason line), app `tower-item.test.ts` (a party's two items at one turn's start: the board and the first holder's chip),
   `e2e/battle-tower.spec.ts` ("the piece items": each item lands, its banner, drop and
   chip, every waiting word whole at 360 px, used on the server, given back by a free leave; "the seal's shop": a Buy greyed while resting).
+
+## The Dice Block (built, Dec 6)
+
+- **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
+  in the seal's shop (30 tickets, after floor 3), carried as any item. You roll it once a floor from the God King's menu on your turn, never
+  in check; the roll doesn't use your move. Six faces: pawn 45%, boss move 33%, knight and bishop 7%, rook 5%, queen 3%; a face that can't
+  land now is greyed on the cube and left out (with all 8 pawns only the boss move can land). A boss move by tier (Weak 55, Decent 30,
+  Strong 12, Ultimate 3 of a boss-move roll), then one of that tier's moves; nine in the pool now (holds: Freeze, Moonbeam, Rapid Fire,
+  Super Freeze, Moonbeam Flurry; edits: Lasso Drag, Leapfrog, Tusks, Gnaw).
+- **The roll** (core `tower-dice.ts` `diceDraw`, pure): from the floor's dice seed (settings.towerItems' `seed`: the server's, from the
+  run's seed and the floor's id; a party's from the run's seed, a draw made at each START and the holder, so a floor dealt again rolls
+  afresh) and your moves made, over what can land (chess `tower-dice.ts` `diceCan`). Kept as it's drawn (`MatchState.towerItems[i].roll`),
+  so a reload rolls the same; used then (the solo device's `/api/tower/item/use` with the roll, drawn again on the server and logged when
+  it doesn't match; a party's room through `takeItemUses`). A free leave never gives a rolled one back, and uses one whose own use never
+  reached the server (its stop says `used`).
+- **Landing** (chess `tower-dice.ts` `diceStep`, the runner's own step after the piece items' as the turn begins): Roll sets the dealt turn
+  aside (solo `rollDice`; a party's room, the `dice` message, `LobbyCore.rollDice`), the roll lands as the step (solo on this device's
+  engines; a party's room asks its host, `answerDice`, the server landing only one of its candidates, else the first), and the turn is dealt
+  again with its full clock. A piece face: on your ranks 2 to 4 (a pawn) or your half, the piece items' guards, the engine's pick in their
+  window. An edit lands as a base. A hold: his pieces held for his moves (`diceMarks`, merged into the runner's `bossAllowed`), and a held
+  piece of his that isn't a pawn can't be taken by your moves while it lasts (the same marks, binding you: `crowdAllowed`); a caught square
+  lets go once any move since the hold landed (`done.ply`) has left it or landed on it. Fair play counts the roll's turn and a hold's turns
+  as power turns (`diceTurn`).
+- **What the side's powers hold** (`ItemMarks`, from the runner's `ItemEnv`; the piece items read the same): nothing lands on a boss's
+  marked square; no roll catches, moves, eats, hops over or fuses a piece a boss hides or tracks, or lands on its square (`hidden`: Hollow's
+  dark, `bosses/index.ts` `trackedPieces`: Smudgy's hidden rook, split halves, Tusks pawns, elephants, gold); and your pieces in the air
+  (`aloft`: Alfil's Slam) count in the engine's guard, so nothing put down makes a ninth pawn once they land. The runner follows the board
+  after the dice step on a floor of several. [The review's fixes](../decisions/2026-12-06-dice-block-review-fixes.md).
+- **On screen** (app `components/DiceBlock.tsx`, `dice.css`, `dice-lines.ts`): the God King's menu (BossDock `CommandMenu`): his commands, a
+  gold line, "Your items", Roll ("Dice Block. Doesn't use your turn."), greyed with why ("Used on this floor.", "Not while you're in
+  check.", "Nothing can land now.": the view's `nothing`, the runner's `diceRollable` through `diceAny`); with a Dice Block his menu opens
+  with no charges left too. The cube over the board's middle, 1.7 squares wide, half a square up
+  (`DiceHover` while the roll is weighed; the moments `dice` and `diceCast`, each on a screen of its own: tumble, land, ribbon, then the
+  piece's drop, or the reel and the move on the board); his held pieces' ice, moonlight or dizzy ring (`diceDecor`, in `battleDecor`; never
+  on a square a boss hides now); the dock's words ("Rolling the Dice Block…", then the result in 25 characters or fewer, a hold's with the
+  count it caught); the boss's line from the shared reaction lines (none of them another speaker's); the
+  top line's chip ("Dice Block · Roll from the God King", lit "Rolled"). Test switch `?dice=FACE|MOVE` (TEST_SWITCHES): that face or move
+  whenever it can land.
+- **The seal's hint:** after the first Dice Block bought in a run, "Tap your king in a match to use it." in his bubble, once a run (server
+  `tower-shop.ts` `sealHint`, `tower_shop.hinted_run`).
+- Checks: core and chess `tower-dice.test.ts` (chess: the sweep against every tower boss with his powers live and floors of three, the kit's
+  checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's), server `tower-dice.test.ts` (M1's free leave,
+  m2's seed, the hint's mark over a sign-in), app `dice-words.test.ts` (the words at 1 to 5 pieces, the menu's greyed row),
+  `e2e/battle-tower.spec.ts` ("the Dice Block", and its `@perf` roll on a slowed phone).
 
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)
 

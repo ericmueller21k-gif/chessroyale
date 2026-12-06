@@ -124,7 +124,12 @@ export interface Settings {
    * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
    * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none.
    */
-  towerItems?: readonly { item: string; holder: string }[];
+  towerItems?: readonly { item: string; holder: string; seed?: number }[];
+  /**
+   * Test switch (?dice=FACE or ?dice=MOVE; TEST_SWITCHES, a test game): the Dice Block's roll comes up that face (pawn, knight, bishop,
+   * rook, queen, boss) or that boss move (an id of TOWER_SHOP.dice.moves) whenever it can land (core diceDraw's `force`).
+   */
+  towerDiceTest?: string;
   /**
    * The draw rule "party"'s tie (partyMove): with no majority, another tied move within this many centipawns of the engine's best
    * may be played instead, one of them at random. Unset: BOSS_PARTY.closeCp (30). The Battle Tower's party sets 0 (TOWER_PARTY):
@@ -1579,6 +1584,8 @@ export const TOWER_SHOP = {
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank if you're 2 or more pawns down after your 10th move.", price: 25, unlockAfter: 5, ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 or more pawns down after your 12th move.", price: 35, unlockAfter: 10, ready: true },
     "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
+    // (Dec 6: the Dice Block. 30 tickets, after floor 3: the director's placeholders until the tower shop v2 sets prices and rarity.)
+    "dice-block": { name: "Dice Block", line: "Roll it once a floor from the God King's menu for a piece or a boss's power.", price: 30, unlockAfter: 3, ready: true },
   },
   /**
    * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
@@ -1596,6 +1603,42 @@ export const TOWER_SHOP = {
    * than 2 pawns, so it takes the square worth least). No square yet: it waits for a later turn. An item that never lands stays yours.
    */
   pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2 },
+  /**
+   * The Dice Block (Eric, Dec 6; docs/decisions/2026-12-06-dice-block.md; core tower-dice.ts draws the roll, chess tower-dice.ts lands
+   * it). You roll it from the God King's menu on your turn, once a floor (`perFloor`), never in check; the roll doesn't use your move.
+   *
+   * - `faces`: each face's weight. A face that can't land now (a ninth pawn, a third knight, no safe square, no boss move that can land)
+   *   is greyed on the cube and left out, and the rest re-weighted (Eric: the boss move "a third of the time"; the queen rare).
+   * - `tiers`: a boss-move roll's tier, by weight (Eric: "like a 50, 25, 12.5 type of thing"; the director's tiers), over the tiers
+   *   with a move that can land now; then one of that tier's moves, each as likely.
+   * - `moves`: the boss moves cast for you (the engine picks every target; you never place anything), each with its boss (its picture
+   *   and reel card), its tier from its measured gain (the decision note's table: Weak under 0.75 pawns, Decent 0.75 to 1.5, Strong
+   *   over 1.5, Ultimate a boss's ultimate whatever it measures), and what it does: `hold` (that many of his pieces can't move for
+   *   `moves` of his moves, the kind naming its look and words), or a board edit in a gain `band` (pawns of log-odds, as the piece items
+   *   measure) the engine aims for (its middle; none in it: the nearest).
+   * - `pieces`: the piece faces' squares: a pawn on your ranks 2 to 4, a knight, bishop, rook or queen on your half; the pawn aims for
+   *   `pieces.swing` above, the rest take the square worth least (a whole piece reads as far more than 2 pawns).
+   * - `looks`: how many targets the engine weighs (seeded), each at `pieces.nodes`.
+   * - `beats` (ms): the cube's tumble and the reel's spin (the mockup's motion; the moments' lengths: chess tower-dice.ts DICE_BEATS).
+   */
+  dice: {
+    perFloor: 1,
+    faces: { pawn: 45, boss: 33, knight: 7, bishop: 7, rook: 5, queen: 3 },
+    tiers: { weak: 55, decent: 30, strong: 12, ult: 3 },
+    moves: {
+      freeze: { name: "Freeze", boss: "gingerbread", tier: "weak", hold: { kind: "frozen", count: 1, of: 3, moves: 2 } },
+      moonbeam: { name: "Moonbeam", boss: "moo", tier: "weak", hold: { kind: "stunned", count: 1, of: 16, moves: 1 } },
+      rapidFire: { name: "Rapid Fire", boss: "chandy", tier: "weak", hold: { kind: "dizzy", count: 3, of: 3, moves: 1 } },
+      superFreeze: { name: "Super Freeze", boss: "gingerbread", tier: "weak", hold: { kind: "frozen", count: 9, of: 9, moves: 1, block: true } },
+      drag: { name: "Lasso Drag", boss: "pig", tier: "weak", band: [0.1, 0.9] },
+      leapfrog: { name: "Leapfrog", boss: "hopper", tier: "decent", band: [0.75, 1.5] },
+      tusks: { name: "Tusks", boss: "alfil", tier: "strong", band: [1.5, 3] },
+      flurry: { name: "Moonbeam Flurry", boss: "moo", tier: "ult", hold: { kind: "stunned", count: 5, of: 5, moves: 1 } },
+      gnaw: { name: "Gnaw", boss: "timber", tier: "ult", band: [0.75, 2] },
+    },
+    looks: 8,
+    beats: { popMs: 300, tumbleMs: 2500, landMs: 900, reelMs: 2600 },
+  },
 } as const;
 
 /**
@@ -2812,14 +2855,14 @@ export const DASH_TAP = { fromMove: 3, afterMs: 10_000, afterShare: 0.3, boredMs
  * every-8-of-his-moves went quiet for minutes once boards ended. A line is said only when no other line of his is up
  * and, in phase 1, on your own move (never over his moments, whose lines come first); due but blocked, it's tried again
  * `retryMs` later instead of waiting a whole interval. Stages by play time so far (`middleFromMs`, `lateFromMs`, per
- * phase): suspicious muttering, then accusations, then angry ranting. 15 s: a line, read and gone (about 5 to 8 s),
- * then a quiet spell about as long, so he keeps talking without drowning out his moments or the God King.
+ * phase): suspicious muttering, then accusations, then angry ranting. 30 s (half as often as before, Eric, Dec 6: "he says too many lines"): a line, read and gone (about 5 to 8 s),
+ * then a quiet spell of about 22 to 25 s, so he keeps talking without drowning out his moments or the God King.
  * Phase 1 (about 3 to 6 minutes: six slow moves, then the bullet stretch): the middle from 1:15, the late from 3:00.
  * Phase 2 (about 2 to 5 minutes): the middle from 0:45, the late from 1:45. Estimates, to tune after playtests.
  */
 export const RECLUSE_TALK = {
-  everyMs: 15_000,
-  jitterMs: 3_000,
+  everyMs: 30_000,
+  jitterMs: 6_000,
   retryMs: 1_500,
   1: { middleFromMs: 75_000, lateFromMs: 180_000 },
   2: { middleFromMs: 45_000, lateFromMs: 105_000 },
@@ -7185,9 +7228,11 @@ export const CRATES_TAB: { readonly background: "purple" | "blue" } = { backgrou
 export const ROOM_BOSS_MUSIC: boolean = false;
 /**
  * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
- * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music). Dec 6, Eric: the
+ * Walk-up's top floor, his childhood room, is the other exception: it plays its own theme (`recluse-house`) as it shows. Its hall and
+ * landing have none (`music: null`), so the town's carries on there.
  */
-export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this

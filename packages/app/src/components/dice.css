@@ -1,0 +1,336 @@
+/* The Dice Block (Dec 6; DiceBlock.tsx). Everything is laid out in the board's own units (cqw of the board's box, as the Carrot Patch's
+   reel is) and moves by transform and opacity only: the cube, its bob and shadow, the burst, the drop and the reel. The shop's charcoal
+   and gold. */
+
+/* The cube's stand: over the board's middle, 1.7 squares wide, half a square up. */
+.db-stage {
+  --db-c: 21cqw;
+  position: absolute;
+  z-index: 9;
+  left: calc(50% - var(--db-c) / 2);
+  top: calc(50% - var(--db-c) / 2 - 6cqw);
+  width: var(--db-c);
+  height: var(--db-c);
+  perspective: 90cqw;
+  pointer-events: none;
+}
+.db-stage.popping .db-lift {
+  animation: db-pop 0.3s ease-out both;
+}
+.db-lift,
+.db-bob,
+.db-tilt,
+.db-cube {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.db-stage.bobbing .db-bob {
+  animation: db-bob 1.5s ease-in-out infinite;
+}
+.db-tilt {
+  transform: rotateX(-16deg) rotateY(22deg);
+}
+.db-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #2b2730;
+  border: calc(var(--db-c) * 0.06) solid #e8b84a;
+  border-radius: calc(var(--db-c) * 0.1);
+  box-shadow:
+    inset 0 0 0 calc(var(--db-c) * 0.035) #8a5d1c,
+    inset 0 calc(var(--db-c) * 0.08) 0 rgba(255, 255, 255, 0.07);
+  backface-visibility: hidden;
+}
+.db-face .db-pc {
+  position: relative;
+  display: block;
+  width: 66%;
+  height: 66%;
+}
+.db-face .db-pc piece {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+}
+.db-face .db-portrait {
+  width: 70%;
+  height: 70%;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.db-face .db-star {
+  font-size: 9cqw;
+  line-height: 1;
+  color: #e8b84a;
+  text-align: center;
+}
+/* A face that couldn't land now: greyed (nothing hidden). */
+.db-face.off {
+  border-color: #6b6460;
+}
+.db-face.off .db-pc,
+.db-face.off .db-portrait {
+  filter: grayscale(1) brightness(0.55);
+}
+/* The face it landed on lights. */
+.db-face.lit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 226, 140, 0.55), rgba(255, 200, 80, 0) 70%);
+  animation: db-glow 1.2s ease-out both;
+}
+.db-shadow {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: -9cqw;
+  height: 4.5cqw;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+}
+.db-stage.bobbing .db-shadow {
+  animation: db-shadow 1.5s ease-in-out infinite;
+}
+/* The gold burst behind it as it lands, and the ribbon above it. */
+.db-burst {
+  position: absolute;
+  z-index: 8;
+  left: calc(50% - 21cqw);
+  top: calc(50% - 27cqw);
+  width: 42cqw;
+  height: 42cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 130, 0.75), rgba(255, 190, 60, 0) 65%);
+  opacity: 0;
+  pointer-events: none;
+  animation: db-burst 0.7s ease-out both;
+}
+.db-ribbon {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  top: calc(50% - 25cqw);
+  translate: -50% 0;
+  padding: 1cqw 3cqw;
+  border: 0.6cqw solid #e8b84a;
+  border-radius: 2cqw;
+  background: #2b2730;
+  color: #e8b84a;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: 3.4cqw;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: db-in 0.2s ease-out both;
+}
+/* The reel: the Carrot Patch's (styles.css .hp-reel), its cards a move each: the boss's face and the move's name. */
+.db-reel {
+  transition: none;
+}
+.db-reel-label {
+  font-size: 2.6cqw;
+}
+.db-card {
+  flex-direction: column;
+  gap: 0.6cqw;
+  padding: 1cqw 0.6cqw;
+  background: linear-gradient(160deg, #3a3441, #2b2730);
+  border-color: #5b5162;
+}
+.db-card.t-decent {
+  border-color: #3fbf6a;
+}
+.db-card.t-strong {
+  border-color: #4a8fe0;
+}
+.db-card.t-ult {
+  border-color: #b4840f;
+  background: linear-gradient(160deg, #6b5420, #3a2e14);
+}
+.db-card.won {
+  border-color: #f2c14e;
+  box-shadow:
+    0 0 0 0.6cqw #f2c14e,
+    0 0 3cqw rgba(242, 193, 78, 0.9);
+}
+.db-card-face {
+  width: 8cqw;
+  height: 8cqw;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.db-card-name {
+  max-width: 100%;
+  font-family: system-ui, sans-serif;
+  font-size: 2.2cqw;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #f4ead2;
+  text-align: center;
+}
+.db-say {
+  margin: 1.4cqw auto 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 1cqw 2.4cqw;
+  border-radius: 1.6cqw;
+  background: rgba(20, 22, 27, 0.92);
+  color: #f4ead2;
+  font-size: 3cqw;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0;
+}
+.db-say.on {
+  opacity: 1;
+}
+/* An edit's squares, glowing as the board changes. */
+.db-glows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 7;
+  pointer-events: none;
+}
+.db-glow {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  background: rgba(255, 214, 90, 0.45);
+  box-shadow: inset 0 0 0 0.5cqw rgba(242, 193, 78, 0.9);
+  animation: db-glow 1.2s ease-out both;
+}
+/* His held pieces (diceDecor): ice, moonlight or a dizzy ring over the piece, for as long as the hold lasts. */
+.db-held {
+  position: relative;
+}
+.db-held-mark {
+  position: absolute;
+  inset: 4%;
+  border-radius: 12%;
+  pointer-events: none;
+}
+.db-frozen .db-held-mark {
+  background: linear-gradient(135deg, rgba(190, 235, 255, 0.6), rgba(120, 190, 240, 0.4));
+  border: 0.35cqw solid rgba(235, 250, 255, 0.9);
+}
+.db-stunned .db-held-mark {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 200, 0) 45%, rgba(255, 238, 160, 0.55) 70%, rgba(255, 238, 160, 0) 74%);
+  box-shadow: 0 0 1.2cqw rgba(255, 238, 160, 0.7);
+}
+.db-dizzy .db-held-mark {
+  inset: -2% 10% auto;
+  height: 30%;
+  border-radius: 50%;
+  border: 0.4cqw dotted rgba(255, 140, 200, 0.95);
+}
+@keyframes db-pop {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes db-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(var(--db-c) * -0.09));
+  }
+}
+@keyframes db-shadow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(0.82);
+    opacity: 0.6;
+  }
+}
+@keyframes db-glow {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+@keyframes db-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes db-in {
+  0% {
+    opacity: 0;
+    transform: translateY(1cqw);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-stage.bobbing .db-bob,
+  .db-stage.bobbing .db-shadow {
+    animation: none;
+  }
+}
+
+/* The God King's menu with your items under his commands (BossDock.tsx CommandMenu): a gold line, "Your items", then the Dice Block's
+   Roll, a small gold cube before it. The window grows upward from his head (it's anchored at its bottom). */
+.gk-command-sep {
+  display: block;
+  height: 2px;
+  margin: 4px 6px 2px;
+  background: rgba(232, 184, 74, 0.7);
+}
+.gk-command-head {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 7px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e8b84a;
+  text-align: center;
+}
+.gk-dice-mini {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  box-sizing: border-box;
+  background: #2b2730;
+  border: 2px solid #e8b84a;
+  border-radius: 2px;
+}

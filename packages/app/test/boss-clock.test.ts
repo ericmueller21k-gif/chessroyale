@@ -3,7 +3,7 @@ import { BOSS_POWERS, DASH_STALL, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSett
 import { bulletIncrementAt, legalMoves, stallTimeline, type UciEngine } from "@chessroyale/chess";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
 import { COUNT_FROM_SECONDS } from "../src/components/Countdown.tsx";
-import { DOCK_PLUS_MS, clockLeft } from "../src/components/BossDock.tsx";
+import { DOCK_PLUS_MS, clockLeft, dockClockMs } from "../src/components/BossDock.tsx";
 import { clockShown } from "../src/clock-text.ts";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
@@ -157,6 +157,20 @@ describe("the dock's clock: what it shows", () => {
     expect(clockLeft(frozen, 5_000)).toBe(16_000);
     expect(clockLeft(frozen, 7_000)).toBe(16_000);
     expect(clockLeft(frozen, 9_000)).toBe(15_000);
+  });
+  it("phase 2 starts fresh (Eric, Dec 6: the dock read 1:07, phase 1's clock, while every board read 10:00): no clock lets go of what it held", () => {
+    const match = {};
+    // (Phase 1: your bullet move ran down to 1:07, then went in; while he answers, it holds there.)
+    expect(dockClockMs(match, { startsAt: 0, deadline: 70_000 }, 1_000)).toBe(69_000);
+    expect(dockClockMs(match, undefined, 3_000)).toBe(67_000);
+    expect(dockClockMs(match, undefined, 5_000)).toBe(67_000);
+    // (The phase change and phase 2's countdown: no clock. Then phase 2, before your first turn runs: nothing held, never 1:07.)
+    expect(dockClockMs(match, null, 6_000)).toBeNull();
+    expect(dockClockMs(match, undefined, 30_000)).toBeNull();
+    // (Your first phase 2 turn: your board's bank, held once it went in.)
+    expect(dockClockMs(match, { startsAt: 30_000, deadline: 630_000 }, 31_000)).toBe(599_000);
+    expect(dockClockMs(match, undefined, 32_000)).toBe(598_000);
+    expect(dockClockMs(match, undefined, 40_000)).toBe(598_000);
   });
 });
 

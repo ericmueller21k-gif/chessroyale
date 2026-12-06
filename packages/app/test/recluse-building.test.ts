@@ -127,7 +127,7 @@ describe("its three rooms and the stairs (Nov 13)", () => {
     expect(canChallengeInside("zebra")).toBe(true);
   });
 
-  it("his room's theme is his alone (recluse-house, in themes.json), not the hall's or the landing's; walking in, none plays (Nov 23): the town's carries on; the banners' rooms", () => {
+  it("his room's theme is his alone (recluse-house, in themes.json), not the hall's or the landing's; walking into his room plays it (Eric, Dec 6), the hall and landing keep the town's (Nov 23); the banners' rooms", () => {
     const themes = JSON.parse(readFileSync(new URL("../public/music/themes.json", import.meta.url), "utf8")) as { themes: Record<string, unknown> };
     expect(roomTheme(defs.top)).toBe("recluse-house");
     expect(themes.themes["recluse-house"]).toBeTruthy();
@@ -137,8 +137,9 @@ describe("its three rooms and the stairs (Nov 13)", () => {
     // (Every other home's room plays its own, as before.)
     expect(roomTheme(roomDef("zebra")!)).toBe("zebra");
     expect(roomTheme(roomDef("zebra", "back")!)).toBe("zebra");
-    // (Eric, Nov 23: "walking into a building no longer triggers the boss's music": ROOM_BOSS_MUSIC off, every room plays none.)
-    expect([defs.front, defs.landing, defs.top, roomDef("zebra")!].map(roomMusicFor)).toEqual([null, null, null, null]);
+    // (Eric, Nov 23: "walking into a building no longer triggers the boss's music": ROOM_BOSS_MUSIC off, every room plays none; Dec 6:
+    // his childhood room is an exception, as the Battle Tower is: ROOM_OWN_MUSIC. The hall and the landing still play none.)
+    expect([defs.front, defs.landing, defs.top, roomDef("zebra")!].map(roomMusicFor)).toEqual([null, null, "recluse-house", null]);
     expect([roomDef("recluse"), roomDef("recluse", "landing"), roomDef("recluse", "top")]).toEqual([defs.front, defs.landing, defs.top]);
   });
 });

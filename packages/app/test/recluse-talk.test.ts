@@ -5,7 +5,7 @@ import { RECLUSE_LINES } from "../src/characters/recluse-lines.ts";
 import { CHATTER, CRITICAL, INTERRUPT, LOW, NORMAL, Voice, holdMs, typeMs } from "../src/speech.tsx";
 import type { GameView } from "../src/game.ts";
 
-// The Hidden Boss's chatter (recluse-talk.ts): one line about every 15 s of play in both phases, by the clock, in three
+// The Hidden Boss's chatter (recluse-talk.ts): one line about every 30 s of play in both phases, by the clock, in three
 // stages; never over another line of his. Simulated over long fights with real move timing.
 
 /** A seeded random number (0-1). */
@@ -133,7 +133,7 @@ describe("his chatter", () => {
     }
   });
 
-  it("phase 1, a whole fight to move 60 (the bullet stretch too): a line about every 15 s, never a long gap, never over another line", () => {
+  it("phase 1, a whole fight to move 60 (the bullet stretch too): a line about every 30 s, never a long gap, never over another line", () => {
     const { everyMs, jitterMs } = RECLUSE_TALK;
     for (const seed of [1, 2, 3, 4, 5]) {
       const rng = seeded(seed);
@@ -244,7 +244,7 @@ describe("his chatter", () => {
         expect(new Set(lines).size).toBe(lines.length);
         for (const l of lines) expect(l).not.toMatch(/soviet|russia/i);
       }
-    // (Phase 1's stages at a line every 15 s: about 5 lines early, 7 in the middle; the late one runs on.)
+    // (Phase 1's stages at a line every 30 s: about 5 lines early, 7 in the middle; the late one runs on.)
     expect(RECLUSE_LINES.talk[1].early.length).toBeGreaterThanOrEqual(Math.floor(RECLUSE_TALK[1].middleFromMs / RECLUSE_TALK.everyMs));
     expect(RECLUSE_LINES.talk[1].middle.length).toBeGreaterThanOrEqual(Math.floor((RECLUSE_TALK[1].lateFromMs - RECLUSE_TALK[1].middleFromMs) / RECLUSE_TALK.everyMs) - 1);
   });

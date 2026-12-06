@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Chess, type Square } from "chess.js";
 import { TOWER_SHOP, mulberry32, type PieceItemId, type Settings } from "@chessroyale/core";
-import { ITEM_STEP, MatchRunner, applyMove, itemCandidates, itemGain, itemRuleHolds, itemScores, itemSquares, legalMoves, mateInOne, pickItem, placedSquare, stockfishRefuses, type UciEngine } from "../src/index.ts";
+import { ITEM_STEP, MatchRunner, NO_MARKS, applyMove, itemCandidates, itemGain, itemRuleHolds, itemScores, itemSquares, legalMoves, mateInOne, pickItem, placedSquare, stockfishRefuses, type UciEngine } from "../src/index.ts";
 import { answerStep } from "../src/bosses/index.ts";
 import { createNodeEngine } from "../src/node.ts";
 import { KIT_OPENING, fakeEngine, kitSettings, runBattle, type KitBattle } from "./boss-kit-lib.ts";
@@ -59,7 +59,7 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
     for (const fen of all)
       for (const id of ITEMS) {
         const crowd = fen.split(" ")[1] as "w" | "b";
-        const list = itemCandidates(id, fen, crowd, 7, 12, new Set(), { looks: 64 });
+        const list = itemCandidates(id, fen, crowd, 7, 12, NO_MARKS, { looks: 64 });
         for (const after of list) {
           seen++;
           const j = judge(fen, after);
@@ -88,7 +88,7 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
       const crowd = fen.split(" ")[1] as "w" | "b";
       for (const id of ITEMS) {
         const marked = new Set(itemSquares(id, fen, crowd).filter((_, i) => i % 2 === 0));
-        for (const after of itemCandidates(id, fen, crowd, 3, 1, marked, { looks: 64 })) expect(marked.has(placedSquare(fen, after)!)).toBe(false);
+        for (const after of itemCandidates(id, fen, crowd, 3, 1, { ...NO_MARKS, marked }, { looks: 64 })) expect(marked.has(placedSquare(fen, after)!)).toBe(false);
       }
     }
   });

@@ -129,7 +129,11 @@ Lane: targeted (drawing and the frame loop). `packages/app/src/test-switches.ts`
 e2e run takes every spec.
 
 Ran: `npm run typecheck`; the app's town unit tests (`packages/app/test/town-*.test.ts`, `test-switches.test.ts`: 39 files, 505 tests);
-E2E_RESULTS.
+`e2e/town-street-render.spec.ts`, `town-controls`, `town-tags` and `town-street-load` on both projects (35 passed, 2 skipped by their own
+project rules); the town's `@perf` specs once (`npx playwright test e2e/perf.spec.ts --grep "Chess Town" --project phone`: 6 passed, the
+doubled town's frame 18.4 against today's 17.1 ms, under its 1.2 bound). eric.md's frame-rate guard (measured against main, runs taken in
+turn) is the before-and-after table above, on the brief's two setups (the iPhone 13's 390 x 844 slowed 4x, and 1360 x 948 at 2x, in place
+of the guard's 1440 x 900): no frame-rate loss in any of the four.
 
 Changed checks (old → new): none changed or removed. Added: `packages/app/test/test-switches.test.ts`, "the town's pixel changes…" (none
 of the five switches does anything without its switch; each parses its value and ignores one out of range).

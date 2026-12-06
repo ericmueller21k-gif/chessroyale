@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
-import { createPortal, memo } from "preact/compat";
+import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   BOSS_CRATES,
@@ -84,7 +84,6 @@ import { Avatar, BetaCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt
 import { warmsAhead } from "../components/item-art-cache.ts";
 import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
-import { GamblingWarning } from "../components/GamblingWarning.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
@@ -240,9 +239,6 @@ export function CratesPanel() {
   const [showUnowned, setShowUnowned] = useState(readShowUnowned);
   // (The coin boost, Nov 26: its crate's dialog over the page.)
   const [boostOpen, setBoostOpen] = useState(false);
-  // (The gambling ring sits in the coins pill at the top of the page, at its right end (Eric, Dec 6): the screen's head, over this list.)
-  const [head, setHead] = useState<Element | null>(null);
-  const toHead = (el: HTMLElement | null) => void (el && setHead(el.closest(".screen")?.querySelector(".shop-head") ?? null));
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
   if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} onBack={() => setOpen(null)} />;
   if (welcomeOpen !== null) {
@@ -273,8 +269,7 @@ export function CratesPanel() {
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
   return (
     // (Dec 6, Eric's pick: the treasure shelf on the arcade card's purple, or the crate room's blue; docs/decisions/2026-12-06-crates-tab-build.md.)
-    <div class={`crates crates-tab crates-bg-${CRATES_BG}`} data-bg={CRATES_BG} ref={toHead}>
-      {head ? createPortal(<GamblingWarning />, head) : <GamblingWarning />}
+    <div class={`crates crates-tab crates-bg-${CRATES_BG}`} data-bg={CRATES_BG}>
       <CratesScore keys={locker?.keys ?? 0} minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
       <section class="crates-section crates-ready" aria-label="Ready to open">
         {/* "Ready to open" centered, "Show unowned" at the row's right, its right edge on the crate rows' (Eric, Dec 6: "move show
@@ -539,7 +534,7 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div class="crate-page boss-pick-page">
+    <div class={`crate-page boss-pick-page crates-backdrop crates-bg-${CRATES_BG}`}>
       <button type="button" class="btn btn-secondary btn-small" onClick={onBack}>
         ‹ Crates
       </button>
@@ -850,7 +845,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   const look = CRATE_LOOKS[crate.look];
   const label = boss ? "▶ Open" : "▶ Open · 1 key";
   return (
-    <div class="crate-page crate-room" style={{ "--room": roomTint(crate) }}>
+    <div class={`crate-page crate-room crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": roomTint(crate) }}>
       {peek}
       {/* (The opening on its own layer over this page, which stays as it is under it: Nov 24.) */}
       {opening && (
@@ -861,7 +856,6 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           onClose={() => setOpening(false)}
         />
       )}
-      <GamblingWarning />
       <RoomStage art={boss ? <BossCrateArt crate={boss} /> : <look.Crate />} onBack={onBack} onArt={canOpen ? () => setAskOpen(true) : undefined} />
       <h2 class="crate-title">
         <CrateName name={crate.name} />
@@ -987,7 +981,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
   const [peek, openPeek] = usePeek();
   useEffect(() => warmCrateSounds(), []);
   return (
-    <div class="crate-page crate-room welcome-page" style={{ "--room": ROOM_TINT.hunchess }}>
+    <div class={`crate-page crate-room welcome-page crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": ROOM_TINT.hunchess }}>
       {peek}
       {opening && <CrateOpening crate={WELCOME_CRATE} force={{}} resume={resume} onClose={() => setOpening(false)} />}
       {/* (The crate room as every crate's page, Dec 2: the stage, then its name and state in its gold and black.) */}

@@ -6,7 +6,7 @@ import { CHATTER, bossVoice } from "./speech.tsx";
 
 /**
  * The Hidden Boss's chatter (Eric, Oct 14 and 15): all through his fight he mutters about the team against him, angrier
- * as it goes on. One mechanism for both phases, by the clock (RECLUSE_TALK): a line about every 15 s of play, in three
+ * as it goes on. One mechanism for both phases, by the clock (RECLUSE_TALK): a line about every 30 s of play, in three
  * stages by play time so far. Said into his voice at the lowest priority (CHATTER): only when no other line of his is
  * up, and any other line cuts in on it, so his moments' lines (the bullet clock, his ultimate, a board's result) always
  * come first. Driven by `useRecluseTalk` from the app's top, so it runs on whatever screen shows his fight.

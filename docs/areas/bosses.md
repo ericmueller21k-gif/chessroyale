@@ -591,7 +591,8 @@ below):
   a base at ply 0 (`phase2Board`). The players are White; you play board 0, bots the other three. His brain is
   Stockfish only (`phase2Brain`, `phase2BossMove`: `RECLUSE_PHASE2.elo` 2750, `nodes`, `moveMs` 900 a move), one engine
   serving the boards in turn (`phase2Next`: yours first). Each player's bank `bankSeconds` (600 s; 120 until Nov 16), no increment; he
-  has no clock. Yours is the dock's clock, at the box's right (Oct 15). Each board's tag (`Tag`): inside the square (`FOUR` in
+  has no clock. Yours is the dock's clock, at the box's right (Oct 15); it starts fresh in phase 2, never showing what phase 1's
+  clock held (`dockClockMs` lets go on the phase change's null clock; Eric, Dec 6: it read 1:07 beside the boards' 10:00). Each board's tag (`Tag`): inside the square (`FOUR` in
   `Recluse2.tsx`), on a phone and (Eric, Nov 16) a computer alike, the other three small in a row at its top (a phone's 26% each, a
   computer's 18%; equal gaps), each one's name and clock just above it, off its pieces, and yours big under them at the square's
   foot (a phone's 65%, a computer's 75.5%; centered, its hearts at its right), with no tag when it's yours (the player's
@@ -614,8 +615,8 @@ below):
   5%, `botSlowMs` past 6.5 s) is cut with `phase2Slash` as that think ends. A fight stored before the hearts loads with 8 each
   (`recluseLobby.upgrade`). The admins' ⚡ cuts one of yours.
 - **His chatter, both phases** (Eric, Oct 14, then Oct 15: "he stopped saying voice lines after like 10 moves";
-  DECISIONS.md, "The Hidden Boss keeps talking"): one line about every 15 s of play by the clock (`RECLUSE_TALK`:
-  `everyMs` 15 s, give or take `jitterMs` 3 s), all through phase 1 (from his first "play" turn, the bullet stretch too,
+  DECISIONS.md, "The Hidden Boss keeps talking"): one line about every 30 s of play by the clock (`RECLUSE_TALK`:
+  `everyMs` 30 s, give or take `jitterMs` 6 s; halved from 15 s and 3 s on Dec 6, Eric: "he says too many lines"), all through phase 1 (from his first "play" turn, the bullet stretch too,
   until he's beaten) and phase 2 (while any board is in play). `recluse-talk.ts`: `Chatter` (when the next is due, which
   line), `talkWhen` (whether he may talk now: in phase 1 on the crowd's move once its clock runs, or while he thinks,
   so never over his intro, his moments or his fall; in phase 2 while a board is in play), `useRecluseTalk` (the driver,

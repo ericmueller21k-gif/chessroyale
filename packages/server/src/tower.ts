@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, TOWER_PARTY, finishFloor, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, DICE_ITEM, TOWER_PARTY, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
@@ -108,6 +108,8 @@ export const TOWER_COLUMNS: { table: string; column: string; type: string; then?
   { table: "tower_runs", column: "squad", type: "INTEGER NOT NULL DEFAULT 0", then: [SQUAD_BEFORE] },
   { table: "tower_runs", column: "peak", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "users", column: "tower_notice_off", type: "INTEGER" },
+  // (Dec 6: the run the seal last said "tap your king" for, after a Dice Block bought in it: tower-shop.ts buyTowerItem's `hint`.)
+  { table: "tower_shop", column: "hinted_run", type: "TEXT" },
 ];
 
 export type TowerKind = "solo" | "party";
@@ -566,8 +568,9 @@ async function settleStale(sql: Sql, row: RunRow, fight: Fight, now: number, gon
 }
 
 function floorAnswer(row: RunRow, run: TowerRun, fight: Fight, pool: readonly string[], under: boolean): Record<string, unknown> {
-  // (The item carried into it, for the runner: chess tower-items.ts lands it, `holder` solo's "you".)
-  const settings: Partial<Settings> = { ...floorSettings(run), ...(fight.item ? { towerItems: [{ item: fight.item, holder: "you" }] } : {}) };
+  // (The item carried into it, for the runner: chess tower-items.ts lands it, `holder` solo's "you". A Dice Block with the floor's dice
+  // seed, from the run's own seed and the floor's id: the device draws its roll from it, and useFloorItem draws it again to check.)
+  const settings: Partial<Settings> = { ...floorSettings(run), ...(fight.item ? { towerItems: [{ item: fight.item, holder: "you", ...(fight.item === DICE_ITEM ? { seed: diceSeed(row.seed, fight.id, "you") } : {}) }] } : {}) };
   const marks = under ? { under: true, ...(floorResting(run, pool) ? { resting: true } : {}) } : {};
   return { fight, floor: run.floors.length, bosses: [...(run.floors[run.floors.length - 1] ?? [])], settings, ...marks, run: viewOf(row, pool) };
 }
@@ -716,8 +719,10 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A counted leave always puts the floor on `lost`, whether the climb goes on or not; a free one leaves the run as it was.)
   const free = after.lost.length === before.lost.length;
   if (body.free === true && !free) return { status: 409, body: { message: TOWER_LINES.notFree, fight, run: viewOf(row, opts.pool) } };
-  // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does: below.)
-  if (!free && body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
+  // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does (below), but for a Dice Block
+  // rolled (Dec 6, the review of #1305, M1): a rolled one is never given back, so a free leave uses it too when its own use never
+  // arrived (offline, its retries stopped by a reload), or the next floor would carry it and roll again.)
+  if (body.used === true && fight.item && (!free || fight.item === DICE_ITEM)) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
   const take = stmt(
     "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ?",
     after.floors.length,
@@ -730,7 +735,9 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A free leave is as if the floor never began (the review of #1283, finding 5): an item its landing used already (the device's call
   // as it landed) is given back, once, to land again on the replay, in the leave's own batch (leaveFreeWithItem: both or neither, the
   // delta review's finding 3). No use can follow the leave: useTowerItem's `underWay`.)
-  const applied = free && fight.item ? await leaveFreeWithItem(sql, userId, fight.id, fight.item, now, underWay(row), take) : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
+  // (A Dice Block rolled is never given back by a free leave (Dec 6): its roll was seen, and a free leave and a new floor would roll it
+  // again. One not rolled was never used, so it stays carried either way.)
+  const applied = free && fight.item && fight.item !== DICE_ITEM ? await leaveFreeWithItem(sql, userId, fight.id, fight.item, now, underWay(row), take) : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
   if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
   // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
   if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now, await helpedBy(sql, userId, fight)), now);
@@ -743,12 +750,32 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
  * the device's word, as its result is): taken from `tower_items` once (tower-shop.ts useTowerItem, by the floor's id). A floor no longer
  * under way: 409, nothing used here (its result's `used` used it). A floor without an item: nothing to use.
  */
-export async function useFloorItem(sql: Sql, userId: string, now: number, body: { fight?: unknown }, opts: { kind?: TowerKind }): Promise<TowerAnswer> {
+export async function useFloorItem(sql: Sql, userId: string, now: number, body: { fight?: unknown; dice?: unknown }, opts: { kind?: TowerKind }): Promise<TowerAnswer> {
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight)) return { status: 400, body: { message: TOWER_LINES.bad } };
   const row = await openRow(sql, userId, opts.kind ?? "solo");
   const fight = row ? fightOf(row.fight) : null;
   if (!row || !fight || fight.id !== body.fight || fight.lobby) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
-  return { status: 200, body: { used: fight.item ? await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row)) : false } };
+  const used = fight.item ? await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row)) : false;
+  // (A Dice Block's roll (Dec 6): drawn again here from the floor's dice seed over what the device says could land, and a roll that
+  // doesn't match is logged (the item is used either way: the device has played it; a solo floor is the device's word, as its result).)
+  const dice = fight.item === DICE_ITEM && body.dice !== undefined ? (diceMatches(diceSeed(row.seed, fight.id, "you"), body.dice) ? "ok" : "mismatch") : undefined;
+  if (dice === "mismatch") console.warn(`tower: ${row.id}: floor ${fight.id}'s Dice Block roll doesn't match its seed: ${JSON.stringify(body.dice).slice(0, 300)}`);
+  return { status: 200, body: { used, ...(dice ? { dice } : {}) } };
+}
+
+/**
+ * A solo floor's Dice Block roll as the device sends it (`{at, can: {faces, moves}, face, move?}`) is the one its seed draws (core
+ * diceDraw) on that turn over what it says could land: a device can't pick its roll (it could only hide a face, as any solo result is its
+ * word).
+ */
+export function diceMatches(seed: number, v: unknown): boolean {
+  const d = v as { at?: unknown; can?: { faces?: unknown; moves?: unknown }; face?: unknown; move?: unknown } | null;
+  if (!d || typeof d !== "object" || typeof d.at !== "number" || !Number.isInteger(d.at) || d.at < 0 || d.at > 10_000) return false;
+  const faces = Array.isArray(d.can?.faces) ? d.can!.faces.filter(isDiceFace) : null;
+  const moves = Array.isArray(d.can?.moves) ? d.can!.moves.filter(isDiceMove) : null;
+  if (!faces || !moves) return false;
+  const draw = diceDraw(seed, d.at, { faces, moves });
+  return !!draw && draw.face === d.face && (draw.move ?? null) === (d.move ?? null);
 }
 
 /**
@@ -1056,7 +1083,11 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
   if (!read.ok) return read;
   // (Each member's carried item goes into the room (Dec 5, the seal's shop, step 2: "a party member's item is their own"), in seat order;
   // the room uses each one as it lands: LobbyCore.takeItemUses, tower-shop.ts useTowerItem.)
-  const items = await carriedItems(sql, read.prep.uids);
+  // (A Dice Block with its dice seed, from the run's seed, a draw of this START's own and its holder: the room draws each roll from it,
+  // chess tower-dice.ts. Never from the floor's number alone (the review of #1305, m2): a floor left free and dealt again would roll the
+  // same on the same turn, so a member would learn which turn gives which face.)
+  const deal = randomHex(9);
+  const items = (await carriedItems(sql, read.prep.uids)).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
   return items.length ? { ok: true, prep: { ...read.prep, settings: { ...read.prep.settings, towerItems: items } } } : read;
 }
 

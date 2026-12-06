@@ -1547,3 +1547,14 @@
     content: none;
   }
 }
+/* The Dice Block's chip (Dec 6): a small gold-edged cube in the piece's place. */
+.ti-piece.ti-dice {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  background: #2b2730;
+  border: 2px solid #e8b84a;
+  border-radius: 2px;
+}
