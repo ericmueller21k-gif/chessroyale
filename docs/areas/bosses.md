@@ -591,7 +591,8 @@ below):
   a base at ply 0 (`phase2Board`). The players are White; you play board 0, bots the other three. His brain is
   Stockfish only (`phase2Brain`, `phase2BossMove`: `RECLUSE_PHASE2.elo` 2750, `nodes`, `moveMs` 900 a move), one engine
   serving the boards in turn (`phase2Next`: yours first). Each player's bank `bankSeconds` (600 s; 120 until Nov 16), no increment; he
-  has no clock. Yours is the dock's clock, at the box's right (Oct 15). Each board's tag (`Tag`): inside the square (`FOUR` in
+  has no clock. Yours is the dock's clock, at the box's right (Oct 15); it starts fresh in phase 2, never showing what phase 1's
+  clock held (`dockClockMs` lets go on the phase change's null clock; Eric, Dec 6: it read 1:07 beside the boards' 10:00). Each board's tag (`Tag`): inside the square (`FOUR` in
   `Recluse2.tsx`), on a phone and (Eric, Nov 16) a computer alike, the other three small in a row at its top (a phone's 26% each, a
   computer's 18%; equal gaps), each one's name and clock just above it, off its pieces, and yours big under them at the square's
   foot (a phone's 65%, a computer's 75.5%; centered, its hearts at its right), with no tag when it's yours (the player's
