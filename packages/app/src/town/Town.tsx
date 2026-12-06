@@ -2508,6 +2508,8 @@ function startTown(
   // come and go, not each time the nearest places change order or one has no room for a frame. (Until then each chip was the n-th
   // nearest's, its one canvas cleared and drawn again at every change: 151 times on an 11 s walk across the town; now 18 at most, ever.)
   const chipFaceOf = new Map<Place, HTMLCanvasElement>();
+  /** Each chip's own canvas, the face it shows copied in (`placeChips`). */
+  const chipCanvas: (HTMLCanvasElement | null)[] = chipEls.map(() => null);
   const chipFaceFor = (place: Place): HTMLCanvasElement => {
     let c = chipFaceOf.get(place);
     if (!c) {
@@ -2551,7 +2553,18 @@ function startTown(
           face.setAttribute("aria-label", `Go to ${place.name}`);
           if (chipDrawn[e] !== place) {
             chipDrawn[e] = place;
-            face.replaceChildren(chipFaceFor(place));
+            // (Copied into the chip's own canvas, made once (Dec 6, the town's stutter): putting the place's canvas in its place was a
+            // node taken out and one put in, every few frames on a walk, and each one restyled the whole page (styles.css's
+            // `body:has(...)`) and made the compositor's layers again.)
+            let cv = chipCanvas[e];
+            if (!cv) {
+              cv = chipCanvas[e] = document.createElement("canvas");
+              cv.width = cv.height = CHIP_FACE_PX;
+              face.replaceChildren(cv);
+            }
+            const g = cv.getContext("2d")!;
+            g.clearRect(0, 0, CHIP_FACE_PX, CHIP_FACE_PX);
+            g.drawImage(chipFaceFor(place), 0, 0);
           }
           chipXY[e]!.x = chipXY[e]!.a = NaN; // (placed below: NaN is never "close enough")
         }
