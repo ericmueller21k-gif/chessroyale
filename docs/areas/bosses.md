@@ -614,8 +614,8 @@ below):
   5%, `botSlowMs` past 6.5 s) is cut with `phase2Slash` as that think ends. A fight stored before the hearts loads with 8 each
   (`recluseLobby.upgrade`). The admins' ⚡ cuts one of yours.
 - **His chatter, both phases** (Eric, Oct 14, then Oct 15: "he stopped saying voice lines after like 10 moves";
-  DECISIONS.md, "The Hidden Boss keeps talking"): one line about every 15 s of play by the clock (`RECLUSE_TALK`:
-  `everyMs` 15 s, give or take `jitterMs` 3 s), all through phase 1 (from his first "play" turn, the bullet stretch too,
+  DECISIONS.md, "The Hidden Boss keeps talking"): one line about every 30 s of play by the clock (`RECLUSE_TALK`:
+  `everyMs` 30 s, give or take `jitterMs` 6 s; halved from 15 s and 3 s on Dec 6, Eric: "he says too many lines"), all through phase 1 (from his first "play" turn, the bullet stretch too,
   until he's beaten) and phase 2 (while any board is in play). `recluse-talk.ts`: `Chatter` (when the next is due, which
   line), `talkWhen` (whether he may talk now: in phase 1 on the crowd's move once its clock runs, or while he thinks,
   so never over his intro, his moments or his fall; in phase 2 while a board is in play), `useRecluseTalk` (the driver,
