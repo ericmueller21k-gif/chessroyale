@@ -1219,6 +1219,10 @@ export type OpeningFrame = {
   line: number | null;
   rise: { y: number; top: number; bottom: number; start?: number } | null;
   shown: boolean;
+  /** The strip's own clock (its animation's time, ms from the opening's first frame), and a teasing strip's path (Dec 6): where on that
+   * clock its plain spin ends, and its place (px) at either end of the two tiles it then stays on (the stage's `data-tease-*`). */
+  clock: number | null;
+  tease: { at: number; x: [number, number] } | null;
 };
 
 /**
@@ -1257,7 +1261,11 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
           a.currentTime = was;
         }
       }
+      const st = document.querySelector<HTMLElement>(stage);
+      const clock = track?.getAnimations()[0]?.currentTime;
       rec.frames.push({
+        clock: typeof clock === "number" ? clock : null,
+        tease: st?.dataset.teaseAt ? { at: Number(st.dataset.teaseAt), x: st.dataset.teaseX!.split(" ").map(Number) as [number, number] } : null,
         t: Math.round(performance.now() - t0),
         x: track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : null,
         opening: document.querySelector(".cox-status")?.textContent === "Opening…",
@@ -1291,7 +1299,8 @@ export async function watchOpening(page: Page): Promise<() => Promise<OpeningFra
 /**
  * The first frames every crate's opening shows, wherever it was opened (Dec 2): the strip laid out, unseen, under "Opening…" from the
  * layer's first frame; shown once everything is in and held still `stillMs` from its first frame shown; then the pull-back (only against the spin, at most `pullPx`), then the spin one way only, with no frame jumping
- * back, until the strip stops. A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
+ * back, until the strip stops (a boss crate's tease, Dec 6: one way through its plain spin, then it rocks and may slide back by design,
+ * only ever on its two tiles). A shop room under it (a boss crate's "Open now", the claw machine) draws no frames meanwhile.
  * (Dec 2, Eric on a series crate's: "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md.) The gold
  * line shows one brightness from the first frame until the spin (it was drawn bright, then dimmed as the strip was set up), and the
  * item's rise begins inside its box (it came down from above the strip).
@@ -1318,7 +1327,16 @@ export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: 
   expect(go, "the strip spins").toBeGreaterThan(0);
   for (const f of first.slice(0, go)) expect(f.x! >= 0 && f.x! <= pullPx + 0.5, `only the pull-back before the spin ${at(f)}`).toBe(true);
   const spin = first.slice(go);
-  const end = spin.reduce((m, f, i) => (f.x! < spin[m]!.x! ? i : m), 0);
+  // (A tease (Dec 6; crate-open/tease.ts): one way to its plain spin's end on the strip's clock, then on its two tiles, no jump off them.
+  // The strip's furthest point was the end before: a "shoot" rocks back on the rider's edge and then goes further, by design. The
+  // flake, Dec 6: shop.spec's Boingo opening, "the spin goes one way at 5343 ms".)
+  const tease = spin.find((f) => f.tease)?.tease;
+  const end = tease ? spin.findLastIndex((f) => f.clock !== null && f.clock <= tease.at) : spin.reduce((m, f, i) => (f.x! < spin[m]!.x! ? i : m), 0);
   for (let i = 1; i <= end; i++) expect(spin[i]!.x!, `the spin goes one way ${at(spin[i]!)}`).toBeLessThanOrEqual(spin[i - 1]!.x! + 0.5);
+  if (tease) {
+    expect(spin.length - 1 - end, "frames after the tease's plain spin").toBeGreaterThan(10);
+    const [far, near] = [Math.min(...tease.x), Math.max(...tease.x)];
+    for (const f of spin.slice(end + 1)) expect(f.x! >= far - 0.5 && f.x! <= near + 0.5, `the tease stays on its two tiles (${far} to ${near} px) ${at(f)}`).toBe(true);
+  }
   expect(new Set(frames.map((f) => f.room)).size, `the room under it drew no frames: ${frames[0]!.room} → ${frames.at(-1)!.room}`).toBe(1);
 }

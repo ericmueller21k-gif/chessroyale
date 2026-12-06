@@ -86,7 +86,7 @@ import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
 import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
-import { rollTease, rollTeaseWay, teasePath, teaseTiles, type Tease } from "../crate-open/tease.ts";
+import { TEASES, rollTease, rollTeaseWay, teasePath, teaseTiles, type Tease } from "../crate-open/tease.ts";
 import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
 import { haptic } from "../haptics.ts";
@@ -177,6 +177,14 @@ const keysOf = (locker: { keys?: number | null } | undefined) => locker?.keys ??
  * staging) or on the dev server, never an admin's elsewhere (Eric: no admin special ability for opening). The server checks too.
  */
 const crateSwitchesHere = () => import.meta.env.DEV || !!account().config?.testSwitches;
+/**
+ * `?tease=shoot|back|miss` (a test switch, Dec 6): a boss crate's opening teases that way (where its landing can tease, and a rider landing
+ * always). As the page opened (the town's own steps can drop the query later); only where the crate switches apply.
+ */
+const TEASE_ASKED = (() => {
+  const t = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tease");
+  return TEASES.find((x) => x === t);
+})();
 
 /** A crate's name with its series on a line of its own ("Beta Crate", then "Series 001"): no line ends on the " · ". */
 function CrateName({ name }: { name: string }) {
@@ -1169,7 +1177,7 @@ export function CrateOpening({
   resume,
   onClose,
   opener = openCrate,
-  tease: forceTease,
+  tease,
 }: {
   crate: CrateDef;
   force: OpenForce;
@@ -1181,6 +1189,7 @@ export function CrateOpening({
   /** The dev preview page's tease, for its frames (a box's landing, or the way a rider landing teases); the game rolls its own. */
   tease?: Tease;
 }) {
+  const forceTease = tease ?? (crateSwitchesHere() ? TEASE_ASKED : undefined);
   const [result, setResult] = useState<Opened | null>(resume ?? null);
   // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9). (A Welcome Crate: another only
   // while a second waits.)

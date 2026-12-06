@@ -410,7 +410,12 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   crossing, heavier as it slows, and a clunk as the reel locks (no swell, no charge: Eric); the box's thud and knocks, then a glassy
   chord, each tier its own (Nov 24, [2026-11-24-crate-tier-stings.md](../decisions/2026-11-24-crate-tier-stings.md): Common and
   Uncommon one shared; Rare a shimmer; Epic a rising arpeggio; Legendary bright, a choir above and a chime run; Mythic a fanfare's
-  chord change and a sparkle cascade), and Transcendent's own as its banner comes up (`T.bannerAt`). Every ending plays a few dB
+  chord change and a sparkle cascade), and Transcendent's own as its banner comes up (`T.bannerAt`). **The shockwave** (Dec 6, Eric's pick of three mockups:
+  [2026-12-06-epic-landing.md](../decisions/2026-12-06-epic-landing.md); `crate-open/shockwave.tsx`): a strip landing on a rider tile or on
+  Transcendent hits as it locks (the stage jolts, the strip squashes, a flash, three rings across the screen, sparks out of the tile, a thud
+  under the lock: sounds.ts `impact`); a rider's shadow filling in (from stop + 280, `RIDER_FILL.afterMs`) sets off a second, smaller one;
+  Transcendent's rings are prism colors, its sparks confetti, and its banner waits for it (`bannerAt` = stop + 700). Mounted only for those
+  two landings; reduced motion: the dark round the tile and a soft glow. Every ending plays a few dB
   under the ticks (Eric: they "hurt my ears"): `ENDING_DB` in sounds.ts, measured with EBU R128; `scripts/render-crate-stings.ts`
   renders each tier's opening as audio to listen to and re-measure. The roll, the odds and what's won are the server's, unchanged.
 
@@ -459,7 +464,14 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 - The crate opening (Nov 24): unit `packages/app/test/crate-open.test.ts` (the clicks' times, the cues, every sound piece made and
   level, every ending's loudness K-weighted under the ticks', the stings climbing); e2e `e2e/crate-banner.spec.ts`, "the opening covers the whole phone screen or the computer's middle column…" (the layer's box,
   phone and computer, on top at its corners, the side columns uncovered; Done leaves the page under it where it was; `CRATE_SHOTS=<dir>`
-  saves its stills); the crate specs wait for `.crate-opening .cox-reel` and `.reveal-card` on the layer.
+  saves its stills); the crate specs wait for `.crate-opening .cox-reel` and `.reveal-card` on the layer. The shockwave (Dec 6): unit
+  `crate-open.test.ts` ("the shockwave's thuds"); e2e `shop.spec.ts`, "boss tokens: …" (the page's answer rewritten: a rider landing plays
+  it, a Common one doesn't) and `crate-banner.spec.ts`, "the Transcendent banner fits its words" (it plays before the banner). Frames:
+  `scripts/crate-open-frames.ts video=1` and frame times `scripts/crate-open-perf.mjs` both take `q=` (a rider:
+  `look=boss tier=mythic "q=rider=shopping-cart&fischer=0&tease=back"`), the frames script `reduced=1`. A tease in the frame check (Dec 6:
+  main's flake, shop.spec's Boingo opening): `expectOpeningStart` checks one way only to the tease's plain spin's end (the stage's
+  `data-tease-at`, on the strip's clock), then that the strip stays on the tease's two tiles (`data-tease-x`; tease.ts `StripPath.plainMs`,
+  `span`); the Boingo test opens with the `?tease=shoot` test switch so it meets one every run.
 
 - Unit: `packages/core/test/crates.test.ts` (rides: their slot, no crate, a look keeping its ride), `bot-looks.test.ts`, `packages/server/test/accounts.test.ts` (a ride in the ride slot only),
   `shop-buy.test.ts` (buying with coins, `SHOP_FREE` off), `claw.test.ts` (the claw machine: one token a play, refused with none, about 25%, the crate on a win, a retry, plays at once, guests, the seed only with TEST_SWITCHES, the admins' grant), `boss-tokens.test.ts` (the drop rule and its window, a race for the
