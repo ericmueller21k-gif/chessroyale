@@ -1642,9 +1642,14 @@ export class Renderer {
     f.bandStart = F.bandStart;
     f.mixSteps = MIX_STEPS;
     f.cull = this.cull;
-    const { sq } = f;
-    const seen = this.seen;
-    for (let k = 0; k < sq.length; k++) sq[k] = (groundKindAt(k) << 1) | (seen[k] ? 16 : 0);
+    // (Dec 6, the render pass: worked out again only when the sight lines changed, `seenKey`; until then every square every frame.)
+    if (this.sqFor !== this.seenKey) {
+      this.sqFor = this.seenKey;
+      const { sq } = f;
+      const seen = this.seen;
+      for (let k = 0; k < sq.length; k++) sq[k] = (groundKindAt(k) << 1) | (seen[k] ? 16 : 0);
+      f.sqGen++;
+    }
     f.wrapEW = WRAP.ew;
     f.wrapNS = WRAP.ns;
     f.seams = this.colors.seam;
@@ -1654,8 +1659,10 @@ export class Renderer {
   private readonly gf: GroundFrame = {
     h: 0, c: 0, kx: 0, back: 0, cs: 0, sn: 0, F: 0, W: 0, H: 0, cx: 0, cy: 0, rim: 0, rimX: 1, hc: 1, hs: 0, quarter: 0,
     camX: 0, camY: 0, c0: 0, r0: 0, R: 0, seamHalf: 0, seamMinPx: 0, hazeNear: 0, bandMix: 0, bandStart: 0, mixSteps: MIX_STEPS,
-    cull: false, sq: new Uint8Array(TOWN_W * TOWN_D), townW: TOWN_W, townD: TOWN_D, wrapEW: true, wrapNS: true, seams: [], fills: [],
+    cull: false, sq: new Uint8Array(TOWN_W * TOWN_D), sqGen: 0, townW: TOWN_W, townD: TOWN_D, wrapEW: true, wrapNS: true, seams: [], fills: [],
   };
+  /** The `seenKey` the ground's bytes (`gf.sq`) were last worked out for (NaN: never). */
+  private sqFor = NaN;
 
   /**
    * The squares, by color: all the seams (each square whole, in its seam's color), then all the faces (each inset by
