@@ -7,7 +7,7 @@
 //
 //   npm run build && npx wrangler dev --port 8790 --var TEST_SWITCHES:1 --var ENGINE_OFF:1 --enable-containers=false
 //   node scripts/town-render-pass.mjs [base=http://localhost:8790] [device=phone|computer] [sky=day|night] [runs=3] [trace=1]
-//     [traceSecs=15] [extra=&msaa=0] [out=file.json]
+//     [traceSecs=15] [extra=&msaa=0] [w=1360 h=948 dpr=1] [rate=2] [out=file.json]
 // Headless WebGL is software (SwiftShader): GPU-side costs show as the GPU process's time, not as a real GPU's.
 import { chromium, devices } from "playwright";
 import { writeFileSync } from "node:fs";
@@ -23,7 +23,8 @@ const EXTRA = arg("extra", "");
 const OUT = arg("out", "");
 const PHONE = DEV === "phone";
 const RATE = Number(arg("rate", PHONE ? "4" : "2"));
-const CTX = PHONE ? { ...devices["iPhone 13"] } : { viewport: { width: 1360, height: 948 }, deviceScaleFactor: 1 };
+// (A computer's window: `w`, `h` and `dpr`; a laptop's is 1360 x 948 or 1440 x 900 at 2.)
+const CTX = PHONE ? { ...devices["iPhone 13"] } : { viewport: { width: Number(arg("w", "1360")), height: Number(arg("h", "948")) }, deviceScaleFactor: Number(arg("dpr", "1")) };
 // (e2e/perf.spec.ts's walk: the promenade, South Street, Seam Avenue, Fountain Street, the park; START is (22, 17).)
 const ROUTE = [[22, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [22, 17]];
 const P = { outside: 18 };
