@@ -532,8 +532,13 @@ interface Item {
   still: boolean;
   listed: boolean;
   at: number;
+  /**
+   * (Dec 6, the town engine) A side or back the scene drew: its box (x0 to y1, hy) not worked out yet. Only a tap and the tests read a
+   * part's box, between frames, from the plan it was drawn with (`boxesNow`).
+   */
+  later: boolean;
 }
-const newItem = (kind: Item["kind"], i: number, seq: number): Item => ({ kind, i, dx: 0, dz: 0, sz: 0, on: false, depth: 0, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, faded: false, seq, still: kind === "house" || kind === "prop" || kind === "part", listed: false, at: -1 });
+const newItem = (kind: Item["kind"], i: number, seq: number): Item => ({ kind, i, dx: 0, dz: 0, sz: 0, on: false, depth: 0, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, faded: false, seq, still: kind === "house" || kind === "prop" || kind === "part", listed: false, at: -1, later: false });
 
 /** An edge chip this frame: which place (a home, or the Colosseum), where on the box's edge, which way its arrow points (degrees). */
 export interface Chip {
@@ -2392,8 +2397,36 @@ export class Renderer {
     if (alpha <= 0.004) return;
     const glow = this.lightK > 0.01 ? this.wallGlowOf(side.ch, side.lights) : null;
     this.drawWall(w, this.wallFrame(side.ch), side.ch, alpha, glow, true, now, b.i * 97 + k, this.capsOf(b));
-    const bb = this.wallBB(w, side.ch, true);
+    // (Drawn by the scene: its box worked out only if a tap or a test reads it, `boxesNow`.)
+    it.later = this.bbStale;
+    if (it.later) {
+      this.nLater++;
+      it.depth = (w.k0 + w.k1) / 2;
+      it.fx = (w.x0 + w.x1) / 2;
+      it.fy = (w.y0 + w.y1) / 2;
+      return;
+    }
+    const bb = this.bb;
     this.box(it, (w.k0 + w.k1) / 2, bb[0]!, bb[1]!, bb[2]!, bb[3]!, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, bb[1]!);
+  }
+  /** Sides and backs the scene drew whose boxes aren't worked out yet (`later`). */
+  private nLater = 0;
+  /** The boxes of the sides and backs the last frame's scene drew, worked out from its plans (before a tap or a test reads them). */
+  private boxesNow(): void {
+    if (this.nLater === 0) return;
+    this.nLater = 0;
+    for (const it of this.items) {
+      if (!it.later) continue;
+      it.later = false;
+      const b = this.boxes[it.i >> 2]!;
+      const p = this.plans[b.i]!;
+      const k = it.i & 3;
+      const w = k === 0 ? p.left : k === 1 ? p.right : p.back;
+      const side = k === 0 ? b.box.left : k === 1 ? b.box.right : (b.box.back ?? b.box.rear);
+      const bb = this.bb;
+      wallBox(w, side!.ch, true, bb, this.bbM, this.wq, this.bbU);
+      this.box(it, (w.k0 + w.k1) / 2, bb[0]!, bb[1]!, bb[2]!, bb[3]!, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, bb[1]!);
+    }
   }
   /** A side's or back's picture (one frame), made once. */
   private wallFrame(ch: Character): HTMLCanvasElement {
@@ -2420,17 +2453,11 @@ export class Renderer {
   }
   private readonly wq = new Float64Array(3);
   private readonly M = new Float64Array(6);
-  /** The last wall's box on screen (x0, y0, x1, y1); stale (the scene drew it: worked out only when it's read, `wallBox`). */
+  /** The last wall's box on screen (x0, y0, x1, y1); stale: the scene drew it, and none was worked out (`boxesNow`). */
   private readonly bb = new Float64Array(4);
   private bbStale = false;
   private readonly bbM = new Float64Array(6);
   private readonly bbU = new Float64Array(2);
-  /** The box of the wall last drawn (`bb`), worked out now if the scene drew it. */
-  private wallBB(w: WallPlan, ch: Character, tall: boolean): Float64Array {
-    if (this.bbStale) wallBox(w, ch, tall, this.bb, this.bbM, this.wq, this.bbU);
-    this.bbStale = false;
-    return this.bb;
-  }
   /**
    * (Dec 6, the town engine) Walls drawn by the scene (scene.ts, scene-gl.ts): the GPU makes each wall's strips from its plan's numbers,
    * the same pixels as the strips drawn here one by one. `?scene=cpu` (or a painter without it): drawn here, the old way.
@@ -3459,6 +3486,7 @@ export class Renderer {
     const k = PROPS.findIndex((p) => p.kind === "lamp" && l !== undefined && p.c === l.c && p.r === l.r);
     const it = this.propItems[k];
     if (!it?.on) return false;
+    this.boxesNow();
     out.x = it.x0 + (PARK_LAMP_HEAD[0] / PARK_LAMP.w) * (it.x1 - it.x0);
     out.y = it.y0 + (PARK_LAMP_HEAD[1] / PARK_LAMP.h) * (it.y1 - it.y0);
     if (!(out.x > 0 && out.x < this.W && out.y > 0 && out.y < this.H)) return false;
@@ -4724,6 +4752,7 @@ export class Renderer {
    * pawn is see-through to it (what stands or lies under you: Town.tsx `pickTap`).
    */
   pick(x: number, y: number, skipYou = false): Hit | null {
+    this.boxesNow();
     // (Nothing under the street town's minimap: a tap there is the map's. The test hooks' tap points keep off it this way too.)
     const mb = MAP_BOX;
     if (mb.w > 0 && x >= mb.x && x <= mb.x + mb.w && y >= mb.y && y <= mb.y + mb.h) return null;

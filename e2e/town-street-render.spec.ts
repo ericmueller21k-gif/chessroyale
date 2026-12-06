@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { asAdmin, test } from "./helpers.ts";
 import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
 import { snowOn } from "../packages/app/src/town/snow.ts";
@@ -252,6 +253,50 @@ test("the screen's pixel ratio changes and comes back (a window dragged to anoth
   expect(p3.atlas.reused - p2.atlas.reused, "1.5x pictures placed where a 2x one had been").toBeGreaterThan(0);
   expect(pad.dirty, `texels that aren't clear round the ${pad.reused} pictures now where another had been`).toBe(0);
   expect({ stuck: p3.service.stuck, evicted: p3.service.evicted, unkept: p3.atlas.unkept }, "and still none waited for room or was let go for it").toEqual({ stuck: 0, evicted: 0, unkept: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("the walls from the scene (Dec 6, the town engine): the held frame drawn by the scene, each wall's strips made by the GPU from its plan's numbers, is the picture the CPU's strips draw (`?scene=cpu`'s way) to float32's rounding: at night with the camera part way round, so the walls are at a slant and cut out of the lights", async ({ page }) => {
+  type W = { __townPaint: () => { scene: { on: boolean; rows: number } }; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townHeading: (d: number | null) => void; __townCam: () => { heading: number }; __townBench: (n: number) => number | null; __townScene: (cpu: boolean) => void };
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=night&snow=0&townat=40,14");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    w.__townHush(true);
+    w.__townStill();
+    w.__townHeading(62);
+  });
+  await expect.poll(() => page.evaluate(() => Math.round((window as unknown as W).__townCam().heading)), { timeout: 10_000 }).toBe(62);
+  await page.evaluate(() => (window as unknown as W).__townHold(true));
+  // The same frame twice: by the scene, then with every wall's strips worked out on the CPU and drawn one by one.
+  const shot = async (cpu: boolean) => {
+    await page.evaluate((c) => {
+      const w = window as unknown as W;
+      w.__townScene(c);
+      w.__townBench(1);
+    }, cpu);
+    return sharp(await canvas(page).screenshot()).raw().toBuffer({ resolveWithObject: true });
+  };
+  const gpu = await shot(false);
+  const sc = await page.evaluate(() => (window as unknown as W).__townPaint().scene);
+  expect(sc.on && sc.rows > 20, `walls drawn by the scene in that frame (${JSON.stringify(sc)})`).toBe(true);
+  const cpu = await shot(true);
+  await page.evaluate(() => (window as unknown as W).__townScene(false));
+  const { data: a, info } = gpu;
+  const b = cpu.data;
+  let n = 0;
+  let far = 0;
+  for (let i = 0; i < a.length; i += info.channels) {
+    const d = Math.max(Math.abs(a[i]! - b[i]!), Math.abs(a[i + 1]! - b[i + 1]!), Math.abs(a[i + 2]! - b[i + 2]!));
+    if (d) n++;
+    if (d > 8) far++;
+  }
+  // (Measured: 8 pixels of 0.8 million on the computer's window, 198 of 2.1 million on the phone, at most 3 levels off; on other spots
+  // single pixels up to 64 off, a texel taken from its neighbor where a strip's edge falls on a texel's.)
+  const px = info.width * info.height;
+  expect(n, `pixels that differ, of ${px}`).toBeLessThan(px * 0.0005);
+  expect(far, "pixels more than 8 levels off").toBeLessThan(20);
   expect(errors).toEqual([]);
 });
 

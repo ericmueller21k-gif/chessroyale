@@ -1539,6 +1539,20 @@ GPU process 4 to 6% less a frame. Headless WebGL is software here (SwiftShader, 
 switches only** (anyone's, read once as the page opens; test-switches.ts `drawAsked`): `?opaque` (no alpha), `?msaa=0`, `?dpr=1.5`,
 `?lighthalf` (the light layer at half resolution) and `?snowcap=N`. Stills build against build: `scripts/town-render-stills.mjs`.
 
+**The town engine, PR 1: walls from the scene (Dec 6; [decision](../decisions/2026-12-06-town-engine-walls.md); `town/scene.ts`,
+`town/scene-gl.ts`):** every wall drawn in strips (a front at a slant, a side, a back, a shed's or a hedge's) is one row of 24 numbers
+a draw: its foot's ends on screen and their scales, its near cut, its strips, its picture's place, alpha, step, smoothing and snow
+(`writeWall`). The vertex shader makes its strips from the row with render.ts's formulas (`sceneGlsl`; the CPU's copy, `wallAffine`,
+`rowCorner`). The painter's vertex buffer starts with `SCENE_IDS` ids that hold nothing (512 rows of 96 slots); a stream with a wall in
+it draws through an index list, its vertices in order and the wall's slots where it was drawn (`sceneIndices`), so a frame is still about
+9 draw calls. The rows go up once a flush, with premultiplying off. At night the wall's cut out of the light layer is a second row, the
+whole wall's shape unclipped, where its ends' box (`wallReach`) touches a light. A side's tap box is worked out only when read
+(`wallBox`). Glows, signs, roofs and upright fronts stay on the CPU for now (PRs 3 and 5 add their kinds to the row). `?scene=cpu`
+draws the strips the old way; `__townScene(cpu)` switches for a test; `__townPaint().scene` is the rows of the last frame.
+Same pixels: the held frame by the scene and by the CPU's strips (`scripts/town-render-stills.mjs scene=1`) differs in 0 to 198 pixels
+a still, single pixels where a strip's edge falls on a texel's edge. MEASURED_LINE
+Tests: `test/town-scene.test.ts`; `e2e/town-street-render.spec.ts` ("the walls from the scene").
+
 ## The feel: `town/feel.ts`
 
 Every number that shapes how it feels is in `TOWN_FEEL`, one line each: the walk (90 ms a square, the hobble), the rides' feet and shadows, the camera
@@ -1586,7 +1600,7 @@ noted wherever a slice changed one.
 
 - `packages/app/src/town/`: `TownPage.tsx` (the lazy load, and on a computer the frame round it), `Town.tsx` (the screen, the loop, input, chips, cards, the sky's
   clock, the statues' close-up, the backend and its fallbacks), `press.ts` (a finger as a button), `camera.ts`, `world.ts`, `render.ts`, the street town's `street.ts`, `turn.ts`, `boxes.ts`, `box-draw.ts` (and the art's `town-kit.ts`, `buildings.ts`, `home-boxes.ts`, `dressing.ts`), `paint.ts` (the drawing layer; Canvas 2D),
-  `paint-gl.ts` (its WebGL 2 backend), `picture-service.ts` (the one door for the pictures the device makes), `you-look.ts`, `rides.ts`, `ride-cells.ts` (the rides' views measured, generated), `sky.ts`, `sky-draw.ts`, `sign-font.ts`, `feel.ts`, `town.css`, `chat.ts`, `TownChat.tsx` and `town-chat.css` (the chat log), `houses/`
+  `paint-gl.ts` (its WebGL 2 backend), `scene.ts` and `scene-gl.ts` (the walls drawn by the GPU from their plan's numbers, Dec 6), `picture-service.ts` (the one door for the pictures the device makes), `you-look.ts`, `rides.ts`, `ride-cells.ts` (the rides' views measured, generated), `sky.ts`, `sky-draw.ts`, `sign-font.ts`, `feel.ts`, `town.css`, `chat.ts`, `TownChat.tsx` and `town-chat.css` (the chat log), `houses/`
   (one file per home, fourteen in all, the Colosseum's `coliseum.ts`, the park's `park.ts`, the kit of shared pieces and the index),
   `sidekick-sheets.ts` and `sidekicks/*.png` (the sidekicks' baked frames, generated), `CardIcons.tsx` (the card's crossed swords and
   rating bars, inline SVG), `shops/` (inside a shop: `shops.ts` which homes and the crate's words and the buy stub, `room.ts` the room's
