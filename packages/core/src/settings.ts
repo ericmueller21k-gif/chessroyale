@@ -5443,8 +5443,9 @@ export const ALERTS = {
   /**
    * The match, lobby and queue routes: the Worker's own errors on these (the route as routeOf names it, "POST /api/play"), with
    * the Durable Objects' errors apart. A request into a lobby that fails is counted once in each (the room's, then the Worker's).
+   * The Battle Tower, the Weekly Cup and Chess Town joined on Dec 6 (the pass 3 audit's #51: they came after Nov 10 and were never added).
    */
-  playRoutes: ["/api/play", "/api/lobby", "/api/squads/", "/api/boss/party", "/api/1v1/"],
+  playRoutes: ["/api/play", "/api/lobby", "/api/squads/", "/api/boss/party", "/api/1v1/", "/api/tower", "/api/events", "/api/town/"],
   /** D1 not answering: read again this much later; both failing (two checks in a row) pages. */
   d1RetryMs: 30_000,
   /** The morning digest: the first check at or after this hour in this time zone, once a day. */
