@@ -192,7 +192,7 @@ describe("a boosted game", () => {
     const a = await boosted(sql, "ann@example.com");
     for (let i = 0; i < 4; i++) expect((await grantXp(sql, a.id, game(`lobby:BOOST:${i}`, 30)))!.coins).toMatchObject({ play: 54, boost: { coins: 81, minutes: 30 } });
     const acct = (await ledgerAccount(sql, a.id))!.account;
-    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 216, bonus: 0 });
+    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 216, bonus: 0, solo: 0 });
     expect((await wallet(sql, a.id))!.boost_minutes).toBe(0);
     expect((await grantXp(sql, a.id, game("lobby:PLAIN:1", 30)))!.coins).toMatchObject({ play: 54, today: { play: 270 } });
     expect((await grantXp(sql, a.id, game("lobby:PLAIN:2", 30)))!.coins).toMatchObject({ play: 30, today: { play: 300 } });
@@ -206,7 +206,7 @@ describe("a boosted game", () => {
     const x = await grantXp(sql, a.id, game("lobby:WIN01:1", 30, {}, { won: true }));
     expect(x!.coins).toMatchObject({ play: 54, bonus: 15, today: { play: 54, bonus: 15 }, boost: { coins: 104, minutes: 30, left: 90 } });
     const acct = (await ledgerAccount(sql, a.id))!.account;
-    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 54, bonus: 15 });
+    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 54, bonus: 15, solo: 0 });
   });
 
   it("past the day's 300 the boost waits: a win then pays its bonus at base and uses no minutes; the next XP day it runs again", async () => {
@@ -232,7 +232,7 @@ describe("a boosted game", () => {
     for (let i = 0; i < 5; i++) await grantXp(sql, b.id, game(`lobby:FILL${i}:1`, 30));
     await grantXp(sql, b.id, game("lobby:FILL5:1", 11));
     const acct = (await ledgerAccount(sql, b.id))!.account;
-    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 290, bonus: 0 });
+    expect(await coinDayOf(sql, acct, xpDayStart(T0))).toEqual({ play: 290, bonus: 0, solo: 0 });
     await grantTestItems(sql, b.id, { boost: 1 }, T0);
     await openBoostCrate(sql, b.id, "bo-open-1", T0);
     // (Its last 10 play coins took 10 / 1.8 = 5.6 minutes: 6 used, all of its 10 boosted: 15.)

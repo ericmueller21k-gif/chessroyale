@@ -17,6 +17,11 @@ export interface DuelPlayerView {
   look: ItemLook | null;
   /** Their 1 v 1 rank as the game began. */
   rank: RankView;
+  /**
+   * Their country's flag after their name (Dec 6; core's country-flag.ts): two capital letters, from their account as they joined.
+   * Missing: none known, or they turned "Show my flag" off (then nothing of it is sent).
+   */
+  flag?: string;
 }
 
 /** Where a game is: waiting for both players, the versus moment, the vote, the overlay, play, over. */

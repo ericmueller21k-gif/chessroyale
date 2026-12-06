@@ -24,6 +24,32 @@ export interface Streak {
 const DAY = 86_400_000;
 
 /**
+ * The streak read oldest first (the audit's item 10, Dec 6; docs/decisions/2026-12-06-audit-a.md), through the XP day `last`: each paid
+ * day is the streak's next, and `each` hears its number. A miss is forgiven when the day before it was played and the streak forgave
+ * none in the STREAK.week days before it; otherwise the streak ends there, and the next paid day starts a new one at 1. (Read newest
+ * first, a second miss inside a week cut the streak short instead of ending it: play 2 days, skip 1, and it read 3, 4, 3, 4….)
+ */
+function walk(paid: ReadonlySet<number>, last: number, each?: (day: number, n: number) => void): { days: number; forgiven: number | null } {
+  let days = 0;
+  let forgiven: number | null = null;
+  let first = Infinity;
+  for (const d of paid) if (d < first) first = d;
+  for (let d = first; d <= last; d += DAY) {
+    if (paid.has(d)) {
+      days++;
+      each?.(d, days);
+      continue;
+    }
+    if (STREAK.forgivenPerWeek > 0 && paid.has(d - DAY) && (forgiven === null || (d - forgiven) / DAY >= STREAK.week)) forgiven = d;
+    else {
+      days = 0;
+      forgiven = null;
+    }
+  }
+  return { days, forgiven };
+}
+
+/**
  * The streak at `now`, from the XP days that paid the daily reward, in any order: times in them (a list), or their starts (xpDayStart)
  * as a set, which a caller asking about many days builds once. Only days up to `now` are read.
  */
@@ -31,46 +57,34 @@ export function dayStreak(paidDays: readonly number[] | ReadonlySet<number>, now
   const paid: ReadonlySet<number> = paidDays instanceof Set ? paidDays : new Set((paidDays as readonly number[]).map((d) => xpDayStart(d)));
   const today = xpDayStart(now);
   const todayPaid = paid.has(today);
-  let days = 0;
-  let lastForgiven: number | null = null;
-  let newestForgiven: number | null = null;
-  // (From today if it's paid, else from yesterday: today isn't missed until it's over.)
-  for (let d = todayPaid ? today : today - DAY; ; d -= DAY) {
-    if (paid.has(d)) {
-      days++;
-      continue;
-    }
-    // A miss: forgiven only if the day before it was played and no other was forgiven in the STREAK.week days after it.
-    const room = lastForgiven === null || (lastForgiven - d) / DAY >= STREAK.week;
-    if (days > 0 || d === today - DAY) {
-      if (STREAK.forgivenPerWeek > 0 && room && paid.has(d - DAY)) {
-        lastForgiven = d;
-        newestForgiven ??= d;
-        continue;
-      }
-    }
-    break;
-  }
-  const forgivenRecently = days > 0 && newestForgiven !== null && (today - newestForgiven) / DAY < STREAK.week;
+  // (Through today if it's paid, else through yesterday: today isn't missed until it's over.)
+  const { days, forgiven } = walk(paid, todayPaid ? today : today - DAY);
+  const forgivenRecently = days > 0 && forgiven !== null && (today - forgiven) / DAY < STREAK.week;
   // The strip: today's cell is the streak's next day, or its last if today is played.
   const n = todayPaid ? days : days + 1;
   const week = Math.floor((n - 1) / STREAK.week) + 1;
   const todayCell = ((n - 1) % STREAK.week) + 1;
-  const savedYesterday = days > 0 && newestForgiven === today - DAY;
+  const savedYesterday = days > 0 && forgiven === today - DAY;
   return { days, today: todayPaid, forgivenRecently, savedYesterday, week, played: todayPaid ? todayCell : todayCell - 1, todayCell };
 }
 
-/** The longest streak in these XP days (by the same rule as dayStreak: one miss in any STREAK.week days forgiven), up to `now`. */
+/**
+ * Each paid XP day's day of the streak (its start → its number; dayStreak's `days` on that day), up to `now` (every day: Infinity), in
+ * one pass.
+ */
+export function streakDays(paidDays: readonly number[] | ReadonlySet<number>, now: number): Map<number, number> {
+  const paid: ReadonlySet<number> = paidDays instanceof Set ? paidDays : new Set((paidDays as readonly number[]).map((d) => xpDayStart(d)));
+  const out = new Map<number, number>();
+  let top = -Infinity;
+  for (const d of paid) if (d > top) top = d;
+  walk(paid, Number.isFinite(now) ? Math.min(top, xpDayStart(now)) : top, (d, n) => out.set(d, n));
+  return out;
+}
+
+/** The longest streak in these XP days (by the same rule as dayStreak), up to `now`. */
 export function bestStreak(paidDays: readonly number[], now: number): number {
-  const set = new Set(paidDays.map((d) => xpDayStart(d)));
   let best = 0;
-  // (Each paid day as the streak's last: its count is dayStreak's on that day, one more than the day before's when that was played, so
-  // only a day after a gap walks back.)
-  let prev = { at: Number.NaN, days: 0 };
-  for (const d of [...set].filter((x) => x <= now).sort((a, b) => a - b)) {
-    prev = { at: d, days: d - DAY === prev.at ? prev.days + 1 : dayStreak(set, d).days };
-    best = Math.max(best, prev.days);
-  }
+  for (const n of streakDays(paidDays, now).values()) best = Math.max(best, n);
   return best;
 }
 

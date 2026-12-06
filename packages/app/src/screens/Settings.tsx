@@ -8,7 +8,8 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, limitedGuest, saveEmailChoices, signOut, tooYoung } from "../account.ts";
+import { account, limitedGuest, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
+import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
@@ -22,7 +23,7 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER } from "@chessroyale/core";
+import { BATTLE_TOWER, COUNTRY_CODES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 
 /** A setting you switch on or off: a title, what it does, and the switch. */
@@ -244,6 +245,50 @@ function TowerFloorJump() {
   );
 }
 
+let countries: { code: string; label: string }[] | null = null;
+/** Every country the picker offers, by name, each with its flag ("🇺🇸 United States"). */
+function countryOptions() {
+  countries ??= COUNTRY_CODES.map((code) => ({ code, name: countryName(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"))
+    .map(({ code, name }) => ({ code, label: `${flagEmoji(code)} ${name}` }));
+  return countries;
+}
+
+/**
+ * 1 v 1's flag (Dec 6; docs/decisions/2026-12-06-country-flags.md): "Show my flag" (on by default) and the country it shows, first the
+ * one you connected from. The country grays while the flag is off, and both gray until your account has loaded. A guest's too.
+ */
+function FlagChoice({ flag }: { flag: Flag | undefined }) {
+  flagFont();
+  const country = cleanCountry(flag?.country);
+  const off = !flag?.show;
+  return (
+    <>
+      <Toggle title="Show my flag" checked={!!flag?.show} disabled={!flag} onChange={(on) => void saveFlag({ show: on })}>
+        Your country's flag shows after your name in 1 v 1 games.
+      </Toggle>
+      <label class={`fd-toggle fd-country${off ? " disabled" : ""}`}>
+        <span class="fd-toggle-text">
+          <strong>Country</strong>
+          <span>{country ? "We guessed it from where you were connecting. Change it here if it's wrong." : "Pick the country whose flag shows after your name."}</span>
+        </span>
+        <select aria-label="Country" value={country ?? ""} disabled={off} onChange={(e) => void saveFlag({ country: e.currentTarget.value })}>
+          {!country && (
+            <option value="" disabled>
+              Pick a country
+            </option>
+          )}
+          {countryOptions().map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
 /**
  * Settings (Eric, Oct 15: "smoothness, quickness, with some variety offered"): the theme, sound (the move, capture and
  * reveal sounds, vibration), the board (its colors, animations, motion trail, premoves, arrows and highlights), quick chat,
@@ -366,6 +411,11 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           With a mouse, right-drag to draw an arrow and right-click to color a square (hold Ctrl, Alt or Shift for other colors).
           A left-click clears them, and only you see them.
         </Toggle>
+      </section>
+
+      <section class="fd-section">
+        <h2 class="fd-label">1 V 1</h2>
+        <FlagChoice flag={profile?.flag} />
       </section>
 
       <section class="fd-section">

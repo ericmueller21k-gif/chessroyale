@@ -1,7 +1,8 @@
-import { SOLO_ABANDON, XP, ownMoves, type OwnTurn, type XpGrant } from "@chessroyale/core";
+import { MODE_RANK_WAIT, SOLO_ABANDON, XP, ownMoves, type OwnTurn, type XpGrant } from "@chessroyale/core";
 import { endSoloLive, keepSoloLive, keepSoloResult, markSoloGameReal, onlineGameXp, refreshProfile, startSoloGame, type SoloRealFacts } from "./account.ts";
 import { testParams } from "./test-switches.ts";
 import { accountReady } from "./boss-tokens.ts";
+import type { ShownModeRank } from "./ranked.ts";
 
 /**
  * A game's XP on its result screen (Nov 9; the server decides it: server/xp.ts). A solo game is noted on the server as it begins
@@ -143,7 +144,7 @@ export function resumeSoloGame(match: object, game: string, watch: SoloGameWatch
 export const soloGameId = (match: object): Promise<string | null> => soloGames.get(match) ?? Promise.resolve(null);
 
 /** The address's switches that make a solo game a test game (no XP: "No XP: test game."): docs/areas/ops.md, "Test switches". */
-const SOLO_TEST_SWITCHES = ["rounds", "clock", "finalTurns", "limit", "bossMoves", "draw", "power", "format", "speed", "weakbots", "pace", "augments", "start", "win", "mate", "phase", "laststand", "side", "form"];
+const SOLO_TEST_SWITCHES = ["rounds", "clock", "finalTurns", "limit", "bossMoves", "draw", "power", "format", "speed", "weakbots", "pace", "augments", "start", "win", "item", "dice", "mate", "phase", "laststand", "side", "form"];
 /** This solo game is a test's: a test switch is on (only where they apply: testParams), or practice mode. */
 export const soloTestGame = (practice: boolean): boolean => practice || SOLO_TEST_SWITCHES.some((k) => testParams().has(k));
 
@@ -179,18 +180,104 @@ export function gameXp(match: object, opts: { code?: string | null; solo?: boole
     return p;
   }
   const code = opts.code;
+  const rank = rankOf(match);
   const p = (async () => {
-    if (!code) return null;
+    if (!code) {
+      rank.set(null);
+      return null;
+    }
     for (const ms of XP.asksMs) {
       await sleep(ms);
-      const xp = await onlineGameXp(code).catch(() => null);
-      if (xp) {
-        if (!xp.none) void refreshProfile().catch(() => undefined);
-        return xp;
+      const a = await onlineGameXp(code).catch(() => null);
+      if (a?.xp) {
+        rank.set(a.rank ?? null);
+        if (a.rank?.waiting) waitForRank(code, rank);
+        if (!a.xp.none) void refreshProfile().catch(() => undefined);
+        return a.xp;
       }
     }
+    rank.set(null);
     return null;
   })();
   answers.set(match, { p });
   return p;
+}
+
+// ---------------- A 50 v 50's or Squads' rank (R2, Dec 5) ----------------
+
+/** A game's mode rank as its screens show it: undefined while it's coming, null for none (an unranked match, or none came). */
+interface RankSlot {
+  now: ShownModeRank | null | undefined;
+  set(r: ShownModeRank | null): void;
+  subs: Set<(r: ShownModeRank | null) => void>;
+  /** A Squads rank's wait (waitForRank): its lobby code, its deadline, and whether it's asking now (it rests while nothing shows the rank). */
+  wait?: { code: string; until: number; asking: boolean };
+}
+const ranks = new WeakMap<object, RankSlot>();
+
+function rankOf(match: object): RankSlot {
+  let r = ranks.get(match);
+  if (!r) {
+    const slot: RankSlot = {
+      now: undefined,
+      subs: new Set(),
+      set(v) {
+        slot.now = v;
+        for (const f of slot.subs) f(v);
+      },
+    };
+    ranks.set(match, (r = slot));
+  }
+  return r;
+}
+
+/**
+ * A Squads rank still waiting on the other squads' places: asked again every MODE_RANK_WAIT.waitAskMs, for at most its waitMinutes from
+ * the first answer. It rests while nothing shows the rank (the review of #1258, M3: home, the queue), and followGameRank starts it again.
+ * At the deadline the line stops promising an update and points to the profile (`late`; M2). An answer with no rank (ranks paused
+ * meanwhile) ends it, unranked.
+ */
+function waitForRank(code: string, slot: RankSlot): void {
+  const w = (slot.wait ??= { code, until: Date.now() + MODE_RANK_WAIT.waitMinutes * 60_000, asking: false });
+  if (w.asking) return;
+  w.asking = true;
+  void (async () => {
+    while (Date.now() < w.until) {
+      await sleep(MODE_RANK_WAIT.waitAskMs);
+      if (!slot.subs.size) {
+        w.asking = false;
+        return;
+      }
+      const a = await onlineGameXp(w.code).catch(() => null);
+      // (Ranks paused meanwhile (PAUSE_MODE_RANKS): the answer has its XP and no rank, so nothing will come. Unranked now, instead of
+      // asking until the deadline and pointing to the profile: #1263's review, N1.)
+      if (a?.xp && !a.rank) {
+        slot.set(null);
+        w.asking = false;
+        return;
+      }
+      if (a?.rank && !a.rank.waiting) {
+        slot.set(a.rank);
+        w.asking = false;
+        void refreshProfile().catch(() => undefined);
+        return;
+      }
+    }
+    const last = slot.now;
+    if (last?.waiting) slot.set({ ...last, waiting: undefined, counted: false, rp: null, late: true });
+    w.asking = false;
+  })();
+}
+
+/**
+ * Follows a game's mode rank (its XP's ask starts it: gameXp): `f` gets it now if it's known, and again as it changes. Returns the
+ * unsubscribe. A solo game, or one no ask was made for, stays undefined until gameXp is asked. A Squads wait resting while nothing showed
+ * the rank asks again.
+ */
+export function followGameRank(match: object, f: (r: ShownModeRank | null | undefined) => void): () => void {
+  const slot = rankOf(match);
+  f(slot.now);
+  slot.subs.add(f);
+  if (slot.wait && !slot.wait.asking && slot.now?.waiting) waitForRank(slot.wait.code, slot);
+  return () => void slot.subs.delete(f);
 }

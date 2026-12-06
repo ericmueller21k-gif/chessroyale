@@ -39,6 +39,7 @@ import type { Ctx, PaintLayer, Painter } from "./paint.ts";
 import { ATLAS, artInMemory, type AtlasPage } from "./paint.ts";
 import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { GroundGL, type GroundFrame, type GroundPaint } from "./ground-gl.ts";
 
 /** Floats a vertex: x, y, u, v, color (rgba8), flags (u32), p0 to p5. */
 const VF = 12;
@@ -1512,6 +1513,66 @@ class GLPainter implements Painter {
   soft = (img: CanvasImageSource, x: number, y: number, w: number, h: number, k: number, haze: number, horizon: string): void => this.g.softImage(img, x, y, w, h, k, haze, horizon);
   quads = (pts: Float64Array, order: Int32Array, from: number, to: number, only: Uint8Array | null): void => this.g.quads(pts, order, from, to, only);
 
+  /**
+   * (Dec 6) The ground on the GPU (ground-gl.ts): the canvas's pending draws first, then the ground's one draw at the canvas's clip.
+   * False when its program couldn't be made (render.ts draws the squares the CPU's way).
+   */
+  ground = (f: GroundFrame): boolean => {
+    if (this.lost) return false;
+    if (this.groundGen !== this.gen) {
+      this.groundGen = this.gen;
+      this.groundGl = GroundGL.make(this.gl);
+      this.groundPaint.colorsGen++;
+    }
+    if (!this.groundGl) return false;
+    const { gl, main } = this;
+    const gp = this.groundPaint;
+    const a = this.g.globalAlpha;
+    if (f.seams !== this.groundSeams || f.fills !== this.groundFills || a !== this.groundAlpha) {
+      this.groundSeams = f.seams;
+      this.groundFills = f.fills;
+      this.groundAlpha = a;
+      const n = f.seams.length;
+      if (gp.colors.length !== n * 8) gp.colors = new Uint8Array(n * 8);
+      const c = this.groundCol;
+      const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+      for (let row = 0; row < 2; row++)
+        for (let k = 0; k < n; k++) {
+          parseColor((row ? f.fills : f.seams)[k]!, c);
+          const o = (row * n + k) * 4;
+          // (As `quads` packs a solid color: premultiplied, times the alpha.)
+          gp.colors[o] = byte(c.r * c.a * a);
+          gp.colors[o + 1] = byte(c.g * c.a * a);
+          gp.colors[o + 2] = byte(c.b * c.a * a);
+          gp.colors[o + 3] = byte(c.a * a);
+        }
+      gp.keys = n;
+      gp.colorsGen++;
+    }
+    this.flush(main);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, main.w, main.h);
+    // (At the canvas's clip, as `flush` draws.)
+    if (this.g.level > 0) {
+      gl.enable(gl.STENCIL_TEST);
+      const m = (1 << this.g.level) - 1;
+      gl.stencilMask(0xff);
+      gl.stencilFunc(gl.EQUAL, m, m);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    } else gl.disable(gl.STENCIL_TEST);
+    gp.m = this.g.transformNow();
+    this.groundGl.draw(f, gp, main.w, main.h, main.flip);
+    this.calls++;
+    return true;
+  };
+  private groundGl: GroundGL | null = null;
+  private groundGen = 0;
+  private groundSeams: readonly string[] | null = null;
+  private groundFills: readonly string[] | null = null;
+  private groundAlpha = -1;
+  private readonly groundCol: RGBA = { r: 0, g: 0, b: 0, a: 1 };
+  private readonly groundPaint: GroundPaint = { colors: new Uint8Array(0), keys: 0, colorsGen: 0, m: new Float64Array(6) };
+
   pixels(x: number, y: number, w: number, h: number): ImageData {
     const { gl, cv } = this;
     const out = new ImageData(Math.max(1, w), Math.max(1, h));
@@ -1654,7 +1715,7 @@ const RF = 14;
  * The stand-in for a 2D context (one per target: the canvas, each light layer). Its state fields are plain properties,
  * read when something is drawn, as a 2D context's are.
  */
-class GLCtx {
+export class GLCtx {
   globalAlpha = 1;
   globalCompositeOperation: GlobalCompositeOperation = "source-over";
   fillStyle: string | CanvasGradient | CanvasPattern = "#000000";
@@ -1673,6 +1734,10 @@ class GLCtx {
   filter = "none";
   /** (paint.ts `Ctx.step`) The ramp step pictures are drawn at: in the shader. */
   step: -1 | 0 | 1 = 0;
+  /** (The ground on the GPU, `GLPainter.ground`) The transform now: a, b, c, d, e, f. */
+  transformNow(): Float64Array {
+    return this.m;
+  }
   /** (paint.ts `Ctx.snow`) Snow on the pictures drawn now: 1 all over, 2 their tops (the shader's `snowGlsl`). */
   snow: 0 | 1 | 2 = 0;
   /** The transform (a, b, c, d, e, f), the clip's rectangle (device pixels) when there is one, the stencil's level (the canvas's). */
@@ -2118,7 +2183,6 @@ class GLCtx {
     const m0 = m[0]!, m1 = m[1]!, m2 = m[2]!, m3 = m[3]!, m4 = m[4]!, m5 = m[5]!;
     const st = this.st;
     const cr = this.clipR;
-    const poly = this.poly;
     for (let i = from; i < to; i++) {
       const q = order[i]!;
       if (only && !only[q]) continue;
@@ -2133,6 +2197,8 @@ class GLCtx {
         }
         if (!inside) {
           this.polyRoom(4);
+          // (Read here, not before the loop: the clip swaps `poly` and `polyB`, an odd number of times when it stops early.)
+          const poly = this.poly;
           for (let k = 0; k < 4; k++) {
             const P = k * RF;
             poly[P] = m0 * pts[o + 2 * k]! + m2 * pts[o + 2 * k + 1]! + m4;

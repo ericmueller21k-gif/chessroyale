@@ -1087,3 +1087,81 @@ describe("the delta review 4 of #1194: one list of a job's moves, the container'
     expect(L.core.record.unaudited).toBeUndefined();
   });
 });
+
+describe("verify after: a spent day's checks replayed on the residents' host (Dec 4, docs/decisions/2026-12-04-judge-verify-after.md)", () => {
+  it("an audit past the day's budget lands on the queue and the job settles: nobody marked or benched, the pair's later audits queued too", async () => {
+    const L = ringMatch({ k: 2, judges: { auditShare: 1 }, replay: true });
+    const [first] = await L.judgeNext();
+    expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["audit"]);
+    L.serve("refused");
+    const rec = L.core.record;
+    expect(rec.judges!.checksSpent).toBe(true);
+    // (The round goes on with the agreed numbers, as an unaudited job's: its close calls re-checked, as any agreed job's.)
+    expect(L.serverAsks.every((r) => r.id.startsWith("recheck:") && !r.audit)).toBe(true);
+    L.serve();
+    expect(rec.phase).not.toBe("scoring");
+    expect(L.replays).toHaveLength(1);
+    expect(L.replays[0]).toMatchObject({ id: `JUDGE:${rec.createdAt}:${first!.id}`, kind: "audit", match: `JUDGE:${rec.createdAt}`, nodes: 2_000_000 });
+    expect([...L.replays[0]!.accounts].sort()).toEqual(["u1", "u2"]);
+    // (The live audit's own request: its moves, the agreed best first, and the job and numbers the verdict is built from.)
+    expect(L.replays[0]!.moves[0]).toBe(L.replays[0]!.board.bestMove);
+    expect(L.replays[0]!.job.id).toBe(first!.id);
+    // The pair's next jobs (each audited: JUDGES.pairAudits) go straight to the queue; nothing more is asked of the engine server.
+    const later = await L.playOn(20_000);
+    expect(later.length).toBeGreaterThan(0);
+    expect(L.serverAsks.filter((r) => r.audit)).toEqual([]);
+    expect(L.replays.length).toBe(1 + later.length);
+    L.finish();
+    expect(rec.unaudited).toBeUndefined();
+    expect(rec.unvouched).toBeUndefined();
+    expect(rec.judges!.unchecked ?? {}).toEqual({});
+    expect(rec.judges!.stats).toMatchObject({ auditMissed: 0, replayQueued: L.replays.length });
+  });
+
+  it("the day's checks running out during a rest: the audits owed go on the queue, their judges unchecked no more", async () => {
+    const L = ringMatch({ k: 2, judges: { auditShare: 1 }, replay: true });
+    await L.judgeNext();
+    L.serverAsks.splice(0);
+    // (Never answered: the engine server rests, and the audits drawn meanwhile are owed: the pair judges no more until they're made.)
+    L.advance(14_000);
+    await L.judgeNext();
+    expect(Object.keys(L.core.record.judges!.owed!)).toHaveLength(2);
+    expect(L.core.record.judges!.unchecked).toEqual({ u1: 2, u2: 2 });
+    // After the rest, the first owed audit is refused for the day's budget: it and the other are replayed after the fact instead.
+    for (let i = 0; i < 2000 && !L.serverAsks.length; i++) await L.playOn(500);
+    expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["owed"]);
+    L.serve("refused");
+    expect(L.core.record.judges!.checksSpent).toBe(true);
+    expect(L.core.record.judges!.owed).toEqual({});
+    expect(L.core.record.judges!.unchecked).toEqual({ u1: 0, u2: 0 });
+    expect(L.replays.map((r) => [r.kind, [...r.accounts].sort()])).toEqual([
+      ["audit", ["u1", "u2"]],
+      ["audit", ["u1", "u2"]],
+    ]);
+    // (Unchecked no more, the pair judges again.)
+    expect((await L.playOn(20_000)).length).toBeGreaterThan(0);
+    L.finish();
+    expect(L.core.record.unaudited).toBeUndefined();
+  });
+
+  it("an answer used alone past the day's budget: replayed against its own account only, and nobody marked", async () => {
+    const L = ringMatch({ k: 2, replay: true });
+    const [job] = await L.judgeNext(["p2"]);
+    L.advance(JUDGES.graceMs + 50);
+    expect(L.serverAsks.map((q) => q.id.split(":")[0])).toEqual(["lone"]);
+    L.serve("refused");
+    // (p2's window passes: p1's answer is used alone, and goes on the queue.)
+    L.advance(15_000);
+    L.serve();
+    const rec = L.core.record;
+    expect(rec.judges!.stats.single).toBe(1);
+    expect(L.replays).toHaveLength(1);
+    expect(L.replays[0]).toMatchObject({ kind: "lone", accounts: ["u1"], id: `JUDGE:${rec.createdAt}:${job!.id}` });
+    expect(rec.unaudited).toBeUndefined();
+    // (Neither is benched: both judge on.)
+    expect((await L.playOn(30_000)).some((j) => j.judges.length === 2)).toBe(true);
+    L.finish();
+    expect(rec.unaudited).toBeUndefined();
+    expect(rec.unvouched).toBeUndefined();
+  });
+});

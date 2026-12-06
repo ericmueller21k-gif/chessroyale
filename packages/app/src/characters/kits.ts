@@ -184,6 +184,12 @@ export interface BossKit extends BeatLines {
    */
   barScale?: number;
   /**
+   * Casting on a phone, it stands where it fits (Dec 5; Chandy first, the rule every boss is to take: notes/briefs job G): drawn in its
+   * own frame's shape at its bar's size (barScale), whole over the board's top, on the side away from what it acts on and facing it
+   * (PowerParts.tsx `Cast`, `casterSide`; styles.css `.pm-fit`). Undefined: the corner box of the shared size (`.pm-caster`, its per-boss rule).
+   */
+  castFit?: boolean;
+  /**
    * The drawing's horizontal shift inside a phone's bar, px (+ right): the least that keeps its drawing whole inside the bar's left
    * edge (2 px in) at its size. The feet's box and the bar stay as they are for every boss. Undefined: 0.
    */
@@ -1260,6 +1266,8 @@ export const BOSS_KITS: Record<string, BossKit> = {
     barName: 38,
     barUnder: 51,
     barProps: ["rifle:"],
+    // (Casting on a phone (his meter's moves), in his own frame at his bar's size, on the side away from what he shoots, facing it: Dec 5.)
+    castFit: true,
     ch: CHANDY,
     bar: CHANDY_BAR,
     sprite: CHANDY_SPRITE,

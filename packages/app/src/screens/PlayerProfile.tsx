@@ -274,8 +274,9 @@ export function PlayerProfileScreen({
       <PublicProfileScreen
         target={target}
         match={match}
-        // (Your own public page goes back to your profile, where you pressed "View public profile".)
-        onBack={target.you ? () => openProfile({ you: true, name: target.name }) : onBack}
+        // (Back is a real back step for everyone's page, yours included: from "View public profile" it lands on your profile, from your
+        // name on home it lands on home. Opening your profile here instead looped: Dec 6.)
+        onBack={onBack}
       />
     );
   }

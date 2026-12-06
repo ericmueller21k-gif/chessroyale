@@ -3,9 +3,9 @@ import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_Y
 import { STRANGER } from "../src/characters/stranger.ts";
 import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
 import { SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
-import { SHOP_TOWER_KEEPER, SHOP_TOWER_LAYOUT, SHOP_TOWER_N } from "../src/town/shops/tower-art.ts";
+import { SHOP_TOWER_CLERK_AT, SHOP_TOWER_KEEPER, SHOP_TOWER_LAYOUT, SHOP_TOWER_N, SHOP_TOWER_PIECES, SHOP_TOWER_SHOPKEEPER, SHOP_TOWER_SHOPKEEPER_AT, SHOP_TOWER_SHOP_SIGN } from "../src/town/shops/tower-art.ts";
 import { SHOPS } from "../src/town/shops/shops.ts";
-import { makeRoom, passArrive, isFloor, walkable, findPath, stepRound, stepsFrom, inTalkRange, tapTarget, atDoor, type Sq } from "../src/town/shops/room.ts";
+import { makeRoom, passArrive, isFloor, walkable, findPath, stepRound, stepsFrom, inAsideRange, inTalkRange, tapTarget, atDoor, type Sq } from "../src/town/shops/room.ts";
 import { TABLE_BOARD } from "../src/town/houses/park.ts";
 
 /** The Battle Tower's floor room (PR 11b, Eric, Nov 19): where everyone stands and when, its doors, its floor tiles. */
@@ -353,6 +353,58 @@ describe("the tower's clerk", () => {
       expect(t).toEqual({ kind: "square", dest: sq });
       expect(inTalkRange(lobby, sq.c, sq.r)).toBe(false);
     }
+  });
+});
+
+/**
+ * The seal's shop (Eric, Dec 5: "another shopkeeper who is on the other side ... he has his little shop there, and then it should say shop
+ * above it"): the clerk's mirror across the lobby, his own squares and talk squares, the elevator's way and the clerk's left as they were.
+ */
+describe("the tower's shopkeeper", () => {
+  const def = SHOPS.tower!;
+  const a = def.aside!;
+  const lobby = makeRoom(SHOP_TOWER_LAYOUT, def.keeper, SHOP_TOWER_N, undefined, def.talk, null, def.talkAt ?? null, !!def.talkNear, a);
+  const N = SHOP_TOWER_N;
+
+  it("stands where the art puts him, the clerk's mirror across the room, his tag Shop and his lines in hand", () => {
+    expect([a.keeper, a.at]).toEqual([SHOP_TOWER_SHOPKEEPER, SHOP_TOWER_SHOPKEEPER_AT]);
+    // (Across the room from the clerk, a little nearer his counter, his tag clear of his sign: tower-art.ts.)
+    expect(a.at[0]).toBe(N - 1 - SHOP_TOWER_CLERK_AT[0]);
+    expect(a.at[1] > SHOP_TOWER_CLERK_AT[1] && a.at[1] < 3).toBe(true);
+    expect(a.name).toBe("Shop");
+    expect(a.says.length).toBeGreaterThan(0);
+    // (His sign's face fits inside his shelf, and is big enough to write SHOP on.)
+    const shelf = SHOP_TOWER_PIECES["shop-shelf"]!;
+    const f = SHOP_TOWER_SHOP_SIGN;
+    expect(f.x >= 0 && f.y >= 0 && f.x + f.w <= shelf.w && f.y + f.h <= shelf.h && f.w >= 44 && f.h >= 16).toBe(true);
+  });
+
+  it("talks only from the three squares under his counter; the clerk's three stay the clerk's", () => {
+    const his: string[] = [];
+    const clerk: string[] = [];
+    for (let r = 0; r < N; r++)
+      for (let c = 0; c < N; c++) {
+        if (!walkable(lobby, c, r)) continue;
+        if (inAsideRange(lobby, c, r)) his.push(`${c},${r}`);
+        if (inTalkRange(lobby, c, r)) clerk.push(`${c},${r}`);
+      }
+    expect([his.sort(), clerk.sort()]).toEqual([["6,4", "7,4", "8,4"], ["1,4", "2,4", "3,4"]]);
+  });
+
+  it("a tap on him, his counter or his shelf walks you in front of his counter; the clerk's taps are as before", () => {
+    const from = lobby.start;
+    for (const at of [...a.keeper, { c: 8, r: 3 }, { c: 6, r: 1 }]) {
+      const t = tapTarget(lobby, from, at.c, at.r);
+      expect(t.kind).toBe("aside");
+      expect(inAsideRange(lobby, t.dest!.c, t.dest!.r)).toBe(true);
+    }
+    expect(tapTarget(lobby, from, 2, 3).kind).toBe("keeper");
+    expect(tapTarget(lobby, from, 6, 5)).toEqual({ kind: "square", dest: { c: 6, r: 5 } });
+  });
+
+  it("leaves the way from the door to the elevator and to both counters open", () => {
+    for (const to of [{ c: 4, r: 1 }, { c: 5, r: 1 }, ...def.talkAt!, ...a.talkAt]) expect(findPath(lobby, lobby.start, to), `${to.c},${to.r}`).not.toBeNull();
+    for (const sq of [...a.keeper, { c: 6, r: 1 }, { c: 7, r: 1 }, { c: 8, r: 1 }, { c: 6, r: 3 }, { c: 7, r: 3 }, { c: 8, r: 3 }]) expect(walkable(lobby, sq.c, sq.r)).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { mulberry32, type Rng } from "./rng.ts";
-import { MYTHIC_CRATE_ODDS, OUTFIT } from "./settings.ts";
+import { BOSS_CRATE_RIDERS, MYTHIC_CRATE_ODDS, OUTFIT, PURITY_LOOK } from "./settings.ts";
 
 /**
  * Crates: cosmetic items in stacked layers of rarity. Every drop rolls three things independently:
@@ -7,8 +7,8 @@ import { MYTHIC_CRATE_ODDS, OUTFIT } from "./settings.ts";
  *      supply box in Beta), which opens to one of that tier's items evenly, or on Fischer Random (Legendary and
  *      Mythic items only),
  *   2. its color (red and yellow common, Pearl the rarest), and
- *   3. its purity: 100% minus a blemish of 0-100% (blotches over that share of its color). At 90%+ purity it's
- *      shiny; at 0% it's blotched all over, a darker shade of its color.
+ *   3. its purity: 100% minus a "blemish" of 0-100%. What a purity draws is `purityLook`: shiny at 90%+, a sparkle at 80%+,
+ *      clean down to 25%, a small blemish below that, and at exactly 0% the whole item a darker shade of its color.
  * Nothing here changes how a match is played or scored. The tiers run Common to Mythic, the ladder players know (the
  * Puzzle Pirates names went to player ranks, Oct 6, 2026).
  */
@@ -54,7 +54,22 @@ export const ITEM_COLORS: readonly { id: string; name: string; hex: string; hex2
   { id: "pearl", name: "Pearl", hex: "#f5f2ec", hex2: "#d9c8f2", weight: 0.5 },
 ];
 
-export const itemColor = (id: string) => ITEM_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
+/**
+ * The boss rides' exclusive colors (Eric, Dec 5: "the only way to unlock those color schemes is ... open a big boy crate, get into the
+ * transcendent crate within it"; docs/decisions/2026-12-05-boss-crate-riders.md): a boss's own ride won from its own crate comes in
+ * Pearl or one of these (BOSS_CRATE_RIDERS.exclusiveColors, rollCrate). They're kept out of ITEM_COLORS, so no other roll can give
+ * them. `stops`: a banded fill, painted once across the whole item (item-paint.tsx). Rainbow is Eric's; he picked Galaxy, then all of the
+ * mockup's five (Dec 5: "I kind of like all 5 of those color designs ... Why stop at 3?").
+ */
+export const EXCLUSIVE_COLORS: readonly { id: string; name: string; hex: string; hex2?: string; stops: readonly string[]; stars?: true; weight: 0 }[] = [
+  { id: "rainbow", name: "Rainbow", hex: "#f2c14e", stops: ["#ff4d5e", "#ff9a3d", "#ffd84d", "#4fd67a", "#3fa9ff", "#8a63ff", "#e45cd0"], weight: 0 },
+  { id: "gold-leaf", name: "Gold Leaf", hex: "#d9a520", stops: ["#9a6a08", "#f6d36a", "#fff4c4", "#d9a520", "#8a5c06", "#f3cf63", "#c48d12"], weight: 0 },
+  { id: "aurora", name: "Aurora", hex: "#3fc9b0", stops: ["#1fd6a0", "#3fc9e8", "#5b7cff", "#a25cff", "#4fe0b8"], weight: 0 },
+  { id: "galaxy", name: "Galaxy", hex: "#3a2a7a", stops: ["#120c35", "#3a2a8a", "#8a3fc8", "#e070d8", "#3a2a8a", "#120c35"], stars: true, weight: 0 },
+];
+
+export const itemColor = (id: string): { id: string; name: string; hex: string; hex2?: string; stops?: readonly string[]; stars?: true } =>
+  ITEM_COLORS.find((c) => c.id === id) ?? EXCLUSIVE_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!;
 
 /**
  * Items whose second color isn't stored but drawn from the item's own seed: the Gift-Wrap Tube's second stripe color
@@ -207,10 +222,25 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   // (Nov 23: Birdie's, his little yellow diesel, long and low, its body the item's color (Yellow is his train's); in his crate from the
   // start. Its line is the drawing's.)
   { id: "birdie-train", name: "Birdie's Train", tier: "mythic", slot: "ride", description: "A little yellow diesel that always runs on time. The tracks are imaginary; the punctuality is not." },
+  // Crate riders (Nov 27; Eric, Nov 9-10: "a few riders that have nothing to do with the bosses"; "I want 5 riders... crate
+  // exclusives"; he liked the shopping cart): since Dec 5 only from boss crates' rider tile (CRATE_RIDES), no HunChess colorway.
+  // docs/decisions/2026-11-27-crate-riders.md, 2026-12-05-boss-crate-riders.md. Their names and lines are the drawings'.
+  { id: "shopping-cart", name: "Shopping Cart", tier: "mythic", slot: "ride", description: "One wheel has a mind of its own. The other three have given up arguing." },
+  { id: "robot-vacuum", name: "Robo Vac", tier: "mythic", slot: "ride", description: "Cleans the board as it goes. Has mapped every square and still bumps into the king." },
+  { id: "magic-carpet", name: "Magic Carpet", tier: "mythic", slot: "ride", colors: 2, description: "Hand-woven, tassels and all, in two colors. Flies anywhere; still won't let you skip a square." },
+  { id: "skateboard", name: "Skateboard", tier: "mythic", slot: "ride", description: "Kickflips not included. The pawn insists it can ollie a bishop." },
+  { id: "rocket", name: "Rocket", tier: "mythic", slot: "ride", colors: 2, description: "Body in one color, fins and nose in another. Goes to the moon, one square at a time." },
   // Outfits (Nov 10): worn over everything else, a secret slot (the locker shows it only to someone who owns one). The Banana
   // Suit is the Mythic Crate's secret item (MYTHIC_CRATE_ITEMS); no crate rolls it yet.
   { id: "banana-suit", name: "Banana Suit", tier: "mythic", slot: "outfit", description: "Fully committed to the bit. Opponents keep slipping up." },
 ];
+
+/**
+ * The crate riders (Nov 27; Eric, Nov 10: "crate exclusives"): rides with no boss. Since Dec 5 (Eric: "the five non-boss rides come only
+ * from boss crates") they come only from a boss crate's rider tile (RIDER), one of them evenly, in no crate's `items`. No HunChess
+ * colorway (so the Welcome Crate's odds stay as they are, and they stay the crates' own).
+ */
+export const CRATE_RIDES: readonly string[] = ["shopping-cart", "robot-vacuum", "magic-carpet", "skateboard", "rocket"];
 
 /** A HunChess colorway's id: its ride's id and this ("balloon-pup-hunchess"), so it never collides with or stacks on the ride. */
 export const HUNCHESS_SUFFIX = "-hunchess";
@@ -218,9 +248,10 @@ export const HUNCHESS_SUFFIX = "-hunchess";
 /**
  * The HunChess colorway of every ride (Eric, Nov 6: "a special HunChess-colored random rider"; docs/decisions/2026-11-06-welcome-crate.md):
  * an item of its own (`<ride>-hunchess`), drawn from its ride's drawing in gold and black (the app's `components/rides/hunchess.tsx`),
- * only ever from the Welcome Crate (welcome.ts), in no other crate. A new ride gets its colorway here with no change.
+ * only ever from the Welcome Crate (welcome.ts), in no other crate. A new boss ride gets its colorway here with no change; the crate riders
+ * (`CRATE_RIDES`, Nov 27) have none.
  */
-export const HUNCHESS_RIDES: readonly ItemDef[] = BASE_ITEM_DEFS.filter((d) => d.slot === "ride").map((d) => ({
+export const HUNCHESS_RIDES: readonly ItemDef[] = BASE_ITEM_DEFS.filter((d) => d.slot === "ride" && !CRATE_RIDES.includes(d.id)).map((d) => ({
   id: d.id + HUNCHESS_SUFFIX,
   name: `HunChess ${d.name}`,
   tier: d.tier,
@@ -241,6 +272,8 @@ export const hunchessBase = (def: string | undefined | null): string | undefined
 
 /** The strip's special slot: Fischer Random, a second spin for a Legendary or Mythic item. */
 export const FISCHER = "fischer";
+/** A boss crate's rider tile (Dec 5): one of the crate's `riders` (the crate riders), each as likely, with no second spin. */
+export const RIDER = "rider";
 
 /** The tiers that come in a crate's boxes (presents, supply boxes); Legendary and Mythic come only through Fischer Random. */
 export type PresentTier = "common" | "uncommon" | "rare" | "epic";
@@ -259,7 +292,7 @@ export interface CrateDef {
    * The strip's odds out of 100: a box for each tier, in its color, and Fischer Random. Each tier's box is rarer
    * than the one below. A box opens to one of its tier's items, evenly.
    */
-  strip: readonly { tier: PresentTier | typeof FISCHER; weight: number }[];
+  strip: readonly { tier: PresentTier | typeof FISCHER | typeof RIDER; weight: number }[];
   /**
    * Everything the crate holds. Each item's own tier says where it is: in that tier's box (Common to Epic) or behind
    * Fischer Random (Legendary, Mythic). So changing an item's tier is one field, in ITEM_DEFS.
@@ -272,6 +305,8 @@ export interface CrateDef {
    * Random's 100, taken from its own tier's: the tier's other items share the rest evenly. No other crate has one.
    */
   prize?: { item: string; weight: number };
+  /** The rides its rider tile (RIDER on the strip) gives, one evenly (a boss crate's: CRATE_RIDES). Not in `items`. */
+  riders?: readonly string[];
 }
 
 export const CRATES: readonly CrateDef[] = [
@@ -368,7 +403,7 @@ export const CRATES: readonly CrateDef[] = [
 /** A crate's items of one tier: what that tier's box holds, or (Legendary, Mythic) its share of Fischer Random. */
 export const tierItems = (crate: CrateDef, tier: string) => crate.items.filter((id) => itemDef(id)?.tier === tier);
 /** The items a tier's box can hold in a crate. */
-export const presentItems = (crate: CrateDef, tier: string) => (tier === FISCHER ? [] : tierItems(crate, tier));
+export const presentItems = (crate: CrateDef, tier: string) => (tier === FISCHER || tier === RIDER ? [] : tierItems(crate, tier));
 
 /**
  * Fischer Random's odds per item (out of 100): each tier's weight shared evenly by its items; empty tiers left out. A crate's prize
@@ -392,7 +427,8 @@ export function fischerOdds(crate: CrateDef): { item: string; weight: number }[]
  * The strip as it rolls: a tier whose box holds nothing (or Fischer Random with nothing behind it) is left out, so a
  * crate that's still being filled can't land on an empty box. (A test keeps every live crate's tiers filled.)
  */
-export const liveStrip = (crate: CrateDef) => crate.strip.filter((x) => (x.tier === FISCHER ? fischerOdds(crate).length > 0 : presentItems(crate, x.tier).length > 0));
+export const liveStrip = (crate: CrateDef) =>
+  crate.strip.filter((x) => (x.tier === FISCHER ? fischerOdds(crate).length > 0 : x.tier === RIDER ? !!crate.riders?.length : presentItems(crate, x.tier).length > 0));
 
 /**
  * The Mythic Crate's own items, found in no other crate (Eric, Nov 10: "that one secret crate... the super secret item is the banana
@@ -431,7 +467,8 @@ export const ownsOutfit = (items: readonly { def: string }[]) => items.some((i) 
  * A boss's crate (Nov 2, shops round 2; docs/decisions/2026-11-02-boss-tokens.md): sold by the Shopkeeper inside the boss's home,
  * for its tokens (BOSS_CRATE_PRICE), never opened free from the Crates tab (so it isn't in CRATES, and `crateDef` doesn't know it).
  * It's a crate like the others, rolled the same way on the server: the boss's ride (Mythic) behind Fischer Random, the only item
- * there, and the Beta Crate's Common to Epic items in its boxes, at the existing crates' odds (40/26/18/14, Fischer Random 2).
+ * there, always in an exclusive color (BOSS_CRATE_RIDERS.exclusiveColors); the Beta Crate's Common to Epic items in its boxes; and
+ * since Dec 5 a rider tile (RIDER, BOSS_CRATE_RIDERS.tile) giving one of the crate riders: 38/26/18/14, Transcendent 2, rider 2.
  */
 export interface BossCrateDef extends CrateDef {
   /** Its boss (a BOSS_ROSTER id, also the town's home id): whose tokens buy it. */
@@ -443,6 +480,12 @@ export interface BossCrateDef extends CrateDef {
 /** What every boss crate holds besides its boss's ride: the Beta Crate's Common to Epic items. */
 export const BOSS_CRATE_POOL: readonly string[] = CRATES.find((c) => c.id === "beta-001")!.items.filter((id) => !["legendary", "mythic"].includes(itemDef(id)!.tier));
 
+/** A boss crate's strip: the Beta Crate's, its Common box giving up the rider tile's share (Eric, Dec 5: 40 → 38). */
+export const BOSS_CRATE_STRIP: CrateDef["strip"] = [
+  ...CRATES.find((c) => c.id === "beta-001")!.strip.map((x) => (x.tier === "common" ? { ...x, weight: x.weight - BOSS_CRATE_RIDERS.tile } : x)),
+  { tier: RIDER, weight: BOSS_CRATE_RIDERS.tile },
+];
+
 const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
   id: `boss-${boss}`,
   boss,
@@ -450,8 +493,9 @@ const bossCrate = (boss: string, name: string, ride: string): BossCrateDef => ({
   name,
   blurb: `${itemDef(ride)!.name}, and the Beta Crate's hats, shades and gear`,
   look: "beta",
-  strip: CRATES.find((c) => c.id === "beta-001")!.strip,
+  strip: BOSS_CRATE_STRIP,
   items: [...BOSS_CRATE_POOL, ride],
+  riders: CRATE_RIDES,
   fischer: [
     { tier: "legendary", weight: 80 },
     { tier: "mythic", weight: 20 },
@@ -535,6 +579,31 @@ export const purity = (blemish: number) => Math.round((100 - blemish) * 10) / 10
 export const isShiny = (blemish: number) => purity(blemish) >= 90;
 
 /**
+ * What an item's purity draws (Eric, Dec 5; `PURITY_LOOK` in settings.ts), the one place every drawing asks:
+ * - `shine`: 90%+, the rolling shine (`isShiny`).
+ * - `sparkle`: 80% to 89.9%, a glint or two over the item.
+ * - `clean`: 25% to 79.9%, nothing over its color.
+ * - `blemish`: 0.1% to 24.9%, blotches over `cover`% of the item, none at 25% growing to 20% just above 0%.
+ * - `dark`: exactly 0%, the whole item one darker shade (`cover` 100: blotched all over).
+ * - `dots`: exactly 0% with blemishes off, a scatter of small round dots.
+ * With blemishes off, 0.1% to 24.9% is `clean`. `cover` is the share the blotches cover (0 unless `blemish` or `dark`).
+ */
+export type PurityFinish = "shine" | "sparkle" | "clean" | "blemish" | "dark" | "dots";
+export function purityLook(blemish: number, blemishes: boolean = PURITY_LOOK.blemishes): { finish: PurityFinish; cover: number } {
+  const p = purity(blemish);
+  if (p >= 90) return { finish: "shine", cover: 0 };
+  if (p >= PURITY_LOOK.sparkleFrom) return { finish: "sparkle", cover: 0 };
+  if (p >= PURITY_LOOK.cleanFrom) return { finish: "clean", cover: 0 };
+  if (p <= 0) return blemishes ? { finish: "dark", cover: 100 } : { finish: "dots", cover: 0 };
+  if (!blemishes) return { finish: "clean", cover: 0 };
+  const cover = Math.min(PURITY_LOOK.maxCover, (PURITY_LOOK.maxCover * (PURITY_LOOK.cleanFrom - p)) / PURITY_LOOK.cleanFrom);
+  return { finish: "blemish", cover: Math.round(cover * 100) / 100 };
+}
+
+/** Sparkle: 80% to 89.9% purity (as shown), a step below shiny. */
+export const isSparkle = (blemish: number) => purityLook(blemish).finish === "sparkle";
+
+/**
  * The purity roll: the chance of each band of purity (`low` to `high`, as shown, to one decimal place), even within
  * a band. Most items land between 30% and 70%; shiny (90%+) is 1 in 250, and 99%+ about 1 in 4,230; under 5% (blotched
  * nearly all over) is 1 in 100. The bands run from 100% down to 0% with no gaps, and the weights add up to 100.
@@ -597,17 +666,21 @@ export interface CrateRoll {
   seed: number;
 }
 
+/** One of a list evenly, by one draw of `rng`. */
+const evenly = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
+
 /**
- * Opens a crate: the strip lands on a tier's present (which opens to one of its items, evenly) or Fischer Random.
- * `force` (testing only): land on Fischer Random, and/or a shiny purity.
+ * Opens a crate: the strip lands on a tier's present (which opens to one of its items, evenly), Fischer Random, or (a boss crate's,
+ * Dec 5) the rider tile, which gives one of the crate's riders evenly. A boss's own ride won from its own crate comes in one of
+ * BOSS_CRATE_RIDERS.exclusiveColors, evenly; every other item rolls its color from ITEM_COLORS. `force` (testing only): land on
+ * Fischer Random, and/or a shiny purity.
  */
 export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean; shiny?: boolean } = {}): CrateRoll {
   const odds = fischerOdds(crate);
   const first = force.fischer && odds.length ? FISCHER : pick(rng, liveStrip(crate)).tier;
   const fischer = first === FISCHER;
-  const inside = fischer ? [] : presentItems(crate, first);
-  const def = fischer ? pick(rng, odds).item : inside[Math.min(inside.length - 1, Math.floor(rng() * inside.length))]!;
-  const color = pick(rng, ITEM_COLORS).id;
+  const def = fischer ? pick(rng, odds).item : first === RIDER ? evenly(rng, crate.riders!) : evenly(rng, presentItems(crate, first));
+  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : pick(rng, ITEM_COLORS).id;
   const blemish = force.shiny ? Math.round(rng() * 99) / 10 : rollBlemish(rng);
   const seed = Math.floor(rng() * 2 ** 31);
   const roll: CrateRoll = { fischer, def, color, blemish, seed };
@@ -615,15 +688,26 @@ export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean;
   return roll;
 }
 
-/** Chance of landing on a tier's box (or Fischer Random), out of 1. */
+/**
+ * What an opening's first strip landed on, from the crate and the roll: Fischer Random, the rider tile (a crate rider won from a boss
+ * crate, never through Fischer Random), or the item's tier's box. The app's strip lands there; the roll itself carries only `fischer`.
+ */
+export function landedOn(crate: CrateDef, roll: Pick<CrateRoll, "fischer" | "def">): PresentTier | typeof FISCHER | typeof RIDER {
+  if (roll.fischer) return FISCHER;
+  if (crate.riders?.includes(roll.def)) return RIDER;
+  return itemDef(roll.def)!.tier as PresentTier;
+}
+
+/** Chance of landing on a tier's box (or Fischer Random, or the rider tile), out of 1. */
 export function presentChance(crate: CrateDef, tier: string): number {
   const strip = liveStrip(crate);
   const total = strip.reduce((s, x) => s + x.weight, 0);
   return (strip.find((x) => x.tier === tier)?.weight ?? 0) / total;
 }
 
-/** Chance of a drop's item, out of 1 (for the crate page): its box's chance, shared evenly, or via Fischer Random. */
+/** Chance of a drop's item, out of 1 (for the crate page): its box's chance, shared evenly, or via Fischer Random or the rider tile. */
 export function itemChance(crate: CrateDef, def: string): number {
+  if (crate.riders?.includes(def)) return presentChance(crate, RIDER) / crate.riders.length;
   const tier = itemDef(def)?.tier;
   if (!tier || !crate.items.includes(def)) return 0;
   if (tier !== "legendary" && tier !== "mythic") return presentChance(crate, tier) / presentItems(crate, tier).length;
@@ -654,6 +738,9 @@ export function hiddenByOutfit(look: ItemLook | null | undefined, def: string): 
 /** What a pawn is drawn on or in (Nov 10): its outfit if one is on, else its ride (both drawn by the rides' machinery). */
 export const mountOf = (look: ItemLook | null | undefined) => look?.outfit ?? look?.ride;
 
+/** One of ITEM_COLORS by id, or red: the colors any item can roll. */
+const ordinaryColor = (id: string) => (ITEM_COLORS.find((c) => c.id === id) ?? ITEM_COLORS[0]!).id;
+
 /** Keeps only well-formed slots (a look from another player, or from storage). */
 export function cleanLook(raw: unknown): ItemLook {
   const out: ItemLook = {};
@@ -664,8 +751,11 @@ export function cleanLook(raw: unknown): ItemLook {
     const d = itemDef(String(v.def));
     if (!d || d.slot !== slot) continue;
     const blemish = Math.max(0, Math.min(100, Number(v.blemish) || 0));
-    const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color: itemColor(String(v.color)).id, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
-    if (d.colors === 2) item.color2 = itemColor(String(v.color2 ?? v.color)).id;
+    // (An exclusive color only as a boss ride's first color, the one way a roll gives it (rollCrate); anything else that names one, or
+    // an unknown color, goes to red. The review, Dec 5: a modified client could otherwise show a Rainbow hat to a whole match.)
+    const color = BOSS_CRATES.some((c) => c.ride === d.id) ? itemColor(String(v.color)).id : ordinaryColor(String(v.color));
+    const item: NonNullable<ItemLook[typeof slot]> = { def: d.id, color, blemish, seed: Math.abs(Math.floor(Number(v.seed) || 0)) % 2 ** 31 };
+    if (d.colors === 2) item.color2 = ordinaryColor(String(v.color2 ?? v.color));
     out[slot] = item;
   }
   return out;

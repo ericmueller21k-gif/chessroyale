@@ -106,6 +106,12 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
   const at = "/town?sky=night&crowd=12&report=120";
   await page.goto(at);
   await expect(bar).toBeVisible({ timeout: 30_000 });
+  // (Dec 6, audit pass 3 item 44) The town's box resized under the loading card (iOS's address bar, the town chat's keyboard) draws
+  // nothing yet: drawn, a town not yet built threw "the roof … isn't baked" (`errors`, checked at the end).
+  const vp = page.viewportSize()!;
+  await page.setViewportSize({ width: vp.width, height: vp.height - 60 });
+  await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+  await page.setViewportSize(vp);
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(page.locator(".town-loading")).toHaveCount(0);
   const shares = await page.evaluate(() => (window as unknown as { __bar: number[] }).__bar);

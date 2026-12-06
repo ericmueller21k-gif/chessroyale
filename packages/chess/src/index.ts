@@ -13,3 +13,5 @@ export * from "./boss-brain.ts";
 export * from "./human-uci.ts";
 export * from "./solo-check.ts";
 export * from "./timeout-move.ts";
+export * from "./tower-items.ts";
+export * from "./tower-dice.ts";

@@ -66,5 +66,7 @@ export function pressKey(room: Room, onKeeper: boolean, sq: Sq | null): string {
   if (onKeeper) return "keeper";
   if (!sq) return "";
   if (has(room.keeper, sq) || has(room.counter, sq)) return "keeper";
+  // (The room's second keeper and his shop: one target, as the Shopkeeper and his counter are.)
+  if (room.aside && (has(room.aside.keeper, sq) || has(room.aside.counter, sq))) return "aside";
   return `sq:${sq.c},${sq.r}`;
 }

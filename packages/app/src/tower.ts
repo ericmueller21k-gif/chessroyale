@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -226,15 +226,43 @@ export const towerApi = {
     }),
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
-  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number) =>
-    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean }>("/api/tower/floor/finish", { fight, outcome, ...kindOf(kind), ...(moves !== undefined ? { moves } : {}) }),
-  stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind) =>
-    ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind) }),
+  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number, used = false) =>
+    ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean; tickets?: TicketsPaid }>("/api/tower/floor/finish", {
+      fight,
+      outcome,
+      ...kindOf(kind),
+      ...(moves !== undefined ? { moves } : {}),
+      ...(used ? { used: true } : {}),
+    }),
+  stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind, used = false) =>
+    ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind), ...(used ? { used: true } : {}) }),
+  /** The floor's item landed (Dec 5, the seal's shop, step 2): the server uses it from what you carry, once by the floor's id. */
+  useItem: (fight: string, kind?: RunKind, dice?: DiceRoll) => ask<{ used: boolean }>("/api/tower/item/use", { fight, ...kindOf(kind), ...(dice ? { dice: { at: dice.at, can: dice.can, face: dice.face, ...(dice.move ? { move: dice.move } : {}) } } : {}) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
   adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
   /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
   farewell: (boss: string) => ask<{ farewell: string[] }>("/api/tower/farewell", { boss }),
+  /** The seal's card (Dec 5; server tower-shop.ts towerShopState): your tickets, the items you carry, the counter. */
+  shop: () => ask<TowerShop>("/api/tower/shop"),
+  /** A buy at the seal's counter (`request`: this tap's id, sent again by a retry, so it buys once). Refused: its words and the card now. */
+  buy: (item: string, roll: number, request: string) => ask<{ bought: string; message?: string; shop: TowerShop }>("/api/tower/shop/buy", { item, roll, request }),
 };
+
+/** What a floor won paid (Dec 5; server tower-shop.ts payTickets): its tickets, and your tickets now. */
+export interface TicketsPaid {
+  earned: number;
+  total: number;
+}
+
+/** The seal's card as the server answers it (server tower-shop.ts TowerShopState). */
+export interface TowerShop {
+  tickets: number;
+  held: Partial<Record<TowerItemId, number>>;
+  roll: number;
+  items: ShopItemView[];
+  /** The shop resting (PAUSE_SHOP): every Buy greyed with why (the review of #1276, m4). */
+  paused?: true;
+}
 
 /** A boss as the screens draw it: his own, or a safe stand-in for an id this app doesn't know (a boss renamed or removed since). */
 export function towerBoss(id: string): { id: string; name: string; icon: string; known: boolean } {
@@ -304,6 +332,11 @@ export interface KeptFloor {
   kind?: "party";
   /** The run's lives going into this floor (Nov 20; the strip's hearts). Unset (kept before lives): all of them. */
   lives?: number;
+  /**
+   * The item carried into this floor has landed (Dec 5, the seal's shop, step 2): its use is sent as it lands (towerApi.useItem) and its
+   * result says so (`used`), so the server takes it from what you carry once, whatever the floor's end.
+   */
+  used?: true;
 }
 
 const KEY = "brc.tower.solo";
@@ -406,6 +439,7 @@ export function readKept(text: string | null): KeptFloor | null {
     ...(typeof k.music === "string" ? { music: k.music } : {}),
     ...(k.kind === "party" ? { kind: "party" as const } : {}),
     ...(Number.isInteger(k.lives) ? { lives: livesOf(k.lives) } : {}),
+    ...(k.used === true ? { used: true as const } : {}),
   };
 }
 
@@ -478,6 +512,8 @@ export interface TowerEnd {
   free?: boolean;
   /** Couldn't be sent (no connection, or refused): the result is still kept here, sent again by the clerk's card. */
   error?: string;
+  /** A floor won's tickets, as the server paid them (Dec 5): none for a floor not won, or not paid (a guest where signing in is set up). */
+  tickets?: TicketsPaid;
 }
 
 /**
@@ -494,7 +530,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     lost: Array.isArray(said?.lost) ? said.lost : (run?.lost ?? []),
   });
   if (done === "left") {
-    const a = await towerApi.stop(k.fight, k.moves, false, k.kind);
+    const a = await towerApi.stop(k.fight, k.moves, false, k.kind, !!k.used);
     if (!a.ok && a.status !== 409) return { ...base, status: "open", run: null, best: 0, squad: false, ...lives("open", null), error: a.body.message ?? TOWER_WORDS.offline };
     clearKept();
     const s = await towerApi.state();
@@ -512,13 +548,13 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     return { ...base, status, run, best, squad, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
   }
   // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
-  const a = await towerApi.finish(k.fight, done, k.kind, k.moves);
+  const a = await towerApi.finish(k.fight, done, k.kind, k.moves, !!k.used);
   // (A 409 carrying the fight: the floor still under way (a win too soon): the result stays kept, sent again later; audit 2, finding 5.)
   if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
   if (a.ok) {
     clearKept();
     const status = a.body.status === "top" ? "top" : a.body.status === "open" ? "open" : "out";
-    return { ...base, status, run: a.body.run, best: a.body.best, squad: !!a.body.squad, ...lives(status, a.body.run, a.body) };
+    return { ...base, status, run: a.body.run, best: a.body.best, squad: !!a.body.squad, ...lives(status, a.body.run, a.body), ...(a.body.tickets ? { tickets: a.body.tickets } : {}) };
   }
   if (a.status === 409 && !a.body.confirm && "run" in a.body) {
     clearKept();
@@ -530,6 +566,16 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
   }
   if (a.status === 409 && a.body.confirm) clearKept();
   return { ...base, status: "out", run: null, best: 0, squad: false, ...lives("out", null), error: a.body.message ?? TOWER_WORDS.offline };
+}
+
+/**
+ * The floor's item landed: its use sent to the server (towerApi.useItem: ask tries once more itself), a few times more a while apart if the
+ * server can't be reached. Its result says `used` too (settleKept), so a use never reached is still made, once.
+ */
+function sendUse(fight: string, kind?: RunKind, dice?: DiceRoll, tries = 3): void {
+  void towerApi.useItem(fight, kind, dice).then((a) => {
+    if (!a.ok && (a.status === 0 || a.status >= 500) && tries > 1) setTimeout(() => sendUse(fight, kind, dice, tries - 1), 5000);
+  });
 }
 
 /** Results being sent, by the floor's fight id: the result screen and the tower's screen never send one twice at once. */
@@ -574,11 +620,17 @@ export class FloorPlay {
   begin(): void {
     saveKept(this.kept);
   }
-  /** The game as it stands, kept (nothing once it's over). */
+  /**
+   * The game as it stands, kept (nothing once it's over). Its item landed (Dec 5), or its Dice Block rolled (Dec 6): kept as `used`, and its
+   * use sent once (a roll with what it drew, for the server to draw again from the floor's dice seed).
+   */
   keep(game: KeptGame): void {
     if (this.kept.done) return;
-    this.kept = { ...this.kept, game };
+    const items = game.snapshot.state.towerItems;
+    const landed = !this.kept.used && !!items?.some((i) => i.landed || i.roll);
+    this.kept = { ...this.kept, game, ...(landed ? { used: true as const } : {}) };
     saveKept(this.kept);
+    if (landed) sendUse(this.kept.fight, this.kept.kind, items?.find((i) => i.roll)?.roll);
   }
   /**
    * The theme this floor's battle plays (KeptFloor.music): picked once, as it first asks (`has`: null while themes.json isn't read yet:

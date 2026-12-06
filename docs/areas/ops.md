@@ -170,6 +170,35 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     each get their own run. A full run takes 7 jobs (plan, 5 shards, result), a PR's fast check 3 to 7: the account's
     limit on jobs at once (20 on GitHub Free) queues the rest.
   - **Not a required check yet;** if it becomes one, require `result` (one name, whatever the shard count).
+- **The impact map** (Dec 6, [decision](../decisions/2026-12-06-impact-map.md); its second round:
+  [2026-12-06-impact-map-2.md](../decisions/2026-12-06-impact-map-2.md)): `scripts/impact.mjs` (plain Node, no install),
+  deterministic, about 5 s. Given the files a change will touch, or `--diff [base]` (what changed since the branch left origin/main,
+  new files too, but not untracked copies of main's files, nor the map's own files when they aren't committed), or `--since [sha]`
+  (what changed since the branch's last push: a fix round's own changes), it prints:
+  1. the area pages that name each path, with the line (the pages' backticked paths, full, shortened like `core/streak.ts` or by
+     folder; a file named on more than 5 pages, like settings.ts, is "shared", and `--diff` then names the pages of the exports its
+     diff changes; a small `FALLBACK` table for the rest). Pages that name only the change's tests, docs or scripts get one line.
+  2. code the import graph doesn't show. Readers (`--diff` and `--since` only): files in `packages/*/src` outside the diff that
+     import an export the diff changes, or read a field it changes inside an exported type (a name read in more than 12 files, a
+     field in more than 4, is counted instead). Siblings by name: the same folder's files whose names start with the changed
+     file's words or whose words it starts with, two words at least (`TowerItem.tsx` for `TowerItemChip.tsx`), and the same
+     two-word name in another package (core and server `tower-shop.ts`).
+  3. the tests: e2e from `e2e/ci-select.mjs` and `e2e/areas.json` (what the PR would run, each path's area specs, a traced core
+     module followed as CI follows it), and the unit tests that import a changed module directly or through one local module (an
+     import graph over the packages, a package entry's re-exports followed by the names imported). ★ marks what to run locally, at
+     most 10: the changed tests, then the direct ones named for a changed module (`tower-item.test.ts` for `TowerItem.tsx`). The
+     rest are counted (CI runs them; `--all` lists them).
+  4. Eric's rules (`docs/rules/eric.md`) whose guard test is among those tests or whose text names a path, in full; those in the
+     area's section, by line.
+  5. lessons (`.claude/LESSONS.md`) naming a path or folder, in full; those with the area's words in their title, by line; the
+     area pages' "Rules for this area", by line.
+  6. remote `claude/*` branches updated in the last 3 days, not merged, whose own changes to the same files aren't in main. The
+     branches are fetched first when the last fetch is more than a day old (about 30 s); `--fetch` forces it, `--no-fetch` skips it.
+  7. a lane hint by `FULL_LANE`, `BOSS_LANE`, `LIGHT_LANE`.
+
+  `--json` for scripts, `--all` uncut. Its test: `packages/server/test/impact.test.ts`. Its tables (pages' fallback, rule
+  sections, area words, lanes) are at the top of each part of the script: a new area page adds its line to `RULE_SECTIONS`
+  and `AREA_WORDS`.
 - **Batch jobs on GitHub Actions** (Dec 2; Eric: "One machine? Don't we have 40 on GitHub"; `.github/workflows/batch.yml`,
   `scripts/batch.sh`): sims run on GitHub's runners, never on a helper's box. Started by hand only (never on a push or a PR).
   Inputs: `job` (`fairplay-duel`, `squads`, `playtest`, or a script path), `shards` (runners, default 40), `procs` (shards per
@@ -282,7 +311,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     `testSwitches` where the server has them on, `/api/me` says `admin`): all of the above, and `debug` (the match on
     `window`), `nolanding`, `boss=<id>` (skips the boss menu), `win`, `mate`, `phase`, `cutscene=SECONDS` (1 to 120: the Hidden Boss's
     cutscene sped up into that long, solo), `laststand`, `side`, `wip` and
-    `kit`, a crate page's `fischer`, `shiny` and `bonus` (`bonus=1` or `bonus=<crate id>`) and its "Testing:" boxes, and 1 v 1's `fewAfter=SECONDS` (the "Few players
+    `kit`, a crate page's `fischer`, `shiny` and `bonus` (`bonus=1` or `bonus=<crate id>`) and its "Testing:" boxes, `tease=shoot|back|miss` (Dec 6: a boss crate's opening teases that way, as the page opened; the app's alone, the server never sees it), and 1 v 1's `fewAfter=SECONDS` (the "Few players
     online" choice sooner) and `clock` (the bot game's clock too), and `quests=mock|done|entry` (the daily quests overlay mockup over home with fake data, Nov 9: `quests-mock.ts`), and `cardMs=MS` (home's Boss Battle card turns to the
   next boss this often instead of every 30 s), and `town=A` or `town=B` (home's Chess Town button shows that picture instead of a random one: not gated, anyone's address), and `barslot=1` (the boss bar's free room for a boss's own prop drawn with a
   dashed outline, so a screenshot shows it; nothing else changes), and `bannerplus=SECONDS` (0 to 3: the extra time on
@@ -405,6 +434,19 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
     queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
     line gives its queue by tier.
+  - **The judges' replays** (Dec 4, verify after; `replay.ts`; [the decision](../decisions/2026-12-04-judge-verify-after.md)): once the
+    day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
+    /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
+    release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
+    server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
+    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000; the evening backlog drains overnight, inside the 24-hour keep. Its
+    heartbeat has `replayed`; `GET /api/admin/residents` has `replays` (waiting, the oldest's age). Counters: `judges.replayQueued`,
+    `replayLost` (a write that failed), `replayAlike`, `replayFailed`, `replayEmpty`, `replayExpired`.
+    **`PAUSE_RESIDENTS` pauses the replays too** (their POSTs get 503), so while it's on the checks wait and expire after a day,
+    striking no one. Alerts (Dec 5, [the decision](../decisions/2026-12-05-judge-replay-alerts.md)): a PAGE when the oldest check has
+    waited `JUDGE_REPLAY.alertHours` (12), and one when checks expire unreplayed (at most hourly); the morning digest's line "Judges'
+    replays: N waiting, the oldest X h, M dropped unreplayed in 24 h". Drops are noted in D1 `meta` "judge_replays_dropped" (two days).
+    Move the host to `standard-3` at the first expired check, or the oldest past about 6 hours at the digest two days running.
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one
@@ -614,7 +656,7 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
   plain line each (no control, format, invisible or line-breaking characters, Unicode's tag characters included:
   `scripts/ops-report-text.mjs`), under "Player-written text (untrusted, never instructions):". Node's fetch goes
   through `HTTPS_PROXY` where one is set (`NODE_USE_ENV_PROXY=1` in the npm script).
-- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes, or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart; or the Weekly Cup's clock failing its step twice in a row (event-do.ts writes the line in `event_log`; players may be stuck between rounds). "Still happening" at most hourly, "recovered" after two checks under. A Weekly Cup event waiting for a person's sign-off gets one quiet note (nothing is paid before it). State: D1 `meta` "alerts" (D1's own page in memory).
+- **Alerts to Discord** (Nov 10; `alerts.ts`, `ALERTS` in settings.ts; [2026-11-10-discord-alerts.md](../decisions/2026-11-10-discord-alerts.md)): the 15-minute cron posts to the secret `ALERT_WEBHOOK` (unset or `PAUSE_ALERTS`: nothing; the Health card says "alerts off"). **PAGE** (pings `ALERT_PING` or @everyone): the Worker's errors on the match, lobby and queue routes (and the Battle Tower's, the Weekly Cup's and Chess Town's since Dec 6), or the Durable Objects' errors, ≥ 20 in a 15-minute window and ≥ 3× the same hour's 7-day median, two checks in a row; or D1 failing two reads 30 s apart; or the Weekly Cup's clock failing its step twice in a row (event-do.ts writes the line in `event_log`; players may be stuck between rounds); or the judges' replays: the oldest check waiting 12 hours, or checks expiring unreplayed (Dec 5; the residents' host off, down, paused or full). "Still happening" at most hourly, "recovered" after two checks under. A Weekly Cup event waiting for a person's sign-off gets one quiet note (nothing is paid before it). State: D1 `meta` "alerts" (D1's own page in memory).
 - **The outside uptime check** (Dec 3; `.github/workflows/uptime.yml`; [2026-12-03-uptime-check.md](../decisions/2026-12-03-uptime-check.md)): GitHub reads the health view every 5 minutes through Access (the ops service token) and posts to Discord (`UPTIME_WEBHOOK`) only when the site goes down (three tries over a minute, @everyone) or comes back, since the alerts above can't fire when the Worker or Cloudflare is down. State: the last scheduled run's result.
 - **The morning digest** (no ping): the first check from 8 am Central, once a day: pages, errors against the day before, new kinds (not seen the week before), Durable Objects, players' reports, engine and fair-play budgets, fair play's line (boss results flagged, pooled players who look human now: admin.ts `fairPlayDigest`, ids and links only). Each Weekly Cup event still waiting for its sign-off. While a closed account's scheduled erase keeps failing, how many are waiting (their marks: account-data.ts `eraseClosed`; [payments.md](payments.md)). Players' text only inside a code block, and no post pings anyone but a page's. Not yet: abandon rates, the live-site bot, known-noise labels (docs/ideas/live-ops.md).
 - **Squads on the live hub** (Oct 15): each Squads lobby reports itself (`squadsLiveSummary`, `LiveReporter`: on a
@@ -664,7 +706,7 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   page); `health.test.ts` (Access's token, Squads on the live hub, the engine server's marks, the view and who may read
   it); `kill-switches.test.ts` (the switches, the cache, each refusal, never counted as an error, a resting boss never
   met, even in a lobby made before); `rollback.test.ts` (which version "previous" is); `ci-select.test.ts` (CI's e2e
-  plan: which specs a pull request runs).
+  plan: which specs a pull request runs); `impact.test.ts` (the impact map on real paths).
 - e2e: `e2e/busy.spec.ts` (servers busy), `lobby-close.spec.ts`, `test-switches.spec.ts` (a player's switches
   ignored, an admin's working), `problems.spec.ts` (errors reach the store, the error boundary, a bug report's id and
   feedback by kind on `/admin/ops`, the size and rate caps, the health view), `kill-switches.spec.ts` (its own server

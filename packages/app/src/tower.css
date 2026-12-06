@@ -983,3 +983,578 @@
     line-height: 14px;
   }
 }
+
+/* ---- The seal's shop (Eric, Dec 5; town/TowerShop.tsx; its look, Eric's pick B: docs/decisions/2026-12-06-seal-shop-page.md): a page over
+   the lobby, the whole room's box (a computer's middle column), opaque, in #1276's charcoal and gold. Its top row (Back, Shop, your
+   tickets' purse), the seal behind his counter with his bubble (the row that takes the height left), the shelf of three slots, the chosen
+   item with its one Buy. Every row's size fixed whatever it holds, so nothing moves as it loads, a slot is chosen or a buy answers. A
+   room's box 860 px wide or more: the seal on the left, the shelf and the chosen item on the right. ---- */
+.town-shop .town-card:has(.tws) {
+  display: grid;
+  inset: 0;
+  z-index: 9;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #14151b;
+  /* (Placed by the room's loop as a card; a page stays put.) */
+  transform: none !important;
+  container-type: size;
+  text-align: left;
+}
+.town-shop .town-card:has(.tws)::after {
+  display: none;
+}
+.tws {
+  --tws-gold: #d9bb8c;
+  --tws-card: #20212a;
+  --tws-sub: #9a9db0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  /* (The page's full width up to 560 px: with only margin: auto, the card's grid sized it to its text, so the page and its Buy
+     moved a few px from item to item. #1283's CI, Dec 6.) */
+  width: 100%;
+  height: 100%;
+  max-width: 560px;
+  max-height: 940px;
+  margin: auto;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  overflow: hidden;
+  color: #fff;
+  font: 500 14px/1.35 Archivo, sans-serif;
+}
+.tws button {
+  font: inherit;
+  color: inherit;
+}
+.tws-top {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.tws-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #45475a;
+  border-radius: 12px;
+  background: var(--tws-card);
+  cursor: pointer;
+}
+.tws-back svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tws-top h2 {
+  margin: 0;
+  font: 400 22px/1 "Archivo Black", Archivo, sans-serif;
+}
+.tws-purse {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px 0 8px;
+  border: 1.5px solid var(--tws-gold);
+  border-radius: 22px;
+  background: #2a2116;
+  color: #ffe1a6;
+  font: 800 17px/1 Archivo, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.tws-bag {
+  width: 28px;
+  height: 28px;
+}
+.tws-purse span {
+  min-width: 2ch;
+}
+/* The seal behind his counter, his line in a bubble at its top right; he stands as tall as the row lets him. */
+.tws-keeper {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid var(--tws-gold);
+  border-radius: 14px;
+  background: var(--tws-card);
+}
+.tws-seal {
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  bottom: 14px;
+  height: calc(100% - 22px);
+  max-height: 272px;
+  aspect-ratio: 64 / 68;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tws-seal canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.tws-counter {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  border-top: 3px solid var(--tws-gold);
+  background: linear-gradient(180deg, #8a6438 0, #6b4a26 30%, #4a3218 100%);
+  pointer-events: none;
+}
+.tws-say {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  box-sizing: border-box;
+  width: min(190px, 52%);
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #1f2530;
+  font: 600 14px/1.35 Archivo, sans-serif;
+}
+.tws-say::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 20px;
+  border: 8px solid transparent;
+  border-right: 10px solid #fffaf0;
+  border-left: 0;
+}
+/* The shelf: three slots on a plank, each its icon, its price tag hanging under it, its name and why it's greyed (two lines' room each). */
+.tws-shelf {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 14px 10px 8px;
+  list-style: none;
+  border: 1.5px solid var(--tws-gold);
+  border-radius: 14px;
+  background: var(--tws-card);
+}
+.tws {
+  --tws-art: 84px;
+}
+.tws-shelf li {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+/* (The plank, drawn under each slot's icon and across the gaps, so it runs the shelf's width in one piece.) */
+.tws-shelf li::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: calc(var(--tws-art) - 6px);
+  height: 12px;
+  background: linear-gradient(180deg, #8a6438 0, #6b4a26 55%, #4a3218 100%);
+  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.45);
+}
+.tws-shelf li:first-child::before {
+  border-radius: 3px 0 0 3px;
+}
+.tws-shelf li:last-child::before {
+  border-radius: 0 3px 3px 0;
+}
+.tws-slot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tws-slot:disabled {
+  cursor: default;
+}
+.tws-art {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--tws-art);
+  height: var(--tws-art);
+  border: 2px solid #45475a;
+  border-radius: 12px;
+  background: #191a21;
+  overflow: hidden;
+}
+.tws-slot[aria-pressed="true"] .tws-art {
+  border-color: #f2c14e;
+  box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.35), 0 0 16px rgba(242, 193, 78, 0.35);
+}
+.tws-icon {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 18%;
+  background: radial-gradient(circle at 50% 40%, var(--tint, #45475a), #191a21 75%);
+}
+.tws-ink {
+  fill: #f4efe2;
+  stroke: #1a1c24;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.tws-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-width: 40px;
+  margin-top: 8px;
+  padding: 0 8px 0 6px;
+  box-sizing: border-box;
+  border-radius: 4px 10px 10px 4px;
+  background: #fffaf0;
+  color: #1f2530;
+  font: 800 13px/1 Archivo, sans-serif;
+}
+.tws-tag::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  width: 1px;
+  height: 8px;
+  background: var(--tws-gold);
+}
+.tws-name {
+  display: grid;
+  align-items: center;
+  height: 30px;
+  font: 800 13px/15px Archivo, sans-serif;
+  text-align: center;
+}
+.tws-note {
+  height: 28px;
+  font: 700 11px/14px Archivo, sans-serif;
+  color: var(--tws-sub);
+  text-align: center;
+}
+/* An item you can't buy: greyed, still there with why. */
+.tws-slot:not([data-state="buy"]) .tws-icon {
+  filter: grayscale(0.85) brightness(0.7);
+}
+.tws-slot:not([data-state="buy"]) .tws-tag {
+  opacity: 0.6;
+}
+.tws-slot:not([data-state="buy"]) .tws-name {
+  color: var(--tws-sub);
+}
+/* The chosen item: its icon, name and line, why it's greyed, then Buy, centered, the same size and place whatever it says. */
+.tws-pick {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  grid-template-rows: 22px 38px 16px auto auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 12px 14px 10px;
+  border: 1.5px solid var(--tws-gold);
+  border-radius: 14px;
+  background: var(--tws-card);
+}
+.tws-pick-art {
+  grid-row: 1 / 4;
+  display: grid;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border: 2px solid #f2c14e;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #191a21;
+}
+.tws-pick h3 {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 17px/22px "Archivo Black", Archivo, sans-serif;
+}
+.tws-line {
+  margin: 0;
+  overflow: hidden;
+  color: #c9ccd6;
+  font: 500 13.5px/19px Archivo, sans-serif;
+}
+.tws-why {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--tws-sub);
+  font: 700 12px/16px Archivo, sans-serif;
+}
+.tws-buy {
+  grid-column: 1 / 3;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: min(240px, 100%);
+  height: 46px;
+  margin-top: 10px;
+  border: 1px solid #b07a12;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f6cf62, #d9a93f);
+  color: #1f2530 !important;
+  font: 800 16px/1 Archivo, sans-serif !important;
+  cursor: pointer;
+}
+.tws-buy:disabled {
+  border-color: #45475a;
+  background: #2c2d37;
+  color: #8a8d9e !important;
+  cursor: default;
+}
+.tws-buy:disabled .tk-icon {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.tws-foot {
+  grid-column: 1 / 3;
+  height: 30px;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--tws-sub);
+  font: 600 12px/15px Archivo, sans-serif;
+  text-align: center;
+}
+/* A short phone (a 360 x 640): the slots and the chosen item's card a step smaller, so the seal keeps a row of his own. */
+@container (max-height: 700px) {
+  .tws {
+    --tws-art: 58px;
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .tws-shelf {
+    padding-top: 10px;
+    padding-bottom: 4px;
+  }
+  .tws-tag {
+    margin-top: 6px;
+  }
+  .tws-name {
+    height: 28px;
+  }
+  .tws-note {
+    height: 26px;
+  }
+  .tws-pick {
+    padding-top: 8px;
+    padding-bottom: 6px;
+  }
+  .tws-buy {
+    height: 42px;
+    margin-top: 6px;
+  }
+  .tws-foot {
+    height: 16px;
+    margin-top: 4px;
+  }
+  .tws-say {
+    font-size: 13px;
+    line-height: 1.3;
+    padding: 7px 10px;
+  }
+}
+/* A wide room (a tablet, a computer's column): the seal on the left, the shelf and the chosen item on the right. */
+@container (min-width: 860px) {
+  .tws {
+    --tws-art: 108px;
+    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    grid-template-rows: 44px minmax(0, 1fr) auto;
+    column-gap: 20px;
+    row-gap: 18px;
+    max-width: 1000px;
+    max-height: 820px;
+    margin: auto;
+    padding: 24px;
+  }
+  .tws-top {
+    grid-column: 1 / 3;
+  }
+  .tws-keeper {
+    grid-row: 2 / 4;
+  }
+  .tws-seal {
+    height: auto;
+    max-height: none;
+    width: calc(100% - 40px);
+    bottom: 30px;
+  }
+  .tws-counter {
+    height: 48px;
+  }
+  .tws-say {
+    width: auto;
+    left: 18px;
+    right: 18px;
+    font-size: 15px;
+  }
+  .tws-say::before {
+    left: 40px;
+    top: auto;
+    bottom: -9px;
+    border: 8px solid transparent;
+    border-top: 10px solid #fffaf0;
+    border-bottom: 0;
+  }
+  .tws-shelf {
+    align-content: center;
+    gap: 18px;
+    padding: 24px 18px 12px;
+  }
+  .tws-shelf li::before {
+    left: -10px;
+    right: -10px;
+  }
+}
+
+/* ---- The item you carry into a floor (Dec 5, the seal's shop, step 2; TowerItem.tsx): its piece and name, greyed with when it lands until
+   it has, then lit. A phone: a second line under the strip's title (the top line's height holds both). A computer: the tools' row of the
+   column beside the board, left of the tools (its first column was empty). One size whatever it says; nothing comes or goes in a floor. ---- */
+.tw-strip.tw-strip-item {
+  flex-direction: column;
+  gap: 0;
+}
+.tw-strip.tw-strip-item .tw-strip-top {
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 19px;
+}
+/* (10 px on a phone's line: the widest, "Reinforcement Bishop · Wait: 2 pawns down", takes about 225 px of a 360 px phone's 242 px line
+   in the self-hosted Archivo. CI's Chromium drew it a few px wider than a desktop's ("Waiting:" cut it by 2 px there, Dec 6), so keep a
+   margin; every item's words measured there in e2e/battle-tower.spec.ts. Anything longer: shorten
+   the words.) */
+.ti-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  height: 15px;
+  font: 700 10px/15px Archivo, sans-serif;
+  color: var(--fd-sub, var(--muted));
+  white-space: nowrap;
+  opacity: 0.6;
+}
+.ti-chip.ti-landed {
+  opacity: 1;
+  color: var(--fd-text, inherit);
+}
+.ti-chip .ti-words {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.ti-chip .ti-name::after {
+  content: " ·";
+  font-weight: 600;
+}
+/* (The words that change: any that ever run long end in "…" (a flex item of its own, so it shrinks first; the delta review of #1283).) */
+.ti-chip .ti-wait {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ti-chip.ti-landed .ti-wait {
+  color: #7fd27f;
+}
+/* A piece drawn alone: a square of the board's art. */
+.ti-piece.hb-pieces {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+}
+.ti-piece.hb-pieces piece {
+  width: 100%;
+  height: 100%;
+}
+.ti-chip:not(.ti-landed) .ti-piece {
+  filter: grayscale(1);
+}
+/* The landing's banner: the piece on its left, in the boss's place. */
+.kc-portrait .ti-face.hb-pieces {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+}
+/* (A phone: with the item's line under the title, the hearts stand level with the title's line, so the item's line has the room up to the
+   stage's right edge.) */
+.hud-stage:has(> .tw-strip-item) > .tw-strip-lives {
+  top: 2px;
+  transform: none;
+}
+/* (A computer: the item's name over its state, two short lines in the tools' 28 px row, so neither is ever cut.) */
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    height: 28px;
+    gap: 6px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-piece {
+    width: 24px;
+    height: 24px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-words {
+    flex-direction: column;
+    gap: 0;
+    font-size: 11.5px;
+    line-height: 14px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-name::after {
+    content: none;
+  }
+}
+/* The Dice Block's chip (Dec 6): a small gold-edged cube in the piece's place. */
+.ti-piece.ti-dice {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  background: #2b2730;
+  border: 2px solid #e8b84a;
+  border-radius: 2px;
+}

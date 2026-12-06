@@ -138,19 +138,38 @@ export function colosseumPoint(s: number, out: { x: number; y: number }): void {
   out.y = (MAP_BAND.sq * s) / 2;
 }
 
+/** Your dot's look, in css px (Nov 5; town.css's `.tm-you` until Dec 6): a red dot in a white ring, its arrow ahead of it. The large
+ * map's is bigger, with a soft shadow under its dot. (The small one's ring and arrow as Chromium drew the element's 1.5, 3.5 and 5.5 px
+ * borders: each cut to a whole px, at every pixel ratio; measured Dec 6.) */
+export const DOT_LOOK = {
+  small: { r: 3.5, ring: 1, tip: 10, base: 5, half: 3, shadow: 0 },
+  big: { r: 6, ring: 2, tip: 17, base: 8, half: 6, shadow: 1 },
+} as const;
+const DOT_RED = "#ff3b30";
+
 /**
- * You on a map: a dot (an element) with a small arrow the way the camera faces (degrees from north, clockwise: north is up the map),
- * moved by a transform only when it moves a quarter pixel or turns half a degree.
+ * You on a map: a dot with a small arrow the way the camera faces (degrees from north, clockwise: north is up the map), drawn on the
+ * map's own canvas (`cv`, sized in device pixels) over its picture (`base`, drawn once a size: `drawMap`), or, with no picture, on a
+ * see-through canvas over the large map's portraits. Drawn again only when it moves a quarter pixel or turns half a degree.
+ * (Dec 6, the town's stutter, round 3: until then the dot was an element moved by a transform, and every frame it moved made Chromium
+ * rework the page's composited layers, its Layerize; a canvas drawn again doesn't.)
  */
 export class MapDot {
-  private x = NaN;
-  private y = NaN;
-  private h = NaN;
+  /** Where it was last drawn (css px on the map) and its heading (0 to 360): NaN until then. */
+  x = NaN;
+  y = NaN;
+  h = NaN;
   private readonly p = { x: 0, y: 0 };
   constructor(
-    readonly el: HTMLElement,
+    readonly cv: HTMLCanvasElement,
     public s: number,
-  ) {}
+    readonly big: boolean,
+    readonly base: HTMLCanvasElement | null,
+    /** Device pixels a css px. */
+    readonly dpr: number,
+  ) {
+    this.paint();
+  }
   /** You at (x, y) in squares, the camera facing `heading`. */
   place(x: number, y: number, heading: number): void {
     mapPoint(x, y, this.s, this.p);
@@ -159,11 +178,46 @@ export class MapDot {
     this.x = this.p.x;
     this.y = this.p.y;
     this.h = h;
-    this.el.style.transform = `translate3d(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px, 0) rotate(${h.toFixed(0)}deg)`;
+    this.paint();
   }
   /** Placed again on the next `place` (a new scale). */
   forget(): void {
     this.x = this.y = this.h = NaN;
+  }
+  /** The picture (or nothing), and the dot where it was last placed (none before then). */
+  private paint(): void {
+    const g = this.cv.getContext("2d");
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, this.cv.width, this.cv.height);
+    if (this.base) g.drawImage(this.base, 0, 0);
+    if (Number.isNaN(this.x)) return;
+    const k = this.dpr;
+    const L = this.big ? DOT_LOOK.big : DOT_LOOK.small;
+    const a = (Math.round(this.h) * Math.PI) / 180;
+    g.setTransform(k * Math.cos(a), k * Math.sin(a), -k * Math.sin(a), k * Math.cos(a), Math.round(this.x * 10) / 10 * k, Math.round(this.y * 10) / 10 * k);
+    // The dot, then its arrow over it (as the element's ::before and ::after were); the large map's dot's shadow turns with it.
+    if (L.shadow) {
+      g.shadowColor = "rgba(0,0,0,0.4)";
+      g.shadowBlur = 3 * k;
+      g.shadowOffsetX = -Math.sin(a) * L.shadow * k;
+      g.shadowOffsetY = Math.cos(a) * L.shadow * k;
+    }
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.arc(0, 0, L.r, 0, Math.PI * 2);
+    g.fill();
+    g.shadowColor = "transparent";
+    g.fillStyle = DOT_RED;
+    g.beginPath();
+    g.arc(0, 0, L.r - L.ring, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(0, -L.tip);
+    g.lineTo(L.half, -L.base);
+    g.lineTo(-L.half, -L.base);
+    g.closePath();
+    g.fill();
   }
 }
 

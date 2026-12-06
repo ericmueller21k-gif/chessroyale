@@ -154,6 +154,22 @@ export async function looksOf(sql: Sql, userIds: readonly string[], admins: Read
 }
 
 /**
+ * What one player wears as they join a lobby, a Squads lobby or a party (audit job D, Dec 6): read from their locker, never the
+ * device's word, since a modified app could otherwise show everyone an item it doesn't own. One read (`looksOf`; an admin's is their
+ * locker with admin copies, as everywhere). No account, or a read that fails: undefined, so a new seat wears nothing and a seat
+ * already held keeps the look it had.
+ */
+export async function wornLook(sql: Sql | null, userId: string | undefined, admin = false): Promise<ItemLook | undefined> {
+  if (!sql || !userId) return undefined;
+  return looksOf(sql, [userId], admin ? new Set([userId]) : undefined)
+    .then((m) => m.get(userId) ?? {})
+    .catch((e: unknown) => {
+      console.log(`wornLook: ${userId}'s look couldn't be read (${String(e)})`);
+      return undefined;
+    });
+}
+
+/**
  * An opening's bonus crate (Nov 24; core bonus-crate.ts): `"roll"`, the server's roll (CRATE_BONUS.chance); `"off"`, none; `force`, one
  * for sure (`true`, its crate rolled; a crate's id, that one). The API rolls in production; where TEST_SWITCHES is "1" (local, e2e,
  * staging) only when the test asks (`force`), so a test's counts stay what it set. A direct call (a test's) has none unless it asks.

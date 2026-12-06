@@ -1,13 +1,14 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { ComponentChildren, JSX } from "preact";
-import type { ChandyMove, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";
-import { bossKit, placeFacing, type BossKit } from "../characters/kits.ts";
+import type { ChandyMove, DiceRoll, PowerEvent, PowerEventKind, WaterGrowth } from "@chessroyale/core";
+import { bossKit, facingOf, placeFacing, type BossKit } from "../characters/kits.ts";
+import { mirrorFor } from "../characters/sprite-kit.ts";
 import type { BossView } from "../game.ts";
 import type { PieceDecor } from "../board/types.ts";
 import type { Character } from "../characters/sprite.ts";
 import { BossFace, drawnX, playInPlace } from "./BossCharacter.tsx";
-import { BossEffect, BossMoment, type BoardItem } from "./BossEffect.tsx";
+import { BossEffect, BossMoment, frameImage, type BoardItem } from "./BossEffect.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { squareXY } from "./GodKing.tsx";
@@ -68,6 +69,10 @@ export interface Moment {
   move?: string;
   /** A Battle Tower floor of several: the boss who cast it (his id), for its banner, his figure and his words (audit 2, finding 1). */
   boss?: string;
+  /** A Battle Tower piece item's landing: which item (TowerItem.tsx). */
+  item?: string;
+  /** The Dice Block's moment: its roll as it landed (DiceBlock.tsx). */
+  dice?: DiceRoll;
 }
 
 /** Which of a boss kit's moments a power's moment is (its animation and lines: characters/power-art.ts). */
@@ -90,9 +95,12 @@ export interface MomentProps {
    * length (bossBannerMs): one from the start is up through the moment's `lead` too, before its clock starts; one later
    * in it grows in place. Every window is in POWER_BANNERS (boss-timing.ts; a test keeps them the same). Null outside.
    */
-  banner: (text: string, sub?: string, tone?: string, until?: number, from?: number) => JSX.Element | null;
-  /** The boss casting by the board's top-left corner, its animation's `hit` cue landing at `hitAt` (ms into the moment). */
-  cast: (hit: string, hitAt: number) => JSX.Element | null;
+  banner: (text: string, sub?: string, tone?: string, until?: number, from?: number, by?: { label: string; face: ComponentChildren }) => JSX.Element | null;
+  /**
+   * The boss casting by the board's top-left corner, its animation's `hit` cue landing at `hitAt` (ms into the moment). `toward`: the
+   * squares it acts on, for a kit that stands where it fits (BossKit.castFit: casterSide).
+   */
+  cast: (hit: string, hitAt: number, toward?: readonly string[]) => JSX.Element | null;
   /** The boss's animation for this moment, from its kit (e.g. freezeCast, pieThrow, check, blizzard, funhouse); null without one. */
   anim: () => string | null;
 }
@@ -240,23 +248,97 @@ const computer = typeof matchMedia === "function" ? matchMedia(media(COMPUTER_LA
 export const onComputer = () => !!computer?.matches;
 
 /**
+ * Which side of the board's top a boss casting on a phone stands on (BossKit.castFit): the side away from the middle of the squares it
+ * acts on as they're drawn, so it faces them across the board (Eric, Dec 5: "if he's doing something with a piece on the left, but it's
+ * on mobile, and he can't go to the left because there's no room, then he should be standing to the right where there's room and
+ * pointing ... redrawing him so he faces the left"). None given: the left, as ever.
+ */
+export function casterSide(squares: readonly string[], orientation: "white" | "black"): "left" | "right" {
+  if (!squares.length) return "left";
+  const x = squares.reduce((sum, sq) => sum + squareXY(sq, orientation).x, 0) / squares.length;
+  return x < 400 ? "right" : "left";
+}
+
+/**
  * The boss casting for a moment, its `anim` from `since` (timed so its cue lands on the effect). On a phone it steps up to the
  * board's top-left corner (`.pm-caster`, just under the bar where it stands; its usual spot empty meanwhile). On a computer it
  * casts where it stands, by the board's bottom-left corner, its words beside it (Eric, Nov 4: Hollow's darkness drew him at the
  * board's top-left, half off the window, his words left at the bottom: docs/decisions/2026-11-04-battle-desktop-fixes.md).
+ * A kit that stands where it fits (BossKit.castFit; Chandy first, Dec 5) is drawn in its own frame's shape at its bar's size, whole over
+ * the board's top on the side away from what it acts on (`toward`, casterSide), facing it: never squeezed into a box of another shape.
  */
-export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls = "", style }: { boss: string; anim: string; since: number; now: number; then?: string; runKey: string; class?: string; style?: Record<string, string> }) {
+export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls = "", style, toward = [], orientation = "white" }: { boss: string; anim: string; since: number; now: number; then?: string; runKey: string; class?: string; style?: Record<string, string>; toward?: readonly string[]; orientation?: "white" | "black" }) {
   if (onComputer()) return <InPlace runKey={runKey} anims={[anim]} since={since} />;
   if (now < since) return null;
+  const kit = bossKit(boss);
+  if (kit?.castFit) {
+    const side = casterSide(toward, orientation);
+    const flip = mirrorFor(facingOf(kit, kit.ch), side === "left" ? "right" : "left");
+    const fit = { "--pm-w": String(kit.ch.w), "--pm-h": String(kit.ch.h), "--pm-fy": String(kit.ch.foot[1]), "--pm-scale": String(kit.barScale ?? 1) };
+    return (
+      <span class={`pm-caster pm-fit pm-${side} ${cls}${flip ? " pm-mirror" : ""}`} data-side={side} style={{ ...style, ...fit }}>
+        <BossMoment boss={boss} anim={anim} since={since} then={then} />
+      </span>
+    );
+  }
   // (Facing the board, as everywhere it stands (Nov 17, kits.ts `placeFacing`): a drawing that faces away mirrored about its feet, so
   // its feet stay on the corner and what it throws leaves the hand that's drawn: casterPoint.)
-  const kit = bossKit(boss);
   const mirror = !!kit && placeFacing(kit, kit.ch, "caster").mirror;
+  // (Its frame's shape and its feet, its bar's size and how far in from its frame's left its drawing starts as it's turned: the corner's box
+  // is worked out from them, styles.css `.pm-caster`. Eric, Dec 5: docs/decisions/2026-12-05-boss-room-every-size.md.)
+  const fit = kit
+    ? {
+        "--pm-w": String(kit.ch.w),
+        "--pm-h": String(kit.ch.h),
+        "--pm-fx": `${(100 * kit.ch.foot[0]) / kit.ch.w}%`,
+        "--pm-foot": String(kit.ch.foot[0]),
+        "--pm-fy": String(kit.ch.foot[1]),
+        "--pm-scale": String(kit.barScale ?? 1),
+        "--pm-dl": String(castLeft(kit.ch, [anim, then], mirror)),
+      }
+    : {};
   return (
-    <span class={`pm-caster ${cls}${mirror ? " pm-mirror" : ""}`} style={mirror ? { ...style, "--pm-fx": `${(100 * kit!.ch.foot[0]) / kit!.ch.w}%` } : style}>
+    <span class={`pm-caster ${cls}${mirror ? " pm-mirror" : ""}`} style={{ ...style, ...fit }}>
       <BossMoment boss={boss} anim={anim} since={since} then={then} />
     </span>
   );
+}
+
+/**
+ * How far right `Cast` nudges a corner box `left` % in and `width` % wide (of the board) so its drawing starts inside the window, as CSS
+ * (styles.css `.pm-caster`'s margin, the same sum): a throw that leaves from a point in a hand-set box (Hollow's darkness from his
+ * chest) starts that much further right too.
+ */
+export function casterNudge(boss: string, anims: readonly string[], left: number, width: number): string {
+  const kit = bossKit(boss);
+  const dl = kit ? castLeft(kit.ch, anims, placeFacing(kit, kit.ch, "caster").mirror) : 1;
+  return `max(0%, -1 * ((100vw - 100%) / 2 + ${left}% + ${dl} * ${width}%))`;
+}
+
+/**
+ * How far in from its frame's left a figure's drawing starts in any frame of `anims`, a share of its frame's width, turned about its feet
+ * (`mirror`) as `Cast` turns it: the corner keeps that drawing inside the board's left edge (styles.css `.pm-caster`). Once a figure.
+ */
+const lefts = new Map<string, number>();
+export function castLeft(ch: Character, anims: readonly string[], mirror: boolean): number {
+  const key = `${ch.id}|${anims.join(",")}|${mirror ? 1 : 0}`;
+  let at = lefts.get(key);
+  if (at !== undefined) return at;
+  let left = ch.w, right = -1;
+  if (typeof ImageData !== "undefined")
+    for (const a of anims)
+      for (const f of ch.anims[a]?.frames ?? []) {
+        const d = frameImage(ch, f).data;
+        for (let y = 0; y < ch.h; y++)
+          for (let x = 0; x < ch.w; x++)
+            if (d[(y * ch.w + x) * 4 + 3]) {
+              if (x < left) left = x;
+              if (x > right) right = x;
+            }
+      }
+  at = right < 0 ? 0 : (mirror ? 2 * ch.foot[0] - (right + 1) : left) / ch.w;
+  lefts.set(key, at);
+  return at;
 }
 
 /**
@@ -341,15 +423,16 @@ export function kitLine(kit: BossKit | null, moment: KitMoment, key: string): st
  */
 /** Where a flight leaves on a computer (the board 800 across): the board's left edge, at the standing boss's hands. */
 const SIDE_FROM = { x: -16, y: 680 } as const;
-export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; fromSquare?: string; bit?: boolean }) {
+export function Flight({ name, anim, square, orientation, since, ms, aim = false, from: fromPct, fromNudge, fromSquare, bit = false }: { name: "iceBolt" | "pieFly" | "sparkFly" | "darkPour" | "blockFly"; anim?: string; square: string; orientation: "white" | "black"; since: number; ms: number; aim?: boolean; from?: { x: number; y: number }; /** `from`'s box nudged right as `Cast` nudges it (casterNudge), as CSS. */ fromNudge?: string; fromSquare?: string; bit?: boolean }) {
   const turn = useContext(BoardTurn);
   const { x, y } = squareXY(square, orientation, turn);
   // (From the boss's corner of the board; Hollow's darkness from the void in his chest, given in % of the board. On a computer from
   // where the boss stands, by the board's bottom-left corner: Cast.)
+  const inBox = !fromSquare && !onComputer() && !!fromPct;
   const from = fromSquare ? squareXY(fromSquare, orientation, turn) : onComputer() ? SIDE_FROM : fromPct ? { x: fromPct.x * 8, y: fromPct.y * 8 } : { x: 60, y: 30 };
   const angle = (Math.atan2(y - from.y, x - from.x) * 180) / Math.PI;
   const style: Record<string, string> = {
-    left: `${(from.x - 50) / 8}%`,
+    left: inBox && fromNudge ? `calc(${(from.x - 50) / 8}% + ${fromNudge})` : `${(from.x - 50) / 8}%`,
     top: `${(from.y - 50) / 8}%`,
     "--fx": `${(x - 50) / 8}%`,
     "--fy": `${(y - 50) / 8}%`,
@@ -366,11 +449,12 @@ export function Flight({ name, anim, square, orientation, since, ms, aim = false
 
 /**
  * The power banner's type (Eric, Nov 29: "the ones on the left win out completely ... the style for all of the text on the left ...
- * just with the proper alignment"): the cut-in's own faces, as before Nov 28: the title in the heavy italic (`.fb-text`), the name
+ * just with the proper alignment"): the cut-in's own faces, as before Nov 28: the title in the heavy italic (`.fb-text`: Inter's Black
+ * Italic, bundled since Dec 5, the face the stills he picked drew; no iPhone has Arial Black), the name
  * in the pixel face (`.kc-label`), the line in capitals; kept from Nov 28: centered, the title's lines one size, at most two. Sizes
  * in cqw (hundredths of the board's width: styles.css, `.power-cut`), so the fit needs no layout.
  */
-export const BANNER_FONT = '"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif';
+export const BANNER_FONT = '"Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif';
 /** The name's face (styles.css `.kc-label`). */
 export const NAME_FONT = '"Press Start 2P", ui-monospace, monospace';
 /** The words' share of the banner (cqw): between the boss's portrait and your pawn (styles.css, `.power-cut .kc-words`). */
@@ -413,8 +497,9 @@ export function fitBanner(text: string, name: string, measure: (text: string, we
  * The power's banner: the God King's cut-in style, the boss on the left and your pawn on the right; off the board by
  * `ms` (BOSS_BANNER.ms, or sooner where the power starts sooner: PowerMoment's `banner`).
  */
-export function PowerBanner({ boss, side, text, sub, tone = "", ms }: { boss: BossView; side: "w" | "b"; text: string; sub?: string; tone?: string; ms: number }) {
-  const name = boss.name.replace(/^The /, "");
+export function PowerBanner({ boss, side, text, sub, tone = "", ms, by }: { boss: BossView; side: "w" | "b"; text: string; sub?: string; tone?: string; ms: number; by?: { label: string; face: ComponentChildren } }) {
+  // (`by`: a banner that isn't a boss's power (a Battle Tower item's landing): its own label and face on the left.)
+  const name = by?.label ?? boss.name.replace(/^The /, "");
   // (Fitted again once the face has loaded, where a battle opens before it has: measured in the fallback until then.)
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
@@ -424,13 +509,11 @@ export function PowerBanner({ boss, side, text, sub, tone = "", ms }: { boss: Bo
   }, []);
   const fit = useMemo(() => fitBanner(text, name), [text, name, loaded]);
   return (
-    <div class={`fight-banner king-cut power-cut ${tone}`} style={bannerLength(ms)} role="alert" aria-label={sub ? `${boss.name}: ${text} ${sub}` : `${boss.name}: ${text}`}>
+    <div class={`fight-banner king-cut power-cut ${tone}`} style={bannerLength(ms)} role="alert" aria-label={sub ? `${by ? by.label : boss.name}: ${text} ${sub}` : `${by ? by.label : boss.name}: ${text}`}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
-        <span class="kc-portrait pc-boss">
-          <BossFace boss={boss} />
-        </span>
+        <span class="kc-portrait pc-boss">{by ? by.face : <BossFace boss={boss} />}</span>
         <span class="fb-words kc-words">
           <span class="kc-label" style={{ fontSize: `${fit.nameSize}cqw` }}>{name}</span>
           <span class="fb-text kc-text" style={{ fontSize: `${fit.size}cqw` }}>

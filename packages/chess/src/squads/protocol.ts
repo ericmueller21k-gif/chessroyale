@@ -126,6 +126,12 @@ export interface NetSquadsLobby {
   wallets: NetWallet[];
   /** A test lobby (the test controls): where it started, and whether a test control has been used (no rewards then). */
   test?: { start: SquadsRound; used: boolean };
+  /**
+   * This lobby counts for the Squads rank, for the match menu's cost line (Dec 5): matchmade (server squads-lobby.ts squadsRankedLobby)
+   * with two squads or more with a person (core squadsCounts, as its ranks are written; #1263's review, B1). Whether the rank is recorded
+   * at all, and your leaves, come from /api/me. Optional: an older server doesn't send it.
+   */
+  ranked?: true;
 }
 
 /**

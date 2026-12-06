@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
-import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, modeSettings, pausedLine, squadsRankOf as squadsRankOfPlayer, type SquadEntrant } from "@chessroyale/core";
+import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
 import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@chessroyale/chess/squads";
 import openings from "@chessroyale/chess/data/openings.json";
-import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
+import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsEntrantsOf, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
 import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
 import { crowdInviteOpen } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
@@ -14,7 +14,7 @@ import { d1Sql, ensureSchema, grantReward, recordResult, type Sql } from "./acco
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
-import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsEntrantsOf, squadsRankedLobby, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
+import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -30,6 +30,7 @@ import { chatRoomOf, townPartyPoster } from "./town-chat-api.ts";
 import { bossDef, livesLeft, towerPool } from "@chessroyale/core";
 import type { Env } from "./index.ts";
 import { socketAllows } from "./socket-limits.ts";
+import { wornLook } from "./locker.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -468,7 +469,8 @@ export class SquadsLobby extends DurableObject<Env> {
       if (!known && this.record.auto && !member && attached.pooled !== undefined && attached.pooled !== null && attached.pooled !== !!this.record.engine) return refuse(SQUADS_STARTED);
       // The mode ranks (PR 4): their Squads record, read as they take a new seat in a ranked lobby while the ranks are recorded (once: not
       // again when they come back to it). A read that fails leaves them out of everyone's rank in this lobby, theirs too (logged).
-      const modeSeat = !known && attached.userId ? await this.readModeSeat(attached.userId) : null;
+      // What they wear: their locker's, read at the same time, never the app's `look` (audit job D, Dec 6: locker.ts wornLook).
+      const [modeSeat, look] = await Promise.all([!known && attached.userId ? this.readModeSeat(attached.userId) : null, wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin)]);
       // (Closed, or another lobby under this code, while that was being read.)
       if (this.record !== rec) return;
       if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
@@ -477,7 +479,7 @@ export class SquadsLobby extends DurableObject<Env> {
         name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined),
         device: msg.device === "phone" ? "phone" : "computer",
         party: typeof msg.party === "string" ? msg.party : undefined,
-        look: msg.look,
+        look,
         userId: attached.userId,
         test: !!attached.test,
         admin: !!attached.admin,
@@ -690,12 +692,16 @@ export class SquadsParty extends DurableObject<Env> {
         if (!this.record) return;
         if (!open) return refuse(CROWD_PARTY_LINES.invitedOnly);
       }
+      // What they wear: their locker's, never the app's `look` (audit job D, Dec 6: locker.ts wornLook). Read before the party is touched.
+      // (A Squads party shows no looks, so it reads none.)
+      const look = !this.record.kind ? undefined : await wornLook(this.env.DB ? d1Sql(this.env.DB) : null, attached.userId, !!attached.admin);
+      if (!this.record) return;
       const core = this.core();
       const token = typeof msg.token === "string" ? msg.token : undefined;
       // (A 50 v 50 party's seat is the account's, never a token a shared device kept for someone else: L4.)
       const known = token && !crowd ? this.record.members.find((m) => m.token === token) : undefined;
       if (known) ws.serializeAttachment({ ...attached, playerId: known.id });
-      const result = core.connect(token, { name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined), device: msg.device === "phone" ? "phone" : "computer", v: msg.v, look: msg.look, ...(attached.userId ? { userId: attached.userId } : {}) });
+      const result = core.connect(token, { name: attached.name ?? (typeof msg.name === "string" ? msg.name : undefined), device: msg.device === "phone" ? "phone" : "computer", v: msg.v, look, ...(attached.userId ? { userId: attached.userId } : {}) });
       if (!result.ok) return refuse(result.message);
       if (!known) {
         ws.serializeAttachment({ ...attached, playerId: result.memberId });
@@ -707,6 +713,9 @@ export class SquadsParty extends DurableObject<Env> {
     }
     const memberId = attached.playerId;
     if (!memberId) return;
+    // A "look" message is dropped: what you wear is read from your locker at each hello, never taken from the app (audit job D's
+    // review, m2; the app sends none). A change of clothes shows at the next hello, as in lobbies.
+    if (msg.t === "look") return;
     const was = this.record.state;
     const core = this.core();
     // (A Battle Tower party's Open party: its line goes in the town's chat room the app is in, the town's own but where the test switches are on.)
@@ -1034,13 +1043,20 @@ export class SquadsParty extends DurableObject<Env> {
       const part = this.record.kind === "crowd" ? "crowd" : "squads";
       const mm = this.env.MATCHMAKER.get(this.env.MATCHMAKER.idFromName(queue));
       const info = { size: want.size, pass: want.pass };
+      // Ranked's leave rules (Dec 5): a member locked out of the mode (mode-ranks.ts modeLockOf: too many leaves among their last matches
+      // in it) holds the party the same way, with its line, until the lock ends or they leave the party: a party never takes a locked
+      // player in. Read before the party holds a ticket in line, as the solo queue's PLAY is.
+      const locked = !want.ticket && !isPaused(this.env, part) ? await this.lockedMember(part) : null;
+      if (!this.record) return;
       // (A 50 v 50 party asks exactly as PLAY does, /api/play's Default: the same lobbies, the party's seats held whole under its pass.)
       const answer = isPaused(this.env, part)
         ? { busy: true as const, ticket: want.ticket ?? "", position: 0, waitSeconds: 60, retryMs: 60_000, message: pausedLine(part) }
-        : await (part === "crowd"
-            ? mm.next(JSON.parse(JSON.stringify(modeSettings("crowd", { augments: true }))), this.record.fillMs, { botsOff: false, crowdWaitsForFull: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
-            : mm.next({}, this.record.fillMs, { squads: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
-          ).catch(() => null);
+        : locked !== null
+          ? { busy: true as const, ticket: "", position: 0, waitSeconds: 60, retryMs: 60_000, message: partyLockedLine(locked) }
+          : await (part === "crowd"
+              ? mm.next(JSON.parse(JSON.stringify(modeSettings("crowd", { augments: true }))), this.record.fillMs, { botsOff: false, crowdWaitsForFull: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
+              : mm.next({}, this.record.fillMs, { squads: true, ...(pooled ? { engine: true } : {}) }, want.ticket, info)
+            ).catch(() => null);
       if (!this.record) return;
       const core = this.core();
       core.answered(want.pass, answer);
@@ -1048,6 +1064,17 @@ export class SquadsParty extends DurableObject<Env> {
     } finally {
       this.asking = false;
     }
+  }
+
+  /** The name of a member locked out of the party's mode now (mode-ranks.ts modeLockOf; the first in the party's order); null: none. */
+  private async lockedMember(mode: RankMode): Promise<string | null> {
+    if (!this.env.DB || !this.record) return null;
+    const sql = d1Sql(this.env.DB);
+    const now = Date.now();
+    const members = this.record.members.filter((m) => m.userId && !m.bot);
+    const locks = await Promise.all(members.map((m) => modeLockOf(this.env, sql, m.userId!, mode, now)));
+    const i = locks.findIndex((l) => l !== null);
+    return i < 0 ? null : members[i]!.name;
   }
 }
 

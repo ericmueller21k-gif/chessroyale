@@ -416,3 +416,25 @@ describe("the music's way out (Eric, Nov 14: \"it sounds much lower quality... w
     expect(bus.out.to).toEqual([last().destination]);
   });
 });
+
+describe("a recorded file let go while it decodes (Dec 6, audit pass 3 item 45)", () => {
+  it("is handed to whoever asked, never kept: a boss theme's loop forgotten mid-decode isn't stored back", async () => {
+    let decodeDone: (b: AudioBuffer) => void = () => undefined;
+    const buf = { duration: 120 } as AudioBuffer;
+    (last() as unknown as { decodeAudioData: () => Promise<AudioBuffer> }).decodeAudioData = () => new Promise((ok) => (decodeDone = ok));
+    vi.stubGlobal("fetch", () => Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
+    const url = "/music/grex-loop.mp3";
+    const asked = sound.loadAudioFile(url);
+    await flush();
+    sound.forgetAudioFile(url);
+    decodeDone(buf);
+    expect(await asked).toBe(buf);
+    expect(sound.decodedFilesNow()).toEqual([]);
+    // Asked for again, it's kept as ever.
+    const again = sound.loadAudioFile(url);
+    await flush();
+    decodeDone(buf);
+    await again;
+    expect(sound.decodedFilesNow()).toEqual([url]);
+  });
+});

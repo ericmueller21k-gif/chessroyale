@@ -3,7 +3,7 @@ import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { BonusRoll, CrateRoll, ItemInstance, ItemLook, ItemSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 
 /**
@@ -41,6 +41,11 @@ export interface Profile {
    * home's note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on; missing from an older server.
    */
   leaves?: RankedLeaves | null;
+  /** 50 v 50's and Squads' ranks (R2, Dec 5): each null while that mode's rank isn't recorded; missing from an older server. */
+  crowdRank?: ModeSummary | null;
+  squadsRank?: ModeSummary | null;
+  /** Each mode's leave rules (its own marks lock it alone): null while its rank isn't recorded or the rules rest; missing from an older server. */
+  modeLeaves?: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
@@ -62,6 +67,17 @@ export interface Profile {
   guest?: { crowdPlayed: boolean };
   /** A chargeback's one-time message is due (payments PR 9; screens/Coins.tsx ChargebackNotice). */
   chargebackNotice?: true;
+  /**
+   * Your 1 v 1 flag (Dec 6; Settings' "1 V 1"): your country (null: none known yet) and whether "Show my flag" is on. A guest's too, on
+   * its account (the device's). Missing from an older server.
+   */
+  flag?: Flag;
+}
+
+/** Your 1 v 1 flag's settings (users.country, flag_off). */
+export interface Flag {
+  country: string | null;
+  show: boolean;
 }
 
 /** The two email boxes (Dec 2; docs/decisions/2026-12-02-email-choices.md): account, fair play and game updates; events, sponsors and offers. */
@@ -332,8 +348,16 @@ export function askAgeAgain(why: string = ASK_AGE_LINE) {
   if (!tooYoung()) set({ age: null, ageNote: why });
 }
 
-/** Loads the sign-in options and your profile (making a guest account the first time). */
-export async function loadAccount(name?: string): Promise<void> {
+/**
+ * Loads the sign-in options and your profile (making a guest account the first time). Answers write in load order: a success unless a
+ * later load has already succeeded, a failure only from the latest load with nothing loaded since it began. A load that stops (Try
+ * again, back online or the site's gate started a later one) returns a promise that waits on the latest one's.
+ */
+export function loadAccount(name?: string): Promise<void> {
+  return (latestLoad = runLoad(name));
+}
+let latestLoad: Promise<void> = Promise.resolve();
+async function runLoad(name?: string): Promise<void> {
   lastName = name;
   retryOnReturn();
   let config: NonNullable<AccountState["config"]> | null = null;
@@ -365,15 +389,21 @@ export async function loadAccount(name?: string): Promise<void> {
   }, FRONT_DOOR.splashWaitMs);
   try {
     config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
+    // (Answers write in load order: a success unless a later load has already succeeded, a failure only from the latest load with
+    // nothing loaded since it began. Audit pass 3, item 29: a stale first load's failure once put "offline" over a sign-in that had
+    // loaded since. A stale load's success still fills the account in while a Try again is out.)
+    if (load < loadedBy) return latestLoad;
     const young = storedYoung || config.age === "under";
     const age = young ? "under" : (config.age ?? null);
     // (The splash gave up meanwhile: the options go up with the profile below, so home doesn't go back to the splash until it's in.)
-    const gaveUpOnIt = load === loads && state.failed === "offline" && state.config?.accounts === false;
+    const gaveUpOnIt = state.failed === "offline" && state.config?.accounts === false;
     if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
-    if (!config.accounts) return void (set({ config, age, failed: null }), loadStep("last"));
+    if (!config.accounts) return void ((loadedBy = load), set({ config, age, failed: null }), loadStep("last"));
     loadStep("account");
     const { soloOpen, ...profile } = await me;
+    if (load < loadedBy) return latestLoad;
+    loadedBy = load;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
     set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
     loadStep("last");
@@ -384,6 +414,7 @@ export async function loadAccount(name?: string): Promise<void> {
     // No server (local dev) or offline: play on without an account, and say why where the account shows (`failed`). A server that did
     // answer keeps its test switch when only your profile failed (Oct 25: a CI run lost its ?boss= link that way, the switch going with
     // the profile).
+    if (load !== loads || loadedBy >= load) return latestLoad;
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
   } finally {
@@ -393,6 +424,8 @@ export async function loadAccount(name?: string): Promise<void> {
 let lastName: string | undefined;
 /** Account loads started (loadAccount): the splash's give-up is only its own load's. */
 let loads = 0;
+/** The newest load that succeeded: an older load's answer never writes over it (audit pass 3, item 29). */
+let loadedBy = 0;
 
 /**
  * The kept solo battle as the load found it (step 2): this account's, not stale and still open on the server (`soloOpen`): offered on its
@@ -712,7 +745,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {
   if (!state.profile) return;
-  const shop = await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }) });
+  const shop = await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }), keepalive: true });
   set({ profile: { ...state.profile, shop } });
 }
 
@@ -986,7 +1019,8 @@ async function saveLook(user: string): Promise<void> {
     for (let next = Object.keys(lookUnsent)[0] as ItemSlot | undefined; next; next = Object.keys(lookUnsent)[0] as ItemSlot | undefined) {
       const item = lookUnsent[next]!;
       delete lookUnsent[next];
-      const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot: next, item }) });
+      // (`keepalive`: a save outlives a page reloaded or left as it goes, Dec 5; its body is a few dozen bytes, far under the 64 KB cap.)
+      const locker = await api<Locker>("/api/locker/equip", { method: "POST", body: JSON.stringify({ slot: next, item }), keepalive: true });
       // (Saved: this slot's pick stands as the server's, unless it was tapped again meanwhile.)
       if (lookWanted && !(next in lookUnsent)) delete lookWanted.picks[next];
       if (state.profile?.user.id === user) set({ profile: { ...state.profile, locker } });
@@ -1034,6 +1068,32 @@ export function noteGuestCrowdPlayed(): void {
   const p = state.profile;
   if (p && limitedGuest() && !p.guest?.crowdPlayed) set({ profile: { ...p, guest: { crowdPlayed: true } } });
 }
+/**
+ * Settings' "1 V 1" rows (Dec 6): "Show my flag" and the country, either. Shown at once; saved one at a time in the order changed, and
+ * the server's answer to the last stands. Not saved (offline, an error): the rows go back to what's stored.
+ */
+let flagSaves: Promise<unknown> = Promise.resolve();
+let flagAsked = 0;
+/** While saves are in flight: how many, and the flag as the server last had it (its last answer, or the rows before the first change). */
+let flagPending = 0;
+let flagStored: Flag | null = null;
+export async function saveFlag(patch: { show?: boolean; country?: string }): Promise<void> {
+  const p = state.profile;
+  if (!p?.flag) return;
+  if (!flagPending++) flagStored = p.flag;
+  const n = ++flagAsked;
+  set({ profile: { ...p, flag: { ...p.flag, ...patch } } });
+  const save = flagSaves.then(() => api<{ flag: Flag }>("/api/me/flag", { method: "POST", body: JSON.stringify(patch) }));
+  flagSaves = save.catch(() => undefined);
+  const flag = await save.then((a) => a.flag).catch(() => null);
+  flagPending--;
+  if (flag) flagStored = flag;
+  const now = state.profile;
+  if (n !== flagAsked || !now || now.user.id !== p.user.id) return;
+  // (Two quick changes that both failed go back to before the first, never to the first's unsaved state: #1290's review.)
+  set({ profile: { ...now, flag: flag ?? flagStored ?? p.flag } });
+}
+
 /** Settings' email rows (Dec 2): a signed-in account's choices, either or both. Not saved (offline, an error): the rows show what's stored. */
 export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> {
   const p = state.profile;
@@ -1337,9 +1397,12 @@ async function sendUnsentResult(waitPosted = false): Promise<void> {
   }
 }
 
-/** Your XP from an online game (its lobby's code), once its room has written it; null until then. */
-export async function onlineGameXp(code: string): Promise<XpGrant | null> {
-  return (await api<{ xp: XpGrant | null }>(`/api/xp?game=${encodeURIComponent(code)}`)).xp;
+/**
+ * Your XP from an online game (its lobby's code), once its room has written it (null until then), and a 50 v 50's or Squads' rank
+ * beside it (missing: none, or not written yet).
+ */
+export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; rank?: ModeRankResult }> {
+  return api<{ xp: XpGrant | null; rank?: ModeRankResult }>(`/api/xp?game=${encodeURIComponent(code)}`);
 }
 
 /** The test switch ?xp=<n> (test servers only, since Nov 9: review of #574 M1): sets your XP, then your profile again. */
@@ -1396,6 +1459,10 @@ export interface PublicProfile {
   banned?: boolean;
   /** Ranked 1 v 1: the rank shown everywhere, the record, the peak, the streak and the recent games (null when banned; missing from an older server). */
   ranked1v1?: RankedSummary | null;
+  /** 50 v 50's rank (R2): the rank, counted matches, 1st places and the peak; null when banned or while its rank isn't recorded; missing from an older server. */
+  crowdRank?: ModeSummary | null;
+  /** Squads' rank, as `crowdRank`. */
+  squadsRank?: ModeSummary | null;
   crowd: { games: number; wins: number; avgPlace: number | null; best: number | null; cutsSurvivedPct: number | null; brilliant: number | null };
   boss: { raids: number; bossesBeaten: number; strikesSurvived: number | null; lastStands: number | null; survivedPct: number | null; brilliant: number | null };
   ratingHistory: number[];
@@ -1423,6 +1490,8 @@ export interface PublicProfile {
     playedAt: number;
     /** It counted for ranking (false: under 30% real players, solo or practice; null: from before the rule). */
     ranked?: boolean | null;
+    /** A 50 v 50's or Squads' rank points (null: none moved, or that mode's rank isn't shown); missing from an older server. */
+    rp?: number | null;
   }[];
 }
 

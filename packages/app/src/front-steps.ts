@@ -76,8 +76,13 @@ export function viewUrl(v: FrontView): string | null {
       return path && `${path}${q}`;
     }
     case "friends":
-    case "ladder":
       return `/${v.page}${q}${hash}`;
+    case "ladder": {
+      // (The ladder's own `?mode=` stays: its tab, R2, Dec 5. Home's pick, "crowd", isn't one.)
+      const m = new URLSearchParams(location.search).get("mode");
+      const lm = m === "50v50" || m === "1v1" || m === "squads" ? m : null;
+      return `/ladder${lm ? (q ? `${q}&mode=${lm}` : `?mode=${lm}`) : q}${hash}`;
+    }
     case "shop":
       // (The Crates tab's own link, as the shop reads it.)
       return `/shop${v.tab === "crates" ? (q ? `${q}&crates` : "?crates") : q}`;

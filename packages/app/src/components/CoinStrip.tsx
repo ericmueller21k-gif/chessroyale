@@ -1,6 +1,7 @@
 import { Fragment, type RefObject } from "preact";
-import { useImperativeHandle, useLayoutEffect, useRef } from "preact/hooks";
-import { END_SCREEN, coinStripView, type XpGrant } from "@chessroyale/core";
+import { createPortal } from "preact/compat";
+import { useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { END_SCREEN, SOLO_PAY, coinStripView, soloCoinInfo, type SoloPay, type XpGrant } from "@chessroyale/core";
 import coinUrl from "../coin/coin.png?url";
 import { play, warmSounds } from "../sound.ts";
 
@@ -14,6 +15,10 @@ import { play, warmSounds } from "../sound.ts";
  * Cheap on the GPU: one small canvas, the coin's spin frames drawn once per size, at most coinsMax `drawImage` a frame for about 1.4 s,
  * then one last frame and the loop stops. A skip (a tap), reduced motion or a screen drawn again after it ran: the end at once
  * (`end`; reduced motion with one clink).
+ *
+ * A game whose pay rests on one device's word (SOLO_PAY, Eric, Dec 5; docs/decisions/2026-12-05-solo-coins-small.md): its count with
+ * "Solo games earn up to 30 coins a day." in the parts' place, or, once the day's are earned, that line greyed. Each with an (i): a tap
+ * anywhere on the strip opens a small card (the app's normal card, never the blue window) saying why, in one sentence (SoloCoinInfo).
  */
 
 export interface CoinStripApi {
@@ -247,7 +252,17 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
   }, [view?.why, total]);
   useLayoutEffect(() => () => run.current?.stop(), []);
 
+  const [about, setAbout] = useState<{ kind: SoloPay; pays: boolean } | null>(null);
   const state = xp === undefined ? "wait" : view!.why ? "none" : "ready";
+  // (The (i): its tap area the whole strip (its ::after), a button, so a tap on it never skips the end screen's run.)
+  const info = view?.info ? (
+    <button type="button" class="es-cs-info" data-testid="es-cs-info" aria-label="Why these games pay few coins" onClick={() => setAbout(view.info!)}>
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+        <circle cx="10" cy="10" r="8.5" />
+        <path d="M10 9v5M10 6.2v.1" />
+      </svg>
+    </button>
+  ) : null;
   return (
     <div class={`es-coin-strip ff-window${view?.why ? " es-cs-off" : ""}`} ref={box} data-testid="es-coin-strip" data-cs={state} data-total={total}>
       <canvas class="es-cs-pile" ref={cv} aria-hidden="true" />
@@ -257,8 +272,9 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
           Counting your coins…
         </p>
       ) : view.why ? (
-        <p class="es-cs-why" key="why" data-testid="es-cs-why">
-          {view.why}
+        <p class={`es-cs-why${info ? " es-cs-has-info" : ""}`} key="why" data-testid="es-cs-why">
+          {info ? <span class="es-cs-why-text">{view.why}</span> : view.why}
+          {info}
         </p>
       ) : (
         <div class="es-cs-text" key="text">
@@ -284,10 +300,18 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
               </span>
             )}
           </span>
-          <span class="es-cs-today" data-testid="es-cs-today">
-            {view.today}
-          </span>
-          <span class="es-cs-parts" ref={partsRef} data-testid="es-cs-parts">
+          {view.line ? (
+            // (A game on one device's word (Dec 5): what such games earn, in the parts' place, and the (i).)
+            <span class="es-cs-line" data-testid="es-cs-line">
+              <span>{view.line}</span>
+              {info}
+            </span>
+          ) : (
+            <span class="es-cs-today" data-testid="es-cs-today">
+              {view.today}
+            </span>
+          )}
+          <span class={`es-cs-parts${view.line ? " es-cs-none" : ""}`} ref={partsRef} data-testid="es-cs-parts">
             {/* (A space between the parts, outside them: a narrow phone wraps there, each part whole; its "·" shows with it.) */}
             {view.parts.map((p, i) => (
               <Fragment key={p.label}>
@@ -301,6 +325,42 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
           </span>
         </div>
       )}
+      {about && createPortal(<SoloCoinInfo kind={about.kind} pays={about.pays} onClose={() => setAbout(null)} />, document.body)}
+    </div>
+  );
+}
+
+/**
+ * Why a game on one device's word pays few coins (Eric, Dec 5: "a little pop-up, not a blue pop-up, just a normal one ... concise"): the
+ * app's normal card in the middle of the screen, as the sign-up prompt's (`fd-sheet su-card`), light and dark mode. OK, the ✕, Escape or a
+ * tap outside close it. Escape heard as the card is drawn (a layout effect, capture: LESSONS, "Escapes lost as a pop-up opened").
+ */
+export function SoloCoinInfo({ kind, pays, onClose }: { kind: SoloPay; pays: boolean; onClose: () => void }) {
+  // (`pays` false: the card's "don't earn coins" form, matching a line that says so.)
+  const t = soloCoinInfo(kind, pays ? SOLO_PAY : { coinsPerDay: 0 });
+  const ok = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    ok.current?.focus();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), onClose());
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, [onClose]);
+  return (
+    <div class="fd-sheet-scrim su-scrim" data-testid="es-cs-about" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="es-cs-about-title" aria-describedby="es-cs-about-body">
+        <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={onClose}>
+          ✕
+        </button>
+        <h2 id="es-cs-about-title" class="su-title">
+          {t.title}
+        </h2>
+        <p id="es-cs-about-body" class="fd-sub su-body">
+          {t.body}
+        </p>
+        <button type="button" class="fd-btn primary" ref={ok} onClick={onClose}>
+          OK
+        </button>
+      </div>
     </div>
   );
 }

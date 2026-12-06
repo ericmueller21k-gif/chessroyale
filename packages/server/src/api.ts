@@ -31,7 +31,7 @@ import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -56,6 +56,7 @@ import {
   recordResult,
   resetNameAndIcon,
   setChatOn,
+  setFlag,
   setChatPicks,
   shopState,
   signInIfAnswered,
@@ -358,7 +359,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // shop and locker answers carry their admin copies, and others see the ones they wear.
   const admins: AdminCheck = (u) => isAdmin(env as AdminEnv, u);
   // (Ranked's leave rules on the profile, L1: none while PAUSE_LEAVE_PENALTIES is on.)
-  const leaves = { leaves: !isPaused(env, "leave-penalties") };
+  // (And 50 v 50's and Squads' ranks and leave rules on your own profile, R2: each only while that mode's rank is recorded.)
+  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } };
 
   // GET /api/live: the live line (online, matches running, in queue, the playing-now list, typical waits). Polled by
   // the front door every few seconds and by matches every 30 s, so it also marks you as online.
@@ -524,13 +526,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
       const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
-      const [me, guest] = await Promise.all([profile(sql, current, admins, { ...leaves, after: settled }), guestAnswer(current)]);
+      // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
+      const [me, guest] = await Promise.all([profile(sql, current, admins, { ...leaves, after: settled, country: countryOf(request) }), guestAnswer(current)]);
       return new Response(JSON.stringify({ ...me, ...guest, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
     headers.append("set-cookie", sessionCookie(g.token));
-    const [me, guest] = await Promise.all([profile(sql, g.user, admins, leaves), guestAnswer(g.user)]);
+    const [me, guest] = await Promise.all([profile(sql, g.user, admins, { ...leaves, country: countryOf(request) }), guestAnswer(g.user)]);
     return new Response(JSON.stringify({ ...me, ...guest }), { headers });
   }
   // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
@@ -767,6 +770,20 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
     return json(await profile(sql, updated, admins, leaves));
+  }
+
+  // POST /api/me/flag {show?, country?}: the 1 v 1 flag's settings (Settings, "1 V 1"; Dec 6, docs/decisions/2026-12-06-country-flags.md):
+  // "Show my flag" and the country picked (one of core's COUNTRY_CODES). Any account's, a guest's too (its account is the device's), and
+  // never a name: a device that answered "too young" may set it. The answer is the flag as saved.
+  if (path === "/api/me/flag" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { show?: unknown; country?: unknown } | null;
+    const show = typeof b?.show === "boolean" ? b.show : undefined;
+    const country = b?.country === undefined ? undefined : cleanCountry(b.country);
+    if (country === null) return json({ message: "Pick a country from the list." }, 400);
+    if (show === undefined && country === undefined) return json({ message: "Nothing to change." }, 400);
+    await setFlag(sql, current.id, { ...(show !== undefined ? { show } : {}), ...(country ? { country } : {}) });
+    const row = await sql.first<{ country: string | null; flag_off: number | null }>("SELECT country, flag_off FROM users WHERE id = ?", current.id);
+    return json({ flag: { country: cleanCountry(row?.country), show: row?.flag_off !== 1 } });
   }
 
   // POST /api/me/points-back {upTo}: the player read Rank Protection's notice (its OK): the give-backs paid by `upTo` (the notice's own)
@@ -1153,7 +1170,22 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (A party copy played alone whose party floor's room has gone without its result: let go, free. The room is asked: tower.ts settleStale.)
     const lobbies = (env as { LOBBIES?: DurableObjectNamespace<import("./lobby-do.ts").Lobby> }).LOBBIES;
     const lobbyGone: LobbyGone | undefined = lobbies ? async (f) => (f.lobby ? !(await lobbies.get(lobbies.idFromName(f.lobby)).holdsTowerFloor(f.id)) : null) : undefined;
-    const tower = await towerResponse(request, sql, current.id, { off: pausedBosses(env, now), soloPaused: isPaused(env, "solo", now), testSwitches: (env as AdminEnv).TEST_SWITCHES === "1", admin, ...(lobbyGone ? { lobbyGone } : {}) }, now);
+    const tower = await towerResponse(
+      request,
+      sql,
+      current.id,
+      {
+        off: pausedBosses(env, now),
+        soloPaused: isPaused(env, "solo", now),
+        testSwitches: (env as AdminEnv).TEST_SWITCHES === "1",
+        admin,
+        ...(lobbyGone ? { lobbyGone } : {}),
+        // (The seal's shop, Dec 5: tickets earned only by signed-in accounts where signing in is set up; nothing sold while the shop rests.)
+        signedInOnly: signInRequired(env),
+        shopPaused: isPaused(env, "shop", now),
+      },
+      now,
+    );
     if (tower) return tower;
   }
 
@@ -1165,7 +1197,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // SOLO_CHECK) it carries the game (`log`: chess's checkSoloLog) and pays only when the server's replay takes it, in the mode its
   // start named: your moves are those the replay ties to its boards, and a win one its boards show (never Classic's, which sends no
   // boards: the review of #1192). Else nothing ("No XP: we couldn't check this game."), and the result is kept with no moves (so it
-  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays no coins and leaves its level rewards owed for the next
+  // counts for no Welcome Crate). Since Dec 3 (SOLO_PAY, Eric's option 2) it pays coins only from the day's SOLO_PAY.coinsPerDay (Dec 5) and leaves its level rewards owed for the next
   // game that earns coins; XP, the daily reward and quests as before. Answers {ok, xp}.
   if (path === "/api/results" && request.method === "POST") {
     const b = (await jsonBody(request)) as
@@ -1207,7 +1239,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
             unchecked: !checked,
           },
           cap: "solo",
-          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), no coins and its levels wait. A Battle Tower floor too, until its
+          // (The device reported it: SOLO_PAY (Eric's option 2, Dec 3), coins only from the day's SOLO_PAY.coinsPerDay, and its levels wait. A Battle Tower floor too, until its
           // floors are played in a room: `tower` is the device's word as much as the rest.)
           soloPay: "device",
           signedInOnly: signInRequired(env),

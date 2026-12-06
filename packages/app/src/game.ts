@@ -164,6 +164,17 @@ export type VoteView = NetVote;
 export type BossView = Omit<NetBoss, "board"> & { board: BoardView };
 
 /**
+ * One boss's own powers part: the view's top level when he's the boss in focus or alone (a God King fight's too); on a floor of
+ * several, his own part from the side list while another boss is in focus (a power of his that lands at another's turn: Dash's
+ * Rush, Hollow's extra move; audit B, Dec 6). Null when he isn't on this floor.
+ */
+export function ownPowers(boss: Pick<BossView, "id" | "powers" | "side">, id: string): NetBoss["powers"] | null {
+  const parts = boss.side?.bosses;
+  if (boss.id === id || !parts || parts.length < 2) return boss.powers ?? null;
+  return parts.find((b) => b.id === id)?.powers ?? null;
+}
+
+/**
  * Hollow's dark: your last move attempt into the dark this turn (sent unchecked): `pending` while the server judges it;
  * else wrong, with your wrong tries so far this turn and whether that was the last (your turn is over, a miss).
  */
@@ -432,6 +443,12 @@ export interface GameView {
    */
   callKing(strike?: boolean): void;
   /**
+   * A Battle Tower floor (Dec 6): roll your Dice Block (chess tower-dice.ts), from the God King's menu on your turn, once a floor, never in
+   * check. Your turn as dealt is set aside, the roll lands, and your turn begins again with its full clock: the roll doesn't use your move.
+   * Left out: no Dice Block here (not a tower floor).
+   */
+  rollDice?(): void;
+  /**
    * Testing, admins only: bring the boss's ultimate as the next crowd turn begins (no warning). Safe at any moment:
    * it does nothing when the ultimate is spent or the battle's over (online, the server checks the admin too).
    */
@@ -502,6 +519,8 @@ export interface GameView {
   readonly towerParty?: TowerStripInfo | null;
   /** Online: a bot takes the seat you leave (the lobby fills seats with bots); else the match goes on without it. */
   readonly seatToBot?: boolean;
+  /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */
+  readonly modeRanked?: boolean;
   /**
    * Resign (or leave: see `exit`). Solo: the match stops here (every timer, engine search and worker with it) and the
    * results show at once. Online: the server takes you out of the match (a bot in your seat) and its answer brings the

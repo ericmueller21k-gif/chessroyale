@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 3, 2026";
+export const UPDATED = "December 6, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -139,6 +139,17 @@ export function Privacy() {
         kept={`until you delete your account. A guest account, one you never signed in to, is deleted the same way once it goes ${GUEST.idleDays} days without being used.`}
       />
       <Item
+        title="Your country"
+        what={
+          <p>
+            The country you were connecting from when we first saw your account, as Cloudflare reports it, or the one you pick in
+            Settings. Its flag shows after your name in 1 v 1 games, and you can turn it off with Show my flag in Settings.
+          </p>
+        }
+        why="to show your flag in 1 v 1 games."
+        kept="until you delete your account."
+      />
+      <Item
         title="Signing in"
         what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
         why="to sign you in and to stop abuse."
@@ -215,8 +226,8 @@ export function Privacy() {
       />
       <Item
         title="The Battle Tower"
-        what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, the bosses you've unlocked, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you.</p>}
-        why="so you can carry on a climb on any device and keep what you've unlocked."
+        what={<p>Your climbs and whether each one is a solo or a squad climb, your best solo and squad floors, the bosses you've unlocked, and whether you turned off the heads-up about squad climbs. A party's climb names the players who climbed it with you. Your tickets and each time you earned or spent them, the item you carry, and how many floors the seal's shop has changed its items for.</p>}
+        why="so you can carry on a climb on any device and keep what you've unlocked and earned."
         kept="a climb until you start your next one, and the rest until you delete your account, which also takes your name off other players' copies of a party's climb."
       />
       <Item
@@ -292,15 +303,16 @@ export function Privacy() {
         Your profile shows your name, icon, the items you wear, when you joined, when you were last online (unless you hide it in
         Settings), your ratings, ranks, stats and recent matches, and whether you're banned. Your hidden ratings are never shown. Your
         friends also see whether you're online or in a match, unless you hide it. Nobody sees your email, how you sign in or whom
-        you've blocked. In matches and chat, players see your name, icon, look, rating and picks. In a Weekly Cup, anyone can see who
+        you've blocked. In matches and chat, players see your name, icon, look, rating and picks, and in 1 v 1 your country's flag unless you
+        turn it off. In a Weekly Cup, anyone can see who
         entered, the standings, the games and who won the prizes.
       </p>
 
       <h3>Why we're allowed to</h3>
       <p>
         For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
-        Keeping matches fair, stopping cheating and ban dodging, fixing bugs and keeping the servers safe are our legitimate interests,
-        and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
+        Keeping matches fair, stopping cheating and ban dodging, fixing bugs, keeping the servers safe and showing your country's flag in
+        1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
         is based on consent, because there are no ads, no ad tracking and no analytics.
       </p>
 

@@ -82,7 +82,7 @@ test("the daily reward: the day's first counted game of 15 moves says \"Daily re
   expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 1 });
 });
 
-test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): its card (\"Level 2!\", the daily's crate, the line that the crate and key come with your next game that earns coins); Go to inventory opens the Crates tab over the end screen, the daily's crate there and locked with no key, refused by the server too; Back returns to the end screen", async ({ page }, testInfo) => {
+test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): its card (\"Level 2!\", the daily's crate, the line that the crate and key come with your next game that earns full coins); Go to inventory opens the Crates tab over the end screen, the daily's crate there and locked with no key, refused by the server too; Back returns to the end screen", async ({ page }, testInfo) => {
   test.setTimeout(4 * 60_000);
   // 490 XP, then +170 and the daily's +200: Level 2 (levels of 500 since Nov 20). (20 moves, so the daily reward's crate comes too.) A
   // game on your device: the level's crate and key wait for the next game that earns coins (until Dec 3 they came here). An account
@@ -92,7 +92,7 @@ test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): i
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Level 2!");
   await expect(toast).toContainText("Daily reward: +1 Winter Crate");
-  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate and key from leveling up come with your next game that earns coins.");
+  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate and key from leveling up come with your next game that earns full coins.");
   await expect(toast).toContainText("Already in your inventory.");
   await expect(toast.locator('[data-thing="crates"]')).toHaveText("×1");
   await expect(toast.locator('[data-thing="keys"]')).toHaveCount(0);
@@ -108,8 +108,7 @@ test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): i
   const crates = layer.locator(".crates");
   await expect(crates).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/levelup-inventory-layer-${testInfo.project.name}.png` });
-  await expect(crates.getByText("Keys × 0")).toBeVisible();
-  await expect(crates.getByText("Crates × 1")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("0");
   const winter = crates.locator('.series-crate-row[data-crate="winter-1"]');
   const beta = crates.locator('.series-crate-row[data-crate="beta-001"]');
   await expect(winter).toContainText("You have 1");
@@ -133,14 +132,14 @@ test("a level-up in a game on your device (Dec 3, SOLO_PAY: its rewards wait): i
   await expect(toast).toHaveCount(0);
 });
 
-test("every 20th level: reached in a game on your device, its card says its crate, key and boss crate come within your next 5 games that earn coins (Dec 3: 10 levels wait, 2 paid a game); a boss crate to choose is picked in the Crates tab (Babur's), which is then yours to open", async ({ page }, testInfo) => {
+test("every 20th level: reached in a game on your device, its card says its crate, key and boss crate come within your next 5 games that earn full coins (Dec 3: 10 levels wait, 2 paid a game); a boss crate to choose is picked in the Crates tab (Babur's), which is then yours to open", async ({ page }, testInfo) => {
   test.setTimeout(4 * 60_000);
   // 9,400 XP (a test switch's jump), then +170: Level 20. A game on your device: its rewards wait (until Dec 3, every other level from 2
   // was paid here at once), and with levels 2 to 18 waiting too, a game that earns coins pays 2 of the 10 (the review of #1204, S2 and N1).
   await wonGame(page, 9_400);
   const toast = page.getByTestId("reward-box");
   await expect(toast).toContainText("Level 20!");
-  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate, key and boss crate from leveling up come within your next 5 games that earn coins.");
+  await expect(toast.getByTestId("reward-wait")).toHaveText("The crate, key and boss crate from leveling up come within your next 5 games that earn full coins.");
   await expect(toast).not.toContainText("Already in your inventory.");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/level20-wait-${testInfo.project.name}.png` });
   expect(await locker(page)).toMatchObject({ bossPicks: 0, keys: 0 });
@@ -169,9 +168,9 @@ test("an admin grants themselves 100 crate keys at once in the Crates tab", { ta
   await giveCrates(page, "winter-1", 1, 0);
   await page.goto("/shop?crates");
   const crates = page.locator(".crates");
-  await expect(crates.getByText("Keys × 0")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("0");
   await expect(crates.locator('.series-crate-row[data-crate="winter-1"] .crate-lock')).toBeVisible();
   await page.getByRole("region", { name: "Admin test grants" }).getByRole("button", { name: "+100 crate keys" }).click();
-  await expect(crates.getByText("Keys × 100")).toBeVisible();
+  await expect(crates.getByTestId("keys-stat").locator("b")).toHaveText("100");
   await expect(crates.locator('.series-crate-row[data-crate="winter-1"] .crate-lock')).toHaveCount(0);
 });

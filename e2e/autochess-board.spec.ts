@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { BOARD_SEL, named, test, expectSameBoxes } from "./helpers.ts";
 import { QUICK_CHAT } from "../packages/app/src/autochess/chat.ts";
+import { sellValue } from "../packages/app/src/autochess/army.ts";
+import type { Kind } from "../packages/app/src/autochess/types.ts";
 import {
-  phone, PLAIN, NEVER, FIGHT, TWOQ, MOVE, HELD, PRICES, watchErrors, root, openAutoChess, goldOf, soundCount, clockOf, stepLabel, say, center, tap,
+  phone, PLAIN, NEVER, FIGHT, TWOQ, MOVE, HELD, PRICES, NAMES, watchErrors, root, openAutoChess, goldOf, soundCount, clockOf, stepLabel, say, center, tap,
   tapGreyed, tapSquare, dragMouse, middle, offers, card, silhouette, piece, lockButton, xpButton, youBench, theirBench, held, benchMiddle,
   shopMiddle, buyAll,
 } from "./autochess-helpers.ts";
@@ -561,27 +563,33 @@ test("a sale only pays for a piece of yours that is there: selling a piece the p
   await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
   const shown = await offers(page);
-  const pawn = shown.findIndex((o) => o.kind === "p");
-  await tap(page, card(page, pawn));
-  await expect(piece(page, "white", "pawn", shown[pawn]!.square)).toBeVisible();
+  // (A piece that sells for something: a pawn sells for 0 since Dec 5, so it couldn't show a second payment.)
+  const at = shown.findIndex((o) => o.kind !== "p" && PRICES[o.kind]! <= 10);
+  expect(at, "seed 9's shop has a piece other than a pawn").toBeGreaterThanOrEqual(0);
+  const { kind, square } = shown[at]!;
+  const role = NAMES[kind]!.toLowerCase();
+  const worth = sellValue(kind as Kind);
+  expect(worth).toBeGreaterThan(0);
+  await tap(page, card(page, at));
+  await expect(piece(page, "white", role, square)).toBeVisible();
   const gold = await goldOf(page);
-  // Pick the pawn up (picking it up selects it, so "Sell 1" shows), then sell it with the keyboard while it is still held.
-  await pickUp(page, await center(page, shown[pawn]!.square), { x: 10, y: -30 });
+  // Pick it up (picking it up selects it, so "Sell N" shows), then sell it with the keyboard while it is still held.
+  await pickUp(page, await center(page, square), { x: 10, y: -30 });
   await expect(ghosts(page)).toHaveCount(1);
-  const sell = page.getByRole("button", { name: "Sell 1", exact: true });
+  const sell = page.getByRole("button", { name: `Sell ${worth}`, exact: true });
   await sell.focus();
   await page.keyboard.press("Enter");
-  await expect(piece(page, "white", "pawn", shown[pawn]!.square)).toHaveCount(0);
-  expect(await goldOf(page)).toBe(gold + 1);
+  await expect(piece(page, "white", role, square)).toHaveCount(0);
+  expect(await goldOf(page)).toBe(gold + worth);
   // Dropping what is no longer there on the sell zone: no second payment (it was a NaN before), no second "Sold".
   const shop = await shopMiddle(page);
   await page.mouse.move(shop.x, shop.y, { steps: 6 });
   await page.mouse.up();
   await expect(ghosts(page)).toHaveCount(0);
-  expect(await goldOf(page)).toBe(gold + 1);
+  expect(await goldOf(page)).toBe(gold + worth);
   expect(await soundCount(page, "sell")).toBe(1);
   await expect(page.locator(".ac-float")).toHaveCount(1);
-  await expect(say(page)).toHaveText("Sold for 1");
+  await expect(say(page)).toHaveText(`Sold for ${worth}`);
   expect(errors).toEqual([]);
 });
 

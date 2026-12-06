@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CROWD_CUTS, LEAVES, MODE_RANKS, RANKED_1V1, crowdPairScore, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
-import { createGuest, ensureSchema, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
+import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
-import { marksOf } from "../src/ranked-schema.ts";
+import { marksOf, rankedLeaves } from "../src/ranked-schema.ts";
 import { forgetModeTopPlaces, modeSummary } from "../src/mode-ranks-schema.ts";
-import { crowdEntrantsOf, crowdRankedLobby, gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
-import { newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { gameRankOf, matchKey, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type CrowdRankWork } from "../src/mode-ranks.ts";
+import { LobbyCore, crowdEntrantsOf, crowdRankedLobby, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
+import { library } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -83,12 +84,30 @@ describe("the table and its column (the migration)", () => {
   });
 });
 
+/** Runs `fn` with players' switch for `mode` (MODE_RANKS_LIVE) set to `on`, then puts it back: on since Dec 5, the off case still tested. */
+async function withLive<T>(mode: keyof typeof MODE_RANKS_LIVE, on: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const was = MODE_RANKS_LIVE[mode];
+  MODE_RANKS_LIVE[mode] = on;
+  try {
+    return await fn();
+  } finally {
+    MODE_RANKS_LIVE[mode] = was;
+  }
+}
+
 describe("whether it's recorded: the setting, test servers and the kill switch", () => {
-  it("off for players until MODE_RANKS_LIVE; always on a test server; PAUSE_MODE_RANKS rests it everywhere", () => {
-    expect(modeRanksOn({}, "crowd", T0)).toBe(false);
-    expect(modeRanksOn({ ...TEST }, "crowd", T0)).toBe(true);
-    const paused: object = { ...TEST, PAUSE_MODE_RANKS: "1" };
+  it("on for players since Dec 5 (MODE_RANKS_LIVE); switched off, only a test server records; PAUSE_MODE_RANKS rests it everywhere", async () => {
+    expect(MODE_RANKS_LIVE).toEqual({ crowd: true, squads: true });
+    expect(modeRanksOn({}, "crowd", T0)).toBe(true);
+    expect(modeRanksOn({}, "squads", T0)).toBe(true);
+    await withLive("crowd", false, () => {
+      expect(modeRanksOn({}, "crowd", T0)).toBe(false);
+      expect(modeRanksOn({ ...TEST }, "crowd", T0)).toBe(true);
+    });
+    const paused: object = { PAUSE_MODE_RANKS: "1" };
+    const pausedTest: object = { ...TEST, PAUSE_MODE_RANKS: "1" };
     expect(modeRanksOn(paused, "crowd", T0)).toBe(false);
+    expect(modeRanksOn(pausedTest, "crowd", T0)).toBe(false);
   });
 
   it("only a public 50 v 50: matchmade, not a raid, not a Boss Battle party's, not a test switch's", () => {
@@ -101,17 +120,55 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     expect(crowdRankedLobby(rec({ auto: { fillAt: T0 }, overrides: { mode: "classic" } as LobbyRecord["overrides"] }))).toBe(false);
     expect(crowdRankedLobby(rec({ auto: { fillAt: T0 }, overrides: crowd, party: {} as LobbyRecord["party"] }))).toBe(false);
   });
+
+  it("the lobby says it counts (its message's `ranked`, the cost line) only with someone to compare with: never bots, your party or guests alone", () => {
+    // (#1263's review, B1: the server's own rule, core crowdCounts over the entrants its results are written with.)
+    const seat = { rating: 1600, rd: 80, lastAt: null };
+    /** A 50 v 50 (`auto`: matchmade) with `people` seated (a matchmade party's members by its pass; `read`: their record kept), to its start. */
+    const lobbyWith = (people: { read: boolean; pass?: string }[], auto = true) => {
+      let now = T0;
+      const inbox = new Map<string, { t: string; ranked?: true }[]>();
+      const send = (id: string, m: { t: string }) => inbox.set(id, [...(inbox.get(id) ?? []), m]);
+      const core = new LobbyCore(newLobbyRecord("ABCDE", now, { mode: "crowd" } as LobbyRecord["overrides"]), { now: () => now, send }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }) });
+      if (auto) core.setAuto(now + 60_000);
+      for (const pass of new Set(people.flatMap((p) => p.pass ?? []))) core.reserveParty(people.filter((p) => p.pass === pass).length, pass, 50_000);
+      people.forEach((p, i) => {
+        core.connect(undefined, `P${i + 1}`, "phone", false, 1500, undefined, `u${i + 1}`, null, null, false, p.pass ? { pass: p.pass } : {});
+        if (p.read) core.keepModeSeat(`p${i + 1}`, seat);
+      });
+      if (!auto) core.message("p1", { t: "start" });
+      for (let i = 0; i < 40 && core.record.phase === "lobby"; i++) {
+        now += 5_000;
+        if (core.nextAlarm !== null && core.nextAlarm <= now) core.alarm();
+      }
+      expect(core.record.phase).not.toBe("lobby");
+      return (id: string) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === "lobby")?.ranked;
+    };
+    // Alone with bots; your own matchmade party alone; one person read among guests (no account, nothing read): nothing counts.
+    expect(lobbyWith([{ read: true }])("p1")).toBeUndefined();
+    const party = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }]);
+    expect([party("p1"), party("p2")]).toEqual([undefined, undefined]);
+    const guests = lobbyWith([{ read: true }, { read: false }, { read: false }]);
+    expect([guests("p1"), guests("p2"), guests("p3")]).toEqual([undefined, undefined, undefined]);
+    // One real player outside the party: it counts for everyone in it.
+    const one = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }, { read: true }]);
+    expect([one("p1"), one("p2"), one("p3")]).toEqual([true, true, true]);
+    // A private lobby never counts, whoever is in it.
+    expect(lobbyWith([{ read: true }, { read: true }], false)("p1")).toBeUndefined();
+  });
 });
 
 describe("the join's read (the snapshot)", () => {
-  it("a stored row as it is; none: seeded from the account's Rating, else the 1 v 1 rating, else the start; no account: null", async () => {
+  it("a stored row as it is; none: seeded from the 1 v 1 rating, else the start, never the account's Rating; no account: null", async () => {
     const { sql, user } = await setup();
     const [ann, bo, cy, di] = [await user("Ann"), await user("Bo"), await user("Cy"), await user("Di")];
     await store(sql, ann, settled(1700));
     await sql.run("UPDATE users SET rating = 1300 WHERE id = ?", bo);
     await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws) VALUES (?, 1900, 80, 30, 15, 15, 0)", cy);
     expect(await modeRecordOf(sql, ann, "crowd")).toEqual({ record: settled(1700), stored: true });
-    expect(await modeRecordOf(sql, bo, "crowd")).toEqual({ record: newModeRecord("crowd", { account: 1300 }), stored: false });
+    // (The account's Rating moves in casual play, so it never seeds a rank: the audit's pass 3, #2.)
+    expect(await modeRecordOf(sql, bo, "crowd")).toEqual({ record: newModeRecord("crowd"), stored: false });
+    expect((await modeRecordOf(sql, bo, "crowd"))!.record.rating).toBe(RANKED_1V1.rating.start);
     expect(await modeRecordOf(sql, cy, "crowd")).toEqual({ record: newModeRecord("crowd", { duel: 1900 }), stored: false });
     expect((await modeRecordOf(sql, di, "crowd"))!.record.rating).toBe(RANKED_1V1.rating.start);
     expect(await modeRecordOf(sql, "nobody", "crowd")).toBeNull();
@@ -276,6 +333,31 @@ describe("leaving mid-match", () => {
     expect(await rp(held)).toEqual([0]);
     expect(await rp(off)).toEqual([]);
   });
+
+  it("nobody to compare with (a party of friends with bots, or a held player alone): no mark, so such leaves never lock 50 v 50 (#1252's review, F2)", async () => {
+    const { sql, user } = await setup();
+    const [me, held] = [await user("Me"), await user("Held")];
+    await store(sql, me, settled(1500));
+    await store(sql, held, settled(1500));
+    // Me and a friend in one party; the other 98 seats bots (not listed). Party members aren't in each other's field.
+    const friends: CrowdEntrant[] = [
+      { id: "me", record: settled(1500), party: "P1", place: 2, perMoveAt: [], left: true },
+      { id: "o0", record: settled(1500), party: "P1", place: 1, perMoveAt: [], left: false },
+    ];
+    expect(crowdRankOf("me", settled(1500), friends, T0)).toBeNull();
+    const lobbies = ["AAAAA", "BBBBB", "CCCCC", "DDDDD", "EEEEE", "FFFFF", "GGGGG", "HHHHH", "JJJJJ"];
+    expect(lobbies.length).toBeGreaterThan(LEAVES.lockAt);
+    for (const [i, code] of lobbies.entries()) {
+      expect(await recordCrowdResult(sql, me, result(code, 2), T0 + i * MIN, T0 + i * MIN - MIN, work(friends, { leave: true }))).toBeNull();
+    }
+    expect(await results(sql, me)).toHaveLength(lobbies.length);
+    expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", me)).toEqual([]);
+    expect((await rankedLeaves(sql, me, T0 + lobbies.length * MIN, "crowd")).lockedUntil).toBeNull();
+    // Held with nobody to compare with: no mark either (held with a field is marked: the case above).
+    const alone: CrowdEntrant[] = [{ id: "me", record: settled(1500), party: null, place: 1, perMoveAt: [], left: true }];
+    expect(await recordCrowdResult(sql, held, { ...result("AAAAA", 1), held: true }, T0, T0 - MIN, work(alone, { leave: true, held: true }))).toBeNull();
+    expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", held)).toEqual([]);
+  });
 });
 
 describe("the entrants, from the lobby's own record", () => {
@@ -383,7 +465,8 @@ describe("the ladder, the profile and the results screen", () => {
   it("GET /api/ladder?mode=50v50: only while recorded; its placed players in ladder order, each place and rank its own", async () => {
     const { d1, ids } = await ladderWorld();
     const ask = async (env: object) => handleLadder(new Request("https://x/api/ladder?mode=50v50"), { DB: d1, ...env } as never, T0);
-    expect((await ask({}))!.status).toBe(404);
+    expect((await withLive("crowd", false, () => ask({})))!.status).toBe(404);
+    expect((await ask({}))!.status).toBe(200);
     expect((await ask({ ...TEST, PAUSE_MODE_RANKS: "1" }))!.status).toBe(404);
     const a = (await (await ask(TEST))!.json()) as { mode: string; total: number; rows: { uid: string; place: number; games: number; wins: number; rank: { ladder: number } }[] };
     expect(a.mode).toBe("50v50");
@@ -406,6 +489,22 @@ describe("the ladder, the profile and the results screen", () => {
     // Banned: none, as 1 v 1's.
     await setCase(sql, ids[2]!, "banned", "admin:test", "a test", T0);
     expect((await publicProfile(sql, ids[2]!, T0, undefined, { modeRanks: true }))!.crowdRank).toBeNull();
+  });
+
+  it("your own profile (GET /api/me, R2): each mode's entry and its leave standing, only for a mode the caller says is recorded", async () => {
+    const { sql, ids } = await ladderWorld();
+    const user = (await sql.first<Parameters<typeof profile>[1]>("SELECT * FROM users WHERE id = ?", ids[2]!))!;
+    const on = await profile(sql, user, undefined, { modes: { crowd: true, squads: true } });
+    expect(on.crowdRank).toEqual(await modeSummary(sql, ids[2]!, "crowd", Date.now()));
+    expect(on.squadsRank).toMatchObject({ games: 0, wins: 0, peak: null });
+    expect(on.modeLeaves.crowd).toMatchObject({ marks: 0, lockedUntil: null });
+    expect(on.modeLeaves.squads).toMatchObject({ marks: 0 });
+    const off = await profile(sql, user, undefined, { modes: { crowd: false } });
+    expect([off.crowdRank, off.squadsRank, off.modeLeaves.crowd, off.modeLeaves.squads]).toEqual([null, null, null, null]);
+    // (The leave rules resting, PAUSE_LEAVE_PENALTIES: the ranks still, no standing.)
+    const rest = await profile(sql, user, undefined, { modes: { crowd: true }, leaves: false });
+    expect(rest.crowdRank).not.toBeNull();
+    expect(rest.modeLeaves.crowd).toBeNull();
   });
 
   it("the results screen's answer: the rank now, whether this match counted (until the next one does) and its rank points", async () => {

@@ -181,14 +181,11 @@ type R = { x: number; y: number; width: number; height: number };
 // (Null at once for something not on the page: a computer has no town bar since Nov 7.)
 const rect = async (p: Page, sel: string) => ((await p.locator(sel).count()) ? (p.locator(sel).first().boundingBox() as Promise<R | null>) : null);
 const meets = (a: R, b: R) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-/** The dot's middle on the page (the element's own box is its middle: 0 × 0). */
-async function dot(page: Page, sel = ".tm-small .tm-you") {
-  return page.locator(sel).evaluate((el) => {
-    const m = new DOMMatrix(getComputedStyle(el).transform);
-    const p = (el.parentElement as HTMLElement).getBoundingClientRect();
-    const par = el.parentElement as HTMLElement;
-    return { x: p.left + par.clientLeft + m.m41, y: p.top + par.clientTop + m.m42, deg: Math.round((Math.atan2(m.m12, m.m11) * 180) / Math.PI) };
-  });
+/** The dot's middle on the page and its arrow's heading (-180 to 180), as last drawn on the small map (or the large one, `big`). (Dec 6,
+ * round 3: drawn on the map's canvas, not an element; the town's hook.) */
+async function dot(page: Page, big = false) {
+  type D = { __townMapDot: (big: boolean) => { x: number; y: number; deg: number } | null };
+  return (await page.evaluate((big) => (window as unknown as D).__townMapDot(big), big))!;
 }
 
 test(`hold to run: a press held still runs you each way the finger is from your pawn, at once; letting go stops you; the camera never turns`, async ({ page }) => {
@@ -397,19 +394,15 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   expect(await page.evaluate(() => (window as unknown as Kept).__townPaint().pictures.baked), "a repeat visit: its pictures from the baked files' pages").toBe(true);
   await expect(small, "still off after a reload").toHaveCount(0);
-  // The chips' faces drawn on it: each shown chip's canvas has pixels (a 2D draw from a kept picture cuts it first).
+  // The chips' faces drawn on it: each shown chip's face has pixels (a 2D draw from a kept picture cuts it first). (Dec 6, round 3: the
+  // chips are drawn on the overlay's canvas from each place's face canvas; the town's hook reads each face.)
+  type Shown = { __townChips: () => { shown: { drawn: boolean }[] } };
   await expect
     .poll(
       () =>
-        page.locator(".town-chip").evaluateAll((els) => {
-          const shown = els.filter((e) => (e as HTMLElement).style.display !== "none");
-          const drawn = shown.filter((e) => {
-            const c = e.querySelector("canvas")!;
-            const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
-            for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) return true;
-            return false;
-          });
-          return `${drawn.length} of ${shown.length}`;
+        page.evaluate(() => {
+          const shown = (window as unknown as Shown).__townChips().shown;
+          return `${shown.filter((c) => c.drawn).length} of ${shown.length}`;
         }),
       { timeout: 5000, message: "every chip shown has its face drawn" },
     )
@@ -461,8 +454,8 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   // (Eric, Nov 11.) A tap on a boss's portrait closes it and walks you to that home: you end by it, where a tap on it takes you.
   await small.click();
   await expect(big).toBeVisible();
-  const sq = (await page.locator(".tm-big > canvas").boundingBox())!.width / 54;
-  const me0 = await dot(page, ".tm-big .tm-you");
+  const sq = (await page.locator(".tm-big > canvas:not(.tm-you)").boundingBox())!.width / 54;
+  const me0 = await dot(page, true);
   // (The nearest portrait at least 5 squares away, and where its home is, in squares, from your dot.)
   const pick = await faces.evaluateAll(
     (els, [x, y, s]) =>
@@ -492,7 +485,7 @@ test("the minimap: on by default at the top right, your dot moving with you and 
   await small.click();
   await expect(big).toBeVisible();
   if (STILLS) await page.screenshot({ path: `${STILLS}/map-open-${test.info().project.name}.png` });
-  const meP = await dot(page, ".tm-big .tm-you");
+  const meP = await dot(page, true);
   const pk = (await page.locator(".tm-big [data-icon=park]").boundingBox())!;
   const pkx = pk.x + pk.width / 2;
   const pky = pk.y + pk.height / 2;
@@ -595,6 +588,13 @@ test("the zoom pair greys at each end, a phone's controls are 44 px, a pinch ste
   await expect(zin).toBeDisabled();
   await pinch(240, 60);
   await step(3, "a long pinch goes on stepping: three steps out");
+  // A pinch on a busy page (Dec 5, a flake on CI): the page handles the first finger late (its touch stamped 400 ms before) and runs a
+  // frame before it handles the second, stamped 5 ms after the first. It's still one pinch, and the first finger never runs you.
+  const t = Date.now() / 1000 - 0.4;
+  const a = { x: cx - 50, y, id: 1 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a], timestamp: t });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a, { x: cx + 50, y, id: 2 }], timestamp: t + 0.005 });
+  await touch("touchEnd");
   await page.waitForTimeout(600);
   expect(await you(page), "no finger of a pinch walks you").toEqual(at);
   const c = await cam(page);

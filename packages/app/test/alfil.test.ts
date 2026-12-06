@@ -216,7 +216,7 @@ describe("his FAQ block", () => {
     const p = BOSS_POWERS;
     const words = BOSS_BLOCKS.alfil!(p, def);
     expect(words).toContain(`on his ${p.tusksFirst}rd turn, then every ${p.tusksEvery} turns`);
-    expect(words).toContain(`At most ${p.tusksMax} elephants a battle`);
+    expect(words).toContain(`At most ${p.tusksMax} elephant${p.tusksMax === 1 ? "" : "s"} a battle`);
     expect(words).toContain(`${p.slamPawns} of your pawns and ${p.slamMinors} of your knights or bishops fly up`);
     expect(words).toContain(`gone for ${p.slamTurns} of your turns`);
     expect(words).toContain(`about ${p.slamTarget} of a pawn (from ${p.slamLoss[0]} to ${p.slamLoss[1]})`);

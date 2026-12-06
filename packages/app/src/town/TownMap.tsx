@@ -32,19 +32,26 @@ export function useMapOn(): boolean {
   return v;
 }
 
-/** Draws the map onto `cv` at `w` css px wide (its device pixels too). Once a size. */
-function paint(cv: HTMLCanvasElement, w: number): number {
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+/** Sizes `cv` to show a map `w` css px wide (its device pixels too). */
+function size(cv: HTMLCanvasElement, w: number): number {
+  const dpr = mapDpr();
   const h = mapHeight(w);
   cv.width = Math.round(w * dpr);
   cv.height = Math.round(h * dpr);
   cv.style.width = `${w}px`;
   cv.style.height = `${h}px`;
+  return dpr;
+}
+const mapDpr = () => Math.min(3, window.devicePixelRatio || 1);
+
+/** The map's picture at `w` css px wide, on a canvas of its own (not in the page). Once a size. */
+function picture(w: number): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  const dpr = size(cv, w);
   const g = cv.getContext("2d")!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const s = mapScale(w);
-  drawMap(g, s);
-  return s;
+  drawMap(g, mapScale(w));
+  return cv;
 }
 
 export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () => MapFace[]; onHome: (id: string) => void }) {
@@ -56,9 +63,8 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
   const anchor = useRef<HTMLDivElement>(null);
   const small = useRef<HTMLButtonElement>(null);
   const smallCv = useRef<HTMLCanvasElement>(null);
-  const smallYou = useRef<HTMLDivElement>(null);
   const bigCv = useRef<HTMLCanvasElement>(null);
-  const bigYou = useRef<HTMLDivElement>(null);
+  const bigYou = useRef<HTMLCanvasElement>(null);
   const bigBox = useRef<HTMLDivElement>(null);
   const show = on && !hidden;
   // The town's box: its size, and whether it's a computer's (in the front door's frame).
@@ -96,8 +102,9 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
       MAP_BOX.w = MAP_BOX.h = 0;
       return;
     }
-    const s = paint(smallCv.current!, sw);
-    const dot = new MapDot(smallYou.current!, s);
+    // (Its picture drawn once, and the canvas shows it with your dot drawn over it, again only as you move: MapDot.)
+    const cv = smallCv.current!;
+    const dot = new MapDot(cv, mapScale(sw), false, picture(sw), size(cv, sw));
     MAP_DOTS.add(dot);
     const el = small.current!;
     const box = el.closest<HTMLElement>(".town-box")!;
@@ -115,8 +122,12 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
   const bs = mapScale(bw);
   useLayoutEffect(() => {
     if (!big || !bw) return;
-    paint(bigCv.current!, bw);
-    const dot = new MapDot(bigYou.current!, bs);
+    const cv = bigCv.current!;
+    size(cv, bw);
+    cv.getContext("2d")!.drawImage(picture(bw), 0, 0);
+    // (Your dot on a see-through canvas of its own over the portraits, where its element was.)
+    const you = bigYou.current!;
+    const dot = new MapDot(you, bs, true, null, size(you, bw));
     MAP_DOTS.add(dot);
     return () => void MAP_DOTS.delete(dot);
   }, [big, bw]);
@@ -161,8 +172,8 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
     <div class="tm-root" ref={anchor}>
       {show && (
         <button type="button" class="tm-small" ref={small} aria-label="Open the map" style={{ top: `${top}px`, width: `${sw}px`, height: `${sh}px`, opacity: f.mapOpacity }} onClick={() => setBig(true)}>
+          {/* (The map's picture and your dot, both drawn on this canvas: MapDot.) */}
           <canvas ref={smallCv} aria-hidden="true" />
-          <div class="tm-you" ref={smallYou} aria-hidden="true" />
         </button>
       )}
       {big && show && (
@@ -174,7 +185,7 @@ export function TownMap({ hidden, faces, onHome }: { hidden: boolean; faces: () 
             ))}
             <ParkIcon x={park.x} y={park.y} size={iconPx} />
             <ColosseumIcon x={col.x} y={col.y} size={iconPx} />
-            <div class="tm-you tm-you-big" ref={bigYou} aria-hidden="true" />
+            <canvas class="tm-you" ref={bigYou} aria-hidden="true" />
           </div>
         </div>
       )}

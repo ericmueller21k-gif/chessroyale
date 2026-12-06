@@ -49,7 +49,7 @@ import { play, warmSounds } from "../sound.ts";
 import { preloadMusic, roomMusic, roomMusicLoad, splashDone, splashMusic, townMusic } from "../music.ts";
 import { AreaBanner, areaBannerOf, type AreaBannerText } from "./AreaBanner.tsx";
 import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.ts";
-import { TOWN_W, colI, newPt, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
+import { TOWN_W, colI, newPt, newXY, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
 import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
@@ -65,7 +65,7 @@ import { HINT, hasMoved, noteMoved } from "./hint.ts";
 import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
 import { LookAround, Turn, freshView, lockIn, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
-import { mapFrame } from "./minimap.ts";
+import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
@@ -86,7 +86,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -95,6 +95,7 @@ import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { HiddenCard, HiddenCount, RoomNote } from "./HiddenRoom.tsx";
 import { TowerDesk } from "./TowerDesk.tsx";
+import { TowerShop } from "./TowerShop.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
@@ -116,6 +117,12 @@ import { onOpeningUp, openingUp } from "../crate-open/cover.ts";
 const CHIPS = TOWN_FEEL.maxChips;
 /** A chip's face's canvas, in pixels a side (twice its size on the page). */
 const CHIP_FACE_PX = 92;
+/**
+ * An edge chip's look, in css px (town.css's `.town-chip-*` until Dec 6, round 3; now drawn: `drawChips`): a ring `r` round its middle,
+ * `ring` thick in its place's color, white under the face, a soft shadow (`blur`, `shadowY` down); its arrow a triangle on the ring, its
+ * tip `tip` out from the middle, its base `base` out and `half` either side; a chip's picture `pad` round its middle.
+ */
+const CHIP_LOOK = { r: 23, ring: 3, blur: 6, shadowY: 2, tip: 41, base: 30, half: 7, pad: 32 } as const;
 
 /**
  * The card open over a boss, a home, the Colosseum, a chess table or a person (`i`: its index in HOMES, the bosses being in
@@ -266,7 +273,7 @@ export function TownScreen({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const chips = useRef<(HTMLDivElement | null)[]>([]);
+  const chips = useRef<(HTMLButtonElement | null)[]>([]);
   const cardEl = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const ctl = useRef<Ctl | null>(null);
@@ -1331,6 +1338,8 @@ export function TownScreen({
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
+            /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
+            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} onClose={close} /> } : {})}
             passCard={inside.room.def.home === "tower" ? towerPass : undefined}
             onPass={(to) => askIfWaiting(() => void goThrough(to))}
             fx={inside.fx ?? null}
@@ -1381,6 +1390,10 @@ export function TownScreen({
           />
         )}
         <div class="town-overlay">
+          {/* The edge chips, drawn (Dec 6, the town's stutter, round 3: one canvas the box's size, made once, never moved; until then each
+              chip was an element moved every frame, and each move made Chromium rework the page's layers). First in the overlay: under the
+              chat box and the cards, over the minimap and the first-time hint, as the chips were. */}
+          <canvas class="town-chips" aria-hidden="true" />
           {/* The chat log, top left (its own file): under the cards; while it shows it takes every touch on its own area (the map under it gets none), faded none; the chips keep off its box (CHAT_BOX). */}
           <TownChat tone={inside?.room.def.chatTone} onSignIn={onSignIn && (() => askLeave("Sign in", onSignIn))} onGoTower={(!inside && noChallenge) || (inside?.room.def.home === "tower" && !inside.room.def.part) ? goTower : undefined} />
           {/* The card: over the boss's head or the home's top, its tail pointing there (placed every frame). Dark, with a gold border
@@ -1569,15 +1582,13 @@ export function TownScreen({
               </>
             )}
           </div>
-          {Array.from({ length: CHIPS }, (_, i) => (
-            <div class="town-chip" key={i} ref={(el) => void (chips.current[i] = el)} style={{ display: "none" }}>
-              <div class="town-chip-rot">
-                <div class="town-chip-arrow" />
-              </div>
-              {/* (Its face: its place's canvas, put here by `placeChips`.) */}
-              <button type="button" class="town-chip-face" onClick={() => ctl.current?.chip(i)} />
-            </div>
-          ))}
+          {/* The chips for the keyboard and screen readers (Dec 6, round 3): a button a chip shown, "Go to …", out of sight and never moved
+              (the chips themselves are drawn on the overlay's canvas, `.town-chips`; a tap there is hit-tested: `chipAt`). */}
+          <div class="town-chip-list">
+            {Array.from({ length: CHIPS }, (_, i) => (
+              <button type="button" class="town-chip" key={i} ref={(el) => void (chips.current[i] = el)} hidden onClick={() => ctl.current?.chip(i)} />
+            ))}
+          </div>
         </div>
         {/* The street town's minimap (Nov 5): small at the top right, under the chips and cards; a tap opens it large over everything. Not
             inside a building (it's the town's). */}
@@ -1773,7 +1784,7 @@ export function readyYou(): { ready: Promise<void>; done: () => void } {
 function startTown(
   box: HTMLDivElement,
   cv0: HTMLCanvasElement,
-  chipEls: (HTMLDivElement | null)[],
+  chipEls: (HTMLButtonElement | null)[],
   cardEl: HTMLDivElement,
   liveEl: HTMLDivElement,
   /** The zoom step it's aiming at now (0 the closest), as − , +, the wheel, a pinch or the park's step out changes it. */
@@ -2279,8 +2290,10 @@ function startTown(
   };
   // A resize runs after the frame's drawing (before its paint) and clears the canvas: draw again at once, so no frame
   // shows it blank.
+  // (Only while there's a town to draw, as the frames: Dec 6, audit pass 3 item 44. Under the loading card or inside a building entered
+  // straight, the iOS address bar or the town chat's keyboard resizing it drew a town not yet built: "the roof … isn't baked".)
   const ro = new ResizeObserver(() => {
-    if (resize()) draw(performance.now());
+    if (resize() && drawable()) draw(performance.now());
   });
   ro.observe(box);
   resize();
@@ -2288,12 +2301,13 @@ function startTown(
   // The first-time hint (hint.ts): over your pawn's head each frame while it shows; your first walk takes it away for good. (Null once
   // it's gone, or on a device that has walked here before: one check a frame.)
   let hintEl = box.querySelector<HTMLElement>(".town-hint");
-  const hintAt = { x: 0, y: 0 };
+  const hintAt = newXY();
   let hintX = NaN;
   let hintY = NaN;
   const hintTick = () => {
     if (!hintEl) return;
-    if (town.you.walker.moving()) {
+    // (A run only a frame's check made may still be one finger of a pinch, taken back: press.ts `unsure`.)
+    if (town.you.walker.moving() && !press.unsure()) {
       hintEl.style.display = "none";
       hintEl = null;
       noteMoved();
@@ -2479,8 +2493,10 @@ function startTown(
   };
   /** The frames start again. `gap`: after a pause (a hidden tab, a test's hold): the recorder and the pill start afresh. Back from a
    * room (`resume`) they don't: the room's frames led up to this one, and its time is seen. */
+  /** The town can be drawn: built, on the GPU, and showing (not inside a building). Held, squeezed or a hidden tab stop only the frames. */
+  const drawable = () => alive && !failed && !loading && !refilling && !away;
   const run = (gap = true) => {
-    if (raf || !alive || failed || document.hidden || held || away || loading || refilling || squeezed) return;
+    if (raf || !drawable() || document.hidden || held || squeezed) return;
     if (gap) {
       rec?.pause();
       FPS?.restart();
@@ -2499,10 +2515,14 @@ function startTown(
   };
   document.addEventListener("visibilitychange", onVisibility);
 
-  // ---- The chips: moved only when they move. Each place's face is drawn once, on a canvas of its own, the first time it has a chip
-  // (Nov 28; `chipFaceFor`), and a chip shows its place's canvas. And a place keeps the chip it had, so chips change places only as places
-  // come and go, not each time the nearest places change order or one has no room for a frame. (Until then each chip was the n-th
-  // nearest's, its one canvas cleared and drawn again at every change: 151 times on an 11 s walk across the town; now 18 at most, ever.)
+  // ---- The chips: drawn only when they move. Each place's face is drawn once, on a canvas of its own, the first time it has a chip
+  // (Nov 28; `chipFaceFor`), and its chip (ring, shadow and face) once from that (`chipArtFor`). And a place keeps the chip it had, so
+  // chips change places only as places come and go, not each time the nearest places change order or one has no room for a frame. (Until
+  // Nov 28 each chip was the n-th nearest's, its one canvas cleared and drawn again at every change: 151 times on an 11 s walk across the
+  // town; now 18 at most, ever.)
+  // (Dec 6, the town's stutter, round 3; Eric: "I don't care where that thing goes": the chips are drawn on one canvas over the world,
+  // the box's size, made once and never moved, again only in a frame where a chip moves, turns, comes or goes. Until then each chip was
+  // elements moved by a transform, and every frame one moved made Chromium rework the page's composited layers, its Layerize.)
   const chipFaceOf = new Map<Place, HTMLCanvasElement>();
   const chipFaceFor = (place: Place): HTMLCanvasElement => {
     let c = chipFaceOf.get(place);
@@ -2516,6 +2536,94 @@ function startTown(
     }
     return c;
   };
+  /** The overlay's canvas the chips are drawn on (`.town-chips`), and its device pixels a css px (0: not sized yet). */
+  const chipCv = box.querySelector<HTMLCanvasElement>(".town-chips")!;
+  let chipK = 0;
+  /** Where each chip was last drawn (its middle, device pixels; NaN: not drawn): `drawChips` clears only there. */
+  const chipWas = new Float64Array(chipEls.length * 2).fill(NaN);
+  /** Each place's chip as drawn at `chipK`: its ring in its color with the shadow under it, white under the face, the face. */
+  const chipArtOf = new Map<Place, HTMLCanvasElement>();
+  const chipArtFor = (place: Place): HTMLCanvasElement => {
+    let a = chipArtOf.get(place);
+    if (!a) {
+      const k = chipK;
+      const L = CHIP_LOOK;
+      a = document.createElement("canvas");
+      a.width = a.height = 2 * Math.ceil(L.pad * k);
+      const g = a.getContext("2d")!;
+      const m = a.width / 2;
+      g.setTransform(k, 0, 0, k, m, m);
+      // (A canvas's shadow is in device pixels, the transform left out.)
+      g.shadowColor = "rgba(0,0,0,0.3)";
+      g.shadowBlur = L.blur * k;
+      g.shadowOffsetY = L.shadowY * k;
+      g.fillStyle = place.color;
+      g.beginPath();
+      g.arc(0, 0, L.r, 0, Math.PI * 2);
+      g.fill();
+      g.shadowColor = "transparent";
+      const f = L.r - L.ring;
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.arc(0, 0, f, 0, Math.PI * 2);
+      g.fill();
+      g.clip();
+      g.imageSmoothingEnabled = false;
+      g.drawImage(chipFaceFor(place), -f, -f, 2 * f, 2 * f);
+      chipArtOf.set(place, a);
+    }
+    return a;
+  };
+  /** The chips shown, drawn where they were last placed: each one's arrow on its ring, pointing at its place, and its face over it. */
+  function drawChips() {
+    const g = chipCv.getContext("2d");
+    if (!g) return;
+    const k = chipK;
+    const L = CHIP_LOOK;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // (Only where the chips were drawn is cleared: the whole canvas is millions of pixels on a phone. After a resize, all of it.)
+    const R = Math.ceil(Math.max(L.pad, L.tip + 2) * k);
+    for (let e = 0; e < chipEls.length; e++) {
+      const wx = chipWas[2 * e]!;
+      if (Number.isNaN(wx)) continue;
+      g.clearRect(wx - R, chipWas[2 * e + 1]! - R, 2 * R, 2 * R);
+      chipWas[2 * e] = NaN;
+    }
+    for (let e = 0; e < chipEls.length; e++) {
+      const place = chipPlace[e];
+      if (!place) continue;
+      const xy = chipXY[e]!;
+      // (At a tenth of a pixel and a tenth of a degree, as the elements' transforms were written.)
+      const x = (Math.round(xy.x * 10) / 10) * k;
+      const y = (Math.round(xy.y * 10) / 10) * k;
+      chipWas[2 * e] = x;
+      chipWas[2 * e + 1] = y;
+      const t = ((Math.round(xy.a * 10) / 10) * Math.PI) / 180;
+      const cs = Math.cos(t) * k;
+      const sn = Math.sin(t) * k;
+      g.setTransform(cs, sn, -sn, cs, x, y);
+      g.fillStyle = place.color;
+      g.beginPath();
+      g.moveTo(0, -L.tip);
+      g.lineTo(L.half, -L.base);
+      g.lineTo(-L.half, -L.base);
+      g.closePath();
+      g.fill();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const art = chipArtFor(place);
+      g.drawImage(art, Math.round(x - art.width / 2), Math.round(y - art.height / 2));
+    }
+  }
+  /** The chip shown under (x, y) in the box, the one drawn last first, or -1 (none; inside a building the chips are put away). */
+  function chipAt(x: number, y: number): number {
+    if (box.classList.contains("town-inside")) return -1;
+    for (let e = chipEls.length - 1; e >= 0; e--) {
+      if (!chipPlace[e]) continue;
+      const xy = chipXY[e]!;
+      if ((x - xy.x) ** 2 + (y - xy.y) ** 2 <= CHIP_LOOK.r ** 2) return e;
+    }
+    return -1;
+  }
   function placeChips() {
     const n = chipEls.length;
     // Which of the renderer's chips each of ours shows this frame: first each place to the chip that holds its face, then the rest to
@@ -2532,6 +2640,20 @@ function startTown(
       while (e < n && chipFrom[e]! >= 0) e++;
       if (e < n) chipFrom[e] = i;
     }
+    // (The canvas sized to the box at the device's pixel ratio: written only when either changes.)
+    let dirty = false;
+    const k = Math.min(3, window.devicePixelRatio || 1);
+    const cw = Math.round(r.W * k);
+    const chh = Math.round(r.H * k);
+    if (k !== chipK || chipCv.width !== cw || chipCv.height !== chh) {
+      if (k !== chipK) chipArtOf.clear();
+      chipK = k;
+      // (Setting a canvas's size clears it.)
+      chipCv.width = cw;
+      chipCv.height = chh;
+      chipWas.fill(NaN);
+      dirty = true;
+    }
     for (let e = 0; e < n; e++) {
       const el = chipEls[e];
       if (!el) continue;
@@ -2539,32 +2661,45 @@ function startTown(
       const place = c?.place ?? null;
       if (place !== chipPlace[e]) {
         chipPlace[e] = place;
-        el.style.display = place ? "" : "none";
-        if (!place) el.querySelector("button")!.removeAttribute("aria-label");
+        dirty = true;
+        // (Its button for the keyboard and screen readers: shown with the chip, "Go to …".)
+        el.hidden = !place;
+        if (!place) el.removeAttribute("aria-label");
         else {
-          el.style.setProperty("--town-chip", place.color);
-          const face = el.querySelector("button")!;
-          face.setAttribute("aria-label", `Go to ${place.name}`);
-          if (chipDrawn[e] !== place) {
-            chipDrawn[e] = place;
-            face.replaceChildren(chipFaceFor(place));
-          }
+          el.setAttribute("aria-label", `Go to ${place.name}`);
+          chipDrawn[e] = place;
           chipXY[e]!.x = chipXY[e]!.a = NaN; // (placed below: NaN is never "close enough")
         }
       }
       if (!c || !place) continue;
       const xy = chipXY[e]!;
       if (!(Math.abs(xy.x - c.x) <= 0.3 && Math.abs(xy.y - c.y) <= 0.3)) {
-        el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
         xy.x = c.x;
         xy.y = c.y;
+        dirty = true;
       }
       if (!(Math.abs(xy.a - c.angle) <= 0.5)) {
-        (el.firstElementChild as HTMLElement).style.transform = `rotate(${c.angle.toFixed(1)}deg)`;
         xy.a = c.angle;
+        dirty = true;
       }
     }
+    if (dirty) drawChips();
   }
+  /** A chip tapped (or its button pressed): the camera glides to its place. */
+  function goChip(i: number) {
+    const h = chipPlace[i];
+    if (!h) return;
+    if (card) setCard(null);
+    leaveClose();
+    follow = false;
+    // To a few squares in front of its picture's foot (a home's: half a square in front of its plot's middle).
+    const y = h.cy - h.foot + 0.5 - f.glideAhead;
+    glide = { x: camX + wrapFX(h.cx - camX), y: camY + wrapFY(y - camY) };
+  }
+  /** A press on a chip (its pointer and the chip), let go of on the same chip: as a tap on its button was. */
+  let chipPress: { id: number; e: number } | null = null;
+  /** Whether the pointer shows a hand (over a chip, a mouse): written only when it changes. */
+  let chipHand = false;
 
   // ---- The card: open, its confirm, closed; placed over what it's about every frame.
   /**
@@ -2617,7 +2752,7 @@ function startTown(
     if (!same) cardX = cardY = cardA = NaN;
     onCard(c);
   }
-  const A = { x: 0, y: 0 };
+  const A = newXY();
   function placeCard() {
     if (!card) return;
     if (Number.isNaN(cardW)) {
@@ -2665,8 +2800,8 @@ function startTown(
   /** The finger's run (the street town): the arrows' direction it holds. */
   const finger = new FingerRun();
   /** Where the press's finger is now (client px). */
-  const fingerAt = { x: 0, y: 0 };
-  const steerPose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
+  const fingerAt = newXY();
+  const steerPose = newPose();
   const steerQ = { dx: 0, dz: 0 };
   const steerAt = newPt();
   const steerRest = newPt();
@@ -2708,6 +2843,8 @@ function startTown(
   let closing = false;
   /** What the press's finger went down on (a tap a busy frame took for a run walks to it: press.ts). */
   let downHit: Hit | null = null;
+  /** Your square when the press's finger went down (a pinch takes back a run a busy frame started: press.ts `pinched`). */
+  const downSq = { c: 0, r: 0 };
   const local = (e: PointerEvent) => {
     const rc = box.getBoundingClientRect();
     return { x: e.clientX - rc.left, y: e.clientY - rc.top };
@@ -2858,6 +2995,9 @@ function startTown(
     // finger walks you when it lifts. (A third finger is ignored.)
     if (pinch.on) return;
     if (drag && e.pointerId !== drag.id) {
+      // (Both fingers came together, but a busy page ran a frame between their downs and it made the first a run: you stand where it found
+      // you, Dec 5.)
+      if (press.pinched(evAt(e))) town.you.walker.standOn(downSq);
       pinchA = drag.id;
       pinchB = e.pointerId;
       pinchBx = e.clientX;
@@ -2866,19 +3006,28 @@ function startTown(
       pinch.start(Math.hypot(pinchBx - fingerAt.x, pinchBy - fingerAt.y));
       return;
     }
+    // (A press on a chip is the chip's, as a press on its button was: no look round, no walk. Dec 6, round 3.)
+    const at = local(e);
+    const ce = drag ? -1 : chipAt(at.x, at.y);
+    if (ce >= 0) {
+      chipPress = { id: e.pointerId, e: ce };
+      cv.setPointerCapture?.(e.pointerId);
+      return;
+    }
     // (A new press ends a run a finger left going.)
     finger.stop();
     cv.setPointerCapture?.(e.pointerId);
     fingerAt.x = e.clientX;
     fingerAt.y = e.clientY;
+    downSq.c = town.you.walker.hereC();
+    downSq.r = town.you.walker.hereR();
     // Pixels per square at the focus point, across and along (for the drag).
     const v = r.view;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: camX, cy: camY, kx: v.kf, ky: Math.max(8, rowSpan(r)) };
     closing = !!card;
     const now = evAt(e);
     if (closing) return press.down(e.clientX, e.clientY, "", now);
-    const xy = local(e);
-    downHit = pickTap(xy.x, xy.y);
+    downHit = pickTap(at.x, at.y);
     const p = plan(downHit);
     if (p?.dest) r.pressSquare(p.dest.c, p.dest.r);
     press.down(e.clientX, e.clientY, p?.dest || p?.card ? p.key : "", now);
@@ -2895,6 +3044,12 @@ function startTown(
       const step = pinch.move(Math.hypot(pinchBx - fingerAt.x, pinchBy - fingerAt.y));
       if (step) setZoom(step < 0);
       return;
+    }
+    // (A mouse over a chip shows a hand, as over its button.)
+    if (!drag && !chipPress && e.pointerType === "mouse") {
+      const at = local(e);
+      const hand = chipAt(at.x, at.y) >= 0;
+      if (hand !== chipHand) cv.style.cursor = (chipHand = hand) ? "pointer" : "";
     }
     if (!drag || e.pointerId !== drag.id) return;
     fingerAt.x = e.clientX;
@@ -2921,6 +3076,13 @@ function startTown(
   };
   const onUp = (e: PointerEvent) => {
     if (pinch.on && (e.pointerId === pinchA || e.pointerId === pinchB)) pinch.end();
+    if (chipPress && e.pointerId === chipPress.id) {
+      const i = chipPress.e;
+      chipPress = null;
+      const at = local(e);
+      if (chipAt(at.x, at.y) === i) goChip(i);
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     const now = performance.now();
@@ -2969,6 +3131,7 @@ function startTown(
     if (p.card) setCard(p.card);
   };
   const onCancel = () => {
+    chipPress = null;
     pinch.end();
     drag = null;
     look.release(performance.now(), turn.to);
@@ -3273,6 +3436,12 @@ function startTown(
     for (let i = 0; i < n; i++) r.draw(drawnAt, camX, camY, zoomCur, 0);
     return (performance.now() - t0) / n;
   };
+  // ... `__townGround(cpu)` (Dec 6): the ground drawn on the CPU (true) or the GPU (false), from the next frame (with `__townBench(1)`:
+  // the held frame both ways, to compare their pixels).
+  const hookGround = (cpu: boolean) => {
+    if (!testSwitchesAllowed()) return;
+    r.groundCpu = cpu;
+  };
   // ... `__townGrid()` (Nov 28, phase 4): the last frame's reach (render.ts `gridState`): the boxes planned and the things placed, of how
   // many in the town, and whatever a walk over the whole town would have drawn that the grid left out (none, ever).
   const hookGrid = () => (testSwitchesAllowed() && !dark() ? r.gridState(drawnAt) : null);
@@ -3334,9 +3503,45 @@ function startTown(
     const p = plan(pickTap(x, y));
     return p ? { key: p.key, dest: p.dest, card: p.card?.kind ?? null } : null;
   };
-  /** (Tests) The chips: how many faces have been drawn (one a place at most, `chipFaceFor`). */
-  const hookChips = () => (testSwitchesAllowed() ? { faces: chipFaces } : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
+  /**
+   * (Tests) The chips: how many faces have been drawn (one a place at most, `chipFaceFor`), and each chip shown (Dec 6, round 3: they're
+   * drawn on the overlay's canvas, not elements): its button's name ("Go to …"), its face's box on the page (where its button was) and
+   * whether its face has pixels drawn. Allocates its answer: asked only by a test.
+   */
+  const hookChips = (raw = false) => {
+    if (!testSwitchesAllowed()) return null;
+    // (`raw`, scripts/town-overlay-stills.mjs: each chip's middle in the box, its color and its face's canvas, to set the old elements
+    // beside the drawing.)
+    if (raw) return chipEls.map((_, e) => chipPlace[e] && { x: chipXY[e]!.x, y: chipXY[e]!.y, a: chipXY[e]!.a, color: chipPlace[e]!.color, face: chipFaceOf.get(chipPlace[e]!) }).filter(Boolean);
+    const b = box.getBoundingClientRect();
+    const R = CHIP_LOOK.r;
+    const shown = [];
+    for (let e = 0; e < chipEls.length; e++) {
+      const place = chipPlace[e];
+      if (!place || box.classList.contains("town-inside")) continue;
+      const xy = chipXY[e]!;
+      const face = chipFaceOf.get(place);
+      const d = face?.getContext("2d")!.getImageData(0, 0, face.width, face.height).data;
+      let drawn = false;
+      for (let i = 3; d && i < d.length && !drawn; i += 4) drawn = d[i]! > 0;
+      shown.push({ name: `Go to ${place.name}`, x: b.left + xy.x - R, y: b.top + xy.y - R, w: 2 * R, h: 2 * R, angle: xy.a, drawn });
+    }
+    return { faces: chipFaces, shown };
+  };
+  /** (Tests) Your dot on the small map (or the large one, `big`) as last drawn: its middle on the page and its heading (-180 to 180). */
+  const hookMapDot = (big = false, raw = false) => {
+    if (!testSwitchesAllowed()) return null;
+    for (const d of MAP_DOTS) {
+      if (d.big !== big || Number.isNaN(d.x)) continue;
+      // (`raw`, scripts/town-overlay-stills.mjs: the dot itself, to set the old element beside the drawing.)
+      if (raw) return d;
+      const c = d.cv.getBoundingClientRect();
+      const h = Math.round(d.h);
+      return { x: c.left + Math.round(d.x * 10) / 10, y: c.top + Math.round(d.y * 10) / 10, deg: h > 180 ? h - 360 : h };
+    }
+    return null;
+  };
+  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
@@ -3801,6 +4006,9 @@ function startTown(
       base = freshView(turn, look, baseHeading(h.c, h.r, 0));
       heading = turn.to;
       run(false);
+      // (Drawn once now, as restoreTown does: a resize inside the building cleared the canvas, and a page over the town (`squeezed`) keeps
+      // the frames stopped. Review of #1302, nit 4.)
+      if (drawable()) draw(performance.now());
     },
     /** The large map's portraits (TownMap.tsx): each boss home's place and its boss's face, as its chip shows it. */
     mapFaces: (): MapFace[] =>
@@ -3834,16 +4042,7 @@ function startTown(
     youArt: () => r.youArt,
     /** The rider you're on as the town draws you (its frames ready), or null: on foot. Inside a shop it comes in with you. */
     youRider: () => r.youRider,
-    chip: (i: number) => {
-      const h = chipPlace[i];
-      if (!h) return;
-      if (card) setCard(null);
-      leaveClose();
-      follow = false;
-      // To a few squares in front of its picture's foot (a home's: half a square in front of its plot's middle).
-      const y = h.cy - h.foot + 0.5 - f.glideAhead;
-      glide = { x: camX + wrapFX(h.cx - camX), y: camY + wrapFY(y - camY) };
-    },
+    chip: goChip,
     stop: () => {
       alive = false;
       townClosed.abort();
@@ -3886,15 +4085,16 @@ const canStartIn = (home: string): boolean => home !== "recluse" && HOMES.some((
 /** Where this account's last town spot is kept on this device (a guest's own id too). */
 const spotKeyNow = () => spotKey(account().profile?.user.id);
 
-const POSE = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
+// (Scratch points as classes, not literals: camera.ts `Pt`, Dec 6.)
+const POSE = newPose();
 /** Why the street town shows a message instead of itself (gl-fail.ts): no WebGL 2 here, or it didn't load after its one reload. */
 type TownBroken = "unsupported" | "retry";
 /** How long the street town's lost WebGL context may stay lost while the page shows before the street town reloads (it's usually back within a second). */
 const LOST_WAIT_MS = 5000;
 /** The frame-rate pill's name for each backend. */
 const BACKEND_LABEL: Record<Backend, string> = { "2d": "2D", webgl: "WebGL" };
-const PA = { x: 0, y: 0, k: 0, depth: 0 };
-const PB = { x: 0, y: 0, k: 0, depth: 0 };
+const PA = newPt();
+const PB = newPt();
 
 /** How many pixels one square ahead spans at the focus point (dragging down by this much moves the camera a square). */
 function rowSpan(r: Renderer): number {

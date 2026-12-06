@@ -7,7 +7,10 @@ import { SHOP_TIMBER_LAYOUT, SHOP_TIMBER_MARKS } from "../src/town/shops/timber-
 import { SHOP_BLITZ_CRATE_AT, SHOP_BLITZ_LAYOUT, SHOP_BLITZ_MARKS, SHOP_BLITZ_PIECES } from "../src/town/shops/blitz-art.ts";
 import { STORE_PANELS, ceilingPanel, findPath, inTalkRange, makeRoom, onDoor, stepsFrom, tapTarget, walkable, type Room, type Sq } from "../src/town/shops/room.ts";
 import { POOL_LINE, buyBossCrate, canAfford, gotLine, inInventoryLine, holdLine, priceLine, prizeRows, shopOf, wayText, SHOPS } from "../src/town/shops/shops.ts";
-import { bossCrateOf } from "@chessroyale/core";
+import { BOSS_CRATES, bossCrateOf } from "@chessroyale/core";
+import { readFileSync } from "node:fs";
+import { BOSS_CRATE_ART, BOSS_CRATE_PNGS, crateFrame } from "../../../scripts/bake-boss-crates.ts";
+import { unpng } from "../../../scripts/png.ts";
 import { ALL_HOMES } from "../src/town/world.ts";
 
 /**
@@ -328,4 +331,16 @@ describe("the shops", () => {
       globalThis.fetch = real;
     }
   });
+});
+
+describe("each boss's own crate, baked for the Crates tab (Dec 6; scripts/bake-boss-crates.ts)", () => {
+  it("every boss crate has its room's crate baked, pixel for pixel its first idle frame (the shop card's)", () => {
+    expect(Object.keys(BOSS_CRATE_ART).sort()).toEqual(BOSS_CRATES.map((c) => c.boss).sort());
+    for (const [boss, ch] of Object.entries(BOSS_CRATE_ART)) {
+      const want = crateFrame(ch);
+      const got = unpng(readFileSync(`${BOSS_CRATE_PNGS}/${boss}.png`));
+      expect([got.w, got.h], boss).toEqual([want.w, want.h]);
+      expect(Buffer.compare(Buffer.from(got.data), Buffer.from(want.data)), `${boss}: run npx tsx scripts/bake-boss-crates.ts`).toBe(0);
+    }
+  }, 60_000);
 });

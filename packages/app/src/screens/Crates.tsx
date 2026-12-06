@@ -8,6 +8,10 @@ import {
   LOCKER_ART,
   MYTHIC_CRATE,
   FISCHER,
+  EXCLUSIVE_COLORS,
+  BOSS_CRATE_RIDERS,
+  RIDER,
+  landedOn,
   XP,
   everyLevel,
   keyPrice,
@@ -59,6 +63,9 @@ import {
   CRATE_BONUS,
   bonusPool,
   frameClass,
+  CRATES_TAB,
+  boostLine,
+  crateBonusLine,
   type BonusRoll,
   type BossCrateDef,
   type CrateDef,
@@ -75,22 +82,28 @@ import { account, deleteLockerItems, equipLockerItem, equipShopItem, grantTestIt
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Avatar, BetaCrateArt, HunchessBoxArt, HunchessCrateArt, ItemArt, KeyArt, MythicCrateArt, PresentArt, SupplyBoxArt, TranscendentArt, WinterCrateArt, warmItemArt } from "../components/Items.tsx";
 import { warmsAhead } from "../components/item-art-cache.ts";
+import { loadRide } from "../components/rides/load.ts";
 import { FightBanner } from "../components/FightBanner.tsx";
-import { GamblingWarning } from "../components/GamblingWarning.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { crateSoundsReady, play, unlockAudio, warmCrateSounds } from "../sound.ts";
-import { BonusStage, CrateStage, OpenLayer } from "../crate-open/CrateOpenStage.tsx";
+import { BonusStage, CrateStage, OpenLayer, reducedMotion } from "../crate-open/CrateOpenStage.tsx";
 import { BONUS, STRIPS } from "../crate-open/timeline.ts";
+import { TEASES, rollTease, rollTeaseWay, teasePath, teaseTiles, type Tease } from "../crate-open/tease.ts";
 import { useAccount } from "./Profile.tsx";
 import { testParams } from "../test-switches.ts";
 import { haptic } from "../haptics.ts";
 import { welcomeResumeRow, welcomeRows, welcomeRowsShown, type WelcomeRowView } from "../welcome-rows.ts";
 import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate-rows.ts";
-import { BoostCrateDialog, BoostCrateRow, BoostStock } from "../components/BoostCrate.tsx";
+import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
+import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
-const colorIndex = (c: string) => ITEM_COLORS.findIndex((x) => x.id === c);
+// (An exclusive color, Dec 5, after every ordinary one: the rarest.)
+const colorIndex = (c: string) => {
+  const i = ITEM_COLORS.findIndex((x) => x.id === c);
+  return i >= 0 ? i : ITEM_COLORS.length + EXCLUSIVE_COLORS.findIndex((x) => x.id === c);
+};
 /** FISCHER RANDOM!'s banner (ms): 2.5 s since Oct 15, and the banners' extra since Oct 24 (bannerPlusMs). */
 const fischerBannerMs = () => 2500 + bannerPlusMs();
 const pct = (x: number) => (x >= 0.01 ? `${(x * 100).toFixed(x >= 0.1 ? 0 : 1)}%` : `${(x * 100).toFixed(2)}%`);
@@ -118,7 +131,7 @@ export function NotTradeable() {
  * How each crate looks: its own box on the crate page, and the box each tier comes in on the strip (Winter's
  * presents, Beta's supply boxes; Eric, Oct 11: only the container is new, everything else is reused).
  */
-const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p: { color: string }) => JSX.Element; box: string; boxes: string; lid: number }> = {
+export const CRATE_LOOKS: Record<CrateLook, { Crate: () => JSX.Element; Box: (p: { color: string }) => JSX.Element; box: string; boxes: string; lid: number }> = {
   // (`lid`: where the box's lid ends, as a share of its drawing's height: the opening's lid flies off there. The mockup's, measured.)
   winter: { Crate: WinterCrateArt, Box: PresentArt, box: "present", boxes: "Presents", lid: 0.46 },
   beta: { Crate: BetaCrateArt, Box: SupplyBoxArt, box: "supply box", boxes: "Supply boxes", lid: 0.36 },
@@ -168,6 +181,23 @@ const keysOf = (locker: { keys?: number | null } | undefined) => locker?.keys ??
  * staging) or on the dev server, never an admin's elsewhere (Eric: no admin special ability for opening). The server checks too.
  */
 const crateSwitchesHere = () => import.meta.env.DEV || !!account().config?.testSwitches;
+/**
+ * `?tease=shoot|back|miss` (a test switch, Dec 6): a boss crate's opening teases that way (where its landing can tease, and a rider landing
+ * always). As the page opened (the town's own steps can drop the query later); only where the crate switches apply.
+ */
+const TEASE_ASKED = (() => {
+  const t = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("tease");
+  return TEASES.find((x) => x === t);
+})();
+
+/**
+ * The Crates tab's page background (Eric, Dec 6): settings' `CRATES_TAB.background`, or `?cratesbg=blue|purple` in the address (to
+ * compare the two on a phone). As the page opened.
+ */
+const CRATES_BG = (() => {
+  const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
+  return b === "blue" || b === "purple" ? b : CRATES_TAB.background;
+})();
 
 /** A crate's name with its series on a line of its own ("Beta Crate", then "Series 001"): no line ends on the " · ". */
 function CrateName({ name }: { name: string }) {
@@ -238,32 +268,14 @@ export function CratesPanel() {
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
   return (
-    <div class="crates">
-      <GamblingWarning />
-      <div class="crate-stock">
-        <span class="stock">
-          <span class="stock-art">
-            <KeyArt />
-          </span>
-          Keys × {count(locker?.keys)}
-        </span>
-        <span class="stock">Crates × {count(locker?.crates)}</span>
-      </div>
-      <BoostStock minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
+    // (Dec 6, Eric's pick: the treasure shelf on the arcade card's purple, or the crate room's blue; docs/decisions/2026-12-06-crates-tab-build.md.)
+    <div class={`crates crates-tab crates-bg-${CRATES_BG}`} data-bg={CRATES_BG}>
+      <CratesScore keys={locker?.keys ?? 0} minutes={locker?.boostMinutes ?? 0} levels={locker?.crateBonus ?? 0} />
       <section class="crates-section crates-ready" aria-label="Ready to open">
-        <h3 class="ff-title">Ready to open</h3>
-        {readyWelcome.map(welcomeRow)}
-        {picks > 0 && pickRow}
-        {heldSeries.map(seriesRow)}
-        {boostCrates > 0 && boostRow}
-        {heldBoss.map(bossRow)}
-        {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
-      </section>
-      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
-      <section class="crates-section crates-more" aria-label="More crates">
-        {/* "More crates" and its "Show unowned" box on one line (Nov 24's box, Nov 25's section). */}
-        <div class="boss-crates-head">
-          <h3 class="ff-title">More crates</h3>
+        {/* "Ready to open" centered, "Show unowned" at the row's right, its right edge on the crate rows' (Eric, Dec 6: "move show
+            unowned to the top right next to ready to open"). Where the title wouldn't clear the box, it moves left. */}
+        <div class="crates-ready-head">
+          <h3 class="ff-title">Ready to open</h3>
           <label class="show-unowned">
             <input
               type="checkbox"
@@ -277,6 +289,17 @@ export function CratesPanel() {
             Show unowned
           </label>
         </div>
+        {readyWelcome.map(welcomeRow)}
+        {picks > 0 && pickRow}
+        {heldSeries.map(seriesRow)}
+        {boostCrates > 0 && boostRow}
+        {heldBoss.map(bossRow)}
+        {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
+      </section>
+      <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
+      {/* More crates has no heading or line of its own since Eric's Dec 6 follow-up: under the tokens, the page's one gap, then the
+          Welcome Crates still to earn and, with "Show unowned" ticked, the crates you don't hold. Empty, it takes no room. */}
+      <section class="crates-section crates-more" aria-label="More crates">
         {/* Welcome Crates still to earn (their meters filling: you're earning into them), then, with "Show unowned" only, every crate you
             don't hold: the series crates and the Mythic Crate (greyed, a padlock; their pages still show what's inside), the Coin Boost
             Crate and the boss crate choice with none (greyed), and the boss crates. (Eric, Dec 2: unticked, it "shouldn't be showing all
@@ -289,11 +312,6 @@ export function CratesPanel() {
         {showUnowned && picks === 0 && pickRow}
         {/* (A boss in the game for admins first, Timber: his crate on an admin's list only, or one you hold.) */}
         {moreBoss.map(bossRow)}
-        {!showUnowned && <p class="small muted no-boss-crates">{SHOW_UNOWNED_LINE}</p>}
-        <p class="small muted crates-how">
-          Each crate opens with a crate key. Crates and keys come from leveling up and the daily reward, and an opening sometimes gives a bonus crate (with its key if it needs one). A daily quest
-          sometimes gives a Coin Boost Crate (no key needed) or a Crate Bonus.
-        </p>
       </section>
       {boostOpen && <BoostCrateDialog held={boostCrates} minutes={locker?.boostMinutes ?? 0} onClose={() => setBoostOpen(false)} />}
       {/* (Admins only, at the very bottom: the page above it is what every player sees. Eric, Nov 25.) */}
@@ -302,8 +320,37 @@ export function CratesPanel() {
   );
 }
 
-/** More crates' line with "Show unowned" unticked (Dec 2): every crate you hold is under Ready to open. */
-const SHOW_UNOWNED_LINE = "Check Show unowned to see the crates you don't have.";
+/**
+ * The Crates tab's scoreboard (Eric, Dec 6: the arcade card's top part): your keys, the coin boost (its minutes, or "Off", greyed while
+ * off and always there) and the Crate Bonus's level-ups, each a picture, a number and a label. The long lines are the cells' titles.
+ */
+function CratesScore({ keys, minutes, levels }: { keys: number; minutes: number; levels: number }) {
+  return (
+    <div class="crates-score">
+      <span class="score-cell" data-testid="keys-stat" title="Crate keys">
+        <span class="score-art">
+          <KeyArt />
+        </span>
+        <b>{keys}</b>
+        <small>Keys</small>
+      </span>
+      <span class={`score-cell${minutes > 0 ? "" : " off"}`} data-testid="boost-line" title={boostLine(minutes)}>
+        <span class="score-art">
+          <CoinBoostCrateArt />
+        </span>
+        <b>{minutes > 0 ? `${minutes} min` : "Off"}</b>
+        <small>Coin boost</small>
+      </span>
+      <span class={`score-cell${levels > 0 ? "" : " off"}`} data-testid="crate-bonus-line" title={crateBonusLine(levels)}>
+        <span class="score-art">
+          <CrateBonusArt />
+        </span>
+        <b>{levels}</b>
+        <small>Bonus level-ups</small>
+      </span>
+    </div>
+  );
+}
 
 /** A series crate's row (Nov 9): how many you hold; a padlock while it can't be opened (none held, or no key), greyed at none. */
 function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate: CrateDef; held: number; bonus?: number; keys: number; onOpen: () => void }) {
@@ -334,17 +381,11 @@ function SeriesCrateRow({ crate: c, held: n, bonus = 0, keys, onOpen }: { crate:
   );
 }
 
-/** A boss crate's row (Eric, Nov 2: bought in its boss's shop, held until opened here): its boss's token on the corner, greyed at none. */
+/** A boss crate's row (Eric, Nov 2: bought in its boss's shop, held until opened here): its boss's own crate (Dec 6), greyed at none. */
 function BossCrateRow({ crate: c, held: n, bonus = 0, onOpen }: { crate: BossCrateDef; held: number; bonus?: number; onOpen: () => void }) {
-  const { Crate } = CRATE_LOOKS[c.look];
   return (
     <button type="button" class={`ff-window crate-row boss-crate-row${n ? "" : " none"}`} data-crate={c.id} data-held={n} onClick={onOpen}>
-      <span class="crate-row-art">
-        <Crate />
-        <span class="crate-row-token">
-          <TokenArt boss={c.boss} />
-        </span>
-      </span>
+      <BossCrateArt crate={c} />
       <span class="crate-row-text">
         <strong>{c.name}</strong>
         <span class="crate-row-blurb">{c.blurb}</span>
@@ -441,12 +482,11 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
           return (
             <span key={b.id} class={`token-cell${n ? "" : " none"}`} data-boss={b.id} title={`${tokenBossName(b.id)} token`}>
               <TokenArt boss={b.id} />
-              <span class="token-count">× {n}</span>
+              <span class="token-count">{n}</span>
             </span>
           );
         })}
       </div>
-      <p class="small muted">From boss battles. Spend them on a boss's crate in its shop in the town.</p>
     </section>
   );
 }
@@ -457,12 +497,15 @@ function TokenStock({ tokens, admin }: { tokens: Record<string, number>; admin: 
  */
 function BossPickRow({ picks, onOpen }: { picks: number; onOpen: () => void }) {
   const [first] = pickableBossCrates();
-  const Crate = first ? CRATE_LOOKS[first.look].Crate : BetaCrateArt;
   return (
     <button type="button" class={`ff-window crate-row boss-pick-row${picks ? "" : " none"}`} data-picks={picks} onClick={onOpen}>
-      <span class="crate-row-art">
-        <Crate />
-      </span>
+      {first ? (
+        <BossCrateArt crate={first} />
+      ) : (
+        <span class="crate-row-art">
+          <BetaCrateArt />
+        </span>
+      )}
       <span class="crate-row-text">
         <strong>{picks ? (picks === 1 ? "Choose your boss crate" : `Choose your ${picks} boss crates`) : "Boss crate choice"}</strong>
         <span class="crate-row-blurb">Every {XP.bossCrateEvery}th level, you pick a boss's crate. It opens without tokens or a key.</span>
@@ -504,20 +547,12 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
         {said ?? (picks ? `${picks} to choose.` : `None to choose. Your next is at level ${Math.ceil((levelNow() + 1) / XP.bossCrateEvery) * XP.bossCrateEvery}.`)}
       </p>
       <div class="boss-pick-grid">
-        {pickableBossCrates().map((c) => {
-          const { Crate } = CRATE_LOOKS[c.look];
-          return (
-            <button type="button" key={c.id} class="ff-window boss-pick" data-crate={c.id} disabled={!picks || busy} onClick={() => choose(c)}>
-              <span class="crate-row-art">
-                <Crate />
-                <span class="crate-row-token">
-                  <TokenArt boss={c.boss} />
-                </span>
-              </span>
-              <span class="boss-pick-name">{c.name}</span>
-            </button>
-          );
-        })}
+        {pickableBossCrates().map((c) => (
+          <button type="button" key={c.id} class="ff-window boss-pick" data-crate={c.id} disabled={!picks || busy} onClick={() => choose(c)}>
+            <BossCrateArt crate={c} />
+            <span class="boss-pick-name">{c.name}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -648,6 +683,17 @@ function RoomStage({ art, onBack, onArt, className = "" }: { art: JSX.Element; o
   );
 }
 
+/**
+ * A boss crate's line on its boss's ride's colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
+ * Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
+ */
+export function exclusiveColorsLine(crate: BossCrateDef): string {
+  const names = BOSS_CRATE_RIDERS.exclusiveColors.map((id) => itemColor(id).name);
+  const only = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map((id) => itemColor(id).name);
+  const list = (xs: string[], and: string) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`);
+  return `${itemDef(crate.ride)!.name} from this crate always comes in ${list(names, "or")}, each as likely.${only.length ? ` ${list(only, "and")} ${only.length > 1 ? "come" : "comes"} from nowhere else.` : ""}`;
+}
+
 /** A crate's items in one row's grid: by tier, then name (Legendary before Mythic in a Transcendent spin). */
 const byTierThenName = (a: string, b: string) => tierIndex(a) - tierIndex(b) || itemDef(a)!.name.localeCompare(itemDef(b)!.name);
 
@@ -673,7 +719,9 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
       </h3>
       {liveStrip(crate).map(({ tier }) => {
         const spin = tier === FISCHER;
-        const defs = (spin ? fischerOdds(crate).map((x) => x.item) : presentItems(crate, tier)).slice().sort(byTierThenName);
+        // (A boss crate's rider tile, Dec 5: one of its riders, each as likely.)
+        const rider = tier === RIDER;
+        const defs = (spin ? fischerOdds(crate).map((x) => x.item) : rider ? crate.riders! : presentItems(crate, tier)).slice().sort(byTierThenName);
         const chance = presentChance(crate, tier);
         const n = defs.length;
         const count = n === 1 ? "1 item" : `${n} items`;
@@ -683,14 +731,14 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
             <button
               type="button"
               class={`tier-row${spin ? " tier-spin" : ""}${open ? " open" : ""}`}
-              style={{ "--tier": spin ? "#fbbf24" : tierInfo(tier as PresentTier).color }}
+              style={{ "--tier": spin ? "#fbbf24" : tierInfo(rider ? "mythic" : (tier as PresentTier)).color }}
               data-tier={tier}
               aria-expanded={open}
               onClick={() => toggle(tier)}
             >
               <span class="tier-gem" aria-hidden="true" />
               <span class="tier-text">
-                <strong>{spin ? "Transcendent spin" : `${tierInfo(tier as PresentTier).name} ${look.box}`}</strong>
+                <strong>{spin ? "Transcendent spin" : rider ? "Rider" : `${tierInfo(tier as PresentTier).name} ${look.box}`}</strong>
                 <span class="tier-line">{spin ? `${count} · Legendary or Mythic` : n > 1 ? `${count} · ${pct(chance / n)} each` : count}</span>
               </span>
               <span class="tier-pct">{pct(chance)}</span>
@@ -702,7 +750,9 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
               <div class="tier-items" data-tier={tier}>
                 {defs.map((def) => {
                   const d = itemDef(def)!;
-                  const finish = { def, color: "red", color2: "emerald", blemish: 12, seed: 1 };
+                  // (A boss crate's own ride in Rainbow, one of the exclusive colors it always comes in: the review, Dec 5.)
+                  const ride = def === (crate as Partial<BossCrateDef>).ride;
+                  const finish = { def, color: ride ? "rainbow" : "red", color2: "emerald", blemish: 12, seed: 1 };
                   return (
                     <button type="button" key={def} class={`crate-tile${frameClass(d.tier)}`} aria-label={`Preview ${d.name}`} onClick={() => onPeek(finish)}>
                       <span class="crate-tile-art">
@@ -806,7 +856,6 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           onClose={() => setOpening(false)}
         />
       )}
-      <GamblingWarning />
       <RoomStage art={boss ? <BossCrateArt crate={boss} /> : <look.Crate />} onBack={onBack} onArt={canOpen ? () => setAskOpen(true) : undefined} />
       <h2 class="crate-title">
         <CrateName name={crate.name} />
@@ -898,6 +947,7 @@ const CrateOdds = memo(
           </span>
         </summary>
         <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny ✨ (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
+        {isBossCrate(crate) && <p class="small odds-exclusive">{exclusiveColorsLine(crate)}</p>}
         <div class="color-odds">
           {ITEM_COLORS.map((c) => (
             <span key={c.id} class="color-chip">
@@ -1000,10 +1050,13 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
 
 // ---------------- Opening ----------------
 
-type Tile =
+export type Tile =
   | { kind: "item"; def: string; finish: { color: string; color2?: string; blemish: number; seed: number } }
   | { kind: "present"; tier: PresentTier }
-  | { kind: "fischer" };
+  | { kind: "fischer" }
+  // (A boss crate's rider tile, Dec 5: a crate rider's shape in shadow; `pawn`, with a pawn on it (the mockup's row B, which the game
+  // draws since the review, Dec 5; without it the ride alone, row A); its real colors under the shadow, shown if the strip lands on it.)
+  | { kind: "rider"; def: string; pawn: boolean; finish: { color: string; color2?: string; blemish: number; seed: number } };
 
 function pickWeighted<T extends { weight: number }>(list: readonly T[]): T {
   let r = Math.random() * list.reduce((s, x) => s + x.weight, 0);
@@ -1019,24 +1072,60 @@ function stripTiles(pick: () => Tile, landTile: Tile, length: number, land: numb
   return Array.from({ length }, (_, i) => (i === land ? landTile : pick()));
 }
 
-/** The crate's strip: presents by the odds, Fischer Random a little more often than it lands (to tease). */
+/**
+ * A boss crate's rider tile (Dec 5): one of its riders in shadow, with the pawn on it (the mockup's row B; the review, Dec 5: alone, the
+ * flat three read as bars), its finish a decoy's unless it's the winner.
+ */
+const riderTile = (def: string, finish: Extract<Tile, { kind: "rider" }>["finish"] = decoyFinish()): Tile => ({ kind: "rider", def, pawn: true, finish });
+
+/** The crate's strip: presents by the odds, Fischer Random and the rider tile a little more often than they land (to tease). */
 const presentTile = (crate: CrateDef) => (): Tile => {
-  const { tier } = pickWeighted(liveStrip(crate).map((x) => (x.tier === FISCHER ? { ...x, weight: x.weight * 3 } : x)));
-  return tier === FISCHER ? { kind: "fischer" } : { kind: "present", tier };
+  const { tier } = pickWeighted(liveStrip(crate).map((x) => (x.tier === FISCHER || x.tier === RIDER ? { ...x, weight: x.weight * 3 } : x)));
+  if (tier === FISCHER) return { kind: "fischer" };
+  if (tier === RIDER) return riderTile(crate.riders![Math.floor(Math.random() * crate.riders!.length)]!);
+  return { kind: "present", tier };
 };
-/** A second spin's decoys: items by their odds. */
-const itemTile = (list: readonly { item: string; weight: number }[]) => (): Tile => {
-  const def = pickWeighted(list).item;
-  // (A HunChess ride's decoy in its own finish: no blotches, no other colors.)
-  return { kind: "item", def, finish: isHunchess(def) ? { ...HUNCHESS_FINISH, seed: 1 } : decoyFinish() };
+/** A boss crate's own ride's color in a decoy or a preview: one of its exclusive colors (the review, Dec 5: it comes in no other). */
+const bossRideColor = () => BOSS_CRATE_RIDERS.exclusiveColors[Math.floor(Math.random() * BOSS_CRATE_RIDERS.exclusiveColors.length)]!;
+/** A second spin's decoys: the crate's Transcendent items by their odds. */
+const itemTile = (crate: CrateDef) => {
+  const list = fischerOdds(crate);
+  const ride = (crate as Partial<BossCrateDef>).ride;
+  return (): Tile => {
+    const def = pickWeighted(list).item;
+    // (A HunChess ride's decoy in its own finish: no blotches, no other colors. A boss crate's own ride in one of its exclusive colors.)
+    if (isHunchess(def)) return { kind: "item", def, finish: { ...HUNCHESS_FINISH, seed: 1 } };
+    const finish = decoyFinish();
+    return { kind: "item", def, finish: def === ride ? { ...finish, color: bossRideColor() } : finish };
+  };
 };
 
 /**
  * One strip tile, drawn again only when its own tile changes (Nov 27, the smoother opening): the server's answer changes only the
  * winning tile, so the other 45 (and their 45 blurred copies) aren't redrawn on the frames just before the spin.
  */
-const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
+export const TileView = memo(TileDrawing, (a, b) => a.tile === b.tile && a.look === b.look);
 function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
+  if (tile.kind === "rider") {
+    return (
+      <span class="spin-tile rider" style={{ "--tier": tierInfo("mythic").color }}>
+        <span class="rider-dark" />
+        <span class="rider-art">
+          <span class="rider-fill">
+            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
+          </span>
+          <span class="rider-shade">
+            <ItemArt def={tile.def} finish={tile.finish} bare={!tile.pawn} />
+          </span>
+          <span class="rider-flash" />
+        </span>
+        <span class="spin-tile-name rider-names">
+          <span class="rider-q">???</span>
+          <span class="rider-n">{itemDef(tile.def)!.name}</span>
+        </span>
+      </span>
+    );
+  }
   if (tile.kind === "fischer") {
     return (
       <span class="spin-tile fischer">
@@ -1068,8 +1157,31 @@ function TileDrawing({ tile, look }: { tile: Tile; look: CrateLook }) {
  * Opening a crate: the server rolls, the strip spins to a tier's present, which unwraps straight to the reveal; or
  * to Fischer Random, which gets its banner and a second spin among its items before the reveal.
  */
-/** A boss crate's picture with its boss's token on its corner, as its Crates tab row draws it (and Boingo's claw machine's prize, Nov 6). */
+/**
+ * Each boss's own crate, as its shop room draws it on the counter, by its boss's id (Eric, Dec 6): its first idle frame, baked to a small
+ * picture by scripts/bake-boss-crates.ts (a few hundred bytes each, so the Crates tab never loads a room's art for it).
+ */
+const BOSS_CRATE_PICS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(import.meta.glob<string>("../town/shops/boss-crates/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
+);
+/** A boss's own drawn crate, crisp at any size (none: a boss whose room has no crate yet). */
+function BossCratePic({ boss }: { boss: string }) {
+  const src = BOSS_CRATE_PICS[boss];
+  return src ? <img class="boss-crate-pic" src={src} alt="" draggable={false} /> : null;
+}
+
+/**
+ * A boss crate's picture wherever one boss's crate shows (its Crates tab row, the level's choice, its page's stage, the shop's card
+ * without its room's frames): its boss's own drawn crate (Dec 6), with no token, since the crate is his and his name is beside it. A
+ * boss whose room has no crate drawn yet keeps the Beta look with his token on its corner.
+ */
 export function BossCrateArt({ crate }: { crate: BossCrateDef }) {
+  if (BOSS_CRATE_PICS[crate.boss])
+    return (
+      <span class="crate-row-art boss-crate-drawn">
+        <BossCratePic boss={crate.boss} />
+      </span>
+    );
   const { Crate } = CRATE_LOOKS[crate.look];
   return (
     <span class="crate-row-art">
@@ -1093,6 +1205,12 @@ export function openTap() {
 }
 
 /**
+ * The longest the second strip waits for its ride drawings, from the answer (ms): about 2.5 s past its banner on a first strip's 4.7 s and
+ * the banner's 2.7 s (Dec 6, my call: long enough for a slow phone's chunks, short enough that a hung one never strands the opening).
+ */
+const TWO_WAIT_MS = 10_000;
+
+/**
  * A crate opening (the Crates tab's, the Welcome Crate's, a boss crate's: from its page, its shop's "Open now" or Boingo's claw machine):
  * the server rolls, then on the opening's own layer (Nov 24: the whole phone screen, a computer's middle column; crate-open/) the strip
  * spins to a tier's box, which drops in, shakes and bursts open with a beam in the item's tier color, the item rising into the reveal
@@ -1105,6 +1223,7 @@ export function CrateOpening({
   resume,
   onClose,
   opener = openCrate,
+  tease,
 }: {
   crate: CrateDef;
   force: OpenForce;
@@ -1113,7 +1232,10 @@ export function CrateOpening({
   onClose: () => void;
   /** The roll (the server's; the dev preview page's own fake one, for its frames). */
   opener?: (crate: string, force: OpenForce) => Promise<Opened>;
+  /** The dev preview page's tease, for its frames (a box's landing, or the way a rider landing teases); the game rolls its own. */
+  tease?: Tease;
 }) {
+  const forceTease = tease ?? (crateSwitchesHere() ? TEASE_ASKED : undefined);
   const [result, setResult] = useState<Opened | null>(resume ?? null);
   // "Open another": only while you hold one more (greyed at none), a series crate also a key (Nov 9). (A Welcome Crate: another only
   // while a second waits.)
@@ -1237,16 +1359,39 @@ export function CrateOpening({
     const finish = { color: item.color, color2: item.color2 ?? undefined, blemish: item.blemish, seed: item.seed };
     const tier = itemDef(item.def)!.tier as PresentTier;
     const one = decoys.slice();
-    one[STRIPS.crate.land] = roll.fischer ? { kind: "fischer" } : { kind: "present", tier };
+    const land = STRIPS.crate.land;
+    // Where the first strip lands (core's landedOn: the roll's Fischer Random, a crate rider won on the rider tile, or the item's box).
+    const landed = landedOn(crate, roll);
+    one[land] = landed === FISCHER ? { kind: "fischer" } : landed === RIDER ? riderTile(item.def, finish) : { kind: "present", tier };
+    // A boss crate's tease (Dec 5): a rider tile beside the winning box, the strip teetering on it. A rider landing plays as a tease
+    // until its last move (Eric, Dec 5), so it always has one. Never under reduced motion.
+    const lands = landed === RIDER;
+    const tease = reducedMotion()
+      ? null
+      : lands
+        ? (forceTease ?? rollTeaseWay())
+        : forceTease && rollTease(crate, landed, () => 0)
+          ? forceTease
+          : rollTease(crate, landed);
+    if (tease) {
+      const { rider, box } = teaseTiles(tease, land, lands);
+      if (!lands) one[rider] = riderTile(crate.riders![Math.floor(Math.random() * crate.riders!.length)]!);
+      // (The box it goes to, or would have gone to, and that box's other neighbor are boxes, so the tease reads against boxes.)
+      for (const k of [box, 2 * box - rider]) if (k !== land && one[k]!.kind !== "present") one[k] = { kind: "present", tier: "common" };
+    }
     return {
       tier,
       one,
+      rider: lands,
+      path: tease ? teasePath(tease, land, undefined, undefined, lands) : undefined,
       // Only Fischer Random spins again; a present opens straight to its item (Eric, Oct 7).
-      two: roll.fischer ? stripTiles(itemTile(fischerOdds(crate)), { kind: "item", def: item.def, finish }, STRIPS.fischer.tiles, STRIPS.fischer.land) : [],
+      two: roll.fischer ? stripTiles(itemTile(crate), { kind: "item", def: item.def, finish }, STRIPS.fischer.tiles, STRIPS.fischer.land) : [],
     };
   }, [result]);
   const look = CRATE_LOOKS[crate.look];
   const fischer = !!result?.roll.fischer;
+  // (Won on a boss crate's rider tile, Dec 5: no box; its shadow fills in, then the beam comes up out of the tile.)
+  const rider = !!strips?.rider;
   // Fischer Random's second strip is set up out of sight while the first spins (its setup off the banner's first frames).
   const [ahead, setAhead] = useState(false);
   useEffect(() => {
@@ -1255,6 +1400,23 @@ export function CrateOpening({
     const t = setTimeout(() => setAhead(true), 1500);
     return () => clearTimeout(t);
   }, [result]);
+  // What the second strip waits for, unseen, before it shows and holds still as the first does (Dec 6, Eric on the Mythic Crate: "it
+  // actually waits ... before it spins and properly loads"): its tiles' ride drawings (each its own chunk, loaded on demand), so none
+  // comes in mid-spin. A chunk that fails resolves empty; one that hangs is waited on at most TWO_WAIT_MS from the answer.
+  const [twoReady, setTwoReady] = useState(false);
+  // (The first strip stays until the second has shown, in the same frame: between them the room showed empty for a few frames.)
+  const [twoUp, setTwoUp] = useState(false);
+  useEffect(() => {
+    setTwoReady(false);
+    setTwoUp(false);
+    if (!strips?.two.length) return;
+    let here = true;
+    const defs = [...new Set(strips.two.flatMap((t) => (t.kind === "item" ? [t.def] : [])))];
+    void Promise.race([Promise.all(defs.map(loadRide)), new Promise((ok) => setTimeout(ok, TWO_WAIT_MS))]).then(() => here && setTwoReady(true));
+    return () => {
+      here = false;
+    };
+  }, [strips]);
   const tier = (result ? itemDef(result.item.def)!.tier : null) as PresentTier | null;
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
   const details = result && <RevealDetails item={result.item} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />;
@@ -1266,19 +1428,24 @@ export function CrateOpening({
           <CrateName name={crate.name} />
         </h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
-          {error ?? ((!result || !stripUp) && !still ? "Opening…" : "")}
+          {/* (And while the second strip waits for its drawings after its banner, Dec 6.) */}
+          {error ?? (((!result || !stripUp) && !still) || (stage === "spin2" && !twoReady) ? "Opening…" : "")}
         </p>
       </div>
       <div class="cox-room">
         <div class="cox-stages" ref={stages}>
           {still && result && <Reveal item={result.item} again={more} quiet={quiet} onAgain={onAgain} onClose={onDone} onWear={seen} />}
-          {!still && stage !== "spin2" && (
+          {!still && (stage !== "spin2" || !twoUp) && (
             <CrateStage
-              key={`a${round}`}
+              // (A tease's path or a rider landing is built at mount, as every strip is: those answers set it up anew, under "Opening…".)
+              key={`a${round}${strips?.path ? "t" : ""}${rider ? "r" : ""}`}
               tiles={STRIPS.crate.tiles}
               land={STRIPS.crate.land}
               tile={(i) => <TileView tile={one[i]!} look={crate.look} />}
-              ending={result ? (fischer ? "none" : "box") : null}
+              ending={result ? (fischer ? "none" : rider ? "beam" : "box") : null}
+              pull
+              rider={rider}
+              path={strips?.path}
               tier={result && !fischer ? tier : null}
               Box={look.Box}
               lid={look.lid}
@@ -1299,7 +1466,8 @@ export function CrateOpening({
               onCard={() => setShown(true)}
             />
           )}
-          {/* Fischer Random's second strip: set up under its banner, then spun; its winner's beam comes up without a box. */}
+          {/* Fischer Random's second strip: set up under its banner; after it, shown once its drawings are in, held still and pulled back
+              as the first is (Dec 6), then spun; its winner's beam comes up without a box. */}
           {!still && strips && fischer && (ahead || stage !== "spin") && (
             <CrateStage
               key={`b${round}`}
@@ -1313,8 +1481,10 @@ export function CrateOpening({
               item={art}
               cardClass={revealClass(result!.item)}
               cardBody={details}
-              go={stage === "spin2"}
+              pull
+              go={stage === "spin2" && twoReady}
               hidden={stage !== "spin2"}
+              onShown={() => setTwoUp(true)}
               onCard={() => setShown(true)}
             />
           )}
@@ -1347,12 +1517,14 @@ export function CrateOpening({
 export function BonusCard({ bonus, onOk }: { bonus: BonusRoll; onOk: () => void }) {
   const crate = anyCrate(bonus.crate);
   const { Crate } = CRATE_LOOKS[crate?.look ?? "beta"];
+  // (A boss crate: its boss's own drawn crate, Dec 6; one with none drawn yet, the Beta look and his token.)
+  const drawn = crate && isBossCrate(crate) && BOSS_CRATE_PICS[crate.boss] ? crate.boss : null;
   return (
     <>
       <span class="reveal-tier">BONUS!</span>
       <span class="reveal-art cox-bonus-art">
-        <Crate />
-        {crate && isBossCrate(crate) && (
+        {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
+        {!drawn && crate && isBossCrate(crate) && (
           <span class="crate-row-token">
             <TokenArt boss={crate.boss} />
           </span>

@@ -310,7 +310,7 @@ test("the mockup's three items fit whole, the color line too: a phone, and a com
   }
 });
 
-test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon, and the card is the same height in every mode", async ({ page }) => {
+test("the Ranked Standing menu: 1v1, 50 v 50, Squads; 50 v 50 shows its own rank, matches, 1st places and peak (R2), Squads resting says so, and the card is the same height in every mode", async ({ page }) => {
   await openDemo(page);
   await loaded(page);
   for (const vp of sizes()) {
@@ -325,21 +325,27 @@ test("the Ranked Standing menu: 1v1, 50 v 50, Squads; the others say Coming soon
     await expect(menu.getByRole("menuitemradio")).toHaveText(["1v1", "50 v 50", "Squads"]);
     await expect(menu.getByRole("menuitemradio", { name: "1v1" })).toHaveAttribute("aria-checked", "true");
     expectSameBoxes(await layout(page), before);
-    for (const [mode, label] of [["50 v 50", "50 v 50"], ["Squads", "Squads"]] as const) {
-      await menu.getByRole("menuitemradio", { name: mode }).click();
-      await expect(menu).toHaveCount(0);
-      await expect(trigger).toHaveText(label);
-      await expect(ranked.getByText("Coming soon")).toBeVisible();
-      // (1v1's numbers are gone from view, the card is the very same size, and nothing around it moved.)
-      await expect(ranked.locator(".pp-tier")).toBeHidden();
-      expectSameBoxes(await layout(page), before, `${vp.width}: ${mode}`);
-      // "Coming soon" sits in the middle of the card's body.
-      const body = (await ranked.locator(".pp-body").boundingBox())!;
-      const soon = (await ranked.getByText("Coming soon").boundingBox())!;
-      expect(Math.abs(soon.x + soon.width / 2 - (body.x + body.width / 2))).toBeLessThan(2);
-      expect(Math.abs(soon.y + soon.height / 2 - (body.y + body.height / 2))).toBeLessThan(2);
-      await trigger.click();
-    }
+    // 50 v 50: its own rank in the same layer (R2, Dec 5).
+    await menu.getByRole("menuitemradio", { name: "50 v 50" }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toHaveText("50 v 50");
+    await expect(ranked.locator(".pp-tier")).toHaveText("Silver II");
+    await expect(ranked.locator(".pp-rp")).toHaveText("30 RP");
+    await expect(ranked.locator(".pp-peak")).toHaveText("Peak rank: Gold V");
+    await expect(ranked.locator(".pp-stat")).toHaveText(["21Matches", "21st places", "10%1st %"]);
+    expectSameBoxes(await layout(page), before, `${vp.width}: 50 v 50`);
+    // Squads, its rank resting (none on the profile): says so in the middle of the card's body.
+    await trigger.click();
+    await menu.getByRole("menuitemradio", { name: "Squads" }).click();
+    await expect(trigger).toHaveText("Squads");
+    await expect(ranked.getByText("Not ranked right now")).toBeVisible();
+    await expect(ranked.locator(".pp-tier")).toBeHidden();
+    expectSameBoxes(await layout(page), before, `${vp.width}: Squads`);
+    const body = (await ranked.locator(".pp-body").boundingBox())!;
+    const soon = (await ranked.getByText("Not ranked right now").boundingBox())!;
+    expect(Math.abs(soon.x + soon.width / 2 - (body.x + body.width / 2))).toBeLessThan(2);
+    expect(Math.abs(soon.y + soon.height / 2 - (body.y + body.height / 2))).toBeLessThan(2);
+    await trigger.click();
     // Back to 1v1; Escape closes a menu; a tap outside does too.
     await menu.getByRole("menuitemradio", { name: "1v1" }).click();
     await expect(ranked.locator(".pp-tier")).toHaveText("Gold III");
@@ -794,6 +800,16 @@ test("your own page: from your pawn, today's profile with View public profile at
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();
   await expect(page).toHaveURL(/\/profile$/);
+  // And Back again is home: each Back is one step back, never a loop (Eric, Dec 6: home, your name, Back looped between your two pages).
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
+  await expect(page).toHaveURL(/\/(\?[^/]*)?$/);
+  // Your name on home opens your public page; its Back is home too.
+  await page.locator(".fd-hero-name").click();
+  await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
+  await expect(page).toHaveURL(/\/(\?[^/]*)?$/);
   // (Your own, loaded again from the address, is the public page too: the link others use.)
   await page.goto(`/profile/${id}?nolanding`);
   await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();

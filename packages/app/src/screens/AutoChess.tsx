@@ -15,6 +15,7 @@ import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
 import { play, unlockAudio, warmSounds } from "../sound.ts";
 import { FLOAT_MS, FloatGold, type FloatAt } from "../components/FloatGold.tsx";
+import { AcHits } from "../components/AcHits.tsx";
 import { testParams } from "../test-switches.ts";
 import {
   adjustBlock,
@@ -318,23 +319,38 @@ function PieceIcon({ color, kind, n = 1, ring = false, shift = false }: { color:
  * put on; none under reduced motion). v7.1 (Eric Oct 22: "The bouncing is too much, should be randomly once every 7-10 seconds"): one hop,
  * then a random wait (`AUTOCHESS.hopEvery`, hop.ts) from its start to the next one's, each pawn on its own draws so the two never fall into
  * step. The dressed pawn's own ground shadow (a skin's art draws one) is hidden here: `.ac-shadow` is the one shadow. `badge`: the level, on yours.
+ * `kick`: the screen's handle for a hop now (Dec 5: the round's damage landing on it, `AcHits`), the same hop in `seconds`; a pawn already
+ * in the air finishes its hop instead (a hop never restarts mid-air).
  */
-function HopPawn({ look, side, cfg, badge, live }: { look?: Parameters<typeof Avatar>[0]["look"]; side: Color; cfg: AutoChessSettings; badge?: ComponentChildren; live?: boolean }) {
+function HopPawn({ look, side, cfg, badge, live, kick }: { look?: Parameters<typeof Avatar>[0]["look"]; side: Color; cfg: AutoChessSettings; badge?: ComponentChildren; live?: boolean; kick?: { current: ((seconds: number) => void) | null } }) {
   const pawn = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     // (Reduced motion: the pawn stays still.)
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     let next: ReturnType<typeof setTimeout>;
-    let land: ReturnType<typeof setTimeout>;
+    let land: ReturnType<typeof setTimeout> | undefined;
+    const once = (seconds: number) => {
+      const el = pawn.current;
+      if (!el || el.classList.contains("hopping")) return;
+      el.style.setProperty("--dur", `${seconds}s`);
+      // (Read the box so the class put back on starts the hop again.)
+      void el.offsetWidth;
+      el.classList.add("hopping");
+      land = setTimeout(() => {
+        el.classList.remove("hopping");
+        el.style.setProperty("--dur", `${cfg.hopSeconds}s`);
+      }, seconds * 1000);
+    };
     const hop = () => {
-      pawn.current?.classList.add("hopping");
-      land = setTimeout(() => pawn.current?.classList.remove("hopping"), cfg.hopSeconds * 1000);
+      once(cfg.hopSeconds);
       next = setTimeout(hop, hopWaitMs(Math.random, cfg));
     };
     next = setTimeout(hop, firstHopMs(Math.random, cfg));
+    if (kick) kick.current = once;
     return () => {
       clearTimeout(next);
       clearTimeout(land);
+      if (kick) kick.current = null;
     };
   }, []);
   return (
@@ -367,6 +383,28 @@ function LevelBadge({ level, xp, cfg }: { level: number; xp: number; cfg: AutoCh
     <i key={pops} class={`ac-badge${pops ? " pop" : ""}`} data-level={level} role="img" aria-label={`Your level ${level}${need === null ? ", the top level" : `, ${xp} of ${need} XP`}`}>
       {level}
     </i>
+  );
+}
+
+/**
+ * How many of a side's pieces stand on the board, against how many its level allows: "0/6 pieces" beside the level (Eric, Dec 5). Reaching
+ * the most it may hold gives it a quick grow-and-back bounce (the level badge's pop).
+ */
+function PieceCount({ count, max, who }: { count: number; max: number; who: string }) {
+  const full = count >= max;
+  const last = useRef({ count, full });
+  const [pops, setPops] = useState(0);
+  useLayoutEffect(() => {
+    if (full && (!last.current.full || count > last.current.count)) setPops((n) => n + 1);
+    last.current = { count, full };
+  }, [count, full]);
+  return (
+    <span class="ac-count" aria-label={`${who} ${count} of ${max} pieces on the board`}>
+      <b key={pops} class={`ac-count-n${pops ? " pop" : ""}`}>
+        {count}/{max}
+      </b>{" "}
+      pieces
+    </span>
   );
 }
 
@@ -479,6 +517,10 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   };
   const botRun = useRef<BotRun>({ stop: false, done: null, latest: game.round.plan.army });
   const layerRef = useRef<HTMLDivElement>(null);
+  // The round's damage landing on a pawn (Dec 5, `AcHits`): the HP landed so far for the result that began at `at`, and each pawn's hop.
+  const [hitLanded, setHitLanded] = useState({ at: -1, hp: 0 });
+  const myKick = useRef<((seconds: number) => void) | null>(null);
+  const botKick = useRef<((seconds: number) => void) | null>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const ghostAt = useRef({ x: 0, y: 0 });
   /** The press in progress: the pointer, the element that captured it, what was pressed, where, whether it became a drag (or, for a tap-only press, wandered off). */
@@ -1198,8 +1240,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   // The opponent's level, as far as you see it: while you buy, the XP it has bought so far (live, as its pieces are).
   const botLevelNow = seen ? addXp({ level: g.match.bot.level, xp: g.match.bot.xp }, seen.xpBuys * cfg.levels.buyXp, cfg) : { level: g.match.bot.level, xp: g.match.bot.xp };
   const xpOff = locked || !!xpBlock(g.match.you, goldNow, cfg);
-  const botHp = Math.max(0, g.match.bot.hp);
-  const myHp = Math.max(0, g.match.you.hp);
+  // The round's damage lands piece by piece as the result shows (Dec 5, `AcHits`): the loser's bar drops by each piece's share as it
+  // lands, from the HP before the round to the real HP. The next round (or a new game) shows the real HP whatever has landed.
+  const hitting = (g.phase === "result" || g.phase === "over") && !!outcome && outcome.result.outcome !== "draw" && outcome.result.damage > 0 && !!outcome.detail.winner;
+  const hitLeft = hitting ? Math.max(0, outcome!.result.damage - (hitLanded.at === g.phaseStart ? hitLanded.hp : 0)) : 0;
+  const botHp = Math.max(0, g.match.bot.hp + (outcome?.result.outcome === "you" ? hitLeft : 0));
+  const myHp = Math.max(0, g.match.you.hp + (outcome?.result.outcome === "bot" ? hitLeft : 0));
   const myNeed = xpToNext(g.match.you.level, cfg);
   const botNeed = xpToNext(botLevelNow.level, cfg);
   // The stars on the board (v8), drawn in their pieces' own elements (so they slide with them): yours, and theirs once shown (the pieces revealed while you buy, all of them in the move
@@ -1269,7 +1315,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           <div class="ac-bench them" aria-label="Their bench">
             {Array.from({ length: cfg.benchSlots }, (_, i) => {
               const h = theirBench[i];
-              if (!h) return <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true" />;
+              if (!h)
+                return (
+                  <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true">
+                    <span class="ac-slot-n">{i + 1}</span>
+                  </div>
+                );
               const tapped = theirTapped?.index === i;
               return (
                 <button
@@ -1294,12 +1345,15 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           <div class="ac-players">
           <div class="ac-side ac-opp" aria-label="Your opponent">
             <div class="ac-stage">
-              <HopPawn look={theirLook} side={theirs} cfg={cfg} />
+              <HopPawn look={theirLook} side={theirs} cfg={cfg} kick={botKick} />
             </div>
             <div class="ac-info ac-who">
               <strong class="ac-name">{BOT_NAME}</strong>
-              <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${BOT_NAME}'s level ${botLevelNow.level}`}>
-                Lv <b>{botLevelNow.level}</b>
+              <span class="ac-lvrow">
+                <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${BOT_NAME}'s level ${botLevelNow.level}`}>
+                  Lv <b>{botLevelNow.level}</b>
+                </span>
+                <PieceCount count={seen ? seen.circles.length + seen.revealed.length : Object.keys(botArmy.board).length} max={botLevelNow.level} who="Their" />
               </span>
               {botIsLocked && (
                 <span class="ac-tag ac-bot-locked" aria-label="Opponent locked in">
@@ -1314,12 +1368,15 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           </div>
           <div class="ac-side ac-me" aria-label="You">
             <div class="ac-stage">
-              <HopPawn look={myLook} side={mine} cfg={cfg} live />
+              <HopPawn look={myLook} side={mine} cfg={cfg} live kick={myKick} />
             </div>
             <div class="ac-info" title={myName}>
               <strong class="ac-name">{myName}</strong>
-              <span class="ac-lv">
-                Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />
+              <span class="ac-lvrow">
+                <span class="ac-lv">
+                  Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />
+                </span>
+                <PieceCount count={Object.keys(you.board).length} max={g.match.you.level} who="Your" />
               </span>
               <div class="ac-bars">
                 <Bar kind="hp" cls="ac-hp-you" frac={myHp / cfg.hp} text={String(myHp)} label="Your HP" />
@@ -1457,7 +1514,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           <div class={`ac-bench you${dragOffer ? " lit" : ""}`} data-ac-drop="bench" aria-label="Bench">
             {Array.from({ length: cfg.benchSlots }, (_, i) => {
               const h = g.round.you.bench[i];
-              if (!h) return <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true" />;
+              if (!h)
+                return (
+                  <div key={`empty${i}`} class="ac-slot empty" aria-hidden="true">
+                    <span class="ac-slot-n">{i + 1}</span>
+                  </div>
+                );
               const tone = squareDark(h.square) ? "d" : "l";
               const popping = !!merged && "held" in merged.at && merged.at.held === i;
               if (g.phase !== "buy")
@@ -1681,6 +1743,24 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           )}
         </section>
       </div>
+      {hitting && (
+        <AcHits
+          key={g.phaseStart}
+          startedAt={g.phaseStart}
+          fen={fen}
+          winner={outcome!.detail.winner!}
+          damage={outcome!.result.damage}
+          orientation={orientation}
+          board={() => layerRef.current}
+          target={() => document.querySelector(`.ac-root ${outcome!.result.outcome === "you" ? ".ac-opp" : ".ac-me"} .ac-pawn`)}
+          hop={(seconds) => (outcome!.result.outcome === "you" ? botKick : myKick).current?.(seconds)}
+          onLanded={(hp) => {
+            const at = g.phaseStart;
+            setHitLanded((prev) => (prev.at === at && prev.hp >= hp ? prev : { at, hp }));
+          }}
+          cfg={cfg}
+        />
+      )}
       {drag && (g.phase === "buy" || g.phase === "adjust") && (
         <div ref={ghostRef} class="hb-pieces ac-ghost" style={{ width: `${boxOf().width / 8}px`, height: `${boxOf().width / 8}px` }} aria-hidden="true">
           {/* (A starred piece carries its stars and, while outlines are on, its outline; the piece it left behind stays as it was, as a plain piece's does.) */}

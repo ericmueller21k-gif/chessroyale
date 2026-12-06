@@ -1,8 +1,10 @@
-import { BATTLE_TOWER, TOWER_PARTY, finishFloor, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, DICE_ITEM, TOWER_PARTY, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
+import { cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
+import { buyTowerItem, carriedItem, carriedItems, itemUsedOn, leaveFreeWithItem, takeWithTickets, ticketsPaidFor, ticketsPay, towerShopState, useTowerItem } from "./tower-shop.ts";
 
 /**
  * The Battle Tower's saving (docs/decisions/2026-11-18-battle-tower-design.md, section 5; docs/areas/battle-tower.md, "Saving"): a
@@ -106,6 +108,8 @@ export const TOWER_COLUMNS: { table: string; column: string; type: string; then?
   { table: "tower_runs", column: "squad", type: "INTEGER NOT NULL DEFAULT 0", then: [SQUAD_BEFORE] },
   { table: "tower_runs", column: "peak", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "users", column: "tower_notice_off", type: "INTEGER" },
+  // (Dec 6: the run the seal last said "tap your king" for, after a Dice Block bought in it: tower-shop.ts buyTowerItem's `hint`.)
+  { table: "tower_shop", column: "hinted_run", type: "TEXT" },
 ];
 
 export type TowerKind = "solo" | "party";
@@ -141,6 +145,11 @@ export interface Fight {
   device?: string;
   /** A party's floor: its match room's code (the room writes its result; no device may). */
   lobby?: string;
+  /**
+   * The item carried into this solo floor (the seal's shop, step 2: read from `tower_items` as it begins; tower-shop.ts carriedItem): its
+   * settings carry it to the runner (`towerItems`), and it's used (taken from `tower_items`) once, when it lands (useTowerItem).
+   */
+  item?: TowerItemId;
 }
 
 /**
@@ -316,9 +325,12 @@ const metOf = (run: TowerRun) => JSON.stringify({ floors: run.floors, deck: run.
 export function fightOf(text: string | null): Fight | null {
   const f = parsed(text);
   return f && typeof f.id === "string" && typeof f.startedAt === "number"
-    ? { id: f.id, startedAt: f.startedAt, ...(typeof f.device === "string" ? { device: f.device } : {}), ...(typeof f.lobby === "string" ? { lobby: f.lobby } : {}) }
+    ? { id: f.id, startedAt: f.startedAt, ...(typeof f.device === "string" ? { device: f.device } : {}), ...(typeof f.lobby === "string" ? { lobby: f.lobby } : {}), ...(isTowerItem(f.item) ? { item: f.item } : {}) }
     : null;
 }
+
+/** A solo floor still under way as read (`row`: its run, `row.fight` its floor): its result's tickets and an item's use apply only then. */
+const underWay = (row: { id: unknown; fight: unknown }) => cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight = ?)", row.id, row.fight);
 
 /** The app's view of an open run. Between floors, the floor's bosses are the ones its start would deal now (startFloor, `pool`). */
 function viewOf(row: RunRow, pool: readonly string[], names?: ReadonlyMap<string, string>): TowerRunView {
@@ -514,7 +526,9 @@ export async function startTowerFloor(sql: Sql, userId: string, now: number, opt
     const started = startFloor(run, opts.pool);
     const floor = run.floors.length;
     if (!started || !started.run.floors[floor - 1]?.length) return { status: 503, body: { message: TOWER_LINES.resting } };
-    const fight: Fight = { id: randomHex(9), startedAt: now, ...(device ? { device } : {}) };
+    // (The item you carry goes into the floor (Dec 5, the seal's shop, step 2): read now, kept with the floor; used only once it lands.)
+    const item = await carriedItem(sql, userId);
+    const fight: Fight = { id: randomHex(9), startedAt: now, ...(device ? { device } : {}), ...(item ? { item } : {}) };
     // (A party copy played on alone is marked so (PartyMembers.alone) as its first floor alone begins; its party floor and the deal
     // there are kept as they stand then (`party`, `partyMet`): the party's to climb on from, never moved by a floor alone.)
     const m = kind === "party" ? membersOf(row.members) : null;
@@ -554,7 +568,9 @@ async function settleStale(sql: Sql, row: RunRow, fight: Fight, now: number, gon
 }
 
 function floorAnswer(row: RunRow, run: TowerRun, fight: Fight, pool: readonly string[], under: boolean): Record<string, unknown> {
-  const settings: Partial<Settings> = floorSettings(run);
+  // (The item carried into it, for the runner: chess tower-items.ts lands it, `holder` solo's "you". A Dice Block with the floor's dice
+  // seed, from the run's own seed and the floor's id: the device draws its roll from it, and useFloorItem draws it again to check.)
+  const settings: Partial<Settings> = { ...floorSettings(run), ...(fight.item ? { towerItems: [{ item: fight.item, holder: "you", ...(fight.item === DICE_ITEM ? { seed: diceSeed(row.seed, fight.id, "you") } : {}) }] } : {}) };
   const marks = under ? { under: true, ...(floorResting(run, pool) ? { resting: true } : {}) } : {};
   return { fight, floor: run.floors.length, bosses: [...(run.floors[run.floors.length - 1] ?? [])], settings, ...marks, run: viewOf(row, pool) };
 }
@@ -568,12 +584,12 @@ const isOutcome = (v: unknown): v is FloorOutcome => v === "won" || v === "lost"
  * once: the run's floor, deal and status change, its `fight` clears and `last` notes the result, in one statement that applies only
  * while that floor is still under way. So a second result (two tabs) finds none: the same result as the last one taken (a retry
  * whose answer was lost) is answered again, any other refused (409); either way with the run and best as they are now. Won: the
- * next floor dealt (finishFloor, the pool now), or the top on floor 99; refused while sooner than `minWinMs` after the start (the
- * floor stays under way). Lost or drawn (Nov 20): a life spent and the climb on, the next floor dealt as after a win; with none left,
+ * next floor dealt (finishFloor, the pool now), or the top on floor 99, and its tickets paid in the same batch as the result (Dec 5);
+ * refused while sooner than `minWinMs` after the start (the floor stays under way). Lost or drawn (Nov 20): a life spent and the climb on, the next floor dealt as after a win; with none left,
  * the run is out. The answer carries the lives left and the floors lost (the result screen's words). The best is worked out again
  * as it's read (towerBests).
  */
-export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind }): Promise<TowerAnswer> {
+export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown; used?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind; signedInOnly?: boolean }): Promise<TowerAnswer> {
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight) || !isOutcome(body.outcome)) return { status: 400, body: { message: TOWER_LINES.bad } };
   const outcome = body.outcome;
   const kind = opts.kind ?? "solo";
@@ -585,12 +601,15 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   const before = runOf(row);
   if (!before.floors.length) return BROKEN;
   if (outcome === "won" && now - fight.startedAt < opts.minWinMs) return { status: 409, body: { message: TOWER_LINES.tooSoon, fight, ...(await soloNow(sql, userId, opts.pool, kind)) } };
+  // (Its item landed (`used`, the device's word, as the result is): used before the result is taken, once by the floor's id, in case its
+  // own call (POST /api/tower/item/use) was lost. Dec 5, the seal's shop, step 2.)
+  if (body.used === true && fight.item) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
   const after = finishFloor(before, outcome, opts.pool);
   const floor = before.floors.length;
-  // (A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor won after it was lost once (a party gone back below it)
-  // counts, though core's `won` skips floors on `lost`.)
-  const applied = await sql.first(
-    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, last = ?, updated_at = ?, peak = MAX(peak, ?) WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
+  // (The result, only while the floor is still under way as read. A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor
+  // won after it was lost once (a party gone back below it) counts, though core's `won` skips floors on `lost`.)
+  const take = stmt(
+    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, last = ?, updated_at = ?, peak = MAX(peak, ?) WHERE id = ? AND status = 'open' AND fight = ?",
     after.floors.length,
     metOf(after),
     after.status,
@@ -600,10 +619,18 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
     row.id,
     row.fight,
   );
+  // (A floor won pays its tickets in the result's own batch (Dec 5; tower-shop.ts takeWithTickets): the result and its tickets go in
+  // together or not at all, so a floor taken is always a floor paid, whatever is written over the row's `last` later (the review of
+  // #1276, M1), and only a floor really won pays. Once, by the floor's id: the same result sent again (resultAgain) only answers it.)
+  const pay = outcome === "won" ? await ticketsPay(sql, userId, { fight: body.fight, floor, now, ...(opts.signedInOnly ? { signedInOnly: true } : {}) }) : null;
+  const applied = pay
+    ? await takeWithTickets(sql, pay, underWay(row), take)
+    : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
-  await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now), now);
-  return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
+  await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now, await helpedBy(sql, userId, fight)), now);
+  const tickets = pay ? await ticketsPaidFor(sql, userId, body.fight) : null;
+  return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
 }
 
 /**
@@ -617,9 +644,11 @@ async function bestAfter(sql: Sql, userId: string, outcome: FloorOutcome, floor:
 
 /**
  * A floor played on the device, for fair play's boss results guard (fairplay-bosses.ts): the server's floor, bosses, level (the floor's
- * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word.
+ * strength as dealt: floorStrength) and clock (from the floor's start); your moves on it are the device's word; `item`, the piece item
+ * that landed on it (helpedBy), which the review page shows and the guard's strongest boss and highest floor leave out (the review of #1283):
+ * the device's word too, so its wins still count everywhere else in the guard (anticheat boss-guard.ts, BossBattle.item).
  */
-function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number): BossRecord {
+function floorBattle(fight: Fight, floor: number, bosses: readonly string[], outcome: FloorOutcome, moves: unknown, now: number, item: TowerItemId | null = null): BossRecord {
   return {
     kind: "tower",
     battle: `tower:${fight.id}`,
@@ -629,8 +658,15 @@ function floorBattle(fight: Fight, floor: number, bosses: readonly string[], out
     outcome: outcome === "drawn" ? "drew" : outcome,
     moves: typeof moves === "number" && Number.isInteger(moves) && moves >= 0 ? moves : null,
     ms: Math.max(0, now - fight.startedAt),
+    ...(item ? { item } : {}),
   };
 }
+
+/**
+ * The item that landed on a solo floor: the one carried in (`fight.item`) if the ledger has its use for the floor. That use is the device's
+ * report of the landing (useFloorItem, or its result's `used`), paid for with the item: the delta review of #1283.
+ */
+const helpedBy = async (sql: Sql, userId: string, fight: Fight): Promise<TowerItemId | null> => (fight.item && (await itemUsedOn(sql, userId, fight.id)) ? fight.item : null);
 
 /** The lives left after a result and the run's floors lost (Nov 20), for its answer: none left for a run that's out. */
 const livesNow = (status: unknown, lost: readonly number[]) => ({ lives: status === "out" ? 0 : livesLeft({ lost }), lost: [...lost] });
@@ -651,8 +687,10 @@ async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorO
   if (!row || !taken) return { status: 409, body: { message: TOWER_LINES.notUnderWay, ...(await soloNow(sql, userId, pool, kind)) } };
   // (Its unlocks written again, in case their own write was missed: the floor's bosses from the run's deal, still on its row.)
   if (typeof taken.floor === "number") await bestAfter(sql, userId, outcome, taken.floor, runOf(row).floors[taken.floor - 1] ?? [], Date.now());
+  // (A won floor's tickets, answered as the first did: they went in with the result, in its own batch (finishTowerFloor), so only read.)
+  const tickets = outcome === "won" ? await ticketsPaidFor(sql, userId, id) : null;
   // (Its climb's own mark, for one that has just ended: a squad climb's answer says the squad best, as its first did. The review of #1242, finding 11.)
-  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
+  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
 }
 
 /**
@@ -666,7 +704,7 @@ async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorO
  * refused (409). `free: true` (the app offered a free leave): a leave that would count now (the boss back since the app was told
  * `resting`) is refused (409, the run as it is), never taken as a loss, so the app can ask again on the real terms (the delta review).
  */
-export async function stopTower(sql: Sql, userId: string, now: number, body: { fight?: unknown; moves?: unknown; free?: unknown }, opts: { pool: readonly string[]; kind?: TowerKind }): Promise<TowerAnswer> {
+export async function stopTower(sql: Sql, userId: string, now: number, body: { fight?: unknown; moves?: unknown; free?: unknown; used?: unknown }, opts: { pool: readonly string[]; kind?: TowerKind }): Promise<TowerAnswer> {
   const row = await openRow(sql, userId, opts.kind ?? "solo");
   const fight = row ? fightOf(row.fight) : null;
   // (Nothing under way: a stop between floors, or a repeat of one that already ended its floor: nothing to do, the run as it is.)
@@ -681,8 +719,12 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A counted leave always puts the floor on `lost`, whether the climb goes on or not; a free one leaves the run as it was.)
   const free = after.lost.length === before.lost.length;
   if (body.free === true && !free) return { status: 409, body: { message: TOWER_LINES.notFree, fight, run: viewOf(row, opts.pool) } };
-  const applied = await sql.first(
-    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ? RETURNING id",
+  // (A counted leave after its item landed still uses it (Dec 5): as the finish does. A free one never does (below), but for a Dice Block
+  // rolled (Dec 6, the review of #1305, M1): a rolled one is never given back, so a free leave uses it too when its own use never
+  // arrived (offline, its retries stopped by a reload), or the next floor would carry it and roll again.)
+  if (body.used === true && fight.item && (!free || fight.item === DICE_ITEM)) await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row));
+  const take = stmt(
+    "UPDATE tower_runs SET floor = ?, met = ?, status = ?, fight = NULL, updated_at = ? WHERE id = ? AND status = 'open' AND fight = ?",
     after.floors.length,
     metOf(after),
     after.status,
@@ -690,11 +732,50 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
     row.id,
     row.fight,
   );
+  // (A free leave is as if the floor never began (the review of #1283, finding 5): an item its landing used already (the device's call
+  // as it landed) is given back, once, to land again on the replay, in the leave's own batch (leaveFreeWithItem: both or neither, the
+  // delta review's finding 3). No use can follow the leave: useTowerItem's `underWay`.)
+  // (A Dice Block rolled is never given back by a free leave (Dec 6): its roll was seen, and a free leave and a new floor would roll it
+  // again. One not rolled was never used, so it stays carried either way.)
+  const applied = free && fight.item && fight.item !== DICE_ITEM ? await leaveFreeWithItem(sql, userId, fight.id, fight.item, now, underWay(row), take) : !!(await sql.first(`${take.sql} RETURNING id`, ...take.params));
   if (!applied) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
   // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
-  if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now), now);
+  if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now, await helpedBy(sql, userId, fight)), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;
   return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open, squad: row.squad === 1 } };
+}
+
+/**
+ * POST /api/tower/item/use {fight}: the item carried into the floor under way (`fight`, its id) has landed (Dec 5, the seal's shop, step 2;
+ * the device's word, as its result is): taken from `tower_items` once (tower-shop.ts useTowerItem, by the floor's id). A floor no longer
+ * under way: 409, nothing used here (its result's `used` used it). A floor without an item: nothing to use.
+ */
+export async function useFloorItem(sql: Sql, userId: string, now: number, body: { fight?: unknown; dice?: unknown }, opts: { kind?: TowerKind }): Promise<TowerAnswer> {
+  if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight)) return { status: 400, body: { message: TOWER_LINES.bad } };
+  const row = await openRow(sql, userId, opts.kind ?? "solo");
+  const fight = row ? fightOf(row.fight) : null;
+  if (!row || !fight || fight.id !== body.fight || fight.lobby) return { status: 409, body: { message: TOWER_LINES.notUnderWay } };
+  const used = fight.item ? await useTowerItem(sql, userId, fight.id, fight.item, now, underWay(row)) : false;
+  // (A Dice Block's roll (Dec 6): drawn again here from the floor's dice seed over what the device says could land, and a roll that
+  // doesn't match is logged (the item is used either way: the device has played it; a solo floor is the device's word, as its result).)
+  const dice = fight.item === DICE_ITEM && body.dice !== undefined ? (diceMatches(diceSeed(row.seed, fight.id, "you"), body.dice) ? "ok" : "mismatch") : undefined;
+  if (dice === "mismatch") console.warn(`tower: ${row.id}: floor ${fight.id}'s Dice Block roll doesn't match its seed: ${JSON.stringify(body.dice).slice(0, 300)}`);
+  return { status: 200, body: { used, ...(dice ? { dice } : {}) } };
+}
+
+/**
+ * A solo floor's Dice Block roll as the device sends it (`{at, can: {faces, moves}, face, move?}`) is the one its seed draws (core
+ * diceDraw) on that turn over what it says could land: a device can't pick its roll (it could only hide a face, as any solo result is its
+ * word).
+ */
+export function diceMatches(seed: number, v: unknown): boolean {
+  const d = v as { at?: unknown; can?: { faces?: unknown; moves?: unknown }; face?: unknown; move?: unknown } | null;
+  if (!d || typeof d !== "object" || typeof d.at !== "number" || !Number.isInteger(d.at) || d.at < 0 || d.at > 10_000) return false;
+  const faces = Array.isArray(d.can?.faces) ? d.can!.faces.filter(isDiceFace) : null;
+  const moves = Array.isArray(d.can?.moves) ? d.can!.moves.filter(isDiceMove) : null;
+  if (!faces || !moves) return false;
+  const draw = diceDraw(seed, d.at, { faces, moves });
+  return !!draw && draw.face === d.face && (draw.move ?? null) === (d.move ?? null);
 }
 
 /**
@@ -759,12 +840,18 @@ export interface TowerEnv {
   admin?: boolean;
   /** Whether a party floor's match room has gone (a party copy's floor whose room never wrote its result: settleStale). */
   lobbyGone?: LobbyGone;
+  /** Sign-in is set up here: only a signed-in account earns tickets (Dec 5), as XP and boss tokens. */
+  signedInOnly?: boolean;
+  /** The shop resting (PAUSE_SHOP): the seal's shop sells nothing (Dec 5); its card still shows. */
+  shopPaused?: boolean;
 }
 
 /** An admin's jump to a floor (setTowerFloor): admins only, by the server's own list (ADMIN_EMAILS); anyone else is answered 404. */
 const ADMIN_FLOOR = "/api/tower/admin/floor";
 /** The routes under /api/tower whose body is JSON (POST). */
-const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", "/api/tower/farewell", "/api/tower/notice", ADMIN_FLOOR]);
+const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/floor/finish", "/api/tower/stop", "/api/tower/farewell", "/api/tower/notice", "/api/tower/shop/buy", "/api/tower/item/use", ADMIN_FLOOR]);
+/** The seal's shop's card (GET; Dec 5: tower-shop.ts). */
+const SHOP = "/api/tower/shop";
 
 /**
  * The tower's routes, for the account behind the request (api.ts, after its session: a guest's cookie as anyone's; the API's rate
@@ -780,30 +867,41 @@ const POSTS = new Set(["/api/tower/run", "/api/tower/floor/start", "/api/tower/f
  *   POST /api/tower/admin/floor {floor} → {message, floor, run} | 400 | 404 (not an admin) | 409 {message, fight, run} (a floor under way)
  *   POST /api/tower/farewell {boss} → {farewell} (seenFarewell)
  *   POST /api/tower/notice → {notice: false} (the squad heads-up's "Don't show this again": towerNoticeOff)
+ *   GET /api/tower/shop → the seal's card (Dec 5; tower-shop.ts towerShopState: your tickets, the items you carry, the counter)
+ *   POST /api/tower/shop/buy {item, roll, request} → {bought, message, shop} | 400 | 409 {message, shop} | 503 (PAUSE_SHOP)
+ *   POST /api/tower/item/use {fight, kind?} → {used: true} | 409 {message} (the floor isn't under way: its result's `used` covers it)
+ *   (floor/finish and stop take `used: true`: the floor's item landed. Dec 5, the seal's shop, step 2.)
  */
 export async function towerResponse(request: Request, sql: Sql, userId: string, env: TowerEnv, now: number): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  if (path !== "/api/tower" && !POSTS.has(path)) return null;
+  if (path !== "/api/tower" && path !== SHOP && !POSTS.has(path)) return null;
   // (A boss of his own floors (the Stranger) while he's admins first: an admin's climb meets him (`admin`); where TEST_SWITCHES is on,
   // anyone's (core towerPool's `unfinished`).)
   const pool = towerPool(env.off, undefined, { unfinished: env.testSwitches, admin: !!env.admin });
   const answer = (a: TowerAnswer) => json(a.body, a.status);
   // (With the bosses beaten, for the boss tiles' marks: boss-marks.ts, Dec 3.)
   if (path === "/api/tower") return request.method === "GET" ? json({ ...(await towerState(sql, userId, pool)), beaten: await bossMarks(sql, userId) }) : null;
+  // (The seal's shop, Dec 5: an item's `unlockAfter` reads your best floor, solo or squad, the higher.)
+  const best = async () => Math.max(...Object.values(await towerBests(sql, userId)));
+  // (While the shop rests (PAUSE_SHOP) its card still shows, every Buy greyed with why: `paused`. The review of #1276, m4.)
+  if (path === SHOP) return request.method === "GET" ? json({ ...(await towerShopState(sql, userId, await best())), ...(env.shopPaused ? { paused: true } : {}) }) : null;
   if (request.method !== "POST") return null;
   if (path === ADMIN_FLOOR) {
     if (!env.admin) return json({ message: "Not found" }, 404);
     const body = ((await request.json().catch(() => null)) ?? {}) as { floor?: unknown };
     return answer(await setTowerFloor(sql, userId, now, body, { pool }));
   }
-  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown };
+  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown; item?: unknown; roll?: unknown; request?: unknown };
   if (path === "/api/tower/farewell") return json(await seenFarewell(sql, userId, b.boss, now));
   if (path === "/api/tower/notice") return (await towerNoticeOff(sql, userId), json({ notice: false }));
+  if (path === "/api/tower/shop/buy") return answer(await buyTowerItem(sql, userId, now, b, { best: await best(), ...(env.shopPaused ? { paused: true } : {}) }));
   if (b.kind !== undefined && b.kind !== "solo" && b.kind !== "party") return json({ message: TOWER_LINES.bad }, 400);
   const kind: TowerKind = b.kind === "party" ? "party" : "solo";
   if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool }));
+  if (path === "/api/tower/item/use") return answer(await useFloorItem(sql, userId, now, b, { kind }));
   if (path === "/api/tower/floor/start") return answer(await startTowerFloor(sql, userId, now, { pool, paused: env.soloPaused, device: b.device, kind, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
-  if (path === "/api/tower/floor/finish") return answer(await finishTowerFloor(sql, userId, now, b, { pool, minWinMs: env.testSwitches || env.admin ? 0 : BATTLE_TOWER.soloWinMinSeconds * 1000, kind }));
+  if (path === "/api/tower/floor/finish")
+    return answer(await finishTowerFloor(sql, userId, now, b, { pool, minWinMs: env.testSwitches || env.admin ? 0 : BATTLE_TOWER.soloWinMinSeconds * 1000, kind, ...(env.signedInOnly ? { signedInOnly: true } : {}) }));
   return answer(await stopTower(sql, userId, now, b, { pool, kind }));
 }
 
@@ -981,6 +1079,20 @@ async function partyCopies(sql: Sql, uids: readonly string[]): Promise<Map<strin
  * the floor: the lowest copy's run on, or a new run from the server's seed. Refused while a copy's floor is under way.
  */
 export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: number, opts: { pool: readonly string[]; lobbyGone?: LobbyGone; seed?: number; host?: string | null }): Promise<{ ok: true; prep: PartyFloorPrep } | ({ ok: false } & PartyRefusal)> {
+  const read = await partyFloorRead(sql, uids, now, opts);
+  if (!read.ok) return read;
+  // (Each member's carried item goes into the room (Dec 5, the seal's shop, step 2: "a party member's item is their own"), in seat order;
+  // the room uses each one as it lands: LobbyCore.takeItemUses, tower-shop.ts useTowerItem.)
+  // (A Dice Block with its dice seed, from the run's seed, a draw of this START's own and its holder: the room draws each roll from it,
+  // chess tower-dice.ts. Never from the floor's number alone (the review of #1305, m2): a floor left free and dealt again would roll the
+  // same on the same turn, so a member would learn which turn gives which face.)
+  const deal = randomHex(9);
+  const items = (await carriedItems(sql, read.prep.uids)).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
+  return items.length ? { ok: true, prep: { ...read.prep, settings: { ...read.prep.settings, towerItems: items } } } : read;
+}
+
+/** preparePartyFloor's plan and floor, before the members' items. */
+async function partyFloorRead(sql: Sql, uids: readonly string[], now: number, opts: { pool: readonly string[]; lobbyGone?: LobbyGone; seed?: number; host?: string | null }): Promise<{ ok: true; prep: PartyFloorPrep } | ({ ok: false } & PartyRefusal)> {
   // (A seat whose account has been deleted since (its socket still open): no copy is made for it, nor its id written into the others'.)
   const known = uids.length ? await sql.all<{ id: string }>(`SELECT id FROM users WHERE id IN (${uids.map(() => "?").join(", ")})`, ...uids) : [];
   const gone = uids.find((u) => !known.some((k) => k.id === u));
@@ -1166,9 +1278,16 @@ export type { PartyFloorEnd };
  * draw spends a life and deals it too, or with none left
  * ends the run: Nov 20), or their leave mid-floor (leaveFloor: free before the party's 2nd move, else a loss: Boss Battle's party
  * rule, and solo's). A win on a crate floor (TOWER_PARTY.crateFloors) pays its crate first
- * (`crate`: once an account, the ledger's key), so a retry after a failure pays it at most once and never loses it.
+ * (`crate`: once an account, the ledger's key), so a retry after a failure pays it at most once and never loses it; every win pays its
+ * tickets first the same way (`tickets`: tower-shop.ts payTickets, once by the floor's id and account; Dec 5).
  */
-export async function partyFloorWrite(sql: Sql, now: number, fightId: string, end: PartyFloorEnd, opts: { pool: readonly string[]; crate?: (uid: string, floor: number) => Promise<unknown> }): Promise<void> {
+export async function partyFloorWrite(
+  sql: Sql,
+  now: number,
+  fightId: string,
+  end: PartyFloorEnd,
+  opts: { pool: readonly string[]; crate?: (uid: string, floor: number) => Promise<unknown>; tickets?: (uid: string, fight: string, floor: number) => Promise<unknown> },
+): Promise<void> {
   // (The member's climb this floor is under way on: their party copy, or (Dec 4) the host's solo climb the party plays. Someone in a host's
   // party holds nothing of it: nothing is written for them.)
   const open = await sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, end.uid);
@@ -1185,6 +1304,9 @@ export async function partyFloorWrite(sql: Sql, now: number, fightId: string, en
   const won = end.outcome === "won";
   // (A crate only on a party copy, whose floors were all climbed in its rooms: a host's solo climb got there on its device's word, Dec 4.)
   if (won && row.kind === "party" && TOWER_PARTY.crateFloors.includes(floor) && opts.crate) await opts.crate(end.uid, floor);
+  // (And the floor's tickets (Dec 5: "a party member earns their own"), first too, for the same reason: once, by the floor's id. Only to whose
+  // climb this floor is on: each copy's holder, or a host's climb's host; someone in a host's party holds no climb of it, as no crate or best.)
+  if (won && opts.tickets) await opts.tickets(end.uid, fightId, floor);
   const m = membersOf(row.members);
   await sql.batch([
     stmt(

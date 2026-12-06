@@ -238,9 +238,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   guard: drawing on no purchase, the coins are there and earned covers the price; drawing on purchases, the coins and earned are both
   as read (so bought is too) and each purchase drawn on holds what was read. A change meanwhile (a grant, a spend, a refund, a
   give-back to an older purchase) refuses it; it's planned again from a fresh read, once; refused again, "That didn't go through. Try
-  again." and nothing is charged. `leg.coins` refuses a negative amount, so no spend can skip this. A spend draws on at most
-  `PAYMENTS.maxDraws` (20) purchases (spendPlan throws beyond it: 3 values a draw in the guard, D1 allows 100 a statement); unreachable
-  today (3 at most).
+  again." and nothing is charged. `leg.coins` refuses a negative amount, so no spend can skip this. A spend draws on as many
+  purchases as its price needs: the guard binds the draws as one JSON list (`json_each`), 7 values however many (D1 allows 100 a
+  statement; Dec 6, the audit's item 8: past `PAYMENTS.maxDraws`, 20, spendPlan threw, and that cap is gone).
 - **Refundable** (`refundable`; core's `refundableCoins`): the `remaining` of purchases paid less than `PAYMENTS.refundDays` (14) days
   of 24 hours ago, never more than the coins, never below 0; with those purchases listed (each one's own `remaining`), both from one
   read. For the profile's "Refundable N" (PR 7); each Refund button's own amount is core's `refundOffer` (PR 9). While the account is
@@ -296,13 +296,13 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 ## Settings
 
 `PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `live` (false: packs not on sale; the server's
-switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `commentMax`, `maxDraws`; `buyers`
+switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `commentMax`; `buyers`
 (`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
 `days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window, then erased; `erasePerRun` 5: the schedule's erases a run; `barYears` 7: how long a closed account's hashed email and Google id stop a new account buying); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
 ## Tests
 
-- `packages/core/test/payments.test.ts`: the packs, earned first then the oldest (ties by id, earned below 0), the draws' cap, the
+- `packages/core/test/payments.test.ts`: the packs, earned first then the oldest (ties by id, earned below 0), 30 draws, the
   refundable window and cap; who may buy: the band's edges, the birth month not yet complete (15 years 11 months, 16 by month still
   under 16, 16 years 1 month, 17 years 11 months, 18 by month still 16-17, 18 years 1 month, the year's turn), asked again only under
   18 after 6 months, up one band at most, the month's turn (08:00 UTC, the year's too), every line the design's, the refusals' order
@@ -326,7 +326,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   the checkout (never a guest's; the stored pack), the credit (once, at once, every refusal; a guest's kept as unclaimed), earned first
   across several purchases, the guarded races (a spend meanwhile, coins earned meanwhile, a give-back to an older purchase meanwhile,
   refused twice, refused with the coins unchanged and not retried, a credit with the account deleted or the checkout expired
-  meanwhile), the draws' cap under D1's 100 values, the database's CHECK, refundable, the download and deleting (a deleted buyer's
+  meanwhile), 500 draws under D1's 100 values, a spend on 25 purchases and a stale draw refused, the database's CHECK, refundable, the download and deleting (a deleted buyer's
   kept rows lead to no ledger row; paid after deleting: unclaimed), a guest's merge, the reconciliation and the backfill covering
   the kind.
 - `packages/server/test/coin-screen.test.ts` (PR 7): the heads-up's flag (from this site only; a guest's too where sign-in isn't set up,
@@ -424,7 +424,8 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   [2026-12-03-solo-token-clock.md](../decisions/2026-12-03-solo-token-clock.md)), but any record that passes can be sent again, whether
   a chess program made it up (the tests' own `solo-games.ts` makes one) or it was recorded from a real game. Eric chose option 2 the same
   day: **a game whose pay rests on one device's word pays no coins or boss tokens, and its level rewards wait** for the next game that
-  earns coins (`SOLO_PAY`; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
+  earns full coins (`SOLO_PAY`; since Dec 5 it pays up to 30 coins a day, all these games together, by their minutes and never boosted:
+  [2026-12-05-solo-coins-small.md](../decisions/2026-12-05-solo-coins-small.md); [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md); accounts.md, "Play coins" and
   "The daily reward and level rewards"). That covers every result the device reports, a Boss Battle party's room, a Battle Tower party's floor and the Hidden
   Boss's room (Dec 4, until our server plays their bosses: [2026-12-04-audit-party-pay.md](../decisions/2026-12-04-audit-party-pay.md)) and
   a boss raid on your own. What's left a script can farm on a device a day: XP under the solo caps (about 1,650 to 1,900), the daily reward's crate (a new account's first with its key), the

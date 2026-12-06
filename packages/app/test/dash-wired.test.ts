@@ -102,6 +102,12 @@ describe("Dash's wiring", () => {
     for (const l of DASH_RUSH_LINES.warn) expect(l.length, l).toBeLessThanOrEqual(36);
   });
 
+  it("a floor of two: his failed Rush's extra move gets its own screen while Ginger is in focus (his own part, from the side list; review of #1301)", () => {
+    const rush = { at: 2, moves: [], correct: 0, extra: "played" };
+    const boss = { id: "gingerbread", powers: { events: [{ kind: "rushExtra", boss: "dash" }], turn: 3 }, side: { bosses: [{ id: "gingerbread", powers: { events: [] } }, { id: "dash", powers: { events: [], dash: { rush } } }] } } as unknown as MomentProps["boss"];
+    expect(DASH_UI.moments.rushExtra.own!(boss)).toBe(true);
+  });
+
   it("no frame of any of his animations drops below his feet by more than the boss bar's padding: in his slot, never over the board", () => {
     const ch = kit.ch;
     for (const [name, a] of Object.entries(ch.anims))

@@ -83,7 +83,11 @@ export type AssetKind =
   | "boost_min"
   | "crate_bonus"
   // (The Weekly Cup's secret chest, Dec 3: events.ts. One per account, ever, while it's unopened; asset_id its event.)
-  | "event_chest";
+  | "event_chest"
+  // (The Battle Tower's Tickets, Dec 5: the wallet's `tickets`, earned per floor won and spent at the seal's shop; and the tower items you
+  // carry, by item (`tower_items`), bought with them: tower-shop.ts.)
+  | "tickets"
+  | "tower_item";
 
 /** A condition in SQL with its parameters. */
 export interface Cond {
@@ -160,6 +164,7 @@ const WALLET_COLUMN = {
   boost_crate: "boost_crates",
   boost_min: "boost_minutes",
   crate_bonus: "crate_bonus",
+  tickets: "tickets",
 } as const;
 function walletLeg(kind: keyof typeof WALLET_COLUMN, user: string, delta: number, source: string | null): Leg {
   const col = WALLET_COLUMN[kind];
@@ -196,6 +201,21 @@ export const leg = {
   boostCrates: (user: string, delta: number, source: string | null = null) => walletLeg("boost_crate", user, delta, source),
   boostMinutes: (user: string, delta: number, source: string | null = null) => walletLeg("boost_min", user, delta, source),
   crateBonus: (user: string, delta: number, source: string | null = null) => walletLeg("crate_bonus", user, delta, source),
+  /**
+   * The Battle Tower's Tickets (Dec 5; tower-shop.ts): earned by a floor won (more than 0), spent at the seal's shop (less than 0: its op's
+   * guard checks the wallet holds them). The wallet's `tickets`.
+   */
+  tickets: (user: string, delta: number, source: string | null = null) => walletLeg("tickets", user, delta, source),
+  /** A tower item you carry (Dec 5; `tower_items`, a count per item): bought with tickets, used up by a floor it's carried into (step 2 on). */
+  towerItems: (user: string, item: string, delta: number, source: string | null = null) =>
+    countLeg(
+      "tower_item",
+      item,
+      delta,
+      source,
+      (o) => stmt(`INSERT INTO tower_items (user_id, item, n) SELECT ?, ?, ? WHERE ${o.sql} ON CONFLICT (user_id, item) DO UPDATE SET n = n + excluded.n`, user, item, delta, ...o.params),
+      (o) => stmt(`UPDATE tower_items SET n = n + ? WHERE user_id = ? AND item = ? AND ${o.sql}`, delta, user, item, ...o.params),
+    ),
   /** Series crates you hold, unopened (Nov 9; `series_crates`): earned by the daily reward and levels, spent by an open. */
   seriesCrates: (user: string, crate: string, delta: number, source: string | null = null) =>
     countLeg(
@@ -493,6 +513,9 @@ const HOLDINGS: readonly { kind: AssetKind; rows: string }[] = [
   { kind: "crate_bonus", rows: "SELECT user_id, '' AS asset, crate_bonus AS n FROM wallets" },
   // (The Weekly Cup's secret chest while unopened, Dec 3.)
   { kind: "event_chest", rows: "SELECT user_id, event_id AS asset, 1 AS n FROM event_chests WHERE opened_at IS NULL" },
+  // (The Battle Tower's Tickets and the items you carry, Dec 5: tower-shop.ts.)
+  { kind: "tickets", rows: "SELECT user_id, '' AS asset, tickets AS n FROM wallets" },
+  { kind: "tower_item", rows: "SELECT user_id, item AS asset, n FROM tower_items" },
 ];
 /** One account's balances (`?1`, its id), as rows (kind, asset, n), a table at a time. */
 const BALANCES = HOLDINGS.map((h) => `SELECT '${h.kind}' AS kind, asset, n FROM (${h.rows}) WHERE user_id = ?1`);
@@ -570,7 +593,13 @@ export function mergeMoves(from: string, to: string, now: number): Stmt[] {
       to,
       from,
     ),
-    ...["inventory", "wallets", "boss_tokens", "series_crates", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
+    // (The tower items the guest carries, Dec 5: added to the account's, as tokens are. Its Tickets are the wallet's, above.)
+    stmt(
+      "INSERT INTO tower_items (user_id, item, n) SELECT ?, item, n FROM tower_items WHERE user_id = ? AND n > 0 ON CONFLICT (user_id, item) DO UPDATE SET n = n + excluded.n",
+      to,
+      from,
+    ),
+    ...["inventory", "wallets", "boss_tokens", "series_crates", "tower_items", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
   ];
 }
 
@@ -603,7 +632,7 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       keptAs,
       userId,
     ),
-    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
+    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
 

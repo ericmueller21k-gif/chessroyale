@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, RESIDENTS, WATCH_REFUSED, botLook, rankView, votedControl, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
+import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, RESIDENTS, WATCH_REFUSED, botLook, cleanCountry, rankView, votedControl, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -54,6 +54,8 @@ export interface DuelSide {
   bot?: boolean;
   /** A town sidekick's face (an image's address), shown in place of the pawn. */
   face?: string | null;
+  /** Their country's flag after their name (Dec 6; two capital letters): missing for none, a bot, or "Show my flag" off. */
+  flag?: string;
 }
 
 /** Everything a 1 v 1 screen draws, in this device's time. */
@@ -126,10 +128,11 @@ const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${locat
 const watchRefusedLine = (code: number) => (code === WATCH_REFUSED.full ? "Too many are watching this game." : "This game can't be watched.");
 const sideOf = (moves: readonly string[]): Color => (moves.length % 2 === 0 ? "w" : "b");
 
-/** Your own side as the screens show it: your account's name, look and 1 v 1 rank. */
+/** Your own side as the screens show it: your account's name, look, 1 v 1 rank and flag (unless "Show my flag" is off). */
 function yourSide(): DuelSide {
   const p = account().profile;
-  return { uid: p?.user.id ?? null, name: p?.user.name ?? "You", look: p?.locker?.look ?? null, rank: p?.ranked1v1?.rank ?? rankView(null) };
+  const flag = p?.flag?.show ? cleanCountry(p.flag.country) : null;
+  return { uid: p?.user.id ?? null, name: p?.user.name ?? "You", look: p?.locker?.look ?? null, rank: p?.ranked1v1?.rank ?? rankView(null), ...(flag ? { flag } : {}) };
 }
 
 // ---------------- A game against a person ----------------

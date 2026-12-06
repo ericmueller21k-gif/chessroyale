@@ -461,15 +461,18 @@ test("rides for an admin (Oct 31; admins own one of every item): the Ride tab ha
   await page.getByRole("tab", { name: "Ride", exact: true }).click();
   const grid = page.locator(".locker-grid").first();
   const rides = ITEM_DEFS.filter((d) => d.slot === "ride").length;
-  // (18 rides (Nov 23: Birdie's Train), and since Nov 6 each one's HunChess colorway, the Welcome Crate's: an admin owns one of every
-  // item, an admins-first boss's colorway too.)
-  expect(rides).toBe(36);
+  // (23 rides: 18 boss rides (Nov 23: Birdie's Train) and, since Nov 27, the 5 crate riders; plus each boss ride's HunChess colorway
+  // since Nov 6 (18; the crate riders have none), the Welcome Crate's: an admin owns one of every item, an admins-first boss's too.)
+  expect(rides).toBe(41);
   await expect(grid.locator(".locker-item")).toHaveCount(rides);
   await expect(grid.locator(".locker-admin")).toHaveCount(rides);
   const chirp = grid.getByRole("button", { name: /^Riding Chirp, / });
   await chirp.click();
   await expect(chirp.locator(".locker-worn")).toHaveText("Worn");
   await expect(page.locator('.locker-preview .avatar.riding[data-ride="riding-chirp"]')).toHaveCount(1);
+  // (Saved before leaving the page: "Worn" shows at the tap, before the server has it (Nov 30), and the page's load below cut the save
+  // off, so the town read your old look and you walked on foot. Dec 5, #1257.)
+  await expect(page.locator(".locker-saving")).toHaveText("");
   // In the town square, as the town reads anyone's look: your pawn on the admin copy's ride, in its red.
   await page.goto("/town?sky=day");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __townRide?: () => { you: { ride: string | null; color: string | null; ready: boolean } } | null }).__townRide?.()?.you ?? null), { timeout: 20_000 }).toEqual(

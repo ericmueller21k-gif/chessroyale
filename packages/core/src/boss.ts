@@ -1,3 +1,4 @@
+import type { DiceRoll } from "./match.ts";
 import { PRIOR_RATING } from "./rating.ts";
 import { mulberry32, randomInt } from "./rng.ts";
 import { BOSS_ADMIN_FIRST, BOSS_BRAIN, BOSS_LEVEL, RECLUSE_CHILD, type BossBrain, type BossBrainSettings, type Settings } from "./settings.ts";
@@ -1997,7 +1998,14 @@ export type PowerEventKind =
   // that takes a piece of yours that isn't a pawn is about to show (`square` the piece, `shape` its kind, `pick` which finisher, from
   // the seed, `move` the held move itself: his piece takes the square as the finisher kills it; Eric, Nov 27), while he still thinks; the
   // move shows after it, held as Chandy's lock is (bossMoveMoment).
-  | "finisher";
+  | "finisher"
+  // A Battle Tower piece item lands (Dec 5, the seal's shop, step 2; chess tower-items.ts): as your turn begins, `item` (its id) on
+  // `square`, its piece `shape` ("p", "b" or "n"). Not a boss's power: it rides in the boss in focus's queue for the screens' moments.
+  | "item"
+  // The Dice Block lands (Dec 6; chess tower-dice.ts): a piece face (`dice`: the roll; `square`, its piece `shape`), or a boss move cast
+  // for you (`diceCast`: the roll; its squares). Not a boss's power either: in the boss in focus's queue, as the piece items' moment.
+  | "dice"
+  | "diceCast";
 export interface PowerEvent {
   kind: PowerEventKind;
   turn: number;
@@ -2062,6 +2070,10 @@ export interface PowerEvent {
   /** Chandy's upgrade: the rifle's stage now (1-5), and the move it unlocked (none after all five are). */
   stage?: number;
   unlock?: ChandyMove;
+  /** A Battle Tower piece item's landing (`item`): which item (an id of TOWER_SHOP.items). */
+  item?: string;
+  /** The Dice Block's moment (`dice`, `diceCast`): its roll as it landed (MatchState.towerItems' `roll`, with `done`). */
+  dice?: DiceRoll;
   /** Several bosses (the view's moments queue only, never kept): the boss who cast it, by id (audit 2, finding 1). */
   boss?: string;
 }

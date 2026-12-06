@@ -7,6 +7,7 @@
  */
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
 import { GOODBYE_LINES, SELECT_LINES } from "../characters/boss-select.ts";
+import { newVisit, noteSaid, unsaid } from "../characters/said.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
 import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
@@ -603,18 +604,20 @@ export function findPath(from: Sq, isGoal: (c: number, r: number) => boolean, ok
   return path.reverse();
 }
 
-/** Where a walker is this frame: its position in squares (unwrapped near its square) and the hobble. */
-export interface Pose {
-  x: number;
-  y: number;
+/** Where a walker is this frame: its position in squares (unwrapped near its square) and the hobble. (A class, made by `newPose`: an
+ * object literal's `x` and `y` box every fraction stored, camera.ts `Pt`, Dec 6.) */
+export class Pose {
+  x = 0;
+  y = 0;
   /** 0 to 1 to 0 over a step. */
-  hop: number;
+  hop = 0;
   /** -1 to 1 over a step. */
-  tilt: number;
+  tilt = 0;
   /** Taking a step, and how far through it (0 to 1, even in time; 0 standing): a ride's move plays one cycle a step (Oct 31). */
-  step: boolean;
-  t: number;
+  step = false;
+  t = 0;
 }
+export const newPose = (): Pose => new Pose();
 
 /**
  * Where you stood in the town when you challenged a boss (its square, the way you faced): the battle's "Back to town" puts you
@@ -721,6 +724,13 @@ export class Walker {
     // (The last leg: nothing queued after it turns.)
     out.last = n === this.queue.length + 1;
     return n;
+  }
+  /** Stands it on `sq` at once, its path and the step it's on dropped (a run taken back: a pinch's first finger, Dec 5, Town.tsx). */
+  standOn(sq: Sq): void {
+    this.step = null;
+    this.queue = [];
+    this.c = sq.c;
+    this.r = sq.r;
   }
   /** Drops the rest of its path: it stops once the step it's on ends (Grex's crew in the way, Nov 4). */
   halt(): void {
@@ -1006,6 +1016,8 @@ export function seatOf(text: string | null | undefined): Seat | null {
  * are out in the square (`botsOut`; the tests may have them all out).
  */
 export function createTown(now: number, seed = 20261025, seat: Seat | null = null, outN = TOWN_FEEL.botsOut, stand: Stand | null = null): Town {
+  // (The town opens: a new visit, nothing said yet. characters/said.ts.)
+  newVisit();
   const rnd = lcg(seed);
   const f = TOWN_FEEL;
   const table = seat ? TABLES[seat.table]! : null;
@@ -1657,9 +1669,12 @@ function pickLines(t: Town): void {
   if (t.speech.next === Infinity) return;
   for (const b of t.bosses) {
     if (!b.onScreen || b.nextLine !== null || !hasTownBoss(b.home)) continue;
-    const pool = SELECT_LINES[b.home.id] ?? [];
+    // (Only a line not yet said this visit, here, in its building or its battle (Eric, Dec 5: "he should only say that once"); once
+    // its lines are all said it's quiet. characters/said.ts.)
+    const pool = unsaid(SELECT_LINES[b.home.id] ?? []);
     if (!pool.length) continue;
-    const line = pool.length > 1 ? pick(t, pool.filter((l) => l !== b.lastLine)) : pool[0]!;
+    const line = pool.length > 1 ? pick(t, pool) : pool[0]!;
+    noteSaid(line);
     b.lastLine = line;
     b.nextLine = line.replace("{heart}", "♥").replace("{question}", "?"); // (Moo's pixel icons, as plain characters here)
     b.lineReady = false;

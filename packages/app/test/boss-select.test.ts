@@ -3,6 +3,10 @@ import { BOSS_ROSTER, hiddenBosses, menuBosses, unlockBosses } from "@chessroyal
 import { readFileSync } from "node:fs";
 import { rowSizes, SELECT_FRAMING, SELECT_LINES, SELECT_SOUND, SELECT_TINT, selectLine, TILE_RATIO, TILES_PER_ROW, townSound } from "../src/characters/boss-select.ts";
 import { renderFrame } from "../src/characters/sprite.ts";
+import { battleStarts, newVisit, noteSaid } from "../src/characters/said.ts";
+import { pickLine, type BeatLines } from "../src/characters/boss-beats.ts";
+import { FOLIO_LINES } from "../src/characters/folio-lines.ts";
+import { introOf, lineOf } from "../src/town/shops/challenge.ts";
 import { bossKit } from "../src/characters/kits.ts";
 import { HOMES } from "../src/town/world.ts";
 
@@ -25,10 +29,11 @@ describe("the boss select", () => {
     for (const id of [...Object.keys(SELECT_SOUND), ...Object.keys(SELECT_LINES)]) expect(BOSS_ROSTER.some((b) => b.id === id), id).toBe(true);
   });
 
-  it("uses each boss's own lines (until Eric approves new ones), except the Hidden Boss's two, Eric's, and Chub & Chirp's, from their lines' draft", () => {
+  it("uses each boss's own lines (until Eric approves new ones), except the Hidden Boss's two, Eric's, Chub & Chirp's, from their lines' draft, and Folio's (Dec 5)", () => {
     for (const b of menuBosses({ admin: false, raid: true })) {
       // (Chub & Chirp's are the draft's `CHC-select` lines, as written: docs/decisions/2026-10-18-hopper-wired.md.)
-      if (b.id === "hopper") continue;
+      // (Folio's are its own too since Dec 5, written for outside a match so its visit never repeats one: characters/said.ts.)
+      if (b.id === "hopper" || b.id === "folio") continue;
       const own = new Set(Object.values(bossKit(b.name)!.lines).flat());
       for (const l of SELECT_LINES[b.id]!) expect(own.has(l), `${b.id}: "${l}"`).toBe(true);
     }
@@ -36,25 +41,58 @@ describe("the boss select", () => {
     expect(SELECT_LINES.hopper).toEqual(["Chub and Chirp! Best friends!", "He's Chirp. I'm Chub. We hop.", "Got any carrots?"]);
   });
 
-  it("never says the same line twice running; the Hidden Boss's two go in turn", () => {
+  it("never says the same line twice running, and each line once a visit (Eric, Dec 5); the Hidden Boss's two go in turn", () => {
     for (const b of menuBosses({ admin: false, raid: true })) {
-      // (Folio's one line is its every tap's: below.)
-      if (SELECT_LINES[b.id]!.length === 1) continue;
-      let last: string | null = null;
+      newVisit();
+      const said: string[] = [];
       for (let i = 0; i < 40; i++) {
-        const l = selectLine(b.id, last, (i * 0.37) % 1)!;
-        expect(l).not.toBe(last);
+        const l = selectLine(b.id, said.at(-1) ?? null, (i * 0.37) % 1);
+        if (l === null) break;
+        expect(said, b.id).not.toContain(l);
         expect(SELECT_LINES[b.id]).toContain(l);
-        last = l;
+        said.push(l);
       }
+      // (Every one of its lines, then quiet.)
+      expect([...said].sort(), b.id).toEqual([...SELECT_LINES[b.id]!].sort());
     }
+    newVisit();
     const first = selectLine("recluse", null)!;
     const second = selectLine("recluse", first)!;
     expect([first, second]).toEqual(SELECT_LINES.recluse);
+    expect(selectLine("recluse", second)).toBeNull();
+    newVisit();
     expect(selectLine("recluse", second)).toBe(first);
     expect(selectLine("nobody", null)).toBeNull();
-    expect(SELECT_LINES.folio).toEqual(["Every game's a draft. Write one?"]);
-    expect(selectLine("folio", SELECT_LINES.folio![0]!)).toBe(SELECT_LINES.folio![0]);
+  });
+
+  it("Eric, Dec 5 (Folio said its line outside, in its building and as the game began): a visit says a line once, each place one not yet said; a rematch is a new visit", () => {
+    newVisit();
+    const said: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const l = selectLine("folio", said.at(-1) ?? null, (i * 0.37) % 1);
+      if (l) said.push(l);
+    }
+    // (The building: its own lines all said already, it says one of its town lines not yet said, or nothing.)
+    newVisit();
+    said.length = 0;
+    said.push(selectLine("folio", null, 0)!);
+    for (let i = 0; i < 3; i++) said.push(lineOf(introOf("folio")!, () => 0, "folio")!);
+    const cfg: BeatLines = { lines: FOLIO_LINES, chance: { entrance: 1 } };
+    battleStarts();
+    const entrance = pickLine(cfg, "entrance", "intro:0")!;
+    said.push(entrance);
+    expect(said.every((l) => typeof l === "string")).toBe(true);
+    expect(new Set(said).size, said.join(" | ")).toBe(said.length);
+    // (The same moment asked again: the same line.)
+    expect(pickLine(cfg, "entrance", "intro:0")).toBe(entrance);
+    // A rematch: a new visit, the entrance picks again from all its lines.
+    battleStarts();
+    expect(FOLIO_LINES.entrance).toContain(pickLine(cfg, "entrance", "intro:0"));
+    // Every entrance line said (a long walk in the town): the battle says the one said longest ago rather than nothing.
+    newVisit();
+    for (const l of FOLIO_LINES.entrance!) noteSaid(l);
+    battleStarts();
+    expect(pickLine(cfg, "entrance", "intro:0")).toBe(FOLIO_LINES.entrance![0]);
   });
 
   it("never names the Hidden Boss in his lines", () => {

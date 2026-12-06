@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, voteResultMs, type ItemLook, type MercItem, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FRONT_DOOR, JUDGES, LEAVING, LOBBY_LIFE, SQUADS, SQUADS_LOBBY, botVotes, castPregameVote, cleanLook, closePregameVote, leaverBotSkill, shuffle, squadFillBotSkill, squadsCounts, voteResultMs, type ItemLook, type MercItem, type ModeRecord, type SquadEntrant, type SquadsClock, type SquadsSettings } from "@chessroyale/core";
 import { botRoster, type LobbyCloseReason, type MoveScore, type Opening } from "@chessroyale/chess";
 import type { FairMove } from "@chessroyale/anticheat";
 import { expectedFromAfter, fairBoards, fairMoveOf, positionAfter, type FairBoard } from "./squads-fair.ts";
@@ -454,6 +454,46 @@ export interface SquadsRecord {
   viewsSentAt?: number;
 }
 
+/**
+ * A Squads lobby whose placements count for the mode rank: matchmade (the queue, `auto`), not a test lobby, no test control used. (Here,
+ * beside the lobby, so its message can say so: the match menu's cost line, Dec 5. Its people's records are read as they take their
+ * seats: squads-do.ts.)
+ */
+export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
+
+/** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
+const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
+
+/**
+ * The squads of a ranked Squads lobby for the mode ranks (core SquadEntrant), from the lobby's own record: each squad's place (as
+ * placed; one not placed yet: the worst it can still finish, worstPlacement, which is final once the lobby is over and, before then,
+ * only ever used where it's certain: squadsSettled), and its people: every person whose Squads record was read as they took their
+ * seat (SquadsRecord.modes; bots never), a leaver with their own place (the worst the squad could still finish when they left: their
+ * `leftAs` result), everyone else the squad's. A squad whose own match rested on its own party's devices (`unvouched`, by squad) has no
+ * people here: it isn't compared with, and its people's ranks don't move (as a 50 v 50 resting on one device's word). Nor does a squad
+ * whose every person left before the bracket (`leftAs` "early"): it played as bots alone (the review of #1116, S3). A person who left
+ * early from a squad that still has someone stays in its strength, since their seat's bot plays at their level.
+ * (Here, beside the lobby, so its view can say whether the match counts: squadsCounts. The rewards' ranks use it too: squads-do.ts.)
+ */
+export function squadsEntrantsOf(rec: Pick<SquadsRecord, "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">): SquadEntrant[] {
+  return rec.squads.map((sq) => {
+    const people = rec.unvouched?.[sq.id]
+      ? []
+      : sq.players.flatMap((p) => {
+          const seat = p.isBot ? undefined : rec.modes?.[p.id];
+          if (!seat) return [];
+          const left = rec.humans.find((h) => h.id === p.id)?.leftAs;
+          const place = left?.how === "resigned" ? left.result?.placement : undefined;
+          return [{ id: p.id, record: seatRecord(seat), early: left?.how === "early", ...(place !== undefined ? { place } : {}) }];
+        });
+    return {
+      id: String(sq.id),
+      place: rec.placed[sq.id] ?? (rec.bracket ? worstPlacement(rec.bracket, sq.id) : 5),
+      people: people.every((p) => p.early) ? [] : people.map(({ early: _, ...p }) => p),
+    };
+  });
+}
+
 export function newSquadsRecord(code: string, now: number, seed: number, opts: { auto?: boolean; fillAt?: number | null; test?: SquadsRecord["test"]; keepMs?: number } = {}): SquadsRecord {
   return {
     v: 1,
@@ -752,7 +792,7 @@ export class SquadsCore {
 
   connect(
     token: string | undefined,
-    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: unknown; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge; modeSeat?: ModeSeat | null },
+    opts: { name?: string; device?: "phone" | "computer"; party?: string; look?: ItemLook; userId?: string; test?: boolean; admin?: boolean; v?: number; badge?: PlayerBadge; modeSeat?: ModeSeat | null },
   ): { ok: true; playerId: string } | { ok: false; message: string; ended?: true; left?: SquadsLeft } {
     const now = this.io.now();
     this.r.activeAt = now;
@@ -2827,6 +2867,9 @@ export class SquadsCore {
       clocks: this.clocksView(),
       wallets: this.walletsView(),
       ...(this.r.test ? { test: { start: this.r.test.start, used: true } } : this.r.testUsed ? { test: { start: 0 as SquadsRound, used: true } } : {}),
+      // (Only when it counts for the rank: a ranked lobby with two squads or more with a person, the same squads its ranks are written
+      // from. The match menu's cost line reads it, so it never promises a fee or a mark the server won't write: #1263's review, B1.)
+      ...(squadsRankedLobby(this.r) && squadsCounts(squadsEntrantsOf(this.r)) ? { ranked: true as const } : {}),
     };
   }
 

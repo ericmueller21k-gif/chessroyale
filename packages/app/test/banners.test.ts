@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_BANNER, BOSS_ROSTER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
-import { CHANDY_FIRE_AT, ALFIL_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
+import { CHANDY_FIRE_AT, ALFIL_BEATS, ITEM_BEATS, BLOCK, BOARD_SAW, BOSS_INTRO, BOUNCE, HOOPS_BEATS, HOPPER_BEATS, KING_COMMAND, KING_SUMMON, LAST_STAND, LIGHTS_OUT, POWER_BANNERS, POWER_FX, PULL, RECLUSE_FX, SAW_CUT, SHOWDOWN, SPLIT, START_FEN, bannerLeadMs, bannerWaitMs, bossIntroTimeline, bossShowMs, bossThinkMs, kingStrikeMs, lastStandMs, lightsOutTimeline, powerFxMs, powerMomentMs } from "@chessroyale/chess";
 import { WARN, PowerBanner, PowerMoment, momentAt, momentsOf } from "../src/components/BossPowers.tsx";
 import { BANNER_FONT, NAME_FONT, fitBanner } from "../src/components/PowerParts.tsx";
 import { HOPPER_UI } from "../src/components/Hopper.tsx";
@@ -25,6 +25,7 @@ import { PIG_UI } from "../src/components/Pig.tsx";
 import { BULLET, RECLUSE_UI } from "../src/components/Recluse.tsx";
 import { SAWYER_UI } from "../src/components/Sawyer.tsx";
 import { ALFIL_UI } from "../src/components/Alfil.tsx";
+import { ITEM_MOMENT } from "../src/components/TowerItem.tsx";
 import { lightsBannerMs } from "../src/components/LightsOut.tsx";
 import { bannerLength } from "../src/components/FightBanner.tsx";
 import type { MomentProps, MomentUi } from "../src/components/PowerParts.tsx";
@@ -49,6 +50,8 @@ for (const [ui, name] of [[GINGER_UI, "Ginger"], [BOINGO_UI, "Boingo"], [GREX_UI
   for (const [kind, m] of Object.entries(ui.moments)) VIEWS[kind as PowerEventKind] = { ui: m as MomentUi, boss: ui.id, name };
 }
 VIEWS.warn = { ui: WARN, boss: "bigboy", name: "Big Boy" };
+// (A Battle Tower piece item's landing, Dec 5: not a boss's power, its banner the same rule's.)
+VIEWS.item = { ui: ITEM_MOMENT, boss: "gingerbread", name: "Ginger" };
 
 /** The banners a moment's view asks for (its real code, drawn at `t`): each one's text and its window. */
 function bannersOf(kind: PowerEventKind, t: number): { text: string; from: number; to: number }[] {
@@ -76,6 +79,7 @@ function bannersOf(kind: PowerEventKind, t: number): { text: string; from: numbe
 
 /** Where each power starts playing on the board (ms into its moment): its banner is gone by then. */
 const POWER_AT: Partial<Record<PowerEventKind, number>> = {
+  item: ITEM_BEATS.dropAt,
   freeze: FREEZE.boltAt,
   blizzard: BLIZZARD.sweepAt,
   thaw: THAW.meltAt,
@@ -416,11 +420,23 @@ describe("Eric, Nov 28: every power banner has one look", () => {
     // (No power-cut rule gives a part another face: each keeps the cut-in's own, `.kc-label`'s and `.fb-text`'s.)
     expect(css).not.toMatch(/\.fight-banner\.power-cut[^{]*\.(kc-words|kc-label|kc-text|fb-text|fb-sub) \{[^}]*font-family/);
     expect(css).toMatch(/\n\.kc-label \{\s*font-family: "Press Start 2P"/);
-    expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Arial Black", "Helvetica Neue", Impact/);
+    // (Dec 5: the title's face bundled, Inter's Black Italic, so an iPhone (no Arial Black) draws what the stills Eric picked drew.)
+    expect(css).toMatch(/\n\.fb-text \{\s*font-family: "Banner Inter", "Arial Black", "Helvetica Neue", Impact/);
+    expect(css).toMatch(/@font-face \{\s*font-family: "Banner Inter";\s*src: url\("\/fonts\/inter-black-italic\.woff2"\) format\("woff2"\);\s*font-weight: 900;\s*font-style: italic;/);
+    expect(readdirSync(new URL("../public/fonts/", import.meta.url))).toContain("inter-black-italic.woff2");
+    // (Dec 5: every title's shadow and glow a filter, the whole title's shape: as text-shadow, Safari drew the shadow from the outline
+    // alone, a hollow ghost copy behind the title.)
+    const titles = [...css.matchAll(/\n([^\n{}]*\b(?:fb-text|kc-text)\b[^\n{}]*)\{([^}]*)\}/g)];
+    expect(titles.filter(([, , body]) => /text-shadow:/.test(body!)).map(([, sel]) => sel)).toEqual([]);
+    expect(css).toMatch(/\n\.fb-text \{[^}]*filter: drop-shadow\(5px 5px 0 #1a0a00\) drop-shadow\(/);
+    // (A drop-shadow's blur is σ, text-shadow's is 2σ: every glow halves `--fb-glow` so it stays as tight, and as cheap, as the old one.)
+    const glows = titles.flatMap(([, , body]) => [...body!.matchAll(/drop-shadow\((?:-?\d+px|0) 0 (.*?) (?:rgba|#)/g)].map((m) => m[1]!));
+    expect(glows.length).toBeGreaterThanOrEqual(11);
+    expect(glows.filter((g) => !g.startsWith("calc(var(--fb-glow, 24px) / 2)"))).toEqual([]);
     expect(css).toMatch(/\n\.fb-sub \{[^}]*text-transform: uppercase;/);
     expect(css).not.toMatch(/\.fight-banner\.power-cut \.fb-sub \{[^}]*text-transform/);
     // (The fit measures in the faces the banner draws.)
-    expect(BANNER_FONT).toBe('"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif');
+    expect(BANNER_FONT).toBe('"Banner Inter", "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif');
     expect(NAME_FONT).toBe('"Press Start 2P", ui-monospace, monospace');
     // (Centered: the title's lines and the line under it.)
     expect(css).toMatch(/\.fight-banner\.power-cut \.kc-line \{[^}]*text-align: center;/);

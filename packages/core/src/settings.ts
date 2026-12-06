@@ -120,6 +120,17 @@ export interface Settings {
    */
   towerFloor?: number;
   /**
+   * The Battle Tower's piece items carried into this floor (the seal's shop, step 2; chess tower-items.ts): each holder's one item (an
+   * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
+   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none.
+   */
+  towerItems?: readonly { item: string; holder: string; seed?: number }[];
+  /**
+   * Test switch (?dice=FACE or ?dice=MOVE; TEST_SWITCHES, a test game): the Dice Block's roll comes up that face (pawn, knight, bishop,
+   * rook, queen, boss) or that boss move (an id of TOWER_SHOP.dice.moves) whenever it can land (core diceDraw's `force`).
+   */
+  towerDiceTest?: string;
+  /**
    * The draw rule "party"'s tie (partyMove): with no majority, another tied move within this many centipawns of the engine's best
    * may be played instead, one of them at random. Unset: BOSS_PARTY.closeCp (30). The Battle Tower's party sets 0 (TOWER_PARTY):
    * Eric's "followed by best engine move if draws", always the best.
@@ -179,6 +190,12 @@ export interface Settings {
    * so Qxf7 mates the boss at once (to see a boss beaten: the Hidden Boss's collapse).
    */
   bossWinTest?: boolean;
+  /**
+   * Test switch, solo (?item=1; a Battle Tower floor carrying a piece item): the battle starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3
+   * Nf6 (your e-pawn gone, b1 and g1 empty) with you White to move, and the item's own rule (the Bishop's move 10 and 2 pawns down, the
+   * Knight's move 12 and 2 pawns down) holds at once: it lands as your first turn begins (chess tower-items.ts).
+   */
+  towerItemTest?: boolean;
   /**
    * Testing only (e2e): the Hidden Boss's cutscene's hold (ms) instead of RECLUSE_CUTSCENE.holdMs; the scene plays sped up to fit it
    * (fitCutscene). Solo: `?cutscene=SECONDS`; online: the lobby server's CUTSCENE_HOLD_MS where TEST_SWITCHES is on.
@@ -1546,6 +1563,85 @@ export const BATTLE_TOWER = {
 } as const;
 
 /**
+ * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; notes/briefs/tower-shop-design.md; docs/decisions/2026-12-05-tower-tickets.md;
+ * core tower-shop.ts). Tickets are the tower's own currency, kept on the account across climbs and written only by the server (the
+ * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (floors 1
+ * to 10: 3, 11 to 20: 4, ..., 91 to 99: 12); a floor lost, drawn or left pays none. The seal's card shows `show` items of `items`, the
+ * same ones until you clear your next floor (seeded on the server). You carry at most `carry` item at a time, into your next floor; its
+ * effect is the item's own (steps 2 to 4 of the build). `ready`: the effect is built (false: "Coming soon", greyed, not for sale);
+ * `unlockAfter`: greyed "Unlocks after floor N" until your best floor reaches N (0: from the start); `perClimb`: at most that many a
+ * climb (Extra Life's, enforced with its effect). Prices and unlock floors are the director's first guesses: Eric tunes them from play
+ * ("Prices and unlock floors are tuned after the shop is built").
+ */
+export const TOWER_SHOP = {
+  tickets: { base: 3, every: 10, step: 1 },
+  show: 3,
+  carry: 1,
+  items: {
+    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 10, unlockAfter: 0, ready: true },
+    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 15, unlockAfter: 0, ready: false },
+    cleanse: { name: "Cleanse", line: "Tap the God King once to clear the board of the bosses' effects.", price: 20, unlockAfter: 0, ready: false },
+    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank if you're 2 or more pawns down after your 10th move.", price: 25, unlockAfter: 5, ready: true },
+    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 or more pawns down after your 12th move.", price: 35, unlockAfter: 10, ready: true },
+    "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
+    // (Dec 6: the Dice Block. 30 tickets, after floor 3: the director's placeholders until the tower shop v2 sets prices and rarity.)
+    "dice-block": { name: "Dice Block", line: "Roll it once a floor from the God King's menu for a piece or a boss's power.", price: 30, unlockAfter: 3, ready: true },
+  },
+  /**
+   * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
+   * places anything; our engine picks where a piece lands, so it brings you back without being instantly game-winning". An item lands as
+   * your turn begins, once its rule holds: the Extra Pawn once you have fewer than 8 pawns (a ninth is a position no game can reach, and
+   * the engine refuses it), on your third rank in front of a pawn of yours; the Reinforcement Bishop after your `bishopAfter`th move while you're `bishopBehind` pawns or more down
+   * in material, on your back rank; the Comeback Knight after your `knightAfter`th move while you're `knightBehind` pawns or more down in material (P 1, N and B 3, R 5, Q 9),
+   * on your half of the board. Both then leave you at most 1 pawn up in material, never a whole piece up in a level game (the director's
+   * call, Dec 6: bishopBehind 1 to 2); the Bishop's edge is landing from move 11 (after your 10th), the Knight's its squares. Never while you're in check. The squares it may take (pure, the same on the
+   * server, the host and solo): empty, no boss's mark on them, a position the engine can read (no check on his king, never more pieces
+   * than promotions could make), the piece not left hanging, no more of your material hanging than before, and no mate in one it didn't
+   * leave already; `looks` of them (seeded), each searched at `nodes`. The engine takes the one whose gain (your expected score after,
+   * against before, both your move, in pawns of log-odds: BOSS_POWERS.bouncePawnLogit, as Alfil's Slam measures) is in `swing` nearest
+   * `target`; none in it, the nearest to it (a bishop or knight is a whole piece: from an even position the engine reads one as far more
+   * than 2 pawns, so it takes the square worth least). No square yet: it waits for a later turn. An item that never lands stays yours.
+   */
+  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2 },
+  /**
+   * The Dice Block (Eric, Dec 6; docs/decisions/2026-12-06-dice-block.md; core tower-dice.ts draws the roll, chess tower-dice.ts lands
+   * it). You roll it from the God King's menu on your turn, once a floor (`perFloor`), never in check; the roll doesn't use your move.
+   *
+   * - `faces`: each face's weight. A face that can't land now (a ninth pawn, a third knight, no safe square, no boss move that can land)
+   *   is greyed on the cube and left out, and the rest re-weighted (Eric: the boss move "a third of the time"; the queen rare).
+   * - `tiers`: a boss-move roll's tier, by weight (Eric: "like a 50, 25, 12.5 type of thing"; the director's tiers), over the tiers
+   *   with a move that can land now; then one of that tier's moves, each as likely.
+   * - `moves`: the boss moves cast for you (the engine picks every target; you never place anything), each with its boss (its picture
+   *   and reel card), its tier from its measured gain (the decision note's table: Weak under 0.75 pawns, Decent 0.75 to 1.5, Strong
+   *   over 1.5, Ultimate a boss's ultimate whatever it measures), and what it does: `hold` (that many of his pieces can't move for
+   *   `moves` of his moves, the kind naming its look and words), or a board edit in a gain `band` (pawns of log-odds, as the piece items
+   *   measure) the engine aims for (its middle; none in it: the nearest).
+   * - `pieces`: the piece faces' squares: a pawn on your ranks 2 to 4, a knight, bishop, rook or queen on your half; the pawn aims for
+   *   `pieces.swing` above, the rest take the square worth least (a whole piece reads as far more than 2 pawns).
+   * - `looks`: how many targets the engine weighs (seeded), each at `pieces.nodes`.
+   * - `beats` (ms): the cube's tumble and the reel's spin (the mockup's motion; the moments' lengths: chess tower-dice.ts DICE_BEATS).
+   */
+  dice: {
+    perFloor: 1,
+    faces: { pawn: 45, boss: 33, knight: 7, bishop: 7, rook: 5, queen: 3 },
+    tiers: { weak: 55, decent: 30, strong: 12, ult: 3 },
+    moves: {
+      freeze: { name: "Freeze", boss: "gingerbread", tier: "weak", hold: { kind: "frozen", count: 1, of: 3, moves: 2 } },
+      moonbeam: { name: "Moonbeam", boss: "moo", tier: "weak", hold: { kind: "stunned", count: 1, of: 16, moves: 1 } },
+      rapidFire: { name: "Rapid Fire", boss: "chandy", tier: "weak", hold: { kind: "dizzy", count: 3, of: 3, moves: 1 } },
+      superFreeze: { name: "Super Freeze", boss: "gingerbread", tier: "weak", hold: { kind: "frozen", count: 9, of: 9, moves: 1, block: true } },
+      drag: { name: "Lasso Drag", boss: "pig", tier: "weak", band: [0.1, 0.9] },
+      leapfrog: { name: "Leapfrog", boss: "hopper", tier: "decent", band: [0.75, 1.5] },
+      tusks: { name: "Tusks", boss: "alfil", tier: "strong", band: [1.5, 3] },
+      flurry: { name: "Moonbeam Flurry", boss: "moo", tier: "ult", hold: { kind: "stunned", count: 5, of: 5, moves: 1 } },
+      gnaw: { name: "Gnaw", boss: "timber", tier: "ult", band: [0.75, 2] },
+    },
+    looks: 8,
+    beats: { popMs: 300, tumbleMs: 2500, landMs: 900, reelMs: 2600 },
+  },
+} as const;
+
+/**
  * Boss powers (boss-powers.ts in the chess package). Turns are the crowd's moves. Every power is decided on the
  * server from the match's seed and the position, never breaks check and never leaves the crowd without a move.
  */
@@ -1963,12 +2059,12 @@ export const BOSS_POWERS = {
    * his turns, he marks two of his pawns, anywhere (they glow), then plays his move. His next turn, the fusion is his
    * move: both are lifted off and an elephant (a bishop in every way) lands on one of their two squares, the engine's
    * pick (each position searched at tusksNodes: the one best for him), and the crowd's turn begins. The crowd taking
-   * one on its turn between stops it. At most tusksMax elephants a battle. Which two: the engine's pick the same way
+   * one on its turn between stops it. At most tusksMax elephants a battle (one since Dec 5). Which two: the engine's pick the same way
    * among tusksLooks pairs, as if they fused at once (tusksPairs).
    */
   tusksFirst: 3,
   tusksEvery: 8,
-  tusksMax: 2,
+  tusksMax: 1, // (Eric, Dec 5: "only ever fuses once per game… way too strong"; was 2.)
   tusksLooks: 5,
   tusksNodes: 30_000,
   /**
@@ -3769,8 +3865,11 @@ export const BOT_LOOKS = {
   weapon: ["gift-tube", "candy-cane"],
   /** Two things: a head piece and then a face piece, or now and then a weapon. */
   twoWeaponShare: 0.3,
-  /** A crate item's purity (%), evenly in this range: clean enough to read on a small pawn, never shiny (90%+). */
-  purity: [55, 88],
+  /**
+   * A crate item's purity (%), evenly in this range: always drawn clean (PURITY_LOOK), never sparkling or shiny, so a bot's look
+   * never passes for a lucky roll (Dec 5; was 55 to 88, when that read as lightly blotched).
+   */
+  purity: [55, 79.9],
 } as const;
 
 /**
@@ -3829,9 +3928,11 @@ export const JUDGES: JudgeConfig = {
   /**
    * A spot check (one judge's answer, checked on the engine server afterwards) blames it only when some move's loss
    * is at least this many points off the server's: beyond the worst honest difference measured (see
-   * reports/judge-determinism.md), so only a gross lie is caught this way.
+   * reports/judge-determinism.md), so only a gross lie is caught this way. 60 since Dec 5: against native Stockfish 17.1 (the engine
+   * server's) one honest phone in 300 jobs came out 50.3 off; to be measured on 2,000+ jobs once there's traffic, then set
+   * (docs/decisions/2026-12-05-solo-blame-60.md).
    */
-  soloBlame: 50,
+  soloBlame: 60,
   /**
    * Strikes before a device is given no more jobs this match. Each strike also goes on the account's fair-play record with the match's
    * results: a watch case, a person to look (lobby-do.ts writeResult; the outside review of Dec 3, issue 3).
@@ -3843,7 +3944,8 @@ export const JUDGES: JudgeConfig = {
    * numbers score the job; the judges' agreed numbers soloBlame or more off it on any move is a failed audit, a strike on each. A
    * 50 v 50 of about 80 rounds makes about 16 audits, about half a cent at the engine server's 0.03 cents a 2M-node search, and the
    * audits share at most ENGINE_SERVER.auditShare of the day's searches (docs/decisions/2026-12-03-judges-audit.md has the math).
-   * An audit the engine server can't make for the day's checks being spent fails closed for its pair: their results pay as a solo game's
+   * An audit the engine server can't make for the day's checks being spent is replayed after the fact on the residents' host (JUDGE_REPLAY,
+   * Dec 4: a strike on each if it fails, and nobody marked); with no queue it fails closed for its pair: their results pay as a solo game's
    * and aren't ranked, and everyone else's stand (LobbyRecord.unaudited; the review of #1194, S3, and its delta review, S1). One it
    * can't make as it fails or rests (serverRestMs) is owed, made after the rest for blame only, and fails closed only if it's still
    * unmade when the match ends or after `owedTries` tries (JudgesRecord.owed; the delta review 2 of #1194, S1). One the container won't
@@ -3866,9 +3968,9 @@ export const JUDGES: JudgeConfig = {
    * closed (LobbyRecord.unaudited, for the rest of the match) or owed from a rest (until made). Else a pair once unchecked kept judging,
    * and while the checks were off each later job scored on its numbers alone, others' results standing on them (the delta review 2 of
    * #1194, M1). 2: a colluding pair is together job after job, so it's out at its second; an honest device in a big lobby judges 2 to 5
-   * jobs a match and seldom has two unchecked. With fewer than two devices left, the host scores and the match is unvouched. The
-   * players a day of spent checks marks: 23.5 of 30 phones, 23 of 60 (20 and 21 with no limit; 30 and 32 benching at the first);
-   * docs/decisions/2026-12-03-judges-delta2-fixes.md.
+   * jobs a match and seldom has two unchecked. With fewer than two devices left, the host scores and the match is unvouched. A job
+   * replayed after a spent day (JUDGE_REPLAY) is never unchecked: the spent day marks nobody (Dec 4; it marked 23.5 of 30 phones and 23
+   * of 60 before, docs/decisions/2026-12-03-judges-delta2-fixes.md).
    */
   uncheckedJobs: 2,
   /**
@@ -4150,9 +4252,10 @@ export const RANKED_1V1 = {
    */
   colors: { recentGames: 10, maxInRow: 2 },
   /**
-   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at their account's rating (from
-   * other modes, clamped to `seedMin`-`seedMax`) or `start`, with `startRd`; the deviation shrinks with each game to
-   * `minRd`, and grows back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
+   * The hidden rating: Glicko-1, each game its own rating period. A new player starts at `start` (never the account's Rating
+   * from other modes, since Dec 3), with `startRd`; a new 50 v 50 or Squads rank from the player's ranked rating in another mode,
+   * clamped to `seedMin`-`seedMax` (core mode-ranks.ts seedModeRating). The deviation shrinks with each game to `minRd`, and grows
+   * back with idle days (`rdPerDay`: sqrt(RD² + c² × days)).
    */
   rating: { start: 1500, seedMin: 800, seedMax: 2400, startRd: 350, minRd: 60, rdPerDay: 18 },
   /**
@@ -4280,13 +4383,20 @@ export const MODE_RANKS = {
 };
 
 /**
- * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). 50 v 50's is off until `engine` and `fairplay`
- * have looked at the judge's scores it rests on (the design's risk 1: "no ranked launch until scoring is trustworthy"); Squads' (placement
- * alone, but its bots' moves come from players' devices) until the director's look. The director turns each on. Off, a test server
- * (TEST_SWITCHES "1": the e2e suite, local runs) still records it, so the whole path is tested; on, the kill switch PAUSE_MODE_RANKS still
- * rests it everywhere (server mode-ranks.ts modeRanksOn). docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
+ * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
+ * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
+ * what 50 v 50's rank rests on in the judges' scores). Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records
+ * it; on or off, the kill switch PAUSE_MODE_RANKS rests it everywhere (server mode-ranks.ts modeRanksOn), and with it the mode's leave
+ * lockouts. docs/decisions/2026-11-30-mode-ranks-pr3.md, 2026-11-30-mode-ranks-pr4.md.
  */
-export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: false, squads: false };
+export const MODE_RANKS_LIVE: Record<keyof typeof MODE_RANKS, boolean> = { crowd: true, squads: true };
+
+/**
+ * A Squads result's rank on its screen (R2, Dec 5): it waits until its place can be compared with every other squad's (at most the rest
+ * of its round), so the screen asks again every `waitAskMs` while the answer says `waiting`, for at most `waitMinutes` (then
+ * the line points to the profile), and rests while nothing shows the rank.
+ */
+export const MODE_RANK_WAIT = { waitAskMs: 5000, waitMinutes: 15 };
 
 /**
  * Rank Protection's points back (Eric, Dec 1 and 2; docs/decisions/2026-12-02-rank-protection.md; server rank-protection.ts): when a
@@ -4507,8 +4617,8 @@ export const CRATE_OPEN = {
   /**
    * The pull-back before a crate's strip spins (Eric, Nov 27: "like a rubber band style where the slot of items looks like it's pulled
    * back slightly before going full speed into the normal shuffle spin"): the strip, drawn and still, eases `pullPx` against the
-   * spin's direction over `pullMs`, then lets go at full speed. Before the first strip only (the one an Open tap starts); every beat
-   * after it keeps its timing from the spin's first frame.
+   * spin's direction over `pullMs`, then lets go at full speed. Before each strip (the one an Open tap starts, and since Dec 6
+   * Transcendent's second strip); every beat after it keeps its timing from the spin's first frame.
    */
   pullMs: 280,
   pullPx: 16,
@@ -4516,7 +4626,9 @@ export const CRATE_OPEN = {
    * How long the strip shows, still, before its pull-back (Eric, Dec 2: "You click open on a crate. It waits until it's fully ready, and
    * then it loads, and it sits there and shows, doesn't ... move at all. Then it starts and does its little slingshot startup
    * animation"; "it's not a consistent feel"). The strip waits unseen under "Opening…" for the server's answer, its sounds and its fonts,
-   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before the first strip only.
+   * shows, and holds this long from its first frame, the same every time, before the pull-back. Before each strip: Transcendent's
+   * second strip too since Dec 6 (Eric, opening a Mythic Crate: "it goes way too fast ... it actually waits for like 2 seconds before it
+   * spins and properly loads"), waiting unseen after its banner for its ride drawings.
    */
   stillMs: 400,
 } as const;
@@ -4531,6 +4643,40 @@ export const CRATE_OPEN = {
 export const CRATE_BONUS = {
   /** The chance an opening also gives a bonus crate (and its key, if it opens with one). */
   chance: 0.25,
+} as const;
+
+/**
+ * What a crate item's purity draws (Eric, Dec 5: "the blemishing just looks really bad"; core's `purityLook`,
+ * docs/decisions/2026-12-05-purity-looks.md). 90%+ shines, 80% to 89.9% sparkles, 25% to 79.9% is clean, under 25% a blemish
+ * grows to `maxCover`% of the item, and exactly 0% is one darker shade. The roll and its odds don't change, only the drawing.
+ */
+export const PURITY_LOOK = {
+  /**
+   * Blemishes on (Eric may later say "no blemishes"). Off: under 25% draws clean, and exactly 0% draws a scatter of small round
+   * dots (by the item's seed) in place of the darker shade.
+   */
+  blemishes: true as boolean,
+  /** The lowest purity (as shown) that sparkles, and the lowest that's clean (below it, the blemish). */
+  sparkleFrom: 80,
+  cleanFrom: 25,
+  /** The blemish's share of the item (%) just above 0%: it grows evenly from none at `cleanFrom` to this. */
+  maxCover: 20,
+};
+
+/**
+ * The boss crates' random riders (Eric, Dec 5; docs/decisions/2026-12-05-boss-crate-riders.md; core's `RIDER`, crates.ts). The five
+ * crate riders (`CRATE_RIDES`) come only from boss crates, through a rider tile on the strip. The boss's own ride, won from its own
+ * crate's Transcendent spin (its odds unchanged), always comes in one of `exclusiveColors`, and nothing else can roll Rainbow, Gold Leaf, Aurora or Galaxy.
+ */
+export const BOSS_CRATE_RIDERS = {
+  /** The rider tile's weight on a boss crate's strip, out of 100 ("I'd rather it be 2%"), taken from Common's 40. */
+  tile: 2,
+  /** The share of boss-crate opens that tease (presentation only): the strip teeters on a rider tile, then goes on to the winner. */
+  tease: 0.1,
+  /** How likely each tease is (Eric: "it either like shoots, or it like bounces back, or it like moves forward and it misses it"). */
+  teases: { shoot: 1, back: 1, miss: 1 },
+  /** The boss's own ride's colors from its own crate, each as likely (Eric, Dec 5: all five of the mockup's). */
+  exclusiveColors: ["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"] as readonly string[],
 } as const;
 
 /**
@@ -4630,13 +4776,6 @@ export const PAYMENTS = {
    * earned). No time limit, and no money moves, so they don't count toward the hold.
    */
   itemReturns: 2,
-  /**
-   * A spend draws on at most this many purchases (core's spendPlan throws beyond it): its guard binds 3 values a draw and D1 allows
-   * 100 a statement (node:sqlite, in the tests, allows far more). Unreachable today: the dearest coin price is 400 and the smallest
-   * pack 200, so a spend draws on 3 at most. A price that could need more (above about 20 × 200 coins) needs the draws passed as one
-   * JSON value first (json_each, as locker.ts does).
-   */
-  maxDraws: 20,
   /**
    * Who may buy (Nov 26, payments PR 6; the design's section 9; core's buyAnswer, the server's buyStatus and recordCheckout): signed in,
    * 16 or older by the age band answered at the first Buy, 16-17 at most `minorCapCents` a month, in `countries`, not held, not closed.
@@ -5148,8 +5287,9 @@ export const ENGINE_SERVER = {
   /**
    * The judges' checks (the audits of agreed jobs, JUDGES.auditShare, and one judge's answer checked alone; the outside review of Dec 3):
    * this share of the day's ENGINE_DAILY_SEARCHES is theirs alone (engine.ts checksCap, the row "<day>:audit"), and every other search
-   * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, an audit fails closed
-   * (its pair's results pay as a solo game: LobbyCore.unaudit) and a lone answer waits for its partner. 3,000 a day: 1,000 checks.
+   * (solo, verdicts, re-checks) shares the rest, so neither starves the other (the review of #1194, M1). Past it, a lone answer waits for
+   * its partner, and an audit or an answer used alone is replayed after the fact on the residents' host (JUDGE_REPLAY, Dec 4), the job
+   * scoring on the devices' numbers meanwhile. 3,000 a day: 1,000 checks.
    */
   auditShare: 1 / 3,
   /**
@@ -5176,6 +5316,31 @@ export const ENGINE_SERVER = {
   splitSearches: 1.5,
   /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
   requestMs: 12_000,
+} as const;
+
+/**
+ * Verify after for the judges' checks (Dec 4; docs/decisions/2026-12-04-judge-verify-after.md): once the day's checks are spent
+ * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
+ * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
+ * node count (scripts/residents/replay.ts). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
+ * account (recordJudgeStrikes), and nothing else.
+ */
+export const JUDGE_REPLAY = {
+  /**
+   * A job waits for the host at most this long, then it's deleted unreplayed and strikes no one (the Worker's 15-minute schedule; a late
+   * answer for it is refused). A day: the host's evening backlog drains overnight, and a host that's off or down can't grow the queue
+   * past one day's jobs (about 3.3 KB each, as measured).
+   */
+  keepHours: 24,
+  /**
+   * Alerts (alerts.ts, Dec 5): a PAGE when the oldest waiting job has waited this long (the host is off, down, paused or full, and the
+   * queue's jobs start expiring unreplayed at keepHours), and one when jobs expired unreplayed (at most once an hour while they keep
+   * expiring). The morning digest has the queue's line every day.
+   */
+  alertHours: 12,
+  /** The most jobs the host takes at once; a job it took is listed again only after `retryMinutes` (its answer never came). */
+  listMax: 10,
+  retryMinutes: 10,
 } as const;
 
 /**
@@ -5344,8 +5509,9 @@ export const ALERTS = {
   /**
    * The match, lobby and queue routes: the Worker's own errors on these (the route as routeOf names it, "POST /api/play"), with
    * the Durable Objects' errors apart. A request into a lobby that fails is counted once in each (the room's, then the Worker's).
+   * The Battle Tower, the Weekly Cup and Chess Town joined on Dec 6 (the pass 3 audit's #51: they came after Nov 10 and were never added).
    */
-  playRoutes: ["/api/play", "/api/lobby", "/api/squads/", "/api/boss/party", "/api/1v1/"],
+  playRoutes: ["/api/play", "/api/lobby", "/api/squads/", "/api/boss/party", "/api/1v1/", "/api/tower", "/api/events", "/api/town/"],
   /** D1 not answering: read again this much later; both failing (two checks in a row) pages. */
   d1RetryMs: 30_000,
   /** The morning digest: the first check at or after this hour in this time zone, once a day. */
@@ -5509,8 +5675,8 @@ export const RIDE_SOUND = {
     /** Birdie's Train (Nov 23): his own train run, made in code as his sounds are (birdie-sounds.ts BIRDIE_RIDE_LOOP), no file. */
     "birdie-train": { kind: "loop", rate: 1, synth: "birdie" },
     // (Dec 2: the rides that had none, made in code by scripts/ride-sounds.ts into files (scripts/ride-synths.ts says how each is
-    // made); Eric's OK on these eight. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane wait for his
-    // second listen: docs/decisions/2026-12-02-ride-sounds-all.md.)
+    // made); Eric's OK on these eight, and on the last five on Dec 6 (Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
+    // Paper Crane): docs/decisions/2026-12-02-ride-sounds-all.md, docs/decisions/2026-12-06-ride-sounds-five.md.)
     /** Moon's Ride: its sparkle only (Eric: "Just the sparkly is enough"). */
     "moon-ride": { kind: "loop", rate: 1 },
     /** Hollow's Smog (the ride's id is still the bulb's): a round, low rumble breathing, a gust, faint glints; no hiss. */
@@ -5527,6 +5693,16 @@ export const RIDE_SOUND = {
     "cheetah-shoes": { kind: "steps", level: 0.3, boings: [0, 0.09, 0.18, 0.27], lengthS: 0.09, on: "landing" },
     /** Pen Pony: a hollow wooden clip-clop a square, as the knight lands from its skip. */
     "pen-pony": { kind: "steps", level: 0.3, boings: [0, 0.14, 0.28, 0.42], lengthS: 0.14, on: "landing" },
+    /** Riding Chirp: a soft hop as the grasshopper lands on each square, and a chirp on every other one. */
+    "riding-chirp": { kind: "steps", level: 0.3, boings: [0, 0.16, 0.32, 0.48], lengthS: 0.16, on: "landing" },
+    /** Alfil's Howdah: a baby mammoth's two soft, heavy steps a second, the throne's wood creaking and a small bell. */
+    "alfil-howdah": { kind: "loop", rate: 1 },
+    /** Balloon Pup: rubber squeaks as it bends and its round paws' soft bonks. */
+    "balloon-pup": { kind: "loop", rate: 1 },
+    /** Big Boy's Buggy: wheels over cobbles, one squeaky wheel and a rattle toy. */
+    "bigboy-buggy": { kind: "loop", rate: 1 },
+    /** Paper Crane: paper wings flapping three times a second, with the fold's snap and a crinkle. */
+    "folio-crane": { kind: "loop", rate: 1 },
   } as Readonly<Record<string, RideLoopSound | RideStepSound>>,
 } as const;
 /** A ride whose sound loops while it moves (RIDE_SOUND). */
@@ -5778,15 +5954,20 @@ export const PLAY_COINS = {
  *   - **Two kinds of room with nobody to check the boss** (the director's call 1): a Boss Battle party (only friends) and a boss raid with
  *     one person in it (bots beside them). Other rooms that ended on one device's word (a checker lost to a blip) keep XP's "solo" cap.
  * They keep XP (its solo caps), the daily reward, quests and the Welcome Crate's count, and pay `coinsPerDay` play coins and
- * `tokensPerDay` boss tokens at most a day (no coin boost minutes spent on them); the level rewards they reach, and the day streak's
+ * `tokensPerDay` boss tokens at most a day, all of them together (no coin boost on them); the level rewards they reach, and the day streak's
  * prize (STREAK.prizes) of a day whose daily reward they paid, wait for the games a room records that aren't one of them (`levelsWait`): each such game pays the levels it reached itself and at most `waitingPerGame`
  * levels owed from before it, lowest first (server rewards.ts payLevels; the review of #1204, S2: uncapped, 12 device days then one room
  * game paid 20 crates, 20 keys and 2 boss crate picks at once). 2 is about what a day of device games reaches at XP's solo caps (1.65),
  * so an honest player who plays one online game a day never falls behind, while cashing in takes a room game per two paying levels.
- * Only 0 is built for the two numbers: a positive one needs the day's device coins and tokens guarded first, as XP's solo minutes are
- * (server xp.ts and boss-tokens.ts check the type, so changing one fails the typecheck there until that guard is written).
+ * `coinsPerDay` (Eric, Dec 5: "you could earn it once to twice at a lower amount ... log in, play a boss, get a couple coins"; brief H,
+ * docs/decisions/2026-12-05-solo-coins-small.md): all these games together pay at most this many play coins an XP day, by the solo rule
+ * (PLAY_COINS.perMinute for the minutes XP paid, no bonus, no coin boost), guarded on the server in the same statement as they go in
+ * (play-coins.ts: reason "play-solo"). 30 is about one boss game's worth; a key is 100. 0 turns them off (the strip then says these games
+ * don't earn coins). Their levels still wait (`levelsWait`): 30 coins a day is the most a faked result is worth, and a level's crate and
+ * key are worth more. Only `tokensPerDay` 0 is built: a positive one needs the day's device tokens guarded first (boss-tokens.ts checks
+ * the type, so changing it fails the typecheck there until that guard is written).
  */
-export const SOLO_PAY = { coinsPerDay: 0, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
+export const SOLO_PAY = { coinsPerDay: 30, tokensPerDay: 0, levelsWait: true, waitingPerGame: 2 } as const;
 
 /**
  * The coin boost (Eric, Nov 18: "2.5 times coin boost for your next certain hours of play", from a crate that "occasionally drops from
@@ -7013,6 +7194,13 @@ export const SQUADS: SquadsSettings = {
 export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: false };
 
 /**
+ * The Crates tab's page background (Eric, Dec 6; docs/decisions/2026-12-06-crates-tab-build.md): "purple" (the arcade card mockup's
+ * sky-to-lilac check, night colors in dark mode) or "blue" (the crate room's blue, the same in both modes). `?cratesbg=blue|purple` in
+ * the address overrides it, so both can be compared on a phone.
+ */
+export const CRATES_TAB: { readonly background: "purple" | "blue" } = { background: "purple" };
+
+/**
  * Boss battle music (Eric, Nov 11: "Wire boss battle music into the game"; docs/decisions/2026-11-11-boss-music.md;
  * `packages/app/src/music.ts`). Each boss's theme (`packages/app/public/music/themes.json`) plays from the moment the
  * battle starts (the intro's end) until its result, on its own gain into the game's sound, under its effects.
@@ -7040,9 +7228,11 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
 export const ROOM_BOSS_MUSIC: boolean = false;
 /**
  * Buildings that play their own music as you walk in even with ROOM_BOSS_MUSIC off (Eric, Nov 28: "for the battle tower... the moment
- * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music).
+ * you walk in, it should switch to its own soundtrack"; the shops and the bosses' homes keep the town's music). Dec 6, Eric: the
+ * Walk-up's top floor, his childhood room, is the other exception: it plays its own theme (`recluse-house`) as it shows. Its hall and
+ * landing have none (`music: null`), so the town's carries on there.
  */
-export const ROOM_OWN_MUSIC: readonly string[] = ["tower"];
+export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
 
 /**
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
@@ -7396,6 +7586,48 @@ export interface AutoChessSettings {
   readonly hp: number;
   readonly damagePerRound: number;
   readonly piecesPerDamage: number;
+  /**
+   * The round's damage flying at the loser's pawn (Eric, Dec 5: "particles come out from each piece... a slow, kind of lob, and then a sped
+   * up... beeline at your pawn... and when they hit it... a little hop... and then it shows a minus"). As the result shows, each piece the
+   * winner has left (not the king, unless it is all they have) sends a burst of small round particles in its color: each lobs up and out
+   * toward the pawn's side, hangs a moment, then darts straight at the pawn. The damage is split across the pieces by `values` (whole
+   * numbers by largest remainder; every piece at least 1 when the damage is at least the number of pieces), and as each piece's burst lands
+   * the pawn hops (the usual hop, `hopSeconds` long), its "−N" pops and the HP bar drops by it.
+   * docs/decisions/2026-12-05-autochess-hit-particles.md.
+   * - `values`: each kind's weight in the split (the chess values; the king's counts only when it fires alone).
+   * - `perHp`, `minEach`, `maxEach`, `maxAll`: particles a piece sends: about `perHp` for each HP of its share, at least `minEach` (a piece
+   *   with no share still sends these), at most `maxEach`; all pieces together at most `maxAll` (then every count is scaled down).
+   * - `firstHitMs`: the closest piece's burst lands this long after the result shows; the others follow, farthest last, `spreadMs` after it in
+   *   all, at most `maxGapMs` apart. Each burst launches `launchStagger` of its delay late, so the far ones don't hang for long.
+   * - `jitterMs`: a particle leaves up to this late; `landMs`: a burst's particles land within this of each other.
+   * - `lobMs`: a lob's time (a random time between the two); `dartSpeed`: the dart's speed in board squares a second (`dartMs` its least and
+   *   most time). Between them a particle hangs, drifting up a little.
+   * - `lobUp`, `lobOut`: how high and how far toward the pawn's side the lob goes, in board squares (a random amount between the two each);
+   *   both shrink to keep every path inside the window, `edge` px from its sides.
+   * - `size`: a particle's width as a share of a board square (`sizePx` its least and most, in px).
+   */
+  readonly hit: {
+    readonly values: Readonly<Record<"p" | "n" | "b" | "r" | "q" | "k", number>>;
+    readonly perHp: number;
+    readonly minEach: number;
+    readonly maxEach: number;
+    readonly maxAll: number;
+    readonly firstHitMs: number;
+    readonly spreadMs: number;
+    readonly maxGapMs: number;
+    readonly launchStagger: number;
+    readonly jitterMs: number;
+    readonly landMs: number;
+    readonly lobMs: readonly [number, number];
+    readonly dartSpeed: number;
+    readonly dartMs: readonly [number, number];
+    readonly lobUp: readonly [number, number];
+    readonly lobOut: readonly [number, number];
+    readonly edge: number;
+    readonly size: number;
+    readonly sizePx: readonly [number, number];
+    readonly hopSeconds: number;
+  };
   /** Gold at the start of round 1, before its income. */
   readonly startGold: number;
   /** A round's income: `first` in round 1, `step` more each round, up to `max` (10, 12, ... 20 since the TFT-style economy; was 100, 120, ... 200). */
@@ -7527,6 +7759,28 @@ export const AUTOCHESS: AutoChessSettings = {
   hp: 24,
   damagePerRound: 1,
   piecesPerDamage: 3,
+  hit: {
+    values: { p: 1, n: 3, b: 3, r: 5, q: 9, k: 1 },
+    perHp: 5,
+    minEach: 3,
+    maxEach: 14,
+    maxAll: 60,
+    firstHitMs: 850,
+    spreadMs: 600,
+    maxGapMs: 180,
+    launchStagger: 0.6,
+    jitterMs: 90,
+    landMs: 70,
+    lobMs: [420, 540],
+    dartSpeed: 14,
+    dartMs: [160, 380],
+    lobUp: [0.6, 1.5],
+    lobOut: [0.2, 1.4],
+    edge: 6,
+    size: 0.2,
+    sizePx: [5, 12],
+    hopSeconds: 0.6,
+  },
   startGold: 0,
   income: { first: 10, step: 2, max: 20 },
   interest: { per: 10, gold: 1, max: 5 },
@@ -7562,7 +7816,9 @@ export const AUTOCHESS: AutoChessSettings = {
  *   an even spread over `top.min`-`top.max` in `step`s (Dec 2, AntiCheat's delta 2 review: the pool's players are mostly rated high and
  *   meet nobody but residents, so residents reach them; docs/decisions/2026-12-02-residents-spread.md). Up to `strength.maiaTop` a
  *   resident plays Maia at its rating; past it, Maia at the top with a share of Stockfish's moves (`strength`).
- * - `regions`: home time zones (a share each; whole-hour offsets from UTC, one drawn per resident). `hourWeights`: how likely a
+ * - `regions`: home time zones (a share each; whole-hour offsets from UTC, one drawn per resident), and `countries`, the weights of the
+ *   countries its residents' 1 v 1 flags show (core's residentCountry, saved by the residents route before a resident's first GET /api/me,
+ *   so its flag fits the hours it plays; docs/decisions/2026-12-06-country-flags.md). `hourWeights`: how likely a
  *   resident is to be on at each local hour (evening peak 18-23, a lunch bump), `weekend` times more on Saturdays and Sundays.
  * - `keenness`: each resident's chance of playing on a given day; `sessions` a day (1-3) of `sessionMinutes` (10-60), at least
  *   `restMinutes` apart, never more than `maxMinutesPerDay`. When too few keen residents are free for the target, the scheduler
@@ -7595,10 +7851,10 @@ export const RESIDENTS = {
    */
   strength: { maiaTop: 2500, fullAt: 2900, maxShare: 0.5, nodes: 50_000 },
   regions: [
-    { name: "americas", share: 55, offsets: [-8, -7, -6, -5, -5, -4, -3] },
-    { name: "europe", share: 25, offsets: [0, 1, 1, 2] },
-    { name: "asia-oceania", share: 15, offsets: [5, 7, 8, 9, 10, 11] },
-    { name: "elsewhere", share: 5, offsets: [-3, 1, 2, 3, 4] },
+    { name: "americas", share: 55, offsets: [-8, -7, -6, -5, -5, -4, -3], countries: { US: 72, CA: 9, BR: 6, MX: 6, AR: 3, CO: 2, CL: 2 } },
+    { name: "europe", share: 25, offsets: [0, 1, 1, 2], countries: { GB: 25, DE: 17, FR: 12, ES: 10, IT: 9, NL: 8, PL: 8, SE: 5, IE: 3, RO: 3 } },
+    { name: "asia-oceania", share: 15, offsets: [5, 7, 8, 9, 10, 11], countries: { IN: 30, AU: 20, PH: 15, SG: 8, JP: 7, ID: 7, MY: 5, KR: 4, NZ: 4 } },
+    { name: "elsewhere", share: 5, offsets: [-3, 1, 2, 3, 4], countries: { TR: 25, ZA: 20, NG: 15, AE: 15, EG: 10, IL: 10, KE: 5 } },
   ],
   hourWeights: [0.5, 0.3, 0.15, 0.08, 0.05, 0.05, 0.1, 0.25, 0.35, 0.4, 0.45, 0.55, 0.8, 0.75, 0.5, 0.55, 0.65, 0.8, 1, 1.15, 1.25, 1.25, 1.05, 0.8],
   weekend: 1.3,

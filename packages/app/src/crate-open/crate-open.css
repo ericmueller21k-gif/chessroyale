@@ -89,6 +89,12 @@
   right: 0;
   z-index: 8;
 }
+/* (Without the banner's own white flash here, Dec 6: on a board it lights the whole board; over the crate room it lit only the banner's
+   box, a white rectangle over the dark (Eric on the Mythic Crate: "a random white flash of a container"). The shockwave has just flashed
+   the whole stage.) */
+.cox-stages > .fischer-stage .fb-flash {
+  display: none;
+}
 
 /* ---- The stage ---- */
 .cox-stage {
@@ -155,6 +161,10 @@
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.28),
     inset 0 -26px 26px -18px color-mix(in srgb, var(--tier) 70%, transparent);
+}
+/* (A boss crate's rider tile, Dec 5 mockup: dark, its shape lit at the rim; styles.css `.spin-tile.rider`.) */
+.cox-track .spin-tile.rider {
+  border-color: #d8ccff;
 }
 .cox-track .spin-tile.fischer {
   background: linear-gradient(180deg, #3b1f6e, #160a33);
@@ -523,4 +533,108 @@
 /* "BONUS!": the card's title, bigger than a tier's name. */
 .cox-bonus-card .reveal-tier {
   font-size: 18px;
+}
+
+/* ---- The shockwave (Dec 6, shockwave.tsx): a rider tile's landing and Transcendent's. Centered on the winning tile (185 px down the
+   stage); unseen until its animations take it. */
+.cox-stage.shock .cox-reel {
+  /* (The strip's squash, about its upper part.) */
+  transform-origin: 50% 35px;
+}
+.cox-shock {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --cs: color-mix(in srgb, var(--tier) 70%, white);
+}
+.cox-shock > *,
+.cs-rings i,
+.cs-sparks i {
+  position: absolute;
+  opacity: 0;
+}
+.cox-shock > .cs-rings,
+.cox-shock > .cs-sparks {
+  inset: 0;
+  opacity: 1;
+}
+.cs-dark {
+  left: 50%;
+  top: 185px;
+  width: 2400px;
+  height: 2400px;
+  margin: -1200px 0 0 -1200px;
+  z-index: 1;
+  background: radial-gradient(circle at center, rgba(2, 3, 14, 0) 0 70px, rgba(2, 3, 14, 0.65) 150px, rgba(2, 3, 14, 0.96) 460px);
+}
+.cs-reel-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(2, 3, 14, 0.94) 0, rgba(2, 3, 14, 0.94) calc(50% - 62px), rgba(2, 3, 14, 0) calc(50% - 46px), rgba(2, 3, 14, 0) calc(50% + 46px), rgba(2, 3, 14, 0.94) calc(50% + 62px));
+}
+/* (Reduced motion's soft glow behind the tile.) */
+.cs-glow {
+  left: 50%;
+  top: 185px;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--cs) 0 18%, color-mix(in srgb, var(--tier) 50%, transparent) 40%, transparent 70%);
+  mix-blend-mode: plus-lighter;
+}
+.cox-shock.trans .cs-glow {
+  background: radial-gradient(circle, #fff 0 12%, transparent 66%), conic-gradient(#a78bfa, #22d3ee, #4ade80, #facc15, #fb923c, #f472b6, #a78bfa);
+  -webkit-mask: radial-gradient(circle, #000 0 20%, transparent 70%);
+  mask: radial-gradient(circle, #000 0 20%, transparent 70%);
+}
+.cs-rings i {
+  left: 50%;
+  top: 185px;
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  z-index: 6;
+  border-radius: 50%;
+  --c: var(--cs);
+  background: radial-gradient(circle, transparent 0 58%, var(--c) 66%, #fff 70%, var(--c) 74%, transparent 82%);
+  mix-blend-mode: plus-lighter;
+}
+.cs-sparks i {
+  left: 50%;
+  top: 185px;
+  width: 11px;
+  height: 11px;
+  margin: -5px 0 0 -5px;
+  z-index: 6;
+  border-radius: 2px;
+  --c: var(--tier);
+  background: var(--c);
+  box-shadow: 0 0 6px 1px var(--c);
+}
+.cs-sparks i.violet {
+  --c: #b9a6ff;
+}
+.cs-sparks i.white {
+  --c: #fff;
+}
+.cs-sparks i.confetti {
+  width: 9px;
+  height: 16px;
+  margin: -8px 0 0 -4px;
+  border-radius: 1px;
+  box-shadow: none;
+}
+/* (Past the stage far enough to cover a wide window at the stage's own scale: its middle on the tile, 185 px + 1200; the mockup's size,
+   1255 px, kept so its last color carries on to the edge.) */
+.cs-flash {
+  inset: -1200px;
+  z-index: 7;
+  background: radial-gradient(circle 1255px at 50% 1385px, #fff 0%, var(--cs) 35%, color-mix(in srgb, var(--tier) 50%, transparent) 100%);
+}
+.cox-shock.trans .cs-flash {
+  background: radial-gradient(circle 1255px at 50% 1385px, #fff 0%, #e9d5ff 35%, rgba(103, 232, 249, 0.5) 100%);
 }

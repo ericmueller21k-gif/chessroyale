@@ -332,7 +332,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
   expect(await goldOf(page)).toBe(8);
   expect(await soundCount(page, "sell")).toBe(1);
   await expect(say(page)).toHaveText("Sold for 7");
-  // Buy a pawn (1) and sell it by dragging it onto the shop: 75% of 1, to the nearest whole gold, is 1.
+  // Buy a pawn (1) and sell it by dragging it onto the shop: a 1-gold piece sells for 0 (Eric, Dec 5).
   const now = await offers(page);
   const pawnSlot = now.findIndex((o) => o.kind === "p");
   const pawnSquare = now[pawnSlot]!.square;
@@ -341,7 +341,7 @@ test("buying: a greyed offer says why (gold, the one-queen limit), in a few word
   expect(await goldOf(page)).toBe(7);
   await dragMouse(page, await center(page, pawnSquare), await shopMiddle(page));
   await expect(piece(page, "white", "pawn", pawnSquare)).toHaveCount(0);
-  expect(await goldOf(page)).toBe(8);
+  expect(await goldOf(page)).toBe(7);
   expect(await soundCount(page, "sell")).toBe(2);
   // The last 2 seconds are locked: "Locked" under the clock, and nothing is bought, sold or moved; the shop and the silhouettes dim.
   await expect(stepLabel(page)).toHaveText("Locked", { timeout: 15_000 });
@@ -1284,8 +1284,8 @@ test("a drag with a finger: a placed piece onto the shop sells it", async ({ pag
   await expect(piece(page, "white", "pawn", "h3")).toBeVisible();
   await dragTouch(page, await center(page, "h3"), await shopMiddle(page));
   await expect(piece(page, "white", "pawn", "h3")).toHaveCount(0);
-  // (10 gold, a pawn bought for 1, sold for 1: 75% of 1, to the nearest gold.)
-  expect(await goldOf(page)).toBe(10);
+  // (10 gold, a pawn bought for 1, sold for 0: a 1-gold piece sells for nothing, Eric Dec 5.)
+  expect(await goldOf(page)).toBe(9);
   expect(errors).toEqual([]);
 });
 
@@ -1563,7 +1563,11 @@ test("a fight plays to a result, HP changes by the rule, and the next round star
   const gold = (await page.locator(".ac-card-gold").innerText()).trim();
   expect(gold).toMatch(/^Next round: \d+ saved \+ \d+ income( \+ \d+ interest)?( \+ \d+ streak)?( \+ \d+ survivors)?( \+ \d+ from cash-ins)? = \d+ gold$/);
   expect(gold).toMatch(new RegExp(`^Next round: ${left} saved \\+ 12 income`));
-  const [youHp, botHp] = [await hp(page, "you"), await hp(page, "bot")];
+  // (The loser's bar drops as the round's damage lands on its pawn, Dec 5: read it once it has all landed.)
+  const lostHp = lost ? Number(lost[1]) : 0;
+  const settled = head.startsWith("You win") ? [24, 24 - lostHp] : head.startsWith("You lose") ? [24 - lostHp, 24] : [24, 24];
+  await expect.poll(async () => [await hp(page, "you"), await hp(page, "bot")]).toEqual(settled);
+  const [youHp, botHp] = settled as [number, number];
   if (head.startsWith("You win")) {
     expect(youHp).toBe(24);
     expect(botHp).toBe(24 - Number(lost![1]));
@@ -1754,6 +1758,13 @@ test("a side that starts the fight with only its king loses at once: the round i
   await page.setViewportSize({ width: 320, height: 568 });
   await openAutoChess(page, NEVER);
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
+  // (Every "−N" that pops off your pawn as the round's damage lands, Dec 5, recorded as it is put on: each lasts about a second.)
+  await page.evaluate(() => {
+    (window as any).__hits = [];
+    new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains("ac-hit-n")) (window as any).__hits.push({ text: n.textContent, hp: document.querySelector(".ac-hp-you b")?.textContent });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   // Buy nothing: your king stands alone against the bot's army.
   await expect(root(page)).toHaveAttribute("data-phase", "result", { timeout: 40_000 });
   await expect(page.locator(".ac-card-head")).toHaveText("You lose the round.");
@@ -1768,7 +1779,15 @@ test("a side that starts the fight with only its king loses at once: the round i
   expect(lost).toBe(1 + Math.floor(theirs / 3));
   expect(lost).toBeGreaterThanOrEqual(1);
   expect(lost).toBeLessThanOrEqual(3);
-  expect(await hp(page, "you")).toBe(24 - lost);
+  // The damage flies at your pawn piece by piece (Dec 5): the "−N"s shown add up to the HP lost, whole numbers, and the bar drops by each
+  // as it lands, ending at the real HP.
+  await expect.poll(() => hp(page, "you")).toBe(24 - lost);
+  const hits: { text: string; hp: string }[] = await page.evaluate(() => (window as any).__hits);
+  expect(hits.every((h) => /^−[1-9]\d*$/.test(h.text)), JSON.stringify(hits)).toBe(true);
+  const shares = hits.map((h) => Number(h.text.slice(1)));
+  expect(shares.reduce((a, b) => a + b, 0), JSON.stringify(hits)).toBe(lost);
+  let shown = 24;
+  for (const [i, h] of hits.entries()) expect(Number(h.hp), `the bar as "${h.text}" pops`).toBe((shown -= shares[i]!));
   expect(await hp(page, "bot")).toBe(24);
   await expect(root(page)).toHaveAttribute("data-round", "1");
   // Nothing spent, nothing lost: the gold is saved, with the interest and the income.

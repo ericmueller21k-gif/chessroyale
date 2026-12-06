@@ -17,7 +17,7 @@ import { YOUNG_DX, YOUNG_DY } from "../characters/birdie-figure.ts";
 import { TIMBER_ROOM } from "../characters/timber-figure.ts";
 import { portraitOf } from "../characters/portraits.ts";
 import { BOSS_ROSTER } from "@chessroyale/core";
-import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, hazeMix, newPt, newView, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, WRAP, colI, rowI, bandOf, clamp, drawable, enterOf, farOf, forEachSquare, groundGridR, hazeMix, newPt, newView, newXY, pastCurve, pickSquare, proj, radial, rel, rimYAt, setHeading, setView, stepCams, tableLift, toCam, wrapF, wrapFX, wrapFY, type Quad, type TableLift, type View } from "./camera.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -32,6 +32,7 @@ import { look, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "./sk
 import { Snowfall } from "./snow.ts";
 import { SkyPainter } from "./sky-draw.ts";
 import type { Ctx, PaintLayer, Painter } from "./paint.ts";
+import type { GroundFrame } from "./ground-gl.ts";
 import { art2d } from "./paint.ts";
 import type { LightSpot } from "./houses/kit.ts";
 import { PARK_LAMP, PARK_LAMP_HEAD, PARK_TABLE, TABLE_BACK_RANK, TABLE_BOARD, TABLE_CLOCK_INK, TABLE_DIGITS, TABLE_INK, TABLE_PIECES, TABLE_RING, TABLE_TOP } from "./houses/park.ts";
@@ -53,7 +54,7 @@ import type { Baked } from "./baked.ts";
 import { Pictures, cutAfar } from "./keep-pictures.ts";
 import { framePixels } from "./paint-jobs.ts";
 import { BOSS_ART, SHEET_ANIMS, faceArt, figureArt, makeTownArt, sheetName, sidekickFrame, townWants, type ArtCache, type TownArt, type Want } from "./pictures.ts";
-import { ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
+import { newPose, ALL_HOMES, ARENA, COLISEUM_PLACE, SHOP_PLACE, GARDEN, WALL, GRASS, LAMPS, LOT, PAVING, PROPS, STATUES, TABLES, figureName, groundAt, hasLeft, hasTownBoss, isSprite, lineBubble, plotAt, plotDist, seated, spriteAnim, tableStates, type Boss, type SpriteAnim, type Home, type HomeId, type TownBossId, type Person, type Place, type Pose, type Prop, type Statue, type StatueId, type Table, type TableState, type Town, type Walker } from "./world.ts";
 import { drawZzz, zzzGlyph } from "./zzz.ts";
 import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
@@ -137,6 +138,16 @@ interface GroundColors {
 }
 /** A square's color key: its step toward the sky, its ground (0 board, 1 board under a home, 2 paving, 3 grass, 4 garden), light or dark. */
 const sqKeyOf = (mix: number, ground: number, alt: number) => (mix * GROUNDS + ground) * 2 + alt;
+/**
+ * The ground of the square at `k` (row * TOWN_W + column; `sqKeyOf`'s): the street town's Colosseum, the north edge round, the board's
+ * squares under its oval only; round it, behind the back wall, the meadow, as past the edge.
+ */
+const groundKindAt = (k: number): number => {
+  const gk = groundAt[k]!;
+  return gk === PAVING || gk === WALL || ROW_GROUND[k] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[k] ? 1 : 0;
+};
+/** `?ground=cpu` (anyone's): the ground's squares worked out on the CPU even with WebGL, as before Dec 6 (to compare: ground-gl.ts). */
+const GROUND_CPU = typeof location !== "undefined" && new URLSearchParams(location.search).get("ground") === "cpu";
 /** (Nov 30, snow.ts) How far each ground (`sqKeyOf`'s order) goes toward the snow's color: none without snow. */
 const snowOf = (on: boolean): readonly number[] => {
   const g = TOWN_FEEL.snow.ground;
@@ -736,7 +747,7 @@ export class Renderer {
   private readonly frontGlow = new Map<FrameCache, Glow | null>();
   /** This person sits at a chess table (drawn lower, on its stool). */
   private sitting = false;
-  private readonly pose: Pose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
+  private readonly pose = newPose();
   private readonly p = newPt();
   /** A world point in the camera's frame (camera.ts `rel`): scratch. */
   private readonly rq = { dx: 0, dz: 0 };
@@ -1066,10 +1077,7 @@ export class Renderer {
       if (r < 0 || c < 0) {
         this.sqKey[n] = sqKeyOf(m, 4, (cu + ru) & 1);
       } else {
-      const gk = groundAt[r * TOWN_W + c]!;
-      // (The street town's Colosseum, the north edge round: the board's squares under its oval only; round it, behind the back wall, the
-      // meadow, as past the edge.)
-      this.sqKey[n] = sqKeyOf(m, gk === PAVING || gk === WALL || ROW_GROUND[r * TOWN_W + c] ? 2 : gk === GRASS ? 3 : gk === GARDEN || gk === LOT ? 4 : gk === ARENA || plotAt[r * TOWN_W + c] ? 1 : 0, (c + r) & 1);
+        this.sqKey[n] = sqKeyOf(m, groundKindAt(r * TOWN_W + c), (c + r) & 1);
       }
       const o = n * 8;
       const cx = (q[0]! + q[2]! + q[4]! + q[6]!) / 4;
@@ -1588,11 +1596,66 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     // Half a seam's width, measured along a square's diagonal (the prototype's stroke: kf x 0.022, 0.5 to 1.4 px).
     this.seamHalf = 0.5 * Math.SQRT2 * clamp(v.kf * 0.022, 0.5, 1.4);
-    this.nSq = 0;
-    forEachSquare(v, this.camX, this.camY, false, this.drawSquare);
-    this.fillSquares();
+    // (WebGL, Dec 6: the squares on the GPU, ground-gl.ts. Otherwise worked out here.)
+    const gpu = this.paint.ground;
+    if (!gpu || this.groundCpu || !gpu(this.groundFrame())) {
+      this.nSq = 0;
+      forEachSquare(v, this.camX, this.camY, false, this.drawSquare);
+      this.fillSquares();
+    }
     ctx.restore();
   }
+
+  /** The ground worked out on the CPU even with WebGL (`?ground=cpu`; the tests' `__townGround`). */
+  groundCpu = GROUND_CPU;
+
+  /** What the GPU's ground needs this frame (ground-gl.ts `GroundFrame`): the camera's numbers and each square's kind and sight. */
+  private groundFrame(): GroundFrame {
+    const { view: v, gf: f } = this;
+    const F = TOWN_FEEL;
+    f.h = v.h;
+    f.c = v.c;
+    f.kx = v.kx;
+    f.back = v.back;
+    f.cs = v.cs;
+    f.sn = v.sn;
+    f.F = v.F;
+    f.W = v.W;
+    f.H = v.H;
+    f.cx = v.W / 2 + v.ox;
+    f.cy = v.cy + v.oy;
+    f.rim = v.rim;
+    f.rimX = v.rimX;
+    f.hc = v.hc;
+    f.hs = v.hs;
+    f.quarter = ((Math.round(v.heading / 90) % 4) + 4) % 4;
+    f.camX = this.camX;
+    f.camY = this.camY;
+    const R = groundGridR(v);
+    f.R = R;
+    f.c0 = Math.round(this.camX) - R;
+    f.r0 = Math.round(this.camY) - R;
+    f.seamHalf = this.seamHalf;
+    f.seamMinPx = F.seamMinPx;
+    f.hazeNear = F.hazeNear + this.mist;
+    f.bandMix = F.bandMix;
+    f.bandStart = F.bandStart;
+    f.mixSteps = MIX_STEPS;
+    f.cull = this.cull;
+    const { sq } = f;
+    const seen = this.seen;
+    for (let k = 0; k < sq.length; k++) sq[k] = (groundKindAt(k) << 1) | (seen[k] ? 16 : 0);
+    f.wrapEW = WRAP.ew;
+    f.wrapNS = WRAP.ns;
+    f.seams = this.colors.seam;
+    f.fills = this.colors.fill;
+    return f;
+  }
+  private readonly gf: GroundFrame = {
+    h: 0, c: 0, kx: 0, back: 0, cs: 0, sn: 0, F: 0, W: 0, H: 0, cx: 0, cy: 0, rim: 0, rimX: 1, hc: 1, hs: 0, quarter: 0,
+    camX: 0, camY: 0, c0: 0, r0: 0, R: 0, seamHalf: 0, seamMinPx: 0, hazeNear: 0, bandMix: 0, bandStart: 0, mixSteps: MIX_STEPS,
+    cull: false, sq: new Uint8Array(TOWN_W * TOWN_D), townW: TOWN_W, townD: TOWN_D, wrapEW: true, wrapNS: true, seams: [], fills: [],
+  };
 
   /**
    * The squares, by color: all the seams (each square whole, in its seam's color), then all the faces (each inset by
@@ -1879,7 +1942,7 @@ export class Renderer {
     out.x = side ? pr.x - HEDGE.deep / 2 : pr.x;
     out.y = pr.kind === "hedge" && !side ? pr.y - HEDGE.deep : pr.y;
   }
-  private readonly at = { x: 0, y: 0 };
+  private readonly at = newXY();
   /** Where item `it` stands relative to the camera this frame, and whether it's drawn at all. */
   private place(it: Item, now: number): void {
     const { town, view: v, places, pose } = this;
@@ -3042,30 +3105,41 @@ export class Renderer {
   /** (WebGL) A board's 64 squares' corners this frame, light squares first (BOARD_ORDER), for `quads`. */
   private readonly boardPts = new Float64Array(64 * 8);
   private stillSet: TablePiece[] | null = null;
+  /** (`paintBoard`) A game's pieces on the board this frame, far first; the slab's quad being filled (`boardQuad`). */
+  private readonly livePcs: TablePiece[] = [];
+  private readonly slabQ = new Float64Array(12);
+  /** One quad of a board's slab (`slabQ`: four points, x and z from the table's middle and their lift), filled in `fill`. */
+  private boardQuad(g: Ctx, dx: number, dz: number, shift: number, fill: string): void {
+    const a = this.bp;
+    const q = this.slabQ;
+    const v = this.view;
+    g.beginPath();
+    for (let n = 0; n < 4; n++) {
+      if (!proj(v, dx + q[n * 3]!, dz + q[n * 3 + 1]!, q[n * 3 + 2]!, a)) return;
+      if (n === 0) g.moveTo(a.x - shift, a.y);
+      else g.lineTo(a.x - shift, a.y);
+    }
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+  }
   /** The slab, the board and `pcs` on it, into `g` in the screen's coordinates (`now` < 0: the pieces at rest). */
   private paintBoard(g: Ctx, dx: number, dz: number, top: number, thick: number, shift: number, pcs: readonly TablePiece[], now: number): void {
     const { view: v } = this;
     const B = TABLE_BOARD;
     const pal = PARK_TABLE.palette;
-    const a = this.bp;
     const b = this.bq;
-    const quad = (pts: readonly (readonly [number, number, number])[], fill: string) => {
-      g.beginPath();
-      for (let n = 0; n < pts.length; n++) {
-        const [x, z, l] = pts[n]!;
-        if (!proj(v, dx + x, dz + z, l, a)) return;
-        if (n === 0) g.moveTo(a.x - shift, a.y);
-        else g.lineTo(a.x - shift, a.y);
-      }
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-    };
     const h = B.half;
     const base = g.globalAlpha;
-    quad([[-h, -h, top], [h, -h, top], [h, -h, top - thick], [-h, -h, top - thick]], pal["4"]!);
-    quad([[-h, -h, top], [h, -h, top], [h, h, top], [-h, h, top]], pal["2"]!);
-    quad([[-h, h, top], [h, h, top], [h, h - 0.03, top], [-h, h - 0.03, top]], pal["1"]!);
+    // (The slab's front, the board's top and its far lip: each four points (x, z, lift) in `q`, filled by `boardQuad`. Written in
+    // place, Dec 6: these were three arrays of arrays and a closure made for every board every frame.)
+    const q = this.slabQ;
+    q[0] = -h, q[1] = -h, q[2] = top, q[3] = h, q[4] = -h, q[5] = top, q[6] = h, q[7] = -h, q[8] = top - thick, q[9] = -h, q[10] = -h, q[11] = top - thick;
+    this.boardQuad(g, dx, dz, shift, pal["4"]!);
+    q[0] = -h, q[1] = -h, q[2] = top, q[3] = h, q[4] = -h, q[5] = top, q[6] = h, q[7] = h, q[8] = top, q[9] = -h, q[10] = h, q[11] = top;
+    this.boardQuad(g, dx, dz, shift, pal["2"]!);
+    q[0] = -h, q[1] = h, q[2] = top, q[3] = h, q[4] = h, q[5] = top, q[6] = h, q[7] = h - 0.03, q[8] = top, q[9] = -h, q[10] = h - 0.03, q[11] = top;
+    this.boardQuad(g, dx, dz, shift, pal["1"]!);
     // The board: the light squares in one fill and the dark in another, over the grid's points. (WebGL, Nov 27: its 64 quads straight
     // into the stream, `quads`, the same triangles as the path's fill.)
     const quads = g === this.ctx ? this.paint.quads : undefined;
@@ -3115,9 +3189,28 @@ export class Renderer {
     const hb = B.board;
     const sq = (2 * hb) / 8;
     // (At rest, the pieces' far-first order is worked out once a set, Nov 27: not copied and sorted every frame.)
-    const live = now < 0 ? farFirst(pcs) : pcs.filter((q) => !q.gone || now < q.gone).sort((p1, p2) => p2.g - p1.g);
+    // (A game on: the pieces still on the board, far rank first, into a list kept from frame to frame (Dec 6: it was a new array
+    // filtered and sorted every frame). An insertion sort, stable as the engine's sort is: two on one rank keep the set's order.)
+    let live: readonly TablePiece[];
+    if (now < 0) live = farFirst(pcs);
+    else {
+      const l = this.livePcs;
+      l.length = 0;
+      for (let i = 0; i < pcs.length; i++) {
+        const p = pcs[i]!;
+        if (p.gone && now >= p.gone) continue;
+        let j = l.length - 1;
+        while (j >= 0 && l[j]!.g < p.g) {
+          l[j + 1] = l[j]!;
+          j--;
+        }
+        l[j + 1] = p;
+      }
+      live = l;
+    }
     g.imageSmoothingEnabled = false;
-    for (const q of live) {
+    for (let i = 0; i < live.length; i++) {
+      const q = live[i]!;
       const t = now < 0 ? 1 : clamp((now - q.t0) / f.tableSlideMs, 0, 1);
       const e = t * t * (3 - 2 * t);
       const pf = q.fx + (q.f - q.fx) * e;

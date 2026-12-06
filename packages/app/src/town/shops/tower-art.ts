@@ -60,6 +60,11 @@ const PALETTE: Record<string, string> = {
   // Shadows on the floor (see-through): core, rim.
   "-": "#0e101466",
   "+": "#0e101433",
+  // The shop (Dec 5): a warm red (jam, a wrapped box) and its shade; a sage green (herbs, a bottle) and its shade.
+  R: "#b4473a",
+  r: "#7c2e27",
+  t: "#7fa483",
+  T: "#56775c",
 };
 
 type Cv = string[][];
@@ -518,6 +523,235 @@ export const SHOP_TOWER_COUNTER_SIGN = signFace(PLQ.x, PLQ.y, PLQ.w, PLQ.h);
   def("counter", [3, 1], CW, CH, [Math.floor(CW / 2), CFOOT], [[groundShadow(CW / 2, CFOOT, CW / 2 - 2, 3), whole(c, true), plaque, cropBit(bell)!]]);
 }
 
+// ==== The shop (Dec 5): the seal's little shop on the east side, the mirror of the clerk's counter. Its counter (columns 6-8, row 3):
+// the clerk's desk's family (a slate top, a gold top edge, the gold Deco band) with a glass display case for its front, a jar and a
+// gold-banded crate on its top. Its shelf (columns 6-8, row 1, behind the seal): slate and gold, two shelves of small goods over a
+// closed cupboard, and on top the shop's sign, a gold frame round a blank cream face (the game writes "SHOP" on it).
+// Palette keys added for it (at the end of PALETTE): R, r (a warm red: jam, a wrapped box), t, T (a sage green: herbs, a bottle).
+
+/** A little glass jar from x0, its foot on row `foot`, `w` x `h`: a gold lid, a row of empty glass, its contents (`fill`: lit, shade), a glint. */
+function shopJar(c: Cv, x0: number, foot: number, w: number, h: number, fill: string) {
+  const x1 = x0 + w - 1;
+  const top = foot - h + 1;
+  const lid = h >= 7 ? 2 : 1;
+  for (let x = x0; x <= x1; x++) {
+    if (lid === 2) {
+      if (x > x0 && x < x1) put(c, x, top, x === x0 + 1 ? "Y" : "G");
+      put(c, x, top + 1, x === x1 ? "h" : "g");
+    } else put(c, x, top, x === x0 ? "Y" : x === x1 ? "g" : "G");
+  }
+  for (let y = top + lid; y <= foot; y++) for (let x = x0; x <= x1; x++) put(c, x, y, y === top + lid ? "v" : x === x1 || y === foot ? fill[1]! : fill[0]!);
+  for (let y = top + lid; y < top + lid + (h >= 7 ? 3 : 2); y++) put(c, x0 + (w > 4 ? 1 : 0), y, "W");
+}
+/** A little bottle on column cx, its foot on row `foot`, `h` tall: a cork, a slim neck, a body 3 wide (`glass`: lit, shade), a glint. */
+function shopBottle(c: Cv, cx: number, foot: number, h: number, glass: string) {
+  const top = foot - h + 1;
+  put(c, cx, top, "h");
+  put(c, cx, top + 1, glass[0]!);
+  put(c, cx, top + 2, glass[0]!);
+  for (let y = top + 3; y <= foot; y++) for (let dx = -1; dx <= 1; dx++) put(c, cx + dx, y, dx === 1 || y === foot ? glass[1]! : glass[0]!);
+  put(c, cx - 1, top + 4, "W");
+}
+/** A little box from x0, its foot on row `foot`, `w` x `h` (`ramp`: lit top, face, shade); tied with a gold ribbon and bow if `ribbon`. */
+function shopBox(c: Cv, x0: number, foot: number, w: number, h: number, ramp: string, ribbon = false) {
+  const x1 = x0 + w - 1;
+  const top = foot - h + 1;
+  for (let y = top; y <= foot; y++) for (let x = x0; x <= x1; x++) put(c, x, y, y === top ? ramp[0]! : x === x1 || y === foot ? ramp[2]! : ramp[1]!);
+  if (!ribbon) return;
+  const mx = x0 + Math.floor((w - 1) / 2);
+  const my = top + Math.floor(h / 2);
+  for (let y = top; y <= foot; y++) put(c, mx, y, y === top ? "Y" : "G");
+  for (let x = x0; x <= x1; x++) put(c, x, my, x === x1 ? "g" : "G");
+  put(c, mx - 1, top - 1, "Y");
+  put(c, mx + 1, top - 1, "G");
+}
+/** A small wooden crate from x0, its foot on row `foot`, `w` x `h`: its lid seen from above, a gold band round its top, gold corners. */
+function shopCrate(c: Cv, x0: number, foot: number, w: number, h: number) {
+  const x1 = x0 + w - 1;
+  const top = foot - h + 1;
+  const seam = Math.round((top + 2 + foot) / 2);
+  for (let y = top; y <= foot; y++)
+    for (let x = x0; x <= x1; x++) {
+      let k: string;
+      if (y < top + 2) k = y === top ? (x === x1 ? "B" : "A") : x === x1 ? "b" : "j";
+      else if (y === top + 2) k = x === x0 ? "Y" : x === x1 ? "g" : "G";
+      else if (x === x0) k = "G";
+      else if (x === x1) k = "h";
+      else if (y === foot) k = "b";
+      else k = y === seam ? "b" : x === x1 - 1 ? "b" : "B";
+      put(c, x, y, k);
+    }
+}
+
+const SC_TOP = 12;
+const SC_FOOT = SC_TOP + 29;
+const SC_H = SC_FOOT + 4;
+/** The display case in the counter's front (its gold frame's box), and the mullions between its three panes (2 px each, from x). */
+const SC_CASE = { x0: 4, x1: 106, y0: SC_TOP + 14, y1: SC_TOP + 25 } as const;
+const SC_MULLS = [38, 72] as const;
+{
+  const c = cv(CW, SC_H);
+  for (let y = SC_TOP; y <= SC_FOOT; y++)
+    for (let x = 0; x < CW; x++) {
+      const j = y - SC_TOP;
+      let k: string;
+      if (j < 4) k = j === 0 ? "6" : "5"; // its top, seen a little from above
+      else if (j === 4) k = "G"; // the gold top edge
+      else if (j === 5) k = "g";
+      else if (j === 7 || j === 12) k = "g"; // the Deco band, as the clerk's
+      else if (j > 7 && j < 12) {
+        const dx = Math.abs(mod(x, 8) - 4);
+        k = dx === Math.abs(j - 9.5) + 0.5 || dx + Math.abs(j - 9.5) === 2.5 ? "G" : "2";
+      } else if (j >= 26) k = j === 26 ? "g" : "2"; // the plinth
+      else k = "3";
+      if (x === 0 && j > 3) k = k === "G" || k === "g" ? k : "5";
+      if (x === CW - 1 && j > 5) k = "2";
+      put(c, x, y, k);
+    }
+  // The glass case: a gold frame, three panes, a dark inside with a lit floor.
+  const { x0, x1, y0, y1 } = SC_CASE;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      let k: string;
+      if (y === y0 || x === x0) k = "G";
+      else if (y === y1 || x === x1) k = "h";
+      else if ((SC_MULLS as readonly number[]).includes(x)) k = "G";
+      else if ((SC_MULLS as readonly number[]).includes(x - 1)) k = "h";
+      else if (y === y1 - 1) k = "5";
+      else if (y === y1 - 2) k = "4";
+      else if (y === y0 + 1) k = "1";
+      else k = "2";
+      put(c, x, y, k);
+    }
+  // A few tiny goods inside, on the case's floor.
+  const f = y1 - 2;
+  shopJar(c, 9, f, 4, 5, "Rr");
+  shopJar(c, 15, f, 4, 5, "tT");
+  shopBottle(c, 27, f, 6, "lg");
+  shopBox(c, 48, f, 9, 5, "lRr", true);
+  shopBox(c, 61, f, 5, 3, "WCc");
+  shopJar(c, 80, f, 5, 6, "lg");
+  shopBottle(c, 92, f, 6, "tT");
+  shopBox(c, 97, f, 4, 3, "CPp");
+  // The glass's glints: two short pale streaks across each pane's upper left.
+  const panes: [number, number][] = [[x0 + 1, SC_MULLS[0] - 1], [SC_MULLS[0] + 2, SC_MULLS[1] - 1], [SC_MULLS[1] + 2, x1 - 1]];
+  for (const [p0, p1] of panes)
+    for (let y = y0 + 1; y <= y1 - 2; y++)
+      for (let x = p0; x <= p1; x++) {
+        const s = x - p0 + (y - y0 - 1);
+        if (s === 3 || (s === 5 && y - y0 < 5)) put(c, x, y, y === y0 + 1 ? "W" : "v");
+      }
+  // On its top: a glass jar (west of the middle, clear of the seal's face) and a gold-banded crate (the east end).
+  const ON = SC_TOP + 2;
+  const jarC = cv(CW, SC_H);
+  shopJar(jarC, 60, ON, 7, 9, "Rr");
+  const crateC = cv(CW, SC_H);
+  shopCrate(crateC, 84, ON, 16, 10);
+  def("shop-counter", [3, 1], CW, SC_H, [Math.floor(CW / 2), SC_FOOT], [[groundShadow(CW / 2, SC_FOOT, CW / 2 - 2, 3), whole(c, true), cropBit(jarC)!, cropBit(crateC)!]]);
+}
+
+const SS_FOOT = 81;
+const SS_H = SS_FOOT + 4;
+/** The sign over the shelf: its board (a gold frame 3 px, a dark line, then the cream plate), centered on the shop. */
+const SS_SIGN = { x: 24, y: 3, w: 63, h: 28 } as const;
+/**
+ * (The game's, Dec 5) Rows taken out, the cupboard under the shelves and most of the sign's posts, everything above them dropped as
+ * many rows: seen from the room's tilted camera the 80 px shelf's sign covered the "Best floors" board's foot (its stills); 66 px clears it.
+ */
+const SS_CUT: readonly (readonly [number, number])[] = [
+  [31, 33],
+  [68, 76],
+  [78, 79],
+];
+const SS_DROP = SS_CUT.reduce((n, [a, b]) => n + b - a + 1, 0);
+/** Where the game writes "SHOP": the sign's blank cream face, inside the plate's bevel (x, y, w, h in shop-shelf's pixels). */
+export const SHOP_TOWER_SHOP_SIGN = { x: SS_SIGN.x + 5, y: SS_SIGN.y + 5 + SS_DROP, w: SS_SIGN.w - 10, h: SS_SIGN.h - 10 } as const;
+/** A canvas with SS_CUT's rows taken out, the rows over them moved down (its size kept, empty rows on top). */
+const ssCut = (c: Cv): Cv => {
+  const keep = c.filter((_, y) => !SS_CUT.some(([a, b]) => y >= a && y <= b));
+  return [...Array.from({ length: c.length - keep.length }, () => Array<string>(c[0]!.length).fill(".")), ...keep];
+};
+{
+  const f = cv(CW, SS_H);
+  // The sign: a gold frame lit on its top and left, gold studs, a dark line, the cream plate (blank).
+  const { x: sx, y: sy, w: sw, h: sh } = SS_SIGN;
+  for (let j = 0; j < sh; j++)
+    for (let i = 0; i < sw; i++) {
+      const e = Math.min(i, j, sw - 1 - i, sh - 1 - j);
+      let k: string;
+      if (e < 3) {
+        const lit = (j === e && i < sw - 1 - e) || (i === e && j < sh - 1 - e);
+        k = lit ? ["Y", "G", "g"][e]! : ["h", "g", "g"][e]!;
+      } else if (e === 3) k = "k";
+      else {
+        const pi = i - 4;
+        const pj = j - 4;
+        k = pj === 0 || pi === 0 ? "W" : pj === sh - 9 || pi === sw - 9 ? "c" : "C";
+      }
+      put(f, sx + i, sy + j, k);
+    }
+  for (const [x, y] of [[sx + 1, sy + 1], [sx + sw - 2, sy + 1], [sx + 1, sy + sh - 2], [sx + sw - 2, sy + sh - 2]] as const) put(f, x, y, "W");
+  // Its two gold posts down to the shelf's top.
+  for (let y = sy + sh; y < 34; y++)
+    for (const px of [33, 76]) {
+      put(f, px, y, "G");
+      put(f, px + 1, y, "h");
+    }
+  // The cornice: stepped gold.
+  for (let x = 3; x <= 107; x++) {
+    put(f, x, 34, x === 3 ? "G" : "Y");
+    put(f, x, 35, x === 107 ? "g" : "G");
+  }
+  for (let x = 4; x <= 106; x++) {
+    put(f, x, 36, "g");
+    put(f, x, 37, "h");
+  }
+  // The body: slate, two open bays a shelf, two shelves over a closed cupboard, on a plinth.
+  const bay = (x: number) => (x >= 9 && x <= 52) || (x >= 58 && x <= 101);
+  for (let y = 38; y <= SS_FOOT; y++)
+    for (let x = 4; x <= 106; x++) {
+      let k: string;
+      if (y >= 77) k = y === 77 ? "g" : y === SS_FOOT ? "1" : "2";
+      else if (!bay(x)) k = x === 4 ? "5" : x === 5 ? "4" : x === 8 || x === 57 ? "2" : x === 102 ? "4" : x === 106 ? "2" : x === 53 ? "5" : x === 55 ? "G" : "3";
+      else if (y >= 68) {
+        // The cupboard: a recessed slate panel in each bay, a little gold knob by the middle.
+        const lx = x < 55 ? x - 9 : x - 58;
+        const ly = y - 68;
+        k = lx === 0 || ly === 0 ? "2" : lx === 43 || ly === 8 ? "5" : lx === 1 || ly === 1 ? "3" : "4";
+        if (ly >= 3 && ly <= 4 && (x === 50 || x === 60)) k = ly === 3 ? "Y" : "g";
+      } else if (y === 38 || y === 53) k = "1";
+      else k = "2";
+      put(f, x, y, k);
+    }
+  // The goods: a few small things on each shelf.
+  const g = cv(CW, SS_H);
+  shopJar(g, 12, 50, 5, 7, "Rr");
+  shopJar(g, 20, 50, 5, 7, "tT");
+  shopBottle(g, 30, 50, 10, "lg");
+  shopBox(g, 37, 50, 9, 5, "CPp");
+  shopBox(g, 38, 45, 6, 4, "WCc");
+  shopBox(g, 62, 50, 10, 6, "lRr", true);
+  shopJar(g, 77, 50, 4, 5, "Cc");
+  shopJar(g, 83, 50, 4, 5, "lg");
+  shopBottle(g, 94, 50, 9, "vV");
+  shopBox(g, 12, 65, 11, 6, "CPp");
+  shopBottle(g, 29, 65, 9, "tT");
+  shopBottle(g, 34, 65, 9, "lg");
+  shopJar(g, 42, 65, 6, 7, "lg");
+  shopJar(g, 62, 65, 5, 6, "Rr");
+  shopBox(g, 72, 65, 9, 7, "WCc", true);
+  shopJar(g, 87, 65, 5, 6, "tT");
+  // The shelves' gold lips, laid over the goods' feet.
+  const lips = cv(CW, SS_H);
+  for (const y of [51, 66])
+    for (let x = 4; x <= 106; x++)
+      if (bay(x)) {
+        put(lips, x, y, "G");
+        put(lips, x, y + 1, x === 101 || x === 52 ? "h" : "g");
+      }
+  def("shop-shelf", [3, 1], CW, SS_H, [Math.floor(CW / 2), SS_FOOT], [[groundShadow(CW / 2, SS_FOOT, CW / 2 - 2, 3), cropBit(ssCut(f))!, cropBit(ssCut(g))!, cropBit(ssCut(lips), false)!]]);
+}
+
 // ==== The front: the hem (the front wall's low top, seen from inside) and the way out (glass doors in gold frames, open on the street).
 
 const HEM_H = 24;
@@ -688,6 +922,10 @@ for (let row = 1; row < N - 1; row++) {
 }
 // -- The counter (columns 1-3, row 3, facing south); the clerk stands behind it on row 2.
 at("counter", 1, 3, true);
+// ==== The shop (Dec 5): its places. The shelf and its sign (columns 6-8, row 1), the shop's counter (columns 6-8, row 3, facing
+// south); the seal stands between them on row 2.
+at("shop-shelf", 6, 1, true);
+at("shop-counter", 6, 3, true);
 // -- The front: the hem, and the way out at columns 4-5.
 at("wall-none", 0, N - 1, true);
 at("wall-none", N - 1, N - 1, true);
@@ -704,6 +942,17 @@ export const SHOP_TOWER_KEEPER: readonly { c: number; r: number }[] = [
   { c: 3, r: 2 },
 ];
 export const SHOP_TOWER_CLERK_AT = [2.5, 2.4] as const;
+// ==== The shop (Dec 5): the seal's squares (behind the shop's counter, row 2) and where he stands (square coordinates).
+export const SHOP_TOWER_SHOPKEEPER: readonly { c: number; r: number }[] = [
+  { c: 6, r: 2 },
+  { c: 7, r: 2 },
+];
+/**
+ * (The game's, Dec 5) The clerk's mirror across the room, but nearer his counter than the clerk is (2.7, the art's 2.4): his head a few px
+ * lower on the screen, so his tag, which keeps its size on every screen, stays clear of his SHOP sign; his face and bow tie still clear
+ * the counter.
+ */
+export const SHOP_TOWER_SHOPKEEPER_AT = [6.5, 2.7] as const;
 /** The camera's fixed look at the town's zoom (the room seen whole). */
 export const SHOP_TOWER_CAM = { x: 4.5, y: 4.0 } as const;
 

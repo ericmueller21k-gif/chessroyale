@@ -390,10 +390,12 @@ describe("Tusks: the counter and the fusion", () => {
     // The crowd's turn has begun (its powers set), the fusion's moment first among its moments.
     expect(p.turn).toBe(turnBefore + 1);
     expect(p.events.find((e) => e.kind === "fuse")).toEqual({ kind: "fuse", turn: p.turn, squares: [...p.fusion!.from], square: p.fusion!.to });
-    // On: your move, then his next turn (his 3rd: from the first, every other, the next cast), a move after it.
+    // On: your move, then his next turn (his 3rd, when the test switch would cast again): no second cast, one elephant a battle
+    // (tusksMax 1, Eric Dec 5), and a move.
+    expect(BOSS_POWERS.tusksMax).toBe(1);
     const done = await turn(r);
-    expect(done).toEqual(["tusks"]);
-    expect(r.boss!.powers!.tusks!.turn).toBe(3);
+    expect(done).toEqual([]);
+    expect(r.boss!.powers!.fused).toBe(1);
     expect(r.boards.get(0)!.history.length).toBe(plies + 2);
   });
 

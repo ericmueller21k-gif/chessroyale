@@ -106,7 +106,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **The world** (`town/world.ts`): the homes (3 × 3 plots) and the Colosseum (`COLISEUM_PLACE`; homes and the Colosseum
   are `Place`s: a name, a chip color, a middle, a half-size and where the picture's foot stands), the walk (square to
   square, around the homes and the Colosseum, by breadth-first search), the bosses' roaming and their lines (their `SELECT_LINES`, one at a time, only from a boss on
-  screen), and the bots. **Everyone in the square is a `Person`** (`{ id, name, look, you, walker }`) in one list,
+  screen, each once a visit and then quiet: `characters/said.ts`, [bosses.md](bosses.md) "Lines said once a visit"), and the bots. **Everyone in the square is a `Person`** (`{ id, name, look, you, walker }`) in one list,
   `town.people`; the bots are one source that moves its people. The drawing and the taps read only that list, so real
   players (rooms of up to about 75 to 100, fed by a server, later) can replace the bots without touching either.
 - **No town for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): Chess Town shows greyed and opens the sign-up
@@ -116,6 +116,27 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **The drawing** (`town/render.ts`): one canvas, one `requestAnimationFrame` loop (in `Town.tsx`), stopped when the screen
   closes or the tab is hidden; device pixel ratio capped at 2; nothing allocated per frame on the hot path (square colors,
   fonts, gradients, clouds, pawns and every boss and home frame are made once, the frames the first time they show).
+  **V8's shapes (Dec 6, [decision](../decisions/2026-12-06-town-stutter.md)):** a scratch point the frame writes into is made by
+  `newPt` / `newXY` (camera.ts) or `newPose` (world.ts), classes, never an object literal: every `{ x, y, … }` literal shares V8's shape
+  with the app's JSX (`<rect x="4" …/>`), whose strings make `x` and `y` box every fraction stored. And public class fields are built
+  as written (vite.config.ts `esbuild.supported`): lowered for es2020, the Renderer and the WebGL painter were slow dictionaries.
+  Measure with `scripts/town-stutter.mjs` (Eric's walk at 1360 x 948, the CPU slowed: GC, allocation, our JS a frame, the report).
+  **The ground on the GPU (Dec 6, round 2, [decision](../decisions/2026-12-06-town-stutter-round2.md)):** with WebGL the ground's
+  squares are one mesh made once (`ground-gl.ts`: a square of the grid round the focus, `groundGridR`, its seam and its face), and its
+  vertex shader does what `turnedSquares` and `drawSquare` do on the CPU (the projection, what's left out, the haze's step, the kind of
+  ground, `groundKindAt`, and the seam's inset); a frame sets the camera's numbers, and each square's kind and sight (a byte a square)
+  are uploaded only when they change. The 2D canvas still works the squares out itself, and so does WebGL with `?ground=cpu` (anyone's)
+  or the hook `__townGround(true)`. Any change to the ground's look (its colors, which squares show, the seams) is made in both.
+  **Nothing in the page moves in a frame (Dec 6, round 3, [decision](../decisions/2026-12-06-town-stutter-round3.md)):** every frame an
+  element moved made Chromium rework the page's composited layers (its Layerize), whatever the CSS. So the edge chips are drawn on one
+  canvas the box's size, first in `.town-overlay`, made once and never moved (`.town-chips`; `drawChips`, again only in a frame where a
+  chip moves, turns, comes or goes; each place's chip drawn once, `chipArtFor`; the look in `CHIP_LOOK`), and your dot on the small map is
+  drawn on the map's own canvas over its picture (drawn once a size), on the large map on a see-through canvas over its portraits
+  (`MapDot`, its look in `DOT_LOOK`). A tap on a chip is hit-tested by the town's canvas (`chipAt`: the ring's circle; a press there is
+  the chip's, no look round or walk; a mouse over one shows a hand); for the keyboard and screen readers each chip shown has a button
+  ("Go to …") in `.town-chip-list`, out of sight and never moved. Tests read the chips and the dot through `__townChips().shown` and
+  `__townMapDot(big)`. A new thing over the world that follows it each frame is drawn too, never an element moved
+  (`scripts/town-overlay-stills.mjs replica=1`: the drawing beside the old elements, pixel by pixel).
   Since Nov 10 (phone load 3) a picture's pixels are painted the first time it's drawn too (`houses/kit.ts` `paint`: so a paint
   function must not lean on anything that changes after the call; `test/town-paint-lazy.test.ts` checks every picture), and each
   statue's world-scale picture is made when first drawn: opening took 5.8 s to its first frame on a slowed phone, now 2.1 s
@@ -139,7 +160,10 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   headless tests: `failIfMajorPerformanceCaveat` refuses the first context), none, which halves a frame there (Oct 30,
   later). **It never falls back to today's town** (Eric, Nov 13: he saw the old town on his iPhone; `town/gl-fail.ts`,
   [2026-11-13-town-no-old-fallback.md](../decisions/2026-11-13-town-no-old-fallback.md)). Context lost: nothing drawn until it's back
-  (textures made again), however often; lost while the page is hidden (iOS drops WebGL in the background) it waits for the page to
+  (then everything loaded again under the loading card, no time cap: `restoreTown`), however often. A resize (iOS's address bar, the
+  town chat's keyboard) draws again only while there's a town to draw (`drawable()`, the frame loop's gate too: not under the loading
+  card, while refilling or inside a building; Dec 6, audit pass 3 item 44, [decision](../decisions/2026-12-06-audit-e.md)). Lost
+  while the page is hidden (iOS drops WebGL in the background) it waits for the page to
   show, then gets 5 s (`LOST_WAIT_MS`) to come back. Not back, or WebGL failing as it starts (no context, its shader fails): the
   street town reloads once (`/town`, the same query); failing again within 2 minutes of that (`RETRY_WINDOW_MS`, the time kept in
   the tab's session storage), the town's box shows the loading card's look with "The town didn't load. Please retry." and a
@@ -250,7 +274,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   drawn once per look into a small canvas; a frame only places them (a slow drift and a little parallax).
 - **`rimLine`** (`feel.ts`, off): a dark line along the world's rim instead of the haze alone (Eric was curious), with its
   color and width.
-- **The chips** (each place's face drawn once, on a canvas of its own, and a place keeps the chip it had: Nov 28, `placeChips`;
+- **The chips** (drawn on the overlay's canvas since Dec 6, round 3: `drawChips`; each place's face drawn once, on a canvas of its
+  own, and a place keeps the chip it had: Nov 28, `placeChips`;
   and the large map's portraits) show each boss's head (`BOSS_FACE` in `render.ts`: a square round its portrait
   window in portraits.gen.ts, so it follows a redraw; a home with nobody out front: `HOUSE_*_CHIP` in its house module), and the Colosseum's
   a gold crown over the board's squares (`COLISEUM_CHIP`, `houses/coliseum.ts`).
@@ -545,8 +570,10 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   [2026-12-02-ride-sounds-all.md](../decisions/2026-12-02-ride-sounds-all.md)). Moon's Ride, Hollow's Smog (`hollow-bulb`), Giraffe
   Gallop, Rodeo Bull and the Log Roller are loops. Brush Ride (two strokes, from each step's start: `on: "start"`), Cheetah Shoes (a tap
   as each shoe lands, 45 ms a square) and Pen Pony (a wooden clip-clop on landing) are steps. All are files made in code by
-  `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp, Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the
-  Paper Crane are made but silent until Eric OKs them (the test's `WAITING`). The test holds every ride's file under the loudest Eric
+  `scripts/ride-sounds.ts --game` from `scripts/ride-synths.ts`. Riding Chirp (a hop as it lands, a chirp
+  every other square), Alfil's Howdah, Balloon Pup, Big Boy's Buggy and the Paper Crane joined on Dec 6 (Eric: "I thought the cricket had a
+  noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). Rides still to get a sound are on the test's
+  `SOUND_TO_MAKE` list. The test holds every ride's file under the loudest Eric
   has OK'd, with nothing over 6 kHz but the sled's bells.
   Tests: `test/ride-sound.test.ts`; `e2e/town.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the
@@ -808,7 +835,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   the boss's name and 's in gold in the pixel font ("DON DOUGH'S"; Rolling Dough's back room "BACK ROOM"; a room with no boss nothing; never over a name that already starts with the boss's name, "GINGER IGLOO", "HOLLOW PEAK", "CHANDY'S SWAMP": Eric, Nov 16),
   gold rules above and below, the home's name in Archivo Black (`town/AreaBanner.tsx`, `areaBannerOf`, from the homes' and rooms'
   data). Fades in 0.4 s, holds 1.8 s, fades out 0.6 s (`AREA_BANNER`; reduced motion: no fades); taps pass through it; sized from
-  the room's view (container units). **Room music:** off since Nov 23 (Eric: "walking into a building no longer triggers the boss's music. I want that to stop."; `ROOM_BOSS_MUSIC: false`, `shops.ts` `roomMusicFor`; docs/decisions/2026-11-23-room-music-off.md): the town's music carries on inside every building but the Battle Tower, which plays its own (Nov 28, `ROOM_OWN_MUSIC`, `roomMusicOn`). With it back on, the boss's theme loads as the door zooms and plays as the room shows; a
+  the room's view (container units). **Room music:** off since Nov 23 (Eric: "walking into a building no longer triggers the boss's music. I want that to stop."; `ROOM_BOSS_MUSIC: false`, `shops.ts` `roomMusicFor`; docs/decisions/2026-11-23-room-music-off.md): the town's music carries on inside every building but the Battle Tower, which plays its own (Nov 28, `ROOM_OWN_MUSIC`, `roomMusicOn`), and the Walk-up's top floor, his childhood room, which plays `recluse-house` as it shows (Dec 6; its hall and landing keep the town's). With it back on, the boss's theme loads as the door zooms and plays as the room shows; a
   challenge's starts as its splash starts, the splash held up to 2 s for it (`stormIn`; docs/areas/bosses.md "Music"). Tests: `e2e/zebra-home.spec.ts` (the banner's words, place, taps through it, gone by 4 s; none
   arriving by the challenge), `packages/app/test/music.test.ts` ("a boss's room").
   docs/decisions/2026-11-11-area-banner-room-music.md.
@@ -1375,13 +1402,16 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - **A pinch steps the zoom** (Dec 4, `town/pinch.ts`, pure): two fingers on the map zoom in a step each time they spread by
     `streetPinchRatio` (1.5) and out a step each time they close by it, measured from the last step, so a pinch lands on the same five
     steps as − and +. Fingers closer than `streetPinchMinPx` (40) count as that far apart. The second finger drops the first one's tap,
-    look round or run, and neither finger walks you as it lifts.
+    look round or run, and neither finger walks you as it lifts. On a busy page (Dec 5): the frame's hold check counts from the first
+    frame that saw the press, and a second finger stamped before the hold time takes back a run a frame started (`press.ts pinched`,
+    `Walker.standOn`); the hint ignores that run till it's settled (`unsure`). [2026-12-05-town-pinch-walk.md](../decisions/2026-12-05-town-pinch-walk.md).
   - **The opening zoom step** is the third (`streetZoomStart` 2, Eric: "number three"); the park's step out goes from there to the
     overview, never further (`streetZoomParkMax`). The rows' culling stays at the in and mockup steps (`zoom <= 1`).
   - **The minimap** (`town/minimap.ts`, `TownMap.tsx`), built from the plan's data (`street.ts`: ground, lots, walls, park,
     Colosseum): small at the box's top right (`mapShare` 26% on a phone, `mapShareComputer` 13% in a computer's frame, at most
     `mapMaxPx`), `mapOpacity` 0.7, rounded; under the chat where the chat takes the whole top (a narrow frame). Drawn once a size to its
-    canvas; each frame only your dot's transform moves (`MapDot`, `mapFrame`). The map button (`TownChatTools`) turns it off and on,
+    picture; each frame your dot is drawn over it on the map's own canvas, only when it moves (`MapDot`, `mapFrame`; Dec 6, round 3:
+    until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
     stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
     chip portrait, the park (a small chessboard) and Colosseum icons, your dot; no names); a tap anywhere closes it; a tap on the park's
     icon walks you to the park's middle (Nov 27, [2026-11-27-town-map-faces-park.md](../decisions/2026-11-27-town-map-faces-park.md)). A tap on a boss's portrait or its home's

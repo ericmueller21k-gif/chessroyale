@@ -70,12 +70,18 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   in a public (matchmade) match, `auditShare` 0.2 of the jobs two devices settled together (agreed, two of three), and every job of a pair
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
-  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (50) or more off it are a failed audit, a strike on
+  round waiting for it; its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
   both. Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
-  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **A job the server can't check fails
-  closed for its judges** (S3; the delta review's M1 and S1): an audit refused for the day's budget, for the pair; where audits are due,
-  an answer used alone, for every device given the job (the silent partner too), and a dispute with no verdict, for its two judges and
-  its third device (its delta review 2, S2; a friends' lobby is unvouched as before). Those players are `unaudited`
+  `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); every other search shares the rest. **Once that slice is spent, they're
+  replayed after the fact** (Dec 4, verify after; [the decision](../decisions/2026-12-04-judge-verify-after.md)): an audit drawn, refused
+  or owed, and an answer used alone, go on a D1 queue (`LobbyCore.verifyAfter`, `LobbyIO.replay`, `judge-replays.ts`) while the job
+  scores on the devices' numbers; nobody is marked or benched for the spent day. The residents' host replays each with the engine
+  server's own `engine/server.mjs` and Stockfish 17.1 file at the live check's nodes and groups (identical numbers on 300 recorded jobs:
+  `reports/judge-replay-parity.md`), and 50 points or more off strikes the accounts on their fair-play record ([fairplay.md](fairplay.md)).
+  **A job the server can't check otherwise fails closed for its judges** (S3; the delta review's M1 and S1): an audit it can't make
+  while failing or resting (owed first), for the pair; where audits are due, an answer used alone, for every device given the job (the
+  silent partner too), and a dispute with no verdict, for its two judges and its third device (its delta review 2, S2; a friends' lobby
+  is unvouched as before). With no queue (no D1: tests, local runs), a spent day fails closed as these do. Those players are `unaudited`
   (`LobbyRecord.unaudited`, by player, `unauditedFor`): their own results pay as a solo game's and aren't ranked, with their fair-play
   evidence kept, and the results tell them "Our server couldn't check your part of this match, so it pays you as a solo game.";
   everyone else's result stands. **No answer** (in time, or an error, or D1 failing to count it; not a budget refusal) rests the engine
@@ -354,12 +360,16 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   any path; a legal one does, Chess960 too). (Engine tests run real Stockfish.)
 - The audits and lone checks: `judges-audit.test.ts` (its harness for k devices, with bystanders and the host scoring: `judges-ring.ts`,
   for counting draws and marks, never a lie's points; `timed` gives people the real time to pick), `lobby-do-judges.test.ts` (through the
-  Durable Object: a spent budget is a refusal, a D1 error a rest and its audit owed, audits due once the server is set up, an audit over 8
-  moves searched in groups), `match-end-save.test.ts` and `lobby-do-mode-ranks.test.ts` (an unaudited player's pay and rank). **Every
+  Durable Object: a spent budget is a refusal and its audit queued for a replay in D1, a D1 error a rest and its audit owed, audits due
+  once the server is set up, an audit over 8 moves searched in groups), `judge-replays.test.ts` (verify after: the queue, a replay alike
+  and one that strikes, a lone answer's, a host that's behind striking no one, the residents' loop, its Stockfish the Dockerfile's;
+  `judges-audit.test.ts` "verify after" has the lobby's side), `match-end-save.test.ts` and `lobby-do-mode-ranks.test.ts` (an unaudited player's pay and rank). **Every
   test's and sim's engine server** answers through `packages/server/test/engine-fake.ts` (the container's 8 moves behind serve's own
   split): a new fake that answers any number of moves is the bug four rounds missed. Audits a match by lobby size and rule:
   `npx tsx packages/sim/scripts/judge-audits.ts [seeds]` (about a minute a seed). Players marked by a healthy server, a blip, a spent day
   and an outage, and the judges' requests' groups and wait: `npx tsx packages/sim/scripts/judge-marks.ts [seeds]` (about 5 minutes a seed).
+  The host's replays against the engine server, and honest devices against native 17.1: `packages/sim/scripts/judge-replay-parity.ts`
+  (record, score, summary: about 10 minutes per 150 jobs on 3 cores; `reports/judge-replay-parity.md`).
 - The best move (a pick above the first line): `packages/chess/test/best-move.test.ts` (solo, the lobby's numbers, a
   judge's board, the re-check's targets and anchor, other re-checked picks, the exchange check, the God King with and
   without a re-check, every judge alike), `packages/app/test/host-score.test.ts` (the host), `judges.test.ts` ("the

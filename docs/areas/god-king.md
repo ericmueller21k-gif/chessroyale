@@ -19,6 +19,9 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   `kingStrikeLoss`, and the boss's rage meter gains `BOSS_POWERS.rageStrike`, a quarter of it, at the boss's
   `rageSpeed`: Eric, Oct 11, "like a video game"; nothing while an ultimate's effect runs; `strikeRage` in
   `boss-powers.ts`, from `callStrike` in the runner). Bots in the crowd follow him (`kingBotLoss`, `kingBotFollow`).
+  **Your items under his commands** (a Battle Tower floor, Dec 6; Eric: "everything comes from the menu item, which is like when you tap on
+  the king"): a gold line, "Your items", then the Dice Block's **Roll** (live on your turn, greyed with why). With an item his menu opens
+  with no charges left too, Play move and Strike greyed "No charges left." ([battle-tower.md](battle-tower.md), "The Dice Block").
 - **His word after Ginger's blizzard** names what the storm left free: the queen's lines, the king's
   (`blizzardKing`), or another piece's (`blizzardOne`), from the moves allowed.
 - **His warning when Chandy's Lock-on Shot is aimed** (Eric, Nov 24: "the god king should say something about like, you know, move
@@ -34,7 +37,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   his figure animates on its own canvas loop, his words in their own box (`VoiceBubble` on `kingVoice`), so a screen
   drawn every frame doesn't draw him with it.
 - **His words stand above his head** where there's room up to the next panel, else beside him on the side with more room (a phone:
-  left of him, over the moves panel), never over his head (Eric, Dec 2; `speech-place.ts`, the same placement as the bosses';
+  left of him, over the moves panel; past your pawn when it stands beside him, Dec 5), never over his head or your pawn (Eric, Dec 2; `speech-place.ts`, the same placement as the bosses';
   docs/decisions/2026-12-02-bubbles-above-heads.md). Above him they keep off the chat and a party's teammates and their checks,
   rising up to 24 px over a computer's taller team, with the pop-in's 6 px dip clear too (Dec 3, docs/decisions/2026-12-03-words-over-team.md;
   guard: `e2e/hidden-boss-room.spec.ts`, a line said in each of his idle loop's low frames).

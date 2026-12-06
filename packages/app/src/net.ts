@@ -264,6 +264,8 @@ export class NetMatch implements GameView {
   filledAt: number | null = null;
   /** Matchmade with Bots off: no bots; it waits until it's full. */
   botsOff = false;
+  /** A matchmade 50 v 50 that counts for the mode's rank (the lobby says so): the match menu's Resign confirm adds its cost (Dec 5). */
+  modeRanked = false;
   /** It counted for your ranking (from the results; null until then). */
   ranked: boolean | null = null;
   /** Something in it stood on one device's word alone: it pays as a solo game (from the results). */
@@ -759,6 +761,7 @@ export class NetMatch implements GameView {
         this.fillAt = m.fillAt ? this.local(m.fillAt) : null;
         this.filledAt = m.filledAt ? this.local(m.filledAt) : null;
         this.botsOff = !!m.botsOff;
+        this.modeRanked = !!m.ranked;
         this.party = m.party ?? null;
         if (!m.started && this.phase.kind !== "lobby") this.phase = { kind: "lobby" };
         // A raid's lobby: Maia's files ahead on a device that may play the boss with it.
@@ -1603,6 +1606,17 @@ export class NetMatch implements GameView {
     // Calling him to play is your turn: wait for the others like after a move.
     if (this.myId) this.progress.mark(this.myId);
     this.setPhase({ kind: "scoring", board: this.phase.board, move: null, strike: this.phase.strike });
+  }
+
+  /**
+   * Rolls your Dice Block (a Battle Tower party floor, Dec 6): sent to the room, which draws the roll, sets the turn aside, lands it and
+   * deals the turn again (lobby.ts rollDice). Your pick this turn, if any, goes with the turn set aside.
+   */
+  rollDice() {
+    if (this.phase.kind !== "play" || !this.key || this.kingCalled) return;
+    const st = this.phase.stall;
+    if (st && Date.now() >= st.at && Date.now() < st.until) return;
+    this.send({ t: "dice", key: this.key });
   }
 
   private myVoteLocal: { key: string; entry: VoteView["votes"][number] } | null = null;

@@ -155,6 +155,8 @@ function serviceWorker(): Plugin {
         // Nor the baked town (Nov 28): its files are fetched by the town's loading screen or by home when idle (town/baked-files.ts),
         // then kept by the worker and copied to each later version that still has them (TOWN_FILES below).
         .filter((f) => !f.startsWith(`/${TOWN_PICTURES_DIR}/`))
+        // Nor the flags font (Dec 6): only Windows uses it (components/CountryFlag.tsx), fetched there on first use and kept by the worker.
+        .filter((f) => !/^\/assets\/TwemojiCountryFlags-[\w-]+\.woff2$/.test(f))
         // Hosts redirect /index.html to /, and a cached redirect can't answer a page load.
         .map((f) => (f === "/index.html" ? "/" : f))
         .sort();
@@ -271,5 +273,11 @@ export default defineConfig(async ({ command }) => {
     css: { postcss: { plugins: [uprightTablet] } },
     server: { host: true },
     build: { target: "es2020", chunkSizeWarningLimit: 1000 },
+    // Public class fields stay as written (every browser since Safari 14 and Chrome 72 has them; Dec 6, the town's stutter). Lowered for
+    // es2020 they were `__publicField(this, "x", v)`, a keyed store each: V8 gives a class's objects room for the `this.x = …` it sees in
+    // the constructor (none then), and past about 12 properties added that way it turns the object into a slow dictionary. The town's
+    // Renderer (180 fields) and its WebGL painter (46) were such dictionaries: every `this.camX` read in the frame a hash lookup, every
+    // fraction written a new heap number. docs/decisions/2026-12-06-town-stutter.md.
+    esbuild: { supported: { "class-field": true } },
   };
 });

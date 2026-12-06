@@ -13,39 +13,46 @@
  *   - **Leaving:** a person who leaves mid-match (resigns, is removed for being away) is placed in the last place still open (lobby.ts),
  *     their result the place part only (core), then LEAVES.leaveRp more (none in placements, the match that completes them included,
  *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
- *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill).
+ *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
-import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type SquadEntrant } from "@chessroyale/core";
-import { worstPlacement } from "@chessroyale/chess/squads";
+import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
 import { recordResult, stmt, type MatchResult, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
-import type { LobbyRecord, ModeSeat } from "./lobby.ts";
+import type { ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
 import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
+import { rankedLeaves } from "./ranked-schema.ts";
 
 /**
- * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players once the
- * director turns it on (MODE_RANKS_LIVE), and always on a test server (TEST_SWITCHES "1"), so the e2e suite runs the whole path.
+ * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players while it's on
+ * (MODE_RANKS_LIVE: both modes since Dec 5), and always on a test server (TEST_SWITCHES "1"), so the e2e suite runs the whole path.
  */
 export function modeRanksOn(env: object & { TEST_SWITCHES?: string }, mode: RankMode, now?: number): boolean {
   return !isPaused(env, "mode-ranks", now) && (MODE_RANKS_LIVE[mode] || env.TEST_SWITCHES === "1");
 }
 
 /**
- * A lobby whose 50 v 50 counts for the mode rank: matchmade (not a private lobby), a 50 v 50 (not a raid), not a Boss Battle party's,
- * not one a test switch made. (Its people's records are read only here; a match resting on one device's word is left out at the end.)
+ * A player's lockout from a mode's ranked queue (Dec 5): ranked's leave rules from that mode's own marks (ranked-schema.ts rankedLeaves
+ * with the mode; core leaveStanding, LEAVES: 1 v 1's code and numbers), so too many leaves among their last LEAVES.window counted
+ * matches lock that mode for LEAVES.lockHours. Only while the mode's rank is recorded (modeRanksOn) and the leave rules aren't resting
+ * (PAUSE_LEAVE_PENALTIES). Asked on every ask of the solo queue's PLAY, a ticket or not (index.ts), and as a party first asks for seats (squads-do.ts).
+ * Null: not locked, or a read that failed (it locks nobody).
  */
-export const crowdRankedLobby = (rec: Pick<LobbyRecord, "auto" | "party" | "overrides">): boolean =>
-  !!rec.auto && !rec.party && rec.overrides?.mode === "crowd" && !rec.overrides.raid && !rec.overrides.tested;
+export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: Sql, userId: string, mode: RankMode, now: number): Promise<RankedLeaves | null> {
+  if (!modeRanksOn(env, mode, now) || isPaused(env, "leave-penalties", now)) return null;
+  const leaves = await rankedLeaves(sql, userId, now, mode).catch(() => null);
+  return leaves?.lockedUntil && leaves.lockedUntil > now ? leaves : null;
+}
 
 /**
  * A player's record in a mode, read for the lobby as they take their seat and again, fresh, as their result is written: their stored
- * row, or a new one seeded from their other ratings (core seedModeRating: 50 v 50 from the account's Rating, else the 1 v 1 rating).
- * One read. Null: no such account.
+ * row, or a new one seeded from their ranked records elsewhere (core seedModeRating: 50 v 50 from the 1 v 1 rating; Squads from the
+ * 50 v 50 rating, else the 1 v 1 rating; else the start). Never from the account's Rating, which casual play moves (the audit's pass 3,
+ * #2). One read. Null: no such account.
  */
 export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Promise<{ record: ModeRecord; stored: boolean } | null> {
-  const row = await sql.first<{ account: number | null; duel: number | null; crowd: number | null } & { [K in keyof ModeRow]: ModeRow[K] | null }>(
-    `SELECT u.rating AS account, d.rating AS duel, c.rating AS crowd, m.rating, m.rd, m.games, m.wins, m.ladder, m.peak, m.last_at, m.last_match
+  const row = await sql.first<{ duel: number | null; crowd: number | null } & { [K in keyof ModeRow]: ModeRow[K] | null }>(
+    `SELECT d.rating AS duel, c.rating AS crowd, m.rating, m.rd, m.games, m.wins, m.ladder, m.peak, m.last_at, m.last_match
      FROM users u LEFT JOIN ranked_1v1 d ON d.user_id = u.id LEFT JOIN ranked_modes c ON c.user_id = u.id AND c.mode = 'crowd'
        LEFT JOIN ranked_modes m ON m.user_id = u.id AND m.mode = ?
      WHERE u.id = ?`,
@@ -54,48 +61,13 @@ export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Pr
   );
   if (!row) return null;
   if (row.rating !== null && row.rd !== null && row.games !== null && row.wins !== null) return { record: modeRecordFromRow(row as ModeRow), stored: true };
-  return { record: newModeRecord(mode, { account: row.account, duel: row.duel, crowd: row.crowd }), stored: false };
+  return { record: newModeRecord(mode, { duel: row.duel, crowd: row.crowd }), stored: false };
 }
 
 export type { ModeSeat };
 
 /** A person's 50 v 50 record as the lobby keeps it (LobbyRecord.modes): what the other players' expected results need, rounded. */
 export const modeSeatOf = (r: ModeRecord): ModeSeat => ({ rating: Math.round(r.rating * 100) / 100, rd: Math.round(r.rd * 100) / 100, lastAt: r.lastAt });
-
-/** How a person who left the match is placed for the rank: mid-match (a result was taken: the last place still open), or not at all. */
-const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
-
-/**
- * The entrants of a public 50 v 50 for the mode ranks, from the lobby's own record (core CrowdEntrant): every person whose record was
- * read as they took their seat (LobbyRecord.modes; bots never), with
- *   - their place: as placed (a leaver's: the last place still open when they left, their result's); a person not placed yet (a leaver's
- *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
- *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
- *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
- *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
- * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
- */
-export function crowdEntrantsOf(rec: Pick<LobbyRecord, "modes" | "left" | "runner" | "placements" | "crowdParties">): CrowdEntrant[] {
-  const out: CrowdEntrant[] = [];
-  const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
-  const parties = Object.entries(rec.crowdParties ?? {}).filter(([, p]) => p.ids.length >= 2);
-  for (const [id, seat] of Object.entries(rec.modes ?? {})) {
-    const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
-    const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
-    const left = rec.left?.find((l) => l.id === id);
-    if (left?.how === "early") continue;
-    if (left?.result && LEFT_MID_MATCH.has(left.how)) {
-      // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
-      // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
-      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
-      continue;
-    }
-    const p = players.get(id);
-    if (!p || p.isBot) continue;
-    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
-  }
-  return out;
-}
 
 /** What `recordCrowdResult` needs for one person's rank: their id in the match, everyone's entrants, and how they left. */
 export interface CrowdRankWork {
@@ -219,7 +191,7 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
  * yet (it then names this match as its last_match); a leave's mark, only with that write; their result row (recordResult, keyed by the
  * lobby since `since`), only with that write, carrying the rank points it moved. A try whose rank didn't go in (another match of theirs
  * landed in between) wrote nothing: read again, worked out again, `tries` times. Held, or nobody to compare with: their result alone
- * (and a leave's mark, rp 0, only with it). Once the result is in it returns the change this try worked out (null: nothing to move); a
+ * (and, held with someone to compare with, a leave's mark, rp 0, only with it). Once the result is in it returns the change this try worked out (null: nothing to move); a
  * call after one whose answer was lost finds the result in and writes nothing more. A lobby code that fails LOBBY_CODE: the result
  * alone, once, unranked (it has no key to guard a rank or a retry: #1111's review, N1).
  */
@@ -236,11 +208,14 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
   for (let attempt = 0; attempt < tries; attempt++) {
     const fresh = await modeRecordOf(sql, userId, mode);
     // (No account: recordResult writes nothing for it either.)
-    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    // (`counted`: the match had someone to compare with, held or not. Only such a match marks a leave, since only counted matches clear
+    // the window: a leave among friends in otherwise-bot lobbies would mark and never clear. #1252's review, F2.)
+    const counted = fresh ? work.rankOf(fresh.record) : null;
+    const done = work.held ? null : counted;
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
       // Nothing to move: the result alone, and a leave's mark (no fee) only with it.
-      const pre = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
+      const pre = leaving && fresh && counted ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, `NOT ${RESULT_IN}`, userId, r.lobby, since)] : [];
       await recordResult(sql, userId, r, at, { since }, { pre, rp: null, party: work.party ?? null });
       return null;
     }
@@ -262,7 +237,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
  * recordModeResult's write, from their own row read fresh, in one batch: their rank, only if their row's games and ladder are still
  * what was read and that result still waits (it then names this match as its last_match); a leave's mark, only with that write; and
  * the result row's rank points and `ranked`, its wait over, only with that write. Held, or nobody to compare with: the row's wait over
- * (`ranked` as given, rp null), and a leave's mark (rp 0) only with it. A try whose rank didn't go in (another match of theirs landed in
+ * (`ranked` as given, rp null), and, held with someone to compare with, a leave's mark (rp 0) only with it. A try whose rank didn't go in (another match of theirs landed in
  * between) wrote nothing: read again, `tries` times. Nothing waits (a call after one whose answer was lost, or the row gone with its
  * account): nothing more is written. `ranked`: the row's label on the profile once its rank is written (core: another squad with a
  * person to compare with, and not held).
@@ -285,11 +260,14 @@ export async function recordModeRank(sql: Sql, userId: string, mode: RankMode, l
   for (let attempt = 0; attempt < tries; attempt++) {
     if (!(await waits())) return null;
     const fresh = await modeRecordOf(sql, userId, mode);
-    const done = fresh && !work.held ? work.rankOf(fresh.record) : null;
+    // (`counted`: the match had someone to compare with, held or not. Only such a match marks a leave, since only counted matches clear
+    // the window: a leave among friends in otherwise-bot lobbies would mark and never clear. #1252's review, F2.)
+    const counted = fresh ? work.rankOf(fresh.record) : null;
+    const done = work.held ? null : counted;
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
       // Nothing to move: the wait over, and a leave's mark (no fee) only with it (both only while it waits).
-      const mark = leaving && fresh ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, RANK_WAITS, userId, lobby, since)] : [];
+      const mark = leaving && fresh && counted ? [leaveMark(mode, userId, key, at, fresh.record.games, 0, RANK_WAITS, userId, lobby, since)] : [];
       await sql.batch([...mark, settle(null, "1")]);
       return null;
     }
@@ -332,44 +310,6 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
 }
 
 // ---------------- Squads (PR 4) ----------------
-
-/**
- * A Squads lobby whose placements count for the mode rank: matchmade (the queue, `auto`), not a test lobby, no test control used. (Its
- * people's records are read only here, as they take their seats: squads-do.ts.)
- */
-export const squadsRankedLobby = (rec: Pick<SquadsRecord, "auto" | "test" | "testUsed">): boolean => !!rec.auto && !rec.test && !rec.testUsed;
-
-/** A kept seat as a record for the others' expected results (each person's own is read fresh when their result is written). */
-const seatRecord = (seat: ModeSeat): ModeRecord => ({ rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt });
-
-/**
- * The squads of a ranked Squads lobby for the mode ranks (core SquadEntrant), from the lobby's own record: each squad's place (as
- * placed; one not placed yet: the worst it can still finish, worstPlacement, which is final once the lobby is over and, before then,
- * only ever used where it's certain: squadsSettled), and its people: every person whose Squads record was read as they took their
- * seat (SquadsRecord.modes; bots never), a leaver with their own place (the worst the squad could still finish when they left: their
- * `leftAs` result), everyone else the squad's. A squad whose own match rested on its own party's devices (`unvouched`, by squad) has no
- * people here: it isn't compared with, and its people's ranks don't move (as a 50 v 50 resting on one device's word). Nor does a squad
- * whose every person left before the bracket (`leftAs` "early"): it played as bots alone (the review of #1116, S3). A person who left
- * early from a squad that still has someone stays in its strength, since their seat's bot plays at their level.
- */
-export function squadsEntrantsOf(rec: Pick<SquadsRecord, "squads" | "modes" | "placed" | "bracket" | "humans" | "unvouched">): SquadEntrant[] {
-  return rec.squads.map((sq) => {
-    const people = rec.unvouched?.[sq.id]
-      ? []
-      : sq.players.flatMap((p) => {
-          const seat = p.isBot ? undefined : rec.modes?.[p.id];
-          if (!seat) return [];
-          const left = rec.humans.find((h) => h.id === p.id)?.leftAs;
-          const place = left?.how === "resigned" ? left.result?.placement : undefined;
-          return [{ id: p.id, record: seatRecord(seat), early: left?.how === "early", ...(place !== undefined ? { place } : {}) }];
-        });
-    return {
-      id: String(sq.id),
-      place: rec.placed[sq.id] ?? (rec.bracket ? worstPlacement(rec.bracket, sq.id) : 5),
-      people: people.every((p) => p.early) ? [] : people.map(({ early: _, ...p }) => p),
-    };
-  });
-}
 
 /**
  * Whether a person's Squads result can be worked out now: every other squad with people is either placed, or still in the bracket

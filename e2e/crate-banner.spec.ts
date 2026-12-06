@@ -76,8 +76,8 @@ test("crates: choose either crate; each shows its own boxes, spins them and open
 });
 
 /**
- * The crate pages' gambling warning (Eric, Nov 1): a small red ring, see-through in the middle, with a solid red "!" in it, at the top
- * right of the Crates tab and of each crate's page, always there and taking no room; a tap opens a short message box with a Close
+ * The crate pages' gambling warning (Eric, Nov 1): a small red ring, see-through in the middle, with a solid red "!" in it, at the
+ * right end of the coins pill on the Crates tab and on each crate's page, always there and taking no room; a tap opens a short message box with a Close
  * button, which moves nothing; Close, Escape and a tap outside it close the box.
  */
 test("crates: the gambling warning's red ring is always at the top of the crate pages and moves nothing; a tap opens its message box, Close puts it away", async ({ page }) => {
@@ -108,9 +108,10 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     expect(look.w, `${name}: small`).toBeLessThanOrEqual(36);
     const b = (await ring.boundingBox())!;
     const hero = (await page.locator(content).first().boundingBox())!;
-    const column = (await page.locator(".crates, .crate-page").first().boundingBox())!;
     const vw = page.viewportSize()!.width;
-    expect(b.x + b.width, `${name}: at the right of the page's column`).toBeGreaterThan(column.x + column.width - 12);
+    // (Since Dec 6 the ring is in the coins pill at the top, at its right end, on the Crates tab and on every crate's page.)
+    const right = (await page.locator(".shop-coins-buy").boundingBox())!;
+    expect(b.x + b.width, `${name}: at the right end of the coins pill`).toBeGreaterThan(right.x + right.width - 12);
     expect(b.x + b.width, `${name}: not off the page`).toBeLessThanOrEqual(vw);
     expect(b.y, `${name}: near the top`).toBeLessThan(hero.y);
     expect(b.width, `${name}: a full tap target`).toBeGreaterThanOrEqual(40);
@@ -138,7 +139,7 @@ test("crates: the gambling warning's red ring is always at the top of the crate 
     expect(await sideways(), `${name}: nothing sideways`).toBe(0);
   };
   // The Crates tab, then each crate's own page.
-  await near("the Crates tab", ".crate-stock");
+  await near("the Crates tab", ".crates-score");
   for (const id of ["beta-001", "winter-1"]) {
     await page.locator(`.crate-row[data-crate="${id}"]`).click();
     await expect(page.locator(".crate-hero")).toBeVisible();
@@ -196,8 +197,22 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
           sub: parseFloat(getComputedStyle(sub).fontSize),
         });
       }
+      // (From the banner on, Dec 6, the Mythic Crate: the banner's own flash, which strip shows, the second strip's place.)
+      const two = [...document.querySelectorAll<HTMLElement>(".crate-opening .cox-stage")].find((s) => s.querySelectorAll(".cox-track.sharp > *").length === 30);
+      const fb = stage?.querySelector<HTMLElement>(".fb-flash");
+      if (stage || (window as any).__two.length) {
+        (window as any).__two.push({
+          t: performance.now(),
+          flash: fb && getComputedStyle(fb).display !== "none" ? Number(getComputedStyle(fb).opacity) : 0,
+          banner: !!stage,
+          strip: !!document.querySelector(".crate-opening .cox-stage:not(.cox-wait):not(.cox-ahead):not(.cox-bonus)"),
+          shown: !!two && !two.matches(".cox-wait, .cox-ahead"),
+          x: two ? new DOMMatrixReadOnly(getComputedStyle(two.querySelector(".cox-track.sharp")!).transform).m41 : null,
+        });
+      }
       requestAnimationFrame(tick);
     };
+    (window as any).__two = [];
     requestAnimationFrame(tick);
   });
   const widths = test.info().project.name === "desktop" ? [1024, 1280, 1920] : [320, 390, 430];
@@ -211,11 +226,26 @@ test("crates: the Transcendent banner fits its words, phone and computer, with r
     await expect(page.getByLabel("Land on Transcendent")).toBeChecked();
     await page.getByRole("button", { name: /Open · 1 key/ }).click();
     await expect(page.locator(".fischer-stage")).toBeVisible({ timeout: 20_000 });
+    // (Landing on Transcendent hits with the shockwave, in its prism colors, before the banner: Dec 6, crate-open/shockwave.tsx.)
+    await expect(page.locator(".crate-opening .cox-shock.trans")).toHaveCount(1);
+    expect(await page.evaluate(() => document.querySelector(".crate-opening .cox-shock .cs-flash")?.getAnimations().length ?? 0)).toBeGreaterThan(0);
     await page.evaluate(() => ((window as any).__fb.length = 0));
     await expect(page.locator(".fischer-stage")).toHaveCount(0, { timeout: 10_000 });
     const log = await page.evaluate(() => (window as any).__fb as Record<string, number>[]);
     // (See the item, so the next opening doesn't resume at this one's reveal.)
     await page.getByRole("button", { name: "▶ Done" }).click({ timeout: 15_000 });
+    // (Dec 6, Eric on the Mythic Crate: "a random white flash of a container" as the banner came up, and the second strip "goes way too
+    // fast ... it kind of glitches". The banner's flash lit only its box here: none. Then a strip on every frame (the room showed empty
+    // between the two), and the second strip shown at rest, still CRATE_OPEN.stillMs, its pull-back, then the spin, as the first.)
+    const two = await page.evaluate(() => ((window as any).__two as { t: number; flash: number; banner: boolean; strip: boolean; shown: boolean; x: number | null }[]).splice(0));
+    expect(Math.max(...two.map((f) => f.flash)), `${width}: the banner's flash box`).toBe(0);
+    const up = two.findIndex((f) => f.shown);
+    const moves = two.findIndex((f) => f.shown && f.x !== 0);
+    expect(up, `${width}: the second strip shows`).toBeGreaterThan(0);
+    expect(two.slice(0, up).every((f) => f.strip), `${width}: a strip on every frame until the second shows`).toBe(true);
+    expect(two[up]!.x, `${width}: the second strip shows at rest`).toBe(0);
+    expect(two[moves]!.t - two[up]!.t, `${width}: the second strip still from its first frame shown`).toBeGreaterThanOrEqual(CRATE_OPEN.stillMs - 20);
+    expect(two[moves]!.x!, `${width}: its first move is the pull-back`).toBeGreaterThan(0);
     expect(log.length, `${width}`).toBeGreaterThan(20);
     const worst = (k: string) => Math.max(...log.map((r) => r[k]!));
     const least = (k: string) => Math.min(...log.map((r) => r[k]!));
@@ -378,7 +408,7 @@ test("crates: a bonus crate's card after the item's, the crate and its key in th
   await expect(layer).toHaveCount(0);
   await page.getByRole("button", { name: "‹ Crates" }).click();
   await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1");
-  await expect(page.getByText("Keys × 1")).toBeVisible();
+  await expect(page.getByTestId("keys-stat").locator("b")).toHaveText("1");
   // The bonus Winter Crate: "1 bonus"; its own opening gives none, even with the switch on.
   await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1 (1 bonus)");
   await page.locator('.crate-row[data-crate="winter-1"]').click();

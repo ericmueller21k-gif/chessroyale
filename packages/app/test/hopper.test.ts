@@ -50,8 +50,9 @@ describe("Chub & Chirp are live", () => {
   it("say every line of the draft (CHC-*), as written, each at most 42 characters", () => {
     const all = Object.values(HOPPER_LINES).flat();
     const select = SELECT_LINES.hopper!;
-    // (60 in the draft, the Pawn Bounce's one, Nov 22, and Turf's hop-around's and Double hop's, Nov 27.)
-    expect(all.length + select.length).toBe(63);
+    // (60 in the draft, the Pawn Bounce's one, Nov 22, and Turf's hop-around's and Double hop's, Nov 27; Dec 5, two more for each of
+    // those three, so none says one line every time: docs/decisions/2026-12-05-banners-and-lines-once.md.)
+    expect(all.length + select.length).toBe(69);
     for (const l of [...all, ...select]) expect(l.length, l).toBeLessThanOrEqual(42);
     expect(HOPPER_LINES.power).toContain("Leapfrog!");
     expect(HOPPER_LINES.ultimate).toContain("Carrot Patch! Race you!");
@@ -62,9 +63,10 @@ describe("Chub & Chirp are live", () => {
     expect(HOPPER_LINES.spinEmpty).toHaveLength(3);
     expect(HOPPER_LINES.carrotsAll).toHaveLength(2);
     expect(HOPPER_LINES.kingAttack).toHaveLength(3);
-    expect(HOPPER_LINES.pawnBounce).toEqual(["Boing! Back you go!"]);
-    expect(HOPPER_LINES.turfHop).toEqual(["Hop, hop, hop… mine!"]);
-    expect(HOPPER_LINES.doubleHop).toEqual(["Again, Chirp! Again!"]);
+    // (Dec 5: three each, the first as before.)
+    expect(HOPPER_LINES.pawnBounce).toEqual(["Boing! Back you go!", "Bounce! Off you go!", "Chirp says no thank you!"]);
+    expect(HOPPER_LINES.turfHop).toEqual(["Hop, hop, hop… mine!", "Our turf now, Chirp!", "Hop! That square's ours."]);
+    expect(HOPPER_LINES.doubleHop).toEqual(["Again, Chirp! Again!", "One more hop!", "Chirp wants another go!"]);
   });
 
   it("have a sound of their own for every cue but none of a piece's, each quieter than a move and the same every time", () => {

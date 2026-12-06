@@ -251,6 +251,50 @@ export interface MatchState {
    * (50 v 50's team turns; Dash's flags on a time bank, the crowd's side). Unset: none yet.
    */
   timeouts?: Partial<Record<Side, number>>;
+  /**
+   * The Battle Tower's piece items on this floor (settings.towerItems, in its order; chess tower-items.ts), each with its landing once
+   * it has landed: its square, its piece, the crowd's moves made when it landed, and its gain (pawns of log-odds; none: no engine
+   * weighed it); or `gone`, dropped before it landed (its holder left, was kicked or never came: MatchRunner.dropTowerItems). Unset: none
+   * has landed or gone yet.
+   */
+  towerItems?: TowerItemPlay[];
+}
+
+/**
+ * A Battle Tower piece item on a floor (MatchState.towerItems): whose, which, and its landing once it has landed. `gone`: dropped before it
+ * landed, as its holder left a party's floor, was kicked from it or never came (the review of #1283): it never lands, so it's never used
+ * and stays theirs.
+ */
+export interface TowerItemPlay {
+  item: string;
+  holder: string;
+  landed?: { square: string; piece: string; at: number; gain?: number };
+  gone?: true;
+  /** The Dice Block (Dec 6; chess tower-dice.ts): its roll once rolled, and what it did once it landed. */
+  roll?: DiceRoll;
+  /**
+   * A Dice Block not rolled yet, on your turn: nothing on it can land now (the view's only, the runner's diceRollable; the God King's menu
+   * greys Roll and says why: the review of #1305, m4).
+   */
+  nothing?: true;
+}
+
+/**
+ * A Dice Block's roll on a floor (MatchState.towerItems' `roll`; core tower-dice.ts draws it, chess tower-dice.ts lands it): the turn it
+ * was rolled on (`at`: your moves made), what could land then (`can`: the cube greys the rest; the server's check of a solo roll draws
+ * again from it), and what came up (`face`; the boss face's `tier` and `move`). `done` once it has landed: a piece's or an edit's
+ * `square` (the piece dropped, the fused bishop, the hop's landing, the pawn eaten, the piece dragged to), `from` (the drag's or the
+ * hop's start), `squares` (a hold's pieces, or the fused pawns), `pieces` (a hold's pieces' codes, color then role, so a hold only binds
+ * the piece it caught), `gain` (when an engine weighed it), `ply` (a hold's: the board's ply as it landed; a caught square lets go once a
+ * move since then has left it or landed on it).
+ */
+export interface DiceRoll {
+  at: number;
+  can: { faces: string[]; moves: string[] };
+  face: string;
+  tier?: string;
+  move?: string;
+  done?: { square?: string; from?: string; squares?: string[]; pieces?: string[]; gain?: number; ply?: number };
 }
 
 /** Who a cut is among: a team in Crowd 50 v 50 (the same number go from each), else everyone. */

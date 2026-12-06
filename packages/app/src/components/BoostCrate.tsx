@@ -1,29 +1,15 @@
 import { useLayoutEffect, useState } from "preact/hooks";
-import { BOOST_CRATE_NAME, COIN_BOOST, boostCrateBlurb, boostLine, crateBonusLine } from "@chessroyale/core";
+import { BOOST_CRATE_NAME, COIN_BOOST, boostCrateBlurb } from "@chessroyale/core";
 import { openBoostCrate } from "../account.ts";
 import { play } from "../sound.ts";
 import { CoinBoostCrateArt } from "./BoostArt.tsx";
 
 /**
  * The coin boost in the Crates tab (Nov 26; the payments design's section 7; docs/decisions/2026-11-26-coin-boost.md):
- *   - **The boost lines**, under Keys and Crates, always there and greyed while off (shown, not hidden; their row keeps its place):
- *     "Coin boost: x2.5 coins · 95 min of play left" and "Crate bonus: 4 level-ups left".
+ *   - **The boost's cells** on the tab's scoreboard (Crates.tsx, CratesScore; Dec 6), always there and greyed while off.
  *   - **The Coin Boost Crate's row**: under Ready to open while you hold one, else greyed under More crates (as a series crate you don't
  *     hold). A tap opens its dialog: what it does, Open (greyed with none: free, no key) and Not now; opened, "Coin boost on" and OK.
  */
-
-export function BoostStock({ minutes, levels }: { minutes: number; levels: number }) {
-  return (
-    <div class="crate-stock boost-stock-row">
-      <span class={`stock boost-stock${minutes > 0 ? "" : " off"}`} data-testid="boost-line">
-        {boostLine(minutes)}
-      </span>
-      <span class={`stock boost-stock${levels > 0 ? "" : " off"}`} data-testid="crate-bonus-line">
-        {crateBonusLine(levels)}
-      </span>
-    </div>
-  );
-}
 
 export function BoostCrateRow({ held, onOpen }: { held: number; onOpen: () => void }) {
   return (
@@ -77,7 +63,7 @@ export function BoostCrateDialog({ held, minutes, onClose }: { held: number; min
         <p class="small">
           {opened
             ? `${COIN_BOOST.multiplier}x coins for your next ${minutes} minutes of play.`
-            : `${COIN_BOOST.multiplier}x coins for your next ${COIN_BOOST.minutes} minutes of play. It only counts down while you play a game that earns coins. Opening another adds ${COIN_BOOST.minutes} minutes.`}
+            : `${COIN_BOOST.multiplier}x coins for your next ${COIN_BOOST.minutes} minutes of play. It only counts down while you play a game that earns full coins. Opening another adds ${COIN_BOOST.minutes} minutes.`}
         </p>
         {!opened && minutes > 0 && <p class="small">Your boost has {minutes} minutes left.</p>}
         {error && <p class="shop-error">{error}</p>}

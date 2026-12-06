@@ -106,7 +106,8 @@ move.
     where its drain and its increments meet (in the sim about 20 s on Bullet, 35 on Blitz, 40 on Rapid), and the
     increment, more than the bank, sets an option's pace.
   - **Sudden death.** If the bank runs out during a half, the squad's moves still being thought about are cut off
-    (random moves). At zero, each move must be made within the free seconds, or it's missed. There are no flag
+    (random moves), each no sooner than its own free time ends (`moveCutoffs`; Dec 6, the audit's item 17: a teammate's
+    move could drain the bank inside a longer free time, and that move was cut there). At zero, each move must be made within the free seconds, or it's missed. There are no flag
     falls. Each move made in time earns the increment, which lifts the squad out again: near zero a squad lives on
     it (each move the free seconds and the increment). The "sudden_death" event comes only when a bank is still
     empty once the half's increments are in.
@@ -385,7 +386,8 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   Someone who disconnects or leaves drops out; back, their screen says again what it shows. Viewing stays free: anyone
   may watch any board once they've moved (ROADMAP.md keeps the question of limiting a teammate's board open for
   players).
-- **The Squads rank** (mode ranks PR 4, Nov 30; off for players, recorded on a test server: [ranked.md](ranked.md), "Mode ranks").
+- **The Squads rank** (mode ranks PR 4, Nov 30; on for players since Dec 5: [ranked.md](ranked.md), "Mode ranks"). Too many leaves
+  lock Squads' queue and a party's Find match, as 1 v 1's lock 1 v 1.
   In a matchmade lobby, each person's Squads record is read as they take their seat (`SquadsRecord.modes`); at the fill, a squad
   with people has its bots play at their mean rating, and a person's seat a bot plays (left, three misses) at theirs
   (`seatBotSkill`). Each reward carries its time (`queuedAt`) and goes in at once (XP, coins, crates, its results row); its person's

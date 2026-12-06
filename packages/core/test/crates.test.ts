@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOSS_CRATE_RIDERS,
+  BOSS_CRATE_STRIP,
+  CRATE_RIDES,
   CRATES,
+  EXCLUSIVE_COLORS,
+  RIDER,
+  landedOn,
   ITEM_SLOTS,
   SLOT_NAMES,
   aboveHat,
@@ -14,6 +20,9 @@ import {
   crateDef,
   fischerOdds,
   isShiny,
+  isSparkle,
+  purityLook,
+  PURITY_LOOK,
   itemChance,
   itemDef,
   liveStrip,
@@ -65,7 +74,9 @@ describe("crates", () => {
       expect(new Set(c.items).size).toBe(c.items.length);
     }
     // (A HunChess colorway, Nov 6: in none of these, only the Welcome Crate: welcome.test.ts.)
-    for (const d of ITEM_DEFS) expect(CRATES.filter((c) => c.items.includes(d.id)).map((c) => c.id), d.id).toHaveLength(NO_CRATE_YET.includes(d.id) || d.hunchess || d.slot === "outfit" ? 0 : 1);
+    // (The crate riders, Dec 5: in no series crate, only every boss crate's rider tile: "boss crates" below.)
+    for (const d of ITEM_DEFS) expect(CRATES.filter((c) => c.items.includes(d.id)).map((c) => c.id), d.id).toHaveLength(NO_CRATE_YET.includes(d.id) || CRATE_RIDES.includes(d.id) || d.hunchess || d.slot === "outfit" ? 0 : 1);
+    for (const c of CRATES) expect(c.riders, c.id).toBeUndefined();
     expect(CRATES.map((c) => c.id)).toEqual(["beta-001", "winter-1"]);
   });
 
@@ -113,7 +124,7 @@ describe("crates", () => {
     });
     expect(beta.items).toHaveLength(28);
     // Boxes 40/26/18/14 shared evenly (5, 3.71, 3.6 and 3.5% each); Fischer Random 2%: Legendary 80 (0.8% each),
-    // Mythic 20 (0.2% each).
+    // Mythic 20 (0.2% each; the five crate riders were here from Nov 27 to Dec 5, and left for the boss crates' rider tile).
     const chance: Record<string, number> = { common: 0.05, uncommon: 0.26 / 7, rare: 0.036, epic: 0.035, legendary: 0.008, mythic: 0.002 };
     for (const [tier, ids] of Object.entries(boxes)) for (const id of ids) expect(itemChance(beta, id), id).toBeCloseTo(chance[tier]!, 6);
     // The ladder holds item by item: any one item is rarer than any one item of the tier below.
@@ -424,11 +435,12 @@ describe("face items over or under a hat", () => {
 });
 
 describe("boss crates", () => {
-  it("every one the same template (Nov 23, Birdie's too): the Beta strip and its 80/20 Fischer Random, the Beta pool and its boss's ride, the only Mythic, at one chance", () => {
+  it("every one the same template (Nov 23, Birdie's too): its strip, its 80/20 Fischer Random, the Beta pool and its boss's ride, the only Mythic, at one chance; the crate riders on its rider tile", () => {
     const ride = itemChance(BOSS_CRATES[0]!, BOSS_CRATES[0]!.ride);
     for (const c of BOSS_CRATES) {
-      expect([c.id, c.look, c.strip, c.fischer], c.id).toEqual([`boss-${c.boss}`, "beta", beta.strip, [{ tier: "legendary", weight: 80 }, { tier: "mythic", weight: 20 }]]);
+      expect([c.id, c.look, c.strip, c.fischer], c.id).toEqual([`boss-${c.boss}`, "beta", BOSS_CRATE_STRIP, [{ tier: "legendary", weight: 80 }, { tier: "mythic", weight: 20 }]]);
       expect(c.items, c.id).toEqual([...BOSS_CRATE_POOL, c.ride]);
+      expect(c.riders, c.id).toEqual(CRATE_RIDES);
       expect(c.items.filter((id) => itemDef(id)!.tier === "mythic"), c.id).toEqual([c.ride]);
       expect(itemChance(c, c.ride), c.id).toBeCloseTo(ride, 12);
       expect(ITEM_DEFS.reduce((t, d) => t + itemChance(c, d.id), 0), c.id).toBeCloseTo(1);
@@ -437,6 +449,98 @@ describe("boss crates", () => {
     expect(fischerOdds(BOSS_CRATES[0]!)).toEqual([{ item: BOSS_CRATES[0]!.ride, weight: 100 }]);
     expect(ride).toBeCloseTo(0.02, 12);
     expect(BOSS_CRATES.find((c) => c.boss === "birdie")).toMatchObject({ name: "Birdie's Boss Crate", ride: "birdie-train", blurb: "Birdie's Train, and the Beta Crate's hats, shades and gear" });
+  });
+
+  it("the rider tile (Eric, Dec 5: \"I'd rather it be 2%\"): Common 40 → 38, every other tier as before, 100 in all; each of the five riders 0.4%", () => {
+    const c = BOSS_CRATES[0]!;
+    expect(BOSS_CRATE_RIDERS.tile).toBe(2);
+    expect(BOSS_CRATE_STRIP).toEqual([
+      { tier: "common", weight: 38 },
+      { tier: "uncommon", weight: 26 },
+      { tier: "rare", weight: 18 },
+      { tier: "epic", weight: 14 },
+      { tier: FISCHER, weight: 2 },
+      { tier: RIDER, weight: 2 },
+    ]);
+    expect(BOSS_CRATE_STRIP.reduce((t, x) => t + x.weight, 0)).toBe(100);
+    expect(liveStrip(c).map((x) => x.tier)).toEqual(["common", "uncommon", "rare", "epic", FISCHER, RIDER]);
+    // Every tier's total: its box's chance, all its items' chances together.
+    const total = (tier: string) => ITEM_DEFS.filter((d) => d.tier === tier && !CRATE_RIDES.includes(d.id)).reduce((t, d) => t + itemChance(c, d.id), 0);
+    expect([total("common"), total("uncommon"), total("rare"), total("epic"), total("legendary"), total("mythic")].map((x) => Math.round(x * 1e9) / 1e9)).toEqual([0.38, 0.26, 0.18, 0.14, 0, 0.02]);
+    expect(presentChance(c, RIDER)).toBeCloseTo(0.02, 12);
+    expect(CRATE_RIDES).toHaveLength(5);
+    for (const r of CRATE_RIDES) expect(itemChance(c, r), r).toBeCloseTo(0.004, 12);
+    // (Nowhere else: no series crate, the Mythic Crate or the Welcome Crate gives a crate rider.)
+    for (const other of [...CRATES, MYTHIC_CRATE, WELCOME_CRATE]) for (const r of CRATE_RIDES) expect(itemChance(other, r), `${other.id} ${r}`).toBe(0);
+  });
+
+  it("rolls (100,000 boss-crate opens): the rider tile 2% (each rider 0.4%) in the ordinary colors; the boss's ride 2%, always one of the five exclusive colors, evenly", () => {
+    const c = BOSS_CRATES.find((x) => x.boss === "tiger")!;
+    const rng = mulberry32(20261205);
+    const N = 100_000;
+    const riders = new Map<string, number>();
+    const rideColors = new Map<string, number>();
+    let rides = 0;
+    let riderRolls = 0;
+    for (let i = 0; i < N; i++) {
+      const r = rollCrate(rng, c);
+      if (CRATE_RIDES.includes(r.def)) {
+        riderRolls++;
+        riders.set(r.def, (riders.get(r.def) ?? 0) + 1);
+        expect(r.fischer).toBe(false);
+        expect(landedOn(c, r)).toBe(RIDER);
+        // (A rider's color is an ordinary roll: never an exclusive one.)
+        expect(ITEM_COLORS.some((x) => x.id === r.color), r.color).toBe(true);
+        if (r.color2) expect(ITEM_COLORS.some((x) => x.id === r.color2), r.color2).toBe(true);
+      } else if (r.def === c.ride) {
+        rides++;
+        expect(r.fischer).toBe(true);
+        expect(landedOn(c, r)).toBe(FISCHER);
+        rideColors.set(r.color, (rideColors.get(r.color) ?? 0) + 1);
+      } else {
+        expect(landedOn(c, r)).toBe(itemDef(r.def)!.tier);
+        expect(ITEM_COLORS.some((x) => x.id === r.color), r.color).toBe(true);
+      }
+    }
+    // (2% of 100,000 is 2,000: a standard deviation about 44.)
+    expect(Math.abs(riderRolls - 2000)).toBeLessThan(250);
+    expect(Math.abs(rides - 2000)).toBeLessThan(250);
+    expect([...riders.keys()].sort()).toEqual([...CRATE_RIDES].sort());
+    for (const n of riders.values()) expect(Math.abs(n - 400)).toBeLessThan(110);
+    expect([...rideColors.keys()].sort()).toEqual(["aurora", "galaxy", "gold-leaf", "pearl", "rainbow"]);
+    for (const n of rideColors.values()) expect(Math.abs(n - rides / 5)).toBeLessThan(100);
+  });
+
+  it("the exclusive colors (Dec 5): Rainbow, Gold Leaf, Aurora and Galaxy, out of ITEM_COLORS, named; no other crate's roll ever gives one, a boss ride's elsewhere neither", () => {
+    expect(EXCLUSIVE_COLORS.map((x) => x.id)).toEqual(["rainbow", "gold-leaf", "aurora", "galaxy"]);
+    expect(BOSS_CRATE_RIDERS.exclusiveColors).toEqual(["pearl", "rainbow", "gold-leaf", "aurora", "galaxy"]);
+    for (const x of EXCLUSIVE_COLORS) expect(ITEM_COLORS.some((y) => y.id === x.id), x.id).toBe(false);
+    // (Every exclusive color but Pearl is one of EXCLUSIVE_COLORS; Pearl is an ordinary color too.)
+    for (const id of BOSS_CRATE_RIDERS.exclusiveColors) expect([...ITEM_COLORS, ...EXCLUSIVE_COLORS].some((y) => y.id === id), id).toBe(true);
+    const exclusive = new Set(EXCLUSIVE_COLORS.map((x) => x.id));
+    const rng = mulberry32(5);
+    // Every series crate, the Mythic Crate (Transcendent forced: its Legendary and Mythic items) and a boss crate's every other item.
+    for (const c of [...CRATES, MYTHIC_CRATE])
+      for (let i = 0; i < 4000; i++) {
+        const r = rollCrate(rng, c, { fischer: i % 2 === 0 });
+        expect(exclusive.has(r.color) || exclusive.has(r.color2 ?? ""), `${c.id} ${r.def} ${r.color}`).toBe(false);
+      }
+    // (Another boss's ride in this boss's crate can't happen, but a crate built with another's ride as an ordinary item rolls ordinary colors.)
+    const tiger = BOSS_CRATES.find((x) => x.boss === "tiger")!;
+    const mixed: CrateDef = { ...tiger, items: [...tiger.items.filter((x) => x !== tiger.ride), "puddles-mower"], riders: undefined };
+    for (let i = 0; i < 2000; i++) {
+      const r = rollCrate(rng, mixed, { fischer: true });
+      expect(r.def).toBe("puddles-mower");
+      expect(exclusive.has(r.color), r.color).toBe(false);
+    }
+    // A look in an exclusive color is kept (the locker, the profile and the lobby read it back by name).
+    expect(cleanLook({ ride: { def: "balloon-pup", color: "rainbow", blemish: 30, seed: 1 } }).ride?.color).toBe("rainbow");
+    expect(cleanLook({ ride: { def: "balloon-pup", color: "galaxy", blemish: 30, seed: 1 } }).ride?.color).toBe("galaxy");
+    expect(cleanLook({ ride: { def: "balloon-pup", color: "aurora", blemish: 30, seed: 1 } }).ride?.color).toBe("aurora");
+    expect(cleanLook({ ride: { def: "balloon-pup", color: "plaid", blemish: 30, seed: 1 } }).ride?.color).toBe("red");
+    // (Only a boss ride's first color: a hat in Rainbow is red, and Hollow's Smog keeps Galaxy with an ordinary second color. The review, Dec 5.)
+    expect(cleanLook({ head: { def: "party-hat", color: "rainbow", blemish: 30, seed: 1 } }).head?.color).toBe("red");
+    expect(cleanLook({ ride: { def: "hollow-bulb", color: "galaxy", color2: "rainbow", blemish: 30, seed: 1 } }).ride).toMatchObject({ color: "galaxy", color2: "red" });
   });
 
   it("no Welcome Crate ride belongs to an admins-first boss (Nov 23): every other ride's HunChess colorway is in, and a holder's left-out ride leaves out nothing", () => {
@@ -453,7 +557,7 @@ describe("boss crates", () => {
 });
 
 describe("rides (Oct 31)", () => {
-  it("a slot of their own, one ride at a time, Mythic, in no crate yet (admins only until its crate comes)", () => {
+  it("a slot of their own, one ride at a time, Mythic; a boss's in no series crate (its boss crate), the crate riders on every boss crate's rider tile", () => {
     expect(ITEM_SLOTS).toEqual(["head", "face", "skin", "weapon", "ride", "outfit"]);
     expect(SLOT_NAMES.ride).toBe("Ride");
     // (Nov 6: each ride's HunChess colorway is a ride too, made from it: welcome.test.ts. These are the rides themselves.)
@@ -478,12 +582,23 @@ describe("rides (Oct 31)", () => {
       ["log-roller", "The Log Roller", "mythic"],
       ["pen-pony", "Pen Pony", "mythic"],
       ["birdie-train", "Birdie's Train", "mythic"],
+      // (Nov 27: the crate riders, no boss's: docs/decisions/2026-11-27-crate-riders.md.)
+      ["shopping-cart", "Shopping Cart", "mythic"],
+      ["robot-vacuum", "Robo Vac", "mythic"],
+      ["magic-carpet", "Magic Carpet", "mythic"],
+      ["skateboard", "Skateboard", "mythic"],
+      ["rocket", "Rocket", "mythic"],
     ]);
     for (const d of rides) {
-      expect(CRATES.some((c) => c.items.includes(d.id)), d.id).toBe(false);
+      // (A crate rider: every boss crate's rider tile, in no crate's items, never a HunChess colorway (Dec 5); a boss's ride: in no
+      // series crate.)
+      const crate = CRATE_RIDES.includes(d.id);
+      expect(CRATES.filter((c) => c.items.includes(d.id)).map((c) => c.id), d.id).toEqual([]);
       for (const c of CRATES) expect(itemChance(c, d.id)).toBe(0);
-      // (One color, but Hollow's Smog: its glow is the second, as drawn.)
-      expect(d.colors).toBe(d.id === "hollow-bulb" ? 2 : undefined);
+      if (crate) expect(BOSS_CRATES.some((c) => c.items.includes(d.id)) || HUNCHESS_RIDES.some((h) => h.hunchess === d.id), d.id).toBe(false);
+      if (crate) for (const c of BOSS_CRATES) expect(c.riders, c.id).toContain(d.id);
+      // (One color, but Hollow's Smog: its glow is the second, as drawn; and the carpet's border and the rocket's fins and nose.)
+      expect(d.colors).toBe(["hollow-bulb", "magic-carpet", "rocket"].includes(d.id) ? 2 : undefined);
       expect(d.faceLayer).toBeUndefined();
     }
   });
@@ -592,6 +707,59 @@ describe("the Mythic Crate and its secret prize, the Banana Suit (Eric, Nov 10; 
         expect(rollCrate(mulberry32(seed), c).def, c.id).not.toBe("banana-suit");
         expect(rollCrate(mulberry32(seed), c, { fischer: true }).def, c.id).not.toBe("banana-suit");
       }
+    }
+  });
+});
+
+describe("purity looks (Eric, Dec 5)", () => {
+  // Purity as shown -> what it draws, at every band edge; blemish = 100 - purity.
+  const look = (p: number, blemishes: boolean) => purityLook(Math.round((100 - p) * 10) / 10, blemishes);
+  it("draws each band with blemishes on", () => {
+    const want: [number, string, number][] = [
+      [0, "dark", 100],
+      [0.1, "blemish", 19.92],
+      [1, "blemish", 19.2],
+      [12, "blemish", 10.4],
+      [24.9, "blemish", 0.08],
+      [25, "clean", 0],
+      [79.9, "clean", 0],
+      [80, "sparkle", 0],
+      [89.9, "sparkle", 0],
+      [90, "shine", 0],
+      [100, "shine", 0],
+    ];
+    for (const [p, finish, cover] of want) expect(look(p, true), `${p}%`).toEqual({ finish, cover });
+  });
+  it("draws clean under 25% and polka dots at 0% with blemishes off", () => {
+    const want: [number, string][] = [
+      [0, "dots"],
+      [0.1, "clean"],
+      [1, "clean"],
+      [24.9, "clean"],
+      [25, "clean"],
+      [79.9, "clean"],
+      [80, "sparkle"],
+      [89.9, "sparkle"],
+      [90, "shine"],
+      [100, "shine"],
+    ];
+    for (const [p, finish] of want) expect(look(p, false), `${p}%`).toEqual({ finish, cover: 0 });
+  });
+  it("never covers more than the cap above 0%, and grows as purity falls", () => {
+    let last = -1;
+    for (let t = 249; t >= 1; t--) {
+      const { cover } = look(t / 10, true);
+      expect(cover).toBeLessThanOrEqual(PURITY_LOOK.maxCover);
+      expect(cover).toBeGreaterThan(last);
+      last = cover;
+    }
+  });
+  it("agrees with isShiny and isSparkle, and follows the setting by default", () => {
+    for (let b = 0; b <= 1000; b++) {
+      const blemish = b / 10;
+      expect(purityLook(blemish).finish === "shine").toBe(isShiny(blemish));
+      expect(purityLook(blemish).finish === "sparkle").toBe(isSparkle(blemish));
+      expect(purityLook(blemish)).toEqual(purityLook(blemish, PURITY_LOOK.blemishes));
     }
   });
 });

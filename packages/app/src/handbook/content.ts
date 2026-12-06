@@ -35,6 +35,9 @@ import {
   bonusOddsLine,
   fischerOdds,
   itemDef,
+  itemColor,
+  BOSS_CRATES,
+  BOSS_CRATE_RIDERS,
   CROWD_PARTY_MAX,
   CROWD_SETTINGS,
   CROWD_VOTES,
@@ -44,8 +47,10 @@ import {
   GUEST,
   LEAVES,
   LEAVING,
+  MODE_RANKS,
   PLAY_COINS,
   PURITY_BANDS,
+  PURITY_LOOK,
   QUESTS,
   RAID_SETTINGS,
   RANKED_1V1,
@@ -84,12 +89,17 @@ export interface HandbookSources {
   /** The season shown (LADDER.season: none is stored yet, Dec 3). */
   season: number;
   leaves: typeof LEAVES;
+  /** 50 v 50's and Squads' own ranks (R2, Dec 5): their placement matches. */
+  modeRanks: typeof MODE_RANKS;
   squads: SquadsSettings;
   roster: readonly BossDef[];
   bossClock: typeof BOSS_CLOCK;
   bossParty: { max: number };
   difficulty: readonly { label: string }[];
   crates: readonly CrateDef[];
+  /** Every boss crate's strip and riders (they share one template: core's bossCrate), and its boss ride's colors (Dec 5). */
+  bossCrate: CrateDef;
+  bossRideColors: readonly string[];
   mythicCrate: CrateDef;
   /** An opening's chance of a bonus crate (CRATE_BONUS). */
   crateBonus: number;
@@ -119,6 +129,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   ranked: RANKED_1V1,
   season: LADDER.season,
   leaves: LEAVES,
+  modeRanks: MODE_RANKS,
   squads: SQUADS,
   timeout: TIMEOUT_MOVE,
   roster: BOSS_ROSTER,
@@ -126,6 +137,8 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   bossParty: BOSS_PARTY,
   difficulty: BOSS_DIFFICULTY,
   crates: CRATES,
+  bossCrate: BOSS_CRATES[0]!,
+  bossRideColors: BOSS_CRATE_RIDERS.exclusiveColors,
   mythicCrate: MYTHIC_CRATE,
   crateBonus: CRATE_BONUS.chance,
   colors: ITEM_COLORS,
@@ -255,6 +268,8 @@ ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${voteW
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.
 ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can play** in the solo queue, in a party with up to ${n(src.crowdPartyMax - 1, "friend")}, or against bots.
+- **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Bots don't count, and your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you.
+- **Leaving a match early** puts you in the lowest place still open and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and 50 v 50 is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
 }
@@ -274,6 +289,8 @@ function squads(src: HandbookSources): HandbookSection {
 - **The final is a team vote on one board.** Your whole squad picks, and the most-picked move is played.
 - **Each squad has one clock for the whole tournament,** voted before round 1: ${clocks}.
 - **If you don't move in time, a move is played for you.** The first ${n(src.timeout.safeAllowed, "time")} in a match it's a weak move that won't give a piece away, and after that it's a random move, so it always pays to play your own.
+- **Squads has a rank of its own,** on the same tiers as 1 v 1. Only your squad's place counts, compared with the other squads that have people in them, so your rank moves once the squads around you are placed. Your first ${n(src.modeRanks.squads.placements, "match", "matches")} place you.
+- **Leaving after the bracket starts** counts as the lowest place your squad could still finish and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and Squads is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };
 }
@@ -310,7 +327,8 @@ This section is the ${C.name}'s official rules. Along with everything above:
 - **HunChess LLC runs the ${C.name}.**
 - **At least ${n(C.minEntrants, "player")} must check in,** or that week's event is called off.
 - **An event ends early when no pairing without a rematch is left.** The rounds played are its rounds, and its prizes are paid as usual.
-- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them. Players level on all of these share the place and split the coins of the places they cover.
+- **Winners are decided by points.** Players on the same points are placed by Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, and then, if they have all played each other, the points they scored in those games.
+- **Players level on all of these share the place.** They split the coins of the places they cover evenly, rounded up to a whole coin.
 - **To win a prize you must finish at least one game played over the board and score more than 0 points.** A paid place whose player doesn't meet this isn't paid, and nobody moves up into it.
 - **The prizes never go down once sign-up opens.**
 - **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
@@ -348,6 +366,11 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 ${meet.map(line).join("\n")}
 ${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join("\n")}
 
+### The Battle Tower's shop {#tower-shop}
+Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. You carry one item at a time into your next floor. The Extra Pawn, the Reinforcement Bishop and the Comeback Knight each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor.
+
+You roll the Dice Block once a floor: on your turn, tap your God King and pick Roll. It comes up as a piece for your side or as one of the bosses' powers working against them, and the game picks every square and target. Rolling doesn't use your move.
+
 **Chess Town** is where players meet and chat, and where the bosses have their homes and shops. A hidden boss waits somewhere in town.
 `,
   };
@@ -371,13 +394,15 @@ function fairPlay(src: HandbookSources): HandbookSection {
 
 /** Crates and items: cosmetic only, how a crate opens, and every chance (the terms promise the odds here). */
 function crates(src: HandbookSources): HandbookSection {
-  const name = (id: string) => (id === "fischer" ? "Transcendent" : (src.itemTiers.find((t) => t.id === id)?.name ?? id));
-  const strips = src.crates.map((c) => {
+  const name = (id: string) => (id === "fischer" ? "Transcendent" : id === "rider" ? "Rider" : (src.itemTiers.find((t) => t.id === id)?.name ?? id));
+  // (The series crates' columns, then the boss crates', Dec 5: they have the rider tile.)
+  const columns = [...src.crates, src.bossCrate];
+  const strips = columns.map((c) => {
     const live = liveStrip(c);
     const total = sum(live.map((x) => x.weight)) || 1;
     return new Map(live.map((x) => [x.tier as string, x.weight / total]));
   });
-  const tiers = [...new Set(src.crates.flatMap((c) => c.strip.map((x) => x.tier as string)))];
+  const tiers = [...new Set(columns.flatMap((c) => c.strip.map((x) => x.tier as string)))];
   const stripRows = tiers.map((t) => `| ${name(t)} | ${strips.map((m) => (m.has(t) ? pct(m.get(t)!) : "–")).join(" | ")} |`).join("\n");
   // (Transcendent's second spin, crate by crate: its tiers with items.)
   const second = [
@@ -391,6 +416,10 @@ function crates(src: HandbookSources): HandbookSection {
   ].join("; ");
   const cTotal = sum(src.colors.map((c) => c.weight)) || 1;
   const colors = src.colors.map((c) => `| ${c.name} | ${pct(c.weight / cTotal)} |`).join("\n");
+  // (The boss crates' rider tile and their boss ride's colors, Dec 5.)
+  const riders = (src.bossCrate.riders ?? []).map((id) => itemDef(id)?.name ?? id);
+  const rideColors = src.bossRideColors.map((id) => itemColor(id).name);
+  const onlyHere = src.bossRideColors.filter((id) => !src.colors.some((c) => c.name === itemColor(id).name)).map((id) => itemColor(id).name);
   const pTotal = sum(src.purity.map((b) => b.weight)) || 1;
   const purity = src.purity.map((b) => `| ${b.low === b.high ? `exactly ${num(b.low, 1)}%` : `${num(b.low, 1)}% to ${num(b.high, 1)}%`} | ${purityOddsText(b.weight, pTotal)} |`).join("\n");
   const X = src.xp;
@@ -411,15 +440,17 @@ function crates(src: HandbookSources): HandbookSection {
 **Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
 
 - **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells keys for coins.
-- **Boss battles that earn coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
+- **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
-- **Each item rolls a tier, a color and a purity.** Items with ${num(90)}% purity or more are shiny. Our server opens every crate.
+- **Each item rolls a tier, a color and a purity.** ${purityLookWords()} Our server opens every crate.
 
-| Box | ${src.crates.map((c) => c.name).join(" | ")} |
-|${src.crates.map(() => "---|").join("")}---|
+| Box | ${src.crates.map((c) => c.name).join(" | ")} | Boss crates |
+|${columns.map(() => "---|").join("")}---|
 ${stripRows}
 
 **Transcendent** is a second spin: ${second}.
+
+**Boss crates** hold the Beta Crate's hats, shades and gear in their boxes, and their boss's ride is the only item in their Transcendent spin. Landing on Rider gives one of ${n(riders.length, "ride")}, each as likely: ${list(riders)}. A boss's ride from its own crate always comes in ${list(rideColors, "or")}, each as likely, and ${list(onlyHere)} ${onlyHere.length > 1 ? "come" : "comes"} from no other crate.
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 
@@ -449,12 +480,12 @@ function xp(src: HandbookSources): HandbookSection {
 - **Guests can play the first ${num(GUEST.bosses)} bosses, games against bots and one 50 v 50 a day.** Signing up is free and opens everything else, including XP.
 - **Your first game each day** gives +${num(X.dailyBonus)} XP and a crate.${X.firstDailyKeys ? ` Your very first one also gives ${X.firstDailyKeys === 1 ? "a crate key" : n(X.firstDailyKeys, "crate key")}, so that crate opens.` : ""}
 - **Play a game every day to build a day streak.** It counts when you make at least ${num(X.dailyMinMoves)} moves of your own, and a game against bots or a boss on your own must also last a little while.
-- **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day a week and keep your streak, but missing two days in a row starts it again.
+- **Day 3 of each week of your streak adds a crate key,** and day 7 adds a boss crate of your choice. You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.
 - **Leveling up** gives ${n(X.levelCrates, "crate")} and ${n(X.levelKeys, "key")} ${everyLevel(X.levelRewardEvery)}, and a boss crate of your choice every ${num(X.bossCrateEvery)}th level.
 - **You get ${num(Q.dailyPerDay)} daily quests and 1 weekly quest** in the **Quests** window, and can reroll each daily once a day for free.
 - **Most games that earn XP also earn coins,** up to ${num(P.perDay)} a day, with a bonus for wins.
-- **Games against bots, boss battles you fight alone and Battle Tower floors earn XP and your daily crate, but no coins or boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins.
-- **A level you reach in one of these games** gives its rewards in a later game that earns coins. Each game that earns coins gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels. A streak day's key or boss crate from one of these games waits the same way.
+- **Games against bots, boss battles you fight alone and Battle Tower floors earn XP, your daily crate and up to ${num(SOLO_PAY.coinsPerDay)} coins a day, but no boss tokens.** The same goes for boss battles with only your friends and boss raids nobody else joins, and all of these games share those ${num(SOLO_PAY.coinsPerDay)} coins.
+- **A level you reach in one of these games** gives its rewards in a later game that earns full coins, like a 50 v 50 or a 1 v 1. Each of those games gives the rewards of up to ${num(SOLO_PAY.waitingPerGame)} of these levels. A streak day's key or boss crate waits the same way.
 - **A new day starts at ${String(X.dayStartUtcHour).padStart(2, "0")}:00 UTC,** which is midnight Pacific.
 `,
   };
@@ -561,4 +592,12 @@ export const handbookAnchors = (page: HandbookPage) => [...page.sections.flatMap
 export function handbookPlainText(src: HandbookSources = HANDBOOK_DEFAULTS): string {
   const page = handbookPage(src);
   return page.sections.map((s) => `${s.title.toUpperCase()}\n\n${plainText(s.blocks)}`).join("\n\n\n") + `\n\n\nCREDITS AND LICENSES\n\n${plainText(page.credits)}\n`;
+}
+
+/** What each purity looks like, in the players' words (core's `purityLook`, PURITY_LOOK in settings.ts). */
+export function purityLookWords(look: { blemishes: boolean } = PURITY_LOOK): string {
+  const top = `An item with ${num(90)}% purity or more shines, and one from ${num(PURITY_LOOK.sparkleFrom)}% sparkles.`;
+  return look.blemishes
+    ? `${top} Below ${num(PURITY_LOOK.cleanFrom)}% an item has a few dark blotches, more the lower it goes, and an item at exactly 0% is a shade darker all over.`
+    : `${top} An item at exactly 0% is covered in polka dots.`;
 }

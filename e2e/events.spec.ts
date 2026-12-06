@@ -6,7 +6,7 @@ import { asSignedIn, localSql, test } from "./helpers.ts";
  * The Weekly Cup (docs/areas/events.md), on the real server: a small event of this test's own (an id far in the future that nobody else
  * uses), seven other players checked in by the database. You sign up on the event's page (in the last 15 minutes that checks you in too),
  * the event starts (its clock woken as the cron would), you're pulled into your game ("Weekly Cup · Round 1 · Board N"), your opponent
- * never moves and loses it by forfeit, and Back to the event shows your point in the standings. Then home's Events card says LIVE and its
+ * never moves and loses it by forfeit, the end page's Home lands home, and the event's page shows your point in the standings. Then home's Events card says LIVE and its
  * pop-up has the live event, the payouts view keeping the card's size.
  */
 
@@ -19,8 +19,11 @@ test.afterEach(async ({ page }) => {
 });
 
 /** An event id of this test's own: a Saturday far in the future (the id is the date; the start is set below, whatever the date says). */
+// (A past date: sign-up opens a few hours after the slot before the earlier of the id's date and the start (server events.ts signUpAtFor),
+// so it's open whatever the clock says. A future date closed it whenever the Cup's real Saturday slot fell between now and the test's start:
+// main went red on Saturday, Dec 5.)
 function eventId(): string {
-  const y = 2100 + Math.floor(Math.random() * 800);
+  const y = 1971 + Math.floor(Math.random() * 49);
   const m = 1 + Math.floor(Math.random() * 12);
   const d = 1 + Math.floor(Math.random() * 28);
   return `wc-${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -34,7 +37,7 @@ async function rival(page: Page, id: string, i: number, now: number) {
   await localSql(page, `INSERT INTO event_entries (event_id, user_id, name, seed, registered_at, checked_in_at) VALUES ('${id}', '${uid}', 'Rival ${i}', ${1400 + i * 20}, ${now}, ${now})`);
 }
 
-test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back to the event shows your point; home's card says LIVE", async ({ page }) => {
+test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Home lands home, the event shows your point; home's card says LIVE", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/?nolanding&noevents&debug");
   const me = await asSignedIn(page, "cup");
@@ -57,7 +60,10 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
   await expect(page.locator(".ev-signed")).toContainText("Checked in");
   await expect(page.locator(".ev-whos .ev-row")).toHaveCount(8);
 
-  // It starts: round 1 paired, and you're pulled into your game.
+  // It starts: round 1 paired, and you're pulled into your game, here out of Auto chess (audit pass 3, item 31: Back to the event then
+  // landed back in Auto chess).
+  await page.goto("/autochess?nolanding&noevents&debug");
+  await expect(page.locator(".ac-root")).toBeVisible();
   await localSql(page, `UPDATE events SET starts_at = ${Date.now() - 1000} WHERE id = '${id}'`);
   expect((await page.request.post(`/api/events/${id}/wake`, { data: {} })).ok()).toBe(true);
   await expect(page.locator(".duel-screen")).toBeVisible({ timeout: 30_000 });
@@ -77,9 +83,15 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Back
   await expect(page.locator(".es-head")).not.toContainText("rank");
   await expect(page.getByText("Placement games")).toHaveCount(0);
 
-  // Back to the event: your point in the standings.
-  await page.getByRole("button", { name: "Back to the event" }).click();
-  await expect(page).toHaveURL(new RegExp(`/events/${id}`));
+  // The end page's Home lands home, not back in Auto chess (audit pass 3, item 31's review: it drew Auto chess again at `/`).
+  await page.locator(".dv-result-actions").getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.locator(".dv-result-actions")).toHaveCount(0);
+  await expect(page.locator(".ac-root")).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+
+  // The event's page: your point in the standings.
+  await page.goto(`/events/${id}?nolanding&noevents&debug`);
+  await expect(page.locator(".ev-page")).toBeVisible();
   const mine = page.locator(".ev-row.you").first();
   await expect(mine.locator(".ev-score strong")).toHaveText("1", { timeout: 20_000 });
 

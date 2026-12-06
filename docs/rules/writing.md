@@ -23,5 +23,10 @@ Write the way a person explains the game to a friend: whole sentences, plain wor
 **Legal pages** (privacy, terms) still say what we collect, why, who sees it, how long we keep it and the player's rights: those are
 required. Say each plainly and once, and leave out mechanics the law doesn't ask for.
 
+**American words, not British ones** (Eric, Oct 13 and Dec 6). The spelling rule in CLAUDE.md covers words too. Eric read "the dearer
+Knight" and couldn't tell it meant "the pricier Knight". Write "pricier" or "costs more" for "dearer", "while" for "whilst", "among" for
+"amongst", "two weeks" for "fortnight", and "sitting" or "standing" for "sat" or "stood"
+("he was sitting there").
+
 **Keep:** numbers a player acts on (a time control, the points a placement earns, a ban's length), and characters' own voices in their
 lines, which are written in character on purpose.

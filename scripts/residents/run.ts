@@ -41,6 +41,7 @@ import { RESIDENTS, mulberry32 } from "@chessroyale/core";
 import { AccessRefused, Api, CookieJar, isPausedAnswer, targetFrom, type Answer, type Target } from "./client.ts";
 import { humanLoop, humanStats } from "./human.ts";
 import { judgeLoop, judgeLoops, judgeStats } from "./judge.ts";
+import { replayLoop, replayStats } from "./replay.ts";
 import { MoveSource } from "./engine.ts";
 import { ACCESS_REFUSED_EXIT, NEW_VERSION_EXIT, drainOver, firstVersion, otherProgram, versionCall } from "./lifecycle.ts";
 import { profilesFor } from "./profiles.ts";
@@ -247,6 +248,8 @@ async function beat(last = false): Promise<void> {
     judged: { games: judgeStats.games, plies: judgeStats.plies, msPerPly: judgeStats.plies ? Math.round(judgeStats.ms / judgeStats.plies) : null },
     // (The human-move check's pricing: human.ts.)
     priced: { sides: humanStats.sides, plies: humanStats.plies, msPerPly: humanStats.plies ? Math.round(humanStats.ms / humanStats.plies) : null },
+    // (The judges' checks replayed after the day's were spent: replay.ts.)
+    replayed: { jobs: replayStats.jobs, searches: replayStats.searches, msPerJob: replayStats.jobs ? Math.round(replayStats.ms / replayStats.jobs) : null },
     sessions: s.sessions,
     errors: s.errors,
     maia: world.engine.ready(),
@@ -340,6 +343,8 @@ if (!(await world.engine.start())) fail("Maia didn't load: residents play Maia's
   for (let k = 0; k < loops; k++) void judgeLoop(admin, jw, k, loops).catch((e: unknown) => log(`judge ${k} stopped: ${String(e)}`));
   // The human-move check: every ranked game's moves priced with Maia (human.ts), one loop on its own Maia process.
   void humanLoop(admin, jw).catch((e: unknown) => log(`human stopped: ${String(e)}`));
+  // The judges' checks the day's budget couldn't make live, replayed on the engine server's own Stockfish (replay.ts), at low priority.
+  void replayLoop(admin, jw).catch((e: unknown) => log(`replay stopped: ${String(e)}`));
 }
 
 const scheduler = new Scheduler(profiles!, targetOnline);

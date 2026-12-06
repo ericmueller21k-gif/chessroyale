@@ -613,7 +613,10 @@ export interface BossStep {
   moved?(result: unknown): string | null;
   /** It's his extra move (what came of it: the move, or null): several bosses, named and followed as a move of the side's, and the order goes on after him. */
   extraMove?: boolean;
-  /** It comes after his own move, before the next boss's turn: several bosses, the focus stays on him for it (Hollow's extra move). */
+  /**
+   * Several bosses: while it's due as the crowd's turn begins, the focus is on him, whoever's turn change it is (Hollow's extra move,
+   * after his own move; Dash's Rush and his extra move after it, at any boss's turn change); then the order goes on.
+   */
   holdsFocus?: boolean;
   /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;

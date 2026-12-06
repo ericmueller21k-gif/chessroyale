@@ -1220,7 +1220,7 @@ export const HOLLOW_LINES: Partial<Record<Beat, readonly string[]>> = {
   power: ["Can you still see it?", "How do you like the dark?", "Remember it?", "Dark there now.", "Forgetting yet?"],
   claim: ["The dark side is mine.", "I'll take the dark.", "Black suits me."],
   ultimateWarn: ["It's getting dark…", "Feel it?"],
-  ultimate: ["It's time."],
+  ultimate: ["It's time.", "Now it's dark.", "Close your eyes."],
   found: ["Hmph. You remembered.", "Lucky.", "Not bad… for now."],
   missed: ["Forgotten already?", "Forgetting costs.", "Wrong. So wrong."],
   lightsBack: ["Remember that.", "Lights on. For now.", "Keep your eyes open."],

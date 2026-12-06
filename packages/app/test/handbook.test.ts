@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -143,6 +143,19 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).toContain(`When 4 are left on each side, you vote on the time: keep it the same, double it, or give each player ${CROWD_MIDGAME.extraTimes} extra ${CROWD_MIDGAME.extraSeconds}-second periods`);
   });
 
+  it("50 v 50's and Squads' own ranks and their leaving costs (R2, Dec 5), every number from MODE_RANKS and LEAVES", () => {
+    for (const [id, name, mode] of [["crowd", "50 v 50", "crowd"], ["squads", "Squads", "squads"]] as const) {
+      const t = text(id);
+      expect(t).toContain("has a rank of its own, on the same tiers as 1 v 1.");
+      expect(t).toContain(`our first ${MODE_RANKS[mode].placements} matches place you.`);
+      expect(t).toContain(`costs ${LEAVES.leaveRp} RP more. Leave ${LEAVES.lockAt} of your last ${LEAVES.window} ranked matches and ${name} is locked for ${LEAVES.lockHours} hours.`);
+    }
+    const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, leaveRp: 12, lockAt: 6, lockHours: 12 }, modeRanks: { ...MODE_RANKS, crowd: { ...MODE_RANKS.crowd, placements: 5 } } });
+    const o = plainText(other.sections.find((s) => s.id === "crowd")!.blocks);
+    expect(o).toContain("your first 5 matches place you.");
+    expect(o).toContain("costs 12 RP more. Leave 6 of your last 20 ranked matches and 50 v 50 is locked for 12 hours.");
+  });
+
   it("Squads' clocks and tokens", () => {
     const t = text("squads");
     for (const c of SQUADS.clocks) expect(t).toContain(clockLabel(c));
@@ -156,7 +169,7 @@ describe("the Handbook's numbers come from the settings", () => {
       "HunChess LLC runs the Weekly Cup",
       `At least ${WEEKLY_CUP.minEntrants} players must check in`,
       "An event ends early when no pairing without a rematch is left.",
-      "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, then the game between them",
+      "Buchholz Cut 1, then Buchholz, then Sonneborn-Berger, then the most games won, and then, if they have all played each other, the points they scored in those games.",
       "To win a prize you must finish at least one game played over the board and score more than 0 points.",
       "The prizes never go down once sign-up opens.",
       `Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results. The checks take up to ${WEEKLY_CUP.holdHours} hours.`,
@@ -187,7 +200,9 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("xp");
     expect(t).not.toMatch(/(^|\n|- )Games that earn XP also earn coins/);
     expect(t).toContain(`Most games that earn XP also earn coins, up to ${PLAY_COINS.perDay} a day, with a bonus for wins.`);
-    expect(t).toContain(`Each game that earns coins gives the rewards of up to ${SOLO_PAY.waitingPerGame} of these levels.`);
+    expect(t).toContain(`Each of those games gives the rewards of up to ${SOLO_PAY.waitingPerGame} of these levels.`);
+    // (Solo games' small allowance, Dec 5.)
+    expect(t).toContain(`earn XP, your daily crate and up to ${SOLO_PAY.coinsPerDay} coins a day, but no boss tokens.`);
   });
 
   it("every crate's odds (the terms promise them here)", () => {
@@ -195,6 +210,14 @@ describe("the Handbook's numbers come from the settings", () => {
     const tables = crates.blocks.filter((b) => b.kind === "table");
     expect(tables.map((b) => (b.kind === "table" ? inlineText(b.head[0]!) : ""))).toEqual(["Box", "Color", "Purity"]);
     expect(text("crates")).toContain("The Mythic Crate is all Transcendent spins");
+    // (The boss crates' column and their rider tile, Dec 5: Common 38%, Rider 2%, the five rides and the boss ride's colors.)
+    const box = tables[0]!;
+    const rows = box.kind === "table" ? box.rows.map((r) => r.map(inlineText)) : [];
+    expect(box.kind === "table" && box.head.map(inlineText).at(-1)).toBe("Boss crates");
+    expect(rows.find((r) => r[0] === "Common")).toEqual(["Common", "40%", "40%", "38%"]);
+    expect(rows.find((r) => r[0] === "Rider")).toEqual(["Rider", "–", "–", "2%"]);
+    expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
+    expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
 });
 
@@ -321,7 +344,7 @@ describe("the credits (in the terms)", () => {
     expect(linksOf(blocks)).toEqual(["/engine/stockfish-source.tar.gz", "/engine/COPYING.txt", "/engine/maia/maia-box-source.tar.gz", "/licenses/third-party.txt"]);
     // Every other credit's notice is in that file.
     const file = readFileSync(new URL("../public/licenses/third-party.txt", import.meta.url), "utf8");
-    for (const x of ["SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt"]) expect(file, x).toContain(x);
+    for (const x of ["SIL Open Font", "Preact", "chess.js", "/engine/maia/LICENSE.txt", "country-flag-emoji-polyfill", "Twemoji", "CC BY 4.0"]) expect(file, x).toContain(x);
     // No one else's sounds or music, so no notice for any (FluidR3_GM's went with the Stranger's sampled parts, Dec 4).
     expect(file).not.toMatch(/FluidR3|Frank Wen|CC0|royalty free/);
     // (The chess pieces are HunChess's own since Dec 1, 2026: no one else's notice for them, here or in the credits.)

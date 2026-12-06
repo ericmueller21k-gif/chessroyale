@@ -1,10 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
+import { payTickets, useTowerItem } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
 import { forgetLobby, recordWait, reportLobby, type LiveMode } from "./live.ts";
@@ -13,7 +14,8 @@ import { countCall } from "./ops.ts";
 import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, towerPool } from "@chessroyale/core";
+import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -28,8 +30,9 @@ import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { socketAllows } from "./socket-limits.ts";
+import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { crowdEntrantsOf, crowdRankedLobby, modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
 
 const library = openings as unknown as Opening[];
 
@@ -112,21 +115,22 @@ export class Lobby extends DurableObject<Env> {
    * Someone joining, from their account: their icon and the shop items they own (quick chat's packs, null: unread), and
    * the rating stored on it (`users.rating`, a raid boss's strength; null: none yet). Read once, on joining, never per
    * move. The two reads fail apart, so a failed shop read never costs the rating (the raid's boss would meet the prior).
-   * Also their name (the seat's, so a name a moderator reset stays reset whatever the device sends; null: unread) and
-   * any chat ban (chat moderation; undefined: unread).
+   * Also their name (the seat's, so a name a moderator reset stays reset whatever the device sends; null: unread), any
+   * chat ban (chat moderation; undefined: unread) and what they wear (their locker's, never the device's: wornLook; undefined: unread).
    */
-  private async joiningProfileOf(userId: string): Promise<{ name: string | null; icon: string | null; owned: string[] | null; rating: number | null; block: ChatBlock | null | undefined; chatOn: boolean }> {
+  private async joiningProfileOf(userId: string, admin: boolean): Promise<{ name: string | null; icon: string | null; owned: string[] | null; rating: number | null; block: ChatBlock | null | undefined; chatOn: boolean; look: ItemLook | undefined }> {
     const sql = d1Sql(this.env.DB!);
     const now = Date.now();
-    const [row, shop, block] = await Promise.all([
+    const [row, shop, block, look] = await Promise.all([
       sql.first<{ name: string; icon: string; rating: number | null; chat_on: number | null }>("SELECT name, icon, rating, chat_on FROM users WHERE id = ?", userId).catch(() => null),
       shopState(sql, userId).catch(() => null),
       chatBlock(sql, userId, now).catch(() => undefined),
+      wornLook(sql, userId, admin),
     ]);
     if (block !== undefined) this.chatChecked.set(userId, now);
     const icon = row && (isPixelIcon(row.icon) || (ICONS as readonly string[]).includes(row.icon)) ? row.icon : null;
     const rating = typeof row?.rating === "number" && Number.isFinite(row.rating) ? row.rating : null;
-    return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1 };
+    return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1, look };
   }
 
   /**
@@ -157,6 +161,9 @@ export class Lobby extends DurableObject<Env> {
       serverSetUp: !!this.env.ENGINE && this.env.ENGINE_OFF !== "1",
       icon: (playerId) => this.icons.get(playerId),
       serverScore: (req) => void this.serverQueue.push(req),
+      // (Verify after, Dec 4: a check the day's budget refused goes on the residents' host's queue (judge-replays.ts), in the background;
+      // a write that fails is counted, and the job's numbers have scored it either way. No database: no queue, so it fails closed.)
+      ...(this.env.DB ? { replay: (r: JudgeReplay) => this.ctx.waitUntil(this.queueReplay(r)) } : {}),
       // (Only where the engine server is set up (engine.ts engineOn, as squads-do.ts checks it): with none (local runs, the e2e suite,
       // staging), phase 2 knows it has none.)
       ...(this.env.ENGINE && this.env.ENGINE_OFF !== "1" ? { phase2Search: (req: Phase2SearchRequest) => void this.phase2Queue.push(req) } : {}),
@@ -187,6 +194,19 @@ export class Lobby extends DurableObject<Env> {
     }, library, undefined, { ...DEFAULT_SETTINGS, bossesOff: pausedBosses(this.env), ...cutsceneHold(this.env) });
     this.built.set(core, this.stores);
     return core;
+  }
+
+  /** A judges' check put on the replay queue (verify after; judge-replays.ts). Never throws: a write that fails is counted. */
+  private async queueReplay(r: JudgeReplay): Promise<void> {
+    try {
+      const sql = d1Sql(this.env.DB!);
+      await ensureSchema(sql, this.env.DB!);
+      await queueReplay(sql, r, Date.now());
+      countCall("judges.replayQueued");
+    } catch (e) {
+      console.log(`lobby ${r.match}: a judges' replay (${r.id}) couldn't be queued: ${String(e)}`);
+      countCall("judges.replayLost");
+    }
   }
 
   /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
@@ -224,6 +244,8 @@ export class Lobby extends DurableObject<Env> {
     if (!this.env.DB) return;
     // (A Battle Tower party's floor: each member's copy told how it ended for them, in order, beside their result: tower.ts.)
     const fight = rec.party?.tower?.fight;
+    // (Each member's item that has landed, first: used from their tower_items once, whatever the floor's end. Dec 5.)
+    if (fight) for (const use of core.takeItemUses()) (rec.towerQueue ??= []).push({ fight, use });
     if (fight) for (const end of core.takeTowerEnds()) (rec.towerQueue ??= []).push({ fight, end });
     const left = core.takeLeftResults();
     const over = rec.phase === "results" && !rec.resultsSaved;
@@ -764,8 +786,8 @@ export class Lobby extends DurableObject<Env> {
     if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
       msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
     }
-    // Who's joining (their name, icon, chat packs, stored rating and any chat ban), read before the lobby is touched, as above.
-    const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId) : null;
+    // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
+    const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
     // (A guest has no rank: never read, and left out of everyone's, as an unread seat is.)
@@ -827,8 +849,9 @@ export class Lobby extends DurableObject<Env> {
       // Their rating is the one stored on their account, never the app's word: a low one claimed would meet a weaker raid
       // boss. None yet, or no account: null, the prior (docs/decisions/2026-10-16-server-side-rating.md). A resident's seat is marked
       // from its session as it's taken (residents.ts): the host rule passes over it while a real person is here, and a lobby of
-      // residents alone never asks the engine server (lobby.ts).
-      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, msg.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
+      // residents alone never asks the engine server (lobby.ts). What they wear is their locker's, never the app's word (`msg.look`, a
+      // modified app's, would show everyone an item it doesn't own: audit job D, Dec 6); none read leaves a held seat's look as it was.
+      const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
       // A new player took a seat: one held for the players on their way is theirs (the oldest). (A party's member had their own.)
       if (result.ok && this.record.humans.length > before && !core.inCrowdParty(result.playerId)) this.reservations.shift();
       if (!result.ok) {
@@ -950,7 +973,7 @@ export class Lobby extends DurableObject<Env> {
  * lobby a test switch made (except ?xpgame=MINUTES: that long, with enough moves). A friends' lobby (not matchmade) pays the win
  * once an XP day per set of opponents (`opponents`: player ids, xpOpponents; only those with accounts count). A match where one
  * device's word stood alone (`unvouched`) pays as a solo game, and so does a judge's whose job went unchecked (unauditedFor). A Boss
- * Battle party's, a tower party floor's, the Hidden Boss's room's and a one-person raid's pay by SOLO_PAY too (soloPayRoom: no coins, its
+ * Battle party's, a tower party floor's, the Hidden Boss's room's and a one-person raid's pay by SOLO_PAY too (soloPayRoom: coins only from the day's SOLO_PAY.coinsPerDay, its
  * levels wait). Keyed by the match (its code and start).
  */
 export function lobbyXpGame(
@@ -1001,7 +1024,7 @@ export function lobbyXpGame(
  * (`tower`) and the Hidden Boss's room (`room`: his first phase), and a boss raid everyone who took a seat in is one person (`alone`: one
  * account, or one device for a guest; bots beside them). The tower's floors and his room were left out on Dec 3 because our server was to
  * play their bosses (the design's PR 3); until it does, their bosses' moves are the host's alone, the same farm as a Boss Battle party's
- * (the outside audit of Dec 4, finding 1). Its results pay no coins and drop no boss token, and the levels they reach wait (xp.ts
+ * (the outside audit of Dec 4, finding 1). Its results pay coins only from the day's SOLO_PAY.coinsPerDay and drop no boss token, and the levels they reach wait (xp.ts
  * grantXp). Keyed to the room's kind, never to `unvouched` in general: an honest room that lost its checker to a blip keeps XP's "solo"
  * cap. A seat that left before move 1 (`early`) doesn't count, as in `ranked()`: it never checked a boss move, so a second account that
  * resigns at the start can't make a raid two people's (the review of #1204, S1). One that leaves after move 1 still counts: it looks the
@@ -1048,7 +1071,7 @@ export interface SaveContext {
  * without its crate (logged), so a lasting fault in the ledger never costs the party's floor. `crate`: the grant (tests stand one in).
  */
 export async function writeTowerEnds(
-  c: Pick<SaveContext, "sql" | "paused" | "off" | "testSwitches">,
+  c: Pick<SaveContext, "sql" | "paused" | "off" | "testSwitches"> & { signedInOnly?: boolean },
   rec: LobbyRecord,
   now = Date.now(),
   crate: (sql: Sql, uid: string, floor: number) => Promise<unknown> = (sql, uid, floor) => grantReward(sql, uid, 0, 1, towerCrateKey(floor), now),
@@ -1063,8 +1086,18 @@ export async function writeTowerEnds(
         console.log(`towerCrate for ${rec.code}: floor ${floor} written without its crate (${String(e)})`);
         countCall("lobby.towerCrateFailed");
       });
+    // (A won floor's tickets (Dec 5), as its crate: held up by a failure for MATCH_SAVE.strictMinutes, then the floor written without them.)
+    const tickets = (uid: string, fight: string, floor: number) =>
+      payTickets(c.sql, uid, { fight, floor, now, ...(c.signedInOnly ? { signedInOnly: true } : {}) }).catch((e: unknown) => {
+        if (!lenient) throw e;
+        console.log(`towerTickets for ${rec.code}: floor ${floor} written without its tickets (${String(e)})`);
+        countCall("lobby.towerTicketsFailed");
+      });
     try {
-      await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }) });
+      // (A member's item that landed (Dec 5): used from their tower_items, once by the floor's id; none held, nothing.)
+      if ("use" in t) {
+        if (isTowerItem(t.use.item)) await useTowerItem(c.sql, t.use.uid, t.fight, t.use.item, now);
+      } else await partyFloorWrite(c.sql, now, t.fight, t.end, { pool: towerPool(c.off, undefined, { unfinished: !!c.testSwitches }), ...(c.paused ? {} : { crate: pay }), tickets });
       rec.towerQueue!.splice(rec.towerQueue!.indexOf(t), 1);
       written++;
     } catch (e) {

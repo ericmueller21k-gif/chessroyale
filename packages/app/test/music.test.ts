@@ -559,6 +559,76 @@ describe("a boss's room", () => {
     }
   });
 
+  it("let go while its intro decodes (Dec 6, audit pass 3 item 45): its loop isn't decoded after, and nothing of it is kept", async () => {
+    let open = () => {};
+    gate.intro = new Promise((ok) => (open = ok));
+    vi.useFakeTimers();
+    try {
+      roomMusicLoad("zebra");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(files).toEqual(["/music/zebra-intro.mp3"]);
+      // The door's zoom called off (the room never shows): its theme let go after the fade, the intro still decoding.
+      roomMusic(null);
+      await vi.advanceTimersByTimeAsync(MUSIC.endFadeMs + 300);
+      expect(forgot).toContain("/music/zebra-intro.mp3");
+      open();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(files).toEqual(["/music/zebra-intro.mp3"]);
+      expect([...bufs.keys()].filter((u) => u.includes("zebra"))).toEqual([]);
+    } finally {
+      gate.intro = null;
+      vi.useRealTimers();
+    }
+  });
+
+  it("a challenge's splash whose theme still decodes after the room's end-fade timer (review of #1302, Minor 2): the theme is kept and plays", async () => {
+    let open = () => {};
+    gate.intro = new Promise((ok) => (open = ok));
+    vi.useFakeTimers();
+    try {
+      roomMusicLoad("grex");
+      await vi.advanceTimersByTimeAsync(0);
+      // (The splash ends the door's room: its forget timer runs while the intro is still decoding, a slow phone.)
+      const splash = splashMusic("grex");
+      await vi.advanceTimersByTimeAsync(MUSIC.endFadeMs + 300);
+      expect(forgot).toEqual([]);
+      open();
+      await vi.advanceTimersByTimeAsync(0);
+      await splash;
+      expect(ctx.sources).toHaveLength(2);
+      // (Each piece decoded once: the door's load and the splash shared them.)
+      expect(fetched).toEqual(["/music/grex-intro.mp3", "/music/grex-loop.mp3"]);
+    } finally {
+      gate.intro = null;
+      vi.useRealTimers();
+    }
+  });
+
+  it("another door's theme loaded over one whose room never showed (Dec 6, item 45): the first is let go", async () => {
+    roomMusicLoad("zebra");
+    await settle();
+    roomMusicLoad("grex");
+    await settle();
+    expect(forgot.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
+    expect([...bufs.keys()].sort()).toEqual(["/music/grex-intro.mp3", "/music/grex-loop.mp3"]);
+  });
+
+  it("a battle's next theme said again as another (Dec 6, item 45): the one it said before is let go, the theme playing kept", async () => {
+    bossMusic({ key: "next", boss: "grex", live: true, next: "zebra" });
+    await settle();
+    expect(bufs.has("/music/zebra-loop.mp3")).toBe(true);
+    bossMusic({ key: "next", boss: "grex", live: true, next: "bigboy" });
+    await settle();
+    expect(forgot.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
+    expect(bufs.has("/music/grex-loop.mp3")).toBe(true);
+    expect(bufs.has("/music/bigboy-loop.mp3")).toBe(true);
+    // Now due itself: not let go.
+    forgot.length = 0;
+    bossMusic({ key: "next", boss: "grex", live: true, theme: "bigboy" });
+    await settle();
+    expect(forgot).toEqual([]);
+  });
+
   it("a boss without a theme: nothing", async () => {
     roomMusicLoad("gingerbread");
     roomMusic("gingerbread");

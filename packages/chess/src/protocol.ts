@@ -1,6 +1,6 @@
 import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
-import type { ItemLook } from "@chessroyale/core";
+import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
 import type { LastStandRound } from "./runner.ts";
 import type { JudgeJob, JudgeReport, JudgeRules } from "./judge.ts";
@@ -238,6 +238,12 @@ export interface NetBoss {
    * queue (`powers.events`) names its boss (`boss`). Missing with one boss.
    */
   side?: { bosses: Omit<NetBoss, "board" | "side">[]; toMove: number; moved: number; movers?: number[] };
+  /**
+   * The Battle Tower's piece items carried into this floor (settings.towerItems; chess tower-items.ts), in its order: each one's id, its
+   * holder (solo's "you"; a party member's account id) and its landing once it has landed (its square, piece, the crowd's moves then).
+   * The match's top bar shows them, greyed until they land. Missing: none (off the tower, or none carried).
+   */
+  towerItems?: TowerItemPlay[];
   name: string;
   icon: string;
   /** 1 to 5: how scary the boss is (its Elo stays secret). */
@@ -720,6 +726,11 @@ export type ClientMessage =
    * (`strike`) to strike the boss right now, after which the move goes on and they still pick.
    */
   | { t: "king"; key: string; strike?: boolean }
+  /**
+   * A Battle Tower floor (Dec 6): this player rolls their Dice Block (chess tower-dice.ts). The room draws the roll, sets the turn as
+   * dealt aside, lands the roll as the turn begins again (asking the host's engines), and deals the turn again.
+   */
+  | { t: "dice"; key: string }
   /** A pre-game vote (Crowd 50 v 50): the option this player pushed a pawn into. */
   | { t: "vote"; key: string; option: number }
   /**
@@ -877,6 +888,13 @@ export type ServerMessage = { now: number } & (
       filledAt?: number;
       /** A Boss Battle party's battle: each member's seat (player id → seat: their color), and its leader now. */
       party?: { seats: Record<string, number>; leader: string | null };
+      /**
+       * This match counts for the 50 v 50 rank, for the match menu's cost line (Dec 5): a matchmade 50 v 50 (server lobby.ts
+       * crowdRankedLobby) with someone to compare with (core crowdCounts: another real player outside your party, as its results are
+       * written; #1263's review, B1). Whether the rank is recorded at all, and your leaves, come from /api/me. Optional: an older server
+       * doesn't send it.
+       */
+      ranked?: true;
     }
   /**
    * Can't join (or play on). `ended`: the match is over (or long gone), so the app goes home with a note. `banned`:

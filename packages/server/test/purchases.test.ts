@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { PAYMENTS, shopItem, type SpendPlan } from "@chessroyale/core";
+import { PAYMENTS, shopItem, spendPlan, type SpendPlan } from "@chessroyale/core";
 import { buyItem, createGuest, d1Sql, ensureSchema, grantReward, schemaParts, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, backfillLedger, cond, leg, ledgerAccount, ledgerCheck, ledgerMismatches, opStatements, spendLegs } from "../src/ledger.ts";
-import { answerBand, coinSplit, creditOpId, creditPurchase, eraseOldSales, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
+import { answerBand, applySpend, coinSplit, coinState, creditOpId, creditPurchase, eraseOldSales, recordCheckout, refundable, spendGuard, type PaidSession } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -98,7 +98,8 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     const rowsBefore = (t: string) => db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all();
     const kept = Object.fromEntries(["wallets", "ledger", "ledger_accounts", "results"].map((t) => [t, rowsBefore(t)]));
     // (The wallet's rows gain the coin boost's three counts, at 0: payments PR 4, Nov 26.)
-    kept.wallets = kept.wallets!.map((r) => ({ ...(r as object), boost_crates: 0, boost_minutes: 0, crate_bonus: 0 }));
+    // (And the Battle Tower's Tickets, at 0: Dec 5.)
+    kept.wallets = kept.wallets!.map((r) => ({ ...(r as object), boost_crates: 0, boost_minutes: 0, crate_bonus: 0, tickets: 0 }));
     // (A result's row gains the Hidden Boss's forms count, NULL on every older row (no backfill): #990, Nov 27.)
     // (And a 50 v 50's rank points, NULL on every older row (no backfill): mode ranks PR 3, Nov 30. And whether a Squads rank is still
     // to come, NULL on every older row: mode ranks PR 4's review fixes, Dec 2.)
@@ -446,8 +447,8 @@ describe("the guarded race: a change between the read and the write changes noth
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
-  it("a spend drawing on PAYMENTS.maxDraws purchases binds at most D1's 100 values in any statement (review n3)", () => {
-    const draws = Array.from({ length: PAYMENTS.maxDraws }, (_, i) => ({ ref: `r${i}`, take: 1, was: 1 }));
+  it("a spend drawing on any number of purchases binds at most D1's 100 values in any statement (review n3; the audit's item 8, Dec 6)", () => {
+    const draws = Array.from({ length: 500 }, (_, i) => ({ ref: `r${i}`, take: 1, was: 1 }));
     const plan: SpendPlan = { price: draws.length, coins: draws.length, earned: 0, fromEarned: 0, draws };
     const spend = { when: spendGuard("ann", plan), legs: spendLegs("ann", plan) };
     // (The coin shop's op, as buyItem builds it.)
@@ -459,6 +460,27 @@ describe("the guarded race: a change between the read and the write changes noth
       legs: [leg.shopItem("ann", STORM, T0), ...spend.legs],
     };
     expect(Math.max(...opStatements({ user: "ann", account: "L" }, op, "n").map((st) => st.params.length))).toBeLessThanOrEqual(100);
+  });
+
+  it("a spend draws on more than 20 purchases (the audit's item 8, Dec 6: it threw, a 500), and its guard still sees a purchase changed since the read", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const sessions = Array.from({ length: 25 }, (_, i) => `cs_test_${String(i).padStart(2, "0")}`);
+    for (const [i, s] of sessions.entries()) await buy(sql, ann, 200, s, T0 + i * 1000);
+    const me = (await ledgerAccount(sql, ann.id))!;
+    const spend = (id: string, price: number) => applySpend(sql, me, price, (sp) => ({ id, reason: "test", now: T0 + 60_000, when: sp.when, legs: sp.legs }));
+    // (4,950 coins: 24 purchases in full and 150 of the 25th.)
+    expect(await spend("test:big", 4950)).toBe("applied");
+    expect(await Promise.all(sessions.map((s) => remainingOf(sql, s)))).toEqual([...Array(24).fill(0), 50]);
+    expect(await coinSplit(sql, ann.id)).toEqual({ coins: 50, bought: 50, earned: 0 });
+    // (The guard's one JSON list: a plan whose purchase no longer holds what was read is refused, and nothing moves.)
+    const { coins, unspent } = await coinState(sql, ann.id);
+    const stale = spendPlan(coins, unspent, 50)!;
+    const op = { id: "test:stale", reason: "test", now: T0 + 70_000, when: spendGuard(ann.id, { ...stale, draws: stale.draws.map((d) => ({ ...d, was: d.was + 1 })) }), legs: spendLegs(ann.id, stale) };
+    expect(await applyOp(sql, me, op)).toBe("refused");
+    expect(await applyOp(sql, me, { ...op, id: "test:fresh", when: spendGuard(ann.id, stale) })).toBe("applied");
+    expect(await coinSplit(sql, ann.id)).toEqual({ coins: 0, bought: 0, earned: 0 });
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
   it("the purchase's own CHECK holds below the guard: a write that would take a purchase below zero is refused by the database", async () => {

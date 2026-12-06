@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { MATCH_SAVE, PLAY_COINS, XP, modeSettings, xpDayStart } from "@chessroyale/core";
+import { MATCH_SAVE, PLAY_COINS, SOLO_PAY, XP, modeSettings, xpDayStart } from "@chessroyale/core";
 import { createGuest, ensureSchema, grantReward, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches, opKeys } from "../src/ledger.ts";
-import { PLAY, PLAY_BONUS, coinDayOf, oldCoins } from "../src/play-coins.ts";
+import { PLAY, PLAY_BONUS, PLAY_SOLO, coinDayOf, oldCoins } from "../src/play-coins.ts";
 import type { SquadsReward } from "../src/squads-lobby.ts";
 import { gameXpOf, grantXp, xpOf, type XpGame } from "../src/xp.ts";
 import { setup as lobbySetup } from "./lobby-fixture.ts";
@@ -73,7 +73,32 @@ describe("play coins, paid with a game's XP", () => {
     const all = await Promise.all(Array.from({ length: 8 }, (_, i) => grantXp(sql, bo.id, game(`b${i}`, 30))));
     expect(await coinsOf(sql, bo.id)).toBe(PLAY_COINS.perDay);
     expect(all.reduce((n, x) => n + x!.coins!.play, 0)).toBe(PLAY_COINS.perDay);
-    expect(await coinDayOf(sql, (await ledgerAccount(sql, bo.id))!.account, xpDayStart(T0))).toEqual({ play: 300, bonus: 0 });
+    expect(await coinDayOf(sql, (await ledgerAccount(sql, bo.id))!.account, xpDayStart(T0))).toEqual({ play: 300, bonus: 0, solo: 0 });
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
+  it("games on one device's word (SOLO_PAY, Dec 5): every kind from one allowance of 30 a day, apart from the day's 300, by their minutes with no bonus; never more, games landing at once; the next XP day pays again", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const acct = (await ledgerAccount(sql, ann.id))!.account;
+    // (A 10-minute device game and a win: 18, no bonus; a party's 10 minutes: the 12 left; a lone raid's: none, the day's earned.)
+    expect((await grantXp(sql, ann.id, game("solo:a", 10, { cap: "solo", soloPay: "device" }, { won: true })))!.coins).toEqual({ play: 18, bonus: 0, parts: [], step: null, today: { play: 0, bonus: 0, solo: 18 }, soloPay: "device" });
+    expect((await grantXp(sql, ann.id, game("lobby:PARTY:1", 10, { soloPay: "party" })))!.coins).toMatchObject({ play: 12, today: { solo: 30 }, soloPay: "party" });
+    expect((await grantXp(sql, ann.id, game("lobby:ALONE:1", 10, { soloPay: "alone" })))!.coins).toMatchObject({ play: 0, today: { solo: 30 }, soloPay: "alone" });
+    // (The day's 300 is untouched: a room game pays its full coins and bonus.)
+    expect((await grantXp(sql, ann.id, game("lobby:ROOMA:1", 30, {}, { won: true })))!.coins).toMatchObject({ play: 54, bonus: 15, today: { play: 54, bonus: 15 } });
+    expect(await coinsOf(sql, ann.id)).toBe(30 + 69);
+    expect(await sql.all("SELECT op_id, reason, delta FROM ledger WHERE asset_kind = 'coins' AND reason = 'play-solo' ORDER BY delta")).toEqual([
+      { op_id: `coins:lobby:PARTY:1:${acct}`, reason: PLAY_SOLO, delta: 12 },
+      { op_id: `coins:solo:a:${acct}`, reason: PLAY_SOLO, delta: 18 },
+    ]);
+    // (Bo's eight device games land at once: the guard reads the day's "play-solo" in the same statement.)
+    const bo = await signedIn(sql, "bo@example.com");
+    const all = await Promise.all(Array.from({ length: 8 }, (_, i) => grantXp(sql, bo.id, game(`solo:b${i}`, 10, { cap: "solo", soloPay: "device" }))));
+    expect(all.reduce((n, x) => n + x!.coins!.play, 0)).toBe(SOLO_PAY.coinsPerDay);
+    expect(await coinsOf(sql, bo.id)).toBe(SOLO_PAY.coinsPerDay);
+    // (The next XP day: 30 more.)
+    expect((await grantXp(sql, bo.id, game("solo:next", 30, { cap: "solo", soloPay: "device", now: T0 + 86_400_000 })))!.coins).toMatchObject({ play: 30, today: { solo: 30 } });
     for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
   });
 
@@ -117,7 +142,7 @@ describe("play coins, paid with a game's XP", () => {
     expect(new Date(start + 86_400_000).getUTCHours()).toBe(XP.dayStartUtcHour);
     // (A game of yesterday's written now (a room's retry, its `now` its own): yesterday's day, full: nothing; today's stays.)
     expect((await grantXp(sql, ann.id, game("retry", 30, { now: start + 2 * 60 * MIN })))!.coins).toMatchObject({ play: 0, today: { play: 300 } });
-    expect(await coinDayOf(sql, (await ledgerAccount(sql, ann.id))!.account, start + 86_400_000)).toEqual({ play: 54, bonus: 0 });
+    expect(await coinDayOf(sql, (await ledgerAccount(sql, ann.id))!.account, start + 86_400_000)).toEqual({ play: 54, bonus: 0, solo: 0 });
   });
 
   it("nothing for a guest, a test game, a leaver or under 10 moves (XP's reasons), nor a player fair play holds (in review or banned); XP still decides its own", async () => {

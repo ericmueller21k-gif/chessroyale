@@ -19,6 +19,7 @@ import {
   type SwissColor,
   type SwissGame,
   type SwissPlayer,
+  type Standing,
 } from "../src/index.ts";
 
 const H = 3_600_000;
@@ -306,6 +307,24 @@ describe("standings, tiebreaks and prizes", () => {
     expect(s.map((r) => r.place)).toEqual([1, 1, 1, 1]);
     expect(s[0]!.tied).toBe(4);
   });
+  it("level on everything: the games among them decide only when all of them met, in any input order (the audit's item 11, Dec 6)", () => {
+    const orders = <T,>(xs: readonly T[]): T[][] => (xs.length <= 1 ? [[...xs]] : xs.flatMap((x, i) => orders(xs.filter((_, j) => j !== i)).map((o) => [x, ...o])));
+    const table = (rows: Standing[]) => rows.map((r) => [r.id, r.place, r.tied]);
+    // (A circle: a beat b, b beat c, c beat a, each with a bye. All met, 1 point each among them: they share 1st, whatever the order.)
+    const three = [{ id: "a", seed: 2000, byes: [2] }, { id: "b", seed: 1990, byes: [3] }, { id: "c", seed: 1980, byes: [1] }];
+    const circle = [g(1, "a", "b", "1-0"), g(2, "b", "c", "1-0"), g(3, "c", "a", "1-0")];
+    for (const es of orders(three)) {
+      for (const gs of [circle, [...circle].reverse()]) expect(table(swissStandings(es, gs, 3))).toEqual([["a", 1, 3], ["b", 1, 3], ["c", 1, 3]]);
+    }
+    // (Four level, a beat b, b beat c, c beat d, d beat a: a and c never met, so no game decides, a over b included: all share 1st.)
+    const four = [g(1, "a", "b", "1-0"), g(1, "c", "d", "1-0"), g(2, "d", "a", "1-0"), g(2, "b", "c", "1-0")];
+    for (const es of orders(entrants)) expect(table(swissStandings(es, four, 2))).toEqual([["a", 1, 4], ["b", 1, 4], ["c", 1, 4], ["d", 1, 4]]);
+    // (Two level who met: the game between them decides, as before.)
+    const robin = [g(1, "a", "b", "1/2-1/2"), g(1, "c", "d", "1/2-1/2"), g(2, "b", "d", "1-0"), g(2, "a", "c", "1-0"), g(3, "c", "b", "1-0"), g(3, "a", "d", "1-0")];
+    expect(table(swissStandings(entrants, robin, 3))).toEqual([["a", 1, 1], ["c", 2, 1], ["b", 3, 1], ["d", 4, 1]]);
+    // (A shared 1st splits 1st and 2nd's coins evenly, rounded up, and each player in it gets the secret chest.)
+    expect(prizesFor(swissStandings(three, circle, 3), 2)).toEqual(["a", "b", "c"].map((id) => ({ id, place: 1, coins: Math.ceil((WEEKLY_CUP.prizes[0]! + WEEKLY_CUP.prizes[1]!) / 3), chest: true })));
+  });
   it("paid places scale with turnout: one per 4 checked in, up to 8, 1st always", () => {
     expect(paidPlaces(3)).toBe(1);
     expect(paidPlaces(8)).toBe(2);
@@ -374,11 +393,14 @@ describe("who may enter", () => {
 export type _C = SwissColor;
 
 describe("the winner's secret chest (one random ride)", () => {
-  it("a ride the winner doesn't own, in its usual colors; any ride once they own them all", async () => {
-    const { cupChestRides, rollCupChest, isHunchess, tradeable } = await import("../src/index.ts");
+  it("a ride the winner doesn't own, in its usual colors, never a crate rider; any ride once they own them all", async () => {
+    const { CRATE_RIDES, cupChestRides, rollCupChest, isHunchess, tradeable } = await import("../src/index.ts");
     const all = cupChestRides();
     expect(all.length).toBeGreaterThan(5);
     expect(all.some(isHunchess)).toBe(false);
+    // (The crate riders come only from a boss crate's rider tile: Eric, Dec 5.)
+    expect(CRATE_RIDES.length).toBe(5);
+    for (const r of CRATE_RIDES) expect(all, r).not.toContain(r);
     const owned = all.slice(1);
     for (let s = 1; s < 30; s++) expect(rollCupChest(mulberry32(s), owned).def).toBe(all[0]);
     expect(all).toContain(rollCupChest(mulberry32(3), all).def);

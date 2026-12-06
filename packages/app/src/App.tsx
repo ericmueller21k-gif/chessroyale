@@ -28,7 +28,7 @@ import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-
 import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
-import { leavesNote } from "./ranked.ts";
+import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
@@ -308,6 +308,11 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     ...(q.get("paint") === "1" ? { bossPaintTest: 1 as const } : q.get("paint") === "2" ? { bossPaintTest: 2 as const } : {}),
     // Testing, solo: ?win=1, you mate the boss at once (1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6, your move: Qxf7): a boss beaten.
     ...(q.get("win") === "1" ? { bossWinTest: true } : {}),
+    // Testing, a Battle Tower floor carrying a piece item: ?item=1, it starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the item
+    // lands as your first turn begins (chess tower-items.ts).
+    ...(q.get("item") === "1" ? { towerItemTest: true } : {}),
+    // (The Dice Block's test switch, Dec 6: ?dice=FACE or ?dice=MOVE comes up whenever it can land.)
+    ...(q.get("dice") ? { towerDiceTest: q.get("dice")! } : {}),
     // Testing, solo: ?cutscene=SECONDS (1 to 120), the Hidden Boss's cutscene in that long, sped up to fit (fitCutscene).
     ...(n("cutscene") !== undefined && n("cutscene")! >= 1 && n("cutscene")! <= 120 ? { cutsceneHoldMs: Math.round(n("cutscene")! * 1000) } : {}),
     // Testing, solo: ?carrots=N (0 to 5, with ?boss=hopper&power=carrotpatch), N of Chub & Chirp's carrots a step from
@@ -617,8 +622,9 @@ export function App() {
   };
   const { config, profile, soloKept } = useAccount();
   // (A guest where sign-in is set up has no shop or town, Dec 2: an address that opens one (/shop, /town, /tower) goes home, with the
-  // sign-up prompt. The server refuses them anyway.)
-  const guestOut = limitedGuest() && (!!showShop || showTown);
+  // sign-up prompt. The server refuses them anyway.) Only once your profile is in: the options arrive first, and until the profile
+  // does, a signed-in player looked like a guest, so /town?report sent Eric home with the prompt (Dec 6).
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
@@ -1039,6 +1045,12 @@ export function App() {
       return { session: d, stand };
     });
   };
+  /** The spectator view ended where it is (its socket closed), with nowhere of its own to go back to. */
+  const endWatch = () => {
+    watchingRef.current?.session.dispose();
+    watchingRef.current = null;
+    setWatching(null);
+  };
   /** The town opening now is back from a Spectate (read once by the town as it opens: the same visit, no "entered" line; #1027, N9). */
   const townFromWatch = useRef(false);
   const fromWatchOnce = () => {
@@ -1050,15 +1062,9 @@ export function App() {
   const backFromWatch = () => {
     const w = watchingRef.current;
     if (!w) return;
-    if (w.event) {
-      w.session.dispose();
-      setWatching(null);
-      openEvent(w.event);
-      return;
-    }
+    if (w.event) return openEvent(w.event);
     townFromWatch.current = true;
-    w.session.dispose();
-    setWatching(null);
+    endWatch();
     setTownSeat(null);
     setTownStand(w.stand ?? null);
     setShowTown(true);
@@ -1109,6 +1115,11 @@ export function App() {
     duelQueue?.cancel();
     searchFoundAlert();
     setEventView(null);
+    // (Being pulled in leaves the page you were on: a game you were watching ends, its socket not kept open through your own game, and
+    // Auto chess and the Colosseum close, so the game's Home and Leave land home. Audit pass 3, item 31.)
+    endWatch();
+    setShowAutoChess(false);
+    setShowColosseum(false);
     joinDuel(g.code);
   }, [yourCupGame?.code, yourCupGame?.over, eventsList]);
 
@@ -2258,6 +2269,11 @@ export function App() {
     setShowFriends(false);
     setShowLadder(false);
     setEventView(null);
+    // (Auto chess, the Colosseum and a game watched are left too: audit pass 3, item 31, a Weekly Cup game pulled you out of one, and
+    // Back to the event or Home then landed back in it, a watched game's socket still open.)
+    setShowAutoChess(false);
+    setShowColosseum(false);
+    endWatch();
     // (The address follows the page as it draws: front-steps.ts, syncStep.)
   };
   const nav: FrontNav = {
@@ -2555,7 +2571,8 @@ export function App() {
   const inviteCode = invite === "open" ? linkCode : undefined;
   const notice = ended ? (ended.why === "idle" ? "That lobby has closed." : ended.why === "left" ? leftNote(ended.how) : "That match has ended.") : (squadsNote ?? undefined);
   // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
-  const leaves = leavesNote(profile?.leaves ?? null);
+  // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
+  const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
   const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.

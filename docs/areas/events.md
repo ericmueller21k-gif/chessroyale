@@ -59,7 +59,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   wins for their opponents.
 - **Prizes.** 24,000 / 12,000 / 6,000 / 4,000 / 3,000 / 2,000 / 1,500 / 1,000 coins (`prizes`), earned coins. One paid place for each 4
   players checked in (`paidPer`), up to the table's length (an admin's table for the event counts, longer or shorter; once sign-up opens
-  it can only go up: `prizeChangeRefusal`); 1st is always paid in full. Players tied on everything split the places' coins, rounded up. A
+  it can only go up: `prizeChangeRefusal`); 1st is always paid in full. Players level on every tiebreak are placed by their points in the games among them only when all of them
+  met (Dec 6, the audit's item 11: inside the sort, a circle of wins went by the input's order); otherwise they share the place, split
+  its places' coins, rounded up, and each player sharing 1st gets the secret chest. A
   place with no coins is no prize. **The floor:** a prize needs at least one finished game played over the board (not a bye, a forfeit or
   a result a person set) and more than 0 points; a paid place whose player doesn't meet it isn't paid, and nobody moves up into it.
 - **Look, then pay** (the audit's first change). When the event ends it moves to `checking` and each prize row is `held`. The cron
@@ -85,7 +87,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid, and nobody else gets
   a prize while it waits.
 - **The secret chest.** 1st place wins one chest per account, ever (`event_chests`, keyed by account; a second win pays the coins only).
-  It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors,
+  It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors (never
+  one of the five crate riders, which come only from a boss crate's rider tile: Eric, Dec 5; `cupChestRides`),
   never tradeable (`tradeable()` refuses the `weekly-chest` crate's items). Its contents stay hidden until it's opened from home's
   prize note (`Open the chest`). The ledger moves it in and out with the coins (`eventChestIn` / `eventChestOut`).
 - **Home.** Boss Battle, Auto chess and Events side by side, a third wide each, the row the same height as before. The Events card's
@@ -105,7 +108,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   row pinned; every game with Watch; the podium at the end. A phone has tabs for standings and games. Past winners
   (`/events/past`) lists the last 10 events' top 3.
 - **Your game.** When a round pairs, the app pulls you into your game wherever you are (unless you're in another match or Squads). The
-  title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event.
+  title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event. Pulled in from Auto chess, the
+  Colosseum or a game you were watching, that page is left (a watched game's socket closed as you're pulled in), so Back to the event
+  and Home land where they say (Dec 6, audit C, item 31: the Cup's pull-in and `goHome` in App.tsx).
 - **The live window** on a computer's home features board 1 of the round being played while an event runs, and the final round's
   board 1 when it comes.
 - **Kill switch:** `PAUSE_EVENTS` ("events" in `PAUSABLE`). Sign-up and the pop-up stop, and an event due to start is cancelled with
@@ -192,6 +197,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   pop-up opening by itself (this week's rows made by the test, as the cron would). Every other test's browser keeps the
   Cup out of its way (`hunchess.events.quiet`, set by e2e/helpers.ts: no pop-up by itself, no Cup board in the live window); a test of
   them sets `hunchess.events.test`. The spec's own event is cancelled after each test, pass or fail.
+  A test's write through `POST /api/e2e/sql` drops the server's kept copies of the list and pages (`forgetKept`, events-api.ts), so a
+  row it makes shows on the next read, never up to 20 s later (Dec 5: events.spec:177 failed on a server whose list was read just before).
 
 ## Rules for this area
 

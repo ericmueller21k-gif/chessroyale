@@ -24,6 +24,9 @@
  *   queenLockAim, Nov 19; chandy.queenLockFirst;
  *   Eric, Nov 18: "make that upgrade happen earlier"; unlockPick) (the rifle's parts come in a fixed order: the art's), shown in the
  *   upgrade window as your turn begins (`upgrade`, 2 s, the clock held). After the fifth: no window.
+ * - **Whole, he stops locking** (Eric, Dec 5: "once the game sees he's got all of his upgrades, just stop locking on"): from the fifth
+ *   upgrade (rifleWhole) his locks end, no new one comes (the passive's hunt, the Lock-on Shot's victim) and nothing steers his engine
+ *   (steer: null). His meter's moves go on. docs/decisions/2026-12-05-chandy-whole-stops-locking.md.
  * - **A new unlock fires at once** (chandy.fireOnUnlock; Eric, Nov 16): on his turn after its upgrade window, whatever his meter
  *   says (it starts over from empty once the move fires); a queen lock that can't come then (queenLockOk) waits for the meter.
  *
@@ -1103,7 +1106,8 @@ export const CHANDY: BossRules = {
       // (Nov 24). Already locked, or the target itself (the aim's crosshair is on it): nothing more.)
       const v = c.aim.victim;
       const piece = v ? pieceAt(t.fen, v) : null;
-      if (v && piece && piece.color === t.crowd && v !== c.aim.square && !c.locks.some((l) => l.square === v)) {
+      // (Whole, none: he locks nothing more, Eric, Dec 5.)
+      if (v && piece && piece.color === t.crowd && v !== c.aim.square && !c.locks.some((l) => l.square === v) && !rifleWhole(c, t.s.chandy)) {
         next.chandy = { ...c, locks: [...c.locks, { square: v, piece: piece.type, at: c.moves, shot: true }] };
         t.events.push({ kind: "lockOn", turn: t.turn, square: v });
       }
@@ -1115,10 +1119,11 @@ export const CHANDY: BossRules = {
     next.nextPassive = t.turn;
     // The meter's move lands (not the queen lock: his turn's own).
     if (c.due && c.due !== "queenlock") c = landMove(c, t);
-    // Then he hunts: a lock, or a second once the first is old enough (L1). (The Lock-on Shot's lock isn't one he hunts.)
+    // Then he hunts: a lock, or a second once the first is old enough (L1). (The Lock-on Shot's lock isn't one he hunts.) Whole, never
+    // (Eric, Dec 5: "he doesn't need to lock on once he's upgraded").
     const s = t.s.chandy;
     const hunting = c.locks.filter((l) => !l.shot);
-    if (c.taught && (hunting.length === 0 || (hunting.length < s.maxLocks && hunting.every((l) => lockAge(c!, l) >= s.secondAfter)))) {
+    if (c.taught && !rifleWhole(c, s) && (hunting.length === 0 || (hunting.length < s.maxLocks && hunting.every((l) => lockAge(c!, l) >= s.secondAfter)))) {
       const sq = lockOrder(t.fen, t.crowd, t.seed, c.moves, c.locks.map((l) => l.square), s)[0];
       const piece = sq ? pieceAt(t.fen, sq) : null;
       if (sq && piece) {
@@ -1289,7 +1294,8 @@ function upgraded(c: ChandyState, fen: string, crowd: Side, seed: number, turn: 
   const queen = s.queenLockFirst && !c.unlocked.includes("queenlock") && sideToMove(fen) === crowd && queenLockAim(fen, crowd, seed, c.used) !== null;
   const unlock = unlockPick(c.unlocked, seed, c.upgrades, queen);
   const stage = c.upgrades + 1;
-  return { ...c, upgrades: stage, upgrade: { turn, stage, ...(unlock ? { unlock } : {}) }, ...(unlock ? { unlocked: [...c.unlocked, unlock], fresh: unlock } : {}), ...(stage >= s.upgradesMax ? { whole: turn } : {}) };
+  // (Whole, his locks end: he locks nothing more, Eric, Dec 5.)
+  return { ...c, upgrades: stage, upgrade: { turn, stage, ...(unlock ? { unlock } : {}) }, ...(unlock ? { unlocked: [...c.unlocked, unlock], fresh: unlock } : {}), ...(stage >= s.upgradesMax ? { whole: turn, locks: [] } : {}) };
 }
 
 export const chandyBattle = {
@@ -1500,12 +1506,15 @@ export const chandyBattle = {
     return queen;
   },
 
-  /** His hunting locks now (the steering's squares: the boss request's `lock`), or null: none, or not his move. Never before his captures have taught it: those moves are his engine's own. */
+  /**
+   * His hunting locks now (the steering's squares: the boss request's `lock`), or null: none, or not his move. Never before his captures
+   * have taught it (those moves are his engine's own), nor once his rifle is whole (Eric, Dec 5: he hunts nothing then).
+   */
   steer(b: Battle): string[] | null {
     const boss = b.state.boss;
     const c = boss?.powers?.chandy;
     const hunting = c?.locks.filter((l) => !l.shot) ?? [];
-    if (!boss || !c || boss.id !== "chandy" || !c.taught || !hunting.length || !b.bossToMove()) return null;
+    if (!boss || !c || boss.id !== "chandy" || !c.taught || rifleWhole(c) || !hunting.length || !b.bossToMove()) return null;
     return hunting.map((l) => l.square);
   },
 

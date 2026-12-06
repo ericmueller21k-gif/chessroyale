@@ -3,7 +3,7 @@
  * nothing from the server's own files at run time, so accounts.ts can include it without a cycle (ranked.ts has the
  * rest).
  */
-import { LEAVES, RANKED_1V1, leaveStanding, mayBeTop, rankView, type LeaveMark, type RankView, type RankedLeaves, type RankedRecentGame, type RankedSummary } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, leaveStanding, mayBeTop, rankView, type LeaveMark, type LeaveMode, type RankView, type RankedLeaves, type RankedRecentGame, type RankedSummary } from "@chessroyale/core";
 import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 
 /** A deleted account in its games (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
@@ -289,23 +289,34 @@ export function rankedMoves(from: string, to: string): Stmt[] {
 // ---------------- Leaving early (ranked's leave rules, L1; the writes are ranked.ts's) ----------------
 
 /**
- * A player's latest 1 v 1 marks, newest first: enough for the last-20 window and the dodge level (both need at most a few dozen). A
- * mode's marks (50 v 50's leaves, mode "crowd", since Nov 30) count its own matches, not 1 v 1's games, and bring no lockout of 1 v 1's:
- * left out here (docs/decisions/2026-11-30-mode-ranks-pr3.md).
+ * A player's latest marks in one mode, newest first: enough for the last-20 window and the dodge level (both need at most a few dozen).
+ * Each mode's marks are its own (core LeaveMode): 1 v 1's count its games and lock 1 v 1; 50 v 50's (mode "crowd", since Nov 30) and
+ * Squads' count their own counted matches and lock that mode alone (Dec 5, docs/decisions/2026-12-05-mode-ranks-live.md).
  */
-export async function marksOf(sql: Sql, userId: string): Promise<(LeaveMark & { rp: number })[]> {
+export async function marksOf(sql: Sql, userId: string, mode: LeaveMode = "1v1"): Promise<(LeaveMark & { rp: number })[]> {
   const rows = await sql.all<{ kind: string; at: number; games: number; rp: number }>(
-    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? AND mode = '1v1' ORDER BY at DESC, rowid DESC LIMIT 60",
+    "SELECT kind, at, games, rp FROM ranked_conduct WHERE user_id = ? AND mode = ? ORDER BY at DESC, rowid DESC LIMIT 60",
     userId,
+    mode,
   );
   return rows.map((r) => ({ kind: r.kind === "leave" ? "leave" : "dodge", at: r.at, games: r.games, rp: r.rp }));
 }
 
-/** A player's standing with ranked's leave rules at `now` (their marks and their ranked games played). */
-export async function rankedLeaves(sql: Sql, userId: string, now: number): Promise<RankedLeaves> {
+/** What the leave rules read of a person's row in their mode. */
+type LeavesRow = { games: number; last_at: number | null; ladder: number | null };
+
+/**
+ * A player's standing with ranked's leave rules in one mode at `now` (that mode's marks and their ranked games, or counted matches, in
+ * it: ranked_1v1's row for 1 v 1, ranked_modes' for 50 v 50 and Squads). `read`: that row, read already (/api/me shares one read of a
+ * mode's row with its summary).
+ */
+export async function rankedLeaves(sql: Sql, userId: string, now: number, mode: LeaveMode = "1v1", read?: Promise<LeavesRow | null>): Promise<RankedLeaves> {
   const [marks, row] = await Promise.all([
-    marksOf(sql, userId),
-    sql.first<{ games: number; last_at: number | null; ladder: number | null }>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId),
+    marksOf(sql, userId, mode),
+    read ??
+      (mode === "1v1"
+        ? sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_1v1 WHERE user_id = ?", userId)
+        : sql.first<LeavesRow>("SELECT games, last_at, ladder FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode)),
   ]);
   const games = row?.games ?? 0;
   const last = marks.find((m) => m.kind === "dodge");

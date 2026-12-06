@@ -42,6 +42,8 @@ import {
   keyPrice,
   shortOfCoins,
   type XpGrant,
+  cleanCountry,
+  shownFlag,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
@@ -51,11 +53,12 @@ import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, l
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
+import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
-import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary } from "./mode-ranks-schema.ts";
+import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
@@ -63,6 +66,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, holdsPartyCopy, towerBests, towerMoves } from "./tower.ts";
+import { TOWER_SHOP_SCHEMA, towerShopMoves } from "./tower-shop.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -251,8 +255,12 @@ const SCHEMA = [
   ...PURCHASES_SCHEMA,
   // The Battle Tower (Nov 19): each account's climbs and best floors (tower.ts).
   ...TOWER_SCHEMA,
+  // The Battle Tower's shop (Dec 5): the items you carry and the seal's counter's roll (tower-shop.ts). Tickets are the wallet's, below.
+  ...TOWER_SHOP_SCHEMA,
   // The boss results guard (Nov 30): each boss battle's result and the flags it raised (fairplay-bosses.ts).
   ...FAIRPLAY_BOSSES_SCHEMA,
+  // The judges' checks replayed on the residents' host once the day's are spent (Dec 4): the queue (judge-replays.ts).
+  ...JUDGE_REPLAYS_SCHEMA,
   // The Weekly Cup (Dec 3): each week's event, who's in, its games, its payouts and the winners' chests (event-schema.ts).
   ...EVENT_SCHEMA,
 ];
@@ -324,6 +332,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "wallets", column: "boost_crates", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "wallets", column: "boost_minutes", type: "INTEGER NOT NULL DEFAULT 0" },
   { table: "wallets", column: "crate_bonus", type: "INTEGER NOT NULL DEFAULT 0" },
+  // The Battle Tower's Tickets (Dec 5, 2026; tower-shop.ts): earned per floor won, spent at the seal's shop. Moved only through the ledger
+  // (asset kind "tickets"). Every row from before has none.
+  { table: "wallets", column: "tickets", type: "INTEGER NOT NULL DEFAULT 0" },
   // A game's XP (Nov 9, 2026; xp.ts): the player's time in it and their own moves (online: as the match room counted them; solo: the
   // server's clock between the game's start and its result, and the device's count of moves), and what the result screen showed: their XP before, the parts (JSON [{label, xp}]) or why none
   // ("short", "resigned", "left", "guest", "test", "banned"). NULL on every result from before (and a solo result from an app before XP).
@@ -380,6 +391,11 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // A moderator's reset of the name and icon holds (Dec 3, 2026; chat-mod.ts): when it was made, and the player can't change either
   // until a moderator lets them (NULL: free to). docs/decisions/2026-12-03-chat-names-list.md.
   { table: "users", column: "name_held", type: "INTEGER" },
+  // The 1 v 1 flag (Dec 6, 2026; core's country-flag.ts, docs/decisions/2026-12-06-country-flags.md): the account's country (two capital
+  // letters, COUNTRY_CODES), first the one it connected from (Cloudflare's, saved the first time GET or POST /api/me sees it: never looked up
+  // again), then the player's own pick in Settings; and 1 once they turned "Show my flag" off (NULL: on). NULL country: no flag.
+  { table: "users", column: "country", type: "TEXT" },
+  { table: "users", column: "flag_off", type: "INTEGER" },
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
@@ -396,6 +412,9 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "email_codes", column: "wrong_n", type: "INTEGER" },
   // (The live code is a long one, Dec 3, the review of #1193: emailed past the address's wrong codes for the day. NULL or 0: 6 digits.)
   { table: "email_codes", column: "code_long", type: "INTEGER" },
+  // The boss results guard's solo tower floor won or lost with a piece item's help (Dec 6, the review of #1283: fairplay-bosses.ts): its
+  // id. NULL: none landed, or a row from before.
+  { table: "fairplay_bosses", column: "item", type: "TEXT" },
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
@@ -749,6 +768,25 @@ export async function updateProfile(sql: Sql, userId: string, patch: { name?: un
  * The age gate (docs/decisions/2026-10-16-age-gate-and-real-money.md). An account signed in after its holder said they
  * were old enough keeps when they first did (and nothing else about it); later sign-ins leave that time as it is.
  */
+/** Each account's 1 v 1 flag as others see it (users.country, unless "Show my flag" is off): only the accounts that show one. */
+export async function flagsOf(sql: Sql, ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const rows = await sql.all<{ id: string; country: string | null; flag_off: number | null }>(
+    "SELECT id, country, flag_off FROM users WHERE id IN (SELECT value FROM json_each(?))",
+    JSON.stringify(ids),
+  );
+  return new Map(rows.flatMap((r) => {
+    const f = shownFlag(r.country, r.flag_off);
+    return f ? [[r.id, f] as const] : [];
+  }));
+}
+
+/** The 1 v 1 flag's settings (Settings, POST /api/me/flag): "Show my flag" (users.flag_off, 1 off, NULL on) and the country picked. */
+export async function setFlag(sql: Sql, userId: string, patch: { show?: boolean; country?: string }): Promise<void> {
+  if (patch.show !== undefined) await sql.run("UPDATE users SET flag_off = ? WHERE id = ?", patch.show ? null : 1, userId);
+  if (patch.country !== undefined) await sql.run("UPDATE users SET country = ? WHERE id = ?", patch.country, userId);
+}
+
 /** The chat's opt-in (Eric, Nov 7: off by default, "stored per account"): users.chat_on, 1 on, NULL off. */
 export async function setChatOn(sql: Sql, userId: string, on: boolean): Promise<void> {
   await sql.run("UPDATE users SET chat_on = ? WHERE id = ?", on ? 1 : null, userId);
@@ -972,12 +1010,18 @@ async function signInOnce(
         // (The Battle Tower, Nov 19: the guest's climbs and bests; of two open runs of a kind, the higher floor's stays open.)
         // (Its party copies' others name the account in its place: only read through when the guest holds a party copy.)
         ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
+        // (The seal's counter, Dec 5: the account keeps its own; its tickets and carried items moved with the balances above.)
+        ...towerShopMoves(current.id, owner.id),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
         // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)
         ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
+        // (The 1 v 1 flag, Dec 6: the guest's "Show my flag" off always carries, as it's the player's own choice; the guest's country
+        // only where the account has none, as the account's is its own pick or its first-seen guess. The review of #1290, M2.)
+        stmt("UPDATE users SET flag_off = 1 WHERE id = ? AND (SELECT flag_off FROM users WHERE id = ?) = 1", owner.id, current.id),
+        stmt("UPDATE users SET country = (SELECT country FROM users WHERE id = ?) WHERE id = ? AND country IS NULL", current.id, owner.id),
         stmt("DELETE FROM users WHERE id = ?", current.id),
       ]);
       // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
@@ -1444,6 +1488,11 @@ export interface Profile {
   chatOn: boolean;
   /** A signed-in account's email choices (users.email_updates, email_offers; Dec 2): account, fair play and game updates; offers. */
   emails?: EmailChoices;
+  /**
+   * The 1 v 1 flag (Dec 6; users.country, flag_off): the account's country (null: none known yet) and whether "Show my flag" is on. A
+   * guest's too: its account is this device's.
+   */
+  flag: { country: string | null; show: boolean };
   /** A chargeback's one-time message is due (payments PR 9; purchases.ts chargeback): shown once, then POST /api/buy/notice. */
   chargebackNotice?: true;
   /** A guest where sign-in is set up (Dec 2, GET /api/me): whether this device or guest has played today's 50 v 50. */
@@ -1455,6 +1504,17 @@ export interface Profile {
    * note after a dodge. Null while PAUSE_LEAVE_PENALTIES is on (nothing applies).
    */
   leaves: RankedLeaves | null;
+  /**
+   * The 50 v 50 and Squads ranks (R2, Dec 5; mode-ranks-schema.ts modeSummary): each mode's rank, counted matches, 1st places and peak,
+   * as the public profile's `crowdRank` and `squadsRank`; null while that mode's rank isn't recorded (mode-ranks.ts modeRanksOn).
+   */
+  crowdRank: ModeSummary | null;
+  squadsRank: ModeSummary | null;
+  /**
+   * Each mode's leave rules (Dec 5: its own marks lock it alone; rankedLeaves with the mode), for home's line and note with that mode
+   * picked. A mode's null while its rank isn't recorded or PAUSE_LEAVE_PENALTIES rests the rules. No delayed queue in these modes.
+   */
+  modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
   streak?: StreakView;
 }
@@ -1463,7 +1523,12 @@ export interface Profile {
  * Your profile. `admins`: who's an admin (admin.ts): an admin's shop and locker have one of every item, never stored. `opts.after`: a
  * write the results wait for (GET /api/me: a solo game left, recorded as a loss first: xp.ts abandonSoloGame), beside the other reads.
  */
-export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMINS, opts: { leaves?: boolean; after?: Promise<unknown> } = {}): Promise<Profile> {
+export async function profile(
+  sql: Sql,
+  user: User,
+  admins: AdminCheck = NO_ADMINS,
+  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
+): Promise<Profile> {
   const admin = admins(user);
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
@@ -1472,7 +1537,14 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
   // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
   // outside audit of Dec 4, finding 6, as GET /api/me runs this on every app load.)
-  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak] = await Promise.all([
+  // (A mode's rank and leaves only while it's recorded: `opts.modes`, the caller's modeRanksOn.)
+  const now = Date.now();
+  const modeOn = (m: RankMode) => !!opts.modes?.[m];
+  // (One read of each mode's row for its summary and its leave rules: the review of #1258, N2.)
+  const modeRow = { crowd: modeOn("crowd") ? readModeRow(sql, user.id, "crowd") : null, squads: modeOn("squads") ? readModeRow(sql, user.id, "squads") : null };
+  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : rankedLeaves(sql, user.id, now, m, modeRow[m]!).catch(() => null));
+  const modeRank = (m: RankMode) => (modeRow[m] ? modeSummary(sql, user.id, m, now, modeRow[m]!).catch(() => null) : null);
+  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves] = await Promise.all([
     (opts.after ?? Promise.resolve()).then(() =>
       Promise.all([
         sql.all<ModeSums>(
@@ -1488,8 +1560,8 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     ),
     chatStanding(sql, user.id, Date.now()).catch(() => null),
     sql
-      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number }>(
-        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen FROM users WHERE id = ?",
+      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number; country: string | null; flag_off: number | null }>(
+        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen, country, flag_off FROM users WHERE id = ?",
         user.id,
       )
       .catch(() => null),
@@ -1500,6 +1572,10 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
     pointsBackNotice(sql, user.id).catch(() => null),
     userStreak(sql, user.id, Date.now()).catch(() => null),
+    modeRank("crowd"),
+    modeRank("squads"),
+    modeLeave("crowd"),
+    modeLeave("squads"),
   ]);
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
@@ -1515,6 +1591,17 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     };
   };
   const chatOn = chatOnRow?.chat_on === 1;
+  // (The flag's first country (GET or POST /api/me's `opts.country`, Cloudflare's for the request): saved once, while the account has none,
+  // so travel or a VPN never changes it later. A write that fails is tried again at the next load. The answer is the country stored, so a
+  // load that lost the race to another (another tab, or a pick in Settings) shows the one saved first: the review of #1290, m1.)
+  let country = cleanCountry(chatOnRow?.country);
+  const guess = cleanCountry(opts.country);
+  if (!country && guess && chatOnRow) {
+    const saved = await sql
+      .first<{ country: string | null }>("UPDATE users SET country = COALESCE(country, ?) WHERE id = ? RETURNING country", guess, user.id)
+      .catch((e: unknown) => void console.log(`flag's country for ${user.id}: ${String(e)}`));
+    if (saved) country = cleanCountry(saved.country);
+  }
   return {
     user: {
       id: user.id,
@@ -1534,6 +1621,9 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     ranked1v1,
     xp,
     leaves,
+    crowdRank,
+    squadsRank,
+    modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
     recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,
@@ -1546,6 +1636,7 @@ export async function profile(sql: Sql, user: User, admins: AdminCheck = NO_ADMI
     ...(pointsBack ? { pointsBack } : {}),
     ...(streak ? { streak } : {}),
     chatOn,
+    flag: { country, show: chatOnRow?.flag_off !== 1 },
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
     ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),
@@ -1609,7 +1700,7 @@ export interface PublicProfile {
   ranked1v1: RankedSummary | null;
   /**
    * The 50 v 50 rank (PR 3, Nov 30; mode-ranks-schema.ts modeSummary): the rank, counted matches, 1st places and the peak. Null when
-   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: off for players until the director turns it on).
+   * banned, and while 50 v 50's rank isn't recorded (mode-ranks.ts modeRanksOn: on for players since Dec 5; off while PAUSE_MODE_RANKS).
    */
   crowdRank: ModeSummary | null;
   /** The Squads rank (PR 4, Nov 30): as `crowdRank`, while Squads' rank is recorded. */

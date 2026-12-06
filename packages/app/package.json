@@ -11,6 +11,7 @@
   "dependencies": {
     "@chessroyale/chess": "*",
     "@chessroyale/core": "*",
+    "country-flag-emoji-polyfill": "^0.1.10",
     "preact": "^10.24.0"
   },
   "devDependencies": {

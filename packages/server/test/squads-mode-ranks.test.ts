@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LEAVES, MODE_RANKS, RANKED_1V1, SQUADS, leaverBotSkill, modeRankSettings, placeLadder, squadFillBotSkill, squadsRankOf, type ModeRecord } from "@chessroyale/core";
+import { LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, SQUADS, leaverBotSkill, modeRankSettings, placeLadder, squadFillBotSkill, squadsRankOf, type ModeRecord } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, placements, reportWinner, type Bracket } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -7,9 +7,9 @@ import { randomCode } from "../src/codes.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
 import { forgetModeTopPlaces } from "../src/mode-ranks-schema.ts";
-import { LOBBY_CODE, gameRankOf, matchKey, modeSeatOf, recordModeResult, squadsEntrantsOf, type ModeSeat } from "../src/mode-ranks.ts";
+import { LOBBY_CODE, gameRankOf, matchKey, modeSeatOf, recordModeResult, type ModeSeat } from "../src/mode-ranks.ts";
 import { gameXpOf } from "../src/xp.ts";
-import { newSquadsRecord, seatBotSkill, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
+import { newSquadsRecord, seatBotSkill, squadsEntrantsOf, type SquadsRecord, type SquadsReward } from "../src/squads-lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
@@ -108,6 +108,17 @@ const reward = (p: Person, placement: SquadsReward["placement"], at: number, mor
 /** What core says the write should do for `id`: their own row as stored swapped in, everyone else as the lobby read them. */
 const want = (id: string, fresh: ModeRecord, rec: SquadsRecord, at: number) => squadsRankOf(id, fresh, squadsEntrantsOf(rec), at)!;
 
+/** Runs `fn` with players' switch for `mode` (MODE_RANKS_LIVE) set to `on`, then puts it back: on since Dec 5, the off case still tested. */
+async function withLive<T>(mode: keyof typeof MODE_RANKS_LIVE, on: boolean, fn: () => Promise<T> | T): Promise<T> {
+  const was = MODE_RANKS_LIVE[mode];
+  MODE_RANKS_LIVE[mode] = on;
+  try {
+    return await fn();
+  } finally {
+    MODE_RANKS_LIVE[mode] = was;
+  }
+}
+
 describe("a ranked Squads lobby: the join's read and its bots", () => {
   it("each person's record is kept as they take a new seat, before the fill; once (a reconnect or a second tab keeps the first)", () => {
     const L = squadsLobby();
@@ -151,6 +162,31 @@ describe("a ranked Squads lobby: the join's read and its bots", () => {
     const botSquads = (rec: SquadsRecord) => rec.squads.filter((sq) => sq.players.every((p) => p.isBot));
     expect(botSquads(L.core.record)).toEqual(botSquads(plain.core.record));
     expect(botSquads(L.core.record)).toHaveLength(6);
+  });
+
+  it("the lobby says it counts (its view's `ranked`, the cost line) only with two squads or more with a person: never one squad, or one person, alone", () => {
+    // (#1263's review, B1: the server's own rule, core squadsCounts over the squads its ranks are written from. A seat with no record
+    // read is a guest's in 50 v 50 (Squads refuses guests), a read that failed, or one taken with the ranks off.)
+    const seat = { rating: 1700, rd: 80, lastAt: null };
+    /** A matchmade lobby with `people` ([name, their party's pass or none, whether their record was read]), to its fill. */
+    const filled = (people: readonly (readonly [string, string | null, boolean])[]) => {
+      const L = squadsLobby({ seed: 3 });
+      const passes = [...new Set(people.flatMap(([, pass]) => (pass ? [pass] : [])))];
+      L.core.reserve(passes.map((pass) => ({ size: people.filter(([, p]) => p === pass).length, pass })), 20_000);
+      const ids = people.map(([name, pass, read]) => (L.core.connect(undefined, { name, v: SQUADS_PROTOCOL, userId: name, ...(pass ? { party: pass } : {}), ...(read ? { modeSeat: seat } : {}) }) as { playerId: string }).playerId);
+      L.advance(60_000);
+      expect(L.core.record.phase).toBe("filled");
+      return { L, ranked: ids.map((id) => L.last(id, "lobby")?.lobby.ranked) };
+    };
+    // Your own matchmade party alone with bot squads; one person read among people who weren't: nothing counts.
+    expect(filled([["Ann", "high", true], ["Bo", "high", true], ["Cy", "high", true]]).ranked).toEqual([undefined, undefined, undefined]);
+    expect(filled([["Ann", null, true], ["Bo", null, false], ["Cy", null, false]]).ranked).toEqual([undefined, undefined, undefined]);
+    // Another squad with one person read: it counts for everyone.
+    const two = filled([["Ann", "high", true], ["Bo", "high", false], ["Cy", "high", false], ["Di", "low", true], ["Ed", "low", false], ["Flo", "low", false]]);
+    expect(two.ranked).toEqual([true, true, true, true, true, true]);
+    // A test control used: not a ranked lobby, so never.
+    two.L.core.record.testUsed = true;
+    expect(two.L.core.lobbyView(null).ranked).toBeUndefined();
   });
 
   it("a person's seat a bot plays (left, or three misses) plays at their level; anyone else's at replacementBotSkill; a bot at its own", () => {
@@ -302,13 +338,19 @@ describe("the Squads object: the read as a person takes a seat", () => {
     expect((await results(sql, bo.user))[0]!.rp).toBeLessThan(0);
   });
 
-  it("none for players while it's off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a test lobby", async () => {
-    for (const [env, test] of [[{}, false], [{ ...TEST, PAUSE_MODE_RANKS: "1" }, false], [TEST, true]] as const) {
+  it("none for players while it's switched off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a test lobby", async () => {
+    const seated = async (env: Record<string, string>, test: boolean) => {
       const O = await squadsObject(env, test);
       await O.hello(await O.user(1700));
       expect(O.record().humans).toHaveLength(1);
-      expect(O.record().modes).toBeUndefined();
+      return O.record().modes;
+    };
+    expect(await withLive("squads", false, () => seated({}, false))).toBeUndefined();
+    for (const [env, test] of [[{ ...TEST, PAUSE_MODE_RANKS: "1" }, false], [{ PAUSE_MODE_RANKS: "1" }, false], [TEST, true]] as const) {
+      expect(await seated(env, test)).toBeUndefined();
     }
+    // On for players since Dec 5: a matchmade Squads lobby off a test server reads each person's record as they take their seat.
+    expect(Object.values((await seated({}, false)) ?? {})).toHaveLength(1);
   });
 });
 
@@ -443,6 +485,17 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect((await results(sql, cy.user))[0]).toMatchObject({ placement: 1, rp: want("cy", settled(1500), rec, T0).change.points });
     expect((await results(sql, cy.user))[0]!.rp).toBeGreaterThan(0);
     expect(await sql.all("SELECT 1 FROM ranked_conduct WHERE user_id = ?", cy.user)).toEqual([]);
+    // A squad of friends with only bots against them: nobody to compare with, so no mark (#1252's review, F2: only counted matches clear
+    // the window, so such leaves would mark and never clear).
+    const { sql: sql2, people: friends } = await world([{ id: "ann", squad: 0, stored: settled(1500) }, { id: "cy", squad: 0, stored: settled(1500) }]);
+    const r2 = lobby(friends, DONE, { phase: "results" });
+    const h2 = r2.humans.find((x) => x.id === "ann")!;
+    h2.left = true;
+    h2.leftAs = { how: "resigned", result: { placement: 5, players: 8 } };
+    r2.rewardQueue = [reward(friends[0]!, 5, T0 - 30 * MIN, { resigned: true }), reward(friends[1]!, 1, T0)];
+    expect(await writeRewardQueue(sql2, r2, true, false, undefined, undefined, ON)).toMatchObject({ written: 2, failure: null });
+    expect(await results(sql2, friends[0]!.user)).toMatchObject([{ placement: 5, rp: null }]);
+    expect(await sql2.all("SELECT 1 FROM ranked_conduct")).toEqual([]);
   });
 
   it("only the rank waits: a round-1 loser's XP, coins and row go in at once, its rank once its place can be compared (#1116's S1)", async () => {
@@ -651,7 +704,8 @@ describe("what's shown: the ladder, the profile, the results screen, the account
     await store(sql, ids[1]!, settled(1400));
     await store(sql, await user("Crowd"), settled(2200), "crowd");
     const ask = async (env: object) => handleLadder(new Request("https://x/api/ladder?mode=squads"), { DB: d1, ...env } as never, T0);
-    expect((await ask({}))!.status).toBe(404);
+    expect((await withLive("squads", false, () => ask({})))!.status).toBe(404);
+    expect((await ask({}))!.status).toBe(200);
     expect((await ask({ ...TEST, PAUSE_MODE_RANKS: "1" }))!.status).toBe(404);
     const a = (await (await ask(TEST))!.json()) as { mode: string; total: number; rows: { uid: string; place: number; games: number; wins: number }[] };
     expect(a.mode).toBe("squads");

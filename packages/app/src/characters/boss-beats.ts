@@ -2,8 +2,9 @@
  * What a boss character does, from the match state every player shares (the board, its history, the boss's last
  * move, the result): which animation plays, which loop it settles into, and the odd taunt. Everything here is a pure
  * function of that shared state, so online every player sees the same animation and the same line at the same
- * moment, with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
+ * moment (but the entrance's line: said.ts), with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
  */
+import { onceFor } from "./said.ts";
 import { fenAtPly, inCheck, type Base } from "@chessroyale/chess";
 
 /**
@@ -189,18 +190,27 @@ export function hash(s: string): number {
   return h >>> 0;
 }
 
-/** The line for a moment, or none: the key decides both whether it speaks and which line, the same everywhere. */
+/** The line for a moment, or none: the key decides both whether it speaks and which line, the same everywhere (its entrance: of the lines not yet said this visit, characters/said.ts). */
 export function pickLine(cfg: BeatLines, beat: Beat, key: string): string | null {
   const lines = cfg.lines[beat];
   if (!lines?.length) return null;
   const h = hash(key);
   if ((h % 1000) / 1000 >= (cfg.chance[beat] ?? 0)) return null;
+  // (Its entrance: a line not yet said this visit, in the town, its building or the select stage, picked once for the moment; all
+  // said, the one said longest ago, so a battle never starts silent. Eric, Dec 5: "he should only say that once". characters/said.ts.)
+  if (beat === "entrance") return onceFor(`${key}|${lines[0]}`, lines, (left) => left[(h >>> 10) % left.length]!, true);
   return lines[(h >>> 10) % lines.length]!;
 }
 
 /** The position before the last move (or null at the start). */
 function before(history: readonly string[], back = 1, bases?: readonly Base[]): string | null {
   return history.length >= back ? fenAtPly(history, history.length - back, bases) : null;
+}
+
+/** The battle's end: his defeat on your win, his victory on your loss, his smug look then his rest on a draw (no line). One source for the
+ *  beat and for the result screen's room for the figures it shows (ResultDuo, `resultFigures`). */
+export function overBeat(r: "crowd" | "boss" | "draw"): { anim: Beat; loop: Loop; key: string; line: boolean } {
+  return r === "crowd" ? { anim: "defeat", loop: "defeat", key: "over:crowd", line: true } : r === "boss" ? { anim: "victory", loop: "victory", key: "over:boss", line: true } : { anim: "smug", loop: "idle", key: "over:draw", line: false };
 }
 
 export function bossBeat(cfg: BeatLines, s: BeatState): BeatResult {
@@ -211,8 +221,8 @@ export function bossBeat(cfg: BeatLines, s: BeatState): BeatResult {
   const now = mood(fen, s.crowdSide);
   const out = (anim: Beat, loop: Loop, key: string, line = true): BeatResult => ({ anim, loop, key, line: line ? pickLine(cfg, anim, key) : null });
   if (s.stage === "over" || s.result) {
-    const r = s.result ?? "draw";
-    return r === "crowd" ? out("defeat", "defeat", "over:crowd") : r === "boss" ? out("victory", "victory", "over:boss") : out("smug", "idle", "over:draw", false);
+    const o = overBeat(s.result ?? "draw");
+    return out(o.anim, o.loop, o.key, o.line);
   }
   // (Its brain loading, before the intro: at rest, no line.)
   if (s.stage === "loading") return out("idle", "idle", "loading", false);

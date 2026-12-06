@@ -53,6 +53,17 @@
 .es-title.es-title-long {
   font-size: 15px;
 }
+/* Clear of the match's gear (Dec 5: at 360 px "You resigned" ran under it and read "You resignec"; docs/decisions/2026-12-05-small-fixes.md).
+   The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
+   on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
+   the size that does, by its letter count (--es-n, EndHeadline; the pixel type's letters are 1 em wide). From the window's width, so
+   it's set from the first frame and never changes. */
+.results-top > .es-head > .es-title[style] {
+  font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+}
+.results-top > .es-head > .es-title.es-title-long[style] {
+  font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 48px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
+}
 .es-line {
   margin: 0;
   height: 22px;
@@ -424,6 +435,53 @@
 .es-coin-strip.es-cs-off {
   filter: grayscale(1);
   opacity: 0.6;
+}
+/* A game on one device's word (Dec 5; CoinStrip.tsx): its line in the parts' place, up to two lines, with the (i) after it; or the
+   greyed why with the (i). The (i)'s tap area is the whole strip (its ::after over the strip), and a greyed strip keeps it white, so it
+   still reads as a tap. */
+.es-cs-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 7px;
+  line-height: 11px;
+  color: #fff;
+}
+.es-cs-none {
+  display: none;
+}
+.es-cs-why.es-cs-has-info {
+  gap: 8px;
+}
+.es-cs-info {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.es-cs-info::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.es-cs-info svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.es-coin-strip:has(.es-cs-info:focus-visible) {
+  outline: 2px solid #ffd54a;
+  outline-offset: 3px;
 }
 
 /* The bar: the landing slot, your name, your level; the bar; 0, where you are, the level's end. */
@@ -815,15 +873,10 @@
    a jump's landing: `--rd-below`, ResultDuo, 4 to 8 of them), which hang under his box, and the rewards' gap under the row (12 px) was
    less than that for most bosses at 2.25 (Big Boy's 6 rows, 13.5 px, crossed the XP bar's top). The row keeps the rest under it. */
 .es-screen .results-duo {
-  --rd-k: 2.25;
   padding-bottom: max(0px, calc(var(--rd-below, 0) * var(--rd-k) * 1px - var(--es-gap)));
 }
-.es-screen .results-duo:has(.ch-recluse) {
-  --rd-k: 1.25;
-  --rd-bw: 96px;
-}
 .es-screen .results-duo .boss-char.place-results:not(.ch-recluse) {
-  --bc-scale: 2.25;
+  --bc-scale: var(--rd-k);
   width: var(--rd-bw);
   /* (From his head to his feet: his frame's empty rows above his idle's first drawn one (`--rd-top`, ResultDuo) left out of the box.) */
   height: calc((var(--bc-fy) - var(--rd-top, 0)) * var(--bc-scale) * 1px);
@@ -835,34 +888,88 @@
 .es-screen .rd-boss {
   margin-bottom: 0;
 }
-/* The row's gap: 48 px, or more where a boss's drawing reaches further right than that leaves room for (Nov 25, main's retry-passes:
-   Smudgy's defeat came to 14.3 px of your pawn at 2.25). `--rd-reach` (ResultDuo): how far right of his feet he's drawn in any figure
-   the result shows him in (his idle, defeat and victory), in his frame's px; his feet are his box's middle (`--rd-bw`: 104, the Hidden
-   Boss's 96), and your pawn's art box stands (176 - 68 × 1.8) / 2 px into its column. So 16 px between them for every boss, worked out
-   from his drawing, not a number tuned by hand to the bosses of the day (it went stale at each new scale: Nov 9, Nov 11, Nov 25). */
+/* Every boss's whole drawing in its half, your pawn in the other (Eric, Dec 5, Chandy drawn half off the left edge with room to his right:
+   "he clearly could be moved over to the right a bit"; docs/decisions/2026-12-05-boss-room-every-size.md). One rule from the drawings, no
+   number per boss. The row is its column's width, at most 420 px (`.rd-room`, a container: 100cqw; nothing between it and the sprite or
+   your pawn may be a container, or their cqw would read that one). From ResultDuo: `--rd-l` and `--rd-reach`, how far
+   left and right of his feet he's drawn in his idle, defeat and victory (his props too: Chandy's rifle, Folio's wings), his frame's px;
+   `--rd-bh`, his body's height from his head to his feet (bodyHeight, characters/body.ts: his props left out).
+   - Your pawn's drawing is 3/4 of his body's height as he's drawn here (Eric, Dec 5: "about 3/4 the height of" the boss, "measure ... the
+     boss's head and ... his feet"; docs/decisions/2026-12-05-pawn-three-quarters.md). Its drawing is 0.711 of its art box's height and
+     0.544 of its width, 0.228 in from each side (the pawn's own drawing: 10.25 to 34.75 across and 8.25 to 40.25 down of 45).
+   - `--rd-k`, his scale: 2.25 (the Hidden Boss 1.25: `--rd-kmax`), or less only where his drawing, 16 px and your pawn's drawing don't
+     fit the row by width (his props wide or not, your pawn stays 3/4 of him: both are drawn at his scale). The 16 px are between his drawing
+     and your pawn's art box (what your pawn wears can fill it); the art box, at its level-up hop's widest, keeps inside the row.
+   - His drawing's middle at the left half's middle (25cqw), moved right only as far as his whole drawing needs to stay in the row, and
+     left only as far as 16 px to your pawn needs; your pawn's drawing's middle at the right half's (75cqw), moved right only for those
+     16 px and left only to keep its art box in the row. */
+.es-screen .rd-room {
+  width: 100%;
+  max-width: 420px;
+  container-type: inline-size;
+  /* (The screen's sides are 14 px and a boss may be drawn to the row's edge: 2 px more here keeps every painted pixel inside the 16 px
+     gutter (Dec 5: Wrangler's taunt, Grex, Folio, Timber, Dash and Chandy painted 14 px from the left at 390). 100cqw is inside it.) */
+  padding-inline: 2px;
+  box-sizing: border-box;
+}
 .es-screen .results-duo {
   --rd-bw: 104px;
-  gap: max(48px, round(up, calc(var(--rd-reach, 0) * var(--rd-k) * 1px - var(--rd-bw) / 2 - (176px - 68px * 1.8) / 2 + 16px), 1px));
-  padding-left: 24px;
+  --rd-kmax: 2.25;
+  /* (16 px between them, and a pixel for the scale's rounding: a pair shrunk to fit lands on the gap exactly.) */
+  --rd-g: 17px;
+  /* (Your pawn's art box in his frame's px: its drawing 3/4 of his body.) */
+  --rd-q: calc(var(--pawn-share) * var(--rd-bh, 70) / 0.711);
+  /* (Your pawn's hop as a level is reached (fd-hop, styles.css) widens its art box to 1.13 at its landing, about its middle: the 16 px and
+     the row's edge are kept to that widest box, so they hold through the hop (Dec 5: 7 to 15 px on a draw for several bosses).) */
+  --rd-hop: 1.13;
+  /* (His box, `--rd-bw` about his feet, keeps inside the row as well as his drawing: the second fit is for a boss drawn less than half his box
+     left of his feet (Hollow, Dec 5: his box 0.25 px past the gutter at 390 once your pawn's hop took its room).) */
+  --rd-k: min(
+    var(--rd-kmax),
+    tan(atan2(100cqw - var(--rd-g), (var(--rd-l, 0) + var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px)),
+    tan(atan2(100cqw - var(--rd-g) - var(--rd-bw) / 2, (var(--rd-reach, 0) + var(--rd-q) * var(--rd-hop)) * 1px))
+  );
+  --rd-pk: calc(var(--rd-q) * var(--rd-k) / 68);
+  --rd-s: calc((var(--rd-l, 0) + var(--rd-reach, 0)) * var(--rd-k) * 1px);
+  /* (Your pawn's art box: the 16 px are kept to it, not to the bare pawn inside it, since what your pawn wears can fill it. Dec 5, the
+     first CI run: the art box's empty side over his room left 11.9 px to Smudgy's defeat.) */
+  --rd-p: calc(var(--rd-q) * var(--rd-k) * 1px);
+  /* (The art box at the hop's widest: the room your pawn takes in the row.) */
+  --rd-ph: calc(var(--rd-p) * var(--rd-hop));
+  --rd-cb: max(var(--rd-s) / 2 + max(0px, var(--rd-bw) / 2 - var(--rd-l, 0) * var(--rd-k) * 1px), min(25cqw, 100cqw - var(--rd-ph) - var(--rd-g) - var(--rd-s) / 2));
+  --rd-fx: calc(var(--rd-cb) - var(--rd-s) / 2 + var(--rd-l, 0) * var(--rd-k) * 1px);
+  --rd-cp: min(100cqw - var(--rd-ph) / 2, max(75cqw, var(--rd-cb) + var(--rd-s) / 2 + var(--rd-g) + var(--rd-ph) / 2));
+  --rd-yw: min(176px, 2 * (100cqw - var(--rd-cp)));
+  justify-content: flex-start;
+  gap: 0;
+  padding-left: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
-.es-screen .rd-you .you-pawn {
-  --pk: 1.8;
-  --pw: calc(68px * var(--pk));
+.es-screen .results-duo:has(.ch-recluse) {
+  --rd-kmax: 1.25;
+  --rd-bw: 96px;
 }
-/* (The small phone, Dec 2, the layout audit's item 4: the row is 24 + 104 + 48 + 176 = 352 px in a 332 px column, and the page scrolled
-   6 px sideways. Your pawn's column gives up the empty room right of its art: it shrinks to the art's right edge at the least, and the
-   pawn keeps the place it has in a full column, so the gap to the boss stays as the row's gap above works it out. From 380 px up the
-   column is whole and the pawn is centered in it as before.) */
-.es-screen .results-duo {
-  max-width: 100%;
+.es-screen .results-duo .boss-char.place-results.ch-recluse {
+  --bc-scale: var(--rd-k);
+}
+.es-screen .rd-boss {
+  margin-left: calc(var(--rd-fx) - var(--rd-bw) / 2);
 }
 .es-screen .rd-you {
-  flex: 0 1 176px;
-  min-width: calc((176px - 58px) / 2 + 29px + 68px * 1.8 / 2);
+  flex: none;
+  width: var(--rd-yw);
+  min-width: 0;
+  margin-left: calc(var(--rd-cp) - var(--rd-yw) / 2 - var(--rd-fx) - var(--rd-bw) / 2);
   align-items: flex-start;
 }
 .es-screen .rd-you > .rd-pawn {
-  margin-left: calc((176px - 58px) / 2);
+  margin-left: calc((var(--rd-yw) - 58px) / 2);
+}
+.es-screen .rd-you .you-pawn {
+  --pk: var(--rd-pk);
+  --pw: calc(68px * var(--pk));
 }
 /* Squads' middle: your squad's tag and members, in a row. */
 .es-squad {
@@ -903,6 +1010,38 @@
 }
 .es-screen .actions .btn {
   min-height: 46px;
+}
+/* A short phone (Dec 6: at 360 × 640 a Battle Tower floor's result with two quest rows ended 36 px below the screen): the same stack,
+   tighter. Half the gaps, and the XP bar's and the quest rows' insides closer; every box keeps its place in the stack and nothing is
+   left out. Only where the window is short, so taller screens are as they were. docs/decisions/2026-12-06-result-small-phone.md. */
+@media (max-width: 899px) and (max-height: 650px) {
+  .es-screen {
+    --es-gap: 6px;
+    --es-gap-in: 4px;
+  }
+  .screen.es-screen {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+  }
+  .es-track {
+    height: 68px;
+    padding: 5px 12px 4px;
+    row-gap: 4px;
+  }
+  .es-quests {
+    grid-auto-rows: 38px;
+    row-gap: 3px;
+  }
+  /* (A really small phone, Eric, Dec 6: "just do what's the easiest fix"; docs/decisions/2026-12-06-small-phones.md. A plain boss battle's
+     result, two stacked buttons under the boss row, ran 82 px below: the pair is drawn smaller here. His scale is capped so his body and
+     the rows under his feet are at most 54 px tall (Gingerbread at 0.86, was 2.25); your pawn is drawn at his scale, so the two keep their
+     sizes against each other, and the row's width fit above still keeps 16 px between them and the gutters.) */
+  .es-screen .results-duo {
+    --rd-kh: calc(54 / (var(--rd-bh, 70) + var(--rd-below, 0)));
+    --rd-kmax: min(2.25, var(--rd-kh));
+  }
+  .es-screen .results-duo:has(.ch-recluse) {
+    --rd-kmax: min(1.25, var(--rd-kh));
+  }
 }
 
 /* ---- Ranked 1 v 1's end page (Eric, Nov 25; docs/decisions/2026-11-25-end-screens-2.md) ----

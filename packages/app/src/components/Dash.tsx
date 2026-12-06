@@ -8,7 +8,7 @@ import { renderFrame } from "../characters/sprite.ts";
 import { sidekickBlitz } from "../characters/sidekicks/blitz.ts";
 import { clockShown } from "../clock-text.ts";
 import { BOSS_POWERS, CROWD_MISSES, timeoutRandom } from "@chessroyale/core";
-import type { BossView } from "../game.ts";
+import { ownPowers, type BossView } from "../game.ts";
 import { InPlace, rageWarn, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 import { figurePoint } from "./BossCharacter.tsx";
 import { DASH_FIGURE as DASH, DASH_HANG, HANG_SECTION } from "../characters/dash-figure.ts";
@@ -354,7 +354,7 @@ const MOMENTS: Record<"slap" | "scramble" | "flag" | "clockFit" | "popOff" | "po
   hangOnSorry: { order: 4, view: hangOnMoment, lineAt: hangOnTimeline().sorryAt - hangOnTimeline().windAt, line: () => DASH_HANG_ON_LINES.sorry, priority: () => INTERRUPT },
   // (His Scramble Rush a turn ahead, as any ultimate's warning: RAGE!, "Next turn: Scramble Rush", his clock held up, his line.)
   rushWarn: { order: 1, kit: "ultimateWarn", view: (p) => rageWarn(p, "Scramble Rush", undefined, true), line: (_kit, m) => lineOf(DASH_RUSH_LINES.warn, m.key) },
-  rushExtra: { order: 3, kit: "ultimateHit", own: (boss) => boss.powers?.dash?.rush?.extra === "played" && boss.powers.events.some((e) => e.kind === "rushExtra"), view: rushExtraMoment, line: () => null },
+  rushExtra: { order: 3, kit: "ultimateHit", own: (boss) => ownPowers(boss, "dash")?.dash?.rush?.extra === "played" && !!boss.powers?.events.some((e) => e.kind === "rushExtra"), view: rushExtraMoment, line: () => null },
 };
 
 // ---------------- The countdown over the board ----------------

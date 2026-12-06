@@ -3,6 +3,8 @@
  * BossCharacter.tsx, which is the match's chunk (Nov 16, the bundle split). BossCharacter reads it and adds its own reset.
  */
 
+import { battleStarts } from "../characters/said.ts";
+
 /**
  * What the boss's figure shows instead of its beat, for as long as it's set (the Hidden Boss's phase 2): `before` (a loop)
  * until `since`, then `anims` in turn (a loop given with `ms` plays that long; a one-shot given with `ms` plays once and
@@ -36,6 +38,8 @@ export const onResetBeats = (reset: () => void) => void resets.push(reset);
  * forgotten, so its entrance, and its defeat or victory, play again (their keys repeat from battle to battle).
  */
 export function resetBeats() {
+  // (Its entrance picks again, of the lines not yet said this visit: characters/said.ts.)
+  battleStarts();
   figure.run = null;
   suit.at = null;
   for (const reset of resets) reset();

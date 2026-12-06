@@ -278,8 +278,12 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   await phone.locator(".qto button", { hasText: "Team" }).click();
 
   // The phone, on its chat tab (the whole box): the emoji picker inside the box, every emoji whole, no sideways scroll, every
-  // tap target 24 px or more (its two buttons too); the board still takes a move by two taps.
+  // tap target 24 px or more (its two buttons too); the board still takes a move by two taps. (The board is measured on the
+  // phone's turn: between turns the Crowd's next phase draws its own screen, with no board, and the box read null. Main run on
+  // 3dcd74c7, Dec 5.)
+  await untilMyTurn(phone, desk);
   const boardBefore = (await rect(phone, `.board-area ${BOARD_SEL.squares}`))!;
+  expect(boardBefore).not.toBeNull();
   await expect(phone.locator(".under-board.ub-tab .qchat-tab")).toBeVisible();
   await expect(phone.locator(".under-board .mini-tower")).toHaveCount(0);
   await phoneHead.getByRole("button", { name: "Emoji", exact: true }).click();

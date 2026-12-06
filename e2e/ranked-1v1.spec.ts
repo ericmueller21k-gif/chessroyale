@@ -59,6 +59,8 @@ async function expectEvenGaps(page: Page, root: string, at: string) {
   expect(g.grow, `${at}: nothing grows to fill`).toEqual([]);
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+
 /** A pool of this test's own. */
 const poolName = () => `d${test.info().project.name.slice(0, 1)}${Math.random().toString(36).slice(2, 9)}`;
 
@@ -582,8 +584,20 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
   // Bo placed in Gold III (ladder 1000: Gold's 800, two divisions up, 40 RP); Ann still in placements.
   const bo = ((await (await b.request.get("/api/me")).json()) as { user: { id: string } }).user.id;
   await localSql(b, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at, streak) VALUES ('${bo}', 1500, 80, 12, 7, 5, 0, 1000, 1, 0)`);
+  // (The flags, Dec 6: Bo turned his off; Ann's is the country the local server gives every request, the United States.)
+  await b.evaluate(() => fetch("/api/me/flag", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ show: false }) }));
   await meet(a, b, poolName());
   const strip = (who: "you" | "them") => a.locator(`.dv-strip.dv-${who}`);
+  // Ann's flag right after her name and before her rank, on both pages; nothing of Bo's on either.
+  for (const [page, who] of [[a, "you"], [b, "them"]] as const) {
+    const ann = page.locator(`.dv-strip.dv-${who}`);
+    await expect(ann.getByRole("img", { name: "United States" })).toHaveText("🇺🇸");
+    const [name, flag, rank] = (await Promise.all([".dv-name", ".dv-flag", ".dv-rank-btn"].map(async (sel) => (await ann.locator(sel).boundingBox())!))) as [Box, Box, Box];
+    expect(flag.x - (name.x + name.width), "one narrow space after the name").toBeGreaterThanOrEqual(0);
+    expect(flag.x - (name.x + name.width)).toBeLessThanOrEqual(4);
+    expect(rank.x).toBeGreaterThanOrEqual(flag.x + flag.width);
+    await expect(page.locator(`.dv-strip.dv-${who === "you" ? "them" : "you"} .dv-flag`)).toHaveCount(0);
+  }
   await expect(strip("them").locator(".dv-rank")).toHaveText("Gold III – 40");
   await expect(strip("them").locator(".dv-strip-emblem .re-box")).toHaveAttribute("data-emblem", "gold-d3");
   // (Placements: the emblem's box at its size, empty, as on the stage: nothing moves when a rank arrives.)
@@ -622,6 +636,43 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
     await expect(a.getByRole("heading", { name: "Ladder" })).toBeVisible();
     await expect(a).toHaveURL(/\/ladder\?/);
   }
+});
+
+test("Settings' 1 V 1 (Dec 6): Show my flag is on with the country you connected from; off grays Country and the server keeps it; a country picked stays", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/settings");
+  const section = page.locator(".fd-section", { has: page.getByRole("heading", { name: "1 V 1", exact: true }) });
+  const show = section.getByRole("switch", { name: /^Show my flag/ });
+  const country = section.getByRole("combobox", { name: "Country" });
+  const flagOf = () => page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.flag as { country: string | null; show: boolean }));
+  await expect(show).toBeChecked();
+  await expect(country).toHaveValue("US");
+  await expect(country.locator("option:checked")).toHaveText("🇺🇸 United States");
+  // (Each row's box in its section: the page may scroll as a switch is tapped.)
+  const rows = () =>
+    section.locator(".fd-toggle").evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        const s = e.parentElement!.getBoundingClientRect();
+        return [r.x - s.x, r.y - s.y, r.width, r.height];
+      }),
+    );
+  const before = await rows();
+  expect(before).toHaveLength(2);
+  // Off: Country grays where it is (nothing hidden, nothing moves), and the server keeps it.
+  await show.click();
+  await expect(show).not.toBeChecked();
+  await expect(country).toBeDisabled();
+  await expect(section.locator(".fd-country")).toHaveClass(/disabled/);
+  await expect.poll(flagOf).toEqual({ country: "US", show: false });
+  expect(await rows()).toEqual(before);
+  // On again, then another country: kept after a reload.
+  await show.click();
+  await expect(country).toBeEnabled();
+  await country.selectOption("JP");
+  await expect.poll(flagOf).toEqual({ country: "JP", show: true });
+  await page.reload();
+  await expect(section.getByRole("combobox", { name: "Country" })).toHaveValue("JP");
+  await expect(section.getByRole("switch", { name: /^Show my flag/ })).toBeChecked();
 });
 
 test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longest names and ranks, no sideways scroll", async ({ browser }) => {

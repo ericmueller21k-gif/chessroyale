@@ -702,7 +702,7 @@ describe("Hollow online", () => {
     expect(round.board!.history.length).toBe(5);
   });
 
-  it("Lights out held (the crowd's find rate at the line or over): no extra move; and his extra move, asked of a host that can't, is skipped", () => {
+  it("Lights out held (the crowd's find rate at the line or over): no extra move; and his extra move, asked of a host that answers nothing, still comes (a seeded quiet move; audit pass 3, item 25)", () => {
     const L = raid({ bossId: "hollow", bossPowerTest: "lightsout" });
     crowdMove(L);
     hostBoss(L);
@@ -727,7 +727,8 @@ describe("Hollow online", () => {
     const round = toRound(L);
     expect(round.board!.history.length).toBe(4);
 
-    // Under the line, and the host finds no quiet move within the cap (it answers ""): he skips it, the crowd's turn goes on.
+    // Under the line, and the host answers "" (an engine that failed, or a host that would rather he didn't): he moves again all the
+    // same, a quiet move from the battle's seed, and the crowd's turn goes on.
     const M = raid({ bossId: "hollow", bossPowerTest: "lightsout" });
     crowdMove(M);
     hostBoss(M);
@@ -741,8 +742,8 @@ describe("Hollow online", () => {
     expect(ask).toMatchObject({ step: { boss: "hollow", kind: "extra" } });
     M.core.message("p1", { t: "bossMove", key: ask.key, move: "" });
     const r = toRound(M);
-    expect(r.board!.history.length).toBe(4);
-    expect(r.boss!.powers!.lightsExtra).toBe("skipped");
+    expect(r.board!.history.length).toBe(5);
+    expect(r.boss!.powers!.lightsExtra).toBe("played");
   });
 });
 

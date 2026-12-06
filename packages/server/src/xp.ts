@@ -26,7 +26,7 @@ import { dailyOp, firstDailyKeyOp, gameRewards, payLevels, payStreak, streakWait
  * They all go in one batch, with phase 2's daily reward (rewards.ts: `daily:<XP day>:<ledger id>`, once a day, for a game of
  * XP.dailyMinMoves of your own moves); then the level rewards owed at the XP it reached (rewards.ts payLevels: `lvl:<n>:<ledger id>`,
  * once per level; every 2nd level pays since Nov 20; those it reached and SOLO_PAY.waitingPerGame owed from before), except for a game whose
- * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: no coins, and its levels and its day's streak prize stay owed for the next
+ * pay rests on one device's word (`soloPay`, SOLO_PAY, Dec 3: coins only from the day's SOLO_PAY.coinsPerDay since Dec 5, and its levels and its day's streak prize stay owed for the next
  * games that earn coins). Then the day streak's prizes (rewards.ts payStreak, Dec 3): the day's whose daily reward it paid, and those owed.
  * Nothing at all while rewards are paused (PAUSE_REWARDS: `paused`). What the screen shows is answered (`XpGrant`) and kept on the game's result row (results.xp_before,
  * xp_parts, xp_none: `xpColumns`), so an online result screen can ask for it (GET /api/xp?game=CODE).
@@ -300,8 +300,8 @@ export interface XpGame {
   /**
    * The game's pay rests on one device's word (SOLO_PAY, Eric's option 2, Dec 3): a result the device reported (`device`: POST
    * /api/results), or a room with nobody to check the boss (`party`: a Boss Battle party; `alone`: a boss raid with one person in it;
-   * lobby-do.ts soloPayRoom). XP, the daily reward and quests as ever; no play coins (none, with this as the reason), so no coin boost
-   * minutes spent; and, with SOLO_PAY.levelsWait, the levels it reaches aren't paid here: they stay owed, paid by the next games that
+   * lobby-do.ts soloPayRoom). XP, the daily reward and quests as ever; play coins only from the day's small SOLO_PAY.coinsPerDay (Dec 5;
+   * play-coins.ts PLAY_SOLO: the solo rule, no bonus), never boosted, so no coin boost minutes spent; and, with SOLO_PAY.levelsWait, the levels it reaches aren't paid here: they stay owed, paid by the next games that
    * earn coins (payLevels: SOLO_PAY.waitingPerGame a game beyond their own), and its rewards say which wait (`wait`) for the card.
    */
   soloPay?: SoloPay;
@@ -497,10 +497,12 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   const settled: PlayCoins = coins0.none ? coins0 : await settleCoins(sql, me, plan, coinsTried);
   // (The coin boost, Nov 26: on the coins as paid, by the game's counted minutes (solo: those XP paid). Only read when there's a boost
   // running or this game's boost is in already (a replay: it answers it), both from the first read: no read for an unboosted game.)
+  // (A game on one device's word (SOLO_PAY, Dec 5) is never boosted: its small allowance is all it pays, and it spends no boost minutes.)
   const coins: PlayCoins =
-    settled.none || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
-  // (The cap took all of it: say so as the reason, not a box of +0s; its coins too, unless SOLO_PAY's reason says it already.)
-  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || game.soloPay ? coins : { ...coins, none: "limit" as const } };
+    settled.none || settled.soloPay || !(who.boost > 0 || who.boosted) ? settled : await settleBoost(sql, me, { key: game.key, now: game.now, minutes: solo ? Math.floor(timePaid / XP.perMinute) : g.minutes }, settled);
+  // (The cap took all of it: say so as the reason, not a box of +0s; its coins too, unless they paid or have a reason already (SOLO_PAY's
+  // kind while its allowance is off).)
+  if (solo && g.time && !gained) return { ...xpGrant(after?.xp ?? who.xp, [], "limit"), coins: coins.play || coins.bonus || coins.none ? coins : { ...coins, none: "limit" as const } };
   // (The levels owed at the XP it reached: paid once each, their legs naming this game, so its result answers them; then this
   // game's rewards as the ledger has them, so a replay answers the same.)
   // (A failure here leaves the levels owed (paid at the next game, never twice) and must not cost the box this game's XP, already in:
