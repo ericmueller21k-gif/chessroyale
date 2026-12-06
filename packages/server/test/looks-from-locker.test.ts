@@ -181,4 +181,36 @@ describe("what a player wears comes from their locker, never the device (audit j
     const view = (ws.sent as PartyServerMessage[]).filter((m) => m.t === "party").at(-1) as Extract<PartyServerMessage, { t: "party" }>;
     expect((view.party.members[0] as { look?: ItemLook }).look).toEqual(PARTY_HAT);
   });
+
+  // (The review of audit D, m5: the three cases it found untested.)
+  it("a 50 v 50 party: the hello's look is ignored", async () => {
+    const rt = await runtime();
+    const party = new SquadsParty(rt.ctx, rt.env);
+    await rt.loaded();
+    expect(await party.create("CROWD", "", 0, "crowd")).toBe(true);
+    const ann = await account(rt.sql, "Ann");
+    await wear(rt.sql, ann, "hat-1", "party-hat", "head");
+    const ws = rt.socket({ userId: ann, name: "Ann" });
+    await party.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", v: SQUADS_PROTOCOL, look: CLAIMED }));
+    const view = (ws.sent as PartyServerMessage[]).filter((m) => m.t === "party").at(-1) as Extract<PartyServerMessage, { t: "party" }>;
+    expect((view.party.members[0] as { look?: ItemLook }).look).toEqual(PARTY_HAT);
+  });
+
+  it("a lobby: an admin wearing an admin copy shows it; a new seat whose locker read fails wears nothing, never the claim", async () => {
+    const rt = await runtime();
+    const lobby = new Lobby(rt.ctx, rt.env);
+    await rt.loaded();
+    await lobby.create("LOOKS");
+    const [dee, ann] = [await account(rt.sql, "Dee"), await account(rt.sql, "Ann")];
+    expect((await equipLocker(rt.sql, dee, "head", "admin:fire-ice-crown", true)).ok).toBe(true);
+    const hello = (name: string, userId: string, admin: boolean) =>
+      lobby.webSocketMessage(rt.socket({ userId, guest: false, banned: false, admin }) as unknown as WebSocket, JSON.stringify({ t: "hello", name, device: "computer", look: CLAIMED }));
+    const looks = () => Object.fromEntries((rt.store.get("lobby") as LobbyRecord).humans.map((h) => [h.name, h.look]));
+    await hello("Dee", dee, true);
+    expect(looks().Dee).toEqual({ head: { def: "fire-ice-crown", color: "red", blemish: 0, seed: 1 } });
+    await wear(rt.sql, ann, "hat-1", "party-hat", "head");
+    await rt.sql.run("DROP TABLE equipped_items");
+    await hello("Ann", ann, false);
+    expect(looks().Ann).toEqual({});
+  });
 });
