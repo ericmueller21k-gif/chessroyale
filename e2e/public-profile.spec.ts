@@ -800,6 +800,16 @@ test("your own page: from your pawn, today's profile with View public profile at
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toBeVisible();
   await expect(page).toHaveURL(/\/profile$/);
+  // And Back again is home: each Back is one step back, never a loop (Eric, Dec 6: home, your name, Back looped between your two pages).
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
+  await expect(page).toHaveURL(/\/(\?[^/]*)?$/);
+  // Your name on home opens your public page; its Back is home too.
+  await page.locator(".fd-hero-name").click();
+  await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".fd-hero-name")).toHaveText("Eric");
+  await expect(page).toHaveURL(/\/(\?[^/]*)?$/);
   // (Your own, loaded again from the address, is the public page too: the link others use.)
   await page.goto(`/profile/${id}?nolanding`);
   await expect(page.getByRole("heading", { name: "Player Profile", level: 1 })).toBeVisible();
