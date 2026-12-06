@@ -121,6 +121,14 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   with the app's JSX (`<rect x="4" …/>`), whose strings make `x` and `y` box every fraction stored. And public class fields are built
   as written (vite.config.ts `esbuild.supported`): lowered for es2020, the Renderer and the WebGL painter were slow dictionaries.
   Measure with `scripts/town-stutter.mjs` (Eric's walk at 1360 x 948, the CPU slowed: GC, allocation, our JS a frame, the report).
+  **The ground on the GPU (Dec 6, round 2, [decision](../decisions/2026-12-06-town-stutter-round2.md)):** with WebGL the ground's
+  squares are one mesh made once (`ground-gl.ts`: a square of the grid round the focus, `groundGridR`, its seam and its face), and its
+  vertex shader does what `turnedSquares` and `drawSquare` do on the CPU (the projection, what's left out, the haze's step, the kind of
+  ground, `groundKindAt`, and the seam's inset); a frame sets the camera's numbers, and each square's kind and sight (a byte a square)
+  are uploaded only when they change. The 2D canvas still works the squares out itself, and so does WebGL with `?ground=cpu` (anyone's)
+  or the hook `__townGround(true)`. Any change to the ground's look (its colors, which squares show, the seams) is made in both. A chip
+  copies its place's face into its own canvas (`chipCanvas`), never swapped in the page: a node put in or taken out restyles the whole
+  page (styles.css's `body:has(...)`).
   Since Nov 10 (phone load 3) a picture's pixels are painted the first time it's drawn too (`houses/kit.ts` `paint`: so a paint
   function must not lean on anything that changes after the call; `test/town-paint-lazy.test.ts` checks every picture), and each
   statue's world-scale picture is made when first drawn: opening took 5.8 s to its first frame on a slowed phone, now 2.1 s
