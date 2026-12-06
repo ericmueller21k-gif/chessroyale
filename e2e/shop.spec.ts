@@ -1532,7 +1532,7 @@ test("the Crates tab's backgrounds (Dec 6): the address switch changes only the 
     await expect(crates.getByTestId("keys-stat")).toBeVisible();
     await expect(ring).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const boxes = await page.locator(".shop-head, .shop-coins-buy, .area-tabs, .crates > *, .shop-head > .gamble-ring").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON())].map(Math.round).join(",")));
+    const boxes = await page.locator(".shop-head, .shop-coins-buy, .area-tabs, .crates > *, .shop-head > .gamble-ring").evaluateAll((els) => els.map((e) => [...Object.values(e.getBoundingClientRect().toJSON() as Record<string, number>)].map((v) => Math.round(v)).join(",")));
     return { boxes, bg: await crates.getAttribute("data-bg"), paint: await crates.evaluate((el) => getComputedStyle(el, "::before").backgroundImage) };
   };
   const purple = await look("purple");
