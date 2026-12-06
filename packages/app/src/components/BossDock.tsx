@@ -152,6 +152,8 @@ export function BossDock({
   const raceInBox = computer || (beside && !strip);
   const view = nav?.view;
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 === 1 ? "" : "…"}`;
+  // (No clock: what your clock held is let go, so the next one starts fresh. DockClock.)
+  if (clock === null) dockClockMs(match, null, 0);
   // (His commands, while he has a charge; your items under them on a Battle Tower floor (Eric, Dec 6: "everything comes from the menu
   // item, which is like when you tap on the king"): the Dice Block's row, live on your turn, greyed with why. With items, his menu opens
   // with no charges left too, his commands greyed.)
@@ -467,6 +469,23 @@ export const clockLeft = (run: DockClockRun, now: number): number =>
 /** Where each match's dock clock stopped: it holds there between your moves, whichever screen shows it. */
 const held = new WeakMap<object, { run: DockClockRun | null; ms: number | null }>();
 
+/**
+ * What the dock's clock shows for `match` at `now`, and what it holds: a run's time left, else where the last run stopped (null before
+ * any). A null `clock` (no move is anyone's: the Hidden Boss's phase change and phase 2's countdown) lets go of it, so phase 2's boards
+ * never show what was left of phase 1's clock (Eric, Dec 6: 1:07 in the dock, 10:00 on every board).
+ */
+export function dockClockMs(match: object, run: DockClockRun | null | undefined, now: number): number | null {
+  if (run === null) return (held.delete(match), null);
+  let h = held.get(match);
+  if (!h) held.set(match, (h = { run: null, ms: null }));
+  // (The first look after your move went in: what was left then is what it holds.)
+  if (run) h.run = run;
+  const real = h.run ? clockLeft(h.run, now) : h.ms;
+  if (!run && h.run) h.run = null;
+  h.ms = real;
+  return real;
+}
+
 /** How long the "+10" of a clock's increment shows beside the clock as your move begins (ms). */
 export const DOCK_PLUS_MS = 1600;
 
@@ -478,14 +497,8 @@ export const DOCK_PLUS_MS = 1600;
  * re-renders itself, once each time the second shown changes; the screen around it doesn't.
  */
 export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: GameView["boss"]; run?: DockClockRun; gagAt?: number }) {
-  let h = held.get(match);
-  if (!h) held.set(match, (h = { run: null, ms: null }));
   const now = Date.now();
-  // (The first look after your move went in: what was left then is what it holds.)
-  if (run) h.run = run;
-  const real = h.run ? clockLeft(h.run, now) : h.ms;
-  if (!run && h.run) h.run = null;
-  h.ms = real;
+  const real = dockClockMs(match, run, now);
   // (Dash's "Hang on" while he thinks: his gag's clock, shown only; it holds `real` all the while.)
   const gag = !run && gagAt !== undefined && real !== null && now >= gagAt && now < gagAt + hangOnTimeline().total ? now - gagAt : null;
   const ms = gag !== null ? hangOnClock(real!, gag) : real;
