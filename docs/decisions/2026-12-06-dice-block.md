@@ -134,4 +134,5 @@ floor, never in check; the host's answer checked and the fallback; the holds bin
 runner); server `tower-dice.test.ts` (the seed into the floor, the roll's check, no give-back on a free leave, the seal's hint once a run,
 a party member's roll through the room: set aside, landed, dealt again, used once); `e2e/battle-tower.spec.ts` ("the Dice Block": a pawn
 and a Freeze rolled from the menu, the drop, the reel, his frozen piece holding through his move, used on the server, Roll greyed after;
-`@perf`: the roll on a slowed phone, p95 16.8 ms, 2% of frames over 20 ms).
+`@perf`: the roll on a slowed phone, p95 16.8 ms, 2 to 3% of frames over 20 ms; the longest, 200 ms, is the roll's pure work at the tap
+at 4x slowdown, about 50 ms on a real phone).
