@@ -80,6 +80,12 @@ removed (old → new) and says whether any of them guards a rule here.
   different screen." Your pawn has one size of its own, and every boss and the God King have theirs. A screen picks one scale and draws
   them all at it, so the pawn beside a boss is the same pair in the boss select, the match and the result screen. Being worked
   out in notes/briefs/boss-stage-center.md; its guard test lands with that PR.
+- **Really small phones get the easiest fix that makes sense (Eric, Dec 6).** "For these really small phones, you can just do what you
+  want ... just do what's the easiest fix that makes the most sense. I don't want to fuck around with small phones." A really small phone
+  is a window under 900 px wide and 650 px tall or less (360 × 640 among the key sizes; the end screen's `@media (max-width: 899px) and
+  (max-height: 650px)`). There, the director and helpers pick the simplest fix that fits the screen (smaller figures, tighter gaps) without
+  asking Eric, and write the call down. The rules above still hold at every other size.
+  - Guard: none (a sizing call). Decision: [2026-12-06-small-phones.md](../decisions/2026-12-06-small-phones.md).
 
 ## Home
 

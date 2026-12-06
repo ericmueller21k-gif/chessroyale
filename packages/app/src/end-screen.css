@@ -1031,6 +1031,17 @@
     grid-auto-rows: 38px;
     row-gap: 3px;
   }
+  /* (A really small phone, Eric, Dec 6: "just do what's the easiest fix"; docs/decisions/2026-12-06-small-phones.md. A plain boss battle's
+     result, two stacked buttons under the boss row, ran 82 px below: the pair is drawn smaller here. His scale is capped so his body and
+     the rows under his feet are at most 54 px tall (Gingerbread at 0.86, was 2.25); your pawn is drawn at his scale, so the two keep their
+     sizes against each other, and the row's width fit above still keeps 16 px between them and the gutters.) */
+  .es-screen .results-duo {
+    --rd-kh: calc(54 / (var(--rd-bh, 70) + var(--rd-below, 0)));
+    --rd-kmax: min(2.25, var(--rd-kh));
+  }
+  .es-screen .results-duo:has(.ch-recluse) {
+    --rd-kmax: min(1.25, var(--rd-kh));
+  }
 }
 
 /* ---- Ranked 1 v 1's end page (Eric, Nov 25; docs/decisions/2026-11-25-end-screens-2.md) ----
