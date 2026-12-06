@@ -523,12 +523,17 @@ describe("the list for names and chat (Dec 3)", () => {
   it("blocks by design a few real names that are also a listed word (docs/decisions/2026-12-03-chat-names-list.md)", () => {
     for (const n of [rot13("Qvpx"), rot13("Urvy"), rot13("Xhag"), rot13("Nany"), rot13("Shx Jvat")]) expect(nameRefusal(n), n).toBe(NAME_NOT_ALLOWED);
   });
+  /**
+   * The guard is against a filter whose time grows with the square of the length (about 3 s here). The slowest input (the joiners)
+   * takes about 30 ms on a computer and 52 ms on a busy CI runner, so the line sits 10 times over that and 6 times under a square's
+   * (Dec 6: at 50 ms it failed on a loaded runner, #1282's unit run).
+   */
   it("reads a name and a message fast, however long", () => {
     for (const c of ["a", "ig ", "my ", "\u200C", "k y s "]) {
       const t = performance.now();
       nameRefusal(c.repeat(160_000));
       chatRefusal(c.repeat(160_000));
-      expect(performance.now() - t).toBeLessThan(50);
+      expect(performance.now() - t, JSON.stringify(c)).toBeLessThan(500);
     }
   });
 });
