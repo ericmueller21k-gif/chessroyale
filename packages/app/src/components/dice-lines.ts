@@ -24,7 +24,7 @@ export const REACTION_LINES: Record<ReactionKind, readonly Line[]> = {
   ],
   general: [{ text: "What was that?" }, { text: "I don't like tricks." }, { text: "The old man has new toys." }, { text: "Spend all you want. I'm still winning." }, { text: "Ooh, shiny. It won't matter." }],
   unfair: [{ text: "Unfair!" }, { text: "Hey! That's against the rules!" }, { text: "I'm telling the seal." }, { text: "That's not chess!" }, { text: "Who sold you that?" }],
-  shrug: [{ text: "You think that's going to help you?" }, { text: "Is that all?" }, { text: "Cute." }, { text: "I've seen worse." }, { text: "That won't save you." }],
+  shrug: [{ text: "You think that's going to help you?" }, { text: "That's all you've got?" },{ text: "Cute." }, { text: "I've seen worse." }, { text: "That won't save you." }],
 };
 
 /** A small, stable hash (FNV-1a): the same pick on every screen. */
