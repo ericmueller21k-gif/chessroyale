@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome, readsProfile } from "./helpers.ts";
-import { engineMove, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
+import { engineMove, goesOn, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Wrangler, the cowboy pig, played alone on a phone and a computer with real taps: his long pull as his first move
@@ -86,7 +86,10 @@ async function duelAndReply(page: Page, fen: string, duels: readonly string[]): 
   const each: { duel: string; reply: string }[] = [];
   for (const duel of duels) each.push({ duel, reply: await bestReply(page, fen, duel) });
   console.log(`Wrangler's best replies: ${each.map((x) => `${x.duel} ${x.reply}${takesBack(x.duel, x.reply) ? " (takes back)" : ""}`).join(", ")}`);
-  return each.find((x) => takesBack(x.duel, x.reply)) ?? each[0]!;
+  // (A duel whose best reply goes on: one that would end the game he never plays in a test (bossesSpare, helpers.ts), so his reply there
+  // isn't the engine's best. Dec 4's main run: "Defeat" right after his reply.)
+  const on = each.filter((x) => goesOn(afterDuel(fen, x.duel), x.reply));
+  return on.find((x) => takesBack(x.duel, x.reply)) ?? on[0] ?? each[0]!;
 }
 /**
  * After the duel: your move again, and his reply on the board after it: exactly the engine's best at full strength

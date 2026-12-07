@@ -169,3 +169,37 @@ describe("the mate test switch (settings.bossMateTest, ?mate=1 in solo)", () => 
     expect(r.bossToMove()).toBe(false);
   });
 });
+
+describe("the spare test switch (settings.bossSpareTest: e2e's solo battles, where a test drives the page)", () => {
+  /** An engine whose every answer is the mate (Qh4#) while it's on the board, as a strong boss's search would be. */
+  const MATE = "d8h4";
+  const engine: EngineLike = {
+    topMoves: async (fen, n) => [...legalMoves(fen)].sort((a, b) => Number(b === MATE) - Number(a === MATE)).slice(0, n).map((move) => ({ move, expected: move === MATE ? 1 : 0.5 })),
+    scoreMoves: async (_fen, moves) => moves.map((move) => ({ move, expected: move === MATE ? 1 : 0.5 })),
+    playAtElo: async (fen) => (legalMoves(fen).includes(MATE) ? MATE : legalMoves(fen)[0]!),
+  };
+  const LINE = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5"]);
+  const OPENING: Opening = { id: "o", eco: "", name: "Test", family: "Test", unusual: false, moves: LINE, namedPlies: LINE.length, expected: { 10: 0.52, 11: 0.48, 12: 0.52 } };
+  /** 1.f3 e5 2.g4, the boss (Black) to move with a mate in one (the mate switch's start, the switch itself off once it's set up). */
+  const mateOnBoard = (spare: boolean) => {
+    const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1500, bossId: "hollow", bossMateTest: true, ...(spare ? { bossSpareTest: true } : {}) } as Settings;
+    const r = new MatchRunner({ settings, rng: mulberry32(3), engines: [engine], library: [OPENING], entrants: [{ id: "h0", name: "H", isBot: false }] });
+    settings.bossMateTest = false;
+    return r;
+  };
+
+  it("on: with a mate in one on the board, he plays another move and the game goes on", async () => {
+    const r = mateOnBoard(true);
+    expect(r.boards.get(0)!.history).toEqual(MATE_TEST_MOVES);
+    const move = await r.playBoss();
+    expect(move).not.toBe(MATE);
+    expect(gameEnd(r.bossView()!.board.fen, [])).toBeNull();
+    expect(r.stageComplete() || r.isOver()).toBe(false);
+  });
+
+  it("off: the same position, he mates", async () => {
+    const r = mateOnBoard(false);
+    expect(await r.playBoss()).toBe(MATE);
+    expect(crowdMated(r.bossView()!.board.fen, "w")).toBe(true);
+  });
+});

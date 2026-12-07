@@ -159,6 +159,13 @@ export interface Settings {
    */
   bossNoUltTest?: boolean;
   /**
+   * Test switch, solo (on in every e2e page, the harness's default; ?spare=0 off, ?spare=1 on: the app's spareSwitch): the
+   * boss never plays a move that ends the game (mate, stalemate, a draw on the board) while he has another, so a battle a test plays
+   * lasts until the test ends it (resign, ?mate=1, endBattle). Five e2e flakes, Nov 27 to Dec 4: the boss won while the test still
+   * needed the game (docs/decisions/2026-12-07-boss-spares-tests.md).
+   */
+  bossSpareTest?: boolean;
+  /**
    * Test switch, solo (?paint=1 or 2, with ?boss=smudgy): the battle starts with Smudgy's rook already hidden on d7 and the
    * crowd's king able to step into its line (bosses/smudgy.ts, PAINT_TEST): the e2e's way to a move refused for the painted
    * piece. His moves are scripted: 1, the rook steps like a pawn, then strikes; 2, it steps twice like a pawn (to be taken).

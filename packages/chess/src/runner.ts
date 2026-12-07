@@ -1906,7 +1906,7 @@ export class MatchRunner {
     this.raceCheck = null;
     const race = raceLook && { ...raceLook, onCheck: (c: RaceCheck) => (this.raceCheck = c) };
     // (Test switch ?paint=1 or 2 on a shared floor: the other bosses leave Smudgy's hidden rook where it is, so it stays his to move.)
-    const allowed = this.paintHeld(fen);
+    const allowed = this.spared(fen, this.paintHeld(fen));
     const ordinary = async () =>
       mate ??
       paint ??
@@ -2314,6 +2314,24 @@ export class MatchRunner {
   /** Dash's stall skit's fake move has come on this crowd move (dashBattle.stalled): once a battle, spent as it lands. */
   stalled(move: string): void {
     this.asBoss(this.bossIndex("dash"), () => dashBattle.stalled(this.battle, move));
+  }
+
+  /**
+   * Test switch (settings.bossSpareTest, ?spare): of the moves he may play (`allowed`, null: every legal one), those that leave the game
+   * going, when one would end it (mate, stalemate, a draw on the board) and another wouldn't; else `allowed` as it was (so his search
+   * and brain run exactly as without the switch whenever no move of his ends the game).
+   */
+  private spared(fen: string, allowed: string[] | null): string[] | null {
+    if (!this.settings.bossSpareTest) return allowed;
+    const all = allowed ?? legalMoves(fen);
+    const goesOn = all.filter((m) => {
+      try {
+        return gameEnd(applyMove(fen, m), []) === null;
+      } catch {
+        return false;
+      }
+    });
+    return goesOn.length && goesOn.length < all.length ? goesOn : allowed;
   }
 
   /**
