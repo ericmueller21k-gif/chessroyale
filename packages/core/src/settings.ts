@@ -1588,7 +1588,7 @@ export const TOWER_SHOP = {
   sellBack: 0.5,
   scale: { uncommon: 100, rare: 50, "very-rare": 33 } as Readonly<Record<string, number>>,
   items: {
-    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on one move.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on your clock.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     spyglass: { name: "Spyglass", line: "The bosses' cards show when their next powers come.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
     cleanse: { name: "Cleanse", line: "Clears the board of the bosses' effects.", price: 6, tier: "common", weight: 16, unlockAfter: 0, use: "king", ready: false },
     hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },

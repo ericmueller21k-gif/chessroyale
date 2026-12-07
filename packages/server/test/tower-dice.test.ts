@@ -232,10 +232,13 @@ describe("a party floor: a member rolls their Dice Block; the room lands it and 
     core.message("p2", { t: "dice", key });
     core.message("p1", { t: "dice", key: "old" });
     expect(core.record.phase).toBe("play");
-    // (Ann rolls: the turn as dealt is set aside at once, and the roll is asked of the host; no host engine answers, so it lands the
-    // server's first candidate when the wait is over.)
+    // (Ann rolls 4 s into the move: the turn as dealt is set aside at once, its 4 s off the team's bank (the review of #1318, m4), and the
+    // roll is asked of the host; no host engine answers, so it lands the server's first candidate when the wait is over.)
+    const bank = runner()!.teamBankMs();
+    now += 4000;
     core.message("p1", { t: "dice", key });
     expect(core.record.phase).toBe("boss");
+    expect(runner()!.teamBankMs()).toBe(bank - 4000);
     expect(runner()!.state.towerItems?.[0]?.roll).toMatchObject({ face: "boss", move: "tusks" });
     // (No host engine here: the step lands the server's first candidate at once, then shows. Ann's Tusks leaves 6 pawns, so Bo's Extra
     // Pawn can land next, as the turn begins again.)
@@ -310,9 +313,13 @@ describe("a party floor: a member uses an item from the God King's menu (v2, Dec
     core.message("p1", { t: "item", key: "old", item: "hush" });
     expect(plays()[at("hush")]?.used).toBeUndefined();
     expect(core.record.round!.key).toBe(key);
-    // (Ann's Hush: used, the turn dealt again. (Lullaby waits for a meter with something in it: the chess tests.))
+    // (Ann's Hush 5 s into the move: used, the turn dealt again, the 5 s off the team's bank first (a used item never gives back the time
+    // spent on the move: the review of #1318, m4). (Lullaby waits for a meter with something in it: the chess tests.))
+    const bank = runner()!.teamBankMs();
+    now += 5000;
     core.message("p1", { t: "item", key, item: "hush" });
     expect(plays()[at("hush")]?.used).toEqual({ at: 0 });
+    expect(runner()!.teamBankMs()).toBe(bank - 5000);
     key = toPlay();
     // (Ann's Freeze: used, its hold landed as its step (no host engine: the server's first candidate), the turn dealt again.)
     core.message("p1", { t: "item", key, item: "freeze" });

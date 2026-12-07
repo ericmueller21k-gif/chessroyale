@@ -1086,8 +1086,15 @@ export class SoloMatch implements GameView {
     if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.stopped || now < this.playStartedAt - 300) return false;
     return !((this.frozen && now < this.frozen.until) || this.stallHolding(now) || this.stallBeatOn(now));
   }
-  /** Your turn as dealt set aside (its clock, the bots' progress, the hints), and the round begun again: an item's or roll's step, then your turn. */
+  /**
+   * Your turn as dealt set aside (its clock, the bots' progress, the hints), and the round begun again: an item's or roll's step, then your
+   * turn. The time you'd spent on it comes off your bank first (the runner's chargeTurn), so a used item never gives it back.
+   */
   private dealAgain() {
+    if (this.phase.kind === "play") {
+      const now = Date.now();
+      this.runner.chargeTurn(Math.min(Math.max(0, now - this.playStartedAt - this.frozenMs(now)), this.phase.allowedMs));
+    }
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.frozen = null;

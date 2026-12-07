@@ -3526,6 +3526,7 @@ export class LobbyCore {
     if ([round.strike, round.stall?.slam, round.stall?.fake].some((w) => w && now >= w.at && now < w.until)) return;
     const uid = this.r.accounts?.[playerId];
     if (!uid || !runner.rollDice(uid)) return;
+    this.chargeTurn(round, now);
     this.nextRound();
   }
 
@@ -3550,7 +3551,16 @@ export class LobbyCore {
       return this.struckNow(1, Math.floor(([...runner.groups.values()][0] ?? []).length / 2) + 1);
     }
     if (!runner.useTowerItem(uid, item, playerId)) return;
+    this.chargeTurn(round, now);
     this.nextRound();
+  }
+
+  /**
+   * The turn set aside for an item or a roll: the time spent on it so far (thinkTime, to its deadline) comes off the bank first (the team's
+   * one bank in a party; the runner's chargeTurn), as solo's dealAgain does, so a used item never gives it back (the review of #1318, m4).
+   */
+  private chargeTurn(round: NonNullable<LobbyRecord["round"]>, now: number) {
+    this.runner?.chargeTurn(this.thinkTime(round, Math.min(now, round.deadline)));
   }
 
   /** Time spent on this move so far (or up to `upTo`), leaving out the King's strike and Dash's stall beats. */

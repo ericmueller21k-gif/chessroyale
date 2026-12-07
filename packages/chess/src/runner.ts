@@ -838,6 +838,17 @@ export class MatchRunner {
     this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: Math.max(0, Math.round(ms)) } : p)) };
   }
 
+  /**
+   * The time already spent on this turn (`ms`), charged to the bank of everyone still in (solo's one, a party's team clock) as the turn is
+   * set aside to be dealt again (a Battle Tower item used, a Dice Block rolled; the review of #1318, m4): the turn dealt again starts from
+   * the bank as it is, so a used item never gives that time back. No increment: no move was made.
+   */
+  chargeTurn(ms: number): void {
+    const spent = Math.max(0, Math.round(ms));
+    if (!spent) return;
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: Math.max(0, p.bankMs - spent) } : p)) };
+  }
+
   /** The team's bank now (a party): the first member still in's. */
   teamBankMs(): number {
     return this.alive()[0]?.bankMs ?? 0;
