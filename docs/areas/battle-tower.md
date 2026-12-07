@@ -167,7 +167,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 v2 (Dec 7, phase A of [the v2 design](../ideas/tower-shop-v2.md); calls: [2026-12-07-tower-shop-v2-rules.md](../decisions/2026-12-07-tower-shop-v2-rules.md)):
 the 20-item catalog, the counter drawn by weight, the free refresh, three held, selling back, and 5 tickets a win. Phase B (Dec 7) built
-twelve more items' effects (below, "v2's items"); Spyglass, Cleanse and Second Stand wait (there). Phase C (Dec 7) built the Crystal Ball
+twelve more items' effects (below, "v2's items"); Spyglass and Cleanse wait, and Second Stand stays off (there). Phase C (Dec 7) built the Crystal Ball
 and best-move tickets (below, "The Crystal Ball and best moves"). An item whose effect hasn't shipped is `ready: false` and never shows.
 
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
@@ -351,8 +351,8 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   their free end as the floor ends (`takeTowerEnds`; phase B's leftover, fixed in phase C: before, the kick deleted it, so their used start
   item never came back and their copy's fight stayed set).
 - **Waiting:** Spyglass and Cleanse need each boss's kit to say when his powers come and what Cleanse clears (the design's boss-lane step
-  3f); **Second Stand** can't save you while the Last Stand never comes on a tower floor (Eric, Nov 19: "no save in tower"), so it waits on
-  Eric.
+  3f). **Second Stand stays off** (Eric, Dec 7): the Last Stand never comes on a tower floor, because the God King dies saving you and
+  then can't use any of his moves; `ready: false`, so it never shows ([2026-12-07-second-stand-off.md](../decisions/2026-12-07-second-stand-off.md)).
 - Checks: chess `tower-items.test.ts` (the new pieces' squares and rules, and every tower boss with powers), `tower-uses.test.ts` (every
   menu and start item against every tower boss with powers through the kit, every turn change's everyTurn shown and the Hush spent only on
   a power; Dash's Rush and Folio's line called off; Freeze refused with nothing to hold; one start item copy; an `off` item never lands),
