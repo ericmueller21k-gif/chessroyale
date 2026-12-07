@@ -54,12 +54,15 @@ export interface UseNow {
   /** The God King has struck this move (Extra Strike waits for the next). */
   struck: boolean;
 }
-function useNote(i: { item: string; used?: unknown }, boss: Pick<BossView, "powers" | "side">, now: UseNow): { note: string; off: boolean } {
+function useNote(i: { item: string; used?: unknown; nothing?: true }, boss: Pick<BossView, "powers" | "side">, now: UseNow): { note: string; off: boolean } {
   if (i.used) return { note: "Used on this floor.", off: true };
   if (!now.play) return { note: "Wait for your turn.", off: true };
   if (i.item === "extra-strike" && now.struck) return { note: "Already struck this move.", off: true };
   const bosses = boss.side?.bosses ?? [boss];
   if (i.item === "lullaby" && bosses.every((b) => !b.powers || ((b.powers.rage ?? 0) <= 0 && !b.powers.warned))) return { note: "Their meters are empty.", off: true };
+  // (Nothing of theirs to hold now: the view's `nothing`, the runner's useRefusal.)
+  if (i.nothing && i.item === "freeze") return { note: "No piece of theirs to freeze now.", off: true };
+  if (i.nothing && i.item === "roadblock") return { note: "No square to block now.", off: true };
   return { note: USE_NOTES[i.item as KingItemId], off: false };
 }
 

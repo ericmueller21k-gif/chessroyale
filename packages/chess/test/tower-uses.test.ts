@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BOSS_POWERS, TOWER_SHOP, type BossPowerState, type Settings } from "@chessroyale/core";
-import { MatchRunner, USE_STEP, bossAllowed, bossRules, hisTurnFen, holdTargets, legalMoves, rageOf, roadblockSquare, NO_MARKS, type BossRules, type TurnContext } from "../src/index.ts";
-import { kitBattles, kitBosses, runBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
+import { BOSS_POWERS, TOWER_SHOP, mulberry32, type BossPowerState, type Settings } from "@chessroyale/core";
+import { MatchRunner, USE_STEP, bossRules, diceMarks, hisTurnFen, holdTargets, layerMoves, legalMoves, mergeLayers, rageOf, roadblockSquare, NO_MARKS, type BossRules, type TurnContext } from "../src/index.ts";
+import { KIT_OPENING, fakeEngine, kitBattles, kitBosses, kitSettings, runBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
  * The Battle Tower's items used from the God King's menu and as the floor begins (v2, Dec 7, phase B; chess tower-uses.ts, the runner's
@@ -284,7 +284,25 @@ describe("tower items v2: Freeze's and Roadblock's targets (pure)", () => {
     const his = legalMoves(hisTurnFen(fen)!);
     expect(new Set(holdTargets("roadblock", fen, "w", 7, 3, NO_MARKS))).toEqual(new Set(his.map((m) => m.slice(2, 4))));
     expect(holdTargets("freeze", fen, "w", 7, 3, { ...NO_MARKS, hidden: new Set(["d8"]) })).not.toContain("d8");
-    // (The board layer's lift: Roadblock on his only move leaves him that move.)
-    void bossAllowed;
+    // (Roadblock's mark (diceMarks) bars its square to the bosses; on his only move, the board layer's lift leaves him that move.)
+    const items = [{ item: "roadblock", holder: "you", used: { at: 3 }, hold: { squares: ["g8"], ply: 0 } }];
+    const barred = (f: string) => layerMoves(mergeLayers("w", [diceMarks(items, 3, f)]), f);
+    expect(barred("7k/8/5K2/8/8/8/8/8 b - - 0 1")).toEqual({ moves: ["h8h7"], lifted: false });
+    expect(barred("7k/8/6KQ/8/8/8/8/8 b - - 0 1")).toEqual({ moves: ["h8g8"], lifted: true });
+  });
+
+  it("Freeze with nothing of theirs to hold (only his king can move): refused, never spent, and the menu's view says so; Roadblock still can (the review of #1318, a nit)", () => {
+    const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, { towerFloor: 3, towerItems: [{ item: "freeze", holder: "you" }, { item: "roadblock", holder: "you" }] });
+    const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    const id = r.state.boards[0]!;
+    // (His pawn blocked by yours: his king alone has moves.)
+    r.boards.set(id, { ...r.boards.get(id)!, fen: "k7/8/8/1p6/1P6/8/8/K7 w - - 0 1" });
+    expect(r.useRefusal("you", "freeze", true)).toBe("nothing");
+    expect(r.useTowerItem("you", "freeze", "h0")).toBe(false);
+    expect(r.state.towerItems?.[0]?.used).toBeUndefined();
+    const view = r.bossView()!.towerItems!;
+    expect(view[0]?.nothing).toBe(true);
+    expect(view[1]?.nothing).toBeUndefined();
+    expect(r.useRefusal("you", "roadblock", true)).toBe(null);
   });
 });

@@ -288,7 +288,8 @@ export interface TowerItemPlay {
   roll?: DiceRoll;
   /**
    * A Dice Block not rolled yet, on your turn: nothing on it can land now (the view's only, the runner's diceRollable; the God King's menu
-   * greys Roll and says why: the review of #1305, m4).
+   * greys Roll and says why: the review of #1305, m4). A Freeze or Roadblock not used: nothing of theirs to hold now (useRefusal's
+   * "nothing"; the review of #1318).
    */
   nothing?: true;
 }

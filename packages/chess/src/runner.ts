@@ -42,6 +42,7 @@ import {
   BOSS_OWN_FIELDS,
   BOSS_ROSTER,
   type MatchState,
+  type TowerItemPlay,
   type PlayerState,
   type RetireReason,
   type BotLean,
@@ -731,7 +732,8 @@ export class MatchRunner {
    * it plays as the Strike does, the move going on). False: it can't be used now (useRefusal says why).
    */
   useTowerItem(holder: string, item: string, playerId?: string): boolean {
-    if (this.useRefusal(holder, item)) return false;
+    // (`full`: Freeze and Roadblock never spent with nothing of theirs to hold; the review of #1318, a nit.)
+    if (this.useRefusal(holder, item, true)) return false;
     if (item === "extra-strike") {
       // (The Strike itself, free: as a call of his that came, by whoever used it.)
       const id = playerId ?? [...this.groups.values()][0]?.[0];
@@ -2595,10 +2597,11 @@ export class MatchRunner {
     const one = this.oneBossView(b, justKilled);
     // (The Battle Tower's items on this floor and their landings (tower-items.ts): the side's, at the view's top level. A Dice Block not
     // rolled, on your turn, with nothing on it that can land: `nothing`, so every screen's menu greys Roll with why (diceRollable, worked
-    // out once a view; the review of #1305, m4).)
-    const items = this.settings.towerItems?.length
-      ? itemsOf(this.battle).map((p) => (p.item === DICE_ITEM && !p.roll && !p.gone && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" ? { ...p, nothing: true as const } : p))
-      : null;
+    // out once a view; the review of #1305, m4). The same for a Freeze or Roadblock not used with nothing of theirs to hold (useRefusal's
+    // full check; the review of #1318, a nit).)
+    const nothing = (p: TowerItemPlay) =>
+      p.gone ? false : p.item === DICE_ITEM ? !p.roll && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" : (p.item === "freeze" || p.item === "roadblock") && !p.used && this.useRefusal(p.holder, p.item, true) === "nothing";
+    const items = this.settings.towerItems?.length ? itemsOf(this.battle).map((p) => (nothing(p) ? { ...p, nothing: true as const } : p)) : null;
     const view = items ? { ...one, towerItems: items } : one;
     const own = this.state.bosses;
     if (!this.several() || !own) return view;
