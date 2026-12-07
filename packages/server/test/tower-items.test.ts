@@ -472,6 +472,59 @@ describe("a party member's free leave gives back the items of theirs the floor u
   });
 });
 
+describe("a party member kicked before they ever came still has their floor's end (phase B's leftover, Dec 7)", () => {
+  it("through the floor's room (LobbyCore): Bo, kicked mid-battle without coming, is told a free leave at the end; his Slow Start comes back and his copy's fight is cleared", async () => {
+    const sql = await world();
+    let now = Date.now();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now)];
+    await give(sql, bo.id, "slow-start");
+    const uids = [ann.id, bo.id];
+    const read = await preparePartyFloor(sql, uids, now, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    expect(read.prep.settings.towerItems).toEqual([{ item: "slow-start", holder: bo.id }]);
+    const fight: Fight = { id: "f00000000000000082", startedAt: now, lobby: "FLOOR" };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    const overrides = JSON.parse(JSON.stringify(read.prep.settings));
+    const start = { id: 1, members: uids.map((userId, seat) => ({ id: `m${seat}`, seat, pass: `pass${seat}`, userId })), bots: 0, leaderSeat: 0, boss: "", difficulty: "normal" as const };
+    const core = new LobbyCore(newLobbyRecord("FLOOR", now, overrides, partyLobby(start, "TOWER", now, { fight: fight.id })), { now: () => now, send: () => undefined }, library, mulberry32(3), {
+      ...DEFAULT_SETTINGS,
+      ...overrides,
+      boardIntroSeconds: 0,
+    } as Settings);
+    const advance = (ms: number) => {
+      const to = now + ms;
+      while (core.nextAlarm !== null && core.nextAlarm <= to) {
+        now = Math.max(now, core.nextAlarm);
+        core.alarm();
+      }
+      now = to;
+    };
+    // (Ann comes; Bo never does, and the floor begins without him once the wait is over: his Slow Start is used as it begins.)
+    expect(core.connect(undefined, "M0", "phone", false, 1500, undefined, ann.id, null, null, false, { pass: "pass0", seat: 0 }).ok).toBe(true);
+    for (let i = 0; i < 4000 && core.record.phase === "lobby"; i++) advance(50);
+    expect(core.record.phase).not.toBe("lobby");
+    const queue: unknown[] = core.takeItemUses().map((use) => ({ fight: fight.id, use }));
+    expect(queue).toEqual([{ fight: fight.id, use: { uid: bo.id, item: "slow-start" } }]);
+    // (The party kicks Bo mid-battle: his pass no longer gets in, and nothing is told yet.)
+    core.revokePartyMember("m1");
+    expect(core.connect(undefined, "M1", "phone", false, 1500, undefined, bo.id, null, null, false, { pass: "pass1", seat: 1 }).ok).toBe(false);
+    expect(core.takeTowerEnds()).toEqual([]);
+    // (Ann resigns: the floor is over. Her end, and Bo's free leave: before, his admit was gone with the kick and he was never told.)
+    core.message("p1", { t: "resign" });
+    expect(core.record.phase).toBe("results");
+    const ends = core.takeTowerEnds();
+    expect(ends.find((e) => e.uid === bo.id)).toEqual({ uid: bo.id, outcome: "left", moves: 0 });
+    queue.push(...ends.map((end) => ({ fight: fight.id, end })));
+    const rec = { code: "FLOOR", towerQueue: queue } as unknown as LobbyRecord;
+    expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now, async () => undefined)).toEqual({ written: 3, failure: null });
+    expect(await held(sql, bo.id)).toEqual(["slow-start:1"]);
+    const copy = (uid: string) => sql.first<{ fight: string | null }>("SELECT fight FROM tower_runs WHERE user_id = ? AND kind = 'party' AND status = 'open'", uid);
+    expect((await copy(bo.id))?.fight ?? null).toBeNull();
+    expect((await copy(ann.id))?.fight ?? null).toBeNull();
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  }, 60_000);
+});
+
 describe("a party floor: each member's item is their own", () => {
   it("every member's item goes into the room (seat order, by account); the room uses each as it lands, once, and only its holder's", async () => {
     const sql = await world();

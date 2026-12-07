@@ -785,9 +785,11 @@ export function lobbyClosing(r: LobbyRecord, connected: boolean, life = LOBBY_LI
 export interface PartyLobby {
   /**
    * Who may come in: each member's own pass (from START) → their seat, their party member id and their account. Only that
-   * pass takes that seat, and only from that account; a member kicked meanwhile has theirs revoked (revokePartyMember).
+   * pass takes that seat, and only from that account; a member kicked meanwhile has theirs revoked (revokePartyMember: `revoked`, the
+   * pass no longer gets in). The admit stays, so a Battle Tower floor still tells a kicked member who never came how it ended for them
+   * (takeTowerEnds: a free leave, its items given back and their copy's fight cleared; phase B's leftover, Dec 7).
    */
-  admits: Record<string, { seat: number; member: string; userId?: string }>;
+  admits: Record<string, { seat: number; member: string; userId?: string; revoked?: true }>;
   size: number;
   bots: number;
   /** A Battle Tower party's bots' names, in seat order (Dec 4): its bots sit under the names their seats showed, at those names' strength. */
@@ -1445,7 +1447,7 @@ export class LobbyCore {
     const pl = this.r.party;
     const admit = pl && typeof party.pass === "string" && Object.hasOwn(pl.admits, party.pass) ? pl.admits[party.pass]! : null;
     const seat = admit?.seat ?? -1;
-    if (pl && (!admit || Object.values(pl.seats).includes(seat) || (admit.userId !== undefined && admit.userId !== userId))) return { ok: false as const, message: PARTY_ONLY };
+    if (pl && (!admit || admit.revoked || Object.values(pl.seats).includes(seat) || (admit.userId !== undefined && admit.userId !== userId))) return { ok: false as const, message: PARTY_ONLY };
     // (A name the filter refuses becomes "Player N", like an empty one: text-filter.ts.)
     // ("HunChess" in a name is staff's only, Nov 27: a non-admin's seat gets "Player N" for it.)
     const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin);
@@ -1820,8 +1822,9 @@ export class LobbyCore {
     const pl = this.r.party;
     // (Another party's or another START's battle under a reused code, or one that's over: nothing to revoke here.)
     if (!pl || (party && (party.code !== pl.partyCode || party.start !== pl.startId)) || this.r.phase === "results") return;
-    for (const [pass, a] of Object.entries(pl.admits)) if (a.member === member) delete pl.admits[pass];
-    if (this.r.phase === "lobby") pl.size = Math.max(1, Object.keys(pl.admits).length);
+    // (Revoked, never deleted: a tower floor's end for a member who never came reads their admit; takeTowerEnds.)
+    for (const a of Object.values(pl.admits)) if (a.member === member) a.revoked = true;
+    if (this.r.phase === "lobby") pl.size = Math.max(1, Object.values(pl.admits).filter((a) => !a.revoked).length);
     const id = Object.entries(pl.members ?? {}).find(([, m]) => m === member)?.[0];
     const h = id ? this.human(id) : undefined;
     if (!h) return;
