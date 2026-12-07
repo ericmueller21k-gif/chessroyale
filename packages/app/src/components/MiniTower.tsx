@@ -9,8 +9,19 @@ import { foldUnderBoard, onPrefsChange, underBoardView } from "../prefs.ts";
 
 const ROW = 22;
 const HEAD = 18;
-/** The shortest a Hidden Boss room's row gets when its four share the phone's box (TowerFit): its 12 px text with room. */
+/** The shortest a Hidden Boss room's row gets when its four share the box (TowerFit, MiniTower): its 12 px text with room. */
 const PARTY_MIN = 16;
+
+/**
+ * A Hidden Boss room's row height (Eric, Dec 6: "you can never have more than 4 players ... make it so that white space isn't there"):
+ * its rows, someone who left included, share the box's height under the header, so nothing is empty under them and the rows never
+ * change as players leave or bots take seats. 0: not his room, or a box too short for every row at PARTY_MIN (the rows that fit then).
+ */
+function partyRowFor(party: boolean, space: number, rows: number): number {
+  if (!party || !rows) return 0;
+  const row = Math.floor((space - HEAD) / rows);
+  return row >= PARTY_MIN ? row : 0;
+}
 
 /** The scoreboard's last room under the board (MiniTower): a new one starts from it. */
 let lastSpace = 0;
@@ -97,7 +108,10 @@ export function MiniTower({
   const alive = standings.filter((s) => !s.out);
   const rank = alive.findIndex((s) => s.isYou);
   // On a computer-sized panel the box has a fixed height; fill it too.
-  const keep = pickRows(alive.length, rank, cutoff, (k) => towerHeight(k, cutoff, alive.length) <= Math.max(space, HEAD + ROW * 3));
+  // (The Hidden Boss's room: its four share the box's height, no places, as in TowerFit.)
+  const party = !!match.hiddenRoom;
+  const partyRow = partyRowFor(party, space, standings.length);
+  const keep = partyRow ? undefined : pickRows(alive.length, rank, cutoff, (k) => towerHeight(k, cutoff, alive.length) <= Math.max(space, HEAD + ROW * 3));
 
   const toggle = (e: Event) => {
     e.stopPropagation();
@@ -144,7 +158,7 @@ export function MiniTower({
       </div>
       {open && (
         <div class="mini-tower-body" ref={body} onClick={() => setSheet(true)}>
-          <RaceTower standings={standings} cutoff={cutoff} mini keep={keep} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} teams={view.teams} />
+          <RaceTower standings={standings} cutoff={cutoff} mini keep={keep} row={partyRow || undefined} room={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} teams={view.teams} />
         </div>
       )}
       {sheet && <LeaderboardSheet match={match} pick={teamed ? pick : undefined} onClose={() => setSheet(false)} />}
@@ -177,16 +191,14 @@ export function TowerFit({ match, floats, onOpen }: { match: GameView; floats?: 
   const view = towerView(match);
   const alive = view.standings.filter((s) => !s.out);
   const rank = alive.findIndex((s) => s.isYou);
-  // (The Hidden Boss's room, Eric, Dec 6: "you can never have more than 4 players". Its four rows, someone who left included, share
-  // the box's height below the header, so the box has no empty space under them and its rows never change; no place numbers.
-  // A box too short for four rows of PARTY_MIN shows the rows that fit, as any other.)
+  // (The Hidden Boss's room: its four share the box's height, no places: partyRowFor.)
   const party = !!match.hiddenRoom;
-  const partyRow = party && view.standings.length ? Math.floor((space - HEAD) / view.standings.length) : 0;
-  const all = partyRow >= PARTY_MIN;
+  const partyRow = partyRowFor(party, space, view.standings.length);
+  const all = partyRow > 0;
   const keep = all ? undefined : pickRows(alive.length, rank, view.cutoff, (k) => towerHeight(k, view.cutoff, alive.length) <= Math.max(space, HEAD + ROW));
   return (
     <div class={`bp-tower${all ? " bp-party" : ""}`} ref={body} onClick={onOpen}>
-      <RaceTower standings={view.standings} cutoff={view.cutoff} mini keep={keep} row={all ? partyRow : undefined} party={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} />
+      <RaceTower standings={view.standings} cutoff={view.cutoff} mini keep={keep} row={all ? partyRow : undefined} room={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} />
     </div>
   );
 }

@@ -42,6 +42,30 @@ const frameBoxes = (p: Page) =>
     );
   });
 
+/**
+ * The players box (Eric, Dec 6: "you can never have more than 4 players ... We also don't need like the labeling of like 1, 2, 3, 4 ...
+ * let's make it so that white space isn't there"): a phone's Players tab and a computer's table list the four, with no places, and
+ * the box ends within a few pixels of its last row.
+ */
+async function playersBox(page: Page, when: string) {
+  const desk = test.info().project.name === "desktop";
+  if (!desk) await page.locator(".bp-tab", { hasText: "Players" }).click();
+  const box = await page.evaluate((desk) => {
+    const tower = document.querySelector(desk ? ".tower-side .tower" : ".bp-tower")!;
+    const shown = (e: Element) => getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+    const rows = [...tower.querySelectorAll(".tower-row")].map((r) => r.getBoundingClientRect());
+    return {
+      rows: rows.length,
+      places: [...tower.querySelectorAll(".t-pos")].filter(shown).length,
+      head: [...tower.querySelector(".tower-head")!.children].filter(shown)[0]?.textContent,
+      under: tower.getBoundingClientRect().bottom - Math.max(...rows.map((r) => r.bottom)),
+    };
+  }, desk);
+  expect({ rows: box.rows, places: box.places, head: box.head }, when).toEqual({ rows: 4, places: 0, head: "Player" });
+  expect(box.under, `${when}: the box's bottom under its last row`).toBeGreaterThanOrEqual(0);
+  expect(box.under, `${when}: the box's bottom under its last row`).toBeLessThanOrEqual(5);
+}
+
 /** Where the room's hook says to tap, on the page; null: not on screen. */
 async function shopAt(page: Page, kind: string, s?: unknown) {
   const xy = await page.evaluate(([k, q]) => (window as unknown as Hooks).__shopAt?.(k as string, q) ?? null, [kind, s] as const);
@@ -227,6 +251,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await expect.poll(phase, { message: "the team's turn against the man", timeout: 120_000 }).toBe("play");
   await page.waitForTimeout(1500);
   await still(page, "man");
+  await playersBox(page, "against the man");
   // His words as his idle loop draws him a pixel lower (Dec 3: frames 6, 7, 16 and 17 of its 24 put them on the left teammate's head on a
   // computer, and their pop-in dipped into it, main's red 1 run in 6): a line said in each of those beats (`sayKing`), popping in under the
   // watch above, and at rest clear of your teammates and their checks down to its pop-in's step the watch sees (2 px lower, at 2/3 of
@@ -290,6 +315,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   // (The bots' boards are played: their first moves come from this device's engine, asked by the server.)
   await expect.poll(async () => ((await simulNow())?.boards ?? []).slice(1).filter((b: { history: string[] }) => b.history.length > 0).length, { message: "the bots move", timeout: 30_000 }).toBeGreaterThan(0);
   await still(page, "four-boards");
+  await playersBox(page, "the four boards");
   // Everything around the board where it was against the man, within 2 px: the square, the Moves panel and chat, the pawns, the
   // God King (Eric, Nov 14). And the four boards inside the square.
   const fourFrame = await frameBoxes(page);
@@ -314,7 +340,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   expect(Math.abs(gaps.gaps[1]! - gaps.gaps[2]!), `the middles ${gaps.gaps.map(Math.round)}`).toBeLessThanOrEqual(2);
   expect(Math.abs(gaps.gaps[0]! - gaps.gaps[3]!), `the middles ${gaps.gaps.map(Math.round)}`).toBeLessThanOrEqual(2);
   // The scoreboard in phase 2 (Eric's playtest, Nov 14: every row read "out", a phone's Players tab empty): the four on his boards
-  // are in, never "out": a computer's table beside the board; a phone's Players tab (the rows its box fits, as in phase 1), and
+  // are in, never "out": a computer's table beside the board; a phone's Players tab (all four, sized to its box since Dec 7), and
   // the four in full when it's tapped open. (Each board's result shows on its row as it ends: below.)
   const desk = test.info().project.name === "desktop";
   const inFour = async (table: ReturnType<Page["locator"]>, rows: number) => {
@@ -326,8 +352,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   if (desk) await inFour(panel, 4);
   else {
     await page.locator(".bp-tab", { hasText: "Players" }).click();
-    await expect(panel.locator(".tower-row")).not.toHaveCount(0);
-    await inFour(panel, await panel.locator(".tower-row").count());
+    await inFour(panel, 4);
     await panel.click();
     await inFour(page.getByRole("dialog", { name: "Leaderboard" }), 4);
     await page.getByRole("dialog", { name: "Leaderboard" }).getByRole("button", { name: "Close" }).click();

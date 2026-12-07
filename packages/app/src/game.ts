@@ -363,7 +363,7 @@ export interface GameView {
   readonly serverPaced?: boolean;
   /**
    * The Hidden Boss's room fight (online: a party of four, one team): its players box lists the four with no places
-   * (RaceTower `party`; Eric, Dec 6).
+   * (RaceTower `room`; Eric, Dec 6).
    */
   readonly hiddenRoom?: boolean;
   readonly phase: Phase;

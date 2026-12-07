@@ -27111,30 +27111,43 @@ body.mo-on .mm-scrim {
 .bp-tower .tower-mini .t-avg {
   display: none;
 }
-/* The Hidden Boss's room (RaceTower `party`; Eric, Dec 6: "You're all on the same team, so it can just show you the 4 players"): no
+/* The Hidden Boss's room (RaceTower `room`; Eric, Dec 6: "You're all on the same team, so it can just show you the 4 players"): no
    place column, its room the names'. The phone's box shares its height among the four rows (TowerFit). The head's first span stays
    in the markup so the columns' nth-child rules still count it. docs/decisions/2026-12-07-hidden-boss-players-box.md. */
-.tower-party .tower-head > span:first-child,
-.tower-party .t-pos {
+.tower-room .tower-head > span:first-child,
+.tower-room .t-pos {
   display: none;
 }
-.tower-party .tower-head,
-.tower-party .tower-row {
+.tower-room .tower-head,
+.tower-room .tower-row {
   grid-template-columns: minmax(0, 1fr) 46px 40px 46px 38px 20px;
   padding-left: 8px;
 }
-.tower-party.tower-nobank:not(.tower-mini) .tower-head,
-.tower-party.tower-nobank:not(.tower-mini) .tower-row {
+.tower-room.tower-nobank:not(.tower-mini) .tower-head,
+.tower-room.tower-nobank:not(.tower-mini) .tower-row {
   grid-template-columns: minmax(0, 1fr) 46px 40px 46px 20px;
 }
-.tower-party.tower-mini .tower-head,
-.tower-party.tower-mini .tower-row {
+.tower-room.tower-mini .tower-head,
+.tower-room.tower-mini .tower-row {
   grid-template-columns: minmax(0, 1fr) 46px 40px 42px 18px;
   padding-left: 6px;
 }
-.bp-tower .tower-party.tower-mini .tower-head,
-.bp-tower .tower-party.tower-mini .tower-row {
+.bp-tower .tower-room.tower-mini .tower-head,
+.bp-tower .tower-room.tower-mini .tower-row {
   grid-template-columns: minmax(0, 1fr) 50px 42px 18px;
+}
+/* (The rows grow with the box, their text with them: 12 px at the usual 22 px row, up to 16.) */
+.tower-room.tower-mini .tower-row {
+  font-size: clamp(12px, calc(var(--row) * 0.42), 16px);
+}
+/* (The narrow column beside chat, about 70 px: room for a name or the points, so the room's four names; a tap opens the full table.) */
+.mini-tower.narrow .tower-room.tower-mini .tower-head,
+.mini-tower.narrow .tower-room.tower-mini .tower-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mini-tower.narrow .tower-room .tower-head span:nth-child(3),
+.mini-tower.narrow .tower-room .t-pts {
+  display: none;
 }
 
 /* ---- Folio, the paper crane (components/Folio.tsx; fo- for Folio) ---- */

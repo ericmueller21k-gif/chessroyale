@@ -40,7 +40,7 @@ export function RaceTower({
   teams = false,
   marks = false,
   pin = false,
-  party = false,
+  room = false,
   row,
 }: {
   standings: readonly Standing[];
@@ -85,8 +85,8 @@ export function RaceTower({
    * One team's party (the Hidden Boss's room, four players on one side): no place numbers (Eric, Dec 6: "You're all on the same
    * team"), and someone who left keeps their row's place with no gap before it, so the box's rows never move or change height.
    */
-  party?: boolean;
-  /** Each row's height (px), when its box sets it (TowerFit, a party's four rows filling the phone's box). */
+  room?: boolean;
+  /** Each row's height (px), when its box sets it (TowerFit, the Hidden Boss room's four rows filling the phone's box). */
   row?: number;
 }) {
   const pts = (x: number) => signed(x, dp);
@@ -124,7 +124,7 @@ export function RaceTower({
       line = y;
       y += 10;
     }
-    if (r.out && (!prev || !prev.out) && !party) y += 6;
+    if (r.out && (!prev || !prev.out) && !room) y += 6;
     ys.set(r.id, y);
     y += ROW;
   });
@@ -177,7 +177,7 @@ export function RaceTower({
 
   return (
     <div
-      class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${pin ? " tower-pinned" : ""}${party ? " tower-party" : ""}`}
+      class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >
       <div class="tower-head">

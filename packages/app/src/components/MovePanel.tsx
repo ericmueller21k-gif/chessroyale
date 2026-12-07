@@ -367,7 +367,7 @@ function PanelSheet({ match, tab, tabs, hushLast }: { match: GameView; tab: Pane
         </div>
         <div class="bp-sheet-body">
           {view ? (
-            <RaceTower standings={view.standings} cutoff={view.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} dp={scoreDp(match.settings)} party={!!match.hiddenRoom} />
+            <RaceTower standings={view.standings} cutoff={view.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} dp={scoreDp(match.settings)} room={!!match.hiddenRoom} />
           ) : (
             <MoveList match={match} hushLast={hushLast} />
           )}

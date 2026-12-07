@@ -16,7 +16,7 @@ export function LeaderboardSheet({ match, pick, onClose }: { match: GameView; pi
             ✕
           </button>
         </div>
-        <RaceTower standings={view.standings} cutoff={view.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} bank={!match.simul} dp={scoreDp(match.settings)} teams={view.teams} pin={isCrowdFifty(match) && view.standings.some((s) => s.isYou)} party={!!match.hiddenRoom} />
+        <RaceTower standings={view.standings} cutoff={view.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} bank={!match.simul} dp={scoreDp(match.settings)} teams={view.teams} pin={isCrowdFifty(match) && view.standings.some((s) => s.isYou)} room={!!match.hiddenRoom} />
       </div>
     </div>
   );

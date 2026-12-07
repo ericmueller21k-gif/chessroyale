@@ -475,7 +475,7 @@ below):
   (phase 2 to follow) until the results, what the screens show (NetMatch and SoloMatch `standings()`, through `phase2Standings` in
   recluse-phase2.ts) has each board's player in, first, with phase 1's points, and once their board ends its result after the name
   (RaceTower's `t-board`: Won, Lost, Drawn; a phone panel's small rows ✓, ✕, ½); everyone else as they were, someone who left a
-  board out. A computer's table lists the four; a phone's Players tab the rows its box fits (three on an iPhone 13), its sheet all four. Tests: `chess/test/recluse-phase2.test.ts`, `server/test/recluse-online.test.ts`, `app/test/recluse-online.test.ts`,
+  board out. A computer's table lists the four; a phone's Players tab too, its four rows sharing the box's height (their text 12 to 16 px), and the narrow column beside chat their names; no place numbers anywhere in his room (RaceTower `room`, MiniTower `partyRowFor`; Eric, Dec 6: [2026-12-07-hidden-boss-players-box.md](../decisions/2026-12-07-hidden-boss-players-box.md)). Tests: `chess/test/recluse-phase2.test.ts`, `server/test/recluse-online.test.ts`, `app/test/recluse-online.test.ts`,
   `app/test/recluse-phase2.test.ts` ("the scoreboard"), `e2e/hidden-boss-room.spec.ts`.
 - **The result after phase 2** (Nov 14, visual check #12; [decision](../decisions/2026-11-14-recluse-phase2-result.md)): where everyone
   in the match played a board (his room's fight: `phase2Headline`, the match's players no more than the boards) the headline is the
