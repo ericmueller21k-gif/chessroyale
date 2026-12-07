@@ -183,12 +183,15 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
       const unshown: string[] = [];
       let r: MatchRunner | null = null;
       let pull: number | null = null;
+      const claimed: number[] = [];
       w.reset();
       // (No Strike and no admin's trigger: their rage and ultimate come whatever the items do.)
       const run = await runBattle(floor(id, i, ["slow-start", "sleepy-bosses"], [], {}, {}, { strikes: [], triggerFrom: 99 }), null, (runner, _fen, who) => {
         r = runner;
         const p = runner.boss!.powers;
         if (who === "crowd") shownChecks(w, runner, unshown);
+        // (No Strike in this battle: a sleepy move is never one the God King claims as his (bossLast.staggered; the review of #1318, m3).)
+        if (who === "crowd" && (runner as unknown as { bossLast: { staggered?: boolean } | null }).bossLast?.staggered) claimed.push(runner.boss!.crowdMoves);
         // (Wrangler's long pull on his first move: its lasso shows as turn 2 begins, quiet or not.)
         if (who === "crowd" && p?.pull && p.events.some((e) => e.kind === "pull" && e.turn === p.turn)) pull = p.turn;
         const turn = runner.boss!.crowdMoves + 1;
@@ -204,6 +207,7 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
       expect(run.failures, where).toEqual([]);
       expect(early, where).toEqual([]);
       expect(unshown, where).toEqual([]);
+      expect(claimed, `${where}: a Strike claimed`).toEqual([]);
       if (id === "pig" && r!.boss!.powers?.pull) expect(pull, `${where}: the pull's moment`).toBe(2);
       if (id === "gardener") expect(run.events.has("plantMany"), `${where}: the opening toss`).toBe(true);
       // (Both used as the floor began.)

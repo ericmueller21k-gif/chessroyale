@@ -1858,7 +1858,7 @@ export class MatchRunner {
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
       const answer = await pigTurn(this.opts.engines.length ? this.opts.engines : [engine], fen, asks, ordinary, this.showdownScout);
-      this.applyBossMove(answer.move, kind === "stagger", { drag: answer.drag ?? null, showdown: answer.showdown ?? null, edge: answer.edge ?? null, outside: answer.outside ?? null });
+      this.applyBossMove(answer.move, undefined, { drag: answer.drag ?? null, showdown: answer.showdown ?? null, edge: answer.edge ?? null, outside: answer.outside ?? null });
       return answer.move;
     }
     // (Moo's Moonbeam lands after this move: the crowd's top moves after it, on this device's engine, as the host does online.)
@@ -1878,7 +1878,9 @@ export class MatchRunner {
     // (A moment that plays with his move known, before it shows: a taught capture's lock, Chandy's. Solo shows it and waits; the sims don't.)
     const holdMs = this.bossMoveMoment(move);
     if (holdMs && beforeShow) await beforeShow(holdMs);
-    this.applyBossMove(move, kind === "stagger", { ...(beam ? { beam: await beamLines(engine, fen, move, beam) } : {}), ...end, ...(crease ? { crease: line?.line ?? null, creaseLoss: line?.loss ?? null } : {}), ...(storm ? { storm: gust } : {}) });
+    // (Staggered only by a real Strike (staggerNext): Sleepy Bosses' weaker moves are no Strike of his, so the God King never claims one;
+    // the review of #1318, m3.)
+    this.applyBossMove(move, undefined, { ...(beam ? { beam: await beamLines(engine, fen, move, beam) } : {}), ...end, ...(crease ? { crease: line?.line ?? null, creaseLoss: line?.loss ?? null } : {}), ...(storm ? { storm: gust } : {}) });
     return move;
   }
 
