@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Eric's preview copy: a branch deployed to its own Worker (chessroyale-preview on workers.dev), before its full tests, for him to try.
-#   sh notes/tools/preview.sh <branch>        e.g. claude/town-engine-walls
+#   bash notes/tools/preview.sh <branch>        e.g. claude/town-engine-walls
 # Its own Worker, Durable Objects and D1 "hunchess-preview" (from wrangler.jsonc's staging env, renamed); no sign-in (guests),
 # no engine server, no residents' host, test switches on. Needs CLOUDFLARE_API_TOKEN in the environment (never printed).
 # URL: https://chessroyale-preview.eric-mueller21k.workers.dev   Tear down: npx wrangler delete --name chessroyale-preview --force; npx wrangler d1 delete hunchess-preview -y
@@ -10,7 +10,8 @@ S=/tmp/claude-0/-home-user-chessroyale/37426f64-a77b-5541-afaa-1847c6a1f530/scra
 W=$S/pv
 cd /home/user/chessroyale
 timeout 120 git fetch -q origin "$B"
-if [ -d "$W" ]; then (cd "$W" && git checkout -q --detach FETCH_HEAD); else git worktree add -q --detach "$W" FETCH_HEAD; fi
+SHA=$(git rev-parse FETCH_HEAD)
+if [ -d "$W" ]; then (cd "$W" && git checkout -q --detach "$SHA"); else git worktree add -q --detach "$W" "$SHA"; fi
 cd "$W"
 npm ci > "$S/pv-ci.log" 2>&1
 npm run build > "$S/pv-build.log" 2>&1
