@@ -3,16 +3,14 @@
 Eric, Dec 6, from his iPhone: the players box in the room's fight had white space under the names, and the 1–4 places aren't needed
 because everyone is on the same team.
 
-**Lane:** light (markup and CSS that resize the box's rows; one small sizing function in MiniTower). The impact map says targeted
-because MiniTower.tsx and RaceTower.tsx are logic files, so the director decides.
+**Lane:** targeted (the director's call: MiniTower.tsx and RaceTower.tsx are logic files).
 
 ### What changed
 - `RaceTower` has a new `room` prop: no Pos column, no 6 px gap before someone who left, and a `row` height its box can set.
   - Used only where `match.hiddenRoom` is true: the phone's Players tab (TowerFit), its full sheet (PanelSheet), the LeaderboardSheet,
     the narrow column beside chat (MiniTower) and a computer's table (App).
 - `partyRowFor` (MiniTower.tsx): on a phone the four rows share the box's height under its header.
-  - The box size doesn't change. Someone who left keeps their row.
-  - The text grows with the row, from 12 to 16 px.
+  - The box size doesn't change; someone who left keeps their row; the text grows with the row, from 12 to 16 px.
   - A box too short for four 16 px rows shows the rows that fit, as before.
 - CSS (`.tower-room`): each table form drops its first column, and the names get the space.
   - The narrow column beside chat (about 70 px, at 1024 × 768 and 900 × 700) shows the names only. A tap opens the full table.
