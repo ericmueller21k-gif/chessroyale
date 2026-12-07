@@ -192,17 +192,6 @@
   /* The ordinary arrow, also while you drag the view (Eric, Oct 26: "just the normal default mouse"). */
   cursor: default;
 }
-/* `?engine=3d` (Dec 6): the world engine draws on its own canvas under the town's, which keeps its place and its taps and shows nothing. */
-.town-canvas[data-engine="3d"] {
-  opacity: 0;
-}
-.town-canvas-3d {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: block;
-  pointer-events: none;
-}
 /* Off screen, for screen readers only: a statue's quote while you're up close to it; and, on a computer (no bar since Nov 7), the page's title. */
 .town-sr-title,
 .town-sr {

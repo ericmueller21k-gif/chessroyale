@@ -830,8 +830,10 @@ export class Engine {
       this.disposables.push(arr);
       this.refill(pages);
     }
-    // (A lost context come back: Three.js makes its own things again; the atlas's pages are the game's to hand over again.)
-    canvas.addEventListener("webglcontextrestored", () => this.onRestored?.());
+    // (A lost context: nothing is drawn until it's back. Back: Three.js makes its own things again; the atlas's pages are the game's to
+    // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
+    canvas.addEventListener("webglcontextlost", () => ((this.lost = true), this.onLost?.(true)));
+    canvas.addEventListener("webglcontextrestored", () => ((this.lost = false), this.onLost?.(false)));
     const built = meshes(world, this.atlas, look);
     const u = this.u;
     // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
@@ -963,8 +965,10 @@ export class Engine {
   }
   /** The game's meter round each frame's drawing, if it has one (a GPU timer, a fence): called just before and just after. */
   meter: { start(gl: WebGL2RenderingContext): void; end(gl: WebGL2RenderingContext): void } | null = null;
-  /** Called when a lost WebGL context is back: the game loads the pages again and hands them to `refill`. */
-  onRestored: (() => void) | null = null;
+  /** The WebGL context is lost: nothing can be drawn until it's back. */
+  lost = false;
+  /** Called as the WebGL context is lost (true) and as it's back (false): then the game loads the pages again and hands them to `refill`. */
+  onLost: ((lost: boolean) => void) | null = null;
   /** The atlas's pages put on the GPU (as the engine is made, and again after a lost context): each straight from its decoded picture. */
   refill(pages: readonly Page[]): void {
     const A = this.atlas;

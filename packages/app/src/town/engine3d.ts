@@ -342,7 +342,6 @@ export class Town3D {
   private readonly press = { on: false, c: 0, r: 0, upAt: -1, pulse: false };
 
   constructor(
-    host: HTMLCanvasElement,
     private readonly engine: Engine,
     private readonly tw: TownWorld,
     private readonly pics: TownPics,
@@ -357,9 +356,6 @@ export class Town3D {
     newLabel: (img: TexImageSource) => LabelDraw,
   ) {
     this.canvas = engine.renderer.domElement;
-    this.canvas.className = "town-canvas-3d";
-    this.canvas.setAttribute("aria-hidden", "true");
-    host.before(this.canvas);
     this.fig = newFigure();
     const at = { x: 0, y: 0 };
     tw.art.boxes.forEach((b, bi) => {
@@ -1090,17 +1086,43 @@ export class Town3D {
     return new ImageData(this.engine.pixels(x, y, w, h), w, h);
   }
 
+  /** The WebGL context is lost: nothing can be drawn until it's back and `refill` has put the pictures on it again. */
+  get lost(): boolean {
+    return this.engine.lost;
+  }
+  /** Called as the context is lost (true) and as it's back (false: then `refill`). */
+  set onLost(f: ((lost: boolean) => void) | null) {
+    this.engine.onLost = f;
+  }
+  /**
+   * The context back after a loss: the town's pages fetched again (the service worker's copies; their decoded copies were let go once
+   * on the GPU) and put on it. `onShare`: 0 to 1 as the pages land.
+   */
+  async refill(onShare?: (share: number) => void): Promise<void> {
+    const again = await loadPages(this.pics, (name) => bakedFile(name), onShare);
+    if (this.engine.lost) return letGo(again);
+    this.engine.refill(again);
+    letGo(again);
+  }
+
+  /** Lets the engine's GPU things go. The canvas is the town screen's: it stays. */
   dispose(): void {
     this.engine.dispose();
-    this.canvas.remove();
   }
 }
 
+/** The decoded pages let go once they're on the GPU. */
+const letGo = (ps: readonly { img: unknown }[]) => ps.forEach((p) => (p.img as ImageBitmap).close?.());
+
+/** The engine couldn't start on the canvas: no WebGL 2 context to be had (Town.tsx: the town's WebGL failing, gl-fail.ts). */
+export class NoContext extends Error {}
+
 /**
- * Starts the 3D town under canvas `host`: the baked manifest and this town's pages fetched (the service worker keeps them), the town
- * made a world, the engine loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land.
+ * Starts the 3D town on the town's own canvas `cv` (Dec 7: the town screen's canvas, so its taps, its door zooms and its WebGL rules
+ * are the engine's): the baked manifest and this town's pages fetched (the service worker keeps them), the town made a world, the engine
+ * loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land. No WebGL 2 context: `NoContext`.
  */
-export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void): Promise<Town3D> {
   const [manifest, mod] = await Promise.all([bakedManifest(), import("../world/engine.ts")]);
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
@@ -1111,19 +1133,16 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   const look = townLook();
   // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
   if (look.pools || look.halo) glowTones(tw.world, pages);
-  const canvas = document.createElement("canvas");
-  const engine = new mod.Engine(canvas, tw.world, pages, look);
-  // (On the GPU: the decoded pages are let go. After a lost context they're fetched again, the service worker's copies, and put back.)
-  const letGo = (ps: typeof pages) => ps.forEach((p) => (p.img as ImageBitmap).close?.());
+  let engine: Engine;
+  try {
+    engine = new mod.Engine(cv, tw.world, pages, look);
+  } catch (e) {
+    letGo(pages);
+    throw new NoContext(String(e));
+  }
+  // (On the GPU: the decoded pages are let go. After a lost context they're fetched again, the service worker's copies, and put back:
+  // `Town3D.refill`, under the loading card.)
   letGo(pages);
-  engine.onRestored = () =>
-    void loadPages(pics, (name) => bakedFile(name)).then(
-      (again) => {
-        engine.refill(again);
-        letGo(again);
-      },
-      (e) => console.warn("town 3d: its pictures didn't come back after a lost context:", e),
-    );
   // (`?report`: the GPU meter round the engine's frame, as round the old renderer's, paint-gl.ts.)
   engine.meter = REC?.gpu ?? null;
   const signs = signDecals(tw);
@@ -1131,5 +1150,5 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   const boards = tableArt();
   engine.decals(boards.img, boards.tops, true);
   const tables = new Tables(boards, town, (list) => engine.sprites(boards.img, list));
-  return new Town3D(host, engine, tw, pics, town, tables, view, mod.newFigure, mod.newLabel);
+  return new Town3D(engine, tw, pics, town, tables, view, mod.newFigure, mod.newLabel);
 }

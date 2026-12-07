@@ -76,7 +76,7 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, NoContext, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -1844,13 +1844,15 @@ function startTown(
     u.pathname = "/town";
     location.replace(u.href);
   };
-  const loss = lossWatch(() => painter.lost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
+  /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
+  const glLost = () => (eng ? eng.lost : painter.lost);
+  const loss = lossWatch(glLost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
   /** (`onLost`) How many times the context has been lost; what waits for it to come back (`onGpu`); the pictures on their way back to the GPU (`restoreTown`). */
   let losses = 0;
   let contextBack: (() => void) | null = null;
   let refilling = false;
   /** Nothing can be drawn now: the context is lost, or back with the town's pictures not on it again yet. */
-  const dark = () => painter.lost || refilling;
+  const dark = () => glLost() || refilling;
   const onLost = (lost: boolean) => {
     loss.changed();
     if (lost) return void losses++;
@@ -1858,7 +1860,8 @@ function startTown(
     contextBack = null;
     if (!alive || failed || loading || refilling) return;
     // (The town showing: its pictures go back on the GPU first, under the loading card. Still asleep or loading: its load puts them there.)
-    if (baked) void restoreTown();
+    if (eng) void restoreTown3D();
+    else if (baked) void restoreTown();
   };
   const makePainter = (): Painter => {
     const p = painterGL(cv, onLost);
@@ -1889,10 +1892,14 @@ function startTown(
       return painter.pixels(x, y, w, h);
     },
   };
-  // (`?engine=3d`, Dec 6: the world engine draws, on its own canvas and its own WebGL context. The old renderer stays for what the
-  // screen still reads from it (the chips' faces, your dressed pawn), on Canvas 2D: no second WebGL context, nothing of its on the GPU.)
-  const painter: Painter = ENGINE_3D ? shim(painter2d(cv)) : makePainter();
-  cv.dataset.backend = painter.kind;
+  // (The world engine, everyone's since Dec 7 (`?engine=old`: the old renderer, until Dec 14): it draws on this canvas, with WebGL 2, once
+  // it's loaded. The old renderer stays for what the screen still reads from it (the chips' faces, your dressed pawn), on Canvas 2D on a
+  // canvas of its own that's never shown: no second WebGL context, nothing of its on the GPU. No WebGL 2 here: "Chess Town can't run on
+  // this device", as ever (gl-fail.ts); the engine failing to start or its context lost and not back go by the same rules as the old
+  // renderer's, and never to the old renderer.)
+  const painter: Painter = ENGINE_3D ? shim(painter2d(document.createElement("canvas"))) : makePainter();
+  if (ENGINE_3D && typeof WebGL2RenderingContext === "undefined") fail("no-webgl2");
+  cv.dataset.backend = ENGINE_3D ? "webgl" : painter.kind;
   // (`?townat=c,r`, a test switch: you start on that square, as back from a challenge there. Phase 4, job C: a start with districts out
   // of the camera's reach, loaded from afar.)
   const testAt = !stand && !seat && testSwitchesAllowed() ? /^(\d+),(\d+)$/.exec(testParams().get("townat") ?? "") : null;
@@ -2195,7 +2202,7 @@ function startTown(
   /** (Tests, `__townHold`) The frame loop held: the last frame stays, and nothing moves. */
   let held = false;
   /** The loading screen is up (`loadTown`): no frames yet. */
-  let loading = painter.kind === "webgl" || ENGINE_3D;
+  let loading = painter.kind === "webgl" || (ENGINE_3D && !failed);
   /** Inside a shop: the town waits as you left it (no frames, nothing moves) until you come out. */
   let away = false;
   /** A home's "Go in" sent you to its door (its index in HOMES; -1: none): you go in once you stand there. */
@@ -2403,8 +2410,10 @@ function startTown(
 
   const draw = (now: number, dt = 0) => {
     drawnAt = now;
-    if (eng) eng.draw(now, camX, camY, zoomCur, dt, heading, r);
-    else if (!dark()) r.draw(now, camX, camY, zoomCur, dt, heading);
+    if (dark()) {
+      // (Nothing can be drawn: the context is lost, or back with the town's pictures not on it again yet.)
+    } else if (eng) eng.draw(now, camX, camY, zoomCur, dt, heading, r);
+    else r.draw(now, camX, camY, zoomCur, dt, heading);
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
     // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
@@ -3701,13 +3710,15 @@ function startTown(
         const e3 = await startTown3D(cv, town, kind, r.view);
         if (!alive) return e3.dispose();
         eng = e3;
+        eng.onLost = onLost;
         eng.resize(r.W, r.H, r.DPR);
         eng.setSky(sky);
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
-        // (This canvas keeps its place and its taps, and shows nothing: town.css.)
         cv.dataset.engine = "3d";
       }
     } catch (e) {
+      // (The engine had no WebGL context to start on: the town's WebGL failing as it starts, gl-fail.ts. Never the old renderer.)
+      if (e instanceof NoContext) return void (alive && fail("no-context"));
       // (A job that failed, a picture short: never a half town.)
       console.warn("town load:", e);
       return unloaded("gpu");
@@ -3862,6 +3873,40 @@ function startTown(
     refilling = false;
     onLoading(null, undefined, true);
     if (!ok || !alive || failed) return;
+    run();
+    draw(performance.now());
+  };
+  /**
+   * The world engine's context back after a loss, the town showing (`onLost`): as `restoreTown`, the loading card comes back up (no frames
+   * meanwhile), the town's pages are fetched again and put on the GPU (`Town3D.refill`), then the town draws again. Lost again meanwhile:
+   * it waits for that one to come back and goes again.
+   */
+  const restoreTown3D = async () => {
+    refilling = true;
+    halt();
+    onLoading(0, "pictures", true);
+    let ok = true;
+    try {
+      for (;;) {
+        if (!alive || failed || !eng) return;
+        if (eng.lost) {
+          await new Promise<void>((go) => (contextBack = go));
+          continue;
+        }
+        const l0 = losses;
+        await eng.refill((share) => alive && onLoading(share, "pictures", true));
+        if (!alive || !eng) return;
+        if (!eng.lost && losses === l0) break;
+      }
+    } catch (e) {
+      console.warn("town load:", e);
+      ok = false;
+    } finally {
+      refilling = false;
+      onLoading(null, undefined, true);
+    }
+    if (!ok) return unloaded("gpu");
+    if (!alive || failed) return;
     run();
     draw(performance.now());
   };
