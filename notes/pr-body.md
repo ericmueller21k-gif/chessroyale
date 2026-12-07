@@ -29,18 +29,13 @@ because MiniTower.tsx and RaceTower.tsx are logic files, so the director decides
   no `.t-pos` showing, "Player" as the header's first label, and the box's bottom 0 to 5 px under its last row.
 - **Changed** the phase 2 phone check. Old: the Players tab shows "the rows its box fits" (any count above 0). New: exactly 4.
 
-### Tests run
-- Typecheck: all packages pass.
-- `e2e/hidden-boss-room.spec.ts` "his room" passes on phone and desktop. The whole spec file passes on both, including "put out of his
-  room".
+### Tests run and stills
+- Typecheck passes; `e2e/hidden-boss-room.spec.ts` passes whole on phone and desktop.
+- `notes/assets/recluse-players-box/`: `phase1-key-sizes.png` and `phase2-key-sizes.png` (every key size), `phone-phase1-full.png` and
+  `phone-phase2-full.png` (iPhone 13).
 
-### Stills (`notes/assets/recluse-players-box/`)
-- `phase1-key-sizes.png`: every key size, against the man.
-- `phase2-key-sizes.png`: every key size, the four boards won.
-- `phone-phase1-full.png` and `phone-phase2-full.png`: full-screen phone stills for Eric (iPhone 13).
-
-The key-size stills were taken by resizing the live fight page: phone and tablet sizes in the phone project, computer sizes in the
-desktop project. The fight can only be reached through the online room flow.
+**The guard test:** the changed check counts the phase 2 scoreboard's rows, inside the test that guards eric.md:204 (challenging him
+and leaving his room). Those checks are untouched; this one is tightened to exactly the four, as Eric asked on Dec 6.
 
 ### Seen, not changed
 - At 900 × 700 the narrow scoreboard column and chat sit partly past the window's right edge, in both phases. This was the case
