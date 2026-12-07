@@ -2173,7 +2173,7 @@ function startTown(
     rec.onDone = () => {
       recPill?.set("Report ready", false);
       setRec(null);
-      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${ENGINE_3D ? "3D (world engine)" : BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
+      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${ENGINE_3D ? "WebGL · world engine" : BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
       recPanel = reportPanel(
         host,
         summarize(rec.run),
@@ -3255,7 +3255,7 @@ function startTown(
           gesture: press.gesture(),
           run: finger.dir,
           // (Your pawn as the last frame drew it: the finger's run is steered from its middle.)
-          you: r.drawnBox(0),
+          you: (eng ?? r).drawnBox(0),
           // (The street town: its zoom step's memory in the park: the step you had coming in, null if none.)
           parkBefore: sz.before,
           mag: r.lensMag,
@@ -3272,11 +3272,11 @@ function startTown(
           headingTo: turn.to,
           // Every figure drawn in the last frame (bosses, you, the bots): its box on screen and how strongly it showed (Eric, Nov 4:
           // whole on screen at rest).
-          figures: r.figureBoxes(),
+          figures: (eng ?? r).figureBoxes(),
           // (Round 4: the horizon's height in the box, px; the sky over it, the street below.)
           horizon: r.view.hy,
           // The street town's boxes drawn in the last frame.
-          boxes: r.boxDraws(),
+          boxes: (eng ?? r).boxDraws(),
           // The boss whose speech bubble is up (null: none): drawn over the world, so a pixel check of the world quiets it (`__townHush`).
           speech: town.speech.boss?.home.id ?? null,
           // (The line in that bubble, "" for none: a boss's goodbye on the way back from its battle, Eric, Nov 7.)
@@ -3536,7 +3536,7 @@ function startTown(
     const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
     // (`backend`: what draws the town, as the canvas's `data-backend`: WebGL with the world engine; the rest is the old renderer's.)
-    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: r.snowState() };
+    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3708,7 +3708,9 @@ function startTown(
       // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
       if (ENGINE_3D && !eng) {
         districts = null;
-        const e3 = await startTown3D(cv, town, kind, r.view);
+        // (Its pages fetched and its geometry built: the card's second step, its bar moving as the pages land.)
+        onLoading(f.loadPaintShare, "building");
+        const e3 = await startTown3D(cv, town, kind, r.view, (share) => alive && onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building"));
         if (!alive) return e3.dispose();
         eng = e3;
         eng.onLost = onLost;

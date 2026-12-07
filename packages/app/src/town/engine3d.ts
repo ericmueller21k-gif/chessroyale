@@ -26,7 +26,7 @@ import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
-import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import { HOMES, PROPS, SHOP_PLACE, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
@@ -42,6 +42,8 @@ import type { TownKind } from "./manifest.ts";
  * the screen's edge.
  */
 const NEAR_WAY = 0.4;
+/** How far past the world's end a block melts into the sky (squares): the engine's `PAST`. */
+const BLOCK_PAST = 4;
 
 /**
  * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
@@ -144,8 +146,10 @@ interface Drawn {
   wy: number;
   hz: number;
   k: number;
+  /** How strongly it showed (an edge's fade, a bot's coming or going). */
+  alpha: number;
 }
-const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0, wx: 0, wy: 0, hz: 0, k: 0 });
+const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0, wx: 0, wy: 0, hz: 0, k: 0, alpha: 0 });
 
 // ---- The labels: name tags, the homes' names, a boss's speech bubble. Each a picture made once (the old renderer's looks: render.ts
 // `paintTag`, `paintName`, `paintBubble`), drawn by the engine at its own size on the screen, over the world.
@@ -328,6 +332,7 @@ export class Town3D {
   private readonly boxTops: number[] = [];
   /** Each box's block's bounds (blocks.ts `boundsOf`): a block left out on the near side isn't tapped, and hides no label. */
   private readonly boxBounds: (readonly number[])[] = [];
+  private readonly footBounds: (readonly number[])[] = [];
   private boxTop = 0;
   private DPR = 1;
   /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
@@ -362,7 +367,13 @@ export class Town3D {
       const px = pxOf(b.box);
       const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / px;
       this.boxTops.push(top);
-      this.boxBounds.push(boundsOf(tw.world.blocks[bi]!));
+      const blk = tw.world.blocks[bi]!;
+      this.boxBounds.push(boundsOf(blk));
+      // (Its footprint's own bounds, also for a block that always stands, whose `boundsOf` no camera gets past: `boxDraws`.)
+      const xs = blk.foot.map((p) => p[0]);
+      const ys = blk.foot.map((p) => p[1]);
+      const [fx0, fx1, fy0, fy1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      this.footBounds.push([(fx0 + fx1) / 2, (fy0 + fy1) / 2, (fx1 - fx0) / 2, (fy1 - fy0) / 2]);
       if (b.kind === "hedge" || b.kind === "shed") return;
       this.boxTop = Math.max(this.boxTop, top);
       let x0 = Infinity;
@@ -447,8 +458,9 @@ export class Town3D {
     this.engine.setGround(groundColors(on), beyondColor(on));
     this.engine.setSnow(on && fall ? 900 : 0, hex(s.color), on ? s.cover : 0);
   }
-  snowState(): { on: boolean; flakes: number } {
-    return { on: this.snowOn, flakes: this.engine.flakes };
+  /** (Tests, `__townPaint().snow`) As render.ts `snowState`: whether the snow is on, the ground's and the roofs' snow color, the flakes falling. */
+  snowState(): { on: boolean; color: readonly number[] | null; flakes: number } {
+    return { on: this.snowOn, color: this.snowOn ? TOWN_FEEL.snow.color : null, flakes: this.engine.flakes };
   }
 
   /** A finger went down on square (c, r), the one you'd walk to: it lights up until `release`. */
@@ -587,6 +599,7 @@ export class Town3D {
       // (Heights stand parallel to the screen: its height there is its height at its foot's size.)
       const hk = k;
       d.on = true;
+      d.alpha = fig.alpha;
       d.fx = this.pt.x;
       d.fy = this.pt.y;
       d.depth = this.pt.depth;
@@ -971,29 +984,99 @@ export class Town3D {
       kind === "shop"
         ? boxes.flatMap((b, bi) => (SHOP_PLACE && !b.home && b.lot === SHOP_PLACE.lot ? [bi] : []))
         : i === HOMES.length
-          ? boxes.flatMap((b, bi) => (b.kind === "ring" || b.kind === "portal" ? [bi] : []))
+          ? boxes.flatMap((b, bi) => (b.kind === "portal" ? [bi] : [])).concat(boxes.flatMap((b, bi) => (b.kind === "ring" ? [bi] : [])))
           : boxes.flatMap((b, bi) => (b.home === HOMES[i]?.id ? [bi] : []));
     const q = { x: 0, y: 0 };
-    const V = [0.5, 0.35, 0.65, 0.2, 0.8];
+    const U2 = [0.5, 0.35, 0.65, 0.2, 0.8];
+    // (From its foot up, as a door is tapped: the engine's `pick` finds a building from the ground under the tap, so the low part of a
+    // tall wall answers first.)
+    const V = [0.85, 0.7, 0.92, 0.55, 0.4];
     for (const bi of which) {
-      const bb = this.boxBounds[bi]!;
-      const hx = Math.min(bb[2]!, 40);
-      const hy = Math.min(bb[3]!, 40);
+      const bb = this.footBounds[bi]!;
+      const mx = bb[0]! - wrapFX(bb[0]! - this.camX);
+      const hx = bb[2]!;
+      const hy = bb[3]!;
       let x0 = Infinity;
       let y0 = Infinity;
       let x1 = -Infinity;
       let y1 = -Infinity;
       for (const z of [0, this.boxTops[bi]!])
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-          if (!this.project(bb[0]! + sx * hx, bb[1]! + sy * hy, z, q)) continue;
+          if (!this.project(mx + sx * hx, bb[1]! + sy * hy, z, q)) continue;
           x0 = Math.min(x0, q.x);
           y0 = Math.min(y0, q.y);
           x1 = Math.max(x1, q.x);
           y1 = Math.max(y1, q.y);
         }
-      if (x0 < x1 && grid(Math.max(0, x0), Math.max(0, y0), Math.min(this.W, x1), Math.min(this.H, y1), V, V)) return true;
+      if (x0 < x1 && grid(Math.max(0, x0), Math.max(0, y0), Math.min(this.W, x1), Math.min(this.H, y1), U2, V)) return true;
     }
     return false;
+  }
+
+  /**
+   * (Tests, `__townCam().boxes`) The buildings the last frame drew, as render.ts `boxDraws` gives the old renderer's: each one's art, which
+   * way it faces, whether its front was drawn (turned to the camera) and faced you square on, how many of its sides were turned to the
+   * camera, where its front line's middle stands, and its front's foot on screen. Drawn: not left out on the near side (`nearSide`),
+   * some corner short of the world's end (the shader's fog, `BLOCK_PAST` squares past it) and its screen box on the screen.
+   */
+  boxDraws(): { id: string; kind: string; facing: "S" | "N" | "W" | "E"; front: boolean; facesYou: boolean; sides: number; x: number; y: number; foot: number[] | null }[] {
+    const out: ReturnType<Town3D["boxDraws"]> = [];
+    const [ax, ay] = [this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!];
+    const v = this.view;
+    const end = (v.rim || 16) + BLOCK_PAST;
+    const wide = v.rimX || 1;
+    const q = { x: 0, y: 0 };
+    this.tw.art.boxes.forEach((b, bi) => {
+      const bb0 = this.boxBounds[bi]!;
+      if (nearSide(bb0, bb0[0]! - wrapFX(bb0[0]! - this.camX), this.camY, ax, ay, TOWN_FEEL.streetNearCut, NEAR_WAY)) return;
+      const bb = this.footBounds[bi]!;
+      const mx = bb[0]! - wrapFX(bb[0]! - this.camX);
+      const hx = bb[2]!;
+      const hy = bb[3]!;
+      let near = Infinity;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+        const ex = mx + sx * hx - this.camX;
+        const ey = bb[1]! + sy * hy - this.camY;
+        const along = ex * ax + ey * ay;
+        const across = ex * -ay + ey * ax;
+        near = Math.min(near, Math.sqrt((across * across) / (wide * wide) + along * along));
+        for (const z of [0, this.boxTops[bi]!]) {
+          if (!this.project(mx + sx * hx, bb[1]! + sy * hy, z, q)) continue;
+          x0 = Math.min(x0, q.x);
+          y0 = Math.min(y0, q.y);
+          x1 = Math.max(x1, q.x);
+          y1 = Math.max(y1, q.y);
+        }
+      }
+      if (near >= end || x1 < 0 || x0 > this.W || y1 < 0 || y0 > this.H) return;
+      // (Its front's outward way is against its way back: turned to the camera when the camera looks along its way back.)
+      const turned = ax * b.bx + ay * b.by;
+      const front = b.kind !== "hedge" && turned > 0.05;
+      const side = Math.abs(ax * b.ux + ay * b.uy) > 0.05 ? 1 : 0;
+      let foot: number[] | null = null;
+      if (front) {
+        const w = b.box.front.w / pxOf(b.box);
+        // (Its front's left end, the nearest way round the wrap.)
+        const fx = mx + wrapFX(b.ox - mx);
+        const a = { x: 0, y: 0 };
+        if (this.project(fx, b.oy, 0, a) && this.project(fx + b.ux * w, b.oy + b.uy * w, 0, q)) foot = [a.x, a.y, q.x, q.y];
+      }
+      out.push({ id: b.box.id, kind: b.kind, facing: b.facing, front, facesYou: front && turned > 0.999, sides: side, x: ((b.fx % TOWN_W) + TOWN_W) % TOWN_W, y: b.fy, foot });
+    });
+    return out;
+  }
+
+  /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed. */
+  figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number }[] {
+    const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number }[] = [];
+    const add = (d: Drawn, name: string) => d.on && out.push({ name, x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, fy: d.fy, alpha: d.alpha });
+    this.bossDrawn.forEach((d, i) => add(d, figureName(this.town.bosses[i]!.home)));
+    this.personDrawn.forEach((d, i) => add(d, this.town.people[i]?.name ?? ""));
+    return out;
   }
 
   /** A figure's drawn box in the last frame (`i`: its index in the people), or null: not drawn. */
@@ -1148,6 +1231,8 @@ export class Town3D {
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
+    w = Math.max(1, Math.round(w));
+    h = Math.max(1, Math.round(h));
     return new ImageData(this.engine.pixels(x, y, w, h), w, h);
   }
 
