@@ -105,7 +105,7 @@ describe("the God King's menu: Freeze and Roadblock with nothing of theirs to ho
       side: undefined,
       towerItems: [{ item: "freeze", holder: "you", nothing: true as const }, { item: "roadblock", holder: "you", nothing: true as const }, { item: "queens-return", holder: "you", off: "climb" as const }, { item: "freeze", holder: "bo" }],
     } as unknown as BossView;
-    const now = { play: true, struck: false };
+    const now = { play: true, struck: false, picked: false };
     expect(itemRows(boss, "you", null, now).map((r) => [r.note, r.off])).toEqual([
       ["No piece of theirs to freeze now.", true],
       ["No square to block now.", true],
@@ -116,11 +116,13 @@ describe("the God King's menu: Freeze and Roadblock with nothing of theirs to ho
 });
 
 describe("the Crystal Ball's row and the result's best-move line (v2, Dec 7, phase C)", () => {
-  it("live on your turn with what it does, greyed once used or on their turn; the stack's line says how many tickets came from best moves", () => {
+  it("live on your turn with what it does, greyed once used, on their turn or once your pick is in; the stack's line says how many of the floor's tickets came from best moves", () => {
     const boss = (used?: { at: number; by: string }) => ({ crowdMoves: 9, powers: null, side: undefined, towerItems: [{ item: "crystal-ball", holder: "you", ...(used ? { used } : {}) }] }) as unknown as BossView;
-    expect(itemRows(boss(), "you", null, { play: true, struck: false }).map((r) => [r.label, r.note, r.off, r.use])).toEqual([["Crystal Ball", "Shows the 3 best moves.", false, true]]);
-    expect(itemRows(boss(), "you", null, { play: false, struck: false }).map((r) => [r.note, r.off])).toEqual([["Wait for your turn.", true]]);
-    expect(itemRows(boss({ at: 9, by: "you" }), "you", null, { play: true, struck: false }).map((r) => [r.note, r.off])).toEqual([["Used on this floor.", true]]);
-    expect([bestMovesLine(1), bestMovesLine(3)]).toEqual(["1 of them came from a best move.", "3 of them came from best moves."]);
+    expect(itemRows(boss(), "you", null, { play: true, struck: false, picked: false }).map((r) => [r.label, r.note, r.off, r.use])).toEqual([["Crystal Ball", "Shows the 3 best moves.", false, true]]);
+    expect(itemRows(boss(), "you", null, { play: false, struck: false, picked: false }).map((r) => [r.note, r.off])).toEqual([["Wait for your turn.", true]]);
+    expect(itemRows(boss({ at: 9, by: "you" }), "you", null, { play: true, struck: false, picked: false }).map((r) => [r.note, r.off])).toEqual([["Used on this floor.", true]]);
+    // (A party: your pick is in, so the room refuses it (the review of #1319, m3).)
+    expect(itemRows(boss(), "you", null, { play: true, struck: false, picked: true }).map((r) => [r.note, r.off])).toEqual([["Your move is in.", true]]);
+    expect([bestMovesLine(1, 7), bestMovesLine(2, 7)]).toEqual(["1 of the 7 you won came from a best move.", "2 of the 7 you won came from best moves."]);
   });
 });

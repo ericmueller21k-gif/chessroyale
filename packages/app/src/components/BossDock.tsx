@@ -162,7 +162,7 @@ export function BossDock({
   const kingReady = canCall && charges > 0 && !match.kingCalled && !fallen && !king;
   const holder = match.towerParty ? (account().profile?.user.id ?? null) : "you";
   const itemsOn = canCall && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty);
-  const yours = itemsOn ? itemRows(boss, holder, diceRow(match, holder), { play: match.phase.kind === "play", struck: !!boss?.staggerNext || !!strike?.at }) : [];
+  const yours = itemsOn ? itemRows(boss, holder, diceRow(match, holder), { play: match.phase.kind === "play", struck: !!boss?.staggerNext || !!strike?.at, picked: (match.myPick ?? null) !== null }) : [];
   const ready = kingReady || yours.length > 0;
   const cueKey = cues.map((c) => c.key).join("|");
   // Fallen, he says nothing more (but his last words, and his return if the crowd wins).

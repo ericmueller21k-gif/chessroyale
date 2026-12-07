@@ -32,8 +32,12 @@ export const STACK_MAX = SPRAY.length;
 export const TOSS_GAP_MS = 70;
 export const TOSS_MS = 900;
 
-/** The stack's line for a floor's best-move tickets (v2, Dec 7, phase C): how many of the tickets earned were for best moves. */
-export const bestMovesLine = (n: number): string => (n === 1 ? "1 of them came from a best move." : `${n} of them came from best moves.`);
+/**
+ * The stack's line for a floor's best-move tickets (v2, Dec 7, phase C): how many of the `earned` tickets this floor paid were for best
+ * moves, named as the floor's own so it never reads as part of your whole balance (the review of #1319, m4).
+ */
+export const bestMovesLine = (n: number, earned: number): string =>
+  n === 1 ? `1 of the ${earned} you won came from a best move.` : `${n} of the ${earned} you won came from best moves.`;
 
 /**
  * A floor's tickets on the result screen (Eric, Dec 5: "they just kind of shoot out in different directions and then... land... a single
@@ -87,7 +91,7 @@ export function TicketStack({ earned, total, bestMoves = 0, under }: { earned: n
         {bestMoves > 0 ? (
           <p class="tk-line">
             <span class="tk-why" data-testid="ticket-best" style={{ "--d": `${landed}ms` }}>
-              {earned > 0 ? bestMovesLine(bestMoves) : " "}
+              {earned > 0 ? bestMovesLine(bestMoves, earned) : " "}
             </span>
           </p>
         ) : null}

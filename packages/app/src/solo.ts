@@ -1085,18 +1085,21 @@ export class SoloMatch implements GameView {
    * The Crystal Ball (a Battle Tower floor, v2, Dec 7, phase C): the server is asked first, with the board's ply (the floor's tower.ts
    * FloorPlay.askBall: it spends it once a floor), and only on its yes is it kept used for your move (the runner's useTowerItem: helped, so
    * no best-move ticket) and the engine's 3 best moves shown, as a power-up's (`ballHint`: never a power-up spent). Its yes after your move
-   * went in keeps it used on that move, nothing shown. No answer, nothing shown and nothing kept. The clock never stops.
+   * went in keeps it used on that move, nothing shown. A no, or no answer: nothing shown and nothing kept, and the God King says it can't
+   * be used now (`ballNo`), so a tap never does nothing. The clock never stops.
    */
   private useCrystalBall() {
     const board = this.runner.boardOf(HUMAN);
     const at = this.runner.boss?.crowdMoves;
-    if (this.phase.kind !== "play" || this.hint || this.ballAsking || !board || at === undefined || !this.tower) return;
-    if (this.runner.useRefusal(HUMAN, CRYSTAL_BALL, false, HUMAN)) return;
+    if (this.phase.kind !== "play" || this.hint || this.ballAsking || !board || at === undefined) return;
+    const no = () => kingSay("ballNo", `ball-no:${at}:${Date.now()}`);
+    if (!this.tower || this.runner.useRefusal(HUMAN, CRYSTAL_BALL, false, HUMAN)) return void no();
     const fen = board.fen;
     this.ballAsking = true;
-    void this.tower.askBall(board.history.length).then((yes) => {
+    void this.tower.askBall(board.history.length).catch(() => false).then((yes) => {
       this.ballAsking = false;
-      if (!yes || this.stopped) return;
+      if (this.stopped) return;
+      if (!yes) return void no();
       const now = this.phase.kind === "play" && this.phase.board.fen === fen && !this.scored && this.runner.boss?.crowdMoves === at;
       if (!this.runner.useTowerItem(HUMAN, CRYSTAL_BALL, HUMAN, now ? undefined : at)) return;
       if (now) {

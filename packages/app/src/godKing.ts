@@ -65,7 +65,9 @@ export type KingCue =
   | "dough"
   // Chandy's Lock-on Shot aimed (Nov 24): at your queen, or at a rook.
   | "shotQueen"
-  | "shotRook";
+  | "shotRook"
+  // A Battle Tower floor's Crystal Ball asked for and refused, or no answer came (solo; the review of #1319): a tap never does nothing.
+  | "ballNo";
 
 export const KING_LINES: Record<KingCue, readonly string[]> = {
   // One of these as the battle begins (Eric, Oct 9: one opening line, from a much bigger pool).
@@ -161,6 +163,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   // fallen or not (his Last Stand spent): the test needs his word.
   rushAsk: ["Put the pieces back where they came from. Hurry!", "Every piece to its own square. Quickly now!", "You saw the board. Set it right, fast!"],
   rushWell: ["Well remembered!", "Every piece home. Well done!", "Sharp eyes! The board is ours again."],
+  ballNo: ["The Crystal Ball can't be used now."],
 };
 
 /**
@@ -190,6 +193,7 @@ const KIND: Record<KingCue, Kind> = {
   winning: "paced",
   losing: "paced",
   spent: "info",
+  ballNo: "critical",
   lastStand: "critical",
   lastWords: "critical",
   rise: "critical",
@@ -240,7 +244,7 @@ export function holdKing(until: number) {
   heldUntil = until;
 }
 export const kingBattle = () => battle;
-const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "lastStand", "lastWords", "rise", "rushAsk", "rushWell"]);
+const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "lastStand", "lastWords", "rise", "rushAsk", "rushWell", "ballNo"]);
 
 /** The line in his Last Stand's banner: the same on every screen for the same move. */
 export function lastStandLine(seed: string): string {
