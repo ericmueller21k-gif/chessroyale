@@ -353,7 +353,9 @@ export const BIRDIE: BossRules = {
   // From his fall on: Armored Birdie for the rest of the battle (no other ultimate, the meter held).
   ultimateRunning: (p) => birdieArmored(p),
   // His meter: the material he has lost against fallLost; full on the turn of his fall, empty after.
-  meter: (p, turn, s) => (p.ultAt !== undefined ? (turn <= p.ultAt ? 1 : 0) : Math.max(0, Math.min(1, p.lost / Math.max(1, s.birdie.fallLost)))),
+  meter: (p, turn, s) => (p.ultAt !== undefined ? (turn <= p.ultAt ? 1 : 0) : Math.max(0, Math.min(1, (p.lost - (p.birdie?.calmLost ?? 0)) / Math.max(1, s.birdie.fallLost)))),
+  // (His meter emptied (Lullaby): the material lost so far and the danger run no longer count toward his fall.)
+  calm: (p) => (p.ultAt !== undefined ? p : { ...p, birdie: { ...birdieOf(p), calmLost: p.lost, danger: 0 } }),
   // (A warning left from another turn: gone.)
   wearOff(next, t) {
     const bd = next.birdie;
@@ -488,7 +490,7 @@ export const birdieBattle = {
     // moves in a row, this one the last: he falls now. The count goes on until his fall.)
     // (A move the judge didn't score, Boingo's funhouse playing the crowd's for it, leaves the count as it was: review of #968, finding 2.)
     const streak = bd.fell || unjudged ? (bd.danger ?? 0) : inDanger(p.judged, b.rageRates?.() ?? BOSS_POWERS) ? (bd.danger ?? 0) + 1 : 0;
-    const falls = !bd.fell && !over && !won && p.ultAt === undefined && !p.noUlt && !ultCapped(p) && (!!p.ultNext || lost >= s.fallLost || streak >= s.fallDangerMoves || test);
+    const falls = !bd.fell && !over && !won && p.ultAt === undefined && !p.noUlt && !ultCapped(p) && (!!p.ultNext || lost - (bd.calmLost ?? 0) >= s.fallLost || streak >= s.fallDangerMoves || test);
     if (falls) events.push({ kind: "birdieFall", turn: p.turn });
     if (!w && !falls && streak === (bd.danger ?? 0)) return;
     const { ultNext: _trigger, ...rest } = p;

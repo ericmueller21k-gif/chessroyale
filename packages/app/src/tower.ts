@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, MUSIC, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, MUSIC, TOWER_SHOP, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -38,6 +38,8 @@ export interface TowerRun {
   /** The lives left (Nov 20: BATTLE_TOWER.lives a run) and the floors lost so far, in order (the run's recap). */
   lives: number;
   lost: number[];
+  /** Lives bought for it (Extra Life, v2). Missing: none. */
+  extra?: number;
   /** A party copy's (Nov 20): the others who climbed it, and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
@@ -115,7 +117,7 @@ export const TOWER_WORDS = {
   elsewhere: (lives: number) => `This floor is under way on another device. Leaving it here counts as a loss${lives > 0 ? ": it costs a life." : " and ends your run."}`,
   resting: "This floor's bosses are resting for a bit. Leaving it now is free: the same floor waits for you.",
   broken: "This run can't be played. Start a new one.",
-  replace: (floor: number) => `Your run on floor ${floor} ends, and a new one starts on floor 1.`,
+  replace: (floor: number, extra = false) => `Your run on floor ${floor} ends, and a new one starts on floor 1.${extra ? " The Extra Life you bought for it ends with it." : ""}`,
   /** The clerk's line with no climb under way (Nov 20: lives; Nov 20, Eric: no floor count shown): "How high can you climb? Two lives: the third loss ends it." */
   climb: `How high can you climb? ${capital(livesWords(BATTLE_TOWER.lives))}: the ${ordinal(BATTLE_TOWER.lives + 1)} loss ends it.`,
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
@@ -160,7 +162,9 @@ export const squadHeadsUp = {
 };
 
 /** The lives a run has as the screens show them: none known (a floor or answer from before lives), all of them; never fewer than 0 or more than all. */
-export const livesOf = (n: number | undefined): number => (n === undefined || !Number.isFinite(n) ? BATTLE_TOWER.lives : Math.max(0, Math.min(BATTLE_TOWER.lives, Math.floor(n))));
+export const livesOf = (n: number | undefined): number => (n === undefined || !Number.isFinite(n) ? BATTLE_TOWER.lives : Math.max(0, Math.min(MOST_LIVES, Math.floor(n))));
+/** The most lives a climb can have: BATTLE_TOWER.lives and the Extra Lives a climb may buy (v2, Dec 7). */
+export const MOST_LIVES = BATTLE_TOWER.lives + (TOWER_SHOP.items["extra-life"].perClimb ?? 0);
 
 /** "1 life left", "2 lives left", "no lives left". */
 export const livesLeftWords = (n: number): string => (n <= 0 ? "no lives left" : `${n} ${n === 1 ? "life" : "lives"} left`);
@@ -650,7 +654,8 @@ export class FloorPlay {
     const listed = this.kept.settings.towerItems ?? [];
     const had = usedOf(this.kept);
     // (Each item by its place in the floor's list: its id, once it has landed or rolled.)
-    const fresh = listed.flatMap((c, i) => (plays[i] && (plays[i]!.landed || plays[i]!.roll) && !had.includes(c.item) ? [{ item: c.item, roll: plays[i]!.roll }] : []));
+    // (v2, Dec 7: an item used from the God King's menu or as the floor began, as it's used.)
+    const fresh = listed.flatMap((c, i) => (plays[i] && (plays[i]!.landed || plays[i]!.roll || plays[i]!.used) && !had.includes(c.item) ? [{ item: c.item, roll: plays[i]!.roll }] : []));
     this.kept = { ...this.kept, game, ...(fresh.length ? { used: [...had, ...fresh.map((f) => f.item)] } : {}) };
     saveKept(this.kept);
     for (const f of fresh) sendUse(this.kept.fight, f.item, this.kept.kind, f.roll);

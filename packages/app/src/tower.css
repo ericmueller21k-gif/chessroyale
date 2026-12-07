@@ -1697,3 +1697,50 @@
   border: 2px solid #e8b84a;
   border-radius: 2px;
 }
+/* An item that isn't a piece or the Dice Block (v2, Dec 7): a small gold-edged token with its first letter, in the piece's place. */
+.ti-piece.ti-token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  background: #2b2730;
+  border: 1.5px solid #e8b84a;
+  border-radius: 50%;
+  color: #f3d58a;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* The Roadblock item's barrier (v2, Dec 7): striped gold and charcoal across its square while it bars the bosses' move. */
+.tw-roadblock {
+  position: absolute;
+  left: calc(var(--board-size, 100%) * var(--sq-x, 0) / 8);
+  top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
+  width: calc(var(--board-size, 100%) / 8);
+  height: calc(var(--board-size, 100%) / 8);
+  box-sizing: border-box;
+  border: 2px solid #2b2730;
+  border-radius: 8%;
+  background: repeating-linear-gradient(45deg, rgba(232, 184, 74, 0.8) 0 12%, rgba(43, 39, 48, 0.8) 12% 24%);
+  pointer-events: none;
+}
+/* An Extra Life's third heart (v2, Dec 7; TowerHearts): the three in the two's room, each about two thirds the size, so the strip's title,
+   the board's side, the room's corner and the clerk's line keep their places. */
+.tw-hearts.tw-three {
+  gap: 2px;
+}
+.tw-hearts.tw-three .tw-heart {
+  width: 10px;
+  height: 9px;
+}
+.tw-room-lives .tw-hearts.tw-three .tw-heart {
+  width: 11px;
+  height: 10px;
+}
+.tw-board-lives.tw-three .tw-heart {
+  width: calc(var(--board-size, 100%) / 36 * 9 / 8);
+  height: calc(var(--board-size, 100%) / 36);
+}

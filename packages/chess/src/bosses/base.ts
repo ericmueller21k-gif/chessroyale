@@ -298,6 +298,12 @@ export interface TurnContext {
    * only when asked). Left out (one boss): his own limits decide (Chandy's last chance read them until Nov 26).
    */
   crowdMoves?: () => readonly string[];
+  /**
+   * A Battle Tower item keeps his powers still at this turn change (Hush, Slow Start; chess tower-uses.ts): the dispatcher skips the
+   * ultimate's step and the passive, and everyTurn still shows what his move did. An everyTurn that starts a power of its own (Dash's
+   * Scramble Rush) holds it.
+   */
+  quiet?: boolean;
 }
 
 /**
@@ -386,6 +392,18 @@ export interface BossRules {
   ultimateRunning?(p: BossPowerState, turn: number, s: BossPowerSettings): boolean;
   /** Every turn after the ultimate's step (Grex's barrage). */
   everyTurn?(next: BossPowerState, t: TurnContext): void;
+  /**
+   * A warning of his own is out beside the meter's `warnAt` (Dash's Scramble Rush warned and still to come; Folio's crease line). It
+   * changes only through `everyTurn`, the ultimate or `calm`, never through the passive: the Hush reads any change between its loud and
+   * quiet runs as an ultimate and empties his meter (runner.ts, the Hush's `own`; the delta review of #1318).
+   */
+  warned?(p: BossPowerState): boolean;
+  /**
+   * His powers with what he keeps of his own toward an ultimate called off (Lullaby; a Hush that quiets the turn change it would come
+   * at; v2, Dec 7): his own warning (Dash's Rush, Folio's crease line) and his own meter emptied (Chandy's Dodge meter, Wrangler's, Birdie's fall).
+   * The meter's `warnAt` and `rageUsed` are the caller's. `turn`: the crowd turn now.
+   */
+  calm?(p: BossPowerState, turn: number): BossPowerState;
   /** The passive's step. */
   passive(next: BossPowerState, t: TurnContext): void;
   /**

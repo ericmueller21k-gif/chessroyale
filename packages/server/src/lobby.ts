@@ -1781,8 +1781,8 @@ export class LobbyCore {
     const used = new Set(t.used ?? []);
     const out: { uid: string; item: string }[] = [];
     plays.forEach((p, i) => {
-      // (A piece item as it lands; the Dice Block as it's rolled.)
-      if (!(p.landed || p.roll) || used.has(i)) return;
+      // (A piece item as it lands; the Dice Block as it's rolled; an item used from the God King's menu or as the floor began (v2).)
+      if (!(p.landed || p.roll || p.used) || used.has(i)) return;
       used.add(i);
       out.push({ uid: p.holder, item: p.item });
     });
@@ -2103,6 +2103,8 @@ export class LobbyCore {
       }
       case "dice":
         return this.rollDice(playerId, msg.key);
+      case "item":
+        return this.useItem(playerId, msg.key, msg.item);
       case "bossMove": {
         if (this.r.phase !== "boss" || this.r.bossKey !== msg.key || typeof msg.move !== "string" || msg.move.length > 128) return;
         const extras: BossExtras = { ...(typeof msg.drag === "string" ? { drag: msg.drag } : {}), ...(typeof msg.showdown === "string" ? { showdown: msg.showdown } : {}), ...(msg.outside === true ? { outside: true } : {}), ...(Array.isArray(msg.beam) ? { beam: msg.beam.filter((x): x is string => typeof x === "string").slice(0, 32) } : {}), ...(typeof msg.balloon === "string" ? { balloon: msg.balloon.slice(0, 2) } : {}), ...(typeof msg.hoops === "string" ? { hoops: msg.hoops.slice(0, 32) } : {}), ...(typeof msg.crease === "string" ? { crease: msg.crease.slice(0, 8) } : {}), ...(typeof msg.storm === "string" ? { storm: msg.storm.slice(0, 48) } : {}) };
@@ -3483,6 +3485,13 @@ export class LobbyCore {
       for (const h of this.roundHumans()) this.send(h.id, { t: "strike", key: round.key, calls, needed }, false);
       return;
     }
+    this.struckNow(calls, needed);
+  }
+
+  /** The God King strikes now (a Strike called by enough of the crowd, or an Extra Strike used): the move's clocks wait for it, and everyone sees it. */
+  private struckNow(calls: number, needed: number) {
+    const round = this.r.round!;
+    const now = this.io.now();
     const ms = kingStrikeMs(this.settings);
     round.strike = { at: now, until: now + ms };
     // (Dash's stall beats still to come wait for a later move: never after the King's strike on the same move.)
@@ -3517,7 +3526,41 @@ export class LobbyCore {
     if ([round.strike, round.stall?.slam, round.stall?.fake].some((w) => w && now >= w.at && now < w.until)) return;
     const uid = this.r.accounts?.[playerId];
     if (!uid || !runner.rollDice(uid)) return;
+    this.chargeTurn(round, now);
     this.nextRound();
+  }
+
+  /**
+   * A Battle Tower floor's item used from the God King's menu by a member on their turn (v2, Dec 7; chess tower-uses.ts): as a roll of the
+   * Dice Block is (their own clock, not during the King's strike or Dash's stall beats; their account's item, once a floor). Extra Strike
+   * plays as the Strike does (callStrike, free: the move goes on); every other one sets the turn as dealt aside and begins it again with
+   * the item in (nextRound: Freeze's and Roadblock's holds land as its step). Used as it's used (takeItemUses).
+   */
+  private useItem(playerId: string, key: string, item: unknown) {
+    const round = this.r.round;
+    const runner = this.runner;
+    if (typeof item !== "string" || this.r.phase !== "play" || !round || round.key !== key || !runner?.boss || !runner.player(playerId)?.alive || !this.settings.towerItems?.length) return;
+    const now = this.io.now();
+    if (now > (round.deadlines?.[playerId] ?? round.deadline) + this.settings.lateGraceMs || now < round.startedAt - 500) return;
+    if ([round.strike, round.stall?.slam, round.stall?.fake].some((w) => w && now >= w.at && now < w.until)) return;
+    const uid = this.r.accounts?.[playerId];
+    if (!uid) return;
+    if (item === "extra-strike") {
+      // (The Strike, free: everyone sees him strike, and the move's clocks wait for it, as a called Strike's do.)
+      if (round.strike || now > round.deadline || !runner.useTowerItem(uid, item, playerId)) return;
+      return this.struckNow(1, Math.floor(([...runner.groups.values()][0] ?? []).length / 2) + 1);
+    }
+    if (!runner.useTowerItem(uid, item, playerId)) return;
+    this.chargeTurn(round, now);
+    this.nextRound();
+  }
+
+  /**
+   * The turn set aside for an item or a roll: the time spent on it so far (thinkTime, to its deadline) comes off the bank first (the team's
+   * one bank in a party; the runner's chargeTurn), as solo's dealAgain does, so a used item never gives it back (the review of #1318, m4).
+   */
+  private chargeTurn(round: NonNullable<LobbyRecord["round"]>, now: number) {
+    this.runner?.chargeTurn(this.thinkTime(round, Math.min(now, round.deadline)));
   }
 
   /** Time spent on this move so far (or up to `upTo`), leaving out the King's strike and Dash's stall beats. */

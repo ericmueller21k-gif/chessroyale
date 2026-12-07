@@ -175,6 +175,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // room, with when (`farewellSeen`, Nov 29). Never a
     // run's seed or the bosses still to deal: they're the game's dealing, not about you (and would show the floors to come). The shop
     // (Dec 5, tower-shop.ts): your tickets (the wallet's too, above), the items you carry, and how many floors its counter has re-rolled for.
+    // Each climb lists the lives bought for it (`extra`, Extra Life) and the Queen's Returns that landed on it (`queens`; Dec 7).
     name: "tower",
     tables: ["tower_runs", "tower_best", "boss_unlocks", "tower_items", "tower_shop"],
     export: async (sql, u) => ({ ...(await towerDownload(sql, u.id)), shop: await towerShopDownload(sql, u.id) }),

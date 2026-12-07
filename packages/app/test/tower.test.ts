@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, towerBoss, type KeptFloor } from "../src/tower.ts";
 
 // (The server's answers, faked: your account is ready at once.)
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -40,7 +40,9 @@ describe("the floor kept on the device", () => {
       expect(k.lives).toBeUndefined();
       expect(new FloorPlay(k, 0).lives).toBe(BATTLE_TOWER.lives);
     }
-    expect(readKept(JSON.stringify({ ...kept, lives: 9 }))?.lives).toBe(BATTLE_TOWER.lives);
+    // (At most the lives a climb can have: its own and an Extra Life bought, v2.)
+    expect(readKept(JSON.stringify({ ...kept, lives: 9 }))?.lives).toBe(MOST_LIVES);
+    expect(MOST_LIVES).toBe(BATTLE_TOWER.lives + 1);
   });
 
   it("refuses what isn't a kept floor: nothing, damaged, another version, a bad result; a damaged game is dropped, the floor kept", () => {
@@ -110,7 +112,7 @@ describe("the tower's rules on the device", () => {
     expect(spentLine("left", 3, 1)).toBe("You left floor 3. It still counts: 1 life left.");
     expect(spentLine("lost", 4, 1, "Your party")).toBe("Your party lost floor 4. It still counts: 1 life left.");
     expect([[], [8], [8, 11], [3, 8, 11]].map(lostWords)).toEqual(["", "Lost floor 8", "Lost floors 8 and 11", "Lost floors 3, 8 and 11"]);
-    expect([undefined, -1, 0, 1, 2, 5].map(livesOf)).toEqual([2, 0, 0, 1, 2, 2]);
+    expect([undefined, -1, 0, 1, 2, 3, 5].map(livesOf)).toEqual([2, 0, 0, 1, 2, 3, 3]);
     // (A floor lost again: a party gone back to a floor one of its members lost with it, the review of #839, finding 1.)
     expect([[2, 2], [2, 5, 2], [3, 3, 3]].map(lostWords)).toEqual(["Lost floor 2 twice", "Lost floors 2 twice and 5", "Lost floor 3 3 times"]);
   });

@@ -32,6 +32,11 @@ export interface ItemSettings {
   bishopBehind: number;
   knightAfter: number;
   knightBehind: number;
+  rookAfter: number;
+  rookBehind: number;
+  queenAfter: number;
+  queenBehind: number;
+  pairLands: number;
   pawnLogit: number;
 }
 const SETTINGS: ItemSettings = { ...TOWER_SHOP.pieces, pawnLogit: BOSS_POWERS.bouncePawnLogit };
@@ -56,26 +61,33 @@ const yourRank = (side: Side, n: number) => (side === "w" ? n : 9 - n);
 
 /**
  * Whether a piece item's own rule holds now (TOWER_SHOP.pieces), the crowd (`crowd`) to move in `fen` with `crowdMoves` made: never in
- * check; the Extra Pawn once it has fewer than 8 pawns, the Bishop after its `bishopAfter`th move while it's `bishopBehind` pawns or more behind, the Knight after its `knightAfter`th
- * while it's `knightBehind` pawns or more behind in material.
+ * check; the Extra Pawn and the Pawn Pair once it has fewer than 8 pawns, the Bishop after its `bishopAfter`th move while it's `bishopBehind` pawns or more behind, the Knight after its `knightAfter`th
+ * while it's `knightBehind` pawns or more behind in material, the Reserve Rook after its `rookAfter`th while `rookBehind` or more behind,
+ * and Queen's Return after its `queenAfter`th while `queenBehind` or more behind.
  */
 export function itemRuleHolds(id: PieceItemId, fen: string, crowd: Side, crowdMoves: number, s: ItemSettings = SETTINGS, now = false): boolean {
   if (sideToMove(fen) !== crowd || inCheck(fen)) return false;
   // (The test switch, settings.towerItemTest: the move and behind rules hold at once; a ninth pawn still never.)
   if (now && id !== "extra-pawn") return true;
+  const behind = (after: number, by: number) => crowdMoves >= after && materialOf(fen, other(crowd)) - materialOf(fen, crowd) >= by;
   switch (id) {
     case "extra-pawn":
+    case "pawn-pair":
       return [...(fen.split(" ")[0] ?? "")].filter((c) => c === letter(crowd, "p")).length < 8;
     case "reinforcement-bishop":
-      return crowdMoves >= s.bishopAfter && materialOf(fen, other(crowd)) - materialOf(fen, crowd) >= s.bishopBehind;
+      return behind(s.bishopAfter, s.bishopBehind);
     case "comeback-knight":
-      return crowdMoves >= s.knightAfter && materialOf(fen, other(crowd)) - materialOf(fen, crowd) >= s.knightBehind;
+      return behind(s.knightAfter, s.knightBehind);
+    case "reserve-rook":
+      return behind(s.rookAfter, s.rookBehind);
+    case "queens-return":
+      return behind(s.queenAfter, s.queenBehind);
   }
 }
 
 /**
- * The squares a piece item may land on by its own rule, empty, in square order: the Extra Pawn your third rank in front of a pawn of
- * yours on your second; the Bishop your back rank; the Knight your half of the board (your ranks 1 to 4).
+ * The squares a piece item may land on by its own rule, empty, in square order: the Extra Pawn and the Pawn Pair your third rank in front
+ * of a pawn of yours on your second; the Bishop, the Rook and the Queen your back rank; the Knight your half of the board (your ranks 1 to 4).
  */
 export function itemSquares(id: PieceItemId, fen: string, crowd: Side): string[] {
   const g = gridOf(fen);
@@ -85,7 +97,8 @@ export function itemSquares(id: PieceItemId, fen: string, crowd: Side): string[]
       const sq = `${f}${r}`;
       if (g.has(sq)) continue;
       const mine = crowd === "w" ? r : 9 - r;
-      if (id === "extra-pawn" ? mine === 3 && g.get(`${f}${yourRank(crowd, 2)}`) === letter(crowd, "p") : id === "reinforcement-bishop" ? mine === 1 : mine <= 4) out.push(sq);
+      const pawn = PIECE_ITEMS[id] === "p";
+      if (pawn ? mine === 3 && g.get(`${f}${yourRank(crowd, 2)}`) === letter(crowd, "p") : id === "comeback-knight" ? mine <= 4 : mine === 1) out.push(sq);
     }
   return out;
 }
@@ -125,7 +138,8 @@ export const offLimits = (m: ItemMarks, sq: string): boolean => m.marked.has(sq)
  * made). Of itemSquares, those nothing holds (`marks`: no boss's mark, nothing hidden or tracked), where the position is one the engine
  * reads, the pieces in the air counted (stockfishRefuses: no check on his king, never a ninth pawn or more pieces than promotions could
  * make) with a move to play, the piece not left hanging, no more of the crowd's material hanging than before, and no mate in one for the
- * crowd it didn't have already.
+ * crowd it didn't have already. Queen's Return only where no boss piece attacks it and it attacks none of theirs (`quiet`: Eric, Dec 6,
+ * "somewhere safe but not aggressive").
  */
 export function itemCandidates(id: PieceItemId, fen: string, crowd: Side, seed: number, at: number, marks: ItemMarks = NO_MARKS, s: Pick<ItemSettings, "looks"> = SETTINGS): string[] {
   const g0 = gridOf(fen);
@@ -138,6 +152,7 @@ export function itemCandidates(id: PieceItemId, fen: string, crowd: Side, seed: 
     const g = new Map(g0);
     g.set(sq, c);
     if (hangs(g, sq) || gridHanging(g, crowd) > hung) continue;
+    if (id === "queens-return" && !quiet(g, sq, crowd)) continue;
     const after = editedFen(fen, g);
     if (stockfishRefuses(after, marks.aloft) || !hasMove(after) || (!mated && mateInOne(after))) continue;
     out.push({ fen: after, roll: powerRoll(seed, "item", id, at, sq) });
@@ -146,6 +161,13 @@ export function itemCandidates(id: PieceItemId, fen: string, crowd: Side, seed: 
     .sort((a, b) => a.roll - b.roll)
     .slice(0, s.looks)
     .map((x) => x.fen);
+}
+
+/** A piece of `crowd`'s on `sq` that no piece of the other side attacks, and that attacks none of theirs (the king included: never check). */
+function quiet(g: Grid, sq: string, crowd: Side): boolean {
+  if (gridAttackers(g, sq, other(crowd)).length) return false;
+  for (const [at, c] of g) if ((c === c.toUpperCase() ? "w" : "b") !== crowd && gridAttackers(g, at, crowd).includes(sq)) return false;
+  return true;
 }
 
 /** The side to move has a legal move. */
@@ -214,9 +236,14 @@ export function itemsOf(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] 
   return (b.settings.towerItems ?? []).map((c, i) => ({
     item: c.item,
     holder: c.holder,
-    ...(kept[i]?.landed ? { landed: kept[i]!.landed } : kept[i]?.gone ? { gone: true as const } : {}),
+    // (Off this floor: Queen's Return on a climb that has had one (the review of #1318, m1). The menu greys it with why.)
+    ...(c.off ? { off: c.off } : {}),
+    ...(kept[i]?.landed ? { landed: kept[i]!.landed, ...(kept[i]!.lands ? { lands: kept[i]!.lands } : {}) } : kept[i]?.gone ? { gone: true as const } : {}),
     // (The Dice Block's roll, chess tower-dice.ts.)
     ...(kept[i]?.roll ? { roll: kept[i]!.roll } : {}),
+    // (An item used from the God King's menu or as the floor began, and Freeze's or Roadblock's hold: chess tower-uses.ts.)
+    ...(kept[i]?.used ? { used: kept[i]!.used } : {}),
+    ...(kept[i]?.hold ? { hold: kept[i]!.hold } : {}),
   }));
 }
 
@@ -229,7 +256,7 @@ export function dropItems(b: Pick<Battle, "settings" | "state">, here: ReadonlyS
   let dropped = 0;
   const items = itemsOf(b).map((p) => {
     // (A Dice Block rolled has been used: it stays, as a piece landed does.)
-    if (p.landed || p.roll || p.gone || here.has(p.holder)) return p;
+    if (p.landed || p.roll || p.used || p.gone || here.has(p.holder)) return p;
     dropped++;
     return { ...p, gone: true as const };
   });
@@ -262,6 +289,10 @@ export const marksKey = (env: ItemEnv, b: Battle, fen: string): string => `${[..
 /** The battle's one board. */
 const boardOf = (b: Battle) => b.boards.get(b.state.boards[0]!)!;
 
+/** A piece item has landed all it lands this floor: once, or the Pawn Pair TOWER_SHOP.pieces.pairLands times. */
+export const landedAll = (p: Pick<TowerItemPlay, "item" | "landed" | "lands"> | undefined, s: Pick<ItemSettings, "pairLands"> = SETTINGS): boolean =>
+  !!p?.landed && (p.item !== "pawn-pair" || (p.lands ?? 1) >= s.pairLands);
+
 /**
  * The piece item due now and its candidates, or null: none (none carried, all landed or gone, the battle over or the bosses to move, no
  * rule holding, no square yet). The first not landed nor gone (its holder left: dropItems), in settings' order, whose rule holds and that
@@ -274,14 +305,17 @@ function dueItem(b: Battle, env: ItemEnv): ItemAsk | null {
   if (!listed.length) return null;
   const fen = boardOf(b).fen;
   const kept = b.state.towerItems ?? [];
-  const key = `${fen}|${boss.crowdMoves}|${kept.map((k) => k.landed?.square ?? (k.gone ? "-" : "")).join()}|${marksKey(env, b, fen)}`;
+  const key = `${fen}|${boss.crowdMoves}|${kept.map((k) => (k.landed ? `${k.landed.square}${k.lands ?? ""}` : k.gone ? "-" : "")).join()}|${marksKey(env, b, fen)}`;
   const memo = b.memo.get(ITEM_STEP) as { key: string; ask: ItemAsk | null } | undefined;
   if (memo?.key === key) return memo.ask;
   let ask: ItemAsk | null = null;
   let marks: ItemMarks | null = null;
   for (let index = 0; index < listed.length && !ask; index++) {
     const id = listed[index]!.item;
-    if (!isPieceItem(id) || kept[index]?.landed || kept[index]?.gone || !itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
+    // (The Pawn Pair's next pawn waits for a later turn than the last: one a turn, "each time you lose one".)
+    // (Off this floor (Queen's Return on a climb that has had one): it never lands.)
+    if (!isPieceItem(id) || listed[index]!.off || landedAll(kept[index] && { ...kept[index]!, item: id }) || kept[index]?.landed?.at === boss.crowdMoves || kept[index]?.gone) continue;
+    if (!itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
     marks ??= marksOf(env, b, fen);
     const candidates = itemCandidates(id, fen, boss.crowdSide, boss.powers.seed, boss.crowdMoves, marks);
     if (candidates.length) ask = { index, item: id, candidates };
@@ -316,7 +350,9 @@ function land(b: Battle, ask: ItemAsk, pick: string | null, gain?: number): Item
   const piece = PIECE_ITEMS[ask.item];
   const boss = b.state.boss!;
   const kept = itemsOf(b);
-  kept[ask.index] = { ...kept[ask.index]!, landed: { square, piece, at: boss.crowdMoves, ...(gain !== undefined ? { gain } : {}) } };
+  // (The Pawn Pair's second: `landed` the latest, `lands` the count.)
+  const before = kept[ask.index]!;
+  kept[ask.index] = { ...before, landed: { square, piece, at: boss.crowdMoves, ...(gain !== undefined ? { gain } : {}) }, ...(before.landed ? { lands: (before.lands ?? 1) + 1 } : {}) };
   const p = boss.powers!;
   const state: MatchState = { ...b.state, towerItems: kept, boss: { ...boss, powers: { ...p, events: [...p.events, { kind: "item", turn: p.turn, square, shape: piece, item: ask.item }] } } };
   b.state = state;

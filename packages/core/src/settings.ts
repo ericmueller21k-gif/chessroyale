@@ -122,9 +122,10 @@ export interface Settings {
   /**
    * The Battle Tower's piece items carried into this floor (the seal's shop, step 2; chess tower-items.ts): each holder's one item (an
    * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
-   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none.
+   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none. `off` "climb": Queen's Return held into a floor of a
+   * climb that has had one (TOWER_SHOP's "1 a climb", the review of #1318, m1): it never lands, and the God King's menu greys it with why.
    */
-  towerItems?: readonly { item: string; holder: string; seed?: number }[];
+  towerItems?: readonly { item: string; holder: string; seed?: number; off?: "climb" }[];
   /**
    * Test switch (?dice=FACE or ?dice=MOVE; TEST_SWITCHES, a test game): the Dice Block's roll comes up that face (pawn, knight, bishop,
    * rook, queen, boss) or that boss move (an id of TOWER_SHOP.dice.moves) whenever it can land (core diceDraw's `force`).
@@ -1588,26 +1589,26 @@ export const TOWER_SHOP = {
   sellBack: 0.5,
   scale: { uncommon: 100, rare: 50, "very-rare": 33 } as Readonly<Record<string, number>>,
   items: {
-    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on one move.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: false },
+    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on your clock.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     spyglass: { name: "Spyglass", line: "The bosses' cards show when their next powers come.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
     cleanse: { name: "Cleanse", line: "Clears the board of the bosses' effects.", price: 6, tier: "common", weight: 16, unlockAfter: 0, use: "king", ready: false },
-    hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: false },
+    hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 8, tier: "common", weight: 14, unlockAfter: 0, use: "lands", ready: true },
-    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
-    "extra-strike": { name: "Extra Strike", line: "The God King gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: false },
-    roadblock: { name: "Roadblock", line: "Blocks the square the bosses most want to move to, for one move.", price: 8, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: false },
-    freeze: { name: "Freeze", line: "The piece the bosses most want to move is frozen for 2 of their turns.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: false },
-    lullaby: { name: "Lullaby", line: "The bosses' ultimate meters go back to empty.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "king", ready: false },
-    "sleepy-bosses": { name: "Sleepy Bosses", line: "The bosses play their first 10 moves a little worse.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "start", ready: false },
-    "pawn-pair": { name: "Pawn Pair", line: "A pawn joins your third rank each time you lose one, twice.", price: 14, tier: "uncommon", weight: 6, unlockAfter: 5, use: "lands", ready: false },
+    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: true },
+    "extra-strike": { name: "Extra Strike", line: "The God King gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    roadblock: { name: "Roadblock", line: "Blocks the square the bosses most want to move to, for one move.", price: 8, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: true },
+    freeze: { name: "Freeze", line: "The piece the bosses most want to move is frozen for 2 of their turns.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: true },
+    lullaby: { name: "Lullaby", line: "The bosses' ultimate meters go back to empty.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "king", ready: true },
+    "sleepy-bosses": { name: "Sleepy Bosses", line: "The bosses play their first 10 moves a little worse.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "start", ready: true },
+    "pawn-pair": { name: "Pawn Pair", line: "A pawn joins your third rank each time you lose one, twice.", price: 14, tier: "uncommon", weight: 6, unlockAfter: 5, use: "lands", ready: true },
     "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
     "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, unlockAfter: 5, use: "king", ready: true },
     "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 30, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: false, holdMax: 1 },
-    "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: false },
-    "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: false, perClimb: 1 },
-    "queens-return": { name: "Queen's Return", line: "A queen joins your back rank when you're 6 pawns down after move 12.", price: 60, tier: "very-rare", weight: 1, unlockAfter: 15, use: "lands", ready: false, perClimb: 1 },
+    "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: true },
+    "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: true, perClimb: 1 },
+    "queens-return": { name: "Queen's Return", line: "A queen joins your back rank when you're 6 pawns down after move 12.", price: 60, tier: "very-rare", weight: 1, unlockAfter: 15, use: "lands", ready: true, holdMax: 1 },
   },
   /**
    * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
@@ -1623,8 +1624,30 @@ export const TOWER_SHOP = {
    * against before, both your move, in pawns of log-odds: BOSS_POWERS.bouncePawnLogit, as Alfil's Slam measures) is in `swing` nearest
    * `target`; none in it, the nearest to it (a bishop or knight is a whole piece: from an even position the engine reads one as far more
    * than 2 pawns, so it takes the square worth least). No square yet: it waits for a later turn. An item that never lands stays yours.
+   *
+   * v2 (Dec 7, phase B): the **Pawn Pair** lands as the Extra Pawn does, up to `pairLands` times a floor (each time you're short a pawn);
+   * the **Reserve Rook** after your `rookAfter`th move while you're `rookBehind` pawns or more down, and **Queen's Return** after your
+   * `queenAfter`th while you're `queenBehind` or more down, both on your back rank, so a rook leaves you at most 1 pawn up and a queen at
+   * most 3 (the design's call 8: insurance, never a level game won outright). The queen only on a square no boss piece attacks, where it
+   * attacks none of theirs (Eric, Dec 6: "somewhere safe but not aggressive"); never check, as no piece item gives one.
    */
-  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2 },
+  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2, rookAfter: 15, rookBehind: 4, queenAfter: 12, queenBehind: 6, pairLands: 2 },
+  /**
+   * The items that change the bosses' state or the clock (v2, Dec 7, phase B; docs/decisions/2026-12-07-tower-shop-v2-items.md; chess
+   * tower-uses.ts). The God King's menu's items ("king"), used on your turn, each once a floor, the turn then dealt again (as the Dice
+   * Block's roll): **Extra Time** adds `extraTimeSeconds` to your clock's bank; **Lullaby** empties every boss's ultimate meter (a warning
+   * called off); **Hush** quiets the next turn change at which a boss's power would come (no passive, no ultimate: its timing goes on as if
+   * it had, and an ultimate due empties his meter); **Extra Strike** is the God King's Strike without a charge; **Freeze** holds the piece the
+   * bosses most want to move (his best move's, by the engine) as the Dice Block's Freeze holds (its length and look: `dice.moves.freeze`); **Roadblock**
+   * bars the square they most want to move to (his best move's) for `roadblockMoves`. The floor's start ("start"): **Slow Start** quiets the
+   * first `slowTurns` turn changes after the first power's (BOSS_POWERS.firstPassive), the meters gathering nothing from time meanwhile;
+   * **Sleepy Bosses** plays every `sleepyEvery`th of the bosses' first `sleepyMoves` moves as the God King's Strike's weaker move.
+   */
+  extraTimeSeconds: 30,
+  roadblockMoves: 1,
+  slowTurns: 5,
+  sleepyMoves: 10,
+  sleepyEvery: 2,
   /**
    * The Dice Block (Eric, Dec 6; docs/decisions/2026-12-06-dice-block.md; core tower-dice.ts draws the roll, chess tower-dice.ts lands
    * it). You roll it from the God King's menu on your turn, once a floor (`perFloor`), never in check; the roll doesn't use your move.

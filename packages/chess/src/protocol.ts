@@ -731,6 +731,12 @@ export type ClientMessage =
    * dealt aside, lands the roll as the turn begins again (asking the host's engines), and deals the turn again.
    */
   | { t: "dice"; key: string }
+  /**
+   * A Battle Tower floor (v2, Dec 7): this player uses an item of theirs from the God King's menu (chess tower-uses.ts; core KING_ITEMS
+   * but the Dice Block). The room checks it's theirs and unused, and uses it: Extra Strike as the God King's Strike, any other with the
+   * turn as dealt set aside and dealt again (as a roll).
+   */
+  | { t: "item"; key: string; item: string }
   /** A pre-game vote (Crowd 50 v 50): the option this player pushed a pawn into. */
   | { t: "vote"; key: string; option: number }
   /**

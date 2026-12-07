@@ -1,4 +1,5 @@
 import {
+  DICE_ITEM,
   TOWER_ITEM_IDS,
   TOWER_SHOP,
   floorTickets,
@@ -81,6 +82,8 @@ export const TOWER_SHOP_LINES = {
   again: "That didn't go through. Please try again.",
   /** A buy that went through. */
   bought: (name: string) => `You're carrying ${name} into your next floor.`,
+  /** An Extra Life bought (v2): a life for your climb now. */
+  boughtLife: "You have one more life for this climb.",
   /** A buy while a floor you're playing has used its item (a free leave would give it back: usedMidFloor). */
   midFloor: "Finish the floor you're playing before you buy another item.",
   /** A sale that went through (the seal pays half: core sellPrice). */
@@ -236,17 +239,20 @@ const usedMidFloor = (userId: string, account: string): Cond =>
     account,
     userId,
   );
+/** guestOnFloor in SQL, the account given as SQL (`who`: a `?`, or a column of the statement around it). */
+const guestOnFloorSql = (who: string) =>
+  `EXISTS (SELECT 1 FROM tower_runs r, json_each(CASE WHEN json_valid(r.fight) THEN r.fight ELSE '{}' END, '$.with') w WHERE ${guestsOn("r.")} AND w.value = ${who})`;
 /** You're in a host's party floor under way (the review of #1316, M1): everything you held as it began went into its room. */
-export const guestOnFloor = (userId: string): Cond =>
-  cond(`EXISTS (SELECT 1 FROM tower_runs r, json_each(CASE WHEN json_valid(r.fight) THEN r.fight ELSE '{}' END, '$.with') w WHERE ${guestsOn("r.")} AND w.value = ?)`, userId);
+export const guestOnFloor = (userId: string): Cond => cond(guestOnFloorSql("?"), userId);
+/** floorUnderWay in SQL, the account given as SQL (`who`: a `?` (twice), or a column of the statement around it). */
+export const floorUnderWaySql = (who: string) =>
+  `(EXISTS (SELECT 1 FROM tower_runs u WHERE u.user_id = ${who} AND u.status = 'open' AND u.fight IS NOT NULL) OR ${guestOnFloorSql(who)})`;
 /**
  * A floor of yours under way: your solo climb's, your party copy's, or a host's you're in (guestOnFloor). What you held as it began is in
- * it, so nothing is sold meanwhile (sellTowerItem), and the card's Sell greys (`busy`).
+ * it, so nothing is sold meanwhile (sellTowerItem), the card's Sell greys (`busy`), no other floor of yours begins (tower.ts
+ * startTowerFloor, in its own UPDATE) and a party's START carries none of yours in (carriedItems' `idle`).
  */
-const floorUnderWay = (userId: string): Cond => {
-  const g = guestOnFloor(userId);
-  return cond(`(EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ? AND status = 'open' AND fight IS NOT NULL) OR ${g.sql})`, userId, ...g.params);
-};
+export const floorUnderWay = (userId: string): Cond => cond(floorUnderWaySql("?"), userId, userId);
 
 /** The items an account carries into its next floor: one of each item it holds (v2: "everything you hold goes into every floor"). */
 export async function carriedItemsOf(sql: Sql, userId: string): Promise<TowerItemId[]> {
@@ -257,11 +263,13 @@ export async function carriedItemsOf(sql: Sql, userId: string): Promise<TowerIte
  * The items these accounts carry into a floor (v2, Dec 7: everything each holds, one of each item, each used at most once a floor), in the
  * order given and, for each, the card's order (cheapest first: core TOWER_ITEM_IDS): a party's START (tower.ts preparePartyFloor) and a
  * solo floor's (carriedItemsOf), `holder` each one's account. At most TOWER_SHOP.carry each (a guest's merged in could hold more: the
- * first ones). Accounts carrying none are left out.
+ * first ones). Accounts carrying none are left out. `idle` (a party's START): an account with a floor under way elsewhere carries none in,
+ * since what it holds is in that floor (the delta review of #1316, n2: the same item used twice for one payment); the party still starts.
  */
-export async function carriedItems(sql: Sql, uids: readonly string[]): Promise<{ item: TowerItemId; holder: string }[]> {
+export async function carriedItems(sql: Sql, uids: readonly string[], opts: { idle?: boolean } = {}): Promise<{ item: TowerItemId; holder: string }[]> {
   if (!uids.length) return [];
-  const rows = await sql.all<{ user_id: string; item: string }>(`SELECT user_id, item FROM tower_items WHERE n > 0 AND user_id IN (${uids.map(() => "?").join(", ")})`, ...uids);
+  const idle = opts.idle ? ` AND NOT ${floorUnderWaySql("t.user_id")}` : "";
+  const rows = await sql.all<{ user_id: string; item: string }>(`SELECT user_id, item FROM tower_items t WHERE n > 0 AND user_id IN (${uids.map(() => "?").join(", ")})${idle}`, ...uids);
   return uids.flatMap((u) =>
     TOWER_ITEM_IDS.filter((id) => rows.some((r) => r.user_id === u && r.item === id))
       .slice(0, TOWER_SHOP.carry)
@@ -332,6 +340,21 @@ export async function leaveFreeWithItems(sql: Sql, userId: string, fight: string
   return false;
 }
 
+/**
+ * A party member's free leave of a party floor (tower.ts partyFloorWrite, guestEnd; the review of #1318, m2), as a solo one's
+ * (leaveFreeWithItems): each item of theirs the floor (`fight`: its id) used is given back, once (op `tower-back:<fight>:<ledger id>:<item>`),
+ * never a rolled Dice Block (its roll was seen). The statements go first in the leave's own batch, each only while `when` holds (the floor
+ * still under way as read), so the leave and its give-backs go in together or not at all. Every use of theirs on the floor is written before
+ * their end (lobby-do.ts writeTowerEnds' usesOwed). None used, or no ledger account: none.
+ */
+export async function giveBackFree(sql: Sql, userId: string, fight: string, now: number, when: Cond): Promise<Stmt[]> {
+  const back = await itemsUsedOn(sql, userId, fight, TOWER_ITEM_IDS.filter((i) => i !== DICE_ITEM));
+  const a = back.length ? await ledgerAccount(sql, userId) : null;
+  if (!a) return [];
+  const nonce = newId(9);
+  return back.flatMap((item) => opStatements(a, { id: `tower-back:${fight}:${a.account}:${item}`, reason: "tower-item-back", now, when, legs: [leg.towerItems(userId, item, 1, `tower:${fight}`)] }, nonce));
+}
+
 /** The seal's card: your tickets, the items you hold, the counter (each item with its state for you: core itemState) and the refresh. */
 export interface TowerShopState {
   tickets: number;
@@ -367,21 +390,26 @@ interface Facts {
   busy: boolean;
   /** The counter's seed: the ledger id (null: none made yet). */
   account: string | null;
+  /** Your open solo climb (Extra Life's): a floor of it under way, and the lives bought for it. Null: none open. */
+  climb: { busy: boolean; extra: number } | null;
 }
 async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
   const busy = floorUnderWay(userId);
-  const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null }>(
+  const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null; climb: string | null }>(
     `SELECT (SELECT tickets FROM wallets WHERE user_id = ?) AS tickets, s.roll AS roll, s.refreshed AS refreshed, s.floor AS floor,
        (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ? AND n > 0) AS items,
        ${busy.sql} AS busy,
-       (SELECT account FROM ledger_accounts WHERE user_id = ?) AS account
+       (SELECT account FROM ledger_accounts WHERE user_id = ?) AS account,
+       (SELECT json_object('busy', fight IS NOT NULL, 'extra', ${EXTRA_OF}) FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open') AS climb
      FROM (SELECT 1) LEFT JOIN tower_shop s ON s.user_id = ?`,
     userId,
     userId,
     ...busy.params,
     userId,
     userId,
+    userId,
   );
+  const climb = row?.climb ? (JSON.parse(row.climb) as { busy: number; extra: number }) : null;
   const held: Partial<Record<TowerItemId, number>> = {};
   let heldN = 0;
   for (const [id, n] of Object.entries(JSON.parse(row?.items ?? "{}") as Record<string, number>)) {
@@ -401,8 +429,12 @@ async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
     kept: row?.floor ?? null,
     busy: !!row?.busy,
     account: row?.account ?? null,
+    climb: climb ? { busy: !!climb.busy, extra: Number(climb.extra) || 0 } : null,
   };
 }
+
+/** The lives bought for a climb (its `met`'s `extra`: tower.ts runOf), in SQL over a tower_runs row. */
+const EXTRA_OF = "COALESCE(CASE WHEN json_valid(met) THEN json_extract(met, '$.extra') END, 0)";
 
 /**
  * GET /api/tower/shop: the seal's card. `best`: your best floor, solo or squad (what's unlocked: tower.ts towerBests, the higher);
@@ -414,7 +446,7 @@ export async function towerShopState(sql: Sql, userId: string, best: number, ite
   // account: nothing it could buy.)
   const seed = f.account ?? (await ledgerAccount(sql, userId))?.account ?? "";
   const stock = shopStock(seed, f.roll, f.draw, { best, floor: f.floor }, TOWER_ITEM_IDS, items);
-  const facts = { tickets: f.tickets, best, held: f.heldN, heldOf: f.held };
+  const facts = { tickets: f.tickets, best, held: f.heldN, heldOf: f.held, ...(f.climb ? { climb: f.climb } : {}) };
   const refresh = f.draw === 1 ? "used" : refreshHasNew({ best }, TOWER_ITEM_IDS, items) ? "free" : "none";
   return { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh, items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best) };
 }
@@ -496,7 +528,10 @@ export async function buyTowerItem(
   // (A buy already made with this request: answered as it was, whatever the counter shows now, and even while the shop rests: a retry
   // of a buy that went through is told so. The review of #1276, m4.)
   const made = await firstLeg(sql, opId);
-  if (made) return { status: 200, body: { bought: (await sql.first<{ asset_id: string }>("SELECT asset_id FROM ledger WHERE op_id = ? AND leg = 1", opId))?.asset_id ?? id, shop: await towerShopState(sql, userId, opts.best, items) } };
+  // (What it bought: its item leg's; an Extra Life has none, its tickets' source names it.)
+  const what = await sql.first<{ item: string | null; source: string | null }>("SELECT (SELECT asset_id FROM ledger WHERE op_id = ? AND leg = 1) AS item, (SELECT source_id FROM ledger WHERE op_id = ? AND leg = 0) AS source", opId, opId);
+  const sourced = what?.source?.split(":").at(-1);
+  if (made) return { status: 200, body: { bought: what?.item ?? (isTowerItem(sourced) ? sourced : id), shop: await towerShopState(sql, userId, opts.best, items) } };
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const shop = await towerShopState(sql, userId, opts.best, items);
   if (shop.roll !== roll || shop.draw !== draw || shop.items.find((i) => i.id === id)?.state !== "buy") return { status: 409, body: { message: refusedWhy(shop, id, roll, draw), shop } };
@@ -505,6 +540,30 @@ export async function buyTowerItem(
   if (await midNow()) return { status: 409, body: { message: TOWER_SHOP_LINES.midFloor, shop } };
   const def = items(id);
   const counter = counterIs(userId, roll, draw);
+  // (An item used as it's bought (Extra Life, v2): no slot; a life for your open solo climb, in the buy's own batch, only while no floor of it
+  // is under way and it has fewer than the item's perClimb bought, all checked in the buy's own statement.)
+  if (def.use === "bought") {
+    const run = await sql.first<{ id: string }>("SELECT id FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open'", userId);
+    if (!run) return { status: 409, body: { message: refusedWhy(shop, id, roll, draw), shop } };
+    const climb = cond(`EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight IS NULL AND ${EXTRA_OF} < ?)`, run.id, def.perClimb ?? 1);
+    const bought = await applyOp(sql, a, {
+      id: opId,
+      reason: "tower-shop",
+      now,
+      when: cond(`EXISTS (SELECT 1 FROM wallets WHERE user_id = ? AND tickets >= ?) AND ${counter.sql} AND ${climb.sql}`, userId, def.price, ...counter.params, ...climb.params),
+      legs: [leg.tickets(userId, -def.price, `${request}:${id}`)],
+      also: (ours) => [
+        stmt(
+          `UPDATE tower_runs SET met = json_set(met, '$.extra', ${EXTRA_OF} + 1) WHERE id = ? AND json_valid(met) AND ${ours.sql}`,
+          run.id,
+          ...ours.params,
+        ),
+      ],
+    });
+    const now2 = await towerShopState(sql, userId, opts.best, items);
+    if (bought === "refused") return { status: 409, body: { message: refusedWhy(now2, id, roll, draw), shop: now2 } };
+    return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.boughtLife, shop: now2 } };
+  }
   const one = def.holdMax !== undefined ? cond("COALESCE((SELECT n FROM tower_items WHERE user_id = ? AND item = ?), 0) < ?", userId, id, def.holdMax) : cond("1");
   const out = await applyOp(sql, a, {
     id: opId,

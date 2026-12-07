@@ -31,6 +31,8 @@ async function world() {
 }
 const guest = async (sql: Sql, now = T0) => (await createGuest(sql, now, "Player")).user;
 const signedIn = async (sql: Sql, email: string, now = T0) => signInWithIdentity(sql, await guest(sql, now), "email", email, {}, now);
+/** The counter's roll raised by one (its row made the first time: a turn of the counter before any floor has ended). */
+const turn = (sql: Sql, userId: string) => sql.run("INSERT INTO tower_shop (user_id, roll, at) VALUES (?, 1, 0) ON CONFLICT (user_id) DO UPDATE SET roll = roll + 1", userId);
 const held = async (sql: Sql, userId: string) => (await sql.all<{ item: string; n: number }>("SELECT item, n FROM tower_items WHERE user_id = ? AND n > 0 ORDER BY item", userId)).map((r) => `${r.item}:${r.n}`);
 
 async function give(sql: Sql, userId: string, item: TowerItemId, n = 1) {
@@ -142,7 +144,7 @@ describe("the seal's hint: \"Tap your God King\" after the first Dice Block boug
     const best = 5;
     /** The counter turned (its roll raised) until it shows `item`; then bought. */
     const buy = async (item: TowerItemId, request: string) => {
-      for (let i = 0; i < 60 && !(await towerShopState(sql, ann.id, best)).items.some((x) => x.id === item); i++) await sql.run("UPDATE tower_shop SET roll = roll + 1 WHERE user_id = ?", ann.id);
+      for (let i = 0; i < 400 && !(await towerShopState(sql, ann.id, best)).items.some((x) => x.id === item); i++) await turn(sql, ann.id);
       const shop = await towerShopState(sql, ann.id, best);
       expect(shop.items.map((x) => x.id)).toContain(item);
       const a = await buyTowerItem(sql, ann.id, T0, { item, roll: shop.roll, request }, { best });
@@ -167,7 +169,7 @@ describe("the seal's hint: \"Tap your God King\" after the first Dice Block boug
     const g = await guest(sql);
     for (let f = 1; f <= 60; f++) await payTickets(sql, g.id, { fight: `fight-${f}`, floor: 1, now: T0 });
     const buy = async (userId: string, request: string) => {
-      for (let i = 0; i < 60 && !(await towerShopState(sql, userId, best)).items.some((x) => x.id === "dice-block"); i++) await sql.run("UPDATE tower_shop SET roll = roll + 1 WHERE user_id = ?", userId);
+      for (let i = 0; i < 400 && !(await towerShopState(sql, userId, best)).items.some((x) => x.id === "dice-block"); i++) await turn(sql, userId);
       const shop = await towerShopState(sql, userId, best);
       const a = await buyTowerItem(sql, userId, T0, { item: "dice-block", roll: shop.roll, request }, { best });
       expect(a.status, JSON.stringify(a.body)).toBe(200);
@@ -230,10 +232,13 @@ describe("a party floor: a member rolls their Dice Block; the room lands it and 
     core.message("p2", { t: "dice", key });
     core.message("p1", { t: "dice", key: "old" });
     expect(core.record.phase).toBe("play");
-    // (Ann rolls: the turn as dealt is set aside at once, and the roll is asked of the host; no host engine answers, so it lands the
-    // server's first candidate when the wait is over.)
+    // (Ann rolls 4 s into the move: the turn as dealt is set aside at once, its 4 s off the team's bank (the review of #1318, m4), and the
+    // roll is asked of the host; no host engine answers, so it lands the server's first candidate when the wait is over.)
+    const bank = runner()!.teamBankMs();
+    now += 4000;
     core.message("p1", { t: "dice", key });
     expect(core.record.phase).toBe("boss");
+    expect(runner()!.teamBankMs()).toBe(bank - 4000);
     expect(runner()!.state.towerItems?.[0]?.roll).toMatchObject({ face: "boss", move: "tusks" });
     // (No host engine here: the step lands the server's first candidate at once, then shows. Ann's Tusks leaves 6 pawns, so Bo's Extra
     // Pawn can land next, as the turn begins again.)
@@ -260,6 +265,82 @@ describe("a party floor: a member rolls their Dice Block; the room lands it and 
     expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now, async () => undefined)).toEqual({ written: 2, failure: null });
     expect(await held(sql, uids[0]!)).toEqual([]);
     expect(await held(sql, uids[1]!)).toEqual([]);
+    for (const u of uids) expect(await ledgerMismatches(sql, u)).toEqual([]);
+  }, 60_000);
+});
+
+describe("a party floor: a member uses an item from the God King's menu (v2, Dec 7); the room uses it, once", () => {
+  it("only its holder's, on their turn: Hush and Freeze deal the turn again (Freeze's hold landing as its step), Extra Strike strikes free; each used once", async () => {
+    const sql = await world();
+    let now = Date.now();
+    const people = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now)];
+    const uids = people.map((u) => u.id);
+    await give(sql, uids[0]!, "hush");
+    await give(sql, uids[0]!, "freeze");
+    await give(sql, uids[1]!, "extra-strike");
+    const read = await preparePartyFloor(sql, uids, now, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    const fight: Fight = { id: "f00000000000000089", startedAt: now, lobby: "FLOOR" };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    const overrides = JSON.parse(JSON.stringify(read.prep.settings));
+    const start = { id: 1, members: uids.map((userId, seat) => ({ id: `m${seat}`, seat, pass: `pass${seat}`, userId })), bots: 0, leaderSeat: 0, boss: "", difficulty: "normal" as const };
+    const core = new LobbyCore(newLobbyRecord("FLOOR", now, overrides, partyLobby(start, "TOWER", now, { fight: fight.id })), { now: () => now, send: () => undefined }, library, mulberry32(3), {
+      ...DEFAULT_SETTINGS,
+      ...overrides,
+      boardIntroSeconds: 0,
+    } as Settings);
+    const runner = () => (core as unknown as { runner: MatchRunner | null }).runner;
+    const advance = (ms: number) => {
+      const to = now + ms;
+      while (core.nextAlarm !== null && core.nextAlarm <= to) {
+        now = Math.max(now, core.nextAlarm);
+        core.alarm();
+      }
+      now = to;
+    };
+    const toPlay = () => {
+      for (let i = 0; i < 4000 && core.record.phase !== "play"; i++) advance(100);
+      expect(core.record.phase).toBe("play");
+      return core.record.round!.key;
+    };
+    for (const seat of [0, 1]) expect(core.connect(undefined, `M${seat}`, "phone", false, 1500, undefined, uids[seat], null, null, false, { pass: `pass${seat}`, seat }).ok).toBe(true);
+    let key = toPlay();
+    const plays = () => runner()!.state.towerItems ?? [];
+    const order = read.prep.settings.towerItems!.map((t) => t.item);
+    const at = (item: string) => order.indexOf(item);
+    // (Bo holds no Hush, and a wrong key: nothing.)
+    core.message("p2", { t: "item", key, item: "hush" });
+    core.message("p1", { t: "item", key: "old", item: "hush" });
+    expect(plays()[at("hush")]?.used).toBeUndefined();
+    expect(core.record.round!.key).toBe(key);
+    // (Ann's Hush 5 s into the move: used, the turn dealt again, the 5 s off the team's bank first (a used item never gives back the time
+    // spent on the move: the review of #1318, m4). (Lullaby waits for a meter with something in it: the chess tests.))
+    const bank = runner()!.teamBankMs();
+    now += 5000;
+    core.message("p1", { t: "item", key, item: "hush" });
+    expect(plays()[at("hush")]?.used).toEqual({ at: 0 });
+    expect(runner()!.teamBankMs()).toBe(bank - 5000);
+    key = toPlay();
+    // (Ann's Freeze: used, its hold landed as its step (no host engine: the server's first candidate), the turn dealt again.)
+    core.message("p1", { t: "item", key, item: "freeze" });
+    key = toPlay();
+    expect(plays()[at("freeze")]?.hold?.squares).toHaveLength(1);
+    // (Bo's Extra Strike: the God King strikes, no charge spent, and the move goes on.)
+    const charges = runner()!.boss!.kingCharges;
+    core.message("p2", { t: "item", key, item: "extra-strike" });
+    expect(runner()!.boss!.staggerNext).toBe(true);
+    expect(runner()!.boss!.kingCharges).toBe(charges);
+    expect(core.record.round!.strike).toBeTruthy();
+    expect(core.record.round!.key).toBe(key);
+    // (Once a floor: again, nothing.)
+    core.message("p1", { t: "item", key, item: "hush" });
+    const uses = core.takeItemUses();
+    expect(uses).toEqual(expect.arrayContaining([{ uid: uids[0], item: "hush" }, { uid: uids[0], item: "freeze" }, { uid: uids[1], item: "extra-strike" }]));
+    expect(uses).toHaveLength(3);
+    expect(core.takeItemUses()).toEqual([]);
+    const rec = { code: "FLOOR", towerQueue: uses.map((use) => ({ fight: fight.id, use })) } as unknown as LobbyRecord;
+    expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now, async () => undefined)).toEqual({ written: 3, failure: null });
+    for (const u of uids) expect(await held(sql, u)).toEqual([]);
     for (const u of uids) expect(await ledgerMismatches(sql, u)).toEqual([]);
   }, 60_000);
 });

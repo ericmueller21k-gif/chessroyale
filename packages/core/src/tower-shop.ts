@@ -137,7 +137,7 @@ export const moreToUnlock = (best: number): boolean => TOWER_ITEM_IDS.some((id) 
  * the server checks the same (server tower-shop.ts buyTowerItem). (The counter never shows a `soon` or `locked` item: shopPool. The
  * states stay for the server's check of a buy.)
  */
-export type TowerItemState = "soon" | "locked" | "carrying" | "have" | "short" | "buy";
+export type TowerItemState = "soon" | "locked" | "carrying" | "have" | "noclimb" | "busy" | "once" | "short" | "buy";
 export interface ShopFacts {
   tickets: number;
   /** Your best floor, solo or squad (towerBests: the higher). */
@@ -146,10 +146,25 @@ export interface ShopFacts {
   held: number;
   /** How many of each you hold now. */
   heldOf?: Partial<Record<TowerItemId, number>>;
+  /**
+   * Your open solo climb, for an item used as it's bought (Extra Life, v2): whether a floor of it is under way, and the lives bought for it.
+   * Unset: none open.
+   */
+  climb?: { busy: boolean; extra: number };
 }
+/**
+ * (v2, Dec 7: an item used as it's bought (`use: "bought"`, Extra Life) takes no slot: it goes to your open solo climb, so it needs one
+ * ("Start a climb first"), with no floor under way ("Finish your floor first"), and at most its `perClimb` a climb ("One a climb").)
+ */
 export function itemState(def: TowerItemDef, f: ShopFacts, id?: TowerItemId): TowerItemState {
   if (!def.ready) return "soon";
   if (f.best < def.unlockAfter) return "locked";
+  if (def.use === "bought") {
+    if (!f.climb) return "noclimb";
+    if (f.climb.busy) return "busy";
+    if (f.climb.extra >= (def.perClimb ?? 1)) return "once";
+    return f.tickets < def.price ? "short" : "buy";
+  }
   if (f.held >= TOWER_SHOP.carry) return "carrying";
   if (def.holdMax !== undefined && id && (f.heldOf?.[id] ?? 0) >= def.holdMax) return "have";
   if (f.tickets < def.price) return "short";
@@ -186,6 +201,12 @@ export function itemNote(i: Pick<ShopItemView, "state" | "unlockAfter">): string
       return "Your hands are full";
     case "have":
       return "You have one";
+    case "noclimb":
+      return "Start a climb first";
+    case "busy":
+      return "Finish your floor first";
+    case "once":
+      return "One a climb";
     case "short":
       return "Not enough tickets";
     default:
@@ -196,10 +217,31 @@ export function itemNote(i: Pick<ShopItemView, "state" | "unlockAfter">): string
 /** "1 ticket", "23 tickets". */
 export const ticketsWords = (n: number): string => `${n} ${n === 1 ? "ticket" : "tickets"}`;
 
+// ---------------- The items used from the God King's menu, and those that act as the floor begins (v2, Dec 7: chess tower-uses.ts) ----------------
+
+/**
+ * The God King's menu's items (`use: "king"`) built so far but the Dice Block, which rolls its own way (chess tower-dice.ts), and the
+ * Crystal Ball (phase C). Cleanse waits for each boss's kit to say what it clears.
+ */
+export const KING_ITEMS = ["extra-time", "hush", "extra-strike", "roadblock", "freeze", "lullaby"] as const satisfies readonly TowerItemId[];
+export type KingItemId = (typeof KING_ITEMS)[number];
+export const isKingItem = (v: unknown): v is KingItemId => typeof v === "string" && (KING_ITEMS as readonly string[]).includes(v);
+/** The items that act as the floor begins (`use: "start"`). */
+export const START_ITEMS = ["spyglass", "slow-start", "sleepy-bosses"] as const satisfies readonly TowerItemId[];
+export type StartItemId = (typeof START_ITEMS)[number];
+export const isStartItem = (v: unknown): v is StartItemId => typeof v === "string" && (START_ITEMS as readonly string[]).includes(v);
+
 // ---------------- The piece items (step 2, Dec 5: chess tower-items.ts lands them) ----------------
 
 /** The piece items and the piece each puts on the board (Eric: "our engine picks where a piece lands"). */
-export const PIECE_ITEMS = { "extra-pawn": "p", "reinforcement-bishop": "b", "comeback-knight": "n" } as const satisfies Partial<Record<TowerItemId, "p" | "b" | "n">>;
+export const PIECE_ITEMS = {
+  "extra-pawn": "p",
+  "pawn-pair": "p",
+  "reinforcement-bishop": "b",
+  "comeback-knight": "n",
+  "reserve-rook": "r",
+  "queens-return": "q",
+} as const satisfies Partial<Record<TowerItemId, "p" | "b" | "n" | "r" | "q">>;
 export type PieceItemId = keyof typeof PIECE_ITEMS;
 export const isPieceItem = (v: unknown): v is PieceItemId => typeof v === "string" && Object.hasOwn(PIECE_ITEMS, v);
 
@@ -214,11 +256,16 @@ export function pieceItemWait(id: PieceItemId, crowdMoves: number): string {
   const down = (n: number) => (n === 1 ? "Wait: a pawn down" : `Wait: ${n} pawns down`);
   switch (id) {
     case "extra-pawn":
+    case "pawn-pair":
       return "Wait: a pawn lost";
     case "reinforcement-bishop":
       return crowdMoves < s.bishopAfter ? `Wait: move ${s.bishopAfter + 1}` : down(s.bishopBehind);
     case "comeback-knight":
       return crowdMoves < s.knightAfter ? `Wait: move ${s.knightAfter + 1}` : down(s.knightBehind);
+    case "reserve-rook":
+      return crowdMoves < s.rookAfter ? `Wait: move ${s.rookAfter + 1}` : down(s.rookBehind);
+    case "queens-return":
+      return crowdMoves < s.queenAfter ? `Wait: move ${s.queenAfter + 1}` : down(s.queenBehind);
   }
 }
 

@@ -42,6 +42,7 @@ import {
   BOSS_OWN_FIELDS,
   BOSS_ROSTER,
   type MatchState,
+  type TowerItemPlay,
   type PlayerState,
   type RetireReason,
   type BotLean,
@@ -90,7 +91,7 @@ import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
 import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import {
   allowedSearch,
@@ -203,12 +204,15 @@ import {
   type StepPick,
   type StepWhen,
   stepIs,
+  ultimateSpent,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
 import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
+import { carries, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
-import type { BossPowerSettings } from "@chessroyale/core";
+import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
+import { ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
@@ -326,8 +330,8 @@ export interface RunnerSnapshot {
  * track (Hollow's dark; trackedPieces: Smudgy's hidden rook, split halves, Tusks pawns, elephants, gold) and the crowd's pieces in the air
  * (Alfil's Mammoth Slam).
  */
-const ITEM_STEPS = new WeakMap<MatchRunner, { item: BossStep; dice: BossStep; env: ItemEnv }>();
-function towerSteps(r: MatchRunner): { item: BossStep; dice: BossStep; env: ItemEnv } {
+const ITEM_STEPS = new WeakMap<MatchRunner, { item: BossStep; dice: BossStep; use: BossStep; env: ItemEnv }>();
+function towerSteps(r: MatchRunner): { item: BossStep; dice: BossStep; use: BossStep; env: ItemEnv } {
   let steps = ITEM_STEPS.get(r);
   if (!steps) {
     const env: ItemEnv = {
@@ -340,7 +344,8 @@ function towerSteps(r: MatchRunner): { item: BossStep; dice: BossStep; env: Item
       aloft: () => r.sideBosses().flatMap((x) => (x.powers?.airborne ?? []).map((p) => (x.crowdSide === "w" ? p.piece.toUpperCase() : p.piece.toLowerCase()))),
     };
     // (The Dice Block's step, chess tower-dice.ts: the same marks as the piece items read.)
-    steps = { item: itemStep(env), dice: diceStep(env), env };
+    // (Freeze's and Roadblock's holds, chess tower-uses.ts (v2, Dec 7): their targets picked as the turn begins again, after the roll's.)
+    steps = { item: itemStep(env), dice: diceStep(env), use: useStep(env), env };
     ITEM_STEPS.set(r, steps);
   }
   return steps;
@@ -553,10 +558,55 @@ export class MatchRunner {
     }
     if (!hisMoved) return;
     // (The boss's move just played: Hollow covers its piece's square after his first.)
-    const next = prepareTurn(b, board.fen, this.settings.bossPowerTest, BOSS_POWERS, board.lastMove);
+    const next = this.prepareItems(b, (x, item) => prepareTurn(x, board.fen, this.settings.bossPowerTest, BOSS_POWERS, board.lastMove, false, undefined, item));
     this.state = { ...this.state, boss: next };
     // (A new turn set up: the boss's own match effect, once a turn: the Hidden Boss's bullet clock sets every bank.)
     if (next.powers?.turn !== b.powers.turn) bossRules(next)?.turnBegun?.(this.battle);
+  }
+
+  /**
+   * A boss's turn set up (`prep`: prepareTurn, quiet or not) with the floor's items (v2, Dec 7; chess tower-uses.ts): the start items used
+   * as the first turn is set up; Slow Start's turn changes before BOSS_POWERS.firstPassive + TOWER_SHOP.slowTurns quiet, nothing gathering
+   * from time; and a Hush used (on an earlier turn of yours) quiets the first turn change at which a power would come (a passive's, an
+   * ultimate or its warning, or a warning of his own: Dash's Rush), for every boss on the side at that change: his timing goes on as if it
+   * had come (the passive's next turn; an ultimate due empties his meter and calls off his own warning, BossRules.calm), and the Hush is
+   * spent then (`used.quiet`). A quiet turn change still shows what his move did (prepareTurn's everyTurn), so the Hush is never spent on
+   * that (the review of #1318, M1). It waits while an ultimate of his is under way, unless that ultimate is his last for good (ultimateSpent:
+   * the Stranger's after his last storm, Chub & Chirp's after the cast; ultCapped: a floor of three's): then his passive is all that's left.
+   */
+  private prepareItems(b: BossState, prep: (boss: BossState, item: { quiet?: boolean; still?: boolean }) => BossState): BossState {
+    const items = this.settings.towerItems;
+    const p = b.powers;
+    if (!items?.length || !p) return prep(b, {});
+    startItems(this.battle);
+    const turn = crowdTurnOf(b);
+    if (p.turn === turn) return b;
+    if (carries(this.battle, "slow-start") && turn < BOSS_POWERS.firstPassive + TOWER_SHOP.slowTurns) return prep(b, { quiet: true, still: true });
+    const kept = this.state.towerItems ?? [];
+    const hush = items.findIndex((c, i) => c.item === "hush" && kept[i]?.used && (kept[i]!.used!.quiet ?? turn) === turn && turn > kept[i]!.used!.at + 1);
+    if (hush < 0 || (p.ultAt !== undefined && !ultimateSpent(b) && !ultCapped(p))) return prep(b, {});
+    const spent = kept[hush]!.used!.quiet === turn;
+    // (Both on copies (a rule may change his state in place): the turn as it would come, and quiet. What wore off and what everyTurn shows
+    // are in both, so a power came when the loud one has an event the quiet one lacks (the passive's or the ultimate's), an ultimate or a
+    // warning the quiet one lacks, or his own warning started or come (BossRules.warned: Dash's Rush).)
+    const loud = prep(structuredClone(b), {});
+    const still = prep(structuredClone(b), { quiet: true });
+    const rules = bossRules(b);
+    const own = (x: BossState) => !!rules?.warned?.(x.powers!);
+    const ult = (loud.powers!.ultAt !== undefined && loud.powers!.ultAt !== still.powers!.ultAt) || (loud.powers!.warnAt !== undefined && still.powers!.warnAt === undefined) || own(loud) !== own(still);
+    if (!ult && loud.powers!.events.length <= still.powers!.events.length && !spent) return loud;
+    let q: BossPowerState = { ...still.powers!, nextPassive: Math.max(still.powers!.nextPassive, loud.powers!.nextPassive) };
+    if (ult) {
+      delete q.warnAt;
+      q.rageUsed = ragePoints(q, this.battle.rageRates?.() ?? BOSS_POWERS);
+      q = rules?.calm?.(q, turn) ?? q;
+    }
+    if (!spent) {
+      const list = itemsOf(this.battle);
+      list[hush] = { ...list[hush]!, used: { ...kept[hush]!.used!, quiet: turn } };
+      this.state = { ...this.state, towerItems: list };
+    }
+    return { ...still, powers: q };
   }
 
   /** Boss battle, Hollow's dark: the squares covered this turn (their pieces hidden; a move touching one goes unchecked). */
@@ -657,6 +707,63 @@ export class MatchRunner {
     return full ? diceRollable(this.battle, holder, towerSteps(this).env) : diceRefusal(this.battle, holder);
   }
 
+  /**
+   * Why `holder`'s item can't be used from the God King's menu now (v2, Dec 7; chess tower-uses.ts useRefusal), or null: it can. `full`:
+   * Freeze and Roadblock read the board for something to hold.
+   */
+  useRefusal(holder: string, item: string, full = false): UseRefusal | null {
+    if (!usable(item)) return "none";
+    const side = this.sideBosses();
+    // (Lullaby: every meter empty and no ultimate warned. Extra Strike: he has struck this move already, or his help doesn't work here.)
+    // (His own warning counts too: Dash's Rush, Folio's crease line; BossRules.warned.)
+    const calm = side.every((x) => !x.powers || ((rageOf(x) ?? 0) <= 0 && (x.powers.warnAt === undefined || x.powers.ultAt !== undefined) && !bossRules(x)?.warned?.(x.powers)));
+    const b = this.state.boss;
+    const struck = !b || !!b.staggerNext || side.some((x) => bossRules(x)?.blocksKing);
+    return useRefusal(this.battle, holder, item, towerSteps(this).env, { calm, struck }, full);
+  }
+
+  /**
+   * `holder` uses their item from the God King's menu now (v2, Dec 7; docs/decisions/2026-12-07-tower-shop-v2-items.md), and it's kept as
+   * used: Extra Time adds TOWER_SHOP.extraTimeSeconds to the clock's bank (everyone still in: solo's one, a party's team clock); Lullaby
+   * empties every boss's meter, a warned ultimate called off, and what he keeps of his own toward one (BossRules.calm: Dash's warned Rush,
+   * Folio's crease line, Chandy's Dodge meter, a lone Wrangler's, Birdie's fall; the review of #1318, m5); Hush quiets the next turn change at which a power would come (preparePowers);
+   * Extra Strike is the God King's Strike without a charge (callStrike, `free`); Freeze and Roadblock land as their step once the turn begins
+   * again (chess tower-uses.ts). The drivers then set the turn aside and begin it again, as for a Dice Block's roll (Extra Strike excepted:
+   * it plays as the Strike does, the move going on). False: it can't be used now (useRefusal says why).
+   */
+  useTowerItem(holder: string, item: string, playerId?: string): boolean {
+    // (`full`: Freeze and Roadblock never spent with nothing of theirs to hold; the review of #1318, a nit.)
+    if (this.useRefusal(holder, item, true)) return false;
+    if (item === "extra-strike") {
+      // (The Strike itself, free: as a call of his that came, by whoever used it.)
+      const id = playerId ?? [...this.groups.values()][0]?.[0];
+      if (!id || !this.callStrike(id, true).struck) return false;
+    }
+    if (!markUsed(this.battle, holder, item)) return false;
+    if (item === "extra-time") {
+      const ms = TOWER_SHOP.extraTimeSeconds * 1000;
+      this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: p.bankMs + ms } : p)) };
+    }
+    if (item === "lullaby")
+      this.eachBoss((p, rules) => {
+        if (p.ultAt !== undefined) return p;
+        const { warnAt: _w, ...rest } = p;
+        const q = { ...rest, rageUsed: ragePoints(p, this.battle.rageRates?.() ?? BOSS_POWERS) };
+        return rules?.calm?.(q, p.turn) ?? q;
+      });
+    return true;
+  }
+
+  /** Every boss on the side's powers through `fn` (each in focus in turn, with his rules; one boss: him). */
+  private eachBoss(fn: (p: BossPowerState, rules: BossRules | null) => BossPowerState) {
+    const n = this.several() ? this.state.bosses!.length : 1;
+    for (let i = 0; i < n; i++)
+      this.asBoss(this.several() ? i : -1, () => {
+        const b = this.state.boss;
+        if (b?.powers) this.state = { ...this.state, boss: { ...b, powers: fn(b.powers, bossRules(b)) } };
+      });
+  }
+
   /** Side to move on each board in play. */
   boardSides(): Map<number, Side> {
     return new Map(this.state.boards.map((id) => [id, sideToMove(this.boards.get(id)!.fen)]));
@@ -731,6 +838,17 @@ export class MatchRunner {
    */
   setTeamBank(ms: number): void {
     this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: Math.max(0, Math.round(ms)) } : p)) };
+  }
+
+  /**
+   * The time already spent on this turn (`ms`), charged to the bank of everyone still in (solo's one, a party's team clock) as the turn is
+   * set aside to be dealt again (a Battle Tower item used, a Dice Block rolled; the review of #1318, m4): the turn dealt again starts from
+   * the bank as it is, so a used item never gives that time back. No increment: no move was made.
+   */
+  chargeTurn(ms: number): void {
+    const spent = Math.max(0, Math.round(ms));
+    if (!spent) return;
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: Math.max(0, p.bankMs - spent) } : p)) };
   }
 
   /** The team's bank now (a party): the first member still in's. */
@@ -1229,10 +1347,12 @@ export class MatchRunner {
     // swap helps, even the game's best, reads as plain chess's loss, which can be more than the round's). Any other such turn
     // doesn't count (`power`): there the engine's numbers can charge a carrot move more than the game does, and the race's read
     // differently from any engine's (another best, other finds, only moves, decided).
-    // (The Dice Block's roll and its holds touch the turn too, as a boss's power does: chess tower-dice.ts diceTurn.)
+    // (The Dice Block's roll and its holds touch the turn too, as a boss's power does: chess tower-dice.ts diceTurn; and an item used from
+    // the God King's menu on this turn (v2, Dec 7: chess tower-uses.ts usedOn), its turn dealt again.)
     const power =
       (this.several() ? sidePowerTurn(this.sideBosses(), board.fen) : powerTurn(this.state.boss, board.fen)) ||
-      (!!this.state.towerItems?.length && diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen, board.history));
+      (!!this.state.towerItems?.length &&
+        (diceTurn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0, board.fen, board.history) || usedOn(this.state.towerItems, this.state.boss?.crowdMoves ?? 0)));
     let fairScored: BoardRound["fairScored"];
     let raceOff = false;
     if (!power && judged !== limited.evaluation) {
@@ -1444,12 +1564,16 @@ export class MatchRunner {
    * when more than half the crowd has called (bots never start one, but back a human's call with kingBotFollow
    * chance): a charge is spent, the boss's next move is a weaker one, and the boss's rage meter gains a chunk
    * (strikeRage). The move itself goes on: everyone still picks. One strike per move. Returns whether he struck, and
-   * how many have called.
+   * how many have called. `free` (the Battle Tower's Extra Strike, v2: useTowerItem): it comes at once, and spends no charge.
    */
-  callStrike(playerId: string): { struck: boolean; calls: number } {
+  callStrike(playerId: string, free = false): { struck: boolean; calls: number } {
     const b = this.state.boss;
     const ids = [...this.groups.values()][0] ?? [];
-    if (!b || !(b.kingCharges ?? 0) || b.staggerNext || !ids.includes(playerId) || bossRules(b)?.blocksKing) return { struck: false, calls: 0 };
+    if (!b || (!free && !(b.kingCharges ?? 0)) || b.staggerNext || !ids.includes(playerId) || bossRules(b)?.blocksKing) return { struck: false, calls: 0 };
+    if (free) {
+      this.state = { ...this.state, boss: strikeRage({ ...b, kingStrikes: [...(b.kingStrikes ?? []), b.crowdMoves + 1], staggerNext: true }) };
+      return { struck: true, calls: 1 };
+    }
     this.kingStrikers.add(playerId);
     this.strikeBots ??= ids.filter((id) => this.player(id).isBot && this.opts.rng() < this.settings.kingBotFollow).length;
     const calls = ids.filter((id) => this.kingStrikers.has(id)).length + this.strikeBots;
@@ -1655,6 +1779,15 @@ export class MatchRunner {
     return sideToMove(this.boards.get(this.state.boards[0]!)!.fen) !== b.crowdSide;
   }
 
+  /**
+   * The bosses' move now is one of Sleepy Bosses' (a Battle Tower item carried into the floor, v2, Dec 7): his 1st, 3rd, ... of the side's
+   * first TOWER_SHOP.sleepyMoves (the crowd's moves made, as his move follows yours), every sleepyEvery-th.
+   */
+  sleepyMove(): boolean {
+    const n = this.state.boss?.crowdMoves ?? 0;
+    return !!this.settings.towerItems?.length && n >= 1 && n <= TOWER_SHOP.sleepyMoves && (n - 1) % TOWER_SHOP.sleepyEvery === 0 && carries(this.battle, "sleepy-bosses");
+  }
+
   /** Whether the boss slips this move (a small inaccuracy from its top moves): only a weak boss does, now and then. */
   bossStumbles(): boolean {
     return this.opts.rng() < bossStumbleChance(this.state.boss!.elo, this.settings);
@@ -1668,7 +1801,11 @@ export class MatchRunner {
     if (this.state.boss?.staggerNext) return "stagger";
     // (The stumble's draw comes first, as ever: a best reply moves nothing else the match's random source draws.)
     const stumbles = this.bossStumbles();
-    if (this.bossBestReply() || this.towerStrength()?.full) return "best";
+    if (this.bossBestReply()) return "best";
+    // (Sleepy Bosses (a Battle Tower item, v2, Dec 7): every TOWER_SHOP.sleepyEvery-th of the bosses' first sleepyMoves moves is the
+    // Strike's weaker move, whatever plays them.)
+    if (this.sleepyMove()) return "stagger";
+    if (this.towerStrength()?.full) return "best";
     // (Test switch ?carrots=N only: in the race he takes a carrot whenever a move of his pulls one, a slip's turn too. A slip skips
     // his race brain, and at the e2e's level a quarter of his moves slip, so his fifth came within the race's moves only by chance:
     // main's run on d68874aa, Nov 26. The draw above stays, so the match's random source draws as ever.)
@@ -1734,7 +1871,7 @@ export class MatchRunner {
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
       const answer = await pigTurn(this.opts.engines.length ? this.opts.engines : [engine], fen, asks, ordinary, this.showdownScout);
-      this.applyBossMove(answer.move, kind === "stagger", { drag: answer.drag ?? null, showdown: answer.showdown ?? null, edge: answer.edge ?? null, outside: answer.outside ?? null });
+      this.applyBossMove(answer.move, undefined, { drag: answer.drag ?? null, showdown: answer.showdown ?? null, edge: answer.edge ?? null, outside: answer.outside ?? null });
       return answer.move;
     }
     // (Moo's Moonbeam lands after this move: the crowd's top moves after it, on this device's engine, as the host does online.)
@@ -1754,7 +1891,9 @@ export class MatchRunner {
     // (A moment that plays with his move known, before it shows: a taught capture's lock, Chandy's. Solo shows it and waits; the sims don't.)
     const holdMs = this.bossMoveMoment(move);
     if (holdMs && beforeShow) await beforeShow(holdMs);
-    this.applyBossMove(move, kind === "stagger", { ...(beam ? { beam: await beamLines(engine, fen, move, beam) } : {}), ...end, ...(crease ? { crease: line?.line ?? null, creaseLoss: line?.loss ?? null } : {}), ...(storm ? { storm: gust } : {}) });
+    // (Staggered only by a real Strike (staggerNext): Sleepy Bosses' weaker moves are no Strike of his, so the God King never claims one;
+    // the review of #1318, m3.)
+    this.applyBossMove(move, undefined, { ...(beam ? { beam: await beamLines(engine, fen, move, beam) } : {}), ...end, ...(crease ? { crease: line?.line ?? null, creaseLoss: line?.loss ?? null } : {}), ...(storm ? { storm: gust } : {}) });
     return move;
   }
 
@@ -2057,6 +2196,8 @@ export class MatchRunner {
       // (The Dice Block's roll (chess tower-dice.ts), once rolled: it lands as the turn begins again, after the piece items'.)
       const dice = towerSteps(this).dice;
       if (dice.due(this.battle)) return { step: dice, kind: dice.kind, owner: f, boss: this.state.boss!.id ?? "" };
+      const use = towerSteps(this).use;
+      if (use.due(this.battle)) return { step: use, kind: use.kind, owner: f, boss: this.state.boss!.id ?? "" };
     }
     return null;
   }
@@ -2456,10 +2597,11 @@ export class MatchRunner {
     const one = this.oneBossView(b, justKilled);
     // (The Battle Tower's items on this floor and their landings (tower-items.ts): the side's, at the view's top level. A Dice Block not
     // rolled, on your turn, with nothing on it that can land: `nothing`, so every screen's menu greys Roll with why (diceRollable, worked
-    // out once a view; the review of #1305, m4).)
-    const items = this.settings.towerItems?.length
-      ? itemsOf(this.battle).map((p) => (p.item === DICE_ITEM && !p.roll && !p.gone && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" ? { ...p, nothing: true as const } : p))
-      : null;
+    // out once a view; the review of #1305, m4). The same for a Freeze or Roadblock not used with nothing of theirs to hold (useRefusal's
+    // full check; the review of #1318, a nit).)
+    const nothing = (p: TowerItemPlay) =>
+      p.gone ? false : p.item === DICE_ITEM ? !p.roll && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" : (p.item === "freeze" || p.item === "roadblock") && !p.used && this.useRefusal(p.holder, p.item, true) === "nothing";
+    const items = this.settings.towerItems?.length ? itemsOf(this.battle).map((p) => (nothing(p) ? { ...p, nothing: true as const } : p)) : null;
     const view = items ? { ...one, towerItems: items } : one;
     const own = this.state.bosses;
     if (!this.several() || !own) return view;
@@ -2861,7 +3003,7 @@ export class MatchRunner {
       this.asBoss(i, () => {
         const b = this.state.boss!;
         if (!b.powers) return;
-        const next = prepareTurn(b, board.fen, this.settings.bossPowerTest, s, i === moved ? board.lastMove : null, held(i, came), crowdMoves);
+        const next = this.prepareItems(b, (x, item) => prepareTurn(x, board.fen, this.settings.bossPowerTest, s, i === moved ? board.lastMove : null, held(i, came), crowdMoves, item));
         if (next.powers?.ultAt !== undefined && b.powers.ultAt === undefined) came = true;
         this.state = { ...this.state, boss: next };
         if (began && next.powers?.turn !== b.powers.turn) bossRules(next)?.turnBegun?.(this.battle);

@@ -5,7 +5,7 @@ import { ITEM_BEATS, ITEM_STEP, MatchRunner, pieceAt, placedSquare } from "@ches
 import { KIT_OPENING, fakeEngine, kitSettings } from "../../chess/test/boss-kit-lib.ts";
 import { momentsOf } from "../src/components/BossPowers.tsx";
 import { itemShownBoard } from "../src/components/TowerItem.tsx";
-import { landsAt } from "../src/components/TowerItemChip.tsx";
+import { itemRows, landsAt } from "../src/components/TowerItemChip.tsx";
 import type { BossView, GameView } from "../src/game.ts";
 
 /**
@@ -93,5 +93,23 @@ describe("a party's two items at one turn's start (the delta review of #1283)", 
     const until = 1_000_000;
     const m = momentsOf(pawn, until).find((x) => x.square === landed.square)!;
     expect(landsAt(pawn, { kind: "boss", boss: pawn, until }, landed)).toBe(m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs);
+  });
+});
+
+describe("the God King's menu: Freeze and Roadblock with nothing of theirs to hold; Queen's Return off this climb (the review of #1318)", () => {
+  it("greyed with why while the view says `nothing` (or `off`), live otherwise", () => {
+    const boss = {
+      crowdMoves: 4,
+      powers: null,
+      side: undefined,
+      towerItems: [{ item: "freeze", holder: "you", nothing: true as const }, { item: "roadblock", holder: "you", nothing: true as const }, { item: "queens-return", holder: "you", off: "climb" as const }, { item: "freeze", holder: "bo" }],
+    } as unknown as BossView;
+    const now = { play: true, struck: false };
+    expect(itemRows(boss, "you", null, now).map((r) => [r.note, r.off])).toEqual([
+      ["No piece of theirs to freeze now.", true],
+      ["No square to block now.", true],
+      ["One a climb.", true],
+    ]);
+    expect(itemRows(boss, "bo", null, now).map((r) => r.off)).toEqual([false]);
   });
 });

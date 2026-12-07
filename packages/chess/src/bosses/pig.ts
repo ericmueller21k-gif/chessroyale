@@ -1147,6 +1147,8 @@ export const PIG: BossRules = {
   },
   // His own meter, not the rage meter (nothing but his moves fills it).
   meter: (p, turn, s) => showdownMeter(p, turn, s),
+  // (His meter emptied (a Battle Tower Lullaby, a lone Wrangler's floor): it fills again from this turn.)
+  calm: (p, turn) => (p.noUlt ? p : { ...p, sdBase: turn - 1 }),
   // Once a battle in every mode (Eric, Nov 20: "he can only ult once a game then it turns gray"): after it the showdown stays counted as
   // under way (ultAt kept), so none is asked for, the trigger refuses and his meter stays on the bar, empty and dimmed (as Chandy's).
   ultimateMax: BOSS_POWERS.showdownMax,

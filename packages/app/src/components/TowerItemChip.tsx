@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { ITEM_BEATS } from "@chessroyale/chess";
-import { DICE_ITEM, PIECE_ITEMS, isPieceItem, isTowerItem, pieceItemWait, towerItem, type TowerItemId } from "@chessroyale/core";
+import { ITEM_BEATS, landedAll } from "@chessroyale/chess";
+import { DICE_ITEM, PIECE_ITEMS, isKingItem, isPieceItem, isTowerItem, pieceItemWait, towerItem, type KingItemId, type TowerItemId } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { momentsOf } from "./BossPowers.tsx";
 import { ItemPiece } from "./TowerItem.tsx";
@@ -23,6 +23,8 @@ export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: 
 
 /** The Dice Block's chip until it's rolled: where you roll it. */
 export const DICE_WAIT = "Roll from the God King";
+/** A menu item's chip until it's used (v2, Dec 7): where you use it. */
+export const USE_WAIT = "Use from the God King";
 
 /** A row of the God King's menu under "Your items" (BossDock CommandMenu): the Dice Block's Roll, live on your turn, or an item's state. */
 export interface ItemRow {
@@ -31,6 +33,37 @@ export interface ItemRow {
   note: string;
   off: boolean;
   dice?: true;
+  /** An item used from the menu (v2, Dec 7; core KING_ITEMS): a tap uses it (GameView.useItem). */
+  use?: true;
+}
+
+/** What each menu item does, as its row says while it can be used (v2, Dec 7). */
+export const USE_NOTES: Readonly<Record<KingItemId, string>> = {
+  "extra-time": "Adds 30 seconds to your clock.",
+  hush: "Stops their next power.",
+  "extra-strike": "A Strike with no charge.",
+  roadblock: "Blocks the square they want.",
+  freeze: "Freezes the piece they want to move.",
+  lullaby: "Empties their ultimate meters.",
+};
+
+/** Whether a menu item can be used now, from the screen's view (the server or the runner checks it again): its greyed reason, or null. */
+export interface UseNow {
+  /** Your turn, its clock running. */
+  play: boolean;
+  /** The God King has struck this move (Extra Strike waits for the next). */
+  struck: boolean;
+}
+function useNote(i: { item: string; used?: unknown; nothing?: true }, boss: Pick<BossView, "powers" | "side">, now: UseNow): { note: string; off: boolean } {
+  if (i.used) return { note: "Used on this floor.", off: true };
+  if (!now.play) return { note: "Wait for your turn.", off: true };
+  if (i.item === "extra-strike" && now.struck) return { note: "Already struck this move.", off: true };
+  const bosses = boss.side?.bosses ?? [boss];
+  if (i.item === "lullaby" && bosses.every((b) => !b.powers || ((b.powers.rage ?? 0) <= 0 && !b.powers.warned))) return { note: "Their meters are empty.", off: true };
+  // (Nothing of theirs to hold now: the view's `nothing`, the runner's useRefusal.)
+  if (i.nothing && i.item === "freeze") return { note: "No piece of theirs to freeze now.", off: true };
+  if (i.nothing && i.item === "roadblock") return { note: "No square to block now.", off: true };
+  return { note: USE_NOTES[i.item as KingItemId], off: false };
 }
 
 /**
@@ -39,12 +72,30 @@ export interface ItemRow {
  * a piece item's waiting words until it lands ("Wait: move 11."), then "Landed."; an item that acts as the floor begins, "On this floor.".
  * Yours only (`holder`); an item dropped before it landed (its holder gone) isn't listed.
  */
-export function itemRows(boss: Pick<BossView, "towerItems" | "crowdMoves"> | null | undefined, holder: string | null, dice: { state: string; note: string } | null): ItemRow[] {
+export function itemRows(
+  boss: Pick<BossView, "towerItems" | "crowdMoves" | "powers" | "side"> | null | undefined,
+  holder: string | null,
+  dice: { state: string; note: string } | null,
+  now: UseNow = { play: false, struck: false },
+): ItemRow[] {
   return (boss?.towerItems ?? []).flatMap((i): ItemRow[] => {
     if (i.holder !== holder || i.gone || !isTowerItem(i.item)) return [];
     if (i.item === DICE_ITEM) return dice ? [{ id: i.item, label: "Roll", note: dice.note, off: dice.state !== "roll", dice: true as const }] : [];
     const def = towerItem(i.item);
-    const note = i.landed ? "Landed." : isPieceItem(i.item) ? `${pieceItemWait(i.item, boss!.crowdMoves)}.` : def.use === "start" ? "On this floor." : "Coming soon.";
+    // (An item used from the menu: live on your turn, greyed with why.)
+    if (isKingItem(i.item)) return [{ id: i.item, label: def.name, ...useNote(i, boss!, now), use: true as const }];
+    // (Off this floor: Queen's Return on a climb that has had one (the review of #1318, m1).)
+    if (i.off) return [{ id: i.item, label: def.name, note: "One a climb.", off: true }];
+    // (The Pawn Pair between its two landings: one has landed, the next waits.)
+    const note = i.landed
+      ? isPieceItem(i.item) && !landedAll(i)
+        ? `One landed. ${pieceItemWait(i.item, boss!.crowdMoves)}.`
+        : "Landed."
+      : isPieceItem(i.item)
+        ? `${pieceItemWait(i.item, boss!.crowdMoves)}.`
+        : def.use === "start"
+          ? "On this floor."
+          : "Coming soon.";
     return [{ id: i.item, label: def.name, note, off: true }];
   });
 }
@@ -59,7 +110,8 @@ export function itemRows(boss: Pick<BossView, "towerItems" | "crowdMoves"> | nul
  */
 export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder: string | null; phase: GameView["phase"] }) {
   const mine = (boss.towerItems ?? []).filter((i) => i.holder === holder && !i.gone && isTowerItem(i.item));
-  const ats = mine.map((m) => (m.item !== DICE_ITEM && m.landed ? landsAt(boss, phase, m.landed) : null));
+  // (Lit as its first landing comes down: the Pawn Pair's second, `lands`, finds it lit already.)
+  const ats = mine.map((m) => (m.item !== DICE_ITEM && m.landed && !m.lands ? landsAt(boss, phase, m.landed) : null));
   const [, redraw] = useState(0);
   // (Each lit as its piece comes down: drawn again then, at the next one due.)
   const due = Math.min(...ats.filter((a): a is number => a !== null && a !== Infinity && a > Date.now()));
@@ -69,24 +121,32 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
     return () => clearTimeout(t);
   }, [due]);
   if (!mine.length) return null;
-  const lit = mine.map((m, k) => (m.item === DICE_ITEM ? !!m.roll : !!m.landed && (ats[k] === null || Date.now() >= ats[k]!)));
+  // (A menu item lit once used; a start item from the floor's start: v2, Dec 7.)
+  const lit = mine.map((m, k) => (m.item === DICE_ITEM ? !!m.roll : !isPieceItem(m.item) ? !!m.used : !!m.landed && (ats[k] === null || Date.now() >= ats[k]!)));
   const words = (k: number) => {
     const id = mine[k]!.item;
     if (id === DICE_ITEM) return lit[k] ? "Rolled" : DICE_WAIT;
-    return lit[k] ? "Landed" : isPieceItem(id) ? pieceItemWait(id, boss.crowdMoves) : "";
+    if (isKingItem(id)) return lit[k] ? "Used" : USE_WAIT;
+    if (!isPieceItem(id)) return "On this floor";
+    if (mine[k]!.off) return "One a climb";
+    return lit[k] ? "Landed" : pieceItemWait(id, boss.crowdMoves);
   };
-  // (The words: the first still to land's, or once all have, the last one's.)
-  const next = lit.indexOf(false);
+  // (The words: the first still to land's (one off this floor never will), or once all have, the last one's.)
+  const next = mine.findIndex((m, k) => !lit[k] && !m.off);
   const shown = next >= 0 ? next : mine.length - 1;
   const id = mine[shown]!.item as TowerItemId;
   const one = mine.length === 1;
   // (A landed piece reads "landed" to a screen reader, as before v2.)
-  const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${lit[k] && m.item !== DICE_ITEM ? "landed" : words(k)}`).join(", ");
+  const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${lit[k] && isPieceItem(m.item) ? "landed" : words(k)}`).join(", ");
   return (
     <span class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
       {mine.map((m, k) =>
         m.item === DICE_ITEM ? (
           <span key={k} class={`ti-piece ti-dice${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true" />
+        ) : !isPieceItem(m.item) ? (
+          <span key={k} class={`ti-piece ti-token${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true">
+            {towerItem(m.item as TowerItemId).name[0]}
+          </span>
         ) : (
           <ItemPiece key={k} side={boss.crowdSide} piece={isPieceItem(m.item) ? PIECE_ITEMS[m.item] : "p"} class={lit[k] ? "" : "ti-off"} />
         ),

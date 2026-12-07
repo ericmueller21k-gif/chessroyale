@@ -36,7 +36,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   const [st, setSt] = useState<TowerState | null>(null);
   const [busy, setBusy] = useState(true);
   const [note, setNote] = useState<string | null>(null);
-  const [ask, setAsk] = useState<{ kind: "over"; floor: number } | { kind: "ready" | "start"; heading: string; note: string; headsUp?: true } | { kind: "kick"; id: string; name: string } | null>(null);
+  const [ask, setAsk] = useState<{ kind: "over"; floor: number; extra: boolean } | { kind: "ready" | "start"; heading: string; note: string; headsUp?: true } | { kind: "kick"; id: string; name: string } | null>(null);
   const [inviting, setInviting] = useState(false);
   /** The squad heads-up (Dec 4: squadHeadsUp), with what its go button does, and its "Don't show this again" box. */
   const [heads, setHeads] = useState<{ go: string; then: () => void } | null>(null);
@@ -88,7 +88,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
     if (!alive.current) return;
     setBusy(false);
     if (a.ok) return onGo("solo");
-    if (a.status === 409 && a.body.run) return setAsk({ kind: "over", floor: a.body.run.floor });
+    if (a.status === 409 && a.body.run) return setAsk({ kind: "over", floor: a.body.run.floor, extra: !!a.body.run.extra });
     setNote(a.body.message ?? TOWER_WORDS.offline);
   };
   /** Into a party (made the first time). False: it couldn't be (its words shown). */
@@ -274,7 +274,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
           </button>
         )}
         <div class="tw-desk-row">
-          <button type="button" class="town-btn tw-over" disabled={busy || !run || !!p} onClick={() => run && setAsk({ kind: "over", floor: run.floor })}>
+          <button type="button" class="town-btn tw-over" disabled={busy || !run || !!p} onClick={() => run && setAsk({ kind: "over", floor: run.floor, extra: !!run.extra })}>
             Start over
           </button>
           <button type="button" class="town-btn tw-over" disabled={busy || !copy || copyBusy || !!p} title={copy ? undefined : "No party climb to go on with"} onClick={() => onGo("party")}>
@@ -295,7 +295,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
             }}
           >
             {ask.kind === "over" ? (
-              <Confirm heading="Start over from floor 1?" note={TOWER_WORDS.replace(ask.floor)} go="Start over" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), void start(true))} />
+              <Confirm heading="Start over from floor 1?" note={TOWER_WORDS.replace(ask.floor, ask.extra)} go="Start over" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), void start(true))} />
             ) : ask.kind === "kick" ? (
               <Confirm heading={`Kick ${ask.name}?`} note="They leave the party and can't come back into it." go="Kick" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), fresh(), p?.kick(ask.id))} />
             ) : ask.headsUp ? (

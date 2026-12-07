@@ -652,7 +652,7 @@ describe("download my data and deleting the account", () => {
     const d = (await accountDownload(sql, ann, t + 2)) as { tower: { runs: Record<string, unknown>[]; best: unknown[] } };
     const floors = runOf({ ...(await sql.first<{ met: string }>("SELECT met FROM tower_runs WHERE user_id = ?", ann.id))!, seed: SEED, status: "open" }).floors;
     expect(d.tower).toEqual({
-      runs: [{ kind: "solo", floor: 3, status: "open", floors, lost: [], squad: false, peak: 2, last_result: { outcome: "won", floor: 2 }, fight_at: new Date(t + 1).toISOString(), started_at: new Date(T0).toISOString(), updated_at: new Date(t + 1).toISOString() }],
+      runs: [{ kind: "solo", floor: 3, status: "open", floors, lost: [], extra: 0, queens: 0, squad: false, peak: 2, last_result: { outcome: "won", floor: 2 }, fight_at: new Date(t + 1).toISOString(), started_at: new Date(T0).toISOString(), updated_at: new Date(t + 1).toISOString() }],
       // (Dec 4: nothing stored for a climb still kept; the bests as shown, worked out from it.)
       best: [],
       bests: { solo: 2, squad: 0 },

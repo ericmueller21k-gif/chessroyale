@@ -1619,6 +1619,14 @@ export class NetMatch implements GameView {
     this.send({ t: "dice", key: this.key });
   }
 
+  /** Uses an item of yours from the God King's menu (a Battle Tower party floor, v2, Dec 7): sent to the room, which uses it (lobby.ts useItem). */
+  useItem(item: string) {
+    if (this.phase.kind !== "play" || !this.key || this.kingCalled) return;
+    const st = this.phase.stall;
+    if (st && Date.now() >= st.at && Date.now() < st.until) return;
+    this.send({ t: "item", key: this.key, item });
+  }
+
   private myVoteLocal: { key: string; entry: VoteView["votes"][number] } | null = null;
   castVote(option: number) {
     const v = this.voteState;

@@ -936,6 +936,8 @@ export interface BirdieState {
   fell?: { at: number } | null;
   /** The crowd's moves in a row the judge put at the danger line (BOSS_POWERS.dangerAt), its last included: his Fall at birdie.fallDangerMoves. */
   danger?: number;
+  /** The material he had lost when a Battle Tower Lullaby emptied his meter (v2, Dec 7): his fall's count starts again from it. */
+  calmLost?: number;
 }
 
 /**
@@ -1475,7 +1477,8 @@ export interface TowerScatter {
   until: number;
 }
 
-export type StopReason = "boardsaw" | "cut" | "pie" | "block" | "paint" | "plant" | "hoop" | "crease" | "gold" | "dough" | "beam" | "scatter" | "shield";
+/** (`roadblock`: the Battle Tower's Roadblock item, a square barred to the bosses for one of their moves: chess tower-uses.ts.) */
+export type StopReason = "boardsaw" | "cut" | "pie" | "block" | "paint" | "plant" | "hoop" | "crease" | "gold" | "dough" | "beam" | "scatter" | "shield" | "roadblock";
 
 /** Wrangler's long pull: his center pawn's double step (`from` to `via`), lassoed on to `to`, as crowd turn `turn` begins. */
 export interface LongPull {
