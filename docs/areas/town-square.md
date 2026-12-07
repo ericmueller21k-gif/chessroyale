@@ -1459,10 +1459,11 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   opposite side's mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's
   `NEAR_SIDE`; a sign and a wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown.
   Hedges and the Colosseum's ring and portal always stand (`Block.stays`).
-- **Against a row, the camera turns to face it** (with the world engine only; `Town.tsx`, `against`): stopped on a square right
-  against a row's building (`Town3D.buildingOn`) with the row behind the camera, the camera eases round to face the row
-  (`streetTurnMs`), keeps facing it while you stay against that row, and goes back as you step away. Not during a drag's look
-  round, not while you walk, not on a home's strip.
+- **Against a row, the camera turns to face it, and stays** (with the world engine only; `Town.tsx`, where `turn.aim` is called):
+  stopped on a square right against a row's building (`Town3D.buildingOn`) with the row behind the camera, the base heading turns
+  half round, so the camera eases round to face the row (`streetTurnMs`) and stays that way as you step away. A row behind it on
+  the other side of the street turns it again. Not during a drag's look round, not while you walk, not on a home's strip, not in a
+  lane one square wide.
 - **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
   (`engine3d.ts edgeFade`, the old renderer's rule).
 - **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's

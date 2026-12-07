@@ -547,19 +547,21 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   await expect.poll(async () => (await tables())[0], { timeout: 40_000 }).toBe("playing");
   await expect.poll(writes, { timeout: 15_000 }).toBeGreaterThan(before);
 
-  // Stopped right against a row that's behind the camera, the camera turns to face the row (Eric, Dec 7), and goes back as you step
-  // away. On Fountain Street, a square off the south row: one step down the screen puts you against it.
+  // Stopped right against a row that's behind the camera, the camera turns to face the row (Eric, Dec 7), and keeps that heading as
+  // you step away ("once the camera does its 180 spin, we want to just keep that"): only a row behind it on the other side turns it
+  // again. On Fountain Street, a square off the south row: one step down the screen puts you against it.
   await page.goto("/town?sky=day&engine=3d&snow=0&townat=47,27");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  // (Its heading on the world, 0 to 359: a turn back may come round to 360.)
+  // (Its heading on the world, 0 to 359: a turn may come round to 360.)
   const headingTo = () => page.evaluate(() => (((window as unknown as { __townCam: () => { headingTo: number } }).__townCam().headingTo % 360) + 360) % 360);
   expect(await headingTo()).toBe(0);
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => you(page)).toEqual([47, 26]);
   await expect.poll(headingTo).toBe(180);
-  // (The keys go by the screen: down the screen is now away from the row.)
+  // (The keys go by the screen: down the screen is now away from the row.) Back on the street, the camera stays as it turned.
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => you(page)).toEqual([47, 27]);
-  await expect.poll(headingTo).toBe(0);
+  await page.waitForTimeout(1200);
+  expect(await headingTo()).toBe(180);
   expect(errors).toEqual([]);
 });

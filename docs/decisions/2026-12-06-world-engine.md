@@ -125,11 +125,15 @@ like do an auto rotate. So you're facing the buildings."
   `streetNearCut` behind you toward the camera) within `NEAR_WAY` (0.4) squares of the line from the camera to your pawn: the
   line of sight crosses it or grazes it. Being nearer than you is no reason any more. The rows lining a street stand whole down to
   the bottom of the screen; a row you walk along, a square from your pawn's middle, is outside the way and stands too.
-- **Against a row, the camera turns to face it** (`Town.tsx`, `against`; with the world engine only, the old renderer's camera is
+- **Against a row, the camera turns to face it, and stays** (`Town.tsx`, where `turn.aim` is called; with the world engine only, the old renderer's camera is
   left as it is). Stopped on a square right against a building of a row (`Town3D.buildingOn`) with that row behind the camera,
-  the camera turns to face the row, the same eased turn as a home's strip (`streetTurnMs`). It keeps facing it while you stay
-  against that row, walking along it too, and goes back to the base heading as you step away. It never starts during a drag's
-  look round or while you walk (a held key), and a home's strip keeps its own heading. Then nothing of the row needs leaving out.
+  the camera turns to face the row, the same eased turn as a home's strip (`streetTurnMs`), and that heading is the base heading
+  from then on, as a look round locked in is. Eric, on the first version, which turned back as you stepped away: "once the camera
+  does its 180 spin, we want to just keep that as now what it's set to. But then if we were to run down to the other side of the
+  street ... it would flip 180, but then not auto flip back." So stepping away doesn't turn it; reaching a row behind it on the
+  other side turns it again. It never starts during a drag's look round or while you walk (a held key), a home's strip keeps its
+  own heading, and it doesn't fire in a lane one square wide (a building right ahead too). Then nothing of the row needs leaving
+  out.
 
 The bar from here (the director's): at any of 8 headings and 3 zoom steps, the 3D town looks at least as good as the old renderer
 at the same spot. `notes/assets/world-engine/spin/` has the sheets, old next to 3D, for six spots.

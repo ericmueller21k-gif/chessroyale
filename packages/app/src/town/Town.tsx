@@ -1978,8 +1978,6 @@ function startTown(
    * opens and as you come out of a building (`resume`); a strip's turn leaves it alone (stepping off goes back to it).
    */
   let base = 0;
-  /** (The world engine) The heading held while you stand against a row that was behind the camera: facing it. Null: none. */
-  let against: number | null = null;
   /** (Tests) The heading held (the turn's stills), or null. */
   let pinHeading: number | null = null;
   let follow = true;
@@ -2380,18 +2378,18 @@ function startTown(
     // strip, facing its front (strips.ts), eased either way; walking, the arrows and taps never turn it. A drag's look round goes on top
     // (LookAround), eased back as you set off.
     const h = town.you.walker.here();
-    let want = baseHeading(h.c, h.r, base);
     // The world engine (Eric, Dec 7: standing "right up against the building ... it's fine for it to just rotate around ... so you're
-    // facing the buildings"): stopped on a square right against a row that's behind the camera, the camera turns to face the row, so
-    // nothing of it needs leaving out. It keeps facing it while you stay against that row (walking along it too) and goes back as you
-    // step away. Never while a drag looks round, and never on a home's strip, which has its own heading.
-    if (eng && !stripAt(h.c, h.r)) {
-      const toward = (deg: number) => eng!.buildingOn(h.c + AHEAD[quarterOf(deg)]![0], h.r + AHEAD[quarterOf(deg)]![1]);
-      if (against !== null && !toward(against)) against = null;
-      if (against === null && !town.you.walker.moving() && !look.dragging() && !look.turned(now) && toward(base + 180)) against = mod360(base + 180);
-      if (against !== null) want = against;
-    } else against = null;
-    turn.aim(nearestTurn(want, turn.to), now);
+    // facing the buildings"; and "once the camera does its 180 spin, we want to just keep that as now what it's set to"): stopped on a
+    // square right against a row that's behind the camera, the camera turns to face the row, and that is the base heading from then
+    // on, as a look round locked in is. Stepping away doesn't turn it back; reaching a row behind it on the other side turns it again.
+    // Never while a drag looks round or you walk, and never on a home's strip, which has its own heading.
+    if (eng && !stripAt(h.c, h.r) && !town.you.walker.moving() && !look.dragging() && !look.turned(now)) {
+      const behind = AHEAD[quarterOf(base + 180)]!;
+      const ahead = AHEAD[quarterOf(base)]!;
+      // (Not where a building stands right ahead as well, a lane one square wide: it would turn back and forth.)
+      if (eng.buildingOn(h.c + behind[0], h.r + behind[1]) && !eng.buildingOn(h.c + ahead[0], h.r + ahead[1])) base = mod360(base + 180);
+    }
+    turn.aim(nearestTurn(baseHeading(h.c, h.r, base), turn.to), now);
     // (Any way of setting off locks a snapped quarter in, the base heading; with nothing snapped, your first step eases the view back.)
     if (town.you.walker.moving()) {
       const b = lockIn(turn, look, now);

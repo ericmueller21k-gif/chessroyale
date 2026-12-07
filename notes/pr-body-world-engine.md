@@ -17,8 +17,9 @@ Title: The world engine: Chess Town on Three.js behind `/town?engine=3d`
 - **Every building is whole, each face with its picture, or it isn't there.** None is sliced. A building is left out only when it
   stands across the line of sight from the camera to your pawn; the rows lining a street run whole to the bottom of the screen. A
   covered side, which the old town never drew, wears its own picture, its opposite side's mirrored, or its own front's.
-- **Against a row, the camera turns to face it** (3D only): stopped right against a row that's behind the camera, the camera eases
-  round to face it and goes back as you step away. Not during a drag, not while you walk, not on a home's strip.
+- **Against a row, the camera turns to face it, and stays** (3D only): stopped right against a row that's behind the camera, the
+  camera eases round to face it and keeps that heading as you step away; a row behind it across the street turns it again. Not
+  during a drag, not while you walk, not on a home's strip.
 - **A sprite is never cut or striped** by a wall behind its foot or by another figure.
 - **Your pawn, the bots' and the rides** are filtered and blended, as sharp as in the old town at DPR 1, 2 and 3; the old two shadows.
 - **The park's tables:** boards, pieces and clocks are built once. A board is written only while a move's piece slides and its clock
@@ -50,8 +51,8 @@ headless offers no GPU timer, and "busy at the next frame" read 0% for both. Wit
 
 - New: `packages/app/test/world-engine.test.ts` (21), `town-table-games.test.ts` (5), one in `test-switches.test.ts`, and
   `e2e/town-street-render.spec.ts` "/town?engine=3d" (it draws, nothing missing from the bake, your tag, a lost context comes back, a
-  tap and a key walk you, a table's board is written only when its game moves, the camera turns to face a row you stop against). No
-  existing check changed or removed.
+  tap and a key walk you, a table's board is written only when its game moves, the camera turns to face a row you stop against and stays turned as you step away: that last check, new in this PR, first
+  expected the heading back at north, before Eric's "keep that"). No existing check changed or removed.
 - Locally: that spec file passed whole on both projects (13 of 13) at the last build. Once in seven runs its old-renderer `?report`
   test failed on the phone project (the panel 602 px tall in a 599 px box, since #1315's GPU line); 4 of 4 on a rerun. Not from this
   PR, and not fixed here. Lane: targeted (`packages/app/package.json` changed: every spec runs).
