@@ -17,10 +17,6 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
-
-// (The most moves the engine server scores in one search, and a position's moves in its groups: judges.ts, beside the judges' own, so a
-// sim can use them without the Workers runtime's types. Dec 7.)
-export { ENGINE_MOVES_MAX, moveGroups } from "./judges.ts";
 import { moveGroups } from "./judges.ts";
 
 /** A position's legal moves, or none (a position chess.js can't read: never searched). */

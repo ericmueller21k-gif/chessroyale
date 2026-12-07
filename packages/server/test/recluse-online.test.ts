@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, HIDDEN_ROOM, LEAVING, RECLUSE_CHILD, cpFromExpected, RECLUSE_CUTSCENE, RECLUSE_FORMS, RECLUSE_ONLINE, RECLUSE_PHASE2, childRating, hiddenRoomSettings, levelForMaia, maiaTopRating, modeSettings, mulberry32, recluseChildFirst, recluseFormsAt, recluseFormsBeaten, recluseNextForm, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, EXPECTED_DECIDED, HIDDEN_ROOM, LEAVING, RECLUSE_CHILD, cpFromExpected, RECLUSE_CUTSCENE, RECLUSE_FORMS, RECLUSE_ONLINE, RECLUSE_PHASE2, childRating, hiddenRoomSettings, levelForMaia, maiaTopRating, modeSettings, mulberry32, recluseChildFirst, recluseFormsAt, recluseFormsBeaten, recluseNextForm, type Settings } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, bankLeft, legalMoves, phase2Standings, slowJudgeMs, type BoardScore, type MatchRunner, type MoveScore, type Phase2Board, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type PartyLobby } from "../src/lobby.ts";
@@ -7,8 +7,13 @@ import { SERVER_LOST_MS, hisChoices, hisStrength, hisTryOut, mateFirst, phase2No
 import { lobbyOptions } from "../src/lobby-options.ts";
 import { library } from "./lobby-fixture.ts";
 
-// (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
-vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, serverAllMovesAt: async () => null, warmEngine: async () => false }));
+// (The engine server is a Container, which needs the Workers runtime: the match rooms import it. `serverAllMovesAt` a mock, so the
+// Durable Object's tests see what it asks and can hold an answer back: none by default.)
+const engineMock = vi.hoisted(() => {
+  const none = async (..._args: unknown[]): Promise<MoveScore[] | null> => null;
+  return { none, serverAllMovesAt: vi.fn(none) };
+});
+vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, serverAllMovesAt: engineMock.serverAllMovesAt, warmEngine: async () => false }));
 const { Lobby, lobbyXpGame, writeResult } = await import("../src/lobby-do.ts");
 
 /**
@@ -1490,14 +1495,52 @@ describe("his strength and his slow moves online (Dec 7: Eric's playtest of Dec 
     expect(hisChoices([{ move: "w", expected: 0.98 }, { move: "x", expected: 0.96 }], RECLUSE_ONLINE.strengths.capped.windowCp).map((s) => s.move)).toEqual(["w"]);
   });
 
-  it("his move online: one within his window, never one past it", () => {
+  it("a decided position (the best at cpFromExpected's bounds, where its curve is flat): the best alone, the first of equals, as `full` (the review of #1322, M1)", () => {
+    const w = RECLUSE_ONLINE.strengths.capped.windowCp;
+    const moves = (xs: readonly number[]) => xs.map((expected, i) => ({ move: "abcd"[i]!, expected }));
+    const choices = (xs: readonly number[]) => hisChoices(moves(xs), w).map((s) => s.move);
+    // (Won, every move still winning: never a random one of them. Lost: never one that allows mate sooner.)
+    expect(choices([1, 1, 1, 1])).toEqual(["a"]);
+    expect(choices([0, 0, 0, 0])).toEqual(["a"]);
+    for (let i = 0; i < 10; i++) expect(pick(moves([1, 1, 1, 1]), "boss", () => i / 10, w)).toBe("a");
+    // (At the bounds themselves, the rest clamped to them too.)
+    expect(choices([0.9996, EXPECTED_DECIDED.won, 0.999])).toEqual(["a"]);
+    expect(choices([EXPECTED_DECIDED.lost, 0.0003, 0])).toEqual(["a"]);
+    // (Off them, the window as before: a balanced position, and one just inside the won bound.)
+    expect(choices([0.6, 0.598, 0.3])).toEqual(["a", "b"]);
+    expect(cpFromExpected(0.9993) - cpFromExpected(0.9992)).toBeLessThan(w);
+    expect(choices([0.9993, 0.9992])).toEqual(["a", "b"]);
+  });
+
+  it("one choice of his played without a random number, so `full` is the old code exactly, the lobby's later draws too; a bot's pick draws as before (the review of #1322, m3)", () => {
+    let draws = 0;
+    const rng = () => (draws++, 0.5);
+    const scores = [
+      { move: "a", expected: 0.6 },
+      { move: "b", expected: 0.595 },
+      { move: "c", expected: 0.3 },
+    ];
+    expect(pick(scores, "boss", rng, RECLUSE_ONLINE.strengths.full.windowCp)).toBe("a");
+    expect(pick([{ move: "w", expected: 1 }, { move: "x", expected: 1 }], "boss", rng, RECLUSE_ONLINE.strengths.capped.windowCp)).toBe("w");
+    expect(draws).toBe(0);
+    pick(scores, "boss", rng, RECLUSE_ONLINE.strengths.capped.windowCp);
+    expect(draws).toBe(1);
+    // (A bot's, one move near the best: drawn all the same, as before Dec 7, so the bots' moves and the draws after them are unchanged.)
+    expect(pick([{ move: "a", expected: 0.6 }, { move: "c", expected: 0.3 }], "bot", rng)).toBe("a");
+    expect(draws).toBe(2);
+  });
+
+  it("his move online: one within his window, never one past it (the lobby passes his window: the review of #1322, m1)", () => {
     const F = roomFight(1, 3, { engine: true });
     F.beatAdult();
     const { fen, tries } = hisReply(F);
     const legal = legalMoves(fen);
+    // (The lobby's random numbers at their top from here: the last of his choices. At window 0 that's the best, legal[0]; with no
+    // bound, the last legal move.)
+    (F.core as unknown as { rng: () => number }).rng = () => 0.99;
     // (Two moves near the best, within the window; the rest far below.)
     F.answer(tries()[0]!, (_m, i) => (i === 0 ? 0.6 : i === 1 ? 0.598 : 0.3));
-    expect([legal[0], legal[1]]).toContain(F.boardOf("p1").board.history[1]);
+    expect(F.boardOf("p1").board.history[1]).toBe(legal[1]);
   });
 
   it("a try lost with the lobby's object (a deploy: the lobby no longer waits for it) is tried again at the next wake, not 20 s on", () => {
@@ -1521,39 +1564,96 @@ describe("his strength and his slow moves online (Dec 7: Eric's playtest of Dec 
     expect(hisTryOut(F.core.record)).toBeNull();
   });
 
-  it("the lobby's object restarted with a try of his out (a deploy mid-fight): it wakes at once and asks again", async () => {
+  /**
+   * The lobby's Durable Object started on F's record as stored (a restart: a deploy mid-fight), its clock (Date, faked) at `at`: the
+   * caller moves it (vi.setSystemTime) and restores real timers. `alarmAt`: its alarm as set; `settle`: its background work (waitUntil)
+   * run to the end; `stored`: the record as last stored.
+   */
+  const restarted = async (F: ReturnType<typeof roomFight>, at: number) => {
+    const store = new Map<string, unknown>([["lobby", JSON.parse(JSON.stringify(F.core.record))]]);
+    const set = { alarmAt: null as number | null };
+    let loading: Promise<unknown> = Promise.resolve();
+    const background: Promise<unknown>[] = [];
+    vi.useFakeTimers({ now: at, toFake: ["Date"] });
+    const ctx = {
+      storage: {
+        get: async (k: string) => store.get(k),
+        list: async () => new Map(),
+        put: async (k: string | Record<string, unknown>, v?: unknown) => {
+          for (const [key, val] of Object.entries(typeof k === "string" ? { [k]: v } : k)) store.set(key, JSON.parse(JSON.stringify(val)));
+        },
+        setAlarm: async (t: number) => void (set.alarmAt = t),
+        deleteAlarm: async () => void (set.alarmAt = null),
+        deleteAll: async () => store.clear(),
+      },
+      getWebSockets: () => [],
+      waitUntil: (p: Promise<unknown>) => void background.push(p.catch(() => undefined)),
+      blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
+    };
+    const lobby = new Lobby(ctx as unknown as DurableObjectState, { ENGINE: {} } as never);
+    await loading;
+    const settle = async () => {
+      while (background.length) await Promise.all(background.splice(0));
+    };
+    return { lobby, set, settle, stored: () => store.get("lobby") as typeof F.core.record };
+  };
+  /** The engine server's searches of his (the recluse pool's) the Durable Object asked, of one position (`fen`) or all: [env, fen, nodes, options]. */
+  const hisSearches = (fen?: string) => engineMock.serverAllMovesAt.mock.calls.filter((c) => (c[3] as { pool?: string }).pool === "recluse" && (fen === undefined || c[1] === fen));
+
+  it("the lobby's object restarted with a try of his out (a deploy mid-fight): it wakes at once and asks again, at his strength's nodes", async () => {
     const F = roomFight(1, 3, { engine: true });
     F.beatAdult();
     const { board } = hisReply(F);
-    const store = new Map<string, unknown>([["lobby", JSON.parse(JSON.stringify(F.core.record))]]);
-    let alarmAt: number | null = null;
-    let loading: Promise<unknown> = Promise.resolve();
-    const background: Promise<unknown>[] = [];
-    vi.useFakeTimers({ now: F.now + 4000, toFake: ["Date"] });
+    engineMock.serverAllMovesAt.mockClear();
     try {
-      const ctx = {
-        storage: {
-          get: async (k: string) => store.get(k),
-          list: async () => new Map(),
-          put: async (k: string | Record<string, unknown>, v?: unknown) => {
-            for (const [key, val] of Object.entries(typeof k === "string" ? { [k]: v } : k)) store.set(key, JSON.parse(JSON.stringify(val)));
-          },
-          setAlarm: async (t: number) => void (alarmAt = t),
-          deleteAlarm: async () => void (alarmAt = null),
-          deleteAll: async () => store.clear(),
-        },
-        getWebSockets: () => [],
-        waitUntil: (p: Promise<unknown>) => void background.push(p.catch(() => undefined)),
-        blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
-      };
-      const lobby = new Lobby(ctx as unknown as DurableObjectState, { ENGINE: {} } as never);
-      await loading;
-      expect(alarmAt).toBe(Date.now());
-      await lobby.alarm();
-      while (background.length) await Promise.all(background.splice(0));
-      const work = (store.get("lobby") as typeof F.core.record).recluse2!.work[board]!;
-      expect(work.tries).toBeGreaterThanOrEqual(2);
+      const D = await restarted(F, F.now + 4000);
+      expect(D.set.alarmAt).toBe(Date.now());
+      await D.lobby.alarm();
+      await D.settle();
+      expect(D.stored().recluse2!.work[board]!.tries).toBeGreaterThanOrEqual(2);
+      // (The engine server searches his move at his strength's nodes, not groupNodes: the review of #1322, m1.)
+      expect(hisSearches().length).toBeGreaterThanOrEqual(1);
+      for (const c of hisSearches()) expect(c[2]).toBe(hisStrength().nodes);
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a try of his still out on this object is never sent again before its worst case, however many wakes come; its answer in, his move is played (the review of #1322, m1)", async () => {
+    const F = roomFight(1, 3, { engine: true });
+    F.beatAdult();
+    const { board, fen } = hisReply(F);
+    const since = F.p2().work[board]!.since!;
+    // (His search of this position held until the test answers it; every other search answered "none" at once.)
+    let answer: (scores: MoveScore[] | null) => void = () => undefined;
+    engineMock.serverAllMovesAt.mockClear();
+    engineMock.serverAllMovesAt.mockImplementation((...args: unknown[]) =>
+      (args[3] as { pool?: string }).pool === "recluse" && args[1] === fen ? new Promise<MoveScore[] | null>((res) => (answer = res)) : engineMock.none(),
+    );
+    try {
+      // (Restarted just after the old object asked: that try is lost with it, so this one sends its own, and it stays out.)
+      const D = await restarted(F, since + 10);
+      await D.lobby.alarm();
+      expect(hisSearches(fen)).toHaveLength(1);
+      const sent = Date.now();
+      // (Two wakes past pauseMs, before the try's worst case: nothing sent again, and every clock paused.)
+      for (const t of [since + RECLUSE_ONLINE.pauseMs + 10, since + RECLUSE_ONLINE.pauseMs + 2000]) {
+        expect(t).toBeLessThan(sent + SERVER_LOST_MS);
+        vi.setSystemTime(t);
+        (D.lobby as unknown as { record: typeof F.core.record }).record.timer = { kind: "phase2", at: t };
+        await D.lobby.alarm();
+      }
+      expect(hisSearches(fen)).toHaveLength(1);
+      expect(D.stored().recluse2!.paused).toBeDefined();
+      // (Its answer in: his move, the best (the rest far below), played on the board, and the clocks run on.)
+      const legal = legalMoves(fen);
+      answer(legal.map((move, i) => ({ move, expected: i === 0 ? 0.6 : 0.3 })));
+      await D.settle();
+      const after = D.stored().recluse2!;
+      expect(after.state.boards.find((b) => String(b.id) === String(board))!.board.history[1]).toBe(legal[0]);
+      expect(after.paused).toBeUndefined();
+    } finally {
+      engineMock.serverAllMovesAt.mockImplementation(engineMock.none);
       vi.useRealTimers();
     }
   });

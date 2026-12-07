@@ -681,7 +681,6 @@ export function searched(lobby: Phase2Lobby, id: string, scores: readonly MoveSc
   arm(lobby);
 }
 
-
 /** A mate in one among the engine server's numbers (one he may play, `allowed` null: any), or undefined: his phase 1 server move plays it
  * first (the review of #686, m1: in a won position every move scores 1, so the sort alone kept the first legal moves, not the mate). */
 export function mateFirst(fen: string, scores: readonly MoveScore[], allowed: readonly string[] | null | undefined): string | undefined {
@@ -799,18 +798,22 @@ export function onBoard(r: LobbyRecord, id: string): boolean {
 
 /**
  * His move: one of hisChoices (`windowCp` 0, the default: the best scored, the first of equals; the lobby passes his strength's,
- * hisStrength), at random. A bot's: one of those within RECLUSE_ONLINE.botLoss of the best, at random. A mate scored (`mate` > 0): the
- * quickest, his or a bot's (in a won position every move scores near 1, and a draw doesn't win a board).
+ * hisStrength), at random; one choice alone drawn without a random number, so `full` is the old code exactly, the lobby's later draws
+ * included (the review of #1322, m3). A bot's: one of those within RECLUSE_ONLINE.botLoss of the best, at random (always a draw, as
+ * before Dec 7). A mate scored (`mate` > 0): the quickest, his or a bot's (in a won position every move scores near 1, and a draw
+ * doesn't win a board).
  */
 export function pick(scores: readonly MoveScore[], who: "boss" | "bot", rng: () => number, windowCp = 0): string {
   const at = (list: readonly MoveScore[]) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!.move;
-  if (who === "boss") return at(hisChoices(scores, windowCp));
+  if (who === "boss") {
+    const choices = hisChoices(scores, windowCp);
+    return choices.length === 1 ? choices[0]!.move : at(choices);
+  }
   const mates = scores.filter((s) => (s.mate ?? 0) > 0);
   if (mates.length) return mates.reduce((a, b) => (b.mate! < a.mate! ? b : a)).move;
   const best = scores.reduce((a, b) => (b.expected > a.expected ? b : a));
   return at(scores.filter((s) => s.expected >= best.expected - RECLUSE_ONLINE.botLoss));
 }
-
 
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 

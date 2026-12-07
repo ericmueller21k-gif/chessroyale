@@ -12,6 +12,7 @@ played. The bots' fallback and fair play are unchanged.
 
 **Calls made:**
 - Fewer nodes is the knob that both weakens and speeds him, with an engine's natural mistakes. The window adds a little variety.
-- The window is in centipawns, so a move that only still wins isn't counted as near one that wins more.
+- The window is in centipawns, so a move that only still wins isn't near one that wins more. In a decided position (the best
+  at `cpFromExpected`'s bounds) the curve is flat, so he plays the best alone there (the review of #1322, M1).
 - UCI_Elo on the engine server wasn't used: the container can't set it today.
 - Strength is measured by loss per move against UCI_Elo levels, not by played games, which would cost hours of container time.

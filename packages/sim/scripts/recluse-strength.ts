@@ -66,11 +66,15 @@ async function engine(hashMb: number): Promise<UciEngine> {
   return e;
 }
 
-/** His numbers at `nodes`, as the engine server gives them (serverAllMovesAt: moveGroups of the legal moves, one search each). */
+/**
+ * His numbers at `nodes`, as the engine server gives them (serverAllMovesAt: moveGroups of the legal moves, one search each), each
+ * only `{ move, expected }` as the engine server sends (engine/server.mjs): Stockfish's own `mate N` dropped, so his only mates are
+ * withMates' mates in one, as the lobby's (the review of #1322, m2: the runs in reports/recluse-strength.md kept `mate N`).
+ */
 async function hisScores(e: UciEngine, fen: string, nodes: number): Promise<MoveScore[]> {
   const legal = legalMoves(fen);
   const out: MoveScore[] = [];
-  for (const group of moveGroups(legal, legal[0]!)) out.push(...(await e.scoreMovesAt(fen, group, nodes)));
+  for (const group of moveGroups(legal, legal[0]!)) out.push(...(await e.scoreMovesAt(fen, group, nodes)).map(({ move, expected }) => ({ move, expected })));
   return withMates(fen, out);
 }
 

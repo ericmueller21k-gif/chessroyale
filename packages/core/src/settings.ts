@@ -1404,11 +1404,19 @@ export function hiddenRoomSettings(): Partial<Settings> {
 }
 
 /**
+ * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
+ * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
+ * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.
+ */
+export const EXPECTED_DECIDED = { lost: 0.0006, won: 0.9994 } as const;
+
+/**
  * A move's centipawns from the mover's expected score (0 to 1), by Lichess's win-chance curve (expected = 1 / (1 +
- * e^(-0.00368208 cp))), as the judge measures expected scores, not centipawns. Kept inside +-2000 (a decided position).
+ * e^(-0.00368208 cp))), as the judge measures expected scores, not centipawns. Kept inside +-2000 (a decided position:
+ * EXPECTED_DECIDED).
  */
 export function cpFromExpected(expected: number): number {
-  const e = Math.min(0.9994, Math.max(0.0006, expected));
+  const e = Math.min(EXPECTED_DECIDED.won, Math.max(EXPECTED_DECIDED.lost, expected));
   return Math.log(e / (1 - e)) / 0.00368208;
 }
 
@@ -3237,7 +3245,8 @@ export type RecluseStrength = "capped" | "full";
  *   matter what ... around 2,500 to 2,750 strength should be his average in these matches, because the difficult part comes from the
  *   timer and losing hearts. But keep his current strength in the code as an option"; docs/decisions/2026-12-07-recluse-strength-cap.md).
  *   Each: the engine server's `nodes` per group of his moves, and his `windowCp`: he plays one of the moves within that many centipawns
- *   of the best (cpFromExpected of the engine server's numbers), at random; 0: the best alone; a mate in one always. `capped` (the
+ *   of the best (cpFromExpected of the engine server's numbers), at random; 0: the best alone; the best alone too in a decided
+ *   position (the best at EXPECTED_DECIDED's bounds, where the curve can't tell moves apart); a mate in one always. `capped` (the
  *   default): about 2,650 on Stockfish's UCI_Elo scale (2,580 to 2,700 over two runs of 300 positions, reports/recluse-strength.md;
  *   as often a move losing over 10 points as Stockfish's own 2650), a sixth of the nodes, so his moves come about four times sooner.
  *   `full`: his strength until Dec 7 (about 3,300). Back to it: `strength: "full"`.
