@@ -203,8 +203,9 @@ vec3 lit(vec3 c) {
   c = mix(c, uTint.rgb, uTint.a);
   // At dusk and night a lamp's or a window's pool lights what stands in it, in its own colors over the tint (a lit patch of ground
   // keeps its checks, a lit wall its bricks): less up a wall, none in the fog, and by the room left to full brightness, so dark
-  // ground takes the light and ground still bright at dusk barely changes. One texel; by day nothing is read.
-  if (uPoolSet.z > 0.0) c += (1.0 - c) * own * texture2D(uPools, (vWorld.xy + 0.5) * uPoolSet.xy).rgb * (uPoolSet.z * (1.0 - f) * (1.0 - smoothstep(uPoolUp.x, uPoolUp.y, vWorld.z)));
+  // ground takes the light and ground still bright at dusk barely changes. One texel; by day, and above the light's reach up a
+  // wall, nothing is read.
+  if (uPoolSet.z > 0.0 && vWorld.z < uPoolUp.y) c += (1.0 - c) * own * texture2D(uPools, (vWorld.xy + 0.5) * uPoolSet.xy).rgb * (uPoolSet.z * (1.0 - f) * (1.0 - smoothstep(uPoolUp.x, uPoolUp.y, vWorld.z)));
   return c;
 }
 // Wholly the sky's color by now: not drawn.

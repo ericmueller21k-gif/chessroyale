@@ -1993,7 +1993,7 @@ function startTown(
   let zoomCur = sz.step;
   let zoomTarget = zoomCur;
   // The sky by the device's clock, read about once a minute; `?sky=day|dawn|dusk|night` holds one look (for Eric, tests).
-  const pinned = skyOverride(new URLSearchParams(location.search).get("sky"));
+  let pinned = skyOverride(new URLSearchParams(location.search).get("sky"));
   const clock = (): SkyWeights => {
     const d = new Date();
     return skyWeights(d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60);
@@ -3489,6 +3489,13 @@ function startTown(
   // ... `__townGrid()` (Nov 28, phase 4): the last frame's reach (render.ts `gridState`): the boxes planned and the things placed, of how
   // many in the town, and whatever a walk over the whole town would have drawn that the grid left out (none, ever).
   const hookGrid = () => (testSwitchesAllowed() && !dark() ? r.gridState(drawnAt) : null);
+  // ... `__townSky(look)`: the sky held at that look from now on, as `?sky=` holds it from the start (the hour turning, on demand).
+  const hookSky = (name: string) => {
+    const w = testSwitchesAllowed() ? skyOverride(name) : null;
+    if (!w) return;
+    r.setSky((sky = pinned = w));
+    eng?.setSky(w);
+  };
   // ... `__townHush(on)`: the bosses' speech bubbles stop (the one up goes at once) or start again, so a pixel check sees the world alone.
   const hookHush = (on: boolean) => {
     if (!testSwitchesAllowed()) return;
@@ -3587,7 +3594,7 @@ function startTown(
   };
   /** (Tests) `__town3d()`: the world engine's last frame (draw calls, triangles, meshes) and what the bake didn't have; null: the old renderer draws. */
   const hook3d = () => (testSwitchesAllowed() && eng ? eng.stats() : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d });
+  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every

@@ -130,6 +130,8 @@ class Build {
 const rgbOf = (c: Color): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 /** (A glow stands this far in front of its wall.) */
 const GLOW_OUT = 0.012;
+/** A light up to this size (squares, its longer side) has its soft glow in full; a bigger one's is less by its size. */
+const HALO_FULL = 0.6;
 
 /**
  * The world's static geometry as meshes. The blocks: one mesh a chunk, so the engine draws only the chunks in view. The sprites and
@@ -243,7 +245,9 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
       // where it is from the light's middle and the light's half size, and the shader fades it out from the light's edge.
       const h = at("halo", mx, my);
       const out = look.halo.reach;
-      const rgb = rgbOf(g.tone ?? 0xffb85c);
+      // (A big light, a lit doorway, glows less for its size: it's bright enough as it is.)
+      const dim = Math.min(1, HALO_FULL / Math.max(on.w, on.h));
+      const rgb = rgbOf(g.tone ?? 0xffb85c).map((c) => Math.round(c * dim));
       for (const [ds, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
         const s = on.s + ds * (on.w / 2 + out);
         const z = Math.max(0, on.z + dz * (on.h / 2 + out));
@@ -251,7 +255,7 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
         h.uv.push(s - on.s, z - on.z);
         h.layer.push(0);
         h.corner.push(on.w / 2, on.h / 2);
-        h.color.push(rgb[0], rgb[1], rgb[2], sw);
+        h.color.push(rgb[0]!, rgb[1]!, rgb[2]!, sw);
         h.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
       }
       quad(h);
