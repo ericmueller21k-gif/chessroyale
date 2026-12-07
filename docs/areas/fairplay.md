@@ -250,7 +250,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   with the flag; rows recorded during it wait), so a failed one is weighed again next run. About 6 queries a player, up to 302 a run beside the deep re-check;
   at most 50 players a run (`perRun`), so about 4,800 a day: past that, each player is weighed less than daily. Old battles go every run, whatever a weigh does.
   A solo tower floor's row carries the piece item that landed on it (`item`, from the ledger's use for the floor: the device's report of the landing, paid for
-  with the item; Dec 6, the review of #1283), shown on the player's page: it still counts as a win or a loss, but never as the strongest boss beaten or the
+  with the item; Dec 6, the review of #1283; since the shop v2, Dec 7, a floor can carry up to 3: the first of them with a use, until phase C
+  records every item), shown on the player's page: it still counts as a win or a loss, but never as the strongest boss beaten or the
   highest floor won, and the reason line says how many wins those leave out. Helped wins must keep counting in the wins and their tail: the mark is the
   device's to make, so leaving them out there would let a cheat's device hide every win behind an item.
 - **Each banned account keeps its own identity rows** (`fairplay_identities` is keyed by identity and account), so
