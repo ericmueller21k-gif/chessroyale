@@ -422,7 +422,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   seconds; without CAP the old 20 s ceiling, so older links keep their meaning; `testLobbyOptions`), that fills 5 s after it opens, skipping the rounds before (squads with more people go
   through). For tests also `fen=` (the first round's boards start there: a legal position, White to move),
   `bots=strong` (every bot at the strongest skill, never a random move: Nov 9), `bots=blocks` (bots block whenever they can; `bots=strong,blocks`
-  for both), `seat=white` (the opener plays White on their first board) and `blockPoints=N` (Mercenary, 0-20: every
+  for both), `seat=white` (the opener, the first person to join, plays White on their first board; a test that adds players waits for its own seat first) and `blockPoints=N` (Mercenary, 0-20: every
   squad starts every match with N block points; none otherwise, so a test can block in round 1). `mode=mercenary|classic` sets the mode
   (no Mode vote); without it the Mode vote is held and the bots sit it out, so the opener's vote decides. A Mercenary
   test lobby that starts at Pairs or the final gives the squads still in a test wallet (`mercenary.testWallet`) and an

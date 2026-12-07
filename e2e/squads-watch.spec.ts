@@ -72,7 +72,9 @@ async function relayLobby(page: Page, beforeFill?: (code: string) => Promise<voi
   await named(page, "Tess");
   await page.goto(`/squads/test/relay?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic`);
   if (beforeFill) {
-    await expect.poll(() => page.evaluate(() => (window as any).squads?.code ?? null), { timeout: 20_000, intervals: [100] }).not.toBeNull();
+    // (Your own seat first, not only the code: `seat=white` gives the first half's duty to the lobby's opener, whoever's hello lands
+    // first. Run 47884526911: Wes's landed first, and the halves he and Ned never play held your first duty past 90 s.)
+    await expect.poll(() => page.evaluate(() => (window as any).squads?.myId ?? null), { timeout: 20_000, intervals: [100] }).not.toBeNull();
     await beforeFill(await page.evaluate(() => (window as any).squads.code));
   }
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 40_000 });
@@ -178,6 +180,8 @@ test("who's watching: another player showing your board puts their pawn (their i
     });
     const s = await nextDuty(page);
     expect(s.duty!.role).toBe("move");
+    // (You're the opener: your duty is in the first half, before any half of Wes's or Ned's.)
+    expect(s.seq).toBe(0);
     await expect(page.locator(".sq-watchers")).toHaveCount(0);
     const board = page.locator(`.board-area ${BOARD_SEL.wrap}`);
     const before = (await board.boundingBox())!;
