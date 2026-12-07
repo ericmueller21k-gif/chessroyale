@@ -68,7 +68,7 @@ import { measureSound } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
-import { debugSwitch, queuePool, testParams } from "./test-switches.ts";
+import { debugSwitch, queuePool, spareSwitch, testParams } from "./test-switches.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
@@ -302,6 +302,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     ...(q.get("mate") === "1" ? { bossMateTest: true } : {}),
     // Testing, solo: ?ult=0, the boss has no ultimate this battle (a test of his passive alone: the danger line can't bring it early).
     ...(q.get("ult") === "0" ? { bossNoUltTest: true } : {}),
+    // Testing, solo: the boss never plays a move that ends the game while he has another (spareSwitch: on in every e2e page).
+    ...(spareSwitch() ? { bossSpareTest: true } : {}),
     // Testing, solo: ?paint=1 or 2 (with ?boss=smudgy), his rook already hidden where your king can step into its line: a move the
     // board you see offers and the real board refuses ("A painted piece stops that move."). His moves are scripted: 1, the
     // rook steps like a pawn, then strikes; 2, it steps twice like a pawn (for your rook to take).

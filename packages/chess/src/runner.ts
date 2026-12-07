@@ -1906,7 +1906,7 @@ export class MatchRunner {
     this.raceCheck = null;
     const race = raceLook && { ...raceLook, onCheck: (c: RaceCheck) => (this.raceCheck = c) };
     // (Test switch ?paint=1 or 2 on a shared floor: the other bosses leave Smudgy's hidden rook where it is, so it stays his to move.)
-    const allowed = this.paintHeld(fen);
+    const allowed = this.spared(fen, this.paintHeld(fen));
     const ordinary = async () =>
       mate ??
       paint ??
@@ -2321,6 +2321,24 @@ export class MatchRunner {
    * but Smudgy, none of his hidden rook's: the e2e's hidden square then stays his to the end (Nov 27: Grex's engine slid it on
    * main's run of #1006, revealing it, as any boss's rook move does). Off the switch: bossAllowed, as ever.
    */
+  /**
+   * Test switch (settings.bossSpareTest, ?spare): of the moves he may play (`allowed`, null: every legal one), those that leave the game
+   * going, when one would end it (mate, stalemate, a draw on the board) and another wouldn't; else `allowed` as it was (so his search
+   * and brain run exactly as without the switch whenever no move of his ends the game).
+   */
+  private spared(fen: string, allowed: string[] | null): string[] | null {
+    if (!this.settings.bossSpareTest) return allowed;
+    const all = allowed ?? legalMoves(fen);
+    const goesOn = all.filter((m) => {
+      try {
+        return gameEnd(applyMove(fen, m), []) === null;
+      } catch {
+        return false;
+      }
+    });
+    return goesOn.length && goesOn.length < all.length ? goesOn : allowed;
+  }
+
   private paintHeld(fen: string): string[] | null {
     const allowed = this.bossAllowed();
     if (!this.settings.bossPaintTest || !this.several() || this.state.boss?.id === "smudgy") return allowed;
