@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 19:40Z: Engine fix helper archived ($16.2). Review of #1322: session_01JuCWRv8ZhDe5cbcZvX2mv8 (Opus xhigh, read-only, alone); watcher waits for notes/review-recluse-slow-moves.md. #1322 CI running (full-e2e).
 - 19:35Z: Hidden Boss fix done (archived). Trimmed its two decision notes (cap 250 words) myself. PR #1322 opened (full-e2e, head abc763ee). Independent review next (Opus xhigh, alone): brief notes/briefs/review-recluse-slow-moves.md. squads-watch:167 helper waits for the xhigh slot; #1320 held.
 - 19:20Z: main run on 65ada89b (#1321 merge) green: 1380 passed, 0/0 (3 summaries refetched after GitHub 503s). Waiting on the Hidden Boss fix (b7e1s3kqd); then squads-watch:167 helper; #1320 held.
 - 18:50Z: #1321 (H1 ?spare) MERGED, 65ada89b (its run 1380 passed, 0/0). Watcher on main run 65ada89b. #1320 still held for squads-watch:167.
