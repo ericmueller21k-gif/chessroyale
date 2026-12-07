@@ -1,7 +1,7 @@
 import { hollowLobby } from "./bosses/hollow.ts";
 import { dashLobby } from "./bosses/dash.ts";
 import { chandyLobby } from "./bosses/chandy.ts";
-import { SERVER_LOST_MS, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
+import { SERVER_LOST_MS, lost, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
 import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
@@ -154,6 +154,11 @@ export interface LobbyIO {
   phase2Search?(req: Phase2SearchRequest): void;
   /** Wakes the engine server (the Hidden Boss's phase 2 is coming: his fall and phase change are its time to boot). */
   warmEngine?(): void;
+  /**
+   * Whether a phase2Search is still waiting for its answer here (asked, not yet handled): false for one asked before this lobby's object
+   * restarted (a deploy), so a try of his lost that way is tried again at once (bosses/recluse.ts lost). Missing: unknown.
+   */
+  phase2Searching?(id: string): boolean;
   /** The Hidden Boss's fight ended with no result (his move never came from the engine server, phase 1 or 2): counted for the health view. */
   phase2NoResult?(): void;
 }
@@ -1061,6 +1066,7 @@ export class LobbyCore {
     const search = lobby.phase2Search;
     const warm = lobby.warmEngine;
     const none = lobby.io.phase2NoResult;
+    const searching = lobby.io.phase2Searching;
     return {
       get r() {
         return lobby.r;
@@ -1089,6 +1095,7 @@ export class LobbyCore {
       anyoneHere: (except) => lobby.r.humans.some((h) => h.id !== except && lobby.present(h)),
       ...(search ? { search: (req: Phase2SearchRequest) => search(req) } : {}),
       ...(warm ? { warm: () => warm() } : {}),
+      ...(searching ? { searching: (id: string) => searching(id) } : {}),
       ...(none ? { noResult: () => none() } : {}),
       finish: () => lobby.finishMatch(),
     };
@@ -1386,6 +1393,9 @@ export class LobbyCore {
     // (Bots off: seats of people long gone are freed first, so the count and "full" are real. Not the arriving one's.)
     this.freeGoneSeats(existing?.id);
     if (existing) {
+      // (A board player of the Hidden Boss's phase 2 back: logged with how long their connection was closed, so a stall on their screen
+      // can be told from a slow move of his (Dec 7, Eric's 20 s). Not when the socket closing went unseen: then the gap is unknown.)
+      if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, existing.id)) console.log(`lobby ${this.r.code}: ${existing.id} is back in phase 2${existing.goneAt !== undefined ? ` after ${this.io.now() - existing.goneAt} ms away` : ", with no close seen"}`);
       existing.connected = true;
       delete existing.goneAt;
       if (admin) existing.admin = true;
@@ -1517,7 +1527,9 @@ export class LobbyCore {
       this.r.hostId = this.pickHost(playerId) ?? playerId;
       this.resendHostWork();
     }
-    // (The Hidden Boss's phase 2: a move asked of this device goes to the host now: bosses/recluse.ts resend.)
+    // (The Hidden Boss's phase 2: a move asked of this device goes to the host now: bosses/recluse.ts resend. A board player's
+    // connection closing is logged, as its coming back is: connect.)
+    if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, playerId)) console.log(`lobby ${this.r.code}: ${playerId}'s connection closed in phase 2`);
     recluseLobby.resend(this.phase2Lobby);
     this.judgeGone(playerId);
     this.broadcast(this.lobbyMessage(), false);
@@ -3143,7 +3155,10 @@ export class LobbyCore {
     this.armHis();
   }
 
-  /** The turn's timer while his move is out: the next try (one come back empty: `retryAt`; none back: lost, past SERVER_LOST_MS), or no result. */
+  /**
+   * The turn's timer while his move is out: the next try (one come back empty: `retryAt`; none back: lost, past SERVER_LOST_MS, or at
+   * once on a restarted object: lobby-do's wake, recluse.ts hisTryOut), or no result.
+   */
   private armHis() {
     const a = this.r.recluse1!;
     this.setTimer("bossTimeout", Math.max(this.io.now(), Math.min(a.retryAt ?? a.at + SERVER_LOST_MS, a.since + RECLUSE_ONLINE.serverWaitMs)));
@@ -3154,7 +3169,7 @@ export class LobbyCore {
     const a = this.r.recluse1!;
     const now = this.io.now();
     if (now >= a.since + RECLUSE_ONLINE.serverWaitMs) return this.hisNoResult();
-    if (a.retryAt !== undefined ? now >= a.retryAt : now >= a.at + SERVER_LOST_MS) return this.searchHis();
+    if (a.retryAt !== undefined ? now >= a.retryAt : lost({ now: () => now, searching: this.io.phase2Searching }, a.ask, a.at)) return this.searchHis();
     this.armHis();
   }
 

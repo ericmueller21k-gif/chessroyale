@@ -5,11 +5,12 @@
  * for everyone from one start (`phase2`'s `at`), the boards counting down, and the four boards played at once until each is decided
  * (the rules: packages/chess/src/bosses/recluse-phase2.ts, the same as solo's). The server runs every board and clock:
  * - each person plays their own board (`phase2Move`, checked here: theirs, their move, legal);
- * - his moves come from the engine server alone (every legal move scored, `search`: he plays the best; a mate in one always), never a
- *   player's device and never a quick move (Eric, Nov 13: "we can't have him breaking"; docs/decisions/2026-11-13-recluse-server-
+ * - his moves come from the engine server alone (every legal move scored at his strength's nodes, `search`: he plays the best or one
+ *   within his strength's window, RECLUSE_ONLINE.strength; a mate in one always), never a player's device and never a quick move (Eric, Nov 13: "we can't have him breaking"; docs/decisions/2026-11-13-recluse-server-
  *   only.md). The engine server's queue holds his moves: the bots' go to a device first, fair play's to its own instance (the review
  *   of #683, M1). A search that comes back empty is tried again (`retry`: RECLUSE_ONLINE.retryMs, doubling); never while an earlier
- *   try could still be running (a try takes at most RECLUSE_ONLINE.searchMs; one lost on the way, past it, SERVER_LOST_MS). His move
+ *   try could still be running (a try takes at most RECLUSE_ONLINE.searchMs; one lost on the way: at once once the lobby knows it no
+ *   longer waits for it (`searching`: its object restarted, a deploy), else past it, SERVER_LOST_MS). His move
  *   not in after RECLUSE_ONLINE.pauseMs: every board's clock pauses ("He's thinking…": `paused`), nothing is played, and the clocks
  *   run on from where they stood once it's in (`hold`). Not in after RECLUSE_ONLINE.serverWaitMs: the fight ends with no result
  *   (`noResult`: nothing counts for or against its board players; phase 2's fair-play moves dropped; everyone else's result stands).
@@ -29,7 +30,7 @@
  * His phase 1 moves (child and man) stay the devices' (BOSS_CHECK); one no device answered in its window goes to the engine server
  * too (lobby.ts bossTimeout, Recluse1Ask: at his strength, never a random move; never in, no result for those fighting him).
  */
-import { FAIRPLAY, RECLUSE_CUTSCENE, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
+import { FAIRPLAY, RECLUSE_CUTSCENE, RECLUSE_ONLINE, RECLUSE_PHASE2, cpFromExpected } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import {
   isChess960Fen,
@@ -86,6 +87,10 @@ export interface Phase2SearchRequest {
   boss?: true;
   again?: true;
   fair?: true;
+  /** His phase 2 move: the engine server's nodes per group at his strength (hisStrength). Missing: RECLUSE_ONLINE.groupNodes. */
+  nodes?: number;
+  /** His phase 2 move: its board (for the log line of each search's time). */
+  board?: number;
 }
 
 /**
@@ -136,6 +141,8 @@ export interface Recluse2Record {
   names: Record<string, string>;
   /** The cutscene and the phase change have been told (at `cutAt`). */
   told?: true;
+  /** The engine server woken again as his phase change begins (`at`), so it's up as the clocks start, whatever the cutscene's length. */
+  warmed?: true;
   /** The clocks have started (at `clocksAt`). */
   playing?: true;
   /** Work per board (by board id). */
@@ -186,6 +193,12 @@ export interface Phase2Lobby {
   search?(req: Phase2SearchRequest): void;
   /** Wakes the engine server (phase 2 is coming: his fall and phase change are its time to boot). Missing: none here. */
   warm?(): void;
+  /**
+   * Whether the lobby is still waiting for that search's answer (asked, not yet answered, here): false once its answer was handled, and
+   * for every search asked before the lobby's object restarted (a deploy: its waiting went with it). Missing: unknown (a try is then
+   * lost only past SERVER_LOST_MS).
+   */
+  searching?(id: string): boolean;
   /** Phase 2 ended with no result (his move never came): counted for the health view. Missing: not counted. */
   noResult?(): void;
   /** Every board decided and shown: the results. */
@@ -297,26 +310,30 @@ export function step(lobby: Phase2Lobby) {
     if (now >= p.done.until - 50) return lobby.finish();
     return arm(lobby);
   }
+  if (p.told && !p.warmed && now >= p.at - 50) {
+    p.warmed = true;
+    lobby.warm?.();
+  }
   startClocks(lobby, p);
   if (p.playing) {
     if (p.paused === undefined) apply(lobby, p, phase2Clock(p.state, now, people(lobby)), "clock");
-    for (const w of Object.values(p.work)) {
+    for (const [board, w] of Object.entries(p.work)) {
       if (w.move) continue;
       if (w.who === "boss") {
         // (A move of his an older server asked of a device (a deploy mid-fight): the engine server's from now, timed from then.)
         if (w.since === undefined) {
           w.since = w.at;
           if (!lobby.search) quick(lobby, p, w);
-          else searchHis(lobby, w);
+          else searchHis(lobby, w, board);
           continue;
         }
-        // (His move never in: the fight ends with no result. A try come back empty, its wait over, or lost on the way (past a try's
-        // worst case: never while it could still be running): again. The engine server gone mid-fight (a deploy without it): the
-        // quick move, as with none set up (the review of #683, m3).)
+        // (His move never in: the fight ends with no result. A try come back empty, its wait over, or lost on the way (the lobby no
+        // longer waits for it, or past a try's worst case: never while it could still be running): again. The engine server gone
+        // mid-fight (a deploy without it): the quick move, as with none set up (the review of #683, m3).)
         if (now >= w.since + RECLUSE_ONLINE.serverWaitMs) return noResult(lobby, p);
-        if (w.retryAt !== undefined ? now >= w.retryAt : now >= w.at + SERVER_LOST_MS) {
+        if (w.retryAt !== undefined ? now >= w.retryAt : lost(lobby, w.ask, w.at)) {
           if (!lobby.search) quick(lobby, p, w);
-          else searchHis(lobby, w);
+          else searchHis(lobby, w, board);
         }
         continue;
       }
@@ -345,6 +362,19 @@ function startClocks(lobby: Phase2Lobby, p: Recluse2Record) {
  */
 export const SERVER_LOST_MS = RECLUSE_ONLINE.searchMs + 5000;
 
+/**
+ * A try of his (search id `ask`, sent `at`) with no answer is lost: the lobby no longer waits for it (`searching` false: its answer was
+ * handled without a move, or the lobby's object restarted under it, a deploy, Dec 7), or, where the lobby can't say, it's past
+ * SERVER_LOST_MS. Lost, it's tried again at once: before Dec 7 a deploy mid-fight held his move 20 s.
+ */
+export function lost(lobby: Pick<Phase2Lobby, "now" | "searching">, ask: string | undefined, at: number): boolean {
+  if (lobby.now() >= at + SERVER_LOST_MS) return true;
+  return !!ask && lobby.searching?.(ask) === false;
+}
+
+/** His strength online now (RECLUSE_ONLINE.strength): the engine server's nodes per group of his moves, and his window. */
+export const hisStrength = (): { nodes: number; windowCp: number } => RECLUSE_ONLINE.strengths[RECLUSE_ONLINE.strength];
+
 /** How long after a try of his comes back empty the next goes: RECLUSE_ONLINE.retryMs after the first, twice as long each time, at most retryMaxMs. */
 export const retryDelay = (tries: number): number => Math.min(RECLUSE_ONLINE.retryMaxMs, RECLUSE_ONLINE.retryMs * 2 ** (Math.max(1, tries) - 1));
 
@@ -355,7 +385,7 @@ function arm(lobby: Phase2Lobby) {
   const times: number[] = [];
   if (!p.told) times.push(p.cutAt);
   else if (p.done) times.push(p.done.until);
-  else if (!p.playing) times.push(p.clocksAt);
+  else if (!p.playing) times.push(p.warmed ? p.clocksAt : Math.min(p.at, p.clocksAt));
   else {
     // (A move turning slow, a bank running out. Paused: none meanwhile; their times are moved on by the pause as it ends.)
     const due = p.paused === undefined ? phase2NextDue(p.state, people(lobby)) : null;
@@ -423,20 +453,20 @@ function queue(lobby: Phase2Lobby, p: Recluse2Record, b: Phase2Board) {
   if (w.who === "bot") return toDevice(lobby, p, w);
   if (!lobby.search) return quick(lobby, p, w);
   w.since = w.at;
-  searchHis(lobby, w);
+  searchHis(lobby, w, b.id);
 }
 
 /**
  * His move asked of the engine server (again): a try of its own (`ask`, its search id), on his own row of the server's day, counted
  * at the first try only (`again`: the review of #683, m2).
  */
-function searchHis(lobby: Phase2Lobby, w: Work) {
+function searchHis(lobby: Phase2Lobby, w: Work, board: number | string) {
   w.via = "server";
   w.tries = (w.tries ?? 0) + 1;
   w.at = lobby.now();
   w.retryAt = undefined;
   w.ask = `${w.id}.${w.tries}`;
-  lobby.search!({ id: w.ask, fen: w.fen, boss: true, ...(w.tries > 1 ? { again: true as const } : {}) });
+  lobby.search!({ id: w.ask, fen: w.fen, boss: true, nodes: hisStrength().nodes, board: Number(board), ...(w.tries > 1 ? { again: true as const } : {}) });
 }
 
 /** A bot's move asked of the host's device (its engine at a bot's strength); with no host, of the engine server. */
@@ -609,6 +639,9 @@ export function move(lobby: Phase2Lobby, playerId: string, key: unknown, boardId
   const before = b;
   if (!apply(lobby, p, phase2Move(p.state, b.id, mv, now, people(lobby)), "person")) return refuse();
   const after = boardOf(p, b.id)!;
+  // (Each person's move logged with when it came in their turn, beside each of his searches' times (lobby-do), so a stall on a screen can
+  // be told from a slow move of his: Dec 7, Eric's 20 s, which the engine server's times alone couldn't place.)
+  console.log(`lobby ${lobby.r.code}: phase 2 board ${b.id}: ${playerId}'s move ${before.board.history.length + 1} came ${before.turnAt === null ? "?" : now - before.turnAt} ms into their turn`);
   // (Not in a test fight (the admins' 🏆 or ultimate trigger): no fair-play rows, no engine budget spent on them. The review's m4.)
   if (lobby.search && lobby.fairPlayer(playerId) && !lobby.r.overrides?.tested && after.board.history.length > before.board.history.length) {
     const id = `f${++p.seq}`;
@@ -621,7 +654,8 @@ export function move(lobby: Phase2Lobby, playerId: string, key: unknown, boardId
 }
 
 /**
- * The engine server's answer for a search (every legal move scored, or null: it couldn't): his move (the best; a mate in one always)
+ * The engine server's answer for a search (every legal move scored, or null: it couldn't): his move (at his strength: the best or one
+ * within his window, hisStrength; a mate in one always)
  * or a bot's (one near it), played when due; for a person's move, its fair-play numbers. Null for a bot's move (no device played it
  * either): the server's quick move. Null for his: tried again after a wait (RECLUSE_ONLINE.retryMs, doubling to retryMaxMs); an
  * earlier try's null, with a later one on its way: nothing. Any try's answer plays (the same position).
@@ -639,7 +673,7 @@ export function searched(lobby: Phase2Lobby, id: string, scores: readonly MoveSc
   if (!w) return;
   const legal = new Set(legalMoves(w.fen));
   const ok = (scores ?? []).filter((s) => legal.has(s.move) && Number.isFinite(s.expected));
-  if (ok.length) w.move = pick(withMates(w.fen, ok), w.who, () => lobby.rng());
+  if (ok.length) w.move = pick(withMates(w.fen, ok), w.who, () => lobby.rng(), w.who === "boss" ? hisStrength().windowCp : 0);
   else if (w.who === "bot") quick(lobby, p, w);
   else if (id === w.ask) w.retryAt = lobby.now() + retryDelay(w.tries ?? 1);
   hold(lobby, p);
@@ -725,6 +759,19 @@ export function phase2Unvouched(r: Pick<LobbyRecord, "recluse2">, id: string): b
   return !!p?.unvouched && Object.hasOwn(p.names, id);
 }
 
+/**
+ * The timer kind to wake now when this lobby's object has just started (a restart, a deploy) and a try of his is out with no answer in
+ * and no retry due: phase 2's ("phase2") or his phase 1 move's ("bossTimeout"); else null. The try's waiting went with the old object,
+ * so it's lost: lobby-do wakes the lobby at once and it's tried again (`lost`), rather than 20 s on (SERVER_LOST_MS). Dec 7.
+ */
+export function hisTryOut(r: Pick<LobbyRecord, "phase" | "bossKey" | "recluse1" | "recluse2">): "phase2" | "bossTimeout" | null {
+  const a = r.recluse1;
+  if (r.phase === "boss" && a && !a.none && a.key === r.bossKey && a.ask && a.retryAt === undefined) return "bossTimeout";
+  const p = r.recluse2;
+  if (r.phase === "phase2" && p?.playing && !p.done && Object.values(p.work).some((w) => w.who === "boss" && !w.move && w.since !== undefined && w.retryAt === undefined)) return "phase2";
+  return null;
+}
+
 /** Whether phase 2 ended with no result (his move never came from the engine server): nobody beat him or lost to him. */
 export function phase2NoResult(r: Pick<LobbyRecord, "recluse2">): boolean {
   return !!r.recluse2?.done?.noResult;
@@ -760,16 +807,32 @@ export function onBoard(r: LobbyRecord, id: string): boolean {
 }
 
 /**
- * His move: the best scored (the first of equals). A bot's: one of those within RECLUSE_ONLINE.botLoss of it, at random. A mate scored
- * (`mate` > 0): the quickest, his or a bot's (in a won position every move scores near 1, and a draw doesn't win a board).
+ * His move: one of hisChoices (`windowCp` 0, the default: the best scored, the first of equals; the lobby passes his strength's,
+ * hisStrength), at random. A bot's: one of those within RECLUSE_ONLINE.botLoss of the best, at random. A mate scored (`mate` > 0): the
+ * quickest, his or a bot's (in a won position every move scores near 1, and a draw doesn't win a board).
  */
-export function pick(scores: readonly MoveScore[], who: "boss" | "bot", rng: () => number): string {
+export function pick(scores: readonly MoveScore[], who: "boss" | "bot", rng: () => number, windowCp = 0): string {
+  const at = (list: readonly MoveScore[]) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!.move;
+  if (who === "boss") return at(hisChoices(scores, windowCp));
   const mates = scores.filter((s) => (s.mate ?? 0) > 0);
   if (mates.length) return mates.reduce((a, b) => (b.mate! < a.mate! ? b : a)).move;
   const best = scores.reduce((a, b) => (b.expected > a.expected ? b : a));
-  if (who === "boss") return best.move;
-  const near = scores.filter((s) => s.expected >= best.expected - RECLUSE_ONLINE.botLoss);
-  return near[Math.min(near.length - 1, Math.floor(rng() * near.length))]!.move;
+  return at(scores.filter((s) => s.expected >= best.expected - RECLUSE_ONLINE.botLoss));
+}
+
+/**
+ * The moves he may play from the engine server's numbers (Eric, Dec 6: about 2,500 to 2,750, never over about 3,000): a mate scored,
+ * the quickest alone; else the best (the first of equals) and every other move within `windowCp` centipawns of it, measured on
+ * cpFromExpected (the expected score's own curve, so in a won position a move that only still wins isn't near one that wins more).
+ * His strength's window, measured: reports/recluse-strength.md.
+ */
+export function hisChoices(scores: readonly MoveScore[], windowCp: number): MoveScore[] {
+  const mates = scores.filter((s) => (s.mate ?? 0) > 0);
+  if (mates.length) return [mates.reduce((a, b) => (b.mate! < a.mate! ? b : a))];
+  const best = scores.reduce((a, b) => (b.expected > a.expected ? b : a));
+  if (windowCp <= 0) return [best];
+  const top = cpFromExpected(best.expected);
+  return [best, ...scores.filter((s) => s !== best && top - cpFromExpected(s.expected) <= windowCp)];
 }
 
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
