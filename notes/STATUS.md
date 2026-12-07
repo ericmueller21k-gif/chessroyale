@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 7, 5:05 p.m. Central: ERIC tried the preview: "go keep all five". 3D town becomes the default (old behind ?engine=old until Dec 14), all five looks on. Brief notes/briefs/world-engine-default.md (Opus high, alone-ish, branch claude/world-engine, full-e2e). Then overnight suite, then neon zip. Second Stand still open.
 - Dec 7, 4:50 p.m. Central: #1324 (Hidden Boss players box) MERGED 3deba3ca (1380/0/0); main run watched. No PRs open, no helpers running. Waiting on Eric: 5 look switches, Second Stand.
 - Dec 7, 4:35 p.m. Central: Eric back. Correction: the 10:00 phase 2 bank is NOT open (Eric Dec 6 22:12: keep it at 10 min). Asked Eric for: keep/drop on the 5 look switches (world-engine fdc49dc0), Second Stand (drop / allow / rework).
 - Dec 7, 4:15 p.m.: #1325 (Squads final flake) merged 3f581ea3 (PR 42/0/0); main run watched. #1324 updated with main (ecc2d811), waiting on CI to merge.
