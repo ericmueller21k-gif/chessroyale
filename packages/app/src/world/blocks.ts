@@ -237,7 +237,8 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
         m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
       }
       quad(m);
-      if (!look.halo) continue;
+      // (A pool drawn at the wall's foot has none: it lies on the ground.)
+      if (!look.halo || on.z <= POOL_UNDER) continue;
       // Its soft glow in the air: a rectangle `reach` wider all round (never under the ground), in its tone; each corner carries
       // where it is from the light's middle and the light's half size, and the shader fades it out from the light's edge.
       const h = at("halo", mx, my);

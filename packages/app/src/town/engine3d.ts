@@ -1082,7 +1082,7 @@ export class Town3D {
   }
 
   /** (Tests, `?report`) The last frame's draw calls and triangles, what the bake didn't have, and the labels the frame drew. */
-  stats(): { calls: number; triangles: number; meshes: number; gaps: TownWorld["gaps"]; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } {
+  stats(): { calls: number; triangles: number; meshes: number; drawn: Record<string, number>; lamps: number; gaps: TownWorld["gaps"]; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } {
     return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })), tableWrites: this.tables.writes };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */

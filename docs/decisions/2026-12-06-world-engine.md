@@ -138,6 +138,53 @@ like do an auto rotate. So you're facing the buildings."
 The bar from here (the director's): at any of 8 headings and 3 zoom steps, the 3D town looks at least as good as the old renderer
 at the same spot. `notes/assets/world-engine/spin/` has the sheets, old next to 3D, for six spots.
 
+## The look pass (Dec 7)
+
+Eric, after the fourth build ("looking better now"): "if we're doing this on the new engine, you'd think we would actually be able to
+even improve on the look a little bit ... as opposed to being like, let's cut corners to make it faster ... make it look a bit nicer
+and feel like the animation, the lighting ... that's the point of designing your own engine, is that you can have total control."
+His bar is unchanged: "butter smooth on a laptop with battery ... it must be smooth and the code clean."
+
+Five small things, each its own switch in `feel.ts look3d` (set one false and the 3D town draws without it), each tried on a page
+with `?look=` (`?look=none`, or the names to keep on: `?look=pools+glow`). By day none of them changes a pixel: the spin check drew
+144 views (6 spots, 3 zoom steps, 8 headings) with the look off and on, and the only pixels that differ are the walkers'.
+
+1. **`pools`: lamps and lit windows light what's round them.** At dusk and night a lamp lights the ground under it, the walls near it
+   and whoever walks through, and a lit window lights the street under it. It is one small picture of the whole ground, 4 texels a
+   square (216 x 216 for the town), baked once as the town loads from the glows the world already has (`world/lightmap.ts`): a glow
+   lying at a lamp's foot or in front of a door is a pool, a glow up a wall is a window. A lamp's light stops at a building, so the
+   ground behind one is in its shadow. Every world shader reads one texel of it at dusk and night and none by day. The light is added
+   in the thing's own colors over the tint and by the room left to full brightness, so a lit patch of ground keeps its checks and the
+   pale ground of dusk barely changes. It replaces the flat pool that was drawn under each lamp as a picture facing the camera.
+   Baked, because a list of lights in the shader costs every pixel a loop and caps how many lights a world can have; a texel costs
+   the same for 47 lamps or 4,000.
+2. **`glow`: a lit window glows softly, and flames flicker.** Each window's light gets a soft glow in the air round it, 0.42 squares
+   out, in the window's own color (Ginger's are ice-blue, the funhouse's pink): one more rectangle a light, shaded by a few lines with no
+   texture read, all in one draw at dusk and night. The candles, lanterns and torches the art marks sway as they do in the old town
+   (`lightFlicker`), worked out per light in the vertex shader. A full-screen bloom was the other way; it costs two more passes over
+   every pixel on a laptop at 2 device pixels, which is the opposite of the bar.
+3. **`skyEase`: the hour turns without a step.** The town reads the clock once a minute. The engine now eases the sky's colors, the
+   tint, the haze and the lights' strength to each new reading over that minute, where they used to jump (a small jump each minute
+   of a blend, a big one coming back to a tab). The fog's distances are the camera's and are still taken at once.
+4. **`camEase`: a turn or a zoom caught midway keeps its speed.** A turn re-aimed while it turns (the camera sent on round to face a
+   row, a snap locked in by setting off) and a second press of − or + used to stop dead and start again. Now the new move starts at
+   the speed the old one had (`turn.ts glideAt`). A move from rest is the same curve and takes the same time as before, so nothing
+   is slower and nothing lags a finger: a drag still turns the camera with the finger, frame for frame.
+5. **`sunSide` (ours): the low sun has a side.** At dawn, dusk and night the walls turned to the sun (west and a little south, the
+   side the art's own shade is lightest on) take a warm light and the ones turned away a cool shade, so a street at dusk catches the
+   sunset. By day both are 1. One multiply a pixel of a wall.
+
+**Calls made:**
+- The switches are the engine's (`world/types.ts Look`); the town's numbers are in `feel.ts` (`look3dPools`, `look3dGlow`,
+  `look3dSun`). The engine still knows nothing about the town: any world with glows gets pools.
+- A light's color is read from its own baked piece (its mean color, as the fronts' tones are read), once as the town loads.
+- The light on a figure is its foot's, less toward its head. A tall boss's head is a little darker than its feet under a lamp.
+- `camEase` is on only with the world engine. The old town's camera is as it was.
+- Not done here, and why: the sun, the moon, the stars and the clouds are still missing from the 3D sky (the next job on the list,
+  and the biggest lift left at night); shadows cast by figures in lamplight would need the lights per pixel.
+
+Cost and stills: `notes/pr-body-world-engine.md`, "Look pass"; `notes/assets/world-engine/look/`.
+
 ## What changes in the look
 
 - **Solid buildings.** Every building is a closed block drawn with the depth buffer: nothing shows through one, and none is cut at

@@ -185,7 +185,7 @@ describe("the world engine: the look pass (Dec 7)", async () => {
   const { StreetZoom } = await import("../src/town/zoom-steps.ts");
   const { TOWN_FEEL } = await import("../src/town/feel.ts");
   const { lookOn, townLook } = await import("../src/town/engine3d.ts");
-  const SET = { texels: 4, lampReach: 6, lampK: 1, windowReach: 1, windowK: 0.5, windowTop: 3, color: 0xff8000, strength: 1, wallFrom: 1, wallTo: 3 };
+  const SET = { texels: 4, lampReach: 6, lampK: 1, doorReach: 6, doorK: 1, windowReach: 1, windowK: 0.5, windowTop: 3, color: 0xff8000, strength: 1, wallFrom: 1, wallTo: 3 };
   const LOOK = { ...NO_LOOK, pools: SET, halo: { reach: 0.5, strength: 0.2 } };
   /** A 32 px picture a square: a lamp one square wide and two tall, its pool drawn round its foot and its glass up its post. */
   const lamp = (x: number, y: number) => ({ x, y, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC, px: 32, glows: [{ pic: PIC, x: 0, y: 56, w: 32, h: 16 }, { pic: PIC, x: 12, y: 4, w: 8, h: 8 }] });

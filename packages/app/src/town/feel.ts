@@ -529,12 +529,12 @@ export const TOWN_FEEL = {
     sunSide: true,
   },
   /**
-   * The pools: texels a square of their picture; a lamp's reach (times its drawn pool's half width, about a square) and strength; a
-   * window's reach on the ground (squares), its strength at ground level, and the height from which it lights nothing; the light of
+   * The pools: texels a square of their picture; a lamp's reach (times its drawn pool's half width, about a square) and strength; the
+   * same for the pool in front of an open door; a window's reach on the ground (squares), its strength at ground level, and the height from which it lights nothing; the light of
    * a glow with no color of its own; how strongly a pool lights what it falls on (at night; dusk's share is `lightsAt`); and the
    * heights (squares) a wall's light fades out between.
    */
-  look3dPools: { texels: 4, lampReach: 2.6, lampK: 1.4, windowReach: 1.2, windowK: 0.5, windowTop: 3.2, color: 0xffb85c, strength: 1.5, wallFrom: 0.9, wallTo: 3.2 },
+  look3dPools: { texels: 4, lampReach: 2.6, lampK: 1.4, doorReach: 1.4, doorK: 0.7, windowReach: 1.2, windowK: 0.5, windowTop: 3.2, color: 0xffb85c, strength: 1.2, wallFrom: 0.9, wallTo: 3.2 },
   /** A window's soft glow: how far out from the light it reaches (squares) and how strong at the light itself. */
   look3dGlow: { reach: 0.42, strength: 0.2 },
   /**
@@ -545,8 +545,8 @@ export const TOWN_FEEL = {
   look3dSun: {
     dawn: { lit: [1.06, 1.0, 0.97], shade: [0.95, 0.96, 1.02] },
     day: { lit: [1, 1, 1], shade: [1, 1, 1] },
-    dusk: { lit: [1.12, 1.0, 0.86], shade: [0.9, 0.9, 1.02] },
-    night: { lit: [1.02, 1.04, 1.1], shade: [0.9, 0.92, 0.98] },
+    dusk: { lit: [1.16, 1.02, 0.84], shade: [0.82, 0.84, 1.0] },
+    night: { lit: [1.0, 1.04, 1.14], shade: [0.84, 0.86, 0.96] },
   } as Record<"dawn" | "day" | "dusk" | "night", { lit: readonly [number, number, number]; shade: readonly [number, number, number] }>,
 
   // ---- The world's edge.

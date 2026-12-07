@@ -174,6 +174,9 @@ export interface PoolSet {
   /** A pool on the ground reaches this many times its glow's half width, at this strength. */
   lampReach: number;
   lampK: number;
+  /** The same for a pool drawn in front of a wall (an open door's). */
+  doorReach: number;
+  doorK: number;
   /** A window lights the ground this far round the spot under it (squares), at this strength at ground level, none from this high up. */
   windowReach: number;
   windowK: number;

@@ -836,7 +836,9 @@ export class Engine {
     // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
     {
       const g = world.ground;
-      const map = look.pools ? bakePools(world, lampsOf(world, look.pools), look.pools.texels) : { w: 1, h: 1, data: new Uint8Array(new ArrayBuffer(4)) };
+      const lamps = look.pools ? lampsOf(world, look.pools) : [];
+      this.lamps = lamps.length;
+      const map = look.pools ? bakePools(world, lamps, look.pools.texels) : { w: 1, h: 1, data: new Uint8Array(new ArrayBuffer(4)) };
       const tex = new THREE.DataTexture(map.data, map.w, map.h, THREE.RGBAFormat, THREE.UnsignedByteType);
       tex.magFilter = tex.minFilter = THREE.LinearFilter;
       tex.wrapS = g.wrapX ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -1418,13 +1420,15 @@ export class Engine {
     return toGround(this.lens, sx, sy, out);
   }
 
-  /** What the last frame cost the GPU's driver: draw calls and triangles; and the static world's meshes. */
-  stats(): { calls: number; triangles: number; meshes: number; drawn: Record<string, number> } {
+  /** What the last frame cost the GPU's driver: draw calls and triangles; the static world's meshes; the lights whose pools were baked. */
+  stats(): { calls: number; triangles: number; meshes: number; drawn: Record<string, number>; lamps: number } {
     const r = this.renderer.info.render;
     const drawn: Record<string, number> = {};
     for (const c of this.chunks) if (c.mesh.visible) drawn[c.kind] = (drawn[c.kind] ?? 0) + 1;
-    return { calls: r.calls, triangles: r.triangles, meshes: this.chunks.length, drawn };
+    return { calls: r.calls, triangles: r.triangles, meshes: this.chunks.length, drawn, lamps: this.lamps };
   }
+  /** (Tests) How many lights' pools were baked. */
+  private lamps = 0;
 
   /** (Tests) The frame's pixels, RGBA, rows from the top, one for each CSS pixel asked for: drawn again and read at once. */
   pixels(x: number, y: number, w: number, h: number): Uint8ClampedArray<ArrayBuffer> {

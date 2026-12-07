@@ -58,7 +58,7 @@ export function lampsOf(world: WorldData, set: PoolSet): Lamp[] {
         const lamp = (out_: number, r: number, k: number, shadows: boolean) => out.push({ x: art.from[0] + ux * at.s + uy * out_, y: art.from[1] + uy * at.s - ux * out_, r, color: g.tone ?? set.color, k, shadows });
         // A pool drawn under the wall's foot lies on the ground in front of it, as far out as it's drawn down (a round pool is
         // drawn as wide as it is, and flatter).
-        if (at.z <= POOL_UNDER) lamp(Math.max(0.3, (-at.z * at.w) / Math.max(at.h, 1e-6)), (at.w / 2) * set.lampReach, set.lampK, true);
+        if (at.z <= POOL_UNDER) lamp(Math.max(0.3, (-at.z * at.w) / Math.max(at.h, 1e-6)), (at.w / 2) * set.doorReach, set.doorK, true);
         else {
           const k = set.windowK * Math.max(0, 1 - at.z / set.windowTop) * Math.min(1, at.w);
           if (k > 0.02) lamp(WINDOW_OUT, set.windowReach + at.w / 2, k, false);

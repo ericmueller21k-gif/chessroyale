@@ -1473,6 +1473,22 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 - **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
   made once and drawn at its own size; none for a figure behind a building. The signs' lettering lies on the fronts as decals. The edge
   chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
+- **The look pass** (Dec 7; Eric: "make it look a bit nicer and feel like the animation, the lighting"; [decision](../decisions/2026-12-06-world-engine.md),
+  "The look pass"): five switches in `feel.ts look3d`, each on its own, by day none changing a pixel. `?look=` tries them on a page
+  (`?look=none`, or the names to keep on: `?look=pools+glow`; `engine3d.ts lookOn`, `townLook`).
+  - `pools`: at dusk and night the lamps and the lit windows light the ground, the walls near them and whoever stands there.
+    `world/lightmap.ts` (pure): `lampsOf` finds the lights among the world's glows (one at a foot is a pool, one up a wall a window),
+    `bakePools` makes one picture of the ground (`look3dPools.texels` a square), a lamp's light stopped by buildings; `engine.ts LIT`
+    reads a texel of it. With it on, the pool drawn under a lamp as a picture is left out.
+  - `glow`: a soft glow round each lit window in its own color (`blocks.ts` "halo" mesh, `engine.ts HALO_FS`; `look3dGlow`), and the
+    flicker of the lights the art marks (`lightFlicker`, in `GLOW_VS`).
+  - `skyEase`: the sky's colors, the tint, the haze and the lights ease to each new reading of the clock over `skyCheckMs`
+    (`Engine.setLight`, `easeLight`); the first reading is taken as it is.
+  - `camEase`: a turn or a zoom re-aimed midway starts at the speed it had (`turn.ts glideAt`, `Turn`, `LookAround` and
+    `StreetZoom`'s `carry`); from rest, the same curve and time as ever. 3D only.
+  - `sunSide`: at dawn, dusk and night a wall turned to the sun takes the light's color and one turned away the shade's
+    (`look3dSun`; a wall's green in `blocks.ts`, `Light.lit` and `Light.shade`).
+  - Each light's own color: `world-town.ts glowTones`, read from the pages as the town loads.
 - **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
 - **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
 - **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
@@ -1484,7 +1500,7 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
 - **Not in 3D yet:** an item's loop frames, the "zzz", a statue's close-up, clouds, sun, moon and stars, the run's droplets and ride
   trails, snow caps on walls. The PR body keeps the list.
-- Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, what the bake lacked, the labels drawn;
+- Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn;
   null with the old renderer).
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
   round the engine's frame (`Engine.meter`).
