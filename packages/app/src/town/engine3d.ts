@@ -8,6 +8,7 @@
  * Three.js comes in with `world/engine.ts`, by a dynamic `import()` here: only a town opened with the switch loads it.
  */
 import { artFacing } from "../characters/sprites.ts";
+import { TOWN_ASKED } from "../test-switches.ts";
 import { mirrorFor } from "../characters/sprite-kit.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { pxOf, type BoxInst } from "./boxes.ts";
@@ -26,8 +27,11 @@ import { rayAt, setLens } from "../world/lens.ts";
 import type { Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
-/** Whether this page asked for the 3D engine (`?engine=3d`; read once, as the page opens). */
-export const ENGINE_3D: boolean = typeof location !== "undefined" && new URLSearchParams(location.search).get("engine") === "3d";
+/**
+ * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
+ * the town opened from home's button, its address `/town` by then, still has it.
+ */
+export const ENGINE_3D: boolean = TOWN_ASKED.engine3d;
 
 const hex = (c: readonly number[]): number => ((Math.round(c[0]!) & 255) << 16) | ((Math.round(c[1]!) & 255) << 8) | (Math.round(c[2]!) & 255);
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);

@@ -111,9 +111,10 @@ const TIMING_ASKED = (() => {
 export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(globalThis.location?.search ?? "");
-    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q) };
+    // (`engine3d`, Dec 6: `?engine=3d`, anyone's: the town drawn by the world engine, town/engine3d.ts.)
+    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") === "3d" };
   } catch {
-    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()) };
+    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: false };
   }
 })();
 /**
