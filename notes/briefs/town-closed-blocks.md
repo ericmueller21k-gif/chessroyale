@@ -22,12 +22,20 @@ the frame-by-frame walk: use it). Don't take its signs commit; that's another jo
 **Build** on branch `claude/town-closed-blocks` from `origin/claude/town-engine-walls` (the walls on the GPU; it merges to main soon:
 then `git merge origin/main`, never rebase or force-push). `npm ci` once. Push after every real step. `node scripts/impact.mjs <files>`
 first, `--diff` before each push.
-1. **The building's switch:** a box (`boxes.ts`, the box definition and its instance) has `fill` (Eric's "fillable"), default **on** for
-   every building, home, shed and built structure. A filled box is a closed block: none of its four sides is ever a hole.
-2. **Skipped sides:** today 98 of 188 boxes skip a side a neighbor covers (`coverSides`, `hideL`/`hideR`). A filled box draws that side
-   whenever the covering neighbor isn't drawn this frame (or the camera can see it), with the side's art, or a plain fill in the wall's
-   own color where there's none. Do it in the scene (the walls' slots on the GPU), not a per-frame CPU loop.
-3. **Near the camera:** cut walls and roof faces cleanly at the camera's near plane (keep the part in front) instead of dropping a face
+**Eric's design (Dec 6, after the first draft of this brief): "Why not just build the full block across multiple buildings that share
+a wall? Like 3 buildings could just be one in coding terms, if the inner walls are shared ... seems easier."** Do it that way:
+1. **A row is one block.** The rows are already data (`town/rows.ts`, `street.ts` `withRows`: every street's built sides are continuous
+   rows, buildings butted against each other). Make each run of touching buildings one closed block with a `fill` switch (Eric's
+   "fillable"), on by default for every built structure: its outer end walls and its back are always there, the shared inner walls
+   don't exist (nothing to skip, so `coverSides`/`hideL`/`hideR` go away for filled blocks), and each building's front art sits on the
+   block's face as today. A home, shed or tower standing alone is a block of one.
+2. **Where heights differ** along a block (the look-alikes, the towers over the rows), the step is the block's outline: only the part
+   of a taller building's side above its shorter neighbor's eave is a wall, drawn with that side's art (or a plain fill in the wall's own
+   color where there's none). No gaps anywhere, from any camera angle.
+   Keep sorting by each building's own anchor (painter's order) so figures and props still draw right against a long block; the block is
+   how the walls are defined and built in the scene (on the GPU, built once), not one giant sort item. Corners that turn onto a cross
+   street: one block turning the corner, or two blocks meeting flush: your call, written down.
+3. **Near the camera:** a block that runs the whole street always reaches the camera, so it can't be dropped whole: cut walls and roof faces cleanly at the camera's near plane (keep the part in front) instead of dropping a face
    with a corner behind it; keep "drawn whole or left out whole" only for what stands between the camera and you, so your pawn shows.
    No paper-thin fronts, no slanted cut above the ground, no floating roof, no shard at the screen's edge; buildings run down to the
    bottom of the view on both sides.
