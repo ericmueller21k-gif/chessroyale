@@ -178,6 +178,146 @@ describe("the world engine: blocks", () => {
   });
 });
 
+describe("the world engine: the look pass (Dec 7)", async () => {
+  const { bakePools, lampsOf } = await import("../src/world/lightmap.ts");
+  const { NO_LOOK } = await import("../src/world/types.ts");
+  const { glideAt, glideSpeed, Turn, LookAround, lockIn } = await import("../src/town/turn.ts");
+  const { StreetZoom } = await import("../src/town/zoom-steps.ts");
+  const { TOWN_FEEL } = await import("../src/town/feel.ts");
+  const { lookOn, townLook } = await import("../src/town/engine3d.ts");
+  const SET = { texels: 4, lampReach: 6, lampK: 1, windowReach: 1, windowK: 0.5, windowTop: 3, color: 0xff8000, strength: 1, wallFrom: 1, wallTo: 3 };
+  const LOOK = { ...NO_LOOK, pools: SET, halo: { reach: 0.5, strength: 0.2 } };
+  /** A 32 px picture a square: a lamp one square wide and two tall, its pool drawn round its foot and its glass up its post. */
+  const lamp = (x: number, y: number) => ({ x, y, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC, px: 32, glows: [{ pic: PIC, x: 0, y: 56, w: 32, h: 16 }, { pic: PIC, x: 12, y: 4, w: 8, h: 8 }] });
+  /** The pools' light at a ground point (0 to 255, red). */
+  const at = (m: { w: number; data: Uint8Array }, x: number, y: number) => m.data[(Math.floor((y + 0.5) * 4) * m.w + Math.floor((x + 0.5) * 4)) * 4]!;
+
+  it("a glow at a sprite's foot is a pool on the ground; one up a wall is a window, weaker the higher it is; one under a wall's foot lies out in front", () => {
+    const b = box("a", 2, 2, 4, 4, 4);
+    // (Its south wall, 32 px a square: a window a square up, one three squares up, and a door's pool drawn under its foot.)
+    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 16, y: 80, w: 32, h: 32 }, { pic: PIC, x: 16, y: 16, w: 32, h: 32 }, { pic: PIC, x: 0, y: 128, w: 64, h: 16, tone: 0x00ff00 }] };
+    const w = { ...world([{ ...b, walls: [south, ...b.walls.slice(1)] }]), sprites: [lamp(6, 6)] };
+    const lamps = lampsOf(w, SET);
+    // The lamp's pool (its glass, up the post, is no light on the ground); the low window; the door's pool. The high window lights nothing.
+    expect(lamps.map((l) => [l.x, +l.y.toFixed(2), +l.r.toFixed(2), l.shadows])).toEqual([[6, 6, 3, true], [3, 1.55, 1.5, false], [3, 1, 6, true]]);
+    expect(lamps[1]!.k).toBeCloseTo(0.5 * (1 - 1 / 3));
+    expect(lamps.map((l) => l.color)).toEqual([0xff8000, 0xff8000, 0x00ff00]);
+  });
+
+  it("the pools: a lamp lights the ground round it and nothing past its reach; a building shadows it; a wall's foot reads the ground's light", () => {
+    const w = { ...world([box("a", 3, 0, 4, 4, 3)]), sprites: [lamp(2, 2)] };
+    const m = bakePools(w, lampsOf(w, SET), 4);
+    expect([m.w, m.h]).toEqual([32, 32]);
+    // Brightest at its foot, less a square out, none past its reach of three squares.
+    expect(at(m, 2, 2)).toBeGreaterThan(at(m, 1, 2));
+    expect(at(m, 1, 2)).toBeGreaterThan(40);
+    expect(at(m, 2, 5.6)).toBe(0);
+    // In its own color (orange: red, half as much green, no blue).
+    const i = (10 * m.w + 10) * 4;
+    expect(m.data[i + 1]! / m.data[i]!).toBeCloseTo(0.5, 0);
+    expect(m.data[i + 2]).toBe(0);
+    // The block stands from x 3 to 4: the ground east of it, within the lamp's reach, is in its shadow.
+    expect(at(m, 4.4, 2)).toBe(0);
+    // Just inside its west wall the picture holds the light of the ground the wall stands on, so the wall's foot is lit; deeper in, nothing.
+    expect(at(m, 3.1, 2)).toBeGreaterThan(40);
+    expect(at(m, 3.6, 2)).toBe(0);
+    // A hedge (under a square tall) shadows nothing.
+    const low = { ...world([box("hedge", 3, 0, 4, 4, 0.5)]), sprites: [lamp(2, 2)] };
+    expect(at(bakePools(low, lampsOf(low, SET), 4), 3.4, 2)).toBeGreaterThan(0);
+  });
+
+  it("where the ground wraps, a lamp at its edge lights the other side", () => {
+    const w = { ...world([]), sprites: [lamp(0, 4)] };
+    w.ground = { ...w.ground, wrapX: true };
+    const m = bakePools(w, lampsOf(w, SET), 4);
+    expect(at(m, 7, 4)).toBeGreaterThan(40);
+    expect(at({ ...m, data: bakePools({ ...w, ground: { ...w.ground, wrapX: false } }, lampsOf(w, SET), 4).data }, 7, 4)).toBe(0);
+  });
+
+  it("with the pools on, a pool drawn at a foot isn't drawn as a picture too; each window gets its soft glow, never under the ground", () => {
+    const b = box("a", 2, 2, 4, 4, 4);
+    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 16, y: 104, w: 32, h: 16, flicker: true }, { pic: PIC, x: 0, y: 128, w: 64, h: 16 }] };
+    const w = { ...world([{ ...b, walls: [south, ...b.walls.slice(1)] }]), sprites: [lamp(6, 6)] };
+    const kinds = (look?: typeof LOOK) => Object.fromEntries(meshes(w, PAGES, look).map((m) => [m.kind, m.position.length / 12]));
+    // Before: the wall's two glows and the lamp's two, as pictures. With the look: the window and the lamp's glass, and the window's halo.
+    expect(kinds()).toMatchObject({ glow: 2, spriteGlow: 2 });
+    expect(kinds().halo).toBeUndefined();
+    expect(kinds(LOOK)).toMatchObject({ glow: 1, spriteGlow: 1, halo: 1 });
+    const halo = meshes(w, PAGES, LOOK).find((m) => m.kind === "halo")!;
+    // Half a square wider than the light all round, cut at the ground; each corner knows the light's half size; it sways with its light.
+    expect([...halo.position].filter((_, k) => k % 3 === 2).map((z) => +z.toFixed(3))).toEqual([0, 0, 1.25, 1.25]);
+    expect([...halo.corner]).toEqual([0.5, 0.25, 0.5, 0.25, 0.5, 0.25, 0.5, 0.25]);
+    expect(halo.color[3]).toBeGreaterThanOrEqual(128);
+    expect(meshes(w, PAGES, LOOK).find((m) => m.kind === "glow")!.color[3]).toBe(halo.color[3]);
+  });
+
+  it("the sun's side: a pictured wall's green says how far it's turned to the sun; without it, every channel is its shade as before", () => {
+    const b = box("a", 0, 0, 2, 2, 2);
+    const greens = (look = NO_LOOK) => {
+      const m = meshes(world([b]), PAGES, look).find((x) => x.kind === "block")!;
+      return [0, 4, 8, 12].map((v) => m.color[v * 4 + 1]!);
+    };
+    // (Its walls run south, east, north, west. The sun in the west: the west wall full, the east none, the others half.)
+    expect(greens({ ...NO_LOOK, sun: [-1, 0] })).toEqual([128, 0, 128, 255]);
+    expect(greens()).toEqual([255, 255, 255, 255]);
+  });
+
+  it("a move from rest is the old curve exactly; one caught midway goes on at the speed it had", () => {
+    const old = (t: number) => t * t * (3 - 2 * t);
+    for (const t of [0, 0.1, 0.37, 0.5, 0.9, 1]) expect(glideAt(10, 100, 0, 500, t)).toBeCloseTo(10 + 90 * old(t), 9);
+    // The camera's turn: a quarter turn, re-aimed halfway at a half turn.
+    const run = (carry: boolean) => {
+      const t = new Turn(0, carry);
+      t.aim(90, 0);
+      const ms = TOWN_FEEL.streetTurnMs;
+      const before = (t.at(ms / 2) - t.at(ms / 2 - 1)) / 1;
+      t.aim(180, ms / 2);
+      const after = (t.at(ms / 2 + 1) - t.at(ms / 2)) / 1;
+      return { before, after, end: t.at(ms / 2 + t.ms), mid: t.at(ms / 2), ms: t.ms };
+    };
+    const plain = run(false);
+    const carried = run(true);
+    // Without the switch it stops dead and starts again, as ever; with it, the speed carries through. Either way it takes as long and ends there.
+    expect(plain.after).toBeLessThan(plain.before * 0.05);
+    expect(carried.after).toBeGreaterThan(carried.before * 0.9);
+    expect(carried.after).toBeLessThan(carried.before * 1.1);
+    expect([carried.mid, carried.end, carried.ms]).toEqual([plain.mid, 180, plain.ms]);
+    expect(glideSpeed(0, 90, 0, 500, 0)).toBe(0);
+    // The zoom: a second press of − while the first glides.
+    const z = new StreetZoom(1, false, 4, true);
+    z.press(true, 0);
+    const half = TOWN_FEEL.streetZoomMs / 2;
+    const v0 = z.at(half) - z.at(half - 1);
+    z.press(true, half);
+    expect(z.at(half + 1) - z.at(half)).toBeGreaterThan(v0 * 0.9);
+    expect(z.at(half + TOWN_FEEL.streetZoomMs)).toBe(3);
+    // A snap still easing as you set off is handed to the turn at the pace it had.
+    const turn = new Turn(0, true);
+    const look = new LookAround(true);
+    look.grab(0);
+    look.drag(-200, 600);
+    expect(look.release(0, 0)).toBe(90);
+    const s = TOWN_FEEL.streetSnapMs / 2;
+    const pace = look.at(s) - look.at(s - 1);
+    const h = turn.at(s) + look.at(s);
+    expect(lockIn(turn, look, s)).toBe(90);
+    expect(turn.at(s)).toBeCloseTo(h, 9);
+    expect(Math.abs(turn.at(s + 1) - h)).toBeGreaterThan(Math.abs(pace) * 0.9);
+    expect(turn.at(s + 5000)).toBe(90);
+  });
+
+  it("each switch of the look is its own: the settings', or the ones `?look=` keeps on", () => {
+    expect(lookOn(null)).toEqual(TOWN_FEEL.look3d);
+    expect(lookOn("none")).toEqual({ pools: false, glow: false, skyEase: false, camEase: false, sunSide: false });
+    expect(lookOn("pools+glow")).toEqual({ pools: true, glow: true, skyEase: false, camEase: false, sunSide: false });
+    expect(townLook(lookOn("none"))).toEqual(NO_LOOK);
+    const all = townLook(lookOn("pools+glow+skyEase+camEase+sunSide"));
+    expect(all.pools).toBe(TOWN_FEEL.look3dPools);
+    expect(all.easeS).toBe(TOWN_FEEL.skyCheckMs / 1000);
+    expect(Math.hypot(...all.sun!)).toBeCloseTo(1);
+  });
+});
+
 describe("the world engine: the camera", () => {
   const FLAT = { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 0, x: 10, y: 10, near: 0.1, far: 60, curve: 0, curveX: 1, upright: false };
   const lens = () => setLens(newLens(), FLAT);

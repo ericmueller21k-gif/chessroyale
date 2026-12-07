@@ -112,9 +112,11 @@ export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(globalThis.location?.search ?? "");
     // (`engine3d`, Dec 6: `?engine=3d`, anyone's: the town drawn by the world engine, town/engine3d.ts.)
-    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") === "3d" };
+    // (`look`, Dec 7: `?look=`, anyone's, with the world engine: which of its look pass's switches are on, in place of the
+    // settings' own (feel.ts `look3d`): `?look=none`, or the names to keep on, `?look=pools+glow`. Null: the settings'.)
+    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") === "3d", look: q.get("look") };
   } catch {
-    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: false };
+    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: false, look: null as string | null };
   }
 })();
 /**

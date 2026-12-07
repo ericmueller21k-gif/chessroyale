@@ -15,8 +15,9 @@
  */
 import * as THREE from "three";
 import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
+import { bakePools, lampsOf } from "./lightmap.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
-import type { Color, Light, P3, Page, Pic, WorldData } from "./types.ts";
+import { NO_LOOK, type Color, type Light, type Look, type P3, type Page, type Pic, type WorldData } from "./types.ts";
 
 /** A figure this frame: a picture on an upright rectangle facing the camera, its foot at (x, y), lifted `z`. */
 export interface FigureDraw {
@@ -113,7 +114,9 @@ uniform vec4 uBend;
 uniform vec4 uFogSet;
 varying float vDist;
 varying float vAhead;
+varying vec3 vWorld;
 vec4 toView(vec3 p) {
+  vWorld = p;
   vec2 e = p.xy - uFocus.xy;
   float across = dot(e, uRight);
   float ahead = dot(e, uAhead);
@@ -166,8 +169,14 @@ float show() {
 const LIT = /* glsl */ `
 uniform vec4 uTint;
 uniform vec4 uFogSet;
+// The lights' pools (lightmap.ts): their picture; the ground's size (1 / squares) and how strongly they shine now (0: none); the
+// heights a wall's light fades out between.
+uniform sampler2D uPools;
+uniform vec3 uPoolSet;
+uniform vec2 uPoolUp;
 varying float vDist;
 varying float vAhead;
+varying vec3 vWorld;
 ${SKY_AT}
 float dither4(vec2 p) {
   vec2 q = floor(mod(p, 4.0));
@@ -189,8 +198,14 @@ vec3 lit(vec3 c) {
   float f = 0.6 * smoothstep(uFogSet.x, uFogSet.y, vDist) + 0.4 * smoothstep(uFogSet.y - 0.5, uFogSet.y, vDist);
   #endif
   #endif
+  vec3 own = c;
   if (f > 0.0) c = mix(c, skyAt(gl_FragCoord.y), f);
-  return mix(c, uTint.rgb, uTint.a);
+  c = mix(c, uTint.rgb, uTint.a);
+  // At dusk and night a lamp's or a window's pool lights what stands in it, in its own colors over the tint (a lit patch of ground
+  // keeps its checks, a lit wall its bricks): less up a wall, none in the fog, and by the room left to full brightness, so dark
+  // ground takes the light and ground still bright at dusk barely changes. One texel; by day nothing is read.
+  if (uPoolSet.z > 0.0) c += (1.0 - c) * own * texture2D(uPools, (vWorld.xy + 0.5) * uPoolSet.xy).rgb * (uPoolSet.z * (1.0 - f) * (1.0 - smoothstep(uPoolUp.x, uPoolUp.y, vWorld.z)));
+  return c;
 }
 // Wholly the sky's color by now: not drawn.
 bool gone() {
@@ -229,6 +244,8 @@ const BLOCK_FS = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray map;
 uniform vec4 uSnow;
+uniform vec3 uSunLit;
+uniform vec3 uSunShade;
 varying vec2 vUv;
 varying float vLayer;
 varying vec4 vColor;
@@ -241,7 +258,8 @@ void main() {
   else {
     vec4 t = texture(map, vec3(vUv, vLayer));
     if (t.a < 0.5) discard;
-    c = t.rgb * vColor.rgb;
+    // (Its shade, and the hour's light on its side: the sun's on a wall turned to it, the shade's on one turned away. By day both are 1.)
+    c = t.rgb * vColor.r * mix(uSunShade, uSunLit, vColor.g);
     c = mix(c, uSnow.rgb, uSnow.a * vColor.a * 1.25);
   }
   gl_FragColor = vec4(lit(c), 1.0);
@@ -269,6 +287,8 @@ void main() {
   vShow = 1.0;
   vec4 base = modelMatrix * vec4(position, 1.0);
   vec4 mv = toView(base.xyz);
+  // (It stands in its foot's light, less the higher up it: LIT's pools.)
+  vWorld.z += aCorner.y;
   vec3 up = uBend.z > 0.5 ? vec3(0.0, 1.0, 0.0) : (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
   mv.x += aCorner.x;
   mv.xyz += up * aCorner.y;
@@ -339,11 +359,22 @@ void main() {
   gl_FragColor = vec4(t.rgb * t.a * k, 1.0);
 }
 `;
-/** (A wall's light: on the wall, a hair nearer.) */
+/**
+ * (A wall's light: on the wall, a hair nearer.) A light marked to sway (`aColor.a`: 128 and its phase) flickers like a flame: two
+ * slow sways out of step, never a blink (the old town's `flicker`). `HALO`: its soft glow in the air round it (blocks.ts): each
+ * corner's place from the light's middle and the light's half size, its tone.
+ */
 const GLOW_VS = /* glsl */ `
 attribute float aLayer;
+attribute vec4 aColor;
+uniform vec3 uFlick;
 varying vec2 vUv;
 varying float vLayer;
+#ifdef HALO
+attribute vec2 aCorner;
+varying vec2 vHalf;
+varying vec3 vTone;
+#endif
 ${PLACE}
 ${NEAR_SIDE}
 void main() {
@@ -353,6 +384,30 @@ void main() {
   vShow = show();
   gl_Position = toClip(toView(wp.xyz), 0.05);
   if (vShow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (aColor.a > 0.5 && uFlick.y > 0.0) {
+    float ph = (aColor.a * 255.0 - 128.0) * 0.0495;
+    float t = uFlick.x * uFlick.z;
+    vShow *= 1.0 - uFlick.y * (0.5 + 0.3 * sin(t * 6.2832 + ph) + 0.2 * sin(t * 3.7 + ph * 5.0));
+  }
+  #ifdef HALO
+  vHalf = aCorner;
+  vTone = aColor.rgb;
+  #endif
+}
+`;
+/** A light's soft glow in the air: its tone, full over the light itself and fading to nothing `uHalo.x` squares out from its edge. */
+const HALO_FS = /* glsl */ `
+uniform float uGlow;
+uniform vec4 uFogSet;
+uniform vec2 uHalo;
+varying vec2 vUv;
+varying vec2 vHalf;
+varying vec3 vTone;
+varying float vDist;
+varying float vShow;
+void main() {
+  float a = 1.0 - min(length(max(abs(vUv) - vHalf, 0.0)) / uHalo.x, 1.0);
+  gl_FragColor = vec4(vTone * (a * a * uHalo.y * uGlow * vShow * (1.0 - smoothstep(uFogSet.x, uFogSet.y, vDist))), 1.0);
 }
 `;
 
@@ -663,7 +718,7 @@ const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
 /** The same for a color already times its alpha (a smooth picture's). */
 const OVER_PRE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 /** The order things are drawn in: what stands first, then the ground under it, the sky, and what's blended over them. */
-const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, smooth: 8, glow: 10, spriteGlow: 11, snow: 20, label: 30 } as const;
+const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, smooth: 8, halo: 9, glow: 10, spriteGlow: 11, snow: 20, label: 30 } as const;
 /** The ground's grid reaches this many squares from the focus each way. */
 const GRID = 30;
 
@@ -728,6 +783,16 @@ export class Engine {
     uStops: { value: [0, 0.3, 0.6, 0.85, 1] },
     uHorizon: { value: new THREE.Vector2(1, 1) },
     uView: { value: new THREE.Vector2(1, 1) },
+    // (The look pass: the pools' picture, the ground's size and their strength now, the heights a wall's light fades between; the
+    // flames' sway: the time (s), how deep, sways a second; a light's soft glow: its reach and strength.)
+    uPools: { value: null as THREE.Texture | null },
+    uPoolSet: { value: new THREE.Vector3(1, 1, 0) },
+    uPoolUp: { value: new THREE.Vector2(1, 3) },
+    uFlick: { value: new THREE.Vector3(0, 0, 1) },
+    uHalo: { value: new THREE.Vector2(1, 0) },
+    // (The hour's two lights: on a wall turned to the sun, and on one turned away.)
+    uSunLit: { value: new THREE.Vector3(1, 1, 1) },
+    uSunShade: { value: new THREE.Vector3(1, 1, 1) },
   };
   private readonly groundU: Record<string, THREE.IUniform>;
 
@@ -735,6 +800,8 @@ export class Engine {
     canvas: HTMLCanvasElement,
     readonly world: WorldData,
     pages: readonly Page[],
+    /** The look pass's switches (types.ts `Look`); none: the engine as it was before them. */
+    readonly look: Look = NO_LOOK,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -764,8 +831,23 @@ export class Engine {
     }
     // (A lost context come back: Three.js makes its own things again; the atlas's pages are the game's to hand over again.)
     canvas.addEventListener("webglcontextrestored", () => this.onRestored?.());
-    const built = meshes(world, this.atlas);
+    const built = meshes(world, this.atlas, look);
     const u = this.u;
+    // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
+    {
+      const g = world.ground;
+      const map = look.pools ? bakePools(world, lampsOf(world, look.pools), look.pools.texels) : { w: 1, h: 1, data: new Uint8Array(new ArrayBuffer(4)) };
+      const tex = new THREE.DataTexture(map.data, map.w, map.h, THREE.RGBAFormat, THREE.UnsignedByteType);
+      tex.magFilter = tex.minFilter = THREE.LinearFilter;
+      tex.wrapS = g.wrapX ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+      tex.needsUpdate = true;
+      u.uPools.value = tex;
+      u.uPoolSet.value.set(1 / g.w, 1 / g.d, 0);
+      if (look.pools) u.uPoolUp.value.set(look.pools.wallFrom, look.pools.wallTo);
+      if (look.flicker) u.uFlick.value.set(0, look.flicker.depth, 1000 / look.flicker.ms);
+      if (look.halo) u.uHalo.value.set(look.halo.reach, look.halo.strength);
+      this.disposables.push(tex);
+    }
 
     // The sky: one triangle over the box, drawn only where nothing else was.
     {
@@ -807,10 +889,11 @@ export class Engine {
     const spriteU = { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear };
     const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
       // (A block is seen from outside only: its faces turned away are never drawn.)
-      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow }, side: THREE.FrontSide, ...STANDS }),
+      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow, uSunLit: u.uSunLit, uSunShade: u.uSunShade }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
-      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay }, side: THREE.FrontSide, ...added }),
+      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick }, side: THREE.FrontSide, ...added }),
+      halo: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo }, side: THREE.FrontSide, ...added }),
       spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...added }),
     };
     // The sprites' see-through pixels (a prop's soft shadow, a fountain's spray): the same mesh again, blended, after the ground.
@@ -822,8 +905,8 @@ export class Engine {
       geo.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
       geo.setAttribute("aLayer", new THREE.BufferAttribute(d.layer, 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(d.color, 4, true));
-      if (d.kind === "sprite" || d.kind === "spriteGlow") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
-      else geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
+      if (d.kind === "sprite" || d.kind === "spriteGlow" || d.kind === "halo") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
+      if (d.kind !== "sprite" && d.kind !== "spriteGlow") geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
       geo.setIndex(new THREE.BufferAttribute(d.position.length / 3 > 65535 ? d.index : new Uint16Array(d.index), 1));
       this.disposables.push(geo);
       for (const a of d.anims) this.anims.push({ a, uv: geo.getAttribute("uv") as THREE.BufferAttribute, layer: geo.getAttribute("aLayer") as THREE.BufferAttribute, at: 0 });
@@ -843,7 +926,7 @@ export class Engine {
           m.renderOrder = order;
           group.add(m);
           // (A whole-world mesh: this copy of the world's middle, east to west.)
-          this.chunks.push({ mesh: m, x: d.whole ? (k + 0.5) * g.w : (d.cx + 0.5) * world.chunk + k * g.w, y: (d.cy + 0.5) * world.chunk, glow: d.kind === "glow" || d.kind === "spriteGlow", kind: d.kind, whole: d.whole });
+          this.chunks.push({ mesh: m, x: d.whole ? (k + 0.5) * g.w : (d.cx + 0.5) * world.chunk + k * g.w, y: (d.cy + 0.5) * world.chunk, glow: d.kind === "glow" || d.kind === "spriteGlow" || d.kind === "halo", kind: d.kind, whole: d.whole });
         };
         put(mats[d.kind], ORDER[d.kind]);
         if (d.kind === "sprite") put(soft, ORDER.soft);
@@ -900,7 +983,7 @@ export class Engine {
   }
   private lit(): Record<string, THREE.IUniform> {
     const u = this.u;
-    return { ...this.placed(), uTint: u.uTint, uSky: u.uSky, uStops: u.uStops, uHorizon: u.uHorizon };
+    return { ...this.placed(), uTint: u.uTint, uSky: u.uSky, uStops: u.uStops, uHorizon: u.uHorizon, uPools: u.uPools, uPoolSet: u.uPoolSet, uPoolUp: u.uPoolUp };
   }
 
   /** A texture of pixel art: sampled nearest, no mipmaps, its bytes as they are. */
@@ -949,14 +1032,47 @@ export class Engine {
     this.renderer.setSize(W, H, false);
   }
 
-  /** The hour's look: the sky's colors, the tint, the fog, how strongly the lights shine. */
+  /**
+   * The hour's look: the sky's colors, the tint, the fog, how strongly the lights shine. The first is taken as it is; with
+   * `look.easeS`, a later one's colors (the sky, the tint, the haze, the lights' strength) are eased to (`draw`), so the hour turns
+   * without a step. The fog's distances are the camera's and always taken at once.
+   */
   setLight(l: Light): void {
-    l.sky.forEach((c, i) => i < 5 && this.u.uSky.value[i]!.copy(rgb(c)));
+    const to = this.lightTo;
+    l.sky.forEach((c, i) => i < 5 && to.sky[i]!.copy(rgb(c)));
     l.stops.forEach((s, i) => i < 5 && (this.u.uStops.value[i] = s));
     const t = rgb(l.tint);
-    this.u.uTint.value.set(t.x, t.y, t.z, l.tintA);
-    this.u.uFogSet.value.set(l.fogNear, l.fogFar, l.fogWide, l.haze);
-    this.u.uGlow.value = l.glow;
+    // (A tint of no strength has no color of its own: the one on screen is kept, so a tint coming on doesn't pass through black.)
+    if (l.tintA > 0) to.tint.set(t.x, t.y, t.z, l.tintA);
+    else to.tint.w = 0;
+    to.glow = l.glow;
+    to.haze = l.haze;
+    to.lit.fromArray(this.look.sun && l.lit ? l.lit : [1, 1, 1]);
+    to.shade.fromArray(this.look.sun && l.shade ? l.shade : [1, 1, 1]);
+    this.u.uFogSet.value.set(l.fogNear, l.fogFar, l.fogWide, this.u.uFogSet.value.w);
+    if (!this.lit0 || this.look.easeS <= 0) this.easeLight(1);
+    else this.easing = true;
+    this.lit0 = true;
+  }
+  /** The hour's colors, where they're easing to; and whether any were ever set. */
+  private readonly lightTo = { sky: [0, 1, 2, 3, 4].map(() => new THREE.Vector3(0.5, 0.7, 1)), tint: new THREE.Vector4(0, 0, 0, 0), glow: 0, haze: 0, lit: new THREE.Vector3(1, 1, 1), shade: new THREE.Vector3(1, 1, 1) };
+  private lit0 = false;
+  private easing = false;
+  /** Moves the hour's colors a share `k` (0 to 1) of the way to where they're going. */
+  private easeLight(k: number): void {
+    const u = this.u;
+    const to = this.lightTo;
+    // (A tint coming on from nothing starts in its own color.)
+    if (u.uTint.value.w <= 0) u.uTint.value.set(to.tint.x, to.tint.y, to.tint.z, 0);
+    u.uSky.value.forEach((c, i) => c.lerp(to.sky[i]!, k));
+    u.uTint.value.lerp(to.tint, k);
+    u.uSunLit.value.lerp(to.lit, k);
+    u.uSunShade.value.lerp(to.shade, k);
+    u.uGlow.value += (to.glow - u.uGlow.value) * k;
+    u.uFogSet.value.w += (to.haze - u.uFogSet.value.w) * k;
+    // (There, within a step of a color's byte: it stops.)
+    this.easing = k < 1 && (Math.abs(to.glow - u.uGlow.value) > 1e-3 || Math.abs(to.tint.w - u.uTint.value.w) > 1e-3 || u.uSky.value.some((c, i) => c.distanceToSquared(to.sky[i]!) > 1e-6) || u.uTint.value.clone().sub(to.tint).lengthSq() > 1e-6);
+    if (k < 1 && !this.easing) this.easeLight(1);
   }
 
   /** The ground's colors (again: snow lying, or gone): each square's texel painted from its kind, light and dark like a board. */
@@ -1210,6 +1326,10 @@ export class Engine {
     const l = this.lens;
     const u = this.u;
     this.time += dt;
+    // (The hour turning: its colors a step nearer, about `easeS` to arrive; the pools as strong as the lights; the flames' time.)
+    if (this.easing && dt > 0) this.easeLight(1 - Math.exp((-3 * dt) / this.look.easeS));
+    u.uPoolSet.value.z = this.look.pools ? this.look.pools.strength * u.uGlow.value : 0;
+    u.uFlick.value.x = this.time;
     const m: number[] = SCRATCH;
     worldMatrix(l, m);
     this.camera.matrix.fromArray(m);

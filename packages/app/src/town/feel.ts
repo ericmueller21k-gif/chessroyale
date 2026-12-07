@@ -508,6 +508,47 @@ export const TOWN_FEEL = {
   /** The light layer is cleared and laid on the world in tiles this many CSS pixels square: only the tiles a light touches. */
   lightTilePx: 64,
 
+  // ---- The world engine's look (`/town?engine=3d`; Dec 7, Eric: "if we're doing this on the new engine, you'd think we would actually
+  // be able to even improve on the look a little bit ... make it look a bit nicer and feel like the animation, the lighting ...
+  // that's the point of designing your own engine, is that you can have total control"). Each a switch of its own: set one false and
+  // the 3D town draws without it. `?look=` tries them on a page: `?look=none`, or the ones to keep on (`?look=pools+glow`).
+  look3d: {
+    /**
+     * At dusk and night the lamps and the lit windows light the ground round them, the walls near them and whoever stands there
+     * (world/lightmap.ts: one small picture of the ground, baked as the town loads; a lamp's light stops at a building). In place
+     * of the flat pool drawn under each lamp.
+     */
+    pools: true,
+    /** A lit window's soft glow in the air round it, and the candles', lanterns' and torches' flicker (the old town's `lightFlicker`). */
+    glow: true,
+    /** The sky's colors, the tint, the haze and the lights ease as the hour turns (the clock is read every `skyCheckMs`): no steps. */
+    skyEase: true,
+    /** A turn or a zoom caught midway carries its speed into the new one (turn.ts, zoom-steps.ts): no dead stop, nothing slower. */
+    camEase: true,
+    /** Dawn's, dusk's and night's light has a side: the walls turned to the sun (the moon) take its color, the others the shade's. */
+    sunSide: true,
+  },
+  /**
+   * The pools: texels a square of their picture; a lamp's reach (times its drawn pool's half width, about a square) and strength; a
+   * window's reach on the ground (squares), its strength at ground level, and the height from which it lights nothing; the light of
+   * a glow with no color of its own; how strongly a pool lights what it falls on (at night; dusk's share is `lightsAt`); and the
+   * heights (squares) a wall's light fades out between.
+   */
+  look3dPools: { texels: 4, lampReach: 2.6, lampK: 1.4, windowReach: 1.2, windowK: 0.5, windowTop: 3.2, color: 0xffb85c, strength: 1.5, wallFrom: 0.9, wallTo: 3.2 },
+  /** A window's soft glow: how far out from the light it reaches (squares) and how strong at the light itself. */
+  look3dGlow: { reach: 0.42, strength: 0.2 },
+  /**
+   * The sun's side: what a wall turned to the light is multiplied by, and one turned away, in each look (r, g, b; day's are 1: by
+   * day nothing changes). Dusk: warm against a cool violet shade. Dawn: a soft rose light. Night: the moon's pale blue, the shade a
+   * touch deeper.
+   */
+  look3dSun: {
+    dawn: { lit: [1.06, 1.0, 0.97], shade: [0.95, 0.96, 1.02] },
+    day: { lit: [1, 1, 1], shade: [1, 1, 1] },
+    dusk: { lit: [1.12, 1.0, 0.86], shade: [0.9, 0.9, 1.02] },
+    night: { lit: [1.02, 1.04, 1.1], shade: [0.9, 0.92, 0.98] },
+  } as Record<"dawn" | "day" | "dusk" | "night", { lit: readonly [number, number, number]; shade: readonly [number, number, number] }>,
+
   // ---- The world's edge.
   /** A dark line along the world's rim instead of the haze alone (Eric was curious; off by default)... */
   rimLine: false,

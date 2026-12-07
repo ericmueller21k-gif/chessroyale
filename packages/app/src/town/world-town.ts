@@ -121,8 +121,36 @@ function glowsOf(pics: TownPics, id: string): Glow[] {
   const sheet = row ? pics.pic(`glow:${id}`) : null;
   if (!row || !sheet) return [];
   const out: Glow[] = [];
-  for (let i = 0; i + 6 < row.length; i += 7) out.push({ pic: { page: sheet.page, x: sheet.x + row[i]!, y: sheet.y + row[i + 1]!, w: row[i + 2]!, h: row[i + 3]! }, x: row[i + 4]!, y: row[i + 5]!, w: row[i + 2]!, h: row[i + 3]! });
+  for (let i = 0; i + 6 < row.length; i += 7) out.push({ pic: { page: sheet.page, x: sheet.x + row[i]!, y: sheet.y + row[i + 1]!, w: row[i + 2]!, h: row[i + 3]! }, x: row[i + 4]!, y: row[i + 5]!, w: row[i + 2]!, h: row[i + 3]!, flicker: row[i + 6] === 1 });
   return out;
+}
+
+/**
+ * Every glow's own tone (the light it casts on the ground and its soft glow in the air: the world engine's look pass, Dec 7): the mean
+ * color of its piece, read from the decoded pages as the fronts' tones are (`pictureTones`): each piece drawn down to one pixel of
+ * one small canvas, read back once as the town loads. Ginger's ice-blue windows cast blue, the funhouse's pink.
+ */
+export function glowTones(world: WorldData, pages: readonly Page[]): void {
+  const glows = [...world.sprites.flatMap((s) => s.glows ?? []), ...world.blocks.flatMap((b) => [...b.walls, ...(b.extras ?? [])].flatMap((w) => w?.glows ?? []))];
+  // (One reading a piece of the bake, however many walls wear it.)
+  const key = (g: Glow) => `${g.pic.page}|${g.pic.x}|${g.pic.y}`;
+  const first = new Map<string, number>();
+  const once: Glow[] = [];
+  for (const g of glows) if (!first.has(key(g))) (first.set(key(g), first.size), once.push(g));
+  if (!first.size || typeof document === "undefined") return;
+  const cv = document.createElement("canvas");
+  cv.width = first.size;
+  cv.height = 1;
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return;
+  once.forEach((g, i) => ctx.drawImage(pages[g.pic.page]!.img as CanvasImageSource, g.pic.x, g.pic.y, g.pic.w, g.pic.h, i, 0, 1, 1));
+  const d = ctx.getImageData(0, 0, first.size, 1).data;
+  for (const g of glows) {
+    const i = first.get(key(g))! * 4;
+    // (Its color over its own alpha, brought up to full brightness: a light's tone is its hue; how strong it is, the settings say.)
+    const m = Math.max(d[i]!, d[i + 1]!, d[i + 2]!, 1);
+    if (d[i + 3]! > 2) (g as { tone?: Color }).tone = hex([0, 1, 2].map((k) => (d[i + k]! * 255) / m));
+  }
 }
 
 /** An art's frames, if its picture moves: the bake's frames' times (`anims`) and each frame's picture. Undefined: it stands still. */

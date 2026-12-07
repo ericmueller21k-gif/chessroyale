@@ -36,6 +36,10 @@ export interface Glow {
   y: number;
   w: number;
   h: number;
+  /** Its color (the light it casts on the ground, its soft glow in the air). None: the game's warm light. */
+  tone?: Color;
+  /** It sways like a candle's flame. */
+  flicker?: boolean;
 }
 
 /** A wall: an upright rectangle from `from` to `to` (left to right, seen from outside), `h` squares tall; its picture, or (null) plain. */
@@ -158,4 +162,47 @@ export interface Light {
   fogFar: number;
   fogWide: number;
   haze: number;
+  /** With `Look.sun`: what a wall turned to the sun is multiplied by, and one turned away (r, g, b; 1s unless given). */
+  lit?: readonly [number, number, number];
+  shade?: readonly [number, number, number];
 }
+
+/** How the lights' pools are made (`lightmap.ts`). */
+export interface PoolSet {
+  /** Texels a square. */
+  texels: number;
+  /** A pool on the ground reaches this many times its glow's half width, at this strength. */
+  lampReach: number;
+  lampK: number;
+  /** A window lights the ground this far round the spot under it (squares), at this strength at ground level, none from this high up. */
+  windowReach: number;
+  windowK: number;
+  windowTop: number;
+  /** A glow with no tone of its own shines in this color. */
+  color: Color;
+  /** How strongly the pools light what they fall on, and the heights (squares) a wall's light fades out between. */
+  strength: number;
+  wallFrom: number;
+  wallTo: number;
+}
+
+/**
+ * The look pass's switches (Dec 7; Eric: "make it look a bit nicer and feel like the animation, the lighting"): each on its own, so
+ * any can be dropped. All off (`NO_LOOK`): the engine draws as it did before them.
+ */
+export interface Look {
+  /** Lamps and lit windows light the ground, the walls near them and whoever stands there (`lightmap.ts`); null: off. */
+  pools: PoolSet | null;
+  /** A lit window's soft glow in the air round it: how far out it reaches (squares) and how strong; null: off. */
+  halo: { reach: number; strength: number } | null;
+  /** The lights marked `flicker` sway: how deep (0 to 1) and how slow (ms a sway); null: steady. */
+  flicker: { depth: number; ms: number } | null;
+  /** The hour's colors (sky, tint, haze, the lights' strength) ease to a new setting over about this many seconds (0: at once). */
+  easeS: number;
+  /**
+   * The way to the sun on the ground (east, north; a unit vector), for the hour's two lights (`Light.lit`, `Light.shade`): a wall
+   * turned that way takes the first, one turned away the second. Null: every wall the same.
+   */
+  sun: P2 | null;
+}
+export const NO_LOOK: Look = { pools: null, halo: null, flicker: null, easeS: 0, sun: null };

@@ -8,7 +8,8 @@
  * engine leaves out the ones across the line of sight, `nearSide`) and its neighbors still stand closed. A wall between two
  * touching blocks is never seen while both stand: it faces into its neighbor, and the depth buffer drops it.
  */
-import type { Block, Color, Frames, Glow, P2, Page, Pic, Sprite, WallArt, WorldData } from "./types.ts";
+import { POOL_UNDER, glowOnSprite, glowOnWall } from "./lightmap.ts";
+import { NO_LOOK, type Block, type Color, type Frames, type Glow, type Look, type P2, type Page, type Pic, type Sprite, type WallArt, type WorldData } from "./types.ts";
 
 /** A rectangle of a wall: `s0` to `s1` squares along it from its left end, `z0` to `z1` squares up. */
 export interface Rect {
@@ -58,7 +59,7 @@ export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 
 /** One mesh: a chunk's blocks, or all the world's sprites or lights of a kind. */
 export interface MeshData {
-  kind: "block" | "sprite" | "glow" | "spriteGlow";
+  kind: "block" | "sprite" | "glow" | "spriteGlow" | "halo";
   /** Its chunk: its squares are [cx * chunk, (cx + 1) * chunk) east and the same north. (`whole`: no chunk, the whole world.) */
   cx: number;
   cy: number;
@@ -69,7 +70,7 @@ export interface MeshData {
   uv: Float32Array;
   layer: Float32Array;
   /**
-   * (Blocks) r, g, b, mode a corner: a textured face's shade as a gray (mode 0), or a plain face's own color (mode 255).
+   * (Blocks) r, g, b, mode a corner: a textured face's shade in r (mode 0; g: how far it's turned to the sun, with `Look.sun`), or a plain face's own color (mode 255).
    * (Sprites) its cut switch in r (255: left out between the camera and the focus).
    */
   color: Uint8Array;
@@ -135,7 +136,7 @@ const GLOW_OUT = 0.012;
  * the lights: one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn whole in one call than
  * chunk by chunk in ten). `atlas`: where each page lies on the texture array, for the texture points.
  */
-export function meshes(world: WorldData, atlas: Atlas): MeshData[] {
+export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): MeshData[] {
   const builds = new Map<string, Build>();
   const at = (kind: MeshData["kind"], x: number, y: number): Build => {
     const whole = kind !== "block";
@@ -209,21 +210,50 @@ export function meshes(world: WorldData, atlas: Atlas): MeshData[] {
     }
     for (let k = 1; k + 1 < pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
   };
+  /**
+   * (A textured face's green, with `look.sun`) How far the wall from `from` to `to` is turned to the sun: 0 away, 255 toward.
+   * Without it: its shade again, as its red and blue are.
+   */
+  const sunward = (from: P2, to: P2, len: number, sh: number): number => (look.sun ? Math.round(127.5 + 127.5 * (((to[1] - from[1]) / len) * look.sun[0] - ((to[0] - from[0]) / len) * look.sun[1])) : sh);
+  /** A light's sway, in a byte: 0 steady, else 128 and its own phase (the lights of a wall sway out of step). */
+  let lights = 0;
+  const sway = (g: Glow): number => (g.flicker ? 128 + ((lights++ * 37) & 127) : 0);
   const glowsOf = (art: WallArt, len: number, mx: number, my: number) => {
     const px = art.px ?? 37;
+    const ux = (art.to[0] - art.from[0]) / len;
+    const uy = (art.to[1] - art.from[1]) / len;
     for (const g of art.glows ?? []) {
+      const on = glowOnWall(g, art.h, px);
+      // (With the pools on, a pool drawn at the wall's foot is a light on the ground itself: lightmap.ts.)
+      if (look.pools && on.z <= POOL_UNDER) continue;
       const m = at("glow", mx, my);
       const r: Rect = { s0: g.x / px, s1: (g.x + g.w) / px, z0: art.h - (g.y + g.h) / px, z1: art.h - g.y / px };
+      const sw = sway(g);
       // (Its own picture across its own rectangle: a wall as long and as tall as the glow, moved to its place.)
-      const ux = (art.to[0] - art.from[0]) / len;
-      const uy = (art.to[1] - art.from[1]) / len;
       for (const [s, z, u, v] of [[r.s0, r.z0, 0, 1], [r.s1, r.z0, 1, 1], [r.s1, r.z1, 1, 0], [r.s0, r.z1, 0, 0]] as const) {
         m.position.push(art.from[0] + ux * s + uy * GLOW_OUT, art.from[1] + uy * s - ux * GLOW_OUT, z);
         texel(m, g.pic.page, g.pic.x + u * g.pic.w, g.pic.y + v * g.pic.h);
-        m.color.push(255, 255, 255, 0);
+        m.color.push(255, 255, 255, sw);
         m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
       }
       quad(m);
+      if (!look.halo) continue;
+      // Its soft glow in the air: a rectangle `reach` wider all round (never under the ground), in its tone; each corner carries
+      // where it is from the light's middle and the light's half size, and the shader fades it out from the light's edge.
+      const h = at("halo", mx, my);
+      const out = look.halo.reach;
+      const rgb = rgbOf(g.tone ?? 0xffb85c);
+      for (const [ds, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+        const s = on.s + ds * (on.w / 2 + out);
+        const z = Math.max(0, on.z + dz * (on.h / 2 + out));
+        h.position.push(art.from[0] + ux * s + uy * GLOW_OUT * 2, art.from[1] + uy * s - ux * GLOW_OUT * 2, z);
+        h.uv.push(s - on.s, z - on.z);
+        h.layer.push(0);
+        h.corner.push(on.w / 2, on.h / 2);
+        h.color.push(rgb[0], rgb[1], rgb[2], sw);
+        h.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
+      }
+      quad(h);
     }
   };
 
@@ -245,14 +275,14 @@ export function meshes(world: WorldData, atlas: Atlas): MeshData[] {
       const pic = art?.pic ?? null;
       const m = at("block", mx, my);
       const sh = Math.round(255 * Math.min(1, art?.shade ?? 1));
-      wallRect(m, w.from, w.to, len, w.h, { s0: 0, s1: len, z0: 0, z1: w.h }, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames, art?.flip);
+      wallRect(m, w.from, w.to, len, w.h, { s0: 0, s1: len, z0: 0, z1: w.h }, pic, pic ? [sh, sunward(w.from, w.to, len, sh), sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames, art?.flip);
       if (art && pic) glowsOf(art, len, mx, my);
     });
     for (const art of b.extras ?? []) {
       const len = Math.hypot(art.to[0] - art.from[0], art.to[1] - art.from[1]);
       if (len < 1e-6 || art.h <= 0 || !art.pic) continue;
       const sh = Math.round(255 * Math.min(1, art.shade ?? 1));
-      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sh, sh], 0, true, 0, art.frames);
+      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sunward(art.from, art.to, len, sh), sh], 0, true, 0, art.frames);
       glowsOf(art, len, mx, my);
     }
     for (const f of b.roof) {
@@ -262,8 +292,8 @@ export function meshes(world: WorldData, atlas: Atlas): MeshData[] {
       f.pts.forEach((p, k) => {
         m.position.push(p[0], p[1], p[2]);
         texel(m, f.page, f.uv[k]![0], f.uv[k]![1]);
-        // (A roof's alpha: how much snow lies on it, by how level it is.)
-        m.color.push(sh, sh, sh, Math.round(200 * Math.max(0, f.up ?? 1)));
+        // (A roof's alpha: how much snow lies on it, by how level it is. Under the sky, it takes both of the hour's lights alike.)
+        m.color.push(sh, look.sun ? 128 : sh, sh, Math.round(200 * Math.max(0, f.up ?? 1)));
         m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
         m.reach = Math.max(m.reach, p[2]);
       });
@@ -291,7 +321,8 @@ export function meshes(world: WorldData, atlas: Atlas): MeshData[] {
     spriteQuad(sm, s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
     if (s.frames) moving(sm, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);
     const px = s.px ?? 37;
-    for (const g of s.glows ?? []) spriteGlow(at("spriteGlow", s.x, s.y), s, g, x0, z1, px, spriteQuad);
+    // (With the pools on, a pool drawn at its foot is a light on the ground itself: lightmap.ts.)
+    for (const g of s.glows ?? []) if (!look.pools || glowOnSprite(g, s.h, s.ay, px) > POOL_UNDER) spriteGlow(at("spriteGlow", s.x, s.y), s, g, x0, z1, px, spriteQuad);
   }
   return [...builds.values()].filter((b) => b.index.length).map((b) => b.done());
 }

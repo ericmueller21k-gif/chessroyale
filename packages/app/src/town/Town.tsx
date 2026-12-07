@@ -76,7 +76,7 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -1966,12 +1966,14 @@ function startTown(
    * The street town's turning camera (Nov 5, round 3; turn.ts): north everywhere but Seam Avenue, east there, turning in its crossings
    * as you walk (the square you're on says which), eased; a chip's glide turns it to where it glides. Today's town: always north.
    */
-  const turn = new Turn(0);
+  // (The world engine's look pass, Dec 7: a turn or a zoom caught midway carries its speed on. feel.ts `look3d.camEase`.)
+  const camCarry = ENGINE_3D && lookOn().camEase;
+  const turn = new Turn(0, camCarry);
   let heading = turn.to;
   /** (The street town's keys: the quarter you faced as the keys held changed.) */
   let keyQuarter = 0;
   /** (Round 5) A drag's look round, on top of the normal heading (north, or a home's strip's). */
-  const look = new LookAround();
+  const look = new LookAround(camCarry);
   /**
    * The base heading (Nov 5, brief-street-controls-map.md): the normal heading off a home's strip, north, east, south or west. A look round
    * snapped to a quarter and locked in by any way of setting off (a tap, a run, an arrow: turn.ts lockIn) sets it. North as the town
@@ -1987,7 +1989,7 @@ function startTown(
   let glide: { x: number; y: number } | null = null;
   // The street town's zoom (round 4, zoom-steps.ts): steps, and the park's step out; zoomCur is its step there (0 in .. 3 the overview).
   const startSq = town.you.walker.here();
-  const sz = new StreetZoom(f.streetStartZoomedOut ? f.streetZoomStart + 1 : f.streetZoomStart, parkSide(startSq.c, startSq.r) !== false);
+  const sz = new StreetZoom(f.streetStartZoomedOut ? f.streetZoomStart + 1 : f.streetZoomStart, parkSide(startSq.c, startSq.r) !== false, undefined, camCarry);
   let zoomCur = sz.step;
   let zoomTarget = zoomCur;
   // The sky by the device's clock, read about once a minute; `?sky=day|dawn|dusk|night` holds one look (for Eric, tests).

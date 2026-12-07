@@ -24,15 +24,15 @@ import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts"
 import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
-import { SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
-import { beyondColor, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
+import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
+import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
 import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
 import { setLens } from "../world/lens.ts";
 import type { Rider } from "./rides.ts";
-import type { Pic } from "../world/types.ts";
+import type { Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
 /**
@@ -49,8 +49,35 @@ const NEAR_WAY = 0.4;
  */
 export const ENGINE_3D: boolean = TOWN_ASKED.engine3d;
 
+/** The look pass's switches (feel.ts `look3d`; Dec 7), or the ones `?look=` asks for on this page: `none`, or the names to keep on. */
+export type LookName = keyof typeof TOWN_FEEL.look3d;
+export function lookOn(asked: string | null = TOWN_ASKED.look): Record<LookName, boolean> {
+  const on: Record<LookName, boolean> = { ...TOWN_FEEL.look3d };
+  if (asked !== null) for (const k of Object.keys(on) as LookName[]) on[k] = asked.split(/[+, ]/).includes(k);
+  return on;
+}
+/** The way to the sun on the town's ground (east, north): west and a little south, the side its walls' own shade is lightest on (box-geom.ts `wallShade`). */
+const SUN = [-0.8, -0.6] as const;
+/** The switches as the engine takes them (world/types.ts `Look`), with the town's numbers. */
+export function townLook(on: Record<LookName, boolean> = lookOn()): Look {
+  const f = TOWN_FEEL;
+  return {
+    pools: on.pools ? f.look3dPools : null,
+    halo: on.glow ? f.look3dGlow : null,
+    flicker: on.glow ? { depth: f.lightFlicker, ms: f.lightFlickerMs } : null,
+    easeS: on.skyEase ? f.skyCheckMs / 1000 : 0,
+    sun: on.sunSide ? SUN : null,
+  };
+}
+
 const hex = (c: readonly number[]): number => ((Math.round(c[0]!) & 255) << 16) | ((Math.round(c[1]!) & 255) << 8) | (Math.round(c[2]!) & 255);
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+/** Three numbers of every look of the sky, mixed by the looks' weights. */
+const mix3 = (w: SkyWeights, pick: (l: Look4) => readonly [number, number, number]): [number, number, number] => {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const l of LOOKS) for (let i = 0; i < 3; i++) out[i]! += pick(l)[i]! * w[l];
+  return out;
+};
 /** A "#rrggbb" color as a number (anything else: the press's gold). */
 const cssHex = (c: string): number => (/^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : 0xffd76a);
 
@@ -412,6 +439,8 @@ export class Town3D {
       fogFar: rim,
       fogWide: this.view.rimX || 1,
       haze: TOWN_FEEL.hazeNear + mixMist(w),
+      lit: mix3(w, (l) => TOWN_FEEL.look3dSun[l].lit),
+      shade: mix3(w, (l) => TOWN_FEEL.look3dSun[l].shade),
     });
   }
 
@@ -1079,8 +1108,11 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   const art = makeTownArt();
   const tw = townWorld(pics, art, pictureTones(pics, pages, art));
   if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
+  const look = townLook();
+  // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
+  if (look.pools || look.halo) glowTones(tw.world, pages);
   const canvas = document.createElement("canvas");
-  const engine = new mod.Engine(canvas, tw.world, pages);
+  const engine = new mod.Engine(canvas, tw.world, pages, look);
   // (On the GPU: the decoded pages are let go. After a lost context they're fetched again, the service worker's copies, and put back.)
   const letGo = (ps: typeof pages) => ps.forEach((p) => (p.img as ImageBitmap).close?.());
   letGo(pages);
