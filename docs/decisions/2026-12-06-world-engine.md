@@ -93,13 +93,8 @@ What was wrong, and what replaced it:
 - **The near cut sliced buildings.** It was one upright plane across the screen behind your pawn: every building it crossed,
   the rows beside you too, showed a flat face on the cut, a quarter of the screen at some headings. A sign's lettering and an
   arch stayed behind and floated over the face. **Now a block is never sliced: it is whole or not there** (`blocks.ts nearSide`,
-  the same rule in the shader):
-  - left out when every point of it is nearer the camera than the line `streetNearCut` behind you (the old renderer's rule for a
-    wall): the row across your view, in front of you, is gone;
-  - left out when it reaches over that line to the near side within 2 squares of the line of sight (`NEAR_WAY`): a building right
-    beside the way, which would hide you or who stands next to you (Smudgy's gallery at Smudgy's turn);
-  - every other block stands whole, every face with its picture: the rows beside a street, running on past the camera.
-  A sign and a wall's lights go with their block. A block left out isn't tapped, and its home's name isn't shown.
+  the same rule in the shader; what leaves one out changed once more on his third try, below). A sign and a wall's lights go with
+  their block. A block left out isn't tapped, and its home's name isn't shown.
 - **Every block has all its walls.** The first builds left out the wall two touching blocks share (Eric's "3 buildings could just
   be one ... if the inner walls are shared"). With blocks left out one by one, a neighbor's shared wall shows, so it has to be
   there. It costs nothing while both stand: it faces into its neighbor and the depth buffer drops it.
@@ -116,6 +111,26 @@ What was wrong, and what replaced it:
   out with a dither pattern: the Colosseum's wings looked like ghosts.
 - **A held press's run** steers by the camera the engine drew with: the 3D town sets the town screen's own view.
 
+## Eric's third try (Dec 7, night)
+
+On the build above a block was left out when all of it was nearer the camera than the line behind you (the old renderer's rule
+for a wall), or when it reached over that line within 2 squares of the line of sight. Running down a street, that dropped the rows
+beside you from your pawn's line down, and the bottom corners of the screen were bare ground. Eric: "it's still like making the
+stuff disappear too soon when you're running ... it should just be going up all the way ... really close to the edge ... you
+shouldn't see those empty gaps." And of standing against a row that was hidden because it was behind the camera: "when I'm on the
+lighter square tile, which is like right up against the building, I think at that point it's fine for it to just rotate around,
+like do an auto rotate. So you're facing the buildings."
+
+- **Only what stands across the line of sight is left out.** A block is left out when it reaches the near side (from
+  `streetNearCut` behind you toward the camera) within `NEAR_WAY` (0.4) squares of the line from the camera to your pawn: the
+  line of sight crosses it or grazes it. Being nearer than you is no reason any more. The rows lining a street stand whole down to
+  the bottom of the screen; a row you walk along, a square from your pawn's middle, is outside the way and stands too.
+- **Against a row, the camera turns to face it** (`Town.tsx`, `against`; with the world engine only, the old renderer's camera is
+  left as it is). Stopped on a square right against a building of a row (`Town3D.buildingOn`) with that row behind the camera,
+  the camera turns to face the row, the same eased turn as a home's strip (`streetTurnMs`). It keeps facing it while you stay
+  against that row, walking along it too, and goes back to the base heading as you step away. It never starts during a drag's
+  look round or while you walk (a held key), and a home's strip keeps its own heading. Then nothing of the row needs leaving out.
+
 The bar from here (the director's): at any of 8 headings and 3 zoom steps, the 3D town looks at least as good as the old renderer
 at the same spot. `notes/assets/world-engine/spin/` has the sheets, old next to 3D, for six spots.
 
@@ -123,7 +138,7 @@ at the same spot. `notes/assets/world-engine/spin/` has the sheets, old next to 
 
 - **Solid buildings.** Every building is a closed block drawn with the depth buffer: nothing shows through one, and none is cut at
   a slant or sliced. A building is whole or left out (above).
-- **A building near you that the old town dropped wall by wall** now stands whole when it's beside the way: at some headings a
+- **A building near you that the old town dropped wall by wall** now stands whole unless it's across the line of sight: at some headings a
   nearby building fills a corner of the screen where the old renderer showed the street through its missing walls.
 - **Far things.** What stands stays crisp up to the old rim's far band, then fades into the sky's own color at its height on the
   screen. The old renderer made far things see-through there.

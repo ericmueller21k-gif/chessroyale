@@ -1452,13 +1452,17 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   stored times their alpha, blended after everything solid, the farthest first (`engine.ts` `SMOOTH`). The bosses and sidekicks are
   pixel art: each texel as it is. A figure's shadows are the old renderer's two (the soft one, the contact shadow), flat to the
   screen (`Engine.shadow`).
-- **A building is whole or not there** (Eric, Dec 7: "you would want to have the sides of you rendered out"). No block is sliced.
-  A block is left out when all of it is nearer the camera than the line `streetNearCut` behind you (the row across your view in
-  front of you), or when it reaches over that line within `NEAR_WAY` (2) squares of the line of sight (a building right beside the
-  way). Every other block stands whole, each face with its picture; a covered side wears its own picture, its opposite side's
-  mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's `NEAR_SIDE`; a sign and a
-  wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown. Hedges and the Colosseum's
-  ring and portal always stand (`Block.stays`).
+- **A building is whole or not there** (Eric, Dec 7: "it should just be going up all the way ... really close to the edge"). No
+  block is sliced. A block is left out only when it stands across the line of sight: it reaches the near side (from
+  `streetNearCut` behind you toward the camera) within `NEAR_WAY` (0.4) squares of the line from the camera to your pawn. Every
+  other block stands whole, each face with its picture, down to the screen's edge; a covered side wears its own picture, its
+  opposite side's mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's
+  `NEAR_SIDE`; a sign and a wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown.
+  Hedges and the Colosseum's ring and portal always stand (`Block.stays`).
+- **Against a row, the camera turns to face it** (with the world engine only; `Town.tsx`, `against`): stopped on a square right
+  against a row's building (`Town3D.buildingOn`) with the row behind the camera, the camera eases round to face the row
+  (`streetTurnMs`), keeps facing it while you stay against that row, and goes back as you step away. Not during a drag's look
+  round, not while you walk, not on a home's strip.
 - **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
   (`engine3d.ts edgeFade`, the old renderer's rule).
 - **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
