@@ -372,6 +372,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   A no, or no answer, has the God King say "The Crystal Ball can't be used now." (`godKing.ts` cue `ballNo`), so a tap never does nothing.
   A party: the `item` message, the room's `useItem` (not once your pick is in: its row greys "Your move is in.", `UseNow.picked`), its
   `crystal` reply to that member alone (net.ts shows the lines; a reconnect on that turn too); used once as it's used (`takeItemUses`).
+  A refusal answers that member alone `{ t: "crystal", key, used: false }` and net.ts says the `ballNo` line, as solo does (e.g. a
+  reconnect after your pick shows the row live, but the room has your pick; Dec 7, `2026-12-07-crystal-reconnect.md`).
 - **The helped move** (chess `tower-uses.ts` `helpedOn`, `helpsBy`): its user's move that turn. It isn't a power turn (`usedOn` leaves the
   ball out), so the turn isn't dealt again, but no move that turn earns a best move for anyone (`helpedTurn`): a party sees each other's
   picks, so a teammate could copy the helped one (the review of #1319, m2). One a move, and at most `helpedMax` (3) a floor whatever the
@@ -386,8 +388,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   line is there from the start (the match's own count), filled as the count lands; a floor with none has no line.
 - Checks: chess `tower-best.test.ts` (the rules; the bank at the design's gap: 120 of 960; the runner's count, none before move 9, at most
   3, never a helped turn, for any member; never a move Revision crossed out; the cap with five balls listed), server `tower-crystal.test.ts` (the ask and 50 more, the boss record's
-  items and helps, best moves paid once and capped, a party's ball told to its user alone, once, and each member's best moves paid), app
-  `tower-item.test.ts` (the row, greyed once your pick is in; the line's words), `e2e/battle-tower.spec.ts` ("the Crystal Ball").
+  items and helps, best moves paid once and capped, a party's ball told to its user alone, once, a refusal too, and each member's best moves paid), app
+  `tower-item.test.ts` (the row, greyed once your pick is in; the line's words; the `ballNo` line on a refusal), `e2e/battle-tower.spec.ts` ("the Crystal Ball").
 
 ## The Dice Block (built, Dec 6)
 
