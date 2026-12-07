@@ -83,9 +83,10 @@ export function panelHtml(s: Summary, d: Device): string {
 /** (Dec 6) The panel's GPU line. */
 export function gpuLine(g: Summary["gpu"]): string {
   if (!g.checked) return "GPU: not measured (no WebGL frames in the run).";
-  const busy = `still busy at the next frame in ${pct(g.busy)} of frames`;
-  if (g.ms !== null) return `<b>GPU</b>: ${ms(g.ms)} ms a frame, ${busy}.`;
-  return `<b>GPU time</b>: not offered by this browser. The GPU was ${busy}.`;
+  // (One short line: a phone's panel is already at its full height, and a second line overflowed it by 2 px, Dec 7.)
+  const busy = `busy at the next frame ${pct(g.busy)}`;
+  if (g.ms !== null) return `<b>GPU</b> ${ms(g.ms)} ms a frame · ${busy}`;
+  return `<b>GPU</b> time not offered · ${busy}`;
 }
 
 /** The pill while a run waits or records; `done` ends the run. */

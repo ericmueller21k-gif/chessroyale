@@ -509,8 +509,8 @@ describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)
   });
 
   it("the panel's GPU line: the time where offered, else says so, the busy share either way", () => {
-    expect(gpuLine({ checked: 100, busy: 0.12, timer: true, ms: 4.24 })).toBe("<b>GPU</b>: 4.2 ms a frame, still busy at the next frame in 12% of frames.");
-    expect(gpuLine({ checked: 100, busy: 0.5, timer: false, ms: null })).toBe("<b>GPU time</b>: not offered by this browser. The GPU was still busy at the next frame in 50% of frames.");
+    expect(gpuLine({ checked: 100, busy: 0.12, timer: true, ms: 4.24 })).toBe("<b>GPU</b> 4.2 ms a frame · busy at the next frame 12%");
+    expect(gpuLine({ checked: 100, busy: 0.5, timer: false, ms: null })).toBe("<b>GPU</b> time not offered · busy at the next frame 50%");
     expect(gpuLine({ checked: 0, busy: 0, timer: false, ms: null })).toBe("GPU: not measured (no WebGL frames in the run).");
     const r = newRun(4);
     r.n = 1;
@@ -518,6 +518,6 @@ describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)
     Object.assign(r.gpu, { checked: 10, busy: 3 });
     const html = panelHtml(summarize(r), { browser: "x", ratio: 1, drawn: 1, w: 1, h: 1, backend: "WebGL", timer: 0.1 });
     expect(html).toContain('data-tfr-gpu-busy="30"');
-    expect(html).toContain("not offered by this browser. The GPU was still busy at the next frame in 30% of frames.");
+    expect(html).toContain("time not offered · busy at the next frame 30%");
   });
 });

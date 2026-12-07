@@ -10,7 +10,7 @@ lets `/town?report` on his laptop tell us whether the GPU is a limit, before any
   results dropped). It counts only while the run records. The summary gains `gpu` (frames checked, busy share, GPU ms or null).
 - `paint-gl.ts`: two lines, `if (REC) REC.gpu.start(gl)` at the end of `frame` and `if (REC) REC.gpu.end(this.gl)` at the end of
   `done` (merges cleanly with `claude/town-engine-walls`).
-- `frame-report-panel.ts`: one line, "GPU: N ms a frame, still busy at the next frame in P% of frames", or "GPU time: not offered by
+- `frame-report-panel.ts`: one line, "GPU N ms a frame · busy at the next frame P%", or "GPU time: not offered by
   this browser. The GPU was still busy at the next frame in P% of frames."
 - `scripts/town-render-pass.mjs`: `dpr=` (the default is unchanged; the same lines as `claude/town-engine-walls`, so they merge
   cleanly; `claude/town-solid-buildings` writes its own `dpr=` and conflicts with both on that line), and each run's `gpu` in its output.
