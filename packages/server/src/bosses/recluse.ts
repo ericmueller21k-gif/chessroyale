@@ -30,13 +30,10 @@
  * His phase 1 moves (child and man) stay the devices' (BOSS_CHECK); one no device answered in its window goes to the engine server
  * too (lobby.ts bossTimeout, Recluse1Ask: at his strength, never a random move; never in, no result for those fighting him).
  */
-import { FAIRPLAY, RECLUSE_CUTSCENE, RECLUSE_ONLINE, RECLUSE_PHASE2, cpFromExpected } from "@chessroyale/core";
+import { FAIRPLAY, RECLUSE_CUTSCENE, RECLUSE_ONLINE, RECLUSE_PHASE2 } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import {
-  isChess960Fen,
   legalMoves,
-  matingMoves,
-  matingMoves960,
   phase2Clock,
   phase2Move,
   phase2NextDue,
@@ -54,6 +51,9 @@ import {
   type Phase2State,
 } from "@chessroyale/chess";
 import type { LobbyRecord, Outgoing, Timer } from "../lobby.ts";
+import { hisChoices, withMates } from "./recluse-pick.ts";
+
+export { hisChoices, withMates };
 
 /** A move being worked out for a board: his (the engine server's alone), or a bot's (the host's device, else the engine server); its answer once in. */
 interface Work {
@@ -681,15 +681,6 @@ export function searched(lobby: Phase2Lobby, id: string, scores: readonly MoveSc
   arm(lobby);
 }
 
-/**
- * The engine server's numbers with every mate in one marked (`mate: 1`, by the rules: the engine server never says `mate`), so pick()
- * plays it, his or a bot's (the delta review of #677). The position read once, each move made on it (a few ms at most; the review of
- * #683's nit: a full replay per move took up to 30 ms and filled gameEnd's shared cache).
- */
-export function withMates(fen: string, scores: readonly MoveScore[]): MoveScore[] {
-  const mates = new Set(isChess960Fen(fen) ? matingMoves960(fen) : matingMoves(fen));
-  return scores.map((s) => (mates.has(s.move) ? { ...s, mate: 1 } : s));
-}
 
 /** A mate in one among the engine server's numbers (one he may play, `allowed` null: any), or undefined: his phase 1 server move plays it
  * first (the review of #686, m1: in a won position every move scores 1, so the sort alone kept the first legal moves, not the mate). */
@@ -820,20 +811,6 @@ export function pick(scores: readonly MoveScore[], who: "boss" | "bot", rng: () 
   return at(scores.filter((s) => s.expected >= best.expected - RECLUSE_ONLINE.botLoss));
 }
 
-/**
- * The moves he may play from the engine server's numbers (Eric, Dec 6: about 2,500 to 2,750, never over about 3,000): a mate scored,
- * the quickest alone; else the best (the first of equals) and every other move within `windowCp` centipawns of it, measured on
- * cpFromExpected (the expected score's own curve, so in a won position a move that only still wins isn't near one that wins more).
- * His strength's window, measured: reports/recluse-strength.md.
- */
-export function hisChoices(scores: readonly MoveScore[], windowCp: number): MoveScore[] {
-  const mates = scores.filter((s) => (s.mate ?? 0) > 0);
-  if (mates.length) return [mates.reduce((a, b) => (b.mate! < a.mate! ? b : a))];
-  const best = scores.reduce((a, b) => (b.expected > a.expected ? b : a));
-  if (windowCp <= 0) return [best];
-  const top = cpFromExpected(best.expected);
-  return [best, ...scores.filter((s) => s !== best && top - cpFromExpected(s.expected) <= windowCp)];
-}
 
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 

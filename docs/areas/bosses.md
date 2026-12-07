@@ -420,20 +420,30 @@ below):
   rules, `LobbyRecord.recluse2`, the lobby phase `phase2`): each person plays their own board (`phase2Move`: theirs, their move, on
   the position it was made on (`ply`), legal, not while paused; refused, they're told phase 2 again with `refused`). **His moves from
   the engine server alone** (Eric, Nov 13: "we can't have him breaking"; [decision](../decisions/2026-11-13-recluse-server-only.md)):
-  every legal move scored in groups of at most 8 (`serverAllMovesAt`, the first group tried twice, `RECLUSE_ONLINE.groupNodes`), he
-  plays the best, a mate in one always (`withMates`: the rules mark it, `matingMoves`/`matingMoves960`, the engine server never says
-  `mate`); never a player's device, never a quick move. **His queue is his own** (the review of #683, M1): the bots' moves go to
+  every legal move scored in groups of at most 8 (`serverAllMovesAt`, the first group tried twice), at his strength
+  (`RECLUSE_ONLINE.strength`, Dec 7, Eric: "around 2,500 to 2,750 strength should be his average ... keep his current strength in the
+  code as an option"; [decision](../decisions/2026-12-07-recluse-strength-cap.md)): `capped` (the default) searches each group at its
+  `nodes` and plays one of the moves within its `windowCp` of the best, at random (`hisChoices` in `bosses/recluse-pick.ts`, on
+  cpFromExpected's curve), measured at about 2,650 (`reports/recluse-strength.md`); `full` is his strength until then (120k nodes,
+  the best: over 3,000). A mate in one always (`withMates`: the rules mark it, `matingMoves`/`matingMoves960`, the engine server never
+  says `mate`); never a player's device, never a quick move. **His queue is his own** (the review of #683, M1): the bots' moves go to
   the host's device first and each person's fair-play numbers to fair play's instance, so the match engine's queue holds his moves.
   His searches are never refused for the day's budget (bounded by the fights; each position counted once on his own row,
   `<day>:recluse`, the pool `"recluse"`: M2). An empty answer is tried again (`retryMs`, doubling to `retryMaxMs`); a try takes at
   most `searchMs` (15 s) and one never answered is tried again 5 s past that (lost), so no try goes out while an earlier one could
-  still be running. The engine server gone mid-fight (a deploy without it): his next try is the quick move, phase 2 unvouched
+  still be running. **A try lost with the lobby's object** (a deploy mid-fight, Dec 7) is tried again at once: the object keeps the
+  ids it's waiting on in memory (`phase2Searching`, `lost`), and a fresh object with a try out wakes at once (`hisTryOut`); the
+  same for his phase 1 move no device answered. The engine server gone mid-fight (a deploy without it): his next try is the quick move, phase 2 unvouched
   (m3). His count on his row never holds his search up (the delta review of #683, m1: counted beside it). His move not in after `pauseMs` (3 s): **every board's clock pauses**
   (`recluse2.paused`, the view's `paused`): every board says "He's thinking…" and takes no move, nothing flags or times out, the
   admins' ultimate waits; once it's in, every running clock goes on from where it stood (`hold`: turn starts and bots' thinking moved
   on by the pause; a board handed to a bot during a pause thinks from its end, m1). The 3 s is not his first millisecond: his answer usually takes about a
   second (an estimate: five groups of 120,000 nodes at about 0.8 million a second), and pausing all four boards at every one of his
-  moves would stop the game. Each pause's length and each of his searches' times are logged, to tune the setting from the server's logs. Not in after `serverWaitMs` (60 s): **no
+  moves would stop the game. Each pause's length and each of his searches' times (with its board) are logged, to tune the setting
+  from the server's logs; so are each person's moves (when each came in their turn) and a board player's connection closing and coming
+  back (Dec 7: Eric's 20 s wait was his phone going quiet as the clocks started, not the engine server:
+  [decision](../decisions/2026-12-07-recluse-slow-moves.md)). The engine server is woken at his fall and again as his phase change
+  starts (`warmed`). Not in after `serverWaitMs` (60 s): **no
   result** (`done.noResult`; "No result: the Hidden Boss couldn't connect."), counted for the health view (`<day>:recluse-none`).
   **For phase 2's board players only** (`phase2NoResultFor`: `recluse2.names`, as `phase2Unvouched`; the review of #683, M3): their
   results say "Nothing counts for or against you." (`noResult: "board"`, `bossResult` "draw" for the duo, not ranked;

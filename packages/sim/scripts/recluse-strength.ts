@@ -24,8 +24,8 @@ import { fileURLToPath } from "node:url";
 import { RATING_CURVE, RECLUSE_ONLINE, cpFromExpected, mulberry32 } from "@chessroyale/core";
 import { applyMove, gameEnd, legalMoves, randomChess960, stockfishRefuses, UciEngine, type MoveScore, type UciTransport } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, nodeTransport } from "@chessroyale/chess/node";
-import { hisChoices, withMates } from "../../server/src/bosses/recluse.ts";
-import { moveGroups } from "../../server/src/fairplay-deep.ts";
+import { hisChoices, withMates } from "../../server/src/bosses/recluse-pick.ts";
+import { moveGroups } from "../../server/src/judges.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const POSITIONS = Number(process.argv[2] ?? 160);

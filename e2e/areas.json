@@ -598,7 +598,8 @@
         "packages/app/src/components/RecluseChild.ts",
         "packages/app/src/screens/Recluse2.tsx",
         "packages/app/src/recluse-online.ts",
-        "packages/server/src/bosses/recluse.ts"
+        "packages/server/src/bosses/recluse.ts",
+        "packages/server/src/bosses/recluse-pick.ts"
       ],
       "specs": ["e2e/formats.spec.ts", "e2e/hidden-boss-room.spec.ts", "e2e/recluse.spec.ts"]
     },
