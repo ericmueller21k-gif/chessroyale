@@ -36,11 +36,12 @@ import type { Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
 /**
- * The way kept clear between the camera and you (`Engine.way`; Eric, Dec 7: cut "ONLY what actually stands between the camera and
- * your pawn", the pawn "or the few squares around it"): a building that reaches the near side within this many squares of the line
- * of sight is left out; the rows beside a street stand whole.
+ * The way kept clear between the camera and you (`Engine.way`; Eric, Dec 7: "it should just be going up all the way ... really
+ * close to the edge ... you shouldn't see those empty gaps"): only a building the line of sight crosses or comes this near
+ * (squares) is left out. A row you walk along, a square from your pawn's middle, is farther than this: it stands whole, down to
+ * the screen's edge.
  */
-const NEAR_WAY = 2;
+const NEAR_WAY = 0.4;
 
 /**
  * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
@@ -960,6 +961,26 @@ export class Town3D {
     }
     this.underAt = bestD;
     return best;
+  }
+  /**
+   * Whether a building of a row stands on square (c, r): the square's middle inside its footprint. (Not a hedge or a shed, which
+   * you see over; not the town's wall or the Colosseum.)
+   */
+  buildingOn(c: number, r: number): boolean {
+    const cc = colI(c);
+    const rr = rowI(r);
+    if (cc < 0 || rr < 0) return false;
+    for (const bi of this.boxesAt[rr * TOWN_W + cc]!) {
+      const b = this.tw.art.boxes[bi]!;
+      if (b.kind === "wall" || b.kind === "ring" || b.kind === "portal") continue;
+      const px = pxOf(b.box);
+      const ex = wrapFX(c - b.ox);
+      const ey = r - b.oy;
+      const u = ex * b.ux + ey * b.uy;
+      const t = ex * b.bx + ey * b.by;
+      if (u >= b.box.body.x0 / px && u <= b.box.body.x1 / px && t >= 0 && t <= b.box.depth) return true;
+    }
+    return false;
   }
   /** (`boxUnder`) How far along the view its box stands (squares; Infinity: none). */
   private underAt = Infinity;

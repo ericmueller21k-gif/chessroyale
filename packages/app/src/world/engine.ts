@@ -135,11 +135,12 @@ vec4 toClip(vec4 mv, float nearer) {
 }
 `;
 /**
- * The near side (`Engine.cut`, `Engine.way`; blocks.ts `nearSide` says the same in words and numbers): nothing stands between the
- * camera and the focus. A block isn't drawn when every point of it is nearer the camera than the cut's line, or when it reaches
- * over that line to the near side within `way` squares of the line of sight. Any other block is drawn whole: a block is never
- * sliced, and a row beside the way stands. `aBox`: its block's middle and half its size (blocks.ts `boundsOf`). `show`: 0 left
- * out, 1 drawn; over the last fraction of a square between, the block dissolves.
+ * The near side (`Engine.cut`, `Engine.way`; blocks.ts `nearSide` says the same in words and numbers): nothing stands across the
+ * line of sight from the camera to the focus. A block isn't drawn when it reaches the near side of the cut's line within `way`
+ * squares of the line of sight: it would cover the focus or what stands right round it. Every other block is drawn whole,
+ * however near the camera it stands: a row beside the way runs on to the screen's edge, and a block is never sliced. `aBox`: its
+ * block's middle and half its size (blocks.ts `boundsOf`). `show`: 0 left out, 1 drawn; over the last quarter square between, the
+ * block dissolves.
  */
 const NEAR_SIDE = /* glsl */ `
 attribute vec4 aBox;
@@ -150,13 +151,11 @@ float show() {
   // (A block that stays: a size no camera gets past.)
   if (aBox.z > 1e5) return 1.0;
   vec2 mid = aBox.xy + modelMatrix[3].xy;
-  float at = dot(mid, uCut.xy) + uCut.w;
-  float reach = abs(aBox.z * uCut.x) + abs(aBox.w * uCut.y);
-  // (Across the line of sight: the cut's line turned a quarter.)
+  // (Past the cut's line, all of it: it can't be in the way.)
+  if (dot(mid, uCut.xy) + uCut.w - abs(aBox.z * uCut.x) - abs(aBox.w * uCut.y) >= 0.0) return 1.0;
+  // (How far it stands from the line of sight, which runs across the cut's line.)
   float across = abs(dot(mid - uFocus.xy, vec2(uCut.y, -uCut.x))) - abs(aBox.z * uCut.y) - abs(aBox.w * uCut.x);
-  float whole = clamp((at + reach) * 8.0, 0.0, 1.0);
-  float clear = uWay <= 0.0 || at - reach >= 0.0 ? 1.0 : clamp((across - uWay) * 4.0, 0.0, 1.0);
-  return min(whole, clear);
+  return clamp((across - uWay) * 4.0, 0.0, 1.0);
 }
 `;
 /**
@@ -672,14 +671,13 @@ export class Engine {
   /** The camera: set it (`lens.ts setLens`) before each `draw`. */
   readonly lens: Lens = newLens();
   /**
-   * The near side: a block wholly nearer the camera than this many squares behind the focus (along the way the camera faces) isn't
-   * drawn, so nothing stands between the camera and the focus. A block that reaches past that line is drawn whole: a block is never
-   * sliced. Null: every block is drawn.
+   * The near side begins this many squares behind the focus, along the way the camera faces: a block that reaches it within `way`
+   * squares of the line of sight isn't drawn. Null: every block is drawn.
    */
   cut: number | null = null;
   /**
-   * The way kept clear: a block that reaches over the cut's line to the near side within this many squares of the line of sight
-   * (camera to focus) isn't drawn either, so nothing hides the focus or what stands round it. 0: only `cut`.
+   * The way kept clear: how near the line of sight (camera to focus) a block on the near side may come before it's left out
+   * (squares; 0: only a block the line of sight itself crosses). Every other block is drawn whole.
    */
   way = 0;
   /** The same for the sprites marked `cut` (a tree in front of you). */
@@ -1229,7 +1227,7 @@ export class Engine {
     const ay = l.ahead[1]!;
     const plane = (v: THREE.Vector4, back: number | null) => (back === null ? v.set(0, 0, 0, 1) : v.set(ax, ay, 0, -((l.x - ax * back) * ax + (l.y - ay * back) * ay)));
     plane(u.uCut.value, this.cut);
-    u.uWay.value = this.cut === null ? 0 : this.way;
+    u.uWay.value = this.cut === null ? -1e6 : this.way;
     plane(u.uCutS.value, this.cutSprites);
     // The sky's line (device px, from the bottom): the game's, or where a level ray lands.
     const hy = this.skyline ?? l.cy - l.F * Math.tan((l.pitch * Math.PI) / 180);

@@ -79,29 +79,27 @@ describe("the world engine: blocks", () => {
     expect(boundsOf(box("h", 1, 2, 5, 4, 1, { stays: true })).slice(2)).toEqual([1e6, 1e6]);
   });
 
-  it("the near side: a block is left out only when all of it is nearer the camera than the line behind the focus; one that reaches past the line stands whole", () => {
-    // The camera faces north (0, 1), its focus at (10, 10): the line is 0.9 squares south of the focus, at y = 9.1.
-    const near = (b: Block) => nearSide(boundsOf(b), 10, 10, 0, 1, 0.9);
-    // Wholly south of the line: left out, however far to the side it stands.
-    expect(near(box("a", 8, 5, 12, 9, 3))).toBe(true);
-    expect(near(box("far-east", 30, 5, 34, 9, 3))).toBe(true);
-    // Reaching past the line, or beyond it: whole. (A row beside you, running past the camera, is never sliced.)
-    expect(near(box("b", 8, 5, 12, 9.5, 3))).toBe(false);
-    expect(near(box("row-beside", 6, 2, 8, 20, 3))).toBe(false);
-    expect(near(box("c", 8, 11, 12, 14, 3))).toBe(false);
+  it("the near side: a block is left out only when it stands across the line of sight; a row beside the way stands whole, however near the camera", () => {
+    // The camera faces north (0, 1), its focus at (10, 10): the near side begins 0.9 squares south of the focus, at y = 9.1, and
+    // the line of sight runs south from the focus along x = 10. The way kept clear: 0.4 squares to either side of it.
+    const out = (b: Block) => nearSide(boundsOf(b), 10, 10, 0, 1, 0.9, 0.4);
+    // Across the line of sight, on the near side: left out, whether all of it is there or it reaches over the line.
+    expect(out(box("in-the-way", 8, 5, 12, 9, 3))).toBe(true);
+    expect(out(box("reaching-over", 9, 6, 11, 9.5, 3))).toBe(true);
+    // Within the way of it: left out. Just outside the way: whole.
+    expect(out(box("grazing", 10.3, 5, 13, 9, 3))).toBe(true);
+    expect(out(box("beside", 10.5, 5, 13, 9, 3))).toBe(false);
+    // A row beside you, running on past the camera, and one wholly on the near side but off to the side: whole, to the screen's edge.
+    expect(out(box("row-beside", 11, 2, 13, 20, 3))).toBe(false);
+    expect(out(box("near-corner", 14, 3, 18, 8, 3))).toBe(false);
+    // Past the line: never in the way, even right across the line of sight ahead of you.
+    expect(out(box("ahead", 8, 9.2, 12, 12, 3))).toBe(false);
     // A block that stays is never left out.
-    expect(near(box("hedge", 8, 5, 12, 9, 1, { stays: true }))).toBe(false);
-    // The way kept clear (2 squares to either side of the line of sight): a block reaching over the line to the near side is left
-    // out when it comes that near the way, and stands when it's farther to the side (a row beside the street).
-    const way = (b: Block) => nearSide(boundsOf(b), 10, 10, 0, 1, 0.9, 2);
-    expect(way(box("beside-the-way", 11, 6, 14, 10, 3))).toBe(true);
-    expect(way(box("row-beside", 12.5, 2, 15, 20, 3))).toBe(false);
-    expect(way(box("ahead", 9, 9.2, 11, 12, 3))).toBe(false);
-    expect(way(box("hedge", 9, 6, 11, 10, 1, { stays: true }))).toBe(false);
-    // Facing north-east the line turns with the camera: a block south-west of it is on the near side, one north-east isn't.
+    expect(out(box("hedge", 8, 5, 12, 9, 1, { stays: true }))).toBe(false);
+    // Facing north-east the line of sight turns with the camera: a block south-west of the focus is across it, one south-east isn't.
     const k = Math.SQRT1_2;
-    expect(nearSide(boundsOf(box("sw", 5, 5, 8, 8, 3)), 10, 10, k, k, 0.9)).toBe(true);
-    expect(nearSide(boundsOf(box("ne", 11, 11, 14, 14, 3)), 10, 10, k, k, 0.9)).toBe(false);
+    expect(nearSide(boundsOf(box("sw", 6, 6, 8, 8, 3)), 10, 10, k, k, 0.9, 0.4)).toBe(true);
+    expect(nearSide(boundsOf(box("se", 13, 4, 15, 6, 3)), 10, 10, k, k, 0.9, 0.4)).toBe(false);
   });
 
   it("a wall may wear its picture mirrored: a covered side in its opposite side's picture", () => {

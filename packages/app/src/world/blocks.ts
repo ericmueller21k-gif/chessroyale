@@ -5,7 +5,7 @@
  * and the lights one mesh a kind. The engine uploads them once; a frame changes none of it.
  *
  * A block is whole or not there. Every block has all its walls, each turned outward, so any block can be left out on its own (the
- * engine leaves out the ones wholly on the near side, `Engine.cut`) and its neighbors still stand closed. A wall between two
+ * engine leaves out the ones across the line of sight, `nearSide`) and its neighbors still stand closed. A wall between two
  * touching blocks is never seen while both stand: it faces into its neighbor, and the depth buffer drops it.
  */
 import type { Block, Color, Frames, Glow, P2, Page, Pic, Sprite, WallArt, WorldData } from "./types.ts";
@@ -326,19 +326,16 @@ export function boundsOf(b: Block): [number, number, number, number] {
 }
 
 /**
- * Whether a block with these bounds is left out on the near side, so nothing stands between the camera and the focus (fx, fy), the
- * camera facing (ax, ay). The cut's line lies `cut` squares behind the focus, across the way the camera faces. A block is left out
- * when every point of it is nearer the camera than that line (a row across your view, in front of you), or when it reaches over
- * the line to the near side within `way` squares of the line of sight (a building right beside the way: it would hide the focus
- * or what stands round it). Any other block stands whole: a row beside you, running on past the camera, is never sliced. The
- * engine's shader asks the same of every corner (`NEAR_SIDE`); the game asks it for a tap (a block left out isn't tapped).
+ * Whether a block with these bounds is left out, so nothing stands across the line of sight from the camera to the focus (fx, fy),
+ * the camera facing (ax, ay). The near side begins `cut` squares behind the focus. A block is left out when it reaches the near
+ * side within `way` squares of the line of sight: it would cover the focus or what stands right round it. Every other block
+ * stands whole, however near the camera: a row beside the way runs on past the camera and is never sliced. The engine's shader
+ * asks the same of every corner (`NEAR_SIDE`); the game asks it for a tap (a block left out isn't tapped).
  */
 export function nearSide(box: readonly number[], fx: number, fy: number, ax: number, ay: number, cut: number, way = 0): boolean {
   if (box[2]! >= STAYS) return false;
-  const at = (box[0]! - fx) * ax + (box[1]! - fy) * ay + cut;
-  const half = Math.abs(box[2]! * ax) + Math.abs(box[3]! * ay);
-  if (at + half < 0) return true;
-  if (way <= 0 || at - half >= 0) return false;
+  // (Past the cut's line, all of it: it can't be in the way.)
+  if ((box[0]! - fx) * ax + (box[1]! - fy) * ay + cut - Math.abs(box[2]! * ax) - Math.abs(box[3]! * ay) >= 0) return false;
   const across = Math.abs((box[0]! - fx) * ay - (box[1]! - fy) * ax) - Math.abs(box[2]! * ay) - Math.abs(box[3]! * ax);
   return across < way;
 }

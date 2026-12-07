@@ -63,7 +63,7 @@ import { Press } from "./press.ts";
 import { Pinch } from "./pinch.ts";
 import { HINT, hasMoved, noteMoved } from "./hint.ts";
 import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
-import { LookAround, Turn, freshView, lockIn, nearestTurn, quarterOf, screenStep } from "./turn.ts";
+import { LookAround, Turn, freshView, lockIn, mod360, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
 import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
@@ -1718,6 +1718,9 @@ function padPress(e: PointerEvent, d: Dir, down: boolean): void {
   hold(d, down);
 }
 
+/** One step the way a quarter faces (north, east, south, west): columns east, rows north. */
+const AHEAD: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
 /** Your look as the town dresses you (dress(), readyYou): what's drawn (an outfit, Nov 10: only it and any eyewear, the outfit by the
  * rides' machinery: core's shownLook, mountOf), your ride, your pawn's color and the key your pictures are made for. */
 function yourLook() {
@@ -1975,6 +1978,8 @@ function startTown(
    * opens and as you come out of a building (`resume`); a strip's turn leaves it alone (stepping off goes back to it).
    */
   let base = 0;
+  /** (The world engine) The heading held while you stand against a row that was behind the camera: facing it. Null: none. */
+  let against: number | null = null;
   /** (Tests) The heading held (the turn's stills), or null. */
   let pinHeading: number | null = null;
   let follow = true;
@@ -2375,7 +2380,18 @@ function startTown(
     // strip, facing its front (strips.ts), eased either way; walking, the arrows and taps never turn it. A drag's look round goes on top
     // (LookAround), eased back as you set off.
     const h = town.you.walker.here();
-    turn.aim(nearestTurn(baseHeading(h.c, h.r, base), turn.to), now);
+    let want = baseHeading(h.c, h.r, base);
+    // The world engine (Eric, Dec 7: standing "right up against the building ... it's fine for it to just rotate around ... so you're
+    // facing the buildings"): stopped on a square right against a row that's behind the camera, the camera turns to face the row, so
+    // nothing of it needs leaving out. It keeps facing it while you stay against that row (walking along it too) and goes back as you
+    // step away. Never while a drag looks round, and never on a home's strip, which has its own heading.
+    if (eng && !stripAt(h.c, h.r)) {
+      const toward = (deg: number) => eng!.buildingOn(h.c + AHEAD[quarterOf(deg)]![0], h.r + AHEAD[quarterOf(deg)]![1]);
+      if (against !== null && !toward(against)) against = null;
+      if (against === null && !town.you.walker.moving() && !look.dragging() && !look.turned(now) && toward(base + 180)) against = mod360(base + 180);
+      if (against !== null) want = against;
+    } else against = null;
+    turn.aim(nearestTurn(want, turn.to), now);
     // (Any way of setting off locks a snapped quarter in, the base heading; with nothing snapped, your first step eases the view back.)
     if (town.you.walker.moving()) {
       const b = lockIn(turn, look, now);
