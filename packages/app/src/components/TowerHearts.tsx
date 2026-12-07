@@ -34,10 +34,11 @@ const PIXELS = HEART.flatMap((row, y) =>
  * there's a slot there"), the ones left first. The run's strip, the floor room, the clerk's card and the board's side show it.
  */
 export function TowerHearts({ lives, class: cls }: { lives: number; class?: string }) {
+  // (An Extra Life bought (v2, Dec 7): one more heart while it's left, the three in the two's room (tower.css `.tw-three`), so nothing moves.)
+  const shown = Math.max(BATTLE_TOWER.lives, lives);
   return (
-    <span class={`tw-hearts${cls ? ` ${cls}` : ""}`} role="img" aria-label={livesLeftWords(lives)} data-lives={lives}>
-      {/* (An Extra Life bought (v2, Dec 7): one more heart while it's left.) */}
-      {Array.from({ length: Math.max(BATTLE_TOWER.lives, lives) }, (_, i) => (
+    <span class={`tw-hearts${shown > BATTLE_TOWER.lives ? " tw-three" : ""}${cls ? ` ${cls}` : ""}`} role="img" aria-label={livesLeftWords(lives)} data-lives={lives}>
+      {Array.from({ length: shown }, (_, i) => (
         <svg key={i} class={`tw-heart${i < lives ? "" : " spent"}`} viewBox="0 0 9 8" shape-rendering="crispEdges" aria-hidden="true">
           {PIXELS.map((p) => (
             <rect key={`${p.x}-${p.y}`} class={p.cls} x={p.x} y={p.y} width="1" height="1" />

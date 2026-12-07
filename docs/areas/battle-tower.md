@@ -159,7 +159,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   last (the review of #839: the town's hearts made tower.css load first, and the town card's 13 px / 1.35 overflowed its three lines).
 - **Extra Life** (v2, Dec 7): bought from the seal, it adds a life to your open solo climb in the buy's own batch (`TowerRun.extra`, kept in
   the run's `met`; core `runLives`, `livesLeft`, `finishFloor`), one a climb, never while a floor of it is under way, and holds no slot.
-  The card greys it "Start a climb first", "Finish your floor first" or "One a climb"; the hearts show one more while it's left.
+  The card greys it "Start a climb first", "Finish your floor first" or "One a climb"; the hearts show one more while it's left, the
+  three in the two's room (`.tw-three`: the strip's title, the board's side and the room's corner keep their places).
 - Calls made: [2026-11-20-tower-lives.md](../decisions/2026-11-20-tower-lives.md).
 
 ## Tickets and the seal's shop (built, Dec 5: step 1 of the tower shop; v2's rules, Dec 7)
