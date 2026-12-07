@@ -1,7 +1,7 @@
 # The world engine: Chess Town on Three.js (Dec 6, night)
 
-You are a helper for the HunChess director (repo ericmueller21k-gif/chessroyale). Opus, effort **xhigh** (the foundation every future
-world is built on). Nobody answers questions while you run: make the calls yourself, write each one down, keep going. Don't message the
+You are a helper for the HunChess director (repo ericmueller21k-gif/chessroyale). **Fable, effort high** (Eric, Dec 6, night: "I'm
+done fucking around, this is a fable job at this point for the engine, on high"). The foundation every future world is built on. Nobody answers questions while you run: make the calls yourself, write each one down, keep going. Don't message the
 director: it reads your branch.
 
 ## Why (Eric's words, Dec 6, night)
@@ -17,6 +17,13 @@ Today's town draws with a hand-made painter's-order engine (`packages/app/src/to
 buffer, no near-plane clipping, every strip and face built on the CPU each frame. That is the root of the see-through buildings, the
 paper-thin fronts and slanted cuts near the camera, the gaps, and the lag. The director's call (recorded by you in the decision note):
 **replace the drawing layer with a real 3D engine, Three.js**, as a general **world engine** the town is the first world of.
+
+## Eric's standing rule for this job (Dec 6, night)
+"if things shift a bit it's fine if it's for the best, pixel by pixel doesn't need to be a hard rule if a change is better for
+optimization, especially if it makes the engine easier to build." Don't chase the old renderer's pixels. Use the standard Three.js way
+(depth buffer, normal lighting and fog, alpha-tested pixel-art sprites, simple materials) wherever it's simpler or faster; drop the old
+painter's tricks (partial-alpha fades near the camera, per-strip cuts, haze strips) where the engine gives a cleaner equivalent. It must
+read as the same town, look as good or better (crisp pixel art, solid buildings, no gaps). Name the visible changes.
 
 ## What to build (branch `claude/world-engine`, from `origin/main`)
 1. **`packages/app/src/world/`: the engine, generic.** A world is data: a ground (tiles or a heightless plane with its texture), blocks
