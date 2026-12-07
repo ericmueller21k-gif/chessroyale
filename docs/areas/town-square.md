@@ -1429,11 +1429,10 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 `/town?engine=3d` draws the town with the world engine: Three.js, a depth buffer, static geometry built once
 ([decision](../decisions/2026-12-06-world-engine.md)). Without the switch the old renderer draws as before.
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
-  `blocks.ts` (pure): closes each block (a floor, a lid, a plain wall where it has no picture), takes out the walls touching blocks share
-  (`mergeRows`: a step wall remains where heights differ), lays the blocks' triangles out by chunk and the sprites and lights as one
-  mesh a kind, and finds the cut's faces (`cutFaces`). `lens.ts` (pure): the camera's numbers, a world point to the screen, a tap to
-  the ground. `engine.ts`: the Three.js renderer; the only file that imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic
-  `import()` only when the switch is on.
+  `blocks.ts` (pure): every block's walls, roof and lid as triangles by chunk (seen from outside only: no floor, no inside faces),
+  the sprites and lights as one mesh a kind, each block's bounds on its corners, and the near side's rule (`nearSide`). `lens.ts`
+  (pure): the camera's numbers, a world point to the screen, a tap to the ground. `engine.ts`: the Three.js renderer; the only file
+  that imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic `import()` only when the switch is on.
 - **The town as a world** (`town/world-town.ts`): the plan's ground, every box of `boxes.ts` as a closed block with its baked front,
   sides, rear and roof, the props that aren't boxes as sprites. The pictures are the bake's own pages (`manifest.ts`), found by name.
   Each block's inside color is its front's own tone in shade (`pictureTones`, read from the pages once as the town loads).
@@ -1449,20 +1448,28 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   order they were handed over in. Only a building in front of its foot hides it. The ground is drawn where nothing stands (the
   stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
   everything solid.
-- **Solid buildings, cut clean.** Blocks nearer the camera than `streetNearCut` behind you are cut away, always (the old renderer's
-  near cut). Where the cut crosses a block the engine draws one flat face in the block's inside color (`cutFaces`, a few rectangles
-  worked out each frame), so a cut building reads as a solid thing sliced, never as a hollow one.
+- **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: filtered, mipmapped, their color
+  stored times their alpha, blended after everything solid, the farthest first (`engine.ts` `SMOOTH`). The bosses and sidekicks are
+  pixel art: each texel as it is. A figure's shadows are the old renderer's two (the soft one, the contact shadow), flat to the
+  screen (`Engine.shadow`).
+- **A building is whole or not there** (Eric, Dec 7: "you would want to have the sides of you rendered out"). No block is sliced.
+  A block is left out when all of it is nearer the camera than the line `streetNearCut` behind you (the row across your view in
+  front of you), or when it reaches over that line within `NEAR_WAY` (2) squares of the line of sight (a building right beside the
+  way). Every other block stands whole, each face with its picture; a covered side wears its own picture, its opposite side's
+  mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's `NEAR_SIDE`; a sign and a
+  wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown. Hedges and the Colosseum's
+  ring and portal always stand (`Block.stays`).
 - **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
   (`engine3d.ts edgeFade`, the old renderer's rule).
 - **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
-  far band and fades into the sky there; the ground takes the old light haze. Lit windows and lamps from the bake's glows; snow on
+  far band and fades into the sky there (a block melts away over four squares past the rim, never dithered); the ground takes the
+  old light haze. Lit windows and lamps from the bake's glows; snow on
   the ground and roofs, and falling as one GPU particle system.
 - **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
   made once and drawn at its own size; none for a figure behind a building. The signs' lettering lies on the fronts as decals. The edge
   chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
 - **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
-- **The canvas's pixels:** at most 1.5 device pixels a CSS pixel on a computer (a mouse) and 2 on a phone or tablet
-  (`engine3d.ts dprCap`); `?dpr=` asks for its own, up to 2.
+- **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
 - **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
   once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
   play a game (`stepGame`: the old renderer's look-only moves); the board's sprites are written only while a move's piece slides

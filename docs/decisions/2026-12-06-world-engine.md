@@ -27,10 +27,9 @@ paper-thin fronts and slanted cuts near the camera, the gaps, and the lag. A dep
 `packages/app/src/world/` knows nothing about the town. A world is data (`types.ts`):
 
 - **ground**: a grid of squares, a color a square (light and dark), seams drawn in the shader; it may wrap east-west.
-- **blocks**: closed boxes. A footprint, a height, a picture or a plain fill for each wall, roof faces. `fill` is on by default: a
-  filled block has a floor, and its inside is one flat color, so a block cut by the camera reads as solid. Touching blocks in a row
-  share their inner walls: the shared part is left out, and only a step wall remains where their heights differ (`blocks.ts
-  mergeRows`).
+- **blocks**: closed boxes. A footprint, a height, a picture or a plain color for each wall, roof faces, a lid. A block is seen
+  from outside only (no floor, no inside faces) and is whole or not there: every block has all its walls, so any block can be left
+  out on its own and its neighbors still stand closed.
 - **sprites**: things standing still (trees, lamps, benches): camera-facing rectangles of pixel art, alpha-tested; their
   see-through pixels blended.
 - **figures**: sprites that move (players, bots, bosses). The game sets where each stands and which picture it shows, each frame.
@@ -40,7 +39,7 @@ paper-thin fronts and slanted cuts near the camera, the gaps, and the lag. A dep
 | File | What it is |
 | --- | --- |
 | `world/types.ts` | The world as data. |
-| `world/blocks.ts` | Pure: closes blocks, merges rows, cuts step walls, lays the triangles out by chunk and atlas page. No Three.js. |
+| `world/blocks.ts` | Pure: every block's walls, roof and lid as triangles by chunk, the sprites and lights one mesh a kind, each block's bounds, and the near side's rule (`nearSide`). No Three.js. |
 | `world/lens.ts` | Pure: the camera's numbers (height, pitch, distance back, focal length, lens center) as a view and a projection; a world point to the screen and a screen point to the ground. |
 | `world/engine.ts` | Three.js: the renderer, the chunks, the sprites, the figures, the light, the sky, the snow. Loaded only with the town page. |
 | `town/world-town.ts` | The town as a world: built from `street.ts`, `boxes.ts`, `world.ts` and the baked pictures. |
@@ -81,23 +80,61 @@ stripes through the other. A sprite is hidden only by a building in front of its
 stands (the stencil), so it never cuts into a sprite's foot. The 0.3 is under a third of a square: a thing must stand at least that
 far behind a wall's line to go behind it, which nothing in the town comes close to breaking.
 
+## Eric's second try (Dec 7, later)
+
+"Why is this getting worse every time ... stand somewhere and hold like the mouse and do a 360, and every single angle looks
+horrific." And of his pawn: "Look at how shitty the coloring is around the [pawn] now ... It's all like pixelated." His own
+diagnosis of the slabs: "if you're running down a town street left and right, then yeah, you don't want to show the buildings that
+are in front of you because then it would block your view. But ... if you're running ... vertically ... then you would want to
+have the sides of you rendered out."
+
+What was wrong, and what replaced it:
+
+- **The near cut sliced buildings.** It was one upright plane across the screen behind your pawn: every building it crossed,
+  the rows beside you too, showed a flat face on the cut, a quarter of the screen at some headings. A sign's lettering and an
+  arch stayed behind and floated over the face. **Now a block is never sliced: it is whole or not there** (`blocks.ts nearSide`,
+  the same rule in the shader):
+  - left out when every point of it is nearer the camera than the line `streetNearCut` behind you (the old renderer's rule for a
+    wall): the row across your view, in front of you, is gone;
+  - left out when it reaches over that line to the near side within 2 squares of the line of sight (`NEAR_WAY`): a building right
+    beside the way, which would hide you or who stands next to you (Smudgy's gallery at Smudgy's turn);
+  - every other block stands whole, every face with its picture: the rows beside a street, running on past the camera.
+  A sign and a wall's lights go with their block. A block left out isn't tapped, and its home's name isn't shown.
+- **Every block has all its walls.** The first builds left out the wall two touching blocks share (Eric's "3 buildings could just
+  be one ... if the inner walls are shared"). With blocks left out one by one, a neighbor's shared wall shows, so it has to be
+  there. It costs nothing while both stand: it faces into its neighbor and the depth buffer drops it.
+- **A covered side has a picture.** The bake makes no picture of a side a taller neighbor covers. Such a side wears its own
+  picture where the bake has it (another of that box stands with the side free), else its opposite side's mirrored, else its own
+  front's (the same bricks and windows, a little narrower). The old renderer drew nothing there.
+- **The pawn was magnified texel by texel and cut out at half alpha.** Your pawn, a bot's and a ride's frames are smooth pictures
+  drawn at one size and shown at another. They are now filtered, with smaller copies for when they're small, their color stored
+  times their alpha (no dark fringe), and blended after everything solid, the farthest first. The bosses and sidekicks are pixel
+  art and stay as they were.
+- **The shadows are the old town's two**: the soft one and the contact shadow under the base, flat to the screen, under the hour's
+  tint.
+- **Far blocks melt into the sky** smoothly, up to four squares past the rim, as the old renderer draws them. They were thinned
+  out with a dither pattern: the Colosseum's wings looked like ghosts.
+- **A held press's run** steers by the camera the engine drew with: the 3D town sets the town screen's own view.
+
+The bar from here (the director's): at any of 8 headings and 3 zoom steps, the 3D town looks at least as good as the old renderer
+at the same spot. `notes/assets/world-engine/spin/` has the sheets, old next to 3D, for six spots.
+
 ## What changes in the look
 
-- **Solid buildings.** Every building is a closed block drawn with the depth buffer. Nothing shows through a building, and nothing is
-  cut at a slant. Blocks nearer the camera than `streetNearCut` behind you are cut away, always, as the old renderer's near cut did.
-  Where the cut crosses a block the engine draws one flat face in the block's own tone (its front's mean color, in shade), so a cut
-  building reads as a solid thing sliced clean. The first build showed the hollow inside on the cut, and through a shared wall the
-  neighbor's inside in another color: the face is the fix for the cause.
+- **Solid buildings.** Every building is a closed block drawn with the depth buffer: nothing shows through one, and none is cut at
+  a slant or sliced. A building is whole or left out (above).
+- **A building near you that the old town dropped wall by wall** now stands whole when it's beside the way: at some headings a
+  nearby building fills a corner of the screen where the old renderer showed the street through its missing walls.
 - **Far things.** What stands stays crisp up to the old rim's far band, then fades into the sky's own color at its height on the
-  screen and is gone at the rim. The old renderer made far things see-through there.
+  screen. The old renderer made far things see-through there.
 - **Light.** The walls and roofs take their shade from one sun direction in the world. In the old renderer the light turned with the
   camera.
-- **Shadows.** A figure's shadow is a soft round one on the ground, in the town's warm dark. The props keep the shadows drawn in
-  their own art.
 - **Labels** (name tags, homes' names, a bubble) are drawn at their own size over the world; one whose figure is behind a building is
   left out.
-- **The canvas's pixels.** At most 1.5 device pixels a CSS pixel on a computer and 2 on a phone or tablet (the old renderer: 2 on
-  both). On a laptop that is 44% fewer pixels for the GPU each frame. `?dpr=2` shows it at 2.
+- **The canvas's pixels** are the old renderer's (at most 2 device pixels a CSS pixel). A cap of 1.5 on computers was tried for
+  the GPU's sake (44% fewer pixels a frame) and taken back: a name tag and a pawn were a little softer than the old town's on a
+  laptop, and Eric's bar is that they're as sharp. `?dpr=1.5` shows the town with fewer, in either renderer, to try on a laptop
+  on battery.
 - **Not drawn yet in 3D** is listed in the PR body and updated as it lands.
 
 ## Calls made along the way
@@ -113,16 +150,13 @@ far behind a wall's line to go behind it, which nothing in the town comes close 
   alpha at 1 (`engine.ts OVER`).
 - Opaque things are drawn nearest first (blocks, sprites, figures), then the ground, then the sky, so the depth buffer skips hidden
   pixels. Cut-outs are alpha-tested and fades are dithered: nothing is sorted and nothing is blended but shadows, lights and labels.
-- A covered side wall has no baked picture (the bake leaves out sides a taller neighbor covers). Such a side is a plain wall in the
-  block's fill color, and where two blocks stand back to back on one line `mergeRows` takes the shared part out of both.
 - A block's lid sits just under its lower eave, so it never lies in a flat roof's own plane.
 - Under the switch the old renderer is kept for what the town screen still reads from it (the chips' faces, a dressed pawn's picture,
   the labels' fonts), on Canvas 2D: it puts nothing on the GPU and the page holds one WebGL context. Its loading of the first
   districts' files still runs; retiring that is listed as next.
 - All full pages are loaded at once (88 MB on the GPU for a player's town). Streaming them by district, with the far copies, is the
   phone's follow-up.
-- A block has no inside: no floor and no faces turned away, and the blocks are drawn nearest first. With the cut's face drawn, the
-  inside was never seen, and drawing it was most of a frame's overdraw (a frame at 1360 x 948, 2 device pixels a CSS pixel,
-  software GL: 155 ms with the insides, 120 ms without).
+- A block has no inside: no floor and no faces turned away, and the blocks are drawn nearest first. Drawing the insides was most
+  of a frame's overdraw (a frame at 1360 x 948, 2 device pixels a CSS pixel, software GL: 155 ms with them, 120 ms without).
 - The park's table games keep the old renderer's look-only rules in a module of their own (`table-games.ts`), so the old renderer is
   left as it is; when it goes, its copy inside `render.ts` goes with it. A board costs one comparison a frame while no move is on.

@@ -3,43 +3,61 @@ Title: The world engine: Chess Town on Three.js behind `/town?engine=3d`
 ## What changed
 
 - **A world engine** (`packages/app/src/world/`), general, the town its first world: a world is data (ground, blocks, sprites, figures,
-  light, snow), drawn with Three.js `0.170.0` (pinned): a depth buffer, static geometry merged once by chunk, one texture array for
-  every atlas page. Per frame only the camera and the figures change. Decision: `docs/decisions/2026-12-06-world-engine.md`.
-- **The town as a world** (`town/world-town.ts`, `town/engine3d.ts`): the same plan, boxes and baked pictures. No new art, no new bake.
+  light, snow), drawn with Three.js `0.170.0` (pinned): a depth buffer, static geometry built once, one texture array for every atlas
+  page. Per frame only the camera and the figures change. Decision: `docs/decisions/2026-12-06-world-engine.md`.
+- **The town as a world** (`town/world-town.ts`, `town/engine3d.ts`, `town/tables3d.ts`): the same plan, boxes and baked pictures. No
+  new art, no new bake.
 - **Behind a switch:** `/town?engine=3d` (anyone's). Without it nothing changes. Three.js is its own chunk, loaded only with the
-  switch: **127 kB gzipped**. Under the switch the old renderer stays on Canvas 2D: one WebGL context, nothing of its on the GPU.
+  switch: **127 kB gzipped**. Under the switch the old renderer stays on Canvas 2D: one WebGL context.
+- **Test switch `?ride=<ride id>`:** your pawn on that ride, in either renderer (`/town?engine=3d&ride=riding-chirp`).
 
-## What a player sees with the switch
+## What a player sees with the switch (after Eric's two tries, Dec 7)
 
-- Every building is a solid block: nothing shows through, no slanted cuts, rows run past the camera. A building between the camera and
-  you is cut by one upright plane behind your pawn and shows a flat dark fill on the cut.
-- Flat ground to the horizon; far things fade into the sky. The light no longer turns with the camera. Figures stand upright in the
-  world, so from high up they look a little shorter.
-- **Not in 3D yet:** a game played out on a table's board, its clock and the ring under a free stool (boards show the set-up); an
-  item's loop frames; the "zzz"; a statue's close-up; clouds, sun, moon and stars; run droplets and ride trails; snow caps on walls.
-  The old test hooks (`__townCam`, `__townTags`, `__townNames`) still read the old renderer.
+- **The old camera, number for number**, at every zoom step, on a phone and a computer (a unit test holds it to `camera.ts proj`).
+- **Every building is whole, each face with its picture, or it isn't there.** None is sliced. A building is left out when all of it is
+  nearer the camera than the line just behind you, or when it reaches over that line within 2 squares of the line of sight. The rows
+  beside a street stand whole. A covered side, which the old town never drew, wears its own picture, its opposite side's mirrored, or
+  its own front's.
+- **A sprite is never cut or striped** by a wall behind its foot or by another figure.
+- **Your pawn, the bots' and the rides** are filtered and blended, as sharp as in the old town at DPR 1, 2 and 3; the old two shadows.
+- **The park's tables:** boards, pieces and clocks are built once. A board is written only while a move's piece slides and its clock
+  once a second; a frame in which no game moves writes nothing and costs one comparison a table.
+- **Visible differences from the old town:** nothing shows through a building; a near building beside the way stands whole where the
+  old town dropped its near walls; far buildings fade into the sky instead of turning see-through; the light doesn't turn with the camera.
+- **Not in 3D yet:** an item's loop frames; the "zzz"; a statue's close-up; clouds, sun, moon and stars; run droplets and ride trails;
+  snow caps on walls. The old test hooks (`__townCam`, `__townTags`, `__townNames`, `__townRide`'s box) still read the old renderer.
 
-## Frame time (computer 1360 x 948, DPR 2, the same walk, 2 runs each; headless WebGL is software, so read the ratios)
+## Frame time (the same walk under `?report`, 2 runs each; headless WebGL is software, so read the ratios)
 
-| CPU | Our code, old | Our code, 3D | Frames, old | Frames, 3D |
+| Setup | Our code, old | Our code, 3D | Frames, old | Frames, 3D |
 | --- | --- | --- | --- | --- |
-| 1x | 2.9 ms | **1.3 ms** | 6.7 fps | **15.0 fps** |
-| 2x | 5.7 ms | **2.7 ms** | 6.0 fps | **12.0 fps** |
-| 4x | 10.1 ms | **6.2 ms** | 5.5 fps | **10.0 fps** |
+| Computer 1360 x 948, DPR 2, CPU 1x | 3.2 ms | **1.7 ms** | 6.0 fps | **7.5 fps** |
+| CPU 2x | 6.8 ms | **3.2 ms** | 5.5 fps | **6.7 fps** |
+| CPU 4x | 11.0 to 13.9 ms (3 runs) | **6.3 ms** | 4.6 to 5.0 fps | **6.0 fps** |
+| Phone (iPhone 13's box), CPU 4x | 10.8 to 12.2 ms | **6.5 ms** | 12 to 15 fps | **15 fps** |
 
-32 draw calls and about 2,600 triangles a frame in 3D. `?report` works in 3D (its parts: Camera, Bosses, Others, Labels, Chips, Submit).
-The GPU meter (`claude/town-gpu-meter`) isn't on main, so no GPU-side number. Stills, old next to 3D, and every key size:
-`notes/assets/world-engine/`.
+34 to 39 draw calls and about 13,000 triangles a frame (23,000 at night, with the lights). The GPU meter runs round the engine's frame;
+headless offers no GPU timer, and "busy at the next frame" read 0% for both. With `?dpr=1.5` the computer's 4x run is 8.6 fps.
+
+## Stills (`notes/assets/world-engine/`)
+
+- `spin/`: old next to 3D at 6 spots, 8 headings, 3 zoom steps (18 sheets). I checked each cell of the six default-zoom sheets and
+  two of the others.
+- `pawn-old-vs-3d.png`: the pawn close up, day and night, laptop DPR 1 and 2, phone DPR 3. `key-sizes.png`: every key size.
 
 ## Checks
 
-- New: `packages/app/test/world-engine.test.ts` (19) and `e2e/town-street-render.spec.ts` "/town?engine=3d" (it draws, nothing missing
-  from the bake, your tag, a lost context comes back, a tap and a key walk you). No existing check changed or removed.
-- Locally: that spec file passed whole on both projects (13 of 13) at `1513d98b`; after it only the 3D check and the unit file were
-  re-run. The full unit suite and the other specs are CI's. Lane: targeted (`packages/app/package.json` changed: every spec runs).
+- New: `packages/app/test/world-engine.test.ts` (21), `town-table-games.test.ts` (5), one in `test-switches.test.ts`, and
+  `e2e/town-street-render.spec.ts` "/town?engine=3d" (it draws, nothing missing from the bake, your tag, a lost context comes back, a
+  tap and a key walk you, a table's board is written only when its game moves). No existing check changed or removed.
+- Locally: that spec file passed whole on both projects (13 of 13) at the last build. Once in seven runs its old-renderer `?report`
+  test failed on the phone project (the panel 602 px tall in a 599 px box, since #1315's GPU line); 4 of 4 on a rerun. Not from this
+  PR, and not fixed here. Lane: targeted (`packages/app/package.json` changed: every spec runs).
+- The director's "a drag walks you in 3D": from a fresh page a drag walks you in neither renderer; a press held still for over a
+  second starts the game's run in both (the script's middle step). The run's steering did read a stale camera in 3D: fixed.
 
-**Next:** a table's game on its board; clouds and sun; the "zzz", a statue's close-up; a phone's memory (pages by district: all 88 MB
-are on the GPU now); retire the old renderer's loading under the switch.
+**Next:** clouds and sun; the "zzz", a statue's close-up; a phone's memory (pages by district: all 88 MB are on the GPU now); bake
+the covered sides' own pictures; retire the old renderer's loading under the switch.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
