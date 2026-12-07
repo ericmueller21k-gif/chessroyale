@@ -258,6 +258,11 @@ export interface MatchState {
    * has landed or gone yet.
    */
   towerItems?: TowerItemPlay[];
+  /**
+   * A Battle Tower floor's best moves found so far (v2, Dec 7, phase C; chess best-move.ts), by player, each at most
+   * TOWER_SHOP.bestMove.perFloor: a floor won pays a ticket for each (core bestMoveTickets). Unset: none found yet.
+   */
+  bestMoves?: Record<string, number>;
 }
 
 /**
@@ -275,9 +280,10 @@ export interface TowerItemPlay {
   lands?: number;
   /**
    * An item used from the God King's menu, or one that acts as the floor begins (v2, Dec 7; chess tower-uses.ts): your moves made when
-   * it was used (0: as the floor began). Hush's `quiet`, the turn change it quieted once one came.
+   * it was used (0: as the floor began). Hush's `quiet`, the turn change it quieted once one came. The Crystal Ball's `by`: the player
+   * whose move that turn it helped (their lines only).
    */
-  used?: { at: number; quiet?: number };
+  used?: { at: number; quiet?: number; by?: string };
   /**
    * Freeze's and Roadblock's hold, once its target is picked (chess tower-uses.ts, the step after the use): his piece held (its square and
    * code, color then role) or the square barred, for the Dice Block's Freeze's length (TOWER_SHOP.dice.moves.freeze) or roadblockMoves of the bosses' moves after your move `at`

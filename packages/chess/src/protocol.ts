@@ -244,6 +244,11 @@ export interface NetBoss {
    * The match's top bar shows them, greyed until they land. Missing: none (off the tower, or none carried).
    */
   towerItems?: TowerItemPlay[];
+  /**
+   * A Battle Tower floor's best moves found so far, by player (MatchState.bestMoves; v2, Dec 7, phase C): a won floor pays a ticket for
+   * each, at most TOWER_SHOP.bestMove.perFloor. Missing: none yet.
+   */
+  bestMoves?: Record<string, number>;
   name: string;
   icon: string;
   /** 1 to 5: how scary the boss is (its Elo stays secret). */
@@ -1001,6 +1006,11 @@ export type ServerMessage = { now: number } & (
    * player's new deadline, pushed back by that long.
    */
   | { t: "strike"; key: string; calls: number; needed: number; at?: number; until?: number; deadline?: number }
+  /**
+   * A Battle Tower party floor (v2, Dec 7, phase C): the room has used this player's Crystal Ball on this move (lobby.ts useItem). Sent to
+   * them only: their device now shows the engine's 3 best moves (the 50 v 50 power-up's arrows and numbers), until their move goes in.
+   */
+  | { t: "crystal"; key: string }
   /**
    * Boss battle, Dash's stall skit (Eric, Nov 17; bosses/dash.ts, stallPlan): a beat begins on this move, `at` to `until` (the
    * slam, or his fake second move `move`, played and taken back): the move clock stands still and `deadline` is this player's

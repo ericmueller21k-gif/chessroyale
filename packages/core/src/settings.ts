@@ -1605,7 +1605,7 @@ export const TOWER_SHOP = {
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
     "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, unlockAfter: 5, use: "king", ready: true },
-    "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 30, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: false, holdMax: 1 },
+    "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 30, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: true, holdMax: 1 },
     "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: true },
     "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: true, perClimb: 1 },
     "queens-return": { name: "Queen's Return", line: "A queen joins your back rank when you're 6 pawns down after move 12.", price: 60, tier: "very-rare", weight: 1, unlockAfter: 15, use: "lands", ready: true, holdMax: 1 },
@@ -1644,6 +1644,24 @@ export const TOWER_SHOP = {
    * **Sleepy Bosses** plays every `sleepyEvery`th of the bosses' first `sleepyMoves` moves as the God King's Strike's weaker move.
    */
   extraTimeSeconds: 30,
+  /**
+   * The Crystal Ball (v2, Dec 7, phase C; docs/decisions/2026-12-07-tower-shop-v2-crystal.md; chess tower-uses.ts): used from the God King's
+   * menu on your turn, it shows the engine's 3 best moves now with the 50 v 50 power-up's arrows and numbers, worked out by your own device,
+   * until your move goes in. The server spends it before anything shows (solo: POST /api/tower/item/use with the board's ply; a party: the
+   * room's `item` message, the lines shown only to whoever used it). That move is helped: it never earns a best-move ticket and fair play
+   * leaves it out. `helpedMax`: the most helped moves a player can have on one floor, whatever a device sends (one Crystal Ball a floor
+   * makes it 1 in play; this is the last guard, never the one that does the work).
+   */
+  helpedMax: 3,
+  /**
+   * Best-move tickets (v2, Dec 7, phase C; the design's "Best-move tickets"; chess best-move.ts): a floor WON pays 1 more ticket for each
+   * best move you found on it, at most `perFloor`. A best move: your `fromMove`th move or later; by the judge's own scores the best beats the
+   * second best by `gap` or more of expected score (0 to 1) and you played it; not a recapture on the square just taken on, not played out
+   * of check, the game not already decided (the best worth between `decided`); and a turn fair play counts (no boss power, no item used, not
+   * the God King's move, never a move the Crystal Ball showed you). Measured on the fair-play bank (mockups/tower-shop-v2/best-move-gap.mjs):
+   * 12.5% of moves after move 8 qualify at a gap of 0.10, so about 0.9 a won floor for a player who finds 30% of them.
+   */
+  bestMove: { gap: 0.1, fromMove: 9, decided: [0.05, 0.95] as readonly [number, number], perFloor: 3 },
   roadblockMoves: 1,
   slowTurns: 5,
   sleepyMoves: 10,

@@ -1,4 +1,5 @@
 import {
+  CRYSTAL_BALL,
   DICE_ITEM,
   alivePlayers,
   isTeamMatch,
@@ -209,7 +210,8 @@ import {
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
 import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
-import { carries, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
+import { carries, helpedOn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
+import { bestMoveFound } from "./best-move.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
 import { ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
@@ -709,9 +711,9 @@ export class MatchRunner {
 
   /**
    * Why `holder`'s item can't be used from the God King's menu now (v2, Dec 7; chess tower-uses.ts useRefusal), or null: it can. `full`:
-   * Freeze and Roadblock read the board for something to hold.
+   * Freeze and Roadblock read the board for something to hold. `by`: the player using it (a Crystal Ball's cap, TOWER_SHOP.helpedMax).
    */
-  useRefusal(holder: string, item: string, full = false): UseRefusal | null {
+  useRefusal(holder: string, item: string, full = false, by?: string): UseRefusal | null {
     if (!usable(item)) return "none";
     const side = this.sideBosses();
     // (Lullaby: every meter empty and no ultimate warned. Extra Strike: he has struck this move already, or his help doesn't work here.)
@@ -719,7 +721,7 @@ export class MatchRunner {
     const calm = side.every((x) => !x.powers || ((rageOf(x) ?? 0) <= 0 && (x.powers.warnAt === undefined || x.powers.ultAt !== undefined) && !bossRules(x)?.warned?.(x.powers)));
     const b = this.state.boss;
     const struck = !b || !!b.staggerNext || side.some((x) => bossRules(x)?.blocksKing);
-    return useRefusal(this.battle, holder, item, towerSteps(this).env, { calm, struck }, full);
+    return useRefusal(this.battle, holder, item, towerSteps(this).env, { calm, struck }, full, by);
   }
 
   /**
@@ -729,9 +731,19 @@ export class MatchRunner {
    * Folio's crease line, Chandy's Dodge meter, a lone Wrangler's, Birdie's fall; the review of #1318, m5); Hush quiets the next turn change at which a power would come (preparePowers);
    * Extra Strike is the God King's Strike without a charge (callStrike, `free`); Freeze and Roadblock land as their step once the turn begins
    * again (chess tower-uses.ts). The drivers then set the turn aside and begin it again, as for a Dice Block's roll (Extra Strike excepted:
-   * it plays as the Strike does, the move going on). False: it can't be used now (useRefusal says why).
+   * it plays as the Strike does, the move going on). The Crystal Ball (phase C) is only kept as used, helping `playerId`'s move this turn
+   * (tower-uses.ts helpedOn): the drivers show that player the engine's lines, the turn goes on, and the clock doesn't stop. `at` (solo: a
+   * Crystal Ball the server spent on your move `at`, whose answer came after that move went in): kept used on that move, no lines.
+   * False: it can't be used now (useRefusal says why).
    */
-  useTowerItem(holder: string, item: string, playerId?: string): boolean {
+  useTowerItem(holder: string, item: string, playerId?: string, at?: number): boolean {
+    if (item === CRYSTAL_BALL) {
+      const by = playerId ?? [...this.groups.values()][0]?.[0];
+      if (by === undefined) return false;
+      const why = this.useRefusal(holder, item, false, by);
+      if (why && !(at !== undefined && why === "turn")) return false;
+      return markUsed(this.battle, holder, item, by, at);
+    }
     // (`full`: Freeze and Roadblock never spent with nothing of theirs to hold; the review of #1318, a nit.)
     if (this.useRefusal(holder, item, true)) return false;
     if (item === "extra-strike") {
@@ -1622,6 +1634,8 @@ export class MatchRunner {
       }
     }
     const outcomes = results.flatMap((r) => outcomesFromGroup(r.result, think, used));
+    // (A Battle Tower floor's best moves (v2, Dec 7, phase C): counted as the turn finishes, before its move lands.)
+    if (this.settings.towerFloor && this.state.boss) this.countBestMoves(results);
     const kingPlayed = results.some((r) => r.king);
     const stand = results.find((r) => r.lastStand)?.lastStand;
     // (The held pieces' rule: the crowd's pieces held this turn, before the move counts; safe from the bosses' next move once it lands.)
@@ -1686,6 +1700,28 @@ export class MatchRunner {
     }
     const away = this.awayOut();
     return { stage: this.state.stage, round: this.state.round - 1, boards: results.map((r) => (crossed.has(r.boardId) ? { ...r, power: true } : r)), retired: this.retiredThisRound, ...(away.length ? { away } : {}) };
+  }
+
+  /**
+   * A Battle Tower floor's best moves this turn (v2, Dec 7, phase C; best-move.ts; MatchState.bestMoves): each person's own pick, by the
+   * judge's scores, on a turn fair play counts (no boss power or item on it (`power`), not the God King's move, nobody's flag, no Last
+   * Stand), never a move the Crystal Ball showed them (helpedOn), up to TOWER_SHOP.bestMove.perFloor each. The square the bosses' last
+   * move took a piece on, from the board's captures, before this turn's move lands.
+   */
+  private countBestMoves(results: readonly BoardRound[]) {
+    const crowdMoves = this.state.boss!.crowdMoves;
+    let found = this.state.bestMoves;
+    for (const r of results) {
+      const board = this.boards.get(r.boardId);
+      if (!board || r.power || r.king || r.lastStand || r.flag) continue;
+      const lastCapture = board.captures?.find((c) => c.ply === board.history.length)?.to ?? null;
+      for (const p of r.result.players) {
+        const who = this.state.players.find((x) => x.id === p.playerId);
+        if (!who || who.isBot || (found?.[p.playerId] ?? 0) >= TOWER_SHOP.bestMove.perFloor || helpedOn(this.state.towerItems, p.playerId, crowdMoves)) continue;
+        if (bestMoveFound({ fenBefore: r.fenBefore, scored: r.scored, move: p.move, crowdMoves, lastCapture })) found = { ...found, [p.playerId]: (found?.[p.playerId] ?? 0) + 1 };
+      }
+    }
+    if (found !== this.state.bestMoves) this.state = { ...this.state, bestMoves: found };
   }
 
   /**
@@ -2602,7 +2638,9 @@ export class MatchRunner {
     const nothing = (p: TowerItemPlay) =>
       p.gone ? false : p.item === DICE_ITEM ? !p.roll && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" : (p.item === "freeze" || p.item === "roadblock") && !p.used && this.useRefusal(p.holder, p.item, true) === "nothing";
     const items = this.settings.towerItems?.length ? itemsOf(this.battle).map((p) => (nothing(p) ? { ...p, nothing: true as const } : p)) : null;
-    const view = items ? { ...one, towerItems: items } : one;
+    // (A tower floor's best moves so far: a party's result screen says each member's own.)
+    const best = this.state.bestMoves;
+    const view = { ...one, ...(items ? { towerItems: items } : {}), ...(best ? { bestMoves: best } : {}) };
     const own = this.state.bosses;
     if (!this.several() || !own) return view;
     // (Several bosses: each one's own part, in the order dealt (his bar, his marks, his own ice: the screens draw each boss from his own,
