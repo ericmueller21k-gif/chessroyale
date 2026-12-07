@@ -1009,8 +1009,9 @@ export type ServerMessage = { now: number } & (
   /**
    * A Battle Tower party floor (v2, Dec 7, phase C): the room has used this player's Crystal Ball on this move (lobby.ts useItem). Sent to
    * them only: their device now shows the engine's 3 best moves (the 50 v 50 power-up's arrows and numbers), until their move goes in.
+   * `used: false` (Dec 7): the room refused it (e.g. their pick is already in): nothing spent, and the God King says it can't be used now.
    */
-  | { t: "crystal"; key: string }
+  | { t: "crystal"; key: string; used?: false }
   /**
    * Boss battle, Dash's stall skit (Eric, Nov 17; bosses/dash.ts, stallPlan): a beat begins on this move, `at` to `until` (the
    * slam, or his fake second move `move`, played and taken back): the move clock stands still and `deadline` is this player's

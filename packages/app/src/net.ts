@@ -92,7 +92,7 @@ import { moveRecordFrom, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
 import { isAdmin, maiaAllowed } from "./boss-brain.ts";
 import { fastTablet, thisTablet } from "./device-class.ts";
-import { resetKingSpeech } from "./godKing.ts";
+import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { resetBeats } from "./components/boss-figure.ts";
 import { noteRejoin } from "./characters/moo-state.ts";
 import { resetBattleBanners } from "./battle-banners.ts";
@@ -863,7 +863,10 @@ export class NetMatch implements GameView {
       case "crystal": {
         // (A Battle Tower party floor's Crystal Ball, spent by the room for your move now (v2, Dec 7, phase C): its lines, yours alone, and
         // your menu's row and chip show it used until the next view says so.)
-        if (m.key !== this.key || this.phase.kind !== "play" || this.hint) return;
+        if (m.key !== this.key) return;
+        // (Refused by the room (Dec 7): he says it can't be used now, as solo does, so a tap never does nothing.)
+        if (m.used === false) return void kingSay("ballNo", `ball-no:${m.key}:${Date.now()}`);
+        if (this.phase.kind !== "play" || this.hint) return;
         const me = account().profile?.user.id;
         const items = this.boss?.towerItems;
         if (this.boss && items && me) {
