@@ -29,3 +29,15 @@ Taken through the real town and server (`notes/tools/tower-items-fixes.spec.ts`:
   hearts), the God King's menu open: Freeze live, Queen's Return greyed "One a climb." (m1). Every row whole at every size.
 - `fixes-1318-over-sheet.png`: the clerk's "Start over" confirm on a climb with an Extra Life: "Your run on floor 1 ends, and a new one
   starts on floor 1. The Extra Life you bought for it ends with it." (the review's nit).
+
+## Phase C (Dec 7, branch `claude/tower-shop-v2-c`)
+
+Taken through the real town and server (`notes/tools/tower-crystal.spec.ts`: copy it into `scripts/screen-stills/` and run
+`npx playwright test -c scripts/screen-stills tower-crystal`). Floor 1 carrying a Crystal Ball and an Extra Pawn. At 900 × 700 the walk-in
+was at 1366 × 768, then the window made 900 × 700.
+
+- `crystal-menu-sheet.png`: the God King's menu: "Your items", the Extra Pawn greyed with its wait, the Crystal Ball live ("Shows the 3 best
+  moves."). Every row whole at every size.
+- `crystal-lines-sheet.png`: the ball used: the engine's three moves as the power-up's arrows and numbers, "⚡ Top 3" in the box.
+- `crystal-result-sheet.png`: the floor won (the admins' Win this match) with 2 best moves counted: "+7", "You have 7 tickets.", then
+  "2 of them came from best moves." on one line. The button stays whole at every size (360 × 640: it ends at 576).
