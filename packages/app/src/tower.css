@@ -1714,3 +1714,16 @@
   font-weight: 700;
   line-height: 1;
 }
+/* The Roadblock item's barrier (v2, Dec 7): striped gold and charcoal across its square while it bars the bosses' move. */
+.tw-roadblock {
+  position: absolute;
+  left: calc(var(--board-size, 100%) * var(--sq-x, 0) / 8);
+  top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
+  width: calc(var(--board-size, 100%) / 8);
+  height: calc(var(--board-size, 100%) / 8);
+  box-sizing: border-box;
+  border: 2px solid #2b2730;
+  border-radius: 8%;
+  background: repeating-linear-gradient(45deg, rgba(232, 184, 74, 0.8) 0 12%, rgba(43, 39, 48, 0.8) 12% 24%);
+  pointer-events: none;
+}

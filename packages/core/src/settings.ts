@@ -1637,13 +1637,12 @@ export const TOWER_SHOP = {
    * Block's roll): **Extra Time** adds `extraTimeSeconds` to your clock's bank; **Lullaby** empties every boss's ultimate meter (a warning
    * called off); **Hush** quiets the next turn change at which a boss's power would come (no passive, no ultimate: its timing goes on as if
    * it had, and an ultimate due empties his meter); **Extra Strike** is the God King's Strike without a charge; **Freeze** holds the piece the
-   * bosses most want to move (his best move's, by the engine) for `freezeMoves` of their moves, as the Dice Block's Freeze holds; **Roadblock**
+   * bosses most want to move (his best move's, by the engine) as the Dice Block's Freeze holds (its length and look: `dice.moves.freeze`); **Roadblock**
    * bars the square they most want to move to (his best move's) for `roadblockMoves`. The floor's start ("start"): **Slow Start** quiets the
    * first `slowTurns` turn changes after the first power's (BOSS_POWERS.firstPassive), the meters gathering nothing from time meanwhile;
    * **Sleepy Bosses** plays every `sleepyEvery`th of the bosses' first `sleepyMoves` moves as the God King's Strike's weaker move.
    */
   extraTimeSeconds: 30,
-  freezeMoves: 2,
   roadblockMoves: 1,
   slowTurns: 5,
   sleepyMoves: 10,

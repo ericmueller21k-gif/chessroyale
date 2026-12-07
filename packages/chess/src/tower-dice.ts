@@ -403,7 +403,7 @@ export type HoldItem = Pick<TowerItemPlay, "roll"> & Partial<Pick<TowerItemPlay,
 
 /**
  * An item's hold as a Dice Block's roll reads (v2, Dec 7): its roll, or a Freeze item's hold as the Dice Block's Freeze would have landed it
- * (the same look, length and shield: TOWER_SHOP.freezeMoves is the Dice Block's Freeze's), so every reader of the holds reads both.
+ * (the same look, length and shield: TOWER_SHOP.dice.moves.freeze), so every reader of the holds reads both.
  */
 function rollOf(it: HoldItem): DiceRoll | undefined {
   if (it.roll) return it.roll;

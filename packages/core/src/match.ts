@@ -278,7 +278,7 @@ export interface TowerItemPlay {
   used?: { at: number; quiet?: number };
   /**
    * Freeze's and Roadblock's hold, once its target is picked (chess tower-uses.ts, the step after the use): his piece held (its square and
-   * code, color then role) or the square barred, for TOWER_SHOP's freezeMoves or roadblockMoves of the bosses' moves after your move `at`
+   * code, color then role) or the square barred, for the Dice Block's Freeze's length (TOWER_SHOP.dice.moves.freeze) or roadblockMoves of the bosses' moves after your move `at`
    * (used.at), and the board's ply as it landed (a caught piece lets go once a move since has left its square or landed on it, as the
    * Dice Block's holds do). Empty `squares`: nothing could be held.
    */

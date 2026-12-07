@@ -1456,6 +1456,59 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
 });
 
+test("v2's items (Dec 7, phase B): three carried in, each a token in the top line; the God King's menu lists them (Extra Time and Freeze live, Sleepy Bosses on this floor); each used once on the server; Freeze's ice on the piece they'd move, which then stays put", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  await intoTower(page);
+  const uid = await pageAccountId(page);
+  const items = ["extra-time", "freeze", "sleepy-bosses"];
+  await localSql(page, "UPDATE tower_items SET n = 0 WHERE user_id = ?", uid);
+  for (const item of items) await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, ?, 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid, item);
+  const held = async (item: string) => (await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, item))[0]?.n ?? 0;
+  const play = (item: string) => page.evaluate((id) => (window as any).match?.boss?.towerItems?.find((i: any) => i.item === id) ?? null, item);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
+  await floorThenMatch(page, 1, 1);
+  // (Three items: a token each, Sleepy Bosses lit from the floor's start (used then, on the server).)
+  const chip = page.locator(".tw-strip .ti-chip");
+  await expect(chip).toHaveAttribute("data-items", "3");
+  await expect(chip.locator(".ti-token")).toHaveCount(3);
+  await expect(chip.locator('.ti-token[data-item="sleepy-bosses"]')).not.toHaveClass(/ti-off/);
+  await expect.poll(() => held("sleepy-bosses"), { timeout: 20_000 }).toBe(0);
+  const king = page.locator(".gk-unit .gk-unit-btn");
+  const menu = page.getByRole("menu", { name: "God King commands" });
+  const row = (item: string) => menu.locator(`[data-item="${item}"]`);
+  await king.click();
+  await expect(menu).toContainText("Your items");
+  await expect(row("extra-time")).toBeEnabled();
+  await expect(row("extra-time")).toContainText("Adds 30 seconds to your clock.");
+  await expect(row("freeze")).toBeEnabled();
+  await expect(row("sleepy-bosses")).toBeDisabled();
+  await expect(row("sleepy-bosses")).toContainText("On this floor.");
+  await still(page, "items-menu");
+  // (Extra Time: used, the turn dealt again, the server's count down once.)
+  await row("extra-time").click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(async () => (await play("extra-time"))?.used?.at ?? null, { timeout: 20_000 }).toBe(0);
+  await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
+  await expect.poll(() => held("extra-time"), { timeout: 20_000 }).toBe(0);
+  // (Freeze: its hold lands as the turn begins again, his piece in ice.)
+  await king.click();
+  await expect(row("extra-time")).toBeDisabled();
+  await expect(row("extra-time")).toContainText("Used on this floor.");
+  await row("freeze").click();
+  await expect.poll(async () => (await play("freeze"))?.hold?.squares?.length ?? 0, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
+  await expect.poll(() => held("freeze"), { timeout: 20_000 }).toBe(0);
+  const frozen = (await play("freeze")).hold.squares[0] as string;
+  await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
+  await still(page, "items-frozen");
+  // (Your move, then theirs: the frozen piece stays where it is.)
+  await playQuiet(page, A_MOVE);
+  await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 1, { timeout: 90_000 }).toBe(true);
+  const last = await page.evaluate(() => (window as any).match?.boss?.lastMove?.uci ?? (window as any).match?.boss?.lastMove?.move ?? "");
+  expect(String(last).slice(0, 2)).not.toBe(frozen);
+});
+
 test("the Dice Block's cube and reel on a slow phone (Dec 6): from Roll through the hover, the tumble, the reel and the hold showing, stays within budget", { tag: ["@perf", "@phone-only"] }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(4 * 60_000);

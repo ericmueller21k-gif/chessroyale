@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useRef } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import { BOSS_BANNER, BOSS_POWERS, bossBannerMs, type PowerEventKind } from "@chessroyale/core";
-import { KING_ATTACK, bannerLeadMs, bossRules, followSplats, mateMoments, powerFxMs, powerMomentMs, unfollowSplats } from "@chessroyale/chess";
+import { KING_ATTACK, bannerLeadMs, bossRules, followSplats, mateMoments, powerFxMs, powerMomentMs, roadblockSquare, unfollowSplats } from "@chessroyale/chess";
 import { bossKit, liveKit, type BossKit } from "../characters/kits.ts";
 import { cueAt } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
@@ -30,7 +30,7 @@ import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
-import { Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
+import { onSquare, Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL, bossVoice, type Priority } from "../speech.tsx";
 import { useFrameNow } from "./Countdown.tsx";
 import { partOf, partsOf, sideOf } from "../boss-side.ts";
@@ -254,7 +254,19 @@ export function PowerBoard({ boss, orientation, moments = [], now = Date.now(), 
       </div>
       {/* (The Dice Block's cube while its roll is weighed: DiceBlock.tsx.) */}
       <DiceHover boss={boss} moments={moments} />
+      <RoadblockMark boss={boss} orientation={orientation} turn={turn} />
     </>
+  );
+}
+
+/** The Roadblock item's barrier on its square while it bars the bosses' move (v2, Dec 7; chess tower-dice.ts roadblockSquare). */
+function RoadblockMark({ boss, orientation, turn }: { boss: BossView; orientation: "white" | "black"; turn: QuarterTurn }) {
+  const sq = roadblockSquare(boss.towerItems, boss.crowdMoves);
+  if (!sq) return null;
+  return (
+    <div class="power-board" aria-hidden="true">
+      <span class="tw-roadblock" style={onSquare(sq, orientation, turn)} data-square={sq} />
+    </div>
   );
 }
 

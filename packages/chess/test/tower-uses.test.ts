@@ -57,7 +57,7 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
           const plays = runner.state.towerItems ?? [];
           const n = runner.boss!.crowdMoves;
           const allowed = runner.bossAllowed() ?? legalMoves(fen);
-          const fz = plays.find((p) => p.item === "freeze" && p.hold?.squares.length && p.used && n > p.used.at && n <= p.used.at + TOWER_SHOP.freezeMoves);
+          const fz = plays.find((p) => p.item === "freeze" && p.hold?.squares.length && p.used && n > p.used.at && n <= p.used.at + TOWER_SHOP.dice.moves.freeze.hold.moves);
           if (fz && allowed.length < legalMoves(fen).length) watched.freeze.push(...allowed.filter((m) => m.startsWith(fz.hold!.squares[0]!)));
           const rb = roadblockSquare(plays, n);
           if (rb && n > (plays.find((p) => p.item === "roadblock")?.used?.at ?? 99) && allowed.length < legalMoves(fen).length) watched.road.push(...allowed.filter((m) => m.slice(2, 4) === rb));
