@@ -902,6 +902,7 @@ class GLPainter implements Painter {
     this.g.level = 0;
     this.chains.fill(0);
     this.stale.fill(0);
+    if (REC) REC.gpu.start(gl); // (Dec 6: the GPU meter, `?report` only)
   }
 
   done(): void {
@@ -914,6 +915,7 @@ class GLPainter implements Painter {
     this.farDraws = this.farNow;
     this.farTotal += this.farNow;
     this.drawing = false;
+    if (REC) REC.gpu.end(this.gl); // (Dec 6: the GPU meter, `?report` only)
   }
 
   layer(): PaintLayer {

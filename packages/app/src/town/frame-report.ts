@@ -141,6 +141,19 @@ export interface RunData {
   between: Between;
   /** (Nov 27) The browser's long animation frames in the run (`watchLongFrames`; where it has them): what the main thread did. */
   long: LongFrames;
+  /** (Dec 6) The GPU's side of the run's frames (`GpuGauge`). */
+  gpu: GpuRun;
+}
+/**
+ * (Dec 6) The GPU's side of a run (`GpuGauge`): frames whose fence was checked at the next frame's start and how many of them the GPU had
+ * not yet finished; whether the browser offers GPU time (`EXT_disjoint_timer_query_webgl2`), the frames timed and their GPU ms in all.
+ */
+export interface GpuRun {
+  checked: number;
+  busy: number;
+  timer: boolean;
+  timed: number;
+  ms: number;
 }
 /**
  * (Nov 27) The run's long animation frames as the browser times them (Chrome and Edge: PerformanceObserver "long-animation-frame", each
@@ -166,7 +179,7 @@ export interface Between {
 }
 
 export function newRun(max = MAX_FRAMES): RunData {
-  return { n: 0, total: new Float32Array(max), part: new Float32Array(max * NP), flags: new Uint16Array(max), turn: new Float32Array(max), ups: new Uint16Array(max), bakes: new Uint16Array(max), upsBy: new Map(), between: { made: 0, madeMs: 0, ups: 0, upMs: 0 }, long: { seen: false, n: 0, ms: 0, scripts: 0, layout: 0, by: new Map() } };
+  return { n: 0, total: new Float32Array(max), part: new Float32Array(max * NP), flags: new Uint16Array(max), turn: new Float32Array(max), ups: new Uint16Array(max), bakes: new Uint16Array(max), upsBy: new Map(), between: { made: 0, madeMs: 0, ups: 0, upMs: 0 }, long: { seen: false, n: 0, ms: 0, scripts: 0, layout: 0, by: new Map() }, gpu: { checked: 0, busy: 0, timer: false, timed: 0, ms: 0 } };
 }
 
 /**
@@ -195,12 +208,15 @@ export class FrameRec {
   private sec = -1;
   /** Going in or out of a building (F.goIn, F.goOut; 0: neither): Town.tsx sets it, every frame meanwhile carries it. */
   door = 0;
+  /** (Dec 6) The GPU meter, fed by paint-gl.ts's frames (a room's 2D frames have none). */
+  readonly gpu: GpuGauge;
   /** `runMs`: how long a run records (RUN_MS, or `?report=S`'s: reportMs); its frames held, at up to 120 Hz and room to spare. */
   constructor(
     private readonly clock: () => number = () => performance.now(),
     readonly runMs = RUN_MS,
   ) {
     this.run = newRun(Math.max(MAX_FRAMES, Math.ceil((runMs / 1000) * 136)));
+    this.gpu = new GpuGauge(this.run.gpu, () => this.state === "rec");
   }
 
   begin(now: number): void {
@@ -350,11 +366,92 @@ export class FrameRec {
     const L = this.run.long;
     L.n = L.ms = L.scripts = L.layout = 0;
     L.by.clear();
+    Object.assign(this.run.gpu, { checked: 0, busy: 0, timed: 0, ms: 0 });
     this.endAt = Infinity;
     this.sec = -1;
     this.state = "wait";
     this.prevNow = -1;
     this.heading = this.zoom = NaN;
+  }
+}
+
+/**
+ * (Dec 6, Eric: "i honestly care most about this town not being laggy any more"; his laptop on battery) The GPU meter: is the GPU a
+ * limit? Only with `?report` (paint-gl.ts calls it through `REC`; without it nothing is made). Two readings, WebGL 2's own:
+ * - **Still busy**: a fence after each frame's last draw (`end`), its status read at the next frame's start (`start`) without waiting
+ *   (`getSyncParameter`). Not signaled yet: the GPU was still drawing the last frame as the next began. One fence at a time.
+ * - **GPU time** where the browser offers `EXT_disjoint_timer_query_webgl2`: a timer query around each frame, at most `MAX_Q` in
+ *   flight, each read only once its result is available, every available one dropped when the GPU reports a disjoint (a clock change).
+ * Counted only while the run records. After a lost context whatever was in flight is forgotten (its objects died with it).
+ */
+export class GpuGauge {
+  static readonly MAX_Q = 4;
+  private fence: WebGLSync | null = null;
+  private readonly qs: WebGLQuery[] = [];
+  private open: WebGLQuery | null = null;
+  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null | undefined;
+  private gl: WebGL2RenderingContext | null = null;
+  constructor(private readonly run: GpuRun, private readonly recording: () => boolean) {}
+
+  /** A frame starts (paint-gl.ts `frame`): read the last frame's fence and any timer results; start this frame's timer. */
+  start(gl: WebGL2RenderingContext): void {
+    if (gl !== this.gl) this.reset(gl);
+    const rec = this.recording();
+    // (A frame begun without its end, or a context lost and restored since: what's in flight is ended or forgotten, never counted.)
+    if (this.open) {
+      gl.endQuery(this.ext!.TIME_ELAPSED_EXT);
+      gl.deleteQuery(this.open);
+      this.open = null;
+    }
+    if (this.fence && !gl.isSync(this.fence)) this.fence = null;
+    if (this.qs.length && !gl.isQuery(this.qs[0]!)) this.qs.length = 0;
+    if (this.fence) {
+      const done = gl.getSyncParameter(this.fence, gl.SYNC_STATUS) === gl.SIGNALED;
+      gl.deleteSync(this.fence);
+      this.fence = null;
+      if (rec) {
+        this.run.checked++;
+        if (!done) this.run.busy++;
+      }
+    }
+    const x = this.ext;
+    if (!x) return;
+    this.run.timer = true;
+    const disjoint = !!gl.getParameter(x.GPU_DISJOINT_EXT);
+    while (this.qs.length && gl.getQueryParameter(this.qs[0]!, gl.QUERY_RESULT_AVAILABLE)) {
+      const q = this.qs.shift()!;
+      if (!disjoint && rec) {
+        this.run.timed++;
+        this.run.ms += Number(gl.getQueryParameter(q, gl.QUERY_RESULT)) / 1e6;
+      }
+      gl.deleteQuery(q);
+    }
+    if (rec && this.qs.length < GpuGauge.MAX_Q) {
+      const q = gl.createQuery();
+      if (q) {
+        gl.beginQuery(x.TIME_ELAPSED_EXT, q);
+        this.open = q;
+      }
+    }
+  }
+
+  /** The frame's last draw is sent (paint-gl.ts `done`): end its timer, set its fence. */
+  end(gl: WebGL2RenderingContext): void {
+    if (gl !== this.gl) return;
+    if (this.open) {
+      gl.endQuery(this.ext!.TIME_ELAPSED_EXT);
+      this.qs.push(this.open);
+      this.open = null;
+    }
+    if (!this.fence) this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  }
+
+  /** A new context (or the first): the old one's fence and queries are forgotten; the timer extension looked up once. */
+  private reset(gl: WebGL2RenderingContext): void {
+    this.gl = gl;
+    this.fence = this.open = null;
+    this.qs.length = 0;
+    this.ext = gl.getExtension("EXT_disjoint_timer_query_webgl2") as GpuGauge["ext"];
   }
 }
 
@@ -500,6 +597,13 @@ export interface Summary {
   between: Between;
   /** (Nov 27) The browser's long animation frames (null: it doesn't report them): count, ms, other scripts, style and layout, top scripts. */
   long: { n: number; ms: number; scripts: number; layout: number; by: [string, number][] } | null;
+  /** (Dec 6) The GPU: frames checked, the share still busy at the next frame's start, GPU ms a frame (null: no timer offered or none read). */
+  gpu: { checked: number; busy: number; timer: boolean; ms: number | null };
+}
+
+/** (Dec 6) The GPU meter's numbers for the panel. */
+export function gpuOf(g: GpuRun): Summary["gpu"] {
+  return { checked: g.checked, busy: g.checked ? g.busy / g.checked : 0, timer: g.timer, ms: g.timed ? g.ms / g.timed : null };
 }
 
 const fpsOf = (ms: number) => (ms > 0 ? 1000 / ms : 0);
@@ -627,6 +731,7 @@ export function summarize(r: RunData): Summary {
     resets,
     between: { ...r.between },
     long: L.seen ? { n: L.n, ms: L.ms, scripts: L.scripts, layout: L.layout, by: [...L.by].sort((a, b) => b[1] - a[1]).slice(0, 4) } : null,
+    gpu: gpuOf(r.gpu),
   };
 }
 

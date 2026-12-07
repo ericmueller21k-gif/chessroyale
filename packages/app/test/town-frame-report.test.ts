@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { F, FpsCount, FrameRec, MAX_FRAMES, NP, NS, P, PART_NAMES, PART_SHORT, RUN_MS, STALL, SUM_NAMES, WAIT, browserOf, newRun, reportMs, quantile, refreshOf, setRec, summarize, timerStep, upName, whatOf, type RunData } from "../src/town/frame-report.ts";
-import { panelHtml } from "../src/town/frame-report-panel.ts";
+import { F, FpsCount, FrameRec, GpuGauge, MAX_FRAMES, NP, NS, P, PART_NAMES, PART_SHORT, REC, RUN_MS, STALL, SUM_NAMES, WAIT, browserOf, gpuOf, newRun, reportMs, quantile, refreshOf, setRec, summarize, timerStep, upName, whatOf, type RunData } from "../src/town/frame-report.ts";
+import { gpuLine, panelHtml } from "../src/town/frame-report-panel.ts";
 
 /** A run of frames: each [ms, flags, parts as { part: ms }, turn deg/s, uploads, pictures painted]. */
 function runOf(frames: [number, number, Partial<Record<number, number>>?, number?, number?, number?][]): RunData {
@@ -398,5 +399,125 @@ describe("the device line", () => {
     expect(timerStep(() => (n++ % 7 === 0 ? (t += 1) : t))).toBe(1);
     let u = 0;
     expect(timerStep(() => (u += 0.005))).toBeCloseTo(0.005, 9);
+  });
+});
+
+describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)", () => {
+  /** A WebGL 2 stand-in: fences signal when the test says, timer queries hold a result once the test makes it available. */
+  function fakeGl(timer: boolean) {
+    const SIGNALED = 1;
+    const UNSIGNALED = 2;
+    const calls: string[] = [];
+    const fences: { done: boolean; dead: boolean }[] = [];
+    const queries: { ns: number; ready: boolean }[] = [];
+    let disjoint = false;
+    const gl = {
+      SYNC_STATUS: 10,
+      SIGNALED,
+      SYNC_GPU_COMMANDS_COMPLETE: 11,
+      QUERY_RESULT_AVAILABLE: 12,
+      QUERY_RESULT: 13,
+      getExtension: (n: string) => (timer && n === "EXT_disjoint_timer_query_webgl2" ? { TIME_ELAPSED_EXT: 20, GPU_DISJOINT_EXT: 21 } : null),
+      fenceSync: () => (calls.push("fence"), fences.push({ done: false, dead: false }), fences.at(-1)),
+      isSync: (f: { dead: boolean }) => !f.dead,
+      getSyncParameter: (f: { done: boolean }) => (f.done ? SIGNALED : UNSIGNALED),
+      deleteSync: () => undefined,
+      getParameter: () => disjoint,
+      createQuery: () => (queries.push({ ns: 0, ready: false }), queries.at(-1)),
+      isQuery: () => true,
+      beginQuery: () => calls.push("begin"),
+      endQuery: () => calls.push("end"),
+      getQueryParameter: (q: { ns: number; ready: boolean }, p: number) => (p === 12 ? q.ready : q.ns),
+      deleteQuery: () => undefined,
+    };
+    return { gl: gl as unknown as WebGL2RenderingContext, calls, fences, queries, setDisjoint: (d: boolean) => (disjoint = d) };
+  }
+  /** A recorder already recording (its first move made). */
+  function recording() {
+    let t = 0;
+    const rec = new FrameRec(() => t);
+    rec.begin(0);
+    rec.end(false, 0, 2);
+    t = 16.7;
+    rec.begin(16.7);
+    rec.end(true, 0, 2);
+    expect(rec.state).toBe("rec");
+    return rec;
+  }
+
+  it("the busy share: frames whose fence hadn't signaled by the next frame's start, of those checked", () => {
+    const rec = recording();
+    const f = fakeGl(false);
+    // 8 frames; the GPU finishes frames 0, 1, 3, 4, 6, 7 before the next starts, not 2 and 5.
+    for (let i = 0; i < 8; i++) {
+      rec.gpu.start(f.gl);
+      rec.gpu.end(f.gl);
+      f.fences.at(-1)!.done = i !== 2 && i !== 5;
+    }
+    rec.gpu.start(f.gl); // (the 9th frame's start reads the 8th's fence)
+    const g = gpuOf(rec.run.gpu);
+    expect([g.checked, rec.run.gpu.busy, g.timer, g.ms]).toEqual([8, 2, false, null]);
+    expect(g.busy).toBeCloseTo(0.25, 9);
+    expect(summarize(rec.run).gpu.busy).toBeCloseTo(0.25, 9);
+    // Again: an empty run.
+    rec.again();
+    expect(gpuOf(rec.run.gpu)).toEqual({ checked: 0, busy: 0, timer: false, ms: null });
+  });
+
+  it("GPU time where the browser offers it: read only once available, at most a few in flight, a disjoint's results dropped", () => {
+    const rec = recording();
+    const f = fakeGl(true);
+    // 6 frames, no result ready: at most 4 queries in flight, so frames 5 and 6 aren't timed.
+    for (let i = 0; i < 6; i++) {
+      rec.gpu.start(f.gl);
+      rec.gpu.end(f.gl);
+    }
+    expect(f.queries).toHaveLength(GpuGauge.MAX_Q);
+    expect(f.calls.filter((c) => c === "begin")).toHaveLength(GpuGauge.MAX_Q);
+    expect(f.calls.filter((c) => c === "begin").length).toBe(f.calls.filter((c) => c === "end").length);
+    // The first two ready (4 ms and 6 ms), the third ready during a disjoint (dropped).
+    Object.assign(f.queries[0]!, { ns: 4e6, ready: true });
+    Object.assign(f.queries[1]!, { ns: 6e6, ready: true });
+    rec.gpu.start(f.gl);
+    rec.gpu.end(f.gl);
+    Object.assign(f.queries[2]!, { ns: 90e6, ready: true });
+    f.setDisjoint(true);
+    rec.gpu.start(f.gl);
+    rec.gpu.end(f.gl);
+    const g = gpuOf(rec.run.gpu);
+    expect([g.timer, rec.run.gpu.timed, g.ms]).toEqual([true, 2, 5]);
+  });
+
+  it("nothing counted before the run records, and nothing at all without `?report` (paint-gl.ts calls it only through REC)", () => {
+    const rec = new FrameRec(() => 0);
+    const f = fakeGl(true);
+    for (let i = 0; i < 3; i++) {
+      rec.gpu.start(f.gl);
+      rec.gpu.end(f.gl);
+      f.fences.at(-1)!.done = false;
+    }
+    expect(rec.state).toBe("wait");
+    expect([rec.run.gpu.checked, rec.run.gpu.busy, rec.run.gpu.timed]).toEqual([0, 0, 0]);
+    expect(f.calls).not.toContain("begin");
+    // Without `?report` there's no recorder, and the painter's two calls are behind it.
+    setRec(null);
+    expect(REC).toBeNull();
+    const src = readFileSync(new URL("../src/town/paint-gl.ts", import.meta.url), "utf8");
+    const uses = src.split("\n").filter((l) => l.includes(".gpu."));
+    expect(uses).toHaveLength(2);
+    for (const l of uses) expect(l.trim()).toMatch(/^if \(REC\) REC\.gpu\.(start|end)\(/);
+  });
+
+  it("the panel's GPU line: the time where offered, else says so, the busy share either way", () => {
+    expect(gpuLine({ checked: 100, busy: 0.12, timer: true, ms: 4.24 })).toBe("<b>GPU</b> 4.2 ms a frame · busy at the next frame 12%");
+    expect(gpuLine({ checked: 100, busy: 0.5, timer: false, ms: null })).toBe("<b>GPU</b> time not offered · busy at the next frame 50%");
+    expect(gpuLine({ checked: 0, busy: 0, timer: false, ms: null })).toBe("GPU: not measured (no WebGL frames in the run).");
+    const r = newRun(4);
+    r.n = 1;
+    r.total[0] = 16.7;
+    Object.assign(r.gpu, { checked: 10, busy: 3 });
+    const html = panelHtml(summarize(r), { browser: "x", ratio: 1, drawn: 1, w: 1, h: 1, backend: "WebGL", timer: 0.1 });
+    expect(html).toContain('data-tfr-gpu-busy="30"');
+    expect(html).toContain("time not offered · busy at the next frame 30%");
   });
 });
