@@ -167,12 +167,13 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 v2 (Dec 7, phase A of [the v2 design](../ideas/tower-shop-v2.md); calls: [2026-12-07-tower-shop-v2-rules.md](../decisions/2026-12-07-tower-shop-v2-rules.md)):
 the 20-item catalog, the counter drawn by weight, the free refresh, three held, selling back, and 5 tickets a win. Phase B (Dec 7) built
-twelve more items' effects (below, "v2's items"); Spyglass, Cleanse and Second Stand wait (there), and phase C brings the Crystal Ball and
-best-move tickets. An item whose effect hasn't shipped is `ready: false` and never shows.
+twelve more items' effects (below, "v2's items"); Spyglass, Cleanse and Second Stand wait (there). Phase C (Dec 7) built the Crystal Ball
+and best-move tickets (below, "The Crystal Ball and best moves"). An item whose effect hasn't shipped is `ready: false` and never shows.
 
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
   moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
-  `TOWER_SHOP.tickets` (v2: 5 on floors 1 to 20, then 1 more every 20 floors, 9 on 81 to 99); lost, drawn or left pays 0. Once per floor and account
+  `TOWER_SHOP.tickets` (v2: 5 on floors 1 to 20, then 1 more every 20 floors, 9 on 81 to 99), plus 1 for each best move found on it, at
+most 3 (core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
   (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
   (`takeWithTickets`: the op first, its guard the floor still under way, then the result's write), so a result taken is always a floor paid,
   whatever later writes over the row's `last` (the review of #1276, M1), and answers `tickets: {earned, total}`; the same result sent again
@@ -183,7 +184,7 @@ best-move tickets. An item whose effect hasn't shipped is `ready: false` and nev
   tower help: revisit if tickets ever buy anything outside the tower.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
   `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1) and
-  `perClimb` (Extra Life's 1). Built now: every item but Spyglass, Cleanse, Second Stand and the Crystal Ball.
+  `perClimb` (Extra Life's 1). Built now: every item but Spyglass, Cleanse and Second Stand.
 - **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
   items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
   counter holds the Extra Pawn alone until phase B; the slots left over show empty). Each slot draws by weight without putting back
@@ -292,7 +293,7 @@ best-move tickets. An item whose effect hasn't shipped is `ready: false` and nev
   (before your 2nd move, or our pause) is as if it never began: the stop gives back each item its landings used (`leaveFreeWithItems`, op
   `tower-back:<fight>:<ledger id>:<item>`, once each, in the same batch as the leave's write: all or none; a use arriving meanwhile stops the
   batch and the leave is read again), and they land again on the replay. One that never lands keeps it for the next floor. A buy is refused while a solo floor of yours whose item
-  has landed is under way (`usedMidFloor`, in the buy's pre-read and its ledger statement), so the give-back never leaves you holding four. Fair play's record of a solo floor carries an item that landed (`fairplay_bosses.item`, the first of the floor's with a use in the ledger; every item and the helped moves come with phase C):
+  has landed is under way (`usedMidFloor`, in the buy's pre-read and its ledger statement), so the give-back never leaves you holding four. Fair play's record of a solo floor carries an item that landed (`fairplay_bosses.item`, the first of the floor's with a use in the ledger; since phase C also `items`, every one it used, and `helps`, the moves a Crystal Ball helped; a party floor's row the same from its room):
   [fairplay.md](fairplay.md), "The boss results guard".
 - Test switch `?item=1` (TEST_SWITCHES, a test game): the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the move and
   material rules hold at once. Players' text: the card's lines (`TOWER_SHOP.items`: "2 or more pawns down"), the Handbook's "The Battle
@@ -346,7 +347,9 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   batch (server `giveBackFree`, never a rolled Dice Block), as a solo free leave's are (m2). That holds when a guest's free end is written
   after the host's end has cleared the fight (an admit who never came, or a guest who left free after the host did): `guestEnd` still gives
   back, once by each give-back's op id (the delta review's m-a). A guest's counter moves only with a counted end, theirs or the host's (m7,
-  kept).
+  kept). A member the party kicks keeps their admit, marked `revoked` (their pass no longer gets in), so one who never came is still told
+  their free end as the floor ends (`takeTowerEnds`; phase B's leftover, fixed in phase C: before, the kick deleted it, so their used start
+  item never came back and their copy's fight stayed set).
 - **Waiting:** Spyglass and Cleanse need each boss's kit to say when his powers come and what Cleanse clears (the design's boss-lane step
   3f); **Second Stand** can't save you while the Last Stand never comes on a tower floor (Eric, Nov 19: "no save in tower"), so it waits on
   Eric.
@@ -357,7 +360,33 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   party; a party member's free leave), `tower-shop.test.ts` (Extra Life, the download's `extra`), app `boss-clock.test.ts` (solo's bank
   charged), `tower-item.test.ts` (the menu's greyed rows), `tower.test.ts` (the lives), `e2e/battle-tower.spec.ts` ("v2's items").
 
-## The Dice Block (built, Dec 6)
+## The Crystal Ball and best moves (built, Dec 7: phase C of the tower shop)
+
+Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-v2-crystal.md); numbers `TOWER_SHOP.helpedMax`, `bestMove`.
+- **The Crystal Ball** (`crystal-ball`, held 1, a king item: core `CRYSTAL_BALL`, `KING_ITEMS`): from the God King's menu on your turn
+  ("Shows the 3 best moves."), before your pick. The server spends it first, then your device shows the engine's 3 best moves now (of the
+  moves a power allows) with the 50 v 50 power-up's arrows and numbers until your move goes in; the clock doesn't stop and no power-up is
+  spent. Solo: `FloorPlay.askBall` sends `POST /api/tower/item/use {fight, item, ply}` (server `useCrystalBall`: the use op, its ledger
+  source `tower:<fight>@<ply>`, held and the floor under way; the same ply again answers yes, any other no), and only on its yes does
+  solo's `useCrystalBall` mark it used (`TowerItemPlay.used.by`) and show the lines (`ballHint`; a reload on that turn shows them again).
+  A party: the `item` message, the room's `useItem` (not once your pick is in), its `crystal` reply to that member alone (net.ts shows the
+  lines; a reconnect on that turn too); used once as it's used (`takeItemUses`).
+- **The helped move** (chess `tower-uses.ts` `helpedOn`, `helpsBy`): only its user's move that turn. It isn't a power turn (`usedOn` leaves
+  the ball out), so other members' moves still count. One a move, and at most `helpedMax` (3) a floor whatever the floor's list holds
+  (useRefusal's `helped`); in play one goes in, so it's 1.
+- **Best moves** (chess `tower-best.ts` `bestMoveFound`, the design's rules): your 9th move on, the judge's best by a gap of 0.10 or more and
+  played, not a recapture on the square just taken on, not out of check, not decided (best between 5% and 95%). The runner counts them as
+  each tower turn finishes (`countBestMoves`, `MatchState.bestMoves`, the view's `bestMoves`), each person's own, at most 3, never on a
+  power turn, the God King's move, a flag, a Last Stand or a helped move. Solo's result sends the count (`bestMoves`, the device's word);
+  a party's won ends carry each member's (`PartyFloorEnd.best`). Paid in the floor's ticket op (`ticketsOp`), so once and only on a win.
+- **The result screen** (`TicketStack`'s `bestMoves`): on a floor with best moves, under the count, "2 of them came from best moves." Its
+  line is there from the start (the match's own count), filled as the count lands; a floor with none has no line.
+- Checks: chess `tower-best.test.ts` (the rules; the bank at the design's gap: 120 of 960; the runner's count, none before move 9, at most
+  3, never the helped turn; the cap with five balls listed), server `tower-crystal.test.ts` (the ask and 50 more, the boss record's
+  items and helps, best moves paid once and capped, a party's ball told to its user alone, once, and each member's best moves paid), app
+  `tower-item.test.ts` (the row, the line's words), `e2e/battle-tower.spec.ts` ("the Crystal Ball").
+
+## The Dice Block (built, Dec 6)## The Dice Block (built, Dec 6)
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
   in the seal's shop (30 tickets, after floor 3), carried as any item. You roll it once a floor from the God King's menu on your turn, never

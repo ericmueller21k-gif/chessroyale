@@ -211,7 +211,7 @@ import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
 import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
 import { carries, helpedOn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
-import { bestMoveFound } from "./best-move.ts";
+import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
 import { ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
@@ -1703,7 +1703,7 @@ export class MatchRunner {
   }
 
   /**
-   * A Battle Tower floor's best moves this turn (v2, Dec 7, phase C; best-move.ts; MatchState.bestMoves): each person's own pick, by the
+   * A Battle Tower floor's best moves this turn (v2, Dec 7, phase C; tower-best.ts; MatchState.bestMoves): each person's own pick, by the
    * judge's scores, on a turn fair play counts (no boss power or item on it (`power`), not the God King's move, nobody's flag, no Last
    * Stand), never a move the Crystal Ball showed them (helpedOn), up to TOWER_SHOP.bestMove.perFloor each. The square the bosses' last
    * move took a piece on, from the board's captures, before this turn's move lands.

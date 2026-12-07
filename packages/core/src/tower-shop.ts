@@ -55,7 +55,7 @@ export function floorTickets(floor: number): number {
 }
 
 /**
- * The best-move tickets a floor WON pays on top of floorTickets (v2, Dec 7, phase C): 1 for each best move found on it (chess best-move.ts),
+ * The best-move tickets a floor WON pays on top of floorTickets (v2, Dec 7, phase C): 1 for each best move found on it (chess tower-best.ts),
  * at most TOWER_SHOP.bestMove.perFloor. Anything that isn't a whole number of 1 or more pays 0.
  */
 export function bestMoveTickets(found: unknown): number {

@@ -1654,7 +1654,7 @@ export const TOWER_SHOP = {
    */
   helpedMax: 3,
   /**
-   * Best-move tickets (v2, Dec 7, phase C; the design's "Best-move tickets"; chess best-move.ts): a floor WON pays 1 more ticket for each
+   * Best-move tickets (v2, Dec 7, phase C; the design's "Best-move tickets"; chess tower-best.ts): a floor WON pays 1 more ticket for each
    * best move you found on it, at most `perFloor`. A best move: your `fromMove`th move or later; by the judge's own scores the best beats the
    * second best by `gap` or more of expected score (0 to 1) and you played it; not a recapture on the square just taken on, not played out
    * of check, the game not already decided (the best worth between `decided`); and a turn fair play counts (no boss power, no item used, not

@@ -1,180 +1,300 @@
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { TOWER_SHOP, bestMoveTickets, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, bestMoveFound, legalMoves, type EngineLike } from "../src/index.ts";
-import { KIT_OPENING, kitSettings } from "./boss-kit-lib.ts";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, openingAllowance, type Settings } from "@chessroyale/core";
+import {
+  MatchRunner,
+  boardsAgree,
+  deepTargets,
+  judgedBoard,
+  legalMoves,
+  recheckCloseCalls,
+  runJudgeJob,
+  runQuickJob,
+  moveNumber,
+  sanLineToUci,
+  recheckTargets,
+  type BoardRound,
+  type EngineLike,
+  type JudgeJob,
+  type Opening,
+} from "../src/index.ts";
 
 /**
- * Best-move tickets and the Crystal Ball's helped moves (v2, Dec 7, phase C; chess best-move.ts, tower-uses.ts, the runner's
- * countBestMoves and useTowerItem): the rules against the design's measurement (mockups/tower-shop-v2/best-move-gap.mjs, the fair-play
- * bank at a gap of 0.10), and through the runner: none before your 9th move, at most 3 a floor, never a move the Crystal Ball showed, and
- * the cap of helped moves whatever a client sends.
+ * A pick scored above the engine's first line is the best move (docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md).
+ *
+ * The stand-in engine keeps the judge's two searches apart. Its top-8 search lists a position's first 8 legal moves,
+ * the first line at 0.50, then 0.49, 0.48 and so on. Its second search (the picks outside those 8, each with more of
+ * the budget) scores the last legal move 0.58 (or `over`), above the first line, as Oct 16's Qe2 was charged against,
+ * and any other move 0.30. The re-check's deep numbers are the quick ones unless `deep` says otherwise.
  */
-
-interface BankPosition {
-  ply: number;
-  fen: string;
-  last: string | null;
-  lastCap: boolean;
-  top: [string, number][];
+function engine(deep: Record<string, number> = {}, over = 0.58): EngineLike {
+  const top = (fen: string) => legalMoves(fen).slice(0, 8).map((move, i) => ({ move, expected: 0.5 - 0.01 * i }));
+  const quick = (fen: string, m: string) => top(fen).find((x) => x.move === m)?.expected ?? (m === legalMoves(fen).at(-1) ? over : 0.3);
+  return {
+    topMoves: async (fen, n) => top(fen).slice(0, n),
+    scoreMoves: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: quick(fen, move) })),
+    scoreMovesAt: async (fen, moves) => [...new Set(moves)].sort().map((move) => ({ move, expected: deep[move] ?? quick(fen, move) })),
+  };
 }
 
-describe("best moves: the rules (pure)", () => {
-  const turn = { fenBefore: "r1bqk1nr/ppp2ppp/3p2n1/1P2P3/3pN3/P7/1BPP1PPP/R2QKB1R w KQkq - 0 11", crowdMoves: 10, lastCapture: null, scored: [{ move: "b2d4", expected: 0.62 }, { move: "a3a4", expected: 0.5 }] };
-  it("your 9th move on, the best by the gap and played, not decided, not a recapture, not out of check", () => {
-    expect(bestMoveFound({ ...turn, move: "b2d4" })).toBe(true);
-    expect(bestMoveFound({ ...turn, move: "a3a4" })).toBe(false);
-    expect(bestMoveFound({ ...turn, move: null })).toBe(false);
-    // (Your 9th move has 8 made before it.)
-    expect(bestMoveFound({ ...turn, move: "b2d4", crowdMoves: TOWER_SHOP.bestMove.fromMove - 1 })).toBe(true);
-    expect(bestMoveFound({ ...turn, move: "b2d4", crowdMoves: TOWER_SHOP.bestMove.fromMove - 2 })).toBe(false);
-    expect(bestMoveFound({ ...turn, move: "b2d4", scored: [{ move: "b2d4", expected: 0.55 }, { move: "a3a4", expected: 0.5 }] })).toBe(false);
-    expect(bestMoveFound({ ...turn, move: "b2d4", scored: [{ move: "b2d4", expected: 0.97 }, { move: "a3a4", expected: 0.5 }] })).toBe(false);
-    expect(bestMoveFound({ ...turn, move: "b2d4", lastCapture: "d4" })).toBe(false);
-    expect(bestMoveFound({ ...turn, move: "b2d4", lastCapture: "e4" })).toBe(true);
-    expect(bestMoveFound({ ...turn, move: "b2d4", scored: [{ move: "b2d4", expected: 0.62 }] })).toBe(false);
-    // (Out of check: the White king on e1 checked by a rook on e8.)
-    expect(bestMoveFound({ ...turn, fenBefore: "4r1k1/8/8/8/8/8/8/R3K3 w - - 0 30", move: "e1d2", scored: [{ move: "e1d2", expected: 0.6 }, { move: "e1f2", expected: 0.4 }] })).toBe(false);
-    expect(bestMoveTickets(5)).toBe(TOWER_SHOP.bestMove.perFloor);
-    expect([bestMoveTickets(2), bestMoveTickets(0), bestMoveTickets(-1), bestMoveTickets(1.5), bestMoveTickets("3")]).toEqual([2, 0, 0, 0, 0]);
+const FEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+const FIRST = legalMoves(FEN)[0]!;
+const OVER = legalMoves(FEN).at(-1)!;
+const line = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5"]);
+const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({
+  id: `o${i}`,
+  eco: "C84",
+  name: `Opening ${i}`,
+  family: `Family ${i}`,
+  unusual: false,
+  moves: line,
+  namedPlies: line.length,
+  expected: Object.fromEntries(Array.from({ length: line.length + 1 }, (_, n) => [n, 0.5])),
+}));
+
+/** A position's first line in the stand-in's top-8 search, and the move its second search scores above it. */
+const movesOf = (fen: string) => ({ first: legalMoves(fen)[0]!, over: legalMoves(fen).at(-1)! });
+
+/** A pick of the best move is never charged; no pick scores above the best; every loss is measured from it. */
+function consistent(b: BoardRound) {
+  const exp = (m: string) => b.scored.find((s) => s.move === m)!.expected;
+  for (const p of b.result.players) {
+    if (!p.move) continue;
+    if (p.move === b.bestMove) expect(p.loss, `${p.playerId} picked the best move`).toBe(0);
+    expect(exp(p.move)).toBeLessThanOrEqual(exp(b.bestMove));
+    expect(p.loss).toBeCloseTo((exp(b.bestMove) - exp(p.move)) * 100, 9);
+  }
+}
+
+/** Classic: you and seven bots that always play the engine's first line (skill near 0; a bot's 2% random move aside). */
+function classic(e: EngineLike, seed = 3) {
+  const runner = new MatchRunner({
+    settings: DEFAULT_SETTINGS,
+    rng: mulberry32(seed),
+    engines: [e],
+    library,
+    entrants: [{ id: "me", name: "Me", isBot: false }, ...Array.from({ length: 63 }, (_, i) => ({ id: `b${i}`, name: `B${i}`, isBot: true, skill: 0.01 }))],
+  });
+  runner.deal();
+  return runner;
+}
+
+describe("a pick scored above the engine's first line", () => {
+  it("solo: is the best move, and charges the first line's pickers what the judge measured (scoreBoard, resolveBoard)", async () => {
+    const runner = classic(engine());
+    const { first: FIRST, over: OVER } = movesOf(runner.boardOf("me")!.fen);
+    const report = await runner.score(new Map([["me", { move: OVER, thinkMs: 1000 }]]));
+    const b = report.boards.find((x) => x.playerIds.includes("me"))!;
+    const first = b.result.players.filter((p) => p.move === FIRST);
+    expect(first.length).toBeGreaterThan(0);
+    expect(b.bestMove).toBe(OVER);
+    expect(b.result.players.find((p) => p.playerId === "me")!.loss).toBe(0);
+    for (const p of first) expect(p.loss).toBeCloseTo(8, 9);
+    consistent(b);
   });
 
-  it("calibrated at the design's one setting: on the fair-play bank, a gap of 0.10 qualifies 120 of the 960 positions after move 8 (12.5%), rule 3 leaving out 75 (best-move-gap.out.md)", () => {
-    expect(TOWER_SHOP.bestMove.gap).toBe(0.1);
-    const bank = JSON.parse(gunzipSync(readFileSync(new URL("../../sim/data/fairplay-bank.json.gz", import.meta.url))).toString()) as { positions: BankPosition[] }[];
-    const after8 = bank.flatMap((g) => g.positions).filter((p) => p.ply >= 16);
-    // (The side to move's moves made: half the game's plies, rounded down.)
-    const asTurn = (p: BankPosition) => ({
-      fenBefore: p.fen,
-      scored: p.top.map(([move, expected]) => ({ move, expected })),
-      move: p.top[0]?.[0] ?? null,
-      crowdMoves: Math.floor(p.ply / 2),
-      lastCapture: p.lastCap && p.last ? p.last.slice(2, 4) : null,
+  it("solo: the re-check then weighs the engine's first line against it, like for like, and the better one is the best", async () => {
+    // (The first line loses 8 points to it, within the re-check's range: searched again with it. Deeper, the first line
+    // is a point better.)
+    const { first: FIRST, over: OVER } = movesOf(classic(engine()).boardOf("me")!.fen);
+    const runner = classic(engine({ [FIRST]: 0.55, [OVER]: 0.54 }));
+    const report = await runner.score(new Map([["me", { move: OVER, thinkMs: 1000 }]]));
+    const b = report.boards.find((x) => x.playerIds.includes("me"))!;
+    expect(b.bestMove).toBe(FIRST);
+    expect(b.result.players.find((p) => p.playerId === "me")!.loss).toBeCloseTo(1, 9);
+    for (const p of b.result.players.filter((x) => x.move === FIRST)) expect(p.loss).toBe(0);
+    consistent(b);
+  });
+
+  it("the lobby's numbers from a host that named the engine's first line (an older app) still make it the best (resolveBoard)", () => {
+    const runner = classic(engine());
+    const { first: FIRST, over: OVER } = movesOf(runner.boardOf("me")!.fen);
+    const [boardId, ids] = [...runner.groups].find(([, xs]) => xs.includes("me"))!;
+    const picks = Object.fromEntries(ids.map((id, i) => [id, i % 2 ? OVER : FIRST]));
+    const expectedAfter = { [FIRST]: 0.5, [OVER]: 0.58 };
+    const b = runner.resolveBoard(boardId, ids, picks, { bestMove: FIRST, bestExpected: 0.5, expectedAfter });
+    expect(b.bestMove).toBe(OVER);
+    consistent(b);
+    // A tie keeps the engine's choice.
+    const tie = runner.resolveBoard(boardId, ids, picks, { bestMove: FIRST, bestExpected: 0.5, expectedAfter: { [FIRST]: 0.5, [OVER]: 0.5 } });
+    expect(tie.bestMove).toBe(FIRST);
+  });
+
+  it("online: two judges agree; their re-check weighs it against the first line (its anchor), like for like (judgedBoard)", async () => {
+    const job: JudgeJob = {
+      id: "k/0",
+      fen: FEN,
+      picks: [FIRST, OVER].sort(),
+      bots: [{ skill: 0.01, powerUps: 0 }, { skill: 0.01, powerUps: 0 }],
+      seed: 5,
+      rules: { botCandidateMoves: 8, botRandomMoveChance: DEFAULT_SETTINGS.botRandomMoveChance, botPowerUpLoss: DEFAULT_SETTINGS.botPowerUpLoss },
+    };
+    // A judge's board keeps the engine's numbers and its first line (the re-check's anchor); resolveBoard names the best.
+    const one = judgedBoard(job, await runQuickJob(engine(), job))!;
+    const two = judgedBoard(job, await runQuickJob(engine(), job))!;
+    expect(one.bestMove).toBe(FIRST);
+    expect(one.expectedAfter[OVER]).toBe(0.58);
+    expect(boardsAgree(one, two).agree).toBe(true);
+    // With the device's re-check: the first line loses 8 points to the pick above it (a close call), so that pick is
+    // searched with it.
+    const checked = { ...job, recheck: DEFAULT_SETTINGS };
+    expect(deepTargets(checked, await runQuickJob(engine(), checked))).toEqual({ best: FIRST, flagged: [OVER] });
+    // Deeper, the first line is a point better: it stays the best, and the pick above it now loses a point.
+    const deeper = engine({ [FIRST]: 0.55, [OVER]: 0.54 });
+    const a = judgedBoard(checked, await runJudgeJob(deeper, checked))!;
+    const b = judgedBoard(checked, await runJudgeJob(deeper, checked))!;
+    expect(a.bestMove).toBe(FIRST);
+    expect(a.bestExpected).toBe(0.5);
+    expect(a.expectedAfter[OVER]).toBeCloseTo(0.49, 9);
+    expect(a.rechecked).toEqual([OVER]);
+    expect(boardsAgree(a, b).agree).toBe(true);
+    // Deeper, it holds: it's the best.
+    const held = judgedBoard(checked, await runJudgeJob(engine(), checked))!;
+    expect(held.bestMove).toBe(OVER);
+    expect(held.bestExpected).toBeCloseTo(0.58, 9);
+  });
+
+  it("every judge works out the same board from the same searches: the device's (judgedBoard), the host's and solo's re-check (recheckCloseCalls)", async () => {
+    for (const deep of [{}, { [FIRST]: 0.55, [OVER]: 0.54 }, { [FIRST]: 0.52, [OVER]: 0.57 }]) {
+      const e = engine(deep);
+      const job: JudgeJob = { id: "k/0", fen: FEN, picks: [FIRST, OVER, legalMoves(FEN)[3]!].sort(), bots: [{ skill: 4, powerUps: 0 }, { skill: 0.01, powerUps: 0 }], seed: 9, rules: { botCandidateMoves: 8, botRandomMoveChance: 0.02, botPowerUpLoss: 15 }, recheck: DEFAULT_SETTINGS };
+      const device = judgedBoard(job, await runJudgeJob(e, job))!;
+      // The host and solo: the top moves' first line as the best, then the re-check over every pick.
+      const top = await e.topMoves(FEN, 8);
+      const picks = [...job.picks, ...device.botPicks];
+      const outside = picks.filter((m) => !top.some((t) => t.move === m));
+      const expectedAfter = Object.fromEntries([...top, ...(await e.scoreMoves(FEN, outside))].map((m) => [m.move, m.expected]));
+      const host = await recheckCloseCalls(e, FEN, { bestMove: top[0]!.move, bestExpected: top[0]!.expected, expectedAfter }, picks, DEFAULT_SETTINGS);
+      expect(host.bestMove).toBe(device.bestMove);
+      expect(host.bestExpected).toBe(device.bestExpected);
+      for (const m of picks) expect(host.expectedAfter[m]).toBe(device.expectedAfter[m]);
+    }
+  });
+
+  it("the God King plays the best move with no re-check at all: a pick 3 points above the first line, nothing else close (resolveBoard names it)", async () => {
+    const settings: Settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossMaxMoves: 12, lastStandFrom: 999, bossId: "clown" } as Settings;
+    const quick = engine({}, 0.53);
+    let deepSearches = 0;
+    const counted: EngineLike = { ...quick, scoreMovesAt: async (fen, moves, nodes) => (deepSearches++, quick.scoreMovesAt!(fen, moves, nodes)) };
+    const runner = new MatchRunner({
+      settings,
+      rng: mulberry32(11),
+      engines: [counted],
+      library: [{ ...library[0]!, moves: line, namedPlies: line.length }],
+      entrants: Array.from({ length: 6 }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false })),
     });
-    const gapOnly = after8.filter((p) => p.top.length >= 2 && p.top[0]![1] - p.top[1]![1] >= TOWER_SHOP.bestMove.gap);
-    const found = after8.filter((p) => bestMoveFound(asTurn(p)));
-    expect(after8).toHaveLength(960);
-    expect(found).toHaveLength(120);
-    expect(gapOnly.length - found.length).toBe(75);
+    runner.deal();
+    const fen = runner.boards.get(0)!.fen;
+    expect(runner.crowdAllowed()).toBeNull();
+    for (const id of ["h0", "h1", "h2", "h3"]) runner.kingCallers.add(id);
+    const last = legalMoves(fen).at(-1)!;
+    const k = await runner.score(new Map([["h4", { move: last, thinkMs: 1000 }], ["h5", { move: legalMoves(fen)[0]!, thinkMs: 1000 }]]));
+    const b = k.boards[0]!;
+    // (The first line's pickers lose 3 points: under the re-check's range, and there's no other close call.)
+    expect(deepSearches).toBe(0);
+    expect(b.king).toBe(true);
+    expect(b.bestMove).toBe(last);
+    expect(b.result.playedMove).toBe(last);
+    consistent(b);
+  });
+
+  it("the God King plays the best move: the pick above the first line", async () => {
+    const settings: Settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossMaxMoves: 12, lastStandFrom: 999, bossId: "clown" } as Settings;
+    const runner = new MatchRunner({
+      settings,
+      rng: mulberry32(11),
+      engines: [engine()],
+      library: [{ ...library[0]!, moves: line, namedPlies: line.length }],
+      entrants: Array.from({ length: 6 }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false })),
+    });
+    expect(runner.bossToMove()).toBe(false);
+    runner.deal();
+    const fen = runner.boards.get(0)!.fen;
+    expect(runner.crowdAllowed()).toBeNull();
+    // Four of six call him; one picks the move the second search scores above the first line, one the first line.
+    for (const id of ["h0", "h1", "h2", "h3"]) runner.kingCallers.add(id);
+    const last = legalMoves(fen).at(-1)!;
+    const k = await runner.score(new Map([["h4", { move: last, thinkMs: 1000 }], ["h5", { move: legalMoves(fen)[0]!, thinkMs: 1000 }]]));
+    const b = k.boards[0]!;
+    expect(b.king).toBe(true);
+    expect(b.bestMove).toBe(last);
+    expect(b.result.playedMove).toBe(last);
+    consistent(b);
   });
 });
 
-/** The move the stand-in engine calls best in `fen` among `moves`: one picked by the position (so a game doesn't go round in circles). */
-function bestOf(fen: string, moves: readonly string[]): string {
-  let h = 0;
-  for (const ch of fen.split(" ")[0]!) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return [...moves].sort()[h % moves.length]!;
-}
+describe("the re-check, with a pick scored above the first line (its anchor)", () => {
+  const s = { recheckLoss: [5, 60] as const, recheckMax: 3, recheckNodes: 1, recheckCutLoss: [1, 60] as const, recheckCutMax: 5 };
+  // The first line F at 0.50, a pick P above it at 0.52 (and Q at 0.51), X losing 12 points to P, Y losing 2.5.
+  const ev = { bestMove: "F", bestExpected: 0.5, expectedAfter: { F: 0.5, P: 0.52, Q: 0.51, X: 0.4, Y: 0.495 } };
 
-/**
- * An engine whose numbers make every turn a best move's: one move (bestOf) scores 0.6, every other 0.45 (a gap of 0.15, not decided). The
- * bosses play their best the same way.
- */
-function gapEngine(): EngineLike {
-  const ranked = (fen: string) => {
-    const moves = legalMoves(fen).sort();
-    const top = bestOf(fen, moves);
-    return [top, ...moves.filter((m) => m !== top)].map((move, i) => ({ move, expected: i === 0 ? 0.6 : 0.45 }));
-  };
-  return {
-    topMoves: async (fen, n) => ranked(fen).slice(0, n),
-    scoreMoves: async (fen, moves) => ranked(fen).filter((m) => moves.includes(m.move)),
-    topMovesAt: async (fen, n) => ranked(fen).slice(0, n),
-    playAtElo: async (fen) => ranked(fen)[0]?.move ?? "0000",
-  };
-}
-
-const runner = (towerItems: Settings["towerItems"], seed = 4) =>
-  new MatchRunner({
-    settings: kitSettings({ boss: "gingerbread", test: "", maxMoves: 60 }, { towerFloor: 3, towerItems }),
-    rng: mulberry32(seed),
-    engines: [gapEngine()],
-    library: [KIT_OPENING],
-    entrants: [{ id: "h0", name: "H", isBot: false }],
-    raidSide: "w",
+  it("searches it with any re-check, first and on top of the usual picks; starts one only for a close call on the first line", () => {
+    // X is a close call: P goes in, ahead of it (outside recheckMax).
+    expect(recheckTargets(ev, ["F", "P", "X", "X"], s)).toEqual(["P", "X"]);
+    expect(recheckTargets(ev, ["F", "P", "X"], { ...s, recheckMax: 1 })).toEqual(["P", "X"]);
+    // Several above it: the highest first, each once (Q loses a point to P: not a target of its own).
+    expect(recheckTargets(ev, ["F", "Q", "P", "X"], s)).toEqual(["P", "Q", "X"]);
+    // Nothing else to re-check, and F's pickers lose 2 points to P: no search for it alone (below the range)...
+    expect(recheckTargets(ev, ["F", "P", "Y"], s)).toEqual([]);
+    // ...but near the cut line (from 1 point), a close call: P is searched with F.
+    expect(recheckTargets(ev, ["F", "P", "Y"], s, ["F"])).toEqual(["P"]);
+    // F losing 5+ to it is a close call for anyone; nobody on F and no other close call: nothing to weigh.
+    const far = { ...ev, expectedAfter: { ...ev.expectedAfter, P: 0.56 } };
+    expect(recheckTargets(far, ["F", "P"], s)).toEqual(["P"]);
+    expect(recheckTargets(far, ["P"], s)).toEqual([]);
+    expect(recheckTargets(far, ["P", "Y"], s)).toEqual(["P", "Y"]);
   });
 
-/** Plays the crowd's turn with its best move (the bosses' turn and any steps first): the turn's report, or null once the battle is over. */
-/** Plays on to the crowd's turn (the bosses' steps and move, the steps as the crowd's turn begins), dealt: false once the battle is over. */
-async function toCrowdTurn(r: MatchRunner): Promise<boolean> {
-  const engines = [gapEngine()];
-  for (let i = 0; i < 40; i++) {
-    if (r.isOver() || r.stageComplete()) return false;
-    if (r.bossToMove()) {
-      if (r.nextStep("hisTurn")) await r.playStep(engines, "hisTurn");
-      else await r.playBoss(engines[0]!);
-      continue;
-    }
-    if (r.nextStep()) {
-      await r.playStep(engines);
-      continue;
-    }
-    r.deal();
-    return true;
-  }
-  return false;
-}
+  it("every other re-checked pick is measured against the deep search's best (the reviewer's case: X loses 10, not 12 or 9)", async () => {
+    // Quick: F 0.50, P 0.52, X 0.40. Deep: F 0.55, P 0.54, X 0.45: F is the best, X 10 points below it.
+    const quick = { bestMove: "e2e4", bestExpected: 0.5, expectedAfter: { e2e4: 0.5, d2d4: 0.52, a2a3: 0.4 } };
+    const deep: Record<string, number> = { e2e4: 0.55, d2d4: 0.54, a2a3: 0.45 };
+    const e: EngineLike = {
+      topMoves: async () => [],
+      scoreMoves: async () => [],
+      scoreMovesAt: async (_fen, moves) => moves.map((move) => ({ move, expected: deep[move]! })),
+    };
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const checked = await recheckCloseCalls(e, fen, quick, ["e2e4", "d2d4", "a2a3"], DEFAULT_SETTINGS);
+    expect(checked.bestMove).toBe("e2e4");
+    expect(checked.rechecked).toEqual(["d2d4", "a2a3"]);
+    const loss = (m: string) => (checked.bestExpected - checked.expectedAfter[m]!) * 100;
+    expect(loss("a2a3")).toBeCloseTo(10, 9);
+    expect(loss("d2d4")).toBeCloseTo(1, 9);
+  });
 
-async function bestTurn(r: MatchRunner) {
-  if (!(await toCrowdTurn(r))) return null;
-  const fen = r.boards.get(r.state.boards[0]!)!.fen;
-  const move = bestOf(fen, r.crowdAllowed() ?? legalMoves(fen));
-  return r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
-}
-
-describe("best moves and the Crystal Ball through the runner (a tower floor)", () => {
-  it("none before your 9th move; at most 3 a floor; the turn the Crystal Ball helped never counts, and isn't a power turn", async () => {
-    const r = runner([{ item: "crystal-ball", holder: "you" }]);
-    while ((r.boss?.crowdMoves ?? 0) < TOWER_SHOP.bestMove.fromMove - 1 && !r.boss?.result) expect(await bestTurn(r)).not.toBeNull();
-    expect(r.boss!.result).toBeFalsy();
-    expect(r.state.bestMoves).toBeUndefined();
-    // (Your 9th move: the Crystal Ball first, on your turn, for you.)
-    expect(await toCrowdTurn(r)).toBe(true);
-    expect(r.useRefusal("you", "crystal-ball", false, "h0")).toBe(null);
-    expect(r.useTowerItem("you", "crystal-ball", "h0")).toBe(true);
-    expect(r.state.towerItems?.[0]?.used).toEqual({ at: TOWER_SHOP.bestMove.fromMove - 1, by: "h0" });
-    const fen = r.boards.get(r.state.boards[0]!)!.fen;
-    const helped = await r.score(new Map([["h0", { move: bestOf(fen, r.crowdAllowed() ?? legalMoves(fen)), thinkMs: 1000 }]]));
-    expect(helped.boards[0]!.power).toBeFalsy();
-    expect(r.state.bestMoves?.h0 ?? 0).toBe(0);
-    // (Used once a floor.)
-    expect(r.useRefusal("you", "crystal-ball", false, "h0")).toBe("used");
-    let counted = 0;
-    for (let i = 0; i < 30 && !r.boss?.result; i++) {
-      const before = r.state.bestMoves?.h0 ?? 0;
-      const rep = await bestTurn(r);
-      if (!rep) break;
-      const after = r.state.bestMoves?.h0 ?? 0;
-      if (after > before) {
-        counted++;
-        expect(rep.boards[0]!.power).toBeFalsy();
-        expect(rep.boards[0]!.king).toBeFalsy();
+  it("the exchange check measures against the best move: a quiet first line missed the capture scored above it (an older host's numbers too)", () => {
+    // After 5...Nxe4?? White wins the knight (dxe4); the first line here castles. Move 6: the opening allowance applies.
+    const hung = sanLineToUci(["e4", "Nf6", "Nc3", "e5", "d3", "Bc5", "Nf3", "d6", "Be2", "Nxe4"]);
+    const make = () =>
+      new MatchRunner({
+        settings: { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossMaxMoves: 12, lastStandFrom: 999, bossId: "clown" } as Settings,
+        rng: mulberry32(11),
+        engines: [engine()],
+        library: [{ ...library[0]!, moves: hung, namedPlies: hung.length }],
+        entrants: Array.from({ length: 6 }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false })),
+      });
+    const [castle, take] = ["e1g1", "d3e4"];
+    for (const named of [castle, take]) {
+      const runner = make();
+      const [[boardId, ids]] = [...runner.deal()] as [[number, string[]]];
+      const fen = runner.boards.get(boardId)!.fen;
+      expect(fen).toBe("rnbqk2r/ppp2ppp/3p4/2b1p3/4n3/2NP1N2/PPP1BPPP/R1BQK2R w KQkq - 0 6");
+      expect(openingAllowance(moveNumber(fen))).toBeGreaterThan(0);
+      expect(runner.crowdAllowed()).toBeNull();
+      const picks = Object.fromEntries(ids.map((id, i) => [id, i < 3 ? castle : take]));
+      const expectedAfter = { [castle]: 0.5, [take]: 0.53 };
+      // An older host names the first line; the judges' numbers with a re-check that held the capture name it.
+      const b = runner.resolveBoard(boardId, ids, picks, { bestMove: named, bestExpected: expectedAfter[named]!, expectedAfter });
+      expect(b.bestMove).toBe(take);
+      for (const p of b.result.players) {
+        if (p.move === take) expect(p).toMatchObject({ loss: 0 });
+        else {
+          // It passed up a capture that wins material: no allowance, its whole loss counts.
+          expect(p.material).toBe("missed");
+          expect(p.loss).toBeCloseTo(3, 9);
+          expect(p.counted).toBeUndefined();
+        }
       }
-      expect(after).toBeLessThanOrEqual(TOWER_SHOP.bestMove.perFloor);
     }
-    expect(counted).toBeGreaterThan(0);
-    expect(r.state.bestMoves?.h0).toBe(Math.min(counted, TOWER_SHOP.bestMove.perFloor));
-    // (The view carries them: a party's result screen says each member's own.)
-    expect(r.bossView()!.bestMoves?.h0).toBe(r.state.bestMoves?.h0);
-  }, 60_000);
-
-  it("the cap of helped moves holds whatever a client sends: five Crystal Balls listed for one player give three helped moves, each on its own turn", async () => {
-    const five = Array.from({ length: 5 }, () => ({ item: "crystal-ball", holder: "you" }));
-    const r = runner(five);
-    const used: boolean[] = [];
-    for (let turn = 0; turn < 5 && !r.boss?.result; turn++) {
-      if (!(await toCrowdTurn(r))) break;
-      // (Two tries a turn: the second never helps the same move again.)
-      used.push(r.useTowerItem("you", "crystal-ball", "h0"));
-      expect(r.useTowerItem("you", "crystal-ball", "h0")).toBe(false);
-      const fen = r.boards.get(r.state.boards[0]!)!.fen;
-      await r.score(new Map([["h0", { move: bestOf(fen, r.crowdAllowed() ?? legalMoves(fen)), thinkMs: 1000 }]]));
-    }
-    // (One of each item goes into a floor in play; a list with five (a client that sends more) still gives three.)
-    expect(used).toEqual([true, true, true, false, false]);
-    expect((r.state.towerItems ?? []).filter((p) => p.used?.by === "h0").map((p) => p.used!.at)).toEqual([0, 1, 2]);
-    expect(TOWER_SHOP.helpedMax).toBe(3);
-    expect(r.useRefusal("you", "crystal-ball", false, "h0")).toBe("helped");
-  }, 60_000);
+  });
 });

@@ -78,6 +78,7 @@ import {
   ShowdownScout,
   kingHelpBlocked,
   phase2Standings,
+  helpedOn,
 } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, Phase, RushView, DodgeRun, SimulView, Standing, VoteView } from "./game.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
@@ -813,7 +814,10 @@ export class NetMatch implements GameView {
           // (A reconnect mid Dash's stall skit: its beat, and the clock's pauses for it left out of the move's own time.)
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
           const paused = m.stall ? stallPausedMs(m.stall) : 0;
-          return this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
+          this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
+          // (Back on a turn your Crystal Ball helped (a reload or reconnect; v2, Dec 7, phase C): its lines again, until your move goes in.)
+          if (this.myId && this.boss && helpedOn(this.boss.towerItems, this.myId, this.boss.crowdMoves)) this.showHints();
+          return;
         }
         return this.emit();
       case "moved":

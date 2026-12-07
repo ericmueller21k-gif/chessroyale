@@ -86,7 +86,7 @@ export function TicketStack({ earned, total, bestMoves = 0, under }: { earned: n
         {/* (A floor with best moves: how many of its tickets were for them, its line there from the start and filled as the count lands.) */}
         {bestMoves > 0 ? (
           <p class="tk-line">
-            <span class="tk-total" data-testid="ticket-best" style={{ "--d": `${landed}ms` }}>
+            <span class="tk-why" data-testid="ticket-best" style={{ "--d": `${landed}ms` }}>
               {earned > 0 ? bestMovesLine(bestMoves) : " "}
             </span>
           </p>

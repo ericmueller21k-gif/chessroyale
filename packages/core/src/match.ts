@@ -259,7 +259,7 @@ export interface MatchState {
    */
   towerItems?: TowerItemPlay[];
   /**
-   * A Battle Tower floor's best moves found so far (v2, Dec 7, phase C; chess best-move.ts), by player, each at most
+   * A Battle Tower floor's best moves found so far (v2, Dec 7, phase C; chess tower-best.ts), by player, each at most
    * TOWER_SHOP.bestMove.perFloor: a floor won pays a ticket for each (core bestMoveTickets). Unset: none found yet.
    */
   bestMoves?: Record<string, number>;

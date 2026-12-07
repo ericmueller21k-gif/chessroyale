@@ -5,7 +5,7 @@
  * at most TOWER_SHOP.bestMove.perFloor (core bestMoveTickets).
  *
  * The rules here are the measurement's (mockups/tower-shop-v2/best-move-gap.mjs `qualifies`, checked against the fair-play bank in
- * best-move.test.ts): the turn's numbers alone. The turn's own rule 4 (a turn fair play counts: no boss power, no item used, not the God
+ * tower-best.test.ts): the turn's numbers alone. The turn's own rule 4 (a turn fair play counts: no boss power, no item used, not the God
  * King's move, not a move the Crystal Ball showed this player) is the runner's, which knows the turn.
  */
 import { TOWER_SHOP } from "@chessroyale/core";

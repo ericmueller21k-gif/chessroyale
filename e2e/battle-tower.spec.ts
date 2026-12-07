@@ -1538,7 +1538,7 @@ test("the Crystal Ball (Dec 7, phase C): carried in, used from the God King's me
   await expect.poll(() => held(), { timeout: 20_000 }).toBe(0);
   const spent = await localSql<{ source_id: string }>(page, "SELECT source_id FROM ledger WHERE op_id LIKE 'tower-use:%:crystal-ball' AND leg = 0");
   expect(spent).toHaveLength(1);
-  expect(spent[0]!.source_id).toMatch(/^tower:f[0-9a-z]+@[01]$/);
+  expect(spent[0]!.source_id).toMatch(/^tower:[0-9a-f]{18}@[01]$/);
   await expect.poll(() => hints(), { timeout: 30_000 }).toBe(3);
   await expect(page.getByText("⚡ Top 3")).toBeVisible();
   await still(page, "crystal-ball");
