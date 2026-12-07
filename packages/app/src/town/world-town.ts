@@ -189,9 +189,10 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block
       });
       roof.push({ pts, page: sheet.page, uv: Array.from({ length: fg.n }, (_, k) => [ox + fg.tx[k]!, oy + fg.ty[k]!] as const), shade: flatFace(fg) ? 1 : Math.min(1, faceLight(n.x, n.y, fg.nz, 1, 0)), up: Math.max(0, fg.nz) });
     });
-  // Its body's height: its lower eave (a lid there never pokes through a slope); a hedge's, its top.
+  // Its body's height: just under its lower eave (a lid there never pokes through a slope, nor lies in a flat roof's own plane); a
+  // hedge's, just under its top.
   const eaves = [B.left, B.right].filter((s): s is SideArt => !!s).map((s) => (s.ch.h - 1) / px);
-  const height = hedge ? (g.faces[0]?.h[0] ?? 0) / px - 0.01 : eaves.length ? Math.min(...eaves) : 0;
+  const height = Math.max(0, (hedge ? (g.faces[0]?.h[0] ?? 0) / px : eaves.length ? Math.min(...eaves) : 0) - 0.04);
   return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor: FILL, plain: hedge ? HEDGE_GREEN : FILL };
 }
 /** (The hedges' own fronts are the props' pictures: set as the world is made.) */

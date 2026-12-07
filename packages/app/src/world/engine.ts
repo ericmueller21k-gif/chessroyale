@@ -16,7 +16,7 @@
 import * as THREE from "three";
 import { meshes, packAtlas, type Atlas, type MeshData } from "./blocks.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
-import type { Color, Light, Page, Pic, WorldData } from "./types.ts";
+import type { Color, Light, P3, Page, Pic, WorldData } from "./types.ts";
 
 /** A figure this frame: a picture on an upright rectangle facing the camera, its foot at (x, y), lifted `z`. */
 export interface FigureDraw {
@@ -71,25 +71,34 @@ export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0,
 
 const rgb = (c: Color): THREE.Vector3 => new THREE.Vector3(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
 
-/** The end of every world shader: fog toward the horizon's color by distance from the focus, then the hour's tint. */
+/** The sky's color at a height on the screen: its stops from the top of the box down to the horizon's line, the horizon's below it. */
+const SKY_AT = /* glsl */ `
+uniform vec3 uSky[5];
+uniform float uStops[5];
+uniform vec2 uHorizon;
+vec3 skyAt(float y) {
+  float t = clamp((uHorizon.y - y) / max(uHorizon.x, 1.0), 0.0, 1.0);
+  vec3 c = uSky[4];
+  for (int i = 0; i < 4; i++) if (t >= uStops[i] && t <= uStops[i + 1]) c = mix(uSky[i], uSky[i + 1], (t - uStops[i]) / max(uStops[i + 1] - uStops[i], 1e-4));
+  return c;
+}
+`;
+/**
+ * The end of every world shader: fog by distance from the focus, then the hour's tint. The fog fades a thing into the sky's own color
+ * at its height on the screen, so a far tower melts into the sky behind it and never stands as a pale shape against it.
+ */
 const LIT = /* glsl */ `
 uniform vec4 uTint;
-uniform vec3 uFogColor;
 uniform vec2 uFog;
+${SKY_AT}
 vec3 lit(vec3 c, float dist) {
-  c = mix(c, uFogColor, smoothstep(uFog.x, uFog.y, dist));
+  c = mix(c, skyAt(gl_FragCoord.y), smoothstep(uFog.x, uFog.y, dist));
   return mix(c, uTint.rgb, uTint.a);
 }
 float dither4(vec2 p) {
   vec2 q = floor(mod(p, 4.0));
   float i = q.x + q.y * 4.0;
   return (mod(i * 7.0 + floor(i / 4.0) * 5.0, 16.0) + 0.5) / 16.0;
-}
-// A thing standing far off thins out over the fog's last stretch and is gone past it (dithered: no blending), so its top never
-// stands as a fog-colored shape against the sky above the horizon.
-bool gone(float dist) {
-  float f = (dist - mix(uFog.x, uFog.y, 0.7)) / max(0.3 * (uFog.y - uFog.x), 1e-4);
-  return f > dither4(gl_FragCoord.xy);
 }
 `;
 
@@ -132,7 +141,7 @@ varying float vCut;
 varying float vDist;
 ${LIT}
 void main() {
-  if (vCut < 0.0 || gone(vDist)) discard;
+  if (vCut < 0.0) discard;
   vec3 c;
   if (vColor.a > 0.9) c = vColor.rgb;
   else {
@@ -192,7 +201,7 @@ void main() {
   #else
   vec4 t = texture(map, vec3(vUv, vLayer));
   #endif
-  if (t.a < 0.5 || gone(vDist)) discard;
+  if (t.a < 0.5) discard;
   #ifdef FADES
   if (vAlpha < dither4(gl_FragCoord.xy)) discard;
   #endif
@@ -276,15 +285,10 @@ void main() {
 }
 `;
 const SKY_FS = /* glsl */ `
-uniform vec3 uSky[5];
-uniform float uStops[5];
 uniform vec4 uTint;
-uniform vec2 uHorizon;
+${SKY_AT}
 void main() {
-  float t = clamp((uHorizon.y - gl_FragCoord.y) / max(uHorizon.x, 1.0), 0.0, 1.0);
-  vec3 c = uSky[4];
-  for (int i = 0; i < 4; i++) if (t >= uStops[i] && t <= uStops[i + 1]) c = mix(uSky[i], uSky[i + 1], (t - uStops[i]) / max(uStops[i + 1] - uStops[i], 1e-4));
-  gl_FragColor = vec4(mix(c, uTint.rgb, uTint.a), 1.0);
+  gl_FragColor = vec4(mix(skyAt(gl_FragCoord.y), uTint.rgb, uTint.a), 1.0);
 }
 `;
 
@@ -325,6 +329,23 @@ void main() {
     if (r > 1.0) discard;
     gl_FragColor = vec4(vColor.rgb, mix(0.35, 1.0, step(1.0 - vBorder, r)) * vColor.a);
   }
+}
+`;
+
+/** A decal: a picture of the game's own lying on a wall (a sign's lettering), fogged and tinted as the wall is. */
+const DECAL_VS = /* glsl */ `
+uniform vec3 uFocus;
+varying vec2 vUv;
+varying float vLayer;
+varying float vAlpha;
+varying float vDist;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vUv = uv;
+  vLayer = 0.0;
+  vAlpha = 1.0;
+  vDist = length(wp.xy - uFocus.xy);
+  gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
 
@@ -507,7 +528,6 @@ export class Engine {
     uCutS: { value: new THREE.Vector4(0, 0, 0, 1) },
     uRight: { value: new THREE.Vector2(1, 0) },
     uTint: { value: new THREE.Vector4(0, 0, 0, 0) },
-    uFogColor: { value: new THREE.Vector3(1, 1, 1) },
     uFog: { value: new THREE.Vector2(1e6, 2e6) },
     uGlow: { value: 0 },
     uSnow: { value: new THREE.Vector4(1, 1, 1, 0) },
@@ -546,18 +566,12 @@ export class Engine {
       // (Its room is made with no pixels handed over; the pages go in below.)
       arr.source.dataReady = false;
       arr.needsUpdate = true;
-      this.renderer.initTexture(arr);
-      const at = new THREE.Vector3();
-      pages.forEach((p, i) => {
-        const src = new THREE.Texture(p.img as HTMLCanvasElement);
-        src.flipY = false;
-        src.premultiplyAlpha = false;
-        this.renderer.copyTextureToTexture(src, arr, null, at.set(0, A.at[i]!.y, A.at[i]!.layer));
-        src.dispose();
-      });
       this.map = arr;
       this.disposables.push(arr);
+      this.refill(pages);
     }
+    // (A lost context come back: Three.js makes its own things again; the atlas's pages are the game's to hand over again.)
+    canvas.addEventListener("webglcontextrestored", () => this.onRestored?.());
     const built = meshes(world, this.atlas);
 
     // The order things are drawn in: what's nearest first (the blocks, the sprites, the figures), then the ground and last the sky,
@@ -661,8 +675,24 @@ export class Engine {
     }
   }
 
+  /** Called when a lost WebGL context is back: the game loads the pages again and hands them to `refill`. */
+  onRestored: (() => void) | null = null;
+  /** The atlas's pages put on the GPU (as the engine is made, and again after a lost context): each straight from its decoded picture. */
+  refill(pages: readonly Page[]): void {
+    const A = this.atlas;
+    this.renderer.initTexture(this.map);
+    const at = new THREE.Vector3();
+    pages.forEach((p, i) => {
+      const src = new THREE.Texture(p.img as HTMLCanvasElement);
+      src.flipY = false;
+      src.premultiplyAlpha = false;
+      this.renderer.copyTextureToTexture(src, this.map, null, at.set(0, A.at[i]!.y, A.at[i]!.layer));
+      src.dispose();
+    });
+  }
+
   private lit(): Record<string, THREE.IUniform> {
-    return { uFocus: this.u.uFocus, uTint: this.u.uTint, uFogColor: this.u.uFogColor, uFog: this.u.uFog };
+    return { uFocus: this.u.uFocus, uTint: this.u.uTint, uFog: this.u.uFog, uSky: this.skyU.uSky, uStops: this.skyU.uStops, uHorizon: this.skyU.uHorizon };
   }
 
   /** A texture of pixel art: sampled nearest, no mipmaps, its bytes as they are. */
@@ -686,6 +716,15 @@ export class Engine {
     else if (again) t.needsUpdate = true;
     return t;
   }
+  /**
+   * A picture of the game's own put on the GPU now, ahead of the frame that first shows it (a ride's frames, a few a frame as it
+   * loads): a figure's first frame with a new picture then costs nothing. True: it was put there now (false: it already was).
+   */
+  warm(img: TexImageSource): boolean {
+    if (this.own.has(img as object)) return false;
+    this.renderer.initTexture(this.ownTexture(img));
+    return true;
+  }
   /** (The game changed a picture of its own: uploaded again before the next frame.) */
   touch(img: TexImageSource): void {
     this.ownTexture(img, true);
@@ -705,7 +744,6 @@ export class Engine {
     l.stops.forEach((s, i) => i < 5 && (this.skyU.uStops.value[i] = s));
     const t = rgb(l.tint);
     this.u.uTint.value.set(t.x, t.y, t.z, l.tintA);
-    this.u.uFogColor.value.copy(rgb(l.sky[l.sky.length - 1]!));
     this.u.uFog.value.set(l.fogNear, l.fogFar);
     this.u.uGlow.value = l.glow;
   }
@@ -784,6 +822,76 @@ export class Engine {
     if (g.wrapX) x = this.lens.x + ((((x - this.lens.x + g.w / 2) % g.w) + g.w) % g.w) - g.w / 2;
     this.shadows.addFlat(x, y, 0.008, half, half, alpha, color, (kind === "press" ? 1 : kind === "edge" ? 2 : 3) + Math.min(0.99, Math.max(0.01, border)));
   }
+  /**
+   * Decals: one picture of the game's own (a canvas) and the flat four-cornered patches of the world that show parts of it (each its
+   * corners, bottom left, bottom right, top right, top left, and the part of the picture: 0 to 1 across and down). Made once; they
+   * stand with the static world (in each copy of it where the ground wraps). Lying on a wall (a sign's lettering), or `solid`: things
+   * of their own that hide what's behind them (a table's top).
+   */
+  decals(img: TexImageSource, quads: readonly { pts: readonly [P3, P3, P3, P3]; u0: number; v0: number; u1: number; v1: number }[], solid = false): void {
+    if (!quads.length) return;
+    const position = new Float32Array(quads.length * 12);
+    const uv = new Float32Array(quads.length * 8);
+    const index = new Uint16Array(quads.length * 6);
+    quads.forEach((q, i) => {
+      q.pts.forEach((p, k) => position.set(p, i * 12 + k * 3));
+      uv.set([q.u0, q.v1, q.u1, q.v1, q.u1, q.v0, q.u0, q.v0], i * 8);
+      index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    geo.computeBoundingSphere();
+    const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) } }, side: THREE.DoubleSide, ...(solid ? {} : { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) });
+    this.disposables.push(geo, mat);
+    for (const c of this.copies) {
+      const m = new THREE.Mesh(geo, mat);
+      m.matrixAutoUpdate = false;
+      m.renderOrder = 2;
+      c.group.add(m);
+      m.updateMatrixWorld(true);
+    }
+  }
+  /**
+   * Small things standing still that face the camera, all from one picture of the game's own (the pieces on the park's tables): each
+   * its foot (x, y, z), its size (squares) and its part of the picture. Made once, one draw.
+   */
+  sprites(img: TexImageSource, list: readonly { x: number; y: number; z: number; w: number; h: number; u0: number; v0: number; u1: number; v1: number }[]): void {
+    if (!list.length) return;
+    const n = list.length;
+    const position = new Float32Array(n * 12);
+    const corner = new Float32Array(n * 8);
+    const uv = new Float32Array(n * 8);
+    const index = new Uint16Array(n * 6);
+    list.forEach((q, i) => {
+      for (let k = 0; k < 4; k++) {
+        position.set([q.x, q.y, q.z], i * 12 + k * 3);
+        corner.set([k === 0 || k === 3 ? -q.w / 2 : q.w / 2, k < 2 ? 0 : q.h], i * 8 + k * 2);
+        uv.set([k === 0 || k === 3 ? q.u0 : q.u1, k < 2 ? q.v1 : q.v0], i * 8 + k * 2);
+      }
+      index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    geo.setAttribute("aCorner", new THREE.BufferAttribute(corner, 2));
+    geo.setAttribute("aDir", new THREE.BufferAttribute(new Float32Array(n * 8), 2));
+    geo.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(n * 4), 1));
+    geo.setAttribute("aColor", new THREE.BufferAttribute(new Uint8Array(n * 16), 4, true));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    geo.computeBoundingSphere();
+    geo.boundingSphere!.radius += 1;
+    const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCutS, uRight: this.u.uRight }, side: THREE.DoubleSide });
+    this.disposables.push(geo, mat);
+    for (const c of this.copies) {
+      const m = new THREE.Mesh(geo, mat);
+      m.matrixAutoUpdate = false;
+      m.renderOrder = 2;
+      c.group.add(m);
+      m.updateMatrixWorld(true);
+    }
+  }
   /** A label for this frame (after `begin`, before `draw`). */
   label(l: LabelDraw): void {
     if (l.alpha <= 0.004) return;
@@ -858,7 +966,7 @@ export class Engine {
     const x0 = -f.ax * f.w;
     const z1 = f.ay * f.h;
     b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer);
-    if (f.shadow > 0) this.shadows.addFlat(x, f.y, 0.012, f.shadow, f.shadow * 0.62, 0.22 * f.alpha);
+    if (f.shadow > 0) this.shadows.addFlat(x, f.y, 0.012, f.shadow, f.shadow * 0.62, 0.34 * f.alpha);
   }
 
   /** Draws the frame: the camera as `lens` has it, the figures given since `begin`. `dt`: seconds since the last. */

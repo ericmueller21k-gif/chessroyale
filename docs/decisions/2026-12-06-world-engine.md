@@ -63,20 +63,33 @@ for a roof, with its own lights. Neither needs engine changes beyond the loader 
 ## What changes in the look
 
 - **Solid buildings.** Every building is a closed block drawn with the depth buffer. Nothing shows through a building, and nothing is
-  cut at a slant. Where the camera would stand inside a row (the row between the camera and your pawn), the blocks are cut by one
-  upright plane just behind your pawn and show a flat fill on the cut, in place of the old partial-alpha fade and missing fronts.
-- **Flat ground.** The old camera bent the ground into a small round world with a rim. The 3D ground is flat, and distance fades into
-  the sky's color with fog. The horizon sits a little differently.
+  cut at a slant. A wall running past the camera is clipped by the camera's own near plane. Only when a building stands between the
+  camera and your pawn are the blocks cut, by one upright plane `streetNearCut` behind you (eased in and out), and they show a flat
+  dark fill on the cut, in place of the old partial-alpha fade and missing fronts.
+- **Flat ground.** The old camera bent the ground into a small round world with a rim. The 3D ground is flat, and far things fade into
+  the sky's own color at their height on the screen. Down a long street you see farther than before.
 - **Light.** The walls and roofs take their shade from one sun direction in the world. In the old renderer the light turned with the
   camera.
-- **Props** (trees, lamps) are camera-facing sprites cut out by alpha test: hard pixel edges, no fade near the camera.
+- **Upright figures.** Trees, lamps, bosses and pawns stand upright in the world and face the camera. From the high zoom steps they
+  look a little shorter than in the old renderer, which drew every figure at its full height whatever the camera's pitch.
+- **Labels** (name tags, homes' names, a bubble) are drawn at their own size over the world; one whose figure is behind a building is
+  left out.
 - **Not drawn yet in 3D** is listed in the PR body and updated as it lands.
 
 ## Calls made along the way
 
 - Three.js `0.170.0` exactly, with `@types/three` `0.170.0`, in `packages/app/package.json`. It is imported only by `world/engine.ts`,
-  which the town page loads with a dynamic `import()` when the switch is on: home and the games don't pay for it.
+  which the town page loads with a dynamic `import()` when the switch is on: home and the games don't pay for it (126 kB gzipped).
 - The 3D engine reads the same baked pictures as the old renderer (the manifest and the district pages under `/town-pictures/`). No
-  new art and no new bake.
-- For the first preview the old renderer's loading still runs under 3D mode, because the town screen's cards, chat and chips read from
-  it. It draws nothing. Removing it from 3D mode is listed as next.
+  new art and no new bake. Every page goes on the layers of one texture array, so a chunk is one draw whatever pages its pictures
+  are on (about 30 to 40 draws a frame).
+- Opaque things are drawn nearest first (blocks, sprites, figures), then the ground, then the sky, so the depth buffer skips hidden
+  pixels. Cut-outs are alpha-tested and fades are dithered: nothing is sorted and nothing is blended but shadows, lights and labels.
+- A covered side wall has no baked picture (the bake leaves out sides a taller neighbor covers). Such a side is a plain wall in the
+  block's fill color, and where two blocks stand back to back on one line `mergeRows` takes the shared part out of both.
+- A block's lid sits just under its lower eave, so it never lies in a flat roof's own plane.
+- Under the switch the old renderer is kept for what the town screen still reads from it (the chips' faces, a dressed pawn's picture,
+  the labels' fonts), on Canvas 2D: it puts nothing on the GPU and the page holds one WebGL context. Its loading of the first
+  districts' files still runs; retiring that is listed as next.
+- All full pages are loaded at once (88 MB on the GPU for a player's town). Streaming them by district, with the far copies, is the
+  phone's follow-up.

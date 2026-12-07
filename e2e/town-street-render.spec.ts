@@ -499,6 +499,24 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   expect(tag.y).toBeGreaterThan(0);
   expect(tag.y).toBeLessThan(a.height);
 
+  // Its WebGL context lost and back: the atlas's pages are put on the GPU again, and the buildings are back in the frame.
+  const count = () =>
+    canvas(page).evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, Math.round(c.clientWidth), Math.round(c.clientHeight)).data;
+      const seen = new Set<number>();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+      return seen.size;
+    });
+  await three.evaluate((el) => {
+    const ext = (el as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+    ext.loseContext();
+    setTimeout(() => ext.restoreContext(), 300);
+  });
+  await page.waitForTimeout(600);
+  // (As many colors as before it was lost, or nearly: without its buildings a frame has far fewer.)
+  await expect.poll(count, { timeout: 15_000 }).toBeGreaterThan(colors * 0.8);
+
   // A tap on a square walks you there; an arrow key walks you on.
   const [c0, r0] = await you(page);
   const at = (await page.evaluate(([c, r]) => (window as unknown as E).__townAt("tap-square", [c, r]), [c0, r0 + 2] as const))!;

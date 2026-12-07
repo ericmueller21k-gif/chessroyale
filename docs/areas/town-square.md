@@ -1441,10 +1441,16 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   town's, which keeps its place and its taps and shows nothing (`data-engine="3d"`, town.css).
 - **Solid buildings.** A filled block's inside is one flat color. When a building stands between the camera and you, the blocks are
   cut by an upright plane `streetNearCut` behind you and show that fill on the cut; otherwise only the camera's own near plane cuts.
-- **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`; fog toward the horizon's color from the old
-  rim; lit windows and lamps from the bake's glows; snow on the ground and roofs, and falling as one GPU particle system.
-- **Not in 3D yet** is listed in the decision and the PR.
-- Test hook: `__town3d()` (draw calls, triangles, meshes, what the bake lacked; null with the old renderer).
+- **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`; far things fade into the sky's color from the
+  old rim's distance; lit windows and lamps from the bake's glows; snow on the ground and roofs, and falling as one GPU particle system.
+- **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
+  made once and drawn at its own size; none for a figure behind a building. The signs' lettering lies on the fronts as decals. The edge
+  chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
+- **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
+- **Not in 3D yet:** the tables' boards, rides and item loops, animated fronts, the "zzz", a statue's close-up, clouds and sun, the
+  run's droplets, a lost context's recovery. The PR body keeps the list.
+- Test hook: `__town3d()` (draw calls, triangles, meshes, what the bake lacked, the labels drawn; null with the old renderer).
+- `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw).
 - Tests: `packages/app/test/world-engine.test.ts`; `e2e/town-street-render.spec.ts` ("/town?engine=3d").
 
 ## Frame-rate pill (`?fps`)
