@@ -313,6 +313,8 @@ export class Rider {
   }
   /** Stops composing and frees its frames (no one rides on them any more, or the town closed). */
   drop(): void {
+    // (Whoever drew its frames lets them go first: the world engine's textures, `watchRiderDrops`.)
+    if (!this.dead) for (const f of dropWatch) f(this);
     this.dead = true;
     this.waiting.length = 0;
     for (const rv of new Set(this.views)) {
@@ -385,6 +387,14 @@ export function shareRider(art: RideArt, colors: RideColors, pawnKey: string, pa
   r.users++;
   r.then(done);
   return r;
+}
+
+/** What's told as a rider's frames are freed (the world engine, to let its textures of them go). */
+const dropWatch = new Set<(r: Rider) => void>();
+/** Tells `f` of every rider whose frames are freed from now on; the function returned stops it. */
+export function watchRiderDrops(f: (r: Rider) => void): () => void {
+  dropWatch.add(f);
+  return () => void dropWatch.delete(f);
 }
 
 /** One person fewer rides on `r`: freed once no one does. */

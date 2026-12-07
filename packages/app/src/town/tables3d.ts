@@ -141,6 +141,9 @@ interface Board {
   /** (A finished slide is written once more, at rest.) */
   settled: boolean;
   clock: string;
+  /** What each of its 32 piece slots shows now (its place on the board, NaN: none; its picture's key): only a slot that changes is written. */
+  shown: Float64Array;
+  kinds: string[];
 }
 
 export class Tables {
@@ -159,22 +162,30 @@ export class Tables {
     private readonly town: Town,
     sprites: (list: (OwnSprite | null)[]) => SpriteSet,
   ) {
-    for (const pr of PROPS) if (pr.kind === "table") this.boards.push({ x: pr.x, y: pr.y, table: pr.table, slot: this.boards.length * SLOTS, game: null, settled: true, clock: "" });
+    for (const pr of PROPS) if (pr.kind === "table") this.boards.push({ x: pr.x, y: pr.y, table: pr.table, slot: this.boards.length * SLOTS, game: null, settled: true, clock: "", shown: new Float64Array(64), kinds: [] });
     // Every table set up for a game, no clock.
     const still = setUp();
     const list: (OwnSprite | null)[] = [];
     for (const b of this.boards) {
-      for (const pc of still) list.push({ ...this.pieceSprite(b, pc, 0)! });
+      still.forEach((pc, k) => {
+        list.push({ ...this.pieceSprite(b, pc, 0)! });
+        b.shown[k * 2] = this.at.f;
+        b.shown[k * 2 + 1] = this.at.g;
+        b.kinds[k] = this.keyOf(pc);
+      });
       for (let k = 0; k < CLOCK_SLOTS; k++) list.push(null);
     }
     this.set = sprites(list);
   }
 
   /** A piece's sprite on board `b` at `now` (null: taken). The one object, written again each call. */
+  private keyOf(pc: TablePiece): string {
+    return `${pc.kind}${pc.light ? "l" : "d"}`;
+  }
   private pieceSprite(b: Board, pc: TablePiece, now: number): OwnSprite | null {
     if (!pieceAt(pc, now, this.at)) return null;
     const B = TABLE_BOARD;
-    const c = this.art.piece.get(`${pc.kind}${pc.light ? "l" : "d"}`)!;
+    const c = this.art.piece.get(this.keyOf(pc))!;
     const sq = (2 * B.board) / 8;
     const q = this.q;
     // (Ranks across, white's on the west; files away from the a-file at the south edge.)
@@ -191,9 +202,23 @@ export class Tables {
     return q;
   }
 
+  /** Board `b`'s pieces at `now`: only the slots whose piece moved, went or changed are written (a move's one or two). */
   private pieces(b: Board, pcs: readonly TablePiece[], now: number): void {
-    for (let k = 0; k < 32; k++) this.set.put(b.slot + k, this.pieceSprite(b, pcs[k]!, now));
-    this.writes += 32;
+    for (let k = 0; k < 32; k++) {
+      const pc = pcs[k]!;
+      const q = this.pieceSprite(b, pc, now);
+      const f = q ? this.at.f : NaN;
+      const g = q ? this.at.g : NaN;
+      const key = this.keyOf(pc);
+      const was = b.shown;
+      // (NaN is never equal to itself: a slot empty before and now is checked by both being empty.)
+      if ((f === was[k * 2] || (Number.isNaN(f) && Number.isNaN(was[k * 2]!))) && (g === was[k * 2 + 1] || (Number.isNaN(g) && Number.isNaN(was[k * 2 + 1]!))) && key === b.kinds[k]) continue;
+      was[k * 2] = f;
+      was[k * 2 + 1] = g;
+      b.kinds[k] = key;
+      this.set.put(b.slot + k, q);
+      this.writes++;
+    }
   }
 
   /** Board `b`'s clock showing `text` ("": none): its characters side by side, centered over the middle of the board. */
@@ -207,7 +232,7 @@ export class Tables {
     let x = (-w * ps) / 2;
     const q = this.q;
     for (let k = 0; k < CLOCK_SLOTS; k++) {
-      const c = k < text.length ? this.art.glyph.get(text[k]!)! : null;
+      const c = k < text.length ? (this.art.glyph.get(text[k]!) ?? null) : null;
       if (c) {
         q.x = b.x;
         q.y = b.y;

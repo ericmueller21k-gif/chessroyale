@@ -93,8 +93,10 @@ export function pieceAt(q: TablePiece, now: number, out: { f: number; g: number 
   return true;
 }
 
-/** A game's clock as its characters, "m:ss" for `secs` (minutes as long as they need). */
+/** The longest a game's clock shows: "99:59", as many characters as its board has room for (tables3d.ts `CLOCK_SLOTS`). */
+export const CLOCK_MOST = 99 * 60 + 59;
+/** A game's clock as its characters, "m:ss" for `secs`, held at "99:59" past it. */
 export function clockText(secs: number): string {
-  const s = Math.max(0, Math.floor(secs));
+  const s = Math.min(CLOCK_MOST, Math.max(0, Math.floor(secs)));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

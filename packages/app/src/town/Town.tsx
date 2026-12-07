@@ -70,7 +70,7 @@ import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
 import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
-import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
+import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, watchRiderDrops, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
@@ -87,7 +87,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -2060,21 +2060,42 @@ function startTown(
     const pre = prepared?.key === key ? prepared : null;
     if (pre) {
       prepared = null;
-      r.youArt = pre.art;
+      youArtIs(pre.art);
       mount(pre.art, pre.back);
       if (pre.rider) leaveRider(pre.rider);
     } else if (!lookKey(wear)) {
-      r.youArt = null;
+      youArtIs(null);
       mount(null, null);
     } else
       dressing.push(
         dressed(wear, pawnImage(side, null), !!on, sideOfPawn(color)).then(([art, back]) => {
           if (youLook !== key || !alive) return;
-          r.youArt = art;
+          youArtIs(art);
           mount(art, back);
         }),
       );
   };
+  /** Your dressed pawn now `art`: the world engine lets the old one's texture go, unless someone here still wears it. */
+  const youArtIs = (art: YouArt | null) => {
+    const old = r.youArt;
+    r.youArt = art;
+    if (eng && old && old !== art && ![...r.botArt.values()].includes(old)) eng.forget([old.img]);
+  };
+  /**
+   * (`others`) `p` left, or is changing clothes: the world engine lets their outfit's and ride's pictures go, unless you or someone
+   * still here wears the same (one set of pictures for all who look the same: `dressedShared`, rides.ts `shareRider`). Drawn again
+   * later, they're made again.
+   */
+  const forget3d = (p: Person) => {
+    if (!eng) return;
+    const here = town.people.filter((o) => o !== p && !hasLeft(o));
+    const art = r.botArt.get(p.id);
+    if (art && art !== r.youArt && !here.some((o) => r.botArt.get(o.id) === art)) eng.forget([art.img]);
+    const rd = r.riders.get(p.id);
+    if (rd && rd !== r.youRider && rd !== r.youSoon && !here.some((o) => r.riders.get(o.id) === rd)) eng.forgetRider(rd);
+  };
+  /** (A ride's frames freed, rides.ts: the world engine's textures of them go too.) */
+  const offRiderDrops = watchRiderDrops((rd) => eng?.forgetRider(rd));
   /** The rider your look asked for last (its frames may still be coming), and the one drawn now: each holds a share. */
   let youRide: Rider | null = null;
   let youShown: Rider | null = null;
@@ -3708,7 +3729,8 @@ function startTown(
       // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
       if (ENGINE_3D && !eng) {
         districts = null;
-        const e3 = await startTown3D(cv, town, kind, r.view);
+        // (Its pages coming in fill the bar's last share, as the old renderer's warm-up did: the bar moves while the engine loads.)
+        const e3 = await startTown3D(cv, town, kind, r.view, (share) => alive && onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building"));
         if (!alive) return e3.dispose();
         eng = e3;
         eng.onLost = onLost;
@@ -3943,12 +3965,18 @@ function startTown(
      */
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
-      for (const p of left) r.forgetLook(p);
+      for (const p of left) {
+        forget3d(p);
+        r.forgetLook(p);
+      }
       r.forgetTags();
+      // (The world engine's tags of whoever left let go too.)
+      eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => o.name)));
       // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
       r.askTags(came);
       pumpSoon();
       for (const p of dressed) {
+        forget3d(p);
         r.forgetLook(p);
         r.botArt.delete(p.id);
         r.riders.delete(p.id);
@@ -4167,6 +4195,7 @@ function startTown(
       r.youRider = r.youSoon = null;
       r.riders.clear();
       r.ridersSoon.clear();
+      offRiderDrops();
       dropRiders();
       loss.stop();
       offAccount();

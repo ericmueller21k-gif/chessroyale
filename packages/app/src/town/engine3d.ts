@@ -42,6 +42,10 @@ import type { TownKind } from "./manifest.ts";
  * the screen's edge.
  */
 const NEAR_WAY = 0.4;
+/** (`Town3D.boxUnder`) How far apart the feet looked at down the screen are (CSS px). */
+const UNDER_STEP = 3;
+/** (`Town3D.hidden`) How far apart the points looked at on the ground between a figure and the camera are (squares). */
+const HIDE_STEP = 0.35;
 
 /**
  * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
@@ -499,6 +503,33 @@ export class Town3D {
     this.warmed.add(rd);
     for (const rv of new Set(rd.views)) this.warming.push(...rv.frames.idle, ...rv.frames.move);
   }
+  /**
+   * The game is done with pictures of its own (someone's outfit gone or changed): the engine lets their textures go. One drawn again
+   * later is simply made again.
+   */
+  forget(imgs: Iterable<TexImageSource>): void {
+    for (const img of imgs) this.engine.forget(img);
+  }
+  /** A ride no one here rides any more, or freed (rides.ts `watchRiderDrops`): its frames let go, and warmed again if it comes back. */
+  forgetRider(rd: Rider): void {
+    const pics = new Set<TexImageSource>(rd.pictures());
+    this.warmed.delete(rd);
+    this.warming = this.warming.filter((c) => !pics.has(c));
+    this.forget(pics);
+  }
+  /** The name tags of everyone who isn't here any more let go (`here`: the names of everyone in the town now). */
+  forgetTags(here: ReadonlySet<string>): void {
+    for (const [k, a] of this.labelArt) {
+      if (!k.startsWith("tag|") || here.has(k.slice(k.indexOf("|", 4) + 1))) continue;
+      this.engine.forget(a.cv);
+      this.labelArt.delete(k);
+    }
+  }
+  /** (Tests) What the engine holds on the GPU: geometries, textures, shader programs, and what it keeps to let go. */
+  held(): { geometries: number; textures: number; programs: number; kept: number } {
+    return this.engine.held();
+  }
+
   /** Which way a walker faces on the screen: 1 right, -1 left (render.ts `faceOf`). */
   private faceOf(w: Walker): 1 | -1 {
     const v = this.view;
@@ -527,7 +558,8 @@ export class Town3D {
     const rim = v.rim;
     setView(v, this.W, this.H, 0, 1, 0, 0, this.cams, zoom);
     setHeading(v, heading);
-    if (v.rim !== rim) this.light();
+    // (A zoom moves the rim: the fog alone follows it, the hour's colors untouched.)
+    if (v.rim !== rim) this.engine.setFog((v.rim || 16) * TOWN_FEEL.bandStart, v.rim || 16, v.rimX || 1);
     this.camX = camX;
     this.camY = camY;
     // (The old camera, number for number: its curved ground, and heights standing parallel to the screen. camera.ts `proj`.)
@@ -762,7 +794,7 @@ export class Town3D {
       }
       if (a <= 0.02) return;
       // (Someone behind a building: no tag floating over its wall.)
-      if (!p.you && this.engine.project(d.wx, d.wy, d.hz, this.pt) && this.hidden()) return;
+      if (!p.you && this.engine.project(d.wx, d.wy, d.hz, this.pt) && this.hidden(d)) return;
       const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
       const size = clamp((11 * d.k) / kf, TAG_MIN, TAG_PX);
       this.put(p.name, kind, this.art(`tag|${kind}|${p.name}`, (dpr) => paintTag(p.name, kind, dpr)), d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a);
@@ -809,7 +841,7 @@ export class Town3D {
       // (Only over a speaker in the box: its head's own place on the screen, which isn't straight over its foot off the middle.)
       if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) return;
       const hx = this.pt.x;
-      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden()) return;
+      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden(d)) return;
       const art = this.art(key, (dpr) => paintBubble(text, dpr));
       // (Kept inside the box's sides; its tail stays over the speaker.)
       const left = clamp(hx - art.bw / 2, 6, Math.max(6, this.W - art.bw - 6));
@@ -1011,46 +1043,53 @@ export class Town3D {
 
   /**
    * The box of the town (boxes.ts) drawn at a screen point, the nearest, or null. A point `z` up is drawn straight up the screen from
-   * its foot, so the point shows a box where, for some height up to the box's top, the ground point drawn there from that height
-   * lies in the box's footprint. (The boxes are looked up by the square they stand on: `boxesAt`.)
+   * its foot, at its foot's size, so the point shows a box where, for some foot straight down the screen from it, the box stands on
+   * that foot and reaches up to `z`, the point's height over it. The feet are walked down the screen from the point (or, above the
+   * horizon, from the horizon's line, where the ground starts) to the box's foot, every `UNDER_STEP` px: a roof drawn up in the sky is
+   * found as a wall's foot is. (The boxes are looked up by the square they stand on: `boxesAt`.)
    */
   private boxUnder(x: number, y: number): BoxInst | null {
     const g = this.g2;
     const q = this.q2;
     let best: BoxInst | null = null;
     let bestD = Infinity;
-    let k = 0;
-    for (let z = 0; z <= this.boxTop; z += 0.25) {
-      // (Its foot is z squares down the screen, at the foot's own size: found in two steps.)
-      if (!this.engine.ground(x, y + z * k, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
-      if (z > 0 && Math.abs(q.k - k) > 0.5) {
-        k = q.k;
-        if (!this.engine.ground(x, y + z * k, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
-      }
-      k = q.k;
+    const from = Math.max(y, Math.ceil(this.engine.skyline ?? 0) + 1);
+    for (let sy = from; sy <= this.H + UNDER_STEP; sy += UNDER_STEP) {
+      if (!this.engine.ground(x, sy, g) || !this.engine.project(g.x, g.y, 0, q) || q.k <= 0) continue;
       if (q.depth >= bestD) continue;
-      const c = colI(Math.round(g.x));
-      const r = rowI(Math.round(g.y));
-      if (c < 0 || r < 0) continue;
-      for (const bi of this.boxesAt[r * TOWN_W + c]!) {
-        const b = this.tw.art.boxes[bi]!;
-        const px = pxOf(b.box);
-        if (this.boxTops[bi]! < z) continue;
-        // (Left out on the near side, as the engine leaves it: its middle the nearest way round the wrap from the camera.)
-        const bb = this.boxBounds[bi]!;
-        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut, NEAR_WAY)) continue;
-        const ex = wrapFX(g.x - b.ox);
-        const ey = g.y - b.oy;
-        const u = ex * b.ux + ey * b.uy;
-        const t = ex * b.bx + ey * b.by;
-        if (u < b.box.body.x0 / px || u > b.box.body.x1 / px || t < 0 || t > b.box.depth) continue;
-        best = b;
-        bestD = q.depth;
-        break;
-      }
+      // (How high over this foot the point is drawn.)
+      const z = (sy - y) / q.k;
+      if (z > this.boxTop) continue;
+      const bi = this.boxOn(g.x, g.y, z);
+      if (bi < 0) continue;
+      best = this.tw.art.boxes[bi]!;
+      bestD = q.depth;
     }
     this.underAt = bestD;
     return best;
+  }
+  /**
+   * (`boxUnder`, `hidden`) The box standing on ground point (x, y) at least `z` tall there, not left out on the near side, or -1.
+   */
+  private boxOn(x: number, y: number, z: number): number {
+    const c = colI(Math.round(x));
+    const r = rowI(Math.round(y));
+    if (c < 0 || r < 0) return -1;
+    for (const bi of this.boxesAt[r * TOWN_W + c]!) {
+      const b = this.tw.art.boxes[bi]!;
+      if (this.boxTops[bi]! < z) continue;
+      const px = pxOf(b.box);
+      const ex = wrapFX(x - b.ox);
+      const ey = y - b.oy;
+      const u = ex * b.ux + ey * b.uy;
+      const t = ex * b.bx + ey * b.by;
+      if (u < b.box.body.x0 / px || u > b.box.body.x1 / px || t < 0 || t > b.box.depth) continue;
+      // (Left out on the near side, as the engine leaves it: its middle the nearest way round the wrap from the camera.)
+      const bb = this.boxBounds[bi]!;
+      if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut, NEAR_WAY)) continue;
+      return bi;
+    }
+    return -1;
   }
   /**
    * Whether a building of a row stands on square (c, r): the square's middle inside its footprint. (Not a hedge or a shed, which
@@ -1074,10 +1113,32 @@ export class Town3D {
   }
   /** (`boxUnder`) How far along the view its box stands (squares; Infinity: none). */
   private underAt = Infinity;
-  /** Whether a building stands in front of the world point last projected into `pt`: a label there would float over a wall. */
-  private hidden(): boolean {
-    const depth = this.pt.depth;
-    return !!this.boxUnder(this.pt.x, this.pt.y) && this.underAt < depth - 0.4;
+  /**
+   * Whether a building stands in front of a figure's head (`d`; the head's place on the screen last projected into `pt`): a label
+   * there would float over a wall. What's drawn straight down the screen from a point stands on the ground between its foot and the
+   * camera's own foot, so that line is walked from the figure toward the camera, `HIDE_STEP` squares at a time (only the squares'
+   * boxes are looked at, no screen point worked out until one is found): a building on it at least 0.4 squares nearer whose top is
+   * drawn above the head hides it.
+   */
+  private hidden(d: Drawn): boolean {
+    const head = this.pt;
+    const hy = head.y;
+    const hd = head.depth;
+    const cam = this.engine.lens.pos;
+    const dx = wrapFX(cam[0]! - d.wx);
+    const dy = cam[1]! - d.wy;
+    const len = Math.hypot(dx, dy);
+    const q = this.q2;
+    for (let t = HIDE_STEP; t < len; t += HIDE_STEP) {
+      const x = d.wx + (dx * t) / len;
+      const y = d.wy + (dy * t) / len;
+      const bi = this.boxOn(x, y, 0);
+      if (bi < 0) continue;
+      if (!this.engine.project(x, y, 0, q)) break;
+      if (q.depth > hd - 0.4) continue;
+      if (q.y - this.boxTops[bi]! * q.k < hy) return true;
+    }
+    return false;
   }
 
   /** What a tap at (x, y) landed on (render.ts `pick`'s answers): a figure, a table, a home, the Colosseum, the shop, or the square under it. */
@@ -1101,7 +1162,8 @@ export class Town3D {
     const b = this.boxUnder(x, y);
     const g = { x: 0, y: 0 };
     const onGround = this.engine.ground(x, y, g);
-    if (hit) return hit;
+    // (A figure behind a building isn't tapped through it: the building is. One standing right against its front still is.)
+    if (hit && (!b || near < this.underAt + 0.35)) return hit;
     if (b) {
       if (b.kind === "ring" || b.kind === "portal") return { kind: "coliseum" };
       const home = b.home ? HOMES.find((o) => o.id === b.home) : null;
@@ -1165,7 +1227,8 @@ export class Town3D {
    */
   async refill(onShare?: (share: number) => void): Promise<void> {
     const again = await loadPages(this.pics, (name) => bakedFile(name), onShare);
-    if (this.engine.lost) return letGo(again);
+    // (Lost again meanwhile, or the town left: the pages aren't put anywhere.)
+    if (this.engine.lost || this.engine.disposed) return letGo(again);
     this.engine.refill(again);
     letGo(again);
   }
