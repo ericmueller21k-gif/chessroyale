@@ -291,44 +291,46 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
-test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, three items greyed with why, the paused line while the shop rests; one Buy, greyed, the same box for each), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
+test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, the items your best floor has unlocked, greyed with why, the paused line while the shop rests; one Buy and the free refresh, greyed, the same box for each; your items on his counter), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
   // (The shop resting (PAUSE_SHOP, which the local server can't turn on mid-run): its GET says `paused`, and a Buy greys with why. The
-  // card as the server sends it, `paused` set and its first item one you could buy otherwise. The review of #1276, m4.)
+  // card as the server sends it, `paused` set, its first item one you could buy otherwise and its refresh free (a new player's has
+  // nothing new to show: the review of #1316, m2). The review of #1276, m4.)
   await page.route("**/api/tower/shop", async (route) => {
     const res = await route.fetch();
     const body = (await res.json()) as { items: { state: string }[] };
     body.items[0]!.state = "buy";
-    await route.fulfill({ response: res, json: { ...body, paused: true } });
+    await route.fulfill({ response: res, json: { ...body, refresh: "free", paused: true } });
   });
   const shop = await tapRoom(page, "aside", "Shop");
   // (His page shows with you in front of his counter.)
   expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
-  // (His shop, a page over the room since Dec 5 (Eric's pick B): your tickets (none yet), his three items on the shelf, each greyed with
-  // why (no tickets: "Not enough tickets" for a piece item, or "Unlocks after floor N"; "Coming soon" for the rest; nothing hidden); whole
-  // on screen. The first is sent as one you could buy, so the shop resting is its why.)
+  // (His shop, a page over the room since Dec 5 (Eric's pick B): your tickets (none yet) and his shelf's three slots. v2 (Dec 7): only the
+  // items your best floor has unlocked that are built take a slot, so a new player's counter holds the Extra Pawn alone, the other two
+  // slots empty; the foot says more unlock as you climb. Whole on screen. The first is sent as one you could buy, so the shop resting is
+  // its why.)
   const card = shop.getByTestId("tower-shop");
   await expect(card).toHaveAttribute("data-ready", "");
   await expect(shop.getByTestId("tower-tickets")).toHaveText("0");
   const slots = shop.locator(".tws-slot");
   await expect(slots).toHaveCount(TOWER_SHOP.show);
-  const note = (id: keyof typeof TOWER_SHOP.items) =>
-    TOWER_SHOP.items[id].ready ? (TOWER_SHOP.items[id].unlockAfter > 0 ? `Unlocks after floor ${TOWER_SHOP.items[id].unlockAfter}` : "Not enough tickets") : "Coming soon";
-  // (While the shop rests: the paused line in the card's foot.)
+  await expect(slots.nth(0)).toHaveAttribute("data-item", "extra-pawn");
+  for (const k of [1, 2]) await expect(slots.nth(k)).toBeDisabled();
+  // (While the shop rests: the paused line in the card's foot, and the refresh greyed too.)
   await expect(shop.locator(".tws-foot")).toHaveText(pausedLine("shop"));
-  // (One Buy, centered in the chosen item's card: greyed for each of them, in the same box whichever is chosen.)
+  const refresh = shop.locator(".tws-refresh");
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toHaveText(/New items/);
+  // (One Buy, centered in the chosen item's card: greyed, its box the box a sale's button takes too.)
   const buy = shop.getByRole("button", { name: /^Buy for/ });
   await expect(buy).toHaveCount(1);
-  const buyBox = await buy.boundingBox();
-  for (const [k, s] of (await slots.all()).entries()) {
-    const id = (await s.getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
-    await expect(s.locator(".tws-note")).toHaveText(k === 0 ? "" : note(id));
-    await s.click();
-    await expect(s).toHaveAttribute("aria-pressed", "true");
-    await expect(buy).toBeDisabled();
-    await expect(shop.locator(".tws-why")).toHaveText(k === 0 ? "Shop resting" : note(id));
-    expectSameBoxes(await buy.boundingBox(), buyBox, "Buy keeps its box");
-  }
+  await expect(slots.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(slots.nth(0).locator(".tws-note")).toHaveText("Common");
+  await expect(buy).toBeDisabled();
+  await expect(shop.locator(".tws-why")).toHaveText("Shop resting");
+  // (Your items: three empty places on his counter.)
+  await expect(shop.locator(".tws-own")).toHaveCount(TOWER_SHOP.carry);
+  for (const o of await shop.locator(".tws-own").all()) await expect(o).toBeDisabled();
   await page.unroute("**/api/tower/shop");
   const box = (await shop.boundingBox())!;
   const view = page.viewportSize()!;
@@ -342,6 +344,68 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await shop.getByRole("button", { name: "Back", exact: true }).click();
   await expect(shop).toBeHidden();
   await tapRoom(page, "keeper", "Clerk");
+});
+
+test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for half, and the free refresh (\"No new items\" until there are some, then once a visit), each on the server; the buttons keep their box", { tag: "@phone-only" }, async ({ page }) => {
+  await intoTower(page);
+  const uid = await pageAccountId(page);
+  const ticketsNow = async () => (await localSql<{ tickets: number }>(page, "SELECT tickets FROM wallets WHERE user_id = ?", uid))[0]?.tickets ?? 0;
+  // (40 tickets, and a Dice Block already in your hands, put in the local database: a new player's counter shows the Extra Pawn (8).)
+  await localSql(page, "INSERT INTO wallets (user_id, tickets) VALUES (?, 40) ON CONFLICT (user_id) DO UPDATE SET tickets = 40", uid);
+  await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, 'dice-block', 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid);
+  const shop = await tapRoom(page, "aside", "Shop");
+  await expect(shop.getByTestId("tower-shop")).toHaveAttribute("data-ready", "");
+  await expect(shop.getByTestId("tower-tickets")).toHaveText("40");
+  const pawn = shop.locator('.tws-slot[data-item="extra-pawn"]');
+  const buy = shop.locator(".tws-buy");
+  const buyBox = await buy.boundingBox();
+  // (A new player's counter can't show anything new (the review of #1316, m2): the refresh greys "No new items" in its own box.)
+  const refresh = shop.locator(".tws-refresh");
+  const refreshBox = await refresh.boundingBox();
+  await expect(refresh).toHaveText("No new items");
+  await expect(refresh).toBeDisabled();
+  await still(page, "seal-shop-v2-no-new");
+  const price = TOWER_SHOP.items["extra-pawn"].price;
+  // (Two bought: your hands hold three now, so the counter's item greys with why.)
+  for (const n of [1, 2]) {
+    await pawn.click();
+    await expect(buy).toBeEnabled();
+    await buy.click();
+    await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - n * price));
+  }
+  await expect(pawn.locator(".tws-note")).toHaveText("Your hands are full");
+  await expect(buy).toBeDisabled();
+  await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(3);
+  // (Sell one of the Extra Pawns back: the one button reads "Sell for" half the price, in Buy's box; the slot frees and the tickets come back.)
+  const own = shop.locator('.tws-own[data-item="extra-pawn"]').first();
+  await own.click();
+  const sell = shop.getByRole("button", { name: /^Sell for/ });
+  await expect(sell).toHaveText(new RegExp(`Sell for\\s*${Math.floor(price / 2)}$`));
+  expectSameBoxes(await sell.boundingBox(), buyBox, "Sell takes Buy's box");
+  await still(page, "seal-shop-v2-sell");
+  await sell.click();
+  await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - 2 * price + Math.floor(price / 2)));
+  expect(await ticketsNow()).toBe(40 - 2 * price + Math.floor(price / 2));
+  expect((await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = 'extra-pawn'", uid))[0]?.n).toBe(1);
+  await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(2);
+  await expect(shop.locator(".tws-foot")).toHaveText(`The seal paid you ${Math.floor(price / 2)} tickets for Extra Pawn.`);
+  await shop.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(shop).toBeHidden();
+  expect((await localSql<{ refreshed: number | null }>(page, "SELECT refreshed FROM tower_shop WHERE user_id = ?", uid))[0]?.refreshed ?? null).toBeNull();
+  // (A best floor of 10 unlocks a fourth built item: the free refresh is there, once a visit, greyed "Refreshed" after, on the server.)
+  await localSql(page, "INSERT INTO tower_best (user_id, kind, floor, at) VALUES (?, 'solo', 10, 0) ON CONFLICT (user_id, kind) DO UPDATE SET floor = 10", uid);
+  const again = await tapRoom(page, "aside", "Shop");
+  await expect(again.getByTestId("tower-shop")).toHaveAttribute("data-ready", "");
+  await expect(refresh).toHaveText(/^New items\s*FREE$/);
+  await expect(refresh).toBeEnabled();
+  expectSameBoxes(await refresh.boundingBox(), refreshBox, "the refresh keeps its box");
+  await refresh.click();
+  await expect(refresh).toHaveText("Refreshed");
+  await expect(refresh).toBeDisabled();
+  expectSameBoxes(await refresh.boundingBox(), refreshBox, "the refresh keeps its box");
+  expect((await localSql<{ refreshed: number | null; roll: number | null }>(page, "SELECT refreshed, roll FROM tower_shop WHERE user_id = ?", uid))[0]).toEqual({ refreshed: 0, roll: 0 });
+  await again.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(again).toBeHidden();
 });
 
 test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, the next move wins floor 1, then up to floor 2", { tag: "@phone-only" }, async ({ page }) => {

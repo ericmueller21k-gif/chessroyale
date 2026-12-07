@@ -659,7 +659,7 @@ describe("download my data and deleting the account", () => {
       unlocked: [{ boss: "stranger", at: expect.any(String) }],
       farewellSeen: [{ boss: "stranger", at: new Date(t + 1).toISOString() }],
       // (The seal's shop, Dec 5: the tickets of the two floors won, nothing carried, the counter re-rolled twice.)
-      shop: { tickets: floorTickets(1) + floorTickets(2), carrying: [], shopRoll: 2 },
+      shop: { tickets: floorTickets(1) + floorTickets(2), carrying: [], shopRoll: 2, shopRefreshed: false, shopFloor: 3 },
     });
     expect(JSON.stringify(d.tower)).not.toMatch(/seed|deck/);
     await deleteAccount(sql, ann, t + 3);

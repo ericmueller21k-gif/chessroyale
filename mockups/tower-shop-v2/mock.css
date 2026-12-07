@@ -1,0 +1,104 @@
+/* Tower shop v2 mockups: what the app's own stylesheets don't have yet. The shop page itself is the app's tower.css (loaded beside this). */
+@font-face { font-family: "Press Start 2P"; src: url("../../packages/app/public/fonts/press-start-2p.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; src: url("../../packages/app/public/fonts/archivo.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Archivo Black"; src: url("../../packages/app/public/fonts/archivo-black.woff2") format("woff2"); }
+:root { --tk-body: #f59e2b; --tk-edge: #b4540f; --tk-mark: #fff2d2; --tk-text: #ffb54d; --muted: #9a9db0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #14151b; color: #fff; font: 500 14px/1.35 Archivo, sans-serif; overflow: hidden; }
+.tk-body { fill: var(--tk-body); stroke: var(--tk-edge); stroke-width: 1.4; stroke-linejoin: round; }
+.tk-perf { fill: none; stroke: var(--tk-mark); stroke-width: 1.3; stroke-dasharray: 1.6 1.6; }
+.tk-star { fill: var(--tk-mark); }
+.tk-icon { display: inline-block; vertical-align: middle; overflow: visible; }
+
+/* ---- The shop page: the room's box, as ShopRoom's card gives it (container-type: size). ---- */
+.room { width: 100vw; height: 100vh; container-type: size; display: grid; background: #14151b; }
+.tws-seal img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.tws-icon.piece { padding: 10%; }
+.tws-icon.piece img, .tws-icon.pair img { width: 100%; height: 100%; display: block; }
+.tws-icon.pair { display: flex; align-items: flex-end; padding: 16% 6%; }
+.tws-icon.pair img { width: 50%; height: auto; }
+/* v2: each tier's color on the slot's frame and in the note row (common keeps the gray frame). */
+.tws-slot[data-tier="uncommon"] .tws-art { border-color: #3fbf6a; }
+.tws-slot[data-tier="rare"] .tws-art { border-color: #4f8cff; }
+.tws-slot[data-tier="very-rare"] .tws-art { border-color: #c06bff; box-shadow: 0 0 0 2px rgba(192, 107, 255, 0.35), 0 0 18px rgba(192, 107, 255, 0.55); }
+.tws-slot[data-tier][aria-pressed="true"] .tws-art { outline: 3px solid #f2c14e; outline-offset: 3px; }
+.tier-common { color: var(--tws-sub); }
+.tier-uncommon { color: #5fd88a; }
+.tier-rare { color: #7fa9ff; }
+.tier-very-rare { color: #d29bff; }
+.tws-slot .tws-note.tier { font-weight: 800; }
+.spark { position: absolute; width: 10px; height: 10px; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); z-index: 2; }
+/* v2: the free refresh, in the foot's place: one button, the same size and place, grayed once used. */
+.tws-refresh { grid-column: 1 / 3; justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: min(240px, 100%); height: 36px; margin-top: 8px; border: 1.5px solid var(--tws-gold); border-radius: 12px; background: #2a2116; color: #ffe1a6 !important; font: 800 14px/1 Archivo, sans-serif !important; }
+.tws-refresh .free { padding: 3px 7px; border-radius: 8px; background: #3fbf6a; color: #0e2a18; font: 800 11px/1 Archivo, sans-serif; }
+.tws-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tws-refresh:disabled { border-color: #45475a; background: #2c2d37; color: #8a8d9e !important; }
+@container (max-height: 700px) { .tws-refresh { height: 32px; margin-top: 4px; } }
+
+/* ---- A tower floor: board, boss, dock, the God King (sizes as the app's at these windows, approximately). ---- */
+.floor { position: relative; width: 100vw; height: 100vh; }
+.board { position: absolute; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
+.sq { position: relative; }
+.sq.l { background: #f0d9b5; }
+.sq.d { background: #b58863; }
+.sq img { position: absolute; inset: 4%; width: 92%; height: 92%; }
+.sq .coord { position: absolute; left: 3px; top: 1px; font: 700 10px/1 Archivo; color: rgba(0, 0, 0, 0.45); }
+.sq.ice::after { content: ""; position: absolute; inset: 6%; border-radius: 6px; background: rgba(170, 220, 255, 0.55); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8); }
+.arrows { position: absolute; pointer-events: none; overflow: visible; }
+.strip { position: absolute; left: 0; right: 0; display: grid; place-items: center; }
+.strip .title { font: 400 15px/1 "Archivo Black", Archivo, sans-serif; letter-spacing: 0.2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 10px; background: #20212a; color: #9a9db0; font: 700 11px/1 Archivo, sans-serif; white-space: nowrap; }
+.chip .ic { width: 16px; height: 16px; border-radius: 4px; background: #191a21; display: grid; place-items: center; filter: grayscale(0.8) brightness(0.75); }
+.chip .ic.lit { filter: none; box-shadow: 0 0 0 1.5px #f2c14e; }
+.chip .ic img { width: 14px; height: 14px; }
+.hearts { position: absolute; display: flex; gap: 3px; }
+.heart { width: 18px; height: 16px; background: #ff5a6e; clip-path: polygon(0 25%, 12% 0, 38% 0, 50% 18%, 62% 0, 88% 0, 100% 25%, 100% 50%, 50% 100%, 0 50%); }
+.heart.spent { background: #45475a; }
+.bossbar { position: absolute; display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #1d1e27; border: 1px solid #2c2e3b; }
+.bossbar .nm { font: 400 15px/1 "Archivo Black", Archivo, sans-serif; }
+.bossbar .meter { height: 8px; border-radius: 4px; background: #2c2e3b; overflow: hidden; margin-top: 6px; }
+.bossbar .meter i { display: block; height: 100%; width: 45%; background: linear-gradient(90deg, #ff7a3d, #ffcf4d); }
+.bossbar .sub { font: 600 11px/1.2 Archivo; color: #9a9db0; margin-top: 5px; }
+.sprite { position: absolute; image-rendering: pixelated; }
+.bubble { position: absolute; z-index: 20; padding: 8px 11px; border-radius: 12px; background: #fffaf0; color: #1f2530; font: 700 13px/1.3 Archivo, sans-serif; white-space: nowrap; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.bubble::after { content: ""; position: absolute; left: 18px; bottom: -8px; border: 8px solid transparent; border-top-color: #fffaf0; border-bottom: 0; }
+.dockrow { position: absolute; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 0 12px; border-radius: 10px; background: #1d1e27; border: 1px solid #2c2e3b; font: 700 13px/1.2 Archivo; }
+.dockrow .clock { font: 800 18px/1 Archivo; font-variant-numeric: tabular-nums; }
+.crowns { position: absolute; display: flex; gap: 3px; }
+.crown { width: 14px; height: 11px; background: #f2c14e; clip-path: polygon(0 100%, 0 20%, 25% 55%, 50% 0, 75% 55%, 100% 20%, 100% 100%); }
+.moves { position: absolute; border-radius: 10px; background: #1d1e27; border: 1px solid #2c2e3b; padding: 10px 12px; font: 600 13px/1.9 Archivo; color: #c9ccd6; }
+.moves b { color: #9a9db0; font-weight: 600; display: inline-block; width: 26px; }
+
+/* The God King's menu: the app's .gk-command look (styles.css), grown with "Your items". */
+.gk-command { position: absolute; z-index: 30; display: grid; padding: 5px 4px; font-family: "Press Start 2P", ui-monospace, monospace; color: #fff; background: linear-gradient(180deg, #2a3cbd 0%, #13207a 55%, #0a1150 100%); border: 3px solid #f4f4f4; border-radius: 6px; box-shadow: 0 0 0 2px #0b0b1a, 4px 6px 0 rgba(0, 0, 0, 0.35); }
+.gk-command::after { content: ""; position: absolute; right: 20px; bottom: -10px; border: 7px solid transparent; border-top-color: #f4f4f4; }
+.gk-command-item { position: relative; display: grid; gap: 5px; padding: 6px 4px 6px 20px; text-align: left; }
+.gk-command-label { font-size: 10px; text-shadow: 2px 2px 0 #0b0b1a; }
+.gk-command-note { font-size: 7px; line-height: 1.6; color: #c9d1ff; }
+.gk-command-item.at::before { content: "▶"; position: absolute; left: 4px; top: 6px; font-size: 10px; }
+.gk-command-item.off { opacity: 0.45; }
+.gk-command-item.wait .gk-command-label { color: #c9d1ff; }
+.gk-sep { display: flex; align-items: center; gap: 6px; margin: 4px 4px 2px; font-size: 7px; color: #f2c14e; }
+.gk-sep::before, .gk-sep::after { content: ""; flex: 1; height: 2px; background: #f2c14e; opacity: 0.7; }
+.gk-line { display: grid; grid-template-columns: 18px 1fr; gap: 4px; align-items: center; padding: 6px 4px; font-size: 9px; line-height: 1.5; }
+.gk-line .n { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #1b1b1b; font-size: 8px; }
+.gk-title { padding: 5px 4px 3px 6px; font-size: 10px; color: #f2c14e; text-shadow: 2px 2px 0 #0b0b1a; }
+.gk-hint { padding: 2px 6px 5px; font-size: 7px; line-height: 1.6; color: #c9d1ff; }
+.gk-ring { position: absolute; border-radius: 8px; box-shadow: 0 0 0 2px #f2c14e, 0 0 14px rgba(242, 193, 78, 0.6); }
+
+/* ---- The result screen's tickets (tickets.css's stack, with v2's words). ---- */
+.result { position: absolute; display: grid; justify-items: center; align-content: start; gap: 14px; text-align: center; }
+.result h1 { margin: 0; font: 400 26px/1.1 "Archivo Black", Archivo, sans-serif; }
+.result .sub { color: #9a9db0; font: 600 14px/1.3 Archivo; margin-top: -6px; }
+.tk-stack { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; }
+.tk-pile { position: relative; width: 34px; height: 46px; }
+.tk-pile svg { position: absolute; left: 0; }
+.tk-words { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; }
+.tk-line { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.tk-count { font: 900 20px/1 Archivo, sans-serif; color: var(--tk-text); }
+.tk-why { font: 800 13px/1.3 Archivo, sans-serif; color: var(--tk-text); }
+.tk-total { font-size: 13px; line-height: 1.3; color: var(--muted); }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; min-width: 240px; padding: 0 22px; border-radius: 12px; background: linear-gradient(180deg, #f6cf62, #d9a93f); color: #1f2530; font: 800 16px/1 Archivo; border: 1px solid #b07a12; }
+.btn.ghost { background: #20212a; color: #fff; border-color: #45475a; }
+.note { position: absolute; left: 8px; bottom: 6px; font: 600 10px/1.2 Archivo; color: #5d6075; }
+.bubble.left::after { left: -9px; top: 50%; bottom: auto; margin-top: -8px; border: 8px solid transparent; border-right: 10px solid #fffaf0; border-left: 0; }

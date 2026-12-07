@@ -2,33 +2,51 @@ import { TOWER_SHOP, BATTLE_TOWER } from "./settings.ts";
 import { mulberry32, shuffle } from "./rng.ts";
 
 /**
- * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md): the rules, pure, so the
- * server's pay and buy and the app's card agree. The numbers are TOWER_SHOP's (settings.ts). The server keeps the counts (server
- * tower-shop.ts): your tickets, the items you carry, and how many floors you've cleared since the shop began (its `roll`).
+ * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md): the rules, pure, so the server's
+ * pay, buy and sell and the app's card agree. The numbers are TOWER_SHOP's (settings.ts). The server keeps the counts (server
+ * tower-shop.ts): your tickets, the items you hold, the counter's roll (one more each time a floor of yours ends) and whether this visit's
+ * free refresh is used.
  */
 
 /** An item of the seal's shop: TOWER_SHOP.items' ids. */
 export type TowerItemId = keyof typeof TOWER_SHOP.items;
+/** How an item works (TOWER_SHOP's comment): as the floor begins, by itself once its rule holds, from the God King's menu, or as bought. */
+export type TowerItemUse = "start" | "lands" | "king" | "bought";
+/** An item's tier: the slot's color, and how its weight grows deeper in the tower (TOWER_SHOP.scale). */
+export type TowerTier = "common" | "uncommon" | "rare" | "very-rare";
 export interface TowerItemDef {
   readonly name: string;
   readonly line: string;
   readonly price: number;
+  readonly tier: TowerTier;
+  readonly weight: number;
   readonly unlockAfter: number;
+  readonly use: TowerItemUse;
   readonly ready: boolean;
+  /** At most this many of it held at once (the Crystal Ball's 1). */
+  readonly holdMax?: number;
   readonly perClimb?: number;
 }
 /** Every item, cheapest first (ties by id): the order the card lists them in. */
 export const TOWER_ITEM_IDS: readonly TowerItemId[] = (Object.keys(TOWER_SHOP.items) as TowerItemId[]).sort(
   (a, b) => TOWER_SHOP.items[a].price - TOWER_SHOP.items[b].price || a.localeCompare(b),
 );
-/** Ids in a fixed order (by id) for the counter's shuffle, so tuning a price never re-deals anyone's counter (the review of #1276, nit 1). */
+/** Ids in a fixed order (by id) for the counter's draw, so tuning a price never re-deals anyone's counter (the review of #1276, nit 1). */
 const byId = (ids: readonly TowerItemId[]): TowerItemId[] => [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+/** The card's order: cheapest first (TOWER_ITEM_IDS). */
+const byPrice = (ids: Iterable<TowerItemId>): TowerItemId[] => {
+  const on = new Set(ids);
+  return TOWER_ITEM_IDS.filter((id) => on.has(id));
+};
 export const isTowerItem = (v: unknown): v is TowerItemId => typeof v === "string" && Object.hasOwn(TOWER_SHOP.items, v);
-export const towerItem = (id: TowerItemId): TowerItemDef => TOWER_SHOP.items[id];
+export const towerItem = (id: TowerItemId): TowerItemDef => TOWER_SHOP.items[id] as TowerItemDef;
+/** The tickets the seal pays for an item you hold (Dec 6, the director's call: "half what you paid, rounded down"): TOWER_SHOP.sellBack of its price. */
+export const sellPrice = (def: Pick<TowerItemDef, "price">): number => Math.floor(def.price * TOWER_SHOP.sellBack);
 
 /**
- * The tickets a floor WON pays (Eric, Dec 5: "more on higher floors"): TOWER_SHOP.tickets.base, plus `step` for every `every` floors
- * after the first `every` (floor 1 to 10: 3; 11 to 20: 4; ...). At least 1 for any floor; a floor outside 1 to BATTLE_TOWER.floors pays 0.
+ * The tickets a floor WON pays (Eric, Dec 6: "about 5 a win, maybe a little more deeper"): TOWER_SHOP.tickets.base, plus `step` for every
+ * `every` floors after the first `every` (floors 1 to 20: 5; 21 to 40: 6; ...). At least 1 for any floor; a floor outside 1 to
+ * BATTLE_TOWER.floors pays 0.
  */
 export function floorTickets(floor: number): number {
   if (!Number.isInteger(floor) || floor < 1 || floor > BATTLE_TOWER.floors) return 0;
@@ -36,7 +54,7 @@ export function floorTickets(floor: number): number {
   return Math.max(1, t.base + Math.floor((floor - 1) / t.every) * t.step);
 }
 
-/** A key's 32-bit FNV-1a hash (the shop's seed: the account's ledger id and its roll). */
+/** A key's 32-bit FNV-1a hash (the shop's seed: the account's ledger id, its roll and the draw). */
 function hash(key: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
@@ -44,51 +62,118 @@ function hash(key: string): number {
 }
 
 /**
- * The items on the seal's counter (Eric, Dec 5: "maybe a rotating shop"; "some visits have nothing good"): TOWER_SHOP.show of the pool,
- * drawn by `seed` (the server's: the account's ledger id, random and private, so nobody can work out anyone's counter ahead) and `roll`
- * (the floors cleared since the shop began, server tower-shop.ts), so the same three until your next floor cleared, whatever you reload.
- * Shuffled from the ids in a fixed order (byId), listed cheapest first. The same seed and roll always give the same items.
+ * How often an item shows at this floor (Eric, Dec 6: "and it scales"): its weight, times (1 + floor ÷ TOWER_SHOP.scale's number for its
+ * tier) for the tiers listed there (commons unchanged). `floor`: the floor you play next.
  */
-export function shopStock(seed: string, roll: number, ids: readonly TowerItemId[] = TOWER_ITEM_IDS): TowerItemId[] {
-  const picked = new Set(shuffle(mulberry32(hash(`tower-shop:${seed}:${roll}`)), byId(ids)).slice(0, Math.min(TOWER_SHOP.show, ids.length)));
-  return TOWER_ITEM_IDS.filter((id) => picked.has(id));
+export function shopWeight(def: Pick<TowerItemDef, "weight" | "tier">, floor: number): number {
+  const k = TOWER_SHOP.scale[def.tier];
+  return def.weight * (k ? 1 + Math.max(0, floor) / k : 1);
+}
+
+/** What the counter is drawn for: your best floor (what's unlocked) and the floor you play next (the rarer tiers' weights). */
+export interface StockFacts {
+  best: number;
+  floor: number;
+}
+
+/** The items that can show on your counter: built (`ready`) and unlocked by your best floor. A locked or unbuilt item never takes a slot. */
+export const shopPool = (f: Pick<StockFacts, "best">, ids: readonly TowerItemId[] = TOWER_ITEM_IDS, defs: (id: TowerItemId) => TowerItemDef = towerItem): TowerItemId[] =>
+  ids.filter((id) => defs(id).ready && defs(id).unlockAfter <= f.best);
+
+/** `n` of `from`, drawn one at a time by weight (shopWeight) without putting any back, by `rand`. */
+function drawByWeight(rand: () => number, from: readonly TowerItemId[], n: number, floor: number, defs: (id: TowerItemId) => TowerItemDef): TowerItemId[] {
+  const left = byId(from);
+  const out: TowerItemId[] = [];
+  while (out.length < n && left.length) {
+    const w = left.map((id) => shopWeight(defs(id), floor));
+    let r = rand() * w.reduce((a, b) => a + b, 0);
+    let i = 0;
+    while (i < left.length - 1 && r >= w[i]!) r -= w[i++]!;
+    out.push(left.splice(i, 1)[0]!);
+  }
+  return out;
 }
 
 /**
- * Where an item on the counter stands for you, the first that applies: `soon` (its effect isn't built: "Coming soon"), `locked` (your
- * best floor is under its `unlockAfter`: "Unlocks after floor N"), `carrying` (you carry as many items as you may already: TOWER_SHOP.carry),
- * `short` (not enough tickets), else `buy`. Only `buy` can be bought; the server checks the same (server tower-shop.ts buyTowerItem).
+ * The items on the seal's counter (Eric, Dec 5: "a rotating shop"; Dec 6: about 20 items "with different strengths, costs and odds"):
+ * TOWER_SHOP.show of the pool (shopPool), drawn by weight (shopWeight) from `seed` (the server's: the account's ledger id, random and
+ * private, so nobody can work out anyone's counter ahead), `roll` (the counter's, one more each time a floor of yours ends: server
+ * tower-shop.ts) and `draw` (0: the visit's first three; 1: after its free refresh), so the same items until the next floor ends, whatever
+ * you reload. The refresh draws first from the items the first three left out, so it shows three new ones while the pool has them, and
+ * fills from the first three only when it doesn't. Drawn from the ids in a fixed order (byId), listed cheapest first. The same seed,
+ * roll, draw and facts always give the same items.
  */
-export type TowerItemState = "soon" | "locked" | "carrying" | "short" | "buy";
+export function shopStock(
+  seed: string,
+  roll: number,
+  draw: 0 | 1,
+  f: StockFacts,
+  ids: readonly TowerItemId[] = TOWER_ITEM_IDS,
+  defs: (id: TowerItemId) => TowerItemDef = towerItem,
+): TowerItemId[] {
+  const pool = shopPool(f, ids, defs);
+  const n = Math.min(TOWER_SHOP.show, pool.length);
+  const first = drawByWeight(mulberry32(hash(`tower-shop:${seed}:${roll}:0`)), pool, n, f.floor, defs);
+  if (draw === 0) return byPrice(first);
+  const rand = mulberry32(hash(`tower-shop:${seed}:${roll}:1`));
+  const fresh = drawByWeight(rand, pool.filter((id) => !first.includes(id)), n, f.floor, defs);
+  return byPrice([...fresh, ...drawByWeight(rand, first, n - fresh.length, f.floor, defs)]);
+}
+
+/**
+ * Whether the free refresh can show an item the first three didn't (the review of #1316, m2): only while the pool (shopPool) holds more
+ * than TOWER_SHOP.show items. Otherwise its button greys "No new items" and the server won't use it.
+ */
+export const refreshHasNew = (f: Pick<StockFacts, "best">, ids: readonly TowerItemId[] = TOWER_ITEM_IDS, defs: (id: TowerItemId) => TowerItemDef = towerItem): boolean =>
+  shopPool(f, ids, defs).length > TOWER_SHOP.show;
+
+/** Whether some item still unlocks deeper than your best floor: the card's foot says "More items unlock as you climb." until none do. */
+export const moreToUnlock = (best: number): boolean => TOWER_ITEM_IDS.some((id) => towerItem(id).unlockAfter > best);
+
+/**
+ * Where an item on the counter stands for you, the first that applies: `soon` (its effect isn't built: "Coming soon"), `locked` (your
+ * best floor is under its `unlockAfter`: "Unlocks after floor N"), `carrying` (you hold TOWER_SHOP.carry items already: "Your hands are
+ * full"), `have` (you hold its `holdMax` already: "You have one"), `short` (not enough tickets), else `buy`. Only `buy` can be bought;
+ * the server checks the same (server tower-shop.ts buyTowerItem). (The counter never shows a `soon` or `locked` item: shopPool. The
+ * states stay for the server's check of a buy.)
+ */
+export type TowerItemState = "soon" | "locked" | "carrying" | "have" | "short" | "buy";
 export interface ShopFacts {
   tickets: number;
   /** Your best floor, solo or squad (towerBests: the higher). */
   best: number;
-  /** How many items you carry now. */
+  /** How many items you hold now. */
   held: number;
+  /** How many of each you hold now. */
+  heldOf?: Partial<Record<TowerItemId, number>>;
 }
-export function itemState(def: TowerItemDef, f: ShopFacts): TowerItemState {
+export function itemState(def: TowerItemDef, f: ShopFacts, id?: TowerItemId): TowerItemState {
   if (!def.ready) return "soon";
   if (f.best < def.unlockAfter) return "locked";
   if (f.held >= TOWER_SHOP.carry) return "carrying";
+  if (def.holdMax !== undefined && id && (f.heldOf?.[id] ?? 0) >= def.holdMax) return "have";
   if (f.tickets < def.price) return "short";
   return "buy";
 }
 
-/** An item on the card: its id, name, line, price and state (itemState), and for `locked` the floor it unlocks after. */
+/** An item on the card: its id, name, line, price, tier and state (itemState), and for `locked` the floor it unlocks after. */
 export interface ShopItemView {
   id: TowerItemId;
   name: string;
   line: string;
   price: number;
+  tier: TowerTier;
   state: TowerItemState;
   unlockAfter: number;
 }
 export const shopItems = (stock: readonly TowerItemId[], f: ShopFacts, defs: (id: TowerItemId) => TowerItemDef = towerItem): ShopItemView[] =>
   stock.map((id) => {
     const d = defs(id);
-    return { id, name: d.name, line: d.line, price: d.price, state: itemState(d, f), unlockAfter: d.unlockAfter };
+    return { id, name: d.name, line: d.line, price: d.price, tier: d.tier, state: itemState(d, f, id), unlockAfter: d.unlockAfter };
   });
+
+/** A tier's word, as the card shows it beside an item you can buy. */
+export const TIER_WORDS: Readonly<Record<TowerTier, string>> = { common: "Common", uncommon: "Uncommon", rare: "Rare", "very-rare": "Very rare" };
 
 /** What a greyed item's button says (nothing hidden: Eric's rule), or null for one you can buy. */
 export function itemNote(i: Pick<ShopItemView, "state" | "unlockAfter">): string | null {
@@ -98,7 +183,9 @@ export function itemNote(i: Pick<ShopItemView, "state" | "unlockAfter">): string
     case "locked":
       return `Unlocks after floor ${i.unlockAfter}`;
     case "carrying":
-      return "You're carrying an item";
+      return "Your hands are full";
+    case "have":
+      return "You have one";
     case "short":
       return "Not enough tickets";
     default:

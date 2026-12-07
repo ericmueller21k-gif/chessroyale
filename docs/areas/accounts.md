@@ -189,7 +189,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **The Battle Tower's Tickets** (Dec 5; server `tower-shop.ts`; [battle-tower.md](battle-tower.md), "Tickets and the seal's shop"): the wallet's
   `tickets` and the items you carry (`tower_items`, a count per item), moved only by the ledger (kinds `tickets`, `tower_item`; merged, erased
   and downloaded with the wallet and the tower's store). `tower-tickets:<floor's fight id>:<ledger id>` (reason `tower-floor`) pays a floor won
-  once and re-rolls the seal's counter (`tower_shop.roll`) with it; `tower-buy:<ledger id>:<request>` (reason `tower-shop`) is a buy.
+  once (the seal's counter, `tower_shop.roll`, moves with every floor's end since v2, Dec 7, outside the ledger); `tower-buy:<ledger
+  id>:<request>` (reason `tower-shop`) is a buy and `tower-sell:<ledger id>:<request>` (reason `tower-sell`) a sale back to the seal for half.
 - **The day streak** (Dec 3; `core/streak.ts`, `server/rewards.ts` `payStreak`, `STREAK` in settings; [decision](../decisions/2026-12-03-day-streak.md)): the XP days in a row
   with a `daily:` op, one miss in any 7 forgiven, two in a row end it; no table of its own. Read oldest first (`streakDays`, Dec 6, the audit's
   item 10): a second miss inside a week ends the streak, and the next day played starts a new one at 1. Day 3 of each week pays a crate key, day 7 a boss crate pick
