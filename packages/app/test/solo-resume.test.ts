@@ -378,8 +378,12 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
         // kept time is that one's, not the next's kept a little ahead of it.)
         const sweep = beats.filter((b) => b > tl.scatterAt && b < tl.scatterUntil);
         expect(sweep.length).toBeGreaterThan(swept.moves.length);
-        const mid = sweep.findIndex((b, i) => i >= 2 && i < sweep.length - 2 && sweep[i + 1]! - b > 250);
-        const shownAt = when === "after his sweep" ? tl.scatterUntil + 500 : sweep[mid]! + 120;
+        // (The beats come from his sweep, which is random: a gap of 250 ms between two isn't promised. A CI run on Dec 7 drew a sweep with
+        // none, the pick read -1 and the time NaN. So: the widest gap this sweep has, away from its ends, shown halfway into it.)
+        const gaps = sweep.map((b, i) => (i >= 2 && i < sweep.length - 2 ? sweep[i + 1]! - b : -1));
+        const mid = gaps.indexOf(Math.max(...gaps));
+        expect(gaps[mid], "a gap between two of the sweep's beats, away from its ends").toBeGreaterThan(1);
+        const shownAt = when === "after his sweep" ? tl.scatterUntil + 500 : sweep[mid]! + Math.min(120, Math.floor(gaps[mid]! / 2));
         await step(view.at + shownAt - Date.now());
         const shown = Date.now() - view.at;
         expect(shown).toBeLessThan(tl.placeAt - 200);

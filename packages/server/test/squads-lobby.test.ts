@@ -194,6 +194,21 @@ describe("squads lobby: playing a half", () => {
     return { L, party, solos, lm };
   }
 
+  it("a test lobby's seat=white: its opener, the first person to join, moves in the first half (so a test joining others must join after it)", () => {
+    // (e2e/squads-watch.spec.ts, run 47884526911: a second player's hello beat the page's, made it the opener, and the halves it never
+    // played held the page's first duty past 90 s.)
+    for (const seed of [3, 11, 14]) {
+      const L = squadsLobby({ seed, test: { start: 0, white: true, mode: "classic", clock: parseTestClock("120,0,3,0,60")! }, fillInMs: 5_000 });
+      const first = L.join("First");
+      L.join("Second");
+      L.advance(5_000 + VOTES_MS + SQUADS_LOBBY.bracketIntroSeconds * 1000);
+      const lm = L.core.allMatches().find((m) => m.m.sides.some((x) => x.seats.includes(first)))!;
+      expect(lm.half?.seq).toBe(0);
+      expect(lm.m.half).toBe("w");
+      expect(dutyOf(lm.m, first)?.duty.role).toBe("move");
+    }
+  });
+
   it("Relay: your move shows to your squad at once, never to the other squad or a spectator; it's made once", () => {
     const { L, party, solos, lm } = relayStart(1);
     expect(lm.state).toBe("half");

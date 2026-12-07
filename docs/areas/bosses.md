@@ -420,20 +420,31 @@ below):
   rules, `LobbyRecord.recluse2`, the lobby phase `phase2`): each person plays their own board (`phase2Move`: theirs, their move, on
   the position it was made on (`ply`), legal, not while paused; refused, they're told phase 2 again with `refused`). **His moves from
   the engine server alone** (Eric, Nov 13: "we can't have him breaking"; [decision](../decisions/2026-11-13-recluse-server-only.md)):
-  every legal move scored in groups of at most 8 (`serverAllMovesAt`, the first group tried twice, `RECLUSE_ONLINE.groupNodes`), he
-  plays the best, a mate in one always (`withMates`: the rules mark it, `matingMoves`/`matingMoves960`, the engine server never says
-  `mate`); never a player's device, never a quick move. **His queue is his own** (the review of #683, M1): the bots' moves go to
+  every legal move scored in groups of at most 8 (`serverAllMovesAt`, the first group tried twice), at his strength
+  (`RECLUSE_ONLINE.strength`, Dec 7, Eric: "around 2,500 to 2,750 strength should be his average ... keep his current strength in the
+  code as an option"; [decision](../decisions/2026-12-07-recluse-strength-cap.md)): `capped` (the default) searches each group at its
+  `nodes` and plays one of the moves within its `windowCp` of the best, at random (`hisChoices` in `bosses/recluse-pick.ts`, on
+  cpFromExpected's curve; 20k nodes, 60 cp; in a decided position (the best at that curve's flat ends, `EXPECTED_DECIDED`), the best
+  alone, as `full`: the review of #1322, M1), measured at about 2,650 (`reports/recluse-strength.md`); `full` is his strength until
+  then (120k nodes, the best: about 3,300). A mate in one always (`withMates`: the rules mark it, `matingMoves`/`matingMoves960`, the engine server never
+  says `mate`); never a player's device, never a quick move. **His queue is his own** (the review of #683, M1): the bots' moves go to
   the host's device first and each person's fair-play numbers to fair play's instance, so the match engine's queue holds his moves.
   His searches are never refused for the day's budget (bounded by the fights; each position counted once on his own row,
   `<day>:recluse`, the pool `"recluse"`: M2). An empty answer is tried again (`retryMs`, doubling to `retryMaxMs`); a try takes at
   most `searchMs` (15 s) and one never answered is tried again 5 s past that (lost), so no try goes out while an earlier one could
-  still be running. The engine server gone mid-fight (a deploy without it): his next try is the quick move, phase 2 unvouched
+  still be running. **A try lost with the lobby's object** (a deploy mid-fight, Dec 7) is tried again at once: the object keeps the
+  ids it's waiting on in memory (`phase2Searching`, `lost`), and a fresh object with a try out wakes at once (`hisTryOut`); the
+  same for his phase 1 move no device answered. The engine server gone mid-fight (a deploy without it): his next try is the quick move, phase 2 unvouched
   (m3). His count on his row never holds his search up (the delta review of #683, m1: counted beside it). His move not in after `pauseMs` (3 s): **every board's clock pauses**
   (`recluse2.paused`, the view's `paused`): every board says "He's thinking…" and takes no move, nothing flags or times out, the
   admins' ultimate waits; once it's in, every running clock goes on from where it stood (`hold`: turn starts and bots' thinking moved
   on by the pause; a board handed to a bot during a pause thinks from its end, m1). The 3 s is not his first millisecond: his answer usually takes about a
   second (an estimate: five groups of 120,000 nodes at about 0.8 million a second), and pausing all four boards at every one of his
-  moves would stop the game. Each pause's length and each of his searches' times are logged, to tune the setting from the server's logs. Not in after `serverWaitMs` (60 s): **no
+  moves would stop the game. Each pause's length and each of his searches' times (with its board) are logged, to tune the setting
+  from the server's logs; so are each person's moves (when each came in their turn) and a board player's connection closing and coming
+  back (Dec 7: Eric's 20 s wait was his phone going quiet as the clocks started, not the engine server:
+  [decision](../decisions/2026-12-07-recluse-slow-moves.md)). The engine server is woken at his fall and again as his phase change
+  starts (`warmed`). Not in after `serverWaitMs` (60 s): **no
   result** (`done.noResult`; "No result: the Hidden Boss couldn't connect."), counted for the health view (`<day>:recluse-none`).
   **For phase 2's board players only** (`phase2NoResultFor`: `recluse2.names`, as `phase2Unvouched`; the review of #683, M3): their
   results say "Nothing counts for or against you." (`noResult: "board"`, `bossResult` "draw" for the duo, not ranked;
@@ -464,7 +475,7 @@ below):
   (phase 2 to follow) until the results, what the screens show (NetMatch and SoloMatch `standings()`, through `phase2Standings` in
   recluse-phase2.ts) has each board's player in, first, with phase 1's points, and once their board ends its result after the name
   (RaceTower's `t-board`: Won, Lost, Drawn; a phone panel's small rows ✓, ✕, ½); everyone else as they were, someone who left a
-  board out. A computer's table lists the four; a phone's Players tab the rows its box fits (three on an iPhone 13), its sheet all four. Tests: `chess/test/recluse-phase2.test.ts`, `server/test/recluse-online.test.ts`, `app/test/recluse-online.test.ts`,
+  board out. A computer's table lists the four; a phone's Players tab too, its four rows sharing the box's height (their text 12 to 16 px), and the narrow column beside chat their names; no place numbers anywhere in his room (RaceTower `room`, MiniTower `partyRowFor`; Eric, Dec 6: [2026-12-07-hidden-boss-players-box.md](../decisions/2026-12-07-hidden-boss-players-box.md)). Tests: `chess/test/recluse-phase2.test.ts`, `server/test/recluse-online.test.ts`, `app/test/recluse-online.test.ts`,
   `app/test/recluse-phase2.test.ts` ("the scoreboard"), `e2e/hidden-boss-room.spec.ts`.
 - **The result after phase 2** (Nov 14, visual check #12; [decision](../decisions/2026-11-14-recluse-phase2-result.md)): where everyone
   in the match played a board (his room's fight: `phase2Headline`, the match's players no more than the boards) the headline is the
@@ -1289,7 +1300,8 @@ A boss's rules are a `BossRules` object; every hook sees only its own boss's bat
 | `noTimeLoss` | The battle's bank running out isn't a loss (`bossOutOfTime` false); a move nobody picked in time gets `outOfTime`'s | Dash |
 | `outOfTime(boss, fen, allowed, ranked, random?)` | Nobody picked in time (the God King not playing it, and nobody having called him: a call that fell short still plays the timeout move, but no boss's flag): the move played for the crowd, drawn with the boss's own seed (`resolveBoard`, solo's and the lobby's; the round marked `flag`, `afterCrowdMove`'s `judged.flag`). Without it the runner plays the timeout move for any boss (`TIMEOUT_MOVE`, drawn by the position; was the engine's best), never with a Last Stand | Dash (the timeout move, seeded by the battle and the turn) |
 | `fallMs` | Beaten: the board holds this long for its fall before the result, solo and online (the lobby's `fall`) | the Hidden Boss (4.5 s) |
-| `everyTurn(next, t)` | Every turn after the ultimate's step | Grex (the barrage), Sawyer (the split's moment), the Hidden Boss (his increment's moment, once), Moo & Moon (the beam's or flurry's moment, his daze), the hippo gardener (`plantMany` on turn 1; the watering's moment and his reaction), the circus tiger (his cast's moment, then his balloon's end and his reaction) |
+| `everyTurn(next, t)` | Every turn after the ultimate's step, a Battle Tower item's quiet turn change too (Hush, Slow Start: `t.quiet`, the ultimate's step and the passive skipped; an everyTurn that starts a power of its own reads it: Dash's Rush; the review of #1318, M1) | Grex (the barrage), Sawyer (the split's moment), the Hidden Boss (his increment's moment, once), Moo & Moon (the beam's or flurry's moment, his daze), the hippo gardener (`plantMany` on turn 1; the watering's moment and his reaction), the circus tiger (his cast's moment, then his balloon's end and his reaction) |
+| `warned(p)`, `calm(p, turn)` | A warning he keeps of his own beside `warnAt` is out (`warned`); his powers with what he keeps of his own toward an ultimate called off (`calm`: that warning, and a meter of his own emptied). The Battle Tower's Lullaby and a Hush that stops an ultimate (the runner's `useTowerItem`, `prepareItems`; the review of #1318, m5) | Dash (his warned Scramble Rush), Folio (the crease's line), Chandy (`calm`: his Dodge meter), Wrangler (`calm`: his showdown meter), Birdie (`calm`: his fall's count, `calmLost`) |
 | `passive(next, t)` | The passive's step (it waits a turn if the ultimate came now) | all |
 | `layer` | **Its marks on the board layer** (`board-layer.ts`; Nov 18: docs/decisions/2026-11-18-held-pieces-on-the-layer.md), so far **the held pieces' one rule**, **square marks** (Nov 18, PR 3: docs/decisions/2026-11-18-square-marks-on-the-layer.md), **edges** (Nov 18, PR 4: docs/decisions/2026-11-18-edges-on-the-layer.md) and **shields** (Nov 18, PR 5: docs/decisions/2026-11-18-shields-on-the-layer.md) (Eric, Oct 27; docs/decisions/2026-10-27-held-pieces.md): the crowd's pieces its powers hold this turn (`heldBy`: piece marks, `held`, binding the crowd). Square marks (`SquareMark`: `noLand`, `noPass`, `binds`) stop moves onto or through a square for the side they bind: pies (`pieMarks`), toy blocks (`toyMarks`; the tower `noPass`, and `noLand` until a move may topple it), plain plants (`plantMarks`), Chandy's beam walls and scatter shot (`chandyMarks`), Don Dough's dough (`doughMarks`, his pieces only). Edge marks (`EdgeMark`: `across` "straight" or "all", `binds`) stop moves across the edge between two squares: Sawyer's saw cut ("straight") and board saw (the d|e line, "all"), both sides (`sawMarks`), Folio's crease (a line, "all", the crowd's pieces only: `creaseMarks`). Shields: piece marks with `shieldFrom` (they follow the piece) stop the crowd taking that piece, en passant included: Don Dough's gold from pawns (`goldMarks`, `"pawns"`), Chandy's shields from every piece (`chandyMarks`, `"all"`). The dispatcher leaves out every move the layer stops for the side to move (`layerStop`: a held piece's moves and castling with a held rook, onto or through a mark; the crowd's in `limitCrowd`, before `crowdFilter`; his in `bossAllowed`, `bossStopped`, before `bossStops`), and lifts it with the other limits when no move is left. A power that holds pieces says so here, never in `crowdFilter`. Guarded by `board-layer.test.ts`, each boss's own tests, the boss kit and `boss-kit-side` (the four layer twins, the old rules frozen against the layer, retired Nov 30 with their migrations done: docs/decisions/2026-11-30-migration-checks.md) | Ginger (the frozen piece; the blizzard's and Super Freeze's ice), Boingo (the pie's frozen piece), Moo & Moon (stunned pieces), Folio (a folded piece), Chandy (dizzy pieces; those under the beam; the beam's walls, scatter shot; his shields), Boingo (pies), Big Boy (toy blocks), the hippo gardener (plain plants), Don Dough (his dough; Gold Plate's gold), Sawyer (the saw cut, the board saw), Folio (the Crease) |
 | `crowdFilter`, `bossStops` | Its other limits on the crowd's and the boss's moves (the dispatcher lifts them if none are left) | Sawyer (`bossStops`: his first move a pawn's), Smudgy (his forced moves; the hidden rook's pawn moves; the crowd's moves legal on the board it sees too), the circus tiger (his hoops' walls, either side: `hoopStops`) |
@@ -1447,6 +1459,10 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `playBest`: the game's allowed moves, never a mate let in; `byName`: the knights' shuffle boss-smoke needs), `recordFrames`/`recorded`.
   A boss spec declares none of these: it passes its timeouts and the moves it wants. `e2e/areas.json` traces the harness (`traced.modules`,
   as helpers.ts): a change runs the specs that use what changed ([decision](../decisions/2026-11-29-boss-spec-harness.md)).
+- A battle a test plays lasts until the test ends it (Dec 7): every e2e context starts with the app's `?spare` on (`bossesSpare`,
+  `e2e/helpers.ts`; `settings.bossSpareTest`, the runner's `spared`): in a solo battle the boss never plays a mate, stalemate or draw
+  while he has another move. A test ends a battle itself (resign, `?mate=1`, `endBattle`); one that needs his own mate opens with
+  `?spare=0` ([decision](../decisions/2026-12-07-boss-spares-tests.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
   `maia-bosses.test.ts` (every boss's Maia path: its powers' limits kept, its special moves untouched),

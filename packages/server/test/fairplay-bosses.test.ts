@@ -136,13 +136,13 @@ describe("recording each boss battle where the server takes its result", () => {
     const MIN = BATTLE_TOWER.soloWinMinSeconds * 1000;
     await newTowerRun(sql, bo.id, T0, { confirm: true, pool: POOL, seed: 7 });
     // (Floor 1 won alone; floor 2 won with the Bishop landed: the device's call used it as it landed.)
-    const s1 = (await startTowerFloor(sql, bo.id, T0 + 1, { pool: POOL })).body as { fight: { id: string; item?: string } };
-    expect(s1.fight.item).toBeUndefined();
+    const s1 = (await startTowerFloor(sql, bo.id, T0 + 1, { pool: POOL })).body as { fight: { id: string; items?: string[] } };
+    expect(s1.fight.items).toBeUndefined();
     expect((await finishTowerFloor(sql, bo.id, T0 + 1 + MIN, { fight: s1.fight.id, outcome: "won", moves: 30 }, { pool: POOL, minWinMs: MIN })).status).toBe(200);
     const a = (await ledgerAccount(sql, bo.id))!;
     expect(await applyOp(sql, a, { id: `test-give:${a.account}`, reason: "test", now: T0, legs: [leg.towerItems(bo.id, "reinforcement-bishop", 1)] })).toBe("applied");
-    const s2 = (await startTowerFloor(sql, bo.id, T0 + 2 + MIN, { pool: POOL })).body as { fight: { id: string; item?: string } };
-    expect(s2.fight.item).toBe("reinforcement-bishop");
+    const s2 = (await startTowerFloor(sql, bo.id, T0 + 2 + MIN, { pool: POOL })).body as { fight: { id: string; items?: string[] } };
+    expect(s2.fight.items).toEqual(["reinforcement-bishop"]);
     expect((await useFloorItem(sql, bo.id, T0 + 3 + MIN, { fight: s2.fight.id }, {})).body).toEqual({ used: true });
     expect((await finishTowerFloor(sql, bo.id, T0 + 3 + 2 * MIN, { fight: s2.fight.id, outcome: "won", moves: 30, used: true }, { pool: POOL, minWinMs: MIN })).status).toBe(200);
     expect(await sql.all("SELECT floor, outcome, item FROM fairplay_bosses WHERE user_id = ? ORDER BY id", bo.id)).toEqual([

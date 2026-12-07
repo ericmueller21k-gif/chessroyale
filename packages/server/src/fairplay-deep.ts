@@ -13,31 +13,11 @@
  * container instance ("fairplay-1", fairplay-engine.ts), so a match's re-checks never wait behind it.
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
-import { ENGINE_SERVER, FAIRPLAY } from "@chessroyale/core";
+import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
-
-/** The most moves the engine server scores in one search (it answers 400 to more: engine/server.mjs; ENGINE_SERVER.movesMax). */
-export const ENGINE_MOVES_MAX = ENGINE_SERVER.movesMax;
-
-/**
- * A position's legal moves in as few groups as the engine server takes (at most ENGINE_MOVES_MAX each), as near equal
- * in size as they can be (17 moves: 6, 6 and 5, never 8, 8 and 1, which would search the lone move eight times as
- * deep), the played move first. Searches of the same position at the same nodes, over about as many moves each, give
- * comparable expected scores, so the groups' answers together score every move.
- */
-export function moveGroups(legal: readonly string[], played: string): string[][] {
-  const order = [played, ...legal.filter((m) => m !== played)].filter((m) => legal.includes(m));
-  const count = Math.ceil(order.length / ENGINE_MOVES_MAX);
-  const groups: string[][] = [];
-  for (let g = 0, at = 0; g < count; g++) {
-    const size = Math.floor(order.length / count) + (g < order.length % count ? 1 : 0);
-    groups.push(order.slice(at, at + size));
-    at += size;
-  }
-  return groups;
-}
+import { moveGroups } from "./judges.ts";
 
 /** A position's legal moves, or none (a position chess.js can't read: never searched). */
 function legalOf(fen: string): string[] {

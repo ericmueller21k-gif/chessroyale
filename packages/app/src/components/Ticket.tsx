@@ -33,6 +33,13 @@ export const TOSS_GAP_MS = 70;
 export const TOSS_MS = 900;
 
 /**
+ * The stack's line for a floor's best-move tickets (v2, Dec 7, phase C): how many of the `earned` tickets this floor paid were for best
+ * moves, named as the floor's own so it never reads as part of your whole balance (the review of #1319, m4).
+ */
+export const bestMovesLine = (n: number, earned: number): string =>
+  n === 1 ? `1 of the ${earned} you won came from a best move.` : `${n} of the ${earned} you won came from best moves.`;
+
+/**
  * A floor's tickets on the result screen (Eric, Dec 5: "they just kind of shoot out in different directions and then... land... a single
  * stack"): `earned` tickets (at most STACK_MAX drawn) shoot out from the middle, each its own way, then fall into one stack, a little
  * apart, and its count pops beside it ("+4"; the end screen's `es-land`, reused), with `total` after it: "You have 23 tickets." (null: not
@@ -41,7 +48,7 @@ export const TOSS_MS = 900;
  * animation per ticket, nothing per frame; with reduced motion they're drawn stacked. The box keeps its size before, during and after
  * (`earned` 0: empty, the box still there), so nothing on the screen moves.
  */
-export function TicketStack({ earned, total, under }: { earned: number; total: number | null; under?: ComponentChildren }) {
+export function TicketStack({ earned, total, bestMoves = 0, under }: { earned: number; total: number | null; bestMoves?: number; under?: ComponentChildren }) {
   // (Decided once, as the stack first draws: a redraw never restarts it.)
   const [n] = useState(() => Math.min(STACK_MAX, Math.max(0, earned)));
   const landed = (n - 1) * TOSS_GAP_MS + TOSS_MS;
@@ -80,6 +87,14 @@ export function TicketStack({ earned, total, under }: { earned: number; total: n
             {earned > 0 && total !== null ? `You have ${total} ${total === 1 ? "ticket" : "tickets"}.` : " "}
           </span>
         </p>
+        {/* (A floor with best moves: how many of its tickets were for them, its line there from the start and filled as the count lands.) */}
+        {bestMoves > 0 ? (
+          <p class="tk-line">
+            <span class="tk-why" data-testid="ticket-best" style={{ "--d": `${landed}ms` }}>
+              {earned > 0 ? bestMovesLine(bestMoves, earned) : " "}
+            </span>
+          </p>
+        ) : null}
         {under}
       </div>
     </div>

@@ -66,6 +66,24 @@ export function debugSwitch(): boolean {
   return testSwitchesAllowed() && (testParams().has("debug") || DEBUG_ASKED);
 }
 
+/** Set by the e2e harness in every context it makes (e2e/helpers.ts, `bossesSpare`): `?spare`'s default there. */
+export const SPARE_TEST_KEY = "hunchess.test.spare";
+/**
+ * `?spare` (a test switch): in a solo boss battle the boss never plays a move that ends the game while he has another
+ * (settings.bossSpareTest), so a battle a test plays lasts until the test ends it. `?spare=1` on, `?spare=0` off; without it, on where
+ * the e2e harness set SPARE_TEST_KEY (every e2e page), off everywhere else (Eric's playtests included).
+ */
+export function spareSwitch(): boolean {
+  if (!testSwitchesAllowed()) return false;
+  const v = testParams().get("spare");
+  if (v !== null) return v !== "0";
+  try {
+    return localStorage.getItem(SPARE_TEST_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** `?partyfill=SECONDS` (a test switch, read as `pool` is): a new 50 v 50 party's lobbies fill that long after they open (e2e reloads). */
 const PARTY_FILL_ASKED = (() => {
   try {

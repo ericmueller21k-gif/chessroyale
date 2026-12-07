@@ -258,6 +258,11 @@ export interface MatchState {
    * has landed or gone yet.
    */
   towerItems?: TowerItemPlay[];
+  /**
+   * A Battle Tower floor's best moves found so far (v2, Dec 7, phase C; chess tower-best.ts), by player, each at most
+   * TOWER_SHOP.bestMove.perFloor: a floor won pays a ticket for each (core bestMoveTickets). Unset: none found yet.
+   */
+  bestMoves?: Record<string, number>;
 }
 
 /**
@@ -268,13 +273,31 @@ export interface MatchState {
 export interface TowerItemPlay {
   item: string;
   holder: string;
+  /** Carried in but off this floor (settings.towerItems' `off`: Queen's Return on a climb that has had one): it never lands. */
+  off?: "climb";
   landed?: { square: string; piece: string; at: number; gain?: number };
+  /** How many times it has landed this floor, once more than one (the Pawn Pair: up to TOWER_SHOP.pieces.pairLands; `landed`, the latest). */
+  lands?: number;
+  /**
+   * An item used from the God King's menu, or one that acts as the floor begins (v2, Dec 7; chess tower-uses.ts): your moves made when
+   * it was used (0: as the floor began). Hush's `quiet`, the turn change it quieted once one came. The Crystal Ball's `by`: the player
+   * whose move that turn it helped (their lines only).
+   */
+  used?: { at: number; quiet?: number; by?: string };
+  /**
+   * Freeze's and Roadblock's hold, once its target is picked (chess tower-uses.ts, the step after the use): his piece held (its square and
+   * code, color then role) or the square barred, for the Dice Block's Freeze's length (TOWER_SHOP.dice.moves.freeze) or roadblockMoves of the bosses' moves after your move `at`
+   * (used.at), and the board's ply as it landed (a caught piece lets go once a move since has left its square or landed on it, as the
+   * Dice Block's holds do). Empty `squares`: nothing could be held.
+   */
+  hold?: { squares: string[]; pieces?: string[]; ply: number };
   gone?: true;
   /** The Dice Block (Dec 6; chess tower-dice.ts): its roll once rolled, and what it did once it landed. */
   roll?: DiceRoll;
   /**
    * A Dice Block not rolled yet, on your turn: nothing on it can land now (the view's only, the runner's diceRollable; the God King's menu
-   * greys Roll and says why: the review of #1305, m4).
+   * greys Roll and says why: the review of #1305, m4). A Freeze or Roadblock not used: nothing of theirs to hold now (useRefusal's
+   * "nothing"; the review of #1318).
    */
   nothing?: true;
 }

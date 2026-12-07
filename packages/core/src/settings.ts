@@ -122,9 +122,10 @@ export interface Settings {
   /**
    * The Battle Tower's piece items carried into this floor (the seal's shop, step 2; chess tower-items.ts): each holder's one item (an
    * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
-   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none.
+   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none. `off` "climb": Queen's Return held into a floor of a
+   * climb that has had one (TOWER_SHOP's "1 a climb", the review of #1318, m1): it never lands, and the God King's menu greys it with why.
    */
-  towerItems?: readonly { item: string; holder: string; seed?: number }[];
+  towerItems?: readonly { item: string; holder: string; seed?: number; off?: "climb" }[];
   /**
    * Test switch (?dice=FACE or ?dice=MOVE; TEST_SWITCHES, a test game): the Dice Block's roll comes up that face (pawn, knight, bishop,
    * rook, queen, boss) or that boss move (an id of TOWER_SHOP.dice.moves) whenever it can land (core diceDraw's `force`).
@@ -157,6 +158,13 @@ export interface Settings {
    * empty and dimmed), for a test of his passive alone that the danger line (dangerBosses) would otherwise cut into.
    */
   bossNoUltTest?: boolean;
+  /**
+   * Test switch, solo (on in every e2e page, the harness's default; ?spare=0 off, ?spare=1 on: the app's spareSwitch): the
+   * boss never plays a move that ends the game (mate, stalemate, a draw on the board) while he has another, so a battle a test plays
+   * lasts until the test ends it (resign, ?mate=1, endBattle). Five e2e flakes, Nov 27 to Dec 4: the boss won while the test still
+   * needed the game (docs/decisions/2026-12-07-boss-spares-tests.md).
+   */
+  bossSpareTest?: boolean;
   /**
    * Test switch, solo (?paint=1 or 2, with ?boss=smudgy): the battle starts with Smudgy's rook already hidden on d7 and the
    * crowd's king able to step into its line (bosses/smudgy.ts, PAINT_TEST): the e2e's way to a move refused for the painted
@@ -1396,11 +1404,19 @@ export function hiddenRoomSettings(): Partial<Settings> {
 }
 
 /**
+ * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
+ * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
+ * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.
+ */
+export const EXPECTED_DECIDED = { lost: 0.0006, won: 0.9994 } as const;
+
+/**
  * A move's centipawns from the mover's expected score (0 to 1), by Lichess's win-chance curve (expected = 1 / (1 +
- * e^(-0.00368208 cp))), as the judge measures expected scores, not centipawns. Kept inside +-2000 (a decided position).
+ * e^(-0.00368208 cp))), as the judge measures expected scores, not centipawns. Kept inside +-2000 (a decided position:
+ * EXPECTED_DECIDED).
  */
 export function cpFromExpected(expected: number): number {
-  const e = Math.min(0.9994, Math.max(0.0006, expected));
+  const e = Math.min(EXPECTED_DECIDED.won, Math.max(EXPECTED_DECIDED.lost, expected));
   return Math.log(e / (1 - e)) / 0.00368208;
 }
 
@@ -1563,29 +1579,51 @@ export const BATTLE_TOWER = {
 } as const;
 
 /**
- * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; notes/briefs/tower-shop-design.md; docs/decisions/2026-12-05-tower-tickets.md;
+ * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md, docs/decisions/2026-12-07-tower-shop-v2-rules.md;
  * core tower-shop.ts). Tickets are the tower's own currency, kept on the account across climbs and written only by the server (the
  * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (floors 1
- * to 10: 3, 11 to 20: 4, ..., 91 to 99: 12); a floor lost, drawn or left pays none. The seal's card shows `show` items of `items`, the
- * same ones until you clear your next floor (seeded on the server). You carry at most `carry` item at a time, into your next floor; its
- * effect is the item's own (steps 2 to 4 of the build). `ready`: the effect is built (false: "Coming soon", greyed, not for sale);
- * `unlockAfter`: greyed "Unlocks after floor N" until your best floor reaches N (0: from the start); `perClimb`: at most that many a
- * climb (Extra Life's, enforced with its effect). Prices and unlock floors are the director's first guesses: Eric tunes them from play
- * ("Prices and unlock floors are tuned after the shop is built").
+ * to 20: 5, 21 to 40: 6, ..., 81 to 99: 9; Eric, Dec 6: "about 5 a win, maybe a little more deeper"); a floor lost, drawn or left pays none.
+ *
+ * The seal's counter shows `show` items, drawn by weight from the items your best floor has unlocked and that are built (`ready`); a
+ * locked or unbuilt item never takes a slot. Deeper floors show the rarer tiers more often: an item's weight times (1 + floor ÷ `scale`'s
+ * number for its tier; commons unchanged), "floor" the one you play next. A new counter after every floor that ends (won, lost or drawn;
+ * a free leave doesn't count), and one free refresh a visit (three more, drawn first from the ones not shown). You hold at most `carry`
+ * items (`holdMax`: at most that many of one item), and everything you hold goes into every floor, each item at most once a floor. The
+ * seal buys any item you hold back for `sellBack` of its price, rounded down.
+ *
+ * Each item: its `name` and card `line` (70 characters or fewer: the card's two rows at 360 px), `price` in tickets, `tier` (the slot's
+ * color) and `weight` (how often it shows), `unlockAfter` (your best floor, solo or squad; 0: from the start), `use` (`start`: it acts as
+ * the floor begins; `lands`: it acts by itself once its rule holds; `king`: you use it from the God King's menu on your turn, and it
+ * doesn't use your move; `bought`: it acts as you buy it and takes no slot), `ready` (its effect is built: false, it isn't for sale and
+ * never shows), and `holdMax` and `perClimb` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
  */
 export const TOWER_SHOP = {
-  tickets: { base: 3, every: 10, step: 1 },
+  tickets: { base: 5, every: 20, step: 1 },
   show: 3,
-  carry: 1,
+  carry: 3,
+  sellBack: 0.5,
+  scale: { uncommon: 100, rare: 50, "very-rare": 33 } as Readonly<Record<string, number>>,
   items: {
-    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 10, unlockAfter: 0, ready: true },
-    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 15, unlockAfter: 0, ready: false },
-    cleanse: { name: "Cleanse", line: "Tap the God King once to clear the board of the bosses' effects.", price: 20, unlockAfter: 0, ready: false },
-    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank if you're 2 or more pawns down after your 10th move.", price: 25, unlockAfter: 5, ready: true },
-    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 or more pawns down after your 12th move.", price: 35, unlockAfter: 10, ready: true },
-    "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
-    // (Dec 6: the Dice Block. 30 tickets, after floor 3: the director's placeholders until the tower shop v2 sets prices and rarity.)
-    "dice-block": { name: "Dice Block", line: "Roll it once a floor from the God King's menu for a piece or a boss's power.", price: 30, unlockAfter: 3, ready: true },
+    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on your clock.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    spyglass: { name: "Spyglass", line: "The bosses' cards show when their next powers come.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
+    cleanse: { name: "Cleanse", line: "Clears the board of the bosses' effects.", price: 6, tier: "common", weight: 16, unlockAfter: 0, use: "king", ready: false },
+    hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 8, tier: "common", weight: 14, unlockAfter: 0, use: "lands", ready: true },
+    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: true },
+    "extra-strike": { name: "Extra Strike", line: "The God King gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    roadblock: { name: "Roadblock", line: "Blocks the square the bosses most want to move to, for one move.", price: 8, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: true },
+    freeze: { name: "Freeze", line: "The piece the bosses most want to move is frozen for 2 of their turns.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: true },
+    lullaby: { name: "Lullaby", line: "The bosses' ultimate meters go back to empty.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "king", ready: true },
+    "sleepy-bosses": { name: "Sleepy Bosses", line: "The bosses play their first 10 moves a little worse.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "start", ready: true },
+    "pawn-pair": { name: "Pawn Pair", line: "A pawn joins your third rank each time you lose one, twice.", price: 14, tier: "uncommon", weight: 6, unlockAfter: 5, use: "lands", ready: true },
+    "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
+    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
+    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
+    "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, unlockAfter: 5, use: "king", ready: true },
+    "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 30, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: true, holdMax: 1 },
+    "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: true },
+    "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: true, perClimb: 1 },
+    "queens-return": { name: "Queen's Return", line: "A queen joins your back rank when you're 6 pawns down after move 12.", price: 60, tier: "very-rare", weight: 1, unlockAfter: 15, use: "lands", ready: true, holdMax: 1 },
   },
   /**
    * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
@@ -1601,8 +1639,48 @@ export const TOWER_SHOP = {
    * against before, both your move, in pawns of log-odds: BOSS_POWERS.bouncePawnLogit, as Alfil's Slam measures) is in `swing` nearest
    * `target`; none in it, the nearest to it (a bishop or knight is a whole piece: from an even position the engine reads one as far more
    * than 2 pawns, so it takes the square worth least). No square yet: it waits for a later turn. An item that never lands stays yours.
+   *
+   * v2 (Dec 7, phase B): the **Pawn Pair** lands as the Extra Pawn does, up to `pairLands` times a floor (each time you're short a pawn);
+   * the **Reserve Rook** after your `rookAfter`th move while you're `rookBehind` pawns or more down, and **Queen's Return** after your
+   * `queenAfter`th while you're `queenBehind` or more down, both on your back rank, so a rook leaves you at most 1 pawn up and a queen at
+   * most 3 (the design's call 8: insurance, never a level game won outright). The queen only on a square no boss piece attacks, where it
+   * attacks none of theirs (Eric, Dec 6: "somewhere safe but not aggressive"); never check, as no piece item gives one.
    */
-  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2 },
+  pieces: { swing: [1, 2] as readonly [number, number], target: 1.5, looks: 8, nodes: 20_000, bishopAfter: 10, bishopBehind: 2, knightAfter: 12, knightBehind: 2, rookAfter: 15, rookBehind: 4, queenAfter: 12, queenBehind: 6, pairLands: 2 },
+  /**
+   * The items that change the bosses' state or the clock (v2, Dec 7, phase B; docs/decisions/2026-12-07-tower-shop-v2-items.md; chess
+   * tower-uses.ts). The God King's menu's items ("king"), used on your turn, each once a floor, the turn then dealt again (as the Dice
+   * Block's roll): **Extra Time** adds `extraTimeSeconds` to your clock's bank; **Lullaby** empties every boss's ultimate meter (a warning
+   * called off); **Hush** quiets the next turn change at which a boss's power would come (no passive, no ultimate: its timing goes on as if
+   * it had, and an ultimate due empties his meter); **Extra Strike** is the God King's Strike without a charge; **Freeze** holds the piece the
+   * bosses most want to move (his best move's, by the engine) as the Dice Block's Freeze holds (its length and look: `dice.moves.freeze`); **Roadblock**
+   * bars the square they most want to move to (his best move's) for `roadblockMoves`. The floor's start ("start"): **Slow Start** quiets the
+   * first `slowTurns` turn changes after the first power's (BOSS_POWERS.firstPassive), the meters gathering nothing from time meanwhile;
+   * **Sleepy Bosses** plays every `sleepyEvery`th of the bosses' first `sleepyMoves` moves as the God King's Strike's weaker move.
+   */
+  extraTimeSeconds: 30,
+  /**
+   * The Crystal Ball (v2, Dec 7, phase C; docs/decisions/2026-12-07-tower-shop-v2-crystal.md; chess tower-uses.ts): used from the God King's
+   * menu on your turn, it shows the engine's 3 best moves now with the 50 v 50 power-up's arrows and numbers, worked out by your own device,
+   * until your move goes in. The server spends it before anything shows (solo: POST /api/tower/item/use with the board's ply; a party: the
+   * room's `item` message, the lines shown only to whoever used it). That move is helped: it never earns a best-move ticket and fair play
+   * leaves it out. `helpedMax`: the most helped moves a player can have on one floor, whatever a device sends (one Crystal Ball a floor
+   * makes it 1 in play; this is the last guard, never the one that does the work).
+   */
+  helpedMax: 3,
+  /**
+   * Best-move tickets (v2, Dec 7, phase C; the design's "Best-move tickets"; chess tower-best.ts): a floor WON pays 1 more ticket for each
+   * best move you found on it, at most `perFloor`. A best move: your `fromMove`th move or later; by the judge's own scores the best beats the
+   * second best by `gap` or more of expected score (0 to 1) and you played it; not a recapture on the square just taken on, not played out
+   * of check, the game not already decided (the best worth between `decided`); and a turn fair play counts (no boss power, no item used, not
+   * the God King's move, never a move the Crystal Ball showed you). Measured on the fair-play bank (mockups/tower-shop-v2/best-move-gap.mjs):
+   * 12.5% of moves after move 8 qualify at a gap of 0.10, so about 0.9 a won floor for a player who finds 30% of them.
+   */
+  bestMove: { gap: 0.1, fromMove: 9, decided: [0.05, 0.95] as readonly [number, number], perFloor: 3 },
+  roadblockMoves: 1,
+  slowTurns: 5,
+  sleepyMoves: 10,
+  sleepyEvery: 2,
   /**
    * The Dice Block (Eric, Dec 6; docs/decisions/2026-12-06-dice-block.md; core tower-dice.ts draws the roll, chess tower-dice.ts lands
    * it). You roll it from the God King's menu on your turn, once a floor (`perFloor`), never in check; the roll doesn't use your move.
@@ -3146,6 +3224,9 @@ export const BIRDIE_ULT = { theme: "birdie-ult", pieceAt: 300, introMs: 14815, l
  */
 export const BIRDIE_SOUND_EVERY: readonly number[] = [5];
 
+/** His strength's presets online (RECLUSE_ONLINE.strengths): `capped`, Eric's Dec 6 range, or `full`, his strength until then. */
+export type RecluseStrength = "capped" | "full";
+
 /**
  * His phase 2 online (Nov 13; docs/decisions/2026-11-13-recluse-online-phase2.md): the lobby server runs the four boards
  * (packages/server/src/bosses/recluse.ts). His moves come from the engine server alone, never a player's device and never a quick
@@ -3157,29 +3238,46 @@ export const BIRDIE_SOUND_EVERY: readonly number[] = [5];
  * pause.md).
  * - `changeMs`: his phase change's length on every screen, from its start to the boards (the app's PHASE_CHANGE.total: a test
  *   keeps the two within 300 ms); the clocks start `RECLUSE_PHASE2.change.countdownSeconds` after it.
- * - `groupNodes`: the engine server's search per group of moves (every legal move scored, at most 8 a search: its limit), so one
- *   move of his (about five groups) searches less than one judge's re-check.
+ * - `groupNodes`: the engine server's search per group of moves (every legal move scored, at most 8 a search: its limit) for a bot's
+ *   move no device played, a person's fair-play numbers and his phase 1 move no device answered. His own phase 2 moves search at his
+ *   strength's `nodes` (below).
+ * - `strength`: his strength in phase 2 online, a key of `strengths` (Eric, Dec 6: "I don't think it should play over like 3,000 no
+ *   matter what ... around 2,500 to 2,750 strength should be his average in these matches, because the difficult part comes from the
+ *   timer and losing hearts. But keep his current strength in the code as an option"; docs/decisions/2026-12-07-recluse-strength-cap.md).
+ *   Each: the engine server's `nodes` per group of his moves, and his `windowCp`: he plays one of the moves within that many centipawns
+ *   of the best (cpFromExpected of the engine server's numbers), at random; 0: the best alone; the best alone too in a decided
+ *   position (the best at EXPECTED_DECIDED's bounds, where the curve can't tell moves apart); a mate in one always. `capped` (the
+ *   default): about 2,650 on Stockfish's UCI_Elo scale (2,580 to 2,700 over two runs of 300 positions, reports/recluse-strength.md;
+ *   as often a move losing over 10 points as Stockfish's own 2650), a sixth of the nodes, so his moves come about four times sooner.
+ *   `full`: his strength until Dec 7 (about 3,300). Back to it: `strength: "full"`.
  * - `searchMs`: the most one try at a position may take on the engine server, all its groups together (then it's no answer, and
  *   tried again): a try's worst case, so a try never goes out while an earlier one could still be running (one lost on the way is
  *   tried again only past this, plus a margin).
  * - `botLoss`: a bot's move is one of those within this much of the best (expected score, 0 to 1), at random: a bot's strength,
- *   never his (he plays the best).
+ *   never his (his: `strength`).
  * - `askMs`: how long the host's device has to play a bot's move; then the engine server's (where it can't: the quick move).
- * - `pauseMs`: his move not in this long after it was asked (an answer usually takes about a second: five groups of 120,000 nodes
- *   at about 0.8 million a second, an estimate): every board's clock pauses, and every board shows "He's thinking…", until it is.
+ * - `pauseMs`: his move not in this long after it was asked: every board's clock pauses, and every board shows "He's thinking…",
+ *   until it is. Measured on production (Eric's fight, Dec 6, at `full`): 0.4 to 3.9 s an answer, median about 2.1 s, four boards and
+ *   the bots' searches sharing the engine server's one queue (three pauses, 0.1 to 0.9 s); `capped` searches a sixth of the nodes.
  * - `retryMs`, `retryMaxMs`: a search of his that came back empty is tried again after `retryMs`, then twice as long each time, at
- *   most `retryMaxMs` apart (one lost on the way, no answer in `searchMs` plus 5 s: at once).
+ *   most `retryMaxMs` apart. One lost on the way: at once once the lobby knows it's no longer waiting for it (its object restarted:
+ *   a deploy), else past `searchMs` plus 5 s.
  * - `serverWaitMs`: his move not in this long after it was asked: the fight ends with no result ("the Hidden Boss couldn't
  *   connect"); nothing counts for or against those who played its boards (everyone else's result stands). In phase 1 (his move no
  *   device answered in its window, asked of the engine server; `retryMs`, `retryMaxMs` and `searchMs` the same), counted from that
  *   ask: nothing counts for or against those fighting him then. His turn is the pause there: nobody's clock runs on it.
  * His searches are never refused for the engine server's day budget (ENGINE_DAILY_SEARCHES): they're bounded by the fights. Each
  * position is counted once on his own row ("<day>:recluse", the health view), whatever its tries. A long fight is about 150 of his
- * (four boards, about 40 moves each); each searches about a third of one re-check's nodes.
+ * (four boards, about 40 moves each); each searches about a third of one re-check's nodes at `full`, a twentieth at `capped`.
  */
 export const RECLUSE_ONLINE = {
   changeMs: 23_700,
   groupNodes: 120_000,
+  strength: "capped" as RecluseStrength,
+  strengths: {
+    full: { nodes: 120_000, windowCp: 0 },
+    capped: { nodes: 20_000, windowCp: 60 },
+  } satisfies Record<RecluseStrength, { nodes: number; windowCp: number }>,
   botLoss: 0.06,
   askMs: 6000,
   pauseMs: 3000,

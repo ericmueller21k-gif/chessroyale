@@ -361,6 +361,11 @@ export interface GameView {
   readonly settings: Settings;
   /** Multiplayer: the server moves the match on, so there are no "continue" taps. */
   readonly serverPaced?: boolean;
+  /**
+   * The Hidden Boss's room fight (online: a party of four, one team): its players box lists the four with no places
+   * (RaceTower `room`; Eric, Dec 6).
+   */
+  readonly hiddenRoom?: boolean;
   readonly phase: Phase;
   readonly playerName: string;
   /** Current stage (0-based) and rounds completed in it. */
@@ -448,6 +453,13 @@ export interface GameView {
    * Left out: no Dice Block here (not a tower floor).
    */
   rollDice?(): void;
+  /**
+   * A Battle Tower floor (v2, Dec 7): use an item of yours from the God King's menu (chess tower-uses.ts; core KING_ITEMS), on your turn,
+   * once a floor. Extra Strike strikes as the God King does, the move going on; the Crystal Ball (phase C) shows you the engine's 3 best
+   * moves on this turn once the server has spent it (the power-up's arrows and numbers), the turn and its clock going on; any other is in
+   * as your turn begins again with its full clock: it doesn't use your move. Left out: not a tower floor.
+   */
+  useItem?(item: string): void;
   /**
    * Testing, admins only: bring the boss's ultimate as the next crowd turn begins (no warning). Safe at any moment:
    * it does nothing when the ultimate is spent or the battle's over (online, the server checks the admin too).

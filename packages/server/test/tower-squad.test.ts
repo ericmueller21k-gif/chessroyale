@@ -77,7 +77,8 @@ describe("a friend in your solo climb: the host's save is the climb", () => {
     const boBefore = await run(sql, bo.id);
     const { prep, fight } = await begin(sql, [ann.id, bo.id], ann.id, T0 + 1);
     expect(prep.plan).toEqual({ kind: "host", uid: ann.id, floor: 3, turns: false });
-    expect(await run(sql, ann.id)).toMatchObject({ floor: 3, fight: JSON.stringify(fight), squad: 0 });
+    // (Bo is named on the host's fight (`with`: what he holds is in the room, the review of #1316), the one row the floor is written on.)
+    expect(await run(sql, ann.id)).toMatchObject({ floor: 3, fight: JSON.stringify({ ...fight, with: [bo.id] }), squad: 0 });
     // (No party copy for anyone; Bo's own solo climb as it was.)
     expect(await sql.all("SELECT 1 FROM tower_runs WHERE kind = 'party'")).toEqual([]);
     expect(await run(sql, bo.id)).toEqual(boBefore);

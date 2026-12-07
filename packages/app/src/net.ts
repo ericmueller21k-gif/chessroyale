@@ -4,7 +4,7 @@ import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { steadyBots } from "./first-games.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, LEAVING, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
   toSan,
@@ -78,6 +78,7 @@ import {
   ShowdownScout,
   kingHelpBlocked,
   phase2Standings,
+  helpedOn,
 } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, Phase, RushView, DodgeRun, SimulView, Standing, VoteView } from "./game.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
@@ -91,7 +92,7 @@ import { moveRecordFrom, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
 import { isAdmin, maiaAllowed } from "./boss-brain.ts";
 import { fastTablet, thisTablet } from "./device-class.ts";
-import { resetKingSpeech } from "./godKing.ts";
+import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { resetBeats } from "./components/boss-figure.ts";
 import { noteRejoin } from "./characters/moo-state.ts";
 import { resetBattleBanners } from "./battle-banners.ts";
@@ -497,8 +498,13 @@ export class NetMatch implements GameView {
   }
   usePowerUp() {
     if (this.phase.kind !== "play" || !this.key || this.hint || this.powerUpsLeft() <= 0) return;
-    const fen = this.phase.board.fen;
     this.send({ t: "powerUp", key: this.key });
+    this.showHints();
+  }
+  /** The engine's top moves for this turn, shown as they come (a power-up's, or a Crystal Ball's once the room has spent it). */
+  private showHints() {
+    if (this.phase.kind !== "play") return;
+    const fen = this.phase.board.fen;
     this.hint = [];
     this.emit();
     // (A boss power limits the moves: the hints are the best of the allowed ones. Sawyer's Saw Swap: its moves as the judge scores them.)
@@ -808,7 +814,10 @@ export class NetMatch implements GameView {
           // (A reconnect mid Dash's stall skit: its beat, and the clock's pauses for it left out of the move's own time.)
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
           const paused = m.stall ? stallPausedMs(m.stall) : 0;
-          return this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
+          this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
+          // (Back on a turn your Crystal Ball helped (a reload or reconnect; v2, Dec 7, phase C): its lines again, until your move goes in.)
+          if (this.myId && this.boss && helpedOn(this.boss.towerItems, this.myId, this.boss.crowdMoves)) this.showHints();
+          return;
         }
         return this.emit();
       case "moved":
@@ -850,6 +859,21 @@ export class NetMatch implements GameView {
         if (m.at !== undefined && m.until !== undefined && prev?.at === undefined) this.progress.postpone(m.until - m.at);
         if (this.phase.kind === "scoring") return this.setPhase({ ...this.phase, strike });
         return this.setPhase({ ...this.phase, ...(m.deadline !== undefined ? { deadline: this.local(m.deadline) } : {}), strike });
+      }
+      case "crystal": {
+        // (A Battle Tower party floor's Crystal Ball, spent by the room for your move now (v2, Dec 7, phase C): its lines, yours alone, and
+        // your menu's row and chip show it used until the next view says so.)
+        if (m.key !== this.key) return;
+        // (Refused by the room (Dec 7): he says it can't be used now, as solo does, so a tap never does nothing.)
+        if (m.used === false) return void kingSay("ballNo", `ball-no:${m.key}:${Date.now()}`);
+        if (this.phase.kind !== "play" || this.hint) return;
+        const me = account().profile?.user.id;
+        const items = this.boss?.towerItems;
+        if (this.boss && items && me) {
+          const at = this.boss.crowdMoves;
+          this.boss = { ...this.boss, towerItems: items.map((i) => (i.item === CRYSTAL_BALL && i.holder === me && !i.used ? { ...i, used: { at, ...(this.myId ? { by: this.myId } : {}) } } : i)) };
+        }
+        return this.showHints();
       }
       case "stall": {
         // Dash's stall skit (DashStall.tsx): a beat begins; the clock stands still for it, for those who picked too.
@@ -1617,6 +1641,18 @@ export class NetMatch implements GameView {
     const st = this.phase.stall;
     if (st && Date.now() >= st.at && Date.now() < st.until) return;
     this.send({ t: "dice", key: this.key });
+  }
+
+  /**
+   * Uses an item of yours from the God King's menu (a Battle Tower party floor, v2, Dec 7): sent to the room, which uses it (lobby.ts useItem).
+   * The Crystal Ball (phase C): only before your pick, and its lines show once the room says it's spent (`crystal`), to you alone.
+   */
+  useItem(item: string) {
+    if (this.phase.kind !== "play" || !this.key || this.kingCalled) return;
+    if (item === CRYSTAL_BALL && (this.hint || this.myPick !== null)) return;
+    const st = this.phase.stall;
+    if (st && Date.now() >= st.at && Date.now() < st.until) return;
+    this.send({ t: "item", key: this.key, item });
   }
 
   private myVoteLocal: { key: string; entry: VoteView["votes"][number] } | null = null;

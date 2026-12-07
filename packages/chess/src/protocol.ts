@@ -244,6 +244,11 @@ export interface NetBoss {
    * The match's top bar shows them, greyed until they land. Missing: none (off the tower, or none carried).
    */
   towerItems?: TowerItemPlay[];
+  /**
+   * A Battle Tower floor's best moves found so far, by player (MatchState.bestMoves; v2, Dec 7, phase C): a won floor pays a ticket for
+   * each, at most TOWER_SHOP.bestMove.perFloor. Missing: none yet.
+   */
+  bestMoves?: Record<string, number>;
   name: string;
   icon: string;
   /** 1 to 5: how scary the boss is (its Elo stays secret). */
@@ -731,6 +736,12 @@ export type ClientMessage =
    * dealt aside, lands the roll as the turn begins again (asking the host's engines), and deals the turn again.
    */
   | { t: "dice"; key: string }
+  /**
+   * A Battle Tower floor (v2, Dec 7): this player uses an item of theirs from the God King's menu (chess tower-uses.ts; core KING_ITEMS
+   * but the Dice Block). The room checks it's theirs and unused, and uses it: Extra Strike as the God King's Strike, any other with the
+   * turn as dealt set aside and dealt again (as a roll).
+   */
+  | { t: "item"; key: string; item: string }
   /** A pre-game vote (Crowd 50 v 50): the option this player pushed a pawn into. */
   | { t: "vote"; key: string; option: number }
   /**
@@ -995,6 +1006,12 @@ export type ServerMessage = { now: number } & (
    * player's new deadline, pushed back by that long.
    */
   | { t: "strike"; key: string; calls: number; needed: number; at?: number; until?: number; deadline?: number }
+  /**
+   * A Battle Tower party floor (v2, Dec 7, phase C): the room has used this player's Crystal Ball on this move (lobby.ts useItem). Sent to
+   * them only: their device now shows the engine's 3 best moves (the 50 v 50 power-up's arrows and numbers), until their move goes in.
+   * `used: false` (Dec 7): the room refused it (e.g. their pick is already in): nothing spent, and the God King says it can't be used now.
+   */
+  | { t: "crystal"; key: string; used?: false }
   /**
    * Boss battle, Dash's stall skit (Eric, Nov 17; bosses/dash.ts, stallPlan): a beat begins on this move, `at` to `until` (the
    * slam, or his fake second move `move`, played and taken back): the move clock stands still and `deadline` is this player's

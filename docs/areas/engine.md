@@ -160,8 +160,12 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   device answers), and each person's fair-play numbers go to fair play's instance (`fairplay-1`, up to 60 s, not urgent). A try
   at his move takes at most `RECLUSE_ONLINE.searchMs` (15 s, every group's wait included; a group still running then is left to
   the container and nothing more is sent), and is tried again only once answered empty, or past that plus 5 s (lost), so a try
-  never goes out while an earlier one could still be running. Each of his searches is logged with its time ("engine server for
-  the Hidden Boss: … in N ms"), and the health view shows his row and the fights that ended with no result (`<day>:recluse-none`,
+  never goes out while an earlier one could still be running; one lost with the lobby's object (a deploy) is tried again at once
+  (Dec 7). **His strength** (Dec 7, Eric: about 2,500 to 2,750, never over about 3,000): `RECLUSE_ONLINE.strength`, `capped` by
+  default (fewer nodes a group, one of the moves within a few centipawns of the best), `full` kept (120k, the best);
+  `packages/sim/scripts/recluse-strength.ts` measures each against Stockfish's UCI_Elo levels on positions like his boards, with the
+  container's own Stockfish 17.1 (`reports/recluse-strength.md`; docs/decisions/2026-12-07-recluse-strength-cap.md). Each of his
+  searches is logged with its time and board ("engine server for the Hidden Boss: … board B … in N ms"), and the health view shows his row and the fights that ended with no result (`<day>:recluse-none`,
   today and yesterday). His count never holds his search up: it runs beside the groups, finished under the Durable Object's
   `waitUntil` (the delta review of #683, m1). **His phase 1 moves** stay the devices' (Maia), but one no device answered in its
   window goes to the engine server the same way (`p1-…` searches, his row), and he plays one at the strength the devices were asked

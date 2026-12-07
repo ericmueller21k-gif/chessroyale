@@ -1044,6 +1044,18 @@ button.town-pic.player {
   border-top: 1px solid #555;
   font-weight: 700;
 }
+/* (Dec 7) The lines above keep their height, and the worst frames take what's left, scrolling inside it when they don't fit. Their
+   wrapping depends on the run's numbers, so a phone's panel at its full height overflowed by 2 or 3 px on some runs: Nov 27, Dec 7
+   twice. Each time one line was shortened, and the next run's numbers wrapped another. */
+.tfr-panel > * {
+  flex: none;
+}
+.tfr-panel > .tfr-worst {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .tfr-worst ol {
   margin: 1px 0 0;
   padding-left: 18px;

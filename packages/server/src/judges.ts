@@ -4,6 +4,27 @@
 import { ENGINE_SERVER, type JudgeConfig } from "@chessroyale/core";
 import type { JudgedBoard, JudgeJob, JudgeReport, MoveScore } from "@chessroyale/chess";
 
+/** The most moves the engine server searches at once (its 400 past it): ENGINE_SERVER.movesMax. */
+export const ENGINE_MOVES_MAX = ENGINE_SERVER.movesMax;
+
+/**
+ * A position's legal moves in as few groups as the engine server takes (at most ENGINE_MOVES_MAX each), as near equal
+ * in size as they can be (17 moves: 6, 6 and 5, never 8, 8 and 1, which would search the lone move eight times as
+ * deep), the played move first. Searches of the same position at the same nodes, over about as many moves each, give
+ * comparable expected scores, so the groups' answers together score every move.
+ */
+export function moveGroups(legal: readonly string[], played: string): string[][] {
+  const order = [played, ...legal.filter((m) => m !== played)].filter((m) => legal.includes(m));
+  const count = Math.ceil(order.length / ENGINE_MOVES_MAX);
+  const groups: string[][] = [];
+  for (let g = 0, at = 0; g < count; g++) {
+    const size = Math.floor(order.length / count) + (g < order.length % count ? 1 : 0);
+    groups.push(order.slice(at, at + size));
+    at += size;
+  }
+  return groups;
+}
+
 /** What the lobby knows about a device that can judge (by player id). */
 export interface JudgeDevice {
   /**

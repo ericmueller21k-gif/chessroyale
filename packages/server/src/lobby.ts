@@ -1,12 +1,12 @@
 import { hollowLobby } from "./bosses/hollow.ts";
 import { dashLobby } from "./bosses/dash.ts";
 import { chandyLobby } from "./bosses/chandy.ts";
-import { SERVER_LOST_MS, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
+import { SERVER_LOST_MS, lost, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
 import type { BossLobby } from "./bosses/base.ts";
 import { TIMED_STEPS } from "./bosses/index.ts";
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
-import { CROWD_PARTY, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
@@ -93,6 +93,7 @@ import {
   type NetBossBrain,
   type NetBoss,
   swingBarred,
+  helpsBy,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 
@@ -101,7 +102,8 @@ import { seatName } from "./text-filter.ts";
  * result, or their leave after `moves` of the party's moves. (Here, not in tower.ts: that one's types reach accounts.ts, which the sim's
  * scripts that read this file don't load.)
  */
-export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn" } | { uid: string; outcome: "left"; moves: number };
+/** A party floor's end for one member's copy; a win's `best`: the best moves they found on it (MatchState.bestMoves; v2, Dec 7, phase C). */
+export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number } | { uid: string; outcome: "left"; moves: number };
 import { assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, seedFor, serveNodes, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
 
 /**
@@ -152,6 +154,11 @@ export interface LobbyIO {
   phase2Search?(req: Phase2SearchRequest): void;
   /** Wakes the engine server (the Hidden Boss's phase 2 is coming: his fall and phase change are its time to boot). */
   warmEngine?(): void;
+  /**
+   * Whether a phase2Search is still waiting for its answer here (asked, not yet handled): false for one asked before this lobby's object
+   * restarted (a deploy), so a try of his lost that way is tried again at once (bosses/recluse.ts lost). Missing: unknown.
+   */
+  phase2Searching?(id: string): boolean;
   /** The Hidden Boss's fight ended with no result (his move never came from the engine server, phase 1 or 2): counted for the health view. */
   phase2NoResult?(): void;
 }
@@ -304,7 +311,7 @@ export interface PendingResult {
   opponents: string[];
   /** Play coins' 50 v 50 bonus (Nov 25): one of the first rows of their team's scoreboard at the end (LobbyCore.crowdTeamTop). */
   crowdTop?: true;
-  battle: { moves: number; ms: number } | null;
+  battle: { moves: number; ms: number; items?: string[]; helps?: number } | null;
   /** When a try first failed (MATCH_SAVE.strictMinutes counts from it). */
   failedAt?: number;
 }
@@ -785,9 +792,11 @@ export function lobbyClosing(r: LobbyRecord, connected: boolean, life = LOBBY_LI
 export interface PartyLobby {
   /**
    * Who may come in: each member's own pass (from START) → their seat, their party member id and their account. Only that
-   * pass takes that seat, and only from that account; a member kicked meanwhile has theirs revoked (revokePartyMember).
+   * pass takes that seat, and only from that account; a member kicked meanwhile has theirs revoked (revokePartyMember: `revoked`, the
+   * pass no longer gets in). The admit stays, so a Battle Tower floor still tells a kicked member who never came how it ended for them
+   * (takeTowerEnds: a free leave, its items given back and their copy's fight cleared; phase B's leftover, Dec 7).
    */
-  admits: Record<string, { seat: number; member: string; userId?: string }>;
+  admits: Record<string, { seat: number; member: string; userId?: string; revoked?: true }>;
   size: number;
   bots: number;
   /** A Battle Tower party's bots' names, in seat order (Dec 4): its bots sit under the names their seats showed, at those names' strength. */
@@ -1057,6 +1066,7 @@ export class LobbyCore {
     const search = lobby.phase2Search;
     const warm = lobby.warmEngine;
     const none = lobby.io.phase2NoResult;
+    const searching = lobby.io.phase2Searching;
     return {
       get r() {
         return lobby.r;
@@ -1085,6 +1095,7 @@ export class LobbyCore {
       anyoneHere: (except) => lobby.r.humans.some((h) => h.id !== except && lobby.present(h)),
       ...(search ? { search: (req: Phase2SearchRequest) => search(req) } : {}),
       ...(warm ? { warm: () => warm() } : {}),
+      ...(searching ? { searching: (id: string) => searching(id) } : {}),
       ...(none ? { noResult: () => none() } : {}),
       finish: () => lobby.finishMatch(),
     };
@@ -1382,6 +1393,9 @@ export class LobbyCore {
     // (Bots off: seats of people long gone are freed first, so the count and "full" are real. Not the arriving one's.)
     this.freeGoneSeats(existing?.id);
     if (existing) {
+      // (A board player of the Hidden Boss's phase 2 back: logged with how long their connection was closed, so a stall on their screen
+      // can be told from a slow move of his (Dec 7, Eric's 20 s). Not when the socket closing went unseen: then the gap is unknown.)
+      if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, existing.id)) console.log(`lobby ${this.r.code}: ${existing.id} is back in phase 2${existing.goneAt !== undefined ? ` after ${this.io.now() - existing.goneAt} ms away` : ", with no close seen"}`);
       existing.connected = true;
       delete existing.goneAt;
       if (admin) existing.admin = true;
@@ -1445,7 +1459,7 @@ export class LobbyCore {
     const pl = this.r.party;
     const admit = pl && typeof party.pass === "string" && Object.hasOwn(pl.admits, party.pass) ? pl.admits[party.pass]! : null;
     const seat = admit?.seat ?? -1;
-    if (pl && (!admit || Object.values(pl.seats).includes(seat) || (admit.userId !== undefined && admit.userId !== userId))) return { ok: false as const, message: PARTY_ONLY };
+    if (pl && (!admit || admit.revoked || Object.values(pl.seats).includes(seat) || (admit.userId !== undefined && admit.userId !== userId))) return { ok: false as const, message: PARTY_ONLY };
     // (A name the filter refuses becomes "Player N", like an empty one: text-filter.ts.)
     // ("HunChess" in a name is staff's only, Nov 27: a non-admin's seat gets "Player N" for it.)
     const clean = seatName(name, `Player ${this.r.humans.length + 1}`, admin);
@@ -1513,7 +1527,9 @@ export class LobbyCore {
       this.r.hostId = this.pickHost(playerId) ?? playerId;
       this.resendHostWork();
     }
-    // (The Hidden Boss's phase 2: a move asked of this device goes to the host now: bosses/recluse.ts resend.)
+    // (The Hidden Boss's phase 2: a move asked of this device goes to the host now: bosses/recluse.ts resend. A board player's
+    // connection closing is logged, as its coming back is: connect.)
+    if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, playerId)) console.log(`lobby ${this.r.code}: ${playerId}'s connection closed in phase 2`);
     recluseLobby.resend(this.phase2Lobby);
     this.judgeGone(playerId);
     this.broadcast(this.lobbyMessage(), false);
@@ -1742,7 +1758,9 @@ export class LobbyCore {
     if (this.r.phase === "results") {
       const result = this.runner?.boss?.result;
       const outcome = result === "crowd" ? "won" : result === "draw" ? "drawn" : "lost";
-      for (const h of this.r.humans) add(this.r.accounts?.[h.id], (uid) => ({ uid, outcome }));
+      // (A win pays each member's own best moves with its tickets: v2, Dec 7, phase C.)
+      const best = (id: string) => (outcome === "won" && this.runner?.state.bestMoves?.[id] ? { best: this.runner.state.bestMoves[id] } : {});
+      for (const h of this.r.humans) add(this.r.accounts?.[h.id], (uid) => ({ uid, outcome, ...best(h.id) }));
       for (const a of Object.values(this.r.party!.admits)) add(a.userId, (uid) => ({ uid, outcome: "left", moves: 0 }));
     }
     if (out.length) t.told = [...told];
@@ -1781,8 +1799,8 @@ export class LobbyCore {
     const used = new Set(t.used ?? []);
     const out: { uid: string; item: string }[] = [];
     plays.forEach((p, i) => {
-      // (A piece item as it lands; the Dice Block as it's rolled.)
-      if (!(p.landed || p.roll) || used.has(i)) return;
+      // (A piece item as it lands; the Dice Block as it's rolled; an item used from the God King's menu or as the floor began (v2).)
+      if (!(p.landed || p.roll || p.used) || used.has(i)) return;
       used.add(i);
       out.push({ uid: p.holder, item: p.item });
     });
@@ -1820,8 +1838,9 @@ export class LobbyCore {
     const pl = this.r.party;
     // (Another party's or another START's battle under a reused code, or one that's over: nothing to revoke here.)
     if (!pl || (party && (party.code !== pl.partyCode || party.start !== pl.startId)) || this.r.phase === "results") return;
-    for (const [pass, a] of Object.entries(pl.admits)) if (a.member === member) delete pl.admits[pass];
-    if (this.r.phase === "lobby") pl.size = Math.max(1, Object.keys(pl.admits).length);
+    // (Revoked, never deleted: a tower floor's end for a member who never came reads their admit; takeTowerEnds.)
+    for (const a of Object.values(pl.admits)) if (a.member === member) a.revoked = true;
+    if (this.r.phase === "lobby") pl.size = Math.max(1, Object.values(pl.admits).filter((a) => !a.revoked).length);
     const id = Object.entries(pl.members ?? {}).find(([, m]) => m === member)?.[0];
     const h = id ? this.human(id) : undefined;
     if (!h) return;
@@ -2103,6 +2122,8 @@ export class LobbyCore {
       }
       case "dice":
         return this.rollDice(playerId, msg.key);
+      case "item":
+        return this.useItem(playerId, msg.key, msg.item);
       case "bossMove": {
         if (this.r.phase !== "boss" || this.r.bossKey !== msg.key || typeof msg.move !== "string" || msg.move.length > 128) return;
         const extras: BossExtras = { ...(typeof msg.drag === "string" ? { drag: msg.drag } : {}), ...(typeof msg.showdown === "string" ? { showdown: msg.showdown } : {}), ...(msg.outside === true ? { outside: true } : {}), ...(Array.isArray(msg.beam) ? { beam: msg.beam.filter((x): x is string => typeof x === "string").slice(0, 32) } : {}), ...(typeof msg.balloon === "string" ? { balloon: msg.balloon.slice(0, 2) } : {}), ...(typeof msg.hoops === "string" ? { hoops: msg.hoops.slice(0, 32) } : {}), ...(typeof msg.crease === "string" ? { crease: msg.crease.slice(0, 8) } : {}), ...(typeof msg.storm === "string" ? { storm: msg.storm.slice(0, 48) } : {}) };
@@ -3134,7 +3155,10 @@ export class LobbyCore {
     this.armHis();
   }
 
-  /** The turn's timer while his move is out: the next try (one come back empty: `retryAt`; none back: lost, past SERVER_LOST_MS), or no result. */
+  /**
+   * The turn's timer while his move is out: the next try (one come back empty: `retryAt`; none back: lost, past SERVER_LOST_MS, or at
+   * once on a restarted object: lobby-do's wake, recluse.ts hisTryOut), or no result.
+   */
   private armHis() {
     const a = this.r.recluse1!;
     this.setTimer("bossTimeout", Math.max(this.io.now(), Math.min(a.retryAt ?? a.at + SERVER_LOST_MS, a.since + RECLUSE_ONLINE.serverWaitMs)));
@@ -3145,7 +3169,7 @@ export class LobbyCore {
     const a = this.r.recluse1!;
     const now = this.io.now();
     if (now >= a.since + RECLUSE_ONLINE.serverWaitMs) return this.hisNoResult();
-    if (a.retryAt !== undefined ? now >= a.retryAt : now >= a.at + SERVER_LOST_MS) return this.searchHis();
+    if (a.retryAt !== undefined ? now >= a.retryAt : lost({ now: () => now, searching: this.io.phase2Searching }, a.ask, a.at)) return this.searchHis();
     this.armHis();
   }
 
@@ -3483,6 +3507,13 @@ export class LobbyCore {
       for (const h of this.roundHumans()) this.send(h.id, { t: "strike", key: round.key, calls, needed }, false);
       return;
     }
+    this.struckNow(calls, needed);
+  }
+
+  /** The God King strikes now (a Strike called by enough of the crowd, or an Extra Strike used): the move's clocks wait for it, and everyone sees it. */
+  private struckNow(calls: number, needed: number) {
+    const round = this.r.round!;
+    const now = this.io.now();
     const ms = kingStrikeMs(this.settings);
     round.strike = { at: now, until: now + ms };
     // (Dash's stall beats still to come wait for a later move: never after the King's strike on the same move.)
@@ -3517,7 +3548,51 @@ export class LobbyCore {
     if ([round.strike, round.stall?.slam, round.stall?.fake].some((w) => w && now >= w.at && now < w.until)) return;
     const uid = this.r.accounts?.[playerId];
     if (!uid || !runner.rollDice(uid)) return;
+    this.chargeTurn(round, now);
     this.nextRound();
+  }
+
+  /**
+   * A Battle Tower floor's item used from the God King's menu by a member on their turn (v2, Dec 7; chess tower-uses.ts): as a roll of the
+   * Dice Block is (their own clock, not during the King's strike or Dash's stall beats; their account's item, once a floor). Extra Strike
+   * plays as the Strike does (callStrike, free: the move goes on); every other one sets the turn as dealt aside and begins it again with
+   * the item in (nextRound: Freeze's and Roadblock's holds land as its step). Used as it's used (takeItemUses).
+   */
+  private useItem(playerId: string, key: string, item: unknown) {
+    const round = this.r.round;
+    const runner = this.runner;
+    if (typeof item !== "string" || this.r.phase !== "play" || !round || round.key !== key || !runner?.boss || !runner.player(playerId)?.alive || !this.settings.towerItems?.length) return;
+    const now = this.io.now();
+    if (now > (round.deadlines?.[playerId] ?? round.deadline) + this.settings.lateGraceMs || now < round.startedAt - 500) return;
+    if ([round.strike, round.stall?.slam, round.stall?.fake].some((w) => w && now >= w.at && now < w.until)) return;
+    const uid = this.r.accounts?.[playerId];
+    if (!uid) return;
+    if (item === "extra-strike") {
+      // (The Strike, free: everyone sees him strike, and the move's clocks wait for it, as a called Strike's do.)
+      if (round.strike || now > round.deadline || !runner.useTowerItem(uid, item, playerId)) return;
+      return this.struckNow(1, Math.floor(([...runner.groups.values()][0] ?? []).length / 2) + 1);
+    }
+    if (item === CRYSTAL_BALL) {
+      // (The Crystal Ball (v2, Dec 7, phase C): kept used for this member's move now (helped: no best-move ticket that turn for anyone,
+      // the runner's helpedTurn; at most TOWER_SHOP.helpedMax a floor, whatever is sent), and only they're told, so only their device
+      // shows the lines. Not once their pick is in. The turn goes on as it is, its clock too.)
+      // (Refused, they alone are told (`used: false`, Dec 7): their device then says it can't be used now, as solo does, so a tap never
+      // does nothing; e.g. after a reconnect in the same turn their menu shows the ball live though their pick is in.)
+      if (this.doneThisRound(playerId) || !runner.useTowerItem(uid, item, playerId)) return this.send(playerId, { t: "crystal", key: round.key, used: false });
+      this.send(playerId, { t: "crystal", key: round.key });
+      return;
+    }
+    if (!runner.useTowerItem(uid, item, playerId)) return;
+    this.chargeTurn(round, now);
+    this.nextRound();
+  }
+
+  /**
+   * The turn set aside for an item or a roll: the time spent on it so far (thinkTime, to its deadline) comes off the bank first (the team's
+   * one bank in a party; the runner's chargeTurn), as solo's dealAgain does, so a used item never gives it back (the review of #1318, m4).
+   */
+  private chargeTurn(round: NonNullable<LobbyRecord["round"]>, now: number) {
+    this.runner?.chargeTurn(this.thinkTime(round, Math.min(now, round.deadline)));
   }
 
   /** Time spent on this move so far (or up to `upTo`), leaving out the King's strike and Dash's stall beats. */
@@ -5168,7 +5243,8 @@ export class LobbyCore {
   private noteFair(report: RoundReport, lastMoves: Map<number, string | null>, alone: ReadonlySet<number> = new Set()) {
     const round = this.r.round;
     // (A Boss Battle party sees its teammates' picks live, so copying a strong one would read as an engine's accuracy:
-    // no fair-play signals from a party's battle.)
+    // no fair-play signals from a party's battle. A tower floor's Crystal Ball shows its user the engine's lines, so anyone who
+    // records parties later leaves its helped picks out too: chess tower-uses.ts helpedOn.)
     if (!round || this.r.party) return;
     const people = new Set(this.r.humans.filter((h) => !h.practice).map((h) => h.id));
     // (Residents' picks (residents.ts) are in a resident's own crowd, never in a real person's: a real player's hard finds are measured
@@ -5198,11 +5274,16 @@ export class LobbyCore {
    * Boss tokens (core's battleCounts; server/boss-tokens.ts): a person's own moves in a boss battle (the turns they took, xpSpan's)
    * and how long they played it, from the match's start to its end, or to when they left. Null: not a boss battle (a raid).
    */
-  bossBattleSpan(playerId: string): { moves: number; ms: number } | null {
+  bossBattleSpan(playerId: string): { moves: number; ms: number; items?: string[]; helps?: number } | null {
     if (!this.settings.raid || !this.r.startedAt) return null;
     const left = this.r.left?.find((l) => l.id === playerId);
     const end = left?.at ?? this.r.endedAt ?? this.io.now();
-    return { moves: this.r.picked?.[playerId] ?? 0, ms: Math.max(0, end - this.r.startedAt) };
+    // (A tower party floor's items of theirs it used, and the moves a Crystal Ball helped them on (Dec 7, phase C): the review page's.)
+    const uid = this.r.accounts?.[playerId];
+    const plays = this.runner?.state.towerItems ?? [];
+    const items = [...new Set(plays.filter((p) => uid && p.holder === uid && (p.landed || p.roll || p.used)).map((p) => p.item))];
+    const helps = helpsBy(plays, playerId);
+    return { moves: this.r.picked?.[playerId] ?? 0, ms: Math.max(0, end - this.r.startedAt), ...(items.length ? { items } : {}), ...(helps ? { helps } : {}) };
   }
 
   /**

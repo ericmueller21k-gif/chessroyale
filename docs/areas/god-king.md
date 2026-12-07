@@ -20,8 +20,10 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   `rageSpeed`: Eric, Oct 11, "like a video game"; nothing while an ultimate's effect runs; `strikeRage` in
   `boss-powers.ts`, from `callStrike` in the runner). Bots in the crowd follow him (`kingBotLoss`, `kingBotFollow`).
   **Your items under his commands** (a Battle Tower floor, Dec 6; Eric: "everything comes from the menu item, which is like when you tap on
-  the king"): a gold line, "Your items", then the Dice Block's **Roll** (live on your turn, greyed with why). With an item his menu opens
-  with no charges left too, Play move and Strike greyed "No charges left." ([battle-tower.md](battle-tower.md), "The Dice Block").
+  the king"): a gold line, "Your items", then every item you carried into the floor (v2, Dec 7: `itemRows`): the Dice Block's **Roll**
+  (live on your turn, greyed with why), and each other item greyed with its state ("Wait: move 11.", "Landed."). With an item his menu
+  opens with no charges left too, Play move and Strike greyed "No charges left." ([battle-tower.md](battle-tower.md), "The Dice Block",
+  "The piece items").
 - **His word after Ginger's blizzard** names what the storm left free: the queen's lines, the king's
   (`blizzardKing`), or another piece's (`blizzardOne`), from the moves allowed.
 - **His warning when Chandy's Lock-on Shot is aimed** (Eric, Nov 24: "the god king should say something about like, you know, move

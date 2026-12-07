@@ -374,6 +374,9 @@ export const FOLIO: BossRules = {
   },
   // While the crease holds the meter stays empty.
   ultimateRunning: (p, turn) => turn <= (p.crease?.until ?? p.ultAt!),
+  // (The warned Crease's line, shown faintly until it lands: called off with its warning (Lullaby, a Hush), so it no longer shows.)
+  warned: (p) => !!p.folio?.warned,
+  calm: (p) => (p.folio?.warned ? { ...p, folio: { ...p.folio, warned: null } } : p),
   // The Draft: one mark at a time; none that qualifies, a mark still up, or another moment of its own this turn: it tries
   // again next turn, and the try doesn't count.
   passive(next, t) {

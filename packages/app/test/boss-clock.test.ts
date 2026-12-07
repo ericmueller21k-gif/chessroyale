@@ -135,6 +135,21 @@ describe("the dock's clock and the big 3-2-1 (Eric's playtest, Oct 15: \"just th
     expect(gained).toBeLessThan(5 * BOSS_POWERS.bulletIncrementSeconds * 1000);
     m.dispose();
   }, 60_000);
+
+  it("a Battle Tower item used 7 s into your move: the turn is dealt again from the bank less those 7 s (Extra Time's 30 s on top), never with them given back (the review of #1318, m4)", async () => {
+    const s = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, ...bossClockSettings({ bossMaxMoves: RAID_SETTINGS.bossMaxMoves ?? DEFAULT_SETTINGS.bossMaxMoves }), bossFixedElo: 1600, bossId: "gingerbread", bossUnfinished: true, towerFloor: 3, towerItems: [{ item: "extra-time", holder: HUMAN }] } as Settings;
+    const m = new SoloMatch([engine], "Ann", s);
+    m.start();
+    for (let i = 0; i < 400 && m.phase.kind !== "play"; i++) await vi.advanceTimersByTimeAsync(250);
+    expect(m.phase.kind).toBe("play");
+    const p = m.phase as Extract<typeof m.phase, { kind: "play" }>;
+    await vi.advanceTimersByTimeAsync(p.startsAt + 7000 - Date.now());
+    const before = bank(m);
+    m.useItem("extra-time");
+    expect(m.runner.state.towerItems?.[0]?.used).toBeTruthy();
+    expect(bank(m)).toBe(before - 7000 + 30_000);
+    m.dispose();
+  }, 60_000);
 });
 
 describe("the dock's clock: what it shows", () => {
