@@ -37,7 +37,14 @@ const moveRoll = async (sql: Sql, userId: string, now = T0) => {
   await sql.run(m.sql, ...m.params);
 };
 /** Every item ready (phase B's switch), the prices and unlocks as set. */
-const ready = (id: TowerItemId): TowerItemDef => ({ ...towerItem(id), ready: true });
+/** Every item ready, as a counter deep in the tower deals them: Extra Life's tests' counter. */
+const withLife = (id: TowerItemId): TowerItemDef => ({ ...towerItem(id), ready: true });
+/**
+ * The same counter with the items used as they're bought left off (Extra Life: it takes no slot and needs a climb), so every item a test
+ * takes from a random counter takes a slot (the director's call on #1318: a drawn Extra Life answered "Start a climb first" where a test
+ * filling your hands wanted "Your hands are full", 1 run in 8). Every test here but Extra Life's.
+ */
+const ready = (id: TowerItemId): TowerItemDef => ({ ...withLife(id), ready: towerItem(id).use !== "bought" });
 const stockOf = (seed: string, roll: number, draw: 0 | 1, best: number, floor = 1) => shopStock(seed, roll, draw, { best, floor }, TOWER_ITEM_IDS, ready);
 
 /** A run begun and its floor 1 started: the floor's id. */
@@ -329,10 +336,12 @@ describe("the buy path (built now, so step 2 only switches items on): tickets ou
 
   it("refused, with the card as it is and why: hands full, not enough tickets, locked by floor, off the counter, a counter changed since, a bad request, the shop resting", async () => {
     const sql = await world();
-    const ann = await holder(sql, "ann@example.com", 10);
+    // (Enough tickets for any two of the counter's items, the first twice: it's drawn from a random ledger id.)
+    const ann = await holder(sql, "ann@example.com", 20);
     const s = await towerShopState(sql, ann.id, 99, ready);
-    const [i0, i1] = s.items;
-    // (Three held: TOWER_SHOP.carry. The same item twice is fine, but for one with a limit of its own.)
+    // (Three held: TOWER_SHOP.carry. The same item twice is fine, but for one with a limit of its own: the first is one without (the
+    // director's call on #1318: no test assumes what a random counter deals).)
+    const [i0, i1] = [...s.items].sort((a, b) => Number(!!towerItem(a.id).holdMax) - Number(!!towerItem(b.id).holdMax));
     for (const [k, id] of [i0!.id, i0!.id, i1!.id].entries()) expect((await buy(sql, ann.id, id, s.roll, `tap-00000${k + 1}`)).status, id).toBe(200);
     expect(await buy(sql, ann.id, s.items[2]!.id, s.roll, "tap-000010")).toMatchObject({ status: 409, body: { message: "Your hands are full" } });
     // (Not enough tickets: a poorer account.)
@@ -811,17 +820,17 @@ describe("the delta review of #1316: a party floor's marks (n2: a member's items
 });
 
 describe("tower shop v2, phase B: Extra Life (used as it's bought: a life for your open solo climb, one a climb, no slot)", () => {
-  /** Extra Life on `uid`'s counter: tickets for it, and a seed whose counter shows it (every item ready, best floor 99). */
+  /** Extra Life on `uid`'s counter: tickets for it, and a seed whose counter shows it (every item ready, Extra Life too: withLife; best floor 99). */
   async function lifeCard(sql: Sql, uid: string) {
     for (let f = 0; f < 10; f++) await payTickets(sql, uid, { fight: `L${f}`.padEnd(18, "0"), floor: 99, now: T0 });
     for (let k = 0; k < 400; k++) {
-      const s = await towerShopState(sql, uid, 99, ready);
+      const s = await towerShopState(sql, uid, 99, withLife);
       if (s.items.some((i) => i.id === "extra-life")) return s;
       await moveRoll(sql, uid);
     }
     throw new Error("no Extra Life on the counter");
   }
-  const buyLife = (sql: Sql, uid: string, s: { roll: number; draw: 0 | 1 }, request: string, now = T0 + 5) => buyTowerItem(sql, uid, now, { item: "extra-life", roll: s.roll, draw: s.draw, request }, { best: 99, items: ready });
+  const buyLife = (sql: Sql, uid: string, s: { roll: number; draw: 0 | 1 }, request: string, now = T0 + 5) => buyTowerItem(sql, uid, now, { item: "extra-life", roll: s.roll, draw: s.draw, request }, { best: 99, items: withLife });
 
   it("adds a life to the open solo climb in the buy's own batch, once a climb; no climb or a floor under way: refused with why; it holds no slot", async () => {
     const sql = await world();
@@ -832,7 +841,7 @@ describe("tower shop v2, phase B: Extra Life (used as it's bought: a life for yo
     expect(await buyLife(sql, ann.id, s, "life-00001")).toMatchObject({ status: 409, body: { message: "Start a climb first" } });
     // (A floor under way: "Finish your floor first".)
     const fight = await floorUnderWay(sql, ann.id, T0 + 1);
-    s = await towerShopState(sql, ann.id, 99, ready);
+    s = await towerShopState(sql, ann.id, 99, withLife);
     expect(s.items.find((i) => i.id === "extra-life")?.state).toBe("busy");
     expect(await buyLife(sql, ann.id, s, "life-00002")).toMatchObject({ status: 409 });
     expect((await finish(sql, ann.id, fight, "lost", T0 + 2)).status).toBe(200);

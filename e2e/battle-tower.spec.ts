@@ -359,7 +359,14 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   await expect(shop.getByTestId("tower-shop")).toHaveAttribute("data-ready", "");
   await expect(shop.getByTestId("tower-tickets")).toHaveText("40");
   await expect(shop.locator(".tws-slot[data-item]")).toHaveCount(3);
-  const id = (await shop.locator(".tws-slot[data-item]").first().getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
+  // (The first item on the counter that takes a slot and can be held twice: never one used as it's bought (Extra Life) or one with a limit of
+  // its own, whatever the counter's draw deals (the director's call on #1318).)
+  const dealt = (await shop.locator(".tws-slot[data-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-item")))) as (keyof typeof TOWER_SHOP.items)[];
+  const id = dealt.find((d) => {
+    const it: { use: string; holdMax?: number } = TOWER_SHOP.items[d];
+    return it.use !== "bought" && !it.holdMax;
+  })!;
+  expect(id, `a slot item on the counter: ${dealt.join(", ")}`).toBeTruthy();
   const def = TOWER_SHOP.items[id];
   expect(def.unlockAfter).toBe(0);
   const slot = shop.locator(`.tws-slot[data-item="${id}"]`);

@@ -214,7 +214,9 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
 
   it("a buy while a floor whose item landed is under way is refused, so the free leave's give-back never carries you past the limit (the delta review of #1283, finding 6)", async () => {
     const sql = await world();
-    const ready = (id: TowerItemId): TowerItemDef => ({ ...towerItem(id), ready: true });
+    // (Every item ready but those used as they're bought (Extra Life takes no slot): each one taken from this random counter takes a slot, so
+    // hands full and the mid-floor refusal read as they should (the director's call on #1318; 06ea9965 had excused Extra Life below).)
+    const ready = (id: TowerItemId): TowerItemDef => ({ ...towerItem(id), ready: towerItem(id).use !== "bought" });
     const buy = (userId: string, item: string, roll: number, request: string) => buyTowerItem(sql, userId, T0 + 100, { item, roll, request }, { best: 99, items: ready });
     const rich = async (email: string) => {
       const u = await signedIn(sql, email);
@@ -245,8 +247,8 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
     const s2 = await towerShopState(sql, ann.id, 99, ready);
     expect(s2.roll).toBe(s.roll + 1);
     expect((await buy(ann.id, s2.items[0]!.id, s2.roll, "tap-000003")).status).toBe(200);
-    // (Every item that takes a slot reads "carrying". An item used as it's bought (Extra Life, v2) takes none, so it has its own state.)
-    expect((await towerShopState(sql, ann.id, 99, ready)).items.every((i) => towerItem(i.id).use === "bought" || i.state === "carrying")).toBe(true);
+    // (Every item on the counter reads "carrying": each takes a slot.)
+    expect((await towerShopState(sql, ann.id, 99, ready)).items.every((i) => i.state === "carrying")).toBe(true);
     // (The buy's own statement holds it too: a landing between the buy's read and its write (an item merged in and landed meanwhile)
     // refuses it, with why.)
     const bo = await rich("bo@example.com");

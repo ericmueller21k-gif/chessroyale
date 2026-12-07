@@ -35,6 +35,15 @@ Brief: `notes/briefs/tower-shop-v2-b-fixes.md`. Each fix has a test that fails w
 - server `tower-shop.test.ts`, Extra Life: now also checks the download's `extra` and the run view's `extra`.
 - No guard test of Eric's rules changed.
 
+**The director's addition: tests that took items from a random counter.** The cause was the shared helper. The server shop tests' `ready` dealt every built item, Extra Life included, and the tests then assumed every item dealt takes a slot.
+- server `tower-shop.test.ts`:
+  - `ready` deals a counter of slot items only (items used as they're bought are left off). Extra Life's describe uses `withLife`, every item ready, as before.
+  - The tests that were exposed: "a buy" (`s.items[0]` assumed a slot item), "refused…" (`s.items[2]` "Your hands are full", the CI red at :337), the race test ("Your hands are full") and the `buyOne` helpers.
+  - "refused…" also bought `i0` twice from 70 tickets: the first item is now one without a limit of its own (`holdMax`), and the holder gets 140 tickets.
+- server `tower-items.test.ts`, the mid-floor buy test: its local `ready` → slot items only. The check `items.every(i => use === "bought" || state === "carrying")` (06ea9965) → `items.every(i => state === "carrying")`.
+- `e2e/battle-tower.spec.ts`, "the seal's shop v2": the first slot → the first slot item without a limit of its own on the counter.
+- Core tests deal fixed pools, and the other e2e fakes the card's states, so neither needed a change. Both server files passed 12 runs of 12.
+
 **Screens**: key-size sheets are on director-notes in `notes/assets/tower-shop-v2/`: `fixes-1318-menu-sheet.png` (the queen greyed "One a climb.") and `fixes-1318-over-sheet.png` (the confirm). Every row is whole at every size. The stills spec is `notes/tools/tower-items-fixes.spec.ts`.
 
 **Run locally**: the full typecheck passed, and so did the tower and boss-kit unit tests (chess, server, app, core: 22 files, 368 tests) and the boss tests of Dash, Folio, Chandy, Birdie and Wrangler (534 tests). e2e was not run locally: `solo.ts` traces to every spec, so CI runs the whole suite.
