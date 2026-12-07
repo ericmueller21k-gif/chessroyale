@@ -1,0 +1,11 @@
+# PR #1316: the review's fixes (notes/review-tower-shop-v2-a.md)
+
+- **M1:** a host's START writes every guest on the host's fight (`Fight.with`; all guests, so m3 can roll each). The sale, the card's `busy` and `startTowerFloor` look for it (`guestOnFloor`, through a new partial index `tower_runs_guests`, so no scan of every climb). `startTowerFloor` also refuses while any other floor of yours is under way (your party copy's, your solo climb's), letting a gone room go first. Still open (decision note, call 11): a party START doesn't check members' solo floors under way.
+- **m1:** `tower_shop.floor` (TOWER_COLUMNS) is written by `shopRoll` as the roll moves: the floor you play next after that end, 1 before the first. The download says `shopFloor`, and a guest's sign-in carries it. The review's core test fits its no-column option, so the property is tested on the server (a replaced climb and a START keep the counter).
+- **m2:** core `refreshHasNew`; the card says `refresh: "none"` and the button greys "No new items" in its box; the server refuses that refresh (409) unused.
+- **m3:** the host's write batch rolls each guest in `with`, guarded like the host's (only for accounts still there).
+- **m4:** a sale sent again answers leg 0's item and leg 1's tickets from the ledger.
+- **Call 3:** the solo result's roll (and a counted leave's) goes in its end's batch, before the write, guarded by `underWay`.
+- **Nits:** the `TowerShop.tsx` header comment; the Handbook reads "Once a visit you can see three more for free."
+- **Checks changed (old → new):** `account-data.test.ts` pins `tower_shop` with `floor` and the download with `shopFloor: 2`; `tower.test.ts` download `shopFloor: 3`; `tower-squad.test.ts` the host's fight is the START's → it also names Bo (`with`); `tower-shop.test.ts` buy race: 10 floors' tickets and `items[2]` bought twice (flaked about 1 run in 3 on its random counter) → 40 floors' tickets and an item without `holdMax`; e2e "the seal's shop": the real refresh → the mocked card's refresh set free; e2e "shop v2": refresh at once → greyed "No new items" first, then free once best floor 10 unlocks a fourth item. No guard test of Eric's rules changed.
+- **New checks:** core `refreshHasNew`; server: M1 and m3, M1's sibling, m1, m2, m4, call 3 (one test each, each failing with its fix taken out).

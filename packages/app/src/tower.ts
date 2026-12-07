@@ -265,7 +265,8 @@ export interface TowerShop {
   roll: number;
   /** The counter's draw this visit: 0, or 1 once the free refresh is used. */
   draw: 0 | 1;
-  refresh: "free" | "used";
+  /** This visit's free refresh: there, used, or `none` while it can't show anything new (the review of #1316, m2). */
+  refresh: "free" | "used" | "none";
   items: ShopItemView[];
   /** A floor of yours is under way: nothing can be sold until it ends. */
   busy: boolean;

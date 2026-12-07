@@ -20,8 +20,11 @@ export const SEAL_HINT = "Tap your king in a match to use it.";
 export const SHOP_FOOT = "New items come in after every floor.";
 /** The foot's line while some item still unlocks deeper than your best floor (v2: a locked item never takes a slot). */
 export const SHOP_MORE = "More items unlock as you climb.";
-/** The free refresh's button (Eric, Dec 6: "1 refresh is free every time you go to the shop"), and once it's used this visit. */
-export const REFRESH_WORDS = { free: "New items", used: "Refreshed" } as const;
+/**
+ * The free refresh's button (Eric, Dec 6: "1 refresh is free every time you go to the shop"), once it's used this visit, and while it can't
+ * show anything new (the review of #1316, m2: greyed in the same box).
+ */
+export const REFRESH_WORDS = { free: "New items", used: "Refreshed", none: "No new items" } as const;
 /** An item you hold, chosen: what the seal pays (half its price), or why it can't be sold now. */
 export const SELL_WORDS = { why: "The seal pays half its price.", busy: "Finish your floor to sell it." } as const;
 /**
@@ -37,8 +40,8 @@ export const SHOP_RESTING = "Shop resting";
  * three items on a shelf, each its icon, price tag, name and why it's greyed; the chosen one below, its line and one Buy, centered. One
  * size whatever it holds: the slots and the chosen item are there from the start (blank until the server answers), and Buy keeps its
  * size and place greyed or not, so nothing moves as it loads, a slot is chosen or a buy answers. Nothing hidden: an item you can't buy
- * shows greyed with why ("Coming soon", "Unlocks after floor 5"). The server decides every state (server tower-shop.ts) and checks a buy
- * again.
+ * shows greyed with why ("Your hands are full", "Not enough tickets"), and so do Sell and the refresh. Only items built and unlocked
+ * take a slot (v2), so a slot left over shows empty. The server decides every state (server tower-shop.ts) and checks a buy again.
  */
 export function TowerShop({ seal, says, onClose }: { seal: Character | null; says: readonly string[]; onClose: () => void }) {
   const [shop, setShop] = useState<Shop | null>(null);
@@ -195,12 +198,12 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
             Buy for <TicketIcon w={22} /> {it?.price ?? ""}
           </button>
         )}
-        <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh === "used" || busy || paused} onClick={refresh}>
+        <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh !== "free" || busy || paused} onClick={refresh}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
           </svg>
-          {shop?.refresh === "used" ? REFRESH_WORDS.used : REFRESH_WORDS.free}
-          {shop?.refresh !== "used" && <span class="tws-free">FREE</span>}
+          {REFRESH_WORDS[shop?.refresh ?? "free"]}
+          {(shop?.refresh ?? "free") === "free" && <span class="tws-free">FREE</span>}
         </button>
         <p class="tws-foot" aria-live="polite">
           {foot}

@@ -367,7 +367,7 @@ ${meet.map(line).join("\n")}
 ${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
-Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. His counter shows three items, and new ones come in after every floor. Once a visit you can trade them for three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
+Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. His counter shows three items, and new ones come in after every floor. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
 
 You can hold three items, and everything you hold comes with you into every floor. The Extra Pawn, the Reinforcement Bishop and the Comeback Knight each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor. Between floors, the seal will buy back anything you hold for half its price.
 

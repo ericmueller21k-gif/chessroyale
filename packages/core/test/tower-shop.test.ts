@@ -12,6 +12,7 @@ import {
   itemState,
   moreToUnlock,
   pieceItemWait,
+  refreshHasNew,
   sellPrice,
   shopPool,
   shopStock,
@@ -100,6 +101,13 @@ describe("the seal's counter: three items drawn by weight from what's unlocked (
       expect(again).toHaveLength(3);
       expect(again.filter((id) => !first.includes(id))).toHaveLength(1);
     }
+  });
+  it("the refresh has something new only while the pool holds more than the three shown (the review of #1316, m2: else \"No new items\")", () => {
+    // (In this build: the Extra Pawn alone from the start, three by best floor 5, all four built ones from 10.)
+    expect([0, 4, 5, 9, 10, 99].map((best) => refreshHasNew({ best }))).toEqual([false, false, false, false, true, true]);
+    for (const best of [0, 5, 9]) for (let roll = 0; roll < 10; roll++) expect(shopStock("u", roll, 1, { best, floor: 1 })).toEqual(shopStock("u", roll, 0, { best, floor: 1 }));
+    expect(refreshHasNew({ best: 0 }, TOWER_ITEM_IDS, allReady)).toBe(true);
+    expect(refreshHasNew({ best: 99 }, ["cleanse", "extra-pawn", "hush"], allReady)).toBe(false);
   });
   it("the next roll deals again; another account's counter differs", () => {
     const stocks = new Set<string>();

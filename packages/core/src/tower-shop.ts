@@ -120,6 +120,13 @@ export function shopStock(
   return byPrice([...fresh, ...drawByWeight(rand, first, n - fresh.length, f.floor, defs)]);
 }
 
+/**
+ * Whether the free refresh can show an item the first three didn't (the review of #1316, m2): only while the pool (shopPool) holds more
+ * than TOWER_SHOP.show items. Otherwise its button greys "No new items" and the server won't use it.
+ */
+export const refreshHasNew = (f: Pick<StockFacts, "best">, ids: readonly TowerItemId[] = TOWER_ITEM_IDS, defs: (id: TowerItemId) => TowerItemDef = towerItem): boolean =>
+  shopPool(f, ids, defs).length > TOWER_SHOP.show;
+
 /** Whether some item still unlocks deeper than your best floor: the card's foot says "More items unlock as you climb." until none do. */
 export const moreToUnlock = (best: number): boolean => TOWER_ITEM_IDS.some((id) => towerItem(id).unlockAfter > best);
 

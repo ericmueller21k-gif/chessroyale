@@ -6,6 +6,7 @@ import {
   itemNote,
   moreToUnlock,
   pausedLine,
+  refreshHasNew,
   sellPrice,
   shopItems,
   shopStock,
@@ -40,6 +41,14 @@ import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opO
  *     floor is left free: leaveFreeWithItems, op `tower-back:<fight>:<ledger id>:<item>`). Only built items (`ready`) are for sale.
  * (Only types come from accounts.ts: it imports this file's schema while it loads.)
  */
+
+/**
+ * A host's party floor under way with others in it (tower.ts Fight.with: every other member's account, as its START began it), over a
+ * tower_runs row (`t`: its alias and a dot, or ""): the partial index tower_runs_guests holds exactly these rows, so a look-up for a guest
+ * reads only them. (CASE: json_type fails on text that isn't JSON.)
+ */
+export const guestsOn = (t: string) => `${t}status = 'open' AND ${t}kind = 'solo' AND (CASE WHEN json_valid(${t}fight) THEN json_type(${t}fight, '$.with') END) = 'array'`;
+
 export const TOWER_SHOP_SCHEMA = [
   // The tower items you carry (Dec 5), a count per item: a balance, written only by ledger.ts (leg.towerItems).
   `CREATE TABLE IF NOT EXISTS tower_items (
@@ -49,12 +58,16 @@ export const TOWER_SHOP_SCHEMA = [
     PRIMARY KEY (user_id, item)
   )`,
   // The seal's counter's roll (Dec 5): how many floors of the account's have ended since the shop began (v2, Dec 7; a floor cleared
-  // before: its counter is drawn from it), and when it last moved. No row: none yet (roll 0). (`hinted_run`, `refreshed`: tower.ts TOWER_COLUMNS.)
+  // before: its counter is drawn from it), and when it last moved. No row: none yet (roll 0). (`hinted_run`, `refreshed`, `floor`: tower.ts
+  // TOWER_COLUMNS.)
   `CREATE TABLE IF NOT EXISTS tower_shop (
     user_id TEXT PRIMARY KEY,
     roll INTEGER NOT NULL,
     at INTEGER NOT NULL
   )`,
+  // A host's party floors under way with others in them (the review of #1316, M1: guestsOn), so finding the one you're a guest on reads
+  // only those, never every open climb.
+  `CREATE INDEX IF NOT EXISTS tower_runs_guests ON tower_runs (id) WHERE ${guestsOn("")}`,
 ];
 
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
@@ -78,6 +91,8 @@ export const TOWER_SHOP_LINES = {
   notHeld: "You don't have that item now.",
   /** The refresh asked for again on a visit that has used it. */
   refreshed: "You've used this visit's free refresh.",
+  /** The refresh asked for while it can't show anything new (refreshHasNew: no item outside the first three). */
+  noneNew: "The seal has no new items to show yet.",
 } as const;
 
 /**
@@ -116,14 +131,25 @@ export function ticketsOp(a: LedgerAccount, p: { fight: string; floor: number; n
 
 /**
  * A floor of this account's has ended, won, lost or drawn (a free leave never counts: v2, Dec 7, "a visit is between floors"): the counter's
- * roll up by one, so the next visit has a new counter and a new free refresh. Only while `when` holds (a party floor's write: its copy's
- * floor still under way, in the write's own batch); a solo end runs it once its own write has applied (tower.ts).
+ * roll up by one, so the next visit has a new counter and a new free refresh. Only while `when` holds: the floor still under way, in its
+ * end's own batch, before the end's write (tower.ts: a solo result or counted leave, a party copy's write and its host's guests'), so a
+ * retry never moves it twice.
+ *
+ * The weights' floor goes with the roll (`tower_shop.floor`; the review of #1316, m1): the floor you play next as the roll moves, so the
+ * counter stays the same until the next floor ends, whatever moves your climbs meanwhile (a climb replaced, a party's START). `next`: the
+ * climb this end is on (its id) and its floor after it (0: the climb is over), as the end's write leaves it; the floor is the deepest of
+ * that and your other open climbs, 1 with none.
  */
-export const shopRoll = (userId: string, now: number, when?: Cond): Stmt =>
+export const shopRoll = (userId: string, now: number, when?: Cond, next?: { run: string; floor: number }): Stmt =>
   stmt(
-    `INSERT INTO tower_shop (user_id, roll, at) SELECT ?, 1, ? WHERE ${when?.sql ?? "1"} ON CONFLICT (user_id) DO UPDATE SET roll = roll + 1, at = excluded.at`,
+    `INSERT INTO tower_shop (user_id, roll, at, floor)
+     SELECT ?, 1, ?, MAX(?, COALESCE((SELECT MAX(floor) FROM tower_runs WHERE user_id = ? AND status = 'open' AND id IS NOT ?), 1)) WHERE ${when?.sql ?? "1"}
+     ON CONFLICT (user_id) DO UPDATE SET roll = roll + 1, at = excluded.at, floor = excluded.floor`,
     userId,
     now,
+    next?.floor ?? 1,
+    userId,
+    next?.run ?? null,
     ...(when?.params ?? []),
   );
 
@@ -174,13 +200,13 @@ export async function payTickets(sql: Sql, userId: string, p: { fight: string; f
 /**
  * A solo floor's result and its tickets in one batch (Dec 5; the review of #1276, M1: a pay apart from its result could be missed for
  * good once a later result was written over the row's `last`): the pay's statements, applying only while `underWay` holds (the result's
- * own write's condition), then the result's write (`take`). So the two go in together or not at all, and the ledger says which. True:
- * this attempt took the result and paid it. False: the floor wasn't under way, nothing written (or, never for a solo floor, its op was
- * already in: the caller reads the result again).
+ * own write's condition), then the result's writes (`take`: the counter's roll, guarded the same way, and the result). So they go in
+ * together or not at all, and the ledger says which. True: this attempt took the result and paid it. False: the floor wasn't under way,
+ * nothing written (or, never for a solo floor, its op was already in: the caller reads the result again).
  */
-export async function takeWithTickets(sql: Sql, pay: TicketsPay, underWay: Cond, take: Stmt): Promise<boolean> {
+export async function takeWithTickets(sql: Sql, pay: TicketsPay, underWay: Cond, take: readonly Stmt[]): Promise<boolean> {
   const nonce = newId(9);
-  await sql.batch([...opStatements(pay.a, { ...pay.op, when: underWay }, nonce), take]);
+  await sql.batch([...opStatements(pay.a, { ...pay.op, when: underWay }, nonce), ...take]);
   return (await opOutcome(sql, pay.op.id, nonce)) === "applied";
 }
 
@@ -210,8 +236,17 @@ const usedMidFloor = (userId: string, account: string): Cond =>
     account,
     userId,
   );
-/** A floor of yours under way, solo or a party's: what you hold is in it, so nothing is sold meanwhile (sellTowerItem). */
-const floorUnderWay = (userId: string): Cond => cond("EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ? AND status = 'open' AND fight IS NOT NULL)", userId);
+/** You're in a host's party floor under way (the review of #1316, M1): everything you held as it began went into its room. */
+export const guestOnFloor = (userId: string): Cond =>
+  cond(`EXISTS (SELECT 1 FROM tower_runs r, json_each(CASE WHEN json_valid(r.fight) THEN r.fight ELSE '{}' END, '$.with') w WHERE ${guestsOn("r.")} AND w.value = ?)`, userId);
+/**
+ * A floor of yours under way: your solo climb's, your party copy's, or a host's you're in (guestOnFloor). What you held as it began is in
+ * it, so nothing is sold meanwhile (sellTowerItem), and the card's Sell greys (`busy`).
+ */
+const floorUnderWay = (userId: string): Cond => {
+  const g = guestOnFloor(userId);
+  return cond(`(EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ? AND status = 'open' AND fight IS NOT NULL) OR ${g.sql})`, userId, ...g.params);
+};
 
 /** The items an account carries into its next floor: one of each item it holds (v2: "everything you hold goes into every floor"). */
 export async function carriedItemsOf(sql: Sql, userId: string): Promise<TowerItemId[]> {
@@ -306,8 +341,11 @@ export interface TowerShopState {
   roll: number;
   /** Which draw of this visit the counter shows: 0, or 1 once the free refresh is used (a buy sends it back too). */
   draw: 0 | 1;
-  /** This visit's free refresh: still there, or used (its button greyed "Refreshed"). */
-  refresh: "free" | "used";
+  /**
+   * This visit's free refresh: still there, used (its button greyed "Refreshed"), or `none` while it can't show anything new (core
+   * refreshHasNew: greyed "No new items").
+   */
+  refresh: "free" | "used" | "none";
   items: ShopItemView[];
   /** A floor of yours is under way (what you hold is in it): nothing can be sold until it ends. */
   busy: boolean;
@@ -322,20 +360,26 @@ interface Facts {
   draw: 0 | 1;
   held: Partial<Record<TowerItemId, number>>;
   heldN: number;
-  /** The floor you play next (the deepest open climb's; 1 with none): the rarer tiers' weights (core shopWeight). */
+  /** The rarer tiers' weights' floor (core shopWeight): the one kept with the roll (shopRoll), 1 before the first. */
   floor: number;
+  /** The same as stored: null before the first roll that kept one. */
+  kept: number | null;
   busy: boolean;
   /** The counter's seed: the ledger id (null: none made yet). */
   account: string | null;
 }
 async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
+  const busy = floorUnderWay(userId);
   const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null }>(
-    `SELECT (SELECT tickets FROM wallets WHERE user_id = ?1) AS tickets, (SELECT roll FROM tower_shop WHERE user_id = ?1) AS roll,
-       (SELECT refreshed FROM tower_shop WHERE user_id = ?1) AS refreshed,
-       (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ?1 AND n > 0) AS items,
-       (SELECT MAX(floor) FROM tower_runs WHERE user_id = ?1 AND status = 'open') AS floor,
-       EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ?1 AND status = 'open' AND fight IS NOT NULL) AS busy,
-       (SELECT account FROM ledger_accounts WHERE user_id = ?1) AS account`,
+    `SELECT (SELECT tickets FROM wallets WHERE user_id = ?) AS tickets, s.roll AS roll, s.refreshed AS refreshed, s.floor AS floor,
+       (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ? AND n > 0) AS items,
+       ${busy.sql} AS busy,
+       (SELECT account FROM ledger_accounts WHERE user_id = ?) AS account
+     FROM (SELECT 1) LEFT JOIN tower_shop s ON s.user_id = ?`,
+    userId,
+    userId,
+    ...busy.params,
+    userId,
     userId,
   );
   const held: Partial<Record<TowerItemId, number>> = {};
@@ -354,6 +398,7 @@ async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
     held,
     heldN,
     floor: Math.max(1, row?.floor ?? 1),
+    kept: row?.floor ?? null,
     busy: !!row?.busy,
     account: row?.account ?? null,
   };
@@ -370,7 +415,8 @@ export async function towerShopState(sql: Sql, userId: string, best: number, ite
   const seed = f.account ?? (await ledgerAccount(sql, userId))?.account ?? "";
   const stock = shopStock(seed, f.roll, f.draw, { best, floor: f.floor }, TOWER_ITEM_IDS, items);
   const facts = { tickets: f.tickets, best, held: f.heldN, heldOf: f.held };
-  return { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh: f.draw === 1 ? "used" : "free", items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best) };
+  const refresh = f.draw === 1 ? "used" : refreshHasNew({ best }, TOWER_ITEM_IDS, items) ? "free" : "none";
+  return { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh, items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best) };
 }
 
 /** An answer: its HTTP status and body. */
@@ -394,13 +440,19 @@ const counterIs = (userId: string, roll: number, draw: 0 | 1): Cond =>
  * POST /api/tower/shop/refresh {roll}: this visit's free refresh (Eric, Dec 6: "1 refresh is free every time you go to the shop"): the
  * counter's draw 1 for this roll (`tower_shop.refreshed` = the roll), once a visit, never by device. Sent again for a visit already
  * refreshed (a double tap, a second device): answered with the card as it is. Refused (409) with the card and why when the counter moved
- * on (a floor ended since: "The shop has new items"). The shop paused (PAUSE_SHOP): 503.
+ * on (a floor ended since: "The shop has new items"), or while it can't show anything new (core refreshHasNew; the review of #1316, m2):
+ * kept for when it can. The shop paused (PAUSE_SHOP): 503.
  */
 export async function refreshTowerShop(sql: Sql, userId: string, now: number, body: { roll?: unknown }, opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef }): Promise<ShopAnswer> {
   const items = opts.items ?? towerItem;
   if (typeof body.roll !== "number" || !Number.isInteger(body.roll) || body.roll < 0) return { status: 400, body: { message: TOWER_SHOP_LINES.bad } };
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const roll = body.roll;
+  // (Nothing new to show (the pool no bigger than the counter): the refresh is kept, the card as it is.)
+  if (!refreshHasNew({ best: opts.best }, TOWER_ITEM_IDS, items)) {
+    const shop = await towerShopState(sql, userId, opts.best, items);
+    return { status: 409, body: { message: shop.roll === roll ? TOWER_SHOP_LINES.noneNew : TOWER_SHOP_LINES.gone, shop } };
+  }
   // (Only on the roll the card was read at, and only once: no row yet is roll 0.)
   const done =
     roll === 0
@@ -516,8 +568,14 @@ export async function sellTowerItem(
   const opId = keyFor(opKeys.request("tower-sell", request), a);
   const def = items(id);
   const pay = sellPrice(def);
+  // (A sale already made with this request: answered from the ledger, as the buy is: the item it sold (leg 0) and what it paid (leg 1;
+  // none for an item that paid 0), whatever this request names or the prices are now. The review of #1316, m4.)
   const made = await firstLeg(sql, opId);
-  if (made) return { status: 200, body: { sold: id, message: TOWER_SHOP_LINES.sold(def.name, pay), shop: await towerShopState(sql, userId, opts.best, items) } };
+  if (made) {
+    const was = isTowerItem(made.asset_id) ? made.asset_id : id;
+    const paid = (await sql.first<{ delta: number }>("SELECT delta FROM ledger WHERE op_id = ? AND leg = 1", opId))?.delta ?? 0;
+    return { status: 200, body: { sold: was, message: TOWER_SHOP_LINES.sold(items(was).name, paid), shop: await towerShopState(sql, userId, opts.best, items) } };
+  }
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const busy = floorUnderWay(userId);
   const out = await applyOp(sql, a, {
@@ -541,7 +599,7 @@ export const towerShopMoves = (from: string, to: string): Stmt[] => [
   // the account (towerMoves), so the hint isn't said again in a run that heard it; an account that has a row keeps its own, or takes the
   // guest's where it has none.)
   stmt(
-    "INSERT INTO tower_shop (user_id, roll, at, hinted_run, refreshed) SELECT ?, roll, at, hinted_run, refreshed FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
+    "INSERT INTO tower_shop (user_id, roll, at, hinted_run, refreshed, floor) SELECT ?, roll, at, hinted_run, refreshed, floor FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
     to,
     from,
   ),
@@ -551,8 +609,11 @@ export const towerShopMoves = (from: string, to: string): Stmt[] => [
 /** Deleting the account: its counter's roll. (Its tickets and carried items close with the ledger: eraseMoves.) */
 export const towerShopDeletes = (userId: string): Stmt[] => [stmt("DELETE FROM tower_shop WHERE user_id = ?", userId)];
 
-/** The account's part of "Download my data": your tickets, the items you hold, how many times the counter has re-rolled, and its refresh. */
-export async function towerShopDownload(sql: Sql, userId: string): Promise<{ tickets: number; carrying: unknown[]; shopRoll: number; shopRefreshed: boolean }> {
+/**
+ * The account's part of "Download my data": your tickets, the items you hold, how many times the counter has re-rolled, its refresh, and
+ * the floor its odds were weighed for (null: none kept yet).
+ */
+export async function towerShopDownload(sql: Sql, userId: string): Promise<{ tickets: number; carrying: unknown[]; shopRoll: number; shopRefreshed: boolean; shopFloor: number | null }> {
   const f = await shopFacts(sql, userId);
-  return { tickets: f.tickets, carrying: Object.entries(f.held).map(([item, n]) => ({ item, n })), shopRoll: f.roll, shopRefreshed: f.draw === 1 };
+  return { tickets: f.tickets, carrying: Object.entries(f.held).map(([item, n]) => ({ item, n })), shopRoll: f.roll, shopRefreshed: f.draw === 1, shopFloor: f.kept };
 }

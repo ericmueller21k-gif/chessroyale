@@ -182,20 +182,26 @@ items' effects) and C (Crystal Ball, best-move tickets) are still to come; until
 - **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
   items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
   counter holds the Extra Pawn alone until phase B; the slots left over show empty). Each slot draws by weight without putting back
-  (`shopWeight`: an item's weight times 1 + floor ÷ `TOWER_SHOP.scale`'s number for its tier, commons unchanged; "floor" is the deepest
-  open climb's floor, 1 with none). The account's ledger id is random and private (never the public account id, from which anyone could
+  (`shopWeight`: an item's weight times 1 + floor ÷ `TOWER_SHOP.scale`'s number for its tier, commons unchanged; "floor" is the
+  one kept with the roll, `tower_shop.floor`, a TOWER_COLUMNS column: the floor you play next as a floor of yours ends, 1 before the first, so
+  a replaced climb or a party's START never re-deals the counter; the review of #1316, m1). The account's ledger id is random and private (never the public account id, from which anyone could
   draw it), and the draw starts from the ids sorted by id (a price change never re-deals it; the card lists by price). `tower_shop.roll`
-  moves when any floor of yours ends, won, lost, drawn or left counted (never a free leave): solo after the end's own write
-  (`shopRoll`), a party's in each copy's write batch. Each item's state for you (core `itemState`): "Your hands are full"
+  moves when any floor of yours ends, won, lost, drawn or left counted (never a free leave), in the end's own batch before its write and
+  guarded the same way (`shopRoll`): a solo result or counted leave, a party copy's write and, in a host's climb, every guest on its fight. Each item's state for you (core `itemState`): "Your hands are full"
   (`TOWER_SHOP.carry`: 3 held), "You have one" (its `holdMax`), "Not enough tickets", else Buy ("Coming soon" and "Unlocks after floor N"
   stay for the server's check only). The card's foot says "More items unlock as you climb." while any item unlocks deeper than your best.
 - **The free refresh** (Eric, Dec 6: "1 refresh is free every time you go to the shop"): `POST /api/tower/shop/refresh {roll}` sets
   `tower_shop.refreshed` (the roll it was used on; a TOWER_COLUMNS column) once a visit, so the counter shows draw 1: three new items
   while the pool has them (drawn first from the ones draw 0 left out), filled from the first three when it doesn't. A retry or a
-  second device sees it used; a floor's end brings a new one.
+  second device sees it used; a floor's end brings a new one. While the pool holds no more than the three shown (core `refreshHasNew`)
+  the card says `refresh: "none"` and the server refuses it (409, the card), unused (the review of #1316, m2).
 - **Holding and selling:** up to `TOWER_SHOP.carry` (3) held, one of each item going into every floor (`carriedItems`, cheapest first).
   `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of its
-  price, rounded down (core `sellPrice`), refused while a floor of yours is under way, solo or a party's (what you hold is in it).
+  price, rounded down (core `sellPrice`), refused while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
+  host's party floor you're in (its fight's `with`, every guest as the START began it; `guestOnFloor`, read through the partial index
+  `tower_runs_guests`; the review of #1316, M1). The same request again answers from the ledger what it sold and paid (m4). No floor of
+  yours begins while another is under way, by the same marks (`startTowerFloor`: "You're on another floor right now. Finish or leave it
+  first."; a party's room gone is let go first).
 - **The buy path**: `POST /api/tower/shop/buy {item, roll, draw, request}` (op `tower-buy:<ledger
   id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to hold it (and its
   `holdMax`), the roll and the draw in the buy's own statement; a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
@@ -209,7 +215,7 @@ items' effects) and C (Crystal Ball, best-move tickets) are still to come; until
   purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
   Talk button); the three items on a shelf (a placeholder icon each, drawn in code, its price tag, name and why it's greyed, "Coming soon",
   "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
-  item, greyed when it can't be bought; under it the free refresh (**New items** with a FREE tag, greyed "Refreshed" once used), then the
+  item, greyed when it can't be bought; under it the free refresh (**New items** with a FREE tag, greyed "Refreshed" once used or "No new items" while it has nothing new), then the
   foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
   glow); your items (`.tws-mine`, three places, empty ones dashed) on the counter at the seal's right: choose one and the one button reads
   **Sell for N** in Buy's box, greyed "Finish your floor to sell it." while a floor is under way. Every row keeps its size loaded or not. A room's
@@ -223,10 +229,11 @@ items' effects) and C (Crystal Ball, best-move tickets) are still to come; until
   match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
-  three, the states), server `tower-shop.test.ts` (paid once, the result and its pay one batch (a failed pay takes nothing; a later floor
-  never loses it), a loss none, guests, the party's room and its retry, the counter's roll on every floor's end and its seed, the refresh,
-  the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the merge, the download and
-  deleting), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
+  three, the states, `refreshHasNew`), server `tower-shop.test.ts` (paid once, the result and its pay one batch (a failed pay takes nothing; a
+  later floor never loses it), a loss none, guests, the party's room and its retry, the counter's roll on every floor's end and its seed, the
+  refresh, the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the merge, the download
+  and deleting; the review of #1316: a host's guest can't sell or begin a floor mid-floor and their counter moves once, no floor begins
+  beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
   its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box; "an admin's Win this match":
   the stack).
 
@@ -511,7 +518,8 @@ items' effects) and C (Crystal Ball, best-move tickets) are still to come; until
   account out of them, and a new run's copies are written only for accounts still there (the batch refused otherwise); the download says
   how many climbed a copy, never who. `?win=1` (Qxf7 mates) only where `TEST_SWITCHES` is on, never an admin's on the live site.
 - **Solo and squad climbs, a host's climb, bots (Dec 4, [2026-12-04-tower-squad-climbs.md](../decisions/2026-12-04-tower-squad-climbs.md)):** a
-  party that isn't a run's own members climbing on plays its leader's open solo climb (plan `host`: `hostFloor`; only the host's run is written, no crate). A floor
+  party that isn't a run's own members climbing on plays its leader's open solo climb (plan `host`: `hostFloor`; only the host's run is written, no crate;
+  its fight names the others, `Fight.with`, for the shop's busy checks and their counters' roll: the review of #1316). A floor
   after `BATTLE_TOWER.soloFloors` begun with others sets `tower_runs.squad` for good; bests are worked out as read (`towerBests`: `tower_best` plus kept climbs by
   `squad`, `peak` keeping floors won through going back; party copies from before whose party began a floor after 10 were marked squad as
   the column was added: `SQUAD_BEFORE`). The lobby's SOLO sign takes a result's best only for a climb that isn't squad. The clerk's heads-up (`squadHeadsUp`; `users.tower_notice_off`) comes before others join a solo climb
