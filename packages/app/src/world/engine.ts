@@ -14,7 +14,7 @@
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
 import * as THREE from "three";
-import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
+import { GLOW_SPAN, meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
 import { NO_LOOK, type Color, type Light, type Look, type P3, type Page, type Pic, type WorldData } from "./types.ts";
@@ -86,6 +86,8 @@ export interface LabelDraw {
 export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1 });
 
 const rgb = (c: Color): THREE.Vector3 => new THREE.Vector3(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
+/** A color into a vector of the engine's own (nothing made). */
+const setRgb = (v: THREE.Vector3, c: Color): THREE.Vector3 => v.set(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
 
 /** The sky's color at a height on the screen: its stops from the top of the box down to the horizon's line, the horizon's below it. */
 const SKY_AT = /* glsl */ `
@@ -112,11 +114,13 @@ uniform vec2 uRight;
 uniform vec2 uAhead;
 uniform vec4 uBend;
 uniform vec4 uFogSet;
+uniform vec3 uPoolSet;
 varying float vDist;
 varying float vAhead;
-varying vec3 vWorld;
+varying vec3 vPool;
 vec4 toView(vec3 p) {
-  vWorld = p;
+  // (LIT's pools: where on their picture the point's foot is, worked out here rather than per pixel; and how high up it is.)
+  vPool = vec3((p.xy + 0.5) * uPoolSet.xy, p.z);
   vec2 e = p.xy - uFocus.xy;
   float across = dot(e, uRight);
   float ahead = dot(e, uAhead);
@@ -129,11 +133,12 @@ vec4 toView(vec3 p) {
   return mv;
 }
 // On the screen where it stands, but in front of what's up to "nearer" squares nearer the camera than it (a sprite before the wall
-// it stands against; of two figures on one spot, the later one).
+// it stands against; of two figures on one spot, the later one). Never brought past the near plane: one that near the camera stays
+// on the near plane, drawn, rather than cut away whole.
 vec4 toClip(vec4 mv, float nearer) {
   vec4 c = projectionMatrix * mv;
   vec4 b = projectionMatrix * vec4(mv.xy, mv.z + nearer, 1.0);
-  c.z = b.z * c.w / b.w;
+  c.z = b.w > 0.0 ? max(b.z * c.w / b.w, -c.w) : -c.w;
   return c;
 }
 `;
@@ -176,7 +181,7 @@ uniform vec3 uPoolSet;
 uniform vec2 uPoolUp;
 varying float vDist;
 varying float vAhead;
-varying vec3 vWorld;
+varying vec3 vPool;
 ${SKY_AT}
 float dither4(vec2 p) {
   vec2 q = floor(mod(p, 4.0));
@@ -205,7 +210,12 @@ vec3 lit(vec3 c) {
   // keeps its checks, a lit wall its bricks): less up a wall, none in the fog, and by the room left to full brightness, so dark
   // ground takes the light and ground still bright at dusk barely changes. One texel; by day, and above the light's reach up a
   // wall, nothing is read.
-  if (uPoolSet.z > 0.0 && vWorld.z < uPoolUp.y) c += (1.0 - c) * own * texture2D(uPools, (vWorld.xy + 0.5) * uPoolSet.xy).rgb * (uPoolSet.z * (1.0 - f) * (1.0 - smoothstep(uPoolUp.x, uPoolUp.y, vWorld.z)));
+  // (The ground is all at its foot: no height to fade by.)
+  #ifdef GROUND
+  if (uPoolSet.z > 0.0) c += (1.0 - c) * own * texture2D(uPools, vPool.xy).rgb * (uPoolSet.z * (1.0 - f));
+  #else
+  if (uPoolSet.z > 0.0 && vPool.z < uPoolUp.y) c += (1.0 - c) * own * texture2D(uPools, vPool.xy).rgb * (uPoolSet.z * (1.0 - f) * (1.0 - smoothstep(uPoolUp.x, uPoolUp.y, vPool.z)));
+  #endif
   return c;
 }
 // Wholly the sky's color by now: not drawn.
@@ -269,8 +279,9 @@ void main() {
 
 /**
  * A sprite: a rectangle that faces the camera, its corners out from its foot across the screen and up. The whole of it stands at its
- * foot's depth, a little nearer (`uNear`, and `aColor.g`: a figure's place in the frame's order): a wall behind its foot never cuts
- * it, and two figures on one spot never stripe through each other.
+ * foot's depth, a little nearer (`uNear`, and `aColor.g`: a figure's place in the frame's order, a hair at most, enough to order two
+ * figures on one spot and never enough to bring one before a wall or a figure truly nearer): a wall behind its foot never cuts it,
+ * and two figures on one spot never stripe through each other.
  */
 const SPRITE_VS = /* glsl */ `
 attribute vec2 aCorner;
@@ -289,13 +300,13 @@ void main() {
   vec4 base = modelMatrix * vec4(position, 1.0);
   vec4 mv = toView(base.xyz);
   // (It stands in its foot's light, less the higher up it: LIT's pools.)
-  vWorld.z += aCorner.y;
+  vPool.z += aCorner.y;
   vec3 up = uBend.z > 0.5 ? vec3(0.0, 1.0, 0.0) : (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
   mv.x += aCorner.x;
   mv.xyz += up * aCorner.y;
   vUv = uv;
   vAlpha = aColor.a;
-  gl_Position = toClip(mv, uNear + aColor.g * 0.5);
+  gl_Position = toClip(mv, uNear + aColor.g * 0.02);
   // (Between the camera and the focus, and marked to be left out there: off the screen, whole.)
   if (aColor.r > 0.5 && dot(base.xy, uCut.xy) + uCut.w < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
@@ -317,12 +328,12 @@ varying float vAlpha;
 #endif
 ${LIT}
 void main() {
+  if (gone()) discard;
   #ifdef OWN
   vec4 t = texture(map, vUv);
   #else
   vec4 t = texture(map, vec3(vUv, vLayer));
   #endif
-  if (gone()) discard;
   #ifdef SMOOTH
   // (A smooth picture, its color already times its alpha: blended over the frame, its edge as soft as it was drawn, and a fade
   // a true one.)
@@ -354,7 +365,10 @@ varying float vLayer;
 varying float vDist;
 varying float vShow;
 void main() {
+  // (What would add nothing isn't blended at all: past the fog's end, a clear texel.)
+  if (vDist >= uFogSet.y || vShow <= 0.0) discard;
   vec4 t = texture(map, vec3(vUv, vLayer));
+  if (t.a <= 0.0) discard;
   // (A wall's light goes as its block does.)
   float k = uGlow * vShow * (1.0 - smoothstep(uFogSet.x, uFogSet.y, vDist));
   gl_FragColor = vec4(t.rgb * t.a * k, 1.0);
@@ -384,7 +398,9 @@ void main() {
   vLayer = aLayer;
   vShow = show();
   gl_Position = toClip(toView(wp.xyz), 0.05);
-  if (vShow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  // (Off the screen, whole: on the near side, or past the fog's end by more than any light's size, so all its corners are and none
+  // of it is even filled. blocks.ts GLOW_SPAN: no light's rectangle spans more on the ground.)
+  if (vShow <= 0.0 || vDist >= uFogSet.y + ${GLOW_SPAN.toFixed(1)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   if (aColor.a > 0.5 && uFlick.y > 0.0) {
     float ph = (aColor.a * 255.0 - 128.0) * 0.0495;
     float t = uFlick.x * uFlick.z;
@@ -407,7 +423,9 @@ varying vec3 vTone;
 varying float vDist;
 varying float vShow;
 void main() {
+  if (vDist >= uFogSet.y || vShow <= 0.0) discard;
   float a = 1.0 - min(length(max(abs(vUv) - vHalf, 0.0)) / uHalo.x, 1.0);
+  if (a <= 0.0) discard;
   gl_FragColor = vec4(vTone * (a * a * uHalo.y * uGlow * vShow * (1.0 - smoothstep(uFogSet.x, uFogSet.y, vDist))), 1.0);
 }
 `;
@@ -599,39 +617,79 @@ void main() {
 }
 `;
 
-/** The figures of one texture: one mesh, written again each frame. */
+/**
+ * The figures of one texture: one mesh, written again each frame. It starts with room for `cap` rectangles and doubles its room
+ * whenever a frame needs more (up to `MAX`, what 16-bit indices reach), so a crowd never loses a shadow or a figure. Each frame
+ * uploads only the rectangles it wrote.
+ */
 class Batch {
-  static readonly CAP = 96;
-  readonly geo = new THREE.BufferGeometry();
+  /** (Four corners a rectangle, each a 16-bit index.) */
+  static readonly MAX = 16383;
+  geo = new THREE.BufferGeometry();
   readonly mesh: THREE.Mesh;
-  private readonly position = new Float32Array(Batch.CAP * 12);
-  private readonly corner = new Float32Array(Batch.CAP * 8);
-  private readonly uv = new Float32Array(Batch.CAP * 8);
-  private readonly layer = new Float32Array(Batch.CAP * 4);
-  private readonly color = new Uint8Array(Batch.CAP * 16);
+  private position = new Float32Array(0);
+  private corner = new Float32Array(0);
+  private uv = new Float32Array(0);
+  private layer = new Float32Array(0);
+  private color = new Uint8Array(0);
+  private attrs: THREE.BufferAttribute[] = [];
+  private cap = 0;
   n = 0;
-  constructor(material: THREE.Material, order: number) {
-    const idx = new Uint16Array(Batch.CAP * 6);
-    for (let i = 0; i < Batch.CAP; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-    const dyn = (a: THREE.BufferAttribute) => a.setUsage(THREE.DynamicDrawUsage);
-    this.geo.setAttribute("position", dyn(new THREE.BufferAttribute(this.position, 3)));
-    this.geo.setAttribute("aCorner", dyn(new THREE.BufferAttribute(this.corner, 2)));
-    this.geo.setAttribute("uv", dyn(new THREE.BufferAttribute(this.uv, 2)));
-    this.geo.setAttribute("aLayer", dyn(new THREE.BufferAttribute(this.layer, 1)));
-    this.geo.setAttribute("aColor", dyn(new THREE.BufferAttribute(this.color, 4, true)));
-    this.geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  constructor(material: THREE.Material, order: number, cap: number) {
     this.mesh = new THREE.Mesh(this.geo, material);
+    this.grow(cap);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.renderOrder = order;
+  }
+  /** Room for `cap` rectangles: new arrays holding what's written so far, and a new geometry for them (the old one let go). */
+  private grow(cap: number): void {
+    const move = <T extends Float32Array | Uint8Array>(old: T, make: (n: number) => T, per: number): T => {
+      const a = make(cap * per);
+      a.set(old.subarray(0, Math.min(old.length, cap * per)));
+      return a;
+    };
+    this.position = move(this.position, (n) => new Float32Array(n), 12);
+    this.corner = move(this.corner, (n) => new Float32Array(n), 8);
+    this.uv = move(this.uv, (n) => new Float32Array(n), 8);
+    this.layer = move(this.layer, (n) => new Float32Array(n), 4);
+    this.color = move(this.color, (n) => new Uint8Array(n), 16);
+    const idx = new Uint16Array(cap * 6);
+    for (let i = 0; i < cap; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    const old = this.cap ? this.geo : null;
+    const geo = new THREE.BufferGeometry();
+    const dyn = (a: THREE.BufferAttribute) => a.setUsage(THREE.DynamicDrawUsage);
+    this.attrs = [dyn(new THREE.BufferAttribute(this.position, 3)), dyn(new THREE.BufferAttribute(this.corner, 2)), dyn(new THREE.BufferAttribute(this.uv, 2)), dyn(new THREE.BufferAttribute(this.layer, 1)), dyn(new THREE.BufferAttribute(this.color, 4, true))];
+    ["position", "aCorner", "uv", "aLayer", "aColor"].forEach((k, i) => geo.setAttribute(k, this.attrs[i]!));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.geo = geo;
+    this.mesh.geometry = geo;
+    this.cap = cap;
+    old?.dispose();
+  }
+  /** (`add`, `addShadow`, `addFlat`) The next rectangle's index, room made for it; -1: none (past `MAX`). */
+  private next(): number {
+    if (this.n >= this.cap) {
+      if (this.cap >= Batch.MAX) return -1;
+      this.grow(Math.min(Batch.MAX, Math.max(1, this.cap) * 2));
+    }
+    return this.n++;
+  }
+  /** (Tests) How many rectangles it has room for now. */
+  get room(): number {
+    return this.cap;
+  }
+  dispose(): void {
+    this.geo.dispose();
+    (this.mesh.material as THREE.Material).dispose();
   }
   /**
    * A rectangle standing at (x, y, z): corners x0..x1 across and z0..z1 up from it, texture u0..u1, v0 (top)..v1. `front`: 0 to 1,
    * how far it's brought before the others at its depth (the later of two figures on one spot).
    */
   add(x: number, y: number, z: number, x0: number, x1: number, z0: number, z1: number, u0: number, v0: number, u1: number, v1: number, alpha: number, layer = 0, front = 0): void {
-    if (this.n >= Batch.CAP) return;
-    const i = this.n++;
+    const i = this.next();
+    if (i < 0) return;
     const P = this.position;
     const C = this.corner;
     const U = this.uv;
@@ -654,8 +712,8 @@ class Batch {
   far = 0;
   /** A figure's shadow under its foot at (x, y): an ellipse flat to the screen, `rx` squares across and `ry` up, at its foot's size. */
   addShadow(x: number, y: number, rx: number, ry: number, alpha: number): void {
-    if (this.n >= Batch.CAP) return;
-    const i = this.n++;
+    const i = this.next();
+    if (i < 0) return;
     for (let k = 0; k < 4; k++) {
       const sx = k === 0 || k === 3 ? -1 : 1;
       const sy = k < 2 ? -1 : 1;
@@ -672,8 +730,8 @@ class Batch {
   }
   /** (Marks) A flat rectangle on the ground round (x, y): its corners written out; its color, and its kind and border (`FLAT_VS`). */
   addFlat(x: number, y: number, z: number, rx: number, ry: number, alpha: number, color = 0, mode = 0): void {
-    if (this.n >= Batch.CAP) return;
-    const i = this.n++;
+    const i = this.next();
+    if (i < 0) return;
     const P = this.position;
     const C = this.corner;
     const K = this.color;
@@ -694,11 +752,16 @@ class Batch {
       K[i * 16 + k * 4 + 3] = Math.round(alpha * 255);
     }
   }
+  /** The frame's rectangles drawn: only they are uploaded. */
   end(): void {
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     this.geo.setDrawRange(0, this.n * 6);
-    for (const k of ["position", "aCorner", "uv", "aLayer", "aColor"]) (this.geo.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true;
+    for (const a of this.attrs) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.n * 4 * a.itemSize);
+      a.needsUpdate = true;
+    }
   }
 }
 
@@ -720,6 +783,14 @@ const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
 const OVER_PRE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 /** The order things are drawn in: what stands first, then the ground under it, the sky, and what's blended over them. */
 const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, smooth: 8, halo: 9, glow: 10, spriteGlow: 11, snow: 20, label: 30 } as const;
+/** A mesh of the game's own standing with the static world in one copy of it, and the box on the ground it stands in. */
+interface Stand {
+  mesh: THREE.Mesh;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
 /** The ground's grid reaches this many squares from the focus each way. */
 const GRID = 30;
 
@@ -749,7 +820,9 @@ export class Engine {
   private readonly camera = new THREE.Camera();
   private readonly own = new WeakMap<object, THREE.Texture>();
   /** The static world's meshes, a chunk each (and each copy of the world where the ground wraps): where its middle is. */
-  private readonly chunks: { mesh: THREE.Mesh; x: number; y: number; glow: boolean; kind: MeshData["kind"]; whole: boolean }[] = [];
+  private readonly chunks: { mesh: THREE.Mesh; x: number; y: number; glow: boolean; kind: MeshData["kind"]; reach: number }[] = [];
+  /** The game's own meshes standing with the static world (`decals`, `sprites`), in each copy of it: the box they lie in on the ground. */
+  private readonly stands: Stand[] = [];
   private readonly copies: THREE.Group[] = [];
   private readonly atlasFigures: Batch;
   private readonly batches = new Map<THREE.Texture, Batch>();
@@ -758,7 +831,8 @@ export class Engine {
   /** The static world's moving pictures: each its mesh's texture points, and the frame it shows now. */
   private readonly anims: { a: Anim; uv: THREE.BufferAttribute; layer: THREE.BufferAttribute; at: number }[] = [];
   private snow: THREE.Points | null = null;
-  private readonly disposables: { dispose(): void }[] = [];
+  /** Everything of the GPU's the engine made, let go with it (`dispose`); a picture the game is done with leaves it (`forget`). */
+  private readonly disposables = new Set<{ dispose(): void }>();
   private W = 1;
   private H = 1;
   private DPR = 1;
@@ -804,7 +878,7 @@ export class Engine {
     /** The look pass's switches (types.ts `Look`); none: the engine as it was before them. */
     readonly look: Look = NO_LOOK,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = true;
     this.renderer.sortObjects = true;
@@ -815,6 +889,14 @@ export class Engine {
     this.atlas = packAtlas(pages);
     {
       const A = this.atlas;
+      // (Past what this GPU's texture arrays can hold, the town can't be drawn right: it doesn't start, as without a context.)
+      const gl = this.renderer.getContext();
+      const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+      const deep = gl.getParameter((gl as WebGL2RenderingContext).MAX_ARRAY_TEXTURE_LAYERS) as number;
+      if (A.W > most || A.H > most || A.layers > deep) {
+        this.renderer.dispose();
+        throw new Error(`atlas ${A.W} x ${A.H} x ${A.layers} past the GPU's ${most} x ${most} x ${deep}`);
+      }
       const arr = new THREE.DataArrayTexture(null, A.W, A.H, A.layers);
       arr.format = THREE.RGBAFormat;
       arr.type = THREE.UnsignedByteType;
@@ -827,13 +909,13 @@ export class Engine {
       arr.source.dataReady = false;
       arr.needsUpdate = true;
       this.map = arr;
-      this.disposables.push(arr);
+      this.keep(arr);
       this.refill(pages);
     }
     // (A lost context: nothing is drawn until it's back. Back: Three.js makes its own things again; the atlas's pages are the game's to
     // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
-    canvas.addEventListener("webglcontextlost", () => ((this.lost = true), this.onLost?.(true)));
-    canvas.addEventListener("webglcontextrestored", () => ((this.lost = false), this.onLost?.(false)));
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
+    canvas.addEventListener("webglcontextrestored", this.onContextBack);
     const built = meshes(world, this.atlas, look);
     const u = this.u;
     // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
@@ -851,7 +933,7 @@ export class Engine {
       if (look.pools) u.uPoolUp.value.set(look.pools.wallFrom, look.pools.wallTo);
       if (look.flicker) u.uFlick.value.set(0, look.flicker.depth, 1000 / look.flicker.ms);
       if (look.halo) u.uHalo.value.set(look.halo.reach, look.halo.strength);
-      this.disposables.push(tex);
+      this.keep(tex);
     }
 
     // The sky: one triangle over the box, drawn only where nothing else was.
@@ -860,7 +942,7 @@ export class Engine {
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
       const mat = new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { uSky: u.uSky, uStops: u.uStops, uHorizon: u.uHorizon, uTint: u.uTint }, ...NOTHING });
       this.add(new THREE.Mesh(geo, mat), ORDER.sky);
-      this.disposables.push(geo, mat);
+      this.keep(geo, mat);
     }
 
     // The ground: a grid of squares that goes where the focus goes, a texel a square for its color.
@@ -884,7 +966,7 @@ export class Engine {
       geo.setIndex(new THREE.BufferAttribute(index, 1));
       const mat = new THREE.ShaderMaterial({ vertexShader: GROUND_VS, fragmentShader: GROUND_FS, defines: { GROUND: 1 }, uniforms: this.groundU, ...GROUND });
       this.add(new THREE.Mesh(geo, mat), ORDER.ground);
-      this.disposables.push(geo, mat, this.squares);
+      this.keep(geo, mat, this.squares);
     }
 
     // The static world: one mesh a chunk and kind, all from the one atlas; where the ground wraps, three copies of it side by side
@@ -903,7 +985,7 @@ export class Engine {
     };
     // The sprites' see-through pixels (a prop's soft shadow, a fountain's spray): the same mesh again, blended, after the ground.
     const soft = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER });
-    this.disposables.push(...Object.values(mats), soft);
+    this.keep(...Object.values(mats), soft);
     const geos = built.map((d) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(d.position, 3));
@@ -913,7 +995,7 @@ export class Engine {
       if (d.kind === "sprite" || d.kind === "spriteGlow" || d.kind === "halo") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
       if (d.kind !== "sprite" && d.kind !== "spriteGlow") geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
       geo.setIndex(new THREE.BufferAttribute(d.position.length / 3 > 65535 ? d.index : new Uint16Array(d.index), 1));
-      this.disposables.push(geo);
+      this.keep(geo);
       for (const a of d.anims) this.anims.push({ a, uv: geo.getAttribute("uv") as THREE.BufferAttribute, layer: geo.getAttribute("aLayer") as THREE.BufferAttribute, at: 0 });
       return geo;
     });
@@ -930,8 +1012,8 @@ export class Engine {
           m.frustumCulled = false;
           m.renderOrder = order;
           group.add(m);
-          // (A whole-world mesh: this copy of the world's middle, east to west.)
-          this.chunks.push({ mesh: m, x: d.whole ? (k + 0.5) * g.w : (d.cx + 0.5) * world.chunk + k * g.w, y: (d.cy + 0.5) * world.chunk, glow: d.kind === "glow" || d.kind === "spriteGlow" || d.kind === "halo", kind: d.kind, whole: d.whole });
+          // (Its chunk's middle in this copy of the world, and how far from it what's in it may reach: the chunk's own corners.)
+          this.chunks.push({ mesh: m, x: (d.cx + 0.5) * d.size + k * g.w, y: (d.cy + 0.5) * d.size, glow: d.kind === "glow" || d.kind === "spriteGlow" || d.kind === "halo", kind: d.kind, reach: d.size * 0.75 });
         };
         put(mats[d.kind], ORDER[d.kind]);
         if (d.kind === "sprite") put(soft, ORDER.soft);
@@ -944,19 +1026,23 @@ export class Engine {
     // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
     {
       const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...STANDS });
-      this.atlasFigures = new Batch(mat, ORDER.figure);
+      this.atlasFigures = new Batch(mat, ORDER.figure, 128);
       this.scene.add(this.atlasFigures.mesh);
-      this.disposables.push(mat, this.atlasFigures.geo);
+      this.keep(this.atlasFigures);
     }
     // The figures' shadows and the game's marks, on the ground.
     {
       const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: { ...this.placed(), uTint: u.uTint }, ...OVER, ...ON_GROUND });
-      this.flats = new Batch(mat, ORDER.flat);
+      this.flats = new Batch(mat, ORDER.flat, 128);
       this.scene.add(this.flats.mesh);
-      this.disposables.push(mat, this.flats.geo);
+      this.keep(this.flats);
     }
   }
 
+  /** (`disposables`) Kept, to be let go with the engine. */
+  private keep(...xs: { dispose(): void }[]): void {
+    for (const x of xs) this.disposables.add(x);
+  }
   private add(m: THREE.Mesh | THREE.Points, order: number): void {
     m.frustumCulled = false;
     m.matrixAutoUpdate = false;
@@ -967,10 +1053,21 @@ export class Engine {
   meter: { start(gl: WebGL2RenderingContext): void; end(gl: WebGL2RenderingContext): void } | null = null;
   /** The WebGL context is lost: nothing can be drawn until it's back. */
   lost = false;
+  /** Let go (`dispose`): it draws nothing and takes nothing on the GPU from then on. */
+  disposed = false;
+  private readonly onContextLost = () => {
+    this.lost = true;
+    this.onLost?.(true);
+  };
+  private readonly onContextBack = () => {
+    this.lost = false;
+    this.onLost?.(false);
+  };
   /** Called as the WebGL context is lost (true) and as it's back (false): then the game loads the pages again and hands them to `refill`. */
   onLost: ((lost: boolean) => void) | null = null;
   /** The atlas's pages put on the GPU (as the engine is made, and again after a lost context): each straight from its decoded picture. */
   refill(pages: readonly Page[]): void {
+    if (this.disposed || this.lost) return;
     const A = this.atlas;
     this.renderer.initTexture(this.map);
     const at = new THREE.Vector3();
@@ -978,7 +1075,7 @@ export class Engine {
       const src = new THREE.Texture(p.img as HTMLCanvasElement);
       src.flipY = false;
       src.premultiplyAlpha = false;
-      this.renderer.copyTextureToTexture(src, this.map, null, at.set(0, A.at[i]!.y, A.at[i]!.layer));
+      this.renderer.copyTextureToTexture(src, this.map, null, at.set(A.at[i]!.x, A.at[i]!.y, A.at[i]!.layer));
       src.dispose();
     });
   }
@@ -1006,7 +1103,7 @@ export class Engine {
     t.premultiplyAlpha = smooth;
     t.colorSpace = THREE.NoColorSpace;
     t.needsUpdate = true;
-    this.disposables.push(t);
+    this.keep(t);
     return t;
   }
 
@@ -1046,20 +1143,31 @@ export class Engine {
    */
   setLight(l: Light): void {
     const to = this.lightTo;
-    l.sky.forEach((c, i) => i < 5 && to.sky[i]!.copy(rgb(c)));
-    l.stops.forEach((s, i) => i < 5 && (this.u.uStops.value[i] = s));
-    const t = rgb(l.tint);
+    for (let i = 0; i < 5 && i < l.sky.length; i++) setRgb(to.sky[i]!, l.sky[i]!);
+    for (let i = 0; i < 5 && i < l.stops.length; i++) this.u.uStops.value[i] = l.stops[i]!;
     // (A tint of no strength has no color of its own: the one on screen is kept, so a tint coming on doesn't pass through black.)
-    if (l.tintA > 0) to.tint.set(t.x, t.y, t.z, l.tintA);
-    else to.tint.w = 0;
+    if (l.tintA > 0) {
+      const t = setRgb(TINT, l.tint);
+      to.tint.set(t.x, t.y, t.z, l.tintA);
+    } else to.tint.w = 0;
     to.glow = l.glow;
     to.haze = l.haze;
-    to.lit.fromArray(this.look.sun && l.lit ? l.lit : [1, 1, 1]);
-    to.shade.fromArray(this.look.sun && l.shade ? l.shade : [1, 1, 1]);
-    this.u.uFogSet.value.set(l.fogNear, l.fogFar, l.fogWide, this.u.uFogSet.value.w);
+    if (this.look.sun && l.lit) to.lit.fromArray(l.lit);
+    else to.lit.setScalar(1);
+    if (this.look.sun && l.shade) to.shade.fromArray(l.shade);
+    else to.shade.setScalar(1);
+    this.setFog(l.fogNear, l.fogFar, l.fogWide);
     if (!this.lit0 || this.look.easeS <= 0) this.easeLight(1);
     else this.easing = true;
     this.lit0 = true;
+  }
+  /**
+   * The fog alone (the camera's reach changed: a zoom): where it starts and ends from the focus, and its sideways stretch. Taken at
+   * once; the hour's colors aren't touched.
+   */
+  setFog(near: number, far: number, wide: number): void {
+    const f = this.u.uFogSet.value;
+    f.set(near, far, wide, f.w);
   }
   /** The hour's colors, where they're easing to; and whether any were ever set. */
   private readonly lightTo = { sky: [0, 1, 2, 3, 4].map(() => new THREE.Vector3(0.5, 0.7, 1)), tint: new THREE.Vector4(0, 0, 0, 0), glow: 0, haze: 0, lit: new THREE.Vector3(1, 1, 1), shade: new THREE.Vector3(1, 1, 1) };
@@ -1071,15 +1179,21 @@ export class Engine {
     const to = this.lightTo;
     // (A tint coming on from nothing starts in its own color.)
     if (u.uTint.value.w <= 0) u.uTint.value.set(to.tint.x, to.tint.y, to.tint.z, 0);
-    u.uSky.value.forEach((c, i) => c.lerp(to.sky[i]!, k));
+    for (let i = 0; i < u.uSky.value.length; i++) u.uSky.value[i]!.lerp(to.sky[i]!, k);
     u.uTint.value.lerp(to.tint, k);
     u.uSunLit.value.lerp(to.lit, k);
     u.uSunShade.value.lerp(to.shade, k);
     u.uGlow.value += (to.glow - u.uGlow.value) * k;
     u.uFogSet.value.w += (to.haze - u.uFogSet.value.w) * k;
     // (There, within a step of a color's byte: it stops.)
-    this.easing = k < 1 && (Math.abs(to.glow - u.uGlow.value) > 1e-3 || Math.abs(to.tint.w - u.uTint.value.w) > 1e-3 || u.uSky.value.some((c, i) => c.distanceToSquared(to.sky[i]!) > 1e-6) || u.uTint.value.clone().sub(to.tint).lengthSq() > 1e-6);
+    this.easing = k < 1 && (Math.abs(to.glow - u.uGlow.value) > 1e-3 || Math.abs(to.haze - u.uFogSet.value.w) > 1e-3 || dist4(u.uTint.value, to.tint) > 1e-6 || u.uSunLit.value.distanceToSquared(to.lit) > 1e-6 || u.uSunShade.value.distanceToSquared(to.shade) > 1e-6 || this.skyEasing());
     if (k < 1 && !this.easing) this.easeLight(1);
+  }
+
+  private skyEasing(): boolean {
+    const sky = this.u.uSky.value;
+    for (let i = 0; i < sky.length; i++) if (sky[i]!.distanceToSquared(this.lightTo.sky[i]!) > 1e-6) return true;
+    return false;
   }
 
   /** The ground's colors (again: snow lying, or gone): each square's texel painted from its kind, light and dark like a board. */
@@ -1185,7 +1299,7 @@ export class Engine {
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     // (On a wall: before it by a hair, seen from its front only, and it hides nothing. Solid: a thing of its own.)
     const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1, FADES: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCut, uWay: this.u.uWay, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: solid ? THREE.DoubleSide : THREE.FrontSide, ...(solid ? STANDS : { depthWrite: false }) });
-    this.disposables.push(geo, mat);
+    this.keep(geo, mat);
     this.standing(geo, mat);
   }
   /**
@@ -1227,18 +1341,43 @@ export class Engine {
     geo.setAttribute("aColor", new THREE.BufferAttribute(new Uint8Array(n * 16), 4, true));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, ...STANDS });
-    this.disposables.push(geo, mat);
-    if (n) this.standing(geo, mat);
+    this.keep(geo, mat);
+    // (The box its sprites stand in, grown as one is put farther out: an empty slot stands nowhere.)
+    const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    const grow = (q: OwnSprite) => {
+      for (const st of boxes) {
+        const k = st.mesh.parent?.position.x ?? 0;
+        st.x0 = Math.min(st.x0, q.x - 1 + k);
+        st.x1 = Math.max(st.x1, q.x + 1 + k);
+        st.y0 = Math.min(st.y0, q.y - 1);
+        st.y1 = Math.max(st.y1, q.y + 1);
+      }
+    };
+    const boxes = n ? this.standing(geo, mat, box) : [];
+    for (const q of list) if (q) grow(q);
     return {
       put: (i, q) => {
         if (i < 0 || i >= n) return;
         write(i, q);
-        for (const a of attrs) a.needsUpdate = true;
+        if (q) grow(q);
+        // (Only this one's four corners are uploaded, not the whole set's.)
+        for (const a of attrs) {
+          a.addUpdateRange(i * 4 * a.itemSize, 4 * a.itemSize);
+          a.needsUpdate = true;
+        }
       },
     };
   }
   /** (`decals`, `sprites`) A mesh of the game's own standing with the static world, in each copy of it. */
-  private standing(geo: THREE.BufferGeometry, mat: THREE.Material): void {
+  private standing(geo: THREE.BufferGeometry, mat: THREE.Material, box?: { x0: number; x1: number; y0: number; y1: number }): Stand[] {
+    // (The box its corners' feet lie in on the ground; `box`: the game's, for a set whose empty slots lie nowhere.)
+    let bb = box;
+    if (!bb) {
+      geo.computeBoundingBox();
+      const b = geo.boundingBox!;
+      bb = { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y };
+    }
+    const out: Stand[] = [];
     for (const group of this.copies) {
       const m = new THREE.Mesh(geo, mat);
       m.matrixAutoUpdate = false;
@@ -1246,7 +1385,12 @@ export class Engine {
       m.renderOrder = ORDER.sprite;
       group.add(m);
       m.updateMatrixWorld(true);
+      const k = group.position.x;
+      const st = { mesh: m, x0: bb.x0 + k, x1: bb.x1 + k, y0: bb.y0, y1: bb.y1 };
+      this.stands.push(st);
+      out.push(st);
     }
+    return out;
   }
   /** A label for this frame (after `begin`, before `draw`). */
   label(l: LabelDraw): void {
@@ -1255,10 +1399,10 @@ export class Engine {
     let b = this.labels.get(tex);
     if (!b) {
       const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
-      b = new Batch(mat, ORDER.label);
+      b = new Batch(mat, ORDER.label, 1);
       this.labels.set(tex, b);
       this.scene.add(b.mesh);
-      this.disposables.push(mat, b.geo);
+      this.keep(b);
     }
     // (Its corners in device pixels from its world point, up the screen: whole ones, so its text lands pixel for pixel.)
     const d = this.DPR;
@@ -1270,15 +1414,23 @@ export class Engine {
   forget(img: TexImageSource): void {
     const t = this.own.get(img as object);
     if (!t) return;
+    // (Its mesh, geometry and material go with it, and the engine keeps no hold on any of them: the picture itself can go.)
     for (const m of [this.labels, this.batches]) {
       const b = m.get(t);
       if (!b) continue;
       this.scene.remove(b.mesh);
-      b.geo.dispose();
+      b.dispose();
+      this.disposables.delete(b);
       m.delete(t);
     }
     t.dispose();
+    this.disposables.delete(t);
     this.own.delete(img as object);
+  }
+  /** (Tests) What the engine holds on the GPU: geometries, textures and shader programs, as Three.js counts them; and the game's own pictures it keeps. */
+  held(): { geometries: number; textures: number; programs: number; kept: number } {
+    const i = this.renderer.info;
+    return { geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs?.length ?? 0, kept: this.disposables.size };
   }
   /** A figure for this frame. Of two on one spot, the one given later is in front. */
   figure(f: FigureDraw): void {
@@ -1294,8 +1446,8 @@ export class Engine {
       const A = this.atlas;
       const pl = A.at[f.pic.page];
       if (!pl) return;
-      u0 = f.pic.x / A.W;
-      u1 = (f.pic.x + f.pic.w) / A.W;
+      u0 = (pl.x + f.pic.x) / A.W;
+      u1 = (pl.x + f.pic.x + f.pic.w) / A.W;
       v0 = (pl.y + f.pic.y) / A.H;
       v1 = (pl.y + f.pic.y + f.pic.h) / A.H;
       layer = pl.layer;
@@ -1307,10 +1459,10 @@ export class Engine {
       let own = this.batches.get(tex);
       if (!own) {
         const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, ...OVER_PRE });
-        own = new Batch(mat, ORDER.smooth);
+        own = new Batch(mat, ORDER.smooth, 4);
         this.batches.set(tex, own);
         this.scene.add(own.mesh);
-        this.disposables.push(mat, own.geo);
+        this.keep(own);
       }
       b = own;
       if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) own.far = Math.max(own.far, SPOT.depth);
@@ -1330,6 +1482,8 @@ export class Engine {
 
   /** Draws the frame: the camera as `lens` has it, the figures, marks and labels given since `begin`. `dt`: seconds since the last. */
   draw(dt = 0): void {
+    // (Nothing can be drawn on a lost context, or by an engine let go.)
+    if (this.lost || this.disposed) return;
     const l = this.lens;
     const u = this.u;
     this.time += dt;
@@ -1363,26 +1517,27 @@ export class Engine {
     (this.groundU.uGrid!.value as THREE.Vector2).set(Math.round(l.x), Math.round(l.y));
     // Only the chunks the camera can show: nearer than the fog's end, ahead of the camera, and not off to a side of the box (each
     // with a chunk's own reach to spare). By day no light shines, and its meshes aren't drawn at all.
-    const reach = this.world.chunk * 0.75;
     // (The blocks are there up to four squares past the fog's end, the shader's PAST.)
-    const far = Math.min(u.uFogSet.value.y, 1e5) + 4 + reach;
+    const fog = Math.min(u.uFogSet.value.y, 1e5) + 4;
     const wide = Math.max(1, u.uFogSet.value.z);
     const side = (1.15 * this.W) / (2 * l.F);
     const lit = u.uGlow.value > 0.004;
-    const halfW = this.world.ground.w / 2;
     for (const c of this.chunks) {
+      const reach = c.reach;
+      const far = fog + reach;
       const ex = c.x - l.x;
-      if (c.whole) {
-        // (All of a kind in one mesh: drawn when any of this copy of the world is within the fog's end.)
-        c.mesh.visible = (lit || !c.glow) && Math.abs(ex) < halfW + far * wide;
-        continue;
-      }
       const ey = c.y - l.y;
       const ahead = ex * ax + ey * ay;
       const across = ex * l.right[0]! + ey * l.right[1]!;
       c.mesh.visible = (lit || !c.glow) && ahead > -l.back - reach && (across * across) / (wide * wide) + ahead * ahead < far * far && Math.abs(across) - reach < (ahead + l.back + reach) * side;
       // (The blocks nearest first: what's behind them fails the depth test before it's shaded.)
       if (c.kind === "block") c.mesh.renderOrder = ORDER.block + Math.min(0.9, Math.max(0, ahead + l.back + reach) / 400);
+    }
+    // The game's own meshes standing with the world: a copy whose box is past the fog's end isn't drawn.
+    for (const st of this.stands) {
+      const dx = Math.max(st.x0 - l.x, 0, l.x - st.x1);
+      const dy = Math.max(st.y0 - l.y, 0, l.y - st.y1);
+      st.mesh.visible = (dx * dx) / (wide * wide) + dy * dy < (fog + 1) * (fog + 1);
     }
     // The moving pictures: one whose frame has turned gets its four corners' texture points again; the others cost a comparison.
     const ms = this.time * 1000;
@@ -1394,6 +1549,9 @@ export class Engine {
       a.at = k;
       (a.uv.array as Float32Array).set(a.a.uv[k]!, a.a.first * 2);
       (a.layer.array as Float32Array).fill(a.a.layer[k]!, a.a.first, a.a.first + 4);
+      // (Only its four corners are uploaded, not the whole mesh's.)
+      a.uv.addUpdateRange(a.a.first * 2, 8);
+      a.layer.addUpdateRange(a.a.first, 4);
       a.uv.needsUpdate = a.layer.needsUpdate = true;
     }
     for (const b of this.batches.values()) {
@@ -1453,11 +1611,27 @@ export class Engine {
     return out;
   }
 
+  /**
+   * Lets everything of the GPU's go, and the WebGL context itself: the browser holds only so many (Safari's are few), and one let
+   * go only when the canvas is collected could run them out over a long session of visits.
+   */
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    canvas.removeEventListener("webglcontextrestored", this.onContextBack);
+    this.onLost = null;
     this.setSnow(0);
     for (const d of this.disposables) d.dispose();
+    this.disposables.clear();
     this.renderer.dispose();
+    // (A context lost already has nothing to give back.)
+    if (!this.lost) this.renderer.forceContextLoss();
   }
 }
 const SCRATCH: number[] = new Array<number>(16).fill(0);
 const SPOT = { x: 0, y: 0, depth: 0, k: 0 };
+const TINT = new THREE.Vector3();
+/** (Vector4 has no distance of its own) How far apart two, squared: nothing made. */
+const dist4 = (a: THREE.Vector4, b: THREE.Vector4): number => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 + (a.w - b.w) ** 2;

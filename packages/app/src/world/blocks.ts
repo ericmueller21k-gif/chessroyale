@@ -29,41 +29,62 @@ export function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
 const filled = (b: Block): boolean => b.fill !== false;
 
 /**
- * The atlas: every page stacked into the layers of one texture array (`W` x `H` texels a layer), so the whole world draws from one
- * texture and a chunk is one draw whatever pages its pictures are on. `at[page]`: the layer a page is on and how far down it.
+ * The atlas: every page laid out on the layers of one texture array (`W` x `H` texels a layer), so the whole world draws from one
+ * texture and a chunk is one draw whatever pages its pictures are on. `at[page]`: the layer a page is on, and where on it (its left
+ * and top).
  */
 export interface Atlas {
   W: number;
   H: number;
   layers: number;
-  at: readonly { layer: number; y: number }[];
+  at: readonly { layer: number; x: number; y: number }[];
 }
-/** Lays the pages out on layers: the tallest first, each on the first layer with room under what's there. */
+/**
+ * Lays the pages out on layers in shelves: the tallest first, each beside the last on the first shelf with room (as tall as it, with
+ * room across), else on a new shelf under the others on the first layer with room down, else on a new layer. A narrow page then
+ * sits beside another rather than alone across a layer's width.
+ */
 export function packAtlas(pages: readonly Pick<Page, "w" | "h">[], minH = 1024): Atlas {
   const W = Math.max(1, ...pages.map((p) => p.w));
   const H = Math.max(minH, ...pages.map((p) => p.h));
-  const used: number[] = [];
-  const at: { layer: number; y: number }[] = pages.map(() => ({ layer: 0, y: 0 }));
+  /** Each layer's shelves (top, height, how much across is taken) and how far down they reach. */
+  const layers: { shelves: { y: number; h: number; x: number }[]; down: number }[] = [];
+  const at: { layer: number; x: number; y: number }[] = pages.map(() => ({ layer: 0, x: 0, y: 0 }));
   const order = pages.map((_, i) => i).sort((a, b) => pages[b]!.h - pages[a]!.h || a - b);
   for (const i of order) {
-    let layer = used.findIndex((u) => u + pages[i]!.h <= H);
-    if (layer < 0) layer = used.push(0) - 1;
-    at[i] = { layer, y: used[layer]! };
-    used[layer]! += pages[i]!.h;
+    const { w, h } = pages[i]!;
+    let placed = false;
+    for (let li = 0; li < layers.length && !placed; li++) {
+      const L = layers[li]!;
+      const shelf = L.shelves.find((sh) => sh.h >= h && sh.x + w <= W);
+      if (shelf) {
+        at[i] = { layer: li, x: shelf.x, y: shelf.y };
+        shelf.x += w;
+        placed = true;
+      } else if (L.down + h <= H) {
+        L.shelves.push({ y: L.down, h, x: w });
+        at[i] = { layer: li, x: 0, y: L.down };
+        L.down += h;
+        placed = true;
+      }
+    }
+    if (placed) continue;
+    layers.push({ shelves: [{ y: 0, h, x: w }], down: h });
+    at[i] = { layer: layers.length - 1, x: 0, y: 0 };
   }
-  return { W, H, layers: Math.max(1, used.length), at };
+  return { W, H, layers: Math.max(1, layers.length), at };
 }
 
 /** Whether a block is closed: every edge of its footprint has a wall, and it has a lid (a filled block always is, by `meshes`). */
 export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 
-/** One mesh: a chunk's blocks, or all the world's sprites or lights of a kind. */
+/** One mesh: a chunk's blocks, or a coarser chunk's sprites or lights of a kind. */
 export interface MeshData {
   kind: "block" | "sprite" | "glow" | "spriteGlow" | "halo";
-  /** Its chunk: its squares are [cx * chunk, (cx + 1) * chunk) east and the same north. (`whole`: no chunk, the whole world.) */
+  /** Its chunk: its squares are [cx * size, (cx + 1) * size) east and the same north (`size`: its side, `chunkSide`). */
   cx: number;
   cy: number;
-  whole: boolean;
+  size: number;
   /** Corners: x, y, z each. A sprite's four corners all stand at its foot (`corner` moves them). */
   position: Float32Array;
   /** Texture points, 0 to 1 across a layer of the atlas, and each corner's layer. */
@@ -113,14 +134,14 @@ class Build {
     readonly kind: MeshData["kind"],
     readonly cx: number,
     readonly cy: number,
-    readonly whole: boolean,
+    readonly size: number,
   ) {}
   get n(): number {
     return this.position.length / 3;
   }
   done(): MeshData {
     return {
-      kind: this.kind, cx: this.cx, cy: this.cy, whole: this.whole, reach: this.reach, anims: this.anims,
+      kind: this.kind, cx: this.cx, cy: this.cy, size: this.size, reach: this.reach, anims: this.anims,
       position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color),
       box: new Float32Array(this.box), corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
     };
@@ -132,21 +153,28 @@ const rgbOf = (c: Color): [number, number, number] => [(c >> 16) & 255, (c >> 8)
 const GLOW_OUT = 0.012;
 /** A light up to this size (squares, its longer side) has its soft glow in full; a bigger one's is less by its size. */
 const HALO_FULL = 0.6;
+/**
+ * No light's rectangle (a glow, a soft glow round it) spans more than this on the ground (squares): the engine's shader puts one
+ * wholly off the screen once it's this far past the fog's end, so all its corners are and nothing of it is filled.
+ */
+export const GLOW_SPAN = 3;
+/** The side of a mesh's chunk: a world's chunk for the blocks; twice it for the sprites and lights, which are fewer and smaller. */
+export const chunkSide = (world: Pick<WorldData, "chunk">, kind: MeshData["kind"]): number => (kind === "block" ? world.chunk : world.chunk * 2);
 
 /**
- * The world's static geometry as meshes. The blocks: one mesh a chunk, so the engine draws only the chunks in view. The sprites and
- * the lights: one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn whole in one call than
- * chunk by chunk in ten). `atlas`: where each page lies on the texture array, for the texture points.
+ * The world's static geometry as meshes, one a chunk and kind, so the engine draws only the chunks in view. The blocks by the world's
+ * chunk; the sprites and the lights (a rectangle each, fewer to a chunk) by a chunk twice as wide, to keep the draws few.
+ * `atlas`: where each page lies on the texture array, for the texture points.
  */
 export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): MeshData[] {
   const builds = new Map<string, Build>();
   const at = (kind: MeshData["kind"], x: number, y: number): Build => {
-    const whole = kind !== "block";
-    const cx = whole ? 0 : Math.floor(x / world.chunk);
-    const cy = whole ? 0 : Math.floor(y / world.chunk);
+    const size = chunkSide(world, kind);
+    const cx = Math.floor(x / size);
+    const cy = Math.floor(y / size);
     const k = `${kind}|${cx}|${cy}`;
     let b = builds.get(k);
-    if (!b) builds.set(k, (b = new Build(kind, cx, cy, whole)));
+    if (!b) builds.set(k, (b = new Build(kind, cx, cy, size)));
     return b;
   };
   /** The block being laid out: its bounds, written with each of its corners. */
@@ -154,7 +182,7 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
   /** A texel of a page as a point of the atlas, into mesh `m`. */
   const texel = (m: Build, page: number, x: number, y: number) => {
     const pl = atlas.at[page]!;
-    m.uv.push(x / atlas.W, (pl.y + y) / atlas.H);
+    m.uv.push((pl.x + x) / atlas.W, (pl.y + y) / atlas.H);
     m.layer.push(pl.layer);
   };
   const noTexel = (m: Build) => {
@@ -171,7 +199,7 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
     const ends = f.pics.map((_, k) => (t += Math.max(16, f.ms[k] ?? 200)));
     m.anims.push({
       first: m.n - 4,
-      uv: f.pics.map((pic) => new Float32Array(ab.flatMap(([a, b]) => [(pic.x + a * pic.w) / atlas.W, (atlas.at[pic.page]!.y + pic.y + b * pic.h) / atlas.H]))),
+      uv: f.pics.map((pic) => new Float32Array(ab.flatMap(([a, b]) => [(atlas.at[pic.page]!.x + pic.x + a * pic.w) / atlas.W, (atlas.at[pic.page]!.y + pic.y + b * pic.h) / atlas.H]))),
       layer: f.pics.map((pic) => atlas.at[pic.page]!.layer),
       ends,
       loop: t,
