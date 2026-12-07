@@ -369,9 +369,11 @@ ${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join(
 ### The Battle Tower's shop {#tower-shop}
 Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. His counter shows three items, and new ones come in after every floor. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
 
+On a floor you win, each best move you find pays one more ticket, up to three. A best move is the one move that's clearly better than the rest, from your ninth move on.
+
 You can hold three items, and everything you hold comes with you into every floor. The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor. Between floors, the seal will buy back anything you hold for half its price.
 
-You use other items, like Freeze, Hush or Extra Time, from your God King's menu on your turn. Using one doesn't use your move. A few, like Slow Start, work from the moment the floor begins. An Extra Life is used as you buy it and gives your climb one more life.
+You use other items, like Freeze, Hush or Extra Time, from your God King's menu on your turn. Using one doesn't use your move. The Crystal Ball shows you the three best moves for that turn, and a move it showed you doesn't earn a best-move ticket. A few, like Slow Start, work from the moment the floor begins. An Extra Life is used as you buy it and gives your climb one more life.
 
 You roll the Dice Block once a floor: on your turn, tap your God King and pick Roll. It comes up as a piece for your side or as one of the bosses' powers working against them, and the game picks every square and target. Rolling doesn't use your move.
 

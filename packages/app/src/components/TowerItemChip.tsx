@@ -45,6 +45,7 @@ export const USE_NOTES: Readonly<Record<KingItemId, string>> = {
   roadblock: "Blocks the square they want.",
   freeze: "Freezes the piece they want to move.",
   lullaby: "Empties their ultimate meters.",
+  "crystal-ball": "Shows the 3 best moves.",
 };
 
 /** Whether a menu item can be used now, from the screen's view (the server or the runner checks it again): its greyed reason, or null. */

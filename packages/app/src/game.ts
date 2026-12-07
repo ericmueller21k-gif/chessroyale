@@ -450,8 +450,9 @@ export interface GameView {
   rollDice?(): void;
   /**
    * A Battle Tower floor (v2, Dec 7): use an item of yours from the God King's menu (chess tower-uses.ts; core KING_ITEMS), on your turn,
-   * once a floor. Extra Strike strikes as the God King does, the move going on; any other is in as your turn begins again with its full
-   * clock: it doesn't use your move. Left out: not a tower floor.
+   * once a floor. Extra Strike strikes as the God King does, the move going on; the Crystal Ball (phase C) shows you the engine's 3 best
+   * moves on this turn once the server has spent it (the power-up's arrows and numbers), the turn and its clock going on; any other is in
+   * as your turn begins again with its full clock: it doesn't use your move. Left out: not a tower floor.
    */
   useItem?(item: string): void;
   /**

@@ -1,7 +1,9 @@
 import {
+  CRYSTAL_BALL,
   DICE_ITEM,
   TOWER_ITEM_IDS,
   TOWER_SHOP,
+  bestMoveTickets,
   floorTickets,
   isTowerItem,
   itemNote,
@@ -120,9 +122,14 @@ async function sealHint(sql: Sql, userId: string, now: number): Promise<boolean>
 /** A floor's tickets op's key: once per floor (its fight id) and account (its ledger id). */
 const ticketsOpId = (fight: string, account: string) => `tower-tickets:${fight}:${account}`;
 
-/** A floor's tickets op (ticketsPay): its tickets in, once per floor and account. (The counter's roll moves with the floor's end: shopRoll.) */
-export function ticketsOp(a: LedgerAccount, p: { fight: string; floor: number; now: number }): Op | null {
-  const n = floorTickets(p.floor);
+/**
+ * A floor's tickets op (ticketsPay): its tickets in, once per floor and account: floorTickets plus 1 for each best move found on it, at
+ * most TOWER_SHOP.bestMove.perFloor (`best`: a solo floor's device's word, a party's room's count; v2, Dec 7, phase C), in the same op, so a
+ * floor's best moves are paid once, only on a win, with its tickets. (The counter's roll moves with the floor's end: shopRoll.)
+ */
+export function ticketsOp(a: LedgerAccount, p: { fight: string; floor: number; now: number; best?: unknown }): Op | null {
+  const base = floorTickets(p.floor);
+  const n = base > 0 ? base + bestMoveTickets(p.best) : 0;
   if (n <= 0) return null;
   return {
     id: ticketsOpId(p.fight, a.account),
@@ -156,10 +163,14 @@ export const shopRoll = (userId: string, now: number, when?: Cond, next?: { run:
     ...(when?.params ?? []),
   );
 
-/** What a floor paid: the tickets it earned (as stored: a retry answers the first attempt's) and your tickets now. */
+/**
+ * What a floor paid: the tickets it earned (as stored: a retry answers the first attempt's), your tickets now, and how many of them were for
+ * best moves (`best`: what it earned over the floor's own, so the result screen says it; v2, Dec 7, phase C; none: left out).
+ */
 export interface TicketsPaid {
   earned: number;
   total: number;
+  best?: number;
 }
 
 /** An account's tickets now (0 for none). */
@@ -175,7 +186,7 @@ export interface TicketsPay {
  * A floor WON (`fight`: its id; `floor`: its number): the tickets to pay this account for it. Null: none (no such account, a guest where
  * signing in is set up, a floor off the tower).
  */
-export async function ticketsPay(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean }): Promise<TicketsPay | null> {
+export async function ticketsPay(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean; best?: unknown }): Promise<TicketsPay | null> {
   if (p.signedInOnly && !(await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
   const a = await ledgerAccount(sql, userId);
   if (!a) return null;
@@ -183,10 +194,11 @@ export async function ticketsPay(sql: Sql, userId: string, p: { fight: string; f
   return op ? { a, op } : null;
 }
 
-/** What op `opId` paid (as stored: a retry answers the first attempt's) and your tickets now; null: it never applied. */
-async function paidBy(sql: Sql, userId: string, opId: string): Promise<TicketsPaid | null> {
+/** What op `opId` paid for `floor` (as stored: a retry answers the first attempt's) and your tickets now; null: it never applied. */
+async function paidBy(sql: Sql, userId: string, opId: string, floor: number): Promise<TicketsPaid | null> {
   const first = await firstLeg(sql, opId);
-  return first ? { earned: first.delta, total: await ticketsOf(sql, userId) } : null;
+  const best = first ? Math.max(0, first.delta - floorTickets(floor)) : 0;
+  return first ? { earned: first.delta, total: await ticketsOf(sql, userId), ...(best ? { best } : {}) } : null;
 }
 
 /**
@@ -194,10 +206,10 @@ async function paidBy(sql: Sql, userId: string, opId: string): Promise<TicketsPa
  * floor's match room, before it writes the member's copy: tower.ts partyFloorWrite). Null: nothing paid (ticketsPay). Sent again (the
  * room's retry), it pays nothing more and answers what the first paid.
  */
-export async function payTickets(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean }): Promise<TicketsPaid | null> {
+export async function payTickets(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean; best?: unknown }): Promise<TicketsPaid | null> {
   const pay = await ticketsPay(sql, userId, p);
   if (!pay || (await applyOp(sql, pay.a, pay.op)) === "refused") return null;
-  return paidBy(sql, userId, pay.op.id);
+  return paidBy(sql, userId, pay.op.id, p.floor);
 }
 
 /**
@@ -213,10 +225,10 @@ export async function takeWithTickets(sql: Sql, pay: TicketsPay, underWay: Cond,
   return (await opOutcome(sql, pay.op.id, nonce)) === "applied";
 }
 
-/** What a floor (`fight`) paid this account, only read (a solo result sent again: tower.ts resultAgain); null: nothing paid. */
-export async function ticketsPaidFor(sql: Sql, userId: string, fight: string): Promise<TicketsPaid | null> {
+/** What floor `floor` (`fight`) paid this account, only read (a solo result sent again: tower.ts resultAgain); null: nothing paid. */
+export async function ticketsPaidFor(sql: Sql, userId: string, fight: string, floor: number): Promise<TicketsPaid | null> {
   const a = await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId);
-  return a ? paidBy(sql, userId, ticketsOpId(fight, a.account)) : null;
+  return a ? paidBy(sql, userId, ticketsOpId(fight, a.account), floor) : null;
 }
 
 // ---------------- Using a carried item (step 2, Dec 5: the piece items; v2: up to 3 a floor) ----------------
@@ -296,6 +308,33 @@ export async function useTowerItem(sql: Sql, userId: string, fight: string, item
     legs: [leg.towerItems(userId, item, -1, `tower:${fight}`)],
   });
   return out !== "refused";
+}
+
+/** The ledger's source of a Crystal Ball spent on a solo floor's move: the floor and the board's ply it helped (useCrystalBall). */
+const ballSource = (fight: string, ply: number) => `tower:${fight}@${ply}`;
+
+/**
+ * A solo floor's Crystal Ball (v2, Dec 7, phase C; tower.ts useFloorItem): the device asks before it shows anything, naming the board's ply
+ * (`ply`) the lines are for. Spent once a floor (useTowerItem's op, the ply kept as its source), only while it's held and the floor under
+ * way. True: it's spent for this ply, now or by this same ask before (a retry whose answer was lost), so the device shows the lines. False:
+ * nothing spent and nothing marked (none held, the floor over, or the floor's ball already spent on another ply), so the lines don't show.
+ * One a floor, so at most 1 helped move a floor however many a device sends (TOWER_SHOP.helpedMax is the room's and the runner's guard).
+ */
+export async function useCrystalBall(sql: Sql, userId: string, fight: string, ply: number, now: number, underWay?: Cond): Promise<boolean> {
+  const a = await ledgerAccount(sql, userId);
+  if (!a) return false;
+  const held = cond("EXISTS (SELECT 1 FROM tower_items WHERE user_id = ? AND item = ? AND n > 0)", userId, CRYSTAL_BALL);
+  const id = useOpId(fight, a.account, CRYSTAL_BALL);
+  const out = await applyOp(sql, a, {
+    id,
+    reason: "tower-item",
+    now,
+    when: underWay ? cond(`${held.sql} AND ${underWay.sql}`, ...held.params, ...underWay.params) : held,
+    legs: [leg.towerItems(userId, CRYSTAL_BALL, -1, ballSource(fight, ply))],
+  });
+  if (out === "applied") return true;
+  if (out === "refused") return false;
+  return (await sql.first<{ source_id: string | null }>("SELECT source_id FROM ledger WHERE op_id = ? AND leg = 0", id))?.source_id === ballSource(fight, ply);
 }
 
 /** Which of `items` a floor (`fight`: its id) used of this account's: each one's use is in the ledger (useTowerItem's op), in their order. */

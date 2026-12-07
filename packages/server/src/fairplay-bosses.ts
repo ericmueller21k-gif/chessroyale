@@ -1,4 +1,4 @@
-import { FAIRPLAY, bossDef, isTowerItem } from "@chessroyale/core";
+import { FAIRPLAY, TOWER_SHOP, bossDef, isTowerItem } from "@chessroyale/core";
 import { bossVerdict, referenceStrength, type BossBattle, type BossKind, type BossOutcome, type BossVerdict, type KnownStrength } from "@chessroyale/anticheat";
 import type { Sql, Stmt } from "./accounts.ts";
 
@@ -94,6 +94,12 @@ export interface BossRecord {
    * item): shown on the review page, and the guard's strongest boss and highest floor leave it out.
    */
   item?: string | null;
+  /**
+   * Every tower item the floor used (v2, Dec 7, phase C; `item` stays the first) and how many of the player's moves a Crystal Ball helped
+   * on it (at most TOWER_SHOP.helpedMax): the review page lists them; the guard reads `item` alone.
+   */
+  items?: readonly string[] | null;
+  helps?: number | null;
   /** Nothing is written when the player already has a battle with this key (a result sent again under a key of its own: api.ts). */
   unless?: string;
 }
@@ -108,8 +114,8 @@ export const outcomeOf = (teamWon: boolean | null | undefined): BossOutcome => (
 export function bossBattleStmt(userId: string, r: BossRecord, now: number): Stmt {
   const boss = typeof r.boss === "string" && r.boss.split(",").every((b) => !!bossDef(b)) ? r.boss.slice(0, 200) : null;
   return {
-    sql: `INSERT OR IGNORE INTO fairplay_bosses (user_id, at, kind, battle, boss, level, floor, outcome, moves, ms, host, checked, why, item)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)${
+    sql: `INSERT OR IGNORE INTO fairplay_bosses (user_id, at, kind, battle, boss, level, floor, outcome, moves, ms, host, checked, why, item, items, helps)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)${
         r.unless ? " AND NOT EXISTS (SELECT 1 FROM fairplay_bosses WHERE user_id = ? AND battle = ?)" : ""
       }`,
     params: [
@@ -127,6 +133,8 @@ export function bossBattleStmt(userId: string, r: BossRecord, now: number): Stmt
       r.checked === true ? 1 : r.checked === false ? 0 : null,
       typeof r.why === "string" ? r.why.slice(0, 200) : null,
       isTowerItem(r.item) ? r.item : null,
+      r.items?.filter(isTowerItem).join(",") || null,
+      int(r.helps, 0, TOWER_SHOP.helpedMax) || null,
       userId,
       ...(r.unless ? [userId, r.unless.slice(0, 120)] : []),
     ],
@@ -204,6 +212,9 @@ export interface BossBattleRow extends BossBattle {
   boss: string | null;
   ms: number | null;
   why: string | null;
+  /** Every tower item the floor used (comma-separated ids) and the moves a Crystal Ball helped (Dec 7): BossRecord's. Null: none. */
+  items?: string | null;
+  helps?: number | null;
   strength: number | null;
   solid: number | null;
   duel: number | null;
@@ -240,7 +251,7 @@ export async function bossFlagOf(sql: Sql, userId: string): Promise<BossFlag | n
   return r ? flagOf(r) : null;
 }
 
-const BATTLE_COLUMNS = "kind, at, battle, boss, level, floor, outcome, moves, ms, host, checked, why, item, strength, solid, duel";
+const BATTLE_COLUMNS = "kind, at, battle, boss, level, floor, outcome, moves, ms, host, checked, why, item, items, helps, strength, solid, duel";
 
 /** A player's battles, the newest first: those after `after`, at most `limit`. */
 export async function bossBattles(sql: Sql, userId: string, after = 0, limit: number = FAIRPLAY.bosses.windowBattles): Promise<BossBattleRow[]> {

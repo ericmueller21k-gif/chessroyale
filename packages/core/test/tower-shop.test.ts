@@ -177,9 +177,9 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
     expect(itemNote({ state: "have", unlockAfter: 0 })).toBe("You have one");
     expect(itemNote({ state: "buy", unlockAfter: 0 })).toBeNull();
   });
-  it("in this build the piece items (step 2; v2's three, Dec 7), the Dice Block (Dec 6) and phase B's are for sale and the rest Coming soon, whatever you hold", () => {
+  it("in this build the piece items (step 2; v2's three, Dec 7), the Dice Block (Dec 6), phase B's and the Crystal Ball (phase C) are for sale and the rest Coming soon, whatever you hold", () => {
     const pieces = ["extra-pawn", "pawn-pair", "reinforcement-bishop", "comeback-knight", "reserve-rook", "queens-return"];
-    const ready = [...pieces, "dice-block", "extra-time", "hush", "slow-start", "extra-strike", "roadblock", "freeze", "lullaby", "sleepy-bosses"];
+    const ready = [...pieces, "dice-block", "extra-time", "hush", "slow-start", "extra-strike", "roadblock", "freeze", "lullaby", "sleepy-bosses", "crystal-ball"];
     // (Extra Life needs your open solo climb (v2): with one, for sale too.)
     for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0, climb: { busy: false, extra: 0 } }), id).toBe(ready.includes(id) || id === "extra-life" ? "buy" : "soon");
     // (Extra Life: no climb open, a floor of it under way, one bought already: greyed with why; it takes no slot.)

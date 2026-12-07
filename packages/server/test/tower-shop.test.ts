@@ -236,12 +236,12 @@ describe("the seal's counter (Eric, Dec 5 and 6: three items drawn by weight, a 
     expect((await towerShopState(sql, h.id, 99, ready)).items).toEqual(s.items);
   });
 
-  it("in this build only what's built shows (every item but Spyglass, Cleanse, Second Stand and the Crystal Ball, Dec 7); an item not built can't be bought", async () => {
+  it("in this build only what's built shows (every item but Spyglass, Cleanse and Second Stand: the Crystal Ball since phase C, Dec 7); an item not built can't be bought", async () => {
     const sql = await world();
     const ann = await signedIn(sql, "ann@example.com");
     for (let f = 0; f < 4; f++) await payTickets(sql, ann.id, { fight: `${f}`.repeat(18), floor: 99, now: T0 });
     const built = TOWER_ITEM_IDS.filter((id) => towerItem(id).ready);
-    expect(TOWER_ITEM_IDS.filter((id) => !towerItem(id).ready).sort()).toEqual(["cleanse", "crystal-ball", "second-stand", "spyglass"]);
+    expect(TOWER_ITEM_IDS.filter((id) => !towerItem(id).ready).sort()).toEqual(["cleanse", "second-stand", "spyglass"]);
     for (let r = 0; r < 6; r++) {
       const s = await towerShopState(sql, ann.id, 99);
       expect(s.items).toHaveLength(3);
