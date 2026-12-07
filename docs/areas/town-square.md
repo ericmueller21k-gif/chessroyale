@@ -1447,8 +1447,10 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   made once and drawn at its own size; none for a figure behind a building. The signs' lettering lies on the fronts as decals. The edge
   chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
 - **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
-- **Not in 3D yet:** the tables' boards, rides and item loops, animated fronts, the "zzz", a statue's close-up, clouds and sun, the
-  run's droplets, a lost context's recovery. The PR body keeps the list.
+- **Also in 3D:** the tables' boards with the pieces set up, rides (their frames put on the GPU a few a frame, ahead), moving fronts
+  and props (four texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
+- **Not in 3D yet:** a game played out on a table's board, an item's loop frames, the "zzz", a statue's close-up, clouds and sun, the
+  run's droplets and ride trails. The PR body keeps the list.
 - Test hook: `__town3d()` (draw calls, triangles, meshes, what the bake lacked, the labels drawn; null with the old renderer).
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw).
 - Tests: `packages/app/test/world-engine.test.ts`; `e2e/town-street-render.spec.ts` ("/town?engine=3d").
