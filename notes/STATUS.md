@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 09:50Z: #1316 review in: MERGE AFTER FIXES (M1 guest sells an item already in a host party floor; m1-m4). Fix round started (fresh Opus xhigh), brief notes/briefs/tower-shop-v2-a-fixes.md. Then a delta re-review.
 - 09:10Z: phase A done (4cdd9c38, $18, archived). PR #1316 opened (full-e2e, head f3f74b7f). Independent review started (Opus xhigh alone), brief notes/briefs/review-tower-shop-v2-a.md.
 - 07:50Z: phase A helper started (session_01JuCWRrNJaJ7ebgQ6j11ziV, Opus xhigh). Check-in re-armed for 09:00Z. Eric asked for keep/drop on the 5 look switches.
 - 07:45Z: Fable look pass DONE (fdc49dc0, preview deployed; $24; archived). Eric to judge the 5 switches. Tower shop v2 build started: phase A (shop rules), Opus xhigh alone, brief notes/briefs/tower-shop-v2-build.md, branch claude/tower-shop-v2-a.
