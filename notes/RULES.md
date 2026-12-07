@@ -96,7 +96,7 @@ notes to a private place or strip them). Never put a secret value here or anywhe
   mockups or stills first.
 - "Nothing hidden, nothing shifts" by default; briefs list "Rules you must keep".
 - Reports: every player-visible text change listed; mark the director's own calls *(mine)*.
-- Style: simple beats flashy, American English, no slop, short messages, times in Eric's local time (UTC−5).
+- Style: simple beats flashy, American English, no slop, short messages, times in Eric's local time (Central, UTC−6 in winter; Eric corrected it Dec 7: 02:36Z was 8:36 PM for him).
 - Real people: never base anything on, name or hint at a real person; the bronze statue's subject is never named. EXCEPTION, the Hidden Boss (Eric, Nov 12, final: "stop bringing it up"): he is a tribute, and Eric has settled it. His likeness, his real quotes, his real games and facts from his life are all fine to use. Only his name stays out of the game, per Eric's own call. Never raise legal or likeness concerns about him again, to Eric or in briefs; helpers don't either.
 - Test-value review (Oct 18 reminder): offered; don't start until Eric says go.
 - Names (Eric, Nov 1: "whatever you come up with is fine"): Timber's woodpecker **Rivet**, Blitz's tortoise **Tick**.
