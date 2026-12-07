@@ -171,10 +171,14 @@ export interface TowerRun {
    * the floor that ended it last. A run saved before lives has none (all its lives left). livesLeft, floorsWonBest.
    */
   lost: readonly number[];
+  /** Lives bought for this climb (the seal's Extra Life, v2, Dec 7: at most TOWER_SHOP.items["extra-life"].perClimb). Unset: none. */
+  extra?: number;
 }
 
+/** The lives a run has: BATTLE_TOWER.lives, and any bought for it (Extra Life). */
+export const runLives = (run: Pick<TowerRun, "extra">, s: Pick<TowerRules, "lives"> = BATTLE_TOWER): number => s.lives + (run.extra ?? 0);
 /** The lives a run has left (none for a run that's out). */
-export const livesLeft = (run: Pick<TowerRun, "lost">, s: Pick<TowerRules, "lives"> = BATTLE_TOWER): number => Math.max(0, s.lives - run.lost.length);
+export const livesLeft = (run: Pick<TowerRun, "lost" | "extra">, s: Pick<TowerRules, "lives"> = BATTLE_TOWER): number => Math.max(0, runLives(run, s) - run.lost.length);
 
 /**
  * The highest floor a run has won (0: none), for a best (Nov 20, the director's call: a floor lost with a life spent counts for the
@@ -300,7 +304,7 @@ export function finishFloor(run: TowerRun, outcome: "won" | "lost" | "drawn", po
   const lost = outcome === "won" ? run.lost : [...run.lost, floor];
   // (Only a floor not won ends a run: a win never does, even with more floors lost than `lives` now allows (the setting lowered since
   // they were spent: the review of #839, finding 4).)
-  if (outcome !== "won" && lost.length > s.lives) return { ...run, lost, status: "out" };
+  if (outcome !== "won" && lost.length > runLives(run, s)) return { ...run, lost, status: "out" };
   if (floor >= s.floors) return { ...run, lost, status: "top" };
   const { bosses, deck, decks } = deal(run, floor + 1, run.floors[floor - 1]!, pool, s);
   return { ...run, floors: [...run.floors, bosses], deck, decks, lost };

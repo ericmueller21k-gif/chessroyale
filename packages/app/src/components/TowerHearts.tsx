@@ -36,7 +36,8 @@ const PIXELS = HEART.flatMap((row, y) =>
 export function TowerHearts({ lives, class: cls }: { lives: number; class?: string }) {
   return (
     <span class={`tw-hearts${cls ? ` ${cls}` : ""}`} role="img" aria-label={livesLeftWords(lives)} data-lives={lives}>
-      {Array.from({ length: BATTLE_TOWER.lives }, (_, i) => (
+      {/* (An Extra Life bought (v2, Dec 7): one more heart while it's left.) */}
+      {Array.from({ length: Math.max(BATTLE_TOWER.lives, lives) }, (_, i) => (
         <svg key={i} class={`tw-heart${i < lives ? "" : " spent"}`} viewBox="0 0 9 8" shape-rendering="crispEdges" aria-hidden="true">
           {PIXELS.map((p) => (
             <rect key={`${p.x}-${p.y}`} class={p.cls} x={p.x} y={p.y} width="1" height="1" />

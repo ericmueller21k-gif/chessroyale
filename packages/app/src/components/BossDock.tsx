@@ -162,7 +162,7 @@ export function BossDock({
   const kingReady = canCall && charges > 0 && !match.kingCalled && !fallen && !king;
   const holder = match.towerParty ? (account().profile?.user.id ?? null) : "you";
   const itemsOn = canCall && !fallen && !king && !match.kingCalled && (match.tower || match.towerParty);
-  const yours = itemsOn ? itemRows(boss, holder, diceRow(match, holder)) : [];
+  const yours = itemsOn ? itemRows(boss, holder, diceRow(match, holder), { play: match.phase.kind === "play", struck: !!boss?.staggerNext || !!strike?.at }) : [];
   const ready = kingReady || yours.length > 0;
   const cueKey = cues.map((c) => c.key).join("|");
   // Fallen, he says nothing more (but his last words, and his return if the crowd wins).
@@ -237,8 +237,9 @@ export function BossDock({
               onPick={(s) => {
                 play("menuSelect");
                 setMenu(false);
-                // (Your Dice Block: rolled now, the menu closed.)
+                // (Your Dice Block: rolled now, the menu closed. An item of yours (v2): used now.)
                 if (s === "dice") return match.rollDice?.();
+                if (typeof s === "object") return match.useItem?.(s.item);
                 // (The Hidden Boss: the God King's help doesn't work against him. He mocks the try, and it spends the
                 // charge as if it had worked: callKing.)
                 if (boss && kingBlocked(boss)) mockKingHelp(boss);
@@ -835,13 +836,14 @@ const GodKingUnit = memo(function GodKingUnit({
  * His commands, in a little window above his head like an old Final Fantasy
  * battle menu: a ▶ cursor on the command you're pointing at.
  */
-function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPick }: { strike?: StrikeState; struck: boolean; kingOff?: boolean; items?: readonly ItemRow[]; onPick: (pick: boolean | "dice") => void }) {
+type MenuPick = boolean | "dice" | { item: string };
+function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPick }: { strike?: StrikeState; struck: boolean; kingOff?: boolean; items?: readonly ItemRow[]; onPick: (pick: MenuPick) => void }) {
   const strikeOff = struck || !!strike?.mine;
-  const items: { key: string; label: string; note: string; off: boolean; pick: boolean | "dice" | null; dice?: true; item?: string }[] = [
+  const items: { key: string; label: string; note: string; off: boolean; pick: MenuPick | null; dice?: true; item?: string }[] = [
     { key: "move", label: "Play move", note: kingOff ? "No charges left." : "Full strength. Uses your turn.", off: kingOff, pick: false },
     { key: "strike", label: "Strike", note: kingOff ? "No charges left." : struck ? "Already struck." : strike?.mine ? `Called ${strike.calls}/${strike.needed}.` : "Weakens its next move.", off: kingOff || strikeOff, pick: true },
     // (Your items under them (v2): the Dice Block's Roll, live on your turn; every other item greyed with its state.)
-    ...yours.map((r) => ({ key: `item:${r.id}`, label: r.label, note: r.note, off: r.off, pick: r.dice ? ("dice" as const) : null, ...(r.dice ? { dice: true as const } : { item: r.id }) })),
+    ...yours.map((r) => ({ key: `item:${r.id}`, label: r.label, note: r.note, off: r.off, pick: r.dice ? ("dice" as const) : r.use ? { item: r.id } : null, ...(r.dice ? { dice: true as const } : { item: r.id }) })),
   ];
   // (The cursor starts on the first command that can be picked.)
   const [at, setAt] = useState(() => Math.max(0, items.findIndex((it) => !it.off)));

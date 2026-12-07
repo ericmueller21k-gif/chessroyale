@@ -38,6 +38,8 @@ export const REFUSED: Record<StopReason | "frozen" | "folded" | "stunned" | "diz
   scatter: "Scatter shot blocks that square.",
   shield: "A shield guards that piece.",
   dizzy: "That piece is dizzy.",
+  // (Never said: the Roadblock item only stops his pieces.)
+  roadblock: "A roadblock is on that square.",
 };
 
 /** Refused for a reason none of the above names (Wrangler's duels: the dock already says to take one). */
@@ -62,6 +64,7 @@ export const THROUGH: Record<StopReason, string> = {
   beam: "His only move: through the beam.",
   scatter: "His only move: onto the sparks.",
   shield: "His only move: past the shield.",
+  roadblock: "His only move: past the roadblock.",
 };
 
 /** The boss as the screens see it, as far as these words need (on a floor of several, each boss's own part: `side`). */

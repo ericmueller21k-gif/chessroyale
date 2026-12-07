@@ -1475,7 +1475,8 @@ export interface TowerScatter {
   until: number;
 }
 
-export type StopReason = "boardsaw" | "cut" | "pie" | "block" | "paint" | "plant" | "hoop" | "crease" | "gold" | "dough" | "beam" | "scatter" | "shield";
+/** (`roadblock`: the Battle Tower's Roadblock item, a square barred to the bosses for one of their moves: chess tower-uses.ts.) */
+export type StopReason = "boardsaw" | "cut" | "pie" | "block" | "paint" | "plant" | "hoop" | "crease" | "gold" | "dough" | "beam" | "scatter" | "shield" | "roadblock";
 
 /** Wrangler's long pull: his center pawn's double step (`from` to `via`), lassoed on to `to`, as crowd turn `turn` begins. */
 export interface LongPull {

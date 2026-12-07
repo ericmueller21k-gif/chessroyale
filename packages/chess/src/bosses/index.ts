@@ -28,6 +28,7 @@ import { BIRDIE } from "./birdie.ts";
 import { STRANGER } from "./stranger.ts";
 import { ITEM_STEP, answerItem } from "../tower-items.ts";
 import { DICE_STEP, answerDice } from "../tower-dice.ts";
+import { USE_STEP, answerUse } from "../tower-uses.ts";
 
 /** Every boss with powers, by its BOSS_ROSTER id. */
 const BOSS_RULES: ReadonlyMap<string, BossRules> = new Map([GINGER, BOINGO, GREX, HOLLOW, BIGBOY, SAWYER, PIG, RECLUSE, ALFIL, HOPPER, SMUDGY, MOO, GARDENER, TIGER, FOLIO, TIMBER, DASH, ZEBRA, CHANDY, BIRDIE, STRANGER].map((r) => [r.id, r]));
@@ -68,6 +69,8 @@ export async function answerStep(step: { boss: string; kind: string; ask: unknow
   if (step.kind === ITEM_STEP) return answerItem(engines, fen, step.ask);
   // (The Dice Block's roll: the runner's own step too; chess tower-dice.ts.)
   if (step.kind === DICE_STEP) return answerDice(engines, fen, step.ask);
+  // (Freeze's and Roadblock's holds (v2, Dec 7): his best move's piece or square.)
+  if (step.kind === USE_STEP) return answerUse(engines, fen, step.ask);
   const answer = sheetStep(step.boss, step.kind)?.answer;
   return answer ? answer(engines, fen, step.ask, step.kind) : "";
 }

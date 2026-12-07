@@ -341,6 +341,8 @@ export function runOf(row: Pick<RunRow, "seed" | "met" | "status">): TowerRun {
     decks: typeof met.decks === "number" && Number.isInteger(met.decks) ? met.decks : 0,
     status: row.status === "open" ? "open" : row.status === "top" ? "top" : "out",
     lost: floorsOf(met.lost),
+    // (Lives bought for it: Extra Life, v2.)
+    ...(typeof met.extra === "number" && Number.isInteger(met.extra) && met.extra > 0 ? { extra: met.extra } : {}),
   };
 }
 /** A list of floor numbers as stored (whole, from 1). */
@@ -350,7 +352,7 @@ const floorsOf = (v: unknown): number[] => (Array.isArray(v) ? v.filter((f): f i
  * A run's deal as stored (`met`). Once a floor is lost (Nov 20), its `lost` floors and `won`, the highest floor won (core floorsWonBest),
  * which the best reads (RUN_BEST): a run with none lost is stored as before, its best its floor less one (or 99 at the top).
  */
-const metOf = (run: TowerRun) => JSON.stringify({ floors: run.floors, deck: run.deck, decks: run.decks, ...(run.lost.length ? { lost: run.lost, won: floorsWonBest(run) } : {}) });
+const metOf = (run: TowerRun) => JSON.stringify({ floors: run.floors, deck: run.deck, decks: run.decks, ...(run.lost.length ? { lost: run.lost, won: floorsWonBest(run) } : {}), ...(run.extra ? { extra: run.extra } : {}) });
 
 /** A row's floor under way, or null. */
 export function fightOf(text: string | null): Fight | null {
@@ -727,7 +729,7 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
   await recordBossBattle(sql, userId, floorBattle(fight, floor, before.floors[floor - 1] ?? [], outcome, body.moves, now, await helpedBy(sql, userId, fight)), now);
   const tickets = pay ? await ticketsPaidFor(sql, userId, body.fight) : null;
-  return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
+  return { status: 200, body: { outcome, floor, status: after.status, ...livesNow(after.status, after.lost, after.extra), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, opts.pool, kind, row.squad === 1)) } };
 }
 
 /**
@@ -767,7 +769,7 @@ function floorBattle(fight: Fight, floor: number, bosses: readonly string[], out
 const helpedBy = async (sql: Sql, userId: string, fight: Fight): Promise<TowerItemId | null> => (await itemsUsedOn(sql, userId, fight.id, fight.items ?? []))[0] ?? null;
 
 /** The lives left after a result and the run's floors lost (Nov 20), for its answer: none left for a run that's out. */
-const livesNow = (status: unknown, lost: readonly number[]) => ({ lives: status === "out" ? 0 : livesLeft({ lost }), lost: [...lost] });
+const livesNow = (status: unknown, lost: readonly number[], extra?: number) => ({ lives: status === "out" ? 0 : livesLeft({ lost, extra }), lost: [...lost] });
 
 /**
  * A result for a floor not under way. The same one as the last result taken (`last`: the same id and outcome; a retry whose answer
@@ -788,7 +790,7 @@ async function resultAgain(sql: Sql, userId: string, id: string, outcome: FloorO
   // (A won floor's tickets, answered as the first did: they went in with the result, in its own batch (finishTowerFloor), so only read.)
   const tickets = outcome === "won" ? await ticketsPaidFor(sql, userId, id) : null;
   // (Its climb's own mark, for one that has just ended: a squad climb's answer says the squad best, as its first did. The review of #1242, finding 11.)
-  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost)), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
+  return { status: 200, body: { outcome, floor: taken.floor, status: taken.status, ...livesNow(taken.status, floorsOf(taken.lost), runOf(row).extra), ...(tickets ? { tickets } : {}), ...(await soloNow(sql, userId, pool, kind, row.squad === 1)) } };
 }
 
 /**
@@ -848,7 +850,7 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   // (A counted leave is a floor lost: fair play's boss results guard records it as one.)
   if (!free) await recordBossBattle(sql, userId, floorBattle(fight, before.floors.length, before.floors[before.floors.length - 1] ?? [], "lost", body.moves, now, await helpedBy(sql, userId, fight)), now);
   const open = after.status === "open" ? viewOf({ ...row, floor: after.floors.length, met: metOf(after), fight: null, updated_at: now }, opts.pool) : null;
-  return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost), run: open, squad: row.squad === 1 } };
+  return { status: 200, body: { stopped: free ? "free" : "lost", floor: before.floors.length, status: after.status, ...livesNow(after.status, after.lost, after.extra), run: open, squad: row.squad === 1 } };
 }
 
 /**

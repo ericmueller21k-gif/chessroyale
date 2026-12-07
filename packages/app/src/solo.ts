@@ -1067,10 +1067,27 @@ export class SoloMatch implements GameView {
    * lands it, never rolls again), and the round begins again: the roll lands as its step (stepTurn), then your turn is dealt afresh.
    */
   rollDice() {
+    if (!this.itemNow() || !this.runner.rollDice(HUMAN)) return;
+    this.dealAgain();
+  }
+  /**
+   * Uses an item of yours from the God King's menu (a Battle Tower floor, v2, Dec 7; chess tower-uses.ts), when a roll could be made: Extra
+   * Strike strikes as he does (callStrike, free); any other is kept used and the turn begins again with it in, as after a roll.
+   */
+  useItem(item: string) {
+    if (!this.itemNow()) return;
+    if (item === "extra-strike") return this.callStrike(true);
+    if (!this.runner.useTowerItem(HUMAN, item, HUMAN)) return;
+    this.dealAgain();
+  }
+  /** Your turn on its clock, with nothing holding it (the King's strike, Dash's beats): an item can be used or rolled now. */
+  private itemNow(): boolean {
     const now = Date.now();
-    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.stopped || now < this.playStartedAt - 300) return;
-    if ((this.frozen && now < this.frozen.until) || this.stallHolding(now) || this.stallBeatOn(now)) return;
-    if (!this.runner.rollDice(HUMAN)) return;
+    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.stopped || now < this.playStartedAt - 300) return false;
+    return !((this.frozen && now < this.frozen.until) || this.stallHolding(now) || this.stallBeatOn(now));
+  }
+  /** Your turn as dealt set aside (its clock, the bots' progress, the hints), and the round begun again: an item's or roll's step, then your turn. */
+  private dealAgain() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.frozen = null;
@@ -1081,12 +1098,14 @@ export class SoloMatch implements GameView {
     this.progress.reset();
     this.nextRound();
   }
-  private callStrike() {
+  private callStrike(free = false) {
     const phase = this.phase;
-    if (phase.kind !== "play" || phase.strike?.mine || Date.now() < this.playStartedAt - 300) return;
+    if (phase.kind !== "play" || (phase.strike?.mine && (!free || phase.strike.at)) || Date.now() < this.playStartedAt - 300) return;
     // (Not during Dash's stall beat: his skit has the clock stopped. One still to come waits for a later move: StallPlan.)
     if (this.stallBeatOn(Date.now())) return;
-    const { struck, calls } = this.runner.callStrike(HUMAN);
+    // (`free`: the Battle Tower's Extra Strike (v2), his Strike with no charge, used up as it strikes.)
+    const { struck, calls } = free ? { struck: this.runner.useTowerItem(HUMAN, "extra-strike", HUMAN), calls: 1 } : this.runner.callStrike(HUMAN);
+    if (free && !struck) return;
     const needed = Math.floor((this.runner.groups.values().next().value?.length ?? 1) / 2) + 1;
     if (!struck) return this.set({ ...phase, strike: { calls, needed, mine: true } });
     const ms = kingStrikeMs(this.settings);

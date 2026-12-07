@@ -449,6 +449,12 @@ export interface GameView {
    */
   rollDice?(): void;
   /**
+   * A Battle Tower floor (v2, Dec 7): use an item of yours from the God King's menu (chess tower-uses.ts; core KING_ITEMS), on your turn,
+   * once a floor. Extra Strike strikes as the God King does, the move going on; any other is in as your turn begins again with its full
+   * clock: it doesn't use your move. Left out: not a tower floor.
+   */
+  useItem?(item: string): void;
+  /**
    * Testing, admins only: bring the boss's ultimate as the next crowd turn begins (no warning). Safe at any moment:
    * it does nothing when the ultimate is spent or the battle's over (online, the server checks the admin too).
    */

@@ -239,6 +239,9 @@ export function itemsOf(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] 
     ...(kept[i]?.landed ? { landed: kept[i]!.landed, ...(kept[i]!.lands ? { lands: kept[i]!.lands } : {}) } : kept[i]?.gone ? { gone: true as const } : {}),
     // (The Dice Block's roll, chess tower-dice.ts.)
     ...(kept[i]?.roll ? { roll: kept[i]!.roll } : {}),
+    // (An item used from the God King's menu or as the floor began, and Freeze's or Roadblock's hold: chess tower-uses.ts.)
+    ...(kept[i]?.used ? { used: kept[i]!.used } : {}),
+    ...(kept[i]?.hold ? { hold: kept[i]!.hold } : {}),
   }));
 }
 
@@ -251,7 +254,7 @@ export function dropItems(b: Pick<Battle, "settings" | "state">, here: ReadonlyS
   let dropped = 0;
   const items = itemsOf(b).map((p) => {
     // (A Dice Block rolled has been used: it stays, as a piece landed does.)
-    if (p.landed || p.roll || p.gone || here.has(p.holder)) return p;
+    if (p.landed || p.roll || p.used || p.gone || here.has(p.holder)) return p;
     dropped++;
     return { ...p, gone: true as const };
   });

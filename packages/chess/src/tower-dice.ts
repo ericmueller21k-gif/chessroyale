@@ -41,7 +41,7 @@ import { stockfishRefuses } from "./uci.ts";
 import { editedFen } from "./bosses/alfil.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridOf, type Grid } from "./bosses/grid.ts";
 import { other, pickOf, powerRoll, type Battle, type BossStep, type Side, type StepPick } from "./bosses/base.ts";
-import type { BoardLayer, LayerMarks, PieceMark } from "./board-layer.ts";
+import type { BoardLayer, LayerMarks, PieceMark, SquareMark } from "./board-layer.ts";
 import { ITEM_BEATS, NO_MARKS, itemScores, marksKey, marksOf, offLimits, pickItem, type ItemEnv, type ItemMarks } from "./tower-items.ts";
 import type { EngineLike } from "./runner.ts";
 
@@ -377,10 +377,14 @@ function stillCaught(r: DiceRoll, c: { square: string; code: string }, fen: stri
  * the bosses) through his moves after your moves at+1 to at+moves, and, a piece that isn't a pawn, shielded from your captures (binding
  * you) on your turns after them (the held pieces' rule, as it stands for yours). Null: none.
  */
-export function diceMarks(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): LayerMarks | null {
+export function diceMarks(items: readonly HoldItem[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): LayerMarks | null {
   const pieces: PieceMark[] = [];
+  const squares: SquareMark[] = [];
   for (const it of items ?? []) {
-    const r = it.roll;
+    // (Roadblock (v2, Dec 7; chess tower-uses.ts): his best move's square barred to the bosses for TOWER_SHOP.roadblockMoves of their moves.)
+    const block = roadblockOf(it, crowdMoves);
+    if (block) squares.push({ square: block, kind: "roadblock", noLand: true, binds: "bosses", by: "tower" });
+    const r = rollOf(it);
     if (!r?.done || !isDiceMove(r.move)) continue;
     const def = diceMove(r.move);
     const h = def.hold;
@@ -391,15 +395,38 @@ export function diceMarks(items: readonly Pick<TowerItemPlay, "roll">[] | undefi
       if (c.code[1] !== "p" && crowdMoves > r.at) pieces.push({ square: c.square, kind: h.kind, shieldFrom: "all", binds: "crowd", by: def.boss });
     }
   }
-  return pieces.length ? { pieces } : null;
+  return pieces.length || squares.length ? { ...(pieces.length ? { pieces } : {}), ...(squares.length ? { squares } : {}) } : null;
 }
+
+/** A floor's item as the holds read it: a Dice Block's roll, or (v2) a Freeze or Roadblock used and landed (chess tower-uses.ts). */
+export type HoldItem = Pick<TowerItemPlay, "roll"> & Partial<Pick<TowerItemPlay, "item" | "used" | "hold">>;
+
+/**
+ * An item's hold as a Dice Block's roll reads (v2, Dec 7): its roll, or a Freeze item's hold as the Dice Block's Freeze would have landed it
+ * (the same look, length and shield: TOWER_SHOP.freezeMoves is the Dice Block's Freeze's), so every reader of the holds reads both.
+ */
+function rollOf(it: HoldItem): DiceRoll | undefined {
+  if (it.roll) return it.roll;
+  if (it.item !== "freeze" || !it.used || !it.hold?.squares.length) return undefined;
+  return { at: it.used.at, can: { faces: [], moves: [] }, face: "boss", move: "freeze", done: { squares: it.hold.squares, pieces: it.hold.pieces ?? [], ply: it.hold.ply } };
+}
+
+/** Roadblock's barred square while it lasts (your moves made `crowdMoves`), or null. */
+function roadblockOf(it: HoldItem, crowdMoves: number): string | null {
+  if (it.item !== "roadblock" || !it.used || !it.hold?.squares.length) return null;
+  return crowdMoves >= it.used.at && crowdMoves <= it.used.at + TOWER_SHOP.roadblockMoves ? it.hold.squares[0]! : null;
+}
+
+/** Roadblock's square now, for the screens (its barrier), or null: none. */
+export const roadblockSquare = (items: readonly HoldItem[] | undefined, crowdMoves: number): string | null =>
+  (items ?? []).map((it) => roadblockOf(it, crowdMoves)).find((x) => x !== null) ?? null;
 
 /**
  * The squares the holds draw on now, and each one's look (`kind`), for the screens: every piece a hold has now (diceMarks), but on a
  * square a boss hides now (`hidden`: Hollow's dark, Smudgy's hidden rook), where the ice would show what's hidden.
  */
 export function diceHeldSquares(
-  items: readonly Pick<TowerItemPlay, "roll">[] | undefined,
+  items: readonly HoldItem[] | undefined,
   crowdMoves: number,
   fen: string,
   history: readonly string[] = [],
@@ -407,7 +434,7 @@ export function diceHeldSquares(
 ): { square: string; kind: string; move: string }[] {
   const out: { square: string; kind: string; move: string }[] = [];
   for (const it of items ?? []) {
-    const r = it.roll;
+    const r = rollOf(it);
     const h = isDiceMove(r?.move) ? diceMove(r.move).hold : undefined;
     if (!r?.done || !h || crowdMoves < r.at || crowdMoves > r.at + h.moves) continue;
     for (const c of caught(r)) if (!hidden.has(c.square) && stillCaught(r, c, fen, history) && !out.some((o) => o.square === c.square)) out.push({ square: c.square, kind: h.kind, move: r.move! });
@@ -422,7 +449,7 @@ export const withDiceMarks = (layer: BoardLayer, marks: LayerMarks | null): Boar
  * A roll touches this turn of yours (fair play's power turn: `powerTurn`, as every boss's power does): the turn it was rolled on, and
  * every turn a hold of it still shields one of his pieces.
  */
-export function diceTurn(items: readonly Pick<TowerItemPlay, "roll">[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): boolean {
+export function diceTurn(items: readonly HoldItem[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): boolean {
   if ((items ?? []).some((it) => it.roll && it.roll.at === crowdMoves)) return true;
   return !!diceMarks(items, crowdMoves, fen, history)?.pieces?.some((m) => m.binds === "crowd");
 }

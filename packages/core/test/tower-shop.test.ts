@@ -84,8 +84,10 @@ describe("the seal's counter: three items drawn by weight from what's unlocked (
           for (const id of shopStock("u", roll, draw, { best, floor: 1 }, TOWER_ITEM_IDS, allReady)) expect(towerItem(id).unlockAfter, `${id} at best ${best}`).toBeLessThanOrEqual(best);
           for (const id of shopStock("u", roll, draw, { best, floor: 1 })) expect(towerItem(id).ready, id).toBe(true);
         }
-    // (A new player in this build: only the Extra Pawn is built and unlocked from the start.)
-    expect(shopStock("u", 0, 0, { best: 0, floor: 1 })).toEqual(["extra-pawn"]);
+    // (A new player in this build: three of the built ones unlocked from the start.)
+    for (const id of shopStock("u", 0, 0, { best: 0, floor: 1 })) expect(towerItem(id).unlockAfter).toBe(0);
+    expect(shopStock("u", 0, 0, { best: 0, floor: 1 })).toHaveLength(3);
+    expect(refreshHasNew({ best: 0 })).toBe(true);
     expect(shopPool({ best: 0 }, TOWER_ITEM_IDS, allReady).sort()).toEqual(TOWER_ITEM_IDS.filter((id) => towerItem(id).unlockAfter === 0).sort());
   });
   it("the free refresh shows three new items while the pool has them, and fills from the first three only when it doesn't", () => {
@@ -177,8 +179,18 @@ describe("each item's state on the card (nothing hidden: greyed with why)", () =
   });
   it("in this build the piece items (step 2; v2's three, Dec 7), the Dice Block (Dec 6) and phase B's are for sale and the rest Coming soon, whatever you hold", () => {
     const pieces = ["extra-pawn", "pawn-pair", "reinforcement-bishop", "comeback-knight", "reserve-rook", "queens-return"];
-    const ready = [...pieces, "dice-block"];
-    for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0 }), id).toBe(ready.includes(id) ? "buy" : "soon");
+    const ready = [...pieces, "dice-block", "extra-time", "hush", "slow-start", "extra-strike", "roadblock", "freeze", "lullaby", "sleepy-bosses"];
+    // (Extra Life needs your open solo climb (v2): with one, for sale too.)
+    for (const id of TOWER_ITEM_IDS) expect(itemState(towerItem(id), { tickets: 10_000, best: 99, held: 0, climb: { busy: false, extra: 0 } }), id).toBe(ready.includes(id) || id === "extra-life" ? "buy" : "soon");
+    // (Extra Life: no climb open, a floor of it under way, one bought already: greyed with why; it takes no slot.)
+    const life = towerItem("extra-life");
+    expect(["noclimb", "busy", "once", "buy"].map((x) => x)).toEqual([
+      itemState(life, { tickets: 99, best: 99, held: 0 }),
+      itemState(life, { tickets: 99, best: 99, held: 0, climb: { busy: true, extra: 0 } }),
+      itemState(life, { tickets: 99, best: 99, held: 0, climb: { busy: false, extra: 1 } }),
+      itemState(life, { tickets: 99, best: 99, held: TOWER_SHOP.carry, climb: { busy: false, extra: 0 } }),
+    ]);
+    expect(["noclimb", "busy", "once"].map((state) => itemNote({ state: state as never, unlockAfter: 0 }))).toEqual(["Start a climb first", "Finish your floor first", "One a climb"]);
     expect(Object.keys(PIECE_ITEMS).sort()).toEqual([...pieces].sort());
     for (const id of pieces) expect(isPieceItem(id) && pieceItemWait(id, 0)).toMatch(/^Wait: /);
   });

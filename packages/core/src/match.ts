@@ -271,6 +271,18 @@ export interface TowerItemPlay {
   landed?: { square: string; piece: string; at: number; gain?: number };
   /** How many times it has landed this floor, once more than one (the Pawn Pair: up to TOWER_SHOP.pieces.pairLands; `landed`, the latest). */
   lands?: number;
+  /**
+   * An item used from the God King's menu, or one that acts as the floor begins (v2, Dec 7; chess tower-uses.ts): your moves made when
+   * it was used (0: as the floor began). Hush's `quiet`, the turn change it quieted once one came.
+   */
+  used?: { at: number; quiet?: number };
+  /**
+   * Freeze's and Roadblock's hold, once its target is picked (chess tower-uses.ts, the step after the use): his piece held (its square and
+   * code, color then role) or the square barred, for TOWER_SHOP's freezeMoves or roadblockMoves of the bosses' moves after your move `at`
+   * (used.at), and the board's ply as it landed (a caught piece lets go once a move since has left its square or landed on it, as the
+   * Dice Block's holds do). Empty `squares`: nothing could be held.
+   */
+  hold?: { squares: string[]; pieces?: string[]; ply: number };
   gone?: true;
   /** The Dice Block (Dec 6; chess tower-dice.ts): its roll once rolled, and what it did once it landed. */
   roll?: DiceRoll;

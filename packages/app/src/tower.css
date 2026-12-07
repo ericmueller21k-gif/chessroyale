@@ -1697,3 +1697,20 @@
   border: 2px solid #e8b84a;
   border-radius: 2px;
 }
+/* An item that isn't a piece or the Dice Block (v2, Dec 7): a small gold-edged token with its first letter, in the piece's place. */
+.ti-piece.ti-token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  background: #2b2730;
+  border: 1.5px solid #e8b84a;
+  border-radius: 50%;
+  color: #f3d58a;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+}

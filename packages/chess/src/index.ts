@@ -15,3 +15,4 @@ export * from "./solo-check.ts";
 export * from "./timeout-move.ts";
 export * from "./tower-items.ts";
 export * from "./tower-dice.ts";
+export * from "./tower-uses.ts";
