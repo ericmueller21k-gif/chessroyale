@@ -133,8 +133,11 @@ function framesOf(pics: TownPics, id: string): Frames | undefined {
   return all.every((p): p is Pic => !!p) ? { pics: all, ms } : undefined;
 }
 
-/** Box `b` as a block. */
-export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block {
+/** A picture's own tone, by its name (`pictureTones`); null: not known. */
+export type Tone = (name: string) => Color | null;
+
+/** Box `b` as a block. `tone`: its front's own tone, for its inside (where it's cut, it shows its own color in shade). */
+export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: Tone = () => null): Block {
   const B = b.box;
   const px = pxOf(B);
   const p = { x: 0, y: 0 };
@@ -156,9 +159,12 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block
   };
   const side = (s: SideArt | null | undefined, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra = 0, covered = false) => (s ? wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra, covered) : null);
   const hedge = b.kind === "hedge";
+  const lead = b.kind === "home" ? -0.04 / Math.max(0.1, B.depth) : 0;
   // The front (its whole picture: fences and signs too), the right side, the rear, the left side: the footprint's edges in order.
   const walls: (WallArt | null)[] = [
-    hedge ? null : wall(B.front.id, B.front.h, 0, 0, B.front.w, 0, 0, -1, 0),
+    // (A home's picture is wider than its body: its fence, its sign board, Ginger's lollipops reach over its neighbors' fronts, which
+    // stand on the same line. It stands a hair before that line, so its own picture is the one in front.)
+    hedge ? null : wall(B.front.id, B.front.h, 0, lead, B.front.w, lead, 0, -1, 0),
     side(B.right, x1, 0, x1, 1, 1, 0, 0, b.hideR),
     B.back ? null : side(B.rear, x1, 1, x0, 1, 0, 1, 0.1),
     side(B.left, x0, 1, x0, 0, -1, 0, 0, b.hideL),
@@ -201,7 +207,10 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block
   // hedge's, just under its top.
   const eaves = [B.left, B.right].filter((s): s is SideArt => !!s).map((s) => (s.ch.h - 1) / px);
   const height = Math.max(0, (hedge ? (g.faces[0]?.h[0] ?? 0) / px : eaves.length ? Math.min(...eaves) : 0) - 0.04);
-  return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor: FILL, plain: hedge ? HEDGE_GREEN : FILL };
+  // Its inside: its front's own tone, in shade (a block cut by the near side reads as that building, solid); the slate where unknown.
+  const own = hedge ? null : tone(`${B.front.id}#0`);
+  const fillColor = own === null ? FILL : hex([(own >> 16) & 255, (own >> 8) & 255, own & 255].map((v) => v * 0.62));
+  return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor };
 }
 /** (The hedges' own fronts are the props' pictures: set as the world is made.) */
 let hedgeArt: TownArt;
@@ -239,10 +248,10 @@ export interface TownWorld {
 }
 
 /** The town as a world: its ground, its boxes as blocks, its props as sprites. */
-export function townWorld(pics: TownPics, art: TownArt = makeTownArt()): TownWorld {
+export function townWorld(pics: TownPics, art: TownArt = makeTownArt(), tone: Tone = () => null): TownWorld {
   const gaps: TownWorldGaps = { pictures: [], roofs: [] };
   hedgeArt = art;
-  const blocks = art.boxes.map((b) => boxBlock(b, pics, gaps));
+  const blocks = art.boxes.map((b) => boxBlock(b, pics, gaps, tone));
   return { world: { ground: townGround(), blocks, sprites: propSprites(art, pics, gaps), chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps };
 }
 
@@ -259,4 +268,27 @@ export async function loadPages(pics: TownPics, file: (name: string) => Promise<
       return { img, w: f.w, h: f.h };
     }),
   );
+}
+
+/**
+ * Each box's front's own tone: the mean color of its picture's drawn pixels, read from the decoded pages (every front drawn down to
+ * one pixel of one small canvas, read back once: a few milliseconds as the town loads).
+ */
+export function pictureTones(pics: TownPics, pages: readonly Page[], art: TownArt): Tone {
+  const names = [...new Set(art.boxes.map((b) => `${b.box.front.id}#0`))].filter((n) => pics.pic(n));
+  const tones = new Map<string, Color>();
+  if (!names.length || typeof document === "undefined") return () => null;
+  const cv = document.createElement("canvas");
+  cv.width = names.length;
+  cv.height = 1;
+  const g = cv.getContext("2d", { willReadFrequently: true });
+  if (!g) return () => null;
+  names.forEach((n, i) => {
+    const p = pics.pic(n)!;
+    g.drawImage(pages[p.page]!.img as CanvasImageSource, p.x, p.y, p.w, p.h, i, 0, 1, 1);
+  });
+  const d = g.getImageData(0, 0, names.length, 1).data;
+  // (A pixel is the mean of its picture, the clear ones too: its color over its own alpha is the drawn pixels' mean.)
+  names.forEach((n, i) => d[i * 4 + 3]! > 8 && tones.set(n, hex([0, 1, 2].map((k) => Math.min(255, (d[i * 4 + k]! * 255) / d[i * 4 + 3]!)))));
+  return (name) => tones.get(name) ?? null;
 }

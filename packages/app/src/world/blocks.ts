@@ -154,12 +154,13 @@ export function packAtlas(pages: readonly Pick<Page, "w" | "h">[], minH = 1024):
 /** Whether a block is closed: every edge of its footprint has a wall, and it has a floor (a filled block always is, by `meshes`). */
 export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 
-/** One mesh: a chunk's triangles of one kind. */
+/** One mesh: a chunk's blocks, or all the world's sprites or lights of a kind. */
 export interface MeshData {
   kind: "block" | "sprite" | "glow" | "spriteGlow";
-  /** Its chunk: its squares are [cx * chunk, (cx + 1) * chunk) east and the same north. */
+  /** Its chunk: its squares are [cx * chunk, (cx + 1) * chunk) east and the same north. (`whole`: no chunk, the whole world.) */
   cx: number;
   cy: number;
+  whole: boolean;
   /** Corners: x, y, z each. A sprite's four corners all stand at its foot (`corner` moves them). */
   position: Float32Array;
   /** Texture points, 0 to 1 across a layer of the atlas, and each corner's layer. */
@@ -172,9 +173,8 @@ export interface MeshData {
   color: Uint8Array;
   /** (Blocks) The inside's color r, g, b and whether the block is filled (255) a corner. */
   fill: Uint8Array;
-  /** (Sprites) Each corner's place from the foot: across and up, in squares; and the way it stands (0, 0: facing the camera). */
+  /** (Sprites) Each corner's place from the foot: across and up, in squares. */
   corner: Float32Array;
-  dir: Float32Array;
   index: Uint32Array;
   /** The tallest and widest thing in it (squares): the engine pads its bounds by them. */
   reach: number;
@@ -200,7 +200,6 @@ class Build {
   color: number[] = [];
   fill: number[] = [];
   corner: number[] = [];
-  dir: number[] = [];
   index: number[] = [];
   anims: Anim[] = [];
   reach = 0;
@@ -208,15 +207,16 @@ class Build {
     readonly kind: MeshData["kind"],
     readonly cx: number,
     readonly cy: number,
+    readonly whole: boolean,
   ) {}
   get n(): number {
     return this.position.length / 3;
   }
   done(): MeshData {
     return {
-      kind: this.kind, cx: this.cx, cy: this.cy, reach: this.reach, anims: this.anims,
+      kind: this.kind, cx: this.cx, cy: this.cy, whole: this.whole, reach: this.reach, anims: this.anims,
       position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color), fill: new Uint8Array(this.fill),
-      corner: new Float32Array(this.corner), dir: new Float32Array(this.dir), index: new Uint32Array(this.index),
+      corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
     };
   }
 }
@@ -228,17 +228,20 @@ const FLOOR_Z = 0.004;
 const GLOW_OUT = 0.012;
 
 /**
- * The world's static geometry as meshes, one a chunk and kind. `atlas`: where each page lies on the texture array, for the texture
- * points. `rows`: what `mergeRows` left of each wall (by default, worked out here).
+ * The world's static geometry as meshes. The blocks: one mesh a chunk, so the engine draws only the chunks in view. The sprites and
+ * the lights: one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn whole in one call than
+ * chunk by chunk in ten). `atlas`: where each page lies on the texture array, for the texture points. `rows`: what `mergeRows`
+ * left of each wall (by default, worked out here).
  */
 export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeRows(world.blocks)): MeshData[] {
   const builds = new Map<string, Build>();
   const at = (kind: MeshData["kind"], x: number, y: number): Build => {
-    const cx = Math.floor(x / world.chunk);
-    const cy = Math.floor(y / world.chunk);
+    const whole = kind !== "block";
+    const cx = whole ? 0 : Math.floor(x / world.chunk);
+    const cy = whole ? 0 : Math.floor(y / world.chunk);
     const k = `${kind}|${cx}|${cy}`;
     let b = builds.get(k);
-    if (!b) builds.set(k, (b = new Build(kind, cx, cy)));
+    if (!b) builds.set(k, (b = new Build(kind, cx, cy, whole)));
     return b;
   };
   /** A texel of a page as a point of the atlas, into mesh `m`. */
@@ -371,7 +374,6 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
     for (const [cx, cz, u, v] of [[x0, z0, 0, 1], [x1, z0, 1, 1], [x1, z1, 1, 0], [x0, z1, 0, 0]] as const) {
       m.position.push(s.x, s.y, 0);
       m.corner.push(cx, cz);
-      m.dir.push(s.dir?.[0] ?? 0, s.dir?.[1] ?? 0);
       texel(m, pic.page, pic.x + u * pic.w, pic.y + v * pic.h);
       m.color.push(s.cut ? 255 : 0, 0, 0, 0);
     }
@@ -395,4 +397,80 @@ function spriteGlow(m: Build, s: Sprite, g: Glow, x0: number, z1: number, px: nu
   const gx0 = x0 + g.x / px;
   const gz1 = z1 - g.y / px;
   quad(m, { ...s, cut: false }, g.pic, gx0, gx0 + g.w / px, gz1 - g.h / px, gz1);
+}
+
+/** What `cutFaces` reads of the world's filled blocks, laid out once: each one's bounds, footprint, top and inside color. */
+export interface CutSet {
+  /** x0, y0, x1, y1 a block. */
+  box: Float32Array;
+  foot: Float32Array[];
+  height: Float32Array;
+  color: Color[];
+}
+export function cutSet(world: WorldData): CutSet {
+  const bs = world.blocks.filter((b) => filled(b) && b.foot.length >= 3 && b.height > 0);
+  const box = new Float32Array(bs.length * 4);
+  bs.forEach((b, i) => {
+    box[i * 4] = Math.min(...b.foot.map((p) => p[0]));
+    box[i * 4 + 1] = Math.min(...b.foot.map((p) => p[1]));
+    box[i * 4 + 2] = Math.max(...b.foot.map((p) => p[0]));
+    box[i * 4 + 3] = Math.max(...b.foot.map((p) => p[1]));
+  });
+  return { box, foot: bs.map((b) => new Float32Array(b.foot.flat())), height: new Float32Array(bs.map((b) => b.height)), color: bs.map((b) => b.fillColor ?? world.fillColor) };
+}
+
+const CROSS = new Float32Array(8);
+/**
+ * Where an upright cut crosses the filled blocks: the cut stands on the line through (px, py) that runs the way (rx, ry), a unit
+ * vector, and what's on its right is cut away. Each crossing is a face of the block's inside, from the ground to its top, so a
+ * cut block shows one flat face on the cut, as a solid thing would. Written into `out`, five numbers a face (its two ends on the
+ * ground, and which block of `set`), from face `n` on; returns the count. Only crossings within `half` of (px, py) along the line
+ * (what the camera can see of it). `shift`: the blocks stand this far east (a wrapped copy of the world). No allocations: it runs
+ * every frame.
+ */
+export function cutFaces(set: CutSet, px: number, py: number, rx: number, ry: number, half: number, shift: number, out: Float32Array, n = 0): number {
+  const max = Math.floor(out.length / 5);
+  const B = set.box;
+  for (let i = 0; i < set.height.length && n < max; i++) {
+    // Its bounds against the line: all on one side (the corner farthest each way decides), or off the seen stretch: no crossing.
+    const x0 = B[i * 4]! + shift - px;
+    const y0 = B[i * 4 + 1]! - py;
+    const x1 = B[i * 4 + 2]! + shift - px;
+    const y1 = B[i * 4 + 3]! - py;
+    // (A point's side of the line: its distance to the line's left, `x * -ry + y * rx`.)
+    const da = (ry > 0 ? x1 : x0) * -ry + (rx > 0 ? y0 : y1) * rx;
+    const db = (ry > 0 ? x0 : x1) * -ry + (rx > 0 ? y1 : y0) * rx;
+    if (da > 0 || db < 0) continue;
+    const ta = (rx > 0 ? x0 : x1) * rx + (ry > 0 ? y0 : y1) * ry;
+    const tb = (rx > 0 ? x1 : x0) * rx + (ry > 0 ? y1 : y0) * ry;
+    if (ta > half || tb < -half) continue;
+    // Each edge that crosses the line gives a point of it; in order along the line, they pair up into the faces.
+    const F = set.foot[i]!;
+    const m = F.length / 2;
+    let k = 0;
+    for (let e = 0; e < m && k < CROSS.length; e++) {
+      const ax = F[e * 2]! + shift - px;
+      const ay = F[e * 2 + 1]! - py;
+      const bx = F[((e + 1) % m) * 2]! + shift - px;
+      const by = F[((e + 1) % m) * 2 + 1]! - py;
+      const sa = ax * -ry + ay * rx;
+      const sb = bx * -ry + by * rx;
+      if (sa < 0 === sb < 0) continue;
+      const u = sa / (sa - sb);
+      const t = (ax + (bx - ax) * u) * rx + (ay + (by - ay) * u) * ry;
+      let j = k++;
+      for (; j > 0 && CROSS[j - 1]! > t; j--) CROSS[j] = CROSS[j - 1]!;
+      CROSS[j] = t;
+    }
+    for (let j = 0; j + 1 < k && n < max; j += 2) {
+      if (CROSS[j + 1]! - CROSS[j]! < 1e-4) continue;
+      out[n * 5] = px + rx * CROSS[j]!;
+      out[n * 5 + 1] = py + ry * CROSS[j]!;
+      out[n * 5 + 2] = px + rx * CROSS[j + 1]!;
+      out[n * 5 + 3] = py + ry * CROSS[j + 1]!;
+      out[n * 5 + 4] = i;
+      n++;
+    }
+  }
+  return n;
 }

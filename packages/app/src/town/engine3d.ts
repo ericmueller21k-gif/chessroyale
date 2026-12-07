@@ -16,20 +16,20 @@ import { artOf } from "./houses/index.ts";
 import { layout, renderLines } from "./sign-font.ts";
 import { PARK_TABLE, TABLE_BACK_RANK, TABLE_BOARD, TABLE_INK, TABLE_PIECES } from "./houses/park.ts";
 import { geomOf } from "./box-geom.ts";
-import { TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
-import { figureArt, sheetName, sidekickFrame } from "./pictures.ts";
+import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
 import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
-import { SKY_STOPS, mixLights, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
-import { beyondColor, groundColors, loadPages, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
+import { SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
+import { beyondColor, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
 import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
-import { rayAt, setLens } from "../world/lens.ts";
+import { setLens } from "../world/lens.ts";
 import type { Rider } from "./rides.ts";
 import type { Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
@@ -85,7 +85,7 @@ function signDecals(tw: TownWorld): { img: HTMLCanvasElement; quads: { pts: [[nu
     const lx = m.face.x + (m.face.w - w) / 2;
     const ly = m.face.y + (m.face.h - hh) / 2;
     // (A hair in front of the front's own plane.)
-    const out = -0.012 / Math.max(0.1, B.depth);
+    const out = -0.05 / Math.max(0.1, B.depth);
     const at = (u: number, v: number): [number, number, number] => (boxPoint(m.b, B, u, out, p), [p.x, p.y, (B.front.h - v) / px]);
     return { pts: [at(lx, ly + hh), at(lx + w, ly + hh), at(lx + w, ly), at(lx, ly)] as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], u0: 0, v0: m.top / H, u1: m.w / W, v1: (m.top + m.h) / H };
   });
@@ -366,10 +366,13 @@ export class Town3D {
   private personDrawn: Drawn[] = [];
   private sky: SkyWeights = { dawn: 0, day: 1, dusk: 0, night: 0 };
   private snowOn = false;
-  /** How far behind the focus the blocks are cut, easing (squares); at the camera or past it: no cut. */
-  private cutNow = Infinity;
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
-  private readonly ray = new Float64Array(3);
+  private readonly g2 = { x: 0, y: 0 };
+  private readonly q2 = { x: 0, y: 0, depth: 0, k: 0 };
+  /** The boxes a tap can land on, by the squares their footprints touch; each one's top (squares); the tallest. */
+  private readonly boxesAt: number[][] = Array.from({ length: TOWN_W * TOWN_D }, () => []);
+  private readonly boxTops: number[] = [];
+  private boxTop = 0;
   private DPR = 1;
   /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
   private readonly labelArt = new Map<string, LabelArt>();
@@ -396,6 +399,31 @@ export class Town3D {
     this.canvas.setAttribute("aria-hidden", "true");
     host.before(this.canvas);
     this.fig = newFigure();
+    const at = { x: 0, y: 0 };
+    tw.art.boxes.forEach((b, bi) => {
+      const px = pxOf(b.box);
+      const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / px;
+      this.boxTops.push(top);
+      if (b.kind === "hedge" || b.kind === "shed") return;
+      this.boxTop = Math.max(this.boxTop, top);
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const [u, t] of [[b.box.body.x0, 0], [b.box.body.x1, 0], [b.box.body.x1, 1], [b.box.body.x0, 1]] as const) {
+        boxPoint(b, b.box, u, t, at);
+        x0 = Math.min(x0, at.x);
+        y0 = Math.min(y0, at.y);
+        x1 = Math.max(x1, at.x);
+        y1 = Math.max(y1, at.y);
+      }
+      for (let r = Math.round(y0); r <= Math.round(y1); r++)
+        for (let c = Math.round(x0); c <= Math.round(x1); c++) {
+          const cc = colI(c);
+          const rr = rowI(r);
+          if (cc >= 0 && rr >= 0) this.boxesAt[rr * TOWN_W + cc]!.push(bi);
+        }
+    });
     this.lab = newLabel(this.canvas);
     const times = (id: string, n: number) => pics.manifest.anims[id] ?? Array.from({ length: n }, () => 200);
     this.bossFrames = town.bosses.map((b) => {
@@ -442,9 +470,12 @@ export class Town3D {
       tint: hex(t),
       tintA: t[3],
       glow: mixLights(w),
-      // (The old renderer's far band: clear to 0.7 of the rim, gone into the horizon's color just past it.)
+      // (The old camera's rim: clear to its far band, the world's end at the rim, reaching farther to the sides; a light haze before
+      // it, more in dawn's mist.)
       fogNear: rim * TOWN_FEEL.bandStart,
-      fogFar: rim * 1.2,
+      fogFar: rim,
+      fogWide: this.view.rimX || 1,
+      haze: TOWN_FEEL.hazeNear + mixMist(w),
     });
   }
 
@@ -514,7 +545,21 @@ export class Town3D {
     return Math.abs(across) < 1e-6 ? w.facing : across < 0 ? -1 : 1;
   }
 
-  /** The camera for this frame, as the old renderer works it out: the zoom step's numbers blended by the box's shape. */
+  /**
+   * Every figure whole on screen, never cut off by the page's edge (Eric, Nov 4; render.ts `edgeFade`): how much of a figure standing
+   * at (x, y) shows, fading out over the last half square before its drawing would reach the box's foot or either side (1: all).
+   * `halfW`: half its drawing's width, in squares.
+   */
+  private edgeFade(x: number, y: number, halfW: number): number {
+    const p = this.pt;
+    if (!this.engine.project(x, y, 0, p)) return 0;
+    return clamp(Math.min(this.H - (p.y + 0.15 * p.k), p.x - halfW * p.k, this.W - (p.x + halfW * p.k)) / (0.5 * p.k), 0, 1);
+  }
+
+  /**
+   * The camera for this frame, exactly the old renderer's (Eric, Dec 7: "the viewing angles should have not changed"): the zoom
+   * step's numbers blended by the box's shape, its curved ground and its rim.
+   */
   private aim(camX: number, camY: number, zoom: number, heading: number): void {
     const v = this.view;
     if (zoom !== this.camsAt) stepCams(TOWN_FEEL.streetZoomSteps, (this.camsAt = zoom), this.cams);
@@ -524,45 +569,9 @@ export class Town3D {
     if (v.rim !== rim) this.light();
     this.camX = camX;
     this.camY = camY;
-    setLens(this.engine.lens, { W: this.W, H: this.H, F: v.F, cx: this.W / 2, cy: v.cy, h: v.h, back: v.back, pitch: v.P.th, heading, x: camX, y: camY, near: 0.12, far: v.rim * 1.2 + v.back + 6 });
-  }
-
-  /**
-   * Whether a filled block stands between the camera and the focus: the camera inside one, or one on the line from it to your pawn
-   * tall enough to hide you. Then the blocks are cut just behind your pawn (feel.ts `streetNearCut`), and show their fill there.
-   */
-  private blocked(): boolean {
-    const l = this.engine.lens;
-    const x0 = l.pos[0]!;
-    const y0 = l.pos[1]!;
-    const dx = l.x - x0;
-    const dy = l.y - y0;
-    for (const b of this.tw.art.boxes) {
-      if (b.kind === "hedge" || b.box.back) continue;
-      const px = pxOf(b.box);
-      // (The camera's place and the way to the focus in the box's own frame: along its front, and back. The nearest copy round the wrap.)
-      const ex = wrapFX(b.ox - x0);
-      const ey = b.oy - y0;
-      const pu = -(ex * b.ux + ey * b.uy);
-      const pb = -(ex * b.bx + ey * b.by);
-      const du = dx * b.ux + dy * b.uy;
-      const db = dx * b.bx + dy * b.by;
-      let t0 = 0;
-      let t1 = 0.92;
-      const slab = (p: number, d: number, lo: number, hi: number): boolean => {
-        if (Math.abs(d) < 1e-9) return p >= lo && p <= hi;
-        const a = (lo - p) / d;
-        const c = (hi - p) / d;
-        t0 = Math.max(t0, Math.min(a, c));
-        t1 = Math.min(t1, Math.max(a, c));
-        return t0 < t1;
-      };
-      if (!slab(pu, du, b.box.body.x0 / px, b.box.body.x1 / px) || !slab(pb, db, 0, b.box.depth)) continue;
-      // (The line of sight comes down from the camera to your pawn's head: the block hides you if it's taller than the line where it leaves it.)
-      const top = Math.max(geomOf(b.box).top, b.box.left?.ch.h ?? 0, b.box.right?.ch.h ?? 0) / px;
-      if (top > l.h + (1 - l.h) * t1) return true;
-    }
-    return false;
+    // (The old camera, number for number: its curved ground, and heights standing parallel to the screen. camera.ts `proj`.)
+    setLens(this.engine.lens, { W: this.W, H: this.H, F: v.F, cx: this.W / 2, cy: v.cy, h: v.h, back: v.back, pitch: v.P.th, heading, x: camX, y: camY, near: 0.5, far: 200, curve: v.c, curveX: v.kx, upright: true });
+    this.engine.skyline = v.hy;
   }
 
   /** Draws the frame: the camera on (camX, camY) at zoom step `zoom`, facing `heading`; everyone where the town has them now. */
@@ -571,12 +580,9 @@ export class Town3D {
     const e = this.engine;
     this.aim(camX, camY, zoom, heading);
     const v = this.view;
-    // The cut: eased in when a block comes between the camera and you, and out again.
-    const want = this.blocked() ? f.streetNearCut : v.back + 1;
-    if (!(this.cutNow < Infinity) || dt <= 0) this.cutNow = want;
-    else this.cutNow += (want - this.cutNow) * (1 - Math.exp(-dt * 12));
-    e.cut = this.cutNow >= v.back + 0.5 ? null : this.cutNow;
-    e.cutSprites = f.streetNearCut;
+    // The near side (feel.ts `streetNearCut`: "nothing between the camera and you"): the blocks are cut by one upright plane just
+    // behind your pawn, and show their fill on the cut; a tree there is left out.
+    e.cut = e.cutSprites = f.streetNearCut;
     // (`?report`: the frame's parts, as the old renderer names them. The engine's own draw is "Submit".)
     REC?.mark(P.camera);
 
@@ -602,8 +608,8 @@ export class Town3D {
       e.figure(fig);
       if (!e.project(fig.x, fig.y, fig.z, this.pt)) return;
       const k = this.pt.k;
-      // (Upright in the world, so seen a little from above: its height on the screen is its height times the pitch's cosine.)
-      const hk = k * v.cs;
+      // (Heights stand parallel to the screen: its height there is its height at its foot's size.)
+      const hk = k;
       d.on = true;
       d.fx = this.pt.x;
       d.fy = this.pt.y;
@@ -637,10 +643,11 @@ export class Town3D {
       fig.ax = ch.foot[0] / ch.w;
       fig.ay = ch.foot[1] / ch.h;
       fig.flip = mirrorFor(artFacing(ch.id) ?? "right", this.faceOf(b.walker) < 0 ? "left" : "right");
-      fig.alpha = 1;
+      // (A boss whose drawing would reach past the box's foot or side fades out first, so none is ever cut off; faded, it doesn't talk.)
+      fig.alpha = this.edgeFade(pose.x, pose.y, fig.w / 2);
       fig.shadow = 0.42 * 1.6;
       put(d, 0);
-      b.onScreen = d.on && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
+      b.onScreen = d.on && fig.alpha >= 0.5 && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
     });
 
     REC?.mark(P.bosses);
@@ -657,7 +664,7 @@ export class Town3D {
       const table = seated(p);
       const facing = table ? (w.c < table.c ? 1 : -1) : this.faceOf(w);
       // (A bot coming out from home fades in, one going home fades out.)
-      fig.alpha = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1);
+      fig.alpha = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * (p.you ? 1 : this.edgeFade(pose.x, pose.y, 0.5));
       fig.x = pose.x;
       fig.y = pose.y;
       fig.flip = facing < 0;
@@ -958,37 +965,44 @@ export class Town3D {
     return true;
   }
 
-  /** The box of the town (boxes.ts) nearest along the ray under a screen point, or null. */
+  /**
+   * The box of the town (boxes.ts) drawn at a screen point, the nearest, or null. A point `z` up is drawn straight up the screen from
+   * its foot, so the point shows a box where, for some height up to the box's top, the ground point drawn there from that height
+   * lies in the box's footprint. (The boxes are looked up by the square they stand on: `boxesAt`.)
+   */
   private boxUnder(x: number, y: number): BoxInst | null {
-    const l = this.engine.lens;
-    rayAt(l, x, y, this.ray);
-    const [rx, ry, rz] = this.ray as unknown as [number, number, number];
+    const g = this.g2;
+    const q = this.q2;
     let best: BoxInst | null = null;
-    let bestT = Infinity;
-    for (const b of this.tw.art.boxes) {
-      if (b.kind === "hedge" || b.kind === "shed") continue;
-      const px = pxOf(b.box);
-      const ex = wrapFX(b.ox - l.pos[0]!);
-      const ey = b.oy - l.pos[1]!;
-      const pu = -(ex * b.ux + ey * b.uy);
-      const pb = -(ex * b.bx + ey * b.by);
-      const du = rx * b.ux + ry * b.uy;
-      const db = rx * b.bx + ry * b.by;
-      const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / px;
-      let t0 = 0;
-      let t1 = Infinity;
-      const slab = (p: number, d: number, lo: number, hi: number): boolean => {
-        if (Math.abs(d) < 1e-9) return p >= lo && p <= hi;
-        const a = (lo - p) / d;
-        const c = (hi - p) / d;
-        t0 = Math.max(t0, Math.min(a, c));
-        t1 = Math.min(t1, Math.max(a, c));
-        return t0 < t1;
-      };
-      if (!slab(pu, du, b.box.body.x0 / px, b.box.body.x1 / px) || !slab(pb, db, 0, b.box.depth) || !slab(l.pos[2]!, rz, 0, top)) continue;
-      if (t0 < bestT) ((bestT = t0), (best = b));
+    let bestD = Infinity;
+    let k = 0;
+    for (let z = 0; z <= this.boxTop; z += 0.25) {
+      // (Its foot is z squares down the screen, at the foot's own size: found in two steps.)
+      if (!this.engine.ground(x, y + z * k, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
+      if (z > 0 && Math.abs(q.k - k) > 0.5) {
+        k = q.k;
+        if (!this.engine.ground(x, y + z * k, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
+      }
+      k = q.k;
+      if (q.depth >= bestD) continue;
+      const c = colI(Math.round(g.x));
+      const r = rowI(Math.round(g.y));
+      if (c < 0 || r < 0) continue;
+      for (const bi of this.boxesAt[r * TOWN_W + c]!) {
+        const b = this.tw.art.boxes[bi]!;
+        const px = pxOf(b.box);
+        if (this.boxTops[bi]! < z) continue;
+        const ex = wrapFX(g.x - b.ox);
+        const ey = g.y - b.oy;
+        const u = ex * b.ux + ey * b.uy;
+        const t = ex * b.bx + ey * b.by;
+        if (u < b.box.body.x0 / px || u > b.box.body.x1 / px || t < 0 || t > b.box.depth) continue;
+        best = b;
+        bestD = q.depth;
+        break;
+      }
     }
-    this.underAt = bestT;
+    this.underAt = bestD;
     return best;
   }
   /** (`boxUnder`) How far along the view its box stands (squares; Infinity: none). */
@@ -1085,7 +1099,8 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
   const pages = await loadPages(pics, (name) => bakedFile(name), onShare);
-  const tw = townWorld(pics);
+  const art = makeTownArt();
+  const tw = townWorld(pics, art, pictureTones(pics, pages, art));
   if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
   const canvas = document.createElement("canvas");
   const engine = new mod.Engine(canvas, tw.world, pages);

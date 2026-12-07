@@ -85,7 +85,7 @@ export interface Block {
   plain?: Color;
 }
 
-/** A thing standing still: a picture on an upright rectangle, its foot at (x, y). */
+/** A thing standing still (a tree, a lamp): a picture on an upright rectangle that faces the camera, its foot at (x, y). */
 export interface Sprite {
   x: number;
   y: number;
@@ -95,8 +95,6 @@ export interface Sprite {
   ax: number;
   ay: number;
   pic: Pic;
-  /** Faces the camera (a tree, a lamp), or stands fixed across `dir` (a unit vector on the ground: its left to its right). */
-  dir?: P2;
   /** Left out while it stands between the camera and the focus (a tree in front of you). */
   cut?: boolean;
   glows?: readonly Glow[];
@@ -147,7 +145,13 @@ export interface Light {
   tintA: number;
   /** How strongly the lights shine (0 off, 1 night). */
   glow: number;
-  /** Fog toward the horizon's color: none nearer than `fogNear` squares, everything by `fogFar`. */
+  /**
+   * The fog, by how far a thing stands from the focus (squares): none nearer than `fogNear`, and the world ends at `fogFar` (the
+   * ground stops there; what stands there is gone). Across the view a square counts as `1 / fogWide` of one (the world reaches
+   * farther to the sides). `haze`: a light fade with distance ahead before the fog (0: none).
+   */
   fogNear: number;
   fogFar: number;
+  fogWide: number;
+  haze: number;
 }

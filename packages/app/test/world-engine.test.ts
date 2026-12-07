@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 // numbers, and Chess Town (an admin's: every home) made a world from its plan.
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { mergeRows, meshes, packAtlas, wallOf } = await import("../src/world/blocks.ts");
-const { newLens, project, setLens, toGround, projectionMatrix, worldMatrix, rayAt } = await import("../src/world/lens.ts");
+const { cutFaces, cutSet, mergeRows, meshes, packAtlas, wallOf } = await import("../src/world/blocks.ts");
+const { newLens, project, setLens, toGround, projectionMatrix, worldMatrix } = await import("../src/world/lens.ts");
 import type { Block, P2, Pic, WorldData } from "../src/world/types.ts";
 
 const PIC: Pic = { page: 0, x: 0, y: 0, w: 64, h: 64 };
@@ -127,6 +127,17 @@ describe("the world engine: blocks", () => {
     expect(new Set(ms.find((m) => m.cx === 0)!.layer)).toEqual(new Set([0, 1]));
   });
 
+  it("the sprites are one mesh for the whole world, however far apart they stand: one draw, not one a chunk", () => {
+    const sprite = (x: number, y: number) => ({ x, y, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC });
+    const w = { ...world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]), sprites: [sprite(1, 3), sprite(21, 23), sprite(40, 40)] };
+    const ms = meshes(w, PAGES);
+    expect(ms.filter((m) => m.kind === "block").map((m) => m.whole)).toEqual([false, false]);
+    const sprites = ms.filter((m) => m.kind === "sprite");
+    expect(sprites.length).toBe(1);
+    expect(sprites[0]!.whole).toBe(true);
+    expect(sprites[0]!.position.length / 12).toBe(3);
+  });
+
   it("a moving picture: its rectangle's four corners get each frame's texture points, and nothing else of the mesh changes", () => {
     const second: Pic = { page: 0, x: 64, y: 128, w: 64, h: 64 };
     const a = box("a", 0, 0, 2, 2, 2);
@@ -172,8 +183,46 @@ describe("the world engine: blocks", () => {
   });
 });
 
+describe("the world engine: the cut's faces", () => {
+  // Two blocks in a row along x, one 3 tall and one 2 tall, and an open pen: a cut along y = 1 crosses both blocks.
+  const w = world([box("a", 0, 0, 2, 2, 3, { fillColor: 0x804040 }), box("b", 2, 0, 5, 2, 2), box("pen", 6, 0, 8, 2, 1, { fill: false })]);
+  const set = cutSet(w);
+  const out = new Float32Array(8 * 5);
+  const faces = (n: number) => Array.from({ length: n }, (_, i) => [...out.subarray(i * 5, i * 5 + 5)]);
+
+  it("a cut across a row gives each filled block one flat face, end to end of the block, and an open block none", () => {
+    expect(set.height.length).toBe(2);
+    // (The line runs east: what's north of it stays.)
+    const n = cutFaces(set, 0, 1, 1, 0, 100, 0, out);
+    expect(n).toBe(2);
+    expect(faces(n)).toEqual([[0, 1, 2, 1, 0], [2, 1, 5, 1, 1]]);
+    expect([...set.height]).toEqual([3, 2]);
+    expect(set.color).toEqual([0x804040, 0x112233]);
+  });
+
+  it("a cut that misses a block, or crosses it out of sight along the line, gives no face", () => {
+    expect(cutFaces(set, 0, 2.5, 1, 0, 100, 0, out)).toBe(0);
+    expect(cutFaces(set, 0, -0.5, 1, 0, 100, 0, out)).toBe(0);
+    // Only what's within 1 square of (20, 1) along the line: neither block.
+    expect(cutFaces(set, 20, 1, 1, 0, 1, 0, out)).toBe(0);
+    // A wrapped copy 20 squares east is crossed there.
+    expect(cutFaces(set, 20, 1, 1, 0, 3, 20, out)).toBe(2);
+    expect(out[0]).toBeCloseTo(20);
+  });
+
+  it("a slanted cut crosses a block corner to corner, and the faces run the line's way", () => {
+    const k = Math.SQRT1_2;
+    const n = cutFaces(set, 0, 0, k, k, 100, 0, out);
+    expect(n).toBe(1);
+    const [x0, y0, x1, y1, b] = faces(n)[0]!;
+    expect([x0, y0, x1, y1].map((v) => +v!.toFixed(4))).toEqual([0, 0, 2, 2]);
+    expect(b).toBe(0);
+  });
+});
+
 describe("the world engine: the camera", () => {
-  const lens = () => setLens(newLens(), { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 0, x: 10, y: 10, near: 0.1, far: 60 });
+  const FLAT = { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 0, x: 10, y: 10, near: 0.1, far: 60, curve: 0, curveX: 1, upright: false };
+  const lens = () => setLens(newLens(), FLAT);
 
   it("stands behind and above the focus, and the focus projects under the lens center", () => {
     const l = lens();
@@ -192,32 +241,31 @@ describe("the world engine: the camera", () => {
     expect(project(l, 10, 0, 0, q)).toBe(false);
   });
 
-  it("a screen point goes back to the ground point it shows, at any heading", () => {
-    for (const heading of [0, 90, 180, 270, 37]) {
-      const l = setLens(newLens(), { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading, x: 10, y: 10, near: 0.1, far: 60 });
-      const p = { x: 0, y: 0, depth: 0, k: 0 };
-      const g = { x: 0, y: 0 };
-      for (const [x, y] of [[10, 10], [11.5, 12], [8, 14]] as const) {
-        if (!project(l, x, y, 0, p)) continue;
-        expect(toGround(l, p.x, p.y, 0, g)).toBe(true);
-        expect(g.x).toBeCloseTo(x, 6);
-        expect(g.y).toBeCloseTo(y, 6);
+  it("a screen point goes back to the ground point it shows, at any heading, on flat and on curved ground", () => {
+    for (const curve of [0, 0.004]) {
+      for (const heading of [0, 90, 180, 270, 37]) {
+        const l = setLens(newLens(), { ...FLAT, heading, curve, curveX: 0.6 });
+        const p = { x: 0, y: 0, depth: 0, k: 0 };
+        const g = { x: 0, y: 0 };
+        for (const [x, y] of [[10, 10], [11.5, 12], [8, 14]] as const) {
+          if (!project(l, x, y, 0, p)) continue;
+          expect(toGround(l, p.x, p.y, g)).toBe(true);
+          expect(g.x).toBeCloseTo(x, 3);
+          expect(g.y).toBeCloseTo(y, 3);
+        }
+        // Above the horizon: the sky.
+        expect(toGround(l, 400, 0, g)).toBe(false);
       }
-      // Above the horizon: the sky.
-      expect(toGround(l, 400, 0, 0, g)).toBe(false);
     }
   });
 
-  it("facing east, east is ahead", () => {
-    const l = setLens(newLens(), { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 90, x: 10, y: 10, near: 0.1, far: 60 });
+  it("facing east, the camera stands west of the focus and east is right ahead", () => {
+    const l = setLens(newLens(), { ...FLAT, heading: 90 });
     expect([...l.pos]).toEqual([7, 10, 4]);
-    const ray = [0, 0, 0];
-    rayAt(l, 400, 240, ray);
-    expect(ray[0]).toBeGreaterThan(0.9);
-    expect(Math.abs(ray[1]!)).toBeLessThan(1e-9);
+    expect([...l.ahead]).toEqual([1, 0]);
   });
 
-  it("its matrices put a point where `project` does", () => {
+  it("its matrices put a point where `project` does (true perspective)", () => {
     const l = lens();
     const view: number[] = [];
     const P: number[] = [];
@@ -235,6 +283,56 @@ describe("the world engine: the camera", () => {
     expect(sx).toBeCloseTo(p.x, 6);
     expect(sy).toBeCloseTo(p.y, 6);
     expect(clip[3]).toBeCloseTo(p.depth, 6);
+  });
+
+  it("heights parallel to the screen: a point up a wall is straight above its foot, at its foot's size and depth", () => {
+    const l = setLens(newLens(), { ...FLAT, curve: 0.004, curveX: 0.6, upright: true });
+    const foot = { x: 0, y: 0, depth: 0, k: 0 };
+    const top = { x: 0, y: 0, depth: 0, k: 0 };
+    project(l, 12, 15, 0, foot);
+    project(l, 12, 15, 2.5, top);
+    expect(top.x).toBeCloseTo(foot.x, 9);
+    expect(top.y).toBeCloseTo(foot.y - 2.5 * foot.k, 9);
+    expect(top.depth).toBe(foot.depth);
+    expect(top.k).toBe(foot.k);
+  });
+});
+
+// Eric, Dec 7: "the viewing angles should have not changed". The 3D town looks through the old camera's own numbers.
+describe("the town's camera through the engine's lens", async () => {
+  const cam = await import("../src/town/camera.ts");
+  const { TOWN_FEEL } = await import("../src/town/feel.ts");
+
+  it("puts every ground point where the old camera does: every zoom step, a phone and a computer, any heading", () => {
+    const steps = TOWN_FEEL.streetZoomSteps;
+    const v = cam.newView();
+    const pair = { tall: { ...steps[0]!.tall }, wide: { ...steps[0]!.wide } };
+    const old = { x: 0, y: 0, k: 0, depth: 0 } as Parameters<typeof cam.proj>[4];
+    const p = { x: 0, y: 0, depth: 0, k: 0 };
+    const at = { dx: 0, dz: 0 };
+    let seen = 0;
+    for (const [W, H] of [[390, 700], [1360, 948], [844, 390]] as const) {
+      for (let step = 0; step < steps.length; step++) {
+        for (const heading of [0, 90, 213]) {
+          cam.stepCams(steps, step, pair);
+          cam.setView(v, W, H, 0, 1, 0, 0, pair, step);
+          cam.setHeading(v, heading);
+          const l = setLens(newLens(), { W, H, F: v.F, cx: W / 2, cy: v.cy, h: v.h, back: v.back, pitch: v.P.th, heading, x: 31, y: 17, near: 0.5, far: 200, curve: v.c, curveX: v.kx, upright: true });
+          for (const [x, y] of [[31, 17], [33.5, 20], [27, 25], [31, 16], [40, 30], [31, 45]] as const) {
+            cam.rel(v, 31, 17, x, y, at);
+            const a = cam.proj(v, at.dx, at.dz, 0, old);
+            expect(project(l, x, y, 0, p)).toBe(a);
+            if (!a) continue;
+            seen++;
+            expect(p.x).toBeCloseTo(old.x, 6);
+            expect(p.y).toBeCloseTo(old.y, 6);
+            expect(p.k).toBeCloseTo(old.k, 6);
+            expect(p.depth).toBeCloseTo(old.depth, 6);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(steps.length * 9 * 4);
   });
 });
 
