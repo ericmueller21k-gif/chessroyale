@@ -126,3 +126,18 @@ describe("the Crystal Ball's row and the result's best-move line (v2, Dec 7, pha
     expect([bestMovesLine(1, 7), bestMovesLine(2, 7)]).toEqual(["1 of the 7 you won came from a best move.", "2 of the 7 you won came from best moves."]);
   });
 });
+
+describe("a party floor's Crystal Ball refused by the room", () => {
+  it("`used: false` (e.g. after a reconnect in the same turn, the pick already in): the God King says it can't be used now, nothing shown", async () => {
+    const { NetMatch } = await import("../src/net.ts");
+    const { kingLine, resetKingSpeech } = await import("../src/godKing.ts");
+    resetKingSpeech();
+    const m = new NetMatch("TEST", "Ann", async () => [], true);
+    const inner = m as unknown as { key: string; phase: unknown; onMessage(msg: unknown): void };
+    inner.key = "k";
+    inner.phase = { kind: "play" };
+    inner.onMessage({ t: "crystal", key: "k", used: false });
+    expect(kingLine()?.text).toBe("The Crystal Ball can't be used now.");
+    expect(m.hint).toBeFalsy();
+  });
+});

@@ -149,19 +149,21 @@ describe("a party floor's Crystal Ball and best moves (the floor's room)", () =>
     expect(core.record.phase).toBe("play");
     const key = core.record.round!.key;
     const crystals = () => sent.filter((s) => s.m.t === "crystal");
-    // (Bo's pick is in: his ball's tap now does nothing, and stays his.)
+    // (Bo's pick is in: his ball stays his, and only he's told it's refused, once for his one tap (Dec 7: his device then says so).)
     const fen = runner()!.boards.get(runner()!.state.boards[0]!)!.fen;
     core.message("p2", { t: "pick", key, move: legalMoves(fen)[0]! });
     core.message("p2", { t: "item", key, item: "crystal-ball" });
-    expect(crystals()).toEqual([]);
+    expect(crystals()).toEqual([{ id: "p2", m: { t: "crystal", key, used: false } }]);
+    sent.length = 0;
     // (Ann's: used for her move now, only she's told, the turn goes on as it is (no new deal).)
     core.message("p1", { t: "item", key, item: "crystal-ball" });
     expect(crystals()).toEqual([{ id: "p1", m: { t: "crystal", key } }]);
     expect(core.record.round!.key).toBe(key);
     expect(runner()!.state.towerItems?.find((p) => p.item === "crystal-ball")?.used).toEqual({ at: 0, by: "p1" });
-    // (A client that sends more: 20 more taps this move, nothing more.)
+    // (A client that sends more: 20 more taps this move, nothing more spent; each is refused to her alone.)
     for (let i = 0; i < 20; i++) core.message("p1", { t: "item", key, item: "crystal-ball" });
-    expect(crystals()).toHaveLength(1);
+    expect(crystals()).toHaveLength(21);
+    expect(crystals().slice(1).every((c) => c.id === "p1" && (c.m as { used?: false }).used === false)).toBe(true);
     const uses = core.takeItemUses();
     expect(uses).toEqual([{ uid: uids[0], item: "crystal-ball" }]);
     expect(core.takeItemUses()).toEqual([]);

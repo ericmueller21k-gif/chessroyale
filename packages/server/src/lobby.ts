@@ -3561,7 +3561,9 @@ export class LobbyCore {
       // (The Crystal Ball (v2, Dec 7, phase C): kept used for this member's move now (helped: no best-move ticket that turn for anyone,
       // the runner's helpedTurn; at most TOWER_SHOP.helpedMax a floor, whatever is sent), and only they're told, so only their device
       // shows the lines. Not once their pick is in. The turn goes on as it is, its clock too.)
-      if (this.doneThisRound(playerId) || !runner.useTowerItem(uid, item, playerId)) return;
+      // (Refused, they alone are told (`used: false`, Dec 7): their device then says it can't be used now, as solo does, so a tap never
+      // does nothing; e.g. after a reconnect in the same turn their menu shows the ball live though their pick is in.)
+      if (this.doneThisRound(playerId) || !runner.useTowerItem(uid, item, playerId)) return this.send(playerId, { t: "crystal", key: round.key, used: false });
       this.send(playerId, { t: "crystal", key: round.key });
       return;
     }
