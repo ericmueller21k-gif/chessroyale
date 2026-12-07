@@ -101,6 +101,23 @@ async function quietEvents(context: import("@playwright/test").BrowserContext) {
 }
 
 /**
+ * A boss never ends a battle a test plays by his own move (Dec 7; docs/decisions/2026-12-07-boss-spares-tests.md): every context starts
+ * with the app's `?spare` default on (SPARE_TEST_KEY, packages/app/src/test-switches.ts), so in a solo boss battle he never plays a
+ * mate, stalemate or draw while he has another move. Five specs flaked with "play" expected and "results" got: he won while the test
+ * still needed the game, each time a new way past that spec's own guard. A test ends a battle itself (resign, `?mate=1`, endBattle);
+ * one that needs his own mate opens the page with `?spare=0`.
+ */
+async function bossesSpare(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      localStorage.setItem("hunchess.test.spare", "1");
+    } catch {
+      /* no storage: he may mate */
+    }
+  });
+}
+
+/**
  * The renderer watchdog (Nov 24; docs/decisions/2026-11-24-renderer-watchdog.md). Twice in CI (moo.spec Nov 20, boss-bar.spec Nov 24) a
  * 5 s expect ran for minutes, to the test's timeout, with no trace: Playwright's expect makes its first check without any timeout, so a
  * page whose main thread never answers holds it until the test times out. This names the code: the test's page is pinged every
@@ -222,6 +239,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
       if (questsSeen) await markQuestsSeen(context);
       if (!newPlayer) await markPastFirstGames(context);
       await quietEvents(context);
+      await bossesSpare(context);
       await use();
     },
     { auto: true },
@@ -236,6 +254,7 @@ export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean;
         if (questsSeenDefault) await markQuestsSeen(ctx);
         if (!newPlayerDefault) await markPastFirstGames(ctx);
         await quietEvents(ctx);
+        await bossesSpare(ctx);
         return ctx;
       }) as typeof browser.newContext;
       await use(browser);

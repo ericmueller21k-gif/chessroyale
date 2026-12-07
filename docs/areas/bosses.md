@@ -1458,6 +1458,10 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `playBest`: the game's allowed moves, never a mate let in; `byName`: the knights' shuffle boss-smoke needs), `recordFrames`/`recorded`.
   A boss spec declares none of these: it passes its timeouts and the moves it wants. `e2e/areas.json` traces the harness (`traced.modules`,
   as helpers.ts): a change runs the specs that use what changed ([decision](../decisions/2026-11-29-boss-spec-harness.md)).
+- A battle a test plays lasts until the test ends it (Dec 7): every e2e context starts with the app's `?spare` on (`bossesSpare`,
+  `e2e/helpers.ts`; `settings.bossSpareTest`, the runner's `spared`): in a solo battle the boss never plays a mate, stalemate or draw
+  while he has another move. A test ends a battle itself (resign, `?mate=1`, `endBattle`); one that needs his own mate opens with
+  `?spare=0` ([decision](../decisions/2026-12-07-boss-spares-tests.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
   `maia-bosses.test.ts` (every boss's Maia path: its powers' limits kept, its special moves untouched),
