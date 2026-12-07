@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 22:10Z: main run on 63fdadcf (#1320 merge) green: 1380 passed, 0/0. Only #1324 open (watcher b8fqfm4ji).
 - 21:55Z: players box done (archived). Looked at the stills (phone, key-size sheets): good. Edited check is the phase 2 scoreboard count inside the eric.md:204 guard test (the guarded challenge/leave checks untouched), tightened to exactly 4 as Eric asked Dec 6: treated his ask as the OK, said so in the PR. PR #1324 opened (targeted, head d37d94e2); watcher; merge on 0/0. FOLLOW-UP seen: at 900x700 the narrow scoreboard column and chat sit partly past the right edge (older).
 - 21:40Z: main run on ab5ed032 (#1322 merge) green: 1380 passed, 0/0. Watcher on main 63fdadcf (#1320 merge); players box helper.
 - 21:20Z: #1320 (Crystal Ball reconnect) MERGED, 63fdadcf (its run 1380/0/0). Watchers: main ab5ed032 and 63fdadcf; players box helper. No open PRs of ours.
