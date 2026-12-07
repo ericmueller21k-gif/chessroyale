@@ -44,8 +44,8 @@ form (1800 to 2500) are already under 3000: check, and leave them unless they're
 5. A test for each fix that fails without it.
 
 Branch `claude/recluse-slow-moves` from the latest main. `npm ci` once. Push after every real step. Write
-`notes/recluse-slow-moves.md` on your branch: what you found (with evidence), what you fixed, what's left and its lane, and a PR body
-(`notes/pr-body-recluse-slow-moves.md`; checks changed old -> new). Area page and a decision note in the same branch if you change how it
-works. Commit messages end with only `Claude-Session: https://claude.ai/code/session_01JuCWRuPpvjpkJLcU3sM3cR` (no Co-Authored-By).
+`notes/recluse-slow-moves.md` on your branch: what you found (with evidence), what you fixed, what's left and its lane, and a PR body in
+`notes/pr-body.md` on your branch (at most 40 lines; checks changed old -> new). Area page and a decision note in the same branch if you change how it
+works. Commit messages end with only `Claude-Session: <your own session URL>` (no Co-Authored-By).
 Never print environment variables or keys. Waiting: one foreground `timeout 590 bash -c 'until …; do sleep 30; done'`. Aim for about two
 hours. End with a 5-line report.
