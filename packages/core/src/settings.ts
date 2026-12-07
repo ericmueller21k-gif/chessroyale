@@ -1563,29 +1563,51 @@ export const BATTLE_TOWER = {
 } as const;
 
 /**
- * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; notes/briefs/tower-shop-design.md; docs/decisions/2026-12-05-tower-tickets.md;
+ * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md, docs/decisions/2026-12-07-tower-shop-v2-rules.md;
  * core tower-shop.ts). Tickets are the tower's own currency, kept on the account across climbs and written only by the server (the
  * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (floors 1
- * to 10: 3, 11 to 20: 4, ..., 91 to 99: 12); a floor lost, drawn or left pays none. The seal's card shows `show` items of `items`, the
- * same ones until you clear your next floor (seeded on the server). You carry at most `carry` item at a time, into your next floor; its
- * effect is the item's own (steps 2 to 4 of the build). `ready`: the effect is built (false: "Coming soon", greyed, not for sale);
- * `unlockAfter`: greyed "Unlocks after floor N" until your best floor reaches N (0: from the start); `perClimb`: at most that many a
- * climb (Extra Life's, enforced with its effect). Prices and unlock floors are the director's first guesses: Eric tunes them from play
- * ("Prices and unlock floors are tuned after the shop is built").
+ * to 20: 5, 21 to 40: 6, ..., 81 to 99: 9; Eric, Dec 6: "about 5 a win, maybe a little more deeper"); a floor lost, drawn or left pays none.
+ *
+ * The seal's counter shows `show` items, drawn by weight from the items your best floor has unlocked and that are built (`ready`); a
+ * locked or unbuilt item never takes a slot. Deeper floors show the rarer tiers more often: an item's weight times (1 + floor ÷ `scale`'s
+ * number for its tier; commons unchanged), "floor" the one you play next. A new counter after every floor that ends (won, lost or drawn;
+ * a free leave doesn't count), and one free refresh a visit (three more, drawn first from the ones not shown). You hold at most `carry`
+ * items (`holdMax`: at most that many of one item), and everything you hold goes into every floor, each item at most once a floor. The
+ * seal buys any item you hold back for `sellBack` of its price, rounded down.
+ *
+ * Each item: its `name` and card `line` (70 characters or fewer: the card's two rows at 360 px), `price` in tickets, `tier` (the slot's
+ * color) and `weight` (how often it shows), `unlockAfter` (your best floor, solo or squad; 0: from the start), `use` (`start`: it acts as
+ * the floor begins; `lands`: it acts by itself once its rule holds; `king`: you use it from the God King's menu on your turn, and it
+ * doesn't use your move; `bought`: it acts as you buy it and takes no slot), `ready` (its effect is built: false, it isn't for sale and
+ * never shows), and `holdMax` and `perClimb` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
  */
 export const TOWER_SHOP = {
-  tickets: { base: 3, every: 10, step: 1 },
+  tickets: { base: 5, every: 20, step: 1 },
   show: 3,
-  carry: 1,
+  carry: 3,
+  sellBack: 0.5,
+  scale: { uncommon: 100, rare: 50, "very-rare": 33 } as Readonly<Record<string, number>>,
   items: {
-    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 10, unlockAfter: 0, ready: true },
-    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 15, unlockAfter: 0, ready: false },
-    cleanse: { name: "Cleanse", line: "Tap the God King once to clear the board of the bosses' effects.", price: 20, unlockAfter: 0, ready: false },
-    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank if you're 2 or more pawns down after your 10th move.", price: 25, unlockAfter: 5, ready: true },
-    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your half of the board if you're 2 or more pawns down after your 12th move.", price: 35, unlockAfter: 10, ready: true },
-    "extra-life": { name: "Extra Life", line: "One more life for this climb.", price: 45, unlockAfter: 10, ready: false, perClimb: 1 },
-    // (Dec 6: the Dice Block. 30 tickets, after floor 3: the director's placeholders until the tower shop v2 sets prices and rarity.)
-    "dice-block": { name: "Dice Block", line: "Roll it once a floor from the God King's menu for a piece or a boss's power.", price: 30, unlockAfter: 3, ready: true },
+    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on one move.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: false },
+    spyglass: { name: "Spyglass", line: "The bosses' cards show when their next powers come.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
+    cleanse: { name: "Cleanse", line: "Clears the board of the bosses' effects.", price: 6, tier: "common", weight: 16, unlockAfter: 0, use: "king", ready: false },
+    hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: false },
+    "extra-pawn": { name: "Extra Pawn", line: "A pawn joins your third rank once you've lost a pawn.", price: 8, tier: "common", weight: 14, unlockAfter: 0, use: "lands", ready: true },
+    "slow-start": { name: "Slow Start", line: "The bosses' first power and ultimate come 5 turns later.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
+    "extra-strike": { name: "Extra Strike", line: "The God King gets one more Strike this floor.", price: 8, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: false },
+    roadblock: { name: "Roadblock", line: "Blocks the square the bosses most want to move to, for one move.", price: 8, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: false },
+    freeze: { name: "Freeze", line: "The piece the bosses most want to move is frozen for 2 of their turns.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 3, use: "king", ready: false },
+    lullaby: { name: "Lullaby", line: "The bosses' ultimate meters go back to empty.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "king", ready: false },
+    "sleepy-bosses": { name: "Sleepy Bosses", line: "The bosses play their first 10 moves a little worse.", price: 10, tier: "uncommon", weight: 8, unlockAfter: 5, use: "start", ready: false },
+    "pawn-pair": { name: "Pawn Pair", line: "A pawn joins your third rank each time you lose one, twice.", price: 14, tier: "uncommon", weight: 6, unlockAfter: 5, use: "lands", ready: false },
+    "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
+    "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
+    "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
+    "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, unlockAfter: 5, use: "king", ready: true },
+    "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 30, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: false, holdMax: 1 },
+    "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: false },
+    "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: false, perClimb: 1 },
+    "queens-return": { name: "Queen's Return", line: "A queen joins your back rank when you're 6 pawns down after move 12.", price: 60, tier: "very-rare", weight: 1, unlockAfter: 15, use: "lands", ready: false, perClimb: 1 },
   },
   /**
    * The three piece items (step 2, Dec 5; docs/decisions/2026-12-05-tower-piece-items.md; chess tower-items.ts). Eric: "the player never
