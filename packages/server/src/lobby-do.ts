@@ -1078,8 +1078,13 @@ export async function writeTowerEnds(
 ): Promise<{ written: number; failure: unknown }> {
   let written = 0;
   let failure: unknown = null;
+  // (A member's item uses still unwritten after this pass's try, by floor and account: their end waits for them (the delta review of #1316,
+  // n1: a guest's end lets them sell, so it never goes before a use of theirs), for MATCH_SAVE.strictMinutes after the use first failed.)
+  const usesOwed = new Map<string, number>();
   for (const t of (rec.towerQueue ?? []).slice()) {
     const lenient = t.failedAt !== undefined && now - t.failedAt >= MATCH_SAVE.strictMinutes * 60_000;
+    const owed = "end" in t ? usesOwed.get(`${t.fight}:${t.end.uid}`) : undefined;
+    if (owed !== undefined && now - owed < MATCH_SAVE.strictMinutes * 60_000) continue;
     const pay = (uid: string, floor: number) =>
       crate(c.sql, uid, floor).catch((e: unknown) => {
         if (!lenient) throw e;
@@ -1103,6 +1108,7 @@ export async function writeTowerEnds(
     } catch (e) {
       failure = e;
       t.failedAt ??= now;
+      if ("use" in t) usesOwed.set(`${t.fight}:${t.use.uid}`, Math.min(t.failedAt, usesOwed.get(`${t.fight}:${t.use.uid}`) ?? Infinity));
     }
   }
   return { written, failure };

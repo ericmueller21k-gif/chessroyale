@@ -236,17 +236,20 @@ const usedMidFloor = (userId: string, account: string): Cond =>
     account,
     userId,
   );
+/** guestOnFloor in SQL, the account given as SQL (`who`: a `?`, or a column of the statement around it). */
+const guestOnFloorSql = (who: string) =>
+  `EXISTS (SELECT 1 FROM tower_runs r, json_each(CASE WHEN json_valid(r.fight) THEN r.fight ELSE '{}' END, '$.with') w WHERE ${guestsOn("r.")} AND w.value = ${who})`;
 /** You're in a host's party floor under way (the review of #1316, M1): everything you held as it began went into its room. */
-export const guestOnFloor = (userId: string): Cond =>
-  cond(`EXISTS (SELECT 1 FROM tower_runs r, json_each(CASE WHEN json_valid(r.fight) THEN r.fight ELSE '{}' END, '$.with') w WHERE ${guestsOn("r.")} AND w.value = ?)`, userId);
+export const guestOnFloor = (userId: string): Cond => cond(guestOnFloorSql("?"), userId);
+/** floorUnderWay in SQL, the account given as SQL (`who`: a `?` (twice), or a column of the statement around it). */
+export const floorUnderWaySql = (who: string) =>
+  `(EXISTS (SELECT 1 FROM tower_runs u WHERE u.user_id = ${who} AND u.status = 'open' AND u.fight IS NOT NULL) OR ${guestOnFloorSql(who)})`;
 /**
  * A floor of yours under way: your solo climb's, your party copy's, or a host's you're in (guestOnFloor). What you held as it began is in
- * it, so nothing is sold meanwhile (sellTowerItem), and the card's Sell greys (`busy`).
+ * it, so nothing is sold meanwhile (sellTowerItem), the card's Sell greys (`busy`), no other floor of yours begins (tower.ts
+ * startTowerFloor, in its own UPDATE) and a party's START carries none of yours in (carriedItems' `idle`).
  */
-const floorUnderWay = (userId: string): Cond => {
-  const g = guestOnFloor(userId);
-  return cond(`(EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ? AND status = 'open' AND fight IS NOT NULL) OR ${g.sql})`, userId, ...g.params);
-};
+export const floorUnderWay = (userId: string): Cond => cond(floorUnderWaySql("?"), userId, userId);
 
 /** The items an account carries into its next floor: one of each item it holds (v2: "everything you hold goes into every floor"). */
 export async function carriedItemsOf(sql: Sql, userId: string): Promise<TowerItemId[]> {
@@ -257,11 +260,13 @@ export async function carriedItemsOf(sql: Sql, userId: string): Promise<TowerIte
  * The items these accounts carry into a floor (v2, Dec 7: everything each holds, one of each item, each used at most once a floor), in the
  * order given and, for each, the card's order (cheapest first: core TOWER_ITEM_IDS): a party's START (tower.ts preparePartyFloor) and a
  * solo floor's (carriedItemsOf), `holder` each one's account. At most TOWER_SHOP.carry each (a guest's merged in could hold more: the
- * first ones). Accounts carrying none are left out.
+ * first ones). Accounts carrying none are left out. `idle` (a party's START): an account with a floor under way elsewhere carries none in,
+ * since what it holds is in that floor (the delta review of #1316, n2: the same item used twice for one payment); the party still starts.
  */
-export async function carriedItems(sql: Sql, uids: readonly string[]): Promise<{ item: TowerItemId; holder: string }[]> {
+export async function carriedItems(sql: Sql, uids: readonly string[], opts: { idle?: boolean } = {}): Promise<{ item: TowerItemId; holder: string }[]> {
   if (!uids.length) return [];
-  const rows = await sql.all<{ user_id: string; item: string }>(`SELECT user_id, item FROM tower_items WHERE n > 0 AND user_id IN (${uids.map(() => "?").join(", ")})`, ...uids);
+  const idle = opts.idle ? ` AND NOT ${floorUnderWaySql("t.user_id")}` : "";
+  const rows = await sql.all<{ user_id: string; item: string }>(`SELECT user_id, item FROM tower_items t WHERE n > 0 AND user_id IN (${uids.map(() => "?").join(", ")})${idle}`, ...uids);
   return uids.flatMap((u) =>
     TOWER_ITEM_IDS.filter((id) => rows.some((r) => r.user_id === u && r.item === id))
       .slice(0, TOWER_SHOP.carry)

@@ -4,7 +4,7 @@ import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { TOWER_LINES, commitPartyFloor, finishTowerFloor, newTowerRun, partyFloorWrite, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, type Fight } from "../src/tower.ts";
-import { TOWER_SHOP_LINES, buyTowerItem, payTickets, refreshTowerShop, sellTowerItem, shopRoll, ticketsOf, towerShopState } from "../src/tower-shop.ts";
+import { TOWER_SHOP_LINES, buyTowerItem, payTickets, refreshTowerShop, sellTowerItem, shopRoll, ticketsOf, towerShopState, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -345,7 +345,10 @@ describe("the buy path (built now, so step 2 only switches items on): tickets ou
     expect((await towerShopState(sql, cy.id, 4, after5)).items).toEqual([]);
     expect(await buyTowerItem(sql, cy.id, T0, { item: sc.items[0]!.id, roll: sc.roll, request: "tap-000004" }, { best: 4, items: after5 })).toMatchObject({ status: 409, body: { message: "The shop has new items. Take another look." } });
     // (An item not on the counter now, and a counter changed since the card was read: "The shop has new items.")
-    const off = (Object.keys(TOWER_SHOP.items) as TowerItemId[]).find((id) => !sc.items.some((i) => i.id === id))!;
+    // (Off the counter the buy reads: the one at best floor 99, as `buy` sends. The card at best 0 is another draw, so an item off it can be on
+    // this one: a flake by the random ledger id until Dec 7.)
+    const s99 = await towerShopState(sql, cy.id, 99, ready);
+    const off = (Object.keys(TOWER_SHOP.items) as TowerItemId[]).find((id) => !s99.items.some((i) => i.id === id))!;
     expect(await buy(sql, cy.id, off, sc.roll, "tap-000005")).toMatchObject({ status: 409, body: { message: "The shop has new items. Take another look." } });
     expect(await buy(sql, cy.id, sc.items[0]!.id, sc.roll + 1, "tap-000006")).toMatchObject({ status: 409, body: { message: "The shop has new items. Take another look." } });
     // (Bad requests, and the shop resting (PAUSE_SHOP).)
@@ -657,5 +660,148 @@ describe("the review of #1316: a host's party, the counter's floor, a refresh wi
     expect(body<{ stopped: string }>(await stopTower(sql, ann.id, ++t, { fight: f2.id, moves: 5 }, { pool: POOL })).stopped).toBe("lost");
     expect(body<{ stopped: string }>(await stopTower(sql, ann.id, ++t, { fight: f2.id, moves: 5 }, { pool: POOL })).stopped).toBe("between");
     expect([await roll(sql, ann.id), await keptFloor(sql, ann.id)]).toEqual([2, 3]);
+  });
+});
+
+describe("the delta review of #1316: a party floor's marks (n2: a member's items in one floor only; n1: a guest's end frees them)", () => {
+  /** `uid` holds tickets for six deep floors and buys the first item it can on its counter (every item ready, best floor 99): its id. */
+  async function buyOne(sql: Sql, uid: string, request: string): Promise<TowerItemId> {
+    for (let f = 0; f < 6; f++) await payTickets(sql, uid, { fight: `${request.slice(-1)}${f}`.padEnd(18, "0"), floor: 99, now: T0 });
+    const s = await towerShopState(sql, uid, 99, ready);
+    const i = s.items.find((x) => x.state === "buy")!;
+    expect((await buyTowerItem(sql, uid, T0, { item: i.id, roll: s.roll, draw: s.draw, request }, { best: 99, items: ready })).status).toBe(200);
+    return i.id;
+  }
+  const sell = (sql: Sql, uid: string, item: string, request: string, now = T0 + 200) => sellTowerItem(sql, uid, now, { item, request }, { best: 99, items: ready });
+  const held = async (sql: Sql, uid: string) => (await towerShopState(sql, uid, 99, ready)).held;
+  const fightOfRow = async (sql: Sql, uid: string, kind: "solo" | "party") =>
+    JSON.parse((await sql.first<{ fight: string | null }>("SELECT fight FROM tower_runs WHERE user_id = ? AND kind = ? AND status = 'open'", uid, kind))?.fight ?? "null") as Record<string, unknown> | null;
+
+  it("n2: a member whose solo floor is under way joins a START: the party starts, none of their items go into its room, and the solo floor's are used once", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const item = await buyOne(sql, bo.id, "buy-0000n2");
+    // (Bo begins a solo floor (his item in it) and closes the app.)
+    const solo = await floorUnderWay(sql, bo.id, T0 + 300);
+    expect((await fightOfRow(sql, bo.id, "solo"))?.items).toEqual([item]);
+    // (Ann and Bo START a new party run: no refusal, and nothing of Bo's in its room.)
+    const read = await preparePartyFloor(sql, [ann.id, bo.id], T0 + 400, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    expect(read.prep.settings.towerItems ?? []).toEqual([]);
+    expect(await commitPartyFloor(sql, read.prep, { id: "f0000000000000n201", startedAt: T0 + 400, lobby: "ROOMN2" }, T0 + 400, new Set())).toBe(true);
+    // (Back on his solo floor, the item lands there: used once, by that floor's op.)
+    expect(await useTowerItem(sql, bo.id, solo, item, T0 + 500)).toBe(true);
+    expect(await held(sql, bo.id)).toEqual({});
+    expect((await sql.all("SELECT op_id FROM ledger WHERE op_id LIKE 'tower-use:%' AND leg = 0")).length).toBe(1);
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
+  it("n2: a solo floor begun between a START's plan and its commit refuses the commit (read again, without those items); a START committing between a solo floor's look and its write refuses the floor", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const item = await buyOne(sql, bo.id, "buy-0000n3");
+    expect((await newTowerRun(sql, bo.id, T0, { confirm: true, pool: POOL, seed: 4343 })).status).toBe(200);
+    // (The plan read with Bo idle carries his item; his solo floor begins before the commit: the commit is refused.)
+    const first = await preparePartyFloor(sql, [ann.id, bo.id], T0 + 1, { pool: POOL, seed: 777 });
+    if (!first.ok) throw new Error("refused");
+    expect(first.prep.settings.towerItems).toEqual([{ item, holder: bo.id }]);
+    const solo = body<{ fight: { id: string } }>(await startTowerFloor(sql, bo.id, T0 + 2, { pool: POOL })).fight.id;
+    expect(await commitPartyFloor(sql, first.prep, { id: "f0000000000000n301", startedAt: T0 + 3, lobby: "ROOMN3" }, T0 + 3, new Set())).toBe(false);
+    expect(await sql.first("SELECT 1 AS x FROM tower_runs WHERE kind = 'party'")).toBeNull();
+    // (Read again: without his item, and it begins.)
+    const again = await preparePartyFloor(sql, [ann.id, bo.id], T0 + 4, { pool: POOL, seed: 777 });
+    if (!again.ok) throw new Error("refused");
+    expect(again.prep.settings.towerItems ?? []).toEqual([]);
+    expect(await commitPartyFloor(sql, again.prep, { id: "f0000000000000n302", startedAt: T0 + 4, lobby: "ROOMN3" }, T0 + 4, new Set())).toBe(true);
+    // (The other order: Ann's solo floor looks, finds nothing under way, and a START with her item commits just before her write.)
+    const annItem = await buyOne(sql, ann.id, "buy-0000n4");
+    await partyFloorWrite(sql, T0 + 5, "f0000000000000n302", { uid: ann.id, outcome: "left", moves: 0 }, { pool: POOL });
+    await partyFloorWrite(sql, T0 + 5, "f0000000000000n302", { uid: bo.id, outcome: "left", moves: 0 }, { pool: POOL });
+    expect((await stopTower(sql, bo.id, T0 + 6, { fight: solo, moves: 0 }, { pool: POOL })).status).toBe(200);
+    expect((await newTowerRun(sql, ann.id, T0 + 7, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    const party = await preparePartyFloor(sql, [ann.id, bo.id], T0 + 8, { pool: POOL });
+    if (!party.ok) throw new Error("refused");
+    expect(party.prep.settings.towerItems).toEqual(expect.arrayContaining([{ item: annItem, holder: ann.id }]));
+    let raced = false;
+    const racing: Sql = {
+      ...sql,
+      async first(q, ...p) {
+        if (q.startsWith("UPDATE tower_runs SET met = ?, members = ?, fight = ?") && !raced) {
+          raced = true;
+          expect(await commitPartyFloor(sql, party.prep, { id: "f0000000000000n303", startedAt: T0 + 9, lobby: "ROOMN4" }, T0 + 9, new Set())).toBe(true);
+        }
+        return sql.first(q, ...p);
+      },
+    };
+    expect(await startTowerFloor(racing, ann.id, T0 + 9, { pool: POOL })).toMatchObject({ status: 409, body: { message: TOWER_LINES.elsewhere } });
+    expect(await fightOfRow(sql, ann.id, "solo")).toBeNull();
+    expect((await fightOfRow(sql, ann.id, "party"))?.id).toBe("f0000000000000n303");
+  });
+
+  it("n1: a guest who leaves a host's floor at the party's 6th move comes off it: their sale and their own floor go through mid-floor, their counter moves once there, never again at the host's end", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    const item = await buyOne(sql, bo.id, "buy-0000n5");
+    expect((await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    expect((await newTowerRun(sql, bo.id, T0, { confirm: true, pool: POOL, seed: 4343 })).status).toBe(200);
+    const read = await preparePartyFloor(sql, [ann.id, bo.id], T0 + 1, { pool: POOL, host: ann.id });
+    if (!read.ok) throw new Error("refused");
+    const fight: Fight = { id: "f0000000000000n501", startedAt: T0 + 1, lobby: "ROOMN5" };
+    expect(await commitPartyFloor(sql, read.prep, fight, T0 + 1, new Set())).toBe(true);
+    expect((await fightOfRow(sql, ann.id, "solo"))?.with).toEqual([bo.id]);
+    // (Bo leaves at the party's 6th move: written as it happens, and again (the room's retry).)
+    for (let k = 0; k < 2; k++) await partyFloorWrite(sql, T0 + 30_000 + k, fight.id, { uid: bo.id, outcome: "left", moves: 6 }, { pool: POOL });
+    const after = await fightOfRow(sql, ann.id, "solo");
+    expect(after).toMatchObject({ id: fight.id, lobby: "ROOMN5" });
+    expect(after && "with" in after).toBe(false);
+    expect([await roll(sql, ann.id), await roll(sql, bo.id)]).toEqual([0, 1]);
+    expect((await towerShopState(sql, bo.id, 99, ready)).busy).toBe(false);
+    expect(await sell(sql, bo.id, item, "sell-0000n5")).toMatchObject({ status: 200, body: { sold: item } });
+    expect((await startTowerFloor(sql, bo.id, T0 + 30_100, { pool: POOL })).status).toBe(200);
+    // (Ann's party ends the floor: her counter moves, Bo's not again.)
+    await partyFloorWrite(sql, T0 + 60_000, fight.id, { uid: ann.id, outcome: "won" }, { pool: POOL });
+    expect([await roll(sql, ann.id), await roll(sql, bo.id)]).toEqual([1, 1]);
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
+  it("n1: a guest who leaves free gets no roll, then or from the host's end; one who stays to the end gets one; their end waits for an item use of theirs the room hasn't written", async () => {
+    const sql = await world();
+    const [ann, bo, cy] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com"), await signedIn(sql, "cy@example.com")];
+    const item = await buyOne(sql, cy.id, "buy-0000n6");
+    expect((await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    const read = await preparePartyFloor(sql, [ann.id, bo.id, cy.id], T0 + 1, { pool: POOL, host: ann.id });
+    if (!read.ok) throw new Error("refused");
+    const fight: Fight = { id: "f0000000000000n601", startedAt: T0 + 1, lobby: "ROOMN6" };
+    expect(await commitPartyFloor(sql, read.prep, fight, T0 + 1, new Set())).toBe(true);
+    // (Bo leaves before the party's 2nd move: free. Off the fight, no roll.)
+    await partyFloorWrite(sql, T0 + 2, fight.id, { uid: bo.id, outcome: "left", moves: 1 }, { pool: POOL });
+    expect((await fightOfRow(sql, ann.id, "solo"))?.with).toEqual([cy.id]);
+    expect(await roll(sql, bo.id)).toBe(0);
+    // (Cy's item lands, then Cy leaves: the room's write of the use fails once, so Cy's end waits on it (still on the fight, nothing sold).)
+    let failUse = true;
+    const flaky: Sql = {
+      ...sql,
+      async batch(statements) {
+        if (failUse && statements.some((s) => s.params.some((p) => typeof p === "string" && p.startsWith("tower-use:")))) {
+          failUse = false;
+          throw new Error("D1 hiccup");
+        }
+        return sql.batch(statements);
+      },
+    };
+    const rec = { code: "ROOMN6", towerQueue: [{ fight: fight.id, use: { uid: cy.id, item } }, { fight: fight.id, end: { uid: cy.id, outcome: "left" as const, moves: 9 } }] } as unknown as LobbyRecord;
+    expect((await writeTowerEnds({ sql: flaky, paused: false, off: [] }, rec, T0 + 3, async () => undefined)).written).toBe(0);
+    expect(rec.towerQueue).toHaveLength(2);
+    expect((await fightOfRow(sql, ann.id, "solo"))?.with).toEqual([cy.id]);
+    expect(await sell(sql, cy.id, item, "sell-0000n6", T0 + 4)).toMatchObject({ status: 409 });
+    // (The next wake writes both: the use first, then Cy's end (off the fight, one roll); Cy holds none to sell.)
+    expect((await writeTowerEnds({ sql: flaky, paused: false, off: [] }, rec, T0 + 5, async () => undefined)).written).toBe(2);
+    expect(await held(sql, cy.id)).toEqual({});
+    expect(await fightOfRow(sql, ann.id, "solo")).not.toHaveProperty("with");
+    expect(await roll(sql, cy.id)).toBe(1);
+    // (Ann's end: hers moves; Bo's (free) and Cy's (already) don't.)
+    await partyFloorWrite(sql, T0 + 60_000, fight.id, { uid: ann.id, outcome: "lost" }, { pool: POOL });
+    expect([await roll(sql, ann.id), await roll(sql, bo.id), await roll(sql, cy.id)]).toEqual([1, 0, 1]);
+    for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
   });
 });

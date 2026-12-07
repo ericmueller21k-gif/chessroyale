@@ -8,6 +8,8 @@ import {
   buyTowerItem,
   carriedItems,
   carriedItemsOf,
+  floorUnderWay,
+  floorUnderWaySql,
   guestsOn,
   itemsUsedOn,
   leaveFreeWithItems,
@@ -410,7 +412,8 @@ function viewOf(row: RunRow, pool: readonly string[], names?: ReadonlyMap<string
     floor,
     bosses: [...(shown.floors[floor - 1] ?? [])],
     beaten: shown.floors.slice(0, Math.max(0, floor - 1)).flatMap((f, i) => (shown.lost.includes(i + 1) ? [] : [[...f]])),
-    fight,
+    // (Without `with`, the others' accounts on a host's floor: the app never needs them (the delta review of #1316, a nit).)
+    fight: fight && fight.with ? (({ with: _, ...f }) => f)(fight) : fight,
     startedAt: row.started_at,
     lives: livesLeft(shown),
     lost: [...shown.lost],
@@ -603,9 +606,12 @@ export async function startTowerFloor(sql: Sql, userId: string, now: number, opt
     // there are kept as they stand then (`party`, `partyMet`): the party's to climb on from, never moved by a floor alone.)
     const m = kind === "party" ? membersOf(row.members) : null;
     const members = !m || m.alone ? row.members : membersText({ ...m, alone: true, party: partyFloorOf(row, m), partyMet: row.met });
-    // (Only over the run as it was read: a result or another start in between, and this one reads it again.)
+    // (Only over the run as it was read: a result or another start in between, and this one reads it again. And only while no other floor
+    // of yours is under way, in the same statement (the delta review of #1316, n2): a party's START committing meanwhile can't slip past the
+    // look above.)
+    const busyNow = floorUnderWay(userId);
     const done = await sql.first(
-      "UPDATE tower_runs SET met = ?, members = ?, fight = ?, updated_at = ? WHERE id = ? AND status = 'open' AND fight IS NULL AND met = ? AND members IS ? RETURNING id",
+      `UPDATE tower_runs SET met = ?, members = ?, fight = ?, updated_at = ? WHERE id = ? AND status = 'open' AND fight IS NULL AND met = ? AND members IS ? AND NOT ${busyNow.sql} RETURNING id`,
       metOf(started.run),
       members,
       JSON.stringify(fight),
@@ -613,6 +619,7 @@ export async function startTowerFloor(sql: Sql, userId: string, now: number, opt
       row.id,
       row.met,
       row.members,
+      ...busyNow.params,
     );
     if (done) return { status: 200, body: floorAnswer({ ...row, met: metOf(started.run), members, fight: JSON.stringify(fight) }, started.run, fight, opts.pool, false) };
   }
@@ -1205,7 +1212,8 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
   // chess tower-dice.ts. Never from the floor's number alone (the review of #1305, m2): a floor left free and dealt again would roll the
   // same on the same turn, so a member would learn which turn gives which face.)
   const deal = randomHex(9);
-  const items = (await carriedItems(sql, read.prep.uids)).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
+  // (A member with a floor under way elsewhere carries nothing in (`idle`; the delta review of #1316, n2): their items are in that floor.)
+  const items = (await carriedItems(sql, read.prep.uids, { idle: true })).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
   return items.length ? { ok: true, prep: { ...read.prep, settings: { ...read.prep.settings, towerItems: items } } } : read;
 }
 
@@ -1323,6 +1331,10 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
   // (Dec 4: a floor after BATTLE_TOWER.soloFloors begun with others (a party is always two or more seats, bots counted) makes the climb
   // a squad climb, for good, on every copy it begins on.)
   const squad = floor > BATTLE_TOWER.soloFloors ? 1 : 0;
+  // (Every member whose items went in still has no floor under way elsewhere (the delta review of #1316, n2): one begun since the plan
+  // was read holds the same items, so the START is read again. Checked in the first statement, before any copy is written.)
+  const holders = [...new Set((prep.settings.towerItems ?? []).map((i) => i.holder))];
+  const idle = cond(holders.map(() => `NOT ${floorUnderWaySql("?")}`).join(" AND ") || "1", ...holders.flatMap((h) => [h, h]));
   if (prep.plan.kind === "host") {
     // (The host's solo climb, only while it's still as read: its floor, deal and nothing under way. Everyone else in the room on its fight
     // (`with`: the review of #1316, M1 and m3), as the one row the floor is written on.)
@@ -1331,7 +1343,7 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
     const host = prep.plan.uid;
     const guests = prep.uids.filter((u) => u !== host);
     return !!(await sql.first(
-      "UPDATE tower_runs SET met = ?, fight = ?, squad = MAX(squad, ?), updated_at = ? WHERE id = ? AND kind = 'solo' AND status = 'open' AND fight IS NULL AND met = ? AND floor = ? RETURNING id",
+      `UPDATE tower_runs SET met = ?, fight = ?, squad = MAX(squad, ?), updated_at = ? WHERE id = ? AND kind = 'solo' AND status = 'open' AND fight IS NULL AND met = ? AND floor = ? AND ${idle.sql} RETURNING id`,
       met,
       guests.length ? JSON.stringify({ ...fight, with: guests }) : fightText,
       squad,
@@ -1339,6 +1351,7 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
       row.id,
       row.met,
       row.floor,
+      ...idle.params,
     ));
   }
   const members = membersText(prep.members!);
@@ -1352,8 +1365,21 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
       }),
       // (Each copy only for an account still there: one deleted since the plan was read makes its user_id NULL, which the table
       // refuses, so the whole batch is refused and nobody's copy changes: the review of #835, finding 5.)
-      ...prep.uids.map((u) =>
-        stmt(`INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, (SELECT id FROM users WHERE id = ?), 'party', ?, ?, ?, ?, ?, NULL, 'open', ?, ?)`, randomHex(12), u, prep.run.seed, floor, met, members, fightText, now, now),
+      // (The first also only while the members whose items went in are idle (`idle`, before any copy of this floor is in): else NULL too.)
+      ...prep.uids.map((u, k) =>
+        stmt(
+          `INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, (SELECT id FROM users WHERE id = ?${k ? "" : ` AND ${idle.sql}`}), 'party', ?, ?, ?, ?, ?, NULL, 'open', ?, ?)`,
+          randomHex(12),
+          u,
+          ...(k ? [] : idle.params),
+          prep.run.seed,
+          floor,
+          met,
+          members,
+          fightText,
+          now,
+          now,
+        ),
       ),
     ];
     try {
@@ -1373,7 +1399,7 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
   const set = `floor = ?, met = ?, members = ?, fight = ?, updated_at = ?, peak = MAX(peak, ${RUN_BEST}), squad = MAX(squad, ?)`;
   await sql.batch([
     stmt(
-      `UPDATE tower_runs SET ${set} WHERE id = ? AND (SELECT COUNT(*) FROM tower_runs WHERE kind = 'party' AND status = 'open' AND fight IS NULL AND (${asRead})) = ?`,
+      `UPDATE tower_runs SET ${set} WHERE id = ? AND (SELECT COUNT(*) FROM tower_runs WHERE kind = 'party' AND status = 'open' AND fight IS NULL AND (${asRead})) = ? AND ${idle.sql}`,
       floor,
       met,
       members,
@@ -1383,6 +1409,7 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
       first!.id,
       ...rows.flatMap((r) => [r.id, r.met, r.floor, r.members]),
       rows.length,
+      ...idle.params,
     ),
     ...rest.map((r) => stmt(`UPDATE tower_runs SET ${set} WHERE id = ? AND EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND fight = ?)`, floor, met, members, fightText, now, squad, r.id, first!.id, fightText)),
   ]);
@@ -1414,7 +1441,7 @@ export async function partyFloorWrite(
   const open = await sql.all<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE user_id = ? AND status = 'open'`, end.uid);
   const row = open.find((r) => fightOf(r.fight)?.id === fightId) ?? null;
   const fight = row ? fightOf(row.fight) : null;
-  if (!row || !fight || fight.id !== fightId) return;
+  if (!row || !fight || fight.id !== fightId) return guestEnd(sql, now, fightId, end);
   const before = runOf(row);
   const floor = before.floors.length;
   if (!floor) {
@@ -1460,6 +1487,32 @@ export async function partyFloorWrite(
     ),
     // (And a won floor's unlocks, for this member: the floor's bosses as the party met them. Nov 27. Its best is worked out as it's read: towerBests.)
     ...(won ? unlockStmts(end.uid, floor, before.floors[floor - 1] ?? [], now) : []),
+  ]);
+}
+
+/**
+ * A guest's end on a host's party floor (the delta review of #1316, n1): they hold no climb of it, so nothing of theirs is written, but
+ * they come off the host's fight's `with` now, so their sale and their own floors wait no longer for the host's end. Their counter moves
+ * here if the floor counts for them (an end with the party, or a leave from the party's 2nd move: core leaveFloor's rule), never at the
+ * host's end (they're off `with` by then); a free leave moves it never. Guarded by the fight as read, so the room's retry changes
+ * nothing. Not on the host's fight (its end written first, or a floor of someone else's): nothing.
+ */
+async function guestEnd(sql: Sql, now: number, fightId: string, end: PartyFloorEnd): Promise<void> {
+  const host = await sql.first<{ id: string; fight: string }>(
+    `SELECT r.id, r.fight FROM tower_runs r WHERE ${guestsOn("r.")} AND (CASE WHEN json_valid(r.fight) THEN json_extract(r.fight, '$.id') END) = ?
+       AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(r.fight) THEN r.fight ELSE '{}' END, '$.with') w WHERE w.value = ?)`,
+    fightId,
+    end.uid,
+  );
+  if (!host) return;
+  const raw = JSON.parse(host.fight) as Record<string, unknown>;
+  const rest = (Array.isArray(raw.with) ? raw.with : []).filter((u) => u !== end.uid);
+  const { with: _, ...bare } = raw;
+  const counts = end.outcome !== "left" || end.moves >= BATTLE_TOWER.leaveFreeBefore;
+  const still = cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND fight = ?)", host.id, host.fight);
+  await sql.batch([
+    ...(counts ? [shopRoll(end.uid, now, cond(`${still.sql} AND EXISTS (SELECT 1 FROM users WHERE id = ?)`, ...still.params, end.uid))] : []),
+    stmt("UPDATE tower_runs SET fight = ? WHERE id = ? AND fight = ?", JSON.stringify(rest.length ? { ...bare, with: rest } : bare), host.id, host.fight),
   ]);
 }
 
