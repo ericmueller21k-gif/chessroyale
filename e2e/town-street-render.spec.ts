@@ -457,26 +457,25 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   expect(errors).toEqual([]);
 });
 
-test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's own canvas with nothing missing from the bake, the old canvas shows nothing, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; without the switch there's no engine", async ({ page }) => {
+test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engine draws on the town's own canvas with nothing missing from the bake, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; `?engine=old` draws the old town, with no engine", async ({ page }) => {
   type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } | null; __townSeat: (i: number, n: 1 | 2) => void; __townTables: () => string[]; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
   const errors = watchErrors(page);
   const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
-  await openStreet(page);
+  // (`?engine=old`, until Dec 14: the old renderer on WebGL, no engine.)
+  await openStreet(page, "&engine=old");
   expect(await stats()).toBeNull();
-  await expect(page.locator("canvas.town-canvas-3d")).toHaveCount(0);
+  await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
 
-  // (With the switch the old renderer isn't on the GPU at all: it stays on Canvas 2D for what the screen still reads from it.)
-  await page.goto("/town?sky=day&engine=3d&snow=0");
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
-  await expect(canvas(page)).toHaveAttribute("data-backend", "2d");
-  const three = page.locator("canvas.town-canvas-3d");
-  await expect(three).toHaveCount(1);
-  // It fills the town's box, under the old canvas, which shows nothing and still takes the taps.
+  // (The default, and `?engine=3d` asks for it too: the engine draws on the town's own canvas, which shows and takes the
+  // taps; the old renderer isn't on the GPU at all, on Canvas 2D off the page for what the screen still reads from it.)
+  for (const q of ["", "&engine=3d"]) {
+    await page.goto(`/town?sky=day&snow=0${q}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+    await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
+  }
+  expect(await canvas(page).evaluate((el) => [getComputedStyle(el).opacity, !!(el as HTMLCanvasElement).getContext("webgl2")])).toEqual(["1", true]);
   const a = (await canvas(page).boundingBox())!;
-  const b = (await three.boundingBox())!;
-  expect([b.x, b.y, b.width, b.height].map(Math.round)).toEqual([a.x, a.y, a.width, a.height].map(Math.round));
-  expect(await canvas(page).evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
   // It draws: geometry on the GPU, every picture found, and a frame with the ground's, the sky's and the buildings' colors in it.
   await expect.poll(async () => (await stats())!.calls).toBeGreaterThan(5);
   const st = (await stats())!;
@@ -510,7 +509,7 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
       for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
       return seen.size;
     });
-  await three.evaluate((el) => {
+  await canvas(page).evaluate((el) => {
     const ext = (el as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
     ext.loseContext();
     setTimeout(() => ext.restoreContext(), 300);
@@ -550,7 +549,7 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   // Stopped right against a row that's behind the camera, the camera turns to face the row (Eric, Dec 7), and keeps that heading as
   // you step away ("once the camera does its 180 spin, we want to just keep that"): only a row behind it on the other side turns it
   // again. On Fountain Street, a square off the south row: one step down the screen puts you against it.
-  await page.goto("/town?sky=day&engine=3d&snow=0&townat=47,27");
+  await page.goto("/town?sky=day&snow=0&townat=47,27");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // (Its heading on the world, 0 to 359: a turn may come round to 360.)
   const headingTo = () => page.evaluate(() => (((window as unknown as { __townCam: () => { headingTo: number } }).__townCam().headingTo % 360) + 360) % 360);
@@ -572,11 +571,11 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   type L = { __town3d: () => { drawn: Record<string, number>; lamps: number } };
   const look = () => page.evaluate(() => { const s = (window as unknown as L).__town3d(); return { lamps: s.lamps, halo: s.drawn.halo ?? 0, glow: s.drawn.glow ?? 0 }; });
   expect((await look()).halo, "soft glows drawn by day").toBe(0);
-  await page.goto("/town?sky=night&engine=3d&snow=0&townat=12,17");
+  await page.goto("/town?sky=night&snow=0&townat=12,17");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await look()).halo).toBeGreaterThan(0);
   expect((await look()).lamps, "lights with a pool on the ground: the town's 47 lamps and its windows").toBeGreaterThan(100);
-  await page.goto("/town?sky=night&engine=3d&snow=0&townat=12,17&look=none");
+  await page.goto("/town?sky=night&snow=0&townat=12,17&look=none");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await look()).glow).toBeGreaterThan(0);
   expect(await look()).toMatchObject({ lamps: 0, halo: 0 });
