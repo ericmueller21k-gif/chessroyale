@@ -4,7 +4,7 @@ import { TOWER_SHOP, mulberry32, type PieceItemId, type Settings } from "@chessr
 import { ITEM_STEP, MatchRunner, NO_MARKS, applyMove, itemCandidates, itemGain, itemRuleHolds, itemScores, itemSquares, legalMoves, mateInOne, pickItem, placedSquare, stockfishRefuses, type UciEngine } from "../src/index.ts";
 import { answerStep } from "../src/bosses/index.ts";
 import { createNodeEngine } from "../src/node.ts";
-import { KIT_OPENING, fakeEngine, kitSettings, runBattle, type KitBattle } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitBattles, kitBosses, kitSettings, runBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
  * The Battle Tower's piece items (Dec 5, the seal's shop, step 2; docs/decisions/2026-12-05-tower-piece-items.md): the rules of where
@@ -13,7 +13,9 @@ import { KIT_OPENING, fakeEngine, kitSettings, runBattle, type KitBattle } from 
  * swing window.
  */
 
-const ITEMS: PieceItemId[] = ["extra-pawn", "reinforcement-bishop", "comeback-knight"];
+const ITEMS: PieceItemId[] = ["extra-pawn", "pawn-pair", "reinforcement-bishop", "comeback-knight", "reserve-rook", "queens-return"];
+/** The piece each item puts down. */
+const PIECE: Record<PieceItemId, string> = { "extra-pawn": "p", "pawn-pair": "p", "reinforcement-bishop": "b", "comeback-knight": "n", "reserve-rook": "r", "queens-return": "q" };
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
 /** Seeded positions from random games of 6 to 70 plies, the side to move as the crowd (never a game already over). */
@@ -56,22 +58,33 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
 
   it("every candidate is the item's piece on a square its rule allows, never check, never hanging, never a mate in one it made, a position the engine reads", () => {
     let seen = 0;
-    for (const fen of all)
-      for (const id of ITEMS) {
+    let queens = 0;
+    // (v2's three on a quarter of the positions (the Pawn Pair's squares are the Extra Pawn's): the sweep stays about as long as it was.)
+    for (const [n, fen] of all.entries())
+      for (const id of n % 4 ? ITEMS.slice(0, 1).concat(ITEMS.slice(2, 4)) : ITEMS) {
         const crowd = fen.split(" ")[1] as "w" | "b";
         const list = itemCandidates(id, fen, crowd, 7, 12, NO_MARKS, { looks: 64 });
         for (const after of list) {
           seen++;
           const j = judge(fen, after);
           const where = `${id} in ${fen} as ${after}`;
-          expect(j.piece, where).toEqual({ type: id === "extra-pawn" ? "p" : id === "reinforcement-bishop" ? "b" : "n", color: crowd });
+          expect(j.piece, where).toEqual({ type: PIECE[id], color: crowd });
           expect(j.turn, where).toBe(crowd);
           const mine = crowd === "w" ? Number(j.square[1]) : 9 - Number(j.square[1]);
-          if (id === "extra-pawn") {
+          if (PIECE[id] === "p") {
             expect(mine, where).toBe(3);
             expect(new Chess(fen).get(`${j.square[0]}${crowd === "w" ? 2 : 7}` as Square), where).toEqual({ type: "p", color: crowd });
-          } else if (id === "reinforcement-bishop") expect(mine, where).toBe(1);
-          else expect(mine, where).toBeLessThanOrEqual(4);
+          } else if (id === "comeback-knight") expect(mine, where).toBeLessThanOrEqual(4);
+          else expect(mine, where).toBe(1);
+          // (Queen's Return: no boss piece attacks it, and it attacks none of theirs. Eric, Dec 6: "somewhere safe but not aggressive".)
+          if (id === "queens-return") {
+            const a = new Chess(after);
+            const them = crowd === "w" ? "b" : "w";
+            expect(a.attackers(j.square as Square, them), where).toEqual([]);
+            const targets = a.board().flat().filter((x) => x && x.color === them).map((x) => x!.square);
+            expect(targets.filter((t) => a.attackers(t, crowd).includes(j.square as Square)), where).toEqual([]);
+            queens++;
+          }
           expect(j.checks, where).toBe(false);
           expect(j.hangs, where).toBe(false);
           expect(j.newMate, where).toBe(false);
@@ -81,6 +94,7 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
       }
     // (Enough cases to mean something.)
     expect(seen).toBeGreaterThan(400);
+    expect(queens).toBeGreaterThan(10);
   });
 
   it("never a square a boss has marked (a pie, a plant, fire)", () => {
@@ -114,6 +128,24 @@ describe("tower items: where a piece may land (pure, over many seeded positions)
     // (In check: never, whatever else holds.)
     const checked = "rnb1kbnr/pppp1ppp/8/4p3/5PPq/8/PPPPP2P/RNBQKBNR w KQkq - 1 3";
     expect(itemRuleHolds("reinforcement-bishop", checked, "w", 20)).toBe(false);
+    // (v2: the Pawn Pair as the Extra Pawn; the Rook after move 15 and 4 pawns down (a rook: at most 1 up), the Queen after move 12 and 6
+    // down (at most 3 up).)
+    expect(itemRuleHolds("pawn-pair", start, "w", 30)).toBe(false);
+    expect(itemRuleHolds("pawn-pair", noE, "w", 0)).toBe(true);
+    const down4 = "rnbqkbnr/pppppppp/8/8/8/8/4PPPP/RNBQKBNR w KQkq - 0 1";
+    const down6 = "rnbqkbnr/pppppppp/8/8/8/8/6PP/RNBQKBNR w KQkq - 0 1";
+    expect(itemRuleHolds("reserve-rook", down2, "w", 40)).toBe(false);
+    expect(itemRuleHolds("reserve-rook", down4, "w", TOWER_SHOP.pieces.rookAfter - 1)).toBe(false);
+    expect(itemRuleHolds("reserve-rook", down4, "w", TOWER_SHOP.pieces.rookAfter)).toBe(true);
+    expect(itemRuleHolds("queens-return", down4, "w", 40)).toBe(false);
+    expect(itemRuleHolds("queens-return", down6, "w", TOWER_SHOP.pieces.queenAfter - 1)).toBe(false);
+    expect(itemRuleHolds("queens-return", down6, "w", TOWER_SHOP.pieces.queenAfter)).toBe(true);
+    expect(TOWER_SHOP.pieces.rookBehind - 5).toBeGreaterThanOrEqual(-1);
+    expect(TOWER_SHOP.pieces.queenBehind - 9).toBeGreaterThanOrEqual(-3);
+    // (A second queen with all 8 pawns is more than promotions could make: no square. Queen's Return also waits while every back-rank
+    // square is attacked or attacks.)
+    expect(itemCandidates("queens-return", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1", "w", 1, 20)).not.toEqual([]);
+    expect(itemCandidates("queens-return", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".replace("RNBQKBNR", "R1BQKB1R"), "w", 1, 20)).toEqual([]);
     // (Both bishops and all 8 pawns: a third bishop is more than promotions could make: no square.)
     expect(itemCandidates("reinforcement-bishop", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 1", "w", 1, 10)).toEqual([]);
   });
@@ -145,7 +177,7 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
 
   it("each item lands once, as a turn begins, and the battle goes on; one that never lands is left as it was", async () => {
     const landed: Record<string, number> = {};
-    for (const item of ITEMS)
+    for (const item of ITEMS.filter((i) => ["extra-pawn", "reinforcement-bishop", "comeback-knight"].includes(i)))
       for (const [boss, seed] of [["gingerbread", 3], ["clown", 8], ["grex", 21], ["alfil", 5], ["gardener", 12]] as const) {
         let r: MatchRunner | null = null;
         const run = await runBattle(floor(item, boss, seed), null, (runner) => (r = runner));
@@ -212,6 +244,35 @@ describe("tower items: in the match (the runner's step, the boss kit's checks on
   }, 60_000);
 });
 
+describe("tower items v2 (Dec 7): the Pawn Pair, the Reserve Rook and Queen's Return against every tower boss with powers", () => {
+  it("each lands as its rule allows (the Pawn Pair up to twice, the others once) through the kit's checks on every position, his powers live", async () => {
+    const landed: Record<string, number> = {};
+    let pairs = 0;
+    const ids = towerBosses();
+    for (const [i, id] of ids.entries()) {
+      const base = kitBattles(kitBosses().find((d) => d.id === id)!, 30)[0]!;
+      // (All three carried in at once (one of each, as v2 carries), the test switch's rules holding at once so the big pieces land in a
+      // 30-move kit battle; a ninth pawn or a third rook still never.)
+      const k: KitBattle = { ...base, seed: base.seed + i, patch: { ...base.patch, towerFloor: 6, towerItemTest: true, towerItems: (["pawn-pair", "reserve-rook", "queens-return"] as const).map((item) => ({ item, holder: "you" })) } };
+      let r: MatchRunner | null = null;
+      const run = await runBattle(k, null, (runner) => (r = runner));
+      expect(run.failures, id).toEqual([]);
+      const plays = r!.state.towerItems ?? [];
+      for (const [j, p] of plays.entries()) {
+        if (!p.landed) continue;
+        const item = ["pawn-pair", "reserve-rook", "queens-return"][j]!;
+        landed[item] = (landed[item] ?? 0) + 1;
+        expect(p.landed.piece, `${item} against ${id}`).toBe(PIECE[item as PieceItemId]);
+        expect(p.lands ?? 1, `${item} against ${id}`).toBeLessThanOrEqual(item === "pawn-pair" ? TOWER_SHOP.pieces.pairLands : 1);
+        if (item === "pawn-pair" && p.lands === 2) pairs++;
+      }
+    }
+    // (Each lands against most bosses; the pair lands twice in some battles.)
+    for (const item of ["pawn-pair", "reserve-rook", "queens-return"]) expect(landed[item] ?? 0, item).toBeGreaterThanOrEqual(Math.floor(ids.length / 3));
+    expect(pairs).toBeGreaterThanOrEqual(1);
+  }, 300_000);
+});
+
 describe("tower items: a holder gone from a party's floor (the review of #1283)", () => {
   it("dropTowerItems: an item whose holder isn't in the room any more never lands (`gone`), the next one's asked instead; one landed stays landed", async () => {
     // (?item=1's start: a pawn down, so an Extra Pawn's rule holds at once; only one can land, as it makes 8 pawns again.)
@@ -272,9 +333,9 @@ describe("tower items: the engine's pick (real Stockfish)", () => {
       const top = (await engine.topMovesAt(fen, 1, TOWER_SHOP.pieces.nodes))[0];
       if (top && top.expected > 0.2 && top.expected < 0.8) level.push(fen);
     }
-    const gains: Record<PieceItemId, number[]> = { "extra-pawn": [], "reinforcement-bishop": [], "comeback-knight": [] };
+    const gains: Record<PieceItemId, number[]> = { "extra-pawn": [], "pawn-pair": [], "reinforcement-bishop": [], "comeback-knight": [], "reserve-rook": [], "queens-return": [] };
     for (const fen of level)
-      for (const id of ITEMS) {
+      for (const id of ITEMS.filter((i) => i !== "pawn-pair")) {
         const crowd = fen.split(" ")[1] as "w" | "b";
         const list = itemCandidates(id, fen, crowd, 9, 11);
         if (list.length < 2) continue;

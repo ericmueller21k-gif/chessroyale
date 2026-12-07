@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { ITEM_BEATS } from "@chessroyale/chess";
+import { ITEM_BEATS, landedAll } from "@chessroyale/chess";
 import { DICE_ITEM, PIECE_ITEMS, isPieceItem, isTowerItem, pieceItemWait, towerItem, type TowerItemId } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { momentsOf } from "./BossPowers.tsx";
@@ -44,7 +44,16 @@ export function itemRows(boss: Pick<BossView, "towerItems" | "crowdMoves"> | nul
     if (i.holder !== holder || i.gone || !isTowerItem(i.item)) return [];
     if (i.item === DICE_ITEM) return dice ? [{ id: i.item, label: "Roll", note: dice.note, off: dice.state !== "roll", dice: true as const }] : [];
     const def = towerItem(i.item);
-    const note = i.landed ? "Landed." : isPieceItem(i.item) ? `${pieceItemWait(i.item, boss!.crowdMoves)}.` : def.use === "start" ? "On this floor." : "Coming soon.";
+    // (The Pawn Pair between its two landings: one has landed, the next waits.)
+    const note = i.landed
+      ? isPieceItem(i.item) && !landedAll(i)
+        ? `One landed. ${pieceItemWait(i.item, boss!.crowdMoves)}.`
+        : "Landed."
+      : isPieceItem(i.item)
+        ? `${pieceItemWait(i.item, boss!.crowdMoves)}.`
+        : def.use === "start"
+          ? "On this floor."
+          : "Coming soon.";
     return [{ id: i.item, label: def.name, note, off: true }];
   });
 }
@@ -59,7 +68,8 @@ export function itemRows(boss: Pick<BossView, "towerItems" | "crowdMoves"> | nul
  */
 export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder: string | null; phase: GameView["phase"] }) {
   const mine = (boss.towerItems ?? []).filter((i) => i.holder === holder && !i.gone && isTowerItem(i.item));
-  const ats = mine.map((m) => (m.item !== DICE_ITEM && m.landed ? landsAt(boss, phase, m.landed) : null));
+  // (Lit as its first landing comes down: the Pawn Pair's second, `lands`, finds it lit already.)
+  const ats = mine.map((m) => (m.item !== DICE_ITEM && m.landed && !m.lands ? landsAt(boss, phase, m.landed) : null));
   const [, redraw] = useState(0);
   // (Each lit as its piece comes down: drawn again then, at the next one due.)
   const due = Math.min(...ats.filter((a): a is number => a !== null && a !== Infinity && a > Date.now()));

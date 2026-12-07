@@ -199,7 +199,14 @@ export const ticketsWords = (n: number): string => `${n} ${n === 1 ? "ticket" : 
 // ---------------- The piece items (step 2, Dec 5: chess tower-items.ts lands them) ----------------
 
 /** The piece items and the piece each puts on the board (Eric: "our engine picks where a piece lands"). */
-export const PIECE_ITEMS = { "extra-pawn": "p", "reinforcement-bishop": "b", "comeback-knight": "n" } as const satisfies Partial<Record<TowerItemId, "p" | "b" | "n">>;
+export const PIECE_ITEMS = {
+  "extra-pawn": "p",
+  "pawn-pair": "p",
+  "reinforcement-bishop": "b",
+  "comeback-knight": "n",
+  "reserve-rook": "r",
+  "queens-return": "q",
+} as const satisfies Partial<Record<TowerItemId, "p" | "b" | "n" | "r" | "q">>;
 export type PieceItemId = keyof typeof PIECE_ITEMS;
 export const isPieceItem = (v: unknown): v is PieceItemId => typeof v === "string" && Object.hasOwn(PIECE_ITEMS, v);
 
@@ -214,11 +221,16 @@ export function pieceItemWait(id: PieceItemId, crowdMoves: number): string {
   const down = (n: number) => (n === 1 ? "Wait: a pawn down" : `Wait: ${n} pawns down`);
   switch (id) {
     case "extra-pawn":
+    case "pawn-pair":
       return "Wait: a pawn lost";
     case "reinforcement-bishop":
       return crowdMoves < s.bishopAfter ? `Wait: move ${s.bishopAfter + 1}` : down(s.bishopBehind);
     case "comeback-knight":
       return crowdMoves < s.knightAfter ? `Wait: move ${s.knightAfter + 1}` : down(s.knightBehind);
+    case "reserve-rook":
+      return crowdMoves < s.rookAfter ? `Wait: move ${s.rookAfter + 1}` : down(s.rookBehind);
+    case "queens-return":
+      return crowdMoves < s.queenAfter ? `Wait: move ${s.queenAfter + 1}` : down(s.queenBehind);
   }
 }
 

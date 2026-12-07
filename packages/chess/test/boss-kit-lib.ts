@@ -39,6 +39,7 @@
 import { vi } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
 import {
+  ITEM_STEP,
   KIT_TURN_STEPS,
   MatchRunner,
   SAW_SWAP_TEST_CHECK,
@@ -748,9 +749,11 @@ export async function runBattle(
     run.steps = c.steps;
     return run;
   };
-  // (A timed step's snapshot before it played (its rounds: the next one must find the match moved on); any other's: none.)
+  // (A timed step's snapshot before it played (its rounds: the next one must find the match moved on); any other's: none. The tower's
+  // piece items' step too (v2, Dec 7: up to 3 items carried, and the Pawn Pair's two pawns): another item can be due at the same turn's
+  // start once one has landed, so it must only find the match moved on.)
   type Mark = { kind: string; step: DueStep["step"]; at: string | null };
-  const mark = (step: DueStep): Mark => ({ kind: step.kind, step: step.step, at: step.step.timed ? JSON.stringify(r.snapshot()) : null });
+  const mark = (step: DueStep): Mark => ({ kind: step.kind, step: step.step, at: step.step.timed || step.kind === ITEM_STEP ? JSON.stringify(r.snapshot()) : null });
   let crowdLast: Mark | null = null;
   let crowdRun = 0;
   // (Invariant 10: the crowd's pieces kept from moving on its last turn, by the kit's count, and after which crowd move.)

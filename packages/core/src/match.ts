@@ -269,6 +269,8 @@ export interface TowerItemPlay {
   item: string;
   holder: string;
   landed?: { square: string; piece: string; at: number; gain?: number };
+  /** How many times it has landed this floor, once more than one (the Pawn Pair: up to TOWER_SHOP.pieces.pairLands; `landed`, the latest). */
+  lands?: number;
   gone?: true;
   /** The Dice Block (Dec 6; chess tower-dice.ts): its roll once rolled, and what it did once it landed. */
   roll?: DiceRoll;

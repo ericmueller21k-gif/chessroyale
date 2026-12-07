@@ -30,8 +30,11 @@ const itemOf = (m: Pick<Moment, "item">): PieceItemId | null => (isPieceItem(m.i
 /** What its banner says under the name, and the dock meanwhile. */
 const ITEM_SUB: Record<PieceItemId, string> = {
   "extra-pawn": "A pawn joins your side",
+  "pawn-pair": "A pawn joins your side",
   "reinforcement-bishop": "A bishop joins your back rank",
   "comeback-knight": "A knight joins your side",
+  "reserve-rook": "A rook joins your back rank",
+  "queens-return": "A queen joins your back rank",
 };
 
 /** The landing: its banner until the drop, then the piece falls onto its square with a thump. */
