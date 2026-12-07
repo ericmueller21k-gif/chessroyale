@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 09:40Z: #1316 full run on f3f74b7f: 0 failed, 1 flaky (town report panel overflow 602>599 on phone; 3rd time this cause). Fixed at the cause in #1317 (CSS: worst-frames list takes the last room and scrolls). Merge #1317 on green, then #1316 after the fixes and delta review.
 - 09:50Z: #1316 review in: MERGE AFTER FIXES (M1 guest sells an item already in a host party floor; m1-m4). Fix round started (fresh Opus xhigh), brief notes/briefs/tower-shop-v2-a-fixes.md. Then a delta re-review.
 - 09:10Z: phase A done (4cdd9c38, $18, archived). PR #1316 opened (full-e2e, head f3f74b7f). Independent review started (Opus xhigh alone), brief notes/briefs/review-tower-shop-v2-a.md.
 - 07:50Z: phase A helper started (session_01JuCWRrNJaJ7ebgQ6j11ziV, Opus xhigh). Check-in re-armed for 09:00Z. Eric asked for keep/drop on the 5 look switches.
