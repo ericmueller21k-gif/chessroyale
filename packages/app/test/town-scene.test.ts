@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ROW_FLOATS, SLOTS, STRIPS, SceneRows, rowCorner, stripCols, wallAffine, wallBox, wallReach, writeWall, type TexPlace, type WallArt } from "../src/town/scene.ts";
-import { sceneIndices } from "../src/town/scene-gl.ts";
+import { SceneIndex } from "../src/town/scene-gl.ts";
 import type { WallPlan } from "../src/town/boxes.ts";
 
 /** A fixed stream of numbers in [0, 1). */
@@ -112,13 +112,20 @@ describe("the town's scene (Dec 6, the town engine: walls)", () => {
     }
   });
 
-  it("a stream's index list: its vertices in order and each wall's slots where it was drawn, two triangles a strip", () => {
-    const idx = new Uint32Array(200);
-    // (3 vertices, then a wall in row 2 with 2 strips, then 6 more vertices, then a wall in row 0 with 1 strip.)
+  it("a stream's index list, from its first wall to its last: its vertices between them in order and each wall's slots where it was drawn, two triangles a strip", () => {
+    const ix = new SceneIndex();
+    ix.room(2000, 64);
+    // (3 vertices, then a wall in row 2 with 2 strips, then 6 more vertices, then a wall in row 0 with 1 strip, then whatever follows:
+    // the vertices before the first wall and after the last are drawn without the list.)
     const segs = new Int32Array([3, 2, 2, 9, 0, 1]);
-    const n = sceneIndices(idx, segs, 2, 9, 1000);
+    const n = ix.build(segs, 2, 1000);
     const b = 2 * SLOTS;
-    expect([...idx.slice(0, n)]).toEqual([1000, 1001, 1002, b, b + 1, b + 2, b, b + 2, b + 3, b + 4, b + 5, b + 6, b + 4, b + 6, b + 7, 1003, 1004, 1005, 1006, 1007, 1008, 0, 1, 2, 0, 2, 3]);
+    const want = [b, b + 1, b + 2, b, b + 2, b + 3, b + 4, b + 5, b + 6, b + 4, b + 6, b + 7, 1003, 1004, 1005, 1006, 1007, 1008, 0, 1, 2, 0, 2, 3];
+    expect([...ix.a.slice(ix.outAt, ix.outAt + n)]).toEqual(want);
+    // (Grown for a bigger buffer, the same list; and at a place far into it.)
+    ix.room(300000, 10000);
+    expect([...ix.a.slice(ix.outAt, ix.outAt + ix.build(segs, 2, 1000))]).toEqual(want);
+    expect(ix.a.slice(ix.outAt, ix.outAt + ix.build(segs, 2, 250000))[12]).toBe(250003);
   });
 
   it("rows are taken one at a time, and say which were written since they were last sent", () => {

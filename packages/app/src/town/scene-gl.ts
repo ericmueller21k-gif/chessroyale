@@ -135,29 +135,60 @@ export class SceneGL {
 }
 
 /**
- * A stream's index list for one draw (into `idx`, from 0; returns how many): its `n` vertices (at `at` in the vertex buffer) in order,
- * and its walls where they were drawn (`segs`: the vertex count when each was drawn, its row, its strips; `nSeg` of them), each strip
- * two triangles of its row's slots, 0 1 2 and 0 2 3 (the painter's fan for a quad).
+ * A stream's index lists, built by block copies (`copyWithin`: nothing made, no loop a vertex). One array holds three regions: every
+ * vertex id of the painter's buffer in order (`iota`: id p at p), each row's slots as two triangles a strip (`tmpl`, 0 1 2, 0 2 3: the
+ * painter's fan for a quad), and the list being built (`out`). A run of the stream's own vertices is a slice of `iota`; a wall, a slice
+ * of its row's `tmpl`.
  */
-export function sceneIndices(idx: Uint32Array, segs: Int32Array, nSeg: number, n: number, at: number): number {
-  let o = 0;
-  let v = 0;
-  for (let s = 0; s < nSeg * 3; s += 3) {
-    const pos = segs[s]!;
-    for (; v < pos; v++) idx[o++] = at + v;
-    const base = segs[s + 1]! * SLOTS;
-    const strips = segs[s + 2]!;
-    for (let j = 0; j < strips; j++) {
-      const b = base + j * 4;
-      idx[o] = b;
-      idx[o + 1] = b + 1;
-      idx[o + 2] = b + 2;
-      idx[o + 3] = b;
-      idx[o + 4] = b + 2;
-      idx[o + 5] = b + 3;
-      o += 6;
-    }
+export class SceneIndex {
+  a = new Uint32Array(0);
+  /** Where the templates and the list start (`iota` is the ids 0 to `tmplAt` - 1). */
+  tmplAt = 0;
+  outAt = 0;
+  /** Room for ids up to `ids` (the vertex buffer's size in vertices) and a list of `k`. */
+  room(ids: number, k: number): void {
+    if (ids <= this.tmplAt && this.outAt + k <= this.a.length) return;
+    const iota = Math.max(ids, this.tmplAt);
+    const T = CAP * STRIPS6;
+    const a = new Uint32Array(iota + T + Math.max(k, this.a.length - this.outAt, 1 << 15));
+    for (let p = 0; p < iota; p++) a[p] = p;
+    for (let r = 0; r < CAP; r++)
+      for (let j = 0; j < STRIPS6 / 6; j++) {
+        const o = iota + r * STRIPS6 + j * 6;
+        const b = r * SLOTS + j * 4;
+        a[o] = b;
+        a[o + 1] = b + 1;
+        a[o + 2] = b + 2;
+        a[o + 3] = b;
+        a[o + 4] = b + 2;
+        a[o + 5] = b + 3;
+      }
+    this.a = a;
+    this.tmplAt = iota;
+    this.outAt = iota + T;
   }
-  for (; v < n; v++) idx[o++] = at + v;
-  return o;
+  /**
+   * The list for the span from a stream's first wall to its last (from `outAt`; returns how many): its vertices between them in order
+   * (at `at` in the vertex buffer) and each wall's slots where it was drawn (`segs`: the vertex count when each was drawn, its row, its
+   * strips; `nSeg` of them). What comes before the first wall and after the last is drawn without a list (paint-gl.ts `flush`).
+   */
+  build(segs: Int32Array, nSeg: number, at: number): number {
+    const a = this.a;
+    let o = this.outAt;
+    let v = segs[0]!;
+    for (let s = 0; s < nSeg * 3; s += 3) {
+      const pos = segs[s]!;
+      if (pos > v) {
+        a.copyWithin(o, at + v, at + pos);
+        o += pos - v;
+        v = pos;
+      }
+      const t = this.tmplAt + segs[s + 1]! * STRIPS6;
+      const k = segs[s + 2]! * 6;
+      a.copyWithin(o, t, t + k);
+      o += k;
+    }
+    return o - this.outAt;
+  }
 }
+const STRIPS6 = (SLOTS / 4) * 6;

@@ -41,7 +41,7 @@ import { DARK_MIX, LIGHT_MUL, SHADE, rgba } from "./kit/bake.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
 import { GroundGL, type GroundFrame, type GroundPaint } from "./ground-gl.ts";
-import { ROWS_UNIT, SCENE_IDS, SceneGL, sceneGlsl, sceneIndices } from "./scene-gl.ts";
+import { ROWS_UNIT, SCENE_IDS, SceneGL, SceneIndex, sceneGlsl } from "./scene-gl.ts";
 import { STRIPS, writeWall, type WallArt } from "./scene.ts";
 import type { WallPlan } from "./boxes.ts";
 
@@ -1509,17 +1509,19 @@ class GLPainter implements Painter {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     const at = this.vboRoom(st.n);
     if (st.n) gl.bufferSubData(gl.ARRAY_BUFFER, at * VF * 4, st.f, 0, st.n * VF);
-    // (Dec 6, the town engine) With the scene's walls in it: one draw through an index list, its vertices and the walls' slots in the
-    // order they were drawn (scene-gl.ts); the draw's positions (s0, s1) count both.
-    let k = st.n;
-    let indexed = false;
+    // (Dec 6, the town engine) With the scene's walls in it: from its first wall to its last, through an index list (its vertices and
+    // the walls' slots in the order they were drawn: scene-gl.ts); before and after, as ever. The draw's positions (s0, s1) count both.
+    const k = st.n + st.sx;
+    this.at = at;
+    this.kA = this.kB = k;
     if (st.nSeg) {
-      indexed = true;
-      k = st.n + st.sx;
-      if (this.idx.length < k) this.idx = new Uint32Array(Math.max(k, this.idx.length * 2));
-      sceneIndices(this.idx, st.segs, st.nSeg, st.n, at);
+      const ix = this.idx;
+      ix.room(Math.ceil(this.vboSize / (VF * 4)), k);
+      const n = ix.build(st.segs, st.nSeg, at);
+      this.kA = st.segs[0]!;
+      this.kB = this.kA + n;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ebo);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idx, gl.STREAM_DRAW, 0, k);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix.a, gl.STREAM_DRAW, ix.outAt, n);
       this.scene.send(gl);
     }
     // (The canvas's draws keep to its stencil's clip; a layer has none.)
@@ -1532,31 +1534,47 @@ class GLPainter implements Painter {
     } else gl.disable(gl.STENCIL_TEST);
     // The least build of the shader that draws every mode the triangles hold (the same pixels: `fsFor`). (Dec 6, the render pass) The
     // soft build only from the first soft draw to the last: the rest of a frame drawn after the far band's pictures needn't run it.
-    const o = indexed ? 0 : at;
-    if (st.s0 < 0 || !(st.head | st.tail)) this.drawRange(st, st.modes, o, k, indexed);
+    if (st.s0 < 0 || !(st.head | st.tail)) this.drawRange(st, st.modes, 0, k);
     else {
-      if (st.s0 > 0) this.drawRange(st, st.head, o, st.s0, indexed);
-      this.drawRange(st, SOFT_MODES, o + st.s0, st.s1 - st.s0, indexed);
-      if (st.s1 < k) this.drawRange(st, st.tail, o + st.s1, k - st.s1, indexed);
+      if (st.s0 > 0) this.drawRange(st, st.head, 0, st.s0);
+      this.drawRange(st, SOFT_MODES, st.s0, st.s1 - st.s0);
+      if (st.s1 < k) this.drawRange(st, st.tail, st.s1, k - st.s1);
     }
     emptied(st);
     this.sceneFree();
   }
+  /** The flush's place in the buffer, and its listed span (`kA` to `kB`, draw positions; none: both at its end). */
+  private at = 0;
+  private kA = 0;
+  private kB = 0;
   /**
-   * Vertices `first` to `first + n - 1` of the buffer, `st`'s, with the least build of the shader that draws `modes`; `indexed`: the
-   * index list's `first` to `first + n - 1` (a stream with the scene's walls in it).
+   * Draw positions `from` to `from + n - 1` of the stream being flushed, with the least build of the shader that draws `modes`: before
+   * its first wall and after its last, its vertices as they are in the buffer; between, through the index list.
    */
-  private drawRange(st: Stream, modes: number, first: number, n: number, indexed: boolean): void {
-    const { gl } = this;
+  private drawRange(st: Stream, modes: number, from: number, n: number): void {
+    const { gl, kA, kB } = this;
     const pg = this.progs[modes & SOFT_MODES ? 2 : modes & (1 << M_TEX) ? 1 : 0]!;
     gl.useProgram(pg.p);
     gl.uniform2f(pg.uSize, st.w, st.h);
     gl.uniform1f(pg.uFlip, st.flip);
     if (st.big) gl.uniform2f(pg.uTSize, st.big.w, st.big.h);
     if (pg.uSnow) gl.uniform4fv(pg.uSnow, this.snowU);
-    if (indexed) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, first * 4);
-    else gl.drawArrays(gl.TRIANGLES, first, n);
-    this.calls++;
+    const to = from + n;
+    if (from < kA) {
+      gl.drawArrays(gl.TRIANGLES, this.at + from, Math.min(to, kA) - from);
+      this.calls++;
+    }
+    if (to > kA && from < kB) {
+      const a = Math.max(from, kA);
+      gl.drawElements(gl.TRIANGLES, Math.min(to, kB) - a, gl.UNSIGNED_INT, (a - kA) * 4);
+      this.calls++;
+    }
+    if (to > kB) {
+      // (After the last wall: vertex positions are draw positions less the walls' indices.)
+      const a = Math.max(from, kB);
+      gl.drawArrays(gl.TRIANGLES, this.at + a - st.sx, to - a);
+      this.calls++;
+    }
   }
 
   // ---- The scene (Dec 6, the town engine; scene.ts, scene-gl.ts).
@@ -1564,7 +1582,7 @@ class GLPainter implements Painter {
   /** The scene's rows and their texture. */
   readonly scene = new SceneGL();
   private ebo: WebGLBuffer | null = null;
-  private idx = new Uint32Array(1 << 15);
+  private readonly idx = new SceneIndex();
   /** Rows given back inside this frame (the report's count: `scene.last`). */
   private sceneUsed = 0;
   /** Every row back, once no stream holds a wall not yet drawn. */
