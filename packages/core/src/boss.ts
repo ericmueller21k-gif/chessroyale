@@ -936,6 +936,8 @@ export interface BirdieState {
   fell?: { at: number } | null;
   /** The crowd's moves in a row the judge put at the danger line (BOSS_POWERS.dangerAt), its last included: his Fall at birdie.fallDangerMoves. */
   danger?: number;
+  /** The material he had lost when a Battle Tower Lullaby emptied his meter (v2, Dec 7): his fall's count starts again from it. */
+  calmLost?: number;
 }
 
 /**

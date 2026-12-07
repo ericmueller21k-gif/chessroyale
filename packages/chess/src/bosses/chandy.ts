@@ -1050,6 +1050,8 @@ export const CHANDY: BossRules = {
   spentMeterShown: true,
   // His own rage meter (Eric, Nov 16): from the fifth upgrade, over dodgeAfterMoves of your moves; nothing else fills or drains it.
   meter: (p, turn, s) => dodgeMeter(p, turn, s),
+  // (His Dodge meter emptied (Lullaby, a Hush): it fills again from this turn, as from the turn his rifle became whole.)
+  calm: (p, turn) => (p.chandy?.whole !== undefined ? { ...p, chandy: { ...p.chandy, whole: turn } } : p),
   // (After his last Dodge, as long as the battle: the meter spent, empty and dimmed, and no other comes.)
   ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= dodgeMax(s) || turn <= (p.ultAt ?? 0),
   wearOff(next, t) {

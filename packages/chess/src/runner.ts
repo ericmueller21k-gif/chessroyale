@@ -203,6 +203,7 @@ import {
   type StepPick,
   type StepWhen,
   stepIs,
+  ultimateSpent,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
@@ -210,7 +211,7 @@ import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, ro
 import { carries, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
-import { ragePoints, turnOf as crowdTurnOf } from "./bosses/base.ts";
+import { ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
@@ -565,9 +566,12 @@ export class MatchRunner {
   /**
    * A boss's turn set up (`prep`: prepareTurn, quiet or not) with the floor's items (v2, Dec 7; chess tower-uses.ts): the start items used
    * as the first turn is set up; Slow Start's turn changes before BOSS_POWERS.firstPassive + TOWER_SHOP.slowTurns quiet, nothing gathering
-   * from time; and a Hush used (on an earlier turn of yours) quiets the first turn change at which a power would come, for every boss on the
-   * side at that change (never while an ultimate of his is under way): his timing goes on as if it had come (the passive's next turn, and an
-   * ultimate due empties his meter), and the Hush is spent then (`used.quiet`).
+   * from time; and a Hush used (on an earlier turn of yours) quiets the first turn change at which a power would come (a passive's, an
+   * ultimate or its warning, or a warning of his own: Dash's Rush), for every boss on the side at that change: his timing goes on as if it
+   * had come (the passive's next turn; an ultimate due empties his meter and calls off his own warning, BossRules.calm), and the Hush is
+   * spent then (`used.quiet`). A quiet turn change still shows what his move did (prepareTurn's everyTurn), so the Hush is never spent on
+   * that (the review of #1318, M1). It waits while an ultimate of his is under way, unless that ultimate is his last for good (ultimateSpent:
+   * the Stranger's after his last storm, Chub & Chirp's after the cast; ultCapped: a floor of three's): then his passive is all that's left.
    */
   private prepareItems(b: BossState, prep: (boss: BossState, item: { quiet?: boolean; still?: boolean }) => BossState): BossState {
     const items = this.settings.towerItems;
@@ -579,18 +583,22 @@ export class MatchRunner {
     if (carries(this.battle, "slow-start") && turn < BOSS_POWERS.firstPassive + TOWER_SHOP.slowTurns) return prep(b, { quiet: true, still: true });
     const kept = this.state.towerItems ?? [];
     const hush = items.findIndex((c, i) => c.item === "hush" && kept[i]?.used && (kept[i]!.used!.quiet ?? turn) === turn && turn > kept[i]!.used!.at + 1);
-    if (hush < 0 || p.ultAt !== undefined) return prep(b, {});
+    if (hush < 0 || (p.ultAt !== undefined && !ultimateSpent(b) && !ultCapped(p))) return prep(b, {});
     const spent = kept[hush]!.used!.quiet === turn;
-    // (Both on copies (a rule may change his state in place): the turn as it would come, and quiet. A power came when the loud one has an
-    // event the quiet one lacks (what wore off is in both), or an ultimate or its warning.)
+    // (Both on copies (a rule may change his state in place): the turn as it would come, and quiet. What wore off and what everyTurn shows
+    // are in both, so a power came when the loud one has an event the quiet one lacks (the passive's or the ultimate's), an ultimate or a
+    // warning the quiet one lacks, or his own warning started or come (BossRules.warned: Dash's Rush).)
     const loud = prep(structuredClone(b), {});
     const still = prep(structuredClone(b), { quiet: true });
-    const came = loud.powers!.events.length > still.powers!.events.length || loud.powers!.ultAt !== undefined || (loud.powers!.warnAt !== undefined && p.warnAt === undefined);
-    if (!came && !spent) return loud;
-    const q = { ...still.powers!, nextPassive: Math.max(still.powers!.nextPassive, loud.powers!.nextPassive) };
-    if (loud.powers!.ultAt !== undefined || (loud.powers!.warnAt !== undefined && p.warnAt === undefined)) {
+    const rules = bossRules(b);
+    const own = (x: BossState) => !!rules?.warned?.(x.powers!);
+    const ult = (loud.powers!.ultAt !== undefined && loud.powers!.ultAt !== still.powers!.ultAt) || (loud.powers!.warnAt !== undefined && still.powers!.warnAt === undefined) || own(loud) !== own(still);
+    if (!ult && loud.powers!.events.length <= still.powers!.events.length && !spent) return loud;
+    let q: BossPowerState = { ...still.powers!, nextPassive: Math.max(still.powers!.nextPassive, loud.powers!.nextPassive) };
+    if (ult) {
       delete q.warnAt;
       q.rageUsed = ragePoints(q, this.battle.rageRates?.() ?? BOSS_POWERS);
+      q = rules?.calm?.(q, turn) ?? q;
     }
     if (!spent) {
       const list = itemsOf(this.battle);
@@ -706,7 +714,8 @@ export class MatchRunner {
     if (!usable(item)) return "none";
     const side = this.sideBosses();
     // (Lullaby: every meter empty and no ultimate warned. Extra Strike: he has struck this move already, or his help doesn't work here.)
-    const calm = side.every((x) => !x.powers || ((rageOf(x) ?? 0) <= 0 && (x.powers.warnAt === undefined || x.powers.ultAt !== undefined)));
+    // (His own warning counts too: Dash's Rush, Folio's crease line; BossRules.warned.)
+    const calm = side.every((x) => !x.powers || ((rageOf(x) ?? 0) <= 0 && (x.powers.warnAt === undefined || x.powers.ultAt !== undefined) && !bossRules(x)?.warned?.(x.powers)));
     const b = this.state.boss;
     const struck = !b || !!b.staggerNext || side.some((x) => bossRules(x)?.blocksKing);
     return useRefusal(this.battle, holder, item, towerSteps(this).env, { calm, struck }, full);
@@ -715,7 +724,8 @@ export class MatchRunner {
   /**
    * `holder` uses their item from the God King's menu now (v2, Dec 7; docs/decisions/2026-12-07-tower-shop-v2-items.md), and it's kept as
    * used: Extra Time adds TOWER_SHOP.extraTimeSeconds to the clock's bank (everyone still in: solo's one, a party's team clock); Lullaby
-   * empties every boss's meter, a warned ultimate called off; Hush quiets the next turn change at which a power would come (preparePowers);
+   * empties every boss's meter, a warned ultimate called off, and what he keeps of his own toward one (BossRules.calm: Dash's warned Rush,
+   * Folio's crease line, Chandy's Dodge meter, a lone Wrangler's, Birdie's fall; the review of #1318, m5); Hush quiets the next turn change at which a power would come (preparePowers);
    * Extra Strike is the God King's Strike without a charge (callStrike, `free`); Freeze and Roadblock land as their step once the turn begins
    * again (chess tower-uses.ts). The drivers then set the turn aside and begin it again, as for a Dice Block's roll (Extra Strike excepted:
    * it plays as the Strike does, the move going on). False: it can't be used now (useRefusal says why).
@@ -732,17 +742,23 @@ export class MatchRunner {
       const ms = TOWER_SHOP.extraTimeSeconds * 1000;
       this.state = { ...this.state, players: this.state.players.map((p) => (p.alive ? { ...p, bankMs: p.bankMs + ms } : p)) };
     }
-    if (item === "lullaby") this.eachBoss((p) => (p.ultAt !== undefined ? p : (({ warnAt: _w, ...rest }) => ({ ...rest, rageUsed: ragePoints(p, this.battle.rageRates?.() ?? BOSS_POWERS) }))(p)));
+    if (item === "lullaby")
+      this.eachBoss((p, rules) => {
+        if (p.ultAt !== undefined) return p;
+        const { warnAt: _w, ...rest } = p;
+        const q = { ...rest, rageUsed: ragePoints(p, this.battle.rageRates?.() ?? BOSS_POWERS) };
+        return rules?.calm?.(q, p.turn) ?? q;
+      });
     return true;
   }
 
-  /** Every boss on the side's powers through `fn` (each in focus in turn; one boss: him). */
-  private eachBoss(fn: (p: BossPowerState) => BossPowerState) {
+  /** Every boss on the side's powers through `fn` (each in focus in turn, with his rules; one boss: him). */
+  private eachBoss(fn: (p: BossPowerState, rules: BossRules | null) => BossPowerState) {
     const n = this.several() ? this.state.bosses!.length : 1;
     for (let i = 0; i < n; i++)
       this.asBoss(this.several() ? i : -1, () => {
         const b = this.state.boss;
-        if (b?.powers) this.state = { ...this.state, boss: { ...b, powers: fn(b.powers) } };
+        if (b?.powers) this.state = { ...this.state, boss: { ...b, powers: fn(b.powers, bossRules(b)) } };
       });
   }
 

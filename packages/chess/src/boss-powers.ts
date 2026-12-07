@@ -133,7 +133,7 @@ export function prepareTurn(
   // (An ultimate at the start of the boss's turn keeps the test trigger until then.)
   const { ultNext, ...rest } = p;
   const next: BossPowerState = { ...rest, turn, lost, charge, events, ...(ultNext && !capped && (hold || rules.ultimateOnHisTurn || rules.triggerAtHisTurn) ? { ultNext } : {}) };
-  const t: TurnContext = { turn, fen, crowd, seed: p.seed, passive: powers.passive, ultimate: powers.ultimate, test, ultNext: !!ultNext && !capped, lastMove, rageSpeed: rageSpeedOf(boss.id, s), s, events, ...(crowdMoves ? { crowdMoves } : {}) };
+  const t: TurnContext = { turn, fen, crowd, seed: p.seed, passive: powers.passive, ultimate: powers.ultimate, test, ultNext: !!ultNext && !capped, lastMove, rageSpeed: rageSpeedOf(boss.id, s), s, events, ...(crowdMoves ? { crowdMoves } : {}), ...(item.quiet ? { quiet: true } : {}) };
   // The ultimate under way: while its effect runs, nothing gathers in the meter (it stays empty); once it's over, the
   // meter fills again from empty, and the next can come. (Capped, ultMax: it stays empty for the rest of the battle.)
   if (next.ultAt !== undefined || capped) next.rageUsed = ragePoints(next, s);
@@ -152,12 +152,13 @@ export function prepareTurn(
   // the test trigger kept.)
   // (No ultimate this battle, noUlt: a Battle Tower floor's Wrangler; or none left, ultMax: a floor of three's after his one. The step
   // never runs.)
-  // (`quiet`: a Battle Tower item keeps his powers still at this turn change (Hush, Slow Start; chess tower-uses.ts): no ultimate step, nothing
-  // every turn, no passive. What wore off still wears off, and his meter still fills.)
-  if (item.quiet) return { ...boss, powers: next };
-  const ultNow = before === undefined && !hold && !next.noUlt && !capped ? rules.ultimate(next, t) : false;
+  // (`quiet`: a Battle Tower item keeps his powers still at this turn change (Hush, Slow Start; chess tower-uses.ts): no ultimate step and
+  // no passive. What wore off still wears off, his meter still fills, and everyTurn still shows what his move did (Wrangler's pull, Moo's
+  // moonbeam; t.quiet holds Dash's Rush): the review of #1318, M1.)
+  const ultNow = before === undefined && !hold && !next.noUlt && !capped && !item.quiet ? rules.ultimate(next, t) : false;
   if (before === undefined && next.ultAt !== undefined) unleashed(next, s);
   rules.everyTurn?.(next, t);
+  if (item.quiet) return { ...boss, powers: next };
   if (ultNow && turn >= next.nextPassive) next.nextPassive = turn + 1;
   else rules.passive(next, t);
   return { ...boss, powers: next };

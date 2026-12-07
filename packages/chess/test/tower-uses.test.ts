@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { BOSS_POWERS, TOWER_SHOP, type Settings } from "@chessroyale/core";
-import { MatchRunner, USE_STEP, bossAllowed, bossRules, hisTurnFen, holdTargets, legalMoves, rageOf, roadblockSquare, NO_MARKS } from "../src/index.ts";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BOSS_POWERS, TOWER_SHOP, type BossPowerState, type Settings } from "@chessroyale/core";
+import { MatchRunner, USE_STEP, bossAllowed, bossRules, hisTurnFen, holdTargets, legalMoves, rageOf, roadblockSquare, NO_MARKS, type BossRules, type TurnContext } from "../src/index.ts";
 import { kitBattles, kitBosses, runBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
@@ -11,6 +11,74 @@ import { kitBattles, kitBosses, runBattle, towerBosses, type KitBattle } from ".
  */
 
 type Seen = Record<string, unknown>;
+
+/**
+ * What every tower boss's everyTurn, passive and ultimate did, by `id:turn` (the review of #1318, M1): `ran`, everyTurn was called; `shown`,
+ * the events everyTurn showed (what his move did); `power`, a power came (an event of the passive's or the ultimate's, a warning or an
+ * ultimate set, or a warning of his own started or come: BossRules.warned). The runner calls them on copies too (a Hush's loud and quiet
+ * runs): each call counts. `reset` before each battle (its keys are its own turns); `restore` puts the hooks back.
+ */
+interface PowerWatch {
+  ran: Set<string>;
+  shown: Map<string, Set<string>>;
+  power: Set<string>;
+  reset(): void;
+  restore(): void;
+}
+function watchPowers(): PowerWatch {
+  const undo: (() => void)[] = [];
+  const w: PowerWatch = {
+    ran: new Set(),
+    shown: new Map(),
+    power: new Set(),
+    reset() {
+      w.ran.clear();
+      w.shown.clear();
+      w.power.clear();
+    },
+    restore: () => undo.forEach((u) => u()),
+  };
+  for (const id of towerBosses()) {
+    const rules = bossRules({ id }) as BossRules;
+    const hooks = rules as unknown as Record<string, unknown>;
+    for (const name of ["everyTurn", "passive", "ultimate"] as const) {
+      const own = rules[name] as ((next: BossPowerState, t: TurnContext) => unknown) | undefined;
+      if (!own) continue;
+      hooks[name] = function (this: unknown, next: BossPowerState, t: TurnContext) {
+        const key = `${id}:${t.turn}`;
+        const before = { n: t.events.length, warn: next.warnAt, ult: next.ultAt, own: !!rules.warned?.(next) };
+        const out = own.call(this, next, t);
+        const fresh: string[] = t.events.slice(before.n).map((e) => e.kind);
+        if (name === "everyTurn") {
+          w.ran.add(key);
+          const set = w.shown.get(key) ?? new Set<string>();
+          for (const k of fresh) if (k !== "rushWarn") set.add(k);
+          w.shown.set(key, set);
+          if (!!rules.warned?.(next) !== before.own) w.power.add(key);
+        } else if (fresh.length || next.warnAt !== before.warn || next.ultAt !== before.ult || out === true) w.power.add(key);
+        return out;
+      };
+      undo.push(() => (hooks[name] = own));
+    }
+  }
+  return w;
+}
+
+/**
+ * The watch's check as a crowd turn begins: every boss's everyTurn ran at this turn change, quiet or not, and what it showed is in the turn's
+ * events (a quiet turn change still shows what his move did: Wrangler's pull, Moo's moonbeam, Dash's slap).
+ */
+function shownChecks(w: PowerWatch, r: MatchRunner, out: string[]) {
+  for (const b of r.sideBosses()) {
+    const p = b.powers;
+    const rules = bossRules(b);
+    if (!p || !rules?.everyTurn) continue;
+    const key = `${b.id}:${p.turn}`;
+    if (!w.ran.has(key)) out.push(`${key}: everyTurn didn't run`);
+    const kinds = new Set<string>(p.events.filter((e) => e.turn === p.turn).map((e) => e.kind));
+    for (const k of w.shown.get(key) ?? []) if (!kinds.has(k)) out.push(`${key}: ${k} not shown`);
+  }
+}
 
 /** A kit battle of `id`'s carrying `items` (holder "you"), each used as your turn `at[i]` begins (your moves made). */
 function floor(id: string, i: number, items: readonly string[], at: readonly number[], seen: Seen, extra: Partial<Settings> = {}, kit: Partial<KitBattle> = {}): KitBattle {
@@ -27,8 +95,9 @@ function floor(id: string, i: number, items: readonly string[], at: readonly num
         const before = { bank: r.alive()[0]!.bankMs, charges: r.boss!.kingCharges };
         if (!r.useTowerItem("you", item, "h0")) return;
         seen[`${item}:used`] = n;
-        // (Every rage meter empty but one whose ultimate is under way: Lullaby leaves a running ultimate be. Wrangler's meter is his own.)
-        if (item === "lullaby") seen.lullaby = r.sideBosses().every((b) => !b.powers || b.powers.ultAt !== undefined || !!bossRules(b)?.meter || (rageOf(b) ?? 0) <= 0);
+        // (Every meter empty but one whose ultimate is under way: Lullaby leaves a running ultimate be. A meter of his own too: Chandy's,
+        // a lone Wrangler's, Birdie's (BossRules.calm; the review of #1318, m5). No warning of his own left: Dash's Rush.)
+        if (item === "lullaby") seen.lullaby = r.sideBosses().every((b) => !b.powers || b.powers.ultAt !== undefined || ((rageOf(b) ?? 0) <= 0 && !bossRules(b)?.warned?.(b.powers)));
         if (item === "extra-time") seen.bank = r.alive()[0]!.bankMs - before.bank;
         if (item === "extra-strike") seen.strike = { stagger: !!r.boss!.staggerNext, charges: r.boss!.kingCharges === before.charges };
       });
@@ -37,6 +106,12 @@ function floor(id: string, i: number, items: readonly string[], at: readonly num
 }
 
 describe("tower items v2 (Dec 7): the God King's menu's and the floor's start items against every tower boss with powers", () => {
+  let w: PowerWatch;
+  beforeAll(() => {
+    w = watchPowers();
+  });
+  afterAll(() => w.restore());
+
   it("each is used and does what it says, through the kit's checks on every position, his powers live", async () => {
     const ids = towerBosses();
     const tally: Record<string, number> = {};
@@ -49,9 +124,12 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
       ] as const) {
         const seen: Seen = {};
         const watched: { freeze: string[]; road: string[] } = { freeze: [], road: [] };
+        const unshown: string[] = [];
         let r: MatchRunner | null = null;
+        w.reset();
         const run = await runBattle(floor(id, i, items, at, seen), null, (runner, fen, who) => {
           r = runner;
+          if (who === "crowd") shownChecks(w, runner, unshown);
           if (who !== "boss") return;
           // (His moves while a hold binds: never from Freeze's square, never onto Roadblock's (but when nothing else is left).)
           const plays = runner.state.towerItems ?? [];
@@ -65,6 +143,8 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
         const where = `${items.join(", ")} against ${id}`;
         expect(run.failures, where).toEqual([]);
         expect(watched, where).toEqual({ freeze: [], road: [] });
+        // (Every turn change shows what his move did, a hushed one too: the review of #1318, M1.)
+        expect(unshown, where).toEqual([]);
         const plays = r!.state.towerItems ?? [];
         for (const [k, item] of items.entries()) if (plays[k]?.used) add(item);
         if (seen.lullaby !== undefined) expect(seen.lullaby, `${where}: the meters empty`).toBe(true);
@@ -82,6 +162,8 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
         if (hush?.used?.quiet !== undefined) {
           add("hush:quiet");
           expect(hush.used.quiet).toBeGreaterThan(hush.used.at + 1);
+          // (Spent only on what it stopped: a passive's or an ultimate's doing, never a turn change that only shows his move.)
+          expect(w.power.has(`${id}:${hush.used.quiet}`), `${where}: the Hush was spent on turn ${hush.used.quiet} with no power due`).toBe(true);
         }
         if (run.played[USE_STEP]) add("step");
       }
@@ -93,15 +175,22 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
     expect(tally["hush:quiet"] ?? 0).toBeGreaterThanOrEqual(3);
   }, 300_000);
 
-  it("Slow Start: no ultimate or its warning before the first power's turn plus 5; Sleepy Bosses: every other of their first 10 moves is the Strike's weaker one", async () => {
+  it("Slow Start: no ultimate or its warning before the first power's turn plus 5, each turn change still showing his move; Sleepy Bosses: every other of their first 10 moves is the Strike's weaker one", async () => {
     const quietUntil = BOSS_POWERS.firstPassive + TOWER_SHOP.slowTurns;
     for (const [i, id] of towerBosses().entries()) {
       const early: string[] = [];
       const sleepy: number[] = [];
+      const unshown: string[] = [];
       let r: MatchRunner | null = null;
+      let pull: number | null = null;
+      w.reset();
       // (No Strike and no admin's trigger: their rage and ultimate come whatever the items do.)
       const run = await runBattle(floor(id, i, ["slow-start", "sleepy-bosses"], [], {}, {}, { strikes: [], triggerFrom: 99 }), null, (runner, _fen, who) => {
         r = runner;
+        const p = runner.boss!.powers;
+        if (who === "crowd") shownChecks(w, runner, unshown);
+        // (Wrangler's long pull on his first move: its lasso shows as turn 2 begins, quiet or not.)
+        if (who === "crowd" && p?.pull && p.events.some((e) => e.kind === "pull" && e.turn === p.turn)) pull = p.turn;
         const turn = runner.boss!.crowdMoves + 1;
         if (who === "crowd" && turn < quietUntil)
           for (const b of runner.sideBosses()) {
@@ -114,12 +203,71 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
       const where = `Slow Start and Sleepy Bosses against ${id}`;
       expect(run.failures, where).toEqual([]);
       expect(early, where).toEqual([]);
+      expect(unshown, where).toEqual([]);
+      if (id === "pig" && r!.boss!.powers?.pull) expect(pull, `${where}: the pull's moment`).toBe(2);
+      if (id === "gardener") expect(run.events.has("plantMany"), `${where}: the opening toss`).toBe(true);
       // (Both used as the floor began.)
       expect((r!.state.towerItems ?? []).map((p) => p.used?.at), where).toEqual([0, 0]);
       expect(sleepy.every((n) => n % TOWER_SHOP.sleepyEvery === 1 && n <= TOWER_SHOP.sleepyMoves), where).toBe(true);
       expect(new Set(sleepy).size, where).toBeGreaterThanOrEqual(3);
     }
   }, 300_000);
+
+  it("Dash's warned Scramble Rush: Lullaby calls it off, and so does a Hush at the turn change it would come at (the review of #1318, M1 and m5)", async () => {
+    for (const item of ["lullaby", "hush"]) {
+      const seen: Seen = {};
+      const k = floor("dash", 3, [item], [5], seen);
+      const use = k.crowdTurn!;
+      let warned = 0;
+      const came: number[] = [];
+      const after: boolean[] = [];
+      k.crowdTurn = (r) => {
+        const p = r.boss!.powers!;
+        // (His Rush warned as this turn began, as his everyTurn warns it at half a meter from turn 7: set here, so the test needn't wait for it.)
+        if (r.boss!.crowdMoves === 5 && !warned && p.warnAt === undefined && p.ultAt === undefined && p.dash && !p.dash.rush) {
+          r.state = { ...r.state, boss: { ...r.boss!, powers: { ...p, dash: { ...p.dash, rushWarn: p.turn } } } };
+          warned = p.turn;
+        }
+        use(r);
+        if (warned && r.boss!.crowdMoves === 5) after.push(!!bossRules(r.boss)!.warned!(r.boss!.powers!));
+      };
+      let r: MatchRunner | null = null;
+      const run = await runBattle(k, null, (runner, _fen, who) => {
+        r = runner;
+        const rush = runner.boss!.powers?.dash?.rush;
+        if (who === "crowd" && rush) came.push(rush.at + 1);
+      });
+      const where = `${item} against Dash's warned Rush`;
+      expect(run.failures, where).toEqual([]);
+      expect(warned, where).toBeGreaterThan(0);
+      expect(seen[`${item}:used`], where).toBe(5);
+      // (Lullaby: called off at once. Hush: at the next turn change, the one the Rush would have come at, and spent there.)
+      if (item === "lullaby") expect(after[0], where).toBe(false);
+      else expect(r!.state.towerItems?.[0]?.used?.quiet, where).toBe(warned + 1);
+      expect(came.filter((t) => t === warned + 1), where).toEqual([]);
+    }
+  }, 120_000);
+
+  it("Folio's warned Crease: Lullaby calls off its line with its warning (the review of #1318, m5)", async () => {
+    const seen: Seen = {};
+    const k = floor("folio", 0, ["lullaby"], [4], seen);
+    const use = k.crowdTurn!;
+    let line: string | null | undefined;
+    let warned = false;
+    k.crowdTurn = (r) => {
+      const p = r.boss!.powers!;
+      if (r.boss!.crowdMoves === 4 && !warned && p.warnAt === undefined && p.ultAt === undefined && p.folio) {
+        r.state = { ...r.state, boss: { ...r.boss!, powers: { ...p, warnAt: p.turn, folio: { ...p.folio, warned: { line: "e", loss: null } } } } };
+        warned = true;
+      }
+      use(r);
+      if (warned && line === undefined) line = r.boss!.powers!.folio?.warned?.line ?? null;
+    };
+    const run = await runBattle(k, null);
+    expect(run.failures).toEqual([]);
+    expect(seen["lullaby:used"]).toBe(4);
+    expect(line).toBe(null);
+  }, 60_000);
 });
 
 describe("tower items v2: Freeze's and Roadblock's targets (pure)", () => {

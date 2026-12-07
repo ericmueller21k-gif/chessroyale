@@ -209,6 +209,9 @@ export const DASH: BossRules = {
     // his line); as the next crowd turn begins it comes, the crowd's turn waiting for it (his sheet's Rush step, the runner's nextStep), the board as it is.
     // (Never while the crowd is in check: he couldn't move again then, as the crowd's turn can't pass, so the verdict and his
     // extra move could disagree. It waits, still warned, for the next crowd turn out of check; Nov 8.)
+    // (A quiet turn change, a Battle Tower item's (t.quiet): neither its warning nor the Rush starts. A Hush that holds a warned one calls it
+    // off: `calm`.)
+    if (t.quiet) return;
     if (rushWarned(d) && t.turn > d.rushWarn!) {
       if (!passTurn(t.fen)) return;
       const moves = chooseRush(t.fen, t.crowd, t.seed, t.turn, t.s.dashScramble);
@@ -220,6 +223,14 @@ export const DASH: BossRules = {
       t.events.push({ kind: "rushWarn", turn: t.turn });
       return;
     }
+  },
+  // (His Scramble Rush warned and still to come: called off by Lullaby, or by a Hush at the turn change it would come at. It can be warned
+  // again once his meter is back at dashScramble.atMeter: the caller empties it.)
+  warned: (p) => rushWarned(p.dash),
+  calm(p) {
+    if (!rushWarned(p.dash)) return p;
+    const { rushWarn: _w, ...d } = p.dash!;
+    return { ...p, dash: d };
   },
   // (His slaps come at his turn's end, after a capture: afterBossMove.)
   passive() {},
