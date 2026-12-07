@@ -1350,6 +1350,125 @@
   font: 600 12px/15px Archivo, sans-serif;
   text-align: center;
 }
+/* v2 (Dec 7): each tier's color on the slot's frame, its word under a slot you can buy, and the chosen item's title and line (common
+   keeps the gray frame and a white title); the chosen slot keeps its tier's frame inside the gold ring. */
+.tws-slot[data-tier="uncommon"] .tws-art,
+.tws-own[data-tier="uncommon"] {
+  border-color: #3fbf6a;
+}
+.tws-slot[data-tier="rare"] .tws-art,
+.tws-own[data-tier="rare"] {
+  border-color: #4f8cff;
+}
+.tws-slot[data-tier="very-rare"] .tws-art,
+.tws-own[data-tier="very-rare"] {
+  border-color: #c06bff;
+  box-shadow: 0 0 0 2px rgba(192, 107, 255, 0.35), 0 0 18px rgba(192, 107, 255, 0.55);
+}
+.tws-slot[data-tier][aria-pressed="true"] .tws-art {
+  outline: 3px solid #f2c14e;
+  outline-offset: 3px;
+}
+.tier-common {
+  color: var(--tws-sub);
+}
+.tier-uncommon {
+  color: #5fd88a;
+}
+.tier-rare {
+  color: #7fa9ff;
+}
+.tier-very-rare {
+  color: #d29bff;
+}
+.tws-pick h3.tier-common {
+  color: inherit;
+}
+.tws-slot .tws-note[class*="tier-"] {
+  font-weight: 800;
+}
+/* The free refresh (Eric, Dec 6: one a visit): under Buy, the same size and place, greyed "Refreshed" once used. */
+.tws-refresh {
+  grid-column: 1 / 3;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: min(240px, 100%);
+  height: 36px;
+  margin-top: 8px;
+  border: 1.5px solid var(--tws-gold);
+  border-radius: 12px;
+  background: #2a2116;
+  color: #ffe1a6 !important;
+  font: 800 14px/1 Archivo, sans-serif !important;
+  cursor: pointer;
+}
+.tws-refresh svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tws-free {
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #3fbf6a;
+  color: #0e2a18;
+  font: 800 11px/1 Archivo, sans-serif;
+}
+.tws-refresh:disabled {
+  border-color: #45475a;
+  background: #2c2d37;
+  color: #8a8d9e !important;
+  cursor: default;
+}
+/* Your items (v2: up to 3), on the counter at the seal's right: choose one to sell it back. Three slots always, empty ones dashed. */
+.tws-mine {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  bottom: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: 14px 36px;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+.tws-mine-head {
+  grid-column: 1 / 4;
+  color: #ffe1a6;
+  font: 800 10px/14px Archivo, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+.tws-own {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #45475a;
+  border-radius: 9px;
+  background: #191a21;
+  cursor: pointer;
+}
+.tws-own:disabled {
+  border-style: dashed;
+  background: rgba(25, 26, 33, 0.7);
+  cursor: default;
+}
+.tws-own[aria-pressed="true"] {
+  outline: 3px solid #f2c14e;
+  outline-offset: 1px;
+}
+.tws-own .tws-icon {
+  padding: 14%;
+}
 /* A short phone (a 360 x 640): the slots and the chosen item's card a step smaller, so the seal keeps a row of his own. */
 @container (max-height: 700px) {
   .tws {
@@ -1381,6 +1500,10 @@
   }
   .tws-foot {
     height: 16px;
+    margin-top: 4px;
+  }
+  .tws-refresh {
+    height: 32px;
     margin-top: 4px;
   }
   .tws-say {
@@ -1510,6 +1633,21 @@
 }
 .ti-chip:not(.ti-landed) .ti-piece {
   filter: grayscale(1);
+}
+/* (Several items, v2: the chip at full strength, each icon greyed until its own landing, the words the next one's.) */
+.ti-chip.ti-many {
+  opacity: 1;
+  gap: 3px;
+}
+.ti-chip.ti-many .ti-piece {
+  filter: none;
+}
+.ti-chip.ti-many .ti-piece.ti-off {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.ti-chip.ti-many .ti-words {
+  margin-left: 2px;
 }
 /* The landing's banner: the piece on its left, in the boss's place. */
 .kc-portrait .ti-face.hb-pieces {

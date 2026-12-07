@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TOWER_SHOP, itemNote, pausedLine, ticketsWords, type ShopItemView } from "@chessroyale/core";
+import { TIER_WORDS, TOWER_ITEM_IDS, TOWER_SHOP, itemNote, pausedLine, sellPrice, ticketsWords, towerItem, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import { TicketIcon } from "../components/Ticket.tsx";
 import { newRequestId } from "../account.ts";
 import { TOWER_WORDS, towerApi, type TowerShop as Shop } from "../tower.ts";
@@ -12,12 +12,18 @@ import "../tower.css";
 
 /**
  * The seal's one hint (Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap the king to use it"): in his bubble
- * after the first Dice Block you buy in a run, never again in that run (server tower-shop.ts sealHint).
+ * after the first item used from the God King's menu you buy in a run, never again in that run (server tower-shop.ts sealHint).
  */
 export const SEAL_HINT = "Tap your king in a match to use it.";
 
-/** The page's line under the Buy button, until a buy answers (Eric, Dec 5: the three re-roll each time you clear a floor). */
-export const SHOP_FOOT = "New items each time you clear a floor.";
+/** The page's line at its foot, until a buy, sale or refresh answers (v2, Dec 7: a new counter after every floor). */
+export const SHOP_FOOT = "New items come in after every floor.";
+/** The foot's line while some item still unlocks deeper than your best floor (v2: a locked item never takes a slot). */
+export const SHOP_MORE = "More items unlock as you climb.";
+/** The free refresh's button (Eric, Dec 6: "1 refresh is free every time you go to the shop"), and once it's used this visit. */
+export const REFRESH_WORDS = { free: "New items", used: "Refreshed" } as const;
+/** An item you hold, chosen: what the seal pays (half its price), or why it can't be sold now. */
+export const SELL_WORDS = { why: "The seal pays half its price.", busy: "Finish your floor to sell it." } as const;
 /**
  * A Buy's words while the shop rests (PAUSE_SHOP; the review of #1276, m4): greyed, with the paused line itself under the items in the foot,
  * as the button's one line holds only these.
@@ -38,7 +44,8 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
   const [shop, setShop] = useState<Shop | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pick, setPick] = useState(0);
+  // (The chosen slot: one of the counter's three, or one of the items you hold, on the counter in front of the seal.)
+  const [pick, setPick] = useState<{ mine: boolean; k: number }>({ mine: false, k: 0 });
   const [line, setLine] = useState(() => (says.length ? pickLine(says, null) : ""));
   const [talked, setTalked] = useState(false);
   const alive = useRef(true);
@@ -55,34 +62,52 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
       release();
     };
   }, []);
-  const buy = async (item: ShopItemView) => {
+  /** A buy, sale or refresh: its answer's card and words (the card as it is now, when refused). */
+  const ask = async (go: () => Promise<{ ok: boolean; body: { message?: string | null; shop?: Shop; paused?: string; hint?: true } }>) => {
     if (!shop || busy) return;
     setBusy(true);
     setMsg(null);
-    const a = await towerApi.buy(item.id, shop.roll, newRequestId());
+    const a = await go();
     if (!alive.current) return;
     setBusy(false);
-    const said = a.body as { message?: string | null; shop?: Shop; paused?: string; hint?: true };
+    const said = a.body;
     if (said.shop) setShop(said.shop);
-    // (The first Dice Block bought in a run: the seal says where it's used, once a run (the server keeps the flag).)
+    // (The first item used from the God King's menu bought in a run: the seal says where it's used, once a run (the server keeps the flag).)
     if (said.hint) {
       setLine(SEAL_HINT);
       setTalked(true);
     }
-    // (The shop began resting since the card was read: every Buy greys now, with why.)
+    // (The shop began resting since the card was read: every button greys now, with why.)
     else if (said.paused === "shop") setShop({ ...shop, paused: true });
     setMsg(said.message ?? (a.ok ? null : TOWER_WORDS.offline));
+    return a.ok;
   };
+  const buy = (item: ShopItemView) => void ask(() => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId()));
+  const sell = (id: TowerItemId) =>
+    void ask(() => towerApi.sell(id, newRequestId())).then((ok) => {
+      // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)
+      if (ok) setPick({ mine: false, k: 0 });
+    });
+  const refresh = () => void ask(() => towerApi.refresh(shop!.roll));
   const talk = () => {
     if (says.length < 2) return;
     setLine((l) => pickLine(says, l));
     setTalked(true);
   };
-  // (Three slots always: blank ones until the counter is read.)
-  const rows: (ShopItemView | null)[] = shop ? shop.items : Array.from({ length: TOWER_SHOP.show }, () => null);
-  const it = rows[pick] ?? null;
-  // (Why the chosen item can't be bought, under its line; empty for one you can buy.)
-  const why = it ? itemNote(it) : null;
+  // (Three slots always: blank ones until the counter is read, and while fewer items are unlocked than the counter holds.)
+  const rows: (ShopItemView | null)[] = Array.from({ length: TOWER_SHOP.show }, (_, k) => shop?.items[k] ?? null);
+  // (What you hold, one slot an item (two Extra Pawns are two), cheapest first; TOWER_SHOP.carry slots always, empty ones dashed.)
+  const held = shop ? TOWER_ITEM_IDS.flatMap((id) => Array.from({ length: shop.held[id] ?? 0 }, () => id)) : [];
+  const mine: (TowerItemId | null)[] = Array.from({ length: TOWER_SHOP.carry }, (_, k) => held[k] ?? null);
+  const it = pick.mine ? null : (rows[pick.k] ?? null);
+  const own = pick.mine ? (mine[pick.k] ?? null) : null;
+  const ownDef = own ? towerItem(own) : null;
+  // (Why the chosen item can't be bought, or its tier for one you can; for one you hold, what the seal pays or why not now.)
+  const note = it ? itemNote(it) : null;
+  const why = own ? (shop?.busy ? SELL_WORDS.busy : SELL_WORDS.why) : it ? (note ?? `${TIER_WORDS[it.tier]}${towerItem(it.id).perClimb ? " · One a climb" : ""}`) : null;
+  const tier = own ? ownDef!.tier : (it?.tier ?? null);
+  const paused = !!shop?.paused;
+  const foot = msg ?? (paused ? pausedLine("shop") : shop?.more ? SHOP_MORE : SHOP_FOOT);
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined}>
       <div class="tws-top">
@@ -106,6 +131,25 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
           {line}
         </p>
         <div class="tws-counter" aria-hidden="true" />
+        {/* (Your items on the counter (v2): choose one to sell it back to the seal.) */}
+        <div class="tws-mine" role="group" aria-label="Your items">
+          <span class="tws-mine-head">Your items</span>
+          {mine.map((id, k) => (
+            <button
+              key={k}
+              type="button"
+              class="tws-own"
+              data-item={id ?? undefined}
+              data-tier={id ? towerItem(id).tier : undefined}
+              aria-pressed={pick.mine && pick.k === k}
+              aria-label={id ? `${towerItem(id).name}, sells for ${ticketsWords(sellPrice(towerItem(id)))}` : "Empty"}
+              disabled={!id}
+              onClick={() => setPick({ mine: true, k })}
+            >
+              {id && <ItemIcon id={id} />}
+            </button>
+          ))}
+        </div>
       </div>
       <ul class="tws-shelf">
         {rows.map((i, k) => (
@@ -115,10 +159,11 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
               class="tws-slot"
               data-item={i?.id}
               data-state={i?.state}
-              aria-pressed={k === pick}
-              aria-label={i ? `${i.name}, ${ticketsWords(i.price)}${itemNote(i) ? `, ${itemNote(i)}` : ""}` : undefined}
+              data-tier={i?.tier}
+              aria-pressed={!pick.mine && k === pick.k}
+              aria-label={i ? `${i.name}, ${ticketsWords(i.price)}, ${itemNote(i) ?? TIER_WORDS[i.tier]}` : undefined}
               disabled={!i}
-              onClick={() => setPick(k)}
+              onClick={() => setPick({ mine: false, k })}
             >
               <span class="tws-art">{i && <ItemIcon id={i.id} />}</span>
               <span class="tws-tag">
@@ -130,21 +175,34 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
                 )}
               </span>
               <span class="tws-name">{i?.name ?? " "}</span>
-              <span class="tws-note">{(i && itemNote(i)) ?? " "}</span>
+              <span class={`tws-note${i && !itemNote(i) ? ` tier-${i.tier}` : ""}`}>{(i && (itemNote(i) ?? TIER_WORDS[i.tier])) ?? " "}</span>
             </button>
           </li>
         ))}
       </ul>
       <div class="tws-pick">
-        <span class="tws-pick-art">{it && <ItemIcon id={it.id} />}</span>
-        <h3>{it?.name ?? " "}</h3>
-        <p class="tws-line">{it?.line ?? " "}</p>
-        <p class="tws-why">{why ?? (shop?.paused ? SHOP_RESTING : " ")}</p>
-        <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || !!shop?.paused} onClick={() => it && void buy(it)}>
-          Buy for <TicketIcon w={22} /> {it?.price ?? ""}
+        <span class="tws-pick-art">{(it || own) && <ItemIcon id={(own ?? it!.id) as string} />}</span>
+        <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
+        <p class="tws-line">{ownDef?.line ?? it?.line ?? " "}</p>
+        <p class={`tws-why${it && !note ? ` tier-${it.tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
+        {own ? (
+          <button type="button" class="tws-buy" data-sell="" disabled={busy || paused || !!shop?.busy} onClick={() => sell(own)}>
+            Sell for <TicketIcon w={22} /> {sellPrice(ownDef!)}
+          </button>
+        ) : (
+          <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
+            Buy for <TicketIcon w={22} /> {it?.price ?? ""}
+          </button>
+        )}
+        <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh === "used" || busy || paused} onClick={refresh}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+          </svg>
+          {shop?.refresh === "used" ? REFRESH_WORDS.used : REFRESH_WORDS.free}
+          {shop?.refresh !== "used" && <span class="tws-free">FREE</span>}
         </button>
         <p class="tws-foot" aria-live="polite">
-          {msg ?? (shop?.paused ? pausedLine("shop") : SHOP_FOOT)}
+          {foot}
         </p>
       </div>
     </div>

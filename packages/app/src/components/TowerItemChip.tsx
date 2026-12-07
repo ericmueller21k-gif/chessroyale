@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { ITEM_BEATS } from "@chessroyale/chess";
-import { DICE_ITEM, PIECE_ITEMS, isPieceItem, isTowerItem, pieceItemWait, towerItem } from "@chessroyale/core";
+import { DICE_ITEM, PIECE_ITEMS, isPieceItem, isTowerItem, pieceItemWait, towerItem, type TowerItemId } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { momentsOf } from "./BossPowers.tsx";
 import { ItemPiece } from "./TowerItem.tsx";
@@ -24,47 +24,75 @@ export function landsAt(boss: BossView, phase: GameView["phase"], landed: { at: 
 /** The Dice Block's chip until it's rolled: where you roll it. */
 export const DICE_WAIT = "Roll from the God King";
 
+/** A row of the God King's menu under "Your items" (BossDock CommandMenu): the Dice Block's Roll, live on your turn, or an item's state. */
+export interface ItemRow {
+  id: string;
+  label: string;
+  note: string;
+  off: boolean;
+  dice?: true;
+}
+
 /**
- * The item you carry into this floor, in the match's top bar (Eric's design: "the match's top bar shows the carried item, greyed until it
- * lands"): its piece and name, greyed with what it waits for now (pieceItemWait: its move, then its material) until it has landed (its
- * moment's drop on screen), then lit. Yours only (`holder`: solo's "you", or your account on a party floor). Nothing when you carry none.
- * One size whatever it says (tower.css `.ti-chip`).
+ * Your items on this floor, in its order, as the God King's menu lists them (v2, Dec 7: "tapping on him should enable the entire menu";
+ * nothing hidden): the Dice Block's Roll (`dice`: its row, BossDock's diceRow), and every other item's state, greyed (it can't be tapped):
+ * a piece item's waiting words until it lands ("Wait: move 11."), then "Landed."; an item that acts as the floor begins, "On this floor.".
+ * Yours only (`holder`); an item dropped before it landed (its holder gone) isn't listed.
+ */
+export function itemRows(boss: Pick<BossView, "towerItems" | "crowdMoves"> | null | undefined, holder: string | null, dice: { state: string; note: string } | null): ItemRow[] {
+  return (boss?.towerItems ?? []).flatMap((i): ItemRow[] => {
+    if (i.holder !== holder || i.gone || !isTowerItem(i.item)) return [];
+    if (i.item === DICE_ITEM) return dice ? [{ id: i.item, label: "Roll", note: dice.note, off: dice.state !== "roll", dice: true as const }] : [];
+    const def = towerItem(i.item);
+    const note = i.landed ? "Landed." : isPieceItem(i.item) ? `${pieceItemWait(i.item, boss!.crowdMoves)}.` : def.use === "start" ? "On this floor." : "Coming soon.";
+    return [{ id: i.item, label: def.name, note, off: true }];
+  });
+}
+
+/**
+ * The items you carry into this floor, in the match's top bar (Eric's design: "the match's top bar shows the carried item, greyed until it
+ * lands"; v2, Dec 7: up to 3, "each lit once used or landed, with the waiting words of the next one to land"). One item: its piece and
+ * name, greyed with what it waits for now (pieceItemWait: its move, then its material) until it has landed (its moment's drop on screen),
+ * then lit. Several: each one's small icon, lit as it lands (or, the Dice Block, as it's rolled), and the words of the first still to
+ * land, so the line stays one line at 360 px. Yours only (`holder`: solo's "you", or your account on a party floor). Nothing when you
+ * carry none. One size whatever it says (tower.css `.ti-chip`).
  */
 export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder: string | null; phase: GameView["phase"] }) {
-  const mine = boss.towerItems?.find((i) => i.holder === holder);
-  const at = mine?.landed ? landsAt(boss, phase, mine.landed) : null;
+  const mine = (boss.towerItems ?? []).filter((i) => i.holder === holder && !i.gone && isTowerItem(i.item));
+  const ats = mine.map((m) => (m.item !== DICE_ITEM && m.landed ? landsAt(boss, phase, m.landed) : null));
   const [, redraw] = useState(0);
-  // (Lit as the piece comes down: drawn again then.)
+  // (Each lit as its piece comes down: drawn again then, at the next one due.)
+  const due = Math.min(...ats.filter((a): a is number => a !== null && a !== Infinity && a > Date.now()));
   useEffect(() => {
-    if (at === null || at === Infinity || at <= Date.now()) return;
-    const t = setTimeout(() => redraw((n) => n + 1), at - Date.now() + 16);
+    if (!Number.isFinite(due)) return;
+    const t = setTimeout(() => redraw((n) => n + 1), due - Date.now() + 16);
     return () => clearTimeout(t);
-  }, [at]);
-  if (!mine || !isTowerItem(mine.item)) return null;
-  const id = mine.item;
-  const def = towerItem(id);
-  // (The Dice Block, Dec 6: rolled from the God King's menu, so the chip says where; lit once rolled.)
-  if (id === DICE_ITEM) {
-    const rolled = !!mine.roll;
-    return (
-      <span class={`ti-chip${rolled ? " ti-landed" : ""}`} data-tower-item={id} data-landed={rolled ? "1" : "0"} role="status" aria-label={`${def.name}: ${rolled ? "Rolled" : DICE_WAIT}`}>
-        <span class="ti-piece ti-dice" aria-hidden="true" />
-        <span class="ti-words">
-          <span class="ti-name">{def.name}</span>
-          <span class="ti-wait">{rolled ? "Rolled" : DICE_WAIT}</span>
-        </span>
-      </span>
-    );
-  }
-  const landed = !!mine.landed && (at === null || Date.now() >= at);
-  const piece = isPieceItem(id) ? PIECE_ITEMS[id] : "p";
-  const wait = isPieceItem(id) ? pieceItemWait(id, boss.crowdMoves) : "";
+  }, [due]);
+  if (!mine.length) return null;
+  const lit = mine.map((m, k) => (m.item === DICE_ITEM ? !!m.roll : !!m.landed && (ats[k] === null || Date.now() >= ats[k]!)));
+  const words = (k: number) => {
+    const id = mine[k]!.item;
+    if (id === DICE_ITEM) return lit[k] ? "Rolled" : DICE_WAIT;
+    return lit[k] ? "Landed" : isPieceItem(id) ? pieceItemWait(id, boss.crowdMoves) : "";
+  };
+  // (The words: the first still to land's, or once all have, the last one's.)
+  const next = lit.indexOf(false);
+  const shown = next >= 0 ? next : mine.length - 1;
+  const id = mine[shown]!.item as TowerItemId;
+  const one = mine.length === 1;
+  const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${words(k)}`).join(", ");
   return (
-    <span class={`ti-chip${landed ? " ti-landed" : ""}`} data-tower-item={id} data-landed={landed ? "1" : "0"} role="status" aria-label={landed ? `${def.name}: landed` : `${def.name}: ${wait}`}>
-      <ItemPiece side={boss.crowdSide} piece={piece} />
+    <span class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
+      {mine.map((m, k) =>
+        m.item === DICE_ITEM ? (
+          <span key={k} class={`ti-piece ti-dice${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true" />
+        ) : (
+          <ItemPiece key={k} side={boss.crowdSide} piece={isPieceItem(m.item) ? PIECE_ITEMS[m.item] : "p"} class={lit[k] ? "" : "ti-off"} />
+        ),
+      )}
       <span class="ti-words">
-        <span class="ti-name">{def.name}</span>
-        <span class="ti-wait">{landed ? "Landed" : wait}</span>
+        {one && <span class="ti-name">{towerItem(id).name}</span>}
+        <span class="ti-wait">{words(shown)}</span>
       </span>
     </span>
   );
