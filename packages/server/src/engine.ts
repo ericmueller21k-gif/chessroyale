@@ -1,8 +1,7 @@
 import { Container, getContainer } from "@cloudflare/containers";
 import { ENGINE_SERVER } from "@chessroyale/core";
 import { legalMoves, recheckCloseCalls, stockfishRefuses, type EngineLike, type MoveScore, type RecheckSettings } from "@chessroyale/chess";
-import { moveGroups } from "./fairplay-deep.ts";
-import { SERVER_NODES, groupNodes, judgeGroups, mergeGroups } from "./judges.ts";
+import { SERVER_NODES, groupNodes, judgeGroups, mergeGroups, moveGroups } from "./judges.ts";
 
 /**
  * The engine server: native Stockfish 17.1 (the full network) in a Cloudflare Container (engine/Dockerfile).
@@ -264,7 +263,7 @@ export async function serverJudgeAt(
 
 /**
  * Every legal move of a position scored on the engine server (the Hidden Boss's phase 2 online, bosses/recluse.ts: his moves, a
- * bot's no device played, a person's fair-play numbers): the moves in groups of at most 8 (its limit; fairplay-deep.ts moveGroups),
+ * bot's no device played, a person's fair-play numbers): the moves in groups of at most 8 (its limit; judges.ts moveGroups),
  * one search a group at `nodes`, one after another, the whole position counted once against `pool`'s budget (its groups together
  * search fewer nodes than one re-check; his: "recluse", never refused, so never waited on: counted beside the search, handed to
  * `background` (the Durable Object's waitUntil) to finish, the delta review of #683, m1) unless `uncounted` (a try again at a position

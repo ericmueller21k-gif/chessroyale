@@ -25,7 +25,7 @@ import { isPaused, pausedBosses, RESIDENTS_PAUSED, residentsPaused } from "./kil
 import { countBossBattle } from "./boss-tokens.ts";
 import { opKeys } from "./ledger.ts";
 import { grantXp, type XpGame } from "./xp.ts";
-import { phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
+import { hisTryOut, phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
 import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
@@ -75,6 +75,11 @@ export class Lobby extends DurableObject<Env> {
   /** The Hidden Boss's phase 2: positions to score on the engine server (every legal move), sent in the background like the judges'. */
   private phase2Queue: Phase2SearchRequest[] = [];
   /**
+   * Those searches sent and not yet handled (their ids), in this object's memory: one asked before it restarted (a deploy) isn't here, so
+   * the lobby knows that try of his is lost and tries again at once (LobbyIO.phase2Searching; bosses/recluse.ts lost). Dec 7.
+   */
+  private phase2Flying = new Set<string>();
+  /**
    * Fair play: the record's `fair` (each person's picks with their signals) as last stored, by its count. Stored under
    * its own key "fair" and only when a round added to it, so a pick or a chat line never rewrites it.
    */
@@ -107,6 +112,14 @@ export class Lobby extends DurableObject<Env> {
       if (this.record && fair) {
         this.record.fair = fair;
         this.fairStored = this.record.fairV ?? 0;
+      }
+      // (A try of the Hidden Boss's was out as the object stopped (a deploy): its answer went with it, so the lobby wakes now and tries
+      // again (bosses/recluse.ts hisTryOut, lost), rather than at the try's 20 s worst case. Dec 7.)
+      const out = this.record && hisTryOut(this.record);
+      if (out && this.record!.timer?.kind === out) {
+        const now = Date.now();
+        this.record!.timer.at = Math.min(this.record!.timer.at, now);
+        await ctx.storage.setAlarm(now);
       }
     });
   }
@@ -167,6 +180,8 @@ export class Lobby extends DurableObject<Env> {
       // (Only where the engine server is set up (engine.ts engineOn, as squads-do.ts checks it): with none (local runs, the e2e suite,
       // staging), phase 2 knows it has none.)
       ...(this.env.ENGINE && this.env.ENGINE_OFF !== "1" ? { phase2Search: (req: Phase2SearchRequest) => void this.phase2Queue.push(req) } : {}),
+      // (Whether a search of his is still waiting here: queued for the engine server, or sent and not yet handled.)
+      phase2Searching: (id) => this.phase2Flying.has(id) || this.phase2Queue.some((r) => r.id === id),
       // (The Hidden Boss's phase 2 is coming: the engine server boots during his fall and phase change, before his first search.)
       warmEngine: () => this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up))),
       // (His phase 2 ended with no result: the health view counts them, the review of #683, M2.)
@@ -417,17 +432,23 @@ export class Lobby extends DurableObject<Env> {
    */
   private async servePhase2(req: Phase2SearchRequest) {
     const t = Date.now();
-    const moves = await serverAllMovesAt(
-      this.env,
-      req.fen,
-      RECLUSE_ONLINE.groupNodes,
-      req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : "match", withinMs: RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
-    ).catch(() => null);
-    if (req.boss) console.log(`engine server for the Hidden Boss: ${req.id} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
-    if (!this.record) return;
-    const core = this.core(this.record.code);
-    core.phase2Searched(req.id, moves);
-    await this.persist(core);
+    this.phase2Flying.add(req.id);
+    try {
+      const moves = await serverAllMovesAt(
+        this.env,
+        req.fen,
+        // (His phase 2 move at his strength's nodes (RECLUSE_ONLINE.strength); the rest at groupNodes.)
+        req.nodes ?? RECLUSE_ONLINE.groupNodes,
+        req.fair ? { instance: "fairplay-1", withinMs: PHASE2_FAIR_MS } : { pool: req.boss ? "recluse" : "match", withinMs: RECLUSE_ONLINE.searchMs, uncounted: !!req.again, background: (p) => this.ctx.waitUntil(p) },
+      ).catch(() => null);
+      if (req.boss) console.log(`engine server for the Hidden Boss: ${req.id}${req.board !== undefined ? ` board ${req.board}` : ""} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
+      if (!this.record) return;
+      const core = this.core(this.record.code);
+      core.phase2Searched(req.id, moves);
+      await this.persist(core);
+    } finally {
+      this.phase2Flying.delete(req.id);
+    }
   }
 
   /**

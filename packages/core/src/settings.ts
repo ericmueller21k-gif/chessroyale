@@ -1404,11 +1404,19 @@ export function hiddenRoomSettings(): Partial<Settings> {
 }
 
 /**
+ * cpFromExpected's bounds: an expected score at or past either is a decided position (won or lost), read as about +-2,015 cp, so the
+ * curve is flat past them and can't tell such moves apart. Shared, so whatever reads that flatness (the Hidden Boss's window online,
+ * bosses/recluse-pick.ts hisChoices) can't drift from the clamp. Dec 7, the review of #1322, M1.
+ */
+export const EXPECTED_DECIDED = { lost: 0.0006, won: 0.9994 } as const;
+
+/**
  * A move's centipawns from the mover's expected score (0 to 1), by Lichess's win-chance curve (expected = 1 / (1 +
- * e^(-0.00368208 cp))), as the judge measures expected scores, not centipawns. Kept inside +-2000 (a decided position).
+ * e^(-0.00368208 cp))), as the judge measures expected scores, not centipawns. Kept inside +-2000 (a decided position:
+ * EXPECTED_DECIDED).
  */
 export function cpFromExpected(expected: number): number {
-  const e = Math.min(0.9994, Math.max(0.0006, expected));
+  const e = Math.min(EXPECTED_DECIDED.won, Math.max(EXPECTED_DECIDED.lost, expected));
   return Math.log(e / (1 - e)) / 0.00368208;
 }
 
@@ -3216,6 +3224,9 @@ export const BIRDIE_ULT = { theme: "birdie-ult", pieceAt: 300, introMs: 14815, l
  */
 export const BIRDIE_SOUND_EVERY: readonly number[] = [5];
 
+/** His strength's presets online (RECLUSE_ONLINE.strengths): `capped`, Eric's Dec 6 range, or `full`, his strength until then. */
+export type RecluseStrength = "capped" | "full";
+
 /**
  * His phase 2 online (Nov 13; docs/decisions/2026-11-13-recluse-online-phase2.md): the lobby server runs the four boards
  * (packages/server/src/bosses/recluse.ts). His moves come from the engine server alone, never a player's device and never a quick
@@ -3227,29 +3238,46 @@ export const BIRDIE_SOUND_EVERY: readonly number[] = [5];
  * pause.md).
  * - `changeMs`: his phase change's length on every screen, from its start to the boards (the app's PHASE_CHANGE.total: a test
  *   keeps the two within 300 ms); the clocks start `RECLUSE_PHASE2.change.countdownSeconds` after it.
- * - `groupNodes`: the engine server's search per group of moves (every legal move scored, at most 8 a search: its limit), so one
- *   move of his (about five groups) searches less than one judge's re-check.
+ * - `groupNodes`: the engine server's search per group of moves (every legal move scored, at most 8 a search: its limit) for a bot's
+ *   move no device played, a person's fair-play numbers and his phase 1 move no device answered. His own phase 2 moves search at his
+ *   strength's `nodes` (below).
+ * - `strength`: his strength in phase 2 online, a key of `strengths` (Eric, Dec 6: "I don't think it should play over like 3,000 no
+ *   matter what ... around 2,500 to 2,750 strength should be his average in these matches, because the difficult part comes from the
+ *   timer and losing hearts. But keep his current strength in the code as an option"; docs/decisions/2026-12-07-recluse-strength-cap.md).
+ *   Each: the engine server's `nodes` per group of his moves, and his `windowCp`: he plays one of the moves within that many centipawns
+ *   of the best (cpFromExpected of the engine server's numbers), at random; 0: the best alone; the best alone too in a decided
+ *   position (the best at EXPECTED_DECIDED's bounds, where the curve can't tell moves apart); a mate in one always. `capped` (the
+ *   default): about 2,650 on Stockfish's UCI_Elo scale (2,580 to 2,700 over two runs of 300 positions, reports/recluse-strength.md;
+ *   as often a move losing over 10 points as Stockfish's own 2650), a sixth of the nodes, so his moves come about four times sooner.
+ *   `full`: his strength until Dec 7 (about 3,300). Back to it: `strength: "full"`.
  * - `searchMs`: the most one try at a position may take on the engine server, all its groups together (then it's no answer, and
  *   tried again): a try's worst case, so a try never goes out while an earlier one could still be running (one lost on the way is
  *   tried again only past this, plus a margin).
  * - `botLoss`: a bot's move is one of those within this much of the best (expected score, 0 to 1), at random: a bot's strength,
- *   never his (he plays the best).
+ *   never his (his: `strength`).
  * - `askMs`: how long the host's device has to play a bot's move; then the engine server's (where it can't: the quick move).
- * - `pauseMs`: his move not in this long after it was asked (an answer usually takes about a second: five groups of 120,000 nodes
- *   at about 0.8 million a second, an estimate): every board's clock pauses, and every board shows "He's thinking…", until it is.
+ * - `pauseMs`: his move not in this long after it was asked: every board's clock pauses, and every board shows "He's thinking…",
+ *   until it is. Measured on production (Eric's fight, Dec 6, at `full`): 0.4 to 3.9 s an answer, median about 2.1 s, four boards and
+ *   the bots' searches sharing the engine server's one queue (three pauses, 0.1 to 0.9 s); `capped` searches a sixth of the nodes.
  * - `retryMs`, `retryMaxMs`: a search of his that came back empty is tried again after `retryMs`, then twice as long each time, at
- *   most `retryMaxMs` apart (one lost on the way, no answer in `searchMs` plus 5 s: at once).
+ *   most `retryMaxMs` apart. One lost on the way: at once once the lobby knows it's no longer waiting for it (its object restarted:
+ *   a deploy), else past `searchMs` plus 5 s.
  * - `serverWaitMs`: his move not in this long after it was asked: the fight ends with no result ("the Hidden Boss couldn't
  *   connect"); nothing counts for or against those who played its boards (everyone else's result stands). In phase 1 (his move no
  *   device answered in its window, asked of the engine server; `retryMs`, `retryMaxMs` and `searchMs` the same), counted from that
  *   ask: nothing counts for or against those fighting him then. His turn is the pause there: nobody's clock runs on it.
  * His searches are never refused for the engine server's day budget (ENGINE_DAILY_SEARCHES): they're bounded by the fights. Each
  * position is counted once on his own row ("<day>:recluse", the health view), whatever its tries. A long fight is about 150 of his
- * (four boards, about 40 moves each); each searches about a third of one re-check's nodes.
+ * (four boards, about 40 moves each); each searches about a third of one re-check's nodes at `full`, a twentieth at `capped`.
  */
 export const RECLUSE_ONLINE = {
   changeMs: 23_700,
   groupNodes: 120_000,
+  strength: "capped" as RecluseStrength,
+  strengths: {
+    full: { nodes: 120_000, windowCp: 0 },
+    capped: { nodes: 20_000, windowCp: 60 },
+  } satisfies Record<RecluseStrength, { nodes: number; windowCp: number }>,
   botLoss: 0.06,
   askMs: 6000,
   pauseMs: 3000,
