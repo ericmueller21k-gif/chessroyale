@@ -10,3 +10,12 @@ Branch `claude/tower-shop-v2-a`. Each sheet is one screen at every key size (`sc
 - `refresh-none-sheet.png` (the review's fixes, Dec 7): a new player's seal page, the refresh greyed "No new items" in its own box
   while the counter can't show anything new (m2). Taken through the real town and server; at 900 × 700 the town chat's log lies over the
   tower's door, so the still's walk-in let the tap through it (the still itself is untouched).
+
+## Phase B (Dec 7, branch `claude/tower-shop-v2-b`)
+
+- `items-sheet.png`: floor 1 through the real town and server, carrying Roadblock, Freeze and Sleepy Bosses, with an Extra Life on the
+  climb (three hearts in the two's room), Roadblock and Freeze used (the striped barrier on e5, the ice on the pawn they'd move), and the
+  God King's menu open ("Your items": both used, Sleepy Bosses "On this floor"). At 900 × 700 the walk-in was at 1366 × 768 (the town
+  chat's log covers the tower's door there), the window then made 900 × 700 for the still.
+- `items-board-360.png`: the same floor on a 360 × 640 phone with the menu closed: the strip's title whole beside three hearts, the
+  barrier and the ice.
