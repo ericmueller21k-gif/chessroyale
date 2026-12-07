@@ -159,11 +159,15 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   last (the review of #839: the town's hearts made tower.css load first, and the town card's 13 px / 1.35 overflowed its three lines).
 - Calls made: [2026-11-20-tower-lives.md](../decisions/2026-11-20-tower-lives.md).
 
-## Tickets and the seal's shop (built, Dec 5: step 1 of the tower shop)
+## Tickets and the seal's shop (built, Dec 5: step 1 of the tower shop; v2's rules, Dec 7)
+
+v2 (Dec 7, phase A of [the v2 design](../ideas/tower-shop-v2.md); calls: [2026-12-07-tower-shop-v2-rules.md](../decisions/2026-12-07-tower-shop-v2-rules.md)):
+the 20-item catalog, the counter drawn by weight, the free refresh, three held, selling back, and 5 tickets a win. Phases B (the new
+items' effects) and C (Crystal Ball, best-move tickets) are still to come; until an item's effect ships it's `ready: false` and never shows.
 
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
   moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
-  `TOWER_SHOP.tickets` (3 on floors 1 to 10, then 1 more every 10 floors); lost, drawn or left pays 0. Once per floor and account
+  `TOWER_SHOP.tickets` (v2: 5 on floors 1 to 20, then 1 more every 20 floors, 9 on 81 to 99); lost, drawn or left pays 0. Once per floor and account
   (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
   (`takeWithTickets`: the op first, its guard the floor still under way, then the result's write), so a result taken is always a floor paid,
   whatever later writes over the row's `last` (the review of #1276, M1), and answers `tickets: {earned, total}`; the same result sent again
@@ -172,16 +176,29 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `MATCH_SAVE.strictMinutes`, then it's written without them). Where signing in is set up only a signed-in account earns them, as XP and
   boss tokens. A solo floor's tickets rest on the device's word and are uncapped (unlike SOLO_PAY's coins and tokens), because they only buy
   tower help: revisit if tickets ever buy anything outside the tower.
-- **The seal's counter:** `TOWER_SHOP.show` (3) of `TOWER_SHOP.items` (Extra Pawn, Slow Start, Cleanse, Reinforcement Bishop, Comeback
-  Knight, Extra Life), drawn by core `shopStock(ledger id, roll)`: the account's ledger id is random and private (never the public account
-  id, from which anyone could draw it), and the shuffle starts from the ids sorted by id (a price change never re-deals it; the card lists by
-  price). `tower_shop.roll` is the floors cleared since the shop began, raised by the
-  same op that pays a floor, so the three change only when you clear a floor. Each item's state for you (core `itemState`): "Coming soon"
-  (`ready` false: its effect isn't built), "Unlocks after floor N" (`unlockAfter` above your best floor, solo or squad), "You're carrying an
-  item" (`TOWER_SHOP.carry`: 1 at a time, into your next floor), "Not enough tickets", else Buy.
-- **The buy path** (the three piece items `ready` since step 2; Extra Life, Slow Start and Cleanse still "Coming soon"): `POST /api/tower/shop/buy {item, roll, request}` (op `tower-buy:<ledger
-  id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to carry and the roll in
-  the buy's own statement; a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
+- **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
+  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's 1) and `perClimb`. Built now:
+  the Extra Pawn, the Reinforcement Bishop, the Comeback Knight and the Dice Block.
+- **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
+  items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
+  counter holds the Extra Pawn alone until phase B; the slots left over show empty). Each slot draws by weight without putting back
+  (`shopWeight`: an item's weight times 1 + floor ÷ `TOWER_SHOP.scale`'s number for its tier, commons unchanged; "floor" is the deepest
+  open climb's floor, 1 with none). The account's ledger id is random and private (never the public account id, from which anyone could
+  draw it), and the draw starts from the ids sorted by id (a price change never re-deals it; the card lists by price). `tower_shop.roll`
+  moves when any floor of yours ends, won, lost, drawn or left counted (never a free leave): solo after the end's own write
+  (`shopRoll`), a party's in each copy's write batch. Each item's state for you (core `itemState`): "Your hands are full"
+  (`TOWER_SHOP.carry`: 3 held), "You have one" (its `holdMax`), "Not enough tickets", else Buy ("Coming soon" and "Unlocks after floor N"
+  stay for the server's check only). The card's foot says "More items unlock as you climb." while any item unlocks deeper than your best.
+- **The free refresh** (Eric, Dec 6: "1 refresh is free every time you go to the shop"): `POST /api/tower/shop/refresh {roll}` sets
+  `tower_shop.refreshed` (the roll it was used on; a TOWER_COLUMNS column) once a visit, so the counter shows draw 1: three new items
+  while the pool has them (drawn first from the ones draw 0 left out), filled from the first three when it doesn't. A retry or a
+  second device sees it used; a floor's end brings a new one.
+- **Holding and selling:** up to `TOWER_SHOP.carry` (3) held, one of each item going into every floor (`carriedItems`, cheapest first).
+  `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of its
+  price, rounded down (core `sellPrice`), refused while a floor of yours is under way, solo or a party's (what you hold is in it).
+- **The buy path**: `POST /api/tower/shop/buy {item, roll, draw, request}` (op `tower-buy:<ledger
+  id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to hold it (and its
+  `holdMax`), the roll and the draw in the buy's own statement; a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
   a refusal says why from the card as it is then: "The shop has new items" only when the counter moved, else the item's own note).
   `GET /api/tower/shop` answers the card, with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
   "Shop resting" and the paused line ("The shop is resting for a bit. Back soon.") takes the page's foot (step 2; the review of #1276, m4).
@@ -192,7 +209,10 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
   Talk button); the three items on a shelf (a placeholder icon each, drawn in code, its price tag, name and why it's greyed, "Coming soon",
   "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
-  item, greyed when it can't be bought; "New items each time you clear a floor." under it. Every row keeps its size loaded or not. A room's
+  item, greyed when it can't be bought; under it the free refresh (**New items** with a FREE tag, greyed "Refreshed" once used), then the
+  foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
+  glow); your items (`.tws-mine`, three places, empty ones dashed) on the counter at the seal's right: choose one and the one button reads
+  **Sell for N** in Buy's box, greyed "Finish your floor to sell it." while a floor is under way. Every row keeps its size loaded or not. A room's
   box 860 px wide or more: the seal on the left, the shelf and the chosen item on the right; 700 px tall or less: the slots a step smaller.
   **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): the tickets (drawn in code) shoot
   out a few ways and fall into one stack, then "+3" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
@@ -201,11 +221,14 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   button ends at 588 with no quest rows and 630 with one, and at 676 with two: the shared rewards block then leaves 61 px, and the tower's
   line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
   match's top bar wait for Eric).
-- Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md). Checks: core `tower-shop.test.ts`, server
-  `tower-shop.test.ts` (paid once, the result and its pay one batch (a failed pay takes nothing; a later floor never loses it), a loss none,
-  guests, the party's room and its retry, the counter's roll and its seed, the buy path and why a refused buy says what it says, the merge,
-  the download and deleting), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts`
-  ("the seal's shop": the page, its one Buy's box, a tap on him, Back; "an admin's Win this match": the stack).
+- Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
+  Checks: core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
+  three, the states), server `tower-shop.test.ts` (paid once, the result and its pay one batch (a failed pay takes nothing; a later floor
+  never loses it), a loss none, guests, the party's room and its retry, the counter's roll on every floor's end and its seed, the refresh,
+  the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the merge, the download and
+  deleting), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
+  its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box; "an admin's Win this match":
+  the stack).
 
 ## The piece items (built, Dec 5: step 2 of the tower shop)
 
@@ -243,17 +266,21 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   screen's own view has it landed already, so a party's first item stays lit while the second is weighed): a phone's under "Battle Tower · Floor N" (10 px, the hearts
   level with the title), a computer's in the tools' row of the column beside the board (name over state). Checked at every key size: the
   widest words, "Reinforcement Bishop · Wait: 2 pawns down", fit a 360 px phone's line, the chip about 225 px of its 242 (Dec 6: "Waiting:" became "Wait:" after CI's Chromium cut the longer words by 2 px; the e2e
-  measures every item's words there, and anything longer needs shorter words).
-- **Carried and used (server):** a solo floor's start reads what you carry (`tower-shop.ts` `carriedItem`, `n > 0`) into its fight
-  (`Fight.item`) and settings (`towerItems`, holder "you"); a party's START reads every member's (`carriedItems`, holder their account,
-  seat order: each member's item is their own, a host's climb too). It's used when it lands, once per floor and account (op
-  `tower-use:<fight>:<ledger id>`, only while one is held): solo by the device (`POST /api/tower/item/use {fight}` as it lands, and the
-  result's or stop's `used`: its word, as the result is; KeptFloor.used), a party by the room as it lands (`LobbyCore.takeItemUses`, the
-  room's `towerQueue` before the ends). A solo use applies only while its floor is under way. A floor lost, or left counted, after it
-  landed still uses it; one left free (before your 2nd move, or our pause) is as if it never began: the stop gives back what its landing
-  used (`leaveFreeWithItem`, op `tower-back:<fight>:<ledger id>`, once, in the same batch as the leave's write: both or neither), and it
-  lands again on the replay. One that never lands keeps it for the next floor. A buy is refused while a solo floor of yours whose item
-  has landed is under way (`usedMidFloor`, in the buy's pre-read and its ledger statement), so the give-back never leaves you carrying two. Fair play's record of a solo floor carries the item that landed (`fairplay_bosses.item`, from the ledger's use):
+  measures every item's words there, and anything longer needs shorter words). v2 (Dec 7): with several items, one small icon each, lit as
+  it lands (the Dice Block as it's rolled), and only the next one's waiting words, no name (`.ti-many`), so it stays one line. The God
+  King's menu lists every item you carried in under "Your items" (`itemRows`): the Dice Block's Roll live on your turn, a piece item
+  greyed with its waiting words ("Wait: move 11.") or "Landed."; with any, his menu opens with no charges left too.
+- **Carried and used (server):** a solo floor's start reads what you hold (`tower-shop.ts` `carriedItemsOf`: one of each item, `n > 0`, up
+  to 3, cheapest first) into its fight (`Fight.items`; a fight from before v2 kept `item`, read as one) and settings (`towerItems`, holder
+  "you"); a party's START reads every member's (`carriedItems`, holder their account, seat order: each member's items are their own, a
+  host's climb too). Each is used when it lands, once per floor, account and item (op `tower-use:<fight>:<ledger id>:<item>`, only while
+  one is held): solo by the device (`POST /api/tower/item/use {fight, item}` as it lands, and the result's or stop's `used: [ids]`: its
+  word, as the result is; KeptFloor.used), a party by the room as it lands (`LobbyCore.takeItemUses`, the room's `towerQueue` before the
+  ends). A solo use applies only while its floor is under way. A floor lost, or left counted, after it landed still uses it; one left free
+  (before your 2nd move, or our pause) is as if it never began: the stop gives back each item its landings used (`leaveFreeWithItems`, op
+  `tower-back:<fight>:<ledger id>:<item>`, once each, in the same batch as the leave's write: all or none; a use arriving meanwhile stops the
+  batch and the leave is read again), and they land again on the replay. One that never lands keeps it for the next floor. A buy is refused while a solo floor of yours whose item
+  has landed is under way (`usedMidFloor`, in the buy's pre-read and its ledger statement), so the give-back never leaves you holding four. Fair play's record of a solo floor carries an item that landed (`fairplay_bosses.item`, the first of the floor's with a use in the ledger; every item and the helped moves come with phase C):
   [fairplay.md](fairplay.md), "The boss results guard".
 - Test switch `?item=1` (TEST_SWITCHES, a test game): the floor starts after 1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6 and the move and
   material rules hold at once. Players' text: the card's lines (`TOWER_SHOP.items`: "2 or more pawns down"), the Handbook's "The Battle
