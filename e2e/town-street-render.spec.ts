@@ -555,12 +555,15 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   // (Its heading on the world, 0 to 359: a turn may come round to 360.)
   const headingTo = () => page.evaluate(() => (((window as unknown as { __townCam: () => { headingTo: number } }).__townCam().headingTo % 360) + 360) % 360);
   expect(await headingTo()).toBe(0);
-  await page.keyboard.press("ArrowDown");
+  // (The key is held until you've stepped, as the other specs' arrows are: a tap walks you only if a frame comes while it's down.)
+  await page.keyboard.down("ArrowDown");
   await expect.poll(() => you(page)).toEqual([47, 26]);
+  await page.keyboard.up("ArrowDown");
   await expect.poll(headingTo).toBe(180);
   // (The keys go by the screen: down the screen is now away from the row.) Back on the street, the camera stays as it turned.
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.down("ArrowDown");
   await expect.poll(() => you(page)).toEqual([47, 27]);
+  await page.keyboard.up("ArrowDown");
   await page.waitForTimeout(1200);
   expect(await headingTo()).toBe(180);
 
