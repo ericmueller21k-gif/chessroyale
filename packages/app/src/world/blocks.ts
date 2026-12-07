@@ -1,0 +1,334 @@
+/**
+ * The world engine's static geometry, worked out once as a world loads (pure: no Three.js, no DOM).
+ *
+ * - `mergeRows`: touching blocks in a row share their inner walls. The part two blocks share is left out of both, so what remains
+ *   is a step wall only where their heights differ (Eric, Dec 6: "3 buildings could just be one in coding terms, if the inner walls
+ *   are shared").
+ * - `meshes`: every block's walls, roof, floor and lid, every sprite and every glow as triangles, merged into one mesh for each
+ *   chunk and atlas page. The engine uploads them once; a frame changes none of it.
+ */
+import type { Block, Color, Glow, P2, Page, Pic, Sprite, WallArt, WorldData } from "./types.ts";
+
+/** A rectangle of a wall: `s0` to `s1` squares along it from its left end, `z0` to `z1` squares up. */
+export interface Rect {
+  s0: number;
+  s1: number;
+  z0: number;
+  z1: number;
+}
+
+/** Wall `i` of a block: where it stands (left to right seen from outside) and how tall it is. */
+export function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
+  const art = b.walls[i];
+  if (art) return art;
+  return { from: b.foot[i]!, to: b.foot[(i + 1) % b.foot.length]!, h: b.height };
+}
+
+const filled = (b: Block): boolean => b.fill !== false;
+
+/** `a` less `cut`: up to four rectangles. */
+function less(a: Rect, cut: Rect, out: Rect[]): void {
+  const s0 = Math.max(a.s0, cut.s0);
+  const s1 = Math.min(a.s1, cut.s1);
+  const z0 = Math.max(a.z0, cut.z0);
+  const z1 = Math.min(a.z1, cut.z1);
+  if (s1 - s0 <= 1e-6 || z1 - z0 <= 1e-6) {
+    out.push(a);
+    return;
+  }
+  if (a.s0 < s0) out.push({ s0: a.s0, s1: s0, z0: a.z0, z1: a.z1 });
+  if (s1 < a.s1) out.push({ s0: s1, s1: a.s1, z0: a.z0, z1: a.z1 });
+  if (z1 < a.z1) out.push({ s0, s1, z0: z1, z1: a.z1 });
+  if (a.z0 < z0) out.push({ s0, s1, z0: a.z0, z1: z0 });
+}
+
+/**
+ * What is left of each block's each wall once the parts it shares with a touching block are taken out: `out[block][wall]`, the
+ * remaining rectangles (a whole wall: one). Two walls share where they stand back to back on one line (within `tol` squares of
+ * each other) and overlap along it; the shared part runs from the ground to the lower wall's top. Only filled blocks share.
+ */
+export function mergeRows(blocks: readonly Block[], tol = 0.12): Rect[][][] {
+  const walls = blocks.map((b) =>
+    b.foot.map((_, i) => {
+      const w = wallOf(b, i);
+      const dx = w.to[0] - w.from[0];
+      const dy = w.to[1] - w.from[1];
+      const len = Math.hypot(dx, dy);
+      return { ...w, len, ux: len ? dx / len : 0, uy: len ? dy / len : 0 };
+    }),
+  );
+  const out: Rect[][][] = walls.map((ws) => ws.map((w) => [{ s0: 0, s1: w.len, z0: 0, z1: w.h }]));
+  // (Blocks by the squares they touch, so a town's few hundred blocks are each tried against their neighbors only.)
+  const cell = 4;
+  const grid = new Map<string, number[]>();
+  const box = blocks.map((b, bi) => {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const w of walls[bi]!)
+      for (const p of [w.from, w.to]) {
+        x0 = Math.min(x0, p[0]);
+        y0 = Math.min(y0, p[1]);
+        x1 = Math.max(x1, p[0]);
+        y1 = Math.max(y1, p[1]);
+      }
+    if (filled(b))
+      for (let gx = Math.floor((x0 - tol) / cell); gx <= Math.floor((x1 + tol) / cell); gx++)
+        for (let gy = Math.floor((y0 - tol) / cell); gy <= Math.floor((y1 + tol) / cell); gy++) {
+          const k = `${gx},${gy}`;
+          let l = grid.get(k);
+          if (!l) grid.set(k, (l = []));
+          l.push(bi);
+        }
+    return { x0, y0, x1, y1 };
+  });
+  const tried = new Set<number>();
+  for (const list of grid.values())
+    for (const ai of list)
+      for (const bi of list) {
+        if (bi <= ai || tried.has(ai * blocks.length + bi)) continue;
+        tried.add(ai * blocks.length + bi);
+        const A = box[ai]!;
+        const B = box[bi]!;
+        if (A.x0 > B.x1 + tol || B.x0 > A.x1 + tol || A.y0 > B.y1 + tol || B.y0 > A.y1 + tol) continue;
+        for (let i = 0; i < walls[ai]!.length; i++) {
+          const a = walls[ai]![i]!;
+          if (a.len < 1e-6 || a.h <= 0) continue;
+          for (let j = 0; j < walls[bi]!.length; j++) {
+            const b = walls[bi]![j]!;
+            if (b.len < 1e-6 || b.h <= 0) continue;
+            // Back to back: opposite ways along one line.
+            if (a.ux * b.ux + a.uy * b.uy > -0.999) continue;
+            // (How far b's line stands outside a's: along a's outward normal, the right of its way.)
+            const gap = (b.from[0] - a.from[0]) * a.uy - (b.from[1] - a.from[1]) * a.ux;
+            if (Math.abs(gap) > tol) continue;
+            // b's ends along a (b runs the other way: its `to` comes first).
+            const t0 = (b.to[0] - a.from[0]) * a.ux + (b.to[1] - a.from[1]) * a.uy;
+            const t1 = (b.from[0] - a.from[0]) * a.ux + (b.from[1] - a.from[1]) * a.uy;
+            const s0 = Math.max(0, t0);
+            const s1 = Math.min(a.len, t1);
+            if (s1 - s0 < 0.05) continue;
+            const z1 = Math.min(a.h, b.h);
+            const cutA: Rect = { s0, s1, z0: 0, z1 };
+            // (The same stretch along b, from its own left end.)
+            const cutB: Rect = { s0: t1 - s1, s1: t1 - s0, z0: 0, z1 };
+            const na: Rect[] = [];
+            for (const r of out[ai]![i]!) less(r, cutA, na);
+            out[ai]![i] = na;
+            const nb: Rect[] = [];
+            for (const r of out[bi]![j]!) less(r, cutB, nb);
+            out[bi]![j] = nb;
+          }
+        }
+      }
+  return out;
+}
+
+/** Whether a block is closed: every edge of its footprint has a wall, and it has a floor (a filled block always is, by `meshes`). */
+export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
+
+/** One mesh: a chunk's triangles on one atlas page, of one kind. */
+export interface MeshData {
+  kind: "block" | "sprite" | "glow" | "spriteGlow";
+  /** Its chunk (its squares are [cx * chunk, (cx + 1) * chunk) east and the same north) and its atlas page. */
+  cx: number;
+  cy: number;
+  page: number;
+  /** Corners: x, y, z each. A sprite's four corners all stand at its foot (`corner` moves them). */
+  position: Float32Array;
+  /** Texture points, 0 to 1 across the page. */
+  uv: Float32Array;
+  /**
+   * (Blocks) r, g, b, mode a corner: a textured face's shade as a gray (mode 0), or a plain face's own color (mode 255).
+   * (Sprites) its cut switch in r (255: left out between the camera and the focus).
+   */
+  color: Uint8Array;
+  /** (Blocks) The inside's color r, g, b and whether the block is filled (255) a corner. */
+  fill: Uint8Array;
+  /** (Sprites) Each corner's place from the foot: across and up, in squares; and the way it stands (0, 0: facing the camera). */
+  corner: Float32Array;
+  dir: Float32Array;
+  index: Uint32Array;
+  /** The tallest and widest thing in it (squares): the engine pads its bounds by them. */
+  reach: number;
+}
+
+class Build {
+  position: number[] = [];
+  uv: number[] = [];
+  color: number[] = [];
+  fill: number[] = [];
+  corner: number[] = [];
+  dir: number[] = [];
+  index: number[] = [];
+  reach = 0;
+  constructor(
+    readonly kind: MeshData["kind"],
+    readonly cx: number,
+    readonly cy: number,
+    readonly page: number,
+  ) {}
+  get n(): number {
+    return this.position.length / 3;
+  }
+  done(): MeshData {
+    return {
+      kind: this.kind, cx: this.cx, cy: this.cy, page: this.page, reach: this.reach,
+      position: new Float32Array(this.position), uv: new Float32Array(this.uv), color: new Uint8Array(this.color), fill: new Uint8Array(this.fill),
+      corner: new Float32Array(this.corner), dir: new Float32Array(this.dir), index: new Uint32Array(this.index),
+    };
+  }
+}
+
+const rgbOf = (c: Color): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+/** (A plain face: lifted off the ground by this much, so it never fights the ground for a pixel.) */
+const FLOOR_Z = 0.004;
+/** (A glow stands this far in front of its wall.) */
+const GLOW_OUT = 0.012;
+
+/**
+ * The world's static geometry as meshes, a chunk and a page each. `pages`: each atlas page's size (texels), for the texture points.
+ * `rows`: what `mergeRows` left of each wall (by default, worked out here).
+ */
+export function meshes(world: WorldData, pages: readonly Pick<Page, "w" | "h">[], rows: Rect[][][] = mergeRows(world.blocks)): MeshData[] {
+  const builds = new Map<string, Build>();
+  const at = (kind: MeshData["kind"], x: number, y: number, page: number): Build => {
+    const cx = Math.floor(x / world.chunk);
+    const cy = Math.floor(y / world.chunk);
+    const k = `${kind}|${cx}|${cy}|${page}`;
+    let b = builds.get(k);
+    if (!b) builds.set(k, (b = new Build(kind, cx, cy, page)));
+    return b;
+  };
+  const quad = (m: Build) => {
+    const n = m.n - 4;
+    m.index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  /** A rectangle of an upright wall from `from` to `to`: its picture's part, or (no picture) a plain color. */
+  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, fill: readonly number[], out = 0) => {
+    const ux = (to[0] - from[0]) / len;
+    const uy = (to[1] - from[1]) / len;
+    // (Outward: the right of its way.)
+    const ox = uy * out;
+    const oy = -ux * out;
+    const pg = pic ? pages[pic.page]! : null;
+    for (const [s, z] of [[r.s0, r.z0], [r.s1, r.z0], [r.s1, r.z1], [r.s0, r.z1]] as const) {
+      m.position.push(from[0] + ux * s + ox, from[1] + uy * s + oy, z);
+      if (pic && pg) m.uv.push((pic.x + (s / len) * pic.w) / pg.w, (pic.y + (1 - z / h) * pic.h) / pg.h);
+      else m.uv.push(0, 0);
+      m.color.push(rgb[0]!, rgb[1]!, rgb[2]!, mode);
+      m.fill.push(fill[0]!, fill[1]!, fill[2]!, fill[3]!);
+    }
+    quad(m);
+    m.reach = Math.max(m.reach, h);
+  };
+  /** A flat polygon at height z, facing up, in a plain color. */
+  const flat = (m: Build, pts: readonly P2[], z: number, rgb: readonly number[], fill: readonly number[]) => {
+    const n0 = m.n;
+    for (const p of pts) {
+      m.position.push(p[0], p[1], z);
+      m.uv.push(0, 0);
+      m.color.push(rgb[0]!, rgb[1]!, rgb[2]!, 255);
+      m.fill.push(fill[0]!, fill[1]!, fill[2]!, fill[3]!);
+    }
+    for (let k = 1; k + 1 < pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
+  };
+  const glowsOf = (art: WallArt, len: number, mx: number, my: number) => {
+    const px = art.px ?? 37;
+    for (const g of art.glows ?? []) {
+      const m = at("glow", mx, my, g.pic.page);
+      const r: Rect = { s0: g.x / px, s1: (g.x + g.w) / px, z0: art.h - (g.y + g.h) / px, z1: art.h - g.y / px };
+      // (Its own picture across its own rectangle: a wall as long and as tall as the glow, moved to its place.)
+      const pg = pages[g.pic.page]!;
+      const ux = (art.to[0] - art.from[0]) / len;
+      const uy = (art.to[1] - art.from[1]) / len;
+      for (const [s, z, u, v] of [[r.s0, r.z0, 0, 1], [r.s1, r.z0, 1, 1], [r.s1, r.z1, 1, 0], [r.s0, r.z1, 0, 0]] as const) {
+        m.position.push(art.from[0] + ux * s + uy * GLOW_OUT, art.from[1] + uy * s - ux * GLOW_OUT, z);
+        m.uv.push((g.pic.x + u * g.pic.w) / pg.w, (g.pic.y + v * g.pic.h) / pg.h);
+        m.color.push(255, 255, 255, 0);
+        m.fill.push(0, 0, 0, 0);
+      }
+      quad(m);
+    }
+  };
+
+  world.blocks.forEach((b, bi) => {
+    const fillOn = filled(b);
+    const fc = rgbOf(b.fillColor ?? world.fillColor);
+    const fill = [fc[0], fc[1], fc[2], fillOn ? 255 : 0];
+    const plain = rgbOf(b.plain ?? b.fillColor ?? world.fillColor);
+    let mx = 0;
+    let my = 0;
+    for (const p of b.foot) ((mx += p[0] / b.foot.length), (my += p[1] / b.foot.length));
+    // (Its plain faces go with its first picture's page: one mesh fewer.)
+    const first = b.walls.find((w) => w?.pic)?.pic?.page ?? b.roof[0]?.page ?? 0;
+    b.foot.forEach((_, i) => {
+      const art = b.walls[i] ?? null;
+      const w = wallOf(b, i);
+      const len = Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]);
+      if (len < 1e-6 || w.h <= 0) return;
+      // (A plain wall only closes a filled block: an open one has nothing there.)
+      if (!art && !fillOn) return;
+      const pic = art?.pic ?? null;
+      const m = at("block", mx, my, pic ? pic.page : first);
+      const sh = Math.round(255 * Math.min(1, art?.shade ?? 1));
+      for (const r of rows[bi]![i]!) wallRect(m, w.from, w.to, len, w.h, r, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, fill);
+      if (art && pic) glowsOf(art, len, mx, my);
+    });
+    for (const art of b.extras ?? []) {
+      const len = Math.hypot(art.to[0] - art.from[0], art.to[1] - art.from[1]);
+      if (len < 1e-6 || art.h <= 0 || !art.pic) continue;
+      const sh = Math.round(255 * Math.min(1, art.shade ?? 1));
+      wallRect(at("block", mx, my, art.pic.page), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sh, sh], 0, [fc[0], fc[1], fc[2], 0]);
+      glowsOf(art, len, mx, my);
+    }
+    for (const f of b.roof) {
+      const m = at("block", mx, my, f.page);
+      const pg = pages[f.page]!;
+      const n0 = m.n;
+      const sh = Math.round(255 * Math.min(1, f.shade ?? 1));
+      f.pts.forEach((p, k) => {
+        m.position.push(p[0], p[1], p[2]);
+        m.uv.push(f.uv[k]![0] / pg.w, f.uv[k]![1] / pg.h);
+        m.color.push(sh, sh, sh, 0);
+        m.fill.push(fill[0]!, fill[1]!, fill[2]!, fill[3]!);
+        m.reach = Math.max(m.reach, p[2]);
+      });
+      for (let k = 1; k + 1 < f.pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
+    }
+    if (fillOn && b.foot.length >= 3) {
+      const m = at("block", mx, my, first);
+      flat(m, b.foot, FLOOR_Z, fc, fill);
+      if (b.height > FLOOR_Z) flat(m, b.foot, b.height, fc, fill);
+    }
+  });
+
+  const spriteQuad = (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number) => {
+    const pg = pages[pic.page]!;
+    for (const [cx, cz, u, v] of [[x0, z0, 0, 1], [x1, z0, 1, 1], [x1, z1, 1, 0], [x0, z1, 0, 0]] as const) {
+      m.position.push(s.x, s.y, 0);
+      m.corner.push(cx, cz);
+      m.dir.push(s.dir?.[0] ?? 0, s.dir?.[1] ?? 0);
+      m.uv.push((pic.x + u * pic.w) / pg.w, (pic.y + v * pic.h) / pg.h);
+      m.color.push(s.cut ? 255 : 0, 0, 0, 0);
+    }
+    quad(m);
+    m.reach = Math.max(m.reach, Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1));
+  };
+  for (const s of world.sprites) {
+    const x0 = -s.ax * s.w;
+    const z1 = s.ay * s.h;
+    spriteQuad(at("sprite", s.x, s.y, s.pic.page), s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
+    const px = s.px ?? 37;
+    for (const g of s.glows ?? []) spriteGlow(at("spriteGlow", s.x, s.y, g.pic.page), s, g, x0, z1, px, spriteQuad);
+  }
+  return [...builds.values()].filter((b) => b.index.length).map((b) => b.done());
+}
+
+/** A sprite's glow: its piece at its place in the sprite's picture, as a sprite standing at the same foot. */
+function spriteGlow(m: Build, s: Sprite, g: Glow, x0: number, z1: number, px: number, quad: (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number) => void): void {
+  const gx0 = x0 + g.x / px;
+  const gz1 = z1 - g.y / px;
+  quad(m, { ...s, cut: false }, g.pic, gx0, gx0 + g.w / px, gz1 - g.h / px, gz1);
+}

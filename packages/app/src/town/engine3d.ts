@@ -1,0 +1,518 @@
+/**
+ * The town screen's side of the world engine (Dec 6, docs/decisions/2026-12-06-world-engine.md): `/town?engine=3d`.
+ *
+ * The town's logic stays as it is (world.ts: who walks where; turn.ts, zoom-steps.ts, feel.ts: the chase camera's numbers; taps and
+ * keys in Town.tsx). Each frame this hands the engine the camera and where every figure stands, and it answers taps from the
+ * engine's projection. The engine draws on a canvas of its own under the town's; the old renderer draws nothing meanwhile.
+ *
+ * Three.js comes in with `world/engine.ts`, by a dynamic `import()` here: only a town opened with the switch loads it.
+ */
+import { artFacing } from "../characters/sprites.ts";
+import { mirrorFor } from "../characters/sprite-kit.ts";
+import { bakedFile, bakedManifest } from "./baked-files.ts";
+import { pxOf, type BoxInst } from "./boxes.ts";
+import { geomOf } from "./box-geom.ts";
+import { TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, type View } from "./camera.ts";
+import { TOWN_FEEL } from "./feel.ts";
+import { MAP_BOX } from "./minimap.ts";
+import { figureArt, sheetName, sidekickFrame } from "./pictures.ts";
+import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Hit, type YouArt } from "./render.ts";
+import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
+import { SKY_STOPS, mixLights, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
+import { beyondColor, groundColors, loadPages, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
+import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import type { Engine, FigureDraw } from "../world/engine.ts";
+import { rayAt, setLens } from "../world/lens.ts";
+import type { Pic } from "../world/types.ts";
+import type { TownKind } from "./manifest.ts";
+
+/** Whether this page asked for the 3D engine (`?engine=3d`; read once, as the page opens). */
+export const ENGINE_3D: boolean = typeof location !== "undefined" && new URLSearchParams(location.search).get("engine") === "3d";
+
+const hex = (c: readonly number[]): number => ((Math.round(c[0]!) & 255) << 16) | ((Math.round(c[1]!) & 255) << 8) | (Math.round(c[2]!) & 255);
+const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+
+/** A figure's drawn box on the screen in the last frame (CSS px): its picture's, its foot, its head's top. */
+interface Drawn {
+  on: boolean;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  fx: number;
+  fy: number;
+  hy: number;
+  depth: number;
+}
+const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0 });
+
+/** An animation's frames as pictures, and when each ends. */
+interface Frames {
+  pics: (Pic | null)[];
+  ends: number[];
+  loop: number;
+}
+function framesOf(pics: TownPics, name: (k: number) => string, ms: readonly number[]): Frames {
+  let t = 0;
+  const ends = ms.map((m) => (t += Math.max(16, m)));
+  return { pics: ms.map((_, k) => pics.pic(name(k))), ends, loop: t || 1 };
+}
+function frameAt(f: Frames, t: number, hold = false): Pic | null {
+  const u = hold ? Math.min(t, f.loop - 1) : ((t % f.loop) + f.loop) % f.loop;
+  let i = 0;
+  while (i < f.ends.length - 1 && u >= f.ends[i]!) i++;
+  return f.pics[i] ?? null;
+}
+
+const SPRITE_ANIMS: readonly SpriteAnim[] = ["idle", "walk", "sit", "wave"];
+
+/** What Town.tsx reads of the old renderer's that the engine draws from: your dressed pawn and the bots'. */
+export interface Looks {
+  youArt: YouArt | null;
+  botArt: ReadonlyMap<string, YouArt>;
+}
+
+export class Town3D {
+  readonly canvas: HTMLCanvasElement;
+  W = 1;
+  H = 1;
+  private readonly view: View = newView();
+  private readonly cams = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
+  private camsAt = NaN;
+  private readonly fig: FigureDraw;
+  private readonly pose: Pose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 } as Pose;
+  private readonly bossFrames: Frames[];
+  private readonly sidekicks = new Map<SidekickSheet, { frames: Record<SpriteAnim, Frames>; squares: number; top: Record<SpriteAnim, number> }>();
+  private readonly pawns = new Map<string, HTMLCanvasElement>();
+  private readonly bossDrawn: Drawn[];
+  private personDrawn: Drawn[] = [];
+  private sky: SkyWeights = { dawn: 0, day: 1, dusk: 0, night: 0 };
+  private snowOn = false;
+  /** How far behind the focus the blocks are cut, easing (squares); at the camera or past it: no cut. */
+  private cutNow = Infinity;
+  private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
+  private readonly ray = new Float64Array(3);
+  private camX = 0;
+  private camY = 0;
+
+  constructor(
+    host: HTMLCanvasElement,
+    private readonly engine: Engine,
+    private readonly tw: TownWorld,
+    private readonly pics: TownPics,
+    private readonly town: Town,
+    newFigure: () => FigureDraw,
+  ) {
+    this.canvas = engine.renderer.domElement;
+    this.canvas.className = "town-canvas-3d";
+    this.canvas.setAttribute("aria-hidden", "true");
+    host.before(this.canvas);
+    this.fig = newFigure();
+    const times = (id: string, n: number) => pics.manifest.anims[id] ?? Array.from({ length: n }, () => 200);
+    this.bossFrames = town.bosses.map((b) => {
+      const ch = figureArt(b.home.id);
+      return framesOf(pics, (k) => `${ch.id}#${k}`, times(ch.id, 1));
+    });
+    this.bossDrawn = town.bosses.map(newDrawn);
+    for (const sheet of Object.values(SIDEKICK_SHEETS) as SidekickSheet[]) {
+      const id = sheetName(sheet);
+      const frames = {} as Record<SpriteAnim, Frames>;
+      for (const a of SPRITE_ANIMS) frames[a] = framesOf(pics, (k) => sidekickFrame(id, a, k), sheet.ms[a]);
+      const idle = sheet.top.idle / sheet.h;
+      this.sidekicks.set(sheet, { frames, squares: TOWN_FEEL.sidekickSquares / (sheet.foot[1] / sheet.h - idle), top: { idle, walk: idle, wave: idle, sit: sheet.top.sit / sheet.h } });
+    }
+  }
+
+  resize(W: number, H: number, DPR: number): void {
+    this.W = W;
+    this.H = H;
+    this.canvas.style.width = `${W}px`;
+    this.canvas.style.height = `${H}px`;
+    this.engine.resize(W, H, DPR);
+  }
+
+  /** The hour's look: the sky, the tint, the fog toward the horizon, the lights. */
+  setSky(w: SkyWeights): void {
+    this.sky = w;
+    this.light();
+  }
+  private light(): void {
+    const w = this.sky;
+    const t = mixTint(w);
+    const rim = this.view.rim || 16;
+    this.engine.setLight({
+      sky: [0, 1, 2, 3, 4].map((i) => hex(mixRGB(w, (c) => c.sky[i]!))),
+      stops: SKY_STOPS,
+      tint: hex(t),
+      tintA: t[3],
+      glow: mixLights(w),
+      // (The old renderer's far band: clear to 0.7 of the rim, gone into the horizon's color just past it.)
+      fogNear: rim * TOWN_FEEL.bandStart,
+      fogFar: rim * 1.2,
+    });
+  }
+
+  /** Snow lying and falling (snow.ts's dates, or `?snow=`); `fall`: off with reduced motion. */
+  setSnow(on: boolean, fall: boolean): void {
+    this.snowOn = on;
+    const s = TOWN_FEEL.snow;
+    this.engine.setGround(groundColors(on), beyondColor(on));
+    this.engine.setSnow(on && fall ? 900 : 0, hex(s.color), on ? s.cover : 0);
+  }
+  snowState(): { on: boolean; flakes: number } {
+    return { on: this.snowOn, flakes: this.engine.flakes };
+  }
+
+  private pawn(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
+    const k = `${side}|${tint ?? ""}`;
+    let c = this.pawns.get(k);
+    if (!c) this.pawns.set(k, (c = pawnImage(side, tint)));
+    return c;
+  }
+  /** Which way a walker faces on the screen: 1 right, -1 left (render.ts `faceOf`). */
+  private faceOf(w: Walker): 1 | -1 {
+    const v = this.view;
+    const across = w.wdc * v.hc - w.wdr * v.hs;
+    return Math.abs(across) < 1e-6 ? w.facing : across < 0 ? -1 : 1;
+  }
+
+  /** The camera for this frame, as the old renderer works it out: the zoom step's numbers blended by the box's shape. */
+  private aim(camX: number, camY: number, zoom: number, heading: number): void {
+    const v = this.view;
+    if (zoom !== this.camsAt) stepCams(TOWN_FEEL.streetZoomSteps, (this.camsAt = zoom), this.cams);
+    const rim = v.rim;
+    setView(v, this.W, this.H, 0, 1, 0, 0, this.cams, zoom);
+    setHeading(v, heading);
+    if (v.rim !== rim) this.light();
+    this.camX = camX;
+    this.camY = camY;
+    setLens(this.engine.lens, { W: this.W, H: this.H, F: v.F, cx: this.W / 2, cy: v.cy, h: v.h, back: v.back, pitch: v.P.th, heading, x: camX, y: camY, near: 0.12, far: v.rim * 1.2 + v.back + 6 });
+  }
+
+  /**
+   * Whether a filled block stands between the camera and the focus: the camera inside one, or one on the line from it to your pawn
+   * tall enough to hide you. Then the blocks are cut just behind your pawn (feel.ts `streetNearCut`), and show their fill there.
+   */
+  private blocked(): boolean {
+    const l = this.engine.lens;
+    const x0 = l.pos[0]!;
+    const y0 = l.pos[1]!;
+    const dx = l.x - x0;
+    const dy = l.y - y0;
+    for (const b of this.tw.art.boxes) {
+      if (b.kind === "hedge" || b.box.back) continue;
+      const px = pxOf(b.box);
+      // (The camera's place and the way to the focus in the box's own frame: along its front, and back. The nearest copy round the wrap.)
+      const ex = wrapFX(b.ox - x0);
+      const ey = b.oy - y0;
+      const pu = -(ex * b.ux + ey * b.uy);
+      const pb = -(ex * b.bx + ey * b.by);
+      const du = dx * b.ux + dy * b.uy;
+      const db = dx * b.bx + dy * b.by;
+      let t0 = 0;
+      let t1 = 0.92;
+      const slab = (p: number, d: number, lo: number, hi: number): boolean => {
+        if (Math.abs(d) < 1e-9) return p >= lo && p <= hi;
+        const a = (lo - p) / d;
+        const c = (hi - p) / d;
+        t0 = Math.max(t0, Math.min(a, c));
+        t1 = Math.min(t1, Math.max(a, c));
+        return t0 < t1;
+      };
+      if (!slab(pu, du, b.box.body.x0 / px, b.box.body.x1 / px) || !slab(pb, db, 0, b.box.depth)) continue;
+      // (The line of sight comes down from the camera to your pawn's head: the block hides you if it's taller than the line where it leaves it.)
+      const top = Math.max(geomOf(b.box).top, b.box.left?.ch.h ?? 0, b.box.right?.ch.h ?? 0) / px;
+      if (top > l.h + (1 - l.h) * t1) return true;
+    }
+    return false;
+  }
+
+  /** Draws the frame: the camera on (camX, camY) at zoom step `zoom`, facing `heading`; everyone where the town has them now. */
+  draw(now: number, camX: number, camY: number, zoom: number, dt: number, heading: number, looks: Looks): void {
+    const f = TOWN_FEEL;
+    const e = this.engine;
+    this.aim(camX, camY, zoom, heading);
+    const v = this.view;
+    // The cut: eased in when a block comes between the camera and you, and out again.
+    const want = this.blocked() ? f.streetNearCut : v.back + 1;
+    if (!(this.cutNow < Infinity) || dt <= 0) this.cutNow = want;
+    else this.cutNow += (want - this.cutNow) * (1 - Math.exp(-dt * 12));
+    e.cut = this.cutNow >= v.back + 0.5 ? null : this.cutNow;
+    e.cutSprites = f.streetNearCut;
+
+    e.begin();
+    const town = this.town;
+    const fig = this.fig;
+    const pose = this.pose;
+    const page = (pic: Pic) => {
+      const s = this.pics.sizes[pic.page]!;
+      fig.page = pic.page;
+      fig.img = null;
+      fig.u0 = pic.x / s.w;
+      fig.v0 = pic.y / s.h;
+      fig.u1 = (pic.x + pic.w) / s.w;
+      fig.v1 = (pic.y + pic.h) / s.h;
+    };
+    const own = (img: TexImageSource) => {
+      fig.img = img;
+      fig.u0 = fig.v0 = 0;
+      fig.u1 = fig.v1 = 1;
+    };
+    /** The figure as set, drawn; its box on the screen kept for taps and cards. `head`: its head's top, 0 to 1 down its picture. */
+    const put = (d: Drawn, head: number) => {
+      d.on = false;
+      if (fig.alpha <= 0.004) return;
+      e.figure(fig);
+      if (!e.project(fig.x, fig.y, fig.z, this.pt)) return;
+      const k = this.pt.k;
+      // (Upright in the world, so seen a little from above: its height on the screen is its height times the pitch's cosine.)
+      const hk = k * v.cs;
+      d.on = true;
+      d.fx = this.pt.x;
+      d.fy = this.pt.y;
+      d.depth = this.pt.depth;
+      d.x0 = this.pt.x - fig.ax * fig.w * k;
+      d.x1 = d.x0 + fig.w * k;
+      d.y0 = this.pt.y - fig.ay * fig.h * hk;
+      d.y1 = d.y0 + fig.h * hk;
+      d.hy = d.y0 + head * fig.h * hk;
+    };
+
+    // The bosses out front: each its animation's frame, turned to the way it walks.
+    town.bosses.forEach((b, i) => {
+      const d = this.bossDrawn[i]!;
+      d.on = false;
+      const ch = figureArt(b.home.id);
+      const pic = frameAt(this.bossFrames[i]!, now + i * 977);
+      if (!pic) return;
+      b.walker.pose(now, pose);
+      const h = f.bossSquares * (f.bossScale[b.home.id] ?? 1);
+      page(pic);
+      fig.x = pose.x;
+      fig.y = pose.y;
+      fig.z = 0;
+      fig.h = h;
+      fig.w = (h * ch.w) / ch.h;
+      fig.ax = ch.foot[0] / ch.w;
+      fig.ay = ch.foot[1] / ch.h;
+      fig.flip = mirrorFor(artFacing(ch.id) ?? "right", this.faceOf(b.walker) < 0 ? "left" : "right");
+      fig.alpha = 1;
+      fig.shadow = 0.42 * 1.6;
+      put(d, 0);
+      b.onScreen = d.on && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
+    });
+
+    // Everyone else: you, the bots, the sidekicks, other players.
+    const people = town.people;
+    if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
+    people.forEach((p, i) => {
+      const d = this.personDrawn[i]!;
+      d.on = false;
+      // (At home: not in the town.)
+      if (p.home) return;
+      const w = p.walker;
+      w.pose(now, pose);
+      const table = seated(p);
+      const facing = table ? (w.c < table.c ? 1 : -1) : this.faceOf(w);
+      // (A bot coming out from home fades in, one going home fades out.)
+      fig.alpha = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1);
+      fig.x = pose.x;
+      fig.y = pose.y;
+      fig.flip = facing < 0;
+      const lk = p.look;
+      if (!p.you && isSprite(lk)) {
+        const sheet = lk.sprite;
+        const sp = this.sidekicks.get(sheet);
+        if (!sp) return;
+        const anim = spriteAnim(p, now);
+        const pic = frameAt(sp.frames[anim], anim === "wave" ? now - p.waved : now + i * 613, anim === "wave");
+        if (!pic) return;
+        page(pic);
+        fig.z = 0;
+        fig.h = sp.squares;
+        fig.w = (sp.squares * sheet.w) / sheet.h;
+        fig.ax = sheet.foot[0] / sheet.w;
+        fig.ay = sheet.foot[1] / sheet.h;
+        fig.shadow = table ? 0 : 0.42 * f.sidekickShadow;
+        put(d, sp.top[anim]);
+        return;
+      }
+      // A pawn: dressed (its crate items, made once by the old renderer's picture service) or plain.
+      const art = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
+      const sq = p.you ? f.youSquares : f.botSquares;
+      const pad = art?.pad ?? 0;
+      const k = 1 + 2 * pad;
+      own(art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint)));
+      // (Sitting at a chess table: lower, on its stool.)
+      fig.z = table ? f.sitSeat - f.sitCut * sq : pose.hop * (p.you ? f.youHop : f.botHop);
+      fig.h = sq * k;
+      fig.w = sq * k;
+      fig.ax = 0.5;
+      fig.ay = (pad + PAWN_FOOT) / k;
+      fig.shadow = table ? 0 : 0.3;
+      put(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
+    });
+    e.draw(dt);
+  }
+
+  /** A world point on the screen (CSS px). */
+  project(x: number, y: number, z: number, out: { x: number; y: number }): boolean {
+    if (!this.engine.project(x, y, z, this.pt)) return false;
+    out.x = this.pt.x;
+    out.y = this.pt.y;
+    return true;
+  }
+  /** Square (c, r)'s middle on the screen. False: off the box. */
+  squareAt(c: number, r: number, out: { x: number; y: number }): boolean {
+    return this.project(c, r, 0, out) && out.x >= 0 && out.x <= this.W && out.y >= 0 && out.y <= this.H;
+  }
+
+  /** A point of square (c, r) on the screen where a tap lands on that square (nothing standing over it). False: none. */
+  tapSquareAt(c: number, r: number, out: { x: number; y: number }): boolean {
+    for (const [dx, dy] of [[0, 0], [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]] as const) {
+      if (!this.project(c + dx, r + dy, 0, out) || out.x < 0 || out.x > this.W || out.y < 0 || out.y > this.H) continue;
+      const hit = this.pick(out.x, out.y);
+      if (hit?.kind === "square" && hit.c === c && hit.r === r) return true;
+    }
+    return false;
+  }
+
+  /** A figure's drawn box in the last frame (`i`: its index in the people), or null: not drawn. */
+  drawnBox(i: number): Drawn | null {
+    const d = this.personDrawn[i];
+    return d?.on ? d : null;
+  }
+  headOf(i: number, out: { x: number; y: number }): boolean {
+    const d = this.personDrawn[i];
+    if (!d?.on) return false;
+    out.x = d.fx;
+    out.y = d.hy;
+    return true;
+  }
+
+  /** The box of the town (boxes.ts) nearest along the ray under a screen point, or null. */
+  private boxUnder(x: number, y: number): BoxInst | null {
+    const l = this.engine.lens;
+    rayAt(l, x, y, this.ray);
+    const [rx, ry, rz] = this.ray as unknown as [number, number, number];
+    let best: BoxInst | null = null;
+    let bestT = Infinity;
+    for (const b of this.tw.art.boxes) {
+      if (b.kind === "hedge" || b.kind === "shed") continue;
+      const px = pxOf(b.box);
+      const ex = wrapFX(b.ox - l.pos[0]!);
+      const ey = b.oy - l.pos[1]!;
+      const pu = -(ex * b.ux + ey * b.uy);
+      const pb = -(ex * b.bx + ey * b.by);
+      const du = rx * b.ux + ry * b.uy;
+      const db = rx * b.bx + ry * b.by;
+      const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / px;
+      let t0 = 0;
+      let t1 = Infinity;
+      const slab = (p: number, d: number, lo: number, hi: number): boolean => {
+        if (Math.abs(d) < 1e-9) return p >= lo && p <= hi;
+        const a = (lo - p) / d;
+        const c = (hi - p) / d;
+        t0 = Math.max(t0, Math.min(a, c));
+        t1 = Math.min(t1, Math.max(a, c));
+        return t0 < t1;
+      };
+      if (!slab(pu, du, b.box.body.x0 / px, b.box.body.x1 / px) || !slab(pb, db, 0, b.box.depth) || !slab(l.pos[2]!, rz, 0, top)) continue;
+      if (t0 < bestT) ((bestT = t0), (best = b));
+    }
+    return best;
+  }
+
+  /** What a tap at (x, y) landed on (render.ts `pick`'s answers): a figure, a table, a home, the Colosseum, the shop, or the square under it. */
+  pick(x: number, y: number, skipYou = false): Hit | null {
+    const mb = MAP_BOX;
+    if (mb.w > 0 && x >= mb.x && x <= mb.x + mb.w && y >= mb.y && y <= mb.y + mb.h) return null;
+    const town = this.town;
+    // The figures, the nearest first.
+    let hit: Hit | null = null;
+    let near = Infinity;
+    const inBox = (d: Drawn) => d.on && x >= d.x0 && x <= d.x1 && y >= d.y0 && y <= d.y1 && d.depth < near;
+    this.bossDrawn.forEach((d, i) => {
+      if (inBox(d)) ((near = d.depth), (hit = { kind: "boss", boss: town.bosses[i]! }));
+    });
+    this.personDrawn.forEach((d, i) => {
+      const p = town.people[i];
+      if (!p || (skipYou && p.you) || !inBox(d)) return;
+      near = d.depth;
+      hit = { kind: "person", person: p };
+    });
+    const b = this.boxUnder(x, y);
+    const g = { x: 0, y: 0 };
+    const onGround = this.engine.ground(x, y, g);
+    if (hit) return hit;
+    if (b) {
+      if (b.kind === "ring" || b.kind === "portal") return { kind: "coliseum" };
+      const home = b.home ? HOMES.find((o) => o.id === b.home) : null;
+      if (home) return { kind: "house", home };
+      if (SHOP_PLACE && b.lot === SHOP_PLACE.lot) return { kind: "shop" };
+    }
+    if (!onGround) return null;
+    // A chess table (its stools too): the tap within a square of its middle.
+    for (const pr of PROPS) {
+      if (pr.kind !== "table") continue;
+      if (Math.abs(wrapFX(pr.x - g.x)) < 1.2 && Math.abs(pr.y - g.y) < 0.8) return { kind: "table", table: TABLES[pr.table]! };
+    }
+    const c = colI(Math.round(g.x));
+    const r = rowI(Math.round(g.y));
+    return c < 0 || r < 0 ? null : { kind: "square", c: ((c % TOWN_W) + TOWN_W) % TOWN_W, r };
+  }
+
+  /** Where a card's tail points (render.ts `anchor`): over a boss's head, a home's roof, a table, someone's head, the shop. */
+  anchor(kind: "boss" | "home" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+    const inside = () => out.y > 0 && out.y < this.H && out.x > 0 && out.x < this.W;
+    if (kind === "person" || kind === "boss") {
+      const d = kind === "boss" ? this.bossDrawn[i] : this.personDrawn[i];
+      if (!d?.on) return false;
+      out.x = d.fx;
+      out.y = (kind === "boss" ? d.y0 : d.hy) - (kind === "boss" ? 4 : 18);
+      return inside();
+    }
+    if (kind === "table") {
+      const pr = PROPS.find((p) => p.table === i);
+      return !!pr && this.project(pr.x, pr.y, 0.9, out) && inside();
+    }
+    const b = kind === "shop" ? this.tw.art.boxes.find((o) => SHOP_PLACE && !o.home && o.lot === SHOP_PLACE.lot) : this.tw.art.homeBox[i];
+    if (!b) return false;
+    const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / pxOf(b.box);
+    if (!this.project(b.fx, b.fy, top, out)) return false;
+    out.y -= 4;
+    if (out.y <= 0) out.y = 1;
+    return inside();
+  }
+
+  /** (Tests, `?report`) The last frame's draw calls and triangles, and what the bake didn't have. */
+  stats(): { calls: number; triangles: number; meshes: number; gaps: TownWorld["gaps"] } {
+    return { ...this.engine.stats(), gaps: this.tw.gaps };
+  }
+  /** (Tests) The frame's pixels as a 2D context would give them. */
+  pixels(x: number, y: number, w: number, h: number): ImageData {
+    return new ImageData(this.engine.pixels(x, y, w, h), w, h);
+  }
+
+  dispose(): void {
+    this.engine.dispose();
+    this.canvas.remove();
+  }
+}
+
+/**
+ * Starts the 3D town under canvas `host`: the baked manifest and this town's pages fetched (the service worker keeps them), the town
+ * made a world, the engine loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land.
+ */
+export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: TownKind, onShare?: (share: number) => void): Promise<Town3D> {
+  const [manifest, mod] = await Promise.all([bakedManifest(), import("../world/engine.ts")]);
+  if (!manifest) throw new Error("town 3d: no manifest");
+  const pics = townPics(manifest, kind);
+  const pages = await loadPages(pics, (name) => bakedFile(name), onShare);
+  const tw = townWorld(pics);
+  if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
+  const canvas = document.createElement("canvas");
+  const engine = new mod.Engine(canvas, tw.world, pages);
+  // (Uploaded: the decoded pages are let go.)
+  return new Town3D(host, engine, tw, pics, town, mod.newFigure);
+}

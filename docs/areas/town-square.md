@@ -1424,6 +1424,29 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - Decision: [2026-11-05-street-controls-map.md](../decisions/2026-11-05-street-controls-map.md). Stills:
     `docs/street-controls-map/`.
 
+## The world engine (`/town?engine=3d`, Dec 6; behind a switch)
+
+`/town?engine=3d` draws the town with the world engine: Three.js, a depth buffer, static geometry built once
+([decision](../decisions/2026-12-06-world-engine.md)). Without the switch the old renderer draws as before.
+- **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
+  `blocks.ts` (pure): closes each block (a floor, a lid, a plain wall where it has no picture), takes out the walls touching blocks share
+  (`mergeRows`: a step wall remains where heights differ) and lays every triangle out by chunk and atlas page. `lens.ts` (pure): the
+  camera's numbers as matrices, a world point to the screen, a tap to the ground. `engine.ts`: the Three.js renderer; the only file that
+  imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic `import()` only when the switch is on.
+- **The town as a world** (`town/world-town.ts`): the plan's ground, every box of `boxes.ts` as a closed block with its baked front,
+  sides, rear and roof, the props that aren't boxes as sprites. The pictures are the bake's own pages (`manifest.ts`), found by name.
+- **The town screen's side** (`town/engine3d.ts`, `Town.tsx`'s `eng`): each frame it sets the camera from the same numbers the old
+  renderer uses (`feel.ts streetZoomSteps`, `turn.ts`) and hands over where every boss, bot, sidekick and player stands. Taps
+  (`pick`), a card's anchor and the first-time hint read the engine's projection. The engine's canvas (`.town-canvas-3d`) sits under the
+  town's, which keeps its place and its taps and shows nothing (`data-engine="3d"`, town.css).
+- **Solid buildings.** A filled block's inside is one flat color. When a building stands between the camera and you, the blocks are
+  cut by an upright plane `streetNearCut` behind you and show that fill on the cut; otherwise only the camera's own near plane cuts.
+- **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`; fog toward the horizon's color from the old
+  rim; lit windows and lamps from the bake's glows; snow on the ground and roofs, and falling as one GPU particle system.
+- **Not in 3D yet** is listed in the decision and the PR.
+- Test hook: `__town3d()` (draw calls, triangles, meshes, what the bake lacked; null with the old renderer).
+- Tests: `packages/app/test/world-engine.test.ts`; `e2e/town-street-render.spec.ts` ("/town?engine=3d").
+
 ## Frame-rate pill (`?fps`)
 `/town?fps` shows anyone (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access) a pill in the world's top-right corner, "60 fps · 16.7 ms · 2D": frames over the last second and their mean time, text set twice a second from plain counters in the frame loop, then the drawing's backend ("· WebGL" in the street town; added by town.css from `data-backend`, so the pill's text stays the numbers). Without `?fps` there is none. `?crowd=N` is anyone's too (only that device draws the pawns). Since Nov 11 the count is shared (`FpsCount`, `FPS` in `frame-report.ts`): the town's frames and a room's both tick it, so inside a building it reads the room (before, it stood still on the town's last reading there, and its first two readings out divided the frames from before you went in by the whole visit: Eric's "42-44 inside, 2-4 going out", Nov 11). A hidden tab restarts it; the black between the town and a room doesn't (that wait is real).
 `?fps`, `?report` and `?crowd=N` are read once as the page opens (`TOWN_ASKED`, test-switches.ts), so a later replaceState can't lose them; they apply as the town opens.

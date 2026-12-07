@@ -1,0 +1,273 @@
+import { describe, expect, it, vi } from "vitest";
+
+// The world engine's data (Dec 6, docs/decisions/2026-12-06-world-engine.md): blocks closed, rows merged, step walls, the camera's
+// numbers, and Chess Town (an admin's: every home) made a world from its plan.
+vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
+
+const { mergeRows, meshes, wallOf } = await import("../src/world/blocks.ts");
+const { newLens, project, setLens, toGround, projectionMatrix, worldMatrix, rayAt } = await import("../src/world/lens.ts");
+import type { Block, P2, Pic, WorldData } from "../src/world/types.ts";
+
+const PIC: Pic = { page: 0, x: 0, y: 0, w: 64, h: 64 };
+const PAGES = [{ w: 256, h: 256 }];
+/** A box on the ground from (x0, y0) to (x1, y1), `h` tall: its four walls pictures, running counter-clockwise from its south-west corner. */
+const box = (id: string, x0: number, y0: number, x1: number, y1: number, h: number, o: Partial<Block> = {}): Block => {
+  const foot: P2[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  return { id, foot, height: h, walls: foot.map((p, i) => ({ pic: PIC, from: p, to: foot[(i + 1) % 4]!, h })), roof: [], ...o };
+};
+const world = (blocks: Block[]): WorldData => ({ ground: { w: 8, d: 8, kind: new Uint8Array(64), colors: [{ light: 0xffffff, dark: 0, seam: 1 }], beyond: 0, wrapX: false }, blocks, sprites: [], chunk: 8, fillColor: 0x112233 });
+const area = (rs: { s0: number; s1: number; z0: number; z1: number }[]) => rs.reduce((a, r) => a + (r.s1 - r.s0) * (r.z1 - r.z0), 0);
+/** The triangles of a mesh as corner triples. */
+const tris = (m: { position: Float32Array; index: Uint32Array }) => {
+  const out: number[][][] = [];
+  for (let i = 0; i < m.index.length; i += 3) out.push([0, 1, 2].map((k) => [...m.position.subarray(m.index[i + k]! * 3, m.index[i + k]! * 3 + 3)]));
+  return out;
+};
+
+describe("the world engine: blocks", () => {
+  it("a filled block is closed: a wall on every edge, a floor and a lid, its inside its fill color", () => {
+    // (One wall has no picture: a plain wall closes it.)
+    const b = box("a", 0, 0, 2, 3, 4);
+    const open = { ...b, walls: [b.walls[0]!, null, b.walls[2]!, b.walls[3]!] };
+    const [m] = meshes(world([open]), PAGES);
+    expect(m!.kind).toBe("block");
+    const t = tris(m!);
+    // Four walls (two triangles each), a floor and a lid (two each).
+    expect(t.length).toBe(4 * 2 + 2 * 2);
+    // Every edge of the solid is shared by exactly two triangles: no hole anywhere. (The floor sits a hair over the ground, so its
+    // corners are matched to the walls' feet.)
+    const key = (p: number[]) => `${p[0]!.toFixed(3)},${p[1]!.toFixed(3)},${p[2]! < 0.01 ? "0" : p[2]!.toFixed(3)}`;
+    const edges = new Map<string, number>();
+    for (const tri of t)
+      for (let k = 0; k < 3; k++) {
+        const e = [key(tri[k]!), key(tri[(k + 1) % 3]!)].sort().join("|");
+        edges.set(e, (edges.get(e) ?? 0) + 1);
+      }
+    expect([...edges.values()].every((n) => n === 2)).toBe(true);
+    // Its fill travels with every corner: the color, and the switch on.
+    for (let i = 0; i < m!.fill.length; i += 4) expect([...m!.fill.subarray(i, i + 4)]).toEqual([0x11, 0x22, 0x33, 255]);
+    // The plain wall is a plain face (mode 255); the pictured ones are shaded textures (mode 0).
+    const modes = new Set<number>();
+    for (let i = 3; i < m!.color.length; i += 4) modes.add(m!.color[i]!);
+    expect([...modes].sort()).toEqual([0, 255]);
+  });
+
+  it("fill off: an open block has only its pictures, no floor, no lid, no plain wall", () => {
+    const b = box("pen", 0, 0, 2, 2, 1, { fill: false });
+    const [m] = meshes(world([{ ...b, walls: [b.walls[0]!, null, null, b.walls[3]!] }]), PAGES);
+    expect(tris(m!).length).toBe(2 * 2);
+    for (let i = 3; i < m!.fill.length; i += 4) expect(m!.fill[i]).toBe(0);
+  });
+
+  it("two blocks of one height side by side share their inner wall: it's gone from both", () => {
+    const a = box("a", 0, 0, 2, 3, 4);
+    const b = box("b", 2, 0, 5, 3, 4);
+    const rows = mergeRows([a, b]);
+    // a's east wall (edge 1) and b's west wall (edge 3) are the shared one.
+    expect(rows[0]![1]).toEqual([]);
+    expect(rows[1]![3]).toEqual([]);
+    // Every other wall is whole.
+    for (const [bi, skip] of [[0, 1], [1, 3]] as const)
+      for (let i = 0; i < 4; i++) {
+        if (i === skip) continue;
+        const w = wallOf([a, b][bi]!, i);
+        expect(area(rows[bi]![i]!)).toBeCloseTo(Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) * w.h);
+      }
+    // In the meshes: 6 walls, 2 floors, 2 lids.
+    expect(meshes(world([a, b]), PAGES).reduce((n, m) => n + tris(m).length, 0)).toBe(6 * 2 + 4 * 2);
+  });
+
+  it("where heights differ a step wall remains: the taller block's wall above the lower one, nothing of the lower one's", () => {
+    const low = box("low", 0, 0, 2, 3, 2);
+    const tall = box("tall", 2, 0, 5, 3, 5);
+    const rows = mergeRows([low, tall]);
+    expect(rows[0]![1]).toEqual([]);
+    expect(rows[1]![3]).toEqual([{ s0: 0, s1: 3, z0: 2, z1: 5 }]);
+  });
+
+  it("a neighbor that covers part of a wall takes only that part: along it and up it", () => {
+    // The low block is shallower: it covers the tall one's west wall from y = 0 to 1 only, up to 2.
+    const low = box("low", 0, 0, 2, 1, 2);
+    const tall = box("tall", 2, 0, 5, 3, 5);
+    const rows = mergeRows([low, tall]);
+    expect(rows[0]![1]).toEqual([]);
+    // (The tall block's west wall runs from its north end, y = 3, to y = 0: the shared part is its last square.)
+    expect(area(rows[1]![3]!)).toBeCloseTo(3 * 5 - 1 * 2);
+    expect(rows[1]![3]!.some((r) => r.s0 === 2 && r.s1 === 3 && r.z0 === 2 && r.z1 === 5)).toBe(true);
+    expect(rows[1]![3]!.some((r) => r.s0 === 0 && r.s1 === 2 && r.z0 === 0 && r.z1 === 5)).toBe(true);
+  });
+
+  it("blocks apart, an open block and walls that only meet at a corner share nothing", () => {
+    const a = box("a", 0, 0, 2, 3, 4);
+    const whole = (rows: ReturnType<typeof mergeRows>) => rows.every((b) => b.every((w) => w.length === 1));
+    expect(whole(mergeRows([a, box("gap", 2.5, 0, 5, 3, 4)]))).toBe(true);
+    expect(whole(mergeRows([a, box("open", 2, 0, 5, 3, 4, { fill: false })]))).toBe(true);
+    expect(whole(mergeRows([a, box("corner", 2, 3, 5, 6, 4)]))).toBe(true);
+  });
+
+  it("a wall's picture maps across what's left of it: a step wall shows the top of its picture", () => {
+    const low = box("low", 0, 0, 2, 3, 2);
+    const tall = box("tall", 2, 0, 5, 3, 4);
+    const ms = meshes(world([low, tall]), PAGES);
+    // The step's corners: x = 2, z from 2 to 4; its texture's rows from the picture's top (v = 0) to its middle (v = 32 / 256).
+    const vs: number[] = [];
+    for (const m of ms) for (let i = 0; i < m.position.length / 3; i++) if (Math.abs(m.position[i * 3]! - 2) < 1e-6 && m.color[i * 4 + 3] === 0 && m.position[i * 3 + 2]! >= 2) vs.push(m.uv[i * 2 + 1]!);
+    expect(Math.min(...vs)).toBeCloseTo(0);
+    expect(Math.max(...vs)).toBeCloseTo(32 / 256);
+  });
+
+  it("static geometry is cut into chunks, a mesh a chunk and page", () => {
+    const w = world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]);
+    const ms = meshes(w, PAGES);
+    expect(ms.map((m) => `${m.cx},${m.cy}`).sort()).toEqual(["0,0", "2,2"]);
+  });
+});
+
+describe("the world engine: the camera", () => {
+  const lens = () => setLens(newLens(), { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 0, x: 10, y: 10, near: 0.1, far: 60 });
+
+  it("stands behind and above the focus, and the focus projects under the lens center", () => {
+    const l = lens();
+    expect([...l.pos]).toEqual([10, 7, 4]);
+    const p = { x: 0, y: 0, depth: 0, k: 0 };
+    expect(project(l, 10, 10, 0, p)).toBe(true);
+    expect(p.x).toBeCloseTo(400);
+    expect(p.y).toBeGreaterThan(240);
+    // East of the focus is right of it on the screen; north of it is higher up.
+    const q = { x: 0, y: 0, depth: 0, k: 0 };
+    project(l, 12, 10, 0, q);
+    expect(q.x).toBeGreaterThan(p.x);
+    project(l, 10, 13, 0, q);
+    expect(q.y).toBeLessThan(p.y);
+    // Behind the camera: nothing.
+    expect(project(l, 10, 0, 0, q)).toBe(false);
+  });
+
+  it("a screen point goes back to the ground point it shows, at any heading", () => {
+    for (const heading of [0, 90, 180, 270, 37]) {
+      const l = setLens(newLens(), { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading, x: 10, y: 10, near: 0.1, far: 60 });
+      const p = { x: 0, y: 0, depth: 0, k: 0 };
+      const g = { x: 0, y: 0 };
+      for (const [x, y] of [[10, 10], [11.5, 12], [8, 14]] as const) {
+        if (!project(l, x, y, 0, p)) continue;
+        expect(toGround(l, p.x, p.y, 0, g)).toBe(true);
+        expect(g.x).toBeCloseTo(x, 6);
+        expect(g.y).toBeCloseTo(y, 6);
+      }
+      // Above the horizon: the sky.
+      expect(toGround(l, 400, 0, 0, g)).toBe(false);
+    }
+  });
+
+  it("facing east, east is ahead", () => {
+    const l = setLens(newLens(), { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 90, x: 10, y: 10, near: 0.1, far: 60 });
+    expect([...l.pos]).toEqual([7, 10, 4]);
+    const ray = [0, 0, 0];
+    rayAt(l, 400, 240, ray);
+    expect(ray[0]).toBeGreaterThan(0.9);
+    expect(Math.abs(ray[1]!)).toBeLessThan(1e-9);
+  });
+
+  it("its matrices put a point where `project` does", () => {
+    const l = lens();
+    const view: number[] = [];
+    const P: number[] = [];
+    worldMatrix(l, view);
+    projectionMatrix(l, P);
+    const pt = [11.5, 12, 1.5];
+    // Into the camera's space (the world matrix is a turn and a move: its inverse by hand).
+    const d = [pt[0]! - view[12]!, pt[1]! - view[13]!, pt[2]! - view[14]!];
+    const cam = [0, 1, 2].map((c) => d[0]! * view[c * 4]! + d[1]! * view[c * 4 + 1]! + d[2]! * view[c * 4 + 2]!);
+    const clip = [0, 1, 2, 3].map((r) => P[r]! * cam[0]! + P[4 + r]! * cam[1]! + P[8 + r]! * cam[2]! + P[12 + r]!);
+    const sx = ((clip[0]! / clip[3]! + 1) / 2) * l.W;
+    const sy = ((1 - clip[1]! / clip[3]!) / 2) * l.H;
+    const p = { x: 0, y: 0, depth: 0, k: 0 };
+    project(l, pt[0]!, pt[1]!, pt[2]!, p);
+    expect(sx).toBeCloseTo(p.x, 6);
+    expect(sy).toBeCloseTo(p.y, 6);
+    expect(clip[3]).toBeCloseTo(p.depth, 6);
+  });
+});
+
+describe("Chess Town as a world", async () => {
+  const { townPics, townWorld, groundKind, groundColors } = await import("../src/town/world-town.ts");
+  const { makeTownArt } = await import("../src/town/pictures.ts");
+  const { townWants } = await import("../src/town/pictures.ts");
+  const { geomOf } = await import("../src/town/box-geom.ts");
+  const { TOWN_W, TOWN_D } = await import("../src/town/camera.ts");
+  type TownManifest = import("../src/town/manifest.ts").TownManifest;
+
+  /** A manifest with a place for every picture the town asks the bake for (each a square on one page), and every roof's and glow's pieces. */
+  const art = makeTownArt();
+  const pictures: TownManifest["pictures"] = {};
+  const roofs: TownManifest["roofs"] = {};
+  let n = 0;
+  const place = (name: string) => (pictures[name] ??= [0, (n % 60) * 32, Math.floor(n++ / 60) * 32, 32, 32]);
+  for (const w of townWants(art)) {
+    if (w.kind === "roof") {
+      const faces = geomOf(w.b.box).faces;
+      place(`${w.name}/0`);
+      roofs[w.name] = faces.flatMap(() => [0, 1, 1, 30, 30, 2, 2]);
+    } else place(w.name);
+  }
+  const manifest: TownManifest = { v: 5, start: "x", files: [{ name: "p", group: "full", district: "x", towns: ["player", "admin"], w: 2048, h: 2048, bytes: 1 }], pictures, roofs, glows: {}, anims: {}, tops: {}, rows: {} };
+  const pics = townPics(manifest, "admin");
+  const { world: w, gaps } = townWorld(pics, art);
+
+  it("every box of the town is a block, and every picture it needs is one the bake makes", () => {
+    expect(w.blocks.length).toBe(art.boxes.length);
+    expect(w.blocks.length).toBeGreaterThan(150);
+    expect(gaps).toEqual({ pictures: [], roofs: [] });
+  });
+
+  it("every building is solid by construction: filled, a wall on all four edges, but for the open pens", () => {
+    let open = 0;
+    art.boxes.forEach((b, i) => {
+      const blk = w.blocks[i]!;
+      expect(blk.foot.length).toBe(4);
+      if (b.box.back) {
+        open++;
+        expect(blk.fill).toBe(false);
+        return;
+      }
+      expect(blk.fill).not.toBe(false);
+      // (A side its neighbor covers has no picture: it's a plain wall, never a missing one.)
+      for (const side of [1, 3]) if (b.box[side === 1 ? "right" : "left"]) expect(blk.walls[side]).not.toBeNull();
+    });
+    expect(open).toBeGreaterThan(0);
+    expect(open).toBeLessThan(10);
+  });
+
+  it("the rows' buildings share their inner walls: most covered sides are gone, and no two blocks keep a wall back to back", () => {
+    const rows = mergeRows(w.blocks);
+    let gone = 0;
+    rows.forEach((b) => b.forEach((rects) => (gone += rects.length === 0 ? 1 : 0)));
+    expect(gone).toBeGreaterThan(20);
+    // What's left never overlaps a neighbor's wall: merging what's left again takes nothing more.
+    const total = (r: typeof rows) => r.reduce((a, b) => a + b.reduce((c, rects) => c + area(rects), 0), 0);
+    const all = meshes(w, pics.sizes, rows);
+    expect(all.length).toBeGreaterThan(10);
+    expect(total(rows)).toBeLessThan(total(w.blocks.map((b) => b.foot.map((_, i) => [{ s0: 0, s1: Math.hypot(wallOf(b, i).to[0] - wallOf(b, i).from[0], wallOf(b, i).to[1] - wallOf(b, i).from[1]), z0: 0, z1: wallOf(b, i).h }]))));
+  });
+
+  it("the ground is the plan's: a kind a square, five kinds, lighter under snow", () => {
+    expect(w.ground.kind.length).toBe(TOWN_W * TOWN_D);
+    const kinds = new Set(w.ground.kind);
+    for (const k of kinds) expect(k).toBeLessThan(5);
+    expect(kinds.size).toBeGreaterThanOrEqual(4);
+    expect(groundKind(0)).toBe(w.ground.kind[0]);
+    const dry = groundColors(false);
+    const snow = groundColors(true);
+    expect(dry.length).toBe(5);
+    for (let i = 0; i < 5; i++) expect(snow[i]!.light & 255).toBeGreaterThan(dry[i]!.light & 255);
+  });
+
+  it("the props that aren't boxes are sprites standing on their feet", () => {
+    expect(w.sprites.length).toBeGreaterThan(50);
+    for (const s of w.sprites) {
+      expect(s.w).toBeGreaterThan(0);
+      expect(s.h).toBeGreaterThan(0);
+      expect(s.ay).toBeGreaterThan(0.4);
+    }
+  });
+});

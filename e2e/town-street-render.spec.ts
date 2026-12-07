@@ -454,3 +454,53 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's own canvas with nothing missing from the bake, the old canvas shows nothing, you walk by a tap and by a key, the zoom steps, and nothing errors; without the switch there's no engine", async ({ page }) => {
+  type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] } } | null; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
+  const errors = watchErrors(page);
+  const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
+  await openStreet(page);
+  expect(await stats()).toBeNull();
+  await expect(page.locator("canvas.town-canvas-3d")).toHaveCount(0);
+
+  await openStreet(page, "&engine=3d&snow=0");
+  await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+  const three = page.locator("canvas.town-canvas-3d");
+  await expect(three).toHaveCount(1);
+  // It fills the town's box, under the old canvas, which shows nothing and still takes the taps.
+  const a = (await canvas(page).boundingBox())!;
+  const b = (await three.boundingBox())!;
+  expect([b.x, b.y, b.width, b.height].map(Math.round)).toEqual([a.x, a.y, a.width, a.height].map(Math.round));
+  expect(await canvas(page).evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  // It draws: geometry on the GPU, every picture found, and a frame with the ground's, the sky's and the buildings' colors in it.
+  await expect.poll(async () => (await stats())!.calls).toBeGreaterThan(5);
+  const st = (await stats())!;
+  expect(st.triangles).toBeGreaterThan(200);
+  expect(st.gaps).toEqual({ pictures: [], roofs: [] });
+  const colors = await canvas(page).evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const w = Math.round(c.clientWidth);
+    const h = Math.round(c.clientHeight);
+    const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, w, h).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+    return seen.size;
+  });
+  expect(colors).toBeGreaterThan(40);
+
+  // A tap on a square walks you there; an arrow key walks you on.
+  const [c0, r0] = await you(page);
+  const at = (await page.evaluate(([c, r]) => (window as unknown as E).__townAt("tap-square", [c, r]), [c0, r0 + 2] as const))!;
+  expect(at).not.toBeNull();
+  await page.mouse.click(a.x + at.x, a.y + at.y);
+  await expect.poll(() => you(page)).toEqual([c0, r0 + 2]);
+  await page.keyboard.down("ArrowRight");
+  await expect.poll(async () => (await you(page))[0]).toBeGreaterThan(c0);
+  await page.keyboard.up("ArrowRight");
+  // The zoom steps in and out, and the frames keep coming.
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(700);
+  expect((await stats())!.calls).toBeGreaterThan(5);
+  expect(errors).toEqual([]);
+});

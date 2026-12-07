@@ -76,6 +76,7 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
+import { ENGINE_3D, startTown3D, type Town3D } from "./engine3d.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -1877,6 +1878,7 @@ function startTown(
   };
   const pixelReader = {
     getImageData: (x: number, y: number, w: number, h: number) => {
+      if (eng) return eng.pixels(x, y, w, h);
       if (!dark()) r.draw(drawnAt, camX, camY, zoomCur, 0);
       return painter.pixels(x, y, w, h);
     },
@@ -1893,6 +1895,11 @@ function startTown(
   /** The world itself (the loader below names its share of the bar `town`). */
   const world = town;
   const r = new Renderer(painter, town, HOMES);
+  /**
+   * The world engine (Dec 6, `?engine=3d`; engine3d.ts, docs/decisions/2026-12-06-world-engine.md): once it's loaded (`loadTown`) it
+   * draws the town on a canvas of its own under this one, and the old renderer draws nothing. Null: the old renderer, as ever.
+   */
+  let eng: Town3D | null = null;
   // (Your ride's boings, a step at a time: told by your walker as each step begins, inside the frame loop's tick: ride-sound.ts.)
   town.you.walker.onStep = (t0, ms) => rideStep(r.youRider?.id, t0, ms);
   // The arrow keys (arrows.ts): hold one and you walk that way, on squares you can stand on and nobody's (the walker's own check).
@@ -2282,6 +2289,7 @@ function startTown(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     r.resize(W, H, DPR);
+    eng?.resize(W, H, DPR);
     // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
     if (districts) districts.reach = testReach() ?? r.reachAll();
     // The buttons' box, in the world's pixels: the chips keep off it.
@@ -2314,7 +2322,7 @@ function startTown(
       noteMoved();
       return;
     }
-    if (!r.headOf(0, hintAt)) return;
+    if (!(eng ?? r).headOf(0, hintAt)) return;
     const x = Math.round(hintAt.x);
     const y = Math.round(hintAt.y - HINT.above);
     if (x === hintX && y === hintY) return;
@@ -2364,7 +2372,8 @@ function startTown(
 
   const draw = (now: number, dt = 0) => {
     drawnAt = now;
-    if (!dark()) r.draw(now, camX, camY, zoomCur, dt, heading);
+    if (eng) eng.draw(now, camX, camY, zoomCur, dt, heading, r);
+    else if (!dark()) r.draw(now, camX, camY, zoomCur, dt, heading);
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
     // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
@@ -2401,7 +2410,10 @@ function startTown(
     if (!pinned && now - skyAt > f.skyCheckMs) {
       skyAt = now;
       const w = clock();
-      if (!sameWeights(w, sky)) r.setSky((sky = w));
+      if (!sameWeights(w, sky)) {
+        r.setSky((sky = w));
+        eng?.setSky(w);
+      }
     }
     // (A press held still past the hold time: a run, street town only.)
     if (press.hold(performance.now())) startRun(performance.now());
@@ -2433,7 +2445,7 @@ function startTown(
       const h = HOMES[goingIn]!;
       goingIn = -1;
       const at = { x: r.W / 2, y: r.H / 2 };
-      r.squareAt(h.entry.c, h.entry.r, at);
+      (eng ?? r).squareAt(h.entry.c, h.entry.r, at);
       onGoIn(h.id, at.x, at.y, challenging >= 0, goingClerk);
       goingClerk = false;
     }
@@ -2761,7 +2773,7 @@ function startTown(
       cardW = cardEl.offsetWidth;
       cardH = cardEl.offsetHeight;
     }
-    if (!r.anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : "home", card.i, A)) {
+    if (!(eng ?? r).anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : "home", card.i, A)) {
       cardEl.style.visibility = "hidden";
       return;
     }
@@ -2814,7 +2826,7 @@ function startTown(
    */
   const steer = () => {
     const rc = box.getBoundingClientRect();
-    const b = r.drawnBox(0);
+    const b = (eng ?? r).drawnBox(0);
     let x = b ? (b.x0 + b.x1) / 2 : r.W / 2;
     let y = b ? (b.y0 + b.fy) / 2 : r.H * 0.6;
     // (Your pose as the last frame drew it, with that frame's camera: on a slow frame the walk has gone on since.)
@@ -2915,9 +2927,9 @@ function startTown(
    * hides the door (Eric, Nov 12): a tap on you over a home (its picture, plot or foot row: `homeNear`) is that home's.
    */
   const pickTap = (x: number, y: number): Hit | null => {
-    const hit = r.pick(x, y);
+    const hit = (eng ?? r).pick(x, y);
     if (hit?.kind !== "person" || !hit.person.you) return hit;
-    const under = r.pick(x, y, true);
+    const under = (eng ?? r).pick(x, y, true);
     return under?.kind === "house" || under?.kind === "shop" || (under?.kind === "square" && (homeNear(under.c, under.r) || onShop(under.c, under.r))) ? under : hit;
   };
   /** Any walk of yours, a tap or the arrow keys: it stands you up, calls off a game you were walking to with a bot and a way into a shop. */
@@ -3171,9 +3183,9 @@ function startTown(
   const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
     const out = { x: 0, y: 0 };
     if (kind === "shop") return testSwitchesAllowed() && r.tapPoint("shop", 0, out) ? out : null;
-    if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && r.squareAt(id[0]!, id[1]!, out) ? out : null;
+    if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).squareAt(id[0]!, id[1]!, out) ? out : null;
     // (Round 4: where a tap on the square reaches it, clear of whatever stands over its middle on screen.)
-    if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && r.tapSquareAt(id[0]!, id[1]!, out) ? out : null;
+    if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).tapSquareAt(id[0]!, id[1]!, out) ? out : null;
     if (kind === "player") return testSwitchesAllowed() && r.tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
     if (kind === "bot") return testSwitchesAllowed() && r.tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
     if (kind === "table") return testSwitchesAllowed() && r.tapPoint("table", Number(id), out) ? out : null;
@@ -3542,7 +3554,9 @@ function startTown(
     }
     return null;
   };
-  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
+  /** (Tests) `__town3d()`: the world engine's last frame (draw calls, triangles, meshes) and what the bake didn't have; null: the old renderer draws. */
+  const hook3d = () => (testSwitchesAllowed() && eng ? eng.stats() : null);
+  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
@@ -3642,6 +3656,19 @@ function startTown(
       if (!alive) return;
       loadPaintMs = performance.now() - t0;
       if (!(await onGpu())) return;
+      // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.)
+      if (ENGINE_3D && !eng) {
+        const e3 = await startTown3D(cv, town, kind);
+        if (!alive) return e3.dispose();
+        eng = e3;
+        eng.resize(r.W, r.H, r.DPR);
+        eng.setSky(sky);
+        eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
+        // (This canvas keeps its place and its taps, and shows nothing: town.css.)
+        cv.dataset.engine = "3d";
+        // (The edge chips are the old renderer's, placed as it draws: none until the engine places its own.)
+        for (const c of r.chips) c.place = null;
+      }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)
       console.warn("town load:", e);
@@ -4050,6 +4077,8 @@ function startTown(
       contextBack?.();
       baked?.close();
       baked = null;
+      eng?.dispose();
+      eng = null;
       // (Every rider's frames freed: they'd stay in memory into a game otherwise.)
       r.youRider = r.youSoon = null;
       r.riders.clear();

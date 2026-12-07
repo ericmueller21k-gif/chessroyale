@@ -1,0 +1,141 @@
+/**
+ * The world engine's data (Dec 6, docs/decisions/2026-12-06-world-engine.md). A world is data: a ground, blocks, sprites, figures,
+ * lights and weather. Nothing in `world/` knows about the town: the town is the first world (`town/world-town.ts`); a full-size map
+ * or a dungeon is other data.
+ *
+ * Coordinates: x east, y north, z up, in squares. A square (c, r) covers [c - 0.5, c + 0.5] x [r - 0.5, r + 0.5].
+ */
+
+/** A point on the ground. */
+export type P2 = readonly [x: number, y: number];
+/** A point in the world. */
+export type P3 = readonly [x: number, y: number, z: number];
+/** A color, 0xRRGGBB. */
+export type Color = number;
+
+/** A picture: a rectangle of texels on an atlas page. */
+export interface Pic {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A light drawn over a wall or a sprite at dusk and night: a piece of a glow picture at (x, y) in its wall's or sprite's own pixels. */
+export interface Glow {
+  pic: Pic;
+  /** Where its top left stands in its wall's or sprite's picture (px), and the size it's drawn there (px). */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A wall: an upright rectangle from `from` to `to` (left to right, seen from outside), `h` squares tall; its picture, or (null) plain. */
+export interface WallArt {
+  pic: Pic | null;
+  from: P2;
+  to: P2;
+  h: number;
+  /** How much of its color it keeps (1: all; a side turned from the sun is darker). */
+  shade?: number;
+  /** Its picture's pixels a square (for its glows' places). */
+  px?: number;
+  glows?: readonly Glow[];
+}
+
+/** A roof face: a flat polygon (3 to 5 corners, counter-clockwise seen from outside), a texel of its page for each corner. */
+export interface RoofFace {
+  pts: readonly P3[];
+  page: number;
+  uv: readonly P2[];
+  shade?: number;
+}
+
+/**
+ * A block: a closed box. Its body's footprint runs counter-clockwise seen from above, and wall `i` stands on the edge from `foot[i]`
+ * to `foot[i + 1]`. A wall is a picture (which may be wider or taller than its edge: a fence, a gable) or null: a plain wall in the
+ * block's `plain` color, as tall as the body.
+ *
+ * `fill` (on unless set false): the block is solid. It gets a floor and a lid, and its inside shows one flat color, so a block the
+ * camera cuts through reads as a solid, never as loose walls. Off: an open thing (a pen, a paddock): its walls show from both sides.
+ */
+export interface Block {
+  id: string;
+  foot: readonly P2[];
+  /** The body's height (squares): its plain walls and its lid reach it. */
+  height: number;
+  walls: readonly (WallArt | null)[];
+  roof: readonly RoofFace[];
+  /** Pictures standing with it that aren't on an edge (an open pen's inner back wall). Drawn from both sides. */
+  extras?: readonly WallArt[];
+  fill?: boolean;
+  fillColor?: Color;
+  plain?: Color;
+}
+
+/** A thing standing still: a picture on an upright rectangle, its foot at (x, y). */
+export interface Sprite {
+  x: number;
+  y: number;
+  /** Its size (squares) and where its foot is in it (0 to 1 from its left, 0 to 1 from its top). */
+  w: number;
+  h: number;
+  ax: number;
+  ay: number;
+  pic: Pic;
+  /** Faces the camera (a tree, a lamp), or stands fixed across `dir` (a unit vector on the ground: its left to its right). */
+  dir?: P2;
+  /** Left out while it stands between the camera and the focus (a tree in front of you). */
+  cut?: boolean;
+  glows?: readonly Glow[];
+  /** Its picture's pixels a square (for its glows' places). */
+  px?: number;
+}
+
+/** The ground: `w` x `d` squares. `kind[r * w + c]` picks a square's pair of colors; light and dark alternate like a board. */
+export interface Ground {
+  w: number;
+  d: number;
+  kind: Uint8Array;
+  /** Each kind's light and dark color and its seam's darkening (0 to 1: 1 is no seam). */
+  colors: readonly { light: Color; dark: Color; seam: number }[];
+  /** The color past its north and south edges. */
+  beyond: Color;
+  /** It wraps east-west: walking off the east edge comes in at the west. */
+  wrapX: boolean;
+}
+
+/** A world. */
+export interface WorldData {
+  ground: Ground;
+  blocks: readonly Block[];
+  sprites: readonly Sprite[];
+  /** Squares a side of a chunk: static geometry is merged and culled a chunk at a time. */
+  chunk: number;
+  /** Every block's inside color unless it has its own. */
+  fillColor: Color;
+}
+
+/** An atlas page: its pixels and size. */
+export interface Page {
+  img: TexImageSource;
+  w: number;
+  h: number;
+}
+
+/** The hour's look. */
+export interface Light {
+  /** The sky's colors from its top to the horizon, and where each stops (0 top, 1 horizon). */
+  sky: readonly Color[];
+  stops: readonly number[];
+  /** The tint over the world: its color and strength (0: none). */
+  tint: Color;
+  tintA: number;
+  /** How strongly the lights shine (0 off, 1 night). */
+  glow: number;
+  /** Fog toward the horizon's color: none nearer than `fogNear` squares, everything by `fogFar`. */
+  fogNear: number;
+  fogFar: number;
+}

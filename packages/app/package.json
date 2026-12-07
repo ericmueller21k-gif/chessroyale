@@ -12,10 +12,12 @@
     "@chessroyale/chess": "*",
     "@chessroyale/core": "*",
     "country-flag-emoji-polyfill": "^0.1.10",
-    "preact": "^10.24.0"
+    "preact": "^10.24.0",
+    "three": "0.170.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.0",
+    "@types/three": "0.170.0",
     "esbuild": "0.28.2",
     "vite": "^5.4.0"
   }
