@@ -1434,16 +1434,16 @@
   right: 10px;
   bottom: 5px;
   display: grid;
-  grid-template-columns: repeat(3, 36px);
-  grid-template-rows: 14px 36px;
+  grid-template-columns: auto repeat(3, 36px);
+  align-items: center;
   column-gap: 6px;
-  row-gap: 2px;
 }
+/* (Its words on the counter's wood, left of the places, so the seal's bubble above keeps its room on a short phone.) */
 .tws-mine-head {
-  grid-column: 1 / 4;
+  max-width: 52px;
   color: #ffe1a6;
-  font: 800 10px/14px Archivo, sans-serif;
-  text-align: center;
+  font: 800 10px/12px Archivo, sans-serif;
+  text-align: right;
   text-shadow: 0 1px 2px #000;
 }
 .tws-own {
