@@ -1430,29 +1430,49 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 ([decision](../decisions/2026-12-06-world-engine.md)). Without the switch the old renderer draws as before.
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
   `blocks.ts` (pure): closes each block (a floor, a lid, a plain wall where it has no picture), takes out the walls touching blocks share
-  (`mergeRows`: a step wall remains where heights differ) and lays every triangle out by chunk and atlas page. `lens.ts` (pure): the
-  camera's numbers as matrices, a world point to the screen, a tap to the ground. `engine.ts`: the Three.js renderer; the only file that
-  imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic `import()` only when the switch is on.
+  (`mergeRows`: a step wall remains where heights differ), lays the blocks' triangles out by chunk and the sprites and lights as one
+  mesh a kind, and finds the cut's faces (`cutFaces`). `lens.ts` (pure): the camera's numbers, a world point to the screen, a tap to
+  the ground. `engine.ts`: the Three.js renderer; the only file that imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic
+  `import()` only when the switch is on.
 - **The town as a world** (`town/world-town.ts`): the plan's ground, every box of `boxes.ts` as a closed block with its baked front,
   sides, rear and roof, the props that aren't boxes as sprites. The pictures are the bake's own pages (`manifest.ts`), found by name.
-- **The town screen's side** (`town/engine3d.ts`, `Town.tsx`'s `eng`): each frame it sets the camera from the same numbers the old
-  renderer uses (`feel.ts streetZoomSteps`, `turn.ts`) and hands over where every boss, bot, sidekick and player stands. Taps
-  (`pick`), a card's anchor and the first-time hint read the engine's projection. The engine's canvas (`.town-canvas-3d`) sits under the
-  town's, which keeps its place and its taps and shows nothing (`data-engine="3d"`, town.css).
-- **Solid buildings.** A filled block's inside is one flat color. When a building stands between the camera and you, the blocks are
-  cut by an upright plane `streetNearCut` behind you and show that fill on the cut; otherwise only the camera's own near plane cuts.
-- **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`; far things fade into the sky's color from the
-  old rim's distance; lit windows and lamps from the bake's glows; snow on the ground and roofs, and falling as one GPU particle system.
+  Each block's inside color is its front's own tone in shade (`pictureTones`, read from the pages once as the town loads).
+- **The town screen's side** (`town/engine3d.ts`, `Town.tsx`'s `eng`): each frame it sets the camera and hands over where every boss,
+  bot, sidekick and player stands. Taps (`pick`), a card's anchor and the first-time hint read the engine's projection. The engine's
+  canvas (`.town-canvas-3d`) sits under the town's, which keeps its place and its taps and shows nothing (`data-engine="3d"`, town.css).
+- **The camera is the old one, number for number** (Eric, Dec 7: "the viewing angles should have not changed"). `engine3d.ts aim`
+  works the view out with `camera.ts setView` (the zoom step's numbers, the box's shape) and gives the lens its height, distance back,
+  pitch, focal length, lens center, the ground's curve and the rim. Heights stand parallel to the screen (`LensSet.upright`): a point
+  up a wall is drawn straight above its foot at its foot's size, as the old renderer drew every wall and figure.
+  `world-engine.test.ts` holds the lens to `camera.ts proj` at every zoom step, on a phone's box and a computer's.
+- **A sprite is never cut or striped.** It stands whole at its foot's depth, 0.3 squares nearer, and figures on one spot keep the
+  order they were handed over in. Only a building in front of its foot hides it. The ground is drawn where nothing stands (the
+  stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
+  everything solid.
+- **Solid buildings, cut clean.** Blocks nearer the camera than `streetNearCut` behind you are cut away, always (the old renderer's
+  near cut). Where the cut crosses a block the engine draws one flat face in the block's inside color (`cutFaces`, a few rectangles
+  worked out each frame), so a cut building reads as a solid thing sliced, never as a hollow one.
+- **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
+  (`engine3d.ts edgeFade`, the old renderer's rule).
+- **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
+  far band and fades into the sky there; the ground takes the old light haze. Lit windows and lamps from the bake's glows; snow on
+  the ground and roofs, and falling as one GPU particle system.
 - **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
   made once and drawn at its own size; none for a figure behind a building. The signs' lettering lies on the fronts as decals. The edge
   chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
 - **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
+- **The canvas's pixels:** at most 1.5 device pixels a CSS pixel on a computer (a mouse) and 2 on a phone or tablet
+  (`engine3d.ts dprCap`); `?dpr=` asks for its own, up to 2.
 - **Also in 3D:** the tables' boards with the pieces set up, rides (their frames put on the GPU a few a frame, ahead), moving fronts
-  and props (four texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
-- **Not in 3D yet:** a game played out on a table's board, an item's loop frames, the "zzz", a statue's close-up, clouds and sun, the
-  run's droplets and ride trails. The PR body keeps the list.
-- Test hook: `__town3d()` (draw calls, triangles, meshes, what the bake lacked, the labels drawn; null with the old renderer).
-- `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw).
+  and props (the fountain's water: four texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched
+  and put back).
+- **Not in 3D yet:** a game played out on a table's board and its clock, an item's loop frames, the "zzz", a statue's close-up, clouds,
+  sun, moon and stars, the run's droplets and ride trails, snow caps on walls. The PR body keeps the list.
+- Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, what the bake lacked, the labels drawn;
+  null with the old renderer).
+- `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
+  round the engine's frame (`Engine.meter`).
+- `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?engine=3d&ride=riding-chirp`).
 - Tests: `packages/app/test/world-engine.test.ts`; `e2e/town-street-render.spec.ts` ("/town?engine=3d").
 
 ## Frame-rate pill (`?fps`)

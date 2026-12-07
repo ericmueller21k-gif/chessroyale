@@ -151,7 +151,7 @@ export function packAtlas(pages: readonly Pick<Page, "w" | "h">[], minH = 1024):
   return { W, H, layers: Math.max(1, used.length), at };
 }
 
-/** Whether a block is closed: every edge of its footprint has a wall, and it has a floor (a filled block always is, by `meshes`). */
+/** Whether a block is closed: every edge of its footprint has a wall, and it has a lid (a filled block always is, by `meshes`). */
 export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 
 /** One mesh: a chunk's blocks, or all the world's sprites or lights of a kind. */
@@ -171,8 +171,6 @@ export interface MeshData {
    * (Sprites) its cut switch in r (255: left out between the camera and the focus).
    */
   color: Uint8Array;
-  /** (Blocks) The inside's color r, g, b and whether the block is filled (255) a corner. */
-  fill: Uint8Array;
   /** (Sprites) Each corner's place from the foot: across and up, in squares. */
   corner: Float32Array;
   index: Uint32Array;
@@ -198,7 +196,6 @@ class Build {
   uv: number[] = [];
   layer: number[] = [];
   color: number[] = [];
-  fill: number[] = [];
   corner: number[] = [];
   index: number[] = [];
   anims: Anim[] = [];
@@ -215,15 +212,13 @@ class Build {
   done(): MeshData {
     return {
       kind: this.kind, cx: this.cx, cy: this.cy, whole: this.whole, reach: this.reach, anims: this.anims,
-      position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color), fill: new Uint8Array(this.fill),
+      position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color),
       corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
     };
   }
 }
 
 const rgbOf = (c: Color): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-/** (A plain face: lifted off the ground by this much, so it never fights the ground for a pixel.) */
-const FLOOR_Z = 0.004;
 /** (A glow stands this far in front of its wall.) */
 const GLOW_OUT = 0.012;
 
@@ -270,12 +265,14 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
       loop: t,
     });
   };
-  const quad = (m: Build) => {
+  /** The last four corners as a rectangle, seen from its front; `both`: from behind too (an open block's fence, seen from either side). */
+  const quad = (m: Build, both = false) => {
     const n = m.n - 4;
     m.index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    if (both) m.index.push(n, n + 2, n + 1, n, n + 3, n + 2);
   };
   /** A rectangle of an upright wall from `from` to `to`: its picture's part, or (no picture) a plain color. */
-  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, fill: readonly number[], out = 0, frames?: Frames) => {
+  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, both: boolean, out = 0, frames?: Frames) => {
     const ux = (to[0] - from[0]) / len;
     const uy = (to[1] - from[1]) / len;
     // (Outward: the right of its way.)
@@ -286,20 +283,18 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
       if (pic) texel(m, pic.page, pic.x + (s / len) * pic.w, pic.y + (1 - z / h) * pic.h);
       else noTexel(m);
       m.color.push(rgb[0]!, rgb[1]!, rgb[2]!, mode);
-      m.fill.push(fill[0]!, fill[1]!, fill[2]!, fill[3]!);
     }
-    quad(m);
+    quad(m, both);
     m.reach = Math.max(m.reach, h);
     if (pic && frames) moving(m, frames, [[r.s0 / len, 1 - r.z0 / h], [r.s1 / len, 1 - r.z0 / h], [r.s1 / len, 1 - r.z1 / h], [r.s0 / len, 1 - r.z1 / h]]);
   };
   /** A flat polygon at height z, facing up, in a plain color. */
-  const flat = (m: Build, pts: readonly P2[], z: number, rgb: readonly number[], fill: readonly number[]) => {
+  const flat = (m: Build, pts: readonly P2[], z: number, rgb: readonly number[]) => {
     const n0 = m.n;
     for (const p of pts) {
       m.position.push(p[0], p[1], z);
       noTexel(m);
       m.color.push(rgb[0]!, rgb[1]!, rgb[2]!, 255);
-      m.fill.push(fill[0]!, fill[1]!, fill[2]!, fill[3]!);
     }
     for (let k = 1; k + 1 < pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
   };
@@ -315,7 +310,6 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
         m.position.push(art.from[0] + ux * s + uy * GLOW_OUT, art.from[1] + uy * s - ux * GLOW_OUT, z);
         texel(m, g.pic.page, g.pic.x + u * g.pic.w, g.pic.y + v * g.pic.h);
         m.color.push(255, 255, 255, 0);
-        m.fill.push(0, 0, 0, 0);
       }
       quad(m);
     }
@@ -324,7 +318,6 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
   world.blocks.forEach((b, bi) => {
     const fillOn = filled(b);
     const fc = rgbOf(b.fillColor ?? world.fillColor);
-    const fill = [fc[0], fc[1], fc[2], fillOn ? 255 : 0];
     const plain = rgbOf(b.plain ?? b.fillColor ?? world.fillColor);
     let mx = 0;
     let my = 0;
@@ -339,14 +332,14 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
       const pic = art?.pic ?? null;
       const m = at("block", mx, my);
       const sh = Math.round(255 * Math.min(1, art?.shade ?? 1));
-      for (const r of rows[bi]![i]!) wallRect(m, w.from, w.to, len, w.h, r, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, fill, 0, art?.frames);
+      for (const r of rows[bi]![i]!) wallRect(m, w.from, w.to, len, w.h, r, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames);
       if (art && pic) glowsOf(art, len, mx, my);
     });
     for (const art of b.extras ?? []) {
       const len = Math.hypot(art.to[0] - art.from[0], art.to[1] - art.from[1]);
       if (len < 1e-6 || art.h <= 0 || !art.pic) continue;
       const sh = Math.round(255 * Math.min(1, art.shade ?? 1));
-      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sh, sh], 0, [fc[0], fc[1], fc[2], 0], 0, art.frames);
+      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sh, sh], 0, true, 0, art.frames);
       glowsOf(art, len, mx, my);
     }
     for (const f of b.roof) {
@@ -358,16 +351,13 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
         texel(m, f.page, f.uv[k]![0], f.uv[k]![1]);
         // (A roof's alpha: how much snow lies on it, by how level it is.)
         m.color.push(sh, sh, sh, Math.round(200 * Math.max(0, f.up ?? 1)));
-        m.fill.push(fill[0]!, fill[1]!, fill[2]!, fill[3]!);
         m.reach = Math.max(m.reach, p[2]);
       });
       for (let k = 1; k + 1 < f.pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
     }
-    if (fillOn && b.foot.length >= 3) {
-      const m = at("block", mx, my);
-      flat(m, b.foot, FLOOR_Z, fc, fill);
-      if (b.height > FLOOR_Z) flat(m, b.foot, b.height, fc, fill);
-    }
+    // A filled block's lid, under its roof: what shows of its top where the cut has taken its roof. (No floor and no inside faces: a
+    // block is seen only from outside, and where the cut crosses it the engine draws its face, `cutFaces`.)
+    if (fillOn && b.foot.length >= 3 && b.height > 0) flat(at("block", mx, my), b.foot, b.height, fc);
   });
 
   const spriteQuad = (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number) => {

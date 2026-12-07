@@ -34,6 +34,21 @@ import type { Rider } from "./rides.ts";
 import type { Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
+/** `?dpr=` as the page opened (test-switches.ts `drawAsked` reads its value: the town's canvas at that many device pixels a CSS pixel). */
+const DPR_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").has("dpr");
+  } catch {
+    return false;
+  }
+})();
+/**
+ * The most device pixels a CSS pixel the engine's canvas has: 1.5 on a computer (a mouse), 2 on a phone or a tablet; `?dpr=` asks
+ * for its own, up to 2. (Eric's bar, Dec 7: smooth on a laptop on battery. Its window of 1360 x 948 is 5.2 million pixels at 2 and
+ * 2.9 million at 1.5, and every pixel is the GPU's work each frame.)
+ */
+export const dprCap = (): number => (DPR_ASKED ? 2 : matchMedia("(hover: hover) and (pointer: fine)").matches ? 1.5 : 2);
+
 /**
  * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
  * the town opened from home's button, its address `/town` by then, still has it.
@@ -443,6 +458,7 @@ export class Town3D {
   resize(W: number, H: number, DPR: number): void {
     this.W = W;
     this.H = H;
+    DPR = Math.min(DPR, dprCap());
     if (DPR !== this.DPR) {
       // (The labels are made for the screen's pixels: again at the new ratio.)
       for (const a of this.labelArt.values()) this.engine.forget(a.cv);
@@ -1115,6 +1131,8 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
       },
       (e) => console.warn("town 3d: its pictures didn't come back after a lost context:", e),
     );
+  // (`?report`: the GPU meter round the engine's frame, as round the old renderer's, paint-gl.ts.)
+  engine.meter = REC?.gpu ?? null;
   const signs = signDecals(tw);
   if (signs) engine.decals(signs.img, signs.quads);
   const tables = tableArt();

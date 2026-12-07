@@ -25,38 +25,44 @@ const tris = (m: { position: Float32Array; index: Uint32Array }) => {
 };
 
 describe("the world engine: blocks", () => {
-  it("a filled block is closed: a wall on every edge, a floor and a lid, its inside its fill color", () => {
+  it("a filled block is closed from outside: a wall on every edge and a lid, each turned outward, and nothing inside", () => {
     // (One wall has no picture: a plain wall closes it.)
     const b = box("a", 0, 0, 2, 3, 4);
     const open = { ...b, walls: [b.walls[0]!, null, b.walls[2]!, b.walls[3]!] };
     const [m] = meshes(world([open]), PAGES);
     expect(m!.kind).toBe("block");
     const t = tris(m!);
-    // Four walls (two triangles each), a floor and a lid (two each).
-    expect(t.length).toBe(4 * 2 + 2 * 2);
-    // Every edge of the solid is shared by exactly two triangles: no hole anywhere. (The floor sits a hair over the ground, so its
-    // corners are matched to the walls' feet.)
-    const key = (p: number[]) => `${p[0]!.toFixed(3)},${p[1]!.toFixed(3)},${p[2]! < 0.01 ? "0" : p[2]!.toFixed(3)}`;
+    // Four walls and a lid, two triangles each. No floor and no inside faces: a block is seen from outside only.
+    expect(t.length).toBe(4 * 2 + 2);
+    // Every triangle faces away from the block's middle: drawn with the faces turned away left out, none of it is ever missing.
+    const mid = [1, 1.5, 2];
+    for (const [p, q, r] of t) {
+      const u = [0, 1, 2].map((k) => q![k]! - p![k]!);
+      const v = [0, 1, 2].map((k) => r![k]! - p![k]!);
+      const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+      expect(n[0]! * (p![0]! - mid[0]!) + n[1]! * (p![1]! - mid[1]!) + n[2]! * (p![2]! - mid[2]!)).toBeGreaterThan(0);
+    }
+    // The walls and the lid meet all the way round: every edge but the open foot is shared by two triangles.
+    const key = (p: number[]) => p.map((c) => c.toFixed(3)).join(",");
     const edges = new Map<string, number>();
     for (const tri of t)
       for (let k = 0; k < 3; k++) {
         const e = [key(tri[k]!), key(tri[(k + 1) % 3]!)].sort().join("|");
         edges.set(e, (edges.get(e) ?? 0) + 1);
       }
-    expect([...edges.values()].every((n) => n === 2)).toBe(true);
-    // Its fill travels with every corner: the color, and the switch on.
-    for (let i = 0; i < m!.fill.length; i += 4) expect([...m!.fill.subarray(i, i + 4)]).toEqual([0x11, 0x22, 0x33, 255]);
-    // The plain wall is a plain face (mode 255); the pictured ones are shaded textures (mode 0).
+    expect([...edges.entries()].filter(([, n]) => n !== 2).every(([e]) => e.split("|").every((c) => c.endsWith(",0.000")))).toBe(true);
+    // The plain wall and the lid are plain faces (mode 255); the pictured walls are shaded textures (mode 0).
     const modes = new Set<number>();
     for (let i = 3; i < m!.color.length; i += 4) modes.add(m!.color[i]!);
     expect([...modes].sort()).toEqual([0, 255]);
   });
 
-  it("fill off: an open block has only its pictures, no floor, no lid, no plain wall", () => {
+  it("fill off: an open block has only its pictures, each seen from either side; no lid, no plain wall", () => {
     const b = box("pen", 0, 0, 2, 2, 1, { fill: false });
     const [m] = meshes(world([{ ...b, walls: [b.walls[0]!, null, null, b.walls[3]!] }]), PAGES);
-    expect(tris(m!).length).toBe(2 * 2);
-    for (let i = 3; i < m!.fill.length; i += 4) expect(m!.fill[i]).toBe(0);
+    // Two fences, each two triangles, and the same again turned the other way.
+    expect(tris(m!).length).toBe(2 * 2 * 2);
+    expect(m!.position.length / 3).toBe(2 * 4);
   });
 
   it("two blocks of one height side by side share their inner wall: it's gone from both", () => {
@@ -73,8 +79,8 @@ describe("the world engine: blocks", () => {
         const w = wallOf([a, b][bi]!, i);
         expect(area(rows[bi]![i]!)).toBeCloseTo(Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) * w.h);
       }
-    // In the meshes: 6 walls, 2 floors, 2 lids.
-    expect(meshes(world([a, b]), PAGES).reduce((n, m) => n + tris(m).length, 0)).toBe(6 * 2 + 4 * 2);
+    // In the meshes: 6 walls and 2 lids.
+    expect(meshes(world([a, b]), PAGES).reduce((n, m) => n + tris(m).length, 0)).toBe(6 * 2 + 2 * 2);
   });
 
   it("where heights differ a step wall remains: the taller block's wall above the lower one, nothing of the lower one's", () => {

@@ -31,7 +31,8 @@ paper-thin fronts and slanted cuts near the camera, the gaps, and the lag. A dep
   filled block has a floor, and its inside is one flat color, so a block cut by the camera reads as solid. Touching blocks in a row
   share their inner walls: the shared part is left out, and only a step wall remains where their heights differ (`blocks.ts
   mergeRows`).
-- **sprites**: things standing still (trees, lamps, benches): camera-facing or fixed quads of pixel art, alpha-tested.
+- **sprites**: things standing still (trees, lamps, benches): camera-facing rectangles of pixel art, alpha-tested; their
+  see-through pixels blended.
 - **figures**: sprites that move (players, bots, bosses). The game sets where each stands and which picture it shows, each frame.
 - **lights**: the hour's light and fog; lit windows and lamps at dusk and night.
 - **weather**: snow, one GPU particle system.
@@ -60,20 +61,42 @@ on its own. A bigger map streams by chunk: build a chunk's mesh when the camera 
 its atlas page the same way (the town's baked pages are already filed by district). A dungeon is blocks with `fill` on and a ceiling
 for a roof, with its own lights. Neither needs engine changes beyond the loader that decides which chunks are in.
 
+## Eric's first try, and what it changed (Dec 7)
+
+Eric tried the first build on his preview: "the viewing angles should have not changed, and I just verified they're not right."
+The first build was true 3D: flat ground, real perspective on every wall, figures standing upright in the world. It also showed
+sprites cut and striped by the walls behind them and by each other (a lollipop fused into the building behind it, a lamp striped
+into a wall, a pawn striped through a boss).
+
+**The camera is now the old one, number for number.** The lens takes the old camera's height, distance back, pitch, focal length
+and lens center at each zoom step, its curved ground and its rim. Heights stand parallel to the screen: a point up a wall is drawn
+straight above its foot, at its foot's size, as the old renderer drew every wall and figure. A unit test holds the engine's lens
+to `camera.ts proj` at every zoom step, on a phone's box and a computer's. This is still a depth buffer and geometry built once:
+the bend and the upright heights are a few lines of the vertex shader.
+
+**A sprite is never cut or striped (our call).** A sprite stands whole at its foot's depth, 0.3 squares nearer, so a wall behind
+its foot never cuts it. Two figures on one spot keep the order they were handed over in, a tiny step of depth each, so neither
+stripes through the other. A sprite is hidden only by a building in front of its foot. The ground is drawn only where nothing
+stands (the stencil), so it never cuts into a sprite's foot. The 0.3 is under a third of a square: a thing must stand at least that
+far behind a wall's line to go behind it, which nothing in the town comes close to breaking.
+
 ## What changes in the look
 
 - **Solid buildings.** Every building is a closed block drawn with the depth buffer. Nothing shows through a building, and nothing is
-  cut at a slant. A wall running past the camera is clipped by the camera's own near plane. Only when a building stands between the
-  camera and your pawn are the blocks cut, by one upright plane `streetNearCut` behind you (eased in and out), and they show a flat
-  dark fill on the cut, in place of the old partial-alpha fade and missing fronts.
-- **Flat ground.** The old camera bent the ground into a small round world with a rim. The 3D ground is flat, and far things fade into
-  the sky's own color at their height on the screen. Down a long street you see farther than before.
+  cut at a slant. Blocks nearer the camera than `streetNearCut` behind you are cut away, always, as the old renderer's near cut did.
+  Where the cut crosses a block the engine draws one flat face in the block's own tone (its front's mean color, in shade), so a cut
+  building reads as a solid thing sliced clean. The first build showed the hollow inside on the cut, and through a shared wall the
+  neighbor's inside in another color: the face is the fix for the cause.
+- **Far things.** What stands stays crisp up to the old rim's far band, then fades into the sky's own color at its height on the
+  screen and is gone at the rim. The old renderer made far things see-through there.
 - **Light.** The walls and roofs take their shade from one sun direction in the world. In the old renderer the light turned with the
   camera.
-- **Upright figures.** Trees, lamps, bosses and pawns stand upright in the world and face the camera. From the high zoom steps they
-  look a little shorter than in the old renderer, which drew every figure at its full height whatever the camera's pitch.
+- **Shadows.** A figure's shadow is a soft round one on the ground, in the town's warm dark. The props keep the shadows drawn in
+  their own art.
 - **Labels** (name tags, homes' names, a bubble) are drawn at their own size over the world; one whose figure is behind a building is
   left out.
+- **The canvas's pixels.** At most 1.5 device pixels a CSS pixel on a computer and 2 on a phone or tablet (the old renderer: 2 on
+  both). On a laptop that is 44% fewer pixels for the GPU each frame. `?dpr=2` shows it at 2.
 - **Not drawn yet in 3D** is listed in the PR body and updated as it lands.
 
 ## Calls made along the way
@@ -82,7 +105,11 @@ for a roof, with its own lights. Neither needs engine changes beyond the loader 
   which the town page loads with a dynamic `import()` when the switch is on: home and the games don't pay for it (126 kB gzipped).
 - The 3D engine reads the same baked pictures as the old renderer (the manifest and the district pages under `/town-pictures/`). No
   new art and no new bake. Every page goes on the layers of one texture array, so a chunk is one draw whatever pages its pictures
-  are on (about 30 to 40 draws a frame).
+  are on. The sprites and the lights are one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn
+  whole in one call than chunk by chunk in ten). About 40 draws a frame, by day and by night.
+- Three.js always makes the drawing buffer with an alpha channel. A blended pixel that left the frame's alpha under 1 let the page
+  show through the canvas: the first build's shadows were lighter than the ground. Every blended material now keeps the frame's
+  alpha at 1 (`engine.ts OVER`).
 - Opaque things are drawn nearest first (blocks, sprites, figures), then the ground, then the sky, so the depth buffer skips hidden
   pixels. Cut-outs are alpha-tested and fades are dithered: nothing is sorted and nothing is blended but shadows, lights and labels.
 - A covered side wall has no baked picture (the bake leaves out sides a taller neighbor covers). Such a side is a plain wall in the

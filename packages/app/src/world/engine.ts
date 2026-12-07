@@ -156,13 +156,11 @@ bool gone() {
 
 const BLOCK_VS = /* glsl */ `
 attribute vec4 aColor;
-attribute vec4 aFill;
 attribute float aLayer;
 uniform vec4 uCut;
 varying vec2 vUv;
 varying float vLayer;
 varying vec4 vColor;
-varying vec4 vFill;
 varying float vCut;
 ${PLACE}
 void main() {
@@ -170,14 +168,13 @@ void main() {
   vUv = uv;
   vLayer = aLayer;
   vColor = aColor;
-  vFill = aFill;
   vCut = dot(wp.xy, uCut.xy) + uCut.w;
   gl_Position = projectionMatrix * toView(wp.xyz);
 }
 `;
 /**
  * A block's faces. `aColor.a`: 1 is a plain face in `aColor.rgb`; less is a textured one shaded by `aColor.rgb`, and (a roof) how
- * much snow lies on it. A filled block's faces seen from behind (its inside) are its fill color: cut open, it reads as solid.
+ * much snow lies on it. Only faces turned to the camera are drawn: a block has no inside (cut, it shows its face, `faceCut`).
  */
 const BLOCK_FS = /* glsl */ `
 precision highp sampler2DArray;
@@ -186,7 +183,6 @@ uniform vec4 uSnow;
 varying vec2 vUv;
 varying float vLayer;
 varying vec4 vColor;
-varying vec4 vFill;
 varying float vCut;
 ${LIT}
 void main() {
@@ -199,7 +195,6 @@ void main() {
     c = t.rgb * vColor.rgb;
     c = mix(c, uSnow.rgb, uSnow.a * vColor.a * 1.25);
   }
-  if (!gl_FrontFacing && vFill.a > 0.5) c = vFill.rgb;
   gl_FragColor = vec4(lit(c), 1.0);
 }
 `;
@@ -726,7 +721,8 @@ export class Engine {
     const added = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
     const spriteU = { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear };
     const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
-      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, uniforms: { ...this.lit(), map, uCut: u.uCut, uSnow: u.uSnow }, side: THREE.DoubleSide, ...STANDS }),
+      // (A block is seen from outside only: its faces turned away are never drawn. Under a cut its face is, `faceCut`.)
+      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, uniforms: { ...this.lit(), map, uCut: u.uCut, uSnow: u.uSnow }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
       glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut }, side: THREE.FrontSide, ...added }),
@@ -741,7 +737,6 @@ export class Engine {
       geo.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
       geo.setAttribute("aLayer", new THREE.BufferAttribute(d.layer, 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(d.color, 4, true));
-      if (d.kind === "block") geo.setAttribute("aFill", new THREE.BufferAttribute(d.fill, 4, true));
       if (d.kind === "sprite" || d.kind === "spriteGlow") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
       geo.setIndex(new THREE.BufferAttribute(d.position.length / 3 > 65535 ? d.index : new Uint16Array(d.index), 1));
       this.disposables.push(geo);
@@ -783,7 +778,6 @@ export class Engine {
       geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(CUT_FACES * 8), 2));
       geo.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(CUT_FACES * 4), 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(color, 4, true).setUsage(THREE.DynamicDrawUsage));
-      geo.setAttribute("aFill", new THREE.BufferAttribute(new Uint8Array(CUT_FACES * 16), 4, true));
       geo.setIndex(new THREE.BufferAttribute(index, 1));
       const mesh = new THREE.Mesh(geo, mats.block);
       mesh.visible = false;
@@ -813,6 +807,8 @@ export class Engine {
     m.renderOrder = order;
     this.scene.add(m);
   }
+  /** The game's meter round each frame's drawing, if it has one (a GPU timer, a fence): called just before and just after. */
+  meter: { start(gl: WebGL2RenderingContext): void; end(gl: WebGL2RenderingContext): void } | null = null;
   /** Called when a lost WebGL context is back: the game loads the pages again and hands them to `refill`. */
   onRestored: (() => void) | null = null;
   /** The atlas's pages put on the GPU (as the engine is made, and again after a lost context): each straight from its decoded picture. */
@@ -1154,6 +1150,8 @@ export class Engine {
       const ahead = ex * ax + ey * ay;
       const across = ex * l.right[0]! + ey * l.right[1]!;
       c.mesh.visible = (lit || !c.glow) && ahead > -l.back - reach && (across * across) / (wide * wide) + ahead * ahead < far * far && Math.abs(across) - reach < (ahead + l.back + reach) * side;
+      // (The blocks nearest first: what's behind them fails the depth test before it's shaded.)
+      if (c.kind === "block") c.mesh.renderOrder = ORDER.block + Math.min(0.9, Math.max(0, ahead + l.back + reach) / 400);
     }
     // The moving pictures: one whose frame has turned gets its four corners' texture points again; the others cost a comparison.
     const ms = this.time * 1000;
@@ -1177,7 +1175,10 @@ export class Engine {
       su.uTime!.value = this.time;
       (su.uSize!.value as THREE.Vector3).set(0.06 * l.F * this.DPR, 2.2 * this.DPR, 4.5 * this.DPR);
     }
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    this.meter?.start(gl);
     this.renderer.render(this.scene, this.camera);
+    this.meter?.end(gl);
   }
 
   /** This frame's cut faces: where the cut's line, as far as the camera sees along it, crosses the blocks. */
