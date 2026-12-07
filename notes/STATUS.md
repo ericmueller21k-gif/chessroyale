@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 22:20Z: squads-final-mated done (archived): normal start (?fen), clocks read at ply 2 with no result yet, Next round must give how "admin". PR #1325 opened (light, head 9f9b7d4a); watcher. Then merge main into #1324.
 - 22:01Z: check-in fired; all of its list done. Re-armed for 00:00Z (6:00 p.m. Central). Watcher b24khtj21 on the squads-final-mated helper.
 - 22:20Z: #1324 run: check green, e2e 1379 passed, 0 failed, 1 FLAKY squads.spec.ts:105 desktop (unrelated: the final mated at ply 4 by random play, lobby on to results; same as Nov 26). #1324 held. Fix helper session_01JuCWRrZQ4tYBZ7Z6Joc97v (Opus medium), brief notes/briefs/squads-final-mated.md, branch claude/squads-final-mated; watcher on its PR body. Then: merge that, merge main into #1324, CI, merge on 0/0.
 - 22:10Z: main run on 63fdadcf (#1320 merge) green: 1380 passed, 0/0. Only #1324 open (watcher b8fqfm4ji).
