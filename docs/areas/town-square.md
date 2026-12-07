@@ -1424,10 +1424,19 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - Decision: [2026-11-05-street-controls-map.md](../decisions/2026-11-05-street-controls-map.md). Stills:
     `docs/street-controls-map/`.
 
-## The world engine (`/town?engine=3d`, Dec 6; behind a switch)
+## The world engine (everyone's town since Dec 7; `?engine=old` until Dec 14)
 
-`/town?engine=3d` draws the town with the world engine: Three.js, a depth buffer, static geometry built once
-([decision](../decisions/2026-12-06-world-engine.md)). Without the switch the old renderer draws as before.
+`/town` draws the town with the world engine: Three.js, a depth buffer, static geometry built once
+([decision](../decisions/2026-12-06-world-engine.md)). Behind `?engine=3d` from Dec 6; everyone's since Dec 7 (Eric: "go keep all
+five"), with all five looks on. `?engine=3d` still asks for it. `?engine=old` (anyone's) draws the old renderer until **Dec 14**, when
+its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
+- **When it can't start** (the town's rule since Nov 13, `gl-fail.ts`; never the old renderer): no WebGL 2 shows "Chess Town can't run
+  on this device." at once, nothing loaded; the engine finding no context as it starts (`engine3d.ts NoContext`), or its context lost
+  and not back within `LOST_WAIT_MS` of the page showing, reloads the town once, then "The town didn't load. Please retry." A context
+  lost and back: the loading card comes up, the town's pages are fetched again and put on the GPU (`Town3D.refill`, `Town.tsx
+  restoreTown3D`), then it draws again; nothing is drawn meanwhile (`dark()`). Guards (unchanged, now on the engine):
+  `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …", `e2e/problems.spec.ts` "the town on a device without
+  WebGL 2 …".
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
   `blocks.ts` (pure): every block's walls, roof and lid as triangles by chunk (seen from outside only: no floor, no inside faces),
   the sprites and lights as one mesh a kind, each block's bounds on its corners, and the near side's rule (`nearSide`). `lens.ts`
@@ -1437,8 +1446,9 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   sides, rear and roof, the props that aren't boxes as sprites. The pictures are the bake's own pages (`manifest.ts`), found by name.
   Each block's inside color is its front's own tone in shade (`pictureTones`, read from the pages once as the town loads).
 - **The town screen's side** (`town/engine3d.ts`, `Town.tsx`'s `eng`): each frame it sets the camera and hands over where every boss,
-  bot, sidekick and player stands. Taps (`pick`), a card's anchor and the first-time hint read the engine's projection. The engine's
-  canvas (`.town-canvas-3d`) sits under the town's, which keeps its place and its taps and shows nothing (`data-engine="3d"`, town.css).
+  bot, sidekick and player stands. Taps (`pick`), a card's anchor and the first-time hint read the engine's projection. The engine
+  draws on the town's own canvas (`canvas.town-canvas`, `data-engine="3d"`, `data-backend="webgl"`; Dec 7: until then a canvas of its
+  own under it, which the door zooms' transform missed), so its taps, its door and board zooms and its WebGL rules are the engine's.
 - **The camera is the old one, number for number** (Eric, Dec 7: "the viewing angles should have not changed"). `engine3d.ts aim`
   works the view out with `camera.ts setView` (the zoom step's numbers, the box's shape) and gives the lens its height, distance back,
   pitch, focal length, lens center, the ground's curve and the rim. Heights stand parallel to the screen (`LensSet.upright`): a point
@@ -1489,7 +1499,7 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - `sunSide`: at dawn, dusk and night a wall turned to the sun takes the light's color and one turned away the shade's
     (`look3dSun`; a wall's green in `blocks.ts`, `Light.lit` and `Light.shade`).
   - Each light's own color: `world-town.ts glowTones`, read from the pages as the town loads.
-- **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
+- **One WebGL context.** With the engine the old renderer is on Canvas 2D, on a canvas never shown, and puts nothing on the GPU.
 - **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
 - **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
   once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
@@ -1498,15 +1508,15 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   writes nothing (`__town3d().tableWrites`). A waiting table's free stool has its ring on the ground.
 - **Also in 3D:** rides (their frames put on the GPU a few a frame, ahead), moving fronts and props (the fountain's water: four
   texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
-- **Not in 3D yet:** an item's loop frames, the "zzz", a statue's close-up, clouds, sun, moon and stars, the run's droplets and ride
-  trails, snow caps on walls. The PR body keeps the list.
+- **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", a statue's close-up, clouds, sun, moon and stars, the run's
+  droplets and ride trails, snow caps on walls.
 - Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn;
   null with the old renderer).
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
   round the engine's frame (`Engine.meter`).
-- `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?engine=3d&ride=riding-chirp`).
-- Tests: `packages/app/test/world-engine.test.ts`, `packages/app/test/town-table-games.test.ts`; `e2e/town-street-render.spec.ts`
-  ("/town?engine=3d").
+- `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?ride=riding-chirp`, `&engine=old`).
+- Tests: `packages/app/test/world-engine.test.ts`, `packages/app/test/town-table-games.test.ts`, `test-switches.test.ts` ("?engine=");
+  `e2e/town-street-render.spec.ts` ("/town (Dec 7: the world engine, everyone's …"). Since Dec 7 every town spec runs on the engine.
 
 
 ### How the world engine got here (moved from its decision note, Dec 7)

@@ -163,6 +163,20 @@ describe("?ride= (Dec 7: your pawn on a ride in the town, to check it in either 
   });
 });
 
+describe("?engine= (Dec 7: the world engine draws everyone's town; `?engine=old` the old one until Dec 14)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  it("the world engine unless the page opened with `?engine=old`; `?engine=3d` asks for the default", async () => {
+    for (const [q, on] of [["", true], ["?engine=3d", true], ["?sky=night&engine=old", false], ["?engine=x", true]] as const) {
+      vi.stubGlobal("location", { search: q });
+      vi.resetModules();
+      expect((await import("../src/test-switches.ts")).TOWN_ASKED.engine3d, q).toBe(on);
+    }
+  });
+});
+
 describe("the town's pixel changes (Dec 6, the render pass: ?opaque, ?msaa=0, ?dpr=, ?lighthalf, ?snowcap=)", () => {
   it("none of them without its switch: the town draws as it always has", () => {
     const none = { opaque: false, msaa: true, dpr: 2, lightHalf: false, snowCap: null };

@@ -308,6 +308,8 @@ describe("the world engine: the look pass (Dec 7)", async () => {
 
   it("each switch of the look is its own: the settings', or the ones `?look=` keeps on", () => {
     expect(lookOn(null)).toEqual(TOWN_FEEL.look3d);
+    // (Eric, Dec 7: "go keep all five": each on by default.)
+    expect(TOWN_FEEL.look3d).toEqual({ pools: true, glow: true, skyEase: true, camEase: true, sunSide: true });
     expect(lookOn("none")).toEqual({ pools: false, glow: false, skyEase: false, camEase: false, sunSide: false });
     expect(lookOn("pools+glow")).toEqual({ pools: true, glow: true, skyEase: false, camEase: false, sunSide: false });
     expect(townLook(lookOn("none"))).toEqual(NO_LOOK);
