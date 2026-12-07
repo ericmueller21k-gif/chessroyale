@@ -931,6 +931,71 @@ export class Town3D {
     return false;
   }
 
+  /**
+   * (Tests, `__townAt`) A point a tap on this thing lands on, as render.ts `tapPoint` gives the old renderer's: tried at a few places on
+   * it, the middle first, each one this frame's `pick` confirms (nothing nearer in front). `i`: a boss's or a person's index, a table's,
+   * a home's in HOMES (HOMES.length: the Colosseum). False: not drawn, or covered everywhere tried. (A statue isn't tapped in 3D yet.)
+   */
+  tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
+    const town = this.town;
+    const is = (h: Hit | null): boolean => {
+      if (!h) return false;
+      if (kind === "boss") return h.kind === "boss" && h.boss === town.bosses[i];
+      if (kind === "person") return h.kind === "person" && h.person === town.people[i];
+      if (kind === "table") return h.kind === "table" && h.table === TABLES[i];
+      if (kind === "shop") return h.kind === "shop";
+      if (kind === "home") return i === HOMES.length ? h.kind === "coliseum" : h.kind === "house" && h.home === HOMES[i];
+      return false;
+    };
+    const tryAt = (x: number, y: number) => x > 0 && x < this.W && y > 0 && y < this.H && is(this.pick(x, y)) && ((out.x = x), (out.y = y), true);
+    const grid = (x0: number, y0: number, x1: number, y1: number, us: readonly number[], vs: readonly number[]) => {
+      for (const u of us) for (const v of vs) if (tryAt(x0 + u * (x1 - x0), y0 + v * (y1 - y0))) return true;
+      return false;
+    };
+    const U = [0.5, 0.38, 0.62, 0.26, 0.74];
+    if (kind === "boss" || kind === "person") {
+      const d = kind === "boss" ? this.bossDrawn[i] : this.personDrawn[i];
+      return !!d?.on && grid(d.x0, d.y0, d.x1, d.y1, U, [0.6, 0.45, 0.75, 0.3]);
+    }
+    if (kind === "table") {
+      const pr = PROPS.find((p) => p.table === i);
+      if (!pr) return false;
+      const q = { x: 0, y: 0 };
+      for (const [dx, z] of [[0, 0.9], [0, 0.5], [-0.33, 0.2], [0.33, 0.2]] as const) if (this.project(pr.x + dx, pr.y, z, q) && tryAt(q.x, q.y)) return true;
+      return false;
+    }
+    if (kind === "statue") return false;
+    // A building: the screen box of its footprint and its height, tried across it, its middle first.
+    const boxes = this.tw.art.boxes;
+    const which =
+      kind === "shop"
+        ? boxes.flatMap((b, bi) => (SHOP_PLACE && !b.home && b.lot === SHOP_PLACE.lot ? [bi] : []))
+        : i === HOMES.length
+          ? boxes.flatMap((b, bi) => (b.kind === "ring" || b.kind === "portal" ? [bi] : []))
+          : boxes.flatMap((b, bi) => (b.home === HOMES[i]?.id ? [bi] : []));
+    const q = { x: 0, y: 0 };
+    const V = [0.5, 0.35, 0.65, 0.2, 0.8];
+    for (const bi of which) {
+      const bb = this.boxBounds[bi]!;
+      const hx = Math.min(bb[2]!, 40);
+      const hy = Math.min(bb[3]!, 40);
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const z of [0, this.boxTops[bi]!])
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+          if (!this.project(bb[0]! + sx * hx, bb[1]! + sy * hy, z, q)) continue;
+          x0 = Math.min(x0, q.x);
+          y0 = Math.min(y0, q.y);
+          x1 = Math.max(x1, q.x);
+          y1 = Math.max(y1, q.y);
+        }
+      if (x0 < x1 && grid(Math.max(0, x0), Math.max(0, y0), Math.min(this.W, x1), Math.min(this.H, y1), V, V)) return true;
+    }
+    return false;
+  }
+
   /** A figure's drawn box in the last frame (`i`: its index in the people), or null: not drawn. */
   drawnBox(i: number): Drawn | null {
     const d = this.personDrawn[i];

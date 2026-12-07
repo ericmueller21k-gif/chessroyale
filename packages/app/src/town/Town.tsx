@@ -3222,20 +3222,20 @@ function startTown(
   // now, in the box.
   const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
     const out = { x: 0, y: 0 };
-    if (kind === "shop") return testSwitchesAllowed() && r.tapPoint("shop", 0, out) ? out : null;
+    if (kind === "shop") return testSwitchesAllowed() && (eng ?? r).tapPoint("shop", 0, out) ? out : null;
     if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).squareAt(id[0]!, id[1]!, out) ? out : null;
     // (Round 4: where a tap on the square reaches it, clear of whatever stands over its middle on screen.)
     if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).tapSquareAt(id[0]!, id[1]!, out) ? out : null;
-    if (kind === "player") return testSwitchesAllowed() && r.tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
-    if (kind === "bot") return testSwitchesAllowed() && r.tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
-    if (kind === "table") return testSwitchesAllowed() && r.tapPoint("table", Number(id), out) ? out : null;
+    if (kind === "player") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
+    if (kind === "bot") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
+    if (kind === "table") return testSwitchesAllowed() && (eng ?? r).tapPoint("table", Number(id), out) ? out : null;
     if (kind === "lamp") return testSwitchesAllowed() && r.lampAt(Number(id), out) ? out : null;
     if (kind === "light") return testSwitchesAllowed() && r.lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
-    if (kind === "statue") return testSwitchesAllowed() && r.tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
+    if (kind === "statue") return testSwitchesAllowed() && (eng ?? r).tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
     const i = kind === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id);
     // (A home not in this town, Timber's in a player's: nowhere.)
     if (i < 0) return null;
-    return testSwitchesAllowed() && r.tapPoint(kind === "boss" ? "boss" : "home", i, out) ? out : null;
+    return testSwitchesAllowed() && (eng ?? r).tapPoint(kind === "boss" ? "boss" : "home", i, out) ? out : null;
   };
   // ... `__townCam()`: the camera now: its zoom (0 in, 1 out), its lens (1: none; more up close), where it looks (the
   // focus square), the statue it's close on (null: none), how far its glide has come, and its quote; the street town's heading, the
