@@ -168,20 +168,51 @@ export function betweenCamAndYou(b: BoxInst, v: View, camX: number, camY: number
   const W = preOf(b, b.box).walls;
   const ox = wrapFX(b.fx - camX) - b.fx;
   const oy = wrapFY(b.fy - camY) - b.fy;
+  // (Its footprint's corners in the camera's frame, in order round it: front left, front right, back right, back left.)
   let z0 = Infinity;
   let z1 = -Infinity;
   let x0 = Infinity;
   let x1 = -Infinity;
-  for (const k of [0, 2, 18, 20]) {
+  const back = b.box.back ? 1 : 0;
+  for (let c = 0; c < 4; c++) {
+    const k = c < 2 ? 2 * c : c === 2 ? (back ? 20 : 18) : back ? 18 : 20;
     toCam(v, W[k]! + ox, W[k + 1]! + oy, cq);
+    FX[c] = cq.dx;
+    FZ[c] = cq.dz;
     z0 = Math.min(z0, cq.dz);
     z1 = Math.max(z1, cq.dz);
     x0 = Math.min(x0, cq.dx);
     x1 = Math.max(x1, cq.dx);
   }
-  if (z1 <= -v.back) return false;
-  return z0 < cut && x0 < half && x1 > -half;
+  // (Dec 7: the footprint overlaps the corridor from the camera to the cut, `half` either side of the line, as two convex shapes do: no
+  // edge of either parts them. Until then any box with its nearest corner past the cut and its width across the line was left out, though
+  // the corner past the cut stood well off to the side and the part across the line behind you: a whole building beside you gone.)
+  if (z1 <= -v.back || z0 >= cut || x0 >= half || x1 <= -half) return false;
+  for (let c = 0; c < 4; c++) {
+    const d = c === 3 ? 0 : c + 1;
+    const nx = FZ[d]! - FZ[c]!;
+    const nz = FX[c]! - FX[d]!;
+    // (The footprint's side of this edge, and the corridor's nearest reach across it.)
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let e = 0; e < 4; e++) {
+      const t = nx * FX[e]! + nz * FZ[e]!;
+      if (t < lo) lo = t;
+      if (t > hi) hi = t;
+    }
+    let clo = Infinity;
+    let chi = -Infinity;
+    for (let e = 0; e < 4; e++) {
+      const t = nx * (e & 1 ? half : -half) + nz * (e & 2 ? cut : -v.back);
+      if (t < clo) clo = t;
+      if (t > chi) chi = t;
+    }
+    if (chi <= lo || clo >= hi) return false;
+  }
+  return true;
 }
+const FX = new Float64Array(4);
+const FZ = new Float64Array(4);
 
 /**
  * Where a picture `w` px wide stands, centred on (cx, cy) along its front line facing `facing`: its left edge, the way along it (left to
