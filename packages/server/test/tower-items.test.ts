@@ -245,7 +245,8 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
     const s2 = await towerShopState(sql, ann.id, 99, ready);
     expect(s2.roll).toBe(s.roll + 1);
     expect((await buy(ann.id, s2.items[0]!.id, s2.roll, "tap-000003")).status).toBe(200);
-    expect((await towerShopState(sql, ann.id, 99, ready)).items.every((i) => i.state === "carrying")).toBe(true);
+    // (Every item that takes a slot reads "carrying". An item used as it's bought (Extra Life, v2) takes none, so it has its own state.)
+    expect((await towerShopState(sql, ann.id, 99, ready)).items.every((i) => towerItem(i.id).use === "bought" || i.state === "carrying")).toBe(true);
     // (The buy's own statement holds it too: a landing between the buy's read and its write (an item merged in and landed meanwhile)
     // refuses it, with why.)
     const bo = await rich("bo@example.com");
