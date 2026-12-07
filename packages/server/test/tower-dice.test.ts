@@ -52,7 +52,7 @@ describe("a solo floor: the Dice Block carried in with the server's dice seed", 
     await give(sql, ann.id, "dice-block");
     await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 });
     const s = await start(sql, ann.id, T0 + 1);
-    expect(s.fight.item).toBe("dice-block");
+    expect(s.fight.items).toEqual(["dice-block"]);
     expect(s.settings.towerItems).toEqual([{ item: "dice-block", holder: "you", seed: diceSeed(4242, s.fight.id, "you") }]);
     expect((await start(sql, ann.id, T0 + 2)).settings.towerItems).toEqual(s.settings.towerItems);
     // (A free leave and a new start: a new fight, a new seed.)
@@ -96,11 +96,11 @@ describe("a solo floor: the Dice Block carried in with the server's dice seed", 
     expect(await held(sql, ann.id)).toEqual(["dice-block:1"]);
     // (Rolled on your first turn, left free: used for good.)
     const two = await start(sql, ann.id, T0 + 3);
-    expect(two.fight.item).toBe("dice-block");
+    expect(two.fight.items).toEqual(["dice-block"]);
     expect((await useFloorItem(sql, ann.id, T0 + 4, { fight: two.fight.id }, {})).body).toEqual({ used: true });
     expect((await stopTower(sql, ann.id, T0 + 5, { fight: two.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
     expect(await held(sql, ann.id)).toEqual([]);
-    expect((await start(sql, ann.id, T0 + 6)).fight.item).toBeUndefined();
+    expect((await start(sql, ann.id, T0 + 6)).fight.items).toBeUndefined();
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
@@ -110,13 +110,13 @@ describe("a solo floor: the Dice Block carried in with the server's dice seed", 
     await give(sql, ann.id, "dice-block");
     await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 6 });
     const one = await start(sql, ann.id, T0 + 1);
-    expect(one.fight.item).toBe("dice-block");
+    expect(one.fight.items).toEqual(["dice-block"]);
     // (Rolled on your first turn; the device's POST /api/tower/item/use never arrives. The leave says `used`.)
     expect((await stopTower(sql, ann.id, T0 + 2, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
     expect(await held(sql, ann.id)).toEqual([]);
     // (The late use finds the floor over: nothing more is taken.)
     expect((await useFloorItem(sql, ann.id, T0 + 3, { fight: one.fight.id }, {})).status).toBe(409);
-    expect((await start(sql, ann.id, T0 + 4)).fight.item).toBeUndefined();
+    expect((await start(sql, ann.id, T0 + 4)).fight.items).toBeUndefined();
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
@@ -126,7 +126,7 @@ describe("a solo floor: the Dice Block carried in with the server's dice seed", 
     await give(sql, ann.id, "extra-pawn");
     await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 6 });
     const one = await start(sql, ann.id, T0 + 1);
-    expect(one.fight.item).toBe("extra-pawn");
+    expect(one.fight.items).toEqual(["extra-pawn"]);
     expect((await stopTower(sql, ann.id, T0 + 2, { fight: one.fight.id, moves: 1, used: true }, { pool: POOL })).body.stopped).toBe("free");
     expect(await held(sql, ann.id)).toEqual(["extra-pawn:1"]);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);

@@ -201,7 +201,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_best: "user_id kind floor at",
   tower_items: "user_id item n",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at squad peak",
-  tower_shop: "user_id roll at hinted_run",
+  tower_shop: "user_id roll at hinted_run refreshed",
   users:
     "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
@@ -286,7 +286,7 @@ describe("download my data", () => {
     expect(d.tower.unlocked).toEqual([{ boss: "stranger", at: new Date(T0 + 18).toISOString() }]);
     expect(d.tower.farewellSeen).toEqual([{ boss: "stranger", at: new Date(T0 + 19).toISOString() }]);
     // (The seal's shop, Dec 5: floor 1's tickets (the wallet's above too), nothing carried, the counter re-rolled once.)
-    expect(d.tower.shop).toEqual({ tickets: floorTickets(1), carrying: [], shopRoll: 1 });
+    expect(d.tower.shop).toEqual({ tickets: floorTickets(1), carrying: [], shopRoll: 1, shopRefreshed: false });
     // Nothing of anyone else's but the names the app shows her: no other email, no report about her, no hash.
     const text = JSON.stringify(d);
     for (const secret of ["bo@example.com", "cy@example.com", "Offensive name or icon", "token_hash", "code_hash", DEVICE, "more bosses", "bang", "taunting", "eric@example.com", "spamming"]) {
