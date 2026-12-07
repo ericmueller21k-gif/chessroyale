@@ -58,9 +58,23 @@ export interface BoxInst {
   home: HomeId | "coliseum" | null;
   lot: number;
   prop: number;
-  /** Its left and right sides, covered by a neighbour at least as tall: never drawn. */
+  /** Its left and right sides, covered by a neighbour at least as tall: drawn only while that neighbour isn't (`fill`, `bareL`). */
   hideL: boolean;
   hideR: boolean;
+  /**
+   * (Dec 7, closed blocks; Eric: "make the building object something that has like a switch for fillable") A row's touching buildings
+   * are one closed block: its outer end walls and its backs always drawn, the walls its buildings share left out while both stand, as
+   * no one can see them. With `fill` on (every built structure), a shared wall whose neighbour isn't drawn this frame (left out between
+   * the camera and you, hidden by the rows, out of reach) is drawn, so the block stays closed, never a hole into it. Off (a hedge's
+   * run, the Colosseum's ring): its sides as the art and `coverSides` have them.
+   */
+  fill: boolean;
+  /** The box covering its left or right side (`coverSides`), or -1. */
+  coverL: number;
+  coverR: number;
+  /** (Each frame, render.ts `planBoxes`) Its covered left or right side drawn this frame: the neighbour covering it isn't. */
+  bareL: boolean;
+  bareR: boolean;
   /** A tile for every roof face in place of the face's own (a hedge's top: dressing.ts hedgeTop, a run's side by side). */
   tile: Character | null;
   /** A run of hedge: every prop it stands for (the first, `prop`, draws it). */
@@ -142,6 +156,31 @@ function preOf(b: BoxInst, box: TownBox): BoxPre {
   pre.roofX = p.x;
   pre.roofY = p.y;
   return (b.pre = pre);
+}
+
+/**
+ * (Dec 6, the see-through buildings; closed blocks, Dec 7) Whether box `b` is left out whole this frame: it stands between the camera `v`
+ * (focused on camX, camY) and you (its footprint, its front's ends and its back's, reaching nearer the camera than `cut`, camera-frame
+ * squares ahead of the focus as planBox's, across the line from the camera to you within `half` squares of it either side). Every other
+ * box is drawn whole: what of it reaches past the camera's near plane is cut off there, its walls and its roof faces alike (`planBox`).
+ */
+export function betweenCamAndYou(b: BoxInst, v: View, camX: number, camY: number, cut: number, half: number): boolean {
+  const W = preOf(b, b.box).walls;
+  const ox = wrapFX(b.fx - camX) - b.fx;
+  const oy = wrapFY(b.fy - camY) - b.fy;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  for (const k of [0, 2, 18, 20]) {
+    toCam(v, W[k]! + ox, W[k + 1]! + oy, cq);
+    z0 = Math.min(z0, cq.dz);
+    z1 = Math.max(z1, cq.dz);
+    x0 = Math.min(x0, cq.dx);
+    x1 = Math.max(x1, cq.dx);
+  }
+  if (z1 <= -v.back) return false;
+  return z0 < cut && x0 < half && x1 > -half;
 }
 
 /**
@@ -252,6 +291,9 @@ function hedgeRun(vs: number[]): { box: TownBox; tile: Character } {
 /** The longest run of hedge drawn as one (squares): longer ones split, so each sorts near its own depth. */
 const HEDGE_RUN = 5;
 
+/** A box's sides before `coverSides`: none covered. */
+const SIDES = { hideL: false, hideR: false, coverL: -1, coverR: -1, bareL: false, bareR: false } as const;
+
 /** The game's id for the art's home id ("blitz" is Dash's). */
 const gameHome = (id: string): HomeId => (id === "blitz" ? "dash" : id) as HomeId;
 
@@ -263,7 +305,7 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
   const out: BoxInst[] = [];
   const add = (kind: BoxKind, box: TownBox, facing: Facing, cx: number, cy: number, extra: Partial<BoxInst>) => {
     const p = place(facing, cx, cy, box.front.w, pxOf(box));
-    out.push({ i: out.length, kind, box, facing, ...p, fx: 0, fy: 0, home: null, lot: -1, prop: -1, hideL: false, hideR: false, tile: null, props: [], ...extra });
+    out.push({ i: out.length, kind, box, facing, ...p, fx: 0, fy: 0, home: null, lot: -1, prop: -1, ...SIDES, fill: kind !== "hedge" && kind !== "ring", tile: null, props: [], ...extra });
   };
   STREET_LOTS.forEach((l, lot) => {
     const box = lotArt(l);
@@ -271,7 +313,7 @@ export function streetBoxes(props: readonly { kind: string; x: number; y: number
     // A stretch of the Colosseum's ring: facing out from the oval, its front's middle where the ring has it.)
     if (l.dir && l.at) {
       const h = box.front.w / pxOf(box) / 2;
-      out.push({ i: out.length, kind: l.kind, box, facing: l.facing, ox: l.at.x - l.dir.ux * h, oy: l.at.y - l.dir.uy * h, ux: l.dir.ux, uy: l.dir.uy, bx: -l.dir.uy, by: l.dir.ux, fx: 0, fy: 0, home: null, lot, prop: -1, hideL: false, hideR: false, tile: null, props: [] });
+      out.push({ i: out.length, kind: l.kind, box, facing: l.facing, ox: l.at.x - l.dir.ux * h, oy: l.at.y - l.dir.uy * h, ux: l.dir.ux, uy: l.dir.uy, bx: -l.dir.uy, by: l.dir.ux, fx: 0, fy: 0, home: null, lot, prop: -1, ...SIDES, fill: l.kind !== "ring", tile: null, props: [] });
     } else if (l.kind === "portal" && l.at) add(l.kind, box, "S", l.at.x, l.at.y, { lot, home: l.copy ? null : "coliseum" });
     else if (l.at) add(l.kind, box, l.facing, l.at.x, l.at.y, { lot, home: null });
     else if (l.facing === "S") add(l.kind, box, "S", l.c0 + l.w / 2 - 0.5 + (l.shift ?? 0), l.r0 - 0.5 + box.inset, { lot, home: l.kind === "home" ? gameHome(l.id) : null });
@@ -391,8 +433,13 @@ export function coverSides(boxes: BoxInst[]): void {
         if (gap < -0.1 || gap > 0.34) continue;
         if (Math.abs(wrapF(them.front - me.front)) > 1.5) continue;
         if (wrapF(them.front - me.front) > 0.05 || wrapF(them.back - me.back) < -0.05 || them.tall < me.tall) continue;
-        if (right) o.hideR = true;
-        else o.hideL = true;
+        if (right) {
+          o.hideR = true;
+          o.coverR = n.i;
+        } else {
+          o.hideL = true;
+          o.coverL = n.i;
+        }
       }
     }
   }
@@ -430,6 +477,16 @@ export interface FacePlan {
   y: Float64Array;
   dz: number;
   whole: boolean;
+  /**
+   * (Dec 7, closed blocks) A face reaching past the camera's near plane: its part in front of it, `cn` corners (0: none, the face is
+   * whole), each on screen (`cx`, `cy`) and in its texture (`cu`, `cv`), drawn as a fan of triangles from its first. Until then the face
+   * was left out whole, a building beside the camera losing its roof.
+   */
+  cn: number;
+  cx: Float64Array;
+  cy: Float64Array;
+  cu: Float64Array;
+  cv: Float64Array;
 }
 export interface BoxPlan {
   /** Anything of it drawn this frame. */
@@ -462,7 +519,7 @@ export function newPlan(box: TownBox): BoxPlan {
   const n = Math.max(geomOf(box).faces.length, 1);
   return {
     on: false, front: newWall(), left: newWall(), right: newWall(), back: newWall(),
-    faces: Array.from({ length: n }, () => ({ on: false, x: new Float64Array(4), y: new Float64Array(4), dz: 0, whole: false })),
+    faces: Array.from({ length: n }, () => ({ on: false, x: new Float64Array(4), y: new Float64Array(4), dz: 0, whole: false, cn: 0, cx: new Float64Array(6), cy: new Float64Array(6), cu: new Float64Array(6), cv: new Float64Array(6) })),
     order: new Int16Array(n), nOrder: 0, roofDx: 0, roofDz: 0, light: new Float64Array(n),
     topY: 0, eaveY: 0, minX: 0, maxX: 0, minY: 0, maxY: 0,
   };
@@ -508,10 +565,8 @@ function planWall(w: WallPlan, ch: Character | null, j: number, extraShade: numb
   let bz = cq.dz;
   let ax2 = ax;
   let az2 = az;
-  // (The Colosseum's ring and portal, the north edge round: cut nearer, as near as the projection holds (a hair over 0.5 deep at the
-  // ground), so a stretch you stand beside on the plaza, looking along it, runs on to the box's edge: no gap into the ring.)
-  const solid = BI.kind === "ring" || BI.kind === "portal";
-  const zn = (solid ? Math.max(0.05, (0.56 - v.h * v.sn) / v.cs) : NEAR) - v.back;
+  // (Cut at the near plane: `nearOf`, the Colosseum's nearer.)
+  const zn = nearOf(v);
   w.s0 = 0;
   w.s1 = 1;
   if (az2 < zn && bz < zn) return;
@@ -557,6 +612,57 @@ function planWall(w: WallPlan, ch: Character | null, j: number, extraShade: numb
 }
 
 /**
+ * The near plane (camera-frame squares ahead of the focus) the box being planned is cut at: `NEAR` in front of the camera; the
+ * Colosseum's ring and portal (the north edge round) nearer, as near as the projection holds (a hair over 0.5 deep at the ground), so a
+ * stretch you stand beside on the plaza, looking along it, runs on to the box's edge: no gap into the ring.
+ */
+function nearOf(v: View): number {
+  const solid = BI.kind === "ring" || BI.kind === "portal";
+  return (solid ? Math.max(0.05, (0.56 - v.h * v.sn) / v.cs) : NEAR) - v.back;
+}
+// (A face's corners in the camera's frame, and its part in front of the near plane: across, ahead, up (px), its texture's point.)
+const CDX = new Float64Array(8);
+const CDZ = new Float64Array(8);
+const QDX = new Float64Array(8);
+const QDZ = new Float64Array(8);
+const QH = new Float64Array(8);
+/**
+ * (Dec 7, closed blocks) Face `fg`'s part in front of the near plane `zn` (its corners' camera-frame offsets in CDX, CDZ): its corners
+ * into QDX, QDZ, QH and the plan's face's `cu`, `cv` (texture), in order round it; how many (0, or 3 to n + 1). Every quantity is linear
+ * along an edge (the face is flat in the world, its texture laid flat on it), so a corner where an edge meets the plane is the edge's
+ * ends mixed by the same share. Allocates nothing.
+ */
+function clipFace(fg: FaceGeom, zn: number): number {
+  const fp = P.faces[CLIP_I]!;
+  let m = 0;
+  const n = fg.n;
+  for (let k = 0; k < n; k++) {
+    const j = k + 1 === n ? 0 : k + 1;
+    const ak = CDZ[k]! >= zn;
+    const aj = CDZ[j]! >= zn;
+    if (ak) {
+      QDX[m] = CDX[k]!;
+      QDZ[m] = CDZ[k]!;
+      QH[m] = fg.h[k]!;
+      fp.cu[m] = fg.tx[k]!;
+      fp.cv[m] = fg.ty[k]!;
+      m++;
+    }
+    if (ak !== aj) {
+      const s = (zn - CDZ[k]!) / (CDZ[j]! - CDZ[k]!);
+      QDX[m] = CDX[k]! + (CDX[j]! - CDX[k]!) * s;
+      QDZ[m] = zn;
+      QH[m] = fg.h[k]! + (fg.h[j]! - fg.h[k]!) * s;
+      fp.cu[m] = fg.tx[k]! + (fg.tx[j]! - fg.tx[k]!) * s;
+      fp.cv[m] = fg.ty[k]! + (fg.ty[j]! - fg.ty[k]!) * s;
+      m++;
+    }
+  }
+  return m;
+}
+let CLIP_I = 0;
+
+/**
  * What of box `b` (its art `box`) shows this frame from the camera `v` focused on (camX, camY), and how, into `p`: walls in fine strips
  * (WebGL, where a strip costs a few vertices). `cut`: nothing nearer than this (camera-frame squares ahead) is drawn (the near side:
  * nothing between the camera and you). Allocates nothing.
@@ -581,8 +687,8 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
   const B = box;
   // The front (its whole picture, fences and signs too), the sides from the body's edges, the back (`wallFeet`).
   planWall(p.front, B.front, 0, 0);
-  planWall(p.left, b.hideL ? null : (B.left?.ch ?? null), 1, 0);
-  planWall(p.right, b.hideR ? null : (B.right?.ch ?? null), 2, 0);
+  planWall(p.left, b.hideL && !b.bareL ? null : (B.left?.ch ?? null), 1, 0);
+  planWall(p.right, b.hideR && !b.bareR ? null : (B.right?.ch ?? null), 2, 0);
   if (B.back) planWall(p.back, B.back.ch, 3, 0.18);
   else planWall(p.back, B.rear?.ch ?? null, 3, 0.1);
   // The roof's place in the order: its middle, a hair nearer than the sides' (drawn over them).
@@ -596,6 +702,7 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
   // they're left out rather than drawn and covered.)
   const bowl = BI.kind !== "ring" || v.h > WALL_H / RING_PX;
   const bpx = pxOf(box);
+  const zn = nearOf(v);
   for (let i = 0; i < faces.length; i++) {
     const fg = faces[i]!;
     const fp = p.faces[i]!;
@@ -616,23 +723,56 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     let y0s = Infinity;
     let y1s = -Infinity;
     let dzMin = Infinity;
+    // (Dec 7, closed blocks: a face reaching past the near plane, `zn` as the walls', is cut there and its part in front drawn.)
+    let behind = 0;
     for (let k = 0; k < fg.n; k++) {
       atCam(pts[2 * k]!, pts[2 * k + 1]!);
-      if (!proj(v, cq.dx, cq.dz, 0, pa)) {
-        ok = false;
-        break;
-      }
-      if (cq.dz < dzMin) dzMin = cq.dz;
-      const x = pa.x;
-      const y = pa.y - (fg.h[k]! * pa.k) / bpx;
-      fp.x[k] = x;
-      fp.y[k] = y;
-      if (x < x0s) x0s = x;
-      if (x > x1s) x1s = x;
-      if (y < y0s) y0s = y;
-      if (y > y1s) y1s = y;
+      CDX[k] = cq.dx;
+      CDZ[k] = cq.dz;
+      if (cq.dz < zn) behind++;
     }
-    if (!ok || dzMin < cut) continue;
+    fp.cn = 0;
+    if (behind === fg.n) continue;
+    if (behind) {
+      CLIP_I = i;
+      const m = clipFace(fg, zn);
+      for (let k = 0; k < m; k++) {
+        if (!proj(v, QDX[k]!, QDZ[k]!, 0, pa)) {
+          ok = false;
+          break;
+        }
+        if (QDZ[k]! < dzMin) dzMin = QDZ[k]!;
+        const x = pa.x;
+        const y = pa.y - (QH[k]! * pa.k) / bpx;
+        fp.cx[k] = x;
+        fp.cy[k] = y;
+        if (x < x0s) x0s = x;
+        if (x > x1s) x1s = x;
+        if (y < y0s) y0s = y;
+        if (y > y1s) y1s = y;
+      }
+      fp.cn = ok ? m : 0;
+    } else {
+      for (let k = 0; k < fg.n; k++) {
+        if (!proj(v, CDX[k]!, CDZ[k]!, 0, pa)) {
+          ok = false;
+          break;
+        }
+        if (CDZ[k]! < dzMin) dzMin = CDZ[k]!;
+        const x = pa.x;
+        const y = pa.y - (fg.h[k]! * pa.k) / bpx;
+        fp.x[k] = x;
+        fp.y[k] = y;
+        if (x < x0s) x0s = x;
+        if (x > x1s) x1s = x;
+        if (y < y0s) y0s = y;
+        if (y > y1s) y1s = y;
+      }
+    }
+    if (!ok || fp.cn === 2 || dzMin < cut) {
+      fp.cn = 0;
+      continue;
+    }
     if (x1s < 0 || x0s > v.W || y1s < 0 || y0s > v.H) continue;
     // Tiny on screen (a tank's leg from afar): left out.
     if (Math.min(x1s - x0s, y1s - y0s) < f.boxTinyPx && Math.max(x1s - x0s, y1s - y0s) < 4 * f.boxTinyPx) continue;
@@ -641,7 +781,7 @@ export function planBox(p: BoxPlan, b: BoxInst, box: TownBox, v: View, camX: num
     // In one piece when the affine through its first, second and last corners puts a quad's third within a pixel of where it is.
     // (A hedge's top is thin: always one piece. So is any face that isn't four-cornered: the two halves, box-draw.ts `halves`, are a
     // quad's, and a fifth corner's part would be drawn through the wrong half's affine.)
-    fp.whole = fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine;
+    fp.whole = fp.cn === 0 && (fg.n !== 4 || b.kind === "hedge" || wholeFits(fg, fp) < f.boxWholePxFine);
     fp.on = true;
     p.light[i] = faceLight(nwx, nwy, fg.nz, v.hc, v.hs);
     fdz[nOrd] = fp.dz;

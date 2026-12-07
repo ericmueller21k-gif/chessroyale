@@ -280,7 +280,8 @@ export function townWants(art: TownArt, count: (ch: Character) => number = (ch) 
   for (const b of art.boxes) {
     const B = b.box;
     const d = boxAt(b);
-    for (const side of [b.hideL ? null : B.left, b.hideR ? null : B.right, B.back ?? B.rear]) {
+    // (Dec 7, closed blocks: a covered side too, in a box that fills, drawn while its neighbour isn't: boxes.ts `fill`.)
+    for (const side of [b.hideL && !b.fill ? null : B.left, b.hideR && !b.fill ? null : B.right, B.back ?? B.rear]) {
       if (!side) continue;
       frame(art.wall(side.ch), 0, d);
     }
