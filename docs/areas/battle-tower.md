@@ -104,7 +104,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **Lives** (Nov 20, docs/decisions/2026-11-20-tower-lives.md): `met.lost`, the floors lost (each a life), and `met.won`, the highest
   floor won, written only once a floor is lost (a run with none lost is stored as before; one saved before lives reads as none lost);
   the best reads `met.won` (`soloBest`: a floor lost never counts to a best). Every run view, result and stop answers `lives` and
-  `lost`; `last` keeps `lost` (a retry's answer); the download lists each climb's `lost`.
+  `lost`; `last` keeps `lost` (a retry's answer); the download lists each climb's `lost`, and (v2) its `extra` and `queens`.
 - **Routes** (`api.ts` → `towerResponse`, behind the session (a guest's cookie as anyone's), the API's rate limits and the ban gate):
   `GET /api/tower` (open runs, between floors the floor's bosses as its start will deal them now; bests);
   `POST /api/tower/run` (`newRun` from the server's seed; replaces an open run only with `confirm`, else 409 with it);
@@ -317,26 +317,43 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
 - **The pieces** (chess `tower-items.ts`, step 2's code): the **Pawn Pair** as the Extra Pawn, up to `pairLands` (2) a floor, one a turn
   (`TowerItemPlay.lands`); the **Reserve Rook** after your 15th move at 4 pawns down and **Queen's Return** after your 12th at 6 down, on
   your back rank (a rook leaves you at most 1 up, a queen 3). The queen only on a square no boss piece attacks, where it attacks none of
-  theirs (`quiet`). Queen's Return is held one at a time.
+  theirs (`quiet`). Queen's Return is held one at a time, and once a climb (the review of #1318, m1): one that landed counts on the climb
+  (`met.queens`) in its floor's counted end's own write (server `queenOn`, anyone's use op on the floor; a free leave gives it back
+  uncounted), and a held one then goes into the climb's floors off (`settings.towerItems`' `off`, the solo fight's `off`, never its
+  `items`): it never lands, and the menu and the chip say "One a climb".
 - **The God King's menu** (core `KING_ITEMS`; chess `tower-uses.ts`; the runner's `useTowerItem`, `useRefusal`): on your turn, once a floor,
-  never your move; the turn is then dealt again as after a roll (solo `useItem`, a party's `{t: "item"}`: `LobbyCore.useItem`).
+  never your move; the turn is then dealt again as after a roll (solo `useItem`, a party's `{t: "item"}`: `LobbyCore.useItem`), the time
+  spent on the move so far charged to the bank first (the runner's `chargeTurn`, solo `dealAgain` and the room's `chargeTurn`, rolls too;
+  the review's m4), so a used item never gives it back.
   **Extra Time** adds 30 s to the bank (a party's team clock); **Lullaby** empties every rage meter and calls off a warning (never an
-  ultimate under way); **Hush** quiets the next turn change at which a power would come (`prepareItems`: `prepareTurn`'s `quiet`, worked out
-  on a copy; the passive's timing goes on and an ultimate due empties his meter; spent then, `used.quiet`); **Extra Strike** is his Strike
+  ultimate under way), and what a boss keeps of his own toward one (`BossRules.warned`/`calm`: Dash's warned Rush, Folio's crease line,
+  Chandy's, a lone Wrangler's and Birdie's own meters; m5); **Hush** quiets the next turn change at which a passive, an ultimate, a
+  warning or a warning of his own would come (`prepareItems`: `prepareTurn`'s `quiet`, worked out on a copy against the loud run; the
+  passive's timing goes on and an ultimate due empties his meter and calls off his own warning; spent only then, `used.quiet`). A quiet
+  turn change skips only the ultimate's step and the passive: `everyTurn` still shows what his move did (`TurnContext.quiet` holds Dash's
+  Rush; M1). Hush waits while an ultimate runs, unless it's his last for good (`ultimateSpent`, `ultCapped`); **Extra Strike** is his Strike
   with no charge (`callStrike`'s `free`; the move goes on); **Freeze** and **Roadblock** pick the bosses' best move as their step
   (`USE_STEP`, the host's engines online) and hold its piece (the Dice Block's Freeze: its look, length and shield) or bar its square for
-  their next move (a square mark binding the bosses, drawn `.tw-roadblock`), both read through `diceMarks`. A use is a power turn for fair play
-  (`usedOn`). The menu's rows: live with what each does, else "Used on this floor.", "Wait for your turn.", "Already struck this move.",
-  "Their meters are empty."; the chip's token lit once used.
+  their next move (a square mark binding the bosses, drawn `.tw-roadblock`), both read through `diceMarks`, and never used with nothing to
+  hold (useRefusal's `full`; the view's `nothing`). A use is a power turn for fair play (`usedOn`). The menu's rows: live with what each
+  does, else "Used on this floor.", "Wait for your turn.", "Already struck this move.", "Their meters are empty.", "No piece of theirs to
+  freeze now.", "No square to block now.", and a Queen's Return off the climb "One a climb."; the chip's token lit once used.
 - **The floor's start** (core `START_ITEMS`): used as the first turn is set up (`startItems`). **Slow Start** quiets the turn changes
   before `firstPassive + slowTurns` (7), nothing gathering from time; **Sleepy Bosses** plays the bosses' 1st, 3rd, 5th, 7th and 9th moves as
-  the Strike's weaker move (`sleepyMove`, the kind "stagger", whatever brain plays them).
+  the Strike's weaker move (`sleepyMove`, the kind "stagger", whatever brain plays them), never one the God King claims as his Strike
+  (`bossLast.staggered` only with `staggerNext`; m3). A start item two members carry uses the first holder's copy only (m2).
+- **A party member's free leave** (`partyFloorWrite`, `guestEnd`): the items of theirs the floor used are given back, first in the leave's own
+  batch (server `giveBackFree`, never a rolled Dice Block), as a solo free leave's are (m2). A guest's counter moves only with a counted
+  end, theirs or the host's (m7, kept).
 - **Waiting:** Spyglass and Cleanse need each boss's kit to say when his powers come and what Cleanse clears (the design's boss-lane step
   3f); **Second Stand** can't save you while the Last Stand never comes on a tower floor (Eric, Nov 19: "no save in tower"), so it waits on
   Eric.
 - Checks: chess `tower-items.test.ts` (the new pieces' squares and rules, and every tower boss with powers), `tower-uses.test.ts` (every
-  menu and start item against every tower boss with powers through the kit), server `tower-dice.test.ts` (a party's `item` message),
-  `tower-shop.test.ts` (Extra Life), app `tower.test.ts` (the lives), `e2e/battle-tower.spec.ts` ("v2's items").
+  menu and start item against every tower boss with powers through the kit, every turn change's everyTurn shown and the Hush spent only on
+  a power; Dash's Rush and Folio's line called off; Freeze refused with nothing to hold; one start item copy; an `off` item never lands),
+  server `tower-dice.test.ts` (a party's `item` message, the bank charged), `tower-items.test.ts` (Queen's Return once a climb, solo and
+  party; a party member's free leave), `tower-shop.test.ts` (Extra Life, the download's `extra`), app `boss-clock.test.ts` (solo's bank
+  charged), `tower-item.test.ts` (the menu's greyed rows), `tower.test.ts` (the lives), `e2e/battle-tower.spec.ts` ("v2's items").
 
 ## The Dice Block (built, Dec 6)
 
