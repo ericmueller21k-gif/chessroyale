@@ -17,8 +17,6 @@ in, or later than 90 s, depending on the seating.
   Ned's half that was still running. Wes "last played b3 on board 2", his timeout move as White there. Kings' bots had used 10 s.
 - **Ruled out:** the bot-work fallback and what the cap caps. The lobby followed its rules. No real lobby can stall this way, because
   `seat=white` exists only in test lobbies, so the fix is in the test.
-- The earlier failure (410cc6a2, at `:185`, `toBeGreaterThan(0)`) was a different check: Wes's pawn dressed from his hello's look,
-  replaced by the locker on Dec 6 (audit job D). It's not this race.
 
 ### The fix
 - `e2e/squads-watch.spec.ts`: `relayLobby` waits for the page's own seat (`squads.myId`, set by its welcome) before `beforeFill`.
@@ -26,8 +24,7 @@ in, or later than 90 s, depending on the seating.
   away with a clear message.
 - `packages/server/test/squads-lobby.test.ts`: one new check pins the rule the spec relies on. In a test lobby with `seat=white`, the
   first person to join is the opener and moves in the first half (3 seeds, a second person joining after).
-- `docs/areas/squads.md` (the opener is the first to join; a test that adds players waits for its own seat), and
-  `docs/decisions/2026-12-07-squads-watch-opener-race.md`.
+- `docs/areas/squads.md` and `docs/decisions/2026-12-07-squads-watch-opener-race.md`.
 
 No timeout changed. Nothing a player sees changed.
 
