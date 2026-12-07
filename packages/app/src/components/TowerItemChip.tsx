@@ -80,7 +80,8 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   const shown = next >= 0 ? next : mine.length - 1;
   const id = mine[shown]!.item as TowerItemId;
   const one = mine.length === 1;
-  const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${words(k)}`).join(", ");
+  // (A landed piece reads "landed" to a screen reader, as before v2.)
+  const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${lit[k] && m.item !== DICE_ITEM ? "landed" : words(k)}`).join(", ");
   return (
     <span class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
       {mine.map((m, k) =>

@@ -104,9 +104,10 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
   const ownDef = own ? towerItem(own) : null;
   // (Why the chosen item can't be bought, or its tier for one you can; for one you hold, what the seal pays or why not now.)
   const note = it ? itemNote(it) : null;
-  const why = own ? (shop?.busy ? SELL_WORDS.busy : SELL_WORDS.why) : it ? (note ?? `${TIER_WORDS[it.tier]}${towerItem(it.id).perClimb ? " · One a climb" : ""}`) : null;
-  const tier = own ? ownDef!.tier : (it?.tier ?? null);
   const paused = !!shop?.paused;
+  // (While the shop rests, one you could buy otherwise says so.)
+  const why = own ? (paused ? SHOP_RESTING : shop?.busy ? SELL_WORDS.busy : SELL_WORDS.why) : it ? (note ?? (paused ? SHOP_RESTING : `${TIER_WORDS[it.tier]}${towerItem(it.id).perClimb ? " · One a climb" : ""}`)) : null;
+  const tier = own ? ownDef!.tier : (it?.tier ?? null);
   const foot = msg ?? (paused ? pausedLine("shop") : shop?.more ? SHOP_MORE : SHOP_FOOT);
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined}>
@@ -184,7 +185,7 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
         <span class="tws-pick-art">{(it || own) && <ItemIcon id={(own ?? it!.id) as string} />}</span>
         <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
         <p class="tws-line">{ownDef?.line ?? it?.line ?? " "}</p>
-        <p class={`tws-why${it && !note ? ` tier-${it.tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
+        <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
         {own ? (
           <button type="button" class="tws-buy" data-sell="" disabled={busy || paused || !!shop?.busy} onClick={() => sell(own)}>
             Sell for <TicketIcon w={22} /> {sellPrice(ownDef!)}
