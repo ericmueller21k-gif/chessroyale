@@ -14,7 +14,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
 import { artOf } from "./houses/index.ts";
 import { layout, renderLines } from "./sign-font.ts";
-import { PARK_TABLE, TABLE_BACK_RANK, TABLE_BOARD, TABLE_INK, TABLE_PIECES } from "./houses/park.ts";
+import { Tables, tableArt } from "./tables3d.ts";
 import { geomOf } from "./box-geom.ts";
 import { TOWN_D, TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
@@ -105,87 +105,6 @@ function signDecals(tw: TownWorld): { img: HTMLCanvasElement; quads: { pts: [[nu
     return { pts: [at(lx, ly + hh), at(lx + w, ly + hh), at(lx + w, ly), at(lx, ly)] as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], u0: 0, v0: m.top / H, u1: m.w / W, v1: (m.top + m.h) / H };
   });
   return { img, quads };
-}
-
-/**
- * The park's tables' boards (render.ts `paintBoard`): each table's slab and its board on top, and the pieces set up for a game
- * (white's on its two ranks, black's on theirs). One picture holds the board's top, the slab's side color and the twelve pieces; the
- * tops and sides are solid decals, the pieces small sprites that face the camera. (A game played out on its board isn't in 3D yet.)
- */
-function tableArt(): { img: HTMLCanvasElement; tops: { pts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; u0: number; v0: number; u1: number; v1: number }[]; pieces: { x: number; y: number; z: number; w: number; h: number; u0: number; v0: number; u1: number; v1: number }[] } {
-  const B = TABLE_BOARD;
-  const pal = PARK_TABLE.palette;
-  const px = TOWN_FEEL.housePxPerSquare;
-  // The picture: the slab's top (80 px: its rim, the far lip a line lighter, the 64 px board in its middle), then a strip of the
-  // slab's side color, then the pieces side by side (light, then dark).
-  const TOP = 80;
-  const kinds = Object.keys(TABLE_PIECES);
-  const pw = 9;
-  const ph = Math.max(...kinds.map((k) => TABLE_PIECES[k]!.length)) + 2;
-  const img = document.createElement("canvas");
-  img.width = Math.max(TOP, kinds.length * 2 * (pw + 1));
-  img.height = TOP + 4 + ph;
-  const g = img.getContext("2d")!;
-  g.fillStyle = pal["2"]!;
-  g.fillRect(0, 0, TOP, TOP);
-  g.fillStyle = pal["1"]!;
-  g.fillRect(0, 0, TOP, 3);
-  const edge = (TOP * (1 - B.board / B.half)) / 2;
-  const cell = (TOP - 2 * edge) / 8;
-  for (let r = 0; r < 8; r++)
-    for (let f = 0; f < 8; f++) {
-      g.fillStyle = (f + r) % 2 === 1 ? pal.D! : pal.L!;
-      g.fillRect(edge + f * cell, edge + r * cell, cell, cell);
-    }
-  g.fillStyle = pal["4"]!;
-  g.fillRect(0, TOP, img.width, 4);
-  const at = new Map<string, { x: number; w: number; h: number }>();
-  kinds.forEach((kind, ki) =>
-    [true, false].forEach((light, li) => {
-      let rows = TABLE_PIECES[kind]!;
-      if (!light && kind === "N") rows = rows.map((r) => [...r].reverse().join(""));
-      const w = rows[0]!.length + 2;
-      const h = rows.length + 2;
-      const x0 = (ki * 2 + li) * (pw + 1);
-      const y0 = TOP + 4 + (ph - h);
-      const fill = (x: number, y: number) => rows[y - 1]?.[x - 1] === "#";
-      const inside = (x: number, y: number) => fill(x, y) || rows[y - 1]?.[x - 1] === "x";
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          let col: string | null = null;
-          if (fill(x, y)) col = light ? (fill(x + 1, y) ? TABLE_INK.light : TABLE_INK.lightShade) : fill(x - 1, y) ? TABLE_INK.dark : TABLE_INK.darkShade;
-          else if (inside(x, y) || inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) col = light ? TABLE_INK.lightLine : TABLE_INK.darkLine;
-          if (col) {
-            g.fillStyle = col;
-            g.fillRect(x0 + x, y0 + y, 1, 1);
-          }
-        }
-      at.set(`${kind}${light ? "l" : "d"}`, { x: x0, w, h });
-    }),
-  );
-  const W = img.width;
-  const H = img.height;
-  const tops: ReturnType<typeof tableArt>["tops"] = [];
-  const pieces: ReturnType<typeof tableArt>["pieces"] = [];
-  const top = B.top / px;
-  const low = (B.top - B.thick) / px;
-  const h = B.half;
-  const side = { u0: 1 / W, v0: (TOP + 1) / H, u1: 2 / W, v1: (TOP + 2) / H };
-  for (const pr of PROPS) {
-    if (pr.kind !== "table") continue;
-    const { x, y } = pr;
-    // Its top (the picture's first row at its far edge), and its four sides.
-    tops.push({ pts: [[x - h, y - h, top], [x + h, y - h, top], [x + h, y + h, top], [x - h, y + h, top]], u0: 0, v0: 0, u1: TOP / W, v1: TOP / H });
-    for (const [ax, ay, bx, by] of [[-h, -h, h, -h], [h, -h, h, h], [h, h, -h, h], [-h, h, -h, -h]] as const) tops.push({ pts: [[x + ax, y + ay, low], [x + bx, y + by, low], [x + bx, y + by, top], [x + ax, y + ay, top]], ...side });
-    // The pieces as a game starts: each on its square's middle (files across, the a-file at the near edge).
-    const sq = (2 * B.board) / 8;
-    for (let gi = 0; gi < 8; gi++)
-      for (const [f, light, kind] of [[0, true, TABLE_BACK_RANK[gi]!], [1, true, "P"], [7, false, TABLE_BACK_RANK[gi]!], [6, false, "P"]] as const) {
-        const a = at.get(`${kind}${light ? "l" : "d"}`)!;
-        pieces.push({ x: x - B.board + (f + 0.5) * sq, y: y - B.board + (gi + 0.5) * sq, z: top, w: a.w * B.piecePx, h: a.h * B.piecePx, u0: a.x / W, v0: (H - a.h) / H, u1: (a.x + a.w) / W, v1: 1 });
-      }
-  }
-  return { img, tops, pieces };
 }
 
 /** A figure's drawn box on the screen in the last frame (CSS px): its picture's, its foot, its head's top. */
@@ -406,6 +325,7 @@ export class Town3D {
     private readonly tw: TownWorld,
     private readonly pics: TownPics,
     private readonly town: Town,
+    private readonly tables: Tables,
     newFigure: () => FigureDraw,
     newLabel: (img: TexImageSource) => LabelDraw,
   ) {
@@ -604,6 +524,7 @@ export class Town3D {
 
     e.begin();
     this.marks(now, !looks.youRider);
+    this.tables.step(now, e);
     const town = this.town;
     const fig = this.fig;
     const pose = this.pose;
@@ -1092,8 +1013,8 @@ export class Town3D {
   }
 
   /** (Tests, `?report`) The last frame's draw calls and triangles, what the bake didn't have, and the labels the frame drew. */
-  stats(): { calls: number; triangles: number; meshes: number; gaps: TownWorld["gaps"]; labels: { text: string; kind: string; x: number; y: number; alpha: number }[] } {
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })) };
+  stats(): { calls: number; triangles: number; meshes: number; gaps: TownWorld["gaps"]; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } {
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })), tableWrites: this.tables.writes };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
@@ -1135,8 +1056,8 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   engine.meter = REC?.gpu ?? null;
   const signs = signDecals(tw);
   if (signs) engine.decals(signs.img, signs.quads);
-  const tables = tableArt();
-  engine.decals(tables.img, tables.tops, true);
-  engine.sprites(tables.img, tables.pieces);
-  return new Town3D(host, engine, tw, pics, town, mod.newFigure, mod.newLabel);
+  const boards = tableArt();
+  engine.decals(boards.img, boards.tops, true);
+  const tables = new Tables(boards, town, (list) => engine.sprites(boards.img, list));
+  return new Town3D(host, engine, tw, pics, town, tables, mod.newFigure, mod.newLabel);
 }

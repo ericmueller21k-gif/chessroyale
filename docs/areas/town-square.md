@@ -1463,17 +1463,22 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 - **One WebGL context.** Under the switch the old renderer is on Canvas 2D (`data-backend="2d"`) and puts nothing on the GPU.
 - **The canvas's pixels:** at most 1.5 device pixels a CSS pixel on a computer (a mouse) and 2 on a phone or tablet
   (`engine3d.ts dprCap`); `?dpr=` asks for its own, up to 2.
-- **Also in 3D:** the tables' boards with the pieces set up, rides (their frames put on the GPU a few a frame, ahead), moving fronts
-  and props (the fountain's water: four texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched
-  and put back).
-- **Not in 3D yet:** a game played out on a table's board and its clock, an item's loop frames, the "zzz", a statue's close-up, clouds,
-  sun, moon and stars, the run's droplets and ride trails, snow caps on walls. The PR body keeps the list.
+- **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
+  once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
+  play a game (`stepGame`: the old renderer's look-only moves); the board's sprites are written only while a move's piece slides
+  and its clock once a second (`Engine.sprites` gives back a set whose `put` moves one sprite). A frame in which no game moves
+  writes nothing (`__town3d().tableWrites`). A waiting table's free stool has its ring on the ground.
+- **Also in 3D:** rides (their frames put on the GPU a few a frame, ahead), moving fronts and props (the fountain's water: four
+  texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
+- **Not in 3D yet:** an item's loop frames, the "zzz", a statue's close-up, clouds, sun, moon and stars, the run's droplets and ride
+  trails, snow caps on walls. The PR body keeps the list.
 - Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, what the bake lacked, the labels drawn;
   null with the old renderer).
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
   round the engine's frame (`Engine.meter`).
 - `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?engine=3d&ride=riding-chirp`).
-- Tests: `packages/app/test/world-engine.test.ts`; `e2e/town-street-render.spec.ts` ("/town?engine=3d").
+- Tests: `packages/app/test/world-engine.test.ts`, `packages/app/test/town-table-games.test.ts`; `e2e/town-street-render.spec.ts`
+  ("/town?engine=3d").
 
 ## Frame-rate pill (`?fps`)
 `/town?fps` shows anyone (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access) a pill in the world's top-right corner, "60 fps · 16.7 ms · 2D": frames over the last second and their mean time, text set twice a second from plain counters in the frame loop, then the drawing's backend ("· WebGL" in the street town; added by town.css from `data-backend`, so the pill's text stays the numbers). Without `?fps` there is none. `?crowd=N` is anyone's too (only that device draws the pawns). Since Nov 11 the count is shared (`FpsCount`, `FPS` in `frame-report.ts`): the town's frames and a room's both tick it, so inside a building it reads the room (before, it stood still on the town's last reading there, and its first two readings out divided the frames from before you went in by the whole visit: Eric's "42-44 inside, 2-4 going out", Nov 11). A hidden tab restarts it; the black between the town and a room doesn't (that wait is real).

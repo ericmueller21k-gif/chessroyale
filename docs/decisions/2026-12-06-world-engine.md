@@ -45,6 +45,7 @@ paper-thin fronts and slanted cuts near the camera, the gaps, and the lag. A dep
 | `world/engine.ts` | Three.js: the renderer, the chunks, the sprites, the figures, the light, the sky, the snow. Loaded only with the town page. |
 | `town/world-town.ts` | The town as a world: built from `street.ts`, `boxes.ts`, `world.ts` and the baked pictures. |
 | `town/engine3d.ts` | The town screen's side: feeds the engine the camera and the figures each frame, answers taps. |
+| `town/tables3d.ts`, `town/table-games.ts` | The park's chess tables: boards and pieces built once, a game's moves written only when they happen. |
 
 ## Who owns what
 
@@ -120,3 +121,8 @@ far behind a wall's line to go behind it, which nothing in the town comes close 
   districts' files still runs; retiring that is listed as next.
 - All full pages are loaded at once (88 MB on the GPU for a player's town). Streaming them by district, with the far copies, is the
   phone's follow-up.
+- A block has no inside: no floor and no faces turned away, and the blocks are drawn nearest first. With the cut's face drawn, the
+  inside was never seen, and drawing it was most of a frame's overdraw (a frame at 1360 x 948, 2 device pixels a CSS pixel,
+  software GL: 155 ms with the insides, 120 ms without).
+- The park's table games keep the old renderer's look-only rules in a module of their own (`table-games.ts`), so the old renderer is
+  left as it is; when it goes, its copy inside `render.ts` goes with it. A board costs one comparison a frame while no move is on.

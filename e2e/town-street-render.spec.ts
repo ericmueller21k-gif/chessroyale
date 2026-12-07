@@ -458,7 +458,7 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
 });
 
 test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's own canvas with nothing missing from the bake, the old canvas shows nothing, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; without the switch there's no engine", async ({ page }) => {
-  type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[] } | null; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
+  type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } | null; __townSeat: (i: number, n: 1 | 2) => void; __townTables: () => string[]; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
   const errors = watchErrors(page);
   const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
   await openStreet(page);
@@ -533,5 +533,18 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   await page.getByRole("button", { name: "Zoom in" }).click();
   await page.waitForTimeout(700);
   expect((await stats())!.calls).toBeGreaterThan(5);
+  // The park's tables (Dec 7): a board is written only when its game moves. With no game on, frame after frame writes nothing; two
+  // bots sat down at a table, its game plays and its board is written.
+  const writes = async () => (await stats())!.tableWrites;
+  const tables = () => page.evaluate(() => (window as unknown as E).__townTables());
+  if (!(await tables()).includes("playing")) {
+    const w0 = await writes();
+    await page.waitForTimeout(600);
+    if (!(await tables()).includes("playing")) expect(await writes()).toBe(w0);
+  }
+  const before = await writes();
+  await page.evaluate(() => (window as unknown as E).__townSeat(0, 2));
+  await expect.poll(async () => (await tables())[0], { timeout: 40_000 }).toBe("playing");
+  await expect.poll(writes, { timeout: 15_000 }).toBeGreaterThan(before);
   expect(errors).toEqual([]);
 });

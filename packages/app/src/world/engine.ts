@@ -42,6 +42,23 @@ export interface FigureDraw {
   /** Its ground shadow's radius (squares; 0: none). */
   shadow: number;
 }
+/** A sprite of the game's own picture (`Engine.sprites`). */
+export interface OwnSprite {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+  ox?: number;
+}
+/** A set of the game's own sprites: `put` moves slot `i` (null: takes it away). */
+export interface SpriteSet {
+  put(i: number, q: OwnSprite | null): void;
+}
 export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, shadow: 0 });
 
 /**
@@ -991,34 +1008,53 @@ export class Engine {
     this.standing(geo, mat);
   }
   /**
-   * Small things standing still that face the camera, all from one picture of the game's own (the pieces on the park's tables): each
-   * its foot (x, y, z), its size (squares) and its part of the picture. Made once, one draw.
+   * Small things that face the camera, all from one picture of the game's own (the pieces on the park's tables): each its foot
+   * (x, y, z), its size (squares), its part of the picture, and `ox`: how far across the screen from its foot it's drawn (squares; a
+   * clock's digits side by side over one spot). One mesh, one draw. A slot may start empty (null). The set that comes back puts one
+   * of them somewhere else, or takes it away: the game calls it when something changes, and nothing is written in a frame otherwise.
    */
-  sprites(img: TexImageSource, list: readonly { x: number; y: number; z: number; w: number; h: number; u0: number; v0: number; u1: number; v1: number }[]): void {
-    if (!list.length) return;
+  sprites(img: TexImageSource, list: readonly (OwnSprite | null)[]): SpriteSet {
     const n = list.length;
     const position = new Float32Array(n * 12);
     const corner = new Float32Array(n * 8);
     const uv = new Float32Array(n * 8);
     const index = new Uint16Array(n * 6);
-    list.forEach((q, i) => {
+    const write = (i: number, q: OwnSprite | null) => {
       for (let k = 0; k < 4; k++) {
-        position.set([q.x, q.y, q.z], i * 12 + k * 3);
-        corner.set([k === 0 || k === 3 ? -q.w / 2 : q.w / 2, k < 2 ? 0 : q.h], i * 8 + k * 2);
-        uv.set([k === 0 || k === 3 ? q.u0 : q.u1, k < 2 ? q.v1 : q.v0], i * 8 + k * 2);
+        const left = k === 0 || k === 3;
+        position[i * 12 + k * 3] = q?.x ?? 0;
+        position[i * 12 + k * 3 + 1] = q?.y ?? 0;
+        position[i * 12 + k * 3 + 2] = q?.z ?? 0;
+        // (None: its four corners on one point, nothing drawn.)
+        corner[i * 8 + k * 2] = q ? (q.ox ?? 0) + (left ? -q.w / 2 : q.w / 2) : 0;
+        corner[i * 8 + k * 2 + 1] = q && k >= 2 ? q.h : 0;
+        uv[i * 8 + k * 2] = q ? (left ? q.u0 : q.u1) : 0;
+        uv[i * 8 + k * 2 + 1] = q ? (k < 2 ? q.v1 : q.v0) : 0;
       }
+    };
+    list.forEach((q, i) => {
+      write(i, q);
       index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     });
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
-    geo.setAttribute("aCorner", new THREE.BufferAttribute(corner, 2));
+    const attrs = [new THREE.BufferAttribute(position, 3), new THREE.BufferAttribute(corner, 2), new THREE.BufferAttribute(uv, 2)];
+    for (const a of attrs) a.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("position", attrs[0]!);
+    geo.setAttribute("aCorner", attrs[1]!);
+    geo.setAttribute("uv", attrs[2]!);
     geo.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(n * 4), 1));
     geo.setAttribute("aColor", new THREE.BufferAttribute(new Uint8Array(n * 16), 4, true));
-    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, ...STANDS });
     this.disposables.push(geo, mat);
-    this.standing(geo, mat);
+    if (n) this.standing(geo, mat);
+    return {
+      put: (i, q) => {
+        if (i < 0 || i >= n) return;
+        write(i, q);
+        for (const a of attrs) a.needsUpdate = true;
+      },
+    };
   }
   /** (`decals`, `sprites`) A mesh of the game's own standing with the static world, in each copy of it. */
   private standing(geo: THREE.BufferGeometry, mat: THREE.Material): void {
