@@ -9,6 +9,8 @@ import { foldUnderBoard, onPrefsChange, underBoardView } from "../prefs.ts";
 
 const ROW = 22;
 const HEAD = 18;
+/** The shortest a Hidden Boss room's row gets when its four share the phone's box (TowerFit): its 12 px text with room. */
+const PARTY_MIN = 16;
 
 /** The scoreboard's last room under the board (MiniTower): a new one starts from it. */
 let lastSpace = 0;
@@ -175,10 +177,16 @@ export function TowerFit({ match, floats, onOpen }: { match: GameView; floats?: 
   const view = towerView(match);
   const alive = view.standings.filter((s) => !s.out);
   const rank = alive.findIndex((s) => s.isYou);
-  const keep = pickRows(alive.length, rank, view.cutoff, (k) => towerHeight(k, view.cutoff, alive.length) <= Math.max(space, HEAD + ROW));
+  // (The Hidden Boss's room, Eric, Dec 6: "you can never have more than 4 players". Its four rows, someone who left included, share
+  // the box's height below the header, so the box has no empty space under them and its rows never change; no place numbers.
+  // A box too short for four rows of PARTY_MIN shows the rows that fit, as any other.)
+  const party = !!match.hiddenRoom;
+  const partyRow = party && view.standings.length ? Math.floor((space - HEAD) / view.standings.length) : 0;
+  const all = partyRow >= PARTY_MIN;
+  const keep = all ? undefined : pickRows(alive.length, rank, view.cutoff, (k) => towerHeight(k, view.cutoff, alive.length) <= Math.max(space, HEAD + ROW));
   return (
-    <div class="bp-tower" ref={body} onClick={onOpen}>
-      <RaceTower standings={view.standings} cutoff={view.cutoff} mini keep={keep} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} />
+    <div class={`bp-tower${all ? " bp-party" : ""}`} ref={body} onClick={onOpen}>
+      <RaceTower standings={view.standings} cutoff={view.cutoff} mini keep={keep} row={all ? partyRow : undefined} party={party} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={floats} dp={scoreDp(match.settings)} />
     </div>
   );
 }

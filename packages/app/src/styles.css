@@ -27111,6 +27111,31 @@ body.mo-on .mm-scrim {
 .bp-tower .tower-mini .t-avg {
   display: none;
 }
+/* The Hidden Boss's room (RaceTower `party`; Eric, Dec 6: "You're all on the same team, so it can just show you the 4 players"): no
+   place column, its room the names'. The phone's box shares its height among the four rows (TowerFit). The head's first span stays
+   in the markup so the columns' nth-child rules still count it. docs/decisions/2026-12-07-hidden-boss-players-box.md. */
+.tower-party .tower-head > span:first-child,
+.tower-party .t-pos {
+  display: none;
+}
+.tower-party .tower-head,
+.tower-party .tower-row {
+  grid-template-columns: minmax(0, 1fr) 46px 40px 46px 38px 20px;
+  padding-left: 8px;
+}
+.tower-party.tower-nobank:not(.tower-mini) .tower-head,
+.tower-party.tower-nobank:not(.tower-mini) .tower-row {
+  grid-template-columns: minmax(0, 1fr) 46px 40px 46px 20px;
+}
+.tower-party.tower-mini .tower-head,
+.tower-party.tower-mini .tower-row {
+  grid-template-columns: minmax(0, 1fr) 46px 40px 42px 18px;
+  padding-left: 6px;
+}
+.bp-tower .tower-party.tower-mini .tower-head,
+.bp-tower .tower-party.tower-mini .tower-row {
+  grid-template-columns: minmax(0, 1fr) 50px 42px 18px;
+}
 
 /* ---- Folio, the paper crane (components/Folio.tsx; fo- for Folio) ---- */
 /* It casts from the board's top-left corner, in its own frame's shape (97 x 92, its feet at 52, 86): its feet where the others',

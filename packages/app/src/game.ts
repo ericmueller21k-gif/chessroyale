@@ -361,6 +361,11 @@ export interface GameView {
   readonly settings: Settings;
   /** Multiplayer: the server moves the match on, so there are no "continue" taps. */
   readonly serverPaced?: boolean;
+  /**
+   * The Hidden Boss's room fight (online: a party of four, one team): its players box lists the four with no places
+   * (RaceTower `party`; Eric, Dec 6).
+   */
+  readonly hiddenRoom?: boolean;
   readonly phase: Phase;
   readonly playerName: string;
   /** Current stage (0-based) and rounds completed in it. */
