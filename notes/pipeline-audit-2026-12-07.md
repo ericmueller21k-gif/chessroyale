@@ -155,3 +155,10 @@ places.
   name, so it isn't a 30-minute job, and the town's render work is still going on). Revisit when it ends.
 - **Not proposed:** splitting the `unit` job. It is `check`'s long pole (457 s), but `check` (9-10 min) finishes well before the e2e
   run (22-25 min) that a merge also waits for, so it saves no one any time.
+
+## Follow-up (director, Dec 7 07:35Z): N1 / H2 closed, no change
+The helper (claude/boss-side-no-battle @ 13bbc699) measured it: no battle is played. The key-size test already ends with
+`match.resign()` and the results show 0.1 s later. Per test ~15 s: start 2.5, boss intro 4.8, battle sizes 2, his result attack 2.9,
+result sizes 2. The only lever is skipping the intro (~200 s of 1,225 s test time, seconds of wall over 15 shards), and it would change
+what's measured (the entrance line counts toward "no sideways scroll"). Not worth weakening a guard test: closed. The +99% is the
+Dec 5 feature itself (one test per boss). boss-bar +33%: same 14 bosses and spec since Dec 2, no local outlier: runner load.
