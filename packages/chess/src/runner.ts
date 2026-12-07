@@ -210,7 +210,7 @@ import {
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
 import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
-import { carries, helpedOn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
+import { carries, helpedTurn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
@@ -1634,8 +1634,8 @@ export class MatchRunner {
       }
     }
     const outcomes = results.flatMap((r) => outcomesFromGroup(r.result, think, used));
-    // (A Battle Tower floor's best moves (v2, Dec 7, phase C): counted as the turn finishes, before its move lands.)
-    if (this.settings.towerFloor && this.state.boss) this.countBestMoves(results);
+    // (A Battle Tower floor's best moves (v2, Dec 7, phase C): found as the turn finishes, before its move lands; counted once it has landed.)
+    const best = this.settings.towerFloor && this.state.boss ? this.bestMovesNow(results) : null;
     const kingPlayed = results.some((r) => r.king);
     const stand = results.find((r) => r.lastStand)?.lastStand;
     // (The held pieces' rule: the crowd's pieces held this turn, before the move counts; safe from the bosses' next move once it lands.)
@@ -1690,6 +1690,9 @@ export class MatchRunner {
         this.afterCrowdMove(r.result.playedMove, { best: Math.max(moverExpected, r.scored[0]?.expected ?? moverExpected), played: moverExpected, ...(r.king ? { king: true } : {}), ...(r.flag ? { flag: true, ...(r.timeoutNo !== undefined ? { timeoutNo: r.timeoutNo } : {}) } : {}) });
         if (this.several() ? this.sideBosses().some((b) => bossRules(b)?.crossedOut?.(b)) : bossRules(this.state.boss)?.crossedOut?.(this.state.boss!)) crossed.add(r.boardId);
       }
+      // (A move a power crossed out is no best move: the board went back (the review of #1319, m1).)
+      const found = best?.get(r.boardId);
+      if (found && !crossed.has(r.boardId)) this.countBestMoves(found);
     }
     // (None when the move didn't land: the Last Stand took it back, or time ran out.)
     this.heldAfter(kept, !stand && !outOfTime && results.some((r) => r.boardId === this.state.boards[0]));
@@ -1703,24 +1706,30 @@ export class MatchRunner {
   }
 
   /**
-   * A Battle Tower floor's best moves this turn (v2, Dec 7, phase C; tower-best.ts; MatchState.bestMoves): each person's own pick, by the
-   * judge's scores, on a turn fair play counts (no boss power or item on it (`power`), not the God King's move, nobody's flag, no Last
-   * Stand), never a move the Crystal Ball showed them (helpedOn), up to TOWER_SHOP.bestMove.perFloor each. The square the bosses' last
-   * move took a piece on, from the board's captures, before this turn's move lands.
+   * A Battle Tower floor's best moves this turn (v2, Dec 7, phase C; tower-best.ts; MatchState.bestMoves), found before its move lands
+   * (the square the bosses' last move took a piece on, from the board's captures): on each board, the people whose own pick was one, on a
+   * turn fair play counts (no boss power or item on it (`power`), not the God King's move, nobody's flag, no Last Stand). None at all on a
+   * turn whose move the Crystal Ball showed anyone (helpedTurn): a party sees each other's picks, so a teammate could copy it (the review
+   * of #1319, m2). finishRound counts them once the move has landed and no power crossed it out (countBestMoves).
    */
-  private countBestMoves(results: readonly BoardRound[]) {
+  private bestMovesNow(results: readonly BoardRound[]): Map<number, string[]> {
     const crowdMoves = this.state.boss!.crowdMoves;
-    let found = this.state.bestMoves;
+    const found = new Map<number, string[]>();
+    if (helpedTurn(this.state.towerItems, crowdMoves)) return found;
     for (const r of results) {
       const board = this.boards.get(r.boardId);
       if (!board || r.power || r.king || r.lastStand || r.flag) continue;
       const lastCapture = board.captures?.find((c) => c.ply === board.history.length)?.to ?? null;
-      for (const p of r.result.players) {
-        const who = this.state.players.find((x) => x.id === p.playerId);
-        if (!who || who.isBot || (found?.[p.playerId] ?? 0) >= TOWER_SHOP.bestMove.perFloor || helpedOn(this.state.towerItems, p.playerId, crowdMoves)) continue;
-        if (bestMoveFound({ fenBefore: r.fenBefore, scored: r.scored, move: p.move, crowdMoves, lastCapture })) found = { ...found, [p.playerId]: (found?.[p.playerId] ?? 0) + 1 };
-      }
+      const ids = r.result.players.filter((p) => this.state.players.some((x) => x.id === p.playerId && !x.isBot) && bestMoveFound({ fenBefore: r.fenBefore, scored: r.scored, move: p.move, crowdMoves, lastCapture }));
+      if (ids.length) found.set(r.boardId, ids.map((p) => p.playerId));
     }
+    return found;
+  }
+
+  /** Counts a best move for each of `ids` (bestMovesNow's, for one board), up to TOWER_SHOP.bestMove.perFloor each. */
+  private countBestMoves(ids: readonly string[]) {
+    let found = this.state.bestMoves;
+    for (const id of ids) if ((found?.[id] ?? 0) < TOWER_SHOP.bestMove.perFloor) found = { ...found, [id]: (found?.[id] ?? 0) + 1 };
     if (found !== this.state.bestMoves) this.state = { ...this.state, bestMoves: found };
   }
 

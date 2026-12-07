@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { TOWER_SHOP, bestMoveTickets, mulberry32, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, TOWER_SHOP, bestMoveTickets, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, bestMoveFound, legalMoves, type EngineLike } from "../src/index.ts";
 import { KIT_OPENING, kitSettings } from "./boss-kit-lib.ts";
 
@@ -85,13 +85,13 @@ function gapEngine(): EngineLike {
   };
 }
 
-const runner = (towerItems: Settings["towerItems"], seed = 4) =>
+const runner = (towerItems: Settings["towerItems"], seed = 4, boss = "gingerbread", test = "", entrants = [{ id: "h0", name: "H", isBot: false }]) =>
   new MatchRunner({
-    settings: kitSettings({ boss: "gingerbread", test: "", maxMoves: 60 }, { towerFloor: 3, towerItems }),
+    settings: kitSettings({ boss, test, maxMoves: 60 }, { towerFloor: 3, towerItems }),
     rng: mulberry32(seed),
     engines: [gapEngine()],
     library: [KIT_OPENING],
-    entrants: [{ id: "h0", name: "H", isBot: false }],
+    entrants,
     raidSide: "w",
   });
 
@@ -116,12 +116,23 @@ async function toCrowdTurn(r: MatchRunner): Promise<boolean> {
   return false;
 }
 
-async function bestTurn(r: MatchRunner) {
+/** Plays the crowd's turn, every one of `ids` picking its best move (the bosses' turn and any steps first): the turn's report, or null once the battle is over. */
+async function bestTurn(r: MatchRunner, ids = ["h0"]) {
   if (!(await toCrowdTurn(r))) return null;
   const fen = r.boards.get(r.state.boards[0]!)!.fen;
   const move = bestOf(fen, r.crowdAllowed() ?? legalMoves(fen));
-  return r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
+  return r.score(new Map(ids.map((id) => [id, { move, thinkMs: 1000 }])));
 }
+
+/** Whether the turn just scored (its report's board) was a best move by the rules alone (tower-best.ts), the square taken on before it as given. */
+const qualified = (rep: Awaited<ReturnType<MatchRunner["score"]>>, lastCapture: string | null) => {
+  const b = rep.boards[0]!;
+  return bestMoveFound({ fenBefore: b.fenBefore, scored: b.scored, move: b.result.playedMove, crowdMoves: TOWER_SHOP.bestMove.fromMove - 1, lastCapture });
+};
+const takenOn = (r: MatchRunner) => {
+  const board = r.boards.get(r.state.boards[0]!)!;
+  return board.captures?.find((c) => c.ply === board.history.length)?.to ?? null;
+};
 
 describe("best moves and the Crystal Ball through the runner (a tower floor)", () => {
   it("none before your 9th move; at most 3 a floor; the turn the Crystal Ball helped never counts, and isn't a power turn", async () => {
@@ -176,5 +187,48 @@ describe("best moves and the Crystal Ball through the runner (a tower floor)", (
     expect((r.state.towerItems ?? []).filter((p) => p.used?.by === "h0").map((p) => p.used!.at)).toEqual([0, 1, 2]);
     expect(TOWER_SHOP.helpedMax).toBe(3);
     expect(r.useRefusal("you", "crystal-ball", false, "h0")).toBe("helped");
+  }, 60_000);
+
+  it("a turn the Crystal Ball helped anyone counts no best move for anyone: Ann uses it, Bo plays the same move, and neither earns one (the review of #1319, m2)", async () => {
+    const two = ["h0", "h1"];
+    const r = runner([{ item: "crystal-ball", holder: "ann" }], 4, "gingerbread", "", [{ id: "h0", name: "Ann", isBot: false }, { id: "h1", name: "Bo", isBot: false }]);
+    while ((r.boss?.crowdMoves ?? 0) < TOWER_SHOP.bestMove.fromMove - 1 && !r.boss?.result) expect(await bestTurn(r, two)).not.toBeNull();
+    expect(r.state.bestMoves).toBeUndefined();
+    // (Your 9th move: Ann's Crystal Ball, and both pick the move it shows.)
+    expect(await toCrowdTurn(r)).toBe(true);
+    const lastCapture = takenOn(r);
+    expect(r.useTowerItem("ann", "crystal-ball", "h0")).toBe(true);
+    const fen = r.boards.get(r.state.boards[0]!)!.fen;
+    const move = bestOf(fen, r.crowdAllowed() ?? legalMoves(fen));
+    const rep = await r.score(new Map(two.map((id) => [id, { move, thinkMs: 1000 }])));
+    // (A best move by the rules, on a turn that isn't a power turn: only the ball keeps it from counting, for Bo as for Ann.)
+    expect(qualified(rep, lastCapture)).toBe(true);
+    expect(rep.boards[0]!.power).toBeFalsy();
+    expect(r.state.bestMoves).toBeUndefined();
+    // (The turns after it count for both alike.)
+    for (let i = 0; i < 20 && !(r.state.bestMoves?.h0 ?? 0) && !r.boss?.result; i++) if (!(await bestTurn(r, two))) break;
+    expect(r.state.bestMoves?.h0 ?? 0).toBeGreaterThan(0);
+    expect(r.state.bestMoves?.h1).toBe(r.state.bestMoves?.h0);
+  }, 60_000);
+
+  it("a best move that Folio's Revision crosses out earns nothing: the board goes back, and so does the ticket (the review of #1319, m1)", async () => {
+    const was = BOSS_POWERS.revisionFrom;
+    // (Revision comes right after your 9th move, the first that can count.)
+    (BOSS_POWERS as { revisionFrom: number }).revisionFrom = TOWER_SHOP.bestMove.fromMove;
+    try {
+      const r = runner([], 4, "folio", "revision");
+      while ((r.boss?.crowdMoves ?? 0) < TOWER_SHOP.bestMove.fromMove - 1 && !r.boss?.result) expect(await bestTurn(r)).not.toBeNull();
+      expect(r.state.bestMoves).toBeUndefined();
+      expect(await toCrowdTurn(r)).toBe(true);
+      const lastCapture = takenOn(r);
+      const fen = r.boards.get(r.state.boards[0]!)!.fen;
+      const rep = await r.score(new Map([["h0", { move: bestOf(fen, r.crowdAllowed() ?? legalMoves(fen)), thinkMs: 1000 }]]));
+      expect(qualified(rep, lastCapture)).toBe(true);
+      // (Crossed out by Revision: a power turn.)
+      expect(rep.boards[0]!.power).toBe(true);
+      expect(r.state.bestMoves).toBeUndefined();
+    } finally {
+      (BOSS_POWERS as { revisionFrom: number }).revisionFrom = was;
+    }
   }, 60_000);
 });

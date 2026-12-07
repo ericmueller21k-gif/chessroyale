@@ -223,10 +223,17 @@ export const usedOn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | 
 
 /**
  * `player`'s move on this turn (`crowdMoves`, your moves made) was helped (v2, Dec 7, phase C): a Crystal Ball showed them the engine's
- * lines. Fair play leaves that move out, as the God King's own, and it never earns a best-move ticket.
+ * lines. Fair play leaves that move out, as the God King's own, and no move that turn earns a best-move ticket (helpedTurn).
  */
 export const helpedOn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, player: string, crowdMoves: number): boolean =>
   (items ?? []).some((it) => it.item === CRYSTAL_BALL && it.used?.by === player && it.used.at === crowdMoves);
+
+/**
+ * Anyone's move on this turn (`crowdMoves`) was helped: no best move counts for anyone that turn, since a party sees each other's picks
+ * (the runner's bestMovesNow; the review of #1319, m2).
+ */
+export const helpedTurn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, crowdMoves: number): boolean =>
+  (items ?? []).some((it) => it.item === CRYSTAL_BALL && it.used?.at === crowdMoves);
 
 /** How many of `player`'s moves on this floor a Crystal Ball has helped (at most TOWER_SHOP.helpedMax: useRefusal's `helped`). */
 export const helpsBy = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, player: string): number =>
