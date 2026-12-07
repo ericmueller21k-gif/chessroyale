@@ -182,7 +182,7 @@ function summarize(events, frames, secs) {
   };
 }
 
-const browser = await chromium.launch({ args: ["--enable-gpu-benchmarking"] });
+const browser = await chromium.launch({ args: ["--enable-gpu-benchmarking"], ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
 const rows = [];
 let trace = null;
 try {

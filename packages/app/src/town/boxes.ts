@@ -106,6 +106,8 @@ interface BoxPre {
   walls: Float64Array;
   roofX: number;
   roofY: number;
+  /** (Dec 7) The farthest its footprint's corners stand from its front line's middle (squares): a quick test before the exact one. */
+  reach: number;
 }
 /** The walls' feet in a box's own space (u0, t0, u1, t1) and their normals (own frame), as planBox plans them: front, left, right, back. */
 function wallFeet(B: TownBox): number[][] {
@@ -124,7 +126,7 @@ function preOf(b: BoxInst, box: TownBox): BoxPre {
   const p = { x: 0, y: 0 };
   const n = { x: 0, y: 0 };
   const F = g.faces.length;
-  const pre: BoxPre = { box, g, pts: [], mx: new Float64Array(F), my: new Float64Array(F), nx: new Float64Array(F), ny: new Float64Array(F), walls: new Float64Array(24), roofX: 0, roofY: 0 };
+  const pre: BoxPre = { box, g, pts: [], mx: new Float64Array(F), my: new Float64Array(F), nx: new Float64Array(F), ny: new Float64Array(F), walls: new Float64Array(24), roofX: 0, roofY: 0, reach: 0 };
   g.faces.forEach((fg, i) => {
     const a = new Float64Array(fg.n * 2);
     for (let k = 0; k < fg.n; k++) {
@@ -155,6 +157,7 @@ function preOf(b: BoxInst, box: TownBox): BoxPre {
   boxPoint(b, box, (box.body.x0 + box.body.x1) / 2, 0.5, p);
   pre.roofX = p.x;
   pre.roofY = p.y;
+  for (const k of [0, 2, 18, 20]) pre.reach = Math.max(pre.reach, Math.hypot(pre.walls[k]! - b.fx, pre.walls[k + 1]! - b.fy));
   return (b.pre = pre);
 }
 
@@ -165,9 +168,13 @@ function preOf(b: BoxInst, box: TownBox): BoxPre {
  * box is drawn whole: what of it reaches past the camera's near plane is cut off there, its walls and its roof faces alike (`planBox`).
  */
 export function betweenCamAndYou(b: BoxInst, v: View, camX: number, camY: number, cut: number, half: number): boolean {
-  const W = preOf(b, b.box).walls;
+  const pre = preOf(b, b.box);
+  const W = pre.walls;
   const ox = wrapFX(b.fx - camX) - b.fx;
   const oy = wrapFY(b.fy - camY) - b.fy;
+  // (Most boxes stand well away from the corridor: its front line's middle and how far its footprint reaches from it tell at once.)
+  toCam(v, b.fx + ox, b.fy + oy, cq);
+  if (cq.dz - pre.reach >= cut || Math.abs(cq.dx) - pre.reach >= half) return false;
   // (Its footprint's corners in the camera's frame, in order round it: front left, front right, back right, back left.)
   let z0 = Infinity;
   let z1 = -Infinity;

@@ -749,8 +749,6 @@ export class Renderer {
   private boxWas: Int32Array;
   private nBoxNow = 0;
   private readonly boxAt: Int32Array;
-  /** (Dec 6) The plans (`planned`) each box was last left out whole in, as it stood between the camera and you (`betweenCamAndYou`). */
-  private readonly boxCut: Int32Array;
   /** (Dec 7, closed blocks) The plans (`planned`) each box was last drawn in: what a covered side's neighbour reads (`planBoxes`). */
   private readonly boxStand: Int32Array;
   /** Every place the town names: the homes (in the bosses' order), then the Colosseum. */
@@ -1080,7 +1078,6 @@ export class Renderer {
     this.boxNow = new Int32Array(this.boxes.length);
     this.boxWas = new Int32Array(this.boxes.length);
     this.boxAt = new Int32Array(this.boxes.length).fill(-1);
-    this.boxCut = new Int32Array(this.boxes.length).fill(-1);
     this.boxStand = new Int32Array(this.boxes.length).fill(-1);
     // (One cache a picture: the park's things, the gardens' hedges, bushes, beds and sheds, the everyday buildings' fronts; pictures.ts.)
     this.propFrames = art.props.map((c) => this.fcOf(c));
@@ -2103,7 +2100,6 @@ export class Renderer {
       if (b.kind !== "hedge" && !big && betweenCamAndYou(b, v, this.camX, this.camY, cut, TOWN_FEEL.streetCutHalf)) {
         p.on = p.front.on = p.left.on = p.right.on = p.back.on = false;
         p.nOrder = 0;
-        this.boxCut[b.i] = at;
         continue;
       }
       stand[b.i] = at;
@@ -2832,24 +2828,20 @@ export class Renderer {
   }
 
   /**
-   * The street town (Nov 5, the art's "nothing between the camera and you"): a building's front, a home's or a shed standing more than
-   * `streetNearCut` squares nearer the camera than its focus (you, as it follows you) isn't drawn (nor tapped); a tree there fades out over `streetTreeFade` squares
-   * nearer still (`nearFade`, read by drawProp). Hedges, beds and bushes are low: drawn.
+   * The street town (Nov 5, the art's "nothing between the camera and you"): a building is left out whole when it stands between the
+   * camera and you (Dec 7, closed blocks: `planBoxes`, boxes.ts `betweenCamAndYou`; its front and parts go with its plan, so nothing of
+   * it is decided here); a tree there fades out over `streetTreeFade` squares nearer than `streetNearCut` (`nearFade`, read by
+   * drawProp). Hedges, beds and bushes are low: drawn. A front with no box standing nearer than the cut isn't drawn (nor tapped).
    */
   private nearCut(items: Item[]): void {
     const f = TOWN_FEEL;
     // (From the camera's focus, which is you as it follows you; looking round, wherever it looks.)
     const cut = -f.streetNearCut;
     for (const it of items) {
-      if (!it.on) continue;
-      // (Dec 6: a building's front and its parts go with its box, left out whole only when it stands between the camera and you,
+      if (!it.on || it.dz >= cut) continue;
+      // (Dec 7: a building's front goes with its box's plan, left out whole only when the box stands between the camera and you,
       // `planBoxes`; until then the front went by its own depth and each part by its own, so a front went and its roof stayed.)
-      const bx = it.kind === "part" ? this.boxes[it.i >> 2] : it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" ? this.propBox[it.i] : undefined;
-      if (bx) {
-        if (this.boxCut[bx.i] === this.planned) it.on = false;
-        continue;
-      }
-      if (it.dz >= cut) continue;
+      if (it.kind === "house" ? this.homeBox[it.i] : it.kind === "prop" && this.propBox[it.i]) continue;
       if (it.kind === "house" && it.i < this.homes.length) it.on = false;
       else if (it.kind === "prop") {
         const k = PROPS[it.i]!.kind;
