@@ -20,8 +20,9 @@ export function withMates(fen: string, scores: readonly MoveScore[]): MoveScore[
  * the quickest alone; else the best (the first of equals) and every other move within `windowCp` centipawns of it, measured on
  * cpFromExpected (the expected score's own curve, so in a won position a move that only still wins isn't near one that wins more).
  * A decided position (the best at or past cpFromExpected's bounds, EXPECTED_DECIDED: every move that still wins, or every move, reads
- * 0 cp from it): the best alone, as at window 0, Stockfish's own first (the review of #1322, M1: else he hung pieces when won and could
- * walk into mate when lost). His strength's window, measured: reports/recluse-strength.md.
+ * 0 cp from it): the best alone, as at window 0 (the review of #1322, M1: else he hung pieces when won and could walk into mate when
+ * lost). That's the first group's best among equal scores (the engine server searches 8 moves a group), not always Stockfish's best
+ * overall: in a won ending he may mate a move or two slower, as `full` always has (the delta review's m1). His strength's window, measured: reports/recluse-strength.md.
  */
 export function hisChoices(scores: readonly MoveScore[], windowCp: number): MoveScore[] {
   const mates = scores.filter((s) => (s.mate ?? 0) > 0);

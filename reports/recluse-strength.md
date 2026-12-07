@@ -24,7 +24,7 @@ run 2's on 7, in order. Run 1 is kept for the spread between runs.
 **Since these runs (the review of #1322, Dec 7; not re-run).** The script's boss now gets only each move and its expected score, as the
 engine server sends them, so the only mates he knows are mates in one, as in the lobby. Both runs kept Stockfish's longer mates, so their
 boss was a little stronger in mating positions, which are rare in these balanced positions. In a decided position (the best at the
-bounds of `cpFromExpected`), he now plays the best move alone; almost none of these positions are decided. Neither change moves the
+bounds of `cpFromExpected`), he now plays the best alone (the first group's best among equal scores); almost none of these positions are decided. Neither change moves the
 reading of about 2,650.
 
 ## Run 2 (the script before the fixes of #1322)
