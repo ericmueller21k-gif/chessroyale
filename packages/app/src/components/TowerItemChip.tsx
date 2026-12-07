@@ -84,6 +84,8 @@ export function itemRows(
     const def = towerItem(i.item);
     // (An item used from the menu: live on your turn, greyed with why.)
     if (isKingItem(i.item)) return [{ id: i.item, label: def.name, ...useNote(i, boss!, now), use: true as const }];
+    // (Off this floor: Queen's Return on a climb that has had one (the review of #1318, m1).)
+    if (i.off) return [{ id: i.item, label: def.name, note: "One a climb.", off: true }];
     // (The Pawn Pair between its two landings: one has landed, the next waits.)
     const note = i.landed
       ? isPieceItem(i.item) && !landedAll(i)
@@ -126,10 +128,11 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
     if (id === DICE_ITEM) return lit[k] ? "Rolled" : DICE_WAIT;
     if (isKingItem(id)) return lit[k] ? "Used" : USE_WAIT;
     if (!isPieceItem(id)) return "On this floor";
+    if (mine[k]!.off) return "One a climb";
     return lit[k] ? "Landed" : pieceItemWait(id, boss.crowdMoves);
   };
-  // (The words: the first still to land's, or once all have, the last one's.)
-  const next = lit.indexOf(false);
+  // (The words: the first still to land's (one off this floor never will), or once all have, the last one's.)
+  const next = mine.findIndex((m, k) => !lit[k] && !m.off);
   const shown = next >= 0 ? next : mine.length - 1;
   const id = mine[shown]!.item as TowerItemId;
   const one = mine.length === 1;

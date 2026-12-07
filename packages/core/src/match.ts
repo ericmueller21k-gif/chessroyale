@@ -268,6 +268,8 @@ export interface MatchState {
 export interface TowerItemPlay {
   item: string;
   holder: string;
+  /** Carried in but off this floor (settings.towerItems' `off`: Queen's Return on a climb that has had one): it never lands. */
+  off?: "climb";
   landed?: { square: string; piece: string; at: number; gain?: number };
   /** How many times it has landed this floor, once more than one (the Pawn Pair: up to TOWER_SHOP.pieces.pairLands; `landed`, the latest). */
   lands?: number;

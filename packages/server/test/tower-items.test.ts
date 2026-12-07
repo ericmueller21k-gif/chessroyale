@@ -3,7 +3,7 @@ import { BATTLE_TOWER, DEFAULT_SETTINGS, TOWER_SHOP, mulberry32, towerItem, towe
 import { ITEM_STEP, placedSquare, type MatchRunner } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { applyOp, cond, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
-import { commitPartyFloor, finishTowerFloor, newTowerRun, preparePartyFloor, startTowerFloor, stopTower, towerResponse, useFloorItem, type Fight } from "../src/tower.ts";
+import { commitPartyFloor, finishTowerFloor, newTowerRun, preparePartyFloor, startTowerFloor, stopTower, towerDownload, towerResponse, useFloorItem, type Fight } from "../src/tower.ts";
 import { TOWER_SHOP_LINES, buyTowerItem, carriedItemsOf, payTickets, ticketsOf, towerShopState, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
@@ -41,7 +41,7 @@ async function give(sql: Sql, userId: string, item: TowerItemId, n = 1) {
   expect(await applyOp(sql, a, { id: `test-give:${item}:${a.account}:${Math.random()}`, reason: "test", now: T0, legs: [leg.towerItems(userId, item, n)] })).toBe("applied");
 }
 
-type Start = { fight: Fight; settings: { towerItems?: { item: string; holder: string }[] } };
+type Start = { fight: Fight; settings: { towerItems?: { item: string; holder: string; off?: string }[] } };
 async function start(sql: Sql, userId: string, now: number): Promise<Start> {
   const s = await startTowerFloor(sql, userId, now, { pool: POOL });
   expect(s.status).toBe(200);
@@ -344,6 +344,86 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
     expect(await held(sql, ann.id)).toEqual([]);
     expect(await carriedItemsOf(sql, ann.id)).toEqual([]);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+});
+
+describe("Queen's Return, \"1 a climb\" (the review of #1318, m1)", () => {
+  it("solo: one that landed counts on the climb by its floor's end, so a held one goes into the climb's later floors off (never in `items`, nothing to use); a free leave gives it back uncounted; a new climb carries one in again", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await give(sql, ann.id, "queens-return");
+    await newTowerRun(sql, ann.id, T0, { confirm: true, pool: POOL, seed: 4242 });
+    // (Landed, then left free: given back, and the climb hasn't had one.)
+    let s = await start(sql, ann.id, T0 + 1);
+    expect(s.fight.items).toEqual(["queens-return"]);
+    expect((await useFloorItem(sql, ann.id, T0 + 2, { fight: s.fight.id, item: "queens-return" }, {})).body).toEqual({ used: true });
+    expect((await stopTower(sql, ann.id, T0 + 3, { fight: s.fight.id, moves: 0, free: true }, { pool: POOL })).body).toMatchObject({ stopped: "free" });
+    expect(await held(sql, ann.id)).toEqual(["queens-return:1"]);
+    // (Landed on a floor won: counted.)
+    s = await start(sql, ann.id, T0 + 4);
+    expect(s.fight.items).toEqual(["queens-return"]);
+    await useFloorItem(sql, ann.id, T0 + 5, { fight: s.fight.id, item: "queens-return" }, {});
+    expect((await finishTowerFloor(sql, ann.id, T0 + 5 + MIN_WIN, { fight: s.fight.id, outcome: "won", used: ["queens-return"] }, { pool: POOL, minWinMs: MIN_WIN })).status).toBe(200);
+    // (Another held: off on this climb, listed for the God King's menu, nothing to use.)
+    await give(sql, ann.id, "queens-return");
+    const next = await start(sql, ann.id, T0 + 6 + MIN_WIN);
+    expect(next.fight.items).toBeUndefined();
+    expect(next.fight.off).toEqual(["queens-return"]);
+    expect(next.settings.towerItems).toEqual([{ item: "queens-return", holder: "you", off: "climb" }]);
+    expect((await useFloorItem(sql, ann.id, T0 + 7 + MIN_WIN, { fight: next.fight.id, item: "queens-return" }, {})).body).toEqual({ used: false });
+    expect((await finishTowerFloor(sql, ann.id, T0 + 7 + 2 * MIN_WIN, { fight: next.fight.id, outcome: "lost", used: ["queens-return"] }, { pool: POOL, minWinMs: MIN_WIN })).status).toBe(200);
+    expect(await held(sql, ann.id)).toEqual(["queens-return:1"]);
+    expect((await towerDownload(sql, ann.id)).runs).toEqual([expect.objectContaining({ queens: 1 })]);
+    // (A new climb: it goes in again.)
+    await newTowerRun(sql, ann.id, T0 + 8 + 2 * MIN_WIN, { confirm: true, pool: POOL, seed: 99 });
+    expect((await start(sql, ann.id, T0 + 9 + 2 * MIN_WIN)).fight.items).toEqual(["queens-return"]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a party: one that landed counts on every copy whose floor counted, and the next START carries a held one in off", async () => {
+    const sql = await world();
+    const now = Date.now();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now)];
+    await give(sql, ann.id, "queens-return");
+    const read = await preparePartyFloor(sql, [ann.id, bo.id], now, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    const fight: Fight = { id: "f00000000000000078", startedAt: now, lobby: "FLOOR" };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    const rec = { code: "FLOOR", towerQueue: [{ fight: fight.id, use: { uid: ann.id, item: "queens-return" } }, ...[ann.id, bo.id].map((uid) => ({ fight: fight.id, end: { uid, outcome: "won" as const } }))] } as unknown as LobbyRecord;
+    expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now + 1000, async () => undefined)).toEqual({ written: 3, failure: null });
+    for (const u of [ann, bo]) expect((await towerDownload(sql, u.id)).runs, u.id).toEqual([expect.objectContaining({ kind: "party", queens: 1 })]);
+    await give(sql, bo.id, "queens-return");
+    const again = await preparePartyFloor(sql, [ann.id, bo.id], now + 2000, { pool: POOL, seed: 778 });
+    if (!again.ok) throw new Error("refused");
+    expect(again.prep.settings.towerItems).toEqual([{ item: "queens-return", holder: bo.id, off: "climb" }]);
+  });
+});
+
+describe("a party member's free leave gives back the items of theirs the floor used (the review of #1318, m2)", () => {
+  it("their Slow Start used as the floor began, left before the party's 2nd move: given back in the leave's batch, once; a counted end keeps it used", async () => {
+    const sql = await world();
+    const now = Date.now();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now)];
+    await give(sql, ann.id, "slow-start");
+    await give(sql, bo.id, "hush");
+    const read = await preparePartyFloor(sql, [ann.id, bo.id], now, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    const fight: Fight = { id: "f00000000000000079", startedAt: now, lobby: "FLOOR" };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    const queue = () =>
+      [
+        { fight: fight.id, use: { uid: ann.id, item: "slow-start" } },
+        { fight: fight.id, use: { uid: bo.id, item: "hush" } },
+        { fight: fight.id, end: { uid: ann.id, outcome: "left" as const, moves: 0 } },
+        { fight: fight.id, end: { uid: bo.id, outcome: "lost" as const } },
+      ] as LobbyRecord["towerQueue"];
+    expect(await writeTowerEnds({ sql, paused: false, off: [] }, { code: "FLOOR", towerQueue: queue() } as unknown as LobbyRecord, now + 1000, async () => undefined)).toEqual({ written: 4, failure: null });
+    expect(await held(sql, ann.id)).toEqual(["slow-start:1"]);
+    expect(await held(sql, bo.id)).toEqual([]);
+    // (The room's retry: nothing more.)
+    await writeTowerEnds({ sql, paused: false, off: [] }, { code: "FLOOR", towerQueue: queue() } as unknown as LobbyRecord, now + 2000, async () => undefined);
+    expect(await held(sql, ann.id)).toEqual(["slow-start:1"]);
+    for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
   });
 });
 

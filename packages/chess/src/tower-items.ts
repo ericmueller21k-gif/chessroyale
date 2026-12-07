@@ -236,6 +236,8 @@ export function itemsOf(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] 
   return (b.settings.towerItems ?? []).map((c, i) => ({
     item: c.item,
     holder: c.holder,
+    // (Off this floor: Queen's Return on a climb that has had one (the review of #1318, m1). The menu greys it with why.)
+    ...(c.off ? { off: c.off } : {}),
     ...(kept[i]?.landed ? { landed: kept[i]!.landed, ...(kept[i]!.lands ? { lands: kept[i]!.lands } : {}) } : kept[i]?.gone ? { gone: true as const } : {}),
     // (The Dice Block's roll, chess tower-dice.ts.)
     ...(kept[i]?.roll ? { roll: kept[i]!.roll } : {}),
@@ -311,7 +313,8 @@ function dueItem(b: Battle, env: ItemEnv): ItemAsk | null {
   for (let index = 0; index < listed.length && !ask; index++) {
     const id = listed[index]!.item;
     // (The Pawn Pair's next pawn waits for a later turn than the last: one a turn, "each time you lose one".)
-    if (!isPieceItem(id) || landedAll(kept[index] && { ...kept[index]!, item: id }) || kept[index]?.landed?.at === boss.crowdMoves || kept[index]?.gone) continue;
+    // (Off this floor (Queen's Return on a climb that has had one): it never lands.)
+    if (!isPieceItem(id) || listed[index]!.off || landedAll(kept[index] && { ...kept[index]!, item: id }) || kept[index]?.landed?.at === boss.crowdMoves || kept[index]?.gone) continue;
     if (!itemRuleHolds(id, fen, boss.crowdSide, boss.crowdMoves, SETTINGS, !!b.settings.towerItemTest)) continue;
     marks ??= marksOf(env, b, fen);
     const candidates = itemCandidates(id, fen, boss.crowdSide, boss.powers.seed, boss.crowdMoves, marks);

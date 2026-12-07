@@ -1,4 +1,5 @@
 import {
+  DICE_ITEM,
   TOWER_ITEM_IDS,
   TOWER_SHOP,
   floorTickets,
@@ -337,6 +338,21 @@ export async function leaveFreeWithItems(sql: Sql, userId: string, fight: string
     if (!(await sql.first(`SELECT 1 AS x WHERE ${underWay.sql}`, ...underWay.params))) return false;
   }
   return false;
+}
+
+/**
+ * A party member's free leave of a party floor (tower.ts partyFloorWrite, guestEnd; the review of #1318, m2), as a solo one's
+ * (leaveFreeWithItems): each item of theirs the floor (`fight`: its id) used is given back, once (op `tower-back:<fight>:<ledger id>:<item>`),
+ * never a rolled Dice Block (its roll was seen). The statements go first in the leave's own batch, each only while `when` holds (the floor
+ * still under way as read), so the leave and its give-backs go in together or not at all. Every use of theirs on the floor is written before
+ * their end (lobby-do.ts writeTowerEnds' usesOwed). None used, or no ledger account: none.
+ */
+export async function giveBackFree(sql: Sql, userId: string, fight: string, now: number, when: Cond): Promise<Stmt[]> {
+  const back = await itemsUsedOn(sql, userId, fight, TOWER_ITEM_IDS.filter((i) => i !== DICE_ITEM));
+  const a = back.length ? await ledgerAccount(sql, userId) : null;
+  if (!a) return [];
+  const nonce = newId(9);
+  return back.flatMap((item) => opStatements(a, { id: `tower-back:${fight}:${a.account}:${item}`, reason: "tower-item-back", now, when, legs: [leg.towerItems(userId, item, 1, `tower:${fight}`)] }, nonce));
 }
 
 /** The seal's card: your tickets, the items you hold, the counter (each item with its state for you: core itemState) and the refresh. */

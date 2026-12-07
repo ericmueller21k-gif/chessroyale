@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BOSS_POWERS, TOWER_SHOP, mulberry32, type BossPowerState, type Settings } from "@chessroyale/core";
-import { MatchRunner, USE_STEP, bossRules, diceMarks, hisTurnFen, holdTargets, layerMoves, legalMoves, mergeLayers, rageOf, roadblockSquare, NO_MARKS, type BossRules, type TurnContext } from "../src/index.ts";
+import { ITEM_STEP, MatchRunner, USE_STEP, bossRules, diceMarks, hisTurnFen, holdTargets, layerMoves, legalMoves, mergeLayers, rageOf, roadblockSquare, NO_MARKS, type BossRules, type TurnContext } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBattles, kitBosses, kitSettings, runBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
 
 /**
@@ -304,5 +304,21 @@ describe("tower items v2: Freeze's and Roadblock's targets (pure)", () => {
     expect(view[0]?.nothing).toBe(true);
     expect(view[1]?.nothing).toBeUndefined();
     expect(r.useRefusal("you", "roadblock", true)).toBe(null);
+  });
+
+  it("a start item carried by two members: only the first holder's copy is used; an item off this floor (Queen's Return on a climb that has had one) never lands (the review of #1318, m2 and m1)", () => {
+    const runner = (towerItems: Settings["towerItems"]) =>
+      new MatchRunner({ settings: kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, { towerFloor: 3, towerItemTest: true, towerItems }), rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    const r = runner([
+      { item: "slow-start", holder: "a" },
+      { item: "slow-start", holder: "b" },
+      { item: "sleepy-bosses", holder: "b" },
+    ]);
+    expect((r.state.towerItems ?? []).map((p) => !!p.used)).toEqual([true, false, true]);
+    // (?item=1's start lands a piece item at once: on, it's asked; off, never.)
+    expect(runner([{ item: "extra-pawn", holder: "a" }]).nextStep()?.kind).toBe(ITEM_STEP);
+    const off = runner([{ item: "extra-pawn", holder: "a", off: "climb" }]);
+    expect(off.nextStep()?.kind).not.toBe(ITEM_STEP);
+    expect(off.bossView()!.towerItems).toEqual([{ item: "extra-pawn", holder: "a", off: "climb" }]);
   });
 });

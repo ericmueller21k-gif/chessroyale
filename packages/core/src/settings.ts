@@ -122,9 +122,10 @@ export interface Settings {
   /**
    * The Battle Tower's piece items carried into this floor (the seal's shop, step 2; chess tower-items.ts): each holder's one item (an
    * id of TOWER_SHOP.items), `holder` solo's "you" or a party member's account id, in seat order. Set only by the server as the floor
-   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none.
+   * begins (tower.ts: the fight's `item`, a party's preparePartyFloor). Unset: none. `off` "climb": Queen's Return held into a floor of a
+   * climb that has had one (TOWER_SHOP's "1 a climb", the review of #1318, m1): it never lands, and the God King's menu greys it with why.
    */
-  towerItems?: readonly { item: string; holder: string; seed?: number }[];
+  towerItems?: readonly { item: string; holder: string; seed?: number; off?: "climb" }[];
   /**
    * Test switch (?dice=FACE or ?dice=MOVE; TEST_SWITCHES, a test game): the Dice Block's roll comes up that face (pawn, knight, bishop,
    * rook, queen, boss) or that boss move (an id of TOWER_SHOP.dice.moves) whenever it can land (core diceDraw's `force`).

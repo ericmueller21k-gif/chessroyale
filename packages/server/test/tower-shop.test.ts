@@ -3,7 +3,7 @@ import { BATTLE_TOWER, TOWER_ITEM_IDS, TOWER_SHOP, finishFloor, floorTickets, ne
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
-import { TOWER_LINES, commitPartyFloor, finishTowerFloor, newTowerRun, partyFloorWrite, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, type Fight } from "../src/tower.ts";
+import { TOWER_LINES, commitPartyFloor, finishTowerFloor, newTowerRun, partyFloorWrite, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, towerDownload, towerState, type Fight } from "../src/tower.ts";
 import { TOWER_SHOP_LINES, buyTowerItem, payTickets, refreshTowerShop, sellTowerItem, shopRoll, ticketsOf, towerShopState, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
@@ -848,6 +848,9 @@ describe("tower shop v2, phase B: Extra Life (used as it's bought: a life for yo
     expect(await ticketsOf(sql, ann.id)).toBe(before - towerItem("extra-life").price);
     const run = await sql.first<{ met: string }>("SELECT met FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open'", ann.id);
     expect(JSON.parse(run!.met).extra).toBe(1);
+    // (The download lists it with its climb, and the run's view carries it for the desk's "Start over" (the review of #1318, m6 and a nit).)
+    expect((await towerDownload(sql, ann.id)).runs).toEqual([expect.objectContaining({ kind: "solo", extra: 1, queens: 0 })]);
+    expect((await towerState(sql, ann.id, POOL)).runs.solo).toMatchObject({ extra: 1 });
     // (One a climb.)
     s = await lifeCard(sql, ann.id);
     expect(s.items.find((i) => i.id === "extra-life")?.state).toBe("once");

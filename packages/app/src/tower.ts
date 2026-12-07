@@ -38,6 +38,8 @@ export interface TowerRun {
   /** The lives left (Nov 20: BATTLE_TOWER.lives a run) and the floors lost so far, in order (the run's recap). */
   lives: number;
   lost: number[];
+  /** Lives bought for it (Extra Life, v2). Missing: none. */
+  extra?: number;
   /** A party copy's (Nov 20): the others who climbed it, and whether it's played on alone. */
   mates?: { uid: string; name: string }[];
   alone?: boolean;
@@ -115,7 +117,7 @@ export const TOWER_WORDS = {
   elsewhere: (lives: number) => `This floor is under way on another device. Leaving it here counts as a loss${lives > 0 ? ": it costs a life." : " and ends your run."}`,
   resting: "This floor's bosses are resting for a bit. Leaving it now is free: the same floor waits for you.",
   broken: "This run can't be played. Start a new one.",
-  replace: (floor: number) => `Your run on floor ${floor} ends, and a new one starts on floor 1.`,
+  replace: (floor: number, extra = false) => `Your run on floor ${floor} ends, and a new one starts on floor 1.${extra ? " The Extra Life you bought for it ends with it." : ""}`,
   /** The clerk's line with no climb under way (Nov 20: lives; Nov 20, Eric: no floor count shown): "How high can you climb? Two lives: the third loss ends it." */
   climb: `How high can you climb? ${capital(livesWords(BATTLE_TOWER.lives))}: the ${ordinal(BATTLE_TOWER.lives + 1)} loss ends it.`,
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */

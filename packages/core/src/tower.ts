@@ -173,6 +173,11 @@ export interface TowerRun {
   lost: readonly number[];
   /** Lives bought for this climb (the seal's Extra Life, v2, Dec 7: at most TOWER_SHOP.items["extra-life"].perClimb). Unset: none. */
   extra?: number;
+  /**
+   * Queen's Returns that landed on this climb (v2, the design's "1 a climb"; the review of #1318, m1): counted by the end of the floor it
+   * landed on (a free leave gives it back, uncounted). One or more: a held Queen's Return goes into its floors off. Unset: none.
+   */
+  queens?: number;
 }
 
 /** The lives a run has: BATTLE_TOWER.lives, and any bought for it (Extra Life). */

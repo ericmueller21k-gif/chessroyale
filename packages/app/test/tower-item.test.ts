@@ -96,13 +96,19 @@ describe("a party's two items at one turn's start (the delta review of #1283)", 
   });
 });
 
-describe("the God King's menu: Freeze and Roadblock with nothing of theirs to hold (the review of #1318)", () => {
-  it("greyed with why while the view says `nothing`, live otherwise", () => {
-    const boss = { crowdMoves: 4, powers: null, side: undefined, towerItems: [{ item: "freeze", holder: "you", nothing: true as const }, { item: "roadblock", holder: "you", nothing: true as const }, { item: "freeze", holder: "bo" }] } as unknown as BossView;
+describe("the God King's menu: Freeze and Roadblock with nothing of theirs to hold; Queen's Return off this climb (the review of #1318)", () => {
+  it("greyed with why while the view says `nothing` (or `off`), live otherwise", () => {
+    const boss = {
+      crowdMoves: 4,
+      powers: null,
+      side: undefined,
+      towerItems: [{ item: "freeze", holder: "you", nothing: true as const }, { item: "roadblock", holder: "you", nothing: true as const }, { item: "queens-return", holder: "you", off: "climb" as const }, { item: "freeze", holder: "bo" }],
+    } as unknown as BossView;
     const now = { play: true, struck: false };
     expect(itemRows(boss, "you", null, now).map((r) => [r.note, r.off])).toEqual([
       ["No piece of theirs to freeze now.", true],
       ["No square to block now.", true],
+      ["One a climb.", true],
     ]);
     expect(itemRows(boss, "bo", null, now).map((r) => r.off)).toEqual([false]);
   });

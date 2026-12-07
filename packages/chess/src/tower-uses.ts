@@ -68,10 +68,17 @@ export function markUsed(b: Pick<Battle, "settings" | "state">, holder: string, 
   return true;
 }
 
-/** The floor's start items not used yet, marked used now (as the battle begins): how many. */
+/**
+ * The floor's start items not used yet, marked used now (as the battle begins): how many. One copy a board: a start item acts for the whole
+ * board (carries), so two members carrying it use only the first holder's; the others' stay theirs (the review of #1318, m2).
+ */
 export function startItems(b: Pick<Battle, "settings" | "state">): number {
   let n = 0;
-  for (const c of b.settings.towerItems ?? []) if (isStartItem(c.item) && markUsed(b, c.holder, c.item)) n++;
+  const listed = b.settings.towerItems ?? [];
+  for (const c of listed) {
+    if (!isStartItem(c.item) || listed.some((d, i) => d.item === c.item && b.state.towerItems?.[i]?.used)) continue;
+    if (markUsed(b, c.holder, c.item)) n++;
+  }
   return n;
 }
 
