@@ -151,13 +151,25 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
     return pic;
   };
   /** A wall's picture from (u0, t0) to (u1, t1), its outward normal (the box's own frame) for its shade. */
-  const wall = (id: string, hpx: number, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra: number, covered = false): WallArt | null => {
-    // (A side a neighbor at least as tall covers, boxes.ts `coverSides`: the bake has no picture of it. A plain wall as tall closes the block.)
-    const pic = covered ? null : need(`${id}#0`);
+  const wall = (id: string, hpx: number, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra: number, plain = false): WallArt | null => {
+    const pic = plain ? null : need(`${id}#0`);
     worldNormal(b, nx, ny, n);
     return { pic, from: at(u0, t0), to: at(u1, t1), h: hpx / px, px, shade: 1 - Math.min(0.6, wallShade(n.x, n.y, 1, 0) + extra), glows: pic ? glowsOf(pics, id) : [], frames: pic ? framesOf(pics, id) : undefined };
   };
-  const side = (s: SideArt | null | undefined, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra = 0, covered = false) => (s ? wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra, covered) : null);
+  /**
+   * A side wall. `covered`: a neighbor at least as tall stands against it (boxes.ts `coverSides`), and the bake makes no picture of
+   * a covered side for this box alone. It still shows when that neighbor is left out on the near side, so it wears the best
+   * picture there is: its own if the bake has it (another of this box stands with that side free), else its opposite side's
+   * mirrored (`other`), else a plain wall in the block's own tone.
+   */
+  const side = (s: SideArt | null | undefined, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra = 0, covered = false, other: SideArt | null | undefined = null): WallArt | null => {
+    if (!s) return null;
+    if (!covered || pics.pic(`${s.ch.id}#0`)) return wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra);
+    if (!other || !pics.pic(`${other.ch.id}#0`)) return wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra, true);
+    const w = wall(other.ch.id, other.ch.h, u0, t0, u1, t1, nx, ny, extra);
+    // (Mirrored, its lights and moving frames would be on the wrong side of it: the picture alone.)
+    return w && { ...w, flip: true, glows: [], frames: undefined };
+  };
   const hedge = b.kind === "hedge";
   const lead = b.kind === "home" ? -0.04 / Math.max(0.1, B.depth) : 0;
   // The front (its whole picture: fences and signs too), the right side, the rear, the left side: the footprint's edges in order.
@@ -165,9 +177,9 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
     // (A home's picture is wider than its body: its fence, its sign board, Ginger's lollipops reach over its neighbors' fronts, which
     // stand on the same line. It stands a hair before that line, so its own picture is the one in front.)
     hedge ? null : wall(B.front.id, B.front.h, 0, lead, B.front.w, lead, 0, -1, 0),
-    side(B.right, x1, 0, x1, 1, 1, 0, 0, b.hideR),
+    side(B.right, x1, 0, x1, 1, 1, 0, 0, b.hideR, B.left),
     B.back ? null : side(B.rear, x1, 1, x0, 1, 0, 1, 0.1),
-    side(B.left, x0, 1, x0, 0, -1, 0, 0, b.hideL),
+    side(B.left, x0, 1, x0, 0, -1, 0, 0, b.hideL, B.right),
   ];
   const extras: WallArt[] = [];
   // (A wall standing at its back, seen over a low or open box: a crib's, a paddock's. It faces the front.)
@@ -207,10 +219,12 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
   // hedge's, just under its top.
   const eaves = [B.left, B.right].filter((s): s is SideArt => !!s).map((s) => (s.ch.h - 1) / px);
   const height = Math.max(0, (hedge ? (g.faces[0]?.h[0] ?? 0) / px : eaves.length ? Math.min(...eaves) : 0) - 0.04);
-  // Its inside: its front's own tone, in shade (a block cut by the near side reads as that building, solid); the slate where unknown.
+  // Its plain faces (its lid, a side with no picture): its front's own tone, in shade, so they read as that building; the slate where unknown.
   const own = hedge ? null : tone(`${B.front.id}#0`);
   const fillColor = own === null ? FILL : hex([(own >> 16) & 255, (own >> 8) & 255, own & 255].map((v) => v * 0.62));
-  return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor };
+  // (A hedge is low: drawn between the camera and you too. The Colosseum's ring and portal: you're always before it, on the plaza.)
+  const stays = hedge || b.kind === "ring" || b.kind === "portal";
+  return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor, stays };
 }
 /** (The hedges' own fronts are the props' pictures: set as the world is made.) */
 let hedgeArt: TownArt;

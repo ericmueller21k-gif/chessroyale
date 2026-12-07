@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // numbers, and Chess Town (an admin's: every home) made a world from its plan.
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { cutFaces, cutSet, mergeRows, meshes, packAtlas, wallOf } = await import("../src/world/blocks.ts");
+const { boundsOf, meshes, nearSide, packAtlas } = await import("../src/world/blocks.ts");
 const { newLens, project, setLens, toGround, projectionMatrix, worldMatrix } = await import("../src/world/lens.ts");
 import type { Block, P2, Pic, WorldData } from "../src/world/types.ts";
 
@@ -16,7 +16,6 @@ const box = (id: string, x0: number, y0: number, x1: number, y1: number, h: numb
   return { id, foot, height: h, walls: foot.map((p, i) => ({ pic: PIC, from: p, to: foot[(i + 1) % 4]!, h })), roof: [], ...o };
 };
 const world = (blocks: Block[]): WorldData => ({ ground: { w: 8, d: 8, kind: new Uint8Array(64), colors: [{ light: 0xffffff, dark: 0, seam: 1 }], beyond: 0, wrapX: false }, blocks, sprites: [], chunk: 8, fillColor: 0x112233 });
-const area = (rs: { s0: number; s1: number; z0: number; z1: number }[]) => rs.reduce((a, r) => a + (r.s1 - r.s0) * (r.z1 - r.z0), 0);
 /** The triangles of a mesh as corner triples. */
 const tris = (m: { position: Float32Array; index: Uint32Array }) => {
   const out: number[][][] = [];
@@ -65,61 +64,46 @@ describe("the world engine: blocks", () => {
     expect(m!.position.length / 3).toBe(2 * 4);
   });
 
-  it("two blocks of one height side by side share their inner wall: it's gone from both", () => {
+  it("touching blocks each keep all their walls: either can be left out and the other still stands closed", () => {
     const a = box("a", 0, 0, 2, 3, 4);
-    const b = box("b", 2, 0, 5, 3, 4);
-    const rows = mergeRows([a, b]);
-    // a's east wall (edge 1) and b's west wall (edge 3) are the shared one.
-    expect(rows[0]![1]).toEqual([]);
-    expect(rows[1]![3]).toEqual([]);
-    // Every other wall is whole.
-    for (const [bi, skip] of [[0, 1], [1, 3]] as const)
-      for (let i = 0; i < 4; i++) {
-        if (i === skip) continue;
-        const w = wallOf([a, b][bi]!, i);
-        expect(area(rows[bi]![i]!)).toBeCloseTo(Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) * w.h);
-      }
-    // In the meshes: 6 walls and 2 lids.
-    expect(meshes(world([a, b]), PAGES).reduce((n, m) => n + tris(m).length, 0)).toBe(6 * 2 + 2 * 2);
+    const b = box("b", 2, 0, 5, 3, 2);
+    // Each: four walls and a lid, whatever stands against it.
+    expect(meshes(world([a, b]), PAGES).reduce((n, m) => n + tris(m).length, 0)).toBe(2 * (4 * 2 + 2));
+    expect(meshes(world([a]), PAGES).reduce((n, m) => n + tris(m).length, 0)).toBe(4 * 2 + 2);
   });
 
-  it("where heights differ a step wall remains: the taller block's wall above the lower one, nothing of the lower one's", () => {
-    const low = box("low", 0, 0, 2, 3, 2);
-    const tall = box("tall", 2, 0, 5, 3, 5);
-    const rows = mergeRows([low, tall]);
-    expect(rows[0]![1]).toEqual([]);
-    expect(rows[1]![3]).toEqual([{ s0: 0, s1: 3, z0: 2, z1: 5 }]);
+  it("every corner of a block carries its block's bounds: its middle and half its size; a block that stays, a size past any world", () => {
+    const [m] = meshes(world([box("a", 1, 2, 5, 4, 3)]), PAGES);
+    expect(m!.box.length).toBe((m!.position.length / 3) * 4);
+    for (let i = 0; i < m!.box.length; i += 4) expect([...m!.box.subarray(i, i + 4)]).toEqual([3, 3, 2, 1]);
+    expect(boundsOf(box("h", 1, 2, 5, 4, 1, { stays: true })).slice(2)).toEqual([1e6, 1e6]);
   });
 
-  it("a neighbor that covers part of a wall takes only that part: along it and up it", () => {
-    // The low block is shallower: it covers the tall one's west wall from y = 0 to 1 only, up to 2.
-    const low = box("low", 0, 0, 2, 1, 2);
-    const tall = box("tall", 2, 0, 5, 3, 5);
-    const rows = mergeRows([low, tall]);
-    expect(rows[0]![1]).toEqual([]);
-    // (The tall block's west wall runs from its north end, y = 3, to y = 0: the shared part is its last square.)
-    expect(area(rows[1]![3]!)).toBeCloseTo(3 * 5 - 1 * 2);
-    expect(rows[1]![3]!.some((r) => r.s0 === 2 && r.s1 === 3 && r.z0 === 2 && r.z1 === 5)).toBe(true);
-    expect(rows[1]![3]!.some((r) => r.s0 === 0 && r.s1 === 2 && r.z0 === 0 && r.z1 === 5)).toBe(true);
+  it("the near side: a block is left out only when all of it is nearer the camera than the line behind the focus; one that reaches past the line stands whole", () => {
+    // The camera faces north (0, 1), its focus at (10, 10): the line is 0.9 squares south of the focus, at y = 9.1.
+    const near = (b: Block) => nearSide(boundsOf(b), 10, 10, 0, 1, 0.9);
+    // Wholly south of the line: left out, however far to the side it stands.
+    expect(near(box("a", 8, 5, 12, 9, 3))).toBe(true);
+    expect(near(box("far-east", 30, 5, 34, 9, 3))).toBe(true);
+    // Reaching past the line, or beyond it: whole. (A row beside you, running past the camera, is never sliced.)
+    expect(near(box("b", 8, 5, 12, 9.5, 3))).toBe(false);
+    expect(near(box("row-beside", 6, 2, 8, 20, 3))).toBe(false);
+    expect(near(box("c", 8, 11, 12, 14, 3))).toBe(false);
+    // A block that stays is never left out.
+    expect(near(box("hedge", 8, 5, 12, 9, 1, { stays: true }))).toBe(false);
+    // Facing north-east the line turns with the camera: a block south-west of it is on the near side, one north-east isn't.
+    const k = Math.SQRT1_2;
+    expect(nearSide(boundsOf(box("sw", 5, 5, 8, 8, 3)), 10, 10, k, k, 0.9)).toBe(true);
+    expect(nearSide(boundsOf(box("ne", 11, 11, 14, 14, 3)), 10, 10, k, k, 0.9)).toBe(false);
   });
 
-  it("blocks apart, an open block and walls that only meet at a corner share nothing", () => {
-    const a = box("a", 0, 0, 2, 3, 4);
-    const whole = (rows: ReturnType<typeof mergeRows>) => rows.every((b) => b.every((w) => w.length === 1));
-    expect(whole(mergeRows([a, box("gap", 2.5, 0, 5, 3, 4)]))).toBe(true);
-    expect(whole(mergeRows([a, box("open", 2, 0, 5, 3, 4, { fill: false })]))).toBe(true);
-    expect(whole(mergeRows([a, box("corner", 2, 3, 5, 6, 4)]))).toBe(true);
-  });
-
-  it("a wall's picture maps across what's left of it: a step wall shows the top of its picture", () => {
-    const low = box("low", 0, 0, 2, 3, 2);
-    const tall = box("tall", 2, 0, 5, 3, 4);
-    const ms = meshes(world([low, tall]), PAGES);
-    // The step's corners: x = 2, z from 2 to 4; its texture's rows from the picture's top (v = 0) to its middle (v = 32 / 256).
-    const vs: number[] = [];
-    for (const m of ms) for (let i = 0; i < m.position.length / 3; i++) if (Math.abs(m.position[i * 3]! - 2) < 1e-6 && m.color[i * 4 + 3] === 0 && m.position[i * 3 + 2]! >= 2) vs.push(m.uv[i * 2 + 1]!);
-    expect(Math.min(...vs)).toBeCloseTo(0);
-    expect(Math.max(...vs)).toBeCloseTo(32 / 256);
+  it("a wall may wear its picture mirrored: a covered side in its opposite side's picture", () => {
+    const b = box("a", 0, 0, 2, 3, 4);
+    const us = (flip: boolean) => {
+      const [m] = meshes(world([{ ...b, walls: [{ ...b.walls[0]!, flip }, null, null, null] }]), PAGES);
+      return [...m!.uv.subarray(0, 8)].filter((_, i) => i % 2 === 0);
+    };
+    expect(us(true)).toEqual([...us(false)].map((u, i, all) => all[i === 0 || i === 3 ? 1 : 0]!));
   });
 
   it("static geometry is cut into chunks, one mesh a chunk whatever pages its pictures are on", () => {
@@ -186,43 +170,6 @@ describe("the world engine: blocks", () => {
     expect(at.layers).toBe(Math.ceil(sizes.reduce((n, p) => n + p.h, 0) / 1024));
     // A page taller than a layer's least height makes the layers that tall.
     expect(packAtlas([{ w: 100, h: 1500 }]).H).toBe(1500);
-  });
-});
-
-describe("the world engine: the cut's faces", () => {
-  // Two blocks in a row along x, one 3 tall and one 2 tall, and an open pen: a cut along y = 1 crosses both blocks.
-  const w = world([box("a", 0, 0, 2, 2, 3, { fillColor: 0x804040 }), box("b", 2, 0, 5, 2, 2), box("pen", 6, 0, 8, 2, 1, { fill: false })]);
-  const set = cutSet(w);
-  const out = new Float32Array(8 * 5);
-  const faces = (n: number) => Array.from({ length: n }, (_, i) => [...out.subarray(i * 5, i * 5 + 5)]);
-
-  it("a cut across a row gives each filled block one flat face, end to end of the block, and an open block none", () => {
-    expect(set.height.length).toBe(2);
-    // (The line runs east: what's north of it stays.)
-    const n = cutFaces(set, 0, 1, 1, 0, 100, 0, out);
-    expect(n).toBe(2);
-    expect(faces(n)).toEqual([[0, 1, 2, 1, 0], [2, 1, 5, 1, 1]]);
-    expect([...set.height]).toEqual([3, 2]);
-    expect(set.color).toEqual([0x804040, 0x112233]);
-  });
-
-  it("a cut that misses a block, or crosses it out of sight along the line, gives no face", () => {
-    expect(cutFaces(set, 0, 2.5, 1, 0, 100, 0, out)).toBe(0);
-    expect(cutFaces(set, 0, -0.5, 1, 0, 100, 0, out)).toBe(0);
-    // Only what's within 1 square of (20, 1) along the line: neither block.
-    expect(cutFaces(set, 20, 1, 1, 0, 1, 0, out)).toBe(0);
-    // A wrapped copy 20 squares east is crossed there.
-    expect(cutFaces(set, 20, 1, 1, 0, 3, 20, out)).toBe(2);
-    expect(out[0]).toBeCloseTo(20);
-  });
-
-  it("a slanted cut crosses a block corner to corner, and the faces run the line's way", () => {
-    const k = Math.SQRT1_2;
-    const n = cutFaces(set, 0, 0, k, k, 100, 0, out);
-    expect(n).toBe(1);
-    const [x0, y0, x1, y1, b] = faces(n)[0]!;
-    expect([x0, y0, x1, y1].map((v) => +v!.toFixed(4))).toEqual([0, 0, 2, 2]);
-    expect(b).toBe(0);
   });
 });
 
@@ -391,16 +338,25 @@ describe("Chess Town as a world", async () => {
     expect(open).toBeLessThan(10);
   });
 
-  it("the rows' buildings share their inner walls: most covered sides are gone, and no two blocks keep a wall back to back", () => {
-    const rows = mergeRows(w.blocks);
-    let gone = 0;
-    rows.forEach((b) => b.forEach((rects) => (gone += rects.length === 0 ? 1 : 0)));
-    expect(gone).toBeGreaterThan(20);
-    // What's left never overlaps a neighbor's wall: merging what's left again takes nothing more.
-    const total = (r: typeof rows) => r.reduce((a, b) => a + b.reduce((c, rects) => c + area(rects), 0), 0);
-    const all = meshes(w, packAtlas(pics.sizes), rows);
-    expect(all.length).toBeGreaterThan(10);
-    expect(total(rows)).toBeLessThan(total(w.blocks.map((b) => b.foot.map((_, i) => [{ s0: 0, s1: Math.hypot(wallOf(b, i).to[0] - wallOf(b, i).from[0], wallOf(b, i).to[1] - wallOf(b, i).from[1]), z0: 0, z1: wallOf(b, i).h }]))));
+  it("a covered side wears a picture where the bake has one for it, its own or its opposite side's mirrored; plain only where it has neither", () => {
+    let n = 0;
+    let pictured = 0;
+    art.boxes.forEach((b, i) => {
+      for (const [hidden, side, other, k] of [[b.hideR, b.box.right, b.box.left, 1], [b.hideL, b.box.left, b.box.right, 3]] as const) {
+        const wall = w.blocks[i]!.walls[k];
+        if (!hidden || !side || !wall) continue;
+        n++;
+        const own = !!pics.pic(`${side.ch.id}#0`);
+        const opposite = !!other && !!pics.pic(`${other.ch.id}#0`);
+        expect(wall.pic !== null, w.blocks[i]!.id).toBe(own || opposite);
+        expect(!!wall.flip, w.blocks[i]!.id).toBe(!own && opposite);
+        if (wall.pic) pictured++;
+      }
+    });
+    expect(n).toBeGreaterThan(20);
+    expect(pictured).toBeGreaterThan(0);
+    // The hedges and the Colosseum's ring and portal stay, whatever side they're on.
+    art.boxes.forEach((b, i) => expect(!!w.blocks[i]!.stays, b.kind).toBe(b.kind === "hedge" || b.kind === "ring" || b.kind === "portal"));
   });
 
   it("the ground is the plan's: a kind a square, five kinds, lighter under snow", () => {

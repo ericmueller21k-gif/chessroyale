@@ -51,6 +51,8 @@ export interface WallArt {
   glows?: readonly Glow[];
   /** Its picture moves (a flag, a chimney's smoke). */
   frames?: Frames;
+  /** Its picture is mirrored left to right (a side wall wearing the opposite side's picture). */
+  flip?: boolean;
 }
 
 /** A roof face: a flat polygon (3 to 5 corners, counter-clockwise seen from outside), a texel of its page for each corner. */
@@ -83,6 +85,8 @@ export interface Block {
   fill?: boolean;
   fillColor?: Color;
   plain?: Color;
+  /** Never left out on the near side (a low hedge you see over; a great ring you never stand behind). */
+  stays?: boolean;
 }
 
 /** A thing standing still (a tree, a lamp): a picture on an upright rectangle that faces the camera, its foot at (x, y). */

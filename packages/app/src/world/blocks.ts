@@ -1,11 +1,12 @@
 /**
  * The world engine's static geometry, worked out once as a world loads (pure: no Three.js, no DOM).
  *
- * - `mergeRows`: touching blocks in a row share their inner walls. The part two blocks share is left out of both, so what remains
- *   is a step wall only where their heights differ (Eric, Dec 6: "3 buildings could just be one in coding terms, if the inner walls
- *   are shared").
- * - `meshes`: every block's walls, roof, floor and lid, every sprite and every glow as triangles, merged into one mesh for each
- *   chunk and atlas page. The engine uploads them once; a frame changes none of it.
+ * `meshes`: every block's walls, roof and lid, every sprite and every glow as triangles: the blocks one mesh a chunk, the sprites
+ * and the lights one mesh a kind. The engine uploads them once; a frame changes none of it.
+ *
+ * A block is whole or not there. Every block has all its walls, each turned outward, so any block can be left out on its own (the
+ * engine leaves out the ones wholly on the near side, `Engine.cut`) and its neighbors still stand closed. A wall between two
+ * touching blocks is never seen while both stand: it faces into its neighbor, and the depth buffer drops it.
  */
 import type { Block, Color, Frames, Glow, P2, Page, Pic, Sprite, WallArt, WorldData } from "./types.ts";
 
@@ -25,105 +26,6 @@ export function wallOf(b: Block, i: number): { from: P2; to: P2; h: number } {
 }
 
 const filled = (b: Block): boolean => b.fill !== false;
-
-/** `a` less `cut`: up to four rectangles. */
-function less(a: Rect, cut: Rect, out: Rect[]): void {
-  const s0 = Math.max(a.s0, cut.s0);
-  const s1 = Math.min(a.s1, cut.s1);
-  const z0 = Math.max(a.z0, cut.z0);
-  const z1 = Math.min(a.z1, cut.z1);
-  if (s1 - s0 <= 1e-6 || z1 - z0 <= 1e-6) {
-    out.push(a);
-    return;
-  }
-  if (a.s0 < s0) out.push({ s0: a.s0, s1: s0, z0: a.z0, z1: a.z1 });
-  if (s1 < a.s1) out.push({ s0: s1, s1: a.s1, z0: a.z0, z1: a.z1 });
-  if (z1 < a.z1) out.push({ s0, s1, z0: z1, z1: a.z1 });
-  if (a.z0 < z0) out.push({ s0, s1, z0: a.z0, z1: z0 });
-}
-
-/**
- * What is left of each block's each wall once the parts it shares with a touching block are taken out: `out[block][wall]`, the
- * remaining rectangles (a whole wall: one). Two walls share where they stand back to back on one line (within `tol` squares of
- * each other) and overlap along it; the shared part runs from the ground to the lower wall's top. Only filled blocks share.
- */
-export function mergeRows(blocks: readonly Block[], tol = 0.12): Rect[][][] {
-  const walls = blocks.map((b) =>
-    b.foot.map((_, i) => {
-      const w = wallOf(b, i);
-      const dx = w.to[0] - w.from[0];
-      const dy = w.to[1] - w.from[1];
-      const len = Math.hypot(dx, dy);
-      return { ...w, len, ux: len ? dx / len : 0, uy: len ? dy / len : 0 };
-    }),
-  );
-  const out: Rect[][][] = walls.map((ws) => ws.map((w) => [{ s0: 0, s1: w.len, z0: 0, z1: w.h }]));
-  // (Blocks by the squares they touch, so a town's few hundred blocks are each tried against their neighbors only.)
-  const cell = 4;
-  const grid = new Map<string, number[]>();
-  const box = blocks.map((b, bi) => {
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (const w of walls[bi]!)
-      for (const p of [w.from, w.to]) {
-        x0 = Math.min(x0, p[0]);
-        y0 = Math.min(y0, p[1]);
-        x1 = Math.max(x1, p[0]);
-        y1 = Math.max(y1, p[1]);
-      }
-    if (filled(b))
-      for (let gx = Math.floor((x0 - tol) / cell); gx <= Math.floor((x1 + tol) / cell); gx++)
-        for (let gy = Math.floor((y0 - tol) / cell); gy <= Math.floor((y1 + tol) / cell); gy++) {
-          const k = `${gx},${gy}`;
-          let l = grid.get(k);
-          if (!l) grid.set(k, (l = []));
-          l.push(bi);
-        }
-    return { x0, y0, x1, y1 };
-  });
-  const tried = new Set<number>();
-  for (const list of grid.values())
-    for (const ai of list)
-      for (const bi of list) {
-        if (bi <= ai || tried.has(ai * blocks.length + bi)) continue;
-        tried.add(ai * blocks.length + bi);
-        const A = box[ai]!;
-        const B = box[bi]!;
-        if (A.x0 > B.x1 + tol || B.x0 > A.x1 + tol || A.y0 > B.y1 + tol || B.y0 > A.y1 + tol) continue;
-        for (let i = 0; i < walls[ai]!.length; i++) {
-          const a = walls[ai]![i]!;
-          if (a.len < 1e-6 || a.h <= 0) continue;
-          for (let j = 0; j < walls[bi]!.length; j++) {
-            const b = walls[bi]![j]!;
-            if (b.len < 1e-6 || b.h <= 0) continue;
-            // Back to back: opposite ways along one line.
-            if (a.ux * b.ux + a.uy * b.uy > -0.999) continue;
-            // (How far b's line stands outside a's: along a's outward normal, the right of its way.)
-            const gap = (b.from[0] - a.from[0]) * a.uy - (b.from[1] - a.from[1]) * a.ux;
-            if (Math.abs(gap) > tol) continue;
-            // b's ends along a (b runs the other way: its `to` comes first).
-            const t0 = (b.to[0] - a.from[0]) * a.ux + (b.to[1] - a.from[1]) * a.uy;
-            const t1 = (b.from[0] - a.from[0]) * a.ux + (b.from[1] - a.from[1]) * a.uy;
-            const s0 = Math.max(0, t0);
-            const s1 = Math.min(a.len, t1);
-            if (s1 - s0 < 0.05) continue;
-            const z1 = Math.min(a.h, b.h);
-            const cutA: Rect = { s0, s1, z0: 0, z1 };
-            // (The same stretch along b, from its own left end.)
-            const cutB: Rect = { s0: t1 - s1, s1: t1 - s0, z0: 0, z1 };
-            const na: Rect[] = [];
-            for (const r of out[ai]![i]!) less(r, cutA, na);
-            out[ai]![i] = na;
-            const nb: Rect[] = [];
-            for (const r of out[bi]![j]!) less(r, cutB, nb);
-            out[bi]![j] = nb;
-          }
-        }
-      }
-  return out;
-}
 
 /**
  * The atlas: every page stacked into the layers of one texture array (`W` x `H` texels a layer), so the whole world draws from one
@@ -171,6 +73,11 @@ export interface MeshData {
    * (Sprites) its cut switch in r (255: left out between the camera and the focus).
    */
   color: Uint8Array;
+  /**
+   * (Blocks, glows) Its block's bounds a corner: the middle (x, y) and half its size each way. The engine leaves a block out by them
+   * (a block that never is: a half size past any world's).
+   */
+  box: Float32Array;
   /** (Sprites) Each corner's place from the foot: across and up, in squares. */
   corner: Float32Array;
   index: Uint32Array;
@@ -196,6 +103,7 @@ class Build {
   uv: number[] = [];
   layer: number[] = [];
   color: number[] = [];
+  box: number[] = [];
   corner: number[] = [];
   index: number[] = [];
   anims: Anim[] = [];
@@ -213,7 +121,7 @@ class Build {
     return {
       kind: this.kind, cx: this.cx, cy: this.cy, whole: this.whole, reach: this.reach, anims: this.anims,
       position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color),
-      corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
+      box: new Float32Array(this.box), corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
     };
   }
 }
@@ -225,10 +133,9 @@ const GLOW_OUT = 0.012;
 /**
  * The world's static geometry as meshes. The blocks: one mesh a chunk, so the engine draws only the chunks in view. The sprites and
  * the lights: one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn whole in one call than
- * chunk by chunk in ten). `atlas`: where each page lies on the texture array, for the texture points. `rows`: what `mergeRows`
- * left of each wall (by default, worked out here).
+ * chunk by chunk in ten). `atlas`: where each page lies on the texture array, for the texture points.
  */
-export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeRows(world.blocks)): MeshData[] {
+export function meshes(world: WorldData, atlas: Atlas): MeshData[] {
   const builds = new Map<string, Build>();
   const at = (kind: MeshData["kind"], x: number, y: number): Build => {
     const whole = kind !== "block";
@@ -239,6 +146,8 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
     if (!b) builds.set(k, (b = new Build(kind, cx, cy, whole)));
     return b;
   };
+  /** The block being laid out: its bounds, written with each of its corners. */
+  let cur: readonly number[] = [0, 0, 0, 0];
   /** A texel of a page as a point of the atlas, into mesh `m`. */
   const texel = (m: Build, page: number, x: number, y: number) => {
     const pl = atlas.at[page]!;
@@ -272,7 +181,7 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
     if (both) m.index.push(n, n + 2, n + 1, n, n + 3, n + 2);
   };
   /** A rectangle of an upright wall from `from` to `to`: its picture's part, or (no picture) a plain color. */
-  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, both: boolean, out = 0, frames?: Frames) => {
+  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, both: boolean, out = 0, frames?: Frames, flip = false) => {
     const ux = (to[0] - from[0]) / len;
     const uy = (to[1] - from[1]) / len;
     // (Outward: the right of its way.)
@@ -280,9 +189,10 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
     const oy = -ux * out;
     for (const [s, z] of [[r.s0, r.z0], [r.s1, r.z0], [r.s1, r.z1], [r.s0, r.z1]] as const) {
       m.position.push(from[0] + ux * s + ox, from[1] + uy * s + oy, z);
-      if (pic) texel(m, pic.page, pic.x + (s / len) * pic.w, pic.y + (1 - z / h) * pic.h);
+      if (pic) texel(m, pic.page, pic.x + (flip ? 1 - s / len : s / len) * pic.w, pic.y + (1 - z / h) * pic.h);
       else noTexel(m);
       m.color.push(rgb[0]!, rgb[1]!, rgb[2]!, mode);
+      m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
     }
     quad(m, both);
     m.reach = Math.max(m.reach, h);
@@ -295,6 +205,7 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
       m.position.push(p[0], p[1], z);
       noTexel(m);
       m.color.push(rgb[0]!, rgb[1]!, rgb[2]!, 255);
+      m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
     }
     for (let k = 1; k + 1 < pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
   };
@@ -310,13 +221,15 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
         m.position.push(art.from[0] + ux * s + uy * GLOW_OUT, art.from[1] + uy * s - ux * GLOW_OUT, z);
         texel(m, g.pic.page, g.pic.x + u * g.pic.w, g.pic.y + v * g.pic.h);
         m.color.push(255, 255, 255, 0);
+        m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
       }
       quad(m);
     }
   };
 
-  world.blocks.forEach((b, bi) => {
+  world.blocks.forEach((b) => {
     const fillOn = filled(b);
+    cur = boundsOf(b);
     const fc = rgbOf(b.fillColor ?? world.fillColor);
     const plain = rgbOf(b.plain ?? b.fillColor ?? world.fillColor);
     let mx = 0;
@@ -332,7 +245,7 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
       const pic = art?.pic ?? null;
       const m = at("block", mx, my);
       const sh = Math.round(255 * Math.min(1, art?.shade ?? 1));
-      for (const r of rows[bi]![i]!) wallRect(m, w.from, w.to, len, w.h, r, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames);
+      wallRect(m, w.from, w.to, len, w.h, { s0: 0, s1: len, z0: 0, z1: w.h }, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames, art?.flip);
       if (art && pic) glowsOf(art, len, mx, my);
     });
     for (const art of b.extras ?? []) {
@@ -351,12 +264,13 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
         texel(m, f.page, f.uv[k]![0], f.uv[k]![1]);
         // (A roof's alpha: how much snow lies on it, by how level it is.)
         m.color.push(sh, sh, sh, Math.round(200 * Math.max(0, f.up ?? 1)));
+        m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
         m.reach = Math.max(m.reach, p[2]);
       });
       for (let k = 1; k + 1 < f.pts.length; k++) m.index.push(n0, n0 + k, n0 + k + 1);
     }
-    // A filled block's lid, under its roof: what shows of its top where the cut has taken its roof. (No floor and no inside faces: a
-    // block is seen only from outside, and where the cut crosses it the engine draws its face, `cutFaces`.)
+    // A filled block's lid, under its roof: its top where a roof's faces don't close over it. (No floor and no inside faces: a
+    // block is seen only from outside.)
     if (fillOn && b.foot.length >= 3 && b.height > 0) flat(at("block", mx, my), b.foot, b.height, fc);
   });
 
@@ -389,78 +303,33 @@ function spriteGlow(m: Build, s: Sprite, g: Glow, x0: number, z1: number, px: nu
   quad(m, { ...s, cut: false }, g.pic, gx0, gx0 + g.w / px, gz1 - g.h / px, gz1);
 }
 
-/** What `cutFaces` reads of the world's filled blocks, laid out once: each one's bounds, footprint, top and inside color. */
-export interface CutSet {
-  /** x0, y0, x1, y1 a block. */
-  box: Float32Array;
-  foot: Float32Array[];
-  height: Float32Array;
-  color: Color[];
-}
-export function cutSet(world: WorldData): CutSet {
-  const bs = world.blocks.filter((b) => filled(b) && b.foot.length >= 3 && b.height > 0);
-  const box = new Float32Array(bs.length * 4);
-  bs.forEach((b, i) => {
-    box[i * 4] = Math.min(...b.foot.map((p) => p[0]));
-    box[i * 4 + 1] = Math.min(...b.foot.map((p) => p[1]));
-    box[i * 4 + 2] = Math.max(...b.foot.map((p) => p[0]));
-    box[i * 4 + 3] = Math.max(...b.foot.map((p) => p[1]));
-  });
-  return { box, foot: bs.map((b) => new Float32Array(b.foot.flat())), height: new Float32Array(bs.map((b) => b.height)), color: bs.map((b) => b.fillColor ?? world.fillColor) };
+/** (A block that stays: its half size, past any world's.) */
+const STAYS = 1e6;
+/**
+ * A block's bounds as the engine reads them: the middle of its footprint and of everything standing with it, and half its size each
+ * way; for a block that stays whatever side it's on (`Block.stays`), a size no camera gets past.
+ */
+export function boundsOf(b: Block): [number, number, number, number] {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const grow = (p: P2) => {
+    x0 = Math.min(x0, p[0]);
+    y0 = Math.min(y0, p[1]);
+    x1 = Math.max(x1, p[0]);
+    y1 = Math.max(y1, p[1]);
+  };
+  for (const p of b.foot) grow(p);
+  for (const w of [...b.walls, ...(b.extras ?? [])]) if (w) (grow(w.from), grow(w.to));
+  return [(x0 + x1) / 2, (y0 + y1) / 2, b.stays ? STAYS : (x1 - x0) / 2, b.stays ? STAYS : (y1 - y0) / 2];
 }
 
-const CROSS = new Float32Array(8);
 /**
- * Where an upright cut crosses the filled blocks: the cut stands on the line through (px, py) that runs the way (rx, ry), a unit
- * vector, and what's on its right is cut away. Each crossing is a face of the block's inside, from the ground to its top, so a
- * cut block shows one flat face on the cut, as a solid thing would. Written into `out`, five numbers a face (its two ends on the
- * ground, and which block of `set`), from face `n` on; returns the count. Only crossings within `half` of (px, py) along the line
- * (what the camera can see of it). `shift`: the blocks stand this far east (a wrapped copy of the world). No allocations: it runs
- * every frame.
+ * Whether a block with these bounds is wholly on the near side: every point of it nearer the camera than the line `cut` squares
+ * behind the focus (fx, fy), the camera facing (ax, ay). The engine's shader asks the same of every corner; the game asks it for a
+ * tap (a block left out isn't tapped).
  */
-export function cutFaces(set: CutSet, px: number, py: number, rx: number, ry: number, half: number, shift: number, out: Float32Array, n = 0): number {
-  const max = Math.floor(out.length / 5);
-  const B = set.box;
-  for (let i = 0; i < set.height.length && n < max; i++) {
-    // Its bounds against the line: all on one side (the corner farthest each way decides), or off the seen stretch: no crossing.
-    const x0 = B[i * 4]! + shift - px;
-    const y0 = B[i * 4 + 1]! - py;
-    const x1 = B[i * 4 + 2]! + shift - px;
-    const y1 = B[i * 4 + 3]! - py;
-    // (A point's side of the line: its distance to the line's left, `x * -ry + y * rx`.)
-    const da = (ry > 0 ? x1 : x0) * -ry + (rx > 0 ? y0 : y1) * rx;
-    const db = (ry > 0 ? x0 : x1) * -ry + (rx > 0 ? y1 : y0) * rx;
-    if (da > 0 || db < 0) continue;
-    const ta = (rx > 0 ? x0 : x1) * rx + (ry > 0 ? y0 : y1) * ry;
-    const tb = (rx > 0 ? x1 : x0) * rx + (ry > 0 ? y1 : y0) * ry;
-    if (ta > half || tb < -half) continue;
-    // Each edge that crosses the line gives a point of it; in order along the line, they pair up into the faces.
-    const F = set.foot[i]!;
-    const m = F.length / 2;
-    let k = 0;
-    for (let e = 0; e < m && k < CROSS.length; e++) {
-      const ax = F[e * 2]! + shift - px;
-      const ay = F[e * 2 + 1]! - py;
-      const bx = F[((e + 1) % m) * 2]! + shift - px;
-      const by = F[((e + 1) % m) * 2 + 1]! - py;
-      const sa = ax * -ry + ay * rx;
-      const sb = bx * -ry + by * rx;
-      if (sa < 0 === sb < 0) continue;
-      const u = sa / (sa - sb);
-      const t = (ax + (bx - ax) * u) * rx + (ay + (by - ay) * u) * ry;
-      let j = k++;
-      for (; j > 0 && CROSS[j - 1]! > t; j--) CROSS[j] = CROSS[j - 1]!;
-      CROSS[j] = t;
-    }
-    for (let j = 0; j + 1 < k && n < max; j += 2) {
-      if (CROSS[j + 1]! - CROSS[j]! < 1e-4) continue;
-      out[n * 5] = px + rx * CROSS[j]!;
-      out[n * 5 + 1] = py + ry * CROSS[j]!;
-      out[n * 5 + 2] = px + rx * CROSS[j + 1]!;
-      out[n * 5 + 3] = py + ry * CROSS[j + 1]!;
-      out[n * 5 + 4] = i;
-      n++;
-    }
-  }
-  return n;
+export function nearSide(box: readonly number[], fx: number, fy: number, ax: number, ay: number, cut: number): boolean {
+  return (box[0]! - fx) * ax + (box[1]! - fy) * ay + Math.abs(box[2]! * ax) + Math.abs(box[3]! * ay) < -cut;
 }

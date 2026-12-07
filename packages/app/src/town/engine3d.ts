@@ -29,6 +29,7 @@ import { beyondColor, groundColors, loadPages, pictureTones, townPics, townWorld
 import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
+import { boundsOf, nearSide } from "../world/blocks.ts";
 import { setLens } from "../world/lens.ts";
 import type { Rider } from "./rides.ts";
 import type { Pic } from "../world/types.ts";
@@ -68,7 +69,7 @@ const SIGN_INK = "#2a2118";
  * and set on its front as a decal, a whole number of the art's pixels a font pixel where it fits so it reads as part of the art. All
  * the signs are on one picture: one texture, one draw.
  */
-function signDecals(tw: TownWorld): { img: HTMLCanvasElement; quads: { pts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; u0: number; v0: number; u1: number; v1: number }[] } | null {
+function signDecals(tw: TownWorld): { img: HTMLCanvasElement; quads: { pts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; u0: number; v0: number; u1: number; v1: number; box: readonly number[] }[] } | null {
   const made: { b: BoxInst; face: { x: number; y: number; w: number; h: number }; cv: HTMLCanvasElement; w: number; h: number; top: number }[] = [];
   let W = 1;
   let H = 0;
@@ -102,7 +103,7 @@ function signDecals(tw: TownWorld): { img: HTMLCanvasElement; quads: { pts: [[nu
     // (A hair in front of the front's own plane.)
     const out = -0.05 / Math.max(0.1, B.depth);
     const at = (u: number, v: number): [number, number, number] => (boxPoint(m.b, B, u, out, p), [p.x, p.y, (B.front.h - v) / px]);
-    return { pts: [at(lx, ly + hh), at(lx + w, ly + hh), at(lx + w, ly), at(lx, ly)] as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], u0: 0, v0: m.top / H, u1: m.w / W, v1: (m.top + m.h) / H };
+    return { pts: [at(lx, ly + hh), at(lx + w, ly + hh), at(lx + w, ly), at(lx, ly)] as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], u0: 0, v0: m.top / H, u1: m.w / W, v1: (m.top + m.h) / H, box: boundsOf(tw.world.blocks[m.b.i]!) };
   });
   return { img, quads };
 }
@@ -288,7 +289,6 @@ export class Town3D {
   readonly canvas: HTMLCanvasElement;
   W = 1;
   H = 1;
-  private readonly view: View = newView();
   private readonly cams = { tall: { ...TOWN_FEEL.camStreetTall }, wide: { ...TOWN_FEEL.camStreetWide } };
   private camsAt = NaN;
   private readonly fig: FigureDraw;
@@ -306,6 +306,8 @@ export class Town3D {
   /** The boxes a tap can land on, by the squares their footprints touch; each one's top (squares); the tallest. */
   private readonly boxesAt: number[][] = Array.from({ length: TOWN_W * TOWN_D }, () => []);
   private readonly boxTops: number[] = [];
+  /** Each box's block's bounds (blocks.ts `boundsOf`): a block left out on the near side isn't tapped, and hides no label. */
+  private readonly boxBounds: (readonly number[])[] = [];
   private boxTop = 0;
   private DPR = 1;
   /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
@@ -326,6 +328,11 @@ export class Town3D {
     private readonly pics: TownPics,
     private readonly town: Town,
     private readonly tables: Tables,
+    /**
+     * The camera's numbers, the town screen's own (the old renderer's `view`): set here each frame, read there for whatever the
+     * screen works out from the camera itself (a finger's run steering by where your pawn is on the screen).
+     */
+    private readonly view: View,
     newFigure: () => FigureDraw,
     newLabel: (img: TexImageSource) => LabelDraw,
   ) {
@@ -339,6 +346,7 @@ export class Town3D {
       const px = pxOf(b.box);
       const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / px;
       this.boxTops.push(top);
+      this.boxBounds.push(boundsOf(tw.world.blocks[bi]!));
       if (b.kind === "hedge" || b.kind === "shed") return;
       this.boxTop = Math.max(this.boxTop, top);
       let x0 = Infinity;
@@ -538,6 +546,19 @@ export class Town3D {
       fig.u0 = fig.v0 = 0;
       fig.u1 = fig.v1 = 1;
     };
+    /**
+     * The figure's shadows under its foot (render.ts `drawSprite`'s two): a soft one, `soft` its size (0: none) and no wider than
+     * the figure's base (`base` squares), and a darker contact shadow right under the base (`pawn`: a share of its base across).
+     * Both smaller and lighter the higher the figure is off the ground (`lift`).
+     */
+    const shade = (soft: number, base: number, lift: number, pawn = false) => {
+      if (soft <= 0) return;
+      const up = Math.max(0, lift);
+      const grow = 1 / (1 + up * f.shadowLiftShrink);
+      const fade = Math.max(0, 1 - up * f.shadowLiftFade);
+      e.shadow(fig.x, fig.y, Math.min(base * 0.42, 0.42 * soft) * grow, 0.12 * soft * grow, fig.alpha * f.shadowAlpha * (0.5 + 0.5 * fade));
+      e.shadow(fig.x, fig.y, (pawn ? base * f.contactShadowW : f.contactShadowW * 1.45 * Math.min(soft, 1.2)) * grow, f.contactShadowDepth * grow, fig.alpha * f.contactShadowAlpha * fade);
+    };
     /** The figure as set, drawn; its box on the screen kept for taps and cards. `head`: its head's top, 0 to 1 down its picture. */
     const put = (d: Drawn, head: number) => {
       d.on = false;
@@ -582,7 +603,7 @@ export class Town3D {
       fig.flip = mirrorFor(artFacing(ch.id) ?? "right", this.faceOf(b.walker) < 0 ? "left" : "right");
       // (A boss whose drawing would reach past the box's foot or side fades out first, so none is ever cut off; faded, it doesn't talk.)
       fig.alpha = this.edgeFade(pose.x, pose.y, fig.w / 2);
-      fig.shadow = 0.42 * 1.6;
+      shade(1.6, fig.w, 0);
       put(d, 0);
       b.onScreen = d.on && fig.alpha >= 0.5 && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
     });
@@ -619,7 +640,7 @@ export class Town3D {
         fig.w = (sp.squares * sheet.w) / sheet.h;
         fig.ax = sheet.foot[0] / sheet.w;
         fig.ay = sheet.foot[1] / sheet.h;
-        fig.shadow = table ? 0 : 0.42 * f.sidekickShadow;
+        shade(table ? 0 : f.sidekickShadow, fig.w, 0);
         put(d, sp.top[anim]);
         return;
       }
@@ -640,7 +661,7 @@ export class Town3D {
           fig.ay = rv.footY;
           fig.z = step >= 0 ? (rv.lift[step]! * sq) / 100 : 0;
           fig.flip = rv.facing === "side" && facing < 0;
-          fig.shadow = 0.3 * rd.shadow;
+          shade(rd.shadow, fig.w, fig.z);
           put(d, rv.top);
           return;
         }
@@ -656,7 +677,7 @@ export class Town3D {
       fig.w = sq * k;
       fig.ax = 0.5;
       fig.ay = (pad + PAWN_FOOT) / k;
-      fig.shadow = table ? 0 : 0.3;
+      shade(table ? 0 : 1, sq, fig.z, true);
       put(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
     });
     REC?.mark(P.people);
@@ -734,6 +755,9 @@ export class Town3D {
       this.tw.art.places.forEach((h, i) => {
         const b = this.tw.art.homeBox[i];
         if (!b) return;
+        // (A name shows only with its home: not while the home is left out on the near side.)
+        const bb = this.boxBounds[b.i]!;
+        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, f.streetNearCut)) return;
         const dd = Math.max(0, Math.abs(wrapFX(me.wx - h.cx)) - h.half, Math.abs(me.wy - h.cy) - h.half);
         const a = clamp((f.nameShowFrom - dd) / (f.nameShowFrom - f.nameFullAt), 0, 1);
         if (a <= 0.01) return;
@@ -929,6 +953,9 @@ export class Town3D {
         const b = this.tw.art.boxes[bi]!;
         const px = pxOf(b.box);
         if (this.boxTops[bi]! < z) continue;
+        // (Left out on the near side, as the engine leaves it: its middle the nearest way round the wrap from the camera.)
+        const bb = this.boxBounds[bi]!;
+        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut)) continue;
         const ex = wrapFX(g.x - b.ox);
         const ey = g.y - b.oy;
         const u = ex * b.ux + ey * b.uy;
@@ -1031,7 +1058,7 @@ export class Town3D {
  * Starts the 3D town under canvas `host`: the baked manifest and this town's pages fetched (the service worker keeps them), the town
  * made a world, the engine loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land.
  */
-export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: TownKind, onShare?: (share: number) => void): Promise<Town3D> {
+export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void): Promise<Town3D> {
   const [manifest, mod] = await Promise.all([bakedManifest(), import("../world/engine.ts")]);
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
@@ -1059,5 +1086,5 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   const boards = tableArt();
   engine.decals(boards.img, boards.tops, true);
   const tables = new Tables(boards, town, (list) => engine.sprites(boards.img, list));
-  return new Town3D(host, engine, tw, pics, town, tables, mod.newFigure, mod.newLabel);
+  return new Town3D(host, engine, tw, pics, town, tables, view, mod.newFigure, mod.newLabel);
 }

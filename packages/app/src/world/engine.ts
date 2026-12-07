@@ -14,7 +14,7 @@
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
 import * as THREE from "three";
-import { cutFaces, cutSet, meshes, packAtlas, type Anim, type Atlas, type CutSet, type MeshData } from "./blocks.ts";
+import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
 import type { Color, Light, P3, Page, Pic, WorldData } from "./types.ts";
 
@@ -39,8 +39,6 @@ export interface FigureDraw {
   flip: boolean;
   /** 0 to 1: how much of it shows (a fade is dithered, never blended). */
   alpha: number;
-  /** Its ground shadow's radius (squares; 0: none). */
-  shadow: number;
 }
 /** A sprite of the game's own picture (`Engine.sprites`). */
 export interface OwnSprite {
@@ -59,7 +57,7 @@ export interface OwnSprite {
 export interface SpriteSet {
   put(i: number, q: OwnSprite | null): void;
 }
-export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, shadow: 0 });
+export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1 });
 
 /**
  * A label this frame (a name tag, a home's name, a speech bubble): a picture at its own size on the screen, over everything, standing
@@ -137,6 +135,21 @@ vec4 toClip(vec4 mv, float nearer) {
 }
 `;
 /**
+ * The near side (`Engine.cut`): a block every point of which is nearer the camera than the cut's line isn't drawn, so nothing stands
+ * between the camera and the focus; a block that reaches past the line is drawn whole. `aBox`: its block's middle and half its size
+ * (blocks.ts `boundsOf`). `show`: 0 on the near side, 1 from an eighth of a square past the line; between, the block dissolves.
+ */
+const NEAR_SIDE = /* glsl */ `
+attribute vec4 aBox;
+uniform vec4 uCut;
+varying float vShow;
+float show() {
+  vec2 mid = aBox.xy + modelMatrix[3].xy;
+  float past = dot(mid, uCut.xy) + abs(aBox.z * uCut.x) + abs(aBox.w * uCut.y) + uCut.w;
+  return clamp(past * 8.0, 0.0, 1.0);
+}
+`;
+/**
  * The end of every world shader: the haze with distance from the focus, then the hour's tint. A thing fades into the sky's own color
  * at its height on the screen, so a far tower melts into the sky behind it; past the fog's end it's gone (thinned out over its last
  * squares, dithered: no blending).
@@ -158,40 +171,50 @@ vec3 lit(vec3 c) {
   float base = uFogSet.w * pow(clamp(vAhead / uFogSet.y, 0.0, 1.0), 1.5);
   float f = base + (0.93 - base) * smoothstep(uFogSet.x, uFogSet.y, vDist);
   #else
-  // What stands on it stays crisp up to the far band, and fades part of the way into the sky there. (Most of a frame has neither.)
-  float f = 0.65 * smoothstep(uFogSet.x, uFogSet.y, vDist);
+  // What stands on it stays crisp up to the far band and fades into the sky there. (Most of a frame has neither.) A block is still
+  // there past the fog's end, most of the way into the sky, and melts into it over PAST squares more: a great wall at the world's
+  // edge is whole, never half there. A sprite is the sky's color by the fog's end.
+  #ifdef PAST
+  float f = 0.7 * smoothstep(uFogSet.x, uFogSet.y, vDist) + 0.3 * smoothstep(uFogSet.y, uFogSet.y + PAST, vDist);
+  #else
+  float f = 0.6 * smoothstep(uFogSet.x, uFogSet.y, vDist) + 0.4 * smoothstep(uFogSet.y - 0.5, uFogSet.y, vDist);
+  #endif
   #endif
   if (f > 0.0) c = mix(c, skyAt(gl_FragCoord.y), f);
   return mix(c, uTint.rgb, uTint.a);
 }
-// Past the fog's end: gone, over its last square and a half.
+// Wholly the sky's color by now: not drawn.
 bool gone() {
-  float left = (uFogSet.y - vDist) / 1.5;
-  return left < 1.0 && left < dither4(gl_FragCoord.xy);
+  #ifdef PAST
+  return vDist >= uFogSet.y + PAST;
+  #else
+  return vDist >= uFogSet.y;
+  #endif
 }
 `;
 
 const BLOCK_VS = /* glsl */ `
 attribute vec4 aColor;
 attribute float aLayer;
-uniform vec4 uCut;
 varying vec2 vUv;
 varying float vLayer;
 varying vec4 vColor;
-varying float vCut;
+${NEAR_SIDE}
 ${PLACE}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
   vLayer = aLayer;
   vColor = aColor;
-  vCut = dot(wp.xy, uCut.xy) + uCut.w;
+  vShow = show();
   gl_Position = projectionMatrix * toView(wp.xyz);
+  // (On the near side: off the screen, whole, so none of it is even filled.)
+  if (vShow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 /**
  * A block's faces. `aColor.a`: 1 is a plain face in `aColor.rgb`; less is a textured one shaded by `aColor.rgb`, and (a roof) how
- * much snow lies on it. Only faces turned to the camera are drawn: a block has no inside (cut, it shows its face, `faceCut`).
+ * much snow lies on it. Only faces turned to the camera are drawn: a block has no inside.
  */
 const BLOCK_FS = /* glsl */ `
 precision highp sampler2DArray;
@@ -200,10 +223,10 @@ uniform vec4 uSnow;
 varying vec2 vUv;
 varying float vLayer;
 varying vec4 vColor;
-varying float vCut;
+varying float vShow;
 ${LIT}
 void main() {
-  if (vCut < 0.0 || gone()) discard;
+  if (gone() || (vShow < 1.0 && vShow < dither4(gl_FragCoord.xy))) discard;
   vec3 c;
   if (vColor.a > 0.9) c = vColor.rgb;
   else {
@@ -230,11 +253,11 @@ uniform float uNear;
 varying vec2 vUv;
 varying float vLayer;
 varying float vAlpha;
-varying float vCut;
+varying float vShow;
 ${PLACE}
 void main() {
   vLayer = aLayer;
-  vCut = 1.0;
+  vShow = 1.0;
   vec4 base = modelMatrix * vec4(position, 1.0);
   vec4 mv = toView(base.xyz);
   vec3 up = uBend.z > 0.5 ? vec3(0.0, 1.0, 0.0) : (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
@@ -270,6 +293,13 @@ void main() {
   vec4 t = texture(map, vec3(vUv, vLayer));
   #endif
   if (gone()) discard;
+  #ifdef SMOOTH
+  // (A smooth picture, its color already times its alpha: blended over the frame, its edge as soft as it was drawn, and a fade
+  // a true one.)
+  if (t.a < 0.02) discard;
+  gl_FragColor = vec4(lit(t.rgb / t.a) * t.a, t.a) * vAlpha;
+  return;
+  #endif
   #ifdef SOFT
   // (The art's see-through pixels, a prop's soft shadow or a fountain's spray: blended over the frame, after everything solid.)
   if (t.a < 0.02 || t.a >= 0.9) discard;
@@ -292,29 +322,28 @@ uniform vec4 uFogSet;
 varying vec2 vUv;
 varying float vLayer;
 varying float vDist;
-varying float vCut;
+varying float vShow;
 void main() {
-  // (A wall's light is cut where its wall is.)
-  if (vCut < 0.0) discard;
   vec4 t = texture(map, vec3(vUv, vLayer));
-  float k = uGlow * (1.0 - smoothstep(uFogSet.x, uFogSet.y, vDist));
+  // (A wall's light goes as its block does.)
+  float k = uGlow * vShow * (1.0 - smoothstep(uFogSet.x, uFogSet.y, vDist));
   gl_FragColor = vec4(t.rgb * t.a * k, 1.0);
 }
 `;
 /** (A wall's light: on the wall, a hair nearer.) */
 const GLOW_VS = /* glsl */ `
 attribute float aLayer;
-uniform vec4 uCut;
 varying vec2 vUv;
 varying float vLayer;
-varying float vCut;
+${NEAR_SIDE}
 ${PLACE}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
   vLayer = aLayer;
-  vCut = dot(wp.xy, uCut.xy) + uCut.w;
+  vShow = show();
   gl_Position = toClip(toView(wp.xyz), 0.05);
+  if (vShow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 
@@ -391,22 +420,26 @@ varying float vMode;
 varying float vBorder;
 ${PLACE}
 void main() {
-  vAt = aCorner;
+  vAt = uv;
   vColor = aColor;
   vMode = floor(aLayer);
   vBorder = fract(aLayer);
-  gl_Position = projectionMatrix * toView((modelMatrix * vec4(position, 1.0)).xyz);
+  // (A mark's corners are on the ground; a shadow's are out from its foot across the screen and up it.)
+  vec4 mv = toView((modelMatrix * vec4(position, 1.0)).xyz);
+  mv.xy += aCorner;
+  gl_Position = projectionMatrix * mv;
 }
 `;
 const FLAT_FS = /* glsl */ `
+uniform vec4 uTint;
 varying vec2 vAt;
 varying vec4 vColor;
 varying float vMode;
 varying float vBorder;
 void main() {
   float r = length(vAt);
-  // (A shadow: the town's warm dark, soft at its edge.)
-  if (vMode < 0.5) gl_FragColor = vec4(0.235, 0.137, 0.039, vColor.a * (1.0 - smoothstep(0.55, 1.0, r)));
+  // (A shadow: a warm dark of one strength under the hour's tint, its rim a pixel soft.)
+  if (vMode < 0.5) gl_FragColor = vec4(mix(vec3(0.235, 0.137, 0.039), uTint.rgb, uTint.a), vColor.a * (1.0 - smoothstep(1.0 - 1.5 * fwidth(r), 1.0, r)));
   else if (vMode < 2.5) {
     float edge = step(1.0 - vBorder, max(abs(vAt.x), abs(vAt.y)));
     if (vMode > 1.5 && edge < 0.5) discard;
@@ -424,13 +457,16 @@ uniform float uNear;
 varying vec2 vUv;
 varying float vLayer;
 varying float vAlpha;
+${NEAR_SIDE}
 ${PLACE}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
   vLayer = 0.0;
-  vAlpha = 1.0;
+  // (A sign goes as the block it's on does.)
+  vAlpha = vShow = show();
   gl_Position = toClip(toView(wp.xyz), uNear);
+  if (vShow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 
@@ -455,8 +491,8 @@ uniform sampler2D map;
 varying vec2 vUv;
 varying float vAlpha;
 void main() {
-  vec4 t = texture2D(map, vUv);
-  gl_FragColor = vec4(t.rgb, t.a * vAlpha);
+  // (Its color is stored times its alpha, as every smooth picture's.)
+  gl_FragColor = texture2D(map, vUv) * vAlpha;
 }
 `;
 
@@ -549,7 +585,27 @@ class Batch {
       K[i * 16 + k * 4 + 3] = Math.round(alpha * 255);
     }
   }
-  /** (Shadows, marks) A flat rectangle on the ground round (x, y): its corners written out; its color, and its kind and border (`FLAT_VS`). */
+  /** (A mesh of smooth pictures) The farthest of this frame's figures in it (squares along the view): `Engine.draw` orders the meshes by it. */
+  far = 0;
+  /** A figure's shadow under its foot at (x, y): an ellipse flat to the screen, `rx` squares across and `ry` up, at its foot's size. */
+  addShadow(x: number, y: number, rx: number, ry: number, alpha: number): void {
+    if (this.n >= Batch.CAP) return;
+    const i = this.n++;
+    for (let k = 0; k < 4; k++) {
+      const sx = k === 0 || k === 3 ? -1 : 1;
+      const sy = k < 2 ? -1 : 1;
+      this.position[i * 12 + k * 3] = x;
+      this.position[i * 12 + k * 3 + 1] = y;
+      this.position[i * 12 + k * 3 + 2] = 0;
+      this.corner[i * 8 + k * 2] = sx * rx;
+      this.corner[i * 8 + k * 2 + 1] = sy * ry;
+      this.uv[i * 8 + k * 2] = sx;
+      this.uv[i * 8 + k * 2 + 1] = sy;
+      this.layer[i * 4 + k] = 0;
+      this.color[i * 16 + k * 4 + 3] = Math.round(Math.min(1, alpha) * 255);
+    }
+  }
+  /** (Marks) A flat rectangle on the ground round (x, y): its corners written out; its color, and its kind and border (`FLAT_VS`). */
   addFlat(x: number, y: number, z: number, rx: number, ry: number, alpha: number, color = 0, mode = 0): void {
     if (this.n >= Batch.CAP) return;
     const i = this.n++;
@@ -562,8 +618,10 @@ class Batch {
       P[i * 12 + k * 3] = x + sx * rx;
       P[i * 12 + k * 3 + 1] = y + sy * ry;
       P[i * 12 + k * 3 + 2] = z;
-      C[i * 8 + k * 2] = sx;
-      C[i * 8 + k * 2 + 1] = sy;
+      C[i * 8 + k * 2] = 0;
+      C[i * 8 + k * 2 + 1] = 0;
+      this.uv[i * 8 + k * 2] = sx;
+      this.uv[i * 8 + k * 2 + 1] = sy;
       K[i * 16 + k * 4] = (color >> 16) & 255;
       K[i * 16 + k * 4 + 1] = (color >> 8) & 255;
       K[i * 16 + k * 4 + 2] = color & 255;
@@ -593,10 +651,10 @@ const NOTHING = { stencilWrite: true, stencilRef: 0, stencilFuncMask: 3, stencil
  * channel, and a pixel left under 1 lets the page show through the canvas, lighter than what was drawn.)
  */
 const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
+/** The same for a color already times its alpha (a smooth picture's). */
+const OVER_PRE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 /** The order things are drawn in: what stands first, then the ground under it, the sky, and what's blended over them. */
-const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, glow: 10, spriteGlow: 11, snow: 20, label: 30 } as const;
-/** The most cut faces in a frame (a row along the cut's line is a handful). */
-const CUT_FACES = 32;
+const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, smooth: 8, glow: 10, spriteGlow: 11, snow: 20, label: 30 } as const;
 /** The ground's grid reaches this many squares from the focus each way. */
 const GRID = 30;
 
@@ -604,8 +662,9 @@ export class Engine {
   /** The camera: set it (`lens.ts setLens`) before each `draw`. */
   readonly lens: Lens = newLens();
   /**
-   * The cut: blocks are left out nearer the camera than this many squares behind the focus, along the way the camera faces, and show
-   * their fill on the cut. Null: no cut but the camera's own near plane.
+   * The near side: a block wholly nearer the camera than this many squares behind the focus (along the way the camera faces) isn't
+   * drawn, so nothing stands between the camera and the focus. A block that reaches past that line is drawn whole: a block is never
+   * sliced. Null: every block is drawn.
    */
   cut: number | null = null;
   /** The same for the sprites marked `cut` (a tree in front of you). */
@@ -627,11 +686,6 @@ export class Engine {
   private readonly batches = new Map<THREE.Texture, Batch>();
   private readonly labels = new Map<THREE.Texture, Batch>();
   private readonly flats: Batch;
-  /**
-   * The cut's faces (blocks.ts `cutFaces`): where the cut crosses a block, one flat rectangle in the block's inside color, so a cut
-   * block reads as a solid thing sliced clean. A few rectangles in one mesh, written again each frame the cut is on.
-   */
-  private readonly cuts: { set: CutSet; shifts: number[]; found: Float32Array; position: Float32Array; color: Uint8Array; geo: THREE.BufferGeometry; mesh: THREE.Mesh };
   /** The static world's moving pictures: each its mesh's texture points, and the frame it shows now. */
   private readonly anims: { a: Anim; uv: THREE.BufferAttribute; layer: THREE.BufferAttribute; at: number }[] = [];
   private snow: THREE.Points | null = null;
@@ -738,8 +792,8 @@ export class Engine {
     const added = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
     const spriteU = { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear };
     const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
-      // (A block is seen from outside only: its faces turned away are never drawn. Under a cut its face is, `faceCut`.)
-      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, uniforms: { ...this.lit(), map, uCut: u.uCut, uSnow: u.uSnow }, side: THREE.FrontSide, ...STANDS }),
+      // (A block is seen from outside only: its faces turned away are never drawn.)
+      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uSnow: u.uSnow }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
       glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut }, side: THREE.FrontSide, ...added }),
@@ -755,6 +809,7 @@ export class Engine {
       geo.setAttribute("aLayer", new THREE.BufferAttribute(d.layer, 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(d.color, 4, true));
       if (d.kind === "sprite" || d.kind === "spriteGlow") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
+      else geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
       geo.setIndex(new THREE.BufferAttribute(d.position.length / 3 > 65535 ? d.index : new Uint16Array(d.index), 1));
       this.disposables.push(geo);
       for (const a of d.anims) this.anims.push({ a, uv: geo.getAttribute("uv") as THREE.BufferAttribute, layer: geo.getAttribute("aLayer") as THREE.BufferAttribute, at: 0 });
@@ -784,24 +839,6 @@ export class Engine {
       this.copies.push(group);
     }
 
-    // The cut's faces: the blocks' own material, each corner a plain color.
-    {
-      const geo = new THREE.BufferGeometry();
-      const position = new Float32Array(CUT_FACES * 12);
-      const color = new Uint8Array(CUT_FACES * 16).fill(255);
-      const index = new Uint16Array(CUT_FACES * 6);
-      for (let i = 0; i < CUT_FACES; i++) index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-      geo.setAttribute("position", new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage));
-      geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(CUT_FACES * 8), 2));
-      geo.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(CUT_FACES * 4), 1));
-      geo.setAttribute("aColor", new THREE.BufferAttribute(color, 4, true).setUsage(THREE.DynamicDrawUsage));
-      geo.setIndex(new THREE.BufferAttribute(index, 1));
-      const mesh = new THREE.Mesh(geo, mats.block);
-      mesh.visible = false;
-      this.add(mesh, ORDER.block);
-      this.disposables.push(geo);
-      this.cuts = { set: cutSet(world), shifts: g.wrapX ? [-g.w, 0, g.w] : [0], found: new Float32Array(CUT_FACES * 5), position, color, geo, mesh };
-    }
     // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
     {
       const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...STANDS });
@@ -811,7 +848,7 @@ export class Engine {
     }
     // The figures' shadows and the game's marks, on the ground.
     {
-      const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: this.placed(), ...OVER, ...ON_GROUND });
+      const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: { ...this.placed(), uTint: u.uTint }, ...OVER, ...ON_GROUND });
       this.flats = new Batch(mat, ORDER.flat);
       this.scene.add(this.flats.mesh);
       this.disposables.push(mat, this.flats.geo);
@@ -855,11 +892,14 @@ export class Engine {
   /** A texture of pixel art: sampled nearest, no mipmaps, its bytes as they are. */
   private textureOf(img: TexImageSource, smooth = false): THREE.Texture {
     const t = new THREE.Texture(img as HTMLCanvasElement);
-    // (A label's text is made for the screen's pixels and may be drawn a little smaller: smoothed. Everything else is pixel art.)
-    t.magFilter = t.minFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
-    t.generateMipmaps = false;
+    // (Smooth: a picture drawn smooth at one size and shown at another, a label's text or a pawn. It's filtered both ways, with
+    // smaller copies of itself for when it's shown small, and its color is stored times its alpha, so a soft edge never takes a dark
+    // fringe from the clear pixels beside it. Everything else is pixel art: each texel as it is.)
+    t.magFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
+    t.minFilter = smooth ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
+    t.generateMipmaps = smooth;
     t.flipY = false;
-    t.premultiplyAlpha = false;
+    t.premultiplyAlpha = smooth;
     t.colorSpace = THREE.NoColorSpace;
     t.needsUpdate = true;
     this.disposables.push(t);
@@ -879,7 +919,7 @@ export class Engine {
    */
   warm(img: TexImageSource): boolean {
     if (this.own.has(img as object)) return false;
-    this.renderer.initTexture(this.ownTexture(img));
+    this.renderer.initTexture(this.ownTexture(img, false, true));
     return true;
   }
   /** (The game changed a picture of its own: uploaded again before the next frame.) */
@@ -988,22 +1028,26 @@ export class Engine {
    * stand with the static world (in each copy of it where the ground wraps). Lying on a wall (a sign's lettering), or `solid`: things
    * of their own that hide what's behind them (a table's top).
    */
-  decals(img: TexImageSource, quads: readonly { pts: readonly [P3, P3, P3, P3]; u0: number; v0: number; u1: number; v1: number }[], solid = false): void {
+  decals(img: TexImageSource, quads: readonly { pts: readonly [P3, P3, P3, P3]; u0: number; v0: number; u1: number; v1: number; box?: readonly number[] }[], solid = false): void {
     if (!quads.length) return;
     const position = new Float32Array(quads.length * 12);
     const uv = new Float32Array(quads.length * 8);
+    const box = new Float32Array(quads.length * 16);
     const index = new Uint16Array(quads.length * 6);
     quads.forEach((q, i) => {
       q.pts.forEach((p, k) => position.set(p, i * 12 + k * 3));
+      // (`box`: the block it's on, blocks.ts `boundsOf`: it goes when the block does. None: it always stands.)
+      for (let k = 0; k < 4; k++) box.set(q.box ?? [0, 0, 1e6, 1e6], i * 16 + k * 4);
       uv.set([q.u0, q.v1, q.u1, q.v1, q.u1, q.v0, q.u0, q.v0], i * 8);
       index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute("aBox", new THREE.BufferAttribute(box, 4));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
-    // (On a wall: before it by a hair, and it hides nothing. Solid: a thing of its own.)
-    const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: THREE.DoubleSide, ...(solid ? STANDS : { depthWrite: false }) });
+    // (On a wall: before it by a hair, seen from its front only, and it hides nothing. Solid: a thing of its own.)
+    const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1, FADES: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCut, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: solid ? THREE.DoubleSide : THREE.FrontSide, ...(solid ? STANDS : { depthWrite: false }) });
     this.disposables.push(geo, mat);
     this.standing(geo, mat);
   }
@@ -1073,7 +1117,7 @@ export class Engine {
     const tex = this.ownTexture(l.img, false, true);
     let b = this.labels.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true });
+      const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
       b = new Batch(mat, ORDER.label);
       this.labels.set(tex, b);
       this.scene.add(b.mesh);
@@ -1119,24 +1163,32 @@ export class Engine {
       v1 = (pl.y + f.pic.y + f.pic.h) / A.H;
       layer = pl.layer;
     } else {
-      // A picture of the game's own: a mesh for each.
+      // A picture of the game's own (a pawn, a ride's frame: drawn smooth, shown at any size): a mesh for each, filtered and
+      // blended, after everything solid. They're drawn the farthest first (`draw` orders the meshes by `far`).
       if (!f.img) return;
-      const tex = this.ownTexture(f.img);
+      const tex = this.ownTexture(f.img, false, true);
       let own = this.batches.get(tex);
       if (!own) {
-        const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, ...STANDS });
-        own = new Batch(mat, ORDER.figure);
+        const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, ...OVER_PRE });
+        own = new Batch(mat, ORDER.smooth);
         this.batches.set(tex, own);
         this.scene.add(own.mesh);
         this.disposables.push(mat, own.geo);
       }
       b = own;
+      if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) own.far = Math.max(own.far, SPOT.depth);
     }
     const x = this.near(f.x);
     const x0 = -f.ax * f.w;
     const z1 = f.ay * f.h;
     b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255));
-    if (f.shadow > 0) this.flats.addFlat(x, f.y, 0, f.shadow, f.shadow * 0.62, 0.34 * f.alpha);
+  }
+  /**
+   * A shadow on the ground under a foot at (x, y), for this frame: an ellipse flat to the screen, `rx` squares across and `ry` up
+   * at the foot's size, `alpha` dark. Drawn on the ground only, under every figure.
+   */
+  shadow(x: number, y: number, rx: number, ry: number, alpha: number): void {
+    if (alpha > 0.004 && rx > 0 && ry > 0) this.flats.addShadow(this.near(x), y, rx, ry, alpha);
   }
 
   /** Draws the frame: the camera as `lens` has it, the figures, marks and labels given since `begin`. `dt`: seconds since the last. */
@@ -1170,7 +1222,8 @@ export class Engine {
     // Only the chunks the camera can show: nearer than the fog's end, ahead of the camera, and not off to a side of the box (each
     // with a chunk's own reach to spare). By day no light shines, and its meshes aren't drawn at all.
     const reach = this.world.chunk * 0.75;
-    const far = Math.min(u.uFogSet.value.y, 1e5) + reach;
+    // (The blocks are there up to four squares past the fog's end, the shader's PAST.)
+    const far = Math.min(u.uFogSet.value.y, 1e5) + 4 + reach;
     const wide = Math.max(1, u.uFogSet.value.z);
     const side = (1.15 * this.W) / (2 * l.F);
     const lit = u.uGlow.value > 0.004;
@@ -1201,8 +1254,12 @@ export class Engine {
       (a.layer.array as Float32Array).fill(a.a.layer[k]!, a.a.first, a.a.first + 4);
       a.uv.needsUpdate = a.layer.needsUpdate = true;
     }
-    this.faceCut();
-    for (const b of this.batches.values()) b.end();
+    for (const b of this.batches.values()) {
+      // (The farthest first: a nearer one's soft edge is blended over it.)
+      b.mesh.renderOrder = ORDER.smooth + Math.max(0, 0.9 - b.far / 500);
+      b.far = 0;
+      b.end();
+    }
     for (const b of this.labels.values()) b.end();
     this.atlasFigures.end();
     this.flats.end();
@@ -1215,40 +1272,6 @@ export class Engine {
     this.meter?.start(gl);
     this.renderer.render(this.scene, this.camera);
     this.meter?.end(gl);
-  }
-
-  /** This frame's cut faces: where the cut's line, as far as the camera sees along it, crosses the blocks. */
-  private faceCut(): void {
-    const c = this.cuts;
-    const l = this.lens;
-    let n = 0;
-    if (this.cut !== null && l.back - this.cut > 0.2) {
-      // (A hair past the cut, so the face itself is never cut away.)
-      const px = l.x - l.ahead[0]! * (this.cut - 0.004);
-      const py = l.y - l.ahead[1]! * (this.cut - 0.004);
-      const half = (this.W / (2 * l.F)) * (l.back - this.cut + l.h) + 2;
-      for (const shift of c.shifts) n = cutFaces(c.set, px, py, l.right[0]!, l.right[1]!, half, shift, c.found, n);
-      for (let i = 0; i < n; i++) {
-        const b = c.found[i * 5 + 4]!;
-        const h = c.set.height[b]!;
-        const rgb = c.set.color[b]!;
-        for (let k = 0; k < 4; k++) {
-          const end = k === 0 || k === 3 ? 0 : 2;
-          c.position[i * 12 + k * 3] = c.found[i * 5 + end]!;
-          c.position[i * 12 + k * 3 + 1] = c.found[i * 5 + end + 1]!;
-          c.position[i * 12 + k * 3 + 2] = k < 2 ? 0 : h;
-          c.color[i * 16 + k * 4] = (rgb >> 16) & 255;
-          c.color[i * 16 + k * 4 + 1] = (rgb >> 8) & 255;
-          c.color[i * 16 + k * 4 + 2] = rgb & 255;
-        }
-      }
-      if (n) {
-        c.geo.setDrawRange(0, n * 6);
-        (c.geo.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
-        (c.geo.getAttribute("aColor") as THREE.BufferAttribute).needsUpdate = true;
-      }
-    }
-    c.mesh.visible = n > 0;
   }
 
   /** A world point on the screen (CSS px). False: behind the camera. */
@@ -1293,3 +1316,4 @@ export class Engine {
   }
 }
 const SCRATCH: number[] = new Array<number>(16).fill(0);
+const SPOT = { x: 0, y: 0, depth: 0, k: 0 };

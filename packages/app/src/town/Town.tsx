@@ -3675,7 +3675,7 @@ function startTown(
       // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
       if (ENGINE_3D && !eng) {
         districts = null;
-        const e3 = await startTown3D(cv, town, kind);
+        const e3 = await startTown3D(cv, town, kind, r.view);
         if (!alive) return e3.dispose();
         eng = e3;
         eng.resize(r.W, r.H, r.DPR);
