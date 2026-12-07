@@ -427,6 +427,49 @@ describe("a party member's free leave gives back the items of theirs the floor u
     expect(await held(sql, ann.id)).toEqual(["slow-start:1"]);
     for (const u of [ann, bo]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
   });
+
+  it("a host's climb: a guest's free end written after the host's end (which clears the fight) still gives back their Slow Start, once (the delta review of #1318, m-a)", async () => {
+    const sql = await world();
+    const now = Date.now();
+    const [ann, bo, cy] = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now), await signedIn(sql, "cy@example.com", now)];
+    expect((await newTowerRun(sql, ann.id, now, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    await give(sql, bo.id, "slow-start");
+    await give(sql, cy.id, "slow-start");
+    const floor = async (guest: string, id: string) => {
+      const read = await preparePartyFloor(sql, [ann.id, guest], now, { pool: POOL, seed: 777, host: ann.id });
+      if (!read.ok) throw new Error("refused");
+      expect(read.prep.plan.kind).toBe("host");
+      expect(read.prep.settings.towerItems).toEqual([{ item: "slow-start", holder: guest }]);
+      const fight: Fight = { id, startedAt: now, lobby: "FLOOR" };
+      expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+      return fight;
+    };
+    const write = (queue: unknown[], at: number) => writeTowerEnds({ sql, paused: false, off: [] }, { code: "FLOOR", towerQueue: queue } as unknown as LobbyRecord, at, async () => undefined);
+    // (Case 1: Bo was admitted but never came. His Slow Start was used as the floor began; the room tells the host's win first, then
+    // Bo's free leave.)
+    const a = await floor(bo.id, "f00000000000000080");
+    const first = () => [
+      { fight: a.id, use: { uid: bo.id, item: "slow-start" } },
+      { fight: a.id, end: { uid: ann.id, outcome: "won" as const } },
+      { fight: a.id, end: { uid: bo.id, outcome: "left" as const, moves: 0 } },
+    ];
+    expect(await write(first(), now + 1000)).toEqual({ written: 3, failure: null });
+    expect(await held(sql, bo.id)).toEqual(["slow-start:1"]);
+    // (Case 2: the host leaves free at the party's first move, and Cy leaves free right after, still before its 2nd.)
+    const b = await floor(cy.id, "f00000000000000081");
+    const second = () => [
+      { fight: b.id, use: { uid: cy.id, item: "slow-start" } },
+      { fight: b.id, end: { uid: ann.id, outcome: "left" as const, moves: 1 } },
+      { fight: b.id, end: { uid: cy.id, outcome: "left" as const, moves: 1 } },
+    ];
+    expect(await write(second(), now + 2000)).toEqual({ written: 3, failure: null });
+    expect(await held(sql, cy.id)).toEqual(["slow-start:1"]);
+    // (The room's retries: nothing more.)
+    await write(first(), now + 3000);
+    await write(second(), now + 3000);
+    for (const u of [bo, cy]) expect(await held(sql, u.id)).toEqual(["slow-start:1"]);
+    for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
 });
 
 describe("a party floor: each member's item is their own", () => {

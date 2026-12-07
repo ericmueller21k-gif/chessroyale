@@ -343,8 +343,10 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   the Strike's weaker move (`sleepyMove`, the kind "stagger", whatever brain plays them), never one the God King claims as his Strike
   (`bossLast.staggered` only with `staggerNext`; m3). A start item two members carry uses the first holder's copy only (m2).
 - **A party member's free leave** (`partyFloorWrite`, `guestEnd`): the items of theirs the floor used are given back, first in the leave's own
-  batch (server `giveBackFree`, never a rolled Dice Block), as a solo free leave's are (m2). A guest's counter moves only with a counted
-  end, theirs or the host's (m7, kept).
+  batch (server `giveBackFree`, never a rolled Dice Block), as a solo free leave's are (m2). That holds when a guest's free end is written
+  after the host's end has cleared the fight (an admit who never came, or a guest who left free after the host did): `guestEnd` still gives
+  back, once by each give-back's op id (the delta review's m-a). A guest's counter moves only with a counted end, theirs or the host's (m7,
+  kept).
 - **Waiting:** Spyglass and Cleanse need each boss's kit to say when his powers come and what Cleanse clears (the design's boss-lane step
   3f); **Second Stand** can't save you while the Last Stand never comes on a tower floor (Eric, Nov 19: "no save in tower"), so it waits on
   Eric.

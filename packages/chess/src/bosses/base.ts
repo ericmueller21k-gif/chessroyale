@@ -392,7 +392,11 @@ export interface BossRules {
   ultimateRunning?(p: BossPowerState, turn: number, s: BossPowerSettings): boolean;
   /** Every turn after the ultimate's step (Grex's barrage). */
   everyTurn?(next: BossPowerState, t: TurnContext): void;
-  /** A warning of his own is out beside the meter's `warnAt` (Dash's Scramble Rush warned and still to come; Folio's crease line). */
+  /**
+   * A warning of his own is out beside the meter's `warnAt` (Dash's Scramble Rush warned and still to come; Folio's crease line). It
+   * changes only through `everyTurn`, the ultimate or `calm`, never through the passive: the Hush reads any change between its loud and
+   * quiet runs as an ultimate and empties his meter (runner.ts, the Hush's `own`; the delta review of #1318).
+   */
   warned?(p: BossPowerState): boolean;
   /**
    * His powers with what he keeps of his own toward an ultimate called off (Lullaby; a Hush that quiets the turn change it would come

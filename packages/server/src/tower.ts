@@ -1548,7 +1548,9 @@ export async function partyFloorWrite(
  * they come off the host's fight's `with` now, so their sale and their own floors wait no longer for the host's end. Their counter moves
  * here if the floor counts for them (an end with the party, or a leave from the party's 2nd move: core leaveFloor's rule), never at the
  * host's end (they're off `with` by then); a free leave moves it never. Guarded by the fight as read, so the room's retry changes
- * nothing. Not on the host's fight (its end written first, or a floor of someone else's): nothing.
+ * nothing. Not on the host's fight (its end written first, or a floor of someone else's): nothing, except that a free leave still gives
+ * back the items of theirs the floor used (the delta review of #1318, m-a: an admit who never came, whose start item was used as the floor
+ * began, or a guest who left free after the host did, is written after the host's end has cleared the fight).
  */
 async function guestEnd(sql: Sql, now: number, fightId: string, end: PartyFloorEnd): Promise<void> {
   const host = await sql.first<{ id: string; fight: string }>(
@@ -1557,11 +1559,17 @@ async function guestEnd(sql: Sql, now: number, fightId: string, end: PartyFloorE
     fightId,
     end.uid,
   );
-  if (!host) return;
+  const counts = end.outcome !== "left" || end.moves >= BATTLE_TOWER.leaveFreeBefore;
+  if (!host) {
+    // (No give-back yet is all that must hold, and each one's op id (`tower-back:<fight>:<ledger id>:<item>`) keeps it so: a retry, or an
+    // end already written on a party copy (partyFloorWrite), gives nothing twice. Every use of theirs on the floor is written before their
+    // end (writeTowerEnds' usesOwed).)
+    if (!counts) await sql.batch(await giveBackFree(sql, end.uid, fightId, now, cond("1")));
+    return;
+  }
   const raw = JSON.parse(host.fight) as Record<string, unknown>;
   const rest = (Array.isArray(raw.with) ? raw.with : []).filter((u) => u !== end.uid);
   const { with: _, ...bare } = raw;
-  const counts = end.outcome !== "left" || end.moves >= BATTLE_TOWER.leaveFreeBefore;
   const still = cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND fight = ?)", host.id, host.fight);
   await sql.batch([
     // (A free leave gives back the items of theirs the floor used, first in the same batch (the review of #1318, m2).)
