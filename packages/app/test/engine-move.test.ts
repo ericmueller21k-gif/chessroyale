@@ -220,7 +220,7 @@ describe("Win this form: who sees it", () => {
     const done = vi.spyOn(m.tower, "done").mockImplementation(() => undefined as never);
     await winOne(m);
     for (let i = 0; i < 400 && done.mock.calls.length === 0; i++) await vi.advanceTimersByTimeAsync(100);
-    expect(done).toHaveBeenCalledWith("won", 1);
+    expect(done).toHaveBeenCalledWith("won", 1, 0);
     m.dispose();
   }, 60_000);
 

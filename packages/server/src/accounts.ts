@@ -415,6 +415,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // The boss results guard's solo tower floor won or lost with a piece item's help (Dec 6, the review of #1283: fairplay-bosses.ts): its
   // id. NULL: none landed, or a row from before.
   { table: "fairplay_bosses", column: "item", type: "TEXT" },
+  // Every tower item a floor used (comma-separated ids; `item` stays its first, the guard's mark) and the moves a Crystal Ball helped on it
+  // (Dec 7, tower shop v2 phase C: fairplay-bosses.ts). NULL: none, or a row from before.
+  { table: "fairplay_bosses", column: "items", type: "TEXT" },
+  { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,

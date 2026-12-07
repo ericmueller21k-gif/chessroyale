@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, MUSIC, TOWER_SHOP, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, CRYSTAL_BALL, MUSIC, TOWER_SHOP, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -230,18 +230,23 @@ export const towerApi = {
     }),
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
-  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number, used: readonly string[] = []) =>
+  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number, used: readonly string[] = [], bestMoves = 0) =>
     ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean; tickets?: TicketsPaid }>("/api/tower/floor/finish", {
       fight,
       outcome,
       ...kindOf(kind),
       ...(moves !== undefined ? { moves } : {}),
       ...(used.length ? { used } : {}),
+      ...(bestMoves > 0 ? { bestMoves } : {}),
     }),
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind, used: readonly string[] = []) =>
     ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind), ...(used.length ? { used } : {}) }),
-  /** An item of the floor's landed or was used (Dec 5, the seal's shop, step 2): the server uses it from what you hold, once by the floor's id. */
-  useItem: (fight: string, item: string, kind?: RunKind, dice?: DiceRoll) => ask<{ used: boolean }>("/api/tower/item/use", { fight, item, ...kindOf(kind), ...(dice ? { dice: { at: dice.at, can: dice.can, face: dice.face, ...(dice.move ? { move: dice.move } : {}) } } : {}) }),
+  /**
+   * An item of the floor's landed or was used (Dec 5, the seal's shop, step 2): the server uses it from what you hold, once by the floor's id.
+   * The Crystal Ball (v2, Dec 7, phase C) is asked before it shows, with the board's `ply`: `used` is the server's yes.
+   */
+  useItem: (fight: string, item: string, kind?: RunKind, dice?: DiceRoll, ply?: number) =>
+    ask<{ used: boolean }>("/api/tower/item/use", { fight, item, ...kindOf(kind), ...(dice ? { dice: { at: dice.at, can: dice.can, face: dice.face, ...(dice.move ? { move: dice.move } : {}) } } : {}), ...(ply !== undefined ? { ply } : {}) }),
   /** An admin's jump (Settings, "For testers"): their solo run's next floor set to `floor`, lives full (server tower.ts setTowerFloor). */
   adminFloor: (floor: number) => ask<{ message: string; floor: number; run: TowerRun | null }>("/api/tower/admin/floor", { floor }),
   /** His farewell played to its end (server tower.ts seenFarewell): the server's pending ones after. */
@@ -256,10 +261,14 @@ export const towerApi = {
   sell: (item: string, request: string) => ask<{ sold: string; message?: string; shop: TowerShop }>("/api/tower/shop/sell", { item, request }),
 };
 
-/** What a floor won paid (Dec 5; server tower-shop.ts payTickets): its tickets, and your tickets now. */
+/**
+ * What a floor won paid (Dec 5; server tower-shop.ts payTickets): its tickets, your tickets now, and how many of them were for best moves
+ * (v2, Dec 7, phase C; missing from a server before it: none).
+ */
 export interface TicketsPaid {
   earned: number;
   total: number;
+  best?: number;
 }
 
 /** The seal's card as the server answers it (server tower-shop.ts TowerShopState). */
@@ -354,6 +363,8 @@ export interface KeptFloor {
    * the floor's end. (`true`, kept before v2: the floor's one item.)
    */
   used?: string[] | true;
+  /** The best moves found on it (v2, Dec 7, phase C; the runner's MatchState.bestMoves), kept as it's done: a win's result sends them. */
+  bestMoves?: number;
 }
 
 const KEY = "brc.tower.solo";
@@ -565,7 +576,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     return { ...base, status, run, best, squad, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
   }
   // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
-  const a = await towerApi.finish(k.fight, done, k.kind, k.moves, usedOf(k));
+  const a = await towerApi.finish(k.fight, done, k.kind, k.moves, usedOf(k), done === "won" ? (k.bestMoves ?? 0) : 0);
   // (A 409 carrying the fight: the floor still under way (a win too soon): the result stays kept, sent again later; audit 2, finding 5.)
   if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
   if (a.ok) {
@@ -658,7 +669,8 @@ export class FloorPlay {
     const fresh = listed.flatMap((c, i) => (plays[i] && (plays[i]!.landed || plays[i]!.roll || plays[i]!.used) && !had.includes(c.item) ? [{ item: c.item, roll: plays[i]!.roll }] : []));
     this.kept = { ...this.kept, game, ...(fresh.length ? { used: [...had, ...fresh.map((f) => f.item)] } : {}) };
     saveKept(this.kept);
-    for (const f of fresh) sendUse(this.kept.fight, f.item, this.kept.kind, f.roll);
+    // (A Crystal Ball is kept used only once the server has spent it, by its ask with the ply (askBall): nothing more to send.)
+    for (const f of fresh) if (f.item !== CRYSTAL_BALL) sendUse(this.kept.fight, f.item, this.kept.kind, f.roll);
   }
   /**
    * The theme this floor's battle plays (KeptFloor.music): picked once, as it first asks (`has`: null while themes.json isn't read yet:
@@ -680,12 +692,24 @@ export class FloorPlay {
     this.kept = { ...this.kept, xp: id };
     saveKept(this.kept);
   }
-  /** The floor's over (a result, or you left after `moves` of your moves): the result to send, kept until the server takes it. */
-  done(outcome: FloorOutcome | "left", moves: number): void {
+  /**
+   * The floor's over (a result, or you left after `moves` of your moves; `bestMoves`, the best moves found on it): the result to send, kept
+   * until the server takes it.
+   */
+  done(outcome: FloorOutcome | "left", moves: number, bestMoves = 0): void {
     if (this.kept.done) return;
     const { game: _game, ...rest } = this.kept;
-    this.kept = { ...rest, done: outcome, moves };
+    this.kept = { ...rest, done: outcome, moves, ...(bestMoves > 0 ? { bestMoves } : {}) };
     saveKept(this.kept);
+  }
+  /**
+   * The Crystal Ball (v2, Dec 7, phase C): asked of the server before its lines show, for the board's ply `ply` (server tower-shop.ts
+   * useCrystalBall: spent once a floor). True only on its yes; no answer, a refusal or a floor that's over: false, nothing shown.
+   */
+  async askBall(ply: number): Promise<boolean> {
+    if (this.kept.done) return false;
+    const a = await towerApi.useItem(this.kept.fight, CRYSTAL_BALL, this.kept.kind, undefined, ply);
+    return a.ok && a.body.used === true;
   }
   /** The result sent (once): the run as the server has it now. */
   settle(): Promise<TowerEnd> {

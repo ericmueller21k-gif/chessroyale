@@ -45,6 +45,7 @@ export const USE_NOTES: Readonly<Record<KingItemId, string>> = {
   roadblock: "Blocks the square they want.",
   freeze: "Freezes the piece they want to move.",
   lullaby: "Empties their ultimate meters.",
+  "crystal-ball": "Shows the 3 best moves.",
 };
 
 /** Whether a menu item can be used now, from the screen's view (the server or the runner checks it again): its greyed reason, or null. */
@@ -53,11 +54,15 @@ export interface UseNow {
   play: boolean;
   /** The God King has struck this move (Extra Strike waits for the next). */
   struck: boolean;
+  /** Your pick is in (a party: picks can change until the turn resolves; solo never has one during play): the Crystal Ball waits. */
+  picked: boolean;
 }
 function useNote(i: { item: string; used?: unknown; nothing?: true }, boss: Pick<BossView, "powers" | "side">, now: UseNow): { note: string; off: boolean } {
   if (i.used) return { note: "Used on this floor.", off: true };
   if (!now.play) return { note: "Wait for your turn.", off: true };
   if (i.item === "extra-strike" && now.struck) return { note: "Already struck this move.", off: true };
+  // (The room refuses the Crystal Ball once your pick is in (the review of #1319, m3).)
+  if (i.item === "crystal-ball" && now.picked) return { note: "Your move is in.", off: true };
   const bosses = boss.side?.bosses ?? [boss];
   if (i.item === "lullaby" && bosses.every((b) => !b.powers || ((b.powers.rage ?? 0) <= 0 && !b.powers.warned))) return { note: "Their meters are empty.", off: true };
   // (Nothing of theirs to hold now: the view's `nothing`, the runner's useRefusal.)
@@ -76,7 +81,7 @@ export function itemRows(
   boss: Pick<BossView, "towerItems" | "crowdMoves" | "powers" | "side"> | null | undefined,
   holder: string | null,
   dice: { state: string; note: string } | null,
-  now: UseNow = { play: false, struck: false },
+  now: UseNow = { play: false, struck: false, picked: false },
 ): ItemRow[] {
   return (boss?.towerItems ?? []).flatMap((i): ItemRow[] => {
     if (i.holder !== holder || i.gone || !isTowerItem(i.item)) return [];

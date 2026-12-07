@@ -1,6 +1,6 @@
-import { BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
-import { DICE_STEP, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
+import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
@@ -521,7 +521,7 @@ export class SoloMatch implements GameView {
     // (Your move as it's accepted, before it's scored (I2), the King's call with it (D5), the bots' picks planned by then (D1).)
     const pending = this.scored ? { ...this.scored, ...this.plannedPicks() } : null;
     // (This turn's power-up used, its hints seen (D4).)
-    const powerUp = !pending && this.phase.kind === "play" && this.hint !== null;
+    const powerUp = !pending && this.phase.kind === "play" && this.hint !== null && !this.ballHint;
     const moment = this.momentNow();
     return { ...(turnMs > 0 ? { turnMs } : {}), ...(powerUp ? { powerUp: true as const } : {}), ...(pending ? { pending } : {}), ...(moment ? { moment } : {}) };
   }
@@ -1077,9 +1077,43 @@ export class SoloMatch implements GameView {
   useItem(item: string) {
     if (!this.itemNow()) return;
     if (item === "extra-strike") return this.callStrike(true);
+    if (item === CRYSTAL_BALL) return this.useCrystalBall();
     if (!this.runner.useTowerItem(HUMAN, item, HUMAN)) return;
     this.dealAgain();
   }
+  /**
+   * The Crystal Ball (a Battle Tower floor, v2, Dec 7, phase C): the server is asked first, with the board's ply (the floor's tower.ts
+   * FloorPlay.askBall: it spends it once a floor), and only on its yes is it kept used for your move (the runner's useTowerItem: helped, so
+   * no best-move ticket) and the engine's 3 best moves shown, as a power-up's (`ballHint`: never a power-up spent). Its yes after your move
+   * went in keeps it used on that move, nothing shown. A no, or no answer: nothing shown and nothing kept, and the God King says it can't
+   * be used now (`ballNo`), so a tap never does nothing. The clock never stops.
+   */
+  private useCrystalBall() {
+    const board = this.runner.boardOf(HUMAN);
+    const at = this.runner.boss?.crowdMoves;
+    if (this.phase.kind !== "play" || this.hint || this.ballAsking || !board || at === undefined) return;
+    const no = () => kingSay("ballNo", `ball-no:${at}:${Date.now()}`);
+    if (!this.tower || this.runner.useRefusal(HUMAN, CRYSTAL_BALL, false, HUMAN)) return void no();
+    const fen = board.fen;
+    this.ballAsking = true;
+    void this.tower.askBall(board.history.length).catch(() => false).then((yes) => {
+      this.ballAsking = false;
+      if (this.stopped) return;
+      if (!yes) return void no();
+      const now = this.phase.kind === "play" && this.phase.board.fen === fen && !this.scored && this.runner.boss?.crowdMoves === at;
+      if (!this.runner.useTowerItem(HUMAN, CRYSTAL_BALL, HUMAN, now ? undefined : at)) return;
+      if (now) {
+        this.ballHint = true;
+        this.showHints();
+      }
+      this.keep();
+      this.emit();
+    });
+  }
+  /** A Crystal Ball's ask on its way to the server (useCrystalBall): one at a time. */
+  private ballAsking = false;
+  /** This turn's hints are the Crystal Ball's (useCrystalBall), never a power-up's: no power-up is spent with your move. */
+  private ballHint = false;
   /** Your turn on its clock, with nothing holding it (the King's strike, Dash's beats): an item can be used or rolled now. */
   private itemNow(): boolean {
     const now = Date.now();
@@ -1100,6 +1134,7 @@ export class SoloMatch implements GameView {
     this.frozen = null;
     this.clearStall();
     this.hint = null;
+    this.ballHint = false;
     this.live = null;
     this.darkNote = null;
     this.progress.reset();
@@ -2006,6 +2041,7 @@ export class SoloMatch implements GameView {
     const spent = !!r && !r.pending && !!r.powerUp;
     this.playStartedAt = Date.now() + intro - used;
     this.hint = null;
+    this.ballHint = false;
     const allowed = this.runner.allowedMsFor(HUMAN);
     const extras = this.settings.crowdExtraTime ? { extras: this.runner.extraTimesLeft(HUMAN) } : {};
     const play: Phase = { kind: "play", board: boardView(board), startsAt: this.playStartedAt, deadline: this.playStartedAt + allowed, allowedMs: allowed, clock: this.runner.moveClock(), ...extras };
@@ -2019,8 +2055,13 @@ export class SoloMatch implements GameView {
     // (Rejoined as a step was to pick your move (BossRules.steps, as the crowd picks: kept as it flashed): it picks it now, as it would have.)
     if (r && this.runner.nextStep("crowdPick")) return void this.pickTurn(true);
     this.timer = setTimeout(() => this.timeUp(), intro + allowed - used + this.settings.lateGraceMs);
-    // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again.)
+    // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again. A Crystal Ball's, kept only once the
+    // server spent it (useCrystalBall), the same.)
     if (spent) this.showHints();
+    else if (helpedOn(this.runner.state.towerItems, HUMAN, this.runner.boss?.crowdMoves ?? -1)) {
+      this.ballHint = true;
+      this.showHints();
+    }
     // (Dash's clock tap or stall skit, each once a battle: his beats on this move's clock, if one comes on this move.)
     const plan = this.runner.stallPlan(HUMAN);
     if (plan) {
@@ -2142,7 +2183,8 @@ export class SoloMatch implements GameView {
     const frozen = this.frozenMs(now);
     this.cancelStall();
     const thinkMs = Math.max(0, Math.min(now - this.playStartedAt - frozen, allowed));
-    const usedPowerUp = this.hint !== null;
+    // (A Crystal Ball's hints are no power-up: none spent, and the runner knows the move was helped.)
+    const usedPowerUp = this.hint !== null && !this.ballHint;
     const inFinal = !!this.runner.final;
     this.movedAt = now;
     this.progress.mark(HUMAN);
@@ -2320,6 +2362,7 @@ export class SoloMatch implements GameView {
     this.setFinal();
     if (mover === HUMAN) {
       this.hint = null;
+      this.ballHint = false;
       const board = this.runner.boardOf(HUMAN)!;
       this.playStartedAt = Date.now();
       const allowed = this.runner.allowedMsFor(HUMAN);
@@ -2406,7 +2449,7 @@ export class SoloMatch implements GameView {
 
   private finish() {
     // (A tower floor: its result, kept until the server takes it.)
-    if (this.tower) this.tower.done(floorOutcome(this.runner.boss?.result ?? "boss"), this.runner.boss?.crowdMoves ?? 0);
+    if (this.tower) this.tower.done(floorOutcome(this.runner.boss?.result ?? "boss"), this.runner.boss?.crowdMoves ?? 0, this.runner.state.bestMoves?.[HUMAN] ?? 0);
     this.lobbyChat.botsSay({ kind: "end" }, this.runner.state.players.filter((p) => p.isBot).map((p) => p.id));
     this.freeBrain();
     this.runner.showdownScout?.reset();

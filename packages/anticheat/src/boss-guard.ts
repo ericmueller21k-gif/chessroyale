@@ -36,8 +36,9 @@ export interface BossBattle {
   /** Online: the account whose device played the boss's moves. */
   host?: string | null;
   /**
-   * A tower floor's piece item that landed for the player (the seal's shop: a TOWER_SHOP.items id; the review of #1283): the floor was
-   * won or lost with a piece the item brought, so it's left out of the strongest boss beaten and the highest floor won. Null: none. It's
+   * The first tower item the floor used for the player (the seal's shop: a TOWER_SHOP.items id; a piece item that landed, a menu item, a
+   * Crystal Ball's help; the review of #1283, v2): the floor was won or lost with an item's help, so it's left out of the strongest boss
+   * beaten and the highest floor won. Null: none. It's
    * the device's report of the landing, paid for with the item (its use in the ledger), so a helped win still counts in the wins and
    * their tail: the mark is the device's to make, and a cheat's device could mark every win to hide it (the delta review of #1283).
    */

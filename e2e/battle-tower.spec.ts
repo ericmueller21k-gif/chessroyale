@@ -1514,6 +1514,39 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   expect(String(last).slice(0, 2)).not.toBe(frozen);
 });
 
+test("the Crystal Ball (Dec 7, phase C): carried in, used from the God King's menu on your turn; the server spends it for that move's ply before anything shows, then the engine's 3 best moves show as the power-up's arrows and numbers, and its row reads used", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await intoTower(page);
+  const uid = await pageAccountId(page);
+  await localSql(page, "UPDATE tower_items SET n = 0 WHERE user_id = ?", uid);
+  await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, 'crystal-ball', 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid);
+  const held = async () => (await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = 'crystal-ball'", uid))[0]?.n ?? 0;
+  const hints = () => page.evaluate(() => ((window as any).match?.hint ?? null)?.length ?? null);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
+  await floorThenMatch(page, 1, 1);
+  const king = page.locator(".gk-unit .gk-unit-btn");
+  const menu = page.getByRole("menu", { name: "God King commands" });
+  const row = menu.locator('[data-item="crystal-ball"]');
+  await king.click();
+  await expect(row).toBeEnabled();
+  await expect(row).toContainText("Shows the 3 best moves.");
+  expect(await hints()).toBeNull();
+  await row.click();
+  await expect(menu).toHaveCount(0);
+  // (Spent once on the server, its ply kept with the spend; then the lines: three arrows' moves, as a power-up's.)
+  await expect.poll(() => held(), { timeout: 20_000 }).toBe(0);
+  const spent = await localSql<{ source_id: string }>(page, "SELECT source_id FROM ledger WHERE op_id LIKE 'tower-use:%:crystal-ball' AND leg = 0");
+  expect(spent).toHaveLength(1);
+  expect(spent[0]!.source_id).toMatch(/^tower:[0-9a-f]{18}@[01]$/);
+  await expect.poll(() => hints(), { timeout: 30_000 }).toBe(3);
+  await expect(page.getByText("⚡ Top 3")).toBeVisible();
+  await still(page, "crystal-ball");
+  await king.click();
+  await expect(row).toBeDisabled();
+  await expect(row).toContainText("Used on this floor.");
+});
+
 test("the Dice Block's cube and reel on a slow phone (Dec 6): from Roll through the hover, the tumble, the reel and the hold showing, stays within budget", { tag: ["@perf", "@phone-only"] }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(4 * 60_000);

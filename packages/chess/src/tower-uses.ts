@@ -11,7 +11,7 @@
  * The floor's start items (core START_ITEMS) are used as the battle begins (startItems): Slow Start and Sleepy Bosses act through the
  * runner (its quiet turn changes and its weaker moves), the Spyglass on the screens.
  */
-import { TOWER_SHOP, isKingItem, isStartItem, type KingItemId, type MatchState, type TowerItemPlay } from "@chessroyale/core";
+import { CRYSTAL_BALL, TOWER_SHOP, isKingItem, isStartItem, type KingItemId, type MatchState, type TowerItemPlay } from "@chessroyale/core";
 import { legalMoves, sideToMove } from "./rules.ts";
 import { PIECE_VALUE, gridOf } from "./bosses/grid.ts";
 import { other, pickOf, powerRoll, type Battle, type BossStep, type Side, type StepPick } from "./bosses/base.ts";
@@ -31,23 +31,31 @@ function plays(b: Pick<Battle, "settings" | "state">): TowerItemPlay[] {
 /** The battle's one board. */
 const boardOf = (b: Battle) => b.boards.get(b.state.boards[0]!)!;
 
-/** Where `holder`'s `item` is in the floor's list, or -1: not carried in (or dropped: its holder gone). */
+/**
+ * Where `holder`'s `item` is in the floor's list, or -1: not carried in (or dropped: its holder gone). A list with the same item twice for
+ * one holder (never in play: one of each goes in; a list a client made up) gives its first copy not used yet, so TOWER_SHOP.helpedMax is
+ * what stops a fourth Crystal Ball.
+ */
 function indexOf(b: Pick<Battle, "settings" | "state">, holder: string, item: string): number {
-  const i = (b.settings.towerItems ?? []).findIndex((c) => c.item === item && c.holder === holder);
-  return i >= 0 && !b.state.towerItems?.[i]?.gone ? i : -1;
+  const listed = (b.settings.towerItems ?? []).flatMap((c, i) => (c.item === item && c.holder === holder && !b.state.towerItems?.[i]?.gone ? [i] : []));
+  return listed.find((i) => !b.state.towerItems?.[i]?.used) ?? listed[0] ?? -1;
 }
 
 /**
  * Why `holder`'s menu item can't be used now (the God King's menu greys it with the reason), or null: it can. `none`: not carried (or its
  * holder gone); `used`: used on this floor; `turn`: not your turn; `struck`: Extra Strike while the God King has struck this move already;
  * `calm`: Lullaby with every meter empty and no ultimate warned (`calm`, the runner's word on the side's meters); `nothing`: Freeze or
- * Roadblock with nothing of theirs to hold (worked out only when `full`: it reads the board).
+ * Roadblock with nothing of theirs to hold (worked out only when `full`: it reads the board); `helped`: a Crystal Ball for a player who has
+ * had TOWER_SHOP.helpedMax helped moves on this floor already (`by`: that player; never reached with one held, the last guard).
  */
-export type UseRefusal = "none" | "used" | "turn" | "struck" | "calm" | "nothing";
-export function useRefusal(b: Battle, holder: string, id: KingItemId, env: ItemEnv, side: { calm: boolean; struck: boolean }, full = false): UseRefusal | null {
+export type UseRefusal = "none" | "used" | "turn" | "struck" | "calm" | "nothing" | "helped";
+export function useRefusal(b: Battle, holder: string, id: KingItemId, env: ItemEnv, side: { calm: boolean; struck: boolean }, full = false, by?: string): UseRefusal | null {
   const i = indexOf(b, holder, id);
   if (i < 0) return "none";
   if (b.state.towerItems?.[i]?.used) return "used";
+  // (A Crystal Ball: one a move, and at most helpedMax a floor for whoever uses it.)
+  if (id === CRYSTAL_BALL && by !== undefined && helpedOn(b.state.towerItems, by, b.state.boss?.crowdMoves ?? 0)) return "used";
+  if (id === CRYSTAL_BALL && by !== undefined && helpsBy(b.state.towerItems, by) >= TOWER_SHOP.helpedMax) return "helped";
   const boss = b.state.boss;
   if (!boss?.powers || boss.result || b.finalGameOver() || b.bossToMove()) return "turn";
   const fen = boardOf(b).fen;
@@ -58,12 +66,15 @@ export function useRefusal(b: Battle, holder: string, id: KingItemId, env: ItemE
   return null;
 }
 
-/** Marks `holder`'s `item` used now (your moves made), in the match's state. False: it isn't carried, or was used already. */
-export function markUsed(b: Pick<Battle, "settings" | "state">, holder: string, item: string): boolean {
+/**
+ * Marks `holder`'s `item` used now (your moves made; `at`: on that move instead), in the match's state; `by`, the player a Crystal Ball
+ * helped. False: it isn't carried, or was used already.
+ */
+export function markUsed(b: Pick<Battle, "settings" | "state">, holder: string, item: string, by?: string, at?: number): boolean {
   const i = indexOf(b, holder, item);
   if (i < 0 || b.state.towerItems?.[i]?.used) return false;
   const kept = plays(b);
-  kept[i] = { ...kept[i]!, used: { at: b.state.boss?.crowdMoves ?? 0 } };
+  kept[i] = { ...kept[i]!, used: { at: at ?? b.state.boss?.crowdMoves ?? 0, ...(by !== undefined ? { by } : {}) } };
   b.state = { ...b.state, towerItems: kept };
   return true;
 }
@@ -203,5 +214,27 @@ export async function answerUse(engines: readonly EngineLike[], fen: string, ask
   return holdPick(engines, fen, a.item, a.candidates).catch(() => "");
 }
 
-/** A menu item was used on this turn of yours (`crowdMoves`): fair play's power turn, as a Dice Block's roll's turn is. */
-export const usedOn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, crowdMoves: number): boolean => (items ?? []).some((it) => it.used?.at === crowdMoves && usable(it.item));
+/**
+ * A menu item was used on this turn of yours (`crowdMoves`): fair play's power turn, as a Dice Block's roll's turn is. Not the Crystal
+ * Ball: it changes nothing on the board and isn't dealt again, so only its user's own move is helped (helpedOn), never the turn.
+ */
+export const usedOn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, crowdMoves: number): boolean =>
+  (items ?? []).some((it) => it.used?.at === crowdMoves && usable(it.item) && it.item !== CRYSTAL_BALL);
+
+/**
+ * `player`'s move on this turn (`crowdMoves`, your moves made) was helped (v2, Dec 7, phase C): a Crystal Ball showed them the engine's
+ * lines. Fair play leaves that move out, as the God King's own, and no move that turn earns a best-move ticket (helpedTurn).
+ */
+export const helpedOn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, player: string, crowdMoves: number): boolean =>
+  (items ?? []).some((it) => it.item === CRYSTAL_BALL && it.used?.by === player && it.used.at === crowdMoves);
+
+/**
+ * Anyone's move on this turn (`crowdMoves`) was helped: no best move counts for anyone that turn, since a party sees each other's picks
+ * (the runner's bestMovesNow; the review of #1319, m2).
+ */
+export const helpedTurn = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, crowdMoves: number): boolean =>
+  (items ?? []).some((it) => it.item === CRYSTAL_BALL && it.used?.at === crowdMoves);
+
+/** How many of `player`'s moves on this floor a Crystal Ball has helped (at most TOWER_SHOP.helpedMax: useRefusal's `helped`). */
+export const helpsBy = (items: readonly Pick<TowerItemPlay, "item" | "used">[] | undefined, player: string): number =>
+  (items ?? []).filter((it) => it.item === CRYSTAL_BALL && it.used?.by === player).length;

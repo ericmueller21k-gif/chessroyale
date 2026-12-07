@@ -54,6 +54,14 @@ export function floorTickets(floor: number): number {
   return Math.max(1, t.base + Math.floor((floor - 1) / t.every) * t.step);
 }
 
+/**
+ * The best-move tickets a floor WON pays on top of floorTickets (v2, Dec 7, phase C): 1 for each best move found on it (chess tower-best.ts),
+ * at most TOWER_SHOP.bestMove.perFloor. Anything that isn't a whole number of 1 or more pays 0.
+ */
+export function bestMoveTickets(found: unknown): number {
+  return typeof found === "number" && Number.isInteger(found) && found > 0 ? Math.min(TOWER_SHOP.bestMove.perFloor, found) : 0;
+}
+
 /** A key's 32-bit FNV-1a hash (the shop's seed: the account's ledger id, its roll and the draw). */
 function hash(key: string): number {
   let h = 0x811c9dc5;
@@ -220,10 +228,13 @@ export const ticketsWords = (n: number): string => `${n} ${n === 1 ? "ticket" : 
 // ---------------- The items used from the God King's menu, and those that act as the floor begins (v2, Dec 7: chess tower-uses.ts) ----------------
 
 /**
- * The God King's menu's items (`use: "king"`) built so far but the Dice Block, which rolls its own way (chess tower-dice.ts), and the
- * Crystal Ball (phase C). Cleanse waits for each boss's kit to say what it clears.
+ * The God King's menu's items (`use: "king"`) built so far but the Dice Block, which rolls its own way (chess tower-dice.ts). Cleanse waits
+ * for each boss's kit to say what it clears. The Crystal Ball (phase C) is one, used its own way: the turn isn't dealt again, and only its
+ * user's move that turn is helped (chess tower-uses.ts).
  */
-export const KING_ITEMS = ["extra-time", "hush", "extra-strike", "roadblock", "freeze", "lullaby"] as const satisfies readonly TowerItemId[];
+export const KING_ITEMS = ["extra-time", "hush", "extra-strike", "roadblock", "freeze", "lullaby", "crystal-ball"] as const satisfies readonly TowerItemId[];
+/** The Crystal Ball (v2, Dec 7, phase C): the engine's 3 best moves now, for whoever used it (TOWER_SHOP.helpedMax). */
+export const CRYSTAL_BALL = "crystal-ball" as const satisfies TowerItemId;
 export type KingItemId = (typeof KING_ITEMS)[number];
 export const isKingItem = (v: unknown): v is KingItemId => typeof v === "string" && (KING_ITEMS as readonly string[]).includes(v);
 /** The items that act as the floor begins (`use: "start"`). */

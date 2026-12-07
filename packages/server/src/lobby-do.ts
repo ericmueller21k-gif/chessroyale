@@ -1092,8 +1092,8 @@ export async function writeTowerEnds(
         countCall("lobby.towerCrateFailed");
       });
     // (A won floor's tickets (Dec 5), as its crate: held up by a failure for MATCH_SAVE.strictMinutes, then the floor written without them.)
-    const tickets = (uid: string, fight: string, floor: number) =>
-      payTickets(c.sql, uid, { fight, floor, now, ...(c.signedInOnly ? { signedInOnly: true } : {}) }).catch((e: unknown) => {
+    const tickets = (uid: string, fight: string, floor: number, best?: number) =>
+      payTickets(c.sql, uid, { fight, floor, now, best, ...(c.signedInOnly ? { signedInOnly: true } : {}) }).catch((e: unknown) => {
         if (!lenient) throw e;
         console.log(`towerTickets for ${rec.code}: floor ${floor} written without its tickets (${String(e)})`);
         countCall("lobby.towerTicketsFailed");
@@ -1195,6 +1195,8 @@ export function onlineBossBattle(rec: LobbyRecord, p: PendingResult): BossRecord
     host: rec.hostId ? (rec.accounts?.[rec.hostId] ?? null) : null,
     checked: !why,
     why,
+    ...(p.battle?.items?.length ? { item: p.battle.items[0]!, items: p.battle.items } : {}),
+    ...(p.battle?.helps ? { helps: p.battle.helps } : {}),
   };
 }
 
