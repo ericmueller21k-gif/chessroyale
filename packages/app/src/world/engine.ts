@@ -288,24 +288,43 @@ void main() {
 }
 `;
 
-/** The figures' ground shadows: a soft dark round on the ground. */
-const SHADOW_VS = /* glsl */ `
+/**
+ * What lies flat on the ground, blended over it: a figure's soft shadow, and the game's marks (a pressed square, a ring where you're
+ * headed). `aLayer`'s whole part is which (0 a shadow, 1 a square's face dimmed with a border on its edge, 2 the border alone, 3 a
+ * ring), its fraction how wide the border is (of the mark's half size).
+ */
+const FLAT_VS = /* glsl */ `
 attribute vec2 aCorner;
 attribute vec4 aColor;
+attribute float aLayer;
 varying vec2 vAt;
-varying float vAlpha;
+varying vec4 vColor;
+varying float vMode;
+varying float vBorder;
 void main() {
   vAt = aCorner;
-  vAlpha = aColor.a;
+  vColor = aColor;
+  vMode = floor(aLayer);
+  vBorder = fract(aLayer);
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 `;
-const SHADOW_FS = /* glsl */ `
+const FLAT_FS = /* glsl */ `
 varying vec2 vAt;
-varying float vAlpha;
+varying vec4 vColor;
+varying float vMode;
+varying float vBorder;
 void main() {
   float r = length(vAt);
-  gl_FragColor = vec4(0.0, 0.0, 0.0, vAlpha * (1.0 - smoothstep(0.55, 1.0, r)));
+  if (vMode < 0.5) gl_FragColor = vec4(0.0, 0.0, 0.0, vColor.a * (1.0 - smoothstep(0.55, 1.0, r)));
+  else if (vMode < 2.5) {
+    float edge = step(1.0 - vBorder, max(abs(vAt.x), abs(vAt.y)));
+    if (vMode > 1.5 && edge < 0.5) discard;
+    gl_FragColor = vec4(mix(vec3(0.157, 0.094, 0.031), vColor.rgb, edge), mix(0.12, 1.0, edge) * vColor.a);
+  } else {
+    if (r > 1.0) discard;
+    gl_FragColor = vec4(vColor.rgb, mix(0.35, 1.0, step(1.0 - vBorder, r)) * vColor.a);
+  }
 }
 `;
 
@@ -419,8 +438,8 @@ class Batch {
       K[i * 16 + k * 4 + 3] = Math.round(alpha * 255);
     }
   }
-  /** (Shadows) A flat rectangle on the ground round (x, y): its corners written out. */
-  addFlat(x: number, y: number, z: number, rx: number, ry: number, alpha: number): void {
+  /** (Shadows, marks) A flat rectangle on the ground round (x, y): its corners written out; its color, and its kind and border (`FLAT_VS`). */
+  addFlat(x: number, y: number, z: number, rx: number, ry: number, alpha: number, color = 0, mode = 0): void {
     if (this.n >= Batch.CAP) return;
     const i = this.n++;
     const P = this.position;
@@ -434,6 +453,10 @@ class Batch {
       P[i * 12 + k * 3 + 2] = z;
       C[i * 8 + k * 2] = sx;
       C[i * 8 + k * 2 + 1] = sy;
+      K[i * 16 + k * 4] = (color >> 16) & 255;
+      K[i * 16 + k * 4 + 1] = (color >> 8) & 255;
+      K[i * 16 + k * 4 + 2] = color & 255;
+      this.layer[i * 4 + k] = mode;
       K[i * 16 + k * 4 + 3] = Math.round(alpha * 255);
     }
   }
@@ -629,9 +652,9 @@ export class Engine {
       this.scene.add(this.atlasFigures.mesh);
       this.disposables.push(mat, this.atlasFigures.geo);
     }
-    // The figures' shadows.
+    // The figures' shadows and the game's marks on the ground.
     {
-      const mat = new THREE.ShaderMaterial({ vertexShader: SHADOW_VS, fragmentShader: SHADOW_FS, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+      const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
       this.shadows = new Batch(mat, ORDER.shadow);
       this.scene.add(this.shadows.mesh);
       this.disposables.push(mat, this.shadows.geo);
@@ -750,6 +773,16 @@ export class Engine {
     for (const b of this.labels.values()) b.n = 0;
     this.atlasFigures.n = 0;
     this.shadows.n = 0;
+  }
+  /**
+   * A mark on the ground for this frame: round (x, y), `half` squares to each side. "press": a square's face dimmed, a border on its
+   * edge; "edge": the border alone; "ring": a round with a line round it. `border`: the line's width, of `half` (under 1).
+   */
+  mark(kind: "press" | "edge" | "ring", x: number, y: number, half: number, border: number, color: Color, alpha: number): void {
+    if (alpha <= 0.004) return;
+    const g = this.world.ground;
+    if (g.wrapX) x = this.lens.x + ((((x - this.lens.x + g.w / 2) % g.w) + g.w) % g.w) - g.w / 2;
+    this.shadows.addFlat(x, y, 0.008, half, half, alpha, color, (kind === "press" ? 1 : kind === "edge" ? 2 : 3) + Math.min(0.99, Math.max(0.01, border)));
   }
   /** A label for this frame (after `begin`, before `draw`). */
   label(l: LabelDraw): void {

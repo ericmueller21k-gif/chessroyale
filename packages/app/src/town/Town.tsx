@@ -1883,7 +1883,9 @@ function startTown(
       return painter.pixels(x, y, w, h);
     },
   };
-  const painter: Painter = makePainter();
+  // (`?engine=3d`, Dec 6: the world engine draws, on its own canvas and its own WebGL context. The old renderer stays for what the
+  // screen still reads from it (the chips' faces, your dressed pawn), on Canvas 2D: no second WebGL context, nothing of its on the GPU.)
+  const painter: Painter = ENGINE_3D ? shim(painter2d(cv)) : makePainter();
   cv.dataset.backend = painter.kind;
   // (`?townat=c,r`, a test switch: you start on that square, as back from a challenge there. Phase 4, job C: a start with districts out
   // of the camera's reach, loaded from afar.)
@@ -1900,6 +1902,15 @@ function startTown(
    * draws the town on a canvas of its own under this one, and the old renderer draws nothing. Null: the old renderer, as ever.
    */
   let eng: Town3D | null = null;
+  /** The pressed square, on whichever draws (the old renderer keeps its own, should it draw again). */
+  const pressSquare = (c: number, rr: number) => {
+    r.pressSquare(c, rr);
+    eng?.pressSquare(c, rr);
+  };
+  const releaseSquare = (now: number, pulse: boolean) => {
+    r.release(now, pulse);
+    eng?.release(now, pulse);
+  };
   // (Your ride's boings, a step at a time: told by your walker as each step begins, inside the frame loop's tick: ride-sound.ts.)
   town.you.walker.onStep = (t0, ms) => rideStep(r.youRider?.id, t0, ms);
   // The arrow keys (arrows.ts): hold one and you walk that way, on squares you can stand on and nobody's (the walker's own check).
@@ -2175,7 +2186,7 @@ function startTown(
   /** (Tests, `__townHold`) The frame loop held: the last frame stays, and nothing moves. */
   let held = false;
   /** The loading screen is up (`loadTown`): no frames yet. */
-  let loading = painter.kind === "webgl";
+  let loading = painter.kind === "webgl" || ENGINE_3D;
   /** Inside a shop: the town waits as you left it (no frames, nothing moves) until you come out. */
   let away = false;
   /** A home's "Go in" sent you to its door (its index in HOMES; -1: none): you go in once you stand there. */
@@ -2844,7 +2855,7 @@ function startTown(
    */
   const startRun = (now: number) => {
     if (closing) return;
-    r.release(now, false);
+    releaseSquare(now, false);
     leaveClose();
     const b = lockIn(turn, look, now);
     if (b !== null) base = b;
@@ -3042,7 +3053,7 @@ function startTown(
     if (closing) return press.down(e.clientX, e.clientY, "", now);
     downHit = pickTap(at.x, at.y);
     const p = plan(downHit);
-    if (p?.dest) r.pressSquare(p.dest.c, p.dest.r);
+    if (p?.dest) pressSquare(p.dest.c, p.dest.r);
     press.down(e.clientX, e.clientY, p?.dest || p?.card ? p.key : "", now);
   };
   const onMove = (e: PointerEvent) => {
@@ -3079,7 +3090,7 @@ function startTown(
     }
     if (was === "press") {
       // Past the threshold: the square lets go (no pulse, no walk) and you look around.
-      r.release(performance.now(), false);
+      releaseSquare(performance.now(), false);
       leaveClose();
       // (The street town, round 5: a drag turns the camera about your pawn, which stays put and keeps facing its way.)
       look.grab(performance.now());
@@ -3116,13 +3127,13 @@ function startTown(
     // (A tap a busy frame took for a run, press.ts: its finger never moved, the run's camera did. It taps what it pressed.)
     if (was === "run" && res === "walk") p = plan(downHit);
     if (res !== "walk" || !p) {
-      if (res === "cancel") r.release(now, false);
+      if (res === "cancel") releaseSquare(now, false);
       return;
     }
     // (A tap a busy frame took for a run: the run let its square go; it presses again, to pulse as you set off.)
-    if (was === "run" && p.dest) r.pressSquare(p.dest.c, p.dest.r);
+    if (was === "run" && p.dest) pressSquare(p.dest.c, p.dest.r);
     // Released on the same thing: the border pulses once and you set off (no sound, no vibration: Eric).
-    r.release(now, true);
+    releaseSquare(now, true);
     // (A tap's walk after a look round snapped to a quarter locks it in: the new base heading, the camera staying where it is.)
     if (p.dest) {
       const b = lockIn(turn, look, now);
@@ -3150,7 +3161,7 @@ function startTown(
     look.release(performance.now(), turn.to);
     finger.stop();
     press.cancel();
-    r.release(performance.now(), false);
+    releaseSquare(performance.now(), false);
   };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -3655,9 +3666,11 @@ function startTown(
       while (alive && r.svc.pump(f.loadSliceMs, false)) await aFrame();
       if (!alive) return;
       loadPaintMs = performance.now() - t0;
-      if (!(await onGpu())) return;
-      // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.)
+      if (!ENGINE_3D && !(await onGpu())) return;
+      // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.
+      // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
       if (ENGINE_3D && !eng) {
+        districts = null;
         const e3 = await startTown3D(cv, town, kind);
         if (!alive) return e3.dispose();
         eng = e3;
@@ -3666,8 +3679,6 @@ function startTown(
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
         // (This canvas keeps its place and its taps, and shows nothing: town.css.)
         cv.dataset.engine = "3d";
-        // (The edge chips are the old renderer's, placed as it draws: none until the engine places its own.)
-        for (const c of r.chips) c.place = null;
       }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)

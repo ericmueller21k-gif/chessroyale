@@ -463,8 +463,11 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
   expect(await stats()).toBeNull();
   await expect(page.locator("canvas.town-canvas-3d")).toHaveCount(0);
 
-  await openStreet(page, "&engine=3d&snow=0");
+  // (With the switch the old renderer isn't on the GPU at all: it stays on Canvas 2D for what the screen still reads from it.)
+  await page.goto("/town?sky=day&engine=3d&snow=0");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+  await expect(canvas(page)).toHaveAttribute("data-backend", "2d");
   const three = page.locator("canvas.town-canvas-3d");
   await expect(three).toHaveCount(1);
   // It fills the town's box, under the old canvas, which shows nothing and still takes the taps.

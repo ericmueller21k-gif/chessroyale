@@ -18,7 +18,8 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, sheetName, sidekickFrame } from "./pictures.ts";
-import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Hit, type YouArt } from "./render.ts";
+import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
+import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { SKY_STOPS, mixLights, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
 import { beyondColor, groundColors, loadPages, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
@@ -37,6 +38,8 @@ export const ENGINE_3D: boolean = TOWN_ASKED.engine3d;
 
 const hex = (c: readonly number[]): number => ((Math.round(c[0]!) & 255) << 16) | ((Math.round(c[1]!) & 255) << 8) | (Math.round(c[2]!) & 255);
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+/** A "#rrggbb" color as a number (anything else: the press's gold). */
+const cssHex = (c: string): number => (/^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : 0xffd76a);
 
 /** A figure's drawn box on the screen in the last frame (CSS px): its picture's, its foot, its head's top. */
 interface Drawn {
@@ -201,10 +204,17 @@ function frameAt(f: Frames, t: number, hold = false): Pic | null {
 
 const SPRITE_ANIMS: readonly SpriteAnim[] = ["idle", "walk", "sit", "wave"];
 
-/** What Town.tsx reads of the old renderer's that the engine draws from: your dressed pawn and the bots'. */
+/**
+ * What the town screen shares with the old renderer that the engine reads or fills: your dressed pawn and the bots' (made by its
+ * picture service), the edge chips (Town.tsx places them in the page from this list) and the buttons' box the chips keep off.
+ */
 export interface Looks {
   youArt: YouArt | null;
   botArt: ReadonlyMap<string, YouArt>;
+  readonly chips: Chip[];
+  /** Your ride, if you're on one (no ring where you're headed then). */
+  youRider: unknown;
+  readonly keepClear: { x: number; y: number; w: number; h: number };
 }
 
 export class Town3D {
@@ -236,6 +246,8 @@ export class Town3D {
   readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number }[] = [];
   private camX = 0;
   private camY = 0;
+  /** The pressed square (render.ts `pressSquare`): lit while the finger is down, one pulse of its border as it lifts. */
+  private readonly press = { on: false, c: 0, r: 0, upAt: -1, pulse: false };
 
   constructor(
     host: HTMLCanvasElement,
@@ -312,6 +324,33 @@ export class Town3D {
   }
   snowState(): { on: boolean; flakes: number } {
     return { on: this.snowOn, flakes: this.engine.flakes };
+  }
+
+  /** A finger went down on square (c, r), the one you'd walk to: it lights up until `release`. */
+  pressSquare(c: number, r: number): void {
+    Object.assign(this.press, { on: true, c, r, upAt: -1, pulse: false });
+  }
+  /** The finger lifted: one pulse of the square's border (`pulse`: you set off), or none. */
+  release(now: number, pulse: boolean): void {
+    const ps = this.press;
+    if (!ps.on) return;
+    ps.upAt = now;
+    ps.pulse = pulse;
+    if (!pulse) ps.on = false;
+  }
+  /** The marks on the ground: where you're headed on foot (a small gold ring), and the pressed square. */
+  private marks(now: number, onFoot: boolean): void {
+    const f = TOWN_FEEL;
+    const e = this.engine;
+    const w = this.town.you.walker;
+    const ps = this.press;
+    if (w.moving() && onFoot && !(ps.on && ps.c === w.goalC() && ps.r === w.goalR())) e.mark("ring", w.goalC(), w.goalR(), f.targetSize * 0.5, 0.14, cssHex(f.pressEdge), 1);
+    const a = ps.upAt < 0 ? 0 : (now - ps.upAt) / f.pulseMs;
+    if (ps.on && a >= 1) ps.on = false;
+    if (!ps.on) return;
+    // (Its border lies on the square's edge, half inside it and half out; as the finger lifts it brightens, widens a little and fades.)
+    const half = 0.5 + (f.pressBorder * (1 + f.pulseWiden * a)) / 2;
+    e.mark(ps.upAt < 0 ? "press" : "edge", ps.c, ps.r, half, (f.pressBorder * (1 + f.pulseWiden * a)) / half, cssHex(ps.upAt < 0 ? f.pressColor : f.pulseColor), 1 - a);
   }
 
   private pawn(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
@@ -394,6 +433,7 @@ export class Town3D {
     REC?.mark(P.camera);
 
     e.begin();
+    this.marks(now, !looks.youRider);
     const town = this.town;
     const fig = this.fig;
     const pose = this.pose;
@@ -509,6 +549,8 @@ export class Town3D {
     REC?.mark(P.people);
     this.labels(now);
     REC?.mark(P.labels);
+    this.placeChips(looks);
+    REC?.mark(P.chips);
     e.draw(dt);
     REC?.mark(P.submit);
   }
@@ -565,6 +607,8 @@ export class Town3D {
         a *= tagAlpha(mode, dist, always, clamp((f.tagFar - far) / 0.12, 0, 1));
       }
       if (a <= 0.02) return;
+      // (Someone behind a building: no tag floating over its wall.)
+      if (!p.you && this.engine.project(d.wx, d.wy, d.hz, this.pt) && this.hidden()) return;
       const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
       const size = clamp((11 * d.k) / kf, TAG_MIN, TAG_PX);
       this.put(p.name, kind, this.art(`tag|${kind}|${p.name}`, (dpr) => paintTag(p.name, kind, dpr)), d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a);
@@ -608,13 +652,104 @@ export class Town3D {
       // (Only over a speaker in the box: its head's own place on the screen, which isn't straight over its foot off the middle.)
       if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) return;
       const hx = this.pt.x;
-      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H) return;
+      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden()) return;
       const art = this.art(key, (dpr) => paintBubble(text, dpr));
       // (Kept inside the box's sides; its tail stays over the speaker.)
       const left = clamp(hx - art.bw / 2, 6, Math.max(6, this.W - art.bw - 6));
       this.put(text, "bubble", art, d.wx, d.wy, d.hz, 1, left + art.bw / 2 - hx, -9, 1);
       this.put("", "tail", this.art("tail", paintTail), d.wx, d.wy, d.hz, 1, 0, -2, 1);
     });
+  }
+
+  /**
+   * The edge chips (render.ts `placeChips`): for the nearest few places that aren't on screen, a chip on the box's edge the way to it.
+   * A home is left out while its front or its boss is on screen; a chip never lies over the buttons, the chat's box, the minimap, a
+   * label or a nearer place's chip: it slides along its edge to the nearest clear spot, or is left out.
+   */
+  private placeChips(looks: Looks): void {
+    const f = TOWN_FEEL;
+    const { W, H, view: v } = this;
+    const chips = looks.chips;
+    const places = this.tw.art.places;
+    for (const c of chips) c.place = null;
+    const you = this.personDrawn[this.town.people.indexOf(this.town.you)];
+    const yx = you?.on ? you.wx : this.camX;
+    const yy = you?.on ? you.wy : this.camY;
+    const pt = this.pt;
+    const order: number[] = [];
+    const homes = places.length - 1;
+    for (let i = 0; i < places.length; i++) {
+      const b = this.tw.art.homeBox[i];
+      // (On screen: its front line's middle, or (the Colosseum) any of its width; or its boss.)
+      if (b && this.engine.project(b.fx, b.fy, 0.5, pt) && pt.x > (i >= homes ? -W * 0.25 : 0) && pt.x < (i >= homes ? W * 1.25 : W) && pt.y > 0 && pt.y < H && pt.depth < v.rim * 1.1 + v.back) continue;
+      if (i < homes && this.town.bosses[i]?.onScreen) continue;
+      order.push(i);
+    }
+    const d2 = (i: number) => wrapFX(places[i]!.cx - yx) ** 2 + (places[i]!.cy - yy) ** 2;
+    order.sort((a, b) => d2(a) - d2(b));
+    // The Colosseum, when it's among the nearest few, is placed first.
+    const col = order.indexOf(homes);
+    if (col > 0 && col < chips.length) {
+      order.splice(col, 1);
+      order.unshift(homes);
+    }
+    const M = 44;
+    const ox = W / 2;
+    const focusY = this.engine.project(this.camX, this.camY, 0, pt) ? pt.y : H * 0.6;
+    const oy = clamp(focusY, H * 0.4, H * 0.75);
+    const kf = this.engine.project(this.camX, this.camY, 0, pt) ? pt.k : 50;
+    const blocked = (x: number, y: number, n: number): boolean => {
+      const r = f.chipClear;
+      for (const box of [looks.keepClear, CHAT_BOX, MAP_BOX]) if (box.w > 0 && x + r > box.x && x - r < box.x + box.w && y + r > box.y && y - r < box.y + box.h) return true;
+      for (const l of this.labelsDrawn) if (Math.abs(l.x - x) < r + 30 && Math.abs(l.y - 8 - y) < r + 10) return true;
+      for (let m = 0; m < n; m++) if (Math.abs(chips[m]!.x - x) < f.chipGap && Math.abs(chips[m]!.y - y) < f.chipGap) return true;
+      return false;
+    };
+    let n = 0;
+    for (let o = 0; o < order.length && o < chips.length; o++) {
+      const h = places[order[o]!]!;
+      // The way to it on the screen: along the drawn ground when it's ahead, else by its direction on the map.
+      const ex = wrapFX(h.cx - this.camX);
+      const ey = h.cy - this.camY;
+      const across = ex * v.hc - ey * v.hs;
+      const ahead = ex * v.hs + ey * v.hc;
+      let dx = across * kf;
+      let dy = -ahead * kf * 0.6;
+      if (ahead > -v.back + 1 && this.engine.project(h.cx, h.cy, 0, pt)) {
+        dx = pt.x - ox;
+        dy = pt.y - oy;
+      }
+      let t = Infinity;
+      if (dx > 0) t = Math.min(t, (W - M - ox) / dx);
+      else if (dx < 0) t = Math.min(t, (M - ox) / dx);
+      if (dy > 0) t = Math.min(t, (H - M - oy) / dy);
+      else if (dy < 0) t = Math.min(t, (M - oy) / dy);
+      if (!isFinite(t)) t = 1;
+      const x0 = ox + dx * t;
+      const y0 = oy + dy * t;
+      const side = x0 <= M + 1 || x0 >= W - M - 1;
+      const end = side ? H - M : W - M;
+      const at0 = side ? y0 : x0;
+      let found = NaN;
+      for (let s = 0; at0 - s * f.chipSlideStep >= M || at0 + s * f.chipSlideStep <= end; s++) {
+        const up = at0 + s * f.chipSlideStep;
+        const down = at0 - s * f.chipSlideStep;
+        if (up <= end && !blocked(side ? x0 : up, side ? up : y0, n)) {
+          found = up;
+          break;
+        }
+        if (s > 0 && down >= M && !blocked(side ? x0 : down, side ? down : y0, n)) {
+          found = down;
+          break;
+        }
+      }
+      if (Number.isNaN(found)) continue;
+      const c = chips[n++]!;
+      c.place = h;
+      c.x = side ? x0 : found;
+      c.y = side ? found : y0;
+      c.angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+    }
   }
 
   /** A world point on the screen (CSS px). */
@@ -682,7 +817,15 @@ export class Town3D {
       if (!slab(pu, du, b.box.body.x0 / px, b.box.body.x1 / px) || !slab(pb, db, 0, b.box.depth) || !slab(l.pos[2]!, rz, 0, top)) continue;
       if (t0 < bestT) ((bestT = t0), (best = b));
     }
+    this.underAt = bestT;
     return best;
+  }
+  /** (`boxUnder`) How far along the view its box stands (squares; Infinity: none). */
+  private underAt = Infinity;
+  /** Whether a building stands in front of the world point last projected into `pt`: a label there would float over a wall. */
+  private hidden(): boolean {
+    const depth = this.pt.depth;
+    return !!this.boxUnder(this.pt.x, this.pt.y) && this.underAt < depth - 0.4;
   }
 
   /** What a tap at (x, y) landed on (render.ts `pick`'s answers): a figure, a table, a home, the Colosseum, the shop, or the square under it. */
