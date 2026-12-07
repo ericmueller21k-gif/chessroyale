@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // numbers, and Chess Town (an admin's: every home) made a world from its plan.
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { boundsOf, meshes, nearSide, packAtlas } = await import("../src/world/blocks.ts");
+const { boundsOf, chunkSide, meshes, nearSide, packAtlas } = await import("../src/world/blocks.ts");
 const { newLens, project, setLens, toGround, projectionMatrix, worldMatrix } = await import("../src/world/lens.ts");
 import type { Block, P2, Pic, WorldData } from "../src/world/types.ts";
 
@@ -122,15 +122,14 @@ describe("the world engine: blocks", () => {
     expect(new Set(ms.find((m) => m.cx === 0)!.layer)).toEqual(new Set([0, 1]));
   });
 
-  it("the sprites are one mesh for the whole world, however far apart they stand: one draw, not one a chunk", () => {
+  it("the sprites are one mesh a chunk twice the blocks' (Dec 7, the audit: a whole-world mesh was drawn in full, in every copy of the world): far apart, each in its own; near, together", () => {
     const sprite = (x: number, y: number) => ({ x, y, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC });
-    const w = { ...world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]), sprites: [sprite(1, 3), sprite(21, 23), sprite(40, 40)] };
+    const w = { ...world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]), sprites: [sprite(1, 3), sprite(5, 9), sprite(21, 23), sprite(40, 40)] };
     const ms = meshes(w, PAGES);
-    expect(ms.filter((m) => m.kind === "block").map((m) => m.whole)).toEqual([false, false]);
+    expect(ms.filter((m) => m.kind === "block").map((m) => m.size)).toEqual([8, 8]);
+    expect(chunkSide(w, "sprite")).toBe(16);
     const sprites = ms.filter((m) => m.kind === "sprite");
-    expect(sprites.length).toBe(1);
-    expect(sprites[0]!.whole).toBe(true);
-    expect(sprites[0]!.position.length / 12).toBe(3);
+    expect(sprites.map((m) => [m.cx, m.cy, m.size, m.position.length / 12])).toEqual([[0, 0, 16, 2], [1, 1, 16, 1], [2, 2, 16, 1]]);
   });
 
   it("a moving picture: its rectangle's four corners get each frame's texture points, and nothing else of the mesh changes", () => {
@@ -155,8 +154,8 @@ describe("the world engine: blocks", () => {
     expect(meshes(world([a]), PAGES).every((m) => m.anims.length === 0)).toBe(true);
   });
 
-  it("the atlas stacks every page on the layers of one texture: none overlaps another, none runs off its layer", () => {
-    const sizes = [{ w: 2040, h: 979 }, { w: 158, h: 127 }, { w: 2040, h: 116 }, { w: 2044, h: 920 }, { w: 2033, h: 332 }, { w: 507, h: 112 }, { w: 2048, h: 600 }];
+  it("the atlas lays every page on the layers of one texture in shelves: none overlaps another, none runs off its layer, a narrow page beside another (Dec 7, the audit)", () => {
+    const sizes = [{ w: 2040, h: 979 }, { w: 158, h: 127 }, { w: 2040, h: 116 }, { w: 2044, h: 920 }, { w: 2033, h: 332 }, { w: 507, h: 112 }, { w: 2048, h: 600 }, { w: 900, h: 300 }, { w: 1000, h: 300 }, { w: 600, h: 90 }];
     const at = packAtlas(sizes);
     expect(at.W).toBe(2048);
     expect(at.H).toBe(1024);
@@ -164,17 +163,46 @@ describe("the world engine: blocks", () => {
     sizes.forEach((p, i) => {
       const a = at.at[i]!;
       expect(a.layer).toBeLessThan(at.layers);
+      expect(a.x + p.w).toBeLessThanOrEqual(at.W);
       expect(a.y + p.h).toBeLessThanOrEqual(at.H);
       sizes.forEach((q, j) => {
         const b = at.at[j]!;
         if (j <= i || b.layer !== a.layer) return;
-        expect(a.y + p.h <= b.y || b.y + q.h <= a.y).toBe(true);
+        expect(a.y + p.h <= b.y || b.y + q.h <= a.y || a.x + p.w <= b.x || b.x + q.w <= a.x, `${i} and ${j}`).toBe(true);
       });
     });
-    // (Packed tight: the fewest layers their heights need.)
-    expect(at.layers).toBe(Math.ceil(sizes.reduce((n, p) => n + p.h, 0) / 1024));
+    // (No more layers than stacking them would need; the two narrow pages of one height share a shelf.)
+    expect(at.layers).toBeLessThanOrEqual(Math.ceil(sizes.reduce((n, p) => n + p.h, 0) / 1024));
+    expect([at.at[7]!.layer, at.at[7]!.y]).toEqual([at.at[8]!.layer, at.at[8]!.y]);
+    expect(at.at[7]!.x === 0 || at.at[8]!.x === 0).toBe(true);
     // A page taller than a layer's least height makes the layers that tall.
     expect(packAtlas([{ w: 100, h: 1500 }]).H).toBe(1500);
+  });
+});
+
+describe("the world engine: the figures' meshes (Dec 7, the audit)", async () => {
+  const THREE = await import("three");
+  const { Batch } = await import("../src/world/engine.ts");
+  it("a crowd never loses a shadow: a mesh of figures grows as a frame needs, keeps what it holds, and uploads only what the frame wrote", () => {
+    const b = new Batch(new THREE.MeshBasicMaterial(), 0, 4);
+    const mesh = b.mesh;
+    for (let i = 0; i < 300; i++) b.addShadow(i, 2 * i, 0.5, 0.2, 1);
+    expect(b.n).toBe(300);
+    expect(b.room).toBeGreaterThanOrEqual(300);
+    // (The same mesh, on its new geometry: every shadow where it was put, the first as the last.)
+    expect(mesh.geometry).toBe(b.geo);
+    const pos = b.geo.getAttribute("position");
+    expect([pos.getX(0), pos.getY(0), pos.getX(299 * 4), pos.getY(299 * 4)]).toEqual([0, 0, 299, 598]);
+    expect(b.geo.getIndex()!.count).toBeGreaterThanOrEqual(300 * 6);
+    b.end();
+    expect(b.geo.drawRange.count).toBe(300 * 6);
+    expect(pos.updateRanges).toEqual([{ start: 0, count: 300 * 4 * 3 }]);
+    // A later, smaller frame uploads only its own.
+    b.n = 0;
+    b.addShadow(1, 1, 0.5, 0.2, 1);
+    b.end();
+    expect(b.geo.getAttribute("aColor").updateRanges).toEqual([{ start: 0, count: 4 * 4 }]);
+    expect(b.room).toBe(512);
   });
 });
 
@@ -251,6 +279,25 @@ describe("the world engine: the look pass (Dec 7)", async () => {
     expect(meshes(w, PAGES, LOOK).find((m) => m.kind === "glow")!.color[3]).toBe(halo.color[3]);
   });
 
+  it("a light past the fog's end is left out whole, never half (Dec 7, the audit): wherever the focus, one with any corner past the fog's end and its mesh's span has every corner past the fog's end", () => {
+    const b = box("a", 2, 2, 6, 4, 4);
+    // (A wide lit doorway and a small window.)
+    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 0, y: 64, w: 96, h: 64 }, { pic: PIC, x: 100, y: 16, w: 8, h: 8 }] };
+    const w = { ...world([{ ...b, walls: [south, ...b.walls.slice(1)] }]), sprites: [lamp(9, 9)] };
+    const lights = meshes(w, PAGES, LOOK).filter((m) => m.kind === "glow" || m.kind === "halo");
+    const span = Math.max(...lights.map((m) => m.span));
+    expect(span).toBeGreaterThan(3);
+    // (The engine's own margin, `uGlowSpan`: the span and half a square.)
+    const margin = span + 0.5;
+    const fog = 10;
+    for (const m of lights)
+      for (let q = 0; q < m.position.length / 12; q++)
+        for (const [fx, fy] of [[-8, 3], [0, 20], [16, 4], [4, -9.3], [20, 20]] as const) {
+          const d = [0, 1, 2, 3].map((k) => Math.hypot(m.position[q * 12 + k * 3]! - fx, m.position[q * 12 + k * 3 + 1]! - fy));
+          if (d.some((v) => v >= fog + margin)) expect(d.every((v) => v >= fog), `${m.kind} ${q} from ${fx},${fy}`).toBe(true);
+        }
+  });
+
   it("the sun's side: a pictured wall's green says how far it's turned to the sun; without it, every channel is its shade as before", () => {
     const b = box("a", 0, 0, 2, 2, 2);
     const greens = (look = NO_LOOK) => {
@@ -260,6 +307,16 @@ describe("the world engine: the look pass (Dec 7)", async () => {
     // (Its walls run south, east, north, west. The sun in the west: the west wall full, the east none, the others half.)
     expect(greens({ ...NO_LOOK, sun: [-1, 0] })).toEqual([128, 0, 128, 255]);
     expect(greens()).toEqual([255, 255, 255, 255]);
+  });
+
+  it("a glide never bumps before it starts, and a speed handed over with a placed heading is spent by the next aim, turn or not (Dec 7, the audit)", () => {
+    for (const t of [-0.5, -0.01, 0]) expect(glideAt(10, 100, 3, 500, t)).toBe(10);
+    // Placed at 90 with a speed, then aimed at 90 (no turn): a later turn starts from rest.
+    const t = new Turn(0, true);
+    t.set(90, 0.5);
+    t.aim(90, 0);
+    t.aim(180, 1000);
+    expect(t.at(1001) - t.at(1000)).toBeLessThan(0.05);
   });
 
   it("a move from rest is the old curve exactly; one caught midway goes on at the speed it had", () => {

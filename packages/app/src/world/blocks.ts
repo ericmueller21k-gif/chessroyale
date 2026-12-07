@@ -105,6 +105,8 @@ export interface MeshData {
   index: Uint32Array;
   /** The tallest and widest thing in it (squares): the engine pads its bounds by them. */
   reach: number;
+  /** (Lights) The most any one rectangle in it spans on the ground (squares): the engine's shader leaves one out whole only that far past the fog's end. */
+  span: number;
   /** Its pictures that move: each a rectangle's four corners (`first`: the first's index) and each frame's texture points for them. */
   anims: Anim[];
 }
@@ -130,6 +132,7 @@ class Build {
   index: number[] = [];
   anims: Anim[] = [];
   reach = 0;
+  span = 0;
   constructor(
     readonly kind: MeshData["kind"],
     readonly cx: number,
@@ -141,7 +144,7 @@ class Build {
   }
   done(): MeshData {
     return {
-      kind: this.kind, cx: this.cx, cy: this.cy, size: this.size, reach: this.reach, anims: this.anims,
+      kind: this.kind, cx: this.cx, cy: this.cy, size: this.size, reach: this.reach, span: this.span, anims: this.anims,
       position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color),
       box: new Float32Array(this.box), corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
     };
@@ -153,11 +156,12 @@ const rgbOf = (c: Color): [number, number, number] => [(c >> 16) & 255, (c >> 8)
 const GLOW_OUT = 0.012;
 /** A light up to this size (squares, its longer side) has its soft glow in full; a bigger one's is less by its size. */
 const HALO_FULL = 0.6;
-/**
- * No light's rectangle (a glow, a soft glow round it) spans more than this on the ground (squares): the engine's shader puts one
- * wholly off the screen once it's this far past the fog's end, so all its corners are and nothing of it is filled.
- */
-export const GLOW_SPAN = 3;
+/** (Lights) The last rectangle put on `m`: how far it spans on the ground, kept as the most of any (`MeshData.span`). */
+const spanned = (m: Build) => {
+  const p = m.position;
+  const n = p.length - 12;
+  for (const [a, b] of [[0, 2], [1, 3]] as const) m.span = Math.max(m.span, Math.hypot(p[n + a * 3]! - p[n + b * 3]!, p[n + a * 3 + 1]! - p[n + b * 3 + 1]!));
+};
 /** The side of a mesh's chunk: a world's chunk for the blocks; twice it for the sprites and lights, which are fewer and smaller. */
 export const chunkSide = (world: Pick<WorldData, "chunk">, kind: MeshData["kind"]): number => (kind === "block" ? world.chunk : world.chunk * 2);
 
@@ -267,6 +271,7 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
         m.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
       }
       quad(m);
+      spanned(m);
       // (A pool drawn at the wall's foot has none: it lies on the ground.)
       if (!look.halo || on.z <= POOL_UNDER) continue;
       // Its soft glow in the air: a rectangle `reach` wider all round (never under the ground), in its tone; each corner carries
@@ -287,6 +292,7 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
         h.box.push(cur[0]!, cur[1]!, cur[2]!, cur[3]!);
       }
       quad(h);
+      spanned(h);
     }
   };
 

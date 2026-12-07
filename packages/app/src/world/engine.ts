@@ -14,7 +14,7 @@
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
 import * as THREE from "three";
-import { GLOW_SPAN, meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
+import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
 import { NO_LOOK, type Color, type Light, type Look, type P3, type Page, type Pic, type WorldData } from "./types.ts";
@@ -383,6 +383,7 @@ const GLOW_VS = /* glsl */ `
 attribute float aLayer;
 attribute vec4 aColor;
 uniform vec3 uFlick;
+uniform float uGlowSpan;
 varying vec2 vUv;
 varying float vLayer;
 #ifdef HALO
@@ -398,9 +399,9 @@ void main() {
   vLayer = aLayer;
   vShow = show();
   gl_Position = toClip(toView(wp.xyz), 0.05);
-  // (Off the screen, whole: on the near side, or past the fog's end by more than any light's size, so all its corners are and none
-  // of it is even filled. blocks.ts GLOW_SPAN: no light's rectangle spans more on the ground.)
-  if (vShow <= 0.0 || vDist >= uFogSet.y + ${GLOW_SPAN.toFixed(1)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  // (Off the screen, whole: on the near side, or past the fog's end by more than any light spans (uGlowSpan, blocks.ts span), so
+  // all its corners are, and none of it is even filled.)
+  if (vShow <= 0.0 || vDist >= uFogSet.y + uGlowSpan) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   if (aColor.a > 0.5 && uFlick.y > 0.0) {
     float ph = (aColor.a * 255.0 - 128.0) * 0.0495;
     float t = uFlick.x * uFlick.z;
@@ -622,7 +623,7 @@ void main() {
  * whenever a frame needs more (up to `MAX`, what 16-bit indices reach), so a crowd never loses a shadow or a figure. Each frame
  * uploads only the rectangles it wrote.
  */
-class Batch {
+export class Batch {
   /** (Four corners a rectangle, each a 16-bit index.) */
   static readonly MAX = 16383;
   geo = new THREE.BufferGeometry();
@@ -868,6 +869,8 @@ export class Engine {
     // (The hour's two lights: on a wall turned to the sun, and on one turned away.)
     uSunLit: { value: new THREE.Vector3(1, 1, 1) },
     uSunShade: { value: new THREE.Vector3(1, 1, 1) },
+    // (The most a light's rectangle spans on the ground, squares, and a hair: GLOW_VS.)
+    uGlowSpan: { value: 1 },
   };
   private readonly groundU: Record<string, THREE.IUniform>;
 
@@ -918,6 +921,7 @@ export class Engine {
     canvas.addEventListener("webglcontextrestored", this.onContextBack);
     const built = meshes(world, this.atlas, look);
     const u = this.u;
+    u.uGlowSpan.value = 0.5 + Math.max(0, ...built.map((d) => d.span));
     // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
     {
       const g = world.ground;
@@ -979,8 +983,8 @@ export class Engine {
       block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow, uSunLit: u.uSunLit, uSunShade: u.uSunShade }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
-      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick }, side: THREE.FrontSide, ...added }),
-      halo: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo }, side: THREE.FrontSide, ...added }),
+      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
+      halo: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
       spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...added }),
     };
     // The sprites' see-through pixels (a prop's soft shadow, a fountain's spray): the same mesh again, blended, after the ground.
