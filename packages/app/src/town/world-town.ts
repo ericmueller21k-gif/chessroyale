@@ -19,7 +19,7 @@ import { makeTownArt, type TownArt } from "./pictures.ts";
 import { ROW_GROUND } from "./street.ts";
 import type { SideArt } from "./town-kit.ts";
 import { ARENA, GARDEN, GRASS, LOT, PAVING, PROPS, STATUES, WALL, groundAt, plotAt } from "./world.ts";
-import type { Block, Color, Glow, Ground, P2, Page, Pic, RoofFace, Sprite, WallArt, WorldData } from "../world/types.ts";
+import type { Block, Color, Frames, Glow, Ground, P2, Page, Pic, RoofFace, Sprite, WallArt, WorldData } from "../world/types.ts";
 
 /** The town's pictures for the engine: the pages loaded, and each picture's place by its name. */
 export interface TownPics {
@@ -125,6 +125,14 @@ function glowsOf(pics: TownPics, id: string): Glow[] {
   return out;
 }
 
+/** An art's frames, if its picture moves: the bake's frames' times (`anims`) and each frame's picture. Undefined: it stands still. */
+function framesOf(pics: TownPics, id: string): Frames | undefined {
+  const ms = pics.manifest.anims[id];
+  if (!ms || ms.length < 2) return undefined;
+  const all = ms.map((_, k) => pics.pic(`${id}#${k}`));
+  return all.every((p): p is Pic => !!p) ? { pics: all, ms } : undefined;
+}
+
 /** Box `b` as a block. */
 export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block {
   const B = b.box;
@@ -144,7 +152,7 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block
     // (A side a neighbor at least as tall covers, boxes.ts `coverSides`: the bake has no picture of it. A plain wall as tall closes the block.)
     const pic = covered ? null : need(`${id}#0`);
     worldNormal(b, nx, ny, n);
-    return { pic, from: at(u0, t0), to: at(u1, t1), h: hpx / px, px, shade: 1 - Math.min(0.6, wallShade(n.x, n.y, 1, 0) + extra), glows: pic ? glowsOf(pics, id) : [] };
+    return { pic, from: at(u0, t0), to: at(u1, t1), h: hpx / px, px, shade: 1 - Math.min(0.6, wallShade(n.x, n.y, 1, 0) + extra), glows: pic ? glowsOf(pics, id) : [], frames: pic ? framesOf(pics, id) : undefined };
   };
   const side = (s: SideArt | null | undefined, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra = 0, covered = false) => (s ? wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra, covered) : null);
   const hedge = b.kind === "hedge";
@@ -219,7 +227,7 @@ function propSprites(art: TownArt, pics: TownPics, gaps: TownWorldGaps): Sprite[
       if (!gaps.pictures.includes(`${ch.id}#0`)) gaps.pictures.push(`${ch.id}#0`);
       return;
     }
-    out.push({ x: pr.x, y: pr.y, w: ch.w / px, h: ch.h / px, ax: ch.foot[0] / ch.w, ay: ch.foot[1] / ch.h, pic, cut: pr.kind === "tree" || pr.kind === "piece", px, glows: pr.kind === "lamp" ? glowsOf(pics, ch.id) : [] });
+    out.push({ x: pr.x, y: pr.y, w: ch.w / px, h: ch.h / px, ax: ch.foot[0] / ch.w, ay: ch.foot[1] / ch.h, pic, cut: pr.kind === "tree" || pr.kind === "piece", px, glows: pr.kind === "lamp" ? glowsOf(pics, ch.id) : [], frames: framesOf(pics, ch.id) });
   });
   return out;
 }

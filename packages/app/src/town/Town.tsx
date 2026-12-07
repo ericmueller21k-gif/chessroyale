@@ -2133,7 +2133,8 @@ function startTown(
     fpsEl.className = "town-fps";
     fpsEl.dataset.fps = "";
     // (The backend follows the numbers, "· WebGL" or "· 2D", from town.css: the pill's text stays the numbers.)
-    fpsEl.dataset.backend = BACKEND_LABEL[painter.kind];
+    // (`?engine=3d`: the world engine draws, whatever the old renderer is on.)
+    fpsEl.dataset.backend = ENGINE_3D ? "3D" : BACKEND_LABEL[painter.kind];
     cv.parentElement?.append(fpsEl);
     setFps((fps = new FpsCount(fpsEl)));
   }
@@ -2157,7 +2158,7 @@ function startTown(
     rec.onDone = () => {
       recPill?.set("Report ready", false);
       setRec(null);
-      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
+      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${ENGINE_3D ? "3D (world engine)" : BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
       recPanel = reportPanel(
         host,
         summarize(rec.run),

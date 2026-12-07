@@ -14,7 +14,7 @@
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
 import * as THREE from "three";
-import { meshes, packAtlas, type Atlas, type MeshData } from "./blocks.ts";
+import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
 import type { Color, Light, P3, Page, Pic, WorldData } from "./types.ts";
 
@@ -78,6 +78,8 @@ uniform float uStops[5];
 uniform vec2 uHorizon;
 vec3 skyAt(float y) {
   float t = clamp((uHorizon.y - y) / max(uHorizon.x, 1.0), 0.0, 1.0);
+  // (At the horizon's line and below it: the horizon's own color, with nothing to look up.)
+  if (t >= 1.0) return uSky[4];
   vec3 c = uSky[4];
   for (int i = 0; i < 4; i++) if (t >= uStops[i] && t <= uStops[i + 1]) c = mix(uSky[i], uSky[i + 1], (t - uStops[i]) / max(uStops[i + 1] - uStops[i], 1e-4));
   return c;
@@ -92,7 +94,9 @@ uniform vec4 uTint;
 uniform vec2 uFog;
 ${SKY_AT}
 vec3 lit(vec3 c, float dist) {
-  c = mix(c, skyAt(gl_FragCoord.y), smoothstep(uFog.x, uFog.y, dist));
+  // (Most of a frame is nearer than the fog: those pixels skip it.)
+  float f = smoothstep(uFog.x, uFog.y, dist);
+  if (f > 0.0) c = mix(c, skyAt(gl_FragCoord.y), f);
   return mix(c, uTint.rgb, uTint.a);
 }
 float dither4(vec2 p) {
@@ -509,6 +513,8 @@ export class Engine {
   private readonly atlasFigures: Batch;
   private readonly glows: THREE.Mesh[] = [];
   private glowsOn = true;
+  /** The static world's moving pictures: each its mesh's texture points, and the frame it shows now. */
+  private readonly anims: { a: Anim; uv: THREE.BufferAttribute; layer: THREE.BufferAttribute; at: number }[] = [];
   private readonly own = new WeakMap<object, THREE.Texture>();
   private readonly copies: { k: number; group: THREE.Group }[] = [];
   private readonly batches = new Map<THREE.Texture, Batch>();
@@ -639,6 +645,7 @@ export class Engine {
       // (A sprite's corners all stand at its foot: its bounds grow by its size.)
       if (d.kind === "sprite" || d.kind === "spriteGlow") geo.boundingSphere!.radius += d.reach * 1.5;
       this.disposables.push(geo);
+      for (const a of d.anims) this.anims.push({ a, uv: geo.getAttribute("uv") as THREE.BufferAttribute, layer: geo.getAttribute("aLayer") as THREE.BufferAttribute, at: 0 });
       return geo;
     });
     for (const k of g.wrapX ? [-1, 0, 1] : [0]) {
@@ -998,6 +1005,18 @@ export class Engine {
     const g = this.world.ground;
     const reach = this.u.uFog.value.y + l.back + 4;
     for (const c of this.copies) c.group.visible = c.k * g.w - 0.5 < l.pos[0]! + reach && (c.k + 1) * g.w - 0.5 > l.pos[0]! - reach;
+    // The moving pictures: one whose frame has turned gets its four corners' texture points again; the others cost a comparison.
+    const ms = this.time * 1000;
+    for (const m of this.anims) {
+      const u = ms % m.a.loop;
+      let k = 0;
+      while (k < m.a.ends.length - 1 && u >= m.a.ends[k]!) k++;
+      if (k === m.at) continue;
+      m.at = k;
+      (m.uv.array as Float32Array).set(m.a.uv[k]!, m.a.first * 2);
+      (m.layer.array as Float32Array).fill(m.a.layer[k]!, m.a.first, m.a.first + 4);
+      m.uv.needsUpdate = m.layer.needsUpdate = true;
+    }
     for (const b of this.batches.values()) b.end();
     for (const b of this.labels.values()) b.end();
     this.atlasFigures.end();

@@ -7,7 +7,7 @@
  * - `meshes`: every block's walls, roof, floor and lid, every sprite and every glow as triangles, merged into one mesh for each
  *   chunk and atlas page. The engine uploads them once; a frame changes none of it.
  */
-import type { Block, Color, Glow, P2, Page, Pic, Sprite, WallArt, WorldData } from "./types.ts";
+import type { Block, Color, Frames, Glow, P2, Page, Pic, Sprite, WallArt, WorldData } from "./types.ts";
 
 /** A rectangle of a wall: `s0` to `s1` squares along it from its left end, `z0` to `z1` squares up. */
 export interface Rect {
@@ -178,6 +178,19 @@ export interface MeshData {
   index: Uint32Array;
   /** The tallest and widest thing in it (squares): the engine pads its bounds by them. */
   reach: number;
+  /** Its pictures that move: each a rectangle's four corners (`first`: the first's index) and each frame's texture points for them. */
+  anims: Anim[];
+}
+/**
+ * A moving picture on a mesh: corners `first` to `first + 3`, and for each frame their texture points (u, v each: 8 numbers) and
+ * their layer; when each frame ends (ms from the loop's start) and how long the loop is.
+ */
+export interface Anim {
+  first: number;
+  uv: Float32Array[];
+  layer: number[];
+  ends: number[];
+  loop: number;
 }
 
 class Build {
@@ -189,6 +202,7 @@ class Build {
   corner: number[] = [];
   dir: number[] = [];
   index: number[] = [];
+  anims: Anim[] = [];
   reach = 0;
   constructor(
     readonly kind: MeshData["kind"],
@@ -200,7 +214,7 @@ class Build {
   }
   done(): MeshData {
     return {
-      kind: this.kind, cx: this.cx, cy: this.cy, reach: this.reach,
+      kind: this.kind, cx: this.cx, cy: this.cy, reach: this.reach, anims: this.anims,
       position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color), fill: new Uint8Array(this.fill),
       corner: new Float32Array(this.corner), dir: new Float32Array(this.dir), index: new Uint32Array(this.index),
     };
@@ -237,12 +251,28 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
     m.uv.push(0, 0);
     m.layer.push(0);
   };
+  /**
+   * The last rectangle put on `m` shows a moving picture: its corners' places in the picture (`ab`: across and down, 0 to 1, a corner
+   * each) become each frame's texture points.
+   */
+  const moving = (m: Build, f: Frames, ab: readonly (readonly [number, number])[]) => {
+    if (f.pics.length < 2) return;
+    let t = 0;
+    const ends = f.pics.map((_, k) => (t += Math.max(16, f.ms[k] ?? 200)));
+    m.anims.push({
+      first: m.n - 4,
+      uv: f.pics.map((pic) => new Float32Array(ab.flatMap(([a, b]) => [(pic.x + a * pic.w) / atlas.W, (atlas.at[pic.page]!.y + pic.y + b * pic.h) / atlas.H]))),
+      layer: f.pics.map((pic) => atlas.at[pic.page]!.layer),
+      ends,
+      loop: t,
+    });
+  };
   const quad = (m: Build) => {
     const n = m.n - 4;
     m.index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
   /** A rectangle of an upright wall from `from` to `to`: its picture's part, or (no picture) a plain color. */
-  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, fill: readonly number[], out = 0) => {
+  const wallRect = (m: Build, from: P2, to: P2, len: number, h: number, r: Rect, pic: Pic | null, rgb: readonly number[], mode: number, fill: readonly number[], out = 0, frames?: Frames) => {
     const ux = (to[0] - from[0]) / len;
     const uy = (to[1] - from[1]) / len;
     // (Outward: the right of its way.)
@@ -257,6 +287,7 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
     }
     quad(m);
     m.reach = Math.max(m.reach, h);
+    if (pic && frames) moving(m, frames, [[r.s0 / len, 1 - r.z0 / h], [r.s1 / len, 1 - r.z0 / h], [r.s1 / len, 1 - r.z1 / h], [r.s0 / len, 1 - r.z1 / h]]);
   };
   /** A flat polygon at height z, facing up, in a plain color. */
   const flat = (m: Build, pts: readonly P2[], z: number, rgb: readonly number[], fill: readonly number[]) => {
@@ -305,14 +336,14 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
       const pic = art?.pic ?? null;
       const m = at("block", mx, my);
       const sh = Math.round(255 * Math.min(1, art?.shade ?? 1));
-      for (const r of rows[bi]![i]!) wallRect(m, w.from, w.to, len, w.h, r, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, fill);
+      for (const r of rows[bi]![i]!) wallRect(m, w.from, w.to, len, w.h, r, pic, pic ? [sh, sh, sh] : plain, pic ? 0 : 255, fill, 0, art?.frames);
       if (art && pic) glowsOf(art, len, mx, my);
     });
     for (const art of b.extras ?? []) {
       const len = Math.hypot(art.to[0] - art.from[0], art.to[1] - art.from[1]);
       if (len < 1e-6 || art.h <= 0 || !art.pic) continue;
       const sh = Math.round(255 * Math.min(1, art.shade ?? 1));
-      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sh, sh], 0, [fc[0], fc[1], fc[2], 0]);
+      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sh, sh], 0, [fc[0], fc[1], fc[2], 0], 0, art.frames);
       glowsOf(art, len, mx, my);
     }
     for (const f of b.roof) {
@@ -350,7 +381,9 @@ export function meshes(world: WorldData, atlas: Atlas, rows: Rect[][][] = mergeR
   for (const s of world.sprites) {
     const x0 = -s.ax * s.w;
     const z1 = s.ay * s.h;
-    spriteQuad(at("sprite", s.x, s.y), s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
+    const sm = at("sprite", s.x, s.y);
+    spriteQuad(sm, s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
+    if (s.frames) moving(sm, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);
     const px = s.px ?? 37;
     for (const g of s.glows ?? []) spriteGlow(at("spriteGlow", s.x, s.y), s, g, x0, z1, px, spriteQuad);
   }

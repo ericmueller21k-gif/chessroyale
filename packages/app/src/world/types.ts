@@ -22,6 +22,12 @@ export interface Pic {
   h: number;
 }
 
+/** A picture that moves: its frames (the first is the thing's own `pic`) and how long each shows (ms). They loop. */
+export interface Frames {
+  pics: readonly Pic[];
+  ms: readonly number[];
+}
+
 /** A light drawn over a wall or a sprite at dusk and night: a piece of a glow picture at (x, y) in its wall's or sprite's own pixels. */
 export interface Glow {
   pic: Pic;
@@ -43,6 +49,8 @@ export interface WallArt {
   /** Its picture's pixels a square (for its glows' places). */
   px?: number;
   glows?: readonly Glow[];
+  /** Its picture moves (a flag, a chimney's smoke). */
+  frames?: Frames;
 }
 
 /** A roof face: a flat polygon (3 to 5 corners, counter-clockwise seen from outside), a texel of its page for each corner. */
@@ -94,6 +102,8 @@ export interface Sprite {
   glows?: readonly Glow[];
   /** Its picture's pixels a square (for its glows' places). */
   px?: number;
+  /** Its picture moves (a fountain's water). */
+  frames?: Frames;
 }
 
 /** The ground: `w` x `d` squares. `kind[r * w + c]` picks a square's pair of colors; light and dark alternate like a board. */

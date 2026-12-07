@@ -127,6 +127,28 @@ describe("the world engine: blocks", () => {
     expect(new Set(ms.find((m) => m.cx === 0)!.layer)).toEqual(new Set([0, 1]));
   });
 
+  it("a moving picture: its rectangle's four corners get each frame's texture points, and nothing else of the mesh changes", () => {
+    const second: Pic = { page: 0, x: 64, y: 128, w: 64, h: 64 };
+    const a = box("a", 0, 0, 2, 2, 2);
+    const w = world([{ ...a, walls: [{ ...a.walls[0]!, frames: { pics: [PIC, second], ms: [300, 10] } }, a.walls[1]!, a.walls[2]!, a.walls[3]!] }]);
+    w.sprites = [{ x: 5, y: 5, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC, frames: { pics: [PIC, second, PIC], ms: [100, 100, 100] } }];
+    const ms = meshes(w, PAGES);
+    const blk = ms.find((m) => m.kind === "block")!;
+    expect(blk.anims.length).toBe(1);
+    const an = blk.anims[0]!;
+    // Its first frame is what the mesh holds; its second is the other picture's corners, in the same order.
+    expect([...an.uv[0]!]).toEqual([...blk.uv.subarray(an.first * 2, an.first * 2 + 8)]);
+    expect([...an.uv[1]!]).toEqual([64, 192, 128, 192, 128, 128, 64, 128].map((v) => v / 256));
+    // (A frame shows 16 ms at least; the loop is their sum.)
+    expect(an.ends).toEqual([300, 316]);
+    expect(an.loop).toBe(316);
+    const spr = ms.find((m) => m.kind === "sprite")!;
+    expect(spr.anims.length).toBe(1);
+    expect(spr.anims[0]!.uv.length).toBe(3);
+    // A picture with one frame doesn't move.
+    expect(meshes(world([a]), PAGES).every((m) => m.anims.length === 0)).toBe(true);
+  });
+
   it("the atlas stacks every page on the layers of one texture: none overlaps another, none runs off its layer", () => {
     const sizes = [{ w: 2040, h: 979 }, { w: 158, h: 127 }, { w: 2040, h: 116 }, { w: 2044, h: 920 }, { w: 2033, h: 332 }, { w: 507, h: 112 }, { w: 2048, h: 600 }];
     const at = packAtlas(sizes);
