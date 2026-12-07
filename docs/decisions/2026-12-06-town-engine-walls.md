@@ -19,8 +19,12 @@ switches between the two for tests.
 - **Walls go into the stream's own draw, not a draw of their own.** A frame draws far to near, so walls interleave with roofs, props and
   figures. A draw call for each run of walls would mean hundreds of calls a frame, which costs more than it saves. Instead the painter's
   vertex buffer starts with `SCENE_IDS` vertex ids that hold no data (512 rows of 96 slots, 2.4 MB). A stream that holds a wall draws
-  through an index list: its own vertices in order, and the wall's slots where the wall was drawn. The shader treats any id below
-  `u_scene` as a slot. A frame is still about 9 draw calls.
+  its span from the first wall to the last through an index list: its own vertices in order, and the wall's slots where the wall was
+  drawn. Before the first wall and after the last it draws as before. The shader treats any id below `u_scene` as a slot. A frame is
+  about 13 draw calls (9 before).
+- **The index list is built by block copies.** Written index by index (every vertex, and six indices a strip), it cost the flush 0.71 →
+  0.90 ms at CPU 4x by day, most of what the walls saved. Now one array holds every vertex id in order and each row's strip pattern,
+  made once, and the list is `copyWithin` slices of them (`SceneIndex`): a copy a run of vertices and a copy a wall, nothing allocated.
 - **Rows are taken per draw, not per part.** Nothing that places a strip stays the same between frames; only the camera's numbers change
   them. So the GPU keeps no per-wall data, only the slots' pattern. Taking rows per draw also covers a wall drawn twice in a frame and
   its cut, which needs a second row. This differs from the plan's "one vertex buffer of every wall's slots". PRs 3 and 5 add their kinds

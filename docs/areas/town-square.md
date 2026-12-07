@@ -1544,13 +1544,16 @@ switches only** (anyone's, read once as the page opens; test-switches.ts `drawAs
 a draw: its foot's ends on screen and their scales, its near cut, its strips, its picture's place, alpha, step, smoothing and snow
 (`writeWall`). The vertex shader makes its strips from the row with render.ts's formulas (`sceneGlsl`; the CPU's copy, `wallAffine`,
 `rowCorner`). The painter's vertex buffer starts with `SCENE_IDS` ids that hold nothing (512 rows of 96 slots); a stream with a wall in
-it draws through an index list, its vertices in order and the wall's slots where it was drawn (`sceneIndices`), so a frame is still about
-9 draw calls. The rows go up once a flush, with premultiplying off. At night the wall's cut out of the light layer is a second row, the
+it draws its span from the first wall to the last through an index list, its vertices in order and the wall's slots where it was drawn,
+built by block copies (`SceneIndex`), so a frame is about 13 draw calls (9 before). The rows go up once a flush, with premultiplying off. At night the wall's cut out of the light layer is a second row, the
 whole wall's shape unclipped, where its ends' box (`wallReach`) touches a light. A side's tap box is worked out only when read
 (`wallBox`). Glows, signs, roofs and upright fronts stay on the CPU for now (PRs 3 and 5 add their kinds to the row). `?scene=cpu`
 draws the strips the old way; `__townScene(cpu)` switches for a test; `__townPaint().scene` is the rows of the last frame.
 Same pixels: the held frame by the scene and by the CPU's strips (`scripts/town-render-stills.mjs scene=1`) differs in 0 to 198 pixels
-a still, single pixels where a strip's edge falls on a texel's edge. MEASURED_LINE
+a still, single pixels where a strip's edge falls on a texel's edge. Measured (1360 x 948 at DPR 2, six walks a side taken in turn, both
+orders): the buildings part 0.38 → 0.30, 0.89 → 0.68 and 1.78 → 1.55 ms by day at CPU 1x, 2x and 4x, 0.87 → 0.65, 1.69 → 1.31 and
+3.48 → 2.59 at night; our whole frame within this container's noise (software WebGL, 3 to 5 fps); the flush +0.04 to +0.26 ms for the
+index list and the rows' upload.
 Tests: `test/town-scene.test.ts`; `e2e/town-street-render.spec.ts` ("the walls from the scene").
 
 ## The feel: `town/feel.ts`

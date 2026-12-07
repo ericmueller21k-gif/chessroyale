@@ -2,14 +2,14 @@
  * The town's scene on the GPU (Dec 6, the town engine, PR 1: walls; scene.ts has the rows and the CPU's copy of the math).
  *
  * How a wall reaches the screen in the same draw as everything else: the painter's vertex buffer (paint-gl.ts) begins with
- * `SCENE_IDS` vertex ids that hold nothing (`CAP` rows of `SLOTS`), the slots. A stream that holds a wall draws with an index list
- * (`sceneIndices`): its own vertices in order, and where the wall was drawn, its row's slots for its strips (two triangles a strip, the
- * fan the painter's quads use). The vertex shader takes any id below `u_scene` as a slot: its row (id / SLOTS) and its strip and corner
+ * `SCENE_IDS` vertex ids that hold nothing (`CAP` rows of `SLOTS`), the slots. A stream that holds a wall draws its span from its first
+ * wall to its last with an index list (`SceneIndex`): its own vertices in order, and where the wall was drawn, its row's slots for its
+ * strips (two triangles a strip, the fan the painter's quads use). The vertex shader takes any id below `u_scene` as a slot: its row (id / SLOTS) and its strip and corner
  * (the rest) give it everything (`sceneGlsl`), read from the rows' texture (RGBA float, `ROW_TEXELS` a row, `ROWS_A_LINE` rows a line),
  * sent once a flush, only the rows written since. The fragment shader is the painter's own: the same atlas, step, snow and composite.
  *
- * So a frame of the town is still a handful of draw calls, and a wall costs the CPU one row (24 numbers) and six indices a strip, not
- * 24 affines and 144 vertices of 12 floats each (and as many again at night for its cut out of the light layer).
+ * So a frame of the town is still a handful of draw calls, and a wall costs the CPU one row (24 numbers) and one block copy of its
+ * indices, not 24 affines and 144 vertices of 12 floats each (and as many again at night for its cut out of the light layer).
  */
 import { TOWN_FEEL } from "./feel.ts";
 import { ROWS_A_LINE, ROWS_W, ROW_FLOATS, ROW_TEXELS, SLOTS, SceneRows, W_ } from "./scene.ts";
