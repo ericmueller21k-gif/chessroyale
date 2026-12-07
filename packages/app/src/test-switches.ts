@@ -169,3 +169,18 @@ const RIDE_SCALE_ASKED = (() => {
 /** The ride size this page's `?rideScale=` asks for, if it counts now (allowed); else null: each ride's own. */
 export const rideScaleFor = (asked: number | null, allowed: () => boolean): number | null => (asked !== null && allowed() ? asked : null);
 export const rideScaleAsked = (): number | null => rideScaleFor(RIDE_SCALE_ASKED, testSwitchesAllowed);
+
+/** `?ride=` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
+const TOWN_RIDE_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("ride");
+  } catch {
+    return null;
+  }
+})();
+/**
+ * `?ride=<ride id>` (a test switch, Dec 7: a ride checked in the town's old renderer and in the world engine,
+ * `/town?ride=riding-chirp` and `/town?engine=3d&ride=riding-chirp`): your own pawn rides it in the town, in the first item color,
+ * whatever your locker wears. Null: no switch, or not allowed. (The town checks that it names a ride.)
+ */
+export const townRideAsked = (): string | null => (TOWN_RIDE_ASKED && testSwitchesAllowed() ? TOWN_RIDE_ASKED : null);

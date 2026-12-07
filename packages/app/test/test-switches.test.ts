@@ -142,6 +142,27 @@ describe("?rideScale= (Eric, Nov 1: \"I wanna see it at 75%\")", () => {
   });
 });
 
+describe("?ride= (Dec 7: your pawn on a ride in the town, to check it in either renderer)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  it("read from the address once, as the page opens; counts only where the test switches do; absent without it", async () => {
+    vi.stubGlobal("location", { search: "?engine=3d&ride=riding-chirp" });
+    vi.resetModules();
+    const sw = await import("../src/test-switches.ts");
+    vi.stubGlobal("location", { search: "" });
+    vi.stubEnv("DEV", true);
+    expect(sw.townRideAsked()).toBe("riding-chirp");
+    vi.stubEnv("DEV", false);
+    expect(sw.townRideAsked()).toBeNull();
+    vi.resetModules();
+    vi.stubEnv("DEV", true);
+    expect((await import("../src/test-switches.ts")).townRideAsked()).toBeNull();
+  });
+});
+
 describe("the town's pixel changes (Dec 6, the render pass: ?opaque, ?msaa=0, ?dpr=, ?lighthalf, ?snowcap=)", () => {
   it("none of them without its switch: the town draws as it always has", () => {
     const none = { opaque: false, msaa: true, dpr: 2, lightHalf: false, snowCap: null };
