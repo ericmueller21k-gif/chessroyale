@@ -41,3 +41,16 @@ was at 1366 × 768, then the window made 900 × 700.
 - `crystal-lines-sheet.png`: the ball used: the engine's three moves as the power-up's arrows and numbers, "⚡ Top 3" in the box.
 - `crystal-result-sheet.png`: the floor won (the admins' Win this match) with 2 best moves counted: "+7", "You have 7 tickets.", then
   "2 of them came from best moves." on one line. The button stays whole at every size (360 × 640: it ends at 576).
+
+## Phase C's fix round (Dec 7, the review of #1319; branch `claude/tower-shop-v2-c`)
+
+Taken through the real town and server (`notes/tools/fixes-1319.spec.ts`: copy it into `scripts/screen-stills/` and run
+`PW_CHROME=/opt/pw-browsers/chromium npx playwright test -c scripts/screen-stills fixes-1319`). Floor 1 carrying a Crystal Ball and an
+Extra Pawn, at 360 × 640 and 1366 × 768.
+
+- `fixes-1319-menu-360.png`, `fixes-1319-menu-laptop.png` (m3): the God King's menu with your pick in, the Crystal Ball greyed "Your move
+  is in.". Staged on the solo floor by setting the match's `myPick`, as a party's match has it once your pick goes in (solo never has a
+  pick in during play); only the note differs from `crystal-menu-sheet.png`.
+- `fixes-1319-result-360.png` (m4): the floor won with 2 best moves: "2 of the 7 you won came from best moves." on one line (17 px, as
+  before), and the button still ends at 576 of 640, so the rest of `crystal-result-sheet.png` holds; only its words changed. At 1366 × 768
+  the line is one line too.
