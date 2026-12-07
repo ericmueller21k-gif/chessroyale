@@ -417,9 +417,17 @@ function roadblockOf(it: HoldItem, crowdMoves: number): string | null {
   return crowdMoves >= it.used.at && crowdMoves <= it.used.at + TOWER_SHOP.roadblockMoves ? it.hold.squares[0]! : null;
 }
 
-/** Roadblock's square now, for the screens (its barrier), or null: none. */
-export const roadblockSquare = (items: readonly HoldItem[] | undefined, crowdMoves: number): string | null =>
-  (items ?? []).map((it) => roadblockOf(it, crowdMoves)).find((x) => x !== null) ?? null;
+/**
+ * Roadblock's square for the screens (its barrier), or null: from its landing until the bosses' move it bars is made (`hisTurn`: the bosses
+ * to move now), never on your turn after it (the mark still stands then, binding nobody).
+ */
+export function roadblockSquare(items: readonly HoldItem[] | undefined, crowdMoves: number, hisTurn: boolean): string | null {
+  for (const it of items ?? []) {
+    const sq = roadblockOf(it, crowdMoves);
+    if (sq && (crowdMoves < it.used!.at + TOWER_SHOP.roadblockMoves || hisTurn)) return sq;
+  }
+  return null;
+}
 
 /**
  * The squares the holds draw on now, and each one's look (`kind`), for the screens: every piece a hold has now (diceMarks), but on a

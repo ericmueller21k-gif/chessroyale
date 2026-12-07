@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useRef } from "preact/hooks";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import { BOSS_BANNER, BOSS_POWERS, bossBannerMs, type PowerEventKind } from "@chessroyale/core";
-import { KING_ATTACK, bannerLeadMs, bossRules, followSplats, mateMoments, powerFxMs, powerMomentMs, roadblockSquare, unfollowSplats } from "@chessroyale/chess";
+import { KING_ATTACK, bannerLeadMs, bossRules, followSplats, mateMoments, powerFxMs, powerMomentMs, roadblockSquare, sideToMove, unfollowSplats } from "@chessroyale/chess";
 import { bossKit, liveKit, type BossKit } from "../characters/kits.ts";
 import { cueAt } from "../characters/power-art.ts";
 import type { BossView } from "../game.ts";
@@ -261,7 +261,7 @@ export function PowerBoard({ boss, orientation, moments = [], now = Date.now(), 
 
 /** The Roadblock item's barrier on its square while it bars the bosses' move (v2, Dec 7; chess tower-dice.ts roadblockSquare). */
 function RoadblockMark({ boss, orientation, turn }: { boss: BossView; orientation: "white" | "black"; turn: QuarterTurn }) {
-  const sq = roadblockSquare(boss.towerItems, boss.crowdMoves);
+  const sq = roadblockSquare(boss.towerItems, boss.crowdMoves, sideToMove(boss.board.fen) !== boss.crowdSide);
   if (!sq) return null;
   return (
     <div class="power-board" aria-hidden="true">

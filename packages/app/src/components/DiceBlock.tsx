@@ -418,7 +418,8 @@ const hiddenOf = (boss: BossView): Set<string> =>
  * moonlight or its dizzy ring, from the moment the move shows (castAt) for as long as the hold lasts.
  */
 export function diceDecor(boss: BossView | null | undefined, moments: readonly Moment[], now: number): PieceDecor | undefined {
-  if (!boss?.towerItems?.some((i) => i.roll?.done)) return undefined;
+  // (A roll that landed, or a Freeze item's hold (v2, Dec 7): both read through diceHeldSquares.)
+  if (!boss?.towerItems?.some((i) => i.roll?.done || i.hold)) return undefined;
   const held = diceHeldSquares(boss.towerItems, boss.crowdMoves, boss.board.fen, boss.board.history, hiddenOf(boss));
   if (!held.length) return undefined;
   const cast = moments.find((m) => m.kind === "diceCast" && now < m.at + B.castAt);
