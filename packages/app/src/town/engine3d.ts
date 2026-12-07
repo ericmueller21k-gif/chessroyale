@@ -15,14 +15,16 @@ import { pxOf, type BoxInst } from "./boxes.ts";
 import { geomOf } from "./box-geom.ts";
 import { TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
+import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, sheetName, sidekickFrame } from "./pictures.ts";
 import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Hit, type YouArt } from "./render.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { SKY_STOPS, mixLights, mixRGB, mixTint, type SkyWeights } from "./sky.ts";
 import { beyondColor, groundColors, loadPages, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
-import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
-import type { Engine, FigureDraw } from "../world/engine.ts";
+import { HOMES, PROPS, SHOP_PLACE, TABLES, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
+import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { rayAt, setLens } from "../world/lens.ts";
 import type { Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
@@ -47,8 +49,137 @@ interface Drawn {
   fy: number;
   hy: number;
   depth: number;
+  /** Where it stands in the world, its head's top's height there, and the screen's pixels a square at its foot. */
+  wx: number;
+  wy: number;
+  hz: number;
+  k: number;
 }
-const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0 });
+const newDrawn = (): Drawn => ({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, fx: 0, fy: 0, hy: 0, depth: 0, wx: 0, wy: 0, hz: 0, k: 0 });
+
+// ---- The labels: name tags, the homes' names, a boss's speech bubble. Each a picture made once (the old renderer's looks: render.ts
+// `paintTag`, `paintName`, `paintBubble`), drawn by the engine at its own size on the screen, over the world.
+
+const FONT = "Archivo, system-ui, sans-serif";
+const FONT_BLACK = '"Archivo Black", Archivo, system-ui, sans-serif';
+const INK = "#1f2530";
+/** A tag is made at its biggest size and drawn at 8 to 12 px; a home's name at 20, drawn at 12 to 20. */
+const TAG_PX = 12;
+const TAG_MIN = 8;
+const NAME_PX = 20;
+const NAME_MIN = 12;
+/** Clear pixels round a label's picture (CSS px): its shadow's room. */
+const LABEL_PAD = 8;
+/** A label's picture: its canvas, its size (CSS px) and its body's box in it (what the anchor and the size are measured on). */
+interface LabelArt {
+  cv: HTMLCanvasElement;
+  w: number;
+  h: number;
+  bw: number;
+  bh: number;
+}
+function labelCanvas(bw: number, bh: number, dpr: number): { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; art: LabelArt } {
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil((bw + 2 * LABEL_PAD) * dpr);
+  cv.height = Math.ceil((bh + 2 * LABEL_PAD) * dpr);
+  const g = cv.getContext("2d")!;
+  g.setTransform(dpr, 0, 0, dpr, LABEL_PAD * dpr, LABEL_PAD * dpr);
+  return { cv, g, art: { cv, w: cv.width / dpr, h: cv.height / dpr, bw, bh } };
+}
+const measure = (font: string, text: string): TextMetrics => {
+  const g = (MEASURE ??= document.createElement("canvas").getContext("2d")!);
+  g.font = font;
+  return g.measureText(text);
+};
+let MEASURE: CanvasRenderingContext2D | null = null;
+function pill(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+/** A name tag: a pill in its kind's colors (yours gold, a bot's white, a sidekick's blue), the name on it. */
+function paintTag(text: string, kind: TagKind, dpr: number): LabelArt {
+  const font = `600 ${TAG_PX}px ${FONT}`;
+  const bw = measure(font, text).width + TAG_PX * 1.25;
+  const bh = TAG_PX + (8 * TAG_PX) / 11;
+  const { g, art } = labelCanvas(bw, bh, dpr);
+  const st = TAG_STYLE[kind];
+  g.shadowColor = "rgba(0,0,0,.25)";
+  g.shadowBlur = 4 * dpr;
+  g.fillStyle = st.pill;
+  pill(g, 0, 0, bw, bh, bh / 2);
+  g.fill();
+  g.shadowColor = "transparent";
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = st.ink;
+  g.fillText(text, bw / 2, bh / 2);
+  return art;
+}
+/** A home's floating name: white, a dark line round it. */
+function paintName(text: string, dpr: number): LabelArt {
+  const font = `400 ${NAME_PX}px ${FONT_BLACK}`;
+  const bw = measure(font, text).width;
+  const { g, art } = labelCanvas(bw, NAME_PX, dpr);
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "bottom";
+  g.lineJoin = "round";
+  g.lineWidth = 3.5;
+  g.strokeStyle = INK;
+  g.strokeText(text, bw / 2, NAME_PX);
+  g.fillStyle = "#ffffff";
+  g.fillText(text, bw / 2, NAME_PX);
+  return art;
+}
+/** A speech bubble's body: white, rounded, its words in lines of 176 px at most. */
+function paintBubble(text: string, dpr: number): LabelArt {
+  const font = `500 12px ${FONT}`;
+  const lines: string[] = [];
+  let line = "";
+  for (const w of text.split(" ")) {
+    const t = line ? `${line} ${w}` : w;
+    if (measure(font, t).width > 176 && line) {
+      lines.push(line);
+      line = w;
+    } else line = t;
+  }
+  if (line) lines.push(line);
+  const lh = 16;
+  const bw = Math.max(...lines.map((l) => measure(font, l).width)) + 20;
+  const bh = lines.length * lh + 10;
+  const { g, art } = labelCanvas(bw, bh, dpr);
+  g.shadowColor = "rgba(0,0,0,.25)";
+  g.shadowBlur = 8 * dpr;
+  g.shadowOffsetY = 2 * dpr;
+  g.fillStyle = "#fff";
+  pill(g, 0, 0, bw, bh, 12);
+  g.fill();
+  g.shadowColor = "transparent";
+  g.font = font;
+  g.fillStyle = "#1d1b19";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  lines.forEach((l, i) => g.fillText(l, bw / 2, 5 + lh / 2 + i * lh));
+  return art;
+}
+/** The bubble's tail: a small white triangle pointing down at the speaker. */
+function paintTail(dpr: number): LabelArt {
+  const { g, art } = labelCanvas(12, 8, dpr);
+  g.fillStyle = "#fff";
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(12, 0);
+  g.lineTo(6, 8);
+  g.closePath();
+  g.fill();
+  return art;
+}
 
 /** An animation's frames as pictures, and when each ends. */
 interface Frames {
@@ -96,6 +227,13 @@ export class Town3D {
   private cutNow = Infinity;
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly ray = new Float64Array(3);
+  private DPR = 1;
+  /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
+  private readonly labelArt = new Map<string, LabelArt>();
+  private readonly bubbles: string[] = [];
+  private readonly lab: LabelDraw;
+  /** (Tests) The labels the last frame drew: each one's text and kind. */
+  readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number }[] = [];
   private camX = 0;
   private camY = 0;
 
@@ -106,12 +244,14 @@ export class Town3D {
     private readonly pics: TownPics,
     private readonly town: Town,
     newFigure: () => FigureDraw,
+    newLabel: (img: TexImageSource) => LabelDraw,
   ) {
     this.canvas = engine.renderer.domElement;
     this.canvas.className = "town-canvas-3d";
     this.canvas.setAttribute("aria-hidden", "true");
     host.before(this.canvas);
     this.fig = newFigure();
+    this.lab = newLabel(this.canvas);
     const times = (id: string, n: number) => pics.manifest.anims[id] ?? Array.from({ length: n }, () => 200);
     this.bossFrames = town.bosses.map((b) => {
       const ch = figureArt(b.home.id);
@@ -130,6 +270,13 @@ export class Town3D {
   resize(W: number, H: number, DPR: number): void {
     this.W = W;
     this.H = H;
+    if (DPR !== this.DPR) {
+      // (The labels are made for the screen's pixels: again at the new ratio.)
+      for (const a of this.labelArt.values()) this.engine.forget(a.cv);
+      this.labelArt.clear();
+      this.bubbles.length = 0;
+      this.DPR = DPR;
+    }
     this.canvas.style.width = `${W}px`;
     this.canvas.style.height = `${H}px`;
     this.engine.resize(W, H, DPR);
@@ -243,21 +390,19 @@ export class Town3D {
     else this.cutNow += (want - this.cutNow) * (1 - Math.exp(-dt * 12));
     e.cut = this.cutNow >= v.back + 0.5 ? null : this.cutNow;
     e.cutSprites = f.streetNearCut;
+    // (`?report`: the frame's parts, as the old renderer names them. The engine's own draw is "Submit".)
+    REC?.mark(P.camera);
 
     e.begin();
     const town = this.town;
     const fig = this.fig;
     const pose = this.pose;
     const page = (pic: Pic) => {
-      const s = this.pics.sizes[pic.page]!;
-      fig.page = pic.page;
+      fig.pic = pic;
       fig.img = null;
-      fig.u0 = pic.x / s.w;
-      fig.v0 = pic.y / s.h;
-      fig.u1 = (pic.x + pic.w) / s.w;
-      fig.v1 = (pic.y + pic.h) / s.h;
     };
     const own = (img: TexImageSource) => {
+      fig.pic = null;
       fig.img = img;
       fig.u0 = fig.v0 = 0;
       fig.u1 = fig.v1 = 1;
@@ -280,6 +425,10 @@ export class Town3D {
       d.y0 = this.pt.y - fig.ay * fig.h * hk;
       d.y1 = d.y0 + fig.h * hk;
       d.hy = d.y0 + head * fig.h * hk;
+      d.wx = fig.x;
+      d.wy = fig.y;
+      d.hz = fig.z + (fig.ay - head) * fig.h;
+      d.k = k;
     };
 
     // The bosses out front: each its animation's frame, turned to the way it walks.
@@ -306,6 +455,7 @@ export class Town3D {
       b.onScreen = d.on && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
     });
 
+    REC?.mark(P.bosses);
     // Everyone else: you, the bots, the sidekicks, other players.
     const people = town.people;
     if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
@@ -356,7 +506,115 @@ export class Town3D {
       fig.shadow = table ? 0 : 0.3;
       put(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
     });
+    REC?.mark(P.people);
+    this.labels(now);
+    REC?.mark(P.labels);
     e.draw(dt);
+    REC?.mark(P.submit);
+  }
+
+  private art(key: string, paint: (dpr: number) => LabelArt): LabelArt {
+    let a = this.labelArt.get(key);
+    if (!a) this.labelArt.set(key, (a = paint(this.DPR)));
+    return a;
+  }
+  /** A label's picture at world point (x, y, z): its body `size` px tall of its made `made`, its body's bottom middle `dy` px from the point. */
+  private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number): void {
+    const l = this.lab;
+    l.img = a.cv;
+    l.x = x;
+    l.y = y;
+    l.z = z;
+    l.w = a.w * scale;
+    l.h = a.h * scale;
+    l.ax = 0.5;
+    l.ay = (LABEL_PAD + a.bh) / a.h;
+    l.dx = dx;
+    l.dy = dy;
+    l.alpha = alpha;
+    this.engine.label(l);
+    if (this.engine.project(x, y, z, this.pt)) this.labelsDrawn.push({ text: key, kind, x: this.pt.x + dx, y: this.pt.y + dy, alpha });
+  }
+
+  /** The frame's labels: the name tags (yours always; the others' near you, tags.ts), the homes' names as you come near, a boss's line. */
+  private labels(now: number): void {
+    const f = TOWN_FEEL;
+    const v = this.view;
+    const town = this.town;
+    this.labelsDrawn.length = 0;
+    // (The screen's pixels a square at the focus: a label's size follows its figure's against it, as the old renderer's.)
+    const kf = this.engine.project(this.camX, this.camY, 0, this.pt) ? this.pt.k : 50;
+    const mode = namesMode();
+    const youAt = this.personDrawn[town.people.indexOf(town.you)];
+    const youTable = seated(town.you);
+    town.people.forEach((p, i) => {
+      const d = this.personDrawn[i]!;
+      if (!d.on || !p.name) return;
+      let a = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1);
+      if (!p.you) {
+        // Not far toward the horizon, and (by default) only near you; one whose card is open or who's at your table keeps theirs.
+        const ex = wrapFX(d.wx - this.camX);
+        const ey = d.wy - this.camY;
+        const far = clamp((ex * v.hs + ey * v.hc) / Math.max(1, v.rim), 0, 1);
+        if (far >= f.tagFar) return;
+        const table = seated(p);
+        const always = p === town.hold || p === town.meet?.bot || p === town.leave?.bot || (!!table && table === youTable);
+        const ux = youAt ? wrapFX(d.wx - youAt.wx) : 0;
+        const uy = youAt ? d.wy - youAt.wy : 0;
+        const dist = Math.max(Math.abs(ux * v.hc - uy * v.hs), Math.abs(ux * v.hs + uy * v.hc));
+        a *= tagAlpha(mode, dist, always, clamp((f.tagFar - far) / 0.12, 0, 1));
+      }
+      if (a <= 0.02) return;
+      const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
+      const size = clamp((11 * d.k) / kf, TAG_MIN, TAG_PX);
+      this.put(p.name, kind, this.art(`tag|${kind}|${p.name}`, (dpr) => paintTag(p.name, kind, dpr)), d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a);
+    });
+    // The homes' names: as you come within a few squares of a home's ground, over its roof.
+    const me = youAt ?? null;
+    if (f.floatingNames && me)
+      this.tw.art.places.forEach((h, i) => {
+        const b = this.tw.art.homeBox[i];
+        if (!b) return;
+        const dd = Math.max(0, Math.abs(wrapFX(me.wx - h.cx)) - h.half, Math.abs(me.wy - h.cy) - h.half);
+        const a = clamp((f.nameShowFrom - dd) / (f.nameShowFrom - f.nameFullAt), 0, 1);
+        if (a <= 0.01) return;
+        const px = pxOf(b.box);
+        const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / px;
+        if (!this.engine.project(b.fx, b.fy, top, this.pt)) return;
+        const art = this.art(`name|${h.name}`, (dpr) => paintName(h.name, dpr));
+        const size = clamp((15 * this.pt.k) / kf, NAME_MIN, NAME_PX);
+        // (Never half off the side of the box.)
+        const half = (art.bw * size) / NAME_PX / 2;
+        if (this.pt.x - half < 2 || this.pt.x + half > this.W - 2) return;
+        this.put(h.name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
+      });
+    // A boss's line, in a bubble over its head; and each boss on screen with a line coming is told its bubble is ready (world.ts).
+    town.bosses.forEach((b, i) => {
+      const d = this.bossDrawn[i]!;
+      if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) lineBubble(b, true, false);
+      if (town.speech.boss !== b || !d.on || !town.speech.line) return;
+      const text = town.speech.line;
+      const key = `bubble|${text}`;
+      if (!this.labelArt.has(key)) {
+        // (The latest few lines' bubbles are kept; an older one's picture is let go.)
+        this.bubbles.push(key);
+        if (this.bubbles.length > 6) {
+          const old = this.bubbles.shift()!;
+          const gone = this.labelArt.get(old);
+          if (gone) this.engine.forget(gone.cv);
+          this.labelArt.delete(old);
+        }
+      }
+      // (Only over a speaker in the box: its head's own place on the screen, which isn't straight over its foot off the middle.)
+      if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) return;
+      const hx = this.pt.x;
+      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H) return;
+      const art = this.art(key, (dpr) => paintBubble(text, dpr));
+      // (Kept inside the box's sides; its tail stays over the speaker.)
+      const left = clamp(hx - art.bw / 2, 6, Math.max(6, this.W - art.bw - 6));
+      this.put(text, "bubble", art, d.wx, d.wy, d.hz, 1, left + art.bw / 2 - hx, -9, 1);
+      this.put("", "tail", this.art("tail", paintTail), d.wx, d.wy, d.hz, 1, 0, -2, 1);
+    });
   }
 
   /** A world point on the screen (CSS px). */
@@ -489,9 +747,9 @@ export class Town3D {
     return inside();
   }
 
-  /** (Tests, `?report`) The last frame's draw calls and triangles, and what the bake didn't have. */
-  stats(): { calls: number; triangles: number; meshes: number; gaps: TownWorld["gaps"] } {
-    return { ...this.engine.stats(), gaps: this.tw.gaps };
+  /** (Tests, `?report`) The last frame's draw calls and triangles, what the bake didn't have, and the labels the frame drew. */
+  stats(): { calls: number; triangles: number; meshes: number; gaps: TownWorld["gaps"]; labels: { text: string; kind: string; x: number; y: number; alpha: number }[] } {
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })) };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
@@ -518,5 +776,5 @@ export async function startTown3D(host: HTMLCanvasElement, town: Town, kind: Tow
   const canvas = document.createElement("canvas");
   const engine = new mod.Engine(canvas, tw.world, pages);
   // (Uploaded: the decoded pages are let go.)
-  return new Town3D(host, engine, tw, pics, town, mod.newFigure);
+  return new Town3D(host, engine, tw, pics, town, mod.newFigure, mod.newLabel);
 }

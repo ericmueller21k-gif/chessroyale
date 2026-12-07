@@ -455,8 +455,8 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   expect(errors).toEqual([]);
 });
 
-test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's own canvas with nothing missing from the bake, the old canvas shows nothing, you walk by a tap and by a key, the zoom steps, and nothing errors; without the switch there's no engine", async ({ page }) => {
-  type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] } } | null; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
+test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's own canvas with nothing missing from the bake, the old canvas shows nothing, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; without the switch there's no engine", async ({ page }) => {
+  type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[] } | null; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
   const errors = watchErrors(page);
   const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
   await openStreet(page);
@@ -487,6 +487,14 @@ test("/town?engine=3d (Dec 6, the world engine): the town draws on the engine's 
     return seen.size;
   });
   expect(colors).toBeGreaterThan(40);
+  // Your name tag is over your pawn, inside the box.
+  const tag = st.labels.find((l) => l.kind === "you")!;
+  expect(tag).toBeTruthy();
+  expect(tag.alpha).toBeGreaterThan(0.9);
+  expect(tag.x).toBeGreaterThan(a.width * 0.3);
+  expect(tag.x).toBeLessThan(a.width * 0.7);
+  expect(tag.y).toBeGreaterThan(0);
+  expect(tag.y).toBeLessThan(a.height);
 
   // A tap on a square walks you there; an arrow key walks you on.
   const [c0, r0] = await you(page);

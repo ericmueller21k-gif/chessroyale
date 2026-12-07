@@ -23,7 +23,8 @@ const EXTRA = arg("extra", "");
 const OUT = arg("out", "");
 const PHONE = DEV === "phone";
 const RATE = Number(arg("rate", PHONE ? "4" : "2"));
-const CTX = PHONE ? { ...devices["iPhone 13"] } : { viewport: { width: 1360, height: 948 }, deviceScaleFactor: 1 };
+// (`dpr=2`: a computer's window at that pixel ratio, Eric's laptop's.)
+const CTX = PHONE ? { ...devices["iPhone 13"] } : { viewport: { width: 1360, height: 948 }, deviceScaleFactor: Number(arg("dpr", "1")) };
 // (e2e/perf.spec.ts's walk: the promenade, South Street, Seam Avenue, Fountain Street, the park; START is (22, 17).)
 const ROUTE = [[22, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [22, 17]];
 const P = { outside: 18 };
@@ -72,10 +73,12 @@ async function run(browser) {
     await page.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
     const s = await page.evaluate(() => window.__townReport().summary);
     const paint = await page.evaluate(() => window.__townPaint());
+    // (`extra=&engine=3d`, the world engine: its own draw calls and triangles; null with the old renderer.)
+    const three = await page.evaluate(() => window.__town3d?.() ?? null);
     const avg = s.segs[0].avg;
     const parts = Object.fromEntries(NAMES.map((n, i) => [n, +avg[i].toFixed(3)]));
     const ours = avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
-    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: paint.drawCalls, long: s.long };
+    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three ? three.calls : paint.drawCalls, triangles: three?.triangles, long: s.long };
   } finally {
     await ctx.close();
   }

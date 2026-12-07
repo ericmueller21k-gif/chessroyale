@@ -51,6 +51,8 @@ export interface RoofFace {
   page: number;
   uv: readonly P2[];
   shade?: number;
+  /** How level it is (its normal's upward part, 0 to 1): snow lies on it by that much. 1 unless said. */
+  up?: number;
 }
 
 /**

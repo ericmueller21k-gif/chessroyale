@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 // numbers, and Chess Town (an admin's: every home) made a world from its plan.
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: true }));
 
-const { mergeRows, meshes, wallOf } = await import("../src/world/blocks.ts");
+const { mergeRows, meshes, packAtlas, wallOf } = await import("../src/world/blocks.ts");
 const { newLens, project, setLens, toGround, projectionMatrix, worldMatrix, rayAt } = await import("../src/world/lens.ts");
 import type { Block, P2, Pic, WorldData } from "../src/world/types.ts";
 
 const PIC: Pic = { page: 0, x: 0, y: 0, w: 64, h: 64 };
-const PAGES = [{ w: 256, h: 256 }];
+const PAGES = packAtlas([{ w: 256, h: 256 }], 256);
 /** A box on the ground from (x0, y0) to (x1, y1), `h` tall: its four walls pictures, running counter-clockwise from its south-west corner. */
 const box = (id: string, x0: number, y0: number, x1: number, y1: number, h: number, o: Partial<Block> = {}): Block => {
   const foot: P2[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -116,10 +116,37 @@ describe("the world engine: blocks", () => {
     expect(Math.max(...vs)).toBeCloseTo(32 / 256);
   });
 
-  it("static geometry is cut into chunks, a mesh a chunk and page", () => {
-    const w = world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]);
-    const ms = meshes(w, PAGES);
+  it("static geometry is cut into chunks, one mesh a chunk whatever pages its pictures are on", () => {
+    const two = packAtlas([{ w: 256, h: 256 }, { w: 200, h: 100 }], 256);
+    const other: Pic = { page: 1, x: 0, y: 0, w: 64, h: 64 };
+    const a = box("a", 0, 0, 2, 2, 2);
+    const w = world([{ ...a, walls: [a.walls[0]!, { ...a.walls[1]!, pic: other }, a.walls[2]!, a.walls[3]!] }, box("b", 20, 20, 22, 22, 2)]);
+    const ms = meshes(w, two);
     expect(ms.map((m) => `${m.cx},${m.cy}`).sort()).toEqual(["0,0", "2,2"]);
+    // The second page's picture is on its own layer of the atlas.
+    expect(new Set(ms.find((m) => m.cx === 0)!.layer)).toEqual(new Set([0, 1]));
+  });
+
+  it("the atlas stacks every page on the layers of one texture: none overlaps another, none runs off its layer", () => {
+    const sizes = [{ w: 2040, h: 979 }, { w: 158, h: 127 }, { w: 2040, h: 116 }, { w: 2044, h: 920 }, { w: 2033, h: 332 }, { w: 507, h: 112 }, { w: 2048, h: 600 }];
+    const at = packAtlas(sizes);
+    expect(at.W).toBe(2048);
+    expect(at.H).toBe(1024);
+    expect(at.at.length).toBe(sizes.length);
+    sizes.forEach((p, i) => {
+      const a = at.at[i]!;
+      expect(a.layer).toBeLessThan(at.layers);
+      expect(a.y + p.h).toBeLessThanOrEqual(at.H);
+      sizes.forEach((q, j) => {
+        const b = at.at[j]!;
+        if (j <= i || b.layer !== a.layer) return;
+        expect(a.y + p.h <= b.y || b.y + q.h <= a.y).toBe(true);
+      });
+    });
+    // (Packed tight: the fewest layers their heights need.)
+    expect(at.layers).toBe(Math.ceil(sizes.reduce((n, p) => n + p.h, 0) / 1024));
+    // A page taller than a layer's least height makes the layers that tall.
+    expect(packAtlas([{ w: 100, h: 1500 }]).H).toBe(1500);
   });
 });
 
@@ -245,7 +272,7 @@ describe("Chess Town as a world", async () => {
     expect(gone).toBeGreaterThan(20);
     // What's left never overlaps a neighbor's wall: merging what's left again takes nothing more.
     const total = (r: typeof rows) => r.reduce((a, b) => a + b.reduce((c, rects) => c + area(rects), 0), 0);
-    const all = meshes(w, pics.sizes, rows);
+    const all = meshes(w, packAtlas(pics.sizes), rows);
     expect(all.length).toBeGreaterThan(10);
     expect(total(rows)).toBeLessThan(total(w.blocks.map((b) => b.foot.map((_, i) => [{ s0: 0, s1: Math.hypot(wallOf(b, i).to[0] - wallOf(b, i).from[0], wallOf(b, i).to[1] - wallOf(b, i).from[1]), z0: 0, z1: wallOf(b, i).h }]))));
   });

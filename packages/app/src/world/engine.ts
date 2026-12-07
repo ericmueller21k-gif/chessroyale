@@ -14,9 +14,9 @@
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
 import * as THREE from "three";
-import { meshes, type MeshData } from "./blocks.ts";
+import { meshes, packAtlas, type Atlas, type MeshData } from "./blocks.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
-import type { Color, Light, Page, WorldData } from "./types.ts";
+import type { Color, Light, Page, Pic, WorldData } from "./types.ts";
 
 /** A figure this frame: a picture on an upright rectangle facing the camera, its foot at (x, y), lifted `z`. */
 export interface FigureDraw {
@@ -28,8 +28,8 @@ export interface FigureDraw {
   h: number;
   ax: number;
   ay: number;
-  /** Its picture: an atlas page, or a picture of its own (a canvas), and the part of it shown (0 to 1 across and down). */
-  page: number;
+  /** Its picture: one of the atlas's, or (null) a picture of its own (a canvas) and the part of it shown (0 to 1 across and down). */
+  pic: Pic | null;
   img: TexImageSource | null;
   u0: number;
   v0: number;
@@ -42,7 +42,32 @@ export interface FigureDraw {
   /** Its ground shadow's radius (squares; 0: none). */
   shadow: number;
 }
-export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, page: 0, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, shadow: 0 });
+export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, shadow: 0 });
+
+/**
+ * A label this frame (a name tag, a home's name, a speech bubble): a picture at its own size on the screen, over everything, standing
+ * at a world point. Never smaller with distance and never hidden behind the world: the game decides which show.
+ */
+export interface LabelDraw {
+  x: number;
+  y: number;
+  z: number;
+  img: TexImageSource;
+  /** The part of the picture shown (0 to 1 across and down). */
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+  /** Its size on the screen (CSS px), where the world point is in it (0 to 1 from its left and its top), and a nudge (CSS px, down). */
+  w: number;
+  h: number;
+  ax: number;
+  ay: number;
+  dx: number;
+  dy: number;
+  alpha: number;
+}
+export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1 });
 
 const rgb = (c: Color): THREE.Vector3 => new THREE.Vector3(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
 
@@ -71,9 +96,11 @@ bool gone(float dist) {
 const BLOCK_VS = /* glsl */ `
 attribute vec4 aColor;
 attribute vec4 aFill;
+attribute float aLayer;
 uniform vec3 uFocus;
 uniform vec4 uCut;
 varying vec2 vUv;
+varying float vLayer;
 varying vec4 vColor;
 varying vec4 vFill;
 varying float vDist;
@@ -81,6 +108,7 @@ varying float vCut;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
+  vLayer = aLayer;
   vColor = aColor;
   vFill = aFill;
   vDist = length(wp.xy - uFocus.xy);
@@ -93,9 +121,11 @@ void main() {
  * much snow lies on it. A filled block's faces seen from behind (its inside) are its fill color: cut open, it reads as solid.
  */
 const BLOCK_FS = /* glsl */ `
-uniform sampler2D map;
+precision highp sampler2DArray;
+uniform sampler2DArray map;
 uniform vec4 uSnow;
 varying vec2 vUv;
+varying float vLayer;
 varying vec4 vColor;
 varying vec4 vFill;
 varying float vCut;
@@ -106,7 +136,7 @@ void main() {
   vec3 c;
   if (vColor.a > 0.9) c = vColor.rgb;
   else {
-    vec4 t = texture2D(map, vUv);
+    vec4 t = texture(map, vec3(vUv, vLayer));
     if (t.a < 0.5) discard;
     c = t.rgb * vColor.rgb;
     c = mix(c, uSnow.rgb, uSnow.a * vColor.a * 1.25);
@@ -121,13 +151,16 @@ const SPRITE_VS = /* glsl */ `
 attribute vec2 aCorner;
 attribute vec2 aDir;
 attribute vec4 aColor;
+attribute float aLayer;
 uniform vec3 uFocus;
 uniform vec4 uCut;
 uniform vec2 uRight;
 varying vec2 vUv;
+varying float vLayer;
 varying float vAlpha;
 varying float vDist;
 void main() {
+  vLayer = aLayer;
   vec4 base = modelMatrix * vec4(position, 1.0);
   bool turns = aDir.x == 0.0 && aDir.y == 0.0;
   vec2 d = turns ? uRight : aDir;
@@ -142,13 +175,23 @@ void main() {
 `;
 /** (A fade is dithered against a 4 x 4 pattern: no blending, so no sorting, and the depth buffer holds.) */
 const SPRITE_FS = /* glsl */ `
+precision highp sampler2DArray;
+#ifdef OWN
 uniform sampler2D map;
+#else
+uniform sampler2DArray map;
+#endif
 varying vec2 vUv;
+varying float vLayer;
 varying float vAlpha;
 varying float vDist;
 ${LIT}
 void main() {
-  vec4 t = texture2D(map, vUv);
+  #ifdef OWN
+  vec4 t = texture(map, vUv);
+  #else
+  vec4 t = texture(map, vec3(vUv, vLayer));
+  #endif
   if (t.a < 0.5 || gone(vDist)) discard;
   #ifdef FADES
   if (vAlpha < dither4(gl_FragCoord.xy)) discard;
@@ -158,25 +201,30 @@ void main() {
 `;
 /** A light: its picture added over the world, as strong as the hour's lights. */
 const GLOW_FS = /* glsl */ `
-uniform sampler2D map;
+precision highp sampler2DArray;
+uniform sampler2DArray map;
 uniform float uGlow;
 uniform vec2 uFog;
 varying vec2 vUv;
+varying float vLayer;
 varying float vDist;
 void main() {
-  vec4 t = texture2D(map, vUv);
+  vec4 t = texture(map, vec3(vUv, vLayer));
   float k = uGlow * (1.0 - smoothstep(uFog.x, uFog.y, vDist));
   gl_FragColor = vec4(t.rgb * t.a * k, 1.0);
 }
 `;
 /** (The block shader's varyings a glow doesn't use are left out: its own small vertex shader.) */
 const GLOW_VS = /* glsl */ `
+attribute float aLayer;
 uniform vec3 uFocus;
 varying vec2 vUv;
+varying float vLayer;
 varying float vDist;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
+  vLayer = aLayer;
   vDist = length(wp.xy - uFocus.xy);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
@@ -192,11 +240,8 @@ void main() {
 }
 `;
 const GROUND_FS = /* glsl */ `
-uniform sampler2D uKinds;
+uniform sampler2D uSquares;
 uniform vec2 uSize;
-uniform vec3 uLight[8];
-uniform vec3 uDark[8];
-uniform float uSeam[8];
 uniform vec3 uBeyond;
 uniform float uSeamPx;
 uniform float uWrap;
@@ -209,18 +254,15 @@ void main() {
   vec3 c = uBeyond;
   float cx = uWrap > 0.5 ? mod(sq.x, uSize.x) : sq.x;
   if (sq.y >= 0.0 && sq.y < uSize.y && cx >= 0.0 && cx < uSize.x) {
-    int k = int(texture2D(uKinds, (vec2(cx, sq.y) + 0.5) / uSize).r * 255.0 + 0.5);
-    float alt = mod(cx + sq.y, 2.0);
-    vec3 face = uLight[0];
-    float seam = 1.0;
-    for (int i = 0; i < 8; i++) if (i == k) { face = alt < 0.5 ? uLight[i] : uDark[i]; seam = uSeam[i]; }
+    // (A texel a square: its color, light or dark already, and in its alpha how dark its seam is.)
+    vec4 t = texture2D(uSquares, (vec2(cx, sq.y) + 0.5) / uSize);
     // The seam: a line of uSeamPx on screen along each square's edge, gone where the squares are small.
     vec2 f = fract(p);
     vec2 w = fwidth(p);
     vec2 e = min(f, 1.0 - f) / max(w, vec2(1e-6));
     float line = 1.0 - smoothstep(uSeamPx - 0.5, uSeamPx + 0.5, min(e.x, e.y));
     line *= smoothstep(6.0, 14.0, 1.0 / max(max(w.x, w.y), 1e-6));
-    c = face * mix(1.0, seam, line);
+    c = t.rgb * mix(1.0, t.a, line);
   }
   // (Its distance worked out here: the ground is one big rectangle, and a distance doesn't interpolate across it.)
   gl_FragColor = vec4(lit(c, length(vAt - uFocus.xy)), 1.0);
@@ -264,6 +306,31 @@ varying float vAlpha;
 void main() {
   float r = length(vAt);
   gl_FragColor = vec4(0.0, 0.0, 0.0, vAlpha * (1.0 - smoothstep(0.55, 1.0, r)));
+}
+`;
+
+/** A label: its world point on the screen, snapped to a whole device pixel, its corners out from there in screen pixels. */
+const LABEL_VS = /* glsl */ `
+attribute vec2 aCorner;
+attribute vec4 aColor;
+uniform vec2 uView;
+varying vec2 vUv;
+varying float vAlpha;
+void main() {
+  vec4 c = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+  vec2 px = floor((c.xy / max(c.w, 1e-6) * 0.5 + 0.5) * uView + 0.5) + aCorner;
+  vUv = uv;
+  vAlpha = aColor.a;
+  gl_Position = c.w > 0.0 ? vec4(px / uView * 2.0 - 1.0, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+`;
+const LABEL_FS = /* glsl */ `
+uniform sampler2D map;
+varying vec2 vUv;
+varying float vAlpha;
+void main() {
+  vec4 t = texture2D(map, vUv);
+  gl_FragColor = vec4(t.rgb, t.a * vAlpha);
 }
 `;
 
@@ -313,6 +380,7 @@ class Batch {
   private readonly position = new Float32Array(Batch.CAP * 12);
   private readonly corner = new Float32Array(Batch.CAP * 8);
   private readonly uv = new Float32Array(Batch.CAP * 8);
+  private readonly layer = new Float32Array(Batch.CAP * 4);
   private readonly color = new Uint8Array(Batch.CAP * 16);
   n = 0;
   constructor(material: THREE.Material, order: number) {
@@ -323,6 +391,7 @@ class Batch {
     this.geo.setAttribute("aCorner", dyn(new THREE.BufferAttribute(this.corner, 2)));
     this.geo.setAttribute("aDir", new THREE.BufferAttribute(new Float32Array(Batch.CAP * 8), 2));
     this.geo.setAttribute("uv", dyn(new THREE.BufferAttribute(this.uv, 2)));
+    this.geo.setAttribute("aLayer", dyn(new THREE.BufferAttribute(this.layer, 1)));
     this.geo.setAttribute("aColor", dyn(new THREE.BufferAttribute(this.color, 4, true)));
     this.geo.setIndex(new THREE.BufferAttribute(idx, 1));
     this.mesh = new THREE.Mesh(this.geo, material);
@@ -331,7 +400,7 @@ class Batch {
     this.mesh.renderOrder = order;
   }
   /** A rectangle standing at (x, y, z): corners x0..x1 across and z0..z1 up from it, texture u0..u1, v0 (top)..v1. */
-  add(x: number, y: number, z: number, x0: number, x1: number, z0: number, z1: number, u0: number, v0: number, u1: number, v1: number, alpha: number): void {
+  add(x: number, y: number, z: number, x0: number, x1: number, z0: number, z1: number, u0: number, v0: number, u1: number, v1: number, alpha: number, layer = 0): void {
     if (this.n >= Batch.CAP) return;
     const i = this.n++;
     const P = this.position;
@@ -346,6 +415,7 @@ class Batch {
       C[i * 8 + k * 2 + 1] = k < 2 ? z0 : z1;
       U[i * 8 + k * 2] = k === 0 || k === 3 ? u0 : u1;
       U[i * 8 + k * 2 + 1] = k < 2 ? v1 : v0;
+      this.layer[i * 4 + k] = layer;
       K[i * 16 + k * 4 + 3] = Math.round(alpha * 255);
     }
   }
@@ -371,7 +441,7 @@ class Batch {
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     this.geo.setDrawRange(0, this.n * 6);
-    for (const k of ["position", "aCorner", "uv", "aColor"]) (this.geo.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true;
+    for (const k of ["position", "aCorner", "uv", "aLayer", "aColor"]) (this.geo.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true;
   }
 }
 
@@ -388,12 +458,19 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.Camera();
-  private readonly textures: THREE.Texture[];
+  /** Where each page lies on the atlas, and the atlas: one texture array. */
+  readonly atlas: Atlas;
+  private readonly map: THREE.DataArrayTexture;
+  private readonly squares: THREE.DataTexture;
+  private readonly atlasFigures: Batch;
+  private readonly glows: THREE.Mesh[] = [];
+  private glowsOn = true;
   private readonly own = new WeakMap<object, THREE.Texture>();
   private readonly copies: { k: number; group: THREE.Group }[] = [];
   private readonly batches = new Map<THREE.Texture, Batch>();
   private readonly shadows: Batch;
-  private readonly figureMats = new Map<THREE.Texture, THREE.ShaderMaterial>();
+  private readonly labels = new Map<THREE.Texture, Batch>();
+  private readonly uView = { value: new THREE.Vector2(1, 1) };
   private snow: THREE.Points | null = null;
   private readonly disposables: { dispose(): void }[] = [];
   private W = 1;
@@ -424,45 +501,65 @@ export class Engine {
     canvas: HTMLCanvasElement,
     readonly world: WorldData,
     pages: readonly Page[],
-    built: readonly MeshData[] = meshes(world, pages),
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = true;
     this.renderer.sortObjects = true;
     this.camera.matrixAutoUpdate = false;
-    this.textures = pages.map((p) => this.textureOf(p.img));
 
-    // The sky, behind everything.
+    // The atlas: every page on the layers of one texture array, each put there straight from its decoded picture.
+    this.atlas = packAtlas(pages);
+    {
+      const A = this.atlas;
+      const arr = new THREE.DataArrayTexture(null, A.W, A.H, A.layers);
+      arr.format = THREE.RGBAFormat;
+      arr.type = THREE.UnsignedByteType;
+      arr.magFilter = arr.minFilter = THREE.NearestFilter;
+      arr.generateMipmaps = false;
+      arr.flipY = false;
+      arr.premultiplyAlpha = false;
+      arr.colorSpace = THREE.NoColorSpace;
+      // (Its room is made with no pixels handed over; the pages go in below.)
+      arr.source.dataReady = false;
+      arr.needsUpdate = true;
+      this.renderer.initTexture(arr);
+      const at = new THREE.Vector3();
+      pages.forEach((p, i) => {
+        const src = new THREE.Texture(p.img as HTMLCanvasElement);
+        src.flipY = false;
+        src.premultiplyAlpha = false;
+        this.renderer.copyTextureToTexture(src, arr, null, at.set(0, A.at[i]!.y, A.at[i]!.layer));
+        src.dispose();
+      });
+      this.map = arr;
+      this.disposables.push(arr);
+    }
+    const built = meshes(world, this.atlas);
+
+    // The order things are drawn in: what's nearest first (the blocks, the sprites, the figures), then the ground and last the sky,
+    // so the depth buffer spares the GPU every pixel that ends up hidden.
+    const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, shadow: 6, glow: 10, spriteGlow: 11 } as const;
+
+    // The sky: one triangle over the box at the far end of the depth buffer, so it shows only where nothing else is.
     {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: this.skyU, depthTest: false, depthWrite: false });
+      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: this.skyU, depthWrite: false });
       const m = new THREE.Mesh(geo, mat);
       m.frustumCulled = false;
-      m.renderOrder = -10;
+      m.renderOrder = ORDER.sky;
       this.scene.add(m);
       this.disposables.push(geo, mat);
     }
 
-    // The ground: one rectangle, three worlds wide where it wraps, a margin past its north and south edges.
+    // The ground: one rectangle, three worlds wide where it wraps, a margin past its north and south edges; a texel a square.
     const g = world.ground;
     {
-      const kinds = new THREE.DataTexture(new Uint8Array(g.kind), g.w, g.d, THREE.RedFormat, THREE.UnsignedByteType);
-      kinds.magFilter = kinds.minFilter = THREE.NearestFilter;
-      kinds.needsUpdate = true;
-      const pad = (n: number, f: (i: number) => THREE.Vector3) => Array.from({ length: 8 }, (_, i) => f(Math.min(i, n - 1)));
-      this.groundU = {
-        ...this.lit(),
-        uKinds: { value: kinds },
-        uSize: { value: new THREE.Vector2(g.w, g.d) },
-        uLight: { value: pad(g.colors.length, (i) => rgb(g.colors[i]!.light)) },
-        uDark: { value: pad(g.colors.length, (i) => rgb(g.colors[i]!.dark)) },
-        uSeam: { value: Array.from({ length: 8 }, (_, i) => g.colors[Math.min(i, g.colors.length - 1)]!.seam) },
-        uBeyond: { value: rgb(g.beyond) },
-        uSeamPx: { value: 1 },
-        uWrap: { value: g.wrapX ? 1 : 0 },
-      };
+      this.squares = new THREE.DataTexture(new Uint8Array(new ArrayBuffer(g.w * g.d * 4)), g.w, g.d, THREE.RGBAFormat, THREE.UnsignedByteType);
+      this.squares.magFilter = this.squares.minFilter = THREE.NearestFilter;
+      this.groundU = { ...this.lit(), uSquares: { value: this.squares }, uSize: { value: new THREE.Vector2(g.w, g.d) }, uBeyond: { value: rgb(g.beyond) }, uSeamPx: { value: 1 }, uWrap: { value: g.wrapX ? 1 : 0 } };
+      this.setGround(g.colors, g.beyond);
       const x0 = g.wrapX ? -g.w - 0.5 : -40.5;
       const x1 = g.wrapX ? 2 * g.w - 0.5 : g.w + 39.5;
       const geo = new THREE.BufferGeometry();
@@ -472,34 +569,28 @@ export class Engine {
       const m = new THREE.Mesh(geo, mat);
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
-      m.renderOrder = 0;
+      m.renderOrder = ORDER.ground;
       this.scene.add(m);
-      this.disposables.push(geo, mat, kinds);
+      this.disposables.push(geo, mat, this.squares);
     }
 
-    // The static world: a mesh a chunk and page; where the ground wraps, three copies of it side by side (the same geometry).
-    const mats = new Map<string, THREE.ShaderMaterial>();
-    const matOf = (kind: MeshData["kind"], page: number): THREE.ShaderMaterial => {
-      const key = `${kind}|${page}`;
-      let m = mats.get(key);
-      if (!m) {
-        const map = { value: this.textures[page] ?? null };
-        if (kind === "block") m = new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, uniforms: { ...this.lit(), map, uCut: this.u.uCut, uSnow: this.u.uSnow }, side: THREE.DoubleSide });
-        else if (kind === "sprite") m = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, uniforms: { ...this.lit(), map, uCut: this.u.uCutS, uRight: this.u.uRight }, side: THREE.DoubleSide });
-        else {
-          const glow = { map, uGlow: this.u.uGlow, uFog: this.u.uFog, uFocus: this.u.uFocus, uCut: this.u.uCutS, uRight: this.u.uRight };
-          m = new THREE.ShaderMaterial({ vertexShader: kind === "glow" ? GLOW_VS : SPRITE_VS, fragmentShader: GLOW_FS, uniforms: glow, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
-        }
-        mats.set(key, m);
-        this.disposables.push(m);
-      }
-      return m;
+    // The static world: one mesh a chunk and kind, all from the one atlas; where the ground wraps, three copies of it side by side
+    // (the same geometry).
+    const map = { value: this.map };
+    const add = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
+    const glowU = { map, uGlow: this.u.uGlow, uFog: this.u.uFog, uFocus: this.u.uFocus, uCut: this.u.uCutS, uRight: this.u.uRight };
+    const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
+      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, uniforms: { ...this.lit(), map, uCut: this.u.uCut, uSnow: this.u.uSnow }, side: THREE.DoubleSide }),
+      sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, uniforms: { ...this.lit(), map, uCut: this.u.uCutS, uRight: this.u.uRight }, side: THREE.DoubleSide }),
+      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: glowU, side: THREE.DoubleSide, ...add }),
+      spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, uniforms: glowU, side: THREE.DoubleSide, ...add }),
     };
-    const order = { block: 1, sprite: 3, glow: 10, spriteGlow: 11 } as const;
+    this.disposables.push(...Object.values(mats));
     const geos = built.map((d) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(d.position, 3));
       geo.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
+      geo.setAttribute("aLayer", new THREE.BufferAttribute(d.layer, 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(d.color, 4, true));
       if (d.kind === "block") geo.setAttribute("aFill", new THREE.BufferAttribute(d.fill, 4, true));
       if (d.kind === "sprite" || d.kind === "spriteGlow") {
@@ -519,10 +610,11 @@ export class Engine {
       group.updateMatrix();
       group.matrixAutoUpdate = false;
       built.forEach((d, i) => {
-        const m = new THREE.Mesh(geos[i]!, matOf(d.kind, d.page));
+        const m = new THREE.Mesh(geos[i]!, mats[d.kind]);
         m.matrixAutoUpdate = false;
-        m.renderOrder = order[d.kind];
+        m.renderOrder = ORDER[d.kind];
         group.add(m);
+        if (d.kind === "glow" || d.kind === "spriteGlow") this.glows.push(m);
       });
       group.updateMatrixWorld(true);
       this.scene.add(group);
@@ -530,10 +622,17 @@ export class Engine {
     }
     this.scene.matrixWorldAutoUpdate = false;
 
+    // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
+    {
+      const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: this.u.uCutS, uRight: this.u.uRight }, side: THREE.DoubleSide });
+      this.atlasFigures = new Batch(mat, ORDER.figure);
+      this.scene.add(this.atlasFigures.mesh);
+      this.disposables.push(mat, this.atlasFigures.geo);
+    }
     // The figures' shadows.
     {
       const mat = new THREE.ShaderMaterial({ vertexShader: SHADOW_VS, fragmentShader: SHADOW_FS, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-      this.shadows = new Batch(mat, 2);
+      this.shadows = new Batch(mat, ORDER.shadow);
       this.scene.add(this.shadows.mesh);
       this.disposables.push(mat, this.shadows.geo);
     }
@@ -544,9 +643,10 @@ export class Engine {
   }
 
   /** A texture of pixel art: sampled nearest, no mipmaps, its bytes as they are. */
-  private textureOf(img: TexImageSource): THREE.Texture {
+  private textureOf(img: TexImageSource, smooth = false): THREE.Texture {
     const t = new THREE.Texture(img as HTMLCanvasElement);
-    t.magFilter = t.minFilter = THREE.NearestFilter;
+    // (A label's text is made for the screen's pixels and may be drawn a little smaller: smoothed. Everything else is pixel art.)
+    t.magFilter = t.minFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
     t.generateMipmaps = false;
     t.flipY = false;
     t.premultiplyAlpha = false;
@@ -557,9 +657,9 @@ export class Engine {
   }
 
   /** A picture of the game's own (a canvas: a pawn, an outfit) as a texture, made once; `again`: its pixels changed. */
-  private ownTexture(img: TexImageSource, again = false): THREE.Texture {
+  private ownTexture(img: TexImageSource, again = false, smooth = false): THREE.Texture {
     let t = this.own.get(img as object);
-    if (!t) this.own.set(img as object, (t = this.textureOf(img)));
+    if (!t) this.own.set(img as object, (t = this.textureOf(img, smooth)));
     else if (again) t.needsUpdate = true;
     return t;
   }
@@ -587,15 +687,21 @@ export class Engine {
     this.u.uGlow.value = l.glow;
   }
 
-  /** The ground's colors again (snow lying, or gone). */
+  /** The ground's colors (again: snow lying, or gone): each square's texel painted from its kind, light and dark like a board. */
   setGround(colors: WorldData["ground"]["colors"], beyond: Color): void {
-    const n = colors.length;
-    for (let i = 0; i < 8; i++) {
-      const c = colors[Math.min(i, n - 1)]!;
-      (this.groundU.uLight!.value as THREE.Vector3[])[i]!.copy(rgb(c.light));
-      (this.groundU.uDark!.value as THREE.Vector3[])[i]!.copy(rgb(c.dark));
-      (this.groundU.uSeam!.value as number[])[i] = c.seam;
-    }
+    const g = this.world.ground;
+    const d = this.squares.image.data as Uint8Array;
+    for (let r = 0; r < g.d; r++)
+      for (let c = 0; c < g.w; c++) {
+        const k = colors[Math.min(g.kind[r * g.w + c]!, colors.length - 1)]!;
+        const col = (c + r) & 1 ? k.dark : k.light;
+        const i = (r * g.w + c) * 4;
+        d[i] = (col >> 16) & 255;
+        d[i + 1] = (col >> 8) & 255;
+        d[i + 2] = col & 255;
+        d[i + 3] = Math.round(k.seam * 255);
+      }
+    this.squares.needsUpdate = true;
     (this.groundU.uBeyond!.value as THREE.Vector3).copy(rgb(beyond));
   }
 
@@ -641,24 +747,76 @@ export class Engine {
   /** The figures: `begin`, then `figure` for each, then `draw`. */
   begin(): void {
     for (const b of this.batches.values()) b.n = 0;
+    for (const b of this.labels.values()) b.n = 0;
+    this.atlasFigures.n = 0;
     this.shadows.n = 0;
+  }
+  /** A label for this frame (after `begin`, before `draw`). */
+  label(l: LabelDraw): void {
+    if (l.alpha <= 0.004) return;
+    const tex = this.ownTexture(l.img, false, true);
+    let b = this.labels.get(tex);
+    if (!b) {
+      const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { map: { value: tex }, uView: this.uView }, depthTest: false, depthWrite: false, transparent: true });
+      b = new Batch(mat, 30);
+      this.labels.set(tex, b);
+      this.scene.add(b.mesh);
+      this.disposables.push(mat, b.geo);
+    }
+    const g = this.world.ground;
+    let x = l.x;
+    if (g.wrapX) x = this.lens.x + ((((l.x - this.lens.x + g.w / 2) % g.w) + g.w) % g.w) - g.w / 2;
+    // (Its corners in device pixels from its world point, up the screen: whole ones, so its text lands pixel for pixel.)
+    const d = this.DPR;
+    const x0 = Math.round((l.dx - l.ax * l.w) * d);
+    const top = Math.round((l.dy - l.ay * l.h) * d);
+    b.add(x, l.y, l.z, x0, x0 + Math.round(l.w * d), -(top + Math.round(l.h * d)), -top, l.u0, l.v0, l.u1, l.v1, l.alpha);
+  }
+  /** (The game is done with a picture of its own, a label's or a figure's: its texture is let go.) */
+  forget(img: TexImageSource): void {
+    const t = this.own.get(img as object);
+    if (!t) return;
+    for (const m of [this.labels, this.batches]) {
+      const b = m.get(t);
+      if (!b) continue;
+      this.scene.remove(b.mesh);
+      b.geo.dispose();
+      m.delete(t);
+    }
+    t.dispose();
+    this.own.delete(img as object);
   }
   figure(f: FigureDraw): void {
     if (f.alpha <= 0.004) return;
-    const tex = f.img ? this.ownTexture(f.img) : this.textures[f.page];
-    if (!tex) return;
-    let b = this.batches.get(tex);
-    if (!b) {
-      let mat = this.figureMats.get(tex);
-      if (!mat) {
-        mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uRight: this.u.uRight }, side: THREE.DoubleSide });
-        this.figureMats.set(tex, mat);
-        this.disposables.push(mat);
+    let b = this.atlasFigures;
+    let u0 = f.u0;
+    let v0 = f.v0;
+    let u1 = f.u1;
+    let v1 = f.v1;
+    let layer = 0;
+    if (f.pic) {
+      // One of the atlas's pictures: its place there.
+      const A = this.atlas;
+      const pl = A.at[f.pic.page];
+      if (!pl) return;
+      u0 = f.pic.x / A.W;
+      u1 = (f.pic.x + f.pic.w) / A.W;
+      v0 = (pl.y + f.pic.y) / A.H;
+      v1 = (pl.y + f.pic.y + f.pic.h) / A.H;
+      layer = pl.layer;
+    } else {
+      // A picture of the game's own: a mesh for each.
+      if (!f.img) return;
+      const tex = this.ownTexture(f.img);
+      let own = this.batches.get(tex);
+      if (!own) {
+        const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uRight: this.u.uRight }, side: THREE.DoubleSide });
+        own = new Batch(mat, 3);
+        this.batches.set(tex, own);
+        this.scene.add(own.mesh);
+        this.disposables.push(mat, own.geo);
       }
-      b = new Batch(mat, 4);
-      this.batches.set(tex, b);
-      this.scene.add(b.mesh);
-      this.disposables.push(b.geo);
+      b = own;
     }
     // (Where the ground wraps: the copy of it nearest the focus.)
     const g = this.world.ground;
@@ -666,7 +824,7 @@ export class Engine {
     if (g.wrapX) x = this.lens.x + ((((f.x - this.lens.x + g.w / 2) % g.w) + g.w) % g.w) - g.w / 2;
     const x0 = -f.ax * f.w;
     const z1 = f.ay * f.h;
-    b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? f.u1 : f.u0, f.v0, f.flip ? f.u0 : f.u1, f.v1, f.alpha);
+    b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer);
     if (f.shadow > 0) this.shadows.addFlat(x, f.y, 0.012, f.shadow, f.shadow * 0.62, 0.22 * f.alpha);
   }
 
@@ -700,6 +858,12 @@ export class Engine {
     const reach = this.u.uFog.value.y + l.back + 4;
     for (const c of this.copies) c.group.visible = c.k * g.w - 0.5 < l.pos[0]! + reach && (c.k + 1) * g.w - 0.5 > l.pos[0]! - reach;
     for (const b of this.batches.values()) b.end();
+    for (const b of this.labels.values()) b.end();
+    this.atlasFigures.end();
+    // (By day no light shines: its meshes aren't drawn at all.)
+    const lit = this.u.uGlow.value > 0.004;
+    if (lit !== this.glowsOn) for (const m of this.glows) m.visible = this.glowsOn = lit;
+    this.uView.value.set(this.W * this.DPR, this.H * this.DPR);
     this.shadows.end();
     if (this.snow) {
       const su = (this.snow.material as THREE.ShaderMaterial).uniforms;

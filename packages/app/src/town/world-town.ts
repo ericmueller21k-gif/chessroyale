@@ -187,7 +187,7 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps): Block
         const q = at(fg.u[k]!, fg.t[k]!);
         return [q[0], q[1], fg.h[k]! / px] as const;
       });
-      roof.push({ pts, page: sheet.page, uv: Array.from({ length: fg.n }, (_, k) => [ox + fg.tx[k]!, oy + fg.ty[k]!] as const), shade: flatFace(fg) ? 1 : Math.min(1, faceLight(n.x, n.y, fg.nz, 1, 0)) });
+      roof.push({ pts, page: sheet.page, uv: Array.from({ length: fg.n }, (_, k) => [ox + fg.tx[k]!, oy + fg.ty[k]!] as const), shade: flatFace(fg) ? 1 : Math.min(1, faceLight(n.x, n.y, fg.nz, 1, 0)), up: Math.max(0, fg.nz) });
     });
   // Its body's height: its lower eave (a lid there never pokes through a slope); a hedge's, its top.
   const eaves = [B.left, B.right].filter((s): s is SideArt => !!s).map((s) => (s.ch.h - 1) / px);
