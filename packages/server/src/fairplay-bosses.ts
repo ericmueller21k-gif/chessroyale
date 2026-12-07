@@ -90,8 +90,8 @@ export interface BossRecord {
   checked?: boolean | null;
   why?: string | null;
   /**
-   * A solo tower floor's piece item that landed (its id; the review of #1283; the device's report of the landing, paid for with the
-   * item): shown on the review page, and the guard's strongest boss and highest floor leave it out.
+   * The first tower item a solo floor used (its id: a piece item that landed, a menu item, a Crystal Ball's help; the review of #1283;
+   * the device's report, paid for with the item): shown on the review page, and the guard's strongest boss and highest floor leave it out.
    */
   item?: string | null;
   /**

@@ -3558,9 +3558,9 @@ export class LobbyCore {
       return this.struckNow(1, Math.floor(([...runner.groups.values()][0] ?? []).length / 2) + 1);
     }
     if (item === CRYSTAL_BALL) {
-      // (The Crystal Ball (v2, Dec 7, phase C): kept used for this member's move now (helped: no best-move ticket, the runner's helpedOn;
-      // at most TOWER_SHOP.helpedMax a floor, whatever is sent), and only they're told, so only their device shows the lines. Not once
-      // their pick is in. The turn goes on as it is, its clock too.)
+      // (The Crystal Ball (v2, Dec 7, phase C): kept used for this member's move now (helped: no best-move ticket that turn for anyone,
+      // the runner's helpedTurn; at most TOWER_SHOP.helpedMax a floor, whatever is sent), and only they're told, so only their device
+      // shows the lines. Not once their pick is in. The turn goes on as it is, its clock too.)
       if (this.doneThisRound(playerId) || !runner.useTowerItem(uid, item, playerId)) return;
       this.send(playerId, { t: "crystal", key: round.key });
       return;
@@ -5226,7 +5226,8 @@ export class LobbyCore {
   private noteFair(report: RoundReport, lastMoves: Map<number, string | null>, alone: ReadonlySet<number> = new Set()) {
     const round = this.r.round;
     // (A Boss Battle party sees its teammates' picks live, so copying a strong one would read as an engine's accuracy:
-    // no fair-play signals from a party's battle.)
+    // no fair-play signals from a party's battle. A tower floor's Crystal Ball shows its user the engine's lines, so anyone who
+    // records parties later leaves its helped picks out too: chess tower-uses.ts helpedOn.)
     if (!round || this.r.party) return;
     const people = new Set(this.r.humans.filter((h) => !h.practice).map((h) => h.id));
     // (Residents' picks (residents.ts) are in a resident's own crowd, never in a real person's: a real player's hard finds are measured

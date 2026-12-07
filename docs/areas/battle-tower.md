@@ -173,7 +173,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
   moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
   `TOWER_SHOP.tickets` (v2: 5 on floors 1 to 20, then 1 more every 20 floors, 9 on 81 to 99), plus 1 for each best move found on it, at
-most 3 (core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
+  most 3 (core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
   (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
   (`takeWithTickets`: the op first, its guard the floor still under way, then the result's write), so a result taken is always a floor paid,
   whatever later writes over the row's `last` (the review of #1276, M1), and answers `tickets: {earned, total}`; the same result sent again
@@ -369,24 +369,27 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   spent. Solo: `FloorPlay.askBall` sends `POST /api/tower/item/use {fight, item, ply}` (server `useCrystalBall`: the use op, its ledger
   source `tower:<fight>@<ply>`, held and the floor under way; the same ply again answers yes, any other no), and only on its yes does
   solo's `useCrystalBall` mark it used (`TowerItemPlay.used.by`) and show the lines (`ballHint`; a reload on that turn shows them again).
-  A party: the `item` message, the room's `useItem` (not once your pick is in), its `crystal` reply to that member alone (net.ts shows the
-  lines; a reconnect on that turn too); used once as it's used (`takeItemUses`).
-- **The helped move** (chess `tower-uses.ts` `helpedOn`, `helpsBy`): only its user's move that turn. It isn't a power turn (`usedOn` leaves
-  the ball out), so other members' moves still count. One a move, and at most `helpedMax` (3) a floor whatever the floor's list holds
-  (useRefusal's `helped`); in play one goes in, so it's 1.
+  A no, or no answer, has the God King say "The Crystal Ball can't be used now." (`godKing.ts` cue `ballNo`), so a tap never does nothing.
+  A party: the `item` message, the room's `useItem` (not once your pick is in: its row greys "Your move is in.", `UseNow.picked`), its
+  `crystal` reply to that member alone (net.ts shows the lines; a reconnect on that turn too); used once as it's used (`takeItemUses`).
+- **The helped move** (chess `tower-uses.ts` `helpedOn`, `helpsBy`): its user's move that turn. It isn't a power turn (`usedOn` leaves the
+  ball out), so the turn isn't dealt again, but no move that turn earns a best move for anyone (`helpedTurn`): a party sees each other's
+  picks, so a teammate could copy the helped one (the review of #1319, m2). One a move, and at most `helpedMax` (3) a floor whatever the
+  floor's list holds (useRefusal's `helped`); in play one goes in, so it's 1.
 - **Best moves** (chess `tower-best.ts` `bestMoveFound`, the design's rules): your 9th move on, the judge's best by a gap of 0.10 or more and
-  played, not a recapture on the square just taken on, not out of check, not decided (best between 5% and 95%). The runner counts them as
-  each tower turn finishes (`countBestMoves`, `MatchState.bestMoves`, the view's `bestMoves`), each person's own, at most 3, never on a
-  power turn, the God King's move, a flag, a Last Stand or a helped move. Solo's result sends the count (`bestMoves`, the device's word);
+  played, not a recapture on the square just taken on, not out of check, not decided (best between 5% and 95%). The runner finds them as
+  each tower turn finishes, before its move lands (`bestMovesNow`), and counts them once the move has landed and no power crossed it out
+  (Folio's Revision; `countBestMoves`, `MatchState.bestMoves`, the view's `bestMoves`; the review of #1319, m1): each person's own, at
+  most 3, never on a power turn, the God King's move, a flag, a Last Stand or a helped turn. Solo's result sends the count (`bestMoves`, the device's word);
   a party's won ends carry each member's (`PartyFloorEnd.best`). Paid in the floor's ticket op (`ticketsOp`), so once and only on a win.
-- **The result screen** (`TicketStack`'s `bestMoves`): on a floor with best moves, under the count, "2 of them came from best moves." Its
+- **The result screen** (`TicketStack`'s `bestMoves`): on a floor with best moves, under the count, "2 of the 7 you won came from best moves." Its
   line is there from the start (the match's own count), filled as the count lands; a floor with none has no line.
 - Checks: chess `tower-best.test.ts` (the rules; the bank at the design's gap: 120 of 960; the runner's count, none before move 9, at most
-  3, never the helped turn; the cap with five balls listed), server `tower-crystal.test.ts` (the ask and 50 more, the boss record's
+  3, never a helped turn, for any member; never a move Revision crossed out; the cap with five balls listed), server `tower-crystal.test.ts` (the ask and 50 more, the boss record's
   items and helps, best moves paid once and capped, a party's ball told to its user alone, once, and each member's best moves paid), app
-  `tower-item.test.ts` (the row, the line's words), `e2e/battle-tower.spec.ts` ("the Crystal Ball").
+  `tower-item.test.ts` (the row, greyed once your pick is in; the line's words), `e2e/battle-tower.spec.ts` ("the Crystal Ball").
 
-## The Dice Block (built, Dec 6)## The Dice Block (built, Dec 6)
+## The Dice Block (built, Dec 6)
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
   in the seal's shop (30 tickets, after floor 3), carried as any item. You roll it once a floor from the God King's menu on your turn, never
