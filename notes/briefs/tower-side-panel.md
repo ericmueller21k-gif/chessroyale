@@ -14,6 +14,18 @@ claude/director-notes):**
   God King move left, whole. ("Those 3 icons are going to be gone anyway": find out what the three icons beside the gear are and say so
   in the mockup's notes.)
 
+**More from Eric, Dec 7 (still: notes/assets/tower-side/eric-dec7-c.png):**
+- "I have no idea what this border around the king that appears is. We need to get rid of that." When the God King's menu (Play move /
+  Strike) opens, a rounded black box is drawn around his figure. Remove it (find what draws it and why; if it marks a tap target or
+  focus, show that some other way that draws no box, or not at all).
+- The moves panel: "we have all this extra space below where the moves are ... maybe this moves thing could be a bit bigger and take up
+  that space that's above the pawn and the king ... about twice the size of what it is now." Put it in the mockup: the moves panel about
+  twice as tall, into the empty space above your pawn and the God King, at every computer and tablet size. Check how the column looks in
+  a party ("Play with friends": teammates beside the board) and say what changes there; the moves panel keeps priority over other
+  things in that column.
+- "Everything I've said needs to be checked on every screen device size that we use and see if it makes sense or not. Always, always,
+  always." Every change here gets the key-size sheet, every cell looked at, and the PR lists any size where the idea doesn't hold.
+
 **1. The words (build, no mockup needed).** The shared placement is `speech-place.ts` (Dec 2, docs/decisions/2026-12-02-bubbles-above-heads.md:
 "his head read from his drawing, the bubble above it when the room holds it, else beside him"). Find out why Smudgy's words land at his
 feet here (the tower's screen not using it? his head read wrong? the room measured wrong?) and fix that cause for every boss and every
