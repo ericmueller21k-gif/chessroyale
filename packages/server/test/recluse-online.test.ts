@@ -1473,12 +1473,12 @@ describe("his strength and his slow moves online (Dec 7: Eric's playtest of Dec 
     const scores = [
       { move: "a", expected: 0.6 },
       { move: "b", expected: 0.595 },
-      { move: "c", expected: 0.55 },
+      { move: "c", expected: 0.5 },
       { move: "d", expected: 0.2 },
     ];
     const gap = (x: number) => cpFromExpected(0.6) - cpFromExpected(x);
     expect(gap(0.595)).toBeLessThan(RECLUSE_ONLINE.strengths.capped.windowCp);
-    expect(gap(0.55)).toBeGreaterThan(RECLUSE_ONLINE.strengths.capped.windowCp);
+    expect(gap(0.5)).toBeGreaterThan(RECLUSE_ONLINE.strengths.capped.windowCp);
     expect(hisChoices(scores, RECLUSE_ONLINE.strengths.capped.windowCp).map((s) => s.move)).toEqual(["a", "b"]);
     expect(hisChoices(scores, 0).map((s) => s.move)).toEqual(["a"]);
     const seen = new Set(Array.from({ length: 20 }, (_, i) => pick(scores, "boss", () => i / 20, RECLUSE_ONLINE.strengths.capped.windowCp)));

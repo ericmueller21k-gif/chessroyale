@@ -77,6 +77,7 @@ import {
   RANKED_1V1,
   RANKING,
   RECLUSE_CHILD,
+  RECLUSE_ONLINE,
   RECLUSE_PHASE2,
   FAIRPLAY,
   CHAT_MOD,
@@ -1068,7 +1069,7 @@ Met in Chess Town: up the stairs of his walk-up to the top floor, where up to ${
 - **First, the child**: he begins as a boy with no powers at all (no No Help, no Bullet: the God King's help works), Maia at ${num(RECLUSE_CHILD.startRating)}, ${num(RECLUSE_CHILD.stepRating)} stronger every ${n(RECLUSE_CHILD.everyPlies, "move")} on the board (yours and his), up to ${num(maiaTopRating())}, the man's own strength. His level climbs with it, and he grows older as it does. Beat him and he grows up: a new game starts from the beginning, against the man below. If the boy wins or it's a draw, the fight is over.
 - **No Help** (passive): the God King's help doesn't work against him: his move, his strike and his Last Stand never come. Calling him spends a charge all the same, and ${bossInText(b.name, false, src.roster)} mocks it. He never strikes anyone down either: all ${n2} of you play to the end.
 - **Bullet** (ultimate): a meter of his own, full as turn ${p.bulletTurn} begins, when it comes with no warning. From then on every bank is ${clock(p.bulletBankSeconds)}, with no cap on a move${increment}. If everyone still in runs out of time, he wins on time.
-- **Beaten:** his second phase follows: he transforms (the God King stays in his place, but can't be called for the rest of the fight), then ${n(P.boards, "board")} of Freestyle chess at once (the back-row pieces shuffled), each from its own start, one for each of you who fought him (bots on any left over; online, a bot plays on for anyone who leaves), against Stockfish at ${num(P.elo)}. A ${num(P.change.countdownSeconds)}-second countdown on every board, then ${clock(P.bankSeconds)} a board with no added time, and a board whose clock runs out is lost; all ${num(P.boards)} must be won. Each of you has ${num(P.hearts)} hearts of your own: a move that takes longer than ${num(P.slowMoveSeconds)} s costs one (he cuts it; then take the time you need on that move), and whoever loses all ${num(P.hearts)} loses their board.`;
+- **Beaten:** his second phase follows: he transforms (the God King stays in his place, but can't be called for the rest of the fight), then ${n(P.boards, "board")} of Freestyle chess at once (the back-row pieces shuffled), each from its own start, one for each of you who fought him (bots on any left over; online, a bot plays on for anyone who leaves), against Stockfish at ${num(P.elo)} (online, the engine server's moves: ${num(RECLUSE_ONLINE.strengths[RECLUSE_ONLINE.strength].nodes)} nodes a group of moves, one of those within ${num(RECLUSE_ONLINE.strengths[RECLUSE_ONLINE.strength].windowCp)} centipawns of the best, about 2,650 as measured). A ${num(P.change.countdownSeconds)}-second countdown on every board, then ${clock(P.bankSeconds)} a board with no added time, and a board whose clock runs out is lost; all ${num(P.boards)} must be won. Each of you has ${num(P.hearts)} hearts of your own: a move that takes longer than ${num(P.slowMoveSeconds)} s costs one (he cuts it; then take the time you need on that move), and whoever loses all ${num(P.hearts)} loses their board.`;
 }
 
 function bossPowers(src: FaqSources): FaqSection {

@@ -424,8 +424,8 @@ below):
   (`RECLUSE_ONLINE.strength`, Dec 7, Eric: "around 2,500 to 2,750 strength should be his average ... keep his current strength in the
   code as an option"; [decision](../decisions/2026-12-07-recluse-strength-cap.md)): `capped` (the default) searches each group at its
   `nodes` and plays one of the moves within its `windowCp` of the best, at random (`hisChoices` in `bosses/recluse-pick.ts`, on
-  cpFromExpected's curve), measured at about 2,650 (`reports/recluse-strength.md`); `full` is his strength until then (120k nodes,
-  the best: over 3,000). A mate in one always (`withMates`: the rules mark it, `matingMoves`/`matingMoves960`, the engine server never
+  cpFromExpected's curve; 20k nodes, 60 cp), measured at about 2,650 (`reports/recluse-strength.md`); `full` is his strength until
+  then (120k nodes, the best: about 3,300). A mate in one always (`withMates`: the rules mark it, `matingMoves`/`matingMoves960`, the engine server never
   says `mate`); never a player's device, never a quick move. **His queue is his own** (the review of #683, M1): the bots' moves go to
   the host's device first and each person's fair-play numbers to fair play's instance, so the match engine's queue holds his moves.
   His searches are never refused for the day's budget (bounded by the fights; each position counted once on his own row,

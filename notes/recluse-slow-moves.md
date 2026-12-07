@@ -43,8 +43,9 @@ boards came up. The second slow spell fits the same pattern (no search started b
 
 1. **His strength online, capped by a setting** (Eric's Dec 6 ask). `RECLUSE_ONLINE.strength: "capped" | "full"`; each preset is the
    engine server's nodes per group of his moves and a window in centipawns (he plays one of the moves within it of the best, at
-   random; a mate in one always). Default `capped`; `full` is today's (120k nodes, the best). Measured: see "His strength" below.
-   It also means a third of the search, so his moves come about three times sooner and four boards at once no longer stack past 3 s.
+   random; a mate in one always). Default `capped` (20k nodes, 60 cp); `full` is today's (120k nodes, the best). Measured: see "His
+   strength" below. It also searches a sixth of the nodes, so his moves should come about four times sooner, and four boards at once
+   should no longer stack past the 3 s pause.
 2. **A lost try retried at once.** The lobby's object keeps the ids of the searches it's waiting on, in memory. A try that isn't
    there was lost with a restarted object (a deploy mid-fight) and is tried again at the next wake. On a fresh object with a try
    out, the lobby wakes at once. Before: 20 s (`SERVER_LOST_MS`). Phase 2's tries and his phase 1 move no device answered.
@@ -54,9 +55,20 @@ boards came up. The second slow spell fits the same pattern (no search started b
    a board player's connection closing and coming back is logged with the gap. The next playtest's logs will say whether a slow
    reply was his search, the phone's connection, or the phone's move arriving late.
 
-## His strength
+## His strength (reports/recluse-strength.md)
 
-(Filled from `reports/recluse-strength.md` below.)
+Two runs of 300 positions like his boards (Chess960 starts played on, his side to move), native Stockfish 17.1 as on the engine
+server, his pick through the lobby's own code. Each move scored as the rating curve's are (loss in points against a 2M-node search);
+Stockfish's own UCI_Elo levels on the same positions give each run a rating line.
+
+| | Loss per move | Rating (the runs' lines) | App's curve | Moves losing over 10 | Search a move here |
+| --- | --- | --- | --- | --- | --- |
+| Before: `full` (120k nodes, the best) | 1.15 to 1.26 | about 3,300 | 3,790 to 3,890 | 3.3% | 720 to 768 ms |
+| After: `capped` (20k nodes, within 60 cp) | 3.29 to 3.50 | 2,580 to 2,690 | 2,670 to 2,735 | 10.3% | 185 to 192 ms |
+| Stockfish's UCI_Elo 2650 | 3.36 | 2,605 | 2,713 | 9.7% | |
+
+On production at `full` (Dec 6): his searches took a median of 2.1 s (0.4 to 3.9 s). `capped` searches a sixth of the nodes; the next
+fight's log lines will give its production time.
 
 ## What's left, and its lane
 

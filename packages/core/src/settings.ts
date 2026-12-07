@@ -3231,8 +3231,9 @@ export type RecluseStrength = "capped" | "full";
  *   timer and losing hearts. But keep his current strength in the code as an option"; docs/decisions/2026-12-07-recluse-strength-cap.md).
  *   Each: the engine server's `nodes` per group of his moves, and his `windowCp`: he plays one of the moves within that many centipawns
  *   of the best (cpFromExpected of the engine server's numbers), at random; 0: the best alone; a mate in one always. `capped` (the
- *   default): about 2,650 on Stockfish's UCI_Elo scale, measured (reports/recluse-strength.md), and a third of the search, so his
- *   moves come about three times sooner. `full`: his strength until Dec 7 (above 3,000). Back to it: `strength: "full"`.
+ *   default): about 2,650 on Stockfish's UCI_Elo scale (2,580 to 2,700 over two runs of 300 positions, reports/recluse-strength.md;
+ *   as often a move losing over 10 points as Stockfish's own 2650), a sixth of the nodes, so his moves come about four times sooner.
+ *   `full`: his strength until Dec 7 (about 3,300). Back to it: `strength: "full"`.
  * - `searchMs`: the most one try at a position may take on the engine server, all its groups together (then it's no answer, and
  *   tried again): a try's worst case, so a try never goes out while an earlier one could still be running (one lost on the way is
  *   tried again only past this, plus a margin).
@@ -3240,8 +3241,8 @@ export type RecluseStrength = "capped" | "full";
  *   never his (his: `strength`).
  * - `askMs`: how long the host's device has to play a bot's move; then the engine server's (where it can't: the quick move).
  * - `pauseMs`: his move not in this long after it was asked: every board's clock pauses, and every board shows "He's thinking…",
- *   until it is. Measured on production (Eric's fight, Dec 6, at `full`): 1.0 to 3.9 s an answer, median about 2.1 s, four boards and
- *   the bots' searches sharing the engine server's one queue (three pauses, 0.1 to 0.9 s); at `capped`, about a third of that.
+ *   until it is. Measured on production (Eric's fight, Dec 6, at `full`): 0.4 to 3.9 s an answer, median about 2.1 s, four boards and
+ *   the bots' searches sharing the engine server's one queue (three pauses, 0.1 to 0.9 s); `capped` searches a sixth of the nodes.
  * - `retryMs`, `retryMaxMs`: a search of his that came back empty is tried again after `retryMs`, then twice as long each time, at
  *   most `retryMaxMs` apart. One lost on the way: at once once the lobby knows it's no longer waiting for it (its object restarted:
  *   a deploy), else past `searchMs` plus 5 s.
@@ -3251,7 +3252,7 @@ export type RecluseStrength = "capped" | "full";
  *   ask: nothing counts for or against those fighting him then. His turn is the pause there: nobody's clock runs on it.
  * His searches are never refused for the engine server's day budget (ENGINE_DAILY_SEARCHES): they're bounded by the fights. Each
  * position is counted once on his own row ("<day>:recluse", the health view), whatever its tries. A long fight is about 150 of his
- * (four boards, about 40 moves each); each searches about a third of one re-check's nodes at `full`, a ninth at `capped`.
+ * (four boards, about 40 moves each); each searches about a third of one re-check's nodes at `full`, a twentieth at `capped`.
  */
 export const RECLUSE_ONLINE = {
   changeMs: 23_700,
@@ -3259,7 +3260,7 @@ export const RECLUSE_ONLINE = {
   strength: "capped" as RecluseStrength,
   strengths: {
     full: { nodes: 120_000, windowCp: 0 },
-    capped: { nodes: 40_000, windowCp: 20 },
+    capped: { nodes: 20_000, windowCp: 60 },
   } satisfies Record<RecluseStrength, { nodes: number; windowCp: number }>,
   botLoss: 0.06,
   askMs: 6000,
