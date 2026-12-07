@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 7, 4:35 p.m. Central: Eric back. Correction: the 10:00 phase 2 bank is NOT open (Eric Dec 6 22:12: keep it at 10 min). Asked Eric for: keep/drop on the 5 look switches (world-engine fdc49dc0), Second Stand (drop / allow / rework).
 - Dec 7, 4:15 p.m.: #1325 (Squads final flake) merged 3f581ea3 (PR 42/0/0); main run watched. #1324 updated with main (ecc2d811), waiting on CI to merge.
 - 22:20Z: squads-final-mated done (archived): normal start (?fen), clocks read at ply 2 with no result yet, Next round must give how "admin". PR #1325 opened (light, head 9f9b7d4a); watcher. Then merge main into #1324.
 - 22:01Z: check-in fired; all of its list done. Re-armed for 00:00Z (6:00 p.m. Central). Watcher b24khtj21 on the squads-final-mated helper.
