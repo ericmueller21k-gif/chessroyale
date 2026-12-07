@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 21:40Z: main run on ab5ed032 (#1322 merge) green: 1380 passed, 0/0. Watcher on main 63fdadcf (#1320 merge); players box helper.
 - 21:20Z: #1320 (Crystal Ball reconnect) MERGED, 63fdadcf (its run 1380/0/0). Watchers: main ab5ed032 and 63fdadcf; players box helper. No open PRs of ours.
 - 21:10Z: main run on f8e3046c (#1323 merge) green: 1380 passed, 0/0. Watchers: main ab5ed032 (#1322 merge), #1320 ea3f995e, players box.
 - 21:00Z: Hidden Boss players box started: session_01JuCWRsFpvPoEB2V9Hn57FG (Opus medium, light lane), brief notes/briefs/recluse-players-box.md (Eric Dec 6: no empty space in the 4-player box, no 1-4 labels). Watcher on its PR body. Eric's same message also asked why bots show 10 minutes in a bullet fight (the 10:00 phase 2 bank; asked him Dec 6, his Nov 16 call: still open).
