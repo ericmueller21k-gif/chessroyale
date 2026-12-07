@@ -135,18 +135,28 @@ vec4 toClip(vec4 mv, float nearer) {
 }
 `;
 /**
- * The near side (`Engine.cut`): a block every point of which is nearer the camera than the cut's line isn't drawn, so nothing stands
- * between the camera and the focus; a block that reaches past the line is drawn whole. `aBox`: its block's middle and half its size
- * (blocks.ts `boundsOf`). `show`: 0 on the near side, 1 from an eighth of a square past the line; between, the block dissolves.
+ * The near side (`Engine.cut`, `Engine.way`; blocks.ts `nearSide` says the same in words and numbers): nothing stands between the
+ * camera and the focus. A block isn't drawn when every point of it is nearer the camera than the cut's line, or when it reaches
+ * over that line to the near side within `way` squares of the line of sight. Any other block is drawn whole: a block is never
+ * sliced, and a row beside the way stands. `aBox`: its block's middle and half its size (blocks.ts `boundsOf`). `show`: 0 left
+ * out, 1 drawn; over the last fraction of a square between, the block dissolves.
  */
 const NEAR_SIDE = /* glsl */ `
 attribute vec4 aBox;
 uniform vec4 uCut;
+uniform float uWay;
 varying float vShow;
 float show() {
+  // (A block that stays: a size no camera gets past.)
+  if (aBox.z > 1e5) return 1.0;
   vec2 mid = aBox.xy + modelMatrix[3].xy;
-  float past = dot(mid, uCut.xy) + abs(aBox.z * uCut.x) + abs(aBox.w * uCut.y) + uCut.w;
-  return clamp(past * 8.0, 0.0, 1.0);
+  float at = dot(mid, uCut.xy) + uCut.w;
+  float reach = abs(aBox.z * uCut.x) + abs(aBox.w * uCut.y);
+  // (Across the line of sight: the cut's line turned a quarter.)
+  float across = abs(dot(mid - uFocus.xy, vec2(uCut.y, -uCut.x))) - abs(aBox.z * uCut.y) - abs(aBox.w * uCut.x);
+  float whole = clamp((at + reach) * 8.0, 0.0, 1.0);
+  float clear = uWay <= 0.0 || at - reach >= 0.0 ? 1.0 : clamp((across - uWay) * 4.0, 0.0, 1.0);
+  return min(whole, clear);
 }
 `;
 /**
@@ -199,8 +209,8 @@ attribute float aLayer;
 varying vec2 vUv;
 varying float vLayer;
 varying vec4 vColor;
-${NEAR_SIDE}
 ${PLACE}
+${NEAR_SIDE}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
@@ -335,8 +345,8 @@ const GLOW_VS = /* glsl */ `
 attribute float aLayer;
 varying vec2 vUv;
 varying float vLayer;
-${NEAR_SIDE}
 ${PLACE}
+${NEAR_SIDE}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
@@ -457,8 +467,8 @@ uniform float uNear;
 varying vec2 vUv;
 varying float vLayer;
 varying float vAlpha;
-${NEAR_SIDE}
 ${PLACE}
+${NEAR_SIDE}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vUv = uv;
@@ -667,6 +677,11 @@ export class Engine {
    * sliced. Null: every block is drawn.
    */
   cut: number | null = null;
+  /**
+   * The way kept clear: a block that reaches over the cut's line to the near side within this many squares of the line of sight
+   * (camera to focus) isn't drawn either, so nothing hides the focus or what stands round it. 0: only `cut`.
+   */
+  way = 0;
   /** The same for the sprites marked `cut` (a tree in front of you). */
   cutSprites: number | null = null;
   /** The horizon's line on the screen (CSS px from the top), where the sky's colors end. Null: where a level ray lands. */
@@ -704,6 +719,7 @@ export class Engine {
     // (The fog: where it starts and ends, from the focus; its sideways stretch; the haze's strength before it.)
     uFogSet: { value: new THREE.Vector4(1e6, 2e6, 1, 0) },
     uCut: { value: new THREE.Vector4(0, 0, 0, 1) },
+    uWay: { value: 0 },
     uCutS: { value: new THREE.Vector4(0, 0, 0, 1) },
     uTint: { value: new THREE.Vector4(0, 0, 0, 0) },
     uGlow: { value: 0 },
@@ -793,10 +809,10 @@ export class Engine {
     const spriteU = { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear };
     const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
       // (A block is seen from outside only: its faces turned away are never drawn.)
-      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uSnow: u.uSnow }, side: THREE.FrontSide, ...STANDS }),
+      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
-      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut }, side: THREE.FrontSide, ...added }),
+      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay }, side: THREE.FrontSide, ...added }),
       spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...added }),
     };
     // The sprites' see-through pixels (a prop's soft shadow, a fountain's spray): the same mesh again, blended, after the ground.
@@ -1047,7 +1063,7 @@ export class Engine {
     geo.setAttribute("aBox", new THREE.BufferAttribute(box, 4));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     // (On a wall: before it by a hair, seen from its front only, and it hides nothing. Solid: a thing of its own.)
-    const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1, FADES: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCut, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: solid ? THREE.DoubleSide : THREE.FrontSide, ...(solid ? STANDS : { depthWrite: false }) });
+    const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1, FADES: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCut, uWay: this.u.uWay, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: solid ? THREE.DoubleSide : THREE.FrontSide, ...(solid ? STANDS : { depthWrite: false }) });
     this.disposables.push(geo, mat);
     this.standing(geo, mat);
   }
@@ -1213,6 +1229,7 @@ export class Engine {
     const ay = l.ahead[1]!;
     const plane = (v: THREE.Vector4, back: number | null) => (back === null ? v.set(0, 0, 0, 1) : v.set(ax, ay, 0, -((l.x - ax * back) * ax + (l.y - ay * back) * ay)));
     plane(u.uCut.value, this.cut);
+    u.uWay.value = this.cut === null ? 0 : this.way;
     plane(u.uCutS.value, this.cutSprites);
     // The sky's line (device px, from the bottom): the game's, or where a level ray lands.
     const hy = this.skyline ?? l.cy - l.F * Math.tan((l.pitch * Math.PI) / 180);

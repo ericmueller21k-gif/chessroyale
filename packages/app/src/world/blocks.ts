@@ -326,10 +326,19 @@ export function boundsOf(b: Block): [number, number, number, number] {
 }
 
 /**
- * Whether a block with these bounds is wholly on the near side: every point of it nearer the camera than the line `cut` squares
- * behind the focus (fx, fy), the camera facing (ax, ay). The engine's shader asks the same of every corner; the game asks it for a
- * tap (a block left out isn't tapped).
+ * Whether a block with these bounds is left out on the near side, so nothing stands between the camera and the focus (fx, fy), the
+ * camera facing (ax, ay). The cut's line lies `cut` squares behind the focus, across the way the camera faces. A block is left out
+ * when every point of it is nearer the camera than that line (a row across your view, in front of you), or when it reaches over
+ * the line to the near side within `way` squares of the line of sight (a building right beside the way: it would hide the focus
+ * or what stands round it). Any other block stands whole: a row beside you, running on past the camera, is never sliced. The
+ * engine's shader asks the same of every corner (`NEAR_SIDE`); the game asks it for a tap (a block left out isn't tapped).
  */
-export function nearSide(box: readonly number[], fx: number, fy: number, ax: number, ay: number, cut: number): boolean {
-  return (box[0]! - fx) * ax + (box[1]! - fy) * ay + Math.abs(box[2]! * ax) + Math.abs(box[3]! * ay) < -cut;
+export function nearSide(box: readonly number[], fx: number, fy: number, ax: number, ay: number, cut: number, way = 0): boolean {
+  if (box[2]! >= STAYS) return false;
+  const at = (box[0]! - fx) * ax + (box[1]! - fy) * ay + cut;
+  const half = Math.abs(box[2]! * ax) + Math.abs(box[3]! * ay);
+  if (at + half < 0) return true;
+  if (way <= 0 || at - half >= 0) return false;
+  const across = Math.abs((box[0]! - fx) * ay - (box[1]! - fy) * ax) - Math.abs(box[2]! * ay) - Math.abs(box[3]! * ax);
+  return across < way;
 }

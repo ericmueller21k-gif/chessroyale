@@ -144,6 +144,7 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
   const n = { x: 0, y: 0 };
   const at = (u: number, t: number): P2 => (boxPoint(b, B, u, t, p), [p.x, p.y]);
   const { x0, x1 } = B.body;
+  const hedge = b.kind === "hedge";
   const foot: P2[] = [at(x0, 0), at(x1, 0), at(x1, 1), at(x0, 1)];
   const need = (name: string): Pic | null => {
     const pic = pics.pic(name);
@@ -160,17 +161,23 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
    * A side wall. `covered`: a neighbor at least as tall stands against it (boxes.ts `coverSides`), and the bake makes no picture of
    * a covered side for this box alone. It still shows when that neighbor is left out on the near side, so it wears the best
    * picture there is: its own if the bake has it (another of this box stands with that side free), else its opposite side's
-   * mirrored (`other`), else a plain wall in the block's own tone.
+   * mirrored (`other`), else its own front's (its body's part across the side, as much of its height as the side has: the same
+   * bricks and windows, a little narrower), else a plain wall in the block's own tone.
    */
   const side = (s: SideArt | null | undefined, u0: number, t0: number, u1: number, t1: number, nx: number, ny: number, extra = 0, covered = false, other: SideArt | null | undefined = null): WallArt | null => {
     if (!s) return null;
     if (!covered || pics.pic(`${s.ch.id}#0`)) return wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra);
-    if (!other || !pics.pic(`${other.ch.id}#0`)) return wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra, true);
+    if (!other || !pics.pic(`${other.ch.id}#0`)) {
+      const w = wall(s.ch.id, s.ch.h, u0, t0, u1, t1, nx, ny, extra, true);
+      const front = hedge ? null : pics.pic(`${B.front.id}#0`);
+      if (!w || !front) return w;
+      const up = Math.min(1, s.ch.h / B.front.h);
+      return { ...w, pic: { page: front.page, x: front.x + (front.w * x0) / B.front.w, y: front.y + front.h * (1 - up), w: (front.w * (x1 - x0)) / B.front.w, h: front.h * up } };
+    }
     const w = wall(other.ch.id, other.ch.h, u0, t0, u1, t1, nx, ny, extra);
     // (Mirrored, its lights and moving frames would be on the wrong side of it: the picture alone.)
     return w && { ...w, flip: true, glows: [], frames: undefined };
   };
-  const hedge = b.kind === "hedge";
   const lead = b.kind === "home" ? -0.04 / Math.max(0.1, B.depth) : 0;
   // The front (its whole picture: fences and signs too), the right side, the rear, the left side: the footprint's edges in order.
   const walls: (WallArt | null)[] = [

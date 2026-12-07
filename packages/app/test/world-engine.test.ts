@@ -91,6 +91,13 @@ describe("the world engine: blocks", () => {
     expect(near(box("c", 8, 11, 12, 14, 3))).toBe(false);
     // A block that stays is never left out.
     expect(near(box("hedge", 8, 5, 12, 9, 1, { stays: true }))).toBe(false);
+    // The way kept clear (2 squares to either side of the line of sight): a block reaching over the line to the near side is left
+    // out when it comes that near the way, and stands when it's farther to the side (a row beside the street).
+    const way = (b: Block) => nearSide(boundsOf(b), 10, 10, 0, 1, 0.9, 2);
+    expect(way(box("beside-the-way", 11, 6, 14, 10, 3))).toBe(true);
+    expect(way(box("row-beside", 12.5, 2, 15, 20, 3))).toBe(false);
+    expect(way(box("ahead", 9, 9.2, 11, 12, 3))).toBe(false);
+    expect(way(box("hedge", 9, 6, 11, 10, 1, { stays: true }))).toBe(false);
     // Facing north-east the line turns with the camera: a block south-west of it is on the near side, one north-east isn't.
     const k = Math.SQRT1_2;
     expect(nearSide(boundsOf(box("sw", 5, 5, 8, 8, 3)), 10, 10, k, k, 0.9)).toBe(true);
@@ -338,7 +345,7 @@ describe("Chess Town as a world", async () => {
     expect(open).toBeLessThan(10);
   });
 
-  it("a covered side wears a picture where the bake has one for it, its own or its opposite side's mirrored; plain only where it has neither", () => {
+  it("a covered side wears a picture: its own where the bake has it, else its opposite side's mirrored, else its own front's", () => {
     let n = 0;
     let pictured = 0;
     art.boxes.forEach((b, i) => {
@@ -348,7 +355,8 @@ describe("Chess Town as a world", async () => {
         n++;
         const own = !!pics.pic(`${side.ch.id}#0`);
         const opposite = !!other && !!pics.pic(`${other.ch.id}#0`);
-        expect(wall.pic !== null, w.blocks[i]!.id).toBe(own || opposite);
+        // (Neither: its own front's picture, which every box has; plain only for a box with no front picture, a hedge.)
+        expect(wall.pic !== null, w.blocks[i]!.id).toBe(own || opposite || (b.kind !== "hedge" && !!pics.pic(`${b.box.front.id}#0`)));
         expect(!!wall.flip, w.blocks[i]!.id).toBe(!own && opposite);
         if (wall.pic) pictured++;
       }

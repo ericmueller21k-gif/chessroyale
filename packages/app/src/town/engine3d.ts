@@ -35,6 +35,13 @@ import type { Rider } from "./rides.ts";
 import type { Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
+/**
+ * The way kept clear between the camera and you (`Engine.way`; Eric, Dec 7: cut "ONLY what actually stands between the camera and
+ * your pawn", the pawn "or the few squares around it"): a building that reaches the near side within this many squares of the line
+ * of sight is left out; the rows beside a street stand whole.
+ */
+const NEAR_WAY = 2;
+
 /** `?dpr=` as the page opened (test-switches.ts `drawAsked` reads its value: the town's canvas at that many device pixels a CSS pixel). */
 const DPR_ASKED = (() => {
   try {
@@ -527,6 +534,7 @@ export class Town3D {
     // The near side (feel.ts `streetNearCut`: "nothing between the camera and you"): the blocks are cut by one upright plane just
     // behind your pawn, and show their fill on the cut; a tree there is left out.
     e.cut = e.cutSprites = f.streetNearCut;
+    e.way = NEAR_WAY;
     // (`?report`: the frame's parts, as the old renderer names them. The engine's own draw is "Submit".)
     REC?.mark(P.camera);
 
@@ -757,7 +765,7 @@ export class Town3D {
         if (!b) return;
         // (A name shows only with its home: not while the home is left out on the near side.)
         const bb = this.boxBounds[b.i]!;
-        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, f.streetNearCut)) return;
+        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, f.streetNearCut, NEAR_WAY)) return;
         const dd = Math.max(0, Math.abs(wrapFX(me.wx - h.cx)) - h.half, Math.abs(me.wy - h.cy) - h.half);
         const a = clamp((f.nameShowFrom - dd) / (f.nameShowFrom - f.nameFullAt), 0, 1);
         if (a <= 0.01) return;
@@ -955,7 +963,7 @@ export class Town3D {
         if (this.boxTops[bi]! < z) continue;
         // (Left out on the near side, as the engine leaves it: its middle the nearest way round the wrap from the camera.)
         const bb = this.boxBounds[bi]!;
-        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut)) continue;
+        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut, NEAR_WAY)) continue;
         const ex = wrapFX(g.x - b.ox);
         const ey = g.y - b.oy;
         const u = ex * b.ux + ey * b.uy;
