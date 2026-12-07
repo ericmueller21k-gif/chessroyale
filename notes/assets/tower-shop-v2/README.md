@@ -19,3 +19,13 @@ Branch `claude/tower-shop-v2-a`. Each sheet is one screen at every key size (`sc
   chat's log covers the tower's door there), the window then made 900 × 700 for the still.
 - `items-board-360.png`: the same floor on a 360 × 640 phone with the menu closed: the strip's title whole beside three hearts, the
   barrier and the ice.
+
+## Phase B's fix round (Dec 7, the review of #1318; branch `claude/tower-shop-v2-b`)
+
+Taken through the real town and server (`notes/tools/tower-items-fixes.spec.ts`: copy it into `scripts/screen-stills/` and run
+`npx playwright test -c scripts/screen-stills tower-items-fixes`). At 900 × 700 the walk-in was at 1366 × 768, then the window made 900 × 700.
+
+- `fixes-1318-menu-sheet.png`: floor 1 of a climb that has had a Queen's Return, carrying another one and a Freeze (and an Extra Life: three
+  hearts), the God King's menu open: Freeze live, Queen's Return greyed "One a climb." (m1). Every row whole at every size.
+- `fixes-1318-over-sheet.png`: the clerk's "Start over" confirm on a climb with an Extra Life: "Your run on floor 1 ends, and a new one
+  starts on floor 1. The Extra Life you bought for it ends with it." (the review's nit).
