@@ -12,10 +12,8 @@
 **What changed**
 - **His strength online** is a setting, `RECLUSE_ONLINE.strength`. `capped` is the default: 20k nodes a group, and one of the moves
   within 60 cp of the best (`hisChoices`). `full` is the old behavior (120k nodes, the best); `strength: "full"` switches back.
-  - Measured with native Stockfish 17.1, two runs of 300 positions (`reports/recluse-strength.md`).
-  - `full` is about 3,300. `capped` is about 2,650 (2,580 to 2,700 on the runs' lines, 2,670 to 2,735 on the app's curve), and blunders
-    about as often as Stockfish's own UCI_Elo 2650.
-  - His search is a sixth of the nodes: 185 ms a move here against 720 ms.
+  - Native Stockfish 17.1, two runs of 300 positions (`reports/recluse-strength.md`): `full` is about 3,300; `capped` about 2,650 (2,580
+    to 2,700 on the runs' lines, 2,670 to 2,735 on the app's curve), blundering as often as UCI_Elo 2650. Search: 185 ms a move, from 720.
 - **A try lost with the lobby's object** (a deploy mid-fight) is retried at once instead of 20 s later. The object keeps the ids it's
   waiting on in memory (`phase2Searching`, `lost`), and a fresh object with a try of his out wakes at once (`hisTryOut`). This covers
   phase 2 and his phase 1 server move.
@@ -32,12 +30,10 @@ per request, his window, his move online, a lost try in phase 1 and in phase 2, 
 Each fails without its fix (checked by mutation). The existing warm test is unchanged.
 
 **Tests run:** typecheck; all server tests (2,557); core, sim and handbook tests (676); the impact map's ★ tests.
-
 **Lane:** full. It touches the server, the engine and `fairplay-deep.ts`, which is a full-suite foundation. Other branches touch the same
 files: `claude/crystal-reconnect` (`lobby.ts`) and `claude/world-engine` (`e2e/areas.json`, a one-line add here).
 
-**Left:** the phone's 30 s silence belongs to the app lane (a heartbeat, or profiling the first seconds of phase 2 on an iPhone). Read
-the new log lines after Eric's next phase 2 fight.
+**Left:** the phone's 30 s silence is the app lane's (a heartbeat, or profiling phase 2's first seconds on an iPhone): read the new lines.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
