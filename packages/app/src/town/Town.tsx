@@ -3378,9 +3378,9 @@ function startTown(
   };
   // ... `__townTags()`: the name tags drawn in the last frame: name, kind ("you", "bot", "sidekick"), alpha, pill and ink colors, and
   // where the pill is on the screen (Oct 28: they show only near you unless Town settings says "Everyone"; a sidekick's is blue).
-  const hookTags = () => (testSwitchesAllowed() ? r.tagList() : null);
+  const hookTags = () => (testSwitchesAllowed() ? (eng ?? r).tagList() : null);
   // ... `__townNames()`: the homes' floating names drawn in the last frame (render.ts namesList).
-  const hookNames = () => (testSwitchesAllowed() ? r.namesList() : null);
+  const hookNames = () => (testSwitchesAllowed() ? (eng ?? r).namesList() : null);
   // ... `__townTurns(ms)`: the bots' turns every `ms` instead of a minute, the next one now (to watch one go home and another come out).
   const hookTurns = (ms: number) => {
     if (!testSwitchesAllowed()) return;

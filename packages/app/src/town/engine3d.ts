@@ -340,7 +340,8 @@ export class Town3D {
   private readonly bubbles: string[] = [];
   private readonly lab: LabelDraw;
   /** (Tests) The labels the last frame drew: each one's text and kind. */
-  readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number }[] = [];
+  /** (`w`, `h`: its body's size on screen, CSS px; its body's bottom middle at x, y.) */
+  readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number; w: number; h: number; size: number }[] = [];
   private camX = 0;
   private camY = 0;
   /** The pressed square (render.ts `pressSquare`): lit while the finger is down, one pulse of its border as it lifts. */
@@ -742,7 +743,7 @@ export class Town3D {
     l.dy = dy;
     l.alpha = alpha;
     this.engine.label(l);
-    if (this.engine.project(x, y, z, this.pt)) this.labelsDrawn.push({ text: key, kind, x: this.pt.x + dx, y: this.pt.y + dy, alpha });
+    if (this.engine.project(x, y, z, this.pt)) this.labelsDrawn.push({ text: key, kind, x: this.pt.x + dx, y: this.pt.y + dy, alpha, w: a.bw * scale, h: a.bh * scale, size: scale });
   }
 
   /** The frame's labels: the name tags (yours always; the others' near you, tags.ts), the homes' names as you come near, a boss's line. */
@@ -990,7 +991,7 @@ export class Town3D {
     const U2 = [0.5, 0.35, 0.65, 0.2, 0.8];
     // (From its foot up, as a door is tapped: the engine's `pick` finds a building from the ground under the tap, so the low part of a
     // tall wall answers first.)
-    const V = [0.85, 0.7, 0.92, 0.55, 0.4];
+    const V = [0.85, 0.7, 0.92, 0.96, 0.55, 0.4];
     for (const bi of which) {
       const bb = this.footBounds[bi]!;
       const mx = bb[0]! - wrapFX(bb[0]! - this.camX);
@@ -1070,6 +1071,27 @@ export class Town3D {
     return out;
   }
 
+  /**
+   * (Tests, `__townTags()`) The name tags the last frame drew, as render.ts `tagList`: each one's text, kind, alpha, colors, box (its top
+   * left and size, CSS px) and its size (px; `made`: the size its picture was made at, the label's own).
+   */
+  tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number; size: number; made: number }[] {
+    const kinds: readonly string[] = ["you", "bot", "sidekick", "player"];
+    return this.labelsDrawn
+      .filter((l) => kinds.includes(l.kind))
+      .map((l) => {
+        const kind = l.kind as TagKind;
+        const size = Math.round(l.size * TAG_PX);
+        return { text: l.text, kind, alpha: l.alpha, ...TAG_STYLE[kind], x: l.x - l.w / 2, y: l.y - l.h, w: l.w, h: l.h, who: this.town.people.findIndex((p) => p.name === l.text), size, made: TAG_PX };
+      });
+  }
+  /** (Tests, `__townNames()`) The homes' names the last frame drew, as render.ts `namesList`. */
+  namesList(): { text: string; size: number; alpha: number; x: number; y: number; w: number; h: number; drawn: boolean; made: number }[] {
+    return this.labelsDrawn
+      .filter((l) => l.kind === "name")
+      .map((l) => ({ text: l.text, size: Math.round(l.size * NAME_PX), alpha: l.alpha, x: l.x - l.w / 2, y: l.y, w: l.w, h: l.h, drawn: true, made: NAME_PX }));
+  }
+
   /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed. */
   figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number }[] {
     const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number }[] = [];
@@ -1102,15 +1124,17 @@ export class Town3D {
     const q = this.q2;
     let best: BoxInst | null = null;
     let bestD = Infinity;
-    let k = 0;
-    for (let z = 0; z <= this.boxTop; z += 0.25) {
-      // (Its foot is z squares down the screen, at the foot's own size: found in two steps.)
-      if (!this.engine.ground(x, y + z * k, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
-      if (z > 0 && Math.abs(q.k - k) > 0.5) {
-        k = q.k;
-        if (!this.engine.ground(x, y + z * k, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
-      }
-      k = q.k;
+    // (Down the screen from the tap: a building's wall above its foot stands straight over it at the foot's own
+    // size, so a foot `dy` px below is under a point `dy / k` squares up its wall, k the screen's px a square there. Dec 7: until then
+    // a quarter square at a time from the tap's own ground, which went past a thin wall far off, the Colosseum's portal and ring, and
+    // never moved where the tap had no ground under it, against the sky: only the lowest part of a tall far wall took a tap.)
+    // (Each step an eighth of a square at the last foot's size, two pixels at least: as few as before up close, where the labels'
+    // `hidden` asks every frame.)
+    for (let dy = 0, step = 2; dy <= this.H; dy += step) {
+      if (!this.engine.ground(x, y + dy, g) || !this.engine.project(g.x, g.y, 0, q)) continue;
+      step = Math.max(2, q.k / 8);
+      const z = dy / Math.max(1e-3, q.k);
+      if (z > this.boxTop) break;
       if (q.depth >= bestD) continue;
       const c = colI(Math.round(g.x));
       const r = rowI(Math.round(g.y));
