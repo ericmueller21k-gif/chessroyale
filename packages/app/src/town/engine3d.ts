@@ -51,6 +51,8 @@ import type { TownKind } from "./manifest.ts";
 const NEAR_WAY = 0.4;
 /** How far past the world's end a block melts into the sky (squares): the engine's `PAST`. */
 const BLOCK_PAST = 4;
+/** (Tests, `tapPoint`) A tap point and its four neighbors, in TAP_ROOM_PX: each must land on the thing (render.ts `clearAt`). */
+const ROOM: readonly (readonly [number, number])[] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
 
 /**
  * Whether this page asked for the 3D engine (`?engine=3d`, anyone's): read once as the page opens (test-switches.ts `TOWN_ASKED`), so
@@ -1407,7 +1409,18 @@ export class Town3D {
       if (kind === "statue") return h.kind === "statue" && h.statue === STATUES[i];
       return false;
     };
-    const tryAt = (x: number, y: number) => x > 0 && x < this.W && y > 0 && y < this.H && is(this.pick(x, y)) && ((out.x = x), (out.y = y), true);
+    // (With room round it, as the old renderer's `clearAt`: the point and the points TAP_ROOM_PX across and along from it, all on it. Dec 8,
+    // #1333's full run: Hollow Peak's point lay 0.3 px right of Hollow's box, and the tap's whole pixel (CDP rounds) opened his card.)
+    const tryAt = (x: number, y: number) => {
+      for (const [u, v] of ROOM) {
+        const px = x + u * TAP_ROOM_PX;
+        const py = y + v * TAP_ROOM_PX;
+        if (!(px > 0 && px < this.W && py > 0 && py < this.H) || !is(this.pick(px, py))) return false;
+      }
+      out.x = x;
+      out.y = y;
+      return true;
+    };
     const grid = (x0: number, y0: number, x1: number, y1: number, us: readonly number[], vs: readonly number[]) => {
       for (const u of us) for (const v of vs) if (tryAt(x0 + u * (x1 - x0), y0 + v * (y1 - y0))) return true;
       return false;

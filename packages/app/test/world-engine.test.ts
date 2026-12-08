@@ -780,3 +780,36 @@ describe("Chess Town as a world", async () => {
     }
   });
 });
+
+describe("the world engine: the unpack settings Three.js reads back before each copy (Dec 8, #1333's full run)", async () => {
+  const { keepUnpackState } = await import("../src/world/engine.ts");
+  it("UNPACK_ROW_LENGTH and UNPACK_IMAGE_HEIGHT are answered from what was set, never asked of the GPU; everything else as ever", () => {
+    const set: [number, unknown][] = [];
+    const asked: number[] = [];
+    const gl = {
+      UNPACK_ROW_LENGTH: 0x0cf2,
+      UNPACK_IMAGE_HEIGHT: 0x806e,
+      UNPACK_ALIGNMENT: 0x0cf5,
+      pixelStorei(p: number, v: unknown) {
+        set.push([p, v]);
+      },
+      getParameter(p: number) {
+        asked.push(p);
+        return 4;
+      },
+    } as unknown as WebGL2RenderingContext;
+    keepUnpackState(gl);
+    expect([gl.getParameter(0x0cf2), gl.getParameter(0x806e)]).toEqual([0, 0]);
+    gl.pixelStorei(0x0cf2, 638);
+    gl.pixelStorei(0x806e, 150);
+    expect([gl.getParameter(0x0cf2), gl.getParameter(0x806e)]).toEqual([638, 150]);
+    gl.pixelStorei(0x0cf2, 0);
+    expect(gl.getParameter(0x0cf2)).toBe(0);
+    expect(asked).toEqual([]);
+    // (Every setting still reaches the context; any other is read from it.)
+    gl.pixelStorei(0x0cf5, 1);
+    expect(set).toEqual([[0x0cf2, 638], [0x806e, 150], [0x0cf2, 0], [0x0cf5, 1]]);
+    expect(gl.getParameter(0x0cf5)).toBe(4);
+    expect(asked).toEqual([0x0cf5]);
+  });
+});

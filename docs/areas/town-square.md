@@ -1545,8 +1545,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   - *The load a step at a time under the card:* the town's art, its world, the engine, each atlas page's upload, the see-through
     check, the meshes, the light bake, the GPU's meshes, the signs and the tables, each its own task (`startTown3D`, `Engine.load`;
     the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled, then used once in a frame
-    of its own never shown, a program a step; then one frame of the town drawn under the card with every label and ride frame it needs
-    (`Town3D.warmUp`). The first frame shown costs a frame.
+    of its own never shown, one after another, and each program's link checked once; then one frame of the town drawn under the card
+    with every label and ride frame it needs (`Town3D.warmUp`). The first frame shown costs a frame.
   - *A crowd goes up between frames:* a frame makes no label and puts no picture on the GPU. New labels, a dressed pawn's picture, an
     item's frame or a ride's frame are asked for and made and put on their pages between frames (`Town3D.between`, in Town.tsx's
     `pumpSoon` slice, `picSliceMs`), as the old renderer's picture service did; each is drawn from the frame after (plain, or on foot,
@@ -1558,6 +1558,14 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
     own; none of their pictures is read after (`__townPaint().pictures.lateReads`). Until then they were held for the whole visit.
   - *Close-ups let go:* the statue's finer drawing, quote lines and panel leave the GPU as you leave the statue and at a new pixel ratio
     (`Close3D.clear`).
+  - *The full run's two failures* (Dec 8, #1333, both green on main): **a town's load waited on the GPU process** (`town-ranked.spec`,
+    a fourth town not ready in 90 s): Three.js reads UNPACK_ROW_LENGTH and UNPACK_IMAGE_HEIGHT back before each copy, which Chrome
+    asks the GPU process each time, and its own shader check asks three questions more a program. With three other towns drawing on CI's
+    software GPU each question waits a turn behind their frames: about 200 a load, 27 s of a fourth town's 30 (old renderer: 7.5 s).
+    The engine's context answers the two settings from its own record (`keepUnpackState`), Three.js's shader check is off and
+    `warmUp` checks each link once, and the warm-up's renders go one after another, not a frame apart: 10.4 s. **A tap point 0.3 px off
+    a figure** (`town.spec` "Hollow's card"): `Town3D.tapPoint` took a point its `pick` confirmed at that point only, and the tap's whole
+    pixel landed on Hollow beside his cave. It now asks for 2 px of room every way, as the old renderer's `clearAt` does.
 - **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
 - **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
   once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
@@ -1570,7 +1578,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   its search didn't settle far up the screen, so a tap on ground drawn far ahead landed nowhere), and `engine3d.ts boxUnder` walks down
   the screen from the tap at each foot's own size (an eighth of a square, 2 px at least), so a tall far wall takes a tap from its foot
   to its top (until then only the Colosseum's lowest part did).
-- **The specs' hooks answer for the engine** (Dec 7): `__townAt` (`Town3D.tapPoint`: a point the engine's `pick` confirms), `__townCam`'s
+- **The specs' hooks answer for the engine** (Dec 7): `__townAt` (`Town3D.tapPoint`: a point the engine's `pick` confirms, with
+  `TAP_ROOM_PX` of room every way since Dec 8), `__townCam`'s
   `figures`, `you` and `boxes` (`figureBoxes`, `drawnBox`, `boxDraws`), `__townTags`, `__townNames`, `__townPaint().snow` and `backend`,
   `__townCall`'s spot (`figureSeenAt`), and the canvas's pixels in its own pixels, as `getImageData` takes them (`Engine.pixels`).
   Eight tests of the old renderer's own atlas, districts, picture service and shader open `?engine=old` (our own switch for now), each saying why.

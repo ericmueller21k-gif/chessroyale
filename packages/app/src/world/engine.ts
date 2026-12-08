@@ -1063,6 +1063,28 @@ interface Spot {
   v1: number;
   queued: boolean;
 }
+/**
+ * Three.js's `copyTextureToTexture` reads two unpack settings back before each copy (UNPACK_ROW_LENGTH, UNPACK_IMAGE_HEIGHT), to put
+ * them back after it. Chrome doesn't keep those two on the page's side, so each read waits for the GPU process to answer: a page of the
+ * atlas or a picture copied onto a page waited twice. With other pages drawing on a software GPU, each wait is a turn behind their
+ * frames (Dec 8, #1333's full run: a fourth town's 130 reads waited 13 s at load, and it wasn't ready in 90 s). This context answers
+ * them from its own record of what was set (both start at 0, and a lost context's comes back at 0, as everything that sets them
+ * puts them back before it returns).
+ */
+export function keepUnpackState(gl: WebGL2RenderingContext): void {
+  const kept = new Map<number, number | GLboolean>([
+    [gl.UNPACK_ROW_LENGTH, 0],
+    [gl.UNPACK_IMAGE_HEIGHT, 0],
+  ]);
+  const store = gl.pixelStorei.bind(gl);
+  const read = gl.getParameter.bind(gl);
+  gl.pixelStorei = (p: GLenum, v: GLint | GLboolean) => {
+    if (kept.has(p)) kept.set(p, v);
+    store(p, v);
+  };
+  gl.getParameter = (p: GLenum) => (kept.has(p) ? kept.get(p) : read(p));
+}
+
 /** A picture's size, whatever kind it is. */
 const sizeOf = (img: TexImageSource): [number, number] => {
   const i = img as { width?: number; height?: number; displayWidth?: number; displayHeight?: number };
@@ -1250,9 +1272,13 @@ export class Engine {
     readonly look: Look = NO_LOOK,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: true });
+    keepUnpackState(this.renderer.getContext() as WebGL2RenderingContext);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = true;
     this.renderer.sortObjects = true;
+    // (Three.js's own check of each program as it's first used asks the GPU process three questions more, each a wait (Dec 8: 51 at a
+    // town's load, 6 s with three other towns drawing on a software GPU). Each program's link is checked once instead, `warmUp`.)
+    this.renderer.debug.checkShaderErrors = false;
     this.camera.matrixAutoUpdate = false;
     this.scene.matrixWorldAutoUpdate = false;
 
@@ -2080,8 +2106,10 @@ export class Engine {
   /**
    * Readies the first frame, under the loading card (Dec 8: the first frame took about 2 s on a slowed phone, nearly all of it work
    * done once): the game's pictures handed over so far copied onto their pages, a page and its draws made, and every shader program
-   * compiled (all asked for at once, so a GPU that can compiles them side by side) and used once, a program a step with `pause` between,
-   * each in a frame drawn and never shown. The first frame shown then costs a frame.
+   * compiled (all asked for at once, so a GPU that can compiles them side by side) and used once, each in a frame drawn and never shown,
+   * one after another after one `pause` (Dec 8: a pause between each was a frame a program, 3 s at a fourth town's load beside three
+   * others on a software GPU); then each program's link checked, and one that failed said (Three.js's own check is off: the constructor).
+   * The first frame shown then costs a frame.
    */
   async warmUp(pause: () => Promise<void> = async () => {}): Promise<void> {
     if (this.disposed || this.lost) return;
@@ -2102,13 +2130,17 @@ export class Engine {
     });
     const was = all.map((o) => o.visible);
     this.renderer.compile(this.scene, this.camera);
+    await pause();
     for (const o of one.values()) {
-      await pause();
       if (this.disposed || this.lost) break;
       for (const x of all) x.visible = x === o;
       this.renderer.render(this.scene, this.camera);
     }
     all.forEach((o, i) => (o.visible = was[i]!));
+    if (this.disposed || this.lost) return;
+    // (Each answered from what the GPU process already said of the program as it was used: no wait.)
+    const gl = this.renderer.getContext();
+    for (const p of this.renderer.info.programs ?? []) if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error(`world engine: shader ${p.name} didn't link: ${gl.getProgramInfoLog(p.program)}`);
   }
   /** The meshes that stand with the world, written now and then (the moving pictures', the game's sprite sets'): `waiting`. */
   private readonly statics: THREE.BufferGeometry[] = [];
