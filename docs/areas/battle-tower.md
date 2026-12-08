@@ -138,7 +138,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   again reads "Lost floor 2 twice".
 - **Beside the board on a computer (from 900 px with a mouse: the boss's column there too, Dec 8) and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
   the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
-  right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px. The Moves box is about twice a boss
+  right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px (900 to 1099 px: the column is 190 px,
+  "Battle Tower" a size down on the first row by itself, the tools and the item on the right of rows 2 and 3; a boss's name a size down). The Moves box is about twice a boss
   battle's, down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px over the
   team). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
   shadows: Eric, Dec 8, "They just should be standing on nothing"), the boss to move front and center at the size a lone boss has on that

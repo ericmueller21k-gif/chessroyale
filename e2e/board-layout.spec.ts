@@ -54,14 +54,14 @@ const MAIN_ROW_H = 62;
  * centered as one block, 28 px either side of the board, the boss's column taking half the room the block leaves: x 346 → 358 at
  * 1280 × 800 and 1440 × 900, 376 → 388.5 at 1536 × 864, 536 → 548.5 at 1920 × 1080; the sizes unchanged; 1024 × 768 (under 1100 px)
  * unchanged. Dec 8 (the director's call, docs/decisions/2026-12-08-tower-side-panel.md): from 900 px with a mouse Boss alone has the
- * boss's column (196 px) and the boss his real size, the board giving up the width: 1024 × 768 156, 464 → 282, 408.
+ * boss's column (170 px) and the boss his real size, the column beside the board 190 px (its least there): 1024 × 768 156, 464 → 254, 528.
  */
 const MAIN_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = {
   "1280x800": { x: 358, y: 63.2, w: 600 },
   "1440x900": { x: 358, y: 63.2, w: 760 },
   "1536x864": { x: 388.5, y: 63.2, w: 736 },
   "1920x1080": { x: 548.5, y: 63.2, w: 952 },
-  "1024x768": { x: 282, y: 63.2, w: 408 },
+  "1024x768": { x: 254, y: 63.2, w: 528 },
 };
 /**
  * A raid's board box at 1280 × 800 (its scoreboard beside it keeps the board width-bound there). Round 2: x 488 → 468, 376 → 456.
@@ -303,7 +303,8 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
     // the tools at the board's top, the list 36 px under them.)
     expect(Math.abs(side.y - board.y), `${at}: from the board's top, the tools above`).toBeLessThanOrEqual(1);
     // (The column: 340 px where the window's height limits the board, 280 px (its least) where its width does: Nov 1, round 2.)
-    expect(side.r - side.x, `${at}: the column's width`).toBeGreaterThanOrEqual(279);
+    // (Dec 8: Boss alone from 900 to 1099 px with a mouse, 190 px, the least it needs; the board takes the rest.)
+    expect(side.r - side.x, `${at}: the column's width`).toBeGreaterThanOrEqual(w >= 1100 ? 279 : 189);
     expect(side.r - side.x, `${at}: the column's width`).toBeLessThanOrEqual(341);
     if (w >= 1100) {
       // (Nov 26, the shared frame (docs/decisions/2026-11-26-boss-frame.md): the frame's one gap, 28 px, off the board, the left column's
