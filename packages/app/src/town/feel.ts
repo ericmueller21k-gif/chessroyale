@@ -265,12 +265,11 @@ export const TOWN_FEEL = {
   picOneSizeFrom: 1.5,
   /**
    * The street town's loading screen (Nov 11, Eric: "loads it all in at once and then it stays there"; Town.tsx `loadTown`): the work done
-   * between two of its frames (ms; the bar moves between them), and the bar's share for painting every picture (the rest: uploading them).
+   * between two of its frames (ms; the bar moves between them).
    */
   loadSliceMs: 40,
-  loadPaintShare: 0.5,
-  /** (Nov 28, the build's baked pictures: baked.ts) The share of the pictures' part of the bar that is their files coming in; the rest, each put in its place. */
-  loadFetchShare: 0.8,
+  /** (Dec 8) The lines of what's loading shown above the newest one, under the bar (load-steps.ts): faded, the oldest at the top. */
+  loadLinesShown: 3,
   /**
    * (Nov 28, Eric: "I don't want it to lag at all when the town loads"; "Load the town first so it doesn't lag") The warm-up: frames drawn
    * under the loading card, each waited for on the GPU (`settle`), so the first use of the textures and shaders is paid there, until this
@@ -281,6 +280,13 @@ export const TOWN_FEEL = {
   loadWarmSmoothMs: 20,
   loadWarmSettled: 1.3,
   loadWarmMaxFrames: 30,
+  /**
+   * (Eric, Dec 8: "make it a smoother load bar") Each piece of the town's load (load-steps.ts `LOAD_3D`, `LOAD_OLD`): its weight on the
+   * bar, its share of a load as measured, so the bar moves at about an even speed: tens of ms on an iPhone 13's screen slowed 4x
+   * (Dec 8, `__townPaint().loadSteps`, a load at 4.3 to 4.5 s; the files over a local server, so on a phone's network they take longer
+   * and the bar moves by their bytes). `gpu`: the old renderer's (`?engine=old`).
+   */
+  loadWeights: { files: 80, fonts: 1, place: 30, make: 45, items: 1, rides: 1, looks: 1, gpu: 100, engine: 2, pages: 38, world: 10, start: 6, upload: 69, soft: 2, meshes: 6, pools: 13, scene: 4, signs: 3, tables: 16, shaders: 95, frame: 45 },
   /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
   nameOverRoof: 6,
   nameDropStep: 3,

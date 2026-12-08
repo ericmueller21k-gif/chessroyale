@@ -1646,8 +1646,10 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
     what it wrote uploaded, ordered by depth, its shadows (`Engine.shadow`), skipped past the fog by the game (`pastFog`). A label
     (`Engine.label`) the same, on the same pages. New pictures go up with the next frame drawn (`warm` ahead of it); a world that brings
     many at once hands them over between frames (`Town3D.ready`, `between`; `Engine.copyPictures`).
-  - *Its load:* `new Engine` then `await engine.load(pages, pause)` and `await engine.warmUp(pause)`, under the loading card: nothing of
-    it is one long task, and the first frame shown costs a frame.
+  - *Its load:* `new Engine` then `await engine.load(pages, pause, step)` and `await engine.warmUp(pause, step, sliceMs)`, under the loading
+    card: nothing of it is one long task (shaders used a program at a time, a frame every `sliceMs`), each step named on the card
+    (`EngineStep`, load-steps.ts), and the first frame shown costs a frame. The engine's code is fetched as the town starts loading,
+    beside the pictures (`engineModule`, Dec 8).
   - *A room or a dungeon:* another `WorldData`. Not free yet: below.
   - **Before the first room or dungeon** (neon's second audit, section 2; Eric, Dec 8: "you can make those changes" to this split: not
     built now, as no world uses them yet and they'd be untested code). That job starts with these:
@@ -1934,10 +1936,14 @@ frame rate stretches every walk), and checks the run still records as it presses
 **Waiting vs stalls (Nov 27; [decision](../decisions/2026-11-27-town-hitches-2.md)):** the panel splits "outside our code" into **waiting for the screen** (idle until the next refresh) and **stalls** (past it), worked out at the summary (`splitParts`), and adds the browser's long animation frames (`watchLongFrames`: other scripts by what ran them, style and layout; Chrome and Edge). **A busy town:** newcomers' tags are painted between frames (`queueTags`, an idle callback; one new tag a frame at most), chat lines render once (TownChat's `lineEls`). `@perf` "Chess Town busy": 55 others and a line every 250 ms against an empty town. **Squeezed:** a mouse device's box under `narrowAspect` (0.45) pauses under "Make the window wider to keep playing" (e2e `town-desktop.spec.ts`, "squeezed too narrow").
 **Rooms (Nov 11):** a room's own loop (`shops/ShopRoom.tsx`) records into the same run, its parts under the town's names (ceiling and what's past the walls: sky; floor: ground; sorting: placing; pieces and the fight's set: props; you, the boss, everyone else; glows and darks: lights; tags and bubbles: labels; the card: chips), each frame marked "in a room"; from a home's Go in until the room's black lifts the frames are "going in", from Go out until the town's zoom ends "going out" (`REC.door`, set by `TownScreen`). Two columns more: **Room** and **In/out** (Walk, Turn and Load are the town's own frames); a room's first frame is recorded with the wait before it (the room's art painting behind the black on a first visit), not dropped as a pause. The pill's seconds come from the recorder (`FrameRec.onSec`), so they count on inside a room too (Nov 11: they were set by the town's loop alone, and Eric saw the report "pausing" as he went in). Tests: the same unit file, "rooms, and going in and out"; `e2e/shop.spec.ts`, "?fps in a room" and "a room's report records while walking".
 **The loading screen (Nov 11; [decision](../decisions/2026-11-11-town-loading.md)):** the street town opens on "Loading Chess Town…"
-(`.town-loading`, the boss loading card's look, its bar real progress: half loading, half uploading; under the bar, the step it's on (Nov 14,
-Eric: "what happened to it showing what it's downloading?"; `LOAD_STEPS` in `Town.tsx`, the boss card's `.boss-loading-note`): "Loading the
-town's pictures…" while the build's baked files come in and each picture is put in its place, "Building the town…" while it uploads;
-`Town.tsx` `loadTown`, `f.loadSliceMs`, `f.loadPaintShare`). It loads every picture (`render.ts` `warm`; baked, below) and uploads them for good
+(`.town-loading`, the boss loading card's look, its bar real progress; under the bar, what's loading (Nov 14, Eric: "what happened to it
+showing what it's downloading?"; Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded";
+[decision](../decisions/2026-12-08-town-load-bar.md)): `town/load-steps.ts` lists the load's pieces in order (`LOAD_3D`, the old renderer's
+`LOAD_OLD`), each a real step with its line ("Loading Meadow Street West…", "Writing the name tags…", "Sending the pictures to the graphics
+card…", "Compiling the walls and roofs…", "Drawing the first view…": about 45 in a 3D load) and its weight on the bar from its measured
+time (`f.loadWeights`); a piece that knows how far it is moves the bar inside its share. The newest line shows under the three before it,
+faded (`f.loadLinesShown`), the card a fixed size. The bar eases on the compositor (CSS transition), only up, full only when the town is
+drawn. Each line and its time: `__townPaint().loadSteps`. `Town.tsx` `loadTown`, `LoadBar`, `f.loadSliceMs`). It loads every picture (`render.ts` `warm`; baked, below) and uploads them for good
 (`paint-gl.ts` `keep`, `kept`: tallest first, the atlas made once as deep as they need; since Nov 28, phase 2, what the device makes itself
 is on pages of its own with room to spare, and no page ever starts again). Then the frames start. Measured then, painted on the device, headless at 1x:
 4.5 s (painting 4.3, uploading 0.2); slowed 4x: about 21 s. 10 kept pages, 12 in all (192 MB). After it, 30 s of walking and turning: 0 painted,

@@ -41,6 +41,7 @@ import { Close3D } from "./close3d.ts";
 import type { Rider, RiderTrail } from "./rides.ts";
 import type { Block, Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
+import type { LoadPiece } from "./load-steps.ts";
 
 /**
  * The way kept clear between the camera and you (`Engine.way`; Eric, Dec 7: "it should just be going up all the way ... really
@@ -1845,9 +1846,10 @@ export class Town3D {
    * The first frame readied under the loading card (`Engine.warmUp`: every shader compiled and used once, the pictures on their pages),
    * then `frame` (the town screen's own draw) drawn once there.
    */
-  async warmUp(frame: () => void): Promise<void> {
-    await this.engine.warmUp(aFrame);
+  async warmUp(frame: () => void, step?: LoadStep): Promise<void> {
+    await this.engine.warmUp(aFrame, step, TOWN_FEEL.loadSliceMs);
     if (this.disposed) return;
+    step?.("frame", 0);
     // (Then one frame drawn, never shown, with every label it needs made in it: everyone here now has their tag before the town shows,
     // not a couple a frame after.)
     this.ahead = true;
@@ -1914,6 +1916,23 @@ export class NoContext extends Error {}
 const aFrame = (): Promise<void> => new Promise((go) => requestAnimationFrame(() => go()));
 
 /**
+ * (The loading card, load-steps.ts) A piece of the engine's start beginning (`within` 0) or `within` of the way through, or a new line
+ * of it (`line`: a shader's).
+ */
+export type LoadStep = (piece: LoadPiece, within: number, line?: string) => void;
+
+let engineCode: Promise<typeof import("../world/engine.ts")> | null = null;
+/**
+ * The world engine's code (Three.js with it, about 500 KB): asked for once, as the town starts loading (Town.tsx `loadTown`, beside the
+ * pictures; Dec 8: until then only as the engine started, the bar standing still while it came). Failed: asked for again next time.
+ */
+export const engineModule = (): Promise<typeof import("../world/engine.ts")> =>
+  (engineCode ??= import("../world/engine.ts").catch((e: unknown) => {
+    engineCode = null;
+    throw e;
+  }));
+
+/**
  * Starts the 3D town on the town's own canvas `cv` (Dec 7: the town screen's canvas, so its taps, its door zooms and its WebGL rules
  * are the engine's): the baked manifest and this town's pages fetched (the service worker keeps them), the town made a world, the engine
  * loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land. No WebGL 2 context: `NoContext`.
@@ -1921,27 +1940,31 @@ const aFrame = (): Promise<void> => new Promise((go) => requestAnimationFrame(()
  * loading card): the town's art, its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too),
  * the signs, the tables.
  */
-export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void, pause: () => Promise<void> = aFrame): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame): Promise<Town3D> {
+  step("engine", 0);
   // (`?towndouble`, a test switch: the test plan's town, from its own bake, as the old renderer loads it: test-plan.ts.)
-  const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), import("../world/engine.ts")]);
+  const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), engineModule()]);
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
-  const pages = await loadPages(pics, (name) => bakedFile(name), onShare);
+  step("pages", 0);
+  const pages = await loadPages(pics, (name) => bakedFile(name), (share) => step("pages", share));
   // (From here to the engine made, anything that throws lets the decoded pages go first: a failing start leaks none, the audit's #4.)
   let tw: TownWorld;
   let engine: Engine | null = null;
   const look = townLook();
   try {
+    step("world", 0);
     const art = makeTownArt();
     await pause();
+    step("world", 0.5);
     tw = townWorld(pics, art, pictureTones(pics, pages, art));
     if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
     // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
     if (look.pools || look.halo) glowTones(tw.world, pages);
+    step("start", 0);
     await pause();
     engine = new mod.Engine(cv, tw.world, pages, look);
-    await pause();
-    await engine.load(pages, pause);
+    await engine.load(pages, pause, step);
   } catch (e) {
     engine?.dispose();
     letGo(pages);
@@ -1952,9 +1975,11 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
   letGo(pages);
   // (`?report`: the GPU meter round the engine's frame, as round the old renderer's, paint-gl.ts.)
   engine.meter = REC?.gpu ?? null;
+  step("signs", 0);
   await pause();
   const signs = signDecals(tw);
   if (signs) engine.decals(signs.img, signs.quads);
+  step("tables", 0);
   await pause();
   const boards = tableArt();
   engine.decals(boards.img, boards.tops, true);

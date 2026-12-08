@@ -76,7 +76,8 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, engineModule, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
+import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LoadBar } from "./load-steps.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -332,8 +333,13 @@ export function TownScreen({
   // (Under a page layer, the same: no frames while it can't be seen. `covered`.)
   narrowNow.current = narrow || covered || crateUp;
   useEffect(() => ctl.current?.squeeze(narrow || covered || crateUp), [narrow, covered, crateUp]);
-  /** The step it's on, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading?"): `LOAD_STEPS`. */
-  const [loadStep, setLoadStep] = useState<LoadStep>("pictures");
+  /**
+   * What it's loading, named under its bar (Eric, Nov 14: "what happened to it showing what it's downloading?"; Dec 8: "add more lines of
+   * what's actually being loaded as it loads"): the newest line (`loadNote`) under the few before it (`loadLines`), written directly as
+   * each comes (load-steps.ts), not by a render a line.
+   */
+  const loadNote = useRef<HTMLElement>(null);
+  const loadLines = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (!gated) return;
     // (No key reaches the town or a room under the pop-up: the arrow keys would walk you on.)
@@ -1176,7 +1182,7 @@ export function TownScreen({
     const t = startTown(box.current!, canvas.current!, chips.current, cardEl.current!, live.current!, setZoomStep, setCard, seatOf(seat), (s, face) => {
       const b = TOWN_BOTS[s.bot!]!;
       onPlayBot?.({ seat: seatText(s), name: botLabel(b), rating: b.rating, look: isSprite(b.look) ? null : b.look.wear, face });
-    }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, step, again) => {
+    }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, line, again) => {
       // (The pictures going back on the GPU after a lost context, startTown's `restoreTown`: the card again, on the street only.)
       if (again) setReloading(share !== null);
       if (again && share === null) return;
@@ -1193,7 +1199,13 @@ export function TownScreen({
         if (i >= 0) requestAnimationFrame(() => (back!.open!.challenge ? fight(i) : ctl.current?.goIn(i)));
         return;
       }
-      if (step) setLoadStep(step);
+      // (A new line: the one showing moves up with the ones before it, the oldest goes; the card keeps its size.)
+      const note = loadNote.current;
+      if (line && note && note.textContent !== line) {
+        const up = [...(loadLines.current?.children ?? [])];
+        up.forEach((el, i) => (el.textContent = i < up.length - 1 ? up[i + 1]!.textContent : note.textContent));
+        note.textContent = line;
+      }
       const bar = loadBar.current;
       if (bar) {
         bar.style.transform = `scaleX(${share})`;
@@ -1602,8 +1614,14 @@ export function TownScreen({
             <span class="boss-loading-bar" role="progressbar" aria-label="Loading Chess Town" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
               <i ref={loadBar} />
             </span>
-            <span class="boss-loading-note" data-step={loadStep}>
-              {LOAD_STEPS[loadStep]}
+            {/* (Dec 8) The lines before the newest, faded, oldest at the top: always there, blank until said, so the card never grows. */}
+            <span class="town-load-lines" ref={loadLines} aria-hidden="true">
+              {Array.from({ length: TOWN_FEEL.loadLinesShown }, (_, i) => (
+                <span key={i}>{"\u00a0"}</span>
+              ))}
+            </span>
+            <span class="boss-loading-note" ref={loadNote}>
+              {LOAD_LINES.files}
             </span>
           </div>
         )}
@@ -1691,20 +1709,12 @@ export const GATE_YOUNG = "Accounts are for players 13 and older.";
 
 /** The on-screen arrows: their directions, and their chevrons (12 × 12, the stroke in the key's color). */
 /**
- * The town's loading screen's steps, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading? Like
- * loading the sprites, music etc."), in order; the bar moves through them (`loadTown`). "pictures": the build's baked pictures
- * fetched and each put in its place (`TOWN_FEEL.loadPaintShare` of the bar); "building": the pictures put on the GPU for good. (The music
- * is no step since Nov 14: it comes after the first frame.)
- */
-/**
  * What a device kept of the town it painted itself, before the build baked its pictures (until Nov 28): its pictures in IndexedDB
  * (about 5.8 MB) and the boxes' tops in localStorage. Let go once a page, after a load (`loadTown`).
  */
 const SAVED_DB = "hunchess-town";
 const TOPS_KEY = "brc.townTops";
 let savedCleared = false;
-const LOAD_STEPS = { pictures: "Loading the town's pictures…", building: "Building the town…" } as const;
-type LoadStep = keyof typeof LOAD_STEPS;
 
 /** The farthest zoom step (− greys there; + greys at 0). */
 const ZOOM_LAST = TOWN_FEEL.streetZoomSteps.length - 1;
@@ -1807,8 +1817,8 @@ function startTown(
   stand: Stand | null = null,
   /** A boss's challenge called off on the way to its door (a tap elsewhere walked you away). */
   onChallengeOff: () => void = () => {},
-  /** The loading screen's progress (0 to 1) and the step it's on, then null once the town is loaded (`loadTown`). */
-  onLoading: (share: number | null, step?: LoadStep, again?: boolean) => void = () => {},
+  /** The loading screen's progress (0 to 1) and a new line of what it's loading (load-steps.ts), then null once the town is loaded (`loadTown`). */
+  onLoading: (share: number | null, line?: string | null, again?: boolean) => void = () => {},
   /** The street town can't run here (no WebGL 2), or didn't load again after its reload (gl-fail.ts): the town's box says so. */
   onFail: (why: TownBroken) => void = () => {},
   /** A table's Ranked (you sit there and search) or Spectate (a ranked game there): TownScreen's `onRanked` and `onWatchGame`. */
@@ -3576,7 +3586,7 @@ function startTown(
     const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
     // (`backend`: what draws the town, as the canvas's `data-backend`: WebGL with the world engine; the rest is the old renderer's.)
-    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: eng ? eng.labelsWaiting : r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
+    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, loadSteps: lastLoad?.times ?? [], pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: eng ? eng.labelsWaiting : r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
@@ -3654,7 +3664,7 @@ function startTown(
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
    * picture the street town can show loaded (the build's baked files, baked.ts) and put in its place (render.ts `warm`), then uploaded
    * for good onto an atlas made once as deep as they need (paint-gl.ts `adopt`, `keep`, `kept`), a slice a frame (`f.loadSliceMs`) so
-   * the bar moves: loading its first share (`f.loadPaintShare`), uploading the rest. The frames, and so the town's clock, start once
+   * the bar moves through each piece's share (load-steps.ts, `TOWN_FEEL.loadWeights`). The frames, and so the town's clock, start once
    * it's done.
    * The bosses' music never holds it up (Eric, Nov 14: "christ it's taking forever"; 44 MB since that day's stereo 192 kbps, fetched
    * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): the town's own music is
@@ -3666,6 +3676,13 @@ function startTown(
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
     if (failed) return;
     const t0 = performance.now();
+    // (The loading card's bar and lines (Eric, Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded"):
+    // each piece of the load below says its line and moves the bar through its measured share, load-steps.ts.)
+    const bar = (lastLoad = new LoadBar(ENGINE_3D ? LOAD_3D : LOAD_OLD, (share, line) => alive && onLoading(share, line)));
+    bar.say("files");
+    // (The world engine's code, about 500 KB with Three.js, fetched beside the pictures, not after them: until Dec 8 it was asked for
+    // only as the engine started, the bar standing still at half while it came.)
+    if (ENGINE_3D) void engineModule().catch(() => undefined);
     // (Tests: how many times this page has loaded the street town; back from a tower floor it never loads twice, Nov 27.)
     const w = window as unknown as { __townLoads?: number };
     w.__townLoads = (w.__townLoads ?? 0) + 1;
@@ -3687,7 +3704,7 @@ function startTown(
       painter.reserve?.(PIC_GROUP.town, testRoomPages() * ATLAS.page * ATLAS.page);
       const got = await loadBaked(kind, NET, domPageIO(art2d), {
         closed: townClosed.signal,
-        onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures"),
+        onShare: (share, file) => bar.part("files", share, fileLine(file)),
         first: (m) => {
           const files = (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY);
           const st = districts.state();
@@ -3727,22 +3744,29 @@ function startTown(
         stalled = true;
         if (alive) reportTownLate(what);
       };
+      bar.say("fonts");
       await wait("fonts", fonts);
-      // (Each picture put in its place, the labels made: the bar's share left after the files' bytes.)
-      for (let share = 0; share < 1 && alive; ) {
+      // (Each picture put in its place, the labels made.)
+      // (Then the labels, the pawns and the sky made: `warm`'s last job, most of its time, moving the bar by what's left to make.)
+      bar.say("place");
+      for (let share = 0, most = 0; share < 1 && alive; ) {
         share = r.warm(f.loadSliceMs);
-        onLoading((f.loadFetchShare + (1 - f.loadFetchShare) * share) * f.loadPaintShare, "pictures");
+        if (r.warmMaking) bar.part("make", 1 - r.svc.toMakeCount / (most = Math.max(most, r.svc.toMakeCount, 1)));
+        else bar.part("place", share);
         await aFrame();
       }
       if (!alive) return;
       // (The pawns' crate items, Nov 26, kept with the rest; the rides' frames and trail marks too, Nov 28: Eric's first 6 s uploaded 35
       // frames of his ride and 19 of its marks as each first showed.)
+      bar.say("items");
       await wait("items", dressing);
+      bar.say("rides");
       const riders = new Set([r.youSoon, ...r.ridersSoon.values()].filter((rd): rd is Rider => !!rd));
       await wait("rides", [...riders].map((rd) => new Promise<void>((go) => rd.settled(go))));
       if (!alive) return;
       // (Each one's outfit and ride, and an item's loop frames, Nov 27: asked of the picture service now, uploaded below with the rest,
       // so walking uploads none. And whatever else was asked for meanwhile, someone come in during the load: made now.)
+      bar.say("looks");
       r.askLooks();
       while (alive && r.svc.pump(f.loadSliceMs, false)) await aFrame();
       if (!alive) return;
@@ -3751,11 +3775,10 @@ function startTown(
       // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.
       // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
       if (ENGINE_3D && !eng) {
-        // (Its pages fetched and its geometry built: the card's second step, its bar moving as the pages land.)
-        onLoading(f.loadPaintShare, "building");
+        // (Its pages fetched and its geometry built, a piece at a time, each moving the bar.)
         let e3: Town3D;
         try {
-          e3 = await startTown3D(cv, town, kind, r.view, (share) => alive && onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building"));
+          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line));
         } catch (e) {
           // (The engine couldn't start here: no context for it, or Three.js threw (its pictures let go, engine3d.ts). Never the old town
           // (Eric, Dec 7: "We're not going to support these random ass old phones anyway."): one reload, then "The town didn't load.
@@ -3775,7 +3798,7 @@ function startTown(
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
         cv.dataset.engine = "3d";
         // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.)
-        await e3.warmUp(() => draw(performance.now()));
+        await e3.warmUp(() => draw(performance.now()), (piece, within, line) => alive && bar.part(piece, within, line));
         if (!alive) return;
         // (The old renderer's decoded baked files, its own load's: held for nothing here, the engine has its own pages (Dec 8, neon's second
         // audit's known list: the old load lets them go only once its painter has them on the GPU, which it never does here). Let go now;
@@ -3790,6 +3813,7 @@ function startTown(
     if (!alive) return;
     loadMs = performance.now() - t0;
     loading = false;
+    bar.done();
     onLoading(null);
     // (A boss's goodbye as you come back from its battle, set as the town was made: its time starts with the first frame, not under the
     // loading screen, which can outlast it. Nov 13: the street town's loading screen is everyone's now.)
@@ -3853,17 +3877,20 @@ function startTown(
       // (After a lost context, their decoded copies let go: what was on the GPU, fetched and decoded again; the service worker has the files.)
       const held = districts!.held();
       if (!held.every((i) => b.pages([i]).length)) {
-        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadPaintShare, "pictures", again) });
+        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * 0.5, null, again) });
         if (got === null) return false;
         if (got !== "ok") return unloaded(got), false;
         if (lost()) continue;
       }
       // (No room for what the first frames need: the Retry card, never a town with a picture short.)
       if (!painter.adopt?.(b.pages(held))) return unloaded("gpu"), false;
-      onLoading(f.loadPaintShare, "building", again);
+      const bar = again ? null : lastLoad;
+      if (bar) bar.say("gpu");
+      else onLoading(0.5, LOAD_LINES.gpu, again);
       for (let share = 0; share < 1 && alive && !lost(); ) {
         share = painter.kept?.(f.loadSliceMs) ?? 1;
-        onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building", again);
+        if (bar) bar.part("gpu", share * 0.8);
+        else onLoading(0.5 + 0.5 * share, null, again);
         if (share < 1) await aFrame();
       }
       if (!alive) return false;
@@ -3937,7 +3964,7 @@ function startTown(
     // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`, and the reach in full with it.)
     districts?.lost();
     districts?.first(camX, camY);
-    onLoading(0, "pictures", true);
+    onLoading(0, AGAIN_LINE, true);
     const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
     refilling = false;
     onLoading(null, undefined, true);
@@ -3953,7 +3980,7 @@ function startTown(
   const restoreTown3D = async () => {
     refilling = true;
     halt();
-    onLoading(0, "pictures", true);
+    onLoading(0, AGAIN_LINE, true);
     let ok = true;
     try {
       for (;;) {
@@ -3963,7 +3990,7 @@ function startTown(
           continue;
         }
         const l0 = losses;
-        await eng.refill((share) => alive && onLoading(share, "pictures", true));
+        await eng.refill((share) => alive && onLoading(share, null, true));
         if (!alive || !eng) return;
         if (!eng.lost && losses === l0) break;
       }
@@ -3981,6 +4008,8 @@ function startTown(
   };
   let loadMs = 0;
   let loadPaintMs = 0;
+  /** (`loadTown`) The street's load's bar: its lines and their times for the tests (`__townPaint().loadSteps`). */
+  let lastLoad: LoadBar | null = null;
   /** (`onGpu`, tests) How long the warm-up took on the loading screen (ms). */
   let warmMs = 0;
   /** (`loadTown`) The build's baked pictures, once the town has loaded them: their files let go as the town closes. */

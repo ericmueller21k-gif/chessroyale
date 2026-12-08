@@ -1180,6 +1180,12 @@ export function softOf(world: WorldData, pages: readonly Page[]): (s: Sprite) =>
   return (s) => [s.pic, ...(s.frames?.pics ?? [])].some((p) => pics.get(key(p))?.soft ?? true);
 }
 
+/**
+ * (The game's loading card) A step of `load` or `warmUp` begun (`within` 0) or `within` of the way through (0 to 1), or a new line of
+ * it (`line`: the shader it's compiling).
+ */
+export type EngineStep = (part: "upload" | "soft" | "meshes" | "pools" | "scene" | "shaders", within: number, line?: string) => void;
+
 export class Engine {
   /** The camera: set it (`lens.ts setLens`) before each `draw`. */
   readonly lens: Lens = newLens();
@@ -1320,7 +1326,7 @@ export class Engine {
     {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { uSky: u.uSky, uStops: u.uStops, uHorizon: u.uHorizon, uTint: u.uTint }, ...NOTHING });
+      const mat = new THREE.ShaderMaterial({ name: "sky", vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { uSky: u.uSky, uStops: u.uStops, uHorizon: u.uHorizon, uTint: u.uTint }, ...NOTHING });
       this.add(new THREE.Mesh(geo, mat), ORDER.sky);
       this.keep(geo, mat);
     }
@@ -1344,21 +1350,21 @@ export class Engine {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
       geo.setIndex(new THREE.BufferAttribute(index, 1));
-      const mat = new THREE.ShaderMaterial({ vertexShader: GROUND_VS, fragmentShader: GROUND_FS, defines: { GROUND: 1 }, uniforms: this.groundU, ...GROUND });
+      const mat = new THREE.ShaderMaterial({ name: "ground", vertexShader: GROUND_VS, fragmentShader: GROUND_FS, defines: { GROUND: 1 }, uniforms: this.groundU, ...GROUND });
       this.add(new THREE.Mesh(geo, mat), ORDER.ground);
       this.keep(geo, mat, this.squares);
     }
 
     // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
     {
-      const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...STANDS });
+      const mat = new THREE.ShaderMaterial({ name: "bosses and sidekicks", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...STANDS });
       this.atlasFigures = new Batch(mat, ORDER.figure, 128);
       this.scene.add(this.atlasFigures.mesh);
       this.keep(this.atlasFigures);
     }
     // The figures' shadows and the game's marks, on the ground.
     {
-      const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: { ...this.placed(), uTint: u.uTint }, ...OVER, ...ON_GROUND });
+      const mat = new THREE.ShaderMaterial({ name: "shadows", vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: { ...this.placed(), uTint: u.uTint }, ...OVER, ...ON_GROUND });
       this.flats = new Batch(mat, ORDER.flat, 128);
       this.scene.add(this.flats.mesh);
       this.keep(this.flats);
@@ -1371,22 +1377,28 @@ export class Engine {
    * decoded pages, one a step), which sprites have see-through pixels (read from them before they're let go), the meshes, the lights'
    * pools, and their GPU things. Nothing of the static world is drawn before it's done.
    */
-  async load(pages: readonly Page[], pause: () => Promise<void> = async () => {}): Promise<void> {
+  async load(pages: readonly Page[], pause: () => Promise<void> = async () => {}, step: EngineStep = () => {}): Promise<void> {
     const world = this.world;
     const look = this.look;
     const g = world.ground;
     const u = this.u;
     const map = { value: this.map };
     // (The atlas's pages on the GPU, one a step: a big page's upload is a task of its own.)
+    step("upload", 0);
+    await pause();
     this.renderer.initTexture(this.map);
     for (let i = 0; i < pages.length; i++) {
       if (this.disposed || this.lost) return;
       this.fillPage(pages[i]!, i);
+      step("upload", (i + 1) / pages.length);
       await pause();
     }
+    step("soft", 0);
     const soft = softOf(world, pages);
+    step("meshes", 0);
     await pause();
     const built = meshes(world, this.atlas, look, soft);
+    step("pools", 0);
     await pause();
     if (this.disposed) return;
     u.uGlowSpan.value = 0.5 + Math.max(0, ...built.map((d) => d.span));
@@ -1406,6 +1418,7 @@ export class Engine {
       if (look.halo) u.uHalo.value.set(look.halo.reach, look.halo.strength);
       this.keep(tex);
     }
+    step("scene", 0);
     await pause();
     if (this.disposed) return;
     // The static world: one mesh a chunk and kind, all from the one atlas; where the ground wraps, three copies of it side by side
@@ -1414,14 +1427,14 @@ export class Engine {
     const spriteU = { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear };
     const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
       // (A block is seen from outside only: its faces turned away are never drawn.)
-      block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow, uSunLit: u.uSunLit, uSunShade: u.uSunShade }, side: THREE.FrontSide, ...STANDS }),
-      sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
+      block: new THREE.ShaderMaterial({ name: "walls and roofs", vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow, uSunLit: u.uSunLit, uSunShade: u.uSunShade }, side: THREE.FrontSide, ...STANDS }),
+      sprite: new THREE.ShaderMaterial({ name: "trees, hedges and lamps", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
       // (The see-through pixels of the sprites that have any (a prop's soft shadow, a fountain's spray): blended, after the ground.)
-      soft: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER }),
+      soft: new THREE.ShaderMaterial({ name: "soft shadows", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
-      glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
-      halo: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
-      spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, defines: { FLICKER: 1 }, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear, uFlick: u.uFlick }, side: THREE.DoubleSide, ...added }),
+      glow: new THREE.ShaderMaterial({ name: "window lights", vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
+      halo: new THREE.ShaderMaterial({ name: "glow round the lamps", vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
+      spriteGlow: new THREE.ShaderMaterial({ name: "flickering lights", vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, defines: { FLICKER: 1 }, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear, uFlick: u.uFlick }, side: THREE.DoubleSide, ...added }),
     };
     this.keep(...Object.values(mats));
     const geos = built.map((d) => {
@@ -1820,6 +1833,7 @@ export class Engine {
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(flakes * 3), 3));
     geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
     const mat = new THREE.ShaderMaterial({
+      name: "snow",
       vertexShader: SNOW_VS,
       fragmentShader: SNOW_FS,
       uniforms: { ...this.placed(), uTime: { value: 0 }, uBox: { value: new THREE.Vector3(18, 18, 9) }, uFall: { value: new THREE.Vector4(fall[0], fall[1], 0.12, 0.15) }, uSize: { value: new THREE.Vector3(1, 1, 4) }, uColor: { value: c } },
@@ -1839,7 +1853,7 @@ export class Engine {
       this.stars.geometry.dispose();
       this.disposables.delete(this.stars.geometry);
     } else {
-      const mat = new THREE.ShaderMaterial({ vertexShader: STAR_VS, fragmentShader: STAR_FS, uniforms: { uView: this.u.uView, uTint: this.u.uTint, ...this.starU }, ...OVER, ...NOTHING });
+      const mat = new THREE.ShaderMaterial({ name: "stars", vertexShader: STAR_VS, fragmentShader: STAR_FS, uniforms: { uView: this.u.uView, uTint: this.u.uTint, ...this.starU }, ...OVER, ...NOTHING });
       this.keep(mat);
       this.stars = new THREE.Points(new THREE.BufferGeometry(), mat);
       this.stars.frustumCulled = false;
@@ -1932,7 +1946,7 @@ export class Engine {
     geo.setAttribute("aBox", new THREE.BufferAttribute(box, 4));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     // (On a wall: before it by a hair, seen from its front only, and it hides nothing. Solid: a thing of its own.)
-    const mat = new THREE.ShaderMaterial({ vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1, FADES: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCut, uWay: this.u.uWay, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: solid ? THREE.DoubleSide : THREE.FrontSide, ...(solid ? STANDS : { depthWrite: false }) });
+    const mat = new THREE.ShaderMaterial({ name: "signs", vertexShader: DECAL_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1, FADES: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCut, uWay: this.u.uWay, uNear: solid ? { value: 0 } : { value: 0.05 } }, side: solid ? THREE.DoubleSide : THREE.FrontSide, ...(solid ? STANDS : { depthWrite: false }) });
     this.keep(geo, mat);
     this.standing(geo, mat);
   }
@@ -1974,7 +1988,7 @@ export class Engine {
     geo.setAttribute("aLayer", new THREE.BufferAttribute(new Float32Array(n * 4), 1));
     geo.setAttribute("aColor", new THREE.BufferAttribute(new Uint8Array(n * 16), 4, true));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
-    const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, ...STANDS });
+    const mat = new THREE.ShaderMaterial({ name: "tables", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { OWN: 1 }, uniforms: { ...this.lit(), map: { value: this.ownTexture(img) }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, ...STANDS });
     this.keep(geo, mat);
     this.statics.push(geo);
     // (The box its sprites stand in, grown as one is put farther out: an empty slot stands nowhere.)
@@ -2067,7 +2081,7 @@ export class Engine {
   private labelBatch(tex: THREE.Texture): Batch {
     let b = this.labels.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
+      const mat = new THREE.ShaderMaterial({ name: "name tags", vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
       b = new Batch(mat, ORDER.label, 16);
       this.labels.set(tex, b);
       this.scene.add(b.mesh);
@@ -2083,7 +2097,7 @@ export class Engine {
   private smoothBatch(tex: THREE.Texture): Batch {
     let b = this.batches.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
+      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
       b = new Batch(mat, ORDER.smooth, 16, true);
       this.batches.set(tex, b);
       this.scene.add(b.mesh);
@@ -2095,7 +2109,7 @@ export class Engine {
   private skyBatch(tex: THREE.Texture): Batch {
     let b = this.skyPics.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_PIC_VS, fragmentShader: SKY_PIC_FS, uniforms: { map: { value: tex }, uView: this.u.uView, uTint: this.u.uTint }, ...OVER_PRE, ...NOTHING });
+      const mat = new THREE.ShaderMaterial({ name: "sun, moon and clouds", vertexShader: SKY_PIC_VS, fragmentShader: SKY_PIC_FS, uniforms: { map: { value: tex }, uView: this.u.uView, uTint: this.u.uTint }, ...OVER_PRE, ...NOTHING });
       b = new Batch(mat, ORDER.skyPic, 4);
       this.skyPics.set(tex, b);
       this.scene.add(b.mesh);
@@ -2111,8 +2125,9 @@ export class Engine {
    * others on a software GPU); then each program's link checked, and one that failed said (Three.js's own check is off: the constructor).
    * The first frame shown then costs a frame.
    */
-  async warmUp(pause: () => Promise<void> = async () => {}): Promise<void> {
+  async warmUp(pause: () => Promise<void> = async () => {}, step: EngineStep = () => {}, sliceMs = 40): Promise<void> {
     if (this.disposed || this.lost) return;
+    step("shaders", 0);
     this.copyPictures();
     const p = (this.pages[0] ?? this.newPage()).tex;
     this.labelBatch(p);
@@ -2131,10 +2146,22 @@ export class Engine {
     const was = all.map((o) => o.visible);
     this.renderer.compile(this.scene, this.camera);
     await pause();
-    for (const o of one.values()) {
+    const list = [...one.values()];
+    let t = performance.now();
+    for (let i = 0; i < list.length; i++) {
       if (this.disposed || this.lost) break;
+      const o = list[i]!;
+      const name = ((o as THREE.Mesh).material as THREE.Material).name;
+      step("shaders", i / list.length, name ? `Compiling the ${name}…` : undefined);
       for (const x of all) x.visible = x === o;
       this.renderer.render(this.scene, this.camera);
+      // (A frame every `sliceMs`: the GPU compiles what was used as that frame goes out, the card naming the last. A frame after
+      // each one cost about 0.7 s more on a slowed phone, Dec 8.)
+      if (performance.now() - t > sliceMs) {
+        all.forEach((x, k) => (x.visible = was[k]!));
+        await pause();
+        t = performance.now();
+      }
     }
     all.forEach((o, i) => (o.visible = was[i]!));
     if (this.disposed || this.lost) return;

@@ -83,7 +83,7 @@ function bakedTexels(kind: "player" | "admin"): number[] {
 
 // (Dec 7, ?engine=old, our own switch for now: the world engine has no atlas, districts or picture service: this test is of the old renderer's own, and goes with its code)
 test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (both load the build's baked pictures, Nov 28); a lost context brings the card back until every picture is on the GPU again", { tag: "@phone-only" }, async ({ page }) => {
-  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number; close: number }; pictures: { baked: boolean; open: boolean; count: number } } };
+  type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; loadSteps: { line: string }[]; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number; close: number }; pictures: { baked: boolean; open: boolean; count: number } } };
   const errors = watchErrors(page);
   const bar = page.locator(".town-loading").getByRole("progressbar", { name: "Loading Chess Town" });
   // The bar's share as it shows (sampled every frame until it goes): it only goes up. And the step named under it (Nov 14), each new one.
@@ -118,8 +118,12 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
   const shares = await page.evaluate(() => (window as unknown as { __bar: number[] }).__bar);
   expect(shares.length, "the bar showed").toBeGreaterThan(0);
   expect(shares.every((v, i) => i === 0 || v >= shares[i - 1]!), `the bar only goes up: ${shares.join(",")}`).toBe(true);
-  expect(await page.evaluate(() => (window as unknown as { __steps: string[] }).__steps), "its steps, named in order").toEqual(["Loading the town's pictures…", "Building the town…"]);
+  // (Its lines, Dec 8: each piece of the load and each district's pictures as they land, load-steps.ts.)
+  const steps = await page.evaluate(() => (window as unknown as { __steps: string[] }).__steps);
+  expect([steps[0], steps.at(-1)], `its lines, in order: ${steps.join(" / ")}`).toEqual(["Loading the town's pictures…", "Building the town…"]);
   const paint = await page.evaluate(() => (window as unknown as R).__townPaint());
+  // (Every line it said, some in the same frame: a line for each piece and each district.)
+  expect(paint.loadSteps.length, "a line for each piece and district").toBeGreaterThan(15);
   expect(paint.loading).toBe(false);
   expect(paint.atlas.kept, "the town's pictures kept").toBeGreaterThan(1000);
   expect(paint.atlas.unkept, "all of them").toBe(0);

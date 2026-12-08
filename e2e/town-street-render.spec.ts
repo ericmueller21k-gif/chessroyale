@@ -385,7 +385,8 @@ test("the WebGL context lost while the town loads, at either step of its loading
   expect(plain).toMatchObject({ lostAt: null, lost: false, off: 0, pictures: { baked: true, open: false }, made: { labels: true, looks: true, stuck: 0 } });
   // (Phase 3: 2,405, with one painting a roof and no wall again a step darker; 3,125 until then.)
   expect(plain.atlas.kept, "pictures kept on an undisturbed load").toBeGreaterThan(2000);
-  for (const step of ["Loading the town's pictures", "Building"]) {
+  // (Dec 8: the card names each file's district as it lands, load-steps.ts: "Loading Meadow Street West…" and the like.)
+  for (const step of ["Loading", "Building"]) {
     const got = await load(step);
     expect(got.lostAt, `the context was lost during "${step}…"`).toContain(step);
     expect({ ...got, lostAt: null }, `lost during "${step}…": the town as an undisturbed load has it`).toEqual(plain);
@@ -465,6 +466,16 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } | null; __townSeat: (i: number, n: 1 | 2) => void; __townTables: () => string[]; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
   const errors = watchErrors(page);
   const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
+  // (The loading card's bar as it shows, every frame: Dec 8, below.)
+  await page.addInitScript(() => {
+    const seen: number[] = ((window as unknown as { __bar: number[] }).__bar = []);
+    const f = () => {
+      const v = document.querySelector(".town-loading [role=progressbar]")?.getAttribute("aria-valuenow");
+      if (v != null) seen.push(Number(v));
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
   // (`?engine=old`, our own switch for now: the old renderer on WebGL, no engine.)
   await openStreet(page, "&engine=old");
   expect(await stats()).toBeNull();
@@ -478,6 +489,19 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
     await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
     await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
   }
+  // (Dec 8, Eric: "the bar loading should move from 0-100 … and keep moving as it loads … add more lines of what's actually being
+  // loaded … like even 20 lines") The card said each piece of the 3D town's load in order, its line once, from the pictures to the first
+  // view, about 20 lines and more; and its bar only went up.
+  const load = await page.evaluate(() => ({ bar: (window as unknown as { __bar: number[] }).__bar, steps: (window as unknown as { __townPaint: () => { loadSteps: { piece: string; line: string }[] } }).__townPaint().loadSteps }));
+  const order = ["files", "fonts", "place", "make", "items", "rides", "looks", "engine", "pages", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
+  const idx = load.steps.map((s) => order.indexOf(s.piece));
+  expect(idx.every((k, i) => k >= 0 && (i === 0 || k >= idx[i - 1]!)), `its pieces in order: ${load.steps.map((s) => s.piece).join(",")}`).toBe(true);
+  expect(load.steps.length, load.steps.map((s) => s.line).join(" / ")).toBeGreaterThanOrEqual(20);
+  expect(new Set(load.steps.map((s) => s.line)).size, "each line once").toBe(load.steps.length);
+  expect([load.steps[0]!.line, load.steps.at(-1)!.line]).toEqual(["Loading the town's pictures…", "Drawing the first view…"]);
+  expect(load.steps.map((s) => s.line)).toContain("Compiling the walls and roofs…");
+  expect(load.bar.length, "the bar showed").toBeGreaterThan(0);
+  expect(load.bar.every((v, i) => i === 0 || v >= load.bar[i - 1]!), `the bar only goes up: ${load.bar.join(",")}`).toBe(true);
   expect(await canvas(page).evaluate((el) => [getComputedStyle(el).opacity, !!(el as HTMLCanvasElement).getContext("webgl2")])).toEqual(["1", true]);
   const a = (await canvas(page).boundingBox())!;
   // It draws: geometry on the GPU, every picture found, and a frame with the ground's, the sky's and the buildings' colors in it.

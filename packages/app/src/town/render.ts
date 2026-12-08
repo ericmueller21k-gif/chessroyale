@@ -2154,6 +2154,10 @@ export class Renderer {
   }
   private warmJobs: ((budgetMs: number) => "more" | void)[] | null = null;
   private warmAt0 = 0;
+  /** (`warm`, the loading card's line, load-steps.ts) On its last job: the picture service making the device's own pictures, `svc.waiting` of them left. */
+  get warmMaking(): boolean {
+    return !!this.warmJobs && this.warmAt0 >= this.warmJobs.length - 1;
+  }
   /** The loading screen's pictures: the build's baked ones, each listed once in the order the jobs come to them (keep-pictures.ts; set by the first `warm`). */
   pics: Pictures | null = null;
   /**
