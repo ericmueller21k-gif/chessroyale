@@ -45,8 +45,12 @@ async function open(browser) {
     } catch {}
     window.__long = [];
     try {
-      new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: "longtask", buffered: true });
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([e.startTime, Math.round(e.duration)]))).observe({ type: "longtask", buffered: true });
     } catch {}
+    // (When the town's loading card first showed: the load's own tasks are those from then, the app's start before it.)
+    new MutationObserver((_, o) => {
+      if (document.querySelector(".town-loading")) ((window.__cardAt = performance.now()), o.disconnect());
+    }).observe(document, { childList: true, subtree: true });
   });
   const page = await ctx.newPage();
   if (LOAD) await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: RATE });
@@ -54,8 +58,8 @@ async function open(browser) {
   await page.goto(`${BASE}/town?sky=${SKY}&report=300${EXTRA}`);
   const cdp = await ctx.newCDPSession(page);
   await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.dataset.ready === "1", null, { timeout: 180_000 });
-  // (The load's longest tasks, the page opening to the first frame: the longest three, ms.)
-  open.loadLong = await page.evaluate(() => [...window.__long].sort((a, b) => b - a).slice(0, 3));
+  // (The load's longest tasks under the town's loading card, to the first frame: the longest three, ms; and the app's start's, before it.)
+  [open.loadLong, open.bootLong] = await page.evaluate(() => [window.__long.filter((t) => t[0] >= (window.__cardAt ?? 0)), window.__long.filter((t) => t[0] < (window.__cardAt ?? 0))].map((l) => l.map((t) => t[1]).sort((a, b) => b - a).slice(0, 3)));
   await page.waitForTimeout(2500);
   await page.evaluate(() => window.__townHush(true));
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: RATE });
@@ -89,7 +93,7 @@ async function run(browser) {
     const avg = s.segs[0].avg;
     const parts = Object.fromEntries(NAMES.map((n, i) => [n, +avg[i].toFixed(3)]));
     const ours = avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
-    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three ? three.calls : paint.drawCalls, triangles: three?.triangles, long: s.long, gpu: s.gpu, loadLong: open.loadLong };
+    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three ? three.calls : paint.drawCalls, triangles: three?.triangles, long: s.long, gpu: s.gpu, loadLong: open.loadLong, bootLong: open.bootLong };
   } finally {
     await ctx.close();
   }
@@ -201,7 +205,7 @@ try {
   for (let i = 0; i < RUNS; i++) {
     const r = await run(browser);
     rows.push(r);
-    console.error(`${DEV} ${SKY} run ${i + 1}: p50 ${r.p50.toFixed(1)} fps, p5 ${r.p5.toFixed(1)}, ours ${r.ours.toFixed(2)} ms, stall ${r.parts.stall}, mean ${r.mean.toFixed(1)}, over20 ${(r.over20 * 100).toFixed(1)}%, draws ${r.drawCalls}, triangles ${r.triangles}, load's longest tasks ${r.loadLong.join(", ")} ms${LOAD ? "" : " (not slowed)"}`);
+    console.error(`${DEV} ${SKY} run ${i + 1}: p50 ${r.p50.toFixed(1)} fps, p5 ${r.p5.toFixed(1)}, ours ${r.ours.toFixed(2)} ms, stall ${r.parts.stall}, mean ${r.mean.toFixed(1)}, over20 ${(r.over20 * 100).toFixed(1)}%, draws ${r.drawCalls}, triangles ${r.triangles}, the load's longest tasks under the card ${r.loadLong.join(", ")} ms (the app's start ${r.bootLong.join(", ")})${LOAD ? "" : " (not slowed)"}`);
   }
   if (TRACE) trace = await traced(browser);
 } finally {
@@ -227,6 +231,7 @@ const summary = {
   draws: rows.map((r) => r.drawCalls),
   triangles: rows.map((r) => r.triangles),
   loadLong: rows.map((r) => r.loadLong),
+  bootLong: rows.map((r) => r.bootLong),
   // (Dec 6, the GPU meter: each run's frames checked, the share still busy at the next frame, GPU ms where the timer is offered.)
   gpu: rows.map((r) => r.gpu),
   parts: Object.fromEntries(NAMES.map((n) => [n, +med(rows.map((r) => r.parts[n])).toFixed(3)])),

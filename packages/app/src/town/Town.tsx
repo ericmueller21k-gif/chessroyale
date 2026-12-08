@@ -3762,6 +3762,9 @@ function startTown(
         eng.setSky(sky);
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
         cv.dataset.engine = "3d";
+        // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.)
+        await e3.warmUp();
+        if (!alive) return;
       }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)

@@ -34,6 +34,7 @@ import { HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite,
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
+import { WorldIndex, blockTop, type Near } from "../world/index.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import { Close3D } from "./close3d.ts";
 import type { Rider, RiderTrail } from "./rides.ts";
@@ -47,10 +48,6 @@ import type { TownKind } from "./manifest.ts";
  * the screen's edge.
  */
 const NEAR_WAY = 0.4;
-/** How tall a block is drawn (squares): its tallest wall, extra wall or roof corner. */
-const blockTop = (b: Block): number => Math.max(b.height, ...b.walls.map((w) => w?.h ?? 0), ...(b.extras ?? []).map((w) => w.h), ...b.roof.flatMap((f) => f.pts.map((p) => p[2])));
-/** (`Town3D.hidden`) How far apart the points looked at on the ground between a figure and the camera are (squares). */
-const HIDE_STEP = 0.35;
 /** How far past the world's end a block melts into the sky (squares): the engine's `PAST`. */
 const BLOCK_PAST = 4;
 
@@ -343,18 +340,17 @@ export class Town3D {
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly g2 = { x: 0, y: 0 };
   private readonly q2 = { x: 0, y: 0, depth: 0, k: 0 };
-  /** The boxes a tap can land on, by the squares their footprints touch; each one's top (squares); the tallest. */
-  private readonly boxesAt: number[][] = Array.from({ length: TOWN_W * TOWN_D }, () => []);
-  private readonly boxTops: number[] = [];
-  /** Each box's block's bounds (blocks.ts `boundsOf`): a block left out on the near side isn't tapped, and hides no label. */
-  private readonly boxBounds: (readonly number[])[] = [];
+  /**
+   * The town's blocks by where they stand (world/index.ts; a box's index is its block's): taps, what hides a tag, the near side's rule.
+   * Each box's top as drawn (squares) and its block's bounds are the index's (`tops`, `bounds`).
+   */
+  private readonly index: WorldIndex;
+  private readonly boxTops: Float64Array;
+  private readonly boxBounds: (readonly number[])[];
+  /** The near side as the engine leaves it out: a block left out isn't tapped, and hides no label. */
+  private readonly nearCut: Near = { cut: TOWN_FEEL.streetNearCut, way: NEAR_WAY };
   /** The close-up on a statue (close3d.ts; Town.tsx shares its state with the old renderer's). */
   readonly closeUp: Close3D;
-  /** Each box's footprint's corners (x, y each), and whether a tap can land on it (not a hedge or a shed, which you see over). */
-  private readonly feet: Float64Array[] = [];
-  private readonly tapped: boolean[] = [];
-  /** (`boxUnder`) A box's corners on the screen. */
-  private readonly corners = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, depth: 0, k: 0 }));
   private readonly footBounds: (readonly number[])[] = [];
   private DPR = 1;
   /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
@@ -425,47 +421,19 @@ export class Town3D {
   ) {
     this.canvas = engine.renderer.domElement;
     this.fig = newFigure();
-    const at = { x: 0, y: 0 };
-    tw.art.boxes.forEach((b, bi) => {
-      const px = pxOf(b.box);
-      // (Its top as drawn: its block's tallest wall, extra or roof, where that's over the box's own (the Colosseum's ring and portal).)
-      const top = Math.max(geomOf(b.box).top / px, (b.box.front.h * 0.8) / px, blockTop(tw.world.blocks[bi]!));
-      this.boxTops.push(top);
-      const blk = tw.world.blocks[bi]!;
-      this.boxBounds.push(boundsOf(blk));
+    // (A box's top as drawn: its block's tallest wall, extra or roof, where that's over the box's own (the Colosseum's ring and portal).
+    // A hedge or a shed takes no tap and hides nothing: you see over it.)
+    const tops = tw.art.boxes.map((b, bi) => Math.max(geomOf(b.box).top / pxOf(b.box), (b.box.front.h * 0.8) / pxOf(b.box), blockTop(tw.world.blocks[bi]!)));
+    this.index = new WorldIndex(tw.world, { top: (i) => tops[i]!, solid: (i) => tw.art.boxes[i]!.kind !== "hedge" && tw.art.boxes[i]!.kind !== "shed" });
+    this.boxTops = this.index.tops;
+    this.boxBounds = this.index.bounds;
+    for (const blk of tw.world.blocks) {
       // (Its footprint's own bounds, also for a block that always stands, whose `boundsOf` no camera gets past: `boxDraws`.)
       const xs = blk.foot.map((p) => p[0]);
       const ys = blk.foot.map((p) => p[1]);
       const [fx0, fx1, fy0, fy1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       this.footBounds.push([(fx0 + fx1) / 2, (fy0 + fy1) / 2, (fx1 - fx0) / 2, (fy1 - fy0) / 2]);
-      // (Its footprint's four corners on the ground, in order round it.)
-      const feet = new Float64Array(8);
-      [[b.box.body.x0, 0], [b.box.body.x1, 0], [b.box.body.x1, 1], [b.box.body.x0, 1]].forEach(([u, t], k) => {
-        boxPoint(b, b.box, u!, t!, at);
-        feet[k * 2] = at.x;
-        feet[k * 2 + 1] = at.y;
-      });
-      this.feet.push(feet);
-      this.tapped.push(b.kind !== "hedge" && b.kind !== "shed");
-      if (b.kind === "hedge" || b.kind === "shed") return;
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-      for (const [u, t] of [[b.box.body.x0, 0], [b.box.body.x1, 0], [b.box.body.x1, 1], [b.box.body.x0, 1]] as const) {
-        boxPoint(b, b.box, u, t, at);
-        x0 = Math.min(x0, at.x);
-        y0 = Math.min(y0, at.y);
-        x1 = Math.max(x1, at.x);
-        y1 = Math.max(y1, at.y);
-      }
-      for (let r = Math.round(y0); r <= Math.round(y1); r++)
-        for (let c = Math.round(x0); c <= Math.round(x1); c++) {
-          const cc = colI(c);
-          const rr = rowI(r);
-          if (cc >= 0 && rr >= 0) this.boxesAt[rr * TOWN_W + cc]!.push(bi);
-        }
-    });
+    }
     this.skyArt.ask = <T extends { cv: HTMLCanvasElement }>(key: string, stamp: number, make: () => T): T => {
       const k = this.skyKept.get(key);
       if (k?.stamp === stamp) return k.v as T;
@@ -1491,7 +1459,7 @@ export class Town3D {
   private clearAt(x: number, y: number, depth: number): boolean {
     if (!(x > 0 && x < this.W && y > 0 && y < this.H) || this.labelOver(x, y)) return false;
     for (const ds of [this.bossDrawn, this.personDrawn]) for (const d of ds) if (d.on && d.alpha > 0.02 && d.depth < depth && x >= d.x0 && x <= d.x1 && y >= d.y0 && y <= d.y1) return false;
-    return !(this.boxUnder(x, y) && this.underAt < depth);
+    return !(this.boxUnder(x, y) && this.index.depth < depth);
   }
   /** A label (a name tag, a home's name, a bubble) the last frame drew over screen point (x, y). */
   private labelOver(x: number, y: number): boolean {
@@ -1639,101 +1607,17 @@ export class Town3D {
     return true;
   }
 
-  /**
-   * The box of the town (boxes.ts) drawn at a screen point, the nearest, or null. A point `z` up is drawn straight up the screen from
-   * its foot, at its foot's size, so down the screen's column through the point a box is drawn from its footprint's feet there up to
-   * its top over each: the point shows the box when it lies between the highest of those tops and the lowest of those feet. The
-   * column crosses the footprint between two of its edges, and the drawing is highest and lowest at those crossings, so a box is
-   * tested at its two crossings alone. Each box is tested on its own projection: a roof drawn up in the sky is found as a wall's foot
-   * is, and so is a far building whose foot the curved ground draws on the same row as nearer ground (a tap can't be followed down to
-   * the ground there). Its depth is its near crossing's.
-   */
+  /** The box of the town (boxes.ts) drawn at a screen point, the nearest, or null (world/index.ts `pick`; its depth: `index.depth`). */
   private boxUnder(x: number, y: number): BoxInst | null {
-    const q = this.q2;
-    const S = this.corners;
-    let best: BoxInst | null = null;
-    let bestD = Infinity;
-    // (Past the rim and the blocks' melt, nothing is drawn.)
-    const reach = (this.view.rim || 16) + 4;
-    const ax = this.engine.lens.ahead[0]!;
-    const ay = this.engine.lens.ahead[1]!;
-    const boxes = this.tw.art.boxes;
-    for (let bi = 0; bi < boxes.length; bi++) {
-      if (!this.tapped[bi]) continue;
-      const bb = this.boxBounds[bi]!;
-      const mx = this.camX + wrapFX(bb[0]! - this.camX);
-      if (Math.hypot(mx - this.camX, bb[1]! - this.camY) - Math.hypot(bb[2]!, bb[3]!) > reach) continue;
-      if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, ax, ay, TOWN_FEEL.streetNearCut, NEAR_WAY)) continue;
-      const F = this.feet[bi]!;
-      let on = true;
-      for (let k = 0; k < 4 && on; k++) on = this.engine.project(F[k * 2]!, F[k * 2 + 1]!, 0, S[k]!);
-      if (!on) continue;
-      const top = this.boxTops[bi]!;
-      let high = Infinity;
-      let low = -Infinity;
-      let lowD = Infinity;
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4;
-        const xi = S[i]!.x;
-        const xj = S[j]!.x;
-        if ((xi - x) * (xj - x) > 0 || xi === xj) continue;
-        // (Where along the edge the column crosses it: the screen's share, made exact by two steps of the secant.)
-        let s0 = 0;
-        let x0 = xi;
-        let s1 = 1;
-        let x1 = xj;
-        let s = (x - xi) / (xj - xi);
-        let seen = false;
-        for (let n = 0; n < 3; n++) {
-          seen = this.engine.project(F[i * 2]! + (F[j * 2]! - F[i * 2]!) * s, F[i * 2 + 1]! + (F[j * 2 + 1]! - F[i * 2 + 1]!) * s, 0, q);
-          if (!seen || n === 2 || Math.abs(q.x - x) < 0.25) break;
-          if ((q.x - x) * (x0 - x) > 0) ((s0 = s), (x0 = q.x));
-          else ((s1 = s), (x1 = q.x));
-          s = x1 === x0 ? s : s0 + ((x - x0) * (s1 - s0)) / (x1 - x0);
-        }
-        if (!seen) continue;
-        high = Math.min(high, q.y - top * q.k);
-        if (q.y > low) ((low = q.y), (lowD = q.depth));
-      }
-      if (y < high || y > low || lowD >= bestD) continue;
-      best = boxes[bi]!;
-      bestD = lowD;
-    }
-    this.underAt = bestD;
-    return best;
-  }
-  /**
-   * (`boxUnder`, `hidden`) The box standing on ground point (x, y) at least `z` tall there, not left out on the near side, or -1.
-   */
-  private boxOn(x: number, y: number, z: number): number {
-    const c = colI(Math.round(x));
-    const r = rowI(Math.round(y));
-    if (c < 0 || r < 0) return -1;
-    for (const bi of this.boxesAt[r * TOWN_W + c]!) {
-      const b = this.tw.art.boxes[bi]!;
-      if (this.boxTops[bi]! < z) continue;
-      const px = pxOf(b.box);
-      const ex = wrapFX(x - b.ox);
-      const ey = y - b.oy;
-      const u = ex * b.ux + ey * b.uy;
-      const t = ex * b.bx + ey * b.by;
-      if (u < b.box.body.x0 / px || u > b.box.body.x1 / px || t < 0 || t > b.box.depth) continue;
-      // (Left out on the near side, as the engine leaves it: its middle the nearest way round the wrap from the camera.)
-      const bb = this.boxBounds[bi]!;
-      if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, TOWN_FEEL.streetNearCut, NEAR_WAY)) continue;
-      return bi;
-    }
-    return -1;
+    const bi = this.index.pick(x, y, this.engine.lens, this.nearCut, (this.view.rim || 16) + BLOCK_PAST);
+    return bi < 0 ? null : this.tw.art.boxes[bi]!;
   }
   /**
    * Whether a building of a row stands on square (c, r): the square's middle inside its footprint. (Not a hedge or a shed, which
    * you see over; not the town's wall or the Colosseum.)
    */
   buildingOn(c: number, r: number): boolean {
-    const cc = colI(c);
-    const rr = rowI(r);
-    if (cc < 0 || rr < 0) return false;
-    for (const bi of this.boxesAt[rr * TOWN_W + cc]!) {
+    for (const bi of this.index.cellAt(c, r) ?? []) {
       const b = this.tw.art.boxes[bi]!;
       if (b.kind === "wall" || b.kind === "ring" || b.kind === "portal") continue;
       const px = pxOf(b.box);
@@ -1745,34 +1629,9 @@ export class Town3D {
     }
     return false;
   }
-  /** (`boxUnder`) How far along the view its box stands (squares; Infinity: none). */
-  private underAt = Infinity;
-  /**
-   * Whether a building stands in front of a figure's head (`d`; the head's place on the screen last projected into `pt`): a label
-   * there would float over a wall. What's drawn straight down the screen from a point stands on the ground between its foot and the
-   * camera's own foot, so that line is walked from the figure toward the camera, `HIDE_STEP` squares at a time (only the squares'
-   * boxes are looked at, no screen point worked out until one is found): a building on it at least 0.4 squares nearer whose top is
-   * drawn above the head hides it.
-   */
+  /** A building stands in front of a figure's head (`d`; the head's place on the screen last projected into `pt`): world/index.ts `hides`. */
   private hidden(d: Drawn): boolean {
-    const head = this.pt;
-    const hy = head.y;
-    const hd = head.depth;
-    const cam = this.engine.lens.pos;
-    const dx = wrapFX(cam[0]! - d.wx);
-    const dy = cam[1]! - d.wy;
-    const len = Math.hypot(dx, dy);
-    const q = this.q2;
-    for (let t = HIDE_STEP; t < len; t += HIDE_STEP) {
-      const x = d.wx + (dx * t) / len;
-      const y = d.wy + (dy * t) / len;
-      const bi = this.boxOn(x, y, 0);
-      if (bi < 0) continue;
-      if (!this.engine.project(x, y, 0, q)) break;
-      if (q.depth > hd - 0.4) continue;
-      if (q.y - this.boxTops[bi]! * q.k < hy) return true;
-    }
-    return false;
+    return this.index.hides(d.wx, d.wy, this.pt.y, this.pt.depth, this.engine.lens, this.nearCut);
   }
 
   /** What a tap at (x, y) landed on (render.ts `pick`'s answers): a figure, a table, a home, the Colosseum, the shop, or the square under it. */
@@ -1797,9 +1656,9 @@ export class Town3D {
     const g = { x: 0, y: 0 };
     const onGround = this.engine.ground(x, y, g);
     // (A figure behind a building isn't tapped through it: the building is. One standing right against its front still is.)
-    if (hit && (!b || near < this.underAt + 0.35)) return hit;
+    if (hit && (!b || near < this.index.depth + 0.35)) return hit;
     // (A statue on the plaza, in front of any building behind it: its close-up, close3d.ts.)
-    const si = this.closeUp.statueAt(x, y, b ? this.underAt : Infinity);
+    const si = this.closeUp.statueAt(x, y, b ? this.index.depth : Infinity);
     if (si >= 0) return { kind: "statue", statue: STATUES[si]! };
     if (b) {
       if (b.kind === "ring" || b.kind === "portal") return { kind: "coliseum" };
@@ -1875,6 +1734,10 @@ export class Town3D {
     return new ImageData(this.engine.pixels(x, y, w, h), w, h);
   }
 
+  /** The first frame readied under the loading card (`Engine.warmUp`): every shader compiled and used once, the pictures on their pages. */
+  warmUp(): Promise<void> {
+    return this.engine.warmUp(aFrame);
+  }
   /** The WebGL context is lost: nothing can be drawn until it's back and `refill` has put the pictures on it again. */
   get lost(): boolean {
     return this.engine.lost;

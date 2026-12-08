@@ -1281,7 +1281,7 @@ export class Engine {
       arr.needsUpdate = true;
       this.map = arr;
       this.keep(arr);
-      this.refill(pages);
+      // (Its pages go in as the world loads, one a step: `load`.)
     }
     // (A lost context: nothing is drawn until it's back. Back: Three.js makes its own things again; the atlas's pages are the game's to
     // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
@@ -1341,9 +1341,9 @@ export class Engine {
 
   /**
    * The static world built, as the world loads (under its loading card), a step at a time with `pause` between (Dec 8, neon's second
-   * audit, #5: all of it in one task froze the card for about 1.4 s on a slowed phone): which sprites have see-through pixels (read
-   * from `pages`, the decoded pages, before they're let go), the meshes, the lights' pools, and their GPU things. Nothing of the static
-   * world is drawn before it's done.
+   * audit, #5: all of it in one task froze the card for about 1.4 s on a slowed phone): the atlas's pages on the GPU (`pages`, the
+   * decoded pages, one a step), which sprites have see-through pixels (read from them before they're let go), the meshes, the lights'
+   * pools, and their GPU things. Nothing of the static world is drawn before it's done.
    */
   async load(pages: readonly Page[], pause: () => Promise<void> = async () => {}): Promise<void> {
     const world = this.world;
@@ -1351,6 +1351,13 @@ export class Engine {
     const g = world.ground;
     const u = this.u;
     const map = { value: this.map };
+    // (The atlas's pages on the GPU, one a step: a big page's upload is a task of its own.)
+    this.renderer.initTexture(this.map);
+    for (let i = 0; i < pages.length; i++) {
+      if (this.disposed || this.lost) return;
+      this.fillPage(pages[i]!, i);
+      await pause();
+    }
     const soft = softOf(world, pages);
     await pause();
     const built = meshes(world, this.atlas, look, soft);
@@ -1466,16 +1473,17 @@ export class Engine {
   /** The atlas's pages put on the GPU (as the engine is made, and again after a lost context): each straight from its decoded picture. */
   refill(pages: readonly Page[]): void {
     if (this.disposed || this.lost) return;
-    const A = this.atlas;
     this.renderer.initTexture(this.map);
-    const at = new THREE.Vector3();
-    pages.forEach((p, i) => {
-      const src = new THREE.Texture(p.img as HTMLCanvasElement);
-      src.flipY = false;
-      src.premultiplyAlpha = false;
-      this.renderer.copyTextureToTexture(src, this.map, null, at.set(A.at[i]!.x, A.at[i]!.y, A.at[i]!.layer));
-      src.dispose();
-    });
+    pages.forEach((p, i) => this.fillPage(p, i));
+  }
+  /** (`refill`, `load`) Page `i` put on the atlas, straight from its decoded picture. */
+  private fillPage(p: Page, i: number): void {
+    const A = this.atlas;
+    const src = new THREE.Texture(p.img as HTMLCanvasElement);
+    src.flipY = false;
+    src.premultiplyAlpha = false;
+    this.renderer.copyTextureToTexture(src, this.map, null, new THREE.Vector3(A.at[i]!.x, A.at[i]!.y, A.at[i]!.layer));
+    src.dispose();
   }
 
   /** What placing a point reads (`PLACE`), and with it what the fog and the tint read (`LIT`). */
@@ -1791,14 +1799,7 @@ export class Engine {
     if (alpha <= 0.004) return;
     const sp = this.spotOf(img);
     const tex = sp ? sp.page.tex : this.ownTexture(img, false, true);
-    let b = this.skyPics.get(tex);
-    if (!b) {
-      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_PIC_VS, fragmentShader: SKY_PIC_FS, uniforms: { map: { value: tex }, uView: this.u.uView, uTint: this.u.uTint }, ...OVER_PRE, ...NOTHING });
-      b = new Batch(mat, ORDER.skyPic, 1);
-      this.skyPics.set(tex, b);
-      this.scene.add(b.mesh);
-      this.keep(b);
-    }
+    const b = this.skyBatch(tex);
     // (Whole device pixels: a cloud's cells land pixel for pixel, as the old renderer drew them.)
     const d = this.DPR;
     const x0 = Math.round(x * d);
@@ -1955,14 +1956,7 @@ export class Engine {
     // (On a page, or a texture of its own. A crisp picture's texels are whole or clear, so its color times its alpha is its color.)
     const sp = this.spotOf(l.img);
     const tex = sp ? sp.page.tex : this.ownTexture(l.img, false, true);
-    let b = this.labels.get(tex);
-    if (!b) {
-      const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
-      b = new Batch(mat, ORDER.label, 1);
-      this.labels.set(tex, b);
-      this.scene.add(b.mesh);
-      this.keep(b);
-    }
+    const b = this.labelBatch(tex);
     // (Its corners in device pixels from its world point, up the screen: whole ones, so its text lands pixel for pixel.)
     const d = this.DPR;
     const x0 = Math.round((l.dx - l.ax * l.w) * d);
@@ -1996,6 +1990,79 @@ export class Engine {
     this.disposables.delete(t);
     this.own.delete(img as object);
   }
+  /** The labels drawn from texture `tex` (a page of the game's own pictures, or a picture's own): one mesh, one draw. */
+  private labelBatch(tex: THREE.Texture): Batch {
+    let b = this.labels.get(tex);
+    if (!b) {
+      const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
+      b = new Batch(mat, ORDER.label, 16);
+      this.labels.set(tex, b);
+      this.scene.add(b.mesh);
+      this.keep(b);
+    }
+    return b;
+  }
+  /**
+   * The smooth figures drawn from texture `tex`: one mesh. No depth written (Dec 8, the audit's section 6): a nearer pawn's soft edge
+   * never cuts a hole in one behind it. Its figures are written the farthest first (`Batch` sorted), and the meshes the farthest first
+   * (`draw`, by `far`).
+   */
+  private smoothBatch(tex: THREE.Texture): Batch {
+    let b = this.batches.get(tex);
+    if (!b) {
+      const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
+      b = new Batch(mat, ORDER.smooth, 16, true);
+      this.batches.set(tex, b);
+      this.scene.add(b.mesh);
+      this.keep(b);
+    }
+    return b;
+  }
+  /** The sky's pictures drawn from texture `tex`: one mesh. */
+  private skyBatch(tex: THREE.Texture): Batch {
+    let b = this.skyPics.get(tex);
+    if (!b) {
+      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_PIC_VS, fragmentShader: SKY_PIC_FS, uniforms: { map: { value: tex }, uView: this.u.uView, uTint: this.u.uTint }, ...OVER_PRE, ...NOTHING });
+      b = new Batch(mat, ORDER.skyPic, 4);
+      this.skyPics.set(tex, b);
+      this.scene.add(b.mesh);
+      this.keep(b);
+    }
+    return b;
+  }
+  /**
+   * Readies the first frame, under the loading card (Dec 8: the first frame took about 2 s on a slowed phone, nearly all of it work
+   * done once): the game's pictures handed over so far copied onto their pages, a page and its draws made, and every shader program
+   * compiled (all asked for at once, so a GPU that can compiles them side by side) and used once, a program a step with `pause` between,
+   * each in a frame drawn and never shown. The first frame shown then costs a frame.
+   */
+  async warmUp(pause: () => Promise<void> = async () => {}): Promise<void> {
+    if (this.disposed || this.lost) return;
+    this.copyPictures();
+    const p = (this.pages[0] ?? this.newPage()).tex;
+    this.labelBatch(p);
+    this.smoothBatch(p);
+    this.skyBatch(p);
+    // (One thing drawn with each material: drawing it alone uses its program, its uniforms looked up. What it shows is whatever its
+    // buffers hold, nothing yet: the next frame, the first shown, draws over all of it.)
+    const all: THREE.Object3D[] = [];
+    const one = new Map<THREE.Material, THREE.Object3D>();
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (!m || Array.isArray(m)) return;
+      all.push(o);
+      if (!one.has(m)) one.set(m, o);
+    });
+    const was = all.map((o) => o.visible);
+    this.renderer.compile(this.scene, this.camera);
+    for (const o of one.values()) {
+      await pause();
+      if (this.disposed || this.lost) break;
+      for (const x of all) x.visible = x === o;
+      this.renderer.render(this.scene, this.camera);
+    }
+    all.forEach((o, i) => (o.visible = was[i]!));
+  }
   /** (Tests) What the engine holds on the GPU: geometries, textures and shader programs, as Three.js counts them; and the game's own pictures it keeps. */
   held(): { geometries: number; textures: number; programs: number; kept: number } {
     const i = this.renderer.info;
@@ -2028,16 +2095,7 @@ export class Engine {
       const sp = this.spotOf(f.img);
       const tex = sp ? sp.page.tex : this.ownTexture(f.img, false, true);
       if (sp) ((u0 = sp.u0 + f.u0 * (sp.u1 - sp.u0)), (u1 = sp.u0 + f.u1 * (sp.u1 - sp.u0)), (v0 = sp.v0 + f.v0 * (sp.v1 - sp.v0)), (v1 = sp.v0 + f.v1 * (sp.v1 - sp.v0)));
-      let own = this.batches.get(tex);
-      if (!own) {
-        // (No depth written (Dec 8, the audit's section 6): a nearer pawn's soft edge never cuts a hole in one behind it. Two sharing a
-        // picture are written the farthest first (`Batch` sorted), and the meshes the farthest first (`draw`, by `far`).)
-        const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
-        own = new Batch(mat, ORDER.smooth, 16, true);
-        this.batches.set(tex, own);
-        this.scene.add(own.mesh);
-        this.keep(own);
-      }
+      const own = this.smoothBatch(tex);
       b = own;
       if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) ((depth = SPOT.depth - f.over), (own.far = Math.max(own.far, depth)));
     }
