@@ -43,6 +43,7 @@ import {
   type NetBoss,
   type Opening,
 } from "../src/index.ts";
+import { ALFIL } from "../src/bosses/alfil.ts";
 import { dueKind, playDue } from "./steps-lib.ts";
 
 /**
@@ -283,8 +284,25 @@ describe("Tusks: the cast", () => {
       for (let i = 1; i < casts.length; i++) expect(casts[i]! - casts[i - 1]!).toBeGreaterThanOrEqual(every);
       for (const f of fusions) expect(casts).toContain(f - 1);
       expect(r.boss!.powers!.fused ?? 0).toBeLessThanOrEqual(BOSS_POWERS.tusksMax);
+      expect(casts.length).toBeLessThanOrEqual(BOSS_POWERS.tusksCastsMax);
+      expect(r.boss!.powers!.tusksCasts ?? 0).toBe(casts.length);
       if ((r.boss!.powers!.fused ?? 0) >= BOSS_POWERS.tusksMax) expect(casts.length).toBeLessThanOrEqual(BOSS_POWERS.tusksMax + casts.filter((c) => !fusions.includes(c + 1)).length);
     }
+  });
+});
+
+describe("Tusks: at most tusksCastsMax casts a battle (Eric, Dec 8)", () => {
+  const fen = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 0 5";
+  it("a cast counts whether or not it fuses; once tusksCastsMax have come, a third never does (a restored battle keeps the count)", () => {
+    expect(BOSS_POWERS.tusksCastsMax).toBe(2);
+    const b = battleAt(fen, { tusksCasts: BOSS_POWERS.tusksCastsMax - 1 });
+    expect(alfilBattle.step(b)).toBe("tusks");
+    expect(alfilBattle.apply(b, null)).toBe("tusks");
+    expect(powersOf(b).tusksCasts).toBe(BOSS_POWERS.tusksCastsMax);
+    // (No elephant made: the cast failed, or never fused.)
+    expect(powersOf(b).fused ?? 0).toBe(0);
+    const again = battleAt(fen, { tusksCasts: BOSS_POWERS.tusksCastsMax, tusksNext: 1 });
+    expect(alfilBattle.step(again)).toBeNull();
   });
 });
 
@@ -855,6 +873,31 @@ describe("the Mammoth Slam: when", () => {
     expect(done).toContain("slam");
     expect(r.boss!.powers!.warnAt).toBeUndefined();
     if (r.boss!.powers!.airborne?.length) expect(r.triggerUltimate()).toBe(false);
+  });
+});
+
+describe("the Mammoth Slam: at most maxUltimates.alfil a battle (Eric, Dec 8)", () => {
+  it("a battle long enough for three gets two; then the meter stays on the bar, empty and dimmed, and the trigger refuses", async () => {
+    expect(BOSS_POWERS.maxUltimates["alfil"]).toBe(2);
+    expect(ALFIL.ultimateMax).toBe(2);
+    expect(ALFIL.spentMeterShown).toBe(true);
+    const r = raid({ patch: { bossMaxMoves: 80 } });
+    let slams = 0;
+    let refused = false;
+    for (let t = 1; t <= 70 && !r.isOver() && !r.stageComplete(); t++) {
+      const asked = r.triggerUltimate();
+      if (!asked && slams >= 2 && !r.boss!.powers!.airborne?.length) refused = true;
+      const done = await turn(r);
+      if (done.includes("slam")) slams++;
+      if (refused && !r.boss!.powers!.airborne?.length) {
+        const v = r.bossView()!.powers!;
+        expect(v.rage).toBe(0);
+        expect(v.paused).toBe(true);
+      }
+    }
+    expect(slams).toBe(2);
+    expect(r.boss!.powers!.ults).toBe(2);
+    expect(refused).toBe(true);
   });
 });
 

@@ -810,6 +810,8 @@ export interface BossPowerState {
   elephants?: string[];
   /** How many elephants Alfil has made this battle (at most BOSS_POWERS.tusksMax). */
   fused?: number;
+  /** How many casts (marked pairs) Alfil has made this battle, fused or not (at most BOSS_POWERS.tusksCastsMax). */
+  tusksCasts?: number;
   /** His turn (his turns so far + 1: a fusion was one) from which his next cast may come. */
   tusksNext?: number;
   /** Alfil's last Mammoth Slam that lifted something: what it lifted, when they land, and the engine's measure. */
