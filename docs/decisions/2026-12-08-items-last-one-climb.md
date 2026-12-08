@@ -9,6 +9,6 @@ an item, it ... puts a new one in its place."
 - A buy deals its spot a new item this visit hasn't shown (the Dice Block only if its roll put it on), stored with the counter. The refresh
   keeps its own three.
 - A party's new run carries none of its ended members' items into its first floor, and starting a solo climb over waits while a floor of
-  yours is under way elsewhere (the delta review of #1335).
+  yours is under way, elsewhere or a party floor that climb hosts (the delta reviews of #1335).
 - Left as is: a party's end while your solo floor holds a used item, which a free leave of that floor gives back. One item at most; a
   loss can't be refused, and the purse is shared.

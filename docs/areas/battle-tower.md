@@ -218,9 +218,10 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   climb it read, so one begun meanwhile makes the start lose the race, asked again) and a party copy its member agreed to end for a new
   party climb (`commitPartyFloor`, the same way; that member carries none of what they held into its first floor: `preparePartyFloor`
   reads items only for members whose copies it doesn't end, the delta review of #1335, I1). Starting a solo climb over waits while another
-  floor of yours is under way (your party copy's, or a host's you're in): 409 "You're on another floor right now. Finish or leave it first."
-  (`busyElsewhere`, looked at first and again in the start's own batch), so the end never takes what that floor holds and a free leave of
-  it can't give an item back after the end (m1). Each leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`,
+  floor of yours is under way (your party copy's, or a host's you're in), or while the climb it ends hosts a party floor (the room writes
+  that floor's end later; m1'): 409 "You're on another floor right now. Finish or leave it first." (`busyElsewhere`, looked at first and
+  again in the start's own batch, where that climb is let go only while it hosts none), so the end never takes what that floor holds and a
+  free leave of it can't give an item back into the new climb (m1). Each leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`,
   `zeroItemStatements`), so a buy, sale, use, floor pay or start-ticket visit just before it is taken with the rest and one just after finds
   0: never below 0, never twice, and a sale racing the end finds nothing held, so it can't pay after it.
   Floor 99 won pays its tickets and then the end takes them, so a solo floor 99's result says "You have 0 tickets." A free leave never ends a climb. A
@@ -677,7 +678,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 - **One run, a copy each** (server `tower.ts`): a `tower_runs` row of kind 'party' for every member, the same seed and deal, `members`
   `{run, uids, alone?, party?, partyMet?}`. START: the floor's match room made (`towerPartySettings`: the party rule, ties to the engine's best, the floor's
   strength), then the floor begun on every copy in one batch (`commitPartyFloor`: a new run replaces only copies whose holders agreed; a
-  run on, only while every copy is as read). The room writes each member's end to their copy (`LobbyCore.takeTowerEnds`, lobby-do's
+  run on, only while every copy is as read; each only while every item listed for the room is still held, so a carrier's start-over while
+  the room is made has the START read again). The room writes each member's end to their copy (`LobbyCore.takeTowerEnds`, lobby-do's
   `towerQueue`, `writeTowerEnds`: one that fails is passed over, not waited for; a crate that keeps failing stops holding its floor up after
   `MATCH_SAVE.strictMinutes`, then the floor is written without it, logged; `partyFloorWrite`, keyed by the floor's id): the party's result for those
   still in it, a leave for those who left (free before the party's 2nd move, else a loss), a free leave for anyone who never came; a win

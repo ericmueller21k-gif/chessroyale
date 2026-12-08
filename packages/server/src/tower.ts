@@ -621,6 +621,9 @@ export async function towerNoticeOff(sql: Sql, userId: string): Promise<void> {
   await sql.run("UPDATE users SET tower_notice_off = 1 WHERE id = ?", userId);
 }
 
+/** A climb's row (tower_runs, unprefixed) with no party floor under way in a match room: its fight none, or one this device plays. */
+const NO_ROOM_FLOOR = "(CASE WHEN json_valid(fight) THEN json_extract(fight, '$.lobby') END) IS NULL";
+
 /**
  * POST /api/tower/run: a new solo run from the server's seed, floor 1 dealt from the pool now. An open run is replaced only with
  * `confirm` (it's deleted, in the same batch, once its floors count to the best): without, the answer is 409 with that run, for
@@ -634,14 +637,16 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
   // (A climb replaced (`confirm`): only the one read here, its tickets and items going first in the same batch (endHoldings). One begun since stays, so
   // the unique index refuses this start, which is asked again as below.)
   const open = opts.confirm ? await openRow(sql, userId, "solo") : null;
-  // (Not while another floor of yours is under way (your party copy's, or a host's you're in; the delta review of #1335, m1): what you hold
-  // is in it, so the end would take items that floor still has, and a free leave of it would give one back after the end. Looked at here,
-  // and again in the batch: the new run's account is NULL while one is under way (its own floor gone with it by then), which the table refuses.)
+  // (Not while another floor of yours is under way (your party copy's, or a host's you're in; the delta review of #1335, m1), nor while the
+  // climb it ends hosts a party floor (its room writes that floor's end later; the delta re-review, m1'): what you hold is in it, so the end
+  // would take items that floor still has, and a free leave of it would give one back after the end. Looked at here, and again in the batch:
+  // the new run's account is NULL while a floor of yours is under way, and the climb it ends is let go only while it hosts none, else it stays
+  // open and the unique index refuses the new one. Either way the table refuses it.)
   const busy = open ? await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone) : null;
   if (busy) return busy;
-  const gone = `user_id = ? AND kind = 'solo' AND (status <> 'open' OR id = ?)`;
+  const gone = `user_id = ? AND kind = 'solo' AND (status <> 'open' OR (id = ? AND ${NO_ROOM_FLOOR}))`;
   const statements = [
-    ...(open ? await endHoldings(sql, userId, open.id, now, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open')", open.id)) : []),
+    ...(open ? await endHoldings(sql, userId, open.id, now, cond(`EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND ${NO_ROOM_FLOOR})`, open.id)) : []),
     towerFold(gone, userId, open?.id ?? null),
     stmt(`DELETE FROM tower_runs WHERE ${gone}`, userId, open?.id ?? null),
     stmt(
@@ -667,7 +672,7 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
     await sql.batch(statements);
   } catch (e) {
     // (Another start made an open run since: the unique index refused this one, and the batch wrote nothing. Or a floor of yours elsewhere
-    // began since the look above: refused the same way, and told so.)
+    // began since the look above, or a party floor on the climb it ends: refused the same way, and told so.)
     const raced = (open ? await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone) : null) ?? (await held());
     if (raced) return raced;
     throw e;
@@ -759,12 +764,15 @@ const floorElsewhere = (sql: Sql, userId: string, except: string) =>
   );
 
 /**
- * A start that would end a climb (newTowerRun's `confirm`), refused while another floor of yours is under way (floorElsewhere; `except`:
- * the climb it ends), after letting go a party floor whose room has gone without a result (settleStale). Null: none under way.
+ * A start that would end a climb (newTowerRun's `confirm`; `except`: the climb it ends), refused while another floor of yours is under way
+ * (floorElsewhere), or while the climb it ends hosts a party floor in a room (the delta re-review of #1335, m1': the room writes that floor's
+ * end after, and a free leave there would give its items back into the new climb), after letting go a party floor whose room has gone without
+ * a result (settleStale). Null: none under way.
  */
 async function busyElsewhere(sql: Sql, userId: string, except: string, now: number, lobbyGone: LobbyGone | undefined): Promise<TowerAnswer | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const other = await floorElsewhere(sql, userId, except);
+    const own = await sql.first<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE id = ? AND status = 'open' AND fight IS NOT NULL AND NOT ${NO_ROOM_FLOOR}`, except);
+    const other = own ?? (await floorElsewhere(sql, userId, except));
     const f = other ? fightOf(other.fight) : null;
     if (!other || !f) return null;
     if (!(await settleStale(sql, other, f, now, lobbyGone))) break;
@@ -1498,8 +1506,15 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
   const squad = floor > BATTLE_TOWER.soloFloors ? 1 : 0;
   // (Every member whose items went in still has no floor under way elsewhere (the delta review of #1316, n2): one begun since the plan
   // was read holds the same items, so the START is read again. Checked in the first statement, before any copy is written.)
-  const holders = [...new Set((prep.settings.towerItems ?? []).map((i) => i.holder))];
-  const idle = cond(holders.map(() => `NOT ${floorUnderWaySql("?")}`).join(" AND ") || "1", ...holders.flatMap((h) => [h, h]));
+  // (And each item listed for the room still held by its holder (the delta re-review of #1335, nit 2): a carrier's start-over while the room
+  // was made took theirs (endHoldings), so the room would list what they no longer hold.)
+  const listed = prep.settings.towerItems ?? [];
+  const holders = [...new Set(listed.map((i) => i.holder))];
+  const idle = cond(
+    [...holders.map(() => `NOT ${floorUnderWaySql("?")}`), ...listed.map(() => "EXISTS (SELECT 1 FROM tower_items WHERE user_id = ? AND item = ? AND n > 0)")].join(" AND ") || "1",
+    ...holders.flatMap((h) => [h, h]),
+    ...listed.flatMap((i) => [i.holder, i.item]),
+  );
   if (prep.plan.kind === "host") {
     // (The host's solo climb, only while it's still as read: its floor, deal and nothing under way. Everyone else in the room on its fight
     // (`with`: the review of #1316, M1 and m3), as the one row the floor is written on.)

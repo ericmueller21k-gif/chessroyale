@@ -756,6 +756,15 @@ export async function askFloor(best: number, kind: RunKind = "solo"): Promise<Fl
   };
 }
 
+/**
+ * "Run can't be played", New run (the town's tower lobby): a new climb, or the server's words for why not (a floor of yours under way:
+ * "You're on another floor right now."), as the tower's page shows them (Tower.tsx newRun). Null: begun.
+ */
+export async function startOver(): Promise<string | null> {
+  const a = await towerApi.newRun(true);
+  return a.ok ? null : (a.body.message ?? TOWER_WORDS.offline);
+}
+
 let floorHandler: ((e: FloorEntry) => void) | null = null;
 /** The app's way into a floor's battle (App.tsx registers it). */
 export function onEnterFloor(fn: (e: FloorEntry) => void): () => void {
