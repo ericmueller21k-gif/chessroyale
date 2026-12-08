@@ -266,8 +266,8 @@ export const towerApi = {
     ask<{ bought: string; message?: string; shop: TowerShop }>("/api/tower/shop/buy", { item, roll, draw, request, ...(party ? { party: true } : {}) }),
   /** This visit's free refresh (v2, Dec 7; server tower-shop.ts refreshTowerShop): the card with three new items. */
   refresh: (roll: number, party = false) => ask<{ shop: TowerShop }>("/api/tower/shop/refresh", { roll, ...(party ? { party: true } : {}) }),
-  /** The seal buys back an item you hold, for half its price (v2; server tower-shop.ts sellTowerItem). */
-  sell: (item: string, request: string) => ask<{ sold: string; message?: string; shop: TowerShop }>("/api/tower/shop/sell", { item, request }),
+  /** The seal buys back an item you hold, for half its price (v2; server tower-shop.ts sellTowerItem). `party`: as a buy's (Dec 8). */
+  sell: (item: string, request: string, party = false) => ask<{ sold: string; message?: string; shop: TowerShop }>("/api/tower/shop/sell", { item, request, ...(party ? { party: true } : {}) }),
 };
 
 /**
@@ -296,8 +296,6 @@ export interface TowerShop {
   more: boolean;
   /** A climb of yours is open, solo or your party copy (Dec 8: outside one, and outside a tower party, the page shows no shelves). */
   climbing?: boolean;
-  /** What each item you hold sells for: half what you paid at your latest buy of it (Dec 8). */
-  sellFor?: Partial<Record<TowerItemId, number>>;
   /** The shop resting (PAUSE_SHOP): every Buy greyed with why (the review of #1276, m4). */
   paused?: true;
 }

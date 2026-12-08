@@ -2,7 +2,7 @@ import { BATTLE_TOWER, CRYSTAL_BALL, DICE_ITEM, TOWER_PARTY, TOWER_SHOP, diceDra
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
-import { applyOp, cond, ledgerAccount, leg, newId, zeroStatements, type Cond } from "./ledger.ts";
+import { applyOp, cond, ledgerAccount, leg, newId, zeroItemStatements, zeroStatements, type Cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 import {
   buyTowerItem,
@@ -136,6 +136,9 @@ export const TOWER_COLUMNS: { table: string; column: string; type: string; then?
   // (Dec 7, the review of #1316, m1: the floor the counter's odds are weighed for, kept as the roll moves; null: none kept yet (floor 1).
   // tower-shop.ts shopRoll.)
   { table: "tower_shop", column: "floor", type: "INTEGER" },
+  // (Dec 8, round 6: the spots bought at the counter, each dealt a new item (core shopShelf), as JSON {roll, draw, bought: [spots]}, for the
+  // roll and draw it names; null, or another roll's or draw's: none. tower-shop.ts buyTowerItem.)
+  { table: "tower_shop", column: "shelf", type: "TEXT" },
 ];
 
 export type TowerKind = "solo" | "party";
@@ -505,20 +508,25 @@ export async function payStartTickets(sql: Sql, userId: string, now: number, opt
 }
 
 /**
- * A climb's end takes its tickets (Eric, Dec 8: "The tickets are based on the run. When your run ends, your tickets go to 0."; docs/decisions/
- * 2026-12-08-tickets-last-one-climb.md): the account's tickets to 0, op `tower-end:<run id>` (reason `tower-end`; nothing written when it
- * holds none), for the batch that ends the climb, before that batch's write and guarded by the same facts (`when`: the climb as read, still
- * open), so the two go in together or not at all and a retry of the end takes nothing. Every way a climb ends: out or at the top
- * (finishTowerFloor, stopTower, a party's room: partyFloorWrite), or replaced by a new one (newTowerRun; a party's new run: commitPartyFloor).
- * A floor's pay, a buy or a start-ticket visit just before it is taken with the rest; one just after finds the climb ended and 0 tickets
- * (ledger.ts zeroStatements). The next climb's start tickets key on its own id, so starting over gains nothing. A solo climb and a party copy
- * open together share one purse: either one's end takes it all. Not the sign-in merge's abandoned climb: a guest can't climb where signing
- * in is set up (api.ts), so that never meets tickets there.
+ * A climb's end takes its tickets and items (Eric, Dec 8: "The tickets are based on the run. When your run ends, your tickets go to 0.";
+ * round 6: "ticket, everything resets to 0. The tickets, the items, it's a fresh run is a fresh run"; docs/decisions/
+ * 2026-12-08-tickets-last-one-climb.md, 2026-12-08-items-last-one-climb.md): the account's tickets to 0, op `tower-end:<run id>`, and each
+ * tower item it holds to 0, op `tower-end:<run id>:<item>` (reason `tower-end`; nothing written for what it holds none of), for the batch
+ * that ends the climb, before that batch's write and guarded by the same facts (`when`: the climb as read, still open), so they go in
+ * together or not at all and a retry of the end takes nothing. Every way a climb ends: out or at the top (finishTowerFloor, stopTower, a
+ * party's room: partyFloorWrite), or replaced by a new one (newTowerRun; a party's new run: commitPartyFloor). A floor's pay, a buy, a sale
+ * or a start-ticket visit just before it is taken with the rest; one just after finds the climb ended, 0 tickets and no items (ledger.ts
+ * zeroStatements, zeroItemStatements), so a sale can't pay after it. The next climb's start tickets key on its own id, so starting over gains
+ * nothing. A solo climb and a party copy open together share one purse: either one's end takes it all. Not the sign-in merge's abandoned
+ * climb: a guest can't climb where signing in is set up (api.ts), so that never meets tickets or items there.
  */
-async function endTickets(sql: Sql, userId: string, run: string, now: number, when: Cond): Promise<Stmt[]> {
-  // (No ledger id: the account has never held a ticket, which only the ledger moves.)
+async function endHoldings(sql: Sql, userId: string, run: string, now: number, when: Cond): Promise<Stmt[]> {
+  // (No ledger id: the account has never held a ticket or an item, which only the ledger moves.)
   const a = await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId);
-  return a ? zeroStatements({ user: userId, account: a.account }, "tickets", { id: `tower-end:${run}`, reason: "tower-end", now, when, source: `tower-end:${run}` }, newId(9)) : [];
+  if (!a) return [];
+  const op = { id: `tower-end:${run}`, reason: "tower-end", now, when, source: `tower-end:${run}` };
+  const nonce = newId(9);
+  return [...zeroStatements({ user: userId, account: a.account }, "tickets", op, nonce), ...zeroItemStatements({ user: userId, account: a.account }, op, nonce)];
 }
 
 /** The best a climb counts for, in SQL (Dec 4): a squad climb's the squad best (stored kind 'party'), any other the solo best. */
@@ -620,12 +628,12 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
   const run = newRun(opts.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]!, opts.pool);
   if (!run.floors[0]?.length) return { status: 503, body: { message: TOWER_LINES.resting } };
   const id = randomHex(12);
-  // (A climb replaced (`confirm`): only the one read here, its tickets going first in the same batch (endTickets). One begun since stays, so
+  // (A climb replaced (`confirm`): only the one read here, its tickets and items going first in the same batch (endHoldings). One begun since stays, so
   // the unique index refuses this start, which is asked again as below.)
   const open = opts.confirm ? await openRow(sql, userId, "solo") : null;
   const gone = `user_id = ? AND kind = 'solo' AND (status <> 'open' OR id = ?)`;
   const statements = [
-    ...(open ? await endTickets(sql, userId, open.id, now, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open')", open.id)) : []),
+    ...(open ? await endHoldings(sql, userId, open.id, now, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open')", open.id)) : []),
     towerFold(gone, userId, open?.id ?? null),
     stmt(`DELETE FROM tower_runs WHERE ${gone}`, userId, open?.id ?? null),
     stmt(
@@ -826,8 +834,8 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   // the floor is still under way as read, so it moves once, with the result (the review of #1316, call 3), its odds kept for the floor you
   // play next (shopRoll's `next`).)
   const moved = shopRoll(userId, now, underWay(row), { run: row.id, floor: after.status === "open" ? after.floors.length : 0 });
-  // (A floor that ends the climb (out, or the top) takes its tickets in the same batch, after the floor's own pay (Dec 8: endTickets).)
-  const close = after.status === "open" ? [] : await endTickets(sql, userId, row.id, now, underWay(row));
+  // (A floor that ends the climb (out, or the top) takes its tickets and items in the same batch, after the floor's own pay (Dec 8: endHoldings).)
+  const close = after.status === "open" ? [] : await endHoldings(sql, userId, row.id, now, underWay(row));
   const applied = pay ? await takeWithTickets(sql, pay, underWay(row), [moved, ...close, take]) : await takeAll(sql, [moved, ...close, take], cond("last = ?", last), row.id);
   if (!applied) return resultAgain(sql, userId, body.fight, outcome, opts.pool, kind);
   await bestAfter(sql, userId, outcome, floor, before.floors[floor - 1] ?? [], now);
@@ -947,8 +955,8 @@ export async function stopTower(sql: Sql, userId: string, now: number, body: { f
   const giveBack = free ? (fight.items ?? []).filter((i) => i !== DICE_ITEM) : [];
   // (A counted leave ends the floor: the seal's counter moves on, in the leave's own batch, as after a result (finishTowerFloor). A free one
   // is as if it never began.)
-  // (A counted leave that ends the climb (no life left) takes its tickets in the same batch (Dec 8: endTickets); a free one never ends it.)
-  const close = free || after.status === "open" ? [] : await endTickets(sql, userId, row.id, now, underWay(row));
+  // (A counted leave that ends the climb (no life left) takes its tickets and items in the same batch (Dec 8: endHoldings); a free one never ends it.)
+  const close = free || after.status === "open" ? [] : await endHoldings(sql, userId, row.id, now, underWay(row));
   const counted = () => [shopRoll(userId, now, underWay(row), { run: row.id, floor: after.status === "open" ? after.floors.length : 0 }), ...close, take];
   const applied = giveBack.length
     ? await leaveFreeWithItems(sql, userId, fight.id, giveBack, now, underWay(row), take)
@@ -1107,9 +1115,9 @@ const SHOP = "/api/tower/shop";
  *   POST /api/tower/notice → {notice: false} (the squad heads-up's "Don't show this again": towerNoticeOff)
  *   GET /api/tower/shop → the seal's card (Dec 5; tower-shop.ts towerShopState: your tickets, the items you carry, the counter)
  *   POST /api/tower/shop/visit → the card, and `start: {earned, total}` when this visit paid a climb's start tickets (Dec 8: payStartTickets)
- *   POST /api/tower/shop/buy {item, roll, draw, request} → {bought, message, shop} | 400 | 409 {message, shop} | 503 (PAUSE_SHOP)
- *   POST /api/tower/shop/refresh {roll} → {shop} | 400 | 409 {message, shop} | 503 (v2, Dec 7: the visit's free refresh)
- *   POST /api/tower/shop/sell {item, request} → {sold, message, shop} | 400 | 409 {message, shop} | 503 (v2: the seal pays half)
+ *   POST /api/tower/shop/buy {item, roll, draw, request, party?} → {bought, message, shop} (its spot dealt a new item) | 400 | 409 {message, shop} | 503 (PAUSE_SHOP)
+ *   POST /api/tower/shop/refresh {roll, party?} → {shop} | 400 | 409 {message, shop} | 503 (v2, Dec 7: the visit's free refresh)
+ *   POST /api/tower/shop/sell {item, request, party?} → {sold, message, shop} | 400 | 409 {message, shop} | 503 (v2: the seal pays half; Dec 8: in a climb)
  *   POST /api/tower/item/use {fight, item, kind?} → {used: true} | 409 {message} (the floor isn't under way: its result's `used` covers it)
  *   (floor/finish and stop take `used: [item ids]`: the floor's items that landed or were used. Dec 5, the seal's shop, step 2; v2.)
  */
@@ -1485,12 +1493,12 @@ export async function commitPartyFloor(sql: Sql, prep: PartyFloorPrep, fight: Fi
   const members = membersText(prep.members!);
   if (prep.plan.kind === "new") {
     // (Only the open copy read for each member who agreed to end it (`ended`): one begun since stays, so the unique index refuses the batch
-    // and the START is read again. Each copy it ends takes its member's tickets first, in the same batch (Dec 8: endTickets).)
+    // and the START is read again. Each copy it ends takes its member's tickets and items first, in the same batch (Dec 8: endHoldings).)
     const ends = (u: string) => (ended.has(u) ? (prep.copies.get(u)?.id ?? null) : null);
     const closes = await Promise.all(
       prep.uids.map((u) => {
         const id = ends(u);
-        return id ? endTickets(sql, u, id, now, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight IS NULL)", id)) : [];
+        return id ? endHoldings(sql, u, id, now, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open' AND fight IS NULL)", id)) : [];
       }),
     );
     const gone = (u: string): [string, unknown[]] => ["user_id = ? AND kind = 'party' AND (status <> 'open' OR (fight IS NULL AND id = ?))", [u, ends(u)]];
@@ -1605,9 +1613,9 @@ export async function partyFloorWrite(
   // of #1318, m2), as a solo free leave's are.)
   const still = cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND fight = ?)", row.id, row.fight);
   const guests = row.kind === "solo" ? (fight.with ?? []).filter((u) => u !== end.uid) : [];
-  // (The climb ends here (out, or the top): its holder's tickets go, after the floor's pay above and before the write, in its batch (Dec 8:
-  // endTickets). A host's guests hold no climb of it, so theirs stay.)
-  const close = after.status === "open" ? [] : await endTickets(sql, end.uid, row.id, now, still);
+  // (The climb ends here (out, or the top): its holder's tickets and items go, after the floor's pay above and before the write, in its
+  // batch (Dec 8: endHoldings). A host's guests hold no climb of it, so theirs stay.)
+  const close = after.status === "open" ? [] : await endHoldings(sql, end.uid, row.id, now, still);
   await sql.batch([
     ...(ended ? [] : await giveBackFree(sql, end.uid, fightId, now, still)),
     ...(ended

@@ -26,7 +26,7 @@ export const SHOP_FOOT = "New items come in after every floor.";
  * m2), in the same box.
  */
 export const REFRESH_WORDS = { label: "Refresh items" } as const;
-/** An item you hold, chosen: what the seal pays (half its price), or why it can't be sold now. */
+/** An item you hold, chosen: what the seal pays (half what you paid: its price, as it was bought this climb), or why it can't be sold now. */
 export const SELL_WORDS = { why: "The seal pays half what you paid.", busy: "Finish your floor to sell it." } as const;
 /**
  * A Buy's words while the shop rests (PAUSE_SHOP; the review of #1276, m4): greyed, with the paused line itself under the items in the foot,
@@ -55,6 +55,8 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   // (His first line waits for the card: it's the start tickets', the closed shop's or a stocked shop's.)
   const [line, setLine] = useState("");
   const [talked, setTalked] = useState(false);
+  // (The spot a buy just dealt a new item into (Eric, Dec 8): it fades in there, nothing else moves. Null: none since the last answer.)
+  const [dealt, setDealt] = useState<number | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     // (The page covers the room: the town and the room draw no frames under it, as under a crate opening.)
@@ -81,8 +83,11 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
       release();
     };
   }, []);
-  /** A buy, sale or refresh: its answer's card and words (the card as it is now, when refused). */
-  const ask = async (go: () => Promise<{ ok: boolean; body: { message?: string | null; shop?: Shop; paused?: string; hint?: true } }>) => {
+  /**
+   * A buy, sale or refresh: its answer's card and words (the card as it is now, when refused). `spot`: a buy's, whose new item (the server
+   * deals one into it) fades in, in the same render as the card.
+   */
+  const ask = async (go: () => Promise<{ ok: boolean; body: { message?: string | null; shop?: Shop; paused?: string; hint?: true } }>, spot?: number) => {
     if (!shop || busy) return;
     setBusy(true);
     setMsg(null);
@@ -91,6 +96,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     setBusy(false);
     const said = a.body;
     if (said.shop) setShop(said.shop);
+    setDealt(a.ok && spot !== undefined && said.shop?.items[spot] && said.shop.items[spot]!.id !== shop.items[spot]?.id ? spot : null);
     // (The first item used from the God King's menu bought in a run: the seal says where it's used, once a run (the server keeps the flag).)
     if (said.hint) {
       setLine(SEAL_HINT);
@@ -102,9 +108,13 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     return a.ok;
   };
   // (A buy the server took: its "bought it" sound, Dec 7.)
-  const buy = (item: ShopItemView) => void ask(() => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty)).then((ok) => ok && play("ticketBuy"));
+  const buy = (item: ShopItemView) =>
+    void ask(
+      () => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty),
+      shop!.items.findIndex((i) => i.id === item.id),
+    ).then((ok) => ok && play("ticketBuy"));
   const sell = (id: TowerItemId) =>
-    void ask(() => towerApi.sell(id, newRequestId())).then((ok) => {
+    void ask(() => towerApi.sell(id, newRequestId(), inParty)).then((ok) => {
       // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)
       if (ok) setPick({ mine: false, k: 0 });
     });
@@ -124,8 +134,8 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   const it = pick.mine ? null : (rows[pick.k] ?? null);
   const own = pick.mine ? (mine[pick.k] ?? null) : null;
   const ownDef = own ? towerItem(own) : null;
-  // (What an item you hold sells for: the server's word, half what you paid for it; half its price, should the card not say.)
-  const sellFor = (id: TowerItemId) => shop?.sellFor?.[id] ?? sellPrice(towerItem(id));
+  // (What an item you hold sells for: half its price, what you paid this climb (core sellPrice, as the server pays).)
+  const sellFor = (id: TowerItemId) => sellPrice(towerItem(id));
   // (Why the chosen item can't be bought, or its tier for one you can; for one you hold, what the seal pays or why not now.)
   const note = it ? itemNote(it) : null;
   const paused = !!shop?.paused;
@@ -171,6 +181,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
                 data-item={i?.id}
                 data-state={i?.state}
                 data-tier={i?.tier}
+                data-dealt={k === dealt ? "" : undefined}
                 aria-pressed={!pick.mine && k === pick.k}
                 aria-label={i ? `${i.name}, ${ticketsWords(i.price)}, ${itemNote(i) ?? TIER_WORDS[i.tier]}` : undefined}
                 disabled={!i}

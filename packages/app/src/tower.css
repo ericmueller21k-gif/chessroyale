@@ -1307,6 +1307,10 @@
 .tws-slot:not([data-state="buy"]) .tws-name {
   color: var(--tws-sub);
 }
+/* The new item a buy dealt into its spot (Eric, Dec 8): a quick fade in place (the tower's fade, `tw-tt-fade`); nothing else moves. */
+.tws-slot[data-dealt] {
+  animation: tw-tt-fade 240ms ease-out;
+}
 /* The chosen item under the shelf: its picture, its name, its rarity (or why it's greyed) and its line, the same size whatever it says. */
 .tws-pick {
   display: grid;

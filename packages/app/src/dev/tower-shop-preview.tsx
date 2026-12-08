@@ -37,7 +37,6 @@ const state = {
   busy: false,
   more: true,
   climbing: q.get("climbing") !== "0",
-  sellFor: {},
   ...(q.get("start") ? { start: { earned: Number(q.get("start")), total: tickets } } : {}),
   items: ids.map((id) => ({
     id,
