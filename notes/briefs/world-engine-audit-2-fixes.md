@@ -2,7 +2,7 @@
 
 Effort high: memory, the frame loop, loading and the engine's structure, for the town every player will use and every world after it.
 
-**Start from** `claude/world-engine` once the world-engine-finish helper has stopped (the director gives the head). Work on that branch.
+**Start from** `claude/world-engine` (head f21d46875 or later; the world-engine-finish helper has stopped). Work on that branch.
 Read `notes/world-engine-audit-neon-2.md` (on `claude/director-notes`) whole; it reviewed ddedfd71. Read the town page's "The world
 engine" and "Building on the world engine", `.claude/LESSONS.md`, `docs/rules/eric.md`. `node scripts/impact.mjs` on your plan.
 The director confirmed #1 in the code (`Engine.draw`'s `this.anims` adds update ranges every frame with no visibility check or clear).
@@ -27,7 +27,11 @@ sloppy, slow code."
 4. Measure before and after (`scripts/town-render-pass.mjs`, night, looks on; `@perf` town specs): draws (neon expects about 15 to 25
    fewer), triangles, our code ms, the longest load task. The leak e2e still level; add a long-session check that the update-range
    count stays bounded walking away from the park and back.
-5. Every key size at night; one phone and one computer still under `notes/assets/world-engine-audit-2/`.
+5. **The six town `@perf` specs** (perf.spec.ts :642 x2, :704, :749, :760, :1017) fail on the engine: they read the old renderer's
+   picture service and atlas (null under the engine). Point each at the engine's equivalent (list old -> new), and look at the one
+   that finds baked files still open: if it's decoded pictures held for nothing under the engine, let them go (neon's "known" list).
+   Run them: `npx playwright test --grep @perf --project phone` and the computer project.
+6. Every key size at night; one phone and one computer still under `notes/assets/world-engine-audit-2/`.
 
 **Lane:** full (`full-e2e`). A short decision note (under 250 words). Push at each real step. `node scripts/impact.mjs --diff` before
 the last push. Update the branch's `notes/pr-body.md` (40 lines at most, one body for the branch), push, send the director a short
