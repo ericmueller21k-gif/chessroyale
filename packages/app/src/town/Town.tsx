@@ -3332,7 +3332,7 @@ function startTown(
     // figure, not hiding one. Main 65902dc3: one stopped behind your pawn, hidden by it; #720's fixed rule (off the camera's line through
     // you) then put the third bot called on the row behind you, faded at the screen's bottom on a computer. (None seen: any square beside you.)
     const here = town.you.walker.here();
-    const to = b && (spotNear(town, b.walker, here, true, (c, rr) => r.figureSeenAt(c, rr, b)) ?? destFor(town, b.walker, { kind: "beside", at: here }));
+    const to = b && (spotNear(town, b.walker, here, true, (c, rr) => (eng ?? r).figureSeenAt(c, rr, b)) ?? destFor(town, b.walker, { kind: "beside", at: here }));
     if (b && to) walkWalker(b.walker, to);
   };
   const hookBots = () =>
@@ -3466,8 +3466,8 @@ function startTown(
     const h = town.you.walker.here();
     const rd = r.youRider;
     return {
-      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...r.youRide, box: r.drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: r.marksShown(), ring: r.ringShown, sound: rideSoundState() },
-      others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: r.drawnBox(town.people.findIndex((p) => p.id === id)), stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
+      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...r.youRide, box: (eng ?? r).drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: r.marksShown(), ring: r.ringShown, sound: rideSoundState() },
+      others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: (eng ?? r).drawnBox(town.people.findIndex((p) => p.id === id)), stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
       // (Sets of rider frames held, shared by riders who look the same.)
       held: ridersHeld(),
     };

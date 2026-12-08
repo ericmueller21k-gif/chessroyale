@@ -21,7 +21,7 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
-import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
+import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
@@ -1090,6 +1090,36 @@ export class Town3D {
     return this.labelsDrawn
       .filter((l) => l.kind === "name")
       .map((l) => ({ text: l.text, size: Math.round(l.size * NAME_PX), alpha: l.alpha, x: l.x - l.w / 2, y: l.y, w: l.w, h: l.h, drawn: true, made: NAME_PX }));
+  }
+
+  /**
+   * (`__townCall`) Whether a figure walking to square (c, r) would be seen whole there, on its own, as render.ts `figureSeenAt` asks:
+   * drawn whole inside the box (no edge fade), and its box clear of everyone else's where they're headed.
+   */
+  figureSeenAt(c: number, r: number, coming: Person): boolean {
+    const f = TOWN_FEEL;
+    const p = this.pt;
+    const box = (sc: number, sr: number, squares: number, out: { x0: number; x1: number; y0: number; y1: number }): boolean => {
+      if (!this.engine.project(sc, sr, 0, p)) return false;
+      const h = squares * p.k;
+      out.x0 = p.x - 0.3 * h;
+      out.x1 = p.x + 0.3 * h;
+      out.y0 = p.y - h;
+      out.y1 = p.y;
+      return true;
+    };
+    const me = { x0: 0, x1: 0, y0: 0, y1: 0 };
+    if (!box(c, r, f.botSquares, me)) return false;
+    const { x, y, k } = p;
+    if (Math.min(this.H - (y + 0.15 * k), x - 0.5 * k, this.W - (x + 0.5 * k)) < 0.5 * k || me.y0 - TAP_ROOM_PX < 0) return false;
+    const o = { x0: 0, x1: 0, y0: 0, y1: 0 };
+    for (const q of this.town.people) {
+      if (q === coming || q.home) continue;
+      const w = q.walker;
+      if (!box(w.goalC(), w.goalR(), q.you ? f.youSquares : f.botSquares, o)) continue;
+      if (o.x0 < me.x1 && me.x0 < o.x1 && o.y0 < me.y1 && me.y0 < o.y1) return false;
+    }
+    return true;
   }
 
   /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed. */

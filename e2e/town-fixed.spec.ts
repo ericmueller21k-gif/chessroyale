@@ -393,6 +393,7 @@ test(`the Colosseum stays put as the view turns: its portal and ring drawn where
   await page.evaluate(() => (window as unknown as W).__townHeading(null));
 });
 
+// (Dec 7, ?engine=old until Dec 14: the ramp step is worked out in the old renderer's shader; the engine shades a wall by its light (`sunSide`). This test goes with its code.)
 test("a front seen at a slant is drawn one ramp step darker, worked out in the shader (Nov 28, phase 3): its colors on screen are its own colors' dark steps, to the level", async ({ page }) => {
   // (Until phase 3 the build painted every wall a second time with its palette a step darker; now the shader takes the step as the wall
   // is drawn, and must land on the same colors: packages/app/test/town-kit.test.ts checks the arithmetic, this the pixels the GPU makes.)
@@ -404,7 +405,7 @@ test("a front seen at a slant is drawn one ramp step darker, worked out in the s
     const t = setInterval(() => w.__townStill?.(), 20);
     setTimeout(() => clearInterval(t), 60_000);
   });
-  await open(page);
+  await open(page, "day&engine=old");
   await expect.poll(() => page.evaluate(() => ((window as unknown as { __townBots: () => { moving: boolean }[] | null }).__townBots() ?? []).some((b) => b.moving)), { timeout: 20_000, message: "no bot walking" }).toBe(false);
   // Up close (a wall's texels drawn whole, nearest), looking north at Fountain Street's fronts by Sawyer's Woodshed.
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom in" }).click();
