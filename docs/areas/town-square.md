@@ -1517,7 +1517,19 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
   `figures`, `you` and `boxes` (`figureBoxes`, `drawnBox`, `boxDraws`), `__townTags`, `__townNames`, `__townPaint().snow` and `backend`,
   `__townCall`'s spot (`figureSeenAt`), and the canvas's pixels in its own pixels, as `getImageData` takes them (`Engine.pixels`).
   Eight tests of the old renderer's own atlas, districts, picture service and shader open `?engine=old` until Dec 14, each saying why.
-- **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", a statue's close-up, clouds, sun, moon and stars, the run's
+- **A statue's close-up** (Dec 7; Eric: "walking up to the statue no longer zooms in on it like it should"; `town/close3d.ts`): the
+  old renderer's on the engine's lens. The same trigger and timing (`Town.tsx stepClose`, whose `close` state the engine shares), the
+  same framing (render.ts `lens`'s numbers: the statue magnified to fill `closeTop`..`closeBottom`, above or beside the buttons), handed
+  to the lens through `setView`'s `mag` and shift (`engine3d.ts aim`). The finer close-up drawing (made on the loading screen by the old
+  renderer's picture service, `Renderer.closeDrawing`) crossfades in over `closeSwap`; figures and their tags nearer than the statue
+  fade (`closeNearFade`); no chip lies over it; the quote is written on the panel line by line as labels. Statues take taps
+  (`pick`, `tapPoint`). The finer drawing still comes from the old renderer's code: it moves with the leftovers when that code goes.
+  Tests: `e2e/town.spec.ts` "the bronze/marble statue …" and "walking up to a statue zooms in on it with the world engine …".
+- **The preview's town** (Eric, Dec 7; `settings.ts PREVIEW_TOWN`, `test-switches.ts previewHost`): only on chessroyale-preview on
+  workers.dev (the host's start and its end both, so hunchess.com never matches), 25 more guests wander by default, the first 12 on a
+  ride each picked at random, and your pawn rides the grasshopper. `?crowd=N` (0: none) and `?ride=` still override. Unit check:
+  `test-switches.test.ts` "the preview's town".
+- **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", clouds, sun, moon and stars, the run's
   droplets and ride trails, snow caps on walls.
 - Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn;
   null with the old renderer).
