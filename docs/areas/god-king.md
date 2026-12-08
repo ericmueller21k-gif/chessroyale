@@ -7,14 +7,16 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
 - **Who he is.** The crowd's champion in every boss battle (the raid, the Crowd's boss final, solo's "Boss alone"). He
   stands in the dock under the board (a computer: by the board's bottom-right corner, mirroring the boss by its
   bottom-left, his words and menu opening outwards; Eric, Oct 11; from 1100 px wide he and your pawn grow toward twice their size as far as
-  the room right of the board lets them, over its corner a little where needed, `--king-k`, Nov 4: bosses.md, "A boss battle on a computer"; measured again as the board and the dock's figures lay out (`watchSides`, Dec 8: a tower floor's first screen sized him before they had, and he ran past the window's edge), and on a tower floor of several bosses too, so he and your pawn keep one size on every floor; in Boss alone, **your own pawn** stands there and he
+  the room right of the board lets them, over its corner a little where needed, `--king-k`, Nov 4: bosses.md, "A boss battle on a computer"; measured again as the board and the dock's figures lay out (`watchSides`, Dec 8: a tower floor's first screen sized him before they had, and he ran past the window's edge), and against every box round the screen that cuts (`clipEdges`; the cut is the app's box, the window's edges, never `.gm-main`, the centered game frame, which cut his cape: Dec 8, round 2); he, your pawn and a party's team draw over the Moves box and the chat (z-index 1), and on a tower floor of several bosses too, so he and your pawn keep one size on every floor; in Boss alone, **your own pawn** stands there and he
   to its right, a phone's strip has it just left of him, Oct 28, or under him where the strip is tall enough, the two bigger, Nov 11: see [bosses.md](bosses.md), "Your pawn"; a phone upright: at the far right of the strip under the
   dock's row, the scoreboard / move list panel to his left, his menu opening above the row and his words to his left,
   Eric, Oct 25; a phone on its side: beside the row where the screen's column has room right of the board, Eric, Oct 15:
   see [bosses.md](bosses.md), "The dock under the board"), talks now and then, and can be called to act. He is
   secondary to the chess: big moments are rare and short, and there is no instruction text on screen.
 - **Charges.** He has up to `kingChargesMax` (3) charges. Power-ups convert to charges (`kingPowerUpsPerCharge`).
-  Tapping him opens his command menu: **play this move** (he plays the best move for the crowd, with his bolt) or
+  Tapping him opens his command menu (beside the board, twice its old size where it fits, else the largest step down that is whole in the screen, off the
+  board on a computer and above his drawing, its tail over his head: `fitCommandMenu` in BossDock.tsx, `--gkm`; under the board, a phone's or an upright tablet's, its old size, as it opens over the board; no ring or box round him
+  while it's open or he has the focus; Eric, Dec 8, [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)): **play this move** (he plays the best move for the crowd, with his bolt) or
   **strike the boss** (three bolts and slashes on the boss's king: the boss's next move is weakened by
   `kingStrikeLoss`, and the boss's rage meter gains `BOSS_POWERS.rageStrike`, a quarter of it, at the boss's
   `rageSpeed`: Eric, Oct 11, "like a video game"; nothing while an ultimate's effect runs; `strikeRage` in

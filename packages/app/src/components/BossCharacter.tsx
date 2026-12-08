@@ -721,6 +721,19 @@ function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
   at.setProperty("--bs-head", `${Math.max(0, Math.ceil(out - 44 * sx))}px`);
 }
 
+/** The left and right edges of the boxes round `el` that cut what passes them (an `overflow` other than visible), as far as the page's. */
+export function clipEdges(el: Element): { left: number; right: number } {
+  const out = { left: -Infinity, right: Infinity };
+  for (let e = el.parentElement; e && e !== document.documentElement && e !== document.body; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    if (cs.overflowX === "visible") continue;
+    const b = e.getBoundingClientRect();
+    out.left = Math.max(out.left, b.left);
+    out.right = Math.min(out.right, b.right);
+  }
+  return out;
+}
+
 /** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): from 1100 px wide, and a computer (a mouse) from 900. */
 // (A computer window from 900 px too, Dec 8: the director's call on Eric's "what is this device where it would have this scaling?" at
 // 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
@@ -800,16 +813,18 @@ export function fitSides(side: HTMLElement | null, name: string, turntable = fal
     right = pawn && art ? { mid, inner: pawn.left, outer: Math.max(kingRight, art.left + art.width * (0.5 + SIDE_FEEL.pawnHalf)), over: true } : { mid, inner: first.left, outer: kingRight, over: false };
   }
   const space = rect(document.querySelector(".tower-space"));
-  // (Right of the board the room ends at the window's edge, or at a chat beside the board's corner.)
+  // (Right of the board the room ends at the window's edge, or at a chat beside the board's corner, or at the edge of a box round the
+  // screen that cuts what passes it (Dec 8: `.gm-main` cut the God King's cape 37 px inside a 1920 px window while he was sized to it).)
   const chat = rect(screen.querySelector(":scope > .under-board"));
+  const cut = clipEdges(screen);
   const place = sideSizes(
     {
       board: wrap.width,
       boardLeft: left,
       boardRight: wrap.right,
       boardBottom: wrap.bottom,
-      leftLimit: space?.left ?? screen.getBoundingClientRect().left,
-      rightLimit: Math.min(document.documentElement.clientWidth, chat && chat.left > wrap.right ? chat.left : Infinity),
+      leftLimit: Math.max(space?.left ?? screen.getBoundingClientRect().left, cut.left),
+      rightLimit: Math.min(document.documentElement.clientWidth, cut.right, chat && chat.left > wrap.right ? chat.left : Infinity),
       s,
       bossLeft: feetX - reach[0] * sx,
       bossRight: feetX + reach[2] * sx,

@@ -461,3 +461,85 @@ for (const id of ["smudgy", "moo"]) {
     }
   });
 }
+
+/**
+ * Eric, Dec 7 and again Dec 8 (floor 1, his computer: "The king gets cut off on the right ... why aren't we making him fit there?"): the God
+ * King's drawn pixels (his canvas's alpha, every frame sampled) inside the window and inside every ancestor that clips him, his menu open
+ * and then his sword up (Play move's raise and point). The cut was `.gm-main`'s `overflow: clip`: the game frame is centered with a max width,
+ * so its right edge is 37 px inside a 1920 px window (177 at 2560) and 10 at 1000, while his size and place were worked out against the
+ * window (side-size.ts, `rightLimit`). The Nov 4 check above measures against the window only, so it never saw it.
+ * docs/decisions/2026-12-08-tower-side-r2.md.
+ */
+test("the God King whole inside every box that clips him, menu open and sword up (Eric, Dec 8)", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's dock");
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=smudgy`);
+  await bossAloneFromHome(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
+  /** The union of his drawn pixels over `ms` (page px), and the tightest box his clipping ancestors and the window leave him. */
+  const sample = (ms: number) =>
+    page.evaluate(async (ms) => {
+      const c = document.querySelector<HTMLCanvasElement>(".boss-dock .gk-unit .gk-canvas")!;
+      const u = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+      const anims = new Set<string>();
+      const end = performance.now() + ms;
+      do {
+        const r = c.getBoundingClientRect();
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        const k = r.width / c.width;
+        for (let y = 0; y < c.height; y++)
+          for (let x = 0; x < c.width; x++)
+            if (d[(y * c.width + x) * 4 + 3]! > 0) {
+              u.l = Math.min(u.l, r.left + x * k);
+              u.r = Math.max(u.r, r.left + (x + 1) * k);
+              u.t = Math.min(u.t, r.top + y * k);
+              u.b = Math.max(u.b, r.top + (y + 1) * k);
+            }
+        anims.add(c.parentElement!.dataset.anim ?? "");
+        await new Promise((ok) => requestAnimationFrame(ok));
+      } while (performance.now() < end);
+      const clip = { l: 0, t: 0, r: innerWidth, b: innerHeight, by: "the window" };
+      for (let e = c.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.overflowX === "visible" && cs.overflowY === "visible" && cs.clipPath === "none" && !/paint|strict|content/.test(cs.contain)) continue;
+        const b = e.getBoundingClientRect();
+        if (b.right < clip.r) (clip.r = b.right), (clip.by = `${e.tagName.toLowerCase()}.${e.className}`);
+        clip.l = Math.max(clip.l, b.left);
+        clip.t = Math.max(clip.t, b.top);
+        clip.b = Math.min(clip.b, b.bottom);
+      }
+      const mb = document.querySelector(".gk-command")?.getBoundingClientRect();
+      const sb = c.closest(".screen")!.getBoundingClientRect();
+      const menu = mb ? { l: mb.left, t: mb.top, r: mb.right, b: mb.bottom, k: getComputedStyle(document.querySelector(".gk-command")!).getPropertyValue("--gkm") } : null;
+      return { u, clip, anims: [...anims], menu, screen: { l: sb.left, r: sb.right } };
+    }, ms);
+  for (const [w, h] of [[1920, 1080], [2560, 1440], [1000, 750]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    const king = page.getByRole("button", { name: /God King: tap to summon/ });
+    await expect(king).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(500);
+    await king.click();
+    await expect(page.getByRole("menu", { name: "God King commands" })).toBeVisible();
+    const open = await sample(1200);
+    // (His menu twice its old size where it fits, whole in the screen, and above his drawing, never over it: Eric, Dec 8.)
+    const m = open.menu!;
+    expect(m, "his menu").not.toBeNull();
+    expect(m.l, `${w} × ${h}: his menu inside the screen's left (${open.screen.l})`).toBeGreaterThanOrEqual(open.screen.l);
+    expect(m.r, `${w} × ${h}: his menu inside the screen's right (${open.screen.r})`).toBeLessThanOrEqual(open.screen.r);
+    expect(m.t, `${w} × ${h}: his menu's top on screen`).toBeGreaterThanOrEqual(0);
+    expect(m.b, `${w} × ${h}: his menu ${m.b} above his drawing ${open.u.t}`).toBeLessThanOrEqual(open.u.t + 1);
+    if (w >= 1920) expect(m.k.trim(), `${w} × ${h}: twice its old size`).toBe("2");
+    await page.getByRole("menuitem").filter({ hasText: "Play move" }).click();
+    const up = await sample(2500);
+    expect(up.anims, `${w} × ${h}: his sword raised`).toContain("raised");
+    for (const [when, s] of [["menu open", open], ["sword up", up]] as const) {
+      const at = `${w} × ${h}, ${when}: drawn ${[s.u.l, s.u.t, s.u.r, s.u.b].map(Math.round)}`;
+      expect(s.u.r, `${at}, right edge inside ${s.clip.by} (${s.clip.r})`).toBeLessThanOrEqual(s.clip.r + 0.5);
+      expect(s.u.l, `${at}, left edge inside`).toBeGreaterThanOrEqual(s.clip.l - 0.5);
+      expect(s.u.t, `${at}, top inside`).toBeGreaterThanOrEqual(s.clip.t - 0.5);
+      expect(s.u.b, `${at}, bottom inside`).toBeLessThanOrEqual(s.clip.b + 0.5);
+    }
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
+  }
+});
