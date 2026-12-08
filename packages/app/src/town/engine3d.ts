@@ -635,8 +635,8 @@ export class Town3D {
   private readonly warmed = new WeakSet<Rider>();
   private warming: TexImageSource[] = [];
   /**
-   * (Dec 8) A picture of the game's own drawn only once it's on the GPU: else it's queued to go up two a frame (`warming`) and false, and
-   * the frame draws without it (a pawn plain, on foot, its item still), so no frame puts a crowd's worth on the GPU at once, as the old
+   * (Dec 8) A picture of the game's own drawn only once it's on the GPU: else it's queued to go up between frames (`warming`, `between`)
+   * and false, and the frame draws without it (a pawn plain, on foot, its item still), so no frame puts anything on the GPU, as the old
    * renderer's picture service had it. Under the loading card (`warmUp`'s frame), everything goes up at once.
    */
   private ready(img: TexImageSource): boolean {
@@ -648,7 +648,7 @@ export class Town3D {
     return false;
   }
   private readonly queued = new WeakSet<object>();
-  /** (Tests) The pictures of looks and rides put on the GPU two a frame since the town opened (`ready`). */
+  /** (Tests) The pictures of looks and rides put on the GPU between frames since the town opened (`ready`, `between`). */
   looksUp = 0;
   private warmRider(rd: Rider): void {
     if (this.warmed.has(rd)) return;
@@ -924,12 +924,6 @@ export class Town3D {
       }
     }
     REC?.mark(P.people);
-    // (A ride's frames going up: two a frame.)
-    for (let n = 0; n < 2 && this.warming.length; ) {
-      const img = this.warming.pop()!;
-      this.queued.delete(img as object);
-      if (e.warm(img)) (n++, this.looksUp++);
-    }
     this.labels(now);
     this.looksNow = looks;
     this.closeUp.fine(now, this.closeDrawing);
@@ -1011,22 +1005,58 @@ export class Town3D {
   }
 
   /**
-   * A label's picture by its key, made now if it isn't and this frame may still make one (`labelsAFrame`), else null: it's drawn from
-   * a later frame (`labelsWaiting` counts those waiting).
+   * A label's picture by its key, or null: not made yet. A frame never makes one (Dec 8): it's asked for, made and put on the GPU
+   * between frames (`between`), and drawn from the next frame on, as the old renderer's picture service did. Under the loading card
+   * (`warmUp`'s frame) it's made at once.
    */
   private art(key: string, paint: (dpr: number) => LabelArt): LabelArt | null {
     let a = this.labelArt.get(key);
     if (a) return a;
-    if (!this.ahead && this.made >= TOWN_FEEL.labelsAFrame) return (this.waiting++, null);
-    this.made++;
-    this.labelArt.set(key, (a = paint(this.DPR)));
-    return a;
+    if (this.ahead) {
+      this.labelArt.set(key, (a = paint(this.DPR)));
+      return a;
+    }
+    this.waiting++;
+    if (!this.asked.has(key)) {
+      this.asked.add(key);
+      this.toMake.push({ key, paint });
+    }
+    return null;
   }
-  /** (`art`) Labels made this frame, and those left waiting for a later one. */
-  private made = 0;
+  /** (`art`) The labels asked for, to make between frames; the frame's count of those it wanted and lacked. */
+  private readonly toMake: { key: string; paint: (dpr: number) => LabelArt }[] = [];
+  private readonly asked = new Set<string>();
   private waiting = 0;
   /** (Tests, `__townPaint().tagsQueued`) Labels the last frame wanted that weren't made yet. */
   labelsWaiting = 0;
+  /** Pictures wait to be made or put on the GPU between frames (`between`). */
+  get busy(): boolean {
+    return this.toMake.length > 0 || this.warming.length > 0;
+  }
+  /**
+   * The engine's slice between frames (Town.tsx `pumpSoon`, after a frame that left it work; Dec 8): for up to `ms`, the labels the
+   * frames asked for made, and the pictures they wanted (a dressed pawn, an item's frame, a ride's) put on their pages; what was handed
+   * over copied onto the GPU. The frame after draws them. How many it put up, and whether more wait.
+   */
+  between(ms: number): { n: number; more: boolean } {
+    const t0 = performance.now();
+    let n = 0;
+    while (this.toMake.length && performance.now() - t0 < ms) {
+      const j = this.toMake.shift()!;
+      this.asked.delete(j.key);
+      if (this.labelArt.has(j.key)) continue;
+      const a = j.paint(this.DPR);
+      this.labelArt.set(j.key, a);
+      if (this.engine.warm(a.cv)) n++;
+    }
+    while (this.warming.length && performance.now() - t0 < ms) {
+      const img = this.warming.pop()!;
+      this.queued.delete(img as object);
+      if (this.engine.warm(img)) (n++, this.looksUp++);
+    }
+    this.engine.copyPictures();
+    return { n, more: this.busy };
+  }
   /** A label's picture at world point (x, y, z): its body `size` px tall of its made `made`, its body's bottom middle `dy` px from the point. */
   private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number, who = -1): void {
     const l = this.lab;
@@ -1061,7 +1091,7 @@ export class Town3D {
     const v = this.view;
     const town = this.town;
     this.nLabels = 0;
-    this.made = this.waiting = 0;
+    this.waiting = 0;
     // (The screen's pixels a square at the focus: a label's size follows its figure's against it, as the old renderer's.)
     const kf = this.engine.project(this.camX, this.camY, 0, this.pt) ? this.pt.k : 50;
     const mode = namesMode();
@@ -1757,6 +1787,7 @@ export class Town3D {
     own: { pages: number; pictures: number; copied: number; unplaced: number; peak: number; repacks: number; looksUp: number };
     atlasLayers: number;
     blocks: number;
+    waiting: { parts: number; most: number };
     skyline: number;
     roofs: ({ x: number; y: number } | null)[];
     people: ({ x0: number; y0: number; x1: number; y1: number; bot: boolean } | null)[];
@@ -1771,7 +1802,7 @@ export class Town3D {
       return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
     });
     const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, skyline: this.engine.skyline ?? 0, roofs, people };
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, waiting: this.engine.waiting(), skyline: this.engine.skyline ?? 0, roofs, people };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
@@ -1795,7 +1826,7 @@ export class Town3D {
     } finally {
       this.ahead = false;
     }
-    // (And every ride's frames that frame found, put on their pages now, not two a frame once the town shows.)
+    // (And every ride's frames that frame found, put on their pages now, not between frames once the town shows.)
     for (const img of this.warming.splice(0)) (this.queued.delete(img as object), this.engine.warm(img));
     this.engine.copyPictures();
     // (From here, the most copied in one frame is the town's own: `__town3d().own.peak`.)

@@ -10,7 +10,8 @@ needed; Close3D lets go; nothing past the fog; the load in steps and every shade
 
 **Calls made:**
 - The old renderer's decoded baked files (about 150 MB) were held for nothing under the engine: let go once the engine has its pages.
-- New labels and pictures go up two a frame each, drawn from the frame they're there; the first view's go up under the card.
+- New labels and pictures are made and put on the GPU between frames, as the old renderer's picture service did, and drawn from the
+  frame after; the first view's go up under the card.
 - The six town `@perf` specs read the engine's own state (listed in the PR).
 
 **Measured** (render pass, night, looks on; phone 4x / computer 2x): see the PR body.

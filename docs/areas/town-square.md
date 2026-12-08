@@ -1547,8 +1547,11 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
     the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled, then used once in a frame
     of its own never shown, a program a step; then one frame of the town drawn under the card with every label and ride frame it needs
     (`Town3D.warmUp`). The first frame shown costs a frame.
-  - *A crowd goes up a few a frame:* new labels two a frame (`feel.ts labelsAFrame`), a dressed pawn's picture, an item's frame or a
-    ride's frame two a frame (`Town3D.ready`), each drawn from the frame it's there (plain, or on foot, until then).
+  - *A crowd goes up between frames:* a frame makes no label and puts no picture on the GPU. New labels, a dressed pawn's picture, an
+    item's frame or a ride's frame are asked for and made and put on their pages between frames (`Town3D.between`, in Town.tsx's
+    `pumpSoon` slice, `picSliceMs`), as the old renderer's picture service did; each is drawn from the frame after (plain, or on foot,
+    until then). Measured first: making a page's smaller copies again on every frame that brought a picture cost a crowd's arrival a
+    third more a frame, and writing each picture's own smaller copies from canvases cost more still.
   - *The old renderer's decoded baked files* (about 150 MB, which it still loads beside the engine's) are let go once the engine has its
     own; none of their pictures is read after (`__townPaint().pictures.lateReads`). Until then they were held for the whole visit.
   - *Close-ups let go:* the statue's finer drawing, quote lines and panel leave the GPU as you leave the statue and at a new pixel ratio
@@ -1631,7 +1634,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
     picture of the game's own (a pawn, an enemy, an effect) on a shared page, a draw a page, not a figure; grown as a crowd needs, only
     what it wrote uploaded, ordered by depth, its shadows (`Engine.shadow`), skipped past the fog by the game (`pastFog`). A label
     (`Engine.label`) the same, on the same pages. New pictures go up with the next frame drawn (`warm` ahead of it); a world that brings
-    many at once hands them over a few a frame (`Town3D.ready`).
+    many at once hands them over between frames (`Town3D.ready`, `between`; `Engine.copyPictures`).
   - *Its load:* `new Engine` then `await engine.load(pages, pause)` and `await engine.warmUp(pause)`, under the loading card: nothing of
     it is one long task, and the first frame shown costs a frame.
   - *A room or a dungeon:* another `WorldData`. Not free yet: below.

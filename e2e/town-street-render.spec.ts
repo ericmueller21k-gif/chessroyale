@@ -709,3 +709,36 @@ test("the world engine lets go of what it made (Dec 7, the audit): in and out of
   for (const c of counts.slice(2)) expect(c, JSON.stringify(counts)).toEqual(counts[1]);
   expect(errors).toEqual([]);
 });
+
+test("the world engine piles up nothing off the screen (Dec 8, neon's second audit, #1): a game at the park's table and the fountain going on while you're far away, then back, the parts waiting to go to the GPU stay a handful", { tag: "@phone-only" }, async ({ page }) => {
+  type E = { __town3d: () => { waiting: { parts: number; most: number }; tableWrites: number } | null; __townSeat: (i: number, n: number) => void; __townTables: () => string[]; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null };
+  test.setTimeout(4 * 60_000);
+  const errors = watchErrors(page);
+  await openStreet(page, "&snow=0");
+  await page.evaluate(() => (window as unknown as E).__townHush(true));
+  const stats = () => page.evaluate(() => (window as unknown as E).__town3d()!);
+  const walk = async (sq: readonly [number, number]) => {
+    expect(await page.evaluate((s) => (window as unknown as E).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
+    await page.waitForTimeout(300);
+    await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true), { timeout: 120_000 }).toBe(false);
+  };
+  // (A game at the park's first table: its clock is written once a second, its pieces as they move; the fountain's water turns.)
+  await page.evaluate(() => (window as unknown as E).__townSeat(0, 2));
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as E).__townTables()))[0], { timeout: 40_000 }).toBe("playing");
+  // Far from the park, past the fog's end, for 20 s: until Dec 8 every write there was a part waiting, hundreds by now.
+  await walk([53, 14]);
+  await walk([53, 29]);
+  const away: { parts: number; most: number }[] = [];
+  for (let k = 0; k < 4; k++) {
+    await page.waitForTimeout(5000);
+    away.push((await stats()).waiting);
+  }
+  // Back at the park: what changed meanwhile went up as one part, and nothing waits.
+  await walk([34, 29]);
+  await walk([25, 27]);
+  await page.waitForTimeout(1000);
+  const back = (await stats()).waiting;
+  expect(Math.max(...away.map((w) => w.parts)), `the parts waiting while away (${JSON.stringify(away)})`).toBeLessThanOrEqual(16);
+  expect(back.parts, `the parts waiting back at the park (${JSON.stringify(back)})`).toBeLessThanOrEqual(16);
+  expect(errors).toEqual([]);
+});

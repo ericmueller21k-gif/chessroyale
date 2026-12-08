@@ -508,12 +508,6 @@ export const TOWN_FEEL = {
    * (world-town.ts `litWindows`). Every other window is a dark pane. The lamps, lanterns and flames all shine.
    */
   litWindows: 0.03,
-  /**
-   * The world engine's labels (name tags, the homes' names, a bubble) made new in one frame at most (Dec 8, neon's second audit): the
-   * rest wait a frame or two. 55 players coming at once never paint 55 tags in one frame; everyone here as the town loads has theirs made
-   * under the loading card (`Town3D.warmUp`).
-   */
-  labelsAFrame: 2,
   /** The flicker of the lights marked `flicker` (candles, lanterns, torches): how deep at most (0: none), and how slow (ms a sway). No blinking. */
   lightFlicker: 0.16,
   lightFlickerMs: 700,

@@ -2449,7 +2449,7 @@ function startTown(
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
     // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
-    if (r.svc.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
+    if (r.svc.busy || eng?.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
     placeChips();
     placeCard();
     if (hintEl) hintTick();
@@ -2553,6 +2553,13 @@ function startTown(
     setTimeout(() => {
       pumping = false;
       if (!alive || failed || loading || dark()) return;
+      // (The world engine's own, Dec 8: the labels and pictures its frames asked for, made and put on the GPU here, not in a frame.)
+      if (eng) {
+        const t0 = performance.now();
+        const { n, more } = eng.between(f.picSliceMs);
+        REC?.made(n, performance.now() - t0);
+        if (more && !raf) setTimeout(pumpSoon, 50);
+      }
       // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in the same `kept` as the
       // service's pictures, after them, in what's left of the slice and one strip at least: one a slice, not one a call. `tick` then
       // sees it there and looks for the next district to bring in, nearest first to where the camera is going.)
