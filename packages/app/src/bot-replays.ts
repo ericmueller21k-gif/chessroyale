@@ -1,5 +1,6 @@
 import { LIVE_WINDOW } from "@chessroyale/core";
 import { START_FEN, applyMove } from "@chessroyale/chess";
+import { REAL_MOUSE } from "./media.ts";
 
 /**
  * Bot-match replays for the home page's live window (DECISIONS.md, "The live window"): Crowd 50 v 50 matches of bots,
@@ -35,10 +36,11 @@ export interface ReplayFile {
 
 /**
  * Where the live window shows (Eric, Oct 12: "it shouldn't be on mobile, sadly just no room"): a computer's screen, from
- * 1280 px wide (its room in the play column) and the desktop's 600 px tall, with a mouse (a fine pointer that hovers).
- * Anywhere else it isn't mounted at all: no board, no timer, no replays fetched.
+ * 1280 px wide (its room in the play column) and the desktop's 600 px tall, with a mouse (a fine pointer that hovers; REAL_MOUSE,
+ * so a sideways tablet laid out at a laptop's width doesn't get it either). Anywhere else it isn't mounted at all: no board, no timer,
+ * no replays fetched.
  */
-export const LIVE_WINDOW_MEDIA = "(min-width: 1280px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
+export const LIVE_WINDOW_MEDIA = `(min-width: 1280px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and ${REAL_MOUSE}`;
 
 export const REPLAYS_URL = "/replays/crowd-bots.json";
 

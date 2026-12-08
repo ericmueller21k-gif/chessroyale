@@ -1318,7 +1318,8 @@ export function TownScreen({
             away; a tap goes through it. */}
         {hinted && (
           <div class="town-hint" role="note">
-            {framed ? HINT.computer : HINT.phone}
+            {/* (A tablet on its side is framed like a laptop but tapped: tablet-across.ts, Dec 8.) */}
+            {framed && !matchMedia("(pointer: coarse)").matches ? HINT.computer : HINT.phone}
           </div>
         )}
         {/* Inside a shop: the room over the town (the town waits, as you left it). */}

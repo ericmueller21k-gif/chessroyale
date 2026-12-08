@@ -65,6 +65,7 @@
     "packages/chess/src/runner-tools.ts",
     "packages/app/src/lazy.tsx",
     "packages/app/src/media.ts",
+    "packages/app/src/tablet-across.ts",
     "packages/app/src/lazy-game.ts",
     "packages/app/src/shell.ts",
     "packages/app/src/loadbar.ts",

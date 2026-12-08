@@ -1,3 +1,5 @@
+// First, before anything is laid out: a tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7).
+import "./tablet-across.ts";
 import { render } from "preact";
 import { checkBan, isBanned, watchBans } from "./ban.ts";
 import "./board/pieces.css";
