@@ -531,6 +531,10 @@ test("the God King whole inside every box that clips him, menu open and sword up
     expect(m.b, `${w} × ${h}: his menu ${m.b} above his drawing ${open.u.t}`).toBeLessThanOrEqual(open.u.t + 1);
     if (w >= 1920) expect(m.k.trim(), `${w} × ${h}: twice its old size`).toBe("2");
     await page.getByRole("menuitem").filter({ hasText: "Play move" }).click();
+    // (His raise starts when the round's result lands, after the engine finds his move, so its time from the tap varies: wait for
+    // it, then sample the raise and the held sword. Dec 8: a fixed 2.5 s from the tap saw only "idle" once on CI.)
+    const anim = () => page.evaluate(() => document.querySelector<HTMLElement>(".boss-dock .gk-unit .gk-canvas")!.parentElement!.dataset.anim ?? "");
+    await expect.poll(anim, { timeout: 30_000, intervals: [50] }).toMatch(/^raise/);
     const up = await sample(2500);
     expect(up.anims, `${w} × ${h}: his sword raised`).toContain("raised");
     for (const [when, s] of [["menu open", open], ["sword up", up]] as const) {
