@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOBBY_LIFE, MATCH_SAVE, RAID_SETTINGS, SQUADS_LOBBY } from "@chessroyale/core";
+import { LOBBY_LIFE, MATCH_SAVE, RAID_SETTINGS, SQUADS_LOBBY, battleCounts, mulberry32 } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import type { SquadsRecord, SquadsReward } from "../src/squads-lobby.ts";
@@ -130,10 +130,21 @@ describe("an online boss battle's token drop (lobby-do.ts: drop:<code>:<match st
       if (a instanceof Uint32Array && a.length === 1) return ((a[0] = 0), a) as T;
       return real(a as never) as T;
     });
+    // The game pinned: the room draws from Math.random for the boss's moves (no engine here) and the moves played when nobody picks.
+    // Ann picks nothing, so a battle counts by its length alone (BOSS_TOKENS.minutes). Unpinned, about one raid in 1,000 ended in under
+    // 5 minutes and rightly dropped nothing, and the test failed (Dec 8, on #1332). This seed's two raids run 46 and 52 minutes. If a
+    // change makes one of them short, the test fails at `stopped` (the first) or `counted` (the second): pick another seed.
+    vi.spyOn(Math, "random").mockImplementation(mulberry32(1));
     const rt = runtime();
     const tokens = () => (db.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM boss_tokens WHERE user_id = ?").get(ann.id) as { n: number }).n;
     const drops = () => (db.prepare("SELECT COUNT(*) AS n FROM boss_token_drops WHERE user_id = ?").get(ann.id) as { n: number }).n;
     const phase = () => (rt.store.get("lobby") as LobbyRecord | undefined)?.phase;
+    /** The match just ended counted as a boss battle for Ann (core battleCounts: her own moves, and its length by the room's clock). */
+    const counted = () => {
+      const r = rt.store.get("lobby") as LobbyRecord;
+      const id = Object.keys(r.accounts ?? {}).find((p) => r.accounts![p] === ann.id)!;
+      return battleCounts({ moves: r.picked?.[id] ?? 0, ms: r.endedAt! - r.startedAt! });
+    };
     /**
      * A private raid with Ann in it (Bo resigns once its first move is being picked), played out by its alarms (Ann picks nothing: the
      * boss battle runs its clock).
@@ -190,6 +201,7 @@ describe("an online boss battle's token drop (lobby-do.ts: drop:<code>:<match st
     vi.setSystemTime(Date.now() + 60_000);
     const second = await raid();
     await second.ring(() => phase() === "results");
+    expect(counted()).toBe(true);
     expect(tokens()).toBe(2);
     expect(db.prepare("SELECT COUNT(DISTINCT op_id) AS n FROM ledger WHERE op_id LIKE 'drop:RAIDS:%' AND account = ?").get(me.account)).toEqual({ n: 2 });
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
