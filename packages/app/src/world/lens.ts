@@ -132,19 +132,33 @@ export function toGround(l: Lens, sx: number, sy: number, out: { x: number; y: n
   const dy = l.right[1]! * a + l.up[1]! * b + l.fwd[1]!;
   const dz = l.up[2]! * b + l.fwd[2]!;
   if (dz > -1e-6) return false;
-  // The ray meets the plane at the ground's height where it last landed, until that height settles.
-  let zg = 0;
-  for (let i = 0; i < 16; i++) {
-    const t = (zg - l.pos[2]!) / dz;
-    out.x = l.pos[0]! + dx * t;
-    out.y = l.pos[1]! + dy * t;
-    const z = -dropAt(l, out.x, out.y);
-    if (Math.abs(z - zg) < 1e-5) return true;
-    // (Past the curve's crest the ground falls away faster than the ray comes down: no ground there.)
-    if (z < -l.pos[2]! - 40) return false;
-    zg = z;
+  // The ray meets the ground, which falls away as curve * (curveX * across² + ahead²) from the focus (`dropAt`): a quadratic in the
+  // ray's length t, solved exactly; its nearest root ahead is where the tap lands. (Dec 7: until then a fixed-point search, which
+  // didn't settle far up the screen, so a tap on ground drawn far ahead landed nowhere.) No root: past the curve's crest, no ground.
+  const px = l.pos[0]! - l.x;
+  const py = l.pos[1]! - l.y;
+  const a0 = px * l.right[0]! + py * l.right[1]!;
+  const a1 = dx * l.right[0]! + dy * l.right[1]!;
+  const b0 = px * l.ahead[0]! + py * l.ahead[1]!;
+  const b1 = dx * l.ahead[0]! + dy * l.ahead[1]!;
+  const c = l.curve;
+  const qa = c * (l.curveX * a1 * a1 + b1 * b1);
+  const qb = 2 * c * (l.curveX * a0 * a1 + b0 * b1) + dz;
+  const qc = c * (l.curveX * a0 * a0 + b0 * b0) + l.pos[2]!;
+  let t: number;
+  if (Math.abs(qa) < 1e-12) t = -qc / qb;
+  else {
+    const disc = qb * qb - 4 * qa * qc;
+    if (disc < 0) return false;
+    const r = Math.sqrt(disc);
+    const t0 = (-qb - r) / (2 * qa);
+    const t1 = (-qb + r) / (2 * qa);
+    t = t0 > 0 && (t0 <= t1 || t1 <= 0) ? t0 : t1;
   }
-  return false;
+  if (!(t > 0) || !Number.isFinite(t)) return false;
+  out.x = l.pos[0]! + dx * t;
+  out.y = l.pos[1]! + dy * t;
+  return true;
 }
 
 /** The camera's place and turn as a 4 x 4 matrix (column-major: right, up, back, position). */

@@ -77,10 +77,11 @@ test("snow (Nov 30, Eric: \"a snow version… toggleable\"): off unless SNOW's w
   expect(errors, "no page or console errors").toEqual([]);
 });
 
+// (Dec 7, ?engine=old until Dec 14: the grid of what's near is the old renderer's own (the engine draws its static world from the GPU); this test goes with its code)
 test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, places and sorts what the grid has within reach of the camera, never the whole town, and leaves out nothing a walk over the whole town would draw: across the town and over its wrap, facing every way, at the default zoom, fully in and fully out", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day");
+  await page.goto("/town?engine=old&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[]; frame: number; planned: number };
   type W = { __townGrid: () => G | null; __townGlide: (to: readonly [number, number]) => void; __townHeading: (d: number | null) => void; __townCam: () => { zoom: number; focus: number[] } };
@@ -138,10 +139,11 @@ test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, p
   expect(errors, "no page or console errors").toEqual([]);
 });
 
+// (Dec 7, ?engine=old until Dec 14: the bubble made ahead by the picture service is the old renderer's own; the engine makes a bubble as it's drawn)
 test("a boss's line starts with its bubble there (Nov 28, the town's structure, phase 2): the bubble's picture is made ahead of the line, between frames, so every frame that draws a speaking boss draws its bubble, from the line's first, and no frame uploads anything", async ({ page }) => {
   type W = { __townCam: () => { speechLine: string; speechWanted: boolean; speechBubble: boolean }; __townPaint: () => { uploads: number }; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null; __said?: [string, boolean, boolean, number][] };
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day");
+  await page.goto("/town?engine=old&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // To Smudgy's front: he stands there, on screen, near enough to talk.
   await page.evaluate(() => (window as unknown as W).__townWalk([19, 15]));
@@ -169,11 +171,12 @@ test("a boss's line starts with its bubble there (Nov 28, the town's structure, 
   expect(errors).toEqual([]);
 });
 
+// (Dec 7, ?engine=old until Dec 14: the labels' atlas places are the old renderer's own (the engine makes each label once a pixel ratio); this test goes with its code)
 test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
   type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
   type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; size: number; made: number }[]; __at1x?: { size: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day");
+  await page.goto("/town?engine=old&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // Nothing moving, nobody talking, the picture service at rest; then the frames held, so the same frame is read before and after.
   await page.evaluate(() => {
@@ -338,6 +341,7 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
  * (The files' decoded copies are let go once uploaded, so nothing could be uploaded later from them; and until phase 1c a picture
  * handed to the painter during the loss, the labels', was dropped and uploaded as it first showed.)
  */
+// (Dec 7, ?engine=old until Dec 14: the loading's GPU uploads read here are the old renderer's atlas; the engine's lost context: the guard test above runs on it)
 test("the WebGL context lost while the town loads, at either step of its loading screen: the load goes on once it's back, and everything it keeps is on the GPU as on an undisturbed load (Nov 28)", { tag: "@phone-only" }, async ({ page }) => {
   type W = { __townPaint: () => { lost: boolean; pictures: { baked: boolean; open: boolean }; atlas: { pages: number; unkept: number; groups: { pictures: number }[] }; service: { stuck: number } }; __townPictureSum: (each: boolean) => { each: number[] }; __lostAt?: string };
   const errors = watchErrors(page);
@@ -363,7 +367,7 @@ test("the WebGL context lost while the town loads, at either step of its loading
   const load = async (loseAt: string | null) => {
     await page.goto("/version.json");
     await page.evaluate((at) => (at ? sessionStorage.setItem("loseAt", at) : sessionStorage.removeItem("loseAt")), loseAt);
-    await page.goto("/town?sky=day");
+    await page.goto("/town?engine=old&sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
     await expect(page.locator(".town-loading")).toHaveCount(0);
     const got = await page.evaluate(() => {

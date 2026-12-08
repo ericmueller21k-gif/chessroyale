@@ -1528,6 +1528,14 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
   writes nothing (`__town3d().tableWrites`). A waiting table's free stool has its ring on the ground.
 - **Also in 3D:** rides (their frames put on the GPU a few a frame, ahead), moving fronts and props (the fountain's water: four
   texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
+- **Taps far off** (Dec 7, found as every town spec moved to the engine): `lens.ts toGround` meets the curved ground exactly (a quadratic;
+  its search didn't settle far up the screen, so a tap on ground drawn far ahead landed nowhere), and `engine3d.ts boxUnder` walks down
+  the screen from the tap at each foot's own size (an eighth of a square, 2 px at least), so a tall far wall takes a tap from its foot
+  to its top (until then only the Colosseum's lowest part did).
+- **The specs' hooks answer for the engine** (Dec 7): `__townAt` (`Town3D.tapPoint`: a point the engine's `pick` confirms), `__townCam`'s
+  `figures`, `you` and `boxes` (`figureBoxes`, `drawnBox`, `boxDraws`), `__townTags`, `__townNames`, `__townPaint().snow` and `backend`,
+  `__townCall`'s spot (`figureSeenAt`), and the canvas's pixels in its own pixels, as `getImageData` takes them (`Engine.pixels`).
+  Eight tests of the old renderer's own atlas, districts, picture service and shader open `?engine=old` until Dec 14, each saying why.
 - **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", a statue's close-up, clouds, sun, moon and stars, the run's
   droplets and ride trails, snow caps on walls.
 - Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn,

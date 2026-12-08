@@ -90,7 +90,7 @@ export const BOSS_FACE: Record<HomeId, readonly [x: number, y: number, size: num
 
 // ---- Colors (the prototype's, sampled from Eric's reference picture).
 /** (Tests) How far round a test hook's tap point must still be on its target: a tap's whole pixel, and then some (`clearAt`). */
-const TAP_ROOM_PX = 2;
+export const TAP_ROOM_PX = 2;
 const SQ_LIGHT = [238, 197, 139] as const;
 const SQ_DARK = [173, 128, 88] as const;
 const MIX_STEPS = 64;

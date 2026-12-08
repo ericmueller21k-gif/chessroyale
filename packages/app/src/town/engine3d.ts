@@ -21,7 +21,7 @@ import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
-import { PAWN_FOOT, PAWN_HEAD, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
+import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
@@ -348,7 +348,8 @@ export class Town3D {
   private readonly bubbles: string[] = [];
   private readonly lab: LabelDraw;
   /** (Tests) The labels the last frame drew: each one's text and kind. */
-  readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number }[] = [];
+  /** (`w`, `h`: its body's size on screen, CSS px; its body's bottom middle at x, y.) */
+  readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number; w: number; h: number; size: number }[] = [];
   private camX = 0;
   private camY = 0;
   /** The pressed square (render.ts `pressSquare`): lit while the finger is down, one pulse of its border as it lifts. */
@@ -787,7 +788,7 @@ export class Town3D {
     l.dy = dy;
     l.alpha = alpha;
     this.engine.label(l);
-    if (this.engine.project(x, y, z, this.pt)) this.labelsDrawn.push({ text: key, kind, x: this.pt.x + dx, y: this.pt.y + dy, alpha });
+    if (this.engine.project(x, y, z, this.pt)) this.labelsDrawn.push({ text: key, kind, x: this.pt.x + dx, y: this.pt.y + dy, alpha, w: a.bw * scale, h: a.bh * scale, size: scale });
   }
 
   /** The frame's labels: the name tags (yours always; the others' near you, tags.ts), the homes' names as you come near, a boss's line. */
@@ -1035,7 +1036,7 @@ export class Town3D {
     const U2 = [0.5, 0.35, 0.65, 0.2, 0.8];
     // (From its foot up, as a door is tapped: the engine's `pick` finds a building from the ground under the tap, so the low part of a
     // tall wall answers first.)
-    const V = [0.85, 0.7, 0.92, 0.55, 0.4];
+    const V = [0.85, 0.7, 0.92, 0.96, 0.55, 0.4];
     for (const bi of which) {
       const bb = this.footBounds[bi]!;
       const mx = bb[0]! - wrapFX(bb[0]! - this.camX);
@@ -1113,6 +1114,57 @@ export class Town3D {
       out.push({ id: b.box.id, kind: b.kind, facing: b.facing, front, facesYou: front && turned > 0.999, sides: side, x: ((b.fx % TOWN_W) + TOWN_W) % TOWN_W, y: b.fy, foot });
     });
     return out;
+  }
+
+  /**
+   * (Tests, `__townTags()`) The name tags the last frame drew, as render.ts `tagList`: each one's text, kind, alpha, colors, box (its top
+   * left and size, CSS px) and its size (px; `made`: the size its picture was made at, the label's own).
+   */
+  tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number; size: number; made: number }[] {
+    const kinds: readonly string[] = ["you", "bot", "sidekick", "player"];
+    return this.labelsDrawn
+      .filter((l) => kinds.includes(l.kind))
+      .map((l) => {
+        const kind = l.kind as TagKind;
+        const size = Math.round(l.size * TAG_PX);
+        return { text: l.text, kind, alpha: l.alpha, ...TAG_STYLE[kind], x: l.x - l.w / 2, y: l.y - l.h, w: l.w, h: l.h, who: this.town.people.findIndex((p) => p.name === l.text), size, made: TAG_PX };
+      });
+  }
+  /** (Tests, `__townNames()`) The homes' names the last frame drew, as render.ts `namesList`. */
+  namesList(): { text: string; size: number; alpha: number; x: number; y: number; w: number; h: number; drawn: boolean; made: number }[] {
+    return this.labelsDrawn
+      .filter((l) => l.kind === "name")
+      .map((l) => ({ text: l.text, size: Math.round(l.size * NAME_PX), alpha: l.alpha, x: l.x - l.w / 2, y: l.y, w: l.w, h: l.h, drawn: true, made: NAME_PX }));
+  }
+
+  /**
+   * (`__townCall`) Whether a figure walking to square (c, r) would be seen whole there, on its own, as render.ts `figureSeenAt` asks:
+   * drawn whole inside the box (no edge fade), and its box clear of everyone else's where they're headed.
+   */
+  figureSeenAt(c: number, r: number, coming: Person): boolean {
+    const f = TOWN_FEEL;
+    const p = this.pt;
+    const box = (sc: number, sr: number, squares: number, out: { x0: number; x1: number; y0: number; y1: number }): boolean => {
+      if (!this.engine.project(sc, sr, 0, p)) return false;
+      const h = squares * p.k;
+      out.x0 = p.x - 0.3 * h;
+      out.x1 = p.x + 0.3 * h;
+      out.y0 = p.y - h;
+      out.y1 = p.y;
+      return true;
+    };
+    const me = { x0: 0, x1: 0, y0: 0, y1: 0 };
+    if (!box(c, r, f.botSquares, me)) return false;
+    const { x, y, k } = p;
+    if (Math.min(this.H - (y + 0.15 * k), x - 0.5 * k, this.W - (x + 0.5 * k)) < 0.5 * k || me.y0 - TAP_ROOM_PX < 0) return false;
+    const o = { x0: 0, x1: 0, y0: 0, y1: 0 };
+    for (const q of this.town.people) {
+      if (q === coming || q.home) continue;
+      const w = q.walker;
+      if (!box(w.goalC(), w.goalR(), q.you ? f.youSquares : f.botSquares, o)) continue;
+      if (o.x0 < me.x1 && me.x0 < o.x1 && o.y0 < me.y1 && me.y0 < o.y1) return false;
+    }
+    return true;
   }
 
   /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed. */
