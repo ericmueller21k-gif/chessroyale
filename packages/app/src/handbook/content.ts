@@ -368,7 +368,7 @@ ${meet.map(line).join("\n")}
 ${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
-Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
+Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets last for one climb. When it ends, they're gone. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.
 
 On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}. From your ninth move on, a best move is a move that's clearly better than every other one.
 

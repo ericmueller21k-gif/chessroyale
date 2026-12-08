@@ -445,6 +445,36 @@ export function opStatements(a: LedgerAccount, op: Op, nonce: string): Stmt[] {
   ];
 }
 
+/**
+ * A wallet's count taken to 0 in one op (Dec 8: a Battle Tower climb's end takes its tickets; tower.ts endTickets), for a caller's own
+ * batch, as opStatements. Its one leg is minus the count as it stands when the leg goes in, read in that same statement, and the wallet
+ * moves by the leg as stored, so a buy, sale or pay just before it can't leave the count short or below 0, and one just after finds 0.
+ * Nothing is written when the count is 0 already or `when` doesn't hold. Once by `op.id`. Never coins: a coin spend goes through spendLegs.
+ */
+export function zeroStatements(a: LedgerAccount, kind: Exclude<keyof typeof WALLET_COLUMN, "coins">, op: Pick<Op, "id" | "reason" | "now" | "when"> & { source?: string | null }, nonce: string): Stmt[] {
+  const col = WALLET_COLUMN[kind];
+  const ours = cond("EXISTS (SELECT 1 FROM ledger WHERE op_id = ? AND leg = 0 AND nonce = ?)", op.id, nonce);
+  return [
+    stmt(
+      `INSERT INTO ledger (${COLS}) SELECT ?, 0, ?, ?, '', -w.${col}, ?, ?, ?, ? FROM wallets w
+       WHERE w.user_id = ? AND w.${col} > 0 AND EXISTS (SELECT 1 FROM ledger_accounts WHERE user_id = ? AND account = ?) AND (${op.when?.sql ?? "1"})
+       ON CONFLICT (op_id, leg) DO NOTHING`,
+      op.id,
+      a.account,
+      kind,
+      op.reason,
+      op.source ?? null,
+      op.now,
+      nonce,
+      a.user,
+      a.user,
+      a.account,
+      ...(op.when?.params ?? []),
+    ),
+    stmt(`UPDATE wallets SET ${col} = ${col} + (SELECT delta FROM ledger WHERE op_id = ? AND leg = 0) WHERE user_id = ? AND ${ours.sql}`, op.id, a.user, ...ours.params),
+  ];
+}
+
 /** Whether attempt `nonce` applied op `opId`. */
 export async function opOutcome(sql: Sql, opId: string, nonce: string): Promise<Outcome> {
   const row = await sql.first<{ nonce: string }>("SELECT nonce FROM ledger WHERE op_id = ? AND leg = 0", opId);

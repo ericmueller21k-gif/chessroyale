@@ -6,7 +6,8 @@ of what you paid for it"; "Maybe like ... a third of the shops show a dice block
 
 Calls:
 - The 100 comes on your first visit to the seal once the climb has won a floor. Restarting after each
-  floor-1 win still pays 130 a win; Eric can tighten that.
+  floor-1 win still pays 130 a win; Eric can tighten that. (He did, Dec 8: a climb's end takes its tickets, so a restart holds one
+  climb's 130 at a time: [2026-12-08-tickets-last-one-climb.md](2026-12-08-tickets-last-one-climb.md).)
 - Each climb pays once: your solo climb and each party member's own copy. A host's guests get none.
 - Outside a climb is Eric's own exception to "nothing hidden": the seal's box fills the page with his line, and nothing else shows. A
   tower party counts as climbing, since a host's guest buys for its floors.

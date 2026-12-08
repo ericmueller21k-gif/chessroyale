@@ -336,9 +336,11 @@ describe("a floor's result: only for the floor started, once", () => {
     expect((await towerState(sql, ann.id, POOL)).runs.solo!.floor).toBe(99);
     const fight = body<{ fight: { id: string } }>(await startTowerFloor(sql, ann.id, t + 1, { pool: POOL })).fight.id;
     const top = await finish(sql, ann, fight, "won", t + 1 + MIN_WIN);
-    // (With its tickets, Dec 5: floor 99's, and every floor's of the climb in all.)
+    // (With its tickets, Dec 5: floor 99's. The climb ends with it, so every floor's tickets of the climb go in the result's own batch, after
+    // floor 99's pay (Dec 8: tickets last for one climb), and the answer says 0.)
     const all = Array.from({ length: BATTLE_TOWER.floors }, (_, i) => floorTickets(i + 1)).reduce((a, b) => a + b, 0);
-    expect(top).toEqual({ status: 200, body: { outcome: "won", floor: 99, status: "top", lives: 2, lost: [], run: null, best: 99, squad: false, tickets: { earned: floorTickets(99), total: all } } });
+    expect(top).toEqual({ status: 200, body: { outcome: "won", floor: 99, status: "top", lives: 2, lost: [], run: null, best: 99, squad: false, tickets: { earned: floorTickets(99), total: 0 } } });
+    expect(await sql.all("SELECT delta FROM ledger WHERE reason = 'tower-end'")).toEqual([{ delta: -all }]);
     expect((await rows(sql, ann.id)).map((r) => [r.floor, r.status])).toEqual([[99, "top"]]);
     expect(JSON.parse((await rows(sql, ann.id))[0]!.met).floors).toHaveLength(99);
     expect((await startTowerFloor(sql, ann.id, t + MIN_WIN * 2, { pool: POOL })).status).toBe(404);
@@ -347,6 +349,8 @@ describe("a floor's result: only for the floor started, once", () => {
     const t2 = await climb(sql, bo.id, BATTLE_TOWER.floors - 1);
     const last = body<{ fight: { id: string } }>(await startTowerFloor(sql, bo.id, t2 + 1, { pool: POOL })).fight.id;
     expect(await finishTowerFloor(sql, bo.id, t2 + 2, { fight: last, outcome: "lost" }, { pool: POOL, minWinMs: MIN_WIN })).toEqual({ status: 200, body: { outcome: "lost", floor: 99, status: "top", lives: 1, lost: [99], run: null, best: 98, squad: false } });
+    // (Its climb over, Bo's tickets went with it.)
+    expect(await sql.first("SELECT tickets FROM wallets WHERE user_id = ?", bo.id)).toEqual({ tickets: 0 });
   });
 
   it("the best only rises: a new run's lower floors leave it; one a result's own write missed is set right by the next result, or the next run", async () => {

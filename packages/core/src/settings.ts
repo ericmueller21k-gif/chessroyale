@@ -1580,8 +1580,8 @@ export const BATTLE_TOWER = {
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md, docs/decisions/2026-12-07-tower-shop-v2-rules.md;
- * core tower-shop.ts). Tickets are the tower's own currency, kept on the account across climbs and written only by the server (the
- * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (now 30 on
+ * core tower-shop.ts). Tickets are the tower's own currency, the account's for one climb (Eric, Dec 8: "When your run ends, your tickets
+ * go to 0": a climb's end takes them, however it ends) and written only by the server (the ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (now 30 on
  * every floor, and up to 40 with best moves; Eric, Dec 7: "let's make it 30 tickets per round up to 40 for making good plays"; it was 5,
  * rising 1 every 20 floors); a floor lost, drawn or left pays none.
  *

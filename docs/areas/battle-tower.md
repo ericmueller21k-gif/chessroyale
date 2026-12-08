@@ -181,8 +181,8 @@ the 20-item catalog, the counter drawn by weight, the free refresh, three held, 
 twelve more items' effects (below, "v2's items"); Spyglass and Cleanse wait, and Second Stand stays off (there). Phase C (Dec 7) built the Crystal Ball
 and best-move tickets (below, "The Crystal Ball and best moves"). An item whose effect hasn't shipped is `ready: false` and never shows.
 
-- **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
-  moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
+- **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, the account's for one climb (below,
+  "A climb's end takes its tickets"), moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
   `TOWER_SHOP.tickets` (30 on every floor since Dec 7; it was 5, rising 1 every 20 floors), plus 1 for each best move found on it, at
   most 10, so a floor pays 30 to 40 (Eric, Dec 7; core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
   (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
@@ -203,7 +203,21 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   climb of theirs and get none; where signing in is set up, a guest gets none. Paid while PAUSE_SHOP rests the shop, as a floor's tickets
   are. The visit answers the card with them in it and `start: {earned, total}`; the seal says "First time at my counter this climb? Here
   are 100 tickets to get you started." (`town/seal-lines.ts` `sealStart`) and the purse shows the total. Starting a climb, or starting
-  over, pays nothing until a floor of it is won; a climb restarted after each floor-1 win still pays 100 each time (the decision's note).
+  over, pays nothing until a floor of it is won, and starting over takes the old climb's tickets (below), so a restart after each floor-1
+  win holds one climb's 130 at a time, never more.
+- **A climb's end takes its tickets** (Eric, Dec 8: "The tickets are based on the run. When your run ends, your tickets go to 0. I should have
+  said that."; [2026-12-08-tickets-last-one-climb.md](../decisions/2026-12-08-tickets-last-one-climb.md)): however a climb ends, your
+  tickets go to 0 (server tower.ts `endTickets`, op `tower-end:<run id>`, reason `tower-end`; none written when you hold none). It goes in
+  the batch that ends the climb, before its write and guarded by the same facts, so the two go in together or not at all and a retry takes
+  nothing more: a floor that leaves it out or at the top (`finishTowerFloor`, a counted leave in `stopTower`, a party's room in
+  `partyFloorWrite`, each copy's holder or a host's climb's host), a solo climb replaced by a new start (`newTowerRun`'s `confirm`: only the
+  climb it read, so one begun meanwhile makes the start lose the race, asked again) and a party copy its member agreed to end for a new
+  party climb (`commitPartyFloor`, the same way). The leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`), so a
+  buy, sale, floor pay or start-ticket visit just before it is taken with the rest and one just after finds 0: never below 0, never twice.
+  Floor 99 won pays its tickets and then the end takes them, so a solo floor 99's result says "You have 0 tickets." A free leave never ends a climb. A
+  host's guests hold no climb of it and keep theirs. A solo climb and a party copy open together share one purse, so either one's end takes
+  it all. The sign-in merge's abandoned climb takes nothing: a guest can't climb where signing in is set up. Items you hold stay as they
+  were: they carry into your next climb's floors and the seal buys them back for half, with no climb open too (`TOWER_SHOP.sellBack`).
 - **Outside a climb** (Eric, Dec 7: "if it sees that you're not currently in a run ... it shouldn't be showing you anything in the shop
   ... He can just say like, come back when you've started a run"; his own exception to "nothing hidden"): the card's `climbing` (an open
   climb of yours, solo or a party copy) false and you're not in a tower party (a host's guest holds no climb and still buys for its floors:
@@ -288,7 +302,10 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
   match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
-  Checks: core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
+  Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
+  counted leave, a party's room for each member, a party's new run ending a copy, a host's guest keeping theirs, the end sent again; a buy or a
+  visit racing an end; two tabs ending or starting over at once; the next climb paid its own 100), `tower.test.ts` (floor 99's answer says 0).
+  Core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
   three, the states, `refreshHasNew`, the Dice Block on a third of visits at every floor), server `tower-shop.test.ts` (a climb's start
   tickets: once per climb, never before a floor is won, outside a climb, twice by a race or a second visit, to a host's guest or a guest
   where signing in is set up, nor again after the sign-in merge; the card's `climbing`; the visit route and startTickets 0; a sale at half
