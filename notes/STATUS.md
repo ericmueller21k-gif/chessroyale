@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 8:01 a.m. Central Dec 8: check-in. All its items already done (#1334 merged, tickets r3/r4 in, #1336 merged, main green). Watcher bnszdgkdn on #1335 and #1333. Check-in re-armed 18:00Z (noon Central).
 - 7:59 a.m. Central Dec 8: main green 1385/0/0 on 0857f981. Merged main into #1335 (3272a530) and #1333 (472d28a6); runs watching. Both still wait for Eric.
 - 7:33 a.m. Central Dec 8: #1336 merged (234/0/0) -> main 0857f981, main full run watching. Next: merge main into #1335 (r5 run) once Eric answers restarts.
 - 7:20 a.m. Central Dec 8: smudgy flake = real game bug (line placed against an entrance drop frame, kept at rest 30-50 px high). Fix: re-place once data-anim leaves entrance. PR #1336 (targeted) open, watcher bj10jqpt7 on 98567ae4.
