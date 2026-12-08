@@ -483,8 +483,8 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   expect(st.gaps).toEqual({ pictures: [], roofs: [] });
   const colors = await canvas(page).evaluate((el) => {
     const c = el as HTMLCanvasElement;
-    const w = Math.round(c.clientWidth);
-    const h = Math.round(c.clientHeight);
+    const w = c.width;
+    const h = c.height;
     const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, w, h).data;
     const seen = new Set<number>();
     for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
@@ -504,7 +504,7 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   const count = () =>
     canvas(page).evaluate((el) => {
       const c = el as HTMLCanvasElement;
-      const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, Math.round(c.clientWidth), Math.round(c.clientHeight)).data;
+      const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, c.width, c.height).data;
       const seen = new Set<number>();
       for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
       return seen.size;

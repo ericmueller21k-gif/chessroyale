@@ -1597,21 +1597,32 @@ export class Engine {
   /** (Tests) How many lights' pools were baked. */
   private lamps = 0;
 
-  /** (Tests) The frame's pixels, RGBA, rows from the top, one for each CSS pixel asked for: drawn again and read at once. */
+  /**
+   * (Tests) The frame's pixels, RGBA, rows from the top, in the canvas's own pixels as a 2D context's `getImageData` takes them (Dec 7:
+   * until then CSS pixels, so the town's specs read the wrong rows on a screen of 2 or 3): drawn again and read at once. Outside the
+   * canvas: transparent black, as `getImageData` gives.
+   */
   pixels(x: number, y: number, w: number, h: number): Uint8ClampedArray<ArrayBuffer> {
     this.draw(0);
     const gl = this.renderer.getContext();
-    const d = this.DPR;
-    const wd = Math.max(1, Math.round(w * d));
-    const hd = Math.max(1, Math.round(h * d));
-    const buf = new Uint8Array(new ArrayBuffer(wd * hd * 4));
-    gl.readPixels(Math.round(x * d), Math.round(this.H * d) - Math.round(y * d) - hd, wd, hd, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    const cw = gl.drawingBufferWidth;
+    const ch = gl.drawingBufferHeight;
+    w = Math.max(1, Math.round(w));
+    h = Math.max(1, Math.round(h));
+    x = Math.round(x);
+    y = Math.round(y);
     const out = new Uint8ClampedArray(new ArrayBuffer(w * h * 4));
-    for (let j = 0; j < h; j++)
-      for (let i = 0; i < w; i++) {
-        const k = ((hd - 1 - Math.min(hd - 1, Math.round(j * d))) * wd + Math.min(wd - 1, Math.round(i * d))) * 4;
-        out.set(buf.subarray(k, k + 4), (j * w + i) * 4);
-      }
+    // (The part inside the canvas, read in one go; GL's rows run from the bottom.)
+    const x0 = Math.max(0, x);
+    const y0 = Math.max(0, y);
+    const x1 = Math.min(cw, x + w);
+    const y1 = Math.min(ch, y + h);
+    if (x1 <= x0 || y1 <= y0) return out;
+    const rw = x1 - x0;
+    const rh = y1 - y0;
+    const buf = new Uint8Array(new ArrayBuffer(rw * rh * 4));
+    gl.readPixels(x0, ch - y1, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    for (let j = 0; j < rh; j++) out.set(buf.subarray((rh - 1 - j) * rw * 4, (rh - j) * rw * 4), ((y0 - y + j) * w + (x0 - x)) * 4);
     return out;
   }
 
