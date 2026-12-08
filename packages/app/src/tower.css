@@ -62,22 +62,6 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
-/* On a computer: beside the board, in its bottom rank (the h1 square), the two hearts one above the other (the room beside the board is
-   a little more than a heart wide: your pawn stands in it), a third of a square high each, 2 px from the board's edge. Drawn over the
-   board's wrap (its size: --board-size), taps pass through. */
-.tw-board-lives {
-  position: absolute;
-  left: calc(100% + 2px);
-  top: calc(var(--board-size, 100%) * 15 / 16);
-  transform: translateY(-50%);
-  flex-direction: column;
-  pointer-events: none;
-  z-index: 1;
-}
-.tw-board-lives .tw-heart {
-  width: calc(var(--board-size, 100%) / 24 * 9 / 8);
-  height: calc(var(--board-size, 100%) / 24);
-}
 /* The clerk's card: your solo climb's lives and floors lost, one line whatever it says (greyed in a party, as the solo half). */
 .tw-desk-lives {
   display: flex;
@@ -839,51 +823,115 @@
    (20 + 4 + 28 px) fit the tower bar's row (89 px, both kinds of floor, below), so the board stays right under the bar; the title's old
    28 px are the bar's (board-size.css). */
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
-  /* (Two fixed rows, the tools' as tall as their one line elsewhere (28 px; the gear's 42 px button overflows it, centered, as there).) */
+  /* (Eric, Dec 7: "Battle Tower" larger, "Floor 13" under it, the two hearts under that; the gear stays at the top right. Three fixed
+     rows in the bar's 89 px, so the Moves box still starts on the board's top line: the title's block on the left, centered in its
+     column; the gear and the admins' tools on the first row at the right, the item you carry under them.) */
   .screen.game > .gm-tools:has(> .tw-col-title) {
     align-self: start;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: 20px 28px;
+    grid-template-rows: 26px 22px 22px;
     align-items: center;
     column-gap: 8px;
-    row-gap: 4px;
-    height: 52px;
+    row-gap: 2px;
+    height: 74px;
   }
   .screen.game > .gm-tools > .tw-col-title {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    grid-row: 1 / -1;
   }
   .screen.game > .gm-tools:has(> .tw-col-title) > .match-tools {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 1;
   }
   .screen.game > .gm-tools:has(> .tw-col-title) > .mm {
     grid-column: 3;
-    grid-row: 2;
+    grid-row: 1;
   }
 }
 .tw-col-title {
-  display: flex;
-  height: 20px;
-  line-height: 20px;
+  display: grid;
+  grid-template-rows: 26px 22px 22px;
+  row-gap: 2px;
+  justify-items: center;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+}
+.tw-col-name {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 26px;
+  white-space: nowrap;
+}
+.tw-col-floor {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--muted, var(--fd-sub));
+  white-space: nowrap;
+}
+.tw-col-lives .tw-heart {
+  width: 20px;
+  height: 18px;
+}
+.tw-col-lives.tw-three .tw-heart {
+  width: 18px;
+  height: 16px;
 }
 .boss-side.tw-side {
   align-self: stretch;
 }
+/* ---- The turntable (Eric, Dec 8): a floor of several beside the board, the bosses on a flat disc's rim, the boss to move front and center
+   (TowerBar.tsx TowerSide). Each slot is his feet's point, moved by `translate` as the disc turns; his body stands on it, scaled by depth
+   from his feet and a little darker behind; his words hang off the slot, never scaled. Dark theme first, light below. ---- */
+:root {
+  --tt-rim: rgba(255, 238, 214, 0.3);
+  --tt-top: rgba(255, 238, 214, 0.12);
+  --tt-mark: rgba(255, 238, 214, 0.45);
+}
+:root[data-theme="light"] {
+  --tt-rim: rgba(84, 62, 44, 0.42);
+  --tt-top: rgba(150, 126, 100, 0.22);
+  --tt-mark: rgba(84, 62, 44, 0.55);
+}
+.tw-tt-disc {
+  position: absolute;
+  z-index: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.tw-tt-rim {
+  fill: var(--tt-rim);
+}
+.tw-tt-top {
+  fill: var(--tt-top);
+}
+.tw-tt-marks rect {
+  fill: var(--tt-mark);
+}
 .tw-side-fig {
   position: absolute;
-  right: 14px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  transition: transform 0.3s ease;
+  width: 0;
+  height: 0;
 }
 .tw-side-body {
-  position: relative;
+  position: absolute;
+  left: 0;
+  bottom: 0;
   display: block;
+  translate: -50% 0;
+  scale: var(--tt-scale, 1);
+  transform-origin: 50% 100%;
+  filter: brightness(var(--tt-light, 1));
 }
-.tw-side-fig.tw-to-move {
-  transform: translateX(18px);
+.tw-tt-fade .tw-side-fig {
+  animation: tw-tt-fade 240ms ease-out;
+}
+@keyframes tw-tt-fade {
+  from {
+    opacity: 0.2;
+  }
 }
 /* A boss's own moment that draws him somewhere else (Eric, Nov 21: Grex "showing twice"): his figure, and only his (`.tw-casting`,
    TowerBar.tsx), steps out of his part or his place beside the board for it, as a lone boss's does (styles.css, `.pm-caster`): on a phone for
@@ -920,11 +968,11 @@
 }
 .tw-side-bubble {
   position: absolute;
-  bottom: 100%;
-  right: 0;
+  bottom: 200px;
+  left: -60px;
+  z-index: 20;
   width: max-content;
   max-width: 220px;
-  margin-bottom: 6px;
 }
 
 /* ---- A boss's prop on a floor of several (BossUi.towerProp): Babur's pump (Eric, Nov 20: his balloons weren't to be seen on a shared
@@ -1666,9 +1714,9 @@
 /* (A computer: the item's name over its state, two short lines in the tools' 28 px row, so neither is ever cut.) */
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
-    grid-column: 1;
-    grid-row: 2;
-    justify-self: start;
+    grid-column: 2 / -1;
+    grid-row: 2 / -1;
+    justify-self: end;
     height: 28px;
     gap: 6px;
   }
@@ -1740,7 +1788,17 @@
   width: 11px;
   height: 10px;
 }
-.tw-board-lives.tw-three .tw-heart {
-  width: calc(var(--board-size, 100%) / 36 * 9 / 8);
-  height: calc(var(--board-size, 100%) / 36);
+
+/* ---- A floor's Moves box, taller (Eric, Dec 7: "maybe this moves thing could be a bit bigger and take up that space that's above the pawn
+   and the king ... about twice the size of what it is now"): a computer's and a tablet held across. Twice a boss battle's (--mv-h there:
+   half the board less 73 px), down to 12 px over your pawn's box and the God King's head at rest (both 152 px a size, `--king-k`, over the
+   board's foot; the God King's tallest beat may pass over the box's foot for its moment, as over the board). In a party the chat under it
+   keeps 150 px over the team (2 x 84 px and their checks): the moves first, the chat the rest. ---- */
+@media (min-width: 900px) and (min-height: 600px) {
+  .screen.game:has(> .mv-side):has(> .boss-dock:not(.dk-party)):has(.tw-col-title, .tw-strip) {
+    --mv-h: min(2 * max(120px, calc(var(--board-px, 456px) / 2 - 73px)), calc(var(--board-px, 456px) - 152px * var(--king-k, 1) - 12px));
+  }
+  .screen.game:has(> .mv-side):has(> .boss-dock.dk-party):has(.tw-col-title, .tw-strip) {
+    --mv-h: max(120px, min(2 * max(120px, calc(var(--board-px, 456px) / 2 - 73px)), calc(var(--board-px, 456px) - 2 * 84px - 32px - 24px - 150px)));
+  }
 }

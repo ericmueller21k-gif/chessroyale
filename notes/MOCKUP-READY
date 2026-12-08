@@ -1,0 +1,5 @@
+Tower side panel mockup (built, so the sheet is the real game): notes/assets/tower-side/mockup.png, rotation GIF notes/assets/tower-side/rotation.gif.
+Left: a lone boss stands at the window's one boss size; floors of 2 or 3 stand on a turntable, the boss to move front and center at that same size, the others behind, smaller and a little darker; the disc turns 0.6 s each turn (with two bosses it swings back and forth).
+Right column: "Battle Tower" larger, "Floor N", the hearts under it, the gear at the top right; the hearts left the H1 corner; the Moves box is about twice as tall (down to 12 px over your pawn and the God King).
+The three icons beside the gear are admin test tools (Ultimate now, Engine move, Win this match); players never see them. Phones and the portrait tablet are unchanged (no figures beside the board).
+Fixed causes: words kept at a boss's feet after his entrance (the keep-check never asked "above his head"); the God King sized before the dock laid out (re-measured now); a floor of several never sized your pawn and the God King.

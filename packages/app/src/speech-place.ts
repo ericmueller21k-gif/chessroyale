@@ -227,9 +227,12 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   // (Beside him, past a figure standing right beside his head (choosePlace): its tail reaches over that figure.)
   const side = tail === "left" ? "right" : "left";
   const past = tail !== "down" && besideHead(head, figs, side, BUBBLE_GAP).some((f) => (side === "left" ? f.left - box.right : box.left - f.right) <= far);
+  // (Above him means above his head: a line placed while his head was low (his entrance drawing him in from the feet up, a crouch)
+  // stood at his feet once he'd risen, kept there because "how far above" was never asked to be above at all. Eric, Dec 7: Smudgy's
+  // words at his feet on floor 13. docs/decisions/2026-12-08-tower-side-panel.md.)
   const reaches =
     tail === "down"
-      ? box.left < head.right && box.right > head.left && head.top - box.bottom <= far
+      ? box.left < head.right && box.right > head.left && head.top - box.bottom <= far && box.bottom <= head.top + 1
       : box.top < head.bottom && box.bottom > head.top && (past || (tail === "left" ? box.left - head.right : head.left - box.right) <= far);
   if (!reaches) return false;
   const b = bubbleBounds(e);

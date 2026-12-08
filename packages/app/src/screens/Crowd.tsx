@@ -19,7 +19,7 @@ import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.tsx";
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
-import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
+import { SideFigures } from "./TowerBar.tsx";
 import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
@@ -729,7 +729,6 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           {command && t >= command.startAt - start && <KingCommand {...command} />}
           {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} />}
           {/* (The run's hearts beside the board on a computer stay through the reveal, as on the play and boss screens.) */}
-          {match.boss && <TowerBoardLives match={match} />}
         </Board>
         </div>
       </div>
