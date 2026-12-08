@@ -1,4 +1,4 @@
-import { RIDES } from "@chessroyale/core";
+import { PREVIEW_TOWN, RIDES } from "@chessroyale/core";
 import { account, type AccountState } from "./account.ts";
 
 /**
@@ -133,11 +133,24 @@ export const TOWN_ASKED = (() => {
     // old town until Dec 14 (docs/decisions/2026-12-06-world-engine.md). `?engine=3d` still asks for the default.)
     // (`look`, Dec 7: `?look=`, anyone's, with the world engine: which of its look pass's switches are on, in place of the
     // settings' own (feel.ts `look3d`): `?look=none`, or the names to keep on, `?look=pools+glow`. Null: the settings'.)
-    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
+    return { crowd: q.has("crowd") ? Number(q.get("crowd")) : previewHost(globalThis.location?.hostname ?? "") ? PREVIEW_TOWN.crowd : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
   } catch {
     return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: true, look: null as string | null };
   }
 })();
+/** Whether this page is the preview (settings.ts `PREVIEW_TOWN`): its host starts with the preview's worker name and ends in workers.dev. */
+export function previewHost(host: string): boolean {
+  return host.startsWith(PREVIEW_TOWN.host) && host.endsWith(PREVIEW_TOWN.suffix);
+}
+/** This page is the preview's: its town's defaults (`PREVIEW_TOWN`) are on. Read once, as the page opens. */
+export const PREVIEW = (() => {
+  try {
+    return previewHost(globalThis.location?.hostname ?? "");
+  } catch {
+    return false;
+  }
+})();
+
 /**
  * (Dec 6, the town's render pass: docs/decisions/2026-12-06-town-render-pass.md) Ways of drawing the town that change its pixels, each
  * only with its switch, anyone's (as `?report`), for Eric to try on his own phone and laptop; none of them without it:

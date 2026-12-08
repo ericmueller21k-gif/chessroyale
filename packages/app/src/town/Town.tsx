@@ -41,7 +41,7 @@ import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { openProfile } from "../profile-nav.ts";
 import { account, askForfeitFirst, myPawnColor, onAccountChange, playerName } from "../account.ts";
-import { TOWN_ASKED, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
+import { PREVIEW, TOWN_ASKED, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
 import { keepSpot, readSpot, spotKey } from "./spot.ts";
@@ -73,7 +73,7 @@ import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "
 import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
@@ -1726,7 +1726,8 @@ const AHEAD: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], 
 function yourLook() {
   const worn = shownLook(account().profile?.locker?.look);
   // (`?ride=<ride id>`, a test switch: on that ride, in the first item color, over whatever you wear; no outfit, which would hide it.)
-  const asked = townRideAsked();
+  // (The preview, Eric Dec 7: your pawn on PREVIEW_TOWN's ride unless `?ride=` asks for another; the preview has no sign-in.)
+  const asked = townRideAsked() ?? (PREVIEW ? PREVIEW_TOWN.ride : null);
   const look: ItemLook | null | undefined = asked && itemDef(asked)?.slot === "ride" ? { ...worn, outfit: undefined, ride: { def: asked, color: ITEM_COLORS[0]!.id, blemish: 0, seed: 0 } } : worn;
   const color = myPawnColor();
   const side: "light" | "dark" = color === "black" ? "dark" : "light";
@@ -2148,6 +2149,14 @@ function startTown(
   const crowdN = Math.min(CROWD_MAX, Math.floor(TOWN_ASKED.crowd) || 0);
   if (crowdN > 0) {
     addCrowd(town, crowdN);
+    // (The preview, Eric Dec 7, "a real busy town": its first PREVIEW_TOWN.riders guests each on a ride of its own, picked at random
+    // from every ride, in a random item color; dressed with the bots below.)
+    if (PREVIEW) {
+      const rides = ITEM_DEFS.filter((d) => d.slot === "ride");
+      const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
+      for (const p of town.crowd.slice(0, PREVIEW_TOWN.riders))
+        if (!isSprite(p.look)) p.look = { ...p.look, wear: { ride: { def: pick(rides).id, color: pick(ITEM_COLORS).id, blemish: 0, seed: 0 } } };
+    }
     cv.dataset.crowd = String(crowdN);
   }
   // The bots' dressed pawns, drawn once now (their crate items over their pawns), never per frame; plain meanwhile. (The
@@ -2213,6 +2222,8 @@ function startTown(
   let raf = 0;
   let last = performance.now();
   let alive = true;
+  // (The preview's crowd on its rides, dressed once the town is alive: a ride with nothing else worn mounts at once, `dressPerson`.)
+  for (const p of town.crowd) dressPerson(p);
   /** Aborted as the town closes: the baked files' fetching and decoding stop (`loadTown`, baked.ts). */
   const townClosed = new AbortController();
   /** (Tests, `__townHold`) The frame loop held: the last frame stays, and nothing moves. */
