@@ -10,3 +10,5 @@
   placed objects, using the frames tooling (`npm run frames:boss`, `frames:character`). It can't judge "looks off", but catches jumps
   like the stairs tweak.
 - [ ] **Release known-bugs list (Dec 2):** Eric targets release in about 30 days; a short public known-bugs list at release is OK.
+
+- (Dec 8, #1338 review follow-ups, small) alfil.test.ts:294-306 Tusks test: cast, crowd takes a glowing pawn, assert tusksCasts 1, next cast 2, then null. docs/decisions/2026-12-08-alfil-caps.md:7 "greyed" -> "grayed". Fold into the next Alfil/boss PR.
