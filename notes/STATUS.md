@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 5:55 a.m. Central Dec 8: main 07907186 green 1385/0/0.
 - 5:20 a.m. Central Dec 8: #1334 ledger flake merged (07907186; PR 38/0/0, check green). Watching main. Check-in re-armed for 8 a.m. Central (14:00Z).
 - 4:55 a.m. Central Dec 8: ledger flake: the test's random raid sometimes ends under 5 min (no token, correctly); test seeded. #1334 opened (673268e8). tower-start-tickets helper session_01JuCWRrJi2NSeMaQiu3gUeD (Opus xhigh, alone) started.
 - 4:40 a.m. Central Dec 8: #1333 world engine full run GREEN 1395/0/0 on f657b274 (main merged in). Preview redeployed at f657b274. Waiting for Eric's go; do not merge before.
