@@ -779,7 +779,11 @@ export class Town3D {
       if (!p.you && this.engine.project(d.wx, d.wy, d.hz, this.pt) && this.hidden()) return;
       const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
       const size = clamp((11 * d.k) / kf, TAG_MIN, TAG_PX);
-      this.put(p.name, kind, this.art(`tag|${kind}|${p.name}`, (dpr) => paintTag(p.name, kind, dpr)), d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a);
+      // (A screen of under 1.5 device pixels a CSS pixel: a picture at the size the tag shows at, as the old renderer's `picOneSizeFrom`;
+      // its one 12 px picture scaled down there dims small white text. Dec 7, the name tags' guard on a computer.)
+      const one = this.DPR < 1.5 ? Math.round(size) : 0;
+      const art = this.art(`tag|${kind}|${p.name}${one ? `|${one}` : ""}`, (dpr) => paintTag(p.name, kind, one ? (dpr * one) / TAG_PX : dpr));
+      this.put(p.name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a);
     });
     // The homes' names: as you come within a few squares of a home's ground, over its roof.
     const me = youAt ?? null;
@@ -1058,13 +1062,18 @@ export class Town3D {
       const turned = ax * b.bx + ay * b.by;
       const front = b.kind !== "hedge" && turned > 0.05;
       const side = Math.abs(ax * b.ux + ay * b.uy) > 0.05 ? 1 : 0;
+      // (Its front's foot as render.ts `footOf` gives it: its ends on screen, the share of it drawn (all of it: the engine never cuts a
+      // front), and its ends in the world.)
       let foot: number[] | null = null;
       if (front) {
-        const w = b.box.front.w / pxOf(b.box);
-        // (Its front's left end, the nearest way round the wrap.)
-        const fx = mx + wrapFX(b.ox - mx);
+        const w0 = { x: 0, y: 0 };
+        const w1 = { x: 0, y: 0 };
+        boxPoint(b, b.box, 0, 0, w0);
+        boxPoint(b, b.box, b.box.front.w, 0, w1);
         const a = { x: 0, y: 0 };
-        if (this.project(fx, b.oy, 0, a) && this.project(fx + b.ux * w, b.oy + b.uy * w, 0, q)) foot = [a.x, a.y, q.x, q.y];
+        const near = (wx: number) => this.camX + wrapFX(wx - this.camX);
+        if (this.project(near(w0.x), w0.y, 0, a) && this.project(near(w1.x), w1.y, 0, q))
+          foot = [a.x, a.y, q.x, q.y, 0, 1, ((w0.x % TOWN_W) + TOWN_W) % TOWN_W, w0.y, ((w1.x % TOWN_W) + TOWN_W) % TOWN_W, w1.y];
       }
       out.push({ id: b.box.id, kind: b.kind, facing: b.facing, front, facesYou: front && turned > 0.999, sides: side, x: ((b.fx % TOWN_W) + TOWN_W) % TOWN_W, y: b.fy, foot });
     });

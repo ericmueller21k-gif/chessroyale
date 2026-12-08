@@ -101,9 +101,11 @@ test("the street town opens at its default zoom step, at the start (22, 25; the 
   // Facing north: the camera looks up the board from behind you, its focus on your column, ahead of you (rows rising).
   expect(Math.abs(cam.focus[0]! - 22)).toBeLessThan(0.01);
   expect(cam.focus[1]!).toBeGreaterThanOrEqual(25);
-  // The sky over the rooftops: the top of the world's box is sky (its blue), not a building.
+  // The sky over the rooftops: the top of the world's box is sky (its blue), not a building. (Its middle half, Dec 7: with the world
+  // engine the rows run to the screen's edge, Eric: "it should just be going up all the way ... really close to the edge", so a near
+  // row's roof may reach the top corners of a wide box; until then the whole width.)
   const top = await canvas(page).evaluate((cv: HTMLCanvasElement) => {
-    const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, 4).data;
+    const d = cv.getContext("2d")!.getImageData(Math.round(cv.width / 4), 0, Math.round(cv.width / 2), 4).data;
     let blue = 0;
     for (let i = 0; i < d.length; i += 4) if (d[i + 2]! > d[i]! + 20 && d[i + 2]! > 150) blue++;
     return blue / (d.length / 4);
