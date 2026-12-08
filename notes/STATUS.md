@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 7, ~8:50 p.m. Central: main b1b416ba (cup seconds) GREEN 1380/0/0, live. Tower-side helper reported c21a957 with 900x700 still open; resent the fix (right column ~200, board takes the rest, names shrink a step).
 - Dec 7, ~8:25 p.m. Central: #1328 cup countdown to seconds MERGED (b1b416ba; PR run 97/0/0); main watcher armed.
 - Dec 7, ~8:05 p.m. Central: cup countdown Haiku DONE (archived): PR #1328 (32b16e16), watcher b01wj35i3. Still checked by director (4 tiles, fine).
 - Dec 7, ~8:20 p.m. Central: ERIC: sheets still show old sideways tablet; the tablet job must make the 1024x768 cell show the scaled laptop view. Added to tablet-across-laptop brief.
