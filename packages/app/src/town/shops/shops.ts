@@ -168,8 +168,8 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // the counter's whole front (every other Shopkeeper's is under his own two columns: room.ts frontOf, Nov 21). A tap on him or the
   // counter walks you there.
   // The seal (Dec 5, Eric: "another shopkeeper who is on the other side ... he has his little shop there, and then it should say shop
-  // above it"): the clerk's mirror across the lobby, behind his own counter at the back right, his "Shop" tag; Talk has him say a line
-  // until his shop opens (its card, the currency and the items come later). You talk to him from the three squares under his counter.
+  // above it"): the clerk's mirror across the lobby, behind his own counter at the back right, his "Shop" tag; his card is his shop's page
+  // (town/TowerShop.tsx), his lines in its bubble. You talk to him from the three squares under his counter.
   tower: {
     home: "tower",
     boss: "Battle Tower",
@@ -186,7 +186,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
       keeper: [{ c: 6, r: 2 }, { c: 7, r: 2 }],
       talk: ["shop-counter", "shop-shelf"],
       talkAt: [{ c: 6, r: 4 }, { c: 7, r: 4 }, { c: 8, r: 4 }],
-      says: ["I'm still stocking the shelves. Come back soon!", "Good things are coming to this counter. Give me a little time.", "The clerk sends you up, and I'll make sure you're ready. Soon."],
+      // (His lines for a stocked shop, Dec 7: Eric, "He says he's stocking the shelves. Come back soon. But there's clearly stuff on the
+      // shelves." The counter is never empty (three items unlock from the start), so no line says to come back.)
+      says: ["Fresh stock on the shelves today. Take your time and look around.", "Everything here has been up the tower at least once. Most of it came back.", "The clerk sends you up, and I make sure you're ready for it. What can I get you?"],
     },
     prizes: [],
     roof: "store",

@@ -88,6 +88,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   })();
   // (A Battle Tower floor: its line in the headline, its button under the rewards.)
   const tower = useTowerEnd(match);
+  // (The rewards' sequence has run: a won floor's tickets fly then, after the XP bar has filled, never with it (Eric, Dec 7).)
+  const [rewarded, setRewarded] = useState(false);
   const boss = bossResult && match.boss ? match.boss : null;
   // (Cut before the end of a 50 v 50: the result leads with where you went out, "Out at move 14" and "82nd of 100"; "Defeat" is for a
   // team that lost with you still in. Dec 3, the first-hour review.)
@@ -219,7 +221,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           )
         )}
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
-        <EndRewards xp={xp} middle={middle} />
+        <EndRewards xp={xp} middle={middle} onDone={() => setRewarded(true)} />
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
@@ -320,7 +322,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </>
         )}
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
-        {tower ? <TowerResult end={tower} onBack={onHome} /> : <div class="actions">
+        {tower ? <TowerResult end={tower} go={rewarded} onBack={onHome} /> : <div class="actions">
           {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
           <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
             {homeText}

@@ -651,7 +651,7 @@ export interface EndRp {
  * time a level was reached: the pawn's hop), the XP bar, the coin strip (the game's coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean }) {
+export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false, onDone }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -715,7 +715,10 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
     onStart: () => {
       if (xp) markXpFilled(xp);
     },
-    onDone: () => setEnded(true),
+    onDone: () => {
+      setEnded(true);
+      onDone?.();
+    },
   });
   const why = xp === undefined ? null : xp === null ? none : xp.none ? XP_NONE_LINES[xp.none] : null;
   const parts = xp === undefined ? "Counting your XP…" : counted ? xpShownParts(xp.parts).map((p) => (p.xp === null ? p.label : `${p.label} +${fmt(p.xp)}`)).join(" · ") : "";

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Fragment, createPortal, memo } from "preact/compat";
-import { BOSS_PARTY, BOSS_POWERS, type ItemLook } from "@chessroyale/core";
+import { BOSS_PARTY, BOSS_POWERS, isTowerItem, type ItemLook } from "@chessroyale/core";
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
 import { account } from "../account.ts";
@@ -22,6 +22,7 @@ import { bulletIncrementOn, bulletOn, kingBlocked, mockKingHelp } from "./Reclus
 import { RaceBadge } from "./Hopper.tsx";
 import { diceRow } from "./DiceBlock.tsx";
 import { itemRows, type ItemRow } from "./TowerItemChip.tsx";
+import { TowerItemIcon } from "./TowerItemIcon.tsx";
 
 /**
  * Boss battle: everything below the board, the same on every screen (your move,
@@ -839,11 +840,11 @@ const GodKingUnit = memo(function GodKingUnit({
 type MenuPick = boolean | "dice" | { item: string };
 function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPick }: { strike?: StrikeState; struck: boolean; kingOff?: boolean; items?: readonly ItemRow[]; onPick: (pick: MenuPick) => void }) {
   const strikeOff = struck || !!strike?.mine;
-  const items: { key: string; label: string; note: string; off: boolean; pick: MenuPick | null; dice?: true; item?: string }[] = [
+  const items: { key: string; label: string; note: string; off: boolean; pick: MenuPick | null; dice?: true; item?: string; icon?: string }[] = [
     { key: "move", label: "Play move", note: kingOff ? "No charges left." : "Full strength. Uses your turn.", off: kingOff, pick: false },
     { key: "strike", label: "Strike", note: kingOff ? "No charges left." : struck ? "Already struck." : strike?.mine ? `Called ${strike.calls}/${strike.needed}.` : "Weakens its next move.", off: kingOff || strikeOff, pick: true },
     // (Your items under them (v2): the Dice Block's Roll, live on your turn; every other item greyed with its state.)
-    ...yours.map((r) => ({ key: `item:${r.id}`, label: r.label, note: r.note, off: r.off, pick: r.dice ? ("dice" as const) : r.use ? { item: r.id } : null, ...(r.dice ? { dice: true as const } : { item: r.id }) })),
+    ...yours.map((r) => ({ key: `item:${r.id}`, label: r.label, note: r.note, off: r.off, pick: r.dice ? ("dice" as const) : r.use ? { item: r.id } : null, icon: r.id, ...(r.dice ? { dice: true as const } : { item: r.id }) })),
   ];
   // (The cursor starts on the first command that can be picked.)
   const [at, setAt] = useState(() => Math.max(0, items.findIndex((it) => !it.off)));
@@ -869,7 +870,8 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             onClick={() => it.pick !== null && onPick(it.pick)}
           >
             <span class="gk-command-label">
-              {it.dice && <span class="gk-dice-mini" aria-hidden="true" />}
+              {/* (Each item's own icon, the shop's (Dec 7).) */}
+              {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} glow={false} class="gk-item-icon" />}
               {it.label}
             </span>
             <span class="gk-command-note">{it.note}</span>

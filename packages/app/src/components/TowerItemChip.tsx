@@ -4,6 +4,7 @@ import { DICE_ITEM, PIECE_ITEMS, isKingItem, isPieceItem, isTowerItem, pieceItem
 import type { BossView, GameView } from "../game.ts";
 import { momentsOf } from "./BossPowers.tsx";
 import { ItemPiece } from "./TowerItem.tsx";
+import { TowerItemIcon } from "./TowerItemIcon.tsx";
 
 /**
  * When the landing on screen now puts its piece down (ms, wall clock), or null: none playing. The chip stays greyed until then: the rules'
@@ -39,7 +40,7 @@ export interface ItemRow {
 
 /** What each menu item does, as its row says while it can be used (v2, Dec 7). */
 export const USE_NOTES: Readonly<Record<KingItemId, string>> = {
-  "extra-time": "Adds 30 seconds to your clock.",
+  "extra-time": "Adds 5 minutes to your clock.",
   hush: "Stops their next power.",
   "extra-strike": "A Strike with no charge.",
   roadblock: "Blocks the square they want.",
@@ -146,11 +147,10 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   return (
     <span class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
       {mine.map((m, k) =>
-        m.item === DICE_ITEM ? (
-          <span key={k} class={`ti-piece ti-dice${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true" />
-        ) : !isPieceItem(m.item) ? (
-          <span key={k} class={`ti-piece ti-token${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true">
-            {towerItem(m.item as TowerItemId).name[0]}
+        !isPieceItem(m.item) ? (
+          // (The Dice Block and every item that isn't a piece: its own icon, the shop's (Dec 7).)
+          <span key={k} class={`ti-piece ${m.item === DICE_ITEM ? "ti-dice" : "ti-token"}${lit[k] ? "" : " ti-off"}`} data-item={m.item} aria-hidden="true">
+            <TowerItemIcon id={m.item as TowerItemId} glow={false} />
           </span>
         ) : (
           <ItemPiece key={k} side={boss.crowdSide} piece={isPieceItem(m.item) ? PIECE_ITEMS[m.item] : "p"} class={lit[k] ? "" : "ti-off"} />

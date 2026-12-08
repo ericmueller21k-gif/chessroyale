@@ -31,6 +31,7 @@ import { chandySound, type ChandySound } from "./characters/chandy-sounds.ts";
 import { birdieSound, type BirdieSound } from "./characters/birdie-sounds.ts";
 import { strangerSound, type StrangerSound } from "./characters/stranger-sounds.ts";
 import { clawSound, type ClawSound } from "./claw/sounds.ts";
+import { ticketSound } from "./tickets-sounds.ts";
 import { menuSound, type MenuSound } from "./menu-sounds.ts";
 import { CRATE_SOUNDS, crateSound } from "./crate-open/sounds.ts";
 import { godKingSound } from "./characters/god-king-sounds.ts";
@@ -1274,6 +1275,10 @@ export type SoundName =
   | "sqSting"
   // Boingo's claw machine (Nov 6): synthesized, see claw/sounds.ts. The coin in the slot, the claw's whir, its grab, a prize's thud.
   | "clawCoin"
+  // The Battle Tower's tickets (Dec 7), synthesized: see tickets-sounds.ts. An item bought at the seal's counter, a pile of a won floor's
+  // tickets settling on the result screen.
+  | "ticketBuy"
+  | "ticketRiffle"
   | "clawWhir"
   | "clawGrab"
   | "clawThud"
@@ -1324,6 +1329,8 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   menuClose: menuPlay("close"),
   menuSelect: menuPlay("select"),
   clawCoin: clawPlay("coin"),
+  ticketBuy: (t) => buffer(ticketSound("buy", ctx!.sampleRate), t),
+  ticketRiffle: (t) => buffer(ticketSound("riffle", ctx!.sampleRate), t),
   clawWhir: clawPlay("whir"),
   clawGrab: clawPlay("grab"),
   clawThud: clawPlay("thud"),
@@ -2129,6 +2136,8 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   gkWarn: [["godKing", "warn"]],
   ...MADE_KING,
   clawCoin: [["claw", "coin"]],
+  ticketBuy: [["tickets", "buy"]],
+  ticketRiffle: [["tickets", "riffle"]],
   clawWhir: [["claw", "whir"]],
   clawGrab: [["claw", "grab"]],
   clawThud: [["claw", "thud"]],
