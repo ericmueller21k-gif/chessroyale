@@ -304,6 +304,48 @@ describe("the world engine: the game's own pictures share pages (Dec 8, neon's s
   });
 });
 
+describe("the world engine: a world's blocks found by where they stand (Dec 8, neon's second audit, section 2 #5: world/index.ts)", async () => {
+  const { WorldIndex } = await import("../src/world/index.ts");
+  // (The camera 3 squares behind (10, 10), facing north. A: a building ahead; B: a hedge (no tap, hides nothing); C: one between the
+  // camera and the focus.)
+  const FLAT = { W: 800, H: 600, F: 500, cx: 400, cy: 240, h: 4, back: 3, pitch: 20, heading: 0, x: 10, y: 10, near: 0.1, far: 60, curve: 0, curveX: 1, upright: true };
+  const box = (x0: number, y0: number, x1: number, y1: number, height: number): Block => ({ foot: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], height, walls: [], roof: [] }) as unknown as Block;
+  const world = { ground: { w: 30, d: 30, kind: new Uint8Array(900), colors: [], beyond: 0, wrapX: false }, blocks: [box(9, 13, 11, 14, 3), box(5, 12, 6, 13, 1), box(9.6, 8, 10.4, 8.6, 2)], sprites: [], chunk: 8, fillColor: 0 } as unknown as WorldData;
+  const ix = new WorldIndex(world, { solid: (i) => i !== 1 });
+  const l = setLens(newLens(), FLAT);
+  const near = { cut: 1, way: 0.4 };
+  const none = { cut: null, way: 0 };
+  const at = (x: number, y: number, z: number) => {
+    const p = { x: 0, y: 0, depth: 0, k: 0 };
+    project(l, x, y, z, p);
+    return p;
+  };
+  it("finds the block on a ground point, as tall as asked; a hedge is never found", () => {
+    expect(ix.at(10, 13.5, 0, l, near)).toBe(0);
+    expect(ix.at(10, 13.5, 4, l, near)).toBe(-1);
+    expect(ix.at(5.5, 12.5, 0, l, near)).toBe(-1);
+    expect(ix.at(2, 2, 0, l, near)).toBe(-1);
+  });
+  it("a tap finds a building on its drawn outline, its foot to its top, the nearest first; one left out on the near side isn't tapped", () => {
+    const wall = at(10, 13, 1.5);
+    expect(ix.pick(wall.x, wall.y, l, near, 30)).toBe(0);
+    expect(ix.depth).toBeCloseTo(at(10, 13, 0).depth, 1);
+    const sky = at(10, 13, 3.5);
+    expect(ix.pick(sky.x, sky.y, l, near, 30)).toBe(-1);
+    const c = at(10, 8, 0.5);
+    expect(ix.pick(c.x, c.y, l, none, 30)).toBe(2);
+    expect(ix.pick(c.x, c.y, l, near, 30)).not.toBe(2);
+    // (Past the reach, nothing is drawn.)
+    expect(ix.pick(wall.x, wall.y, l, near, 1)).toBe(-1);
+  });
+  it("a point behind a building whose top is drawn over it is hidden; one beside it isn't", () => {
+    const head = at(10, 16, 1);
+    expect(ix.hides(10, 16, head.y, head.depth, l, near)).toBe(true);
+    const side = at(14, 16, 1);
+    expect(ix.hides(14, 16, side.y, side.depth, l, near)).toBe(false);
+  });
+});
+
 describe("the world engine owns what it draws (Dec 8, Eric: \"let's build a new building, or this new dungeon, and it gets built, and it doesn't have sloppy, slow code\")", async () => {
   const { readdirSync, readFileSync, statSync } = await import("node:fs");
   const { join, relative } = await import("node:path");

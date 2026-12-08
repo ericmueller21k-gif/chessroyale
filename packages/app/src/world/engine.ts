@@ -1530,6 +1530,10 @@ export class Engine {
     if (!this.spotOf(img)) this.renderer.initTexture(this.ownTexture(img, false, true));
     return true;
   }
+  /** A picture of the game's own is on the GPU, or on its way with the next frame (`warm`, or drawn before). */
+  has(img: TexImageSource): boolean {
+    return this.spots.has(img as object) || this.own.has(img as object);
+  }
   /** (The game changed a picture of its own: put on the GPU again before the next frame.) */
   touch(img: TexImageSource): void {
     const s = this.spots.get(img as object);
@@ -1566,6 +1570,7 @@ export class Engine {
     }
     if (!s && this.pages.length < OWN_PAGES) s = this.place(this.newPage(), img, w, h);
     if (s) this.spots.set(img as object, s);
+    else this.unplaced++;
     return s;
   }
   private place(p: OwnPage, img: TexImageSource, w: number, h: number): Spot | null {
@@ -1583,6 +1588,7 @@ export class Engine {
   }
   /** Page `p` packed again with the pictures still on it (each copied again); one that no longer fits goes, and is placed again when next shown. */
   private repack(p: OwnPage): void {
+    this.repacks++;
     p.shelves.clear();
     p.dead = 0;
     for (const s of [...p.live]) {
@@ -1613,8 +1619,12 @@ export class Engine {
     this.pages.push(p);
     return p;
   }
-  /** (`draw`) The pictures waiting copied onto their pages, each page's smaller copies made once after its last. */
-  private copyPictures(): void {
+  /**
+   * The pictures waiting copied onto their pages, each page's smaller copies made once after its last: with each frame drawn, and by the
+   * game ahead of one (under a loading card).
+   */
+  copyPictures(): void {
+    const c0 = this.copied;
     for (const p of this.pages) {
       const q = p.queued;
       if (!q.length) continue;
@@ -1625,6 +1635,7 @@ export class Engine {
         // (Let go meanwhile, or its canvas emptied: rides.ts frees a ride's frames so.)
         if (!p.live.has(s) || sizeOf(s.img)[0] <= 0) continue;
         p.tex.generateMipmaps = i === last;
+        this.copied++;
         this.copySrc.image = s.img;
         this.renderer.copyTextureToTexture(this.copySrc, p.tex, null, this.copyAt.set(s.x, s.y));
       }
@@ -1633,10 +1644,41 @@ export class Engine {
       p.tex.generateMipmaps = true;
     }
     this.copySrc.image = null;
+    this.peak = Math.max(this.peak, this.copied - c0);
   }
-  /** (Tests) The game's own pictures' pages: how many, and the pictures on them. */
-  ownPages(): { pages: number; pictures: number } {
-    return { pages: this.pages.length, pictures: this.pages.reduce((n, p) => n + p.live.size, 0) };
+  /** (Tests) How many of the game's own pictures were copied onto their pages, ever; and how many found no page (each a texture of its own). */
+  copied = 0;
+  unplaced = 0;
+  /** (Tests) The most pictures copied onto pages with one frame (`copyPictures`), and how many times a page was packed again. */
+  peak = 0;
+  repacks = 0;
+  /** (Tests) The game's own pictures' pages: how many, the pictures on them, how many were copied onto them and how many found none. */
+  ownPages(): { pages: number; pictures: number; copied: number; unplaced: number; peak: number; repacks: number } {
+    return { pages: this.pages.length, pictures: this.pages.reduce((n, p) => n + p.live.size, 0), copied: this.copied, unplaced: this.unplaced, peak: this.peak, repacks: this.repacks };
+  }
+  /**
+   * (Tests) A hash of what the GPU holds on the atlas, every texel of every layer read back (FNV-1a over the bytes), and its layers: a
+   * later visit's must be the first's. Allocates and stalls: a test asks, never a frame.
+   */
+  atlasSum(): { layers: number; hash: string } | null {
+    if (this.lost || this.disposed) return null;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const tex = (this.renderer.properties.get(this.map) as { __webglTexture?: WebGLTexture }).__webglTexture;
+    if (!tex) return null;
+    const A = this.atlas;
+    const was = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    const buf = new Uint8Array(A.W * A.H * 4);
+    let h = 0x811c9dc5;
+    for (let l = 0; l < A.layers; l++) {
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, l);
+      gl.readPixels(0, 0, A.W, A.H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      for (let i = 0; i < buf.length; i += 4) h = Math.imul(h ^ (buf[i]! | (buf[i + 1]! << 8) | (buf[i + 2]! << 16) | (buf[i + 3]! << 24)), 16777619);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+    gl.deleteFramebuffer(fb);
+    return { layers: A.layers, hash: (h >>> 0).toString(16) };
   }
 
   resize(W: number, H: number, DPR: number): void {

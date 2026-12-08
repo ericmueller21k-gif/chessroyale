@@ -676,9 +676,12 @@ for (const who of ["a player's town", "an admin's town"] as const)
     });
     // (Nov 28, phase 1: none painted here. The build's baked files, fetched and uploaded whole, their decoded copies let go: town/baked.ts.
     // Until then a first visit painted them, on the phone's other cores too.)
-    const paint = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean; count: number } } }).__townPaint().pictures);
+    // (Dec 8, the world engine: its own pages, fetched and decoded, are let go once on the GPU (engine3d.ts `startTown3D`); the old
+    // renderer's, which it still loads beside them, are let go once the engine has its own (Town.tsx; until then held for nothing, about
+    // 150 MB), and none of their pictures is asked for after (`lateReads`).)
+    const paint = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean; count: number; lateReads: number } } }).__townPaint().pictures);
     console.log(`${who} (slowed phone): loading screen ${Math.round(shown)} ms after the tap, the town's first frame ${Math.round(loaded)} ms (${(loaded / ref).toFixed(1)} x the reference job's ${Math.round(ref)} ms), longest task ${Math.round(long)} ms; ${paint.count} pictures from ${paint.files} baked files (${(paint.bytes / 1048576).toFixed(2)} MB)`);
-    expect({ baked: paint.baked, open: paint.open }, "the build's baked pictures loaded, their decoded files let go once uploaded").toEqual({ baked: true, open: false });
+    expect({ baked: paint.baked, open: paint.open, lateReads: paint.lateReads }, "the build's baked pictures loaded, their decoded files let go once uploaded, and none read after").toEqual({ baked: true, open: false, lateReads: 0 });
     // (Nov 10, headless Chromium: about 2.1 s and 1.4 s for the street town; before phone load 3, 5.8 s and 4.6 s. The old town, a player's
     // until Nov 13: about 1.7 s to its first frame.)
     expect(shown, "tap to the loading screen (ms)").toBeLessThan(3000);
@@ -730,6 +733,8 @@ test("Chess Town on a slow phone: a first visit and a second both load the build
   // (Phase 3: 1,530, with one painting a roof and no wall again a step darker; 2,250 until then.)
   expect(first.n, "pictures the loading screen put in place").toBeGreaterThan(1400);
   // The second loads the same files (the service worker's kept copies): every picture's pixels, and what the GPU holds for each, the first's.
+  // (Dec 8, the world engine: `__townPictureSum` is its own, the town's pictures in its bake and every texel of its atlas read back from
+  // the GPU; until then the old renderer's pictures and its atlas, which the engine never fills.)
   // (That the GPU holds the build's own pixels, picture by picture: e2e/town-street-load.spec.ts, "the town loads the build's baked pictures".
   // That the build's are the painting code's: packages/app/test/town-bake.test.ts. Until phase 1c a third visit painted them here.)
   const two = await visit();
@@ -798,7 +803,12 @@ async function busyTown(page: Page, wearing: boolean) {
   // (Nothing is saved after the card since phase 1c: the build's pictures are kept by the worker, so neither walk waits for it.)
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  // (Dec 8, the world engine: what goes on the GPU is its own, the game's pictures copied onto its pages (`__town3d().own`); until then the
+  // old renderer's atlas and picture service, which the engine never fills.)
+  type Own = { pages: number; pictures: number; copied: number; unplaced: number; peak: number; repacks: number; looksUp: number };
+  const own = () => page.evaluate(() => (window as unknown as { __town3d: () => { own: Own } }).__town3d().own);
   const walk = async () => {
+    const o0 = await own();
     // (Round a square of the street and back, twice: about 15 s, three of the server's answers.)
     for (const sq of [[START.c + 6, START.r], [START.c + 6, START.r + 6], [START.c, START.r + 6], [START.c, START.r], [START.c + 6, START.r], [START.c + 6, START.r + 6], [START.c, START.r + 6], [START.c, START.r]] as const) {
       await page.evaluate((s) => (window as unknown as W).__townWalk(s), sq);
@@ -810,19 +820,17 @@ async function busyTown(page: Page, wearing: boolean) {
     // (Ours: every part of a frame but the time outside our code.)
     const ours = s.segs[0]!.avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
     await page.locator(".tfr-panel").getByRole("button", { name: "Again" }).click();
-    // (Nov 28, phase 2) Inside frames: nothing uploaded, ever (the painter can't), no page started again. Between them, the picture
-    // service's work: counted apart, no frame's time.
-    const sv = await page.evaluate(() => (window as unknown as { __townPaint: () => { resets: number; atlas: { pages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { stuck: number; evicted: number } } }).__townPaint());
-    return { ours, frames: s.frames, mean: s.segs[0]!.mean, long: s.long, parts: s.segs[0]!.avg.slice(0, P.outside).map((x) => +x.toFixed(2)).join(" "), uploads: `${s.uploads} uploads in frames${s.uploadsBy.length ? `: ${s.uploadsBy.map(([k, n]) => `${k} ${n}`).join(", ")}` : ""}; ${s.resets} pages started again; between frames ${s.between.made} pictures made (${s.between.madeMs.toFixed(0)} ms), ${s.between.ups} uploaded (${s.between.upMs.toFixed(0)} ms)`, inFrames: s.uploads, resets: s.resets + sv.resets, between: s.between, service: sv.service, atlas: sv.atlas };
+    // (Dec 8) The game's pictures copied onto the engine's pages on the walk (it copies only with a frame drawn), the most in any one frame
+    // since the town showed, and its pages packed again.
+    const o1 = await own();
+    return { ours, frames: s.frames, mean: s.segs[0]!.mean, long: s.long, parts: s.segs[0]!.avg.slice(0, P.outside).map((x) => +x.toFixed(2)).join(" "), uploads: `${o1.copied - o0.copied} pictures copied onto the engine's pages, at most ${o1.peak} with one frame; ${o1.repacks - o0.repacks} pages packed again`, inFrames: o1.copied - o0.copied, looks: o1.looksUp - o0.looksUp, peak: o1.peak, resets: o1.repacks - o0.repacks, own: o1 };
   };
   const empty = await walk();
   if (!wearing) {
     const ride = await page.evaluate(() => (window as unknown as { __townRide: () => { you: { ride: string | null; ready: boolean } } }).__townRide().you);
     expect(ride, "on the Chirp, its frames ready").toMatchObject({ ride: "riding-chirp", ready: true });
-    expect(empty.uploads, "the first walk after the loading screen uploads nothing (its ride's frames and marks kept there)").toMatch(/^0 uploads/);
-    // (Nor between its frames: until the review of phase 2 the two statues' close-up drawings were made there, from a moment after the
-    // town showed; the loading screen makes them now.)
-    expect(empty.between.ups, `pictures uploaded between its frames: everything the walk shows was on the GPU before the first frame (${empty.uploads})`).toBe(0);
+    // (With the world engine, Dec 8: its ride's frames and marks put on the GPU in the frame drawn under the loading card, `Town3D.warmUp`.)
+    expect(empty.looks, `the first walk after the loading screen puts none of its ride's pictures on the GPU: they were there before the first frame (${empty.uploads})`).toBe(0);
   }
   busy = true;
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__townHere().filter((h) => !h.you && h.here).length), { timeout: 30_000, message: "the other players in the town" }).toBeGreaterThanOrEqual(50);
@@ -833,7 +841,8 @@ async function busyTown(page: Page, wearing: boolean) {
     w.__chat = window.setInterval(() => w.__townSay(`Walker ${(k % 55) + 1}`, `hello everyone, line ${k++}`, "player"), 250);
   });
   // (Their name tags asked for as they came and made between frames, Nov 27; by the picture service since Nov 28, phase 2: render.ts
-  // askTags. Once made, the busy town's walk is measured.)
+  // askTags. With the world engine (Dec 8): those near you made two a frame, `tagsQueued` the ones still waiting. Once made, the busy
+  // town's walk is measured.)
   await expect.poll(() => page.evaluate(() => (window as unknown as { __townPaint: () => { tagsQueued: number } }).__townPaint().tagsQueued), { timeout: 60_000, message: "newcomers' pictures still to make" }).toBe(0);
   // (Wearing: the eight looks dressed, their frames painted off the frame loop, before the walk is measured.)
   if (wearing) await expect.poll(() => page.evaluate(() => (window as unknown as { __townHere: () => { you: boolean; look: unknown; dressed: boolean }[] }).__townHere().filter((h) => !h.you && h.look && !h.dressed).length), { timeout: 60_000, message: "wearers still being dressed" }).toBe(0);
@@ -844,18 +853,18 @@ async function busyTown(page: Page, wearing: boolean) {
   await page.evaluate(() => clearInterval((window as unknown as W).__chat));
   const fmt = (x: typeof empty) => `our parts ${x.ours.toFixed(1)} ms a frame of ${x.mean.toFixed(0)} (${x.frames} frames; ${x.parts}; ${x.uploads})${x.long ? `, the browser's long frames' other scripts ${Math.round(x.long.scripts)} ms (${x.long.by.map(([k, n]) => `${k} ${Math.round(n)}`).join(", ")})` : ""}`;
   console.log(`Chess Town busy (slowed phone${wearing ? ", half wearing the tube or the cane" : ""}): empty ${fmt(empty)}; with 55 others, six seated games and a chat line every 250 ms ${fmt(full)}${again ? `; again ${fmt(again)}` : ""}; ${beat - beats} server answers`);
-  // (Nov 28, the town's structure, phase 2) No frame of any walk uploaded a picture, and no atlas page was started again: the 55
-  // players' tags, one picture each, are on the text's own pages (until then five sizes each, about 9 million pixels, overflowed the 2
-  // spare pages, which started again and uploaded everything on them again), with room for all: none waited, none was let go.
+  // (Dec 8, the world engine; Nov 28 the old renderer's: nothing uploaded inside a frame.) No frame puts more than a few pictures on the
+  // GPU: the newcomers' tags two a frame (feel.ts `labelsAFrame`), their outfits, items and rides two a frame (`Town3D.ready`), each
+  // drawn from the frame it's there (plain until then); and no page of the engine's is packed again, nor a picture left without one.
   const walks = [empty, full, ...(again ? [again] : [])];
-  expect(walks.map((x) => x.inFrames), "pictures uploaded inside frames: the empty town's walk, the busy town's, and its second").toEqual(walks.map(() => 0));
-  expect(walks.map((x) => x.resets), "atlas pages started again").toEqual(walks.map(() => 0));
+  expect(Math.max(...walks.map((x) => x.peak)), "the most pictures put on the GPU with one frame").toBeLessThanOrEqual(4);
+  expect(walks.map((x) => x.resets), "the engine's pages packed again").toEqual(walks.map(() => 0));
   const end = walks[walks.length - 1]!;
-  expect({ stuck: end.service.stuck, evicted: end.service.evicted, unkept: end.atlas.unkept }, "pictures that waited for room, were let go to make some, or found none").toEqual({ stuck: 0, evicted: 0, unkept: 0 });
-  console.log(`Chess Town busy: the atlas ${end.atlas.pages} pages; the text ${end.atlas.groups[1]!.pictures} pictures, ${(end.atlas.groups[1]!.px / 1e6).toFixed(2)} M pixels on ${end.atlas.groups[1]!.pages} pages; the looks ${end.atlas.groups[2]!.pictures} pictures, ${(end.atlas.groups[2]!.px / 1e6).toFixed(2)} M pixels on ${end.atlas.groups[2]!.pages}`);
+  expect(end.own.unplaced, "pictures that found no room on the engine's pages").toBe(0);
+  console.log(`Chess Town busy: the engine's own pictures ${end.own.pictures} on ${end.own.pages} pages, ${end.own.copied} copied onto them since the town opened`);
   if (again) {
-    // (The second walk: every look that plays was on the GPU by the first's end, so nothing more is made or uploaded for it.)
-    expect(again.between.ups, `pictures uploaded between the second walk's frames (${again.uploads})`).toBe(0);
+    // (The second walk: every look that plays was on the GPU by the first's end, so nothing more goes up for it.)
+    expect(again.looks, `the looks' pictures put on the GPU in the second walk (${again.uploads})`).toBe(0);
     expect(again.ours, "our parts a frame, busy and playing, the second walk, against the empty town's").toBeLessThan(empty.ours * 1.25);
   }
   expect(beat - beats, "the server's answers while the busy town walked (each moving everyone)").toBeGreaterThan(0);
@@ -1006,34 +1015,35 @@ test("an admin's locker on a slow phone: one of every item, shiny, opened from h
  *   computer, 1.16 to 1.26 x today's on the slowed phone (over the bar: the area page, and docs/ideas/town-districts.md for what could hold
  *   it). Checked here so it grows no further: under `TOWN_DOUBLE_LOAD` x today's.
  * - **The atlas:** nothing drawn from a far copy on the walk, nothing uploaded inside a frame, no picture bare, and the town's own
- *   pages within `TOWN_DOUBLE_PAGES`.
+ *   pages within 9.
+ * - **Dec 8, the world engine** (everyone's town since Dec 7): it builds the whole town once as it loads (no districts, grid or far
+ *   copies: those were the old renderer's, and their checks went with it, old -> new): the districts the card waited for -> every picture
+ *   the town draws in its bake (`__town3d().gaps`); the boxes planned -> its blocks, about twice today's; the atlas's pages -> its
+ *   layers, at most about twice today's; nothing uploaded inside a frame -> at most a few of the game's pictures put on the GPU with one
+ *   frame. The frame's and the load's bounds stay.
  */
 /** (DESIGN.md's bar is 1.1. Measured Nov 29, four passes of 3 to 5 runs each: 1.02 to 1.07 on the slowed phone, 1.05 to 1.12 on a
  * computer, whose wider reach holds a sixth more things than today's town has once round. The bound leaves a pass's noise room: what it
  * is here to catch is a frame that grows with the town, which would read 1.5 to 2.) */
 const TOWN_DOUBLE_FRAME = 1.2;
 const TOWN_DOUBLE_LOAD = 1.45;
-const TOWN_DOUBLE_PAGES = 9;
 test("Chess Town doubled: a frame of the same walk costs about what today's town's does; its load, its atlas pages and nothing drawn from afar (Nov 29, phase 4)", { tag: "@perf" }, async ({ page, browser }) => {
   const phone = test.info().project.name === "phone";
   const rounds = Number(process.env.TOWN_DOUBLE_ROUNDS) || 5;
   test.setTimeout(rounds * 8 * 60_000);
   await page.close();
   type Sum = { frames: number; segs: { mean: number; avg: number[] }[]; uploads: number };
+  // (Dec 8, the world engine: the whole town built once as it loads, no districts, grid or far copies (the old renderer's); what it
+  // holds is read from `__town3d()`: its blocks, what its bake lacked, its atlas's layers and the game's pictures copied onto its pages.)
+  type T3 = { blocks: number; atlasLayers: number; gaps: { pictures: string[]; roofs: string[] }; own: { copied: number; peak: number } };
   type W = {
     __tap: number;
     __townHush: (on: boolean) => void;
     __townWalk: (s: readonly [number, number]) => boolean;
     __townYou: () => { moving: boolean } | null;
     __townReport: () => { summary: Sum | null } | null;
-    __townGrid: () => { boxes: number; allBoxes: number; still: number; allStill: number; missed: unknown[] };
-    __townPaint: () => {
-      uploads: number;
-      resets: number;
-      pictures: { files: number; bytes: number };
-      districts: { far: string[]; first: { full: number; far: number; files: number; reach: number } };
-      atlas: { pages: number; keptPages: number; town: { bare: number; farDraws: number; farTotal: number } };
-    };
+    __townPaint: () => { pictures: { files: number; bytes: number } };
+    __town3d: () => T3;
   };
   const ROUTE = [[START.c, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [START.c, START.r]] as const;
   const run = async (doubled: boolean) => {
@@ -1051,26 +1061,19 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
       await expect(canvas).toHaveAttribute("data-ready", "1", { timeout: 120_000 });
       const loaded = await p.evaluate(() => performance.now() - (window as unknown as W).__tap);
       const first = await p.evaluate(() => (window as unknown as W).__townPaint());
-      if (doubled) expect(first.districts.first.full + first.districts.first.far, "the doubled town's 24 districts: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toBe(24);
+      const at0 = await p.evaluate(() => (window as unknown as W).__town3d());
+      expect(at0.gaps, "every picture the town draws in its bake: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toEqual({ pictures: [], roofs: [] });
       await p.evaluate(() => (window as unknown as W).__townHush(true));
-      let inFrames = 0;
-      let bare = 0;
-      const grid = { boxes: 0, still: 0, all: [0, 0] };
       for (const sq of ROUTE) {
         expect(await p.evaluate((s) => (window as unknown as W).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
         await p.waitForTimeout(300);
         await p.waitForFunction(() => !(window as unknown as W).__townYou()?.moving, null, { timeout: 120_000 });
-        const [paint, g] = await p.evaluate(() => [(window as unknown as W).__townPaint(), (window as unknown as W).__townGrid()] as const);
-        inFrames += paint.uploads + paint.resets;
-        bare += paint.atlas.town.bare;
-        expect(g.missed, "what a walk over the whole town would draw that the grid left out").toEqual([]);
-        [grid.boxes, grid.still, grid.all] = [Math.max(grid.boxes, g.boxes), Math.max(grid.still, g.still), [g.allBoxes, g.allStill]];
       }
       await p.locator(".tfr-pill").getByRole("button", { name: "Done" }).click();
       const s = (await p.evaluate(() => (window as unknown as W).__townReport()))!.summary!;
-      const end = await p.evaluate(() => (window as unknown as W).__townPaint());
+      const end = await p.evaluate(() => (window as unknown as W).__town3d());
       const parts = s.segs[0]!.avg.slice(0, P.outside);
-      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, first: first.districts.first, pages: end.atlas.pages, kept: end.atlas.keptPages, farDraws: end.atlas.town.farTotal, far: end.districts.far.length, inFrames: inFrames + s.uploads, bare, grid };
+      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, blocks: at0.blocks, layers: at0.atlasLayers, copied: end.own.copied - at0.own.copied, peak: end.own.peak };
     } finally {
       await ctx.close();
     }
@@ -1084,15 +1087,17 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
   const range = (xs: number[], d = 1) => `${mid(xs).toFixed(d)} (${Math.min(...xs).toFixed(d)} to ${Math.max(...xs).toFixed(d)})`;
   const line = (name: string, rs: typeof runs.today) => {
     const r = rs[0]!;
-    return `${name}: our frame ${range(rs.map((x) => x.ours))} ms of ${range(rs.map((x) => x.mean), 0)} (placing and sorting ${range(rs.map((x) => x.placing), 2)}, the ground ${range(rs.map((x) => x.ground), 2)}; ${rs.map((x) => x.frames).join(", ")} frames); the tap to the first frame ${range(rs.map((x) => x.loaded / 1000), 2)} s; the card waited for ${r.files} files, ${(r.bytes / 1e6).toFixed(2)} MB, ${r.first.full} districts in full and ${r.first.far} from afar (reach ${r.first.reach.toFixed(1)}); the atlas ${r.pages} pages, ${r.kept} the town's; at most ${Math.max(...rs.map((x) => x.grid.boxes))} of ${r.grid.all[0]} boxes planned and ${Math.max(...rs.map((x) => x.grid.still))} of ${r.grid.all[1]} things placed; drawn from afar ${rs.map((x) => x.farDraws).join(", ")}, districts left from afar ${rs.map((x) => x.far).join(", ")}`;
+    return `${name}: our frame ${range(rs.map((x) => x.ours))} ms of ${range(rs.map((x) => x.mean), 0)} (${rs.map((x) => x.frames).join(", ")} frames); the tap to the first frame ${range(rs.map((x) => x.loaded / 1000), 2)} s; the old renderer's files beside the engine's ${r.files}, ${(r.bytes / 1e6).toFixed(2)} MB; ${r.blocks} blocks, the atlas ${r.layers} layers; pictures copied onto the engine's pages on the walk ${rs.map((x) => x.copied).join(", ")}, at most ${Math.max(...rs.map((x) => x.peak))} with one frame`;
   };
   console.log(`Chess Town doubled (${phone ? "slowed phone" : "computer"}, ${rounds} runs each, taken in turn)\n  ${line("today's town", runs.today)}\n  ${line("the town doubled", runs.doubled)}`);
   const [t, d] = [runs.today, runs.doubled];
   expect(Math.min(...[...t, ...d].map((x) => x.frames)), "frames recorded on each walk").toBeGreaterThan(40);
-  expect(d[0]!.grid.all[0], "the doubled town's boxes: about twice today's").toBeGreaterThan(1.8 * t[0]!.grid.all[0]!);
+  expect(d[0]!.blocks, "the doubled town's blocks: about twice today's").toBeGreaterThan(1.8 * t[0]!.blocks);
   expect(d[0]!.bytes, "what the doubled town's loading card waited for (bytes): more than today's, its second half's own files").toBeGreaterThan(1.3 * t[0]!.bytes);
-  expect([...t, ...d].map((x) => [x.inFrames, x.bare, x.farDraws]), "each walk: pictures uploaded inside frames, pictures bare, pictures drawn from a far copy").toEqual([...t, ...d].map(() => [0, 0, 0]));
-  expect(Math.max(...d.map((x) => x.kept)), "the atlas pages the doubled town's own pictures fill").toBeLessThanOrEqual(TOWN_DOUBLE_PAGES);
+  // (The engine's atlas holds the whole town: twice the pictures, at most about twice the layers. No frame of a walk puts more than a
+  // few of the game's pictures on the GPU: Town3D `ready`, feel.ts `labelsAFrame`.)
+  expect(d[0]!.layers, "the doubled town's atlas layers, against today's").toBeLessThanOrEqual(2 * t[0]!.layers + 1);
+  expect(Math.max(...[...t, ...d].map((x) => x.peak)), "the most pictures put on the GPU with one frame").toBeLessThanOrEqual(4);
   expect(mid(d.map((x) => x.ours)) / mid(t.map((x) => x.ours)), "our frame on the same walk, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_FRAME);
   expect(mid(d.map((x) => x.loaded)) / mid(t.map((x) => x.loaded)), "the tap to the first frame, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_LOAD);
 });

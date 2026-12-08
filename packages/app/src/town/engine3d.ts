@@ -9,6 +9,7 @@
  */
 import { artFacing } from "../characters/sprites.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
+import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
 import { mirrorFor } from "../characters/sprite-kit.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
@@ -583,7 +584,7 @@ export class Town3D {
       let fi = 0;
       while (fi < mt.ends.length - 1 && age >= mt.ends[fi]!) fi++;
       const img = mt.frames[m.view]?.[m.n & 1]?.[fi];
-      if (!img || !img.width) continue;
+      if (!img || !img.width || !this.ready(img)) continue;
       fig.pic = null;
       fig.img = img;
       fig.u0 = fig.v0 = 0;
@@ -632,7 +633,23 @@ export class Town3D {
   }
   /** The riders whose frames have been put on the GPU, and those still going up (a few pictures a frame, so no frame waits on them). */
   private readonly warmed = new WeakSet<Rider>();
-  private warming: HTMLCanvasElement[] = [];
+  private warming: TexImageSource[] = [];
+  /**
+   * (Dec 8) A picture of the game's own drawn only once it's on the GPU: else it's queued to go up two a frame (`warming`) and false, and
+   * the frame draws without it (a pawn plain, on foot, its item still), so no frame puts a crowd's worth on the GPU at once, as the old
+   * renderer's picture service had it. Under the loading card (`warmUp`'s frame), everything goes up at once.
+   */
+  private ready(img: TexImageSource): boolean {
+    if (this.ahead || this.engine.has(img)) return true;
+    if (!this.queued.has(img as object)) {
+      this.queued.add(img as object);
+      this.warming.push(img);
+    }
+    return false;
+  }
+  private readonly queued = new WeakSet<object>();
+  /** (Tests) The pictures of looks and rides put on the GPU two a frame since the town opened (`ready`). */
+  looksUp = 0;
   private warmRider(rd: Rider): void {
     if (this.warmed.has(rd)) return;
     this.warmed.add(rd);
@@ -644,13 +661,14 @@ export class Town3D {
    * later is simply made again.
    */
   forget(imgs: Iterable<TexImageSource>): void {
-    for (const img of imgs) this.engine.forget(img);
+    const gone = new Set<TexImageSource>(imgs);
+    if (this.warming.some((c) => gone.has(c))) this.warming = this.warming.filter((c) => !gone.has(c));
+    for (const img of gone) (this.queued.delete(img as object), this.engine.forget(img));
   }
   /** A ride no one here rides any more, or freed (rides.ts `watchRiderDrops`): its frames let go, and warmed again if it comes back. */
   forgetRider(rd: Rider): void {
     const pics = new Set<TexImageSource>(rd.pictures());
     this.warmed.delete(rd);
-    this.warming = this.warming.filter((c) => !pics.has(c));
     this.forget(pics);
   }
   /** The name tags of everyone who isn't here any more let go (`here`: the names of everyone in the town now). */
@@ -832,7 +850,7 @@ export class Town3D {
         const step = pose.step ? rv.moveIndex(pose.t) : -1;
         const frame = step >= 0 ? step : rv.idleIndex(p.you ? now : now + i * 577);
         const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
-        if (img?.width) {
+        if (img?.width && this.ready(img)) {
           if (p.you) {
             const yr = this.youRide;
             yr.anim = step >= 0 ? "move" : "idle";
@@ -859,7 +877,9 @@ export class Town3D {
         }
       }
       // A pawn: dressed (its crate items, made once by the old renderer's picture service) or plain.
-      const art = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
+      const dressed = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
+      // (Dressed once its picture is on the GPU; plain until then, a frame or two.)
+      const art = dressed && this.ready(dressed.img) ? dressed : null;
       const pad = art?.pad ?? 0;
       const k = 1 + 2 * pad;
       this.figOwn(art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint)));
@@ -872,7 +892,8 @@ export class Town3D {
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
-      const patch = art ? loopAt(art.loop, now) : null;
+      const loop = art ? loopAt(art.loop, now) : null;
+      const patch = loop && this.ready(loop) ? loop : null;
       if (p.you) this.youDrawn = patch;
       if (patch && art && d.on) {
         const iw = art.img.width;
@@ -901,7 +922,11 @@ export class Town3D {
     }
     REC?.mark(P.people);
     // (A ride's frames going up: two a frame.)
-    for (let n = 0; n < 2 && this.warming.length; ) if (e.warm(this.warming.pop()!)) n++;
+    for (let n = 0; n < 2 && this.warming.length; ) {
+      const img = this.warming.pop()!;
+      this.queued.delete(img as object);
+      if (e.warm(img)) (n++, this.looksUp++);
+    }
     this.labels(now);
     this.looksNow = looks;
     this.closeUp.fine(now, this.closeDrawing);
@@ -982,11 +1007,23 @@ export class Town3D {
     d.k = k;
   }
 
-  private art(key: string, paint: (dpr: number) => LabelArt): LabelArt {
+  /**
+   * A label's picture by its key, made now if it isn't and this frame may still make one (`labelsAFrame`), else null: it's drawn from
+   * a later frame (`labelsWaiting` counts those waiting).
+   */
+  private art(key: string, paint: (dpr: number) => LabelArt): LabelArt | null {
     let a = this.labelArt.get(key);
-    if (!a) this.labelArt.set(key, (a = paint(this.DPR)));
+    if (a) return a;
+    if (!this.ahead && this.made >= TOWN_FEEL.labelsAFrame) return (this.waiting++, null);
+    this.made++;
+    this.labelArt.set(key, (a = paint(this.DPR)));
     return a;
   }
+  /** (`art`) Labels made this frame, and those left waiting for a later one. */
+  private made = 0;
+  private waiting = 0;
+  /** (Tests, `__townPaint().tagsQueued`) Labels the last frame wanted that weren't made yet. */
+  labelsWaiting = 0;
   /** A label's picture at world point (x, y, z): its body `size` px tall of its made `made`, its body's bottom middle `dy` px from the point. */
   private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number, who = -1): void {
     const l = this.lab;
@@ -1021,6 +1058,7 @@ export class Town3D {
     const v = this.view;
     const town = this.town;
     this.nLabels = 0;
+    this.made = this.waiting = 0;
     // (The screen's pixels a square at the focus: a label's size follows its figure's against it, as the old renderer's.)
     const kf = this.engine.project(this.camX, this.camY, 0, this.pt) ? this.pt.k : 50;
     const mode = namesMode();
@@ -1057,9 +1095,9 @@ export class Town3D {
       const one = this.DPR < 1.5 ? Math.round(size) : 0;
       let tk = this.tagKeys.get(p);
       if (tk?.name !== p.name || tk.kind !== kind || tk.one !== one) this.tagKeys.set(p, (tk = { name: p.name, kind, one, key: `tag|${kind}|${p.name}${one ? `|${one}` : ""}` }));
-      let art = this.labelArt.get(tk.key);
-      if (!art) this.labelArt.set(tk.key, (art = paintTag(p.name, kind, one ? (this.DPR * one) / TAG_PX : this.DPR)));
-      this.put(p.name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a, i);
+      const name = p.name;
+      const art = this.art(tk.key, (dpr) => paintTag(name, kind, one ? (dpr * one) / TAG_PX : dpr));
+      if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a, i);
     }
     // The homes' names: as you come within a few squares of a home's ground, over its roof.
     const me = youAt ?? null;
@@ -1078,8 +1116,8 @@ export class Town3D {
       const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / px;
       if (!this.engine.project(b.fx, b.fy, top, this.pt)) continue;
       const key = (this.nameKeys[i] ??= `name|${h.name}`);
-      let art = this.labelArt.get(key);
-      if (!art) this.labelArt.set(key, (art = paintName(h.name, this.DPR)));
+      const art = this.labelArt.get(key) ?? this.art(key, (dpr) => paintName(h.name, dpr));
+      if (!art) continue;
       const size = clamp((15 * this.pt.k) / kf, NAME_MIN, NAME_PX);
       // (Never half off the side of the box.)
       const half = (art.bw * size) / NAME_PX / 2;
@@ -1109,13 +1147,15 @@ export class Town3D {
       if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) continue;
       const hx = this.pt.x;
       if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden(d)) continue;
-      let art = this.labelArt.get(key);
-      if (!art) this.labelArt.set(key, (art = paintBubble(text, this.DPR)));
+      const art = this.art(key, (dpr) => paintBubble(text, dpr));
+      const tail = this.art("tail", paintTail);
+      if (!art || !tail) continue;
       // (Kept inside the box's sides; its tail stays over the speaker.)
       const left = clamp(hx - art.bw / 2, 6, Math.max(6, this.W - art.bw - 6));
       this.put(text, "bubble", art, d.wx, d.wy, d.hz, 1, left + art.bw / 2 - hx, -9, 1);
-      this.put("", "tail", this.art("tail", paintTail), d.wx, d.wy, d.hz, 1, 0, -2, 1);
+      this.put("", "tail", tail, d.wx, d.wy, d.hz, 1, 0, -2, 1);
     }
+    this.labelsWaiting = this.waiting;
   }
 
   /**
@@ -1711,6 +1751,9 @@ export class Town3D {
     labels: { text: string; kind: string; x: number; y: number; alpha: number }[];
     tableWrites: number;
     held: { geometries: number; textures: number; programs: number; kept: number };
+    own: { pages: number; pictures: number; copied: number; unplaced: number; peak: number; repacks: number; looksUp: number };
+    atlasLayers: number;
+    blocks: number;
     skyline: number;
     roofs: ({ x: number; y: number } | null)[];
     people: ({ x0: number; y0: number; x1: number; y1: number; bot: boolean } | null)[];
@@ -1725,7 +1768,7 @@ export class Town3D {
       return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
     });
     const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), skyline: this.engine.skyline ?? 0, roofs, people };
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), own: { ...this.engine.ownPages(), looksUp: this.looksUp }, atlasLayers: this.engine.atlas.layers, blocks: this.tw.world.blocks.length, skyline: this.engine.skyline ?? 0, roofs, people };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
@@ -1734,9 +1777,40 @@ export class Town3D {
     return new ImageData(this.engine.pixels(x, y, w, h), w, h);
   }
 
-  /** The first frame readied under the loading card (`Engine.warmUp`): every shader compiled and used once, the pictures on their pages. */
-  warmUp(): Promise<void> {
-    return this.engine.warmUp(aFrame);
+  /**
+   * The first frame readied under the loading card (`Engine.warmUp`: every shader compiled and used once, the pictures on their pages),
+   * then `frame` (the town screen's own draw) drawn once there.
+   */
+  async warmUp(frame: () => void): Promise<void> {
+    await this.engine.warmUp(aFrame);
+    if (this.disposed) return;
+    // (Then one frame drawn, never shown, with every label it needs made in it: everyone here now has their tag before the town shows,
+    // not a couple a frame after.)
+    this.ahead = true;
+    try {
+      frame();
+    } finally {
+      this.ahead = false;
+    }
+    // (And every ride's frames that frame found, put on their pages now, not two a frame once the town shows.)
+    for (const img of this.warming.splice(0)) (this.queued.delete(img as object), this.engine.warm(img));
+    this.engine.copyPictures();
+    // (From here, the most copied in one frame is the town's own: `__town3d().own.peak`.)
+    this.engine.peak = 0;
+    await aFrame();
+  }
+  /** (`warmUp`) This frame makes every label it needs. */
+  private ahead = false;
+  /**
+   * (Tests, `__townPictureSum`) The town's pictures as the engine holds them: how many (this town's, in its bake), and a hash of every
+   * texel of its atlas read back from the GPU; a later visit's must be the first's.
+   */
+  pictureSum(): { n: number; hash: string; gpu: string } | null {
+    const sum = this.engine.atlasSum();
+    if (!sum) return null;
+    const files = new Set(this.pics.files);
+    const n = Object.values(this.pics.manifest.pictures).filter((p) => files.has(p[0])).length;
+    return { n, hash: sum.hash, gpu: `${sum.layers}|${sum.hash}` };
   }
   /** The WebGL context is lost: nothing can be drawn until it's back and `refill` has put the pictures on it again. */
   get lost(): boolean {
@@ -1784,7 +1858,8 @@ const aFrame = (): Promise<void> => new Promise((go) => requestAnimationFrame(()
  * the signs, the tables.
  */
 export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void, pause: () => Promise<void> = aFrame): Promise<Town3D> {
-  const [manifest, mod] = await Promise.all([bakedManifest(), import("../world/engine.ts")]);
+  // (`?towndouble`, a test switch: the test plan's town, from its own bake, as the old renderer loads it: test-plan.ts.)
+  const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), import("../world/engine.ts")]);
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
   const pages = await loadPages(pics, (name) => bakedFile(name), onShare);

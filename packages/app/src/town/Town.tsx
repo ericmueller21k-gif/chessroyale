@@ -3568,13 +3568,17 @@ function startTown(
     const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
     // (`backend`: what draws the town, as the canvas's `data-backend`: WebGL with the world engine; the rest is the old renderer's.)
-    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
+    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: eng ? eng.labelsWaiting : r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
   const hookPadding = () => (testSwitchesAllowed() ? (painter.padding?.() ?? null) : null);
   const hookPictureSum = (each = false) => {
-    if (!testSwitchesAllowed() || !r.pics) return null;
+    if (!testSwitchesAllowed()) return null;
+    // (With the world engine (Dec 8): the town's pictures as it holds them, its atlas's texels read back from the GPU. The old renderer's
+    // own are let go with their files once the engine has its pages.)
+    if (eng) return each ? null : eng.pictureSum();
+    if (!r.pics) return null;
     const gpu = painter.texels?.(r.pics.list) ?? null;
     // (`each`: each picture's hash of what the GPU holds for it, 0 for none: a test compares them across a lost context.)
     if (each) return { n: r.pics.list.length, each: gpu ? [...gpu] : null };
@@ -3763,8 +3767,12 @@ function startTown(
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
         cv.dataset.engine = "3d";
         // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.)
-        await e3.warmUp();
+        await e3.warmUp(() => draw(performance.now()));
         if (!alive) return;
+        // (The old renderer's decoded baked files, its own load's: held for nothing here, the engine has its own pages (Dec 8, neon's second
+        // audit's known list: the old load lets them go only once its painter has them on the GPU, which it never does here). Let go now;
+        // a picture of theirs asked for after that reads nothing (`lateReads`, none measured on the town's walks).)
+        baked?.release(lateRead);
       }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)
@@ -3877,6 +3885,11 @@ function startTown(
       if (!lost()) return true;
     }
   };
+  /** (With the world engine) A baked picture's pixels asked for after its file was let go: none, and counted (`__townPaint().pictures`). */
+  const lateRead = (): null => {
+    pictures.lateReads++;
+    return null;
+  };
   /** (`Baked.release`) A baked picture's pixels as the GPU holds them, for a 2D context that asks after its file is let go. */
   const gpuRead = (c: HTMLCanvasElement) => painter.read?.(c) ?? null;
   /** (`districts`) The loader's files and painter: the baked town's files fetched and let go, the painter's atlas. */
@@ -3966,7 +3979,7 @@ function startTown(
   let baked: Baked | null = null;
   /** (Tests, `hookPaint`) The pictures: loaded from the build's baked files (how long fetching and decoding them took, ms; how many
    * files, their bytes). */
-  const pictures: { baked: boolean; bakedMs: number; files: number; bytes: number } = { baked: false, bakedMs: 0, files: 0, bytes: 0 };
+  const pictures: { baked: boolean; bakedMs: number; files: number; bytes: number; lateReads: number } = { baked: false, bakedMs: 0, files: 0, bytes: 0, lateReads: 0 };
   // (The street town failed as it started (its painter is Canvas 2D then): the loading card stays up until the page reloads, or the
   // message has replaced it. No frames ever run on a 2D painter.)
   /** The street's load (`loadTown`): under way or done; null while it waits for `wake` (`defer`). */
