@@ -76,7 +76,7 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, NoContext, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -1846,6 +1846,22 @@ function startTown(
   };
   /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
   const glLost = () => (eng ? eng.lost : painter.lost);
+  /**
+   * The world engine couldn't start on this device (no context for it, or Three.js threw: engine3d.ts `startTown3D`). While the old
+   * renderer is kept (`?engine=old`, until Dec 14; docs/decisions/2026-12-06-world-engine.md) the town loads again on it, once: the page
+   * itself with `engine=old`, so nothing of the half-started engine stays. Reported as the town's WebGL failing as it starts
+   * ("no-context"). The old town then goes by its own rules (gl-fail.ts). From Dec 14, `fail("no-context")`: one reload, then the message.
+   */
+  const toOldTown = () => {
+    if (failed || !alive) return;
+    failed = true;
+    loss.stop();
+    reportTownFallback("no-context");
+    const u = new URL(location.href);
+    u.pathname = "/town";
+    u.searchParams.set("engine", "old");
+    location.replace(u.href);
+  };
   const loss = lossWatch(glLost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
   /** (`onLost`) How many times the context has been lost; what waits for it to come back (`onGpu`); the pictures on their way back to the GPU (`restoreTown`). */
   let losses = 0;
@@ -3707,11 +3723,18 @@ function startTown(
       // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.
       // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
       if (ENGINE_3D && !eng) {
-        districts = null;
         // (Its pages fetched and its geometry built: the card's second step, its bar moving as the pages land.)
         onLoading(f.loadPaintShare, "building");
-        const e3 = await startTown3D(cv, town, kind, r.view, (share) => alive && onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building"));
+        let e3: Town3D;
+        try {
+          e3 = await startTown3D(cv, town, kind, r.view, (share) => alive && onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building"));
+        } catch (e) {
+          // (The engine couldn't start here (its pictures let go, engine3d.ts): the old town, `toOldTown`.)
+          console.warn("town 3d:", e);
+          return toOldTown();
+        }
         if (!alive) return e3.dispose();
+        districts = null;
         eng = e3;
         eng.onLost = onLost;
         eng.resize(r.W, r.H, r.DPR);
@@ -3720,8 +3743,6 @@ function startTown(
         cv.dataset.engine = "3d";
       }
     } catch (e) {
-      // (The engine had no WebGL context to start on: the town's WebGL failing as it starts, gl-fail.ts. Never the old renderer.)
-      if (e instanceof NoContext) return void (alive && fail("no-context"));
       // (A job that failed, a picture short: never a half town.)
       console.warn("town load:", e);
       return unloaded("gpu");

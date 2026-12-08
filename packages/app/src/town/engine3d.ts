@@ -1313,13 +1313,16 @@ export class Town3D {
    */
   async refill(onShare?: (share: number) => void): Promise<void> {
     const again = await loadPages(this.pics, (name) => bakedFile(name), onShare);
-    if (this.engine.lost) return letGo(again);
+    // (Lost again meanwhile, or the town closed: nothing put on the GPU, the pages let go.)
+    if (this.engine.lost || this.disposed) return letGo(again);
     this.engine.refill(again);
     letGo(again);
   }
 
+  private disposed = false;
   /** Lets the engine's GPU things go. The canvas is the town screen's: it stays. */
   dispose(): void {
+    this.disposed = true;
     this.engine.dispose();
   }
 }
@@ -1340,14 +1343,16 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
   const pages = await loadPages(pics, (name) => bakedFile(name), onShare);
-  const art = makeTownArt();
-  const tw = townWorld(pics, art, pictureTones(pics, pages, art));
-  if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
-  const look = townLook();
-  // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
-  if (look.pools || look.halo) glowTones(tw.world, pages);
+  // (From here to the engine made, anything that throws lets the decoded pages go first: a failing start leaks none, the audit's #4.)
+  let tw: TownWorld;
   let engine: Engine;
+  const look = townLook();
   try {
+    const art = makeTownArt();
+    tw = townWorld(pics, art, pictureTones(pics, pages, art));
+    if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
+    // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
+    if (look.pools || look.halo) glowTones(tw.world, pages);
     engine = new mod.Engine(cv, tw.world, pages, look);
   } catch (e) {
     letGo(pages);

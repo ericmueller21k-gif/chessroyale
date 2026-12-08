@@ -8,10 +8,10 @@ first world. It shipped behind `/town?engine=3d` on Dec 6.
 **Everyone's since Dec 7** (Eric, after trying it: "go keep all five"). `/town` draws with the engine, with all five looks on
 (`feel.ts look3d`). `?engine=old` draws the old renderer until **Dec 14**, when its code goes.
 
-**When it can't start (our call):** the town's rule since Nov 13 (`gl-fail.ts`). No WebGL 2 shows "Chess Town can't run on this
-device."; the engine failing to start, or its context lost and not back, reloads the town once, then shows "The town didn't load.
-Please retry." Never the old renderer: that would bring back the lag and old code. The engine
-draws on the town's own canvas, so these rules, its taps and door zooms apply unchanged.
+**When it can't start (our call, with the outside audit's #4):** no WebGL 2 shows "Chess Town can't run on this device." (the old
+town needs it too). The engine failing to start loads the town again on the old renderer, once, until Dec 14, so nobody is locked out;
+from then, the Nov 13 rule (`gl-fail.ts`): one reload, then "The town didn't load. Please retry." A context lost and not back goes by
+that rule already. The engine draws on the town's own canvas, so these rules, its taps and door zooms apply unchanged.
 
 ## Why (Eric, Dec 6 and 7)
 

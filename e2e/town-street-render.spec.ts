@@ -585,3 +585,29 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   expect(await look()).toMatchObject({ lamps: 0, halo: 0 });
   expect(errors).toEqual([]);
 });
+
+/**
+ * The engine can't start (Dec 7, the outside audit's #4): while the old renderer is kept (`?engine=old`, until Dec 14) the town loads
+ * again on it, once, and plays; the failure is reported as the town's WebGL failing as it starts. Here the browser refuses only the
+ * engine's WebGL context (Three.js asks for a high-performance one; the old renderer doesn't).
+ */
+test("the world engine can't start: the town loads again on the old renderer (until Dec 14), once, and plays; reported once", async ({ page }) => {
+  await asAdmin(page);
+  await page.addInitScript(() => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, o?: { powerPreference?: string }) {
+      if (type === "webgl2" && o?.powerPreference === "high-performance") return null;
+      return (own as (t: string, o?: unknown) => RenderingContext | null).call(this, type, o);
+    } as typeof own;
+  });
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/problems") && r.method() === "POST");
+  await page.goto("/town?sky=day");
+  await expect(page).toHaveURL(/[?&]engine=old/, { timeout: 40_000 });
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
+  await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
+  await expect(page.locator(".town-broken")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __town3d: () => unknown }).__town3d())).toBeNull();
+  const body = (await sent).postDataJSON() as { errors: { kind: string; message: string }[] };
+  expect(body.errors.map((e) => [e.kind, e.message])).toEqual([["town-gl-fallback", "no-context"]]);
+});

@@ -1430,13 +1430,14 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 ([decision](../decisions/2026-12-06-world-engine.md)). Behind `?engine=3d` from Dec 6; everyone's since Dec 7 (Eric: "go keep all
 five"), with all five looks on. `?engine=3d` still asks for it. `?engine=old` (anyone's) draws the old renderer until **Dec 14**, when
 its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
-- **When it can't start** (the town's rule since Nov 13, `gl-fail.ts`; never the old renderer): no WebGL 2 shows "Chess Town can't run
-  on this device." at once, nothing loaded; the engine finding no context as it starts (`engine3d.ts NoContext`), or its context lost
-  and not back within `LOST_WAIT_MS` of the page showing, reloads the town once, then "The town didn't load. Please retry." A context
-  lost and back: the loading card comes up, the town's pages are fetched again and put on the GPU (`Town3D.refill`, `Town.tsx
-  restoreTown3D`), then it draws again; nothing is drawn meanwhile (`dark()`). Guards (unchanged, now on the engine):
-  `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …", `e2e/problems.spec.ts` "the town on a device without
-  WebGL 2 …".
+- **When it can't start** (Dec 7; the audit's #4): no WebGL 2 shows "Chess Town can't run on this device." at once, nothing loaded
+  (the old town needs it too). The engine failing to start (`startTown3D` throws: no context, or Three.js; its decoded pages let go)
+  loads the page again with `engine=old`, once, reported as "no-context" (`Town.tsx toOldTown`); from Dec 14, `fail("no-context")`. Its
+  context lost and not back within `LOST_WAIT_MS` of the page showing reloads the town once, then "The town didn't load. Please retry."
+  (gl-fail.ts). A context lost and back: the loading card comes up, the town's pages are fetched again and put on the GPU
+  (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile (`dark()`). Guards (unchanged, now on the
+  engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …", `e2e/problems.spec.ts` "the town on a device
+  without WebGL 2 …"; the fallback: `e2e/town-street-render.spec.ts` "the world engine can't start: …".
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
   `blocks.ts` (pure): every block's walls, roof and lid as triangles by chunk (seen from outside only: no floor, no inside faces),
   the sprites and lights as one mesh a kind, each block's bounds on its corners, and the near side's rule (`nearSide`). `lens.ts`
