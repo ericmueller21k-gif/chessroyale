@@ -1,4 +1,4 @@
-# The seal's shop: every item drawn, the seal's lines, Extra Time 5 minutes, the counter, sounds and the ticket piles (Opus, effort high)
+# The seal's shop: the new layout, every item drawn, the seal's lines, Extra Time 5 minutes, sounds and the ticket piles (Opus, effort high)
 
 Effort high: art, copy and a number, plus animation, timing and two new sounds (Dec 7 evening adds).
 
@@ -32,11 +32,21 @@ seconds on your clock extra. That's like nothing. If anything ... an extra 5 min
 
 
 **Eric, Dec 7 (~7:10 p.m. Central, on his iPhone; still: `notes/assets/tower-side/eric-dec7-shop.jpg`):**
-6. **The counter (Eric, Dec 7, two messages):** the "Your items" slots sit below the countertop today. Change: the label says
-   **"Your inventory"**, sits **above** the three boxes and spans their full width; the three boxes are **bigger** and stand **on the top
-   edge of the counter, to the right of the seal**, on the same line he stands on (not on the counter's front face). Eric: "I see how you
-   put it, like ... a 3D counter, but I think it just makes more sense to put them on the top bar of the counter. And you can make those
-   boxes bigger." Every key size; nothing overlaps the seal or his speech bubble.
+6. **The shop's layout: MOCKUP FIRST, then stop (Eric, Dec 7 ~10 p.m. Central, on the computer view; still:
+   `notes/assets/tower-shop/eric-dec7-desktop.png`). This replaces his earlier "inventory on the counter" ask.**
+   - The seal's speech bubble comes from his mouth, as every speaker's does (today it's at the top of his box, far above him).
+   - **Top-right box (the shelves):** the picked item's details (its picture, name, rarity, what it does) move here, at the bottom of
+     this box under the shelves.
+   - **Bottom-right box:** at the top, a label "Inventory" and under it your three slots, about the size of the shop's items, a little
+     closer together. At the bottom, two buttons side by side, the same size: **"Buy for [ticket] N"** on the left and
+     **"Refresh items"** on the right with **"1/1"** where it says FREE today. Drop "More items unlock as you climb."
+   - The counter's "Your items" row goes (the inventory lives in the bottom box now).
+   - **Phone:** the same structure stacked (seal, shelves with the details under them, then the inventory and the two buttons). Show
+     it in the mockup and say plainly that it replaces his phone ask (inventory on the counter's top, right of the seal), so he can
+     choose.
+   Mock it at a computer size (1366 x 768) and a phone (390 x 844) with an item picked, stop, push the mockup to
+   `notes/assets/tower-shop-icons/mockup.png`, write `notes/.mockup` on your branch, push and wait for the director's message
+   with Eric's answer before building.
 7. **The seal's "weird line":** a stray line still on the seal (look at the still: the gold line running from his eye down to the bow
    tie, and the white dashes by his mouth). Find what reads as a stray line and fix it at the art; say what it was.
 8. **A purchase sound:** a typical short "bought it" sound on a successful buy. Reuse the game's sound setup and its volume/mute
