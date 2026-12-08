@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 12:01 p.m. Central Dec 8: noon check-in (its prompt was stale; all done). Re-armed 22:00Z (4 p.m. Central) with the new scratchpad path. Running: #1335 full run, delta review.
 - 12:00 p.m. Central Dec 8: tickets r6 in (items wipe at climb end, sale refused outside a climb, bought spot refills via new tower_shop.shelf column). Note trimmed to 214 words, body rewritten (34 lines), main merged: #1335 head e24cbaf5, full run watching (bh8gl15qc). Delta review session_01JuCWRvNX5GeWSHpAtpbqha (xhigh alone). Then: zebra-home flake on #1333.
 - 12:00 p.m. Central Dec 8: main GREEN 1386/0/0 on 3d79f289 (#1337 tower side r2 live). Main run on 12c897d1 (Alfil) watching (bxaet4mpp).
 - 12:00 p.m. Central Dec 8: #1338 Alfil caps MERGED (1385/0/0) -> main 12c897d1. Main run on 3d79f289 still watching (b2rbia58n); the next main run covers both.
