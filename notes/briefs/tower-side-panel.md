@@ -26,6 +26,15 @@ claude/director-notes):**
 - "Everything I've said needs to be checked on every screen device size that we use and see if it makes sense or not. Always, always,
   always." Every change here gets the key-size sheet, every cell looked at, and the PR lists any size where the idea doesn't hold.
 
+**And floor 14 (two bosses: Moo & Moon and Big Boy; still: notes/assets/tower-side/eric-dec7-d-two-bosses.png):** "all I did was go
+to the next floor and look at how different the size of my king and the pawn are. And then look at the guys on the left. They look
+horrendous." On a floor of two bosses, your pawn and the God King shrink to well under their size on a one-boss floor, and the two
+bosses on the left are small, uneven and float at odd heights. Eric's standing rule (docs/rules/eric.md): a figure keeps its size
+against the others on every screen. Fix the cause: one figure scale for the whole battle screen at a window size, the same on a floor of
+one, two or three bosses (the boss column lays two or three out at that scale, evenly spaced, feet on a line, words at their heads), and
+your pawn and the God King never change size with how many bosses there are. Sheets at every key size for floors of 1, 2 and 3 bosses,
+side by side, so the sizes can be compared at a glance. This is part of the mockup too.
+
 **1. The words (build, no mockup needed).** The shared placement is `speech-place.ts` (Dec 2, docs/decisions/2026-12-02-bubbles-above-heads.md:
 "his head read from his drawing, the bubble above it when the room holds it, else beside him"). Find out why Smudgy's words land at his
 feet here (the tower's screen not using it? his head read wrong? the room measured wrong?) and fix that cause for every boss and every
