@@ -322,7 +322,10 @@ export const TOWER_LINES = {
   floorUnderWay: (floor: number) => `Floor ${floor} is under way. Finish or leave it first.`,
   /** An admin's jump taken (the app's own line says it too). */
   floorNext: (floor: number) => `Floor ${floor} is next: talk to the clerk.`,
-  /** A floor begun while another floor of yours is under way (your other climb's, or a party's you're in): what you hold is in that one. */
+  /**
+   * A floor begun, or a solo climb started over, while another floor of yours is under way (your other climb's, or a party's you're in):
+   * what you hold is in that one.
+   */
   elsewhere: "You're on another floor right now. Finish or leave it first.",
 } as const;
 
@@ -624,22 +627,28 @@ export async function towerNoticeOff(sql: Sql, userId: string): Promise<void> {
  * the app to ask. The account's runs of this kind that ended go as the new one begins (its best stays). The unique index keeps it
  * to one open run even when two starts race: the one that loses is answered as if it had asked without `confirm`.
  */
-export async function newTowerRun(sql: Sql, userId: string, now: number, opts: { confirm: boolean; pool: readonly string[]; seed?: number }): Promise<TowerAnswer> {
+export async function newTowerRun(sql: Sql, userId: string, now: number, opts: { confirm: boolean; pool: readonly string[]; seed?: number; lobbyGone?: LobbyGone }): Promise<TowerAnswer> {
   const run = newRun(opts.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]!, opts.pool);
   if (!run.floors[0]?.length) return { status: 503, body: { message: TOWER_LINES.resting } };
   const id = randomHex(12);
   // (A climb replaced (`confirm`): only the one read here, its tickets and items going first in the same batch (endHoldings). One begun since stays, so
   // the unique index refuses this start, which is asked again as below.)
   const open = opts.confirm ? await openRow(sql, userId, "solo") : null;
+  // (Not while another floor of yours is under way (your party copy's, or a host's you're in; the delta review of #1335, m1): what you hold
+  // is in it, so the end would take items that floor still has, and a free leave of it would give one back after the end. Looked at here,
+  // and again in the batch: the new run's account is NULL while one is under way (its own floor gone with it by then), which the table refuses.)
+  const busy = open ? await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone) : null;
+  if (busy) return busy;
   const gone = `user_id = ? AND kind = 'solo' AND (status <> 'open' OR id = ?)`;
   const statements = [
     ...(open ? await endHoldings(sql, userId, open.id, now, cond("EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND status = 'open')", open.id)) : []),
     towerFold(gone, userId, open?.id ?? null),
     stmt(`DELETE FROM tower_runs WHERE ${gone}`, userId, open?.id ?? null),
     stmt(
-      `INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, ?, 'solo', ?, 1, ?, NULL, NULL, NULL, 'open', ?, ?)`,
+      `INSERT INTO tower_runs (${RUN_COLUMNS}) VALUES (?, ${open ? `(SELECT ? WHERE NOT ${floorUnderWaySql("?")})` : "?"}, 'solo', ?, 1, ?, NULL, NULL, NULL, 'open', ?, ?)`,
       id,
       userId,
+      ...(open ? [userId, userId] : []),
       run.seed,
       metOf(run),
       now,
@@ -657,8 +666,9 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
   try {
     await sql.batch(statements);
   } catch (e) {
-    // (Another start made an open run since: the unique index refused this one, and the batch wrote nothing.)
-    const raced = await held();
+    // (Another start made an open run since: the unique index refused this one, and the batch wrote nothing. Or a floor of yours elsewhere
+    // began since the look above: refused the same way, and told so.)
+    const raced = (open ? await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone) : null) ?? (await held());
     if (raced) return raced;
     throw e;
   }
@@ -747,6 +757,20 @@ const floorElsewhere = (sql: Sql, userId: string, except: string) =>
     except,
     userId,
   );
+
+/**
+ * A start that would end a climb (newTowerRun's `confirm`), refused while another floor of yours is under way (floorElsewhere; `except`:
+ * the climb it ends), after letting go a party floor whose room has gone without a result (settleStale). Null: none under way.
+ */
+async function busyElsewhere(sql: Sql, userId: string, except: string, now: number, lobbyGone: LobbyGone | undefined): Promise<TowerAnswer | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const other = await floorElsewhere(sql, userId, except);
+    const f = other ? fightOf(other.fight) : null;
+    if (!other || !f) return null;
+    if (!(await settleStale(sql, other, f, now, lobbyGone))) break;
+  }
+  return { status: 409, body: { message: TOWER_LINES.elsewhere } };
+}
 
 /**
  * Whether a party floor's match room has gone (closed, or its code another room's now: it no longer holds that floor, `fight`): its
@@ -1103,7 +1127,8 @@ const SHOP = "/api/tower/shop";
  * The tower's routes, for the account behind the request (api.ts, after its session: a guest's cookie as anyone's; the API's rate
  * limits and ban gate before it, index.ts). Null: not one of them.
  *   GET /api/tower → TowerState and `beaten` (the bosses beaten: boss-marks.ts)
- *   POST /api/tower/run {kind?: "solo", confirm?: true} → {run} | 409 {message, confirm, run} (a party's climb: its START, never here)
+ *   POST /api/tower/run {kind?: "solo", confirm?: true} → {run} | 409 {message, confirm, run} | 409 {message} (another floor of yours
+ *     under way: TOWER_LINES.elsewhere) (a party's climb: its START, never here)
  *   (floor/start, floor/finish and stop take `kind: "party"`: your party copy, played on alone; Nov 20.)
  *   POST /api/tower/floor/start {device?} → {fight (with the starting device's id), floor, bosses, settings, under?, resting?, run} | 404 | 409 {message, confirm} (a run that
  *     can't be played: start a new one) | 503 (the bosses resting)
@@ -1154,7 +1179,7 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   if (path === "/api/tower/shop/sell") return answer(await sellTowerItem(sql, userId, now, b, await shopOpts()));
   if (b.kind !== undefined && b.kind !== "solo" && b.kind !== "party") return json({ message: TOWER_LINES.bad }, 400);
   const kind: TowerKind = b.kind === "party" ? "party" : "solo";
-  if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool }));
+  if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
   if (path === "/api/tower/item/use") return answer(await useFloorItem(sql, userId, now, b, { kind }));
   if (path === "/api/tower/floor/start") return answer(await startTowerFloor(sql, userId, now, { pool, paused: env.soloPaused, device: b.device, kind, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
   if (path === "/api/tower/floor/finish")
@@ -1348,8 +1373,12 @@ export async function preparePartyFloor(sql: Sql, uids: readonly string[], now: 
   // same on the same turn, so a member would learn which turn gives which face.)
   const deal = randomHex(9);
   // (A member with a floor under way elsewhere carries nothing in (`idle`; the delta review of #1316, n2): their items are in that floor.)
+  // (A new run's members whose copies it ends carry nothing in either (the delta review of #1335, I1): the commit's batch that begins this
+  // floor takes their tickets and items (endHoldings), so none of what they hold now reaches the new climb.)
   // (A held Queen's Return is off a floor of a climb that has had one ("1 a climb"; the review of #1318, m1): in the room, never landing.)
-  const items = offOnClimb(read.prep.run, await carriedItems(sql, read.prep.uids, { idle: true })).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
+  const plan = read.prep.plan;
+  const carriers = plan.kind === "new" ? read.prep.uids.filter((u) => !plan.ends.some((e) => e.uid === u)) : read.prep.uids;
+  const items = offOnClimb(read.prep.run, await carriedItems(sql, carriers, { idle: true })).map((i) => (i.item === DICE_ITEM ? { ...i, seed: diceSeed(read.prep.run.seed, `party-${read.prep.floor}-${deal}`, i.holder) } : i));
   return items.length ? { ok: true, prep: { ...read.prep, settings: { ...read.prep.settings, towerItems: items } } } : read;
 }
 

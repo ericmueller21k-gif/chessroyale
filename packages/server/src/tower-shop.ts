@@ -675,7 +675,7 @@ export async function buyTowerItem(
       ],
     });
     const now2 = await towerShopState(sql, userId, opts.best, items);
-    if (bought === "refused") return { status: 409, body: { message: refusedWhy(now2, id, roll, draw), shop: now2 } };
+    if (bought === "refused") return { status: 409, body: { message: shopClosed(now2, body.party) ? TOWER_SHOP_LINES.closed : refusedWhy(now2, id, roll, draw), shop: now2 } };
     return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.boughtLife, shop: now2 } };
   }
   const one = def.holdMax !== undefined ? cond("COALESCE((SELECT n FROM tower_items WHERE user_id = ? AND item = ?), 0) < ?", userId, id, def.holdMax) : cond("1");
@@ -701,8 +701,9 @@ export async function buyTowerItem(
     also: (ours) => [dealInto(userId, now, dealt, ours)],
   });
   const after = await towerShopState(sql, userId, opts.best, items);
-  // (Refused by the guard (a race: two tabs, a floor ended meanwhile): why, from the card as it is now. The review of #1276, m3.)
-  if (out === "refused") return { status: 409, body: { message: (await midNow()) ? TOWER_SHOP_LINES.midFloor : refusedWhy(after, id, roll, draw), shop: after } };
+  // (Refused by the guard (a race: two tabs, a floor ended meanwhile): why, from the card as it is now. The review of #1276, m3. Your climb
+  // ended meanwhile, with none open now: "Start a climb to shop.", as the sale says (the delta review of #1335, n2).)
+  if (out === "refused") return { status: 409, body: { message: shopClosed(after, body.party) ? TOWER_SHOP_LINES.closed : (await midNow()) ? TOWER_SHOP_LINES.midFloor : refusedWhy(after, id, roll, draw), shop: after } };
   // (An item used from the God King's menu: the seal says so, once a run.)
   const hint = def.use === "king" && (await sealHint(sql, userId, now));
   return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after, ...(hint ? { hint: true } : {}) } };

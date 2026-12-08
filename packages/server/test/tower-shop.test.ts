@@ -1225,7 +1225,7 @@ describe("tickets and items last for one climb (Eric, Dec 8: \"When your run end
     if (!(await commitPartyFloor(sql, read.prep, fight, now, new Set(opts.ended ?? [])))) return null;
     const rec = { code: fight.lobby, towerQueue: uids.map((uid) => ({ fight: fight.id, end: { uid, outcome } })) } as unknown as LobbyRecord;
     expect(await writeTowerEnds({ sql, paused: false, off: [] }, rec, now + 1000, async () => undefined)).toMatchObject({ failure: null });
-    return { plan: read.prep.plan.kind, fight: fight.id };
+    return { plan: read.prep.plan.kind, fight: fight.id, items: read.prep.settings.towerItems ?? [] };
   }
   const partyOpen = async (sql: Sql, userId: string) => !!(await sql.first("SELECT 1 AS x FROM tower_runs WHERE user_id = ? AND kind = 'party' AND status = 'open'", userId));
 
@@ -1357,14 +1357,17 @@ describe("tickets and items last for one climb (Eric, Dec 8: \"When your run end
     await give(sql, bo.id, "hush");
     // (Ann starts a new party climb with Cy: without her yes it's refused and nothing changes; with it her copy ends and takes her tickets.
     // Bo's copy of that climb stays open, and so do his.)
+    // (Cy holds no copy for it to end: his item goes into its first floor. Ann's copy ends in the batch that begins it, so none of hers do:
+    // the delta review of #1335, I1, a free use of each and a menu of items no longer held.)
+    await give(sql, cy.id, "freeze");
     expect(await room(sql, [ann.id, cy.id], (t += 2000), 2, "won")).toBeNull();
     expect(await ticketsOf(sql, ann.id)).toBe(A_FLOOR);
-    expect((await room(sql, [ann.id, cy.id], (t += 2000), 3, "won", { ended: [ann.id] }))?.plan).toBe("new");
+    const fresh = await room(sql, [ann.id, cy.id], (t += 2000), 3, "won", { ended: [ann.id] });
+    expect(fresh).toMatchObject({ plan: "new", items: [{ item: "freeze", holder: cy.id }] });
     expect(await ends(sql)).toEqual([{ op_id: `tower-end:${annCopy}`, delta: -A_FLOOR }]);
     expect([await ticketsOf(sql, ann.id), await ticketsOf(sql, bo.id), await ticketsOf(sql, cy.id)]).toEqual([floorTickets(1), A_FLOOR, floorTickets(1)]);
     expect([await held(sql, ann.id), await held(sql, bo.id)]).toEqual([{}, { hush: 1 }]);
     expect(await itemEnds(sql)).toEqual([`tower-end:${annCopy}:extra-pawn extra-pawn -1`]);
-    await give(sql, cy.id, "freeze");
     // (The next climb is paid its own 100 once it has won a floor.)
     for (const u of [ann, cy]) expect((await payStartTickets(sql, u.id, (t += 10)))?.earned).toBe(S);
     // (Ann and Cy lose until they're out: the room's last ends take each member's tickets. Its retry takes nothing more.)
@@ -1390,6 +1393,86 @@ describe("tickets and items last for one climb (Eric, Dec 8: \"When your run end
     expect(await itemEnds(sql)).toHaveLength(3);
     expect(await lowest(sql)).toBe(0);
     for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
+  it("starting over solo waits while another floor of yours is under way (your party copy's, a host's you're in), looked at first and again in its batch: its end never takes what that floor holds, so a free leave of it gives nothing back after the end (the delta review of #1335, m1)", async () => {
+    const sql = await world();
+    const now = Date.now();
+    const [ann, bo, cy] = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now), await signedIn(sql, "cy@example.com", now)];
+    let t = now;
+    // (Ann's solo climb, and a party climb with Bo, its floor 1 won. Then she holds a Freeze and the party's floor 2 is ready, her Freeze in it.)
+    expect((await newTowerRun(sql, ann.id, t, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    const a = await soloId(sql, ann.id);
+    expect((await room(sql, [ann.id, bo.id], (t += 2000), 1, "won"))?.plan).toBe("new");
+    await give(sql, ann.id, "freeze");
+    const read = await preparePartyFloor(sql, [ann.id, bo.id], (t += 2000), { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error("refused");
+    expect(read.prep.settings.towerItems).toEqual([{ item: "freeze", holder: ann.id }]);
+    const fight: Fight = { id: "f0000000000000m101", startedAt: t, lobby: "ROOMM1" };
+    // (Her start-over in another tab looks and finds nothing under way; the party's floor begins before its batch: the batch is refused.)
+    const batch = sql.batch.bind(sql);
+    let meanwhile = true;
+    sql.batch = async (list) => {
+      if (meanwhile && list.some((x) => x.sql.startsWith("INSERT INTO tower_runs"))) {
+        meanwhile = false;
+        expect(await commitPartyFloor(sql, read.prep, fight, t, new Set())).toBe(true);
+      }
+      return batch(list);
+    };
+    expect(await newTowerRun(sql, ann.id, ++t, { confirm: true, pool: POOL, seed: 99 })).toEqual({ status: 409, body: { message: TOWER_LINES.elsewhere } });
+    sql.batch = batch;
+    expect(meanwhile).toBe(false);
+    expect([await soloId(sql, ann.id), await held(sql, ann.id), await itemEnds(sql)]).toEqual([a, { freeze: 1 }, []]);
+    // (Her Freeze lands in the room. Starting over again: refused at the look, nothing taken.)
+    expect(await useTowerItem(sql, ann.id, fight.id, "freeze", ++t)).toBe(true);
+    expect(await newTowerRun(sql, ann.id, ++t, { confirm: true, pool: POOL, seed: 99 })).toEqual({ status: 409, body: { message: TOWER_LINES.elsewhere } });
+    expect([await soloId(sql, ann.id), await held(sql, ann.id), await itemEnds(sql)]).toEqual([a, {}, []]);
+    // (She leaves the party's floor before her 2nd move: her Freeze is given back while her climbs are open. Now the start-over goes through
+    // and its end takes it.)
+    await partyFloorWrite(sql, ++t, fight.id, { uid: ann.id, outcome: "left", moves: 0 }, { pool: POOL });
+    expect(await held(sql, ann.id)).toEqual({ freeze: 1 });
+    expect((await newTowerRun(sql, ann.id, ++t, { confirm: true, pool: POOL, seed: 99 })).status).toBe(200);
+    expect([await held(sql, ann.id), await itemEnds(sql)]).toEqual([{}, [`tower-end:${a}:freeze freeze -1`]]);
+    // (Cy, Ann's guest on a floor of her new solo climb, starts his own solo climb over: refused the same way.)
+    expect((await newTowerRun(sql, cy.id, ++t, { confirm: true, pool: POOL, seed: 4343 })).status).toBe(200);
+    const c = await soloId(sql, cy.id);
+    const hosted = await preparePartyFloor(sql, [ann.id, cy.id], (t += 2000), { pool: POOL, host: ann.id });
+    if (!hosted.ok) throw new Error("refused");
+    expect(hosted.prep.plan.kind).toBe("host");
+    expect(await commitPartyFloor(sql, hosted.prep, { id: "f0000000000000m102", startedAt: t, lobby: "ROOMM2" }, t, new Set())).toBe(true);
+    expect(await newTowerRun(sql, cy.id, ++t, { confirm: true, pool: POOL, seed: 4344 })).toEqual({ status: 409, body: { message: TOWER_LINES.elsewhere } });
+    expect(await soloId(sql, cy.id)).toBe(c);
+    for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
+  it("a buy refused because your climb ended meanwhile, with none open now, says to start a climb, as a sale does (the delta review of #1335, n2)", async () => {
+    const sql = await world();
+    const ann = await climber(sql, "ann@example.com");
+    let t = T0 + 1;
+    for (let f = 1; f <= 4; f++) await payTickets(sql, ann.id, { fight: `e${String(f).padStart(17, "0")}`, floor: 50, now: t });
+    while (((await towerState(sql, ann.id, POOL)).runs.solo?.lives ?? 0) > 0) {
+      const f = await nextFloor(sql, ann.id, ++t);
+      await finish(sql, ann.id, f.id, "lost", (t += MIN_WIN));
+    }
+    const s = await towerShopState(sql, ann.id, 99, ready);
+    const item = s.items.find((i) => i.state === "buy")!;
+    const f = await nextFloor(sql, ann.id, ++t);
+    // (The floor that ends her climb lands between the buy's read and its statement.)
+    const batch = sql.batch.bind(sql);
+    let meanwhile = true;
+    sql.batch = async (list) => {
+      if (meanwhile && JSON.stringify(list.map((x) => x.params)).includes("buy-0000n2")) {
+        meanwhile = false;
+        expect(await finish(sql, ann.id, f.id, "lost", (t += MIN_WIN))).toMatchObject({ status: 200, body: { status: "out" } });
+      }
+      return batch(list);
+    };
+    const out = await buyTowerItem(sql, ann.id, ++t, { item: item.id, roll: s.roll, draw: s.draw, request: "buy-0000n2" }, { best: 99, items: ready });
+    sql.batch = batch;
+    expect(meanwhile).toBe(false);
+    expect(out).toMatchObject({ status: 409, body: { message: TOWER_SHOP_LINES.closed } });
+    expect([await ticketsOf(sql, ann.id), await held(sql, ann.id)]).toEqual([0, {}]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
   it("an end racing a buy or a visit leaves no negative and no double: one just before it is taken with the rest, one just after takes or pays nothing; two tabs ending or starting over at once end the climb once", async () => {

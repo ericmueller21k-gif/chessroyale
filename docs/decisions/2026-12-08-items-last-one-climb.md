@@ -8,3 +8,6 @@ you buy an item, it refreshes the item that you just bought and puts a new one i
 - The sale pays half the item's price. The latest-buy price read from the ledger (round 4) only mattered for items carried between climbs, so it went.
 - A buy deals its spot a new item from what this visit hasn't shown yet (the Dice Block only if its roll put it on), stored with the counter.
   The refresh's three stay its own: a buy before it doesn't change what it shows.
+- The data download's `shopBought` is the spots bought at the counter now, so a shelf stored at an older roll downloads as [].
+- A climb that ends while another floor of yours holds your items: a party's new run carries none of its ended members' items into its
+  first floor, and starting a solo climb over waits for that floor to end (the delta review of #1335, I1 and m1).

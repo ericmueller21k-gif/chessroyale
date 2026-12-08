@@ -216,7 +216,11 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   nothing more: a floor that leaves it out or at the top (`finishTowerFloor`, a counted leave in `stopTower`, a party's room in
   `partyFloorWrite`, each copy's holder or a host's climb's host), a solo climb replaced by a new start (`newTowerRun`'s `confirm`: only the
   climb it read, so one begun meanwhile makes the start lose the race, asked again) and a party copy its member agreed to end for a new
-  party climb (`commitPartyFloor`, the same way). Each leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`,
+  party climb (`commitPartyFloor`, the same way; that member carries none of what they held into its first floor: `preparePartyFloor`
+  reads items only for members whose copies it doesn't end, the delta review of #1335, I1). Starting a solo climb over waits while another
+  floor of yours is under way (your party copy's, or a host's you're in): 409 "You're on another floor right now. Finish or leave it first."
+  (`busyElsewhere`, looked at first and again in the start's own batch), so the end never takes what that floor holds and a free leave of
+  it can't give an item back after the end (m1). Each leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`,
   `zeroItemStatements`), so a buy, sale, use, floor pay or start-ticket visit just before it is taken with the rest and one just after finds
   0: never below 0, never twice, and a sale racing the end finds nothing held, so it can't pay after it.
   Floor 99 won pays its tickets and then the end takes them, so a solo floor 99's result says "You have 0 tickets." A free leave never ends a climb. A
@@ -229,7 +233,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   Town.tsx passes `inParty`), the page is the seal behind his counter alone, his box filling it, saying "Come back once you've started a
   climb." (`SEAL_CLOSED`); no shelf, price, inventory, Buy or refresh, and a tap on him keeps that line. The server refuses a buy,
   refresh or sale sent anyway (a stale page): 409 with "Start a climb to shop." (`TOWER_SHOP_LINES.closed`, `shopClosed`) and the card,
-  nothing spent or sold and the refresh kept (the sale since round 6, Dec 8: what you held went with your last climb). A tower party's
+  nothing spent or sold and the refresh kept (the sale since round 6, Dec 8: what you held went with your last climb). A buy or sale
+  whose climb ended between its read and its statement, with none open now, says the same (n2). A tower party's
   page sends `party: true` on all three, since the server can't see a party between floors; a forged flag only buys at the counter's
   price or sells at half, as any buy or sale did before, so it's checked before the buy or sale, not in its statement.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
@@ -317,8 +322,10 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
-  counted leave, a party's room for each member, a party's new run ending a copy, a host's guest keeping theirs, the end sent again; a buy or a
-  visit racing an end; two tabs ending or starting over at once; the next climb paid its own 100), `tower.test.ts` (floor 99's answer says 0).
+  counted leave, a party's room for each member, a party's new run ending a copy and carrying none of its items in, a host's guest keeping
+  theirs, the end sent again; a buy or a visit racing an end, and a buy refused by one; starting over solo while a floor elsewhere is under
+  way, at the look and in its batch; two tabs ending or starting over at once; the next climb paid its own 100), `tower.test.ts` (floor 99's
+  answer says 0).
   Core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
   three, the states, `refreshHasNew`, the Dice Block on a third of visits at every floor), server `tower-shop.test.ts` (a climb's start
   tickets: once per climb, never before a floor is won, outside a climb, twice by a race or a second visit, to a host's guest or a guest
