@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 3:35 a.m. Central Dec 8: #1332 tablet across merged (67d82095; e2e 1385/0/0, unit green on its one re-run). Watching main 67d82095.
 - 3:25 a.m. Central Dec 8: #1332 unit failed once on ledger-do.test.ts:193 (boss token drop; PR touches no server code; passed on parent). One re-run started. Brief notes/briefs/ledger-drop-flake.md queued (xhigh, alone) before tower-start-tickets.
 - 3:15 a.m. Central Dec 8: #1333 full run 1392/2/0 (town.spec:949 Hollow line, town-ranked:108 never ready). Fix helper session_01JuCWRvR2duGrAy9xjgzUMT (Opus high) on claude/world-engine. #1332 fixes pushed (e83e1909), CI running. tower-start-tickets waits (xhigh alone).
 - 3:20 a.m. Central Dec 8: main f1df45a3 (shop) green 1384/0/0. (Lesson: editing w2.sh while a copy runs breaks that copy; its result printed before the error.)
