@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 6:30 a.m. Central Dec 8: tickets r4 pushed 93623fc4 (guard + test at 0, sell wording in Handbook/areas, two-tabs test). Full run watching. SELL_WORDS.why "half what you paid" left as is (close enough). Merge waits for Eric's restart answer.
 - 6:20 a.m. Central Dec 8: tickets r4 helper session_01JuCWRrhwXWjovKCZ5w83SA started (review fixes only; restart rule waits for Eric). Current full run on f2cf40e2 will be superseded by its push.
 - 6:20 a.m. Central Dec 8: #1335 review: no important bug; 3 small findings -> notes/briefs/tower-start-tickets-r4.md, to run with Eric's restart answer (or alone if he is slow).
 - 6:10 a.m. Central Dec 8: tickets r3 done (closed page back to seal-only, server refusal kept). #1335 opened full-e2e (f2cf40e2). Independent review session_01JuCWRsdZ8i6QLpuktm1WLt (Opus xhigh, read-only). Waits for Eric on the restart farm before merging.
