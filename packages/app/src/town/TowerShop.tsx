@@ -5,6 +5,7 @@ import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { newRequestId } from "../account.ts";
 import { TOWER_WORDS, towerApi, type TowerShop as Shop } from "../tower.ts";
 import { holdOpening } from "../crate-open/cover.ts";
+import { play, warmSounds } from "../sound.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
 import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
@@ -55,6 +56,7 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
   useEffect(() => {
     // (The page covers the room: the town and the room draw no frames under it, as under a crate opening.)
     const release = holdOpening();
+    warmSounds(["ticketBuy"]);
     void towerApi.shop().then((a) => {
       if (!alive.current) return;
       if (a.ok) setShop(a.body);
@@ -85,7 +87,8 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
     setMsg(said.message ?? (a.ok ? null : TOWER_WORDS.offline));
     return a.ok;
   };
-  const buy = (item: ShopItemView) => void ask(() => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId()));
+  // (A buy the server took: its "bought it" sound, Dec 7.)
+  const buy = (item: ShopItemView) => void ask(() => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId())).then((ok) => ok && play("ticketBuy"));
   const sell = (id: TowerItemId) =>
     void ask(() => towerApi.sell(id, newRequestId())).then((ok) => {
       // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)

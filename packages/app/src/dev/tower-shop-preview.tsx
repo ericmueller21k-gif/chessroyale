@@ -4,7 +4,9 @@ import "../styles.css";
 import "../town/town.css";
 import { TOWER_ITEM_IDS, towerItem, type TowerItemId } from "@chessroyale/core";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
+import { TicketStack } from "../components/Ticket.tsx";
 import "../tower.css";
+import "../end-screen.css";
 import { TowerShop } from "../town/TowerShop.tsx";
 import { SIDEKICK_TOWER_SHOPKEEPER } from "../characters/tower-shopkeeper.ts";
 import { SHOPS } from "../town/shops/shops.ts";
@@ -14,7 +16,8 @@ const TOWNS_SHOPS_TOWER_SAYS = SHOPS.tower?.aside?.says ?? [];
  * Dev only: the seal's shop page alone (`/tower-shop-preview.html` on `npm run dev`), its server's answer faked. `?items=a,b,c` the
  * counter, `?held=a,b` your items, `?tickets=40`, `?pick=1` the chosen slot (`?pick=h0`: your first item), `?top=56` the app's bar
  * above the room (its box is the window less that), `?refresh=free|used|none`. `?icons=1`: every item's icon instead, in a shelf slot at a
- * phone's and a computer's size and at twice that, and small as in a line (the top bar's chip, the God King's menu).
+ * phone's and a computer's size and at twice that, and small as in a line (the top bar's chip, the God King's menu). `?stack=30`: a won
+ * floor's ticket piles (TicketStack) instead, `?best=3` of them for best moves.
  */
 const q = new URLSearchParams(location.search);
 const ids = (q.get("items") ?? "extra-time,crystal-ball,queens-return").split(
@@ -75,6 +78,13 @@ const Sheet = () => (
   </div>
 );
 if (q.get("icons")) render(<Sheet />, document.getElementById("app")!);
+else if (q.get("stack"))
+  render(
+    <div class="screen" style="padding:40px 16px;color:#fff;font:14px Archivo,sans-serif">
+      <TicketStack earned={Number(q.get("stack"))} total={Number(q.get("stack")) + 12} bestMoves={Number(q.get("best") ?? 0)} under={<p class="tw-result-sub">Next: floor 2</p>} />
+    </div>,
+    document.getElementById("app")!,
+  );
 else
   render(
   <div

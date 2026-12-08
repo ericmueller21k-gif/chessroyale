@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { BATTLE_TOWER, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
+import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
@@ -436,6 +436,14 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   // (The still once the God King's opening line has gone: on a phone it stands over the icons for a moment.)
   if (STILLS) await expect(page.locator(".gk-bubble:visible")).toHaveCount(0, { timeout: 30_000 });
   await still(page, "win-match");
+  // (The tickets fly once the XP bar has filled, never with it (Eric, Dec 7): the end screen's sequence, read as the first ticket is drawn.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__tkAt = null;
+    new MutationObserver(() => {
+      if (w.__tkAt === null && document.querySelector(".tk-fly")) w.__tkAt = document.querySelector("[data-testid=es-rewards]")?.getAttribute("data-es") ?? "none";
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   await win.click();
   await expect(page.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled();
   await playQuiet(page, A_MOVE);
@@ -448,9 +456,11 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   // as the server paid them, one ticket drawn each, settled into one stack with its count, and your tickets now.)
   const stack = won.getByTestId("ticket-stack");
   await expect(stack).toHaveAttribute("data-earned", String(floorTickets(1)));
-  // (At most 6 tickets fly, one per spray in components/Ticket.tsx (STACK_MAX: its SPRAY's length; that file pulls in CSS, so the spec
-  // can't import it). A floor pays 30 since Dec 7, so 6 fly; the count beside the stack says all 30.)
-  await expect(stack.locator(".tk-fly")).toHaveCount(Math.min(6, floorTickets(1)));
+  // (Every ticket earned flies (Eric, Dec 7: "it should just do more stack, and then it can do multiple piles of stacking"): all 30, in
+  // piles of TICKET_STACK.pile side by side, after the XP bar has filled.)
+  await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1), { timeout: 30_000 });
+  await expect(stack).toHaveAttribute("data-piles", String(Math.ceil(floorTickets(1) / TICKET_STACK.pile)));
+  expect(await page.evaluate(() => (window as any).__tkAt), "the XP's sequence had ended as the first ticket flew").toBe("done");
   await expect(stack.locator(".tk-count")).toHaveText(`+${floorTickets(1)}`);
   await expect(stack.locator(".tk-total")).toHaveText(/^You have \d+ tickets\.$/);
   await still(page, "back-to-the-battle-tower");
