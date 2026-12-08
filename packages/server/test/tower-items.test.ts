@@ -350,7 +350,7 @@ describe("a solo floor: the item carried in, used once when it lands", () => {
 });
 
 describe("Queen's Return, \"1 a climb\" (the review of #1318, m1)", () => {
-  it("solo: one that landed counts on the climb by its floor's end, so a held one goes into the climb's later floors off (never in `items`, nothing to use); a free leave gives it back uncounted; a new climb carries one in again", async () => {
+  it("solo: one that landed counts on the climb by its floor's end, so a held one goes into the climb's later floors off (never in `items`, nothing to use); a free leave gives it back uncounted; a new climb takes one in again", async () => {
     const sql = await world();
     const ann = await signedIn(sql, "ann@example.com");
     await give(sql, ann.id, "queens-return");
@@ -376,8 +376,10 @@ describe("Queen's Return, \"1 a climb\" (the review of #1318, m1)", () => {
     expect((await finishTowerFloor(sql, ann.id, T0 + 7 + 2 * MIN_WIN, { fight: next.fight.id, outcome: "lost", used: ["queens-return"] }, { pool: POOL, minWinMs: MIN_WIN })).status).toBe(200);
     expect(await held(sql, ann.id)).toEqual(["queens-return:1"]);
     expect((await towerDownload(sql, ann.id)).runs).toEqual([expect.objectContaining({ queens: 1 })]);
-    // (A new climb: it goes in again.)
+    // (A new climb: starting over took the one held (Dec 8, round 6: items last for one climb); one bought for it goes in again.)
     await newTowerRun(sql, ann.id, T0 + 8 + 2 * MIN_WIN, { confirm: true, pool: POOL, seed: 99 });
+    expect(await held(sql, ann.id)).toEqual([]);
+    await give(sql, ann.id, "queens-return");
     expect((await start(sql, ann.id, T0 + 9 + 2 * MIN_WIN)).fight.items).toEqual(["queens-return"]);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });

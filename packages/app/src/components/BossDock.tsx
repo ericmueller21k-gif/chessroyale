@@ -11,6 +11,7 @@ import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { GOD_KING_MADE, play, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
+import { clipEdges } from "./BossCharacter.tsx";
 import { Avatar } from "./Items.tsx";
 import { Chevrons, type useHistoryView } from "./HistoryNav.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
@@ -848,8 +849,10 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
   ];
   // (The cursor starts on the first command that can be picked.)
   const [at, setAt] = useState(() => Math.max(0, items.findIndex((it) => !it.off)));
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => fitCommandMenu(box.current), []);
   return (
-    <div class={`gk-command${yours.length ? " gk-with-items" : ""}`} role="menu" aria-label="God King commands">
+    <div ref={box} class={`gk-command${yours.length ? " gk-with-items" : ""}`} role="menu" aria-label="God King commands">
       {items.map((it, i) => (
         <Fragment key={it.key}>
           {i === 2 && (
@@ -880,6 +883,73 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
       ))}
     </div>
   );
+}
+
+/** The menu's sizes beside the board, largest first: twice its old size where it fits (Eric, Dec 8: "like twice as big"), else the largest that does. */
+const MENU_SCALES = [2, 1.75, 1.5, 1.25, 1] as const;
+/** Room kept between the menu and the screen's edges, and between it and his drawing (px). */
+const MENU_MARGIN = 8;
+
+/** His drawn pixels' box on the page (his canvas's alpha, the frame showing now), or null. */
+function drawnBox(cv: HTMLCanvasElement): { left: number; top: number; right: number } | null {
+  const g = cv.getContext("2d");
+  const r = cv.getBoundingClientRect();
+  if (!g || !r.width) return null;
+  const d = g.getImageData(0, 0, cv.width, cv.height).data;
+  let x0 = cv.width, x1 = -1, y0 = -1;
+  for (let y = 0; y < cv.height; y++)
+    for (let x = 0; x < cv.width; x++)
+      if (d[(y * cv.width + x) * 4 + 3]! > 0) {
+        if (y0 < 0) y0 = y;
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+      }
+  if (x1 < 0) return null;
+  const k = r.width / cv.width;
+  return { left: r.left + x0 * k, top: r.top + y0 * (r.height / cv.height), right: r.left + (x1 + 1) * k };
+}
+
+/**
+ * His menu sized and placed as it opens, before it's painted (Eric, Dec 8): the largest of MENU_SCALES that is whole inside the screen (and
+ * whatever box round it cuts), off the board where he stands beside it (a computer), and above his drawing; moved left or right to fit
+ * and up off his head where it must (`transform`), its tail over his head. Measured once, as it opens.
+ */
+function fitCommandMenu(m: HTMLElement | null) {
+  const unit = m?.parentElement;
+  const screen = m?.closest(".screen");
+  if (!m || !unit || !screen) return;
+  const sr = screen.getBoundingClientRect();
+  const cut = clipEdges(screen);
+  const u = unit.getBoundingClientRect();
+  const board = screen.querySelector(".board-row .board-wrap")?.getBoundingClientRect();
+  const cv = unit.querySelector<HTMLCanvasElement>(".gk-canvas");
+  const him = cv ? drawnBox(cv) : null;
+  let left = Math.max(sr.left, cut.left, 0) + MENU_MARGIN;
+  const right = Math.min(sr.right, cut.right, document.documentElement.clientWidth) - MENU_MARGIN;
+  // (Beside the board, never over it.)
+  if (board && u.left >= board.right - 1) left = Math.max(left, board.right + 4);
+  const foot = (him?.top ?? u.top) - 4;
+  const mid = him ? (him.left + him.right) / 2 : u.left + u.width / 2;
+  // (Measured without its pop-in, which squashes it for 120 ms.)
+  m.style.animation = "none";
+  // (Twice as big only where he stands beside the board (a computer, a tablet held across). Under the board (a phone, a tablet upright)
+  // his menu opens over the board, and twice as big would cover half of it: the old size there. The director's call, Dec 8.)
+  const beside = matchMedia("(min-width: 900px) and (min-height: 600px)").matches;
+  for (const k of beside ? MENU_SCALES : ([1] as const)) {
+    m.style.setProperty("--gkm", String(k));
+    m.style.transform = "none";
+    const r = m.getBoundingClientRect();
+    const x = r.right > right ? right - r.right : r.left < left ? left - r.left : 0;
+    const y = Math.max(0, r.bottom - foot);
+    if ((r.width <= right - left + 0.5 && r.top - y >= MENU_MARGIN) || k === 1) {
+      m.style.transform = x || y ? `translate(${Math.round(x)}px, ${-Math.round(y)}px)` : "";
+      // (Its tail over his head: the middle of his drawing, kept inside the window's rounded corners.)
+      m.style.setProperty("--gk-tail", `${Math.round(Math.min(r.width - 24 * k, Math.max(16 * k, mid - (r.left + x))))}px`);
+      m.classList.add("gk-fit");
+      break;
+    }
+  }
+  m.style.animation = "";
 }
 
 /** The three waiting dots, for a status line. */

@@ -4,7 +4,7 @@ import type { MatchRunner } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
 import { commitPartyFloor, diceMatches, newTowerRun, preparePartyFloor, startTowerFloor, stopTower, useFloorItem, type Fight } from "../src/tower.ts";
-import { buyTowerItem, payTickets, towerShopState } from "../src/tower-shop.ts";
+import { buyTowerItem, payTickets, ticketsOf, towerShopState } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import { LobbyCore, newLobbyRecord, type LobbyRecord } from "../src/lobby.ts";
 import { partyLobby } from "../src/boss-party.ts";
@@ -157,6 +157,9 @@ describe("the seal's hint: \"Tap your God King\" after the first Dice Block boug
     expect(await buy("dice-block", "aa00000000000002")).toBe(true);
     expect(await buy("dice-block", "aa00000000000003")).toBeUndefined();
     await newTowerRun(sql, ann.id, T0 + 1, { confirm: true, pool: POOL, seed: 12 });
+    // (The climb replaced took its tickets (Dec 8: tickets last for one climb), so the new one is paid its own for these buys.)
+    expect(await ticketsOf(sql, ann.id)).toBe(0);
+    for (let f = 1; f <= 60; f++) await payTickets(sql, ann.id, { fight: `fight-2-${f}`, floor: 1, now: T0 + 1 });
     expect(await buy("dice-block", "aa00000000000004")).toBe(true);
     expect(await buy("dice-block", "aa00000000000005")).toBeUndefined();
   });

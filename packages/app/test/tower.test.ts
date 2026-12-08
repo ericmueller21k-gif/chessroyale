@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, startOver, towerBoss, type KeptFloor } from "../src/tower.ts";
 
 // (The server's answers, faked: your account is ready at once.)
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -140,6 +140,13 @@ describe("sending a kept result", () => {
     store.clear();
   });
   const answer = (status: number, body: object) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+
+  it("New run from the town's \"Run can't be played\": a refusal shows the server's words, as the tower's page does (the delta re-review of #1335, nit 3)", async () => {
+    vi.stubGlobal("fetch", answer(409, { message: "You're on another floor right now. Finish or leave it first." }));
+    expect(await startOver()).toBe("You're on another floor right now. Finish or leave it first.");
+    vi.stubGlobal("fetch", answer(200, { run: { id: "r1", floor: 1 } }));
+    expect(await startOver()).toBeNull();
+  });
 
   it("a 409 carrying the fight (the floor still under way: a win too soon) keeps the result to send again; a 409 without is read as the run now, and forgets it (audit 2, finding 5)", async () => {
     vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });

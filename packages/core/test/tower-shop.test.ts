@@ -15,6 +15,7 @@ import {
   refreshHasNew,
   sellPrice,
   shopPool,
+  shopShelf,
   shopStock,
   shopWeight,
   ticketsWords,
@@ -34,6 +35,10 @@ describe("tickets a floor pays (Eric, Dec 6: about 5 a win, a little more deeper
     for (let f = 2; f <= BATTLE_TOWER.floors; f++) expect(floorTickets(f)).toBeGreaterThanOrEqual(floorTickets(f - 1));
     for (let f = 1; f <= BATTLE_TOWER.floors; f++) expect(floorTickets(f)).toBeGreaterThanOrEqual(1);
     expect([0, -1, BATTLE_TOWER.floors + 1, 1.5, NaN].map(floorTickets)).toEqual([0, 0, 0, 0, 0]);
+  });
+  it("TOWER_SHOP.startTickets, a climb's start tickets: a whole number, 0 or more (0 turns them off; the review of #1335, finding 1)", () => {
+    expect(Number.isInteger(TOWER_SHOP.startTickets)).toBe(true);
+    expect(TOWER_SHOP.startTickets).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -148,6 +153,72 @@ describe("the seal's counter: three items drawn by weight from what's unlocked (
     expect(shopWeight(towerItem("queens-return"), 66)).toBeCloseTo(3);
     expect(shopWeight(towerItem("crystal-ball"), 50)).toBeCloseTo(6);
     expect(shopWeight(towerItem("freeze"), 50)).toBeCloseTo(12);
+  });
+  it("the Dice Block is on about a third of counters at every floor once it's unlocked, never before (Eric, Dec 8: \"Maybe like ... a third of the shops show a dice block\")", () => {
+    expect(towerItem("dice-block").chance).toBeCloseTo(1 / 3);
+    // (A visit's counters: its first three and the free refresh's. The refresh never brings it when the visit's roll left it off.)
+    const share = (best: number, floor: number, rolls = 3000) => {
+      let on = 0;
+      for (let roll = 0; roll < rolls; roll++) {
+        const seen = [0, 1].flatMap((draw) => shopStock(`s${roll % 11}`, roll, draw as 0 | 1, { best, floor }));
+        if (seen.includes("dice-block")) on++;
+        if (!shopStock(`s${roll % 11}`, roll, 0, { best, floor }).includes("dice-block")) expect(seen, `roll ${roll}`).not.toContain("dice-block");
+      }
+      return on / rolls;
+    };
+    // (Floors 5 to 9 and from 10 drew it by weight: about 1 counter in 9. Now a third, deep or shallow, whatever else is unlocked.)
+    for (const [best, floor] of [[5, 6], [9, 10], [10, 11], [30, 31], [60, 61], [98, 99]] as const) {
+      const s = share(best, floor);
+      expect(s, `best ${best}, floor ${floor}`).toBeGreaterThan(0.3);
+      expect(s, `best ${best}, floor ${floor}`).toBeLessThan(0.37);
+    }
+    expect(share(4, 5, 500)).toBe(0);
+    // (A counter without it is still three items, and the free refresh still shows three new ones.)
+    for (let roll = 0; roll < 200; roll++) {
+      const first = shopStock("user-abc", roll, 0, { best: 30, floor: 31 });
+      expect(first, `roll ${roll}`).toHaveLength(3);
+      expect(shopStock("user-abc", roll, 1, { best: 30, floor: 31 }).filter((id) => first.includes(id)), `roll ${roll}`).toEqual([]);
+    }
+  });
+  it("a buy's spot is dealt one new item in place (Eric, Dec 8: \"it refreshes the item that you just bought and puts a new one in its place\"): nothing else moves, the same every time, never one shown this visit while the pool holds others, the Dice Block only if its roll put it on", () => {
+    const f = { best: 30, floor: 31 };
+    for (let roll = 0; roll < 300; roll++) {
+      const seed = `s${roll % 7}`;
+      for (const draw of [0, 1] as const) {
+        const base = shopStock(seed, roll, draw, f);
+        expect(shopShelf(seed, roll, draw, f, [])).toEqual(base);
+        // (Six buys: one spot three times, then each spot. Each deal lands in its spot alone, new to this visit (its first three, the
+        // refresh's and the deals before it): the pool at best 30 holds 17, so it never runs out.)
+        const spot = roll % 3;
+        const bought = [spot, spot, spot, 0, 1, 2];
+        const shown = new Set([...shopStock(seed, roll, 0, f), ...base]);
+        let before = base;
+        for (let k = 0; k < bought.length; k++) {
+          const now = shopShelf(seed, roll, draw, f, bought.slice(0, k + 1));
+          const at = bought[k]!;
+          expect(now.filter((_, j) => j !== at), `roll ${roll}, buy ${k}`).toEqual(before.filter((_, j) => j !== at));
+          expect(shown.has(now[at]!), `roll ${roll}, buy ${k}`).toBe(false);
+          expect(new Set(now).size).toBe(3);
+          shown.add(now[at]!);
+          before = now;
+        }
+        expect(shopShelf(seed, roll, draw, f, bought)).toEqual(before);
+        // (Its own roll left the Dice Block off this visit: no buy deals it while anything else is new.)
+        if (!shopStock(seed, roll, 0, f).includes("dice-block")) expect([...shown], `roll ${roll}`).not.toContain("dice-block");
+      }
+    }
+  });
+  it("a buy at a small pool's counter deals one shown before that isn't on the shelf; a pool no bigger than the shelf keeps the spot's item", () => {
+    const only = (ids: readonly TowerItemId[]) => (id: TowerItemId): TowerItemDef => ({ ...towerItem(id), ready: ids.includes(id) });
+    const f = { best: 0, floor: 1 };
+    const four = only(["extra-time", "hush", "extra-pawn", "slow-start"]);
+    const base = shopStock("s", 0, 0, f, TOWER_ITEM_IDS, four);
+    const rest = shopPool(f, TOWER_ITEM_IDS, four).filter((id) => !base.includes(id));
+    expect(rest).toHaveLength(1);
+    expect(shopShelf("s", 0, 0, f, [0], TOWER_ITEM_IDS, four)).toEqual([rest[0], base[1], base[2]]);
+    expect(shopShelf("s", 0, 0, f, [0, 0], TOWER_ITEM_IDS, four)).toEqual(base);
+    const three = only(["extra-time", "hush", "extra-pawn"]);
+    expect(shopShelf("s", 0, 0, f, [1, 2, 7, -1, 0.5], TOWER_ITEM_IDS, three)).toEqual(shopStock("s", 0, 0, f, TOWER_ITEM_IDS, three));
   });
   it("the card's foot says more items unlock until your best floor has unlocked them all", () => {
     const last = Math.max(...TOWER_ITEM_IDS.map((id) => towerItem(id).unlockAfter));

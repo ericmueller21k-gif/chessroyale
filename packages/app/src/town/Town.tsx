@@ -99,7 +99,7 @@ import { HiddenCard, HiddenCount, RoomNote } from "./HiddenRoom.tsx";
 import { TowerDesk } from "./TowerDesk.tsx";
 import { TowerShop } from "./TowerShop.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
-import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
+import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
 import { TowerPartyUp } from "./TowerDesk.tsx";
@@ -1117,6 +1117,12 @@ export function TownScreen({
     const a = await towerApi.stop(start.fight.id, free ? 0 : undefined, free, towerKind.current);
     if (!a.ok && a.body.message) setNote(a.body.message);
   };
+  /** "Run can't be played", New run: why not, when refused (a floor of yours under way), in the room's note (the delta re-review of #1335, nit 3). */
+  const towerNewRun = async () => {
+    setTowerAsk(null);
+    const why = await startOver();
+    if (why) setNote(why);
+  };
   useEffect(() => {
     if (!inTop) return;
     const c = hiddenClient();
@@ -1353,7 +1359,7 @@ export function TownScreen({
             atKeeper={!!inside.atKeeper}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
             /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
-            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} onClose={close} /> } : {})}
+            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} /> } : {})}
             passCard={inside.room.def.home === "tower" ? towerPass : undefined}
             onPass={(to) => askIfWaiting(() => void goThrough(to))}
             fx={inside.fx ?? null}
@@ -1384,7 +1390,7 @@ export function TownScreen({
             ) : towerAsk.kind === "resting" ? (
               <Confirm heading="Bosses resting" note={TOWER_WORDS.resting} go="Leave (free)" onCancel={() => setTowerAsk(null)} onGo={() => void towerLeave(towerAsk.start, true)} />
             ) : (
-              <Confirm heading="Run can't be played" note={TOWER_WORDS.broken} go="New run" onCancel={() => setTowerAsk(null)} onGo={() => (setTowerAsk(null), void towerApi.newRun(true))} />
+              <Confirm heading="Run can't be played" note={TOWER_WORDS.broken} go="New run" onCancel={() => setTowerAsk(null)} onGo={() => void towerNewRun()} />
             )}
           </div>
         )}
