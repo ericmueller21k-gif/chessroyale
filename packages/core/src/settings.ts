@@ -1581,8 +1581,9 @@ export const BATTLE_TOWER = {
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md, docs/decisions/2026-12-07-tower-shop-v2-rules.md;
  * core tower-shop.ts). Tickets are the tower's own currency, kept on the account across climbs and written only by the server (the
- * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (floors 1
- * to 20: 5, 21 to 40: 6, ..., 81 to 99: 9; Eric, Dec 6: "about 5 a win, maybe a little more deeper"); a floor lost, drawn or left pays none.
+ * ledger's `tickets`). A floor WON pays `tickets.base`, plus `tickets.step` for every `tickets.every` floors above the first ones (now 30 on
+ * every floor, and up to 40 with best moves; Eric, Dec 7: "let's make it 30 tickets per round up to 40 for making good plays"; it was 5,
+ * rising 1 every 20 floors); a floor lost, drawn or left pays none.
  *
  * The seal's counter shows `show` items, drawn by weight from the items your best floor has unlocked and that are built (`ready`); a
  * locked or unbuilt item never takes a slot. Deeper floors show the rarer tiers more often: an item's weight times (1 + floor ÷ `scale`'s
@@ -1598,7 +1599,7 @@ export const BATTLE_TOWER = {
  * never shows), and `holdMax` and `perClimb` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
  */
 export const TOWER_SHOP = {
-  tickets: { base: 5, every: 20, step: 1 },
+  tickets: { base: 30, every: 20, step: 0 },
   show: 3,
   carry: 3,
   sellBack: 0.5,
@@ -1620,7 +1621,7 @@ export const TOWER_SHOP = {
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
     "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, unlockAfter: 5, use: "king", ready: true },
-    "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 30, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: true, holdMax: 1 },
+    "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 10, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: true, holdMax: 1 },
     "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: true },
     "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: true, perClimb: 1 },
     "queens-return": { name: "Queen's Return", line: "A queen joins your back rank when you're 6 pawns down after move 12.", price: 60, tier: "very-rare", weight: 1, unlockAfter: 15, use: "lands", ready: true, holdMax: 1 },
@@ -1670,13 +1671,13 @@ export const TOWER_SHOP = {
   helpedMax: 3,
   /**
    * Best-move tickets (v2, Dec 7, phase C; the design's "Best-move tickets"; chess tower-best.ts): a floor WON pays 1 more ticket for each
-   * best move you found on it, at most `perFloor`. A best move: your `fromMove`th move or later; by the judge's own scores the best beats the
+   * best move you found on it, at most `perFloor` (10 since Dec 7: a floor pays 30 to 40, Eric). A best move: your `fromMove`th move or later; by the judge's own scores the best beats the
    * second best by `gap` or more of expected score (0 to 1) and you played it; not a recapture on the square just taken on, not played out
    * of check, the game not already decided (the best worth between `decided`); and a turn fair play counts (no boss power, no item used, not
    * the God King's move, never a move the Crystal Ball showed you). Measured on the fair-play bank (mockups/tower-shop-v2/best-move-gap.mjs):
    * 12.5% of moves after move 8 qualify at a gap of 0.10, so about 0.9 a won floor for a player who finds 30% of them.
    */
-  bestMove: { gap: 0.1, fromMove: 9, decided: [0.05, 0.95] as readonly [number, number], perFloor: 3 },
+  bestMove: { gap: 0.1, fromMove: 9, decided: [0.05, 0.95] as readonly [number, number], perFloor: 10 },
   roadblockMoves: 1,
   slowTurns: 5,
   sleepyMoves: 10,

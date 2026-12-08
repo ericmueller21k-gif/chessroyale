@@ -446,7 +446,9 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   // as the server paid them, one ticket drawn each, settled into one stack with its count, and your tickets now.)
   const stack = won.getByTestId("ticket-stack");
   await expect(stack).toHaveAttribute("data-earned", String(floorTickets(1)));
-  await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1));
+  // (At most 6 tickets fly, one per spray in components/Ticket.tsx (STACK_MAX: its SPRAY's length; that file pulls in CSS, so the spec
+  // can't import it). A floor pays 30 since Dec 7, so 6 fly; the count beside the stack says all 30.)
+  await expect(stack.locator(".tk-fly")).toHaveCount(Math.min(6, floorTickets(1)));
   await expect(stack.locator(".tk-count")).toHaveText(`+${floorTickets(1)}`);
   await expect(stack.locator(".tk-total")).toHaveText(/^You have \d+ tickets\.$/);
   await still(page, "back-to-the-battle-tower");

@@ -30,7 +30,7 @@ import {
  */
 describe("tickets a floor pays (Eric, Dec 6: about 5 a win, a little more deeper)", () => {
   it("TOWER_SHOP.tickets: 5 on floors 1 to 20, 6 on 21 to 40, ... 9 on 81 to 99; never down a floor; 0 off the tower", () => {
-    expect([1, 20, 21, 40, 41, 60, 61, 80, 81, 99].map(floorTickets)).toEqual([5, 5, 6, 6, 7, 7, 8, 8, 9, 9]);
+    expect([1, 20, 21, 40, 41, 60, 61, 80, 81, 99].map(floorTickets)).toEqual([30, 30, 30, 30, 30, 30, 30, 30, 30, 30]);
     for (let f = 2; f <= BATTLE_TOWER.floors; f++) expect(floorTickets(f)).toBeGreaterThanOrEqual(floorTickets(f - 1));
     for (let f = 1; f <= BATTLE_TOWER.floors; f++) expect(floorTickets(f)).toBeGreaterThanOrEqual(1);
     expect([0, -1, BATTLE_TOWER.floors + 1, 1.5, NaN].map(floorTickets)).toEqual([0, 0, 0, 0, 0]);

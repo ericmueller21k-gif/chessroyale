@@ -17,7 +17,7 @@ vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRech
 /**
  * The Crystal Ball and best-move tickets on the server (v2, Dec 7, phase C; docs/decisions/2026-12-07-tower-shop-v2-crystal.md): a solo
  * floor's ball is spent once a floor by the device's ask with the board's ply (its yes before any line shows), however many a device
- * sends; the boss results guard records every item and the helped move; a won floor pays its best moves with its tickets, at most 3, once;
+ * sends; the boss results guard records every item and the helped move; a won floor pays its best moves with its tickets, at most TOWER_SHOP.bestMove.perFloor, once;
  * and a party's room uses a member's ball on their tap, tells only them, once, and pays each member's own best moves.
  */
 const T0 = 1_800_000_000_000;
@@ -91,15 +91,18 @@ describe("a solo floor's Crystal Ball: spent by the device's ask, once a floor, 
   });
 });
 
-describe("best-move tickets: a won floor pays 1 more for each best move, at most 3, with its tickets, once", () => {
-  it("solo: the device's count (5) pays 3 on top of the floor's; the answer says how many; the result sent again pays nothing more; a loss pays none", async () => {
+/** More best moves than a floor pays for (the cap is TOWER_SHOP.bestMove.perFloor). */
+const OVER = TOWER_SHOP.bestMove.perFloor + 2;
+
+describe("best-move tickets: a won floor pays 1 more for each best move, at most bestMove.perFloor, with its tickets, once", () => {
+  it("solo: the device's count (over the cap) pays the cap on top of the floor's; the answer says how many; the result sent again pays nothing more; a loss pays none", async () => {
     const sql = await world();
     const ann = await signedIn(sql, "ann@example.com");
     const fight = await floorUnderWay(sql, ann.id);
-    const won = await finishTowerFloor(sql, ann.id, T0 + 600_000, { fight, outcome: "won", bestMoves: 5 }, { pool: POOL, minWinMs: 0 });
+    const won = await finishTowerFloor(sql, ann.id, T0 + 600_000, { fight, outcome: "won", bestMoves: OVER }, { pool: POOL, minWinMs: 0 });
     const paid = floorTickets(1) + TOWER_SHOP.bestMove.perFloor;
     expect((won.body as { tickets?: unknown }).tickets).toEqual({ earned: paid, total: paid, best: TOWER_SHOP.bestMove.perFloor });
-    const again = await finishTowerFloor(sql, ann.id, T0 + 601_000, { fight, outcome: "won", bestMoves: 5 }, { pool: POOL, minWinMs: 0 });
+    const again = await finishTowerFloor(sql, ann.id, T0 + 601_000, { fight, outcome: "won", bestMoves: OVER }, { pool: POOL, minWinMs: 0 });
     expect((again.body as { tickets?: unknown }).tickets).toEqual({ earned: paid, total: paid, best: TOWER_SHOP.bestMove.perFloor });
     expect(await ticketsOf(sql, ann.id)).toBe(paid);
     // (The next floor lost, with best moves said: nothing.)
@@ -167,14 +170,14 @@ describe("a party floor's Crystal Ball and best moves (the floor's room)", () =>
     const uses = core.takeItemUses();
     expect(uses).toEqual([{ uid: uids[0], item: "crystal-ball" }]);
     expect(core.takeItemUses()).toEqual([]);
-    // (The floor won, each member's best moves as the room counted them (Ann 2, Bo 5: capped at 3 when paid).)
+    // (The floor won, each member's best moves as the room counted them (Ann 2, Bo over the cap: capped at bestMove.perFloor when paid).)
     const r = runner()!;
-    r.state = { ...r.state, bestMoves: { p1: 2, p2: 5 }, boss: { ...r.state.boss!, result: "crowd" } };
+    r.state = { ...r.state, bestMoves: { p1: 2, p2: OVER }, boss: { ...r.state.boss!, result: "crowd" } };
     core.record.phase = "results";
     const ends = core.takeTowerEnds();
     expect(ends).toEqual([
       { uid: uids[0], outcome: "won", best: 2 },
-      { uid: uids[1], outcome: "won", best: 5 },
+      { uid: uids[1], outcome: "won", best: OVER },
     ]);
     const queue = [...uses.map((use) => ({ fight: fight.id, use })), ...ends.map((end) => ({ fight: fight.id, end }))];
     const rec = { code: "FLOOR", towerQueue: queue } as unknown as LobbyRecord;

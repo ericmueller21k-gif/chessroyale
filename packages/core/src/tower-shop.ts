@@ -44,8 +44,8 @@ export const towerItem = (id: TowerItemId): TowerItemDef => TOWER_SHOP.items[id]
 export const sellPrice = (def: Pick<TowerItemDef, "price">): number => Math.floor(def.price * TOWER_SHOP.sellBack);
 
 /**
- * The tickets a floor WON pays (Eric, Dec 6: "about 5 a win, maybe a little more deeper"): TOWER_SHOP.tickets.base, plus `step` for every
- * `every` floors after the first `every` (floors 1 to 20: 5; 21 to 40: 6; ...). At least 1 for any floor; a floor outside 1 to
+ * The tickets a floor WON pays (Eric, Dec 7: 30 a floor, up to 40 with best moves): TOWER_SHOP.tickets.base, plus `step` for every
+ * `every` floors after the first `every` (step 0 now: 30 on every floor). At least 1 for any floor; a floor outside 1 to
  * BATTLE_TOWER.floors pays 0.
  */
 export function floorTickets(floor: number): number {
