@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { BATTLE_TOWER, bestMoveTickets, floorBossCount, floorTickets, floorUnlocks } from "@chessroyale/core";
+import { BATTLE_TOWER, TICKET_STACK, bestMoveTickets, floorBossCount, floorTickets, floorUnlocks } from "@chessroyale/core";
 import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, type FloorOutcome, type TicketsPaid, type TowerEnd } from "../tower.ts";
 import { TicketStack } from "../components/Ticket.tsx";
 import type { GameView } from "../game.ts";
@@ -160,14 +160,23 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
 }
 
 /** The floor's line under the rewards and its one button (live as soon as the server has the result: Eric, "buttons work at all times"). */
-export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => void }) {
+export function TowerResult({ end, go = true, onBack }: { end: TowerEndView; /** The end screen's XP has filled: the tickets can fly (Dec 7). */ go?: boolean; onBack: () => void }) {
+  // (Never held back for good: a rewards sequence that hasn't ended by now (its XP never came) lets the tickets go anyway.)
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (go) return;
+    const t = setTimeout(() => setLate(true), TICKET_STACK.waitMs);
+    return () => clearTimeout(t);
+  }, [go]);
+  const fly = go || late;
   return (
     <div class="tw-result" data-tower-result={end.state} data-tower-party={end.party ? "" : undefined}>
       {/* (A won floor's tickets, shot out and settled into one stack: Eric, Dec 5. Its box from the start; drawn again once paid. The floor's
           line goes beside the stack, under its count, so the stack adds no row: the review of #1276, m1.) */}
       {end.stack ? (
         <TicketStack
-          key={end.tickets ? "paid" : "wait"}
+          key={end.tickets && fly ? "paid" : "wait"}
+          go={fly}
           earned={end.tickets?.earned ?? 0}
           total={end.tickets?.total ?? null}
           bestMoves={end.bestMoves ? (end.tickets?.best ?? end.bestMoves) : 0}

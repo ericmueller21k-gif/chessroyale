@@ -24,6 +24,7 @@ import { strangerSound } from "./stranger-sounds.ts";
 import { clawSound } from "../claw/sounds.ts";
 import { crateSound } from "../crate-open/sounds.ts";
 import { menuSound } from "../menu-sounds.ts";
+import { ticketSound } from "../tickets-sounds.ts";
 
 /**
  * The bosses' synthesized sounds by module, each name its cache's (synth.ts, soundCache): one table for the page and
@@ -61,6 +62,8 @@ const MAKERS = {
   crate: crateSound,
   // (The menu sounds, Dec 2: the same cache and table.)
   menu: menuSound,
+  // (The Battle Tower's tickets', Dec 7: a buy at the seal's counter, a pile's riffle on the result screen.)
+  tickets: ticketSound,
 } as const;
 
 /** One boss sound: its module and its name there. */

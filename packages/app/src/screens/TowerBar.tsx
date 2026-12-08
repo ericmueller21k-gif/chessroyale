@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
-import { artOf, bossKit, liveKit } from "../characters/kits.ts";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { artOf, bossKit, liveKit, placeFacing } from "../characters/kits.ts";
+import { SIDE_FEEL } from "../characters/side-size.ts";
+import { media } from "../media";
 import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";
 import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
-import { BossFace, BossSide, SIDES, bossStage } from "../components/BossCharacter.tsx";
+import { BossFace, BossSide, SIDES, WIDE_SIDES, bossStage, fitSides, sidesOn, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
-import { MOUSE_LAYOUT } from "../components/MatchMenu.tsx";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
 import { BossLevel, BossNext } from "./Boss.tsx";
 import { BossPortrait } from "../components/BossPortrait.tsx";
@@ -95,14 +96,20 @@ export function TowerStripLives({ match }: { match: GameView }) {
 }
 
 /**
- * The run's lives on a computer (Eric, Nov 21: "right along the H file ... H1"): just outside the board's right edge, level with its bottom
- * rank, drawn over the board's wrap (children of its Board; tower.css `.tw-board-lives`). Nothing on a phone (its strip has them).
+ * A computer's column title (Eric, Dec 7: "Battle Tower" larger, "Floor 13" under it, the two hearts under that): the top of the column
+ * right of the board, where the run's one line was. The hearts left the board's H1 corner for it, so your pawn and the God King stand
+ * nearer the board. A phone's strip keeps its one line and its hearts (TowerStrip, TowerStripLives).
  */
-export function TowerBoardLives({ match }: { match: GameView }) {
-  const mouse = useMedia(MOUSE_LAYOUT);
+export function TowerColTitle({ match }: { match: GameView }) {
   const play = match.tower ?? match.towerParty;
-  if (!play || !mouse) return null;
-  return <TowerHearts lives={livesOf(play.lives)} class="tw-match-lives tw-board-lives" />;
+  if (!play) return null;
+  return (
+    <div class="tw-col-title" data-tower-floor={play.floor}>
+      <span class="tw-col-name">Battle Tower</span>
+      <span class="tw-col-floor">Floor {play.floor}</span>
+      <TowerHearts lives={livesOf(play.lives)} class="tw-match-lives tw-col-lives" />
+    </div>
+  );
 }
 
 /**
@@ -156,7 +163,7 @@ function sharedScale(names: readonly string[], w: number, h: number): number {
  * (BossCharacter): the idle of his kit as it is now (`liveKit`, read as each frame is drawn: Moo & Moon's powered idle, gold and glowing,
  * from his Full Moon's `swap` to his daze's `calm`, Eric, Nov 22) and his recolor (`lookOf`). The box is his plain idle's, one size all battle.
  */
-function Figure({ boss, stage, scale, since, still }: { boss: BossView; stage: Stage; scale: number; since: number; still: boolean }) {
+function Figure({ boss, stage, scale, since, still, side = false }: { boss: BossView; stage: Stage; scale: number; since: number; still: boolean; /** Beside the board: turned to face it, as a lone boss is (placeFacing). */ side?: boolean }) {
   const kit = bossKit(boss.name);
   if (!kit) return <BossFace boss={boss} class="tw-part-portrait" label="" live />;
   const art = artOf(kit);
@@ -168,9 +175,10 @@ function Figure({ boss, stage, scale, since, still }: { boss: BossView; stage: S
     const a = k === kit ? idle : (k.loops?.idle ?? k.anims.idle ?? idle);
     return art.anims[a] ? a : idle;
   };
+  const mirror = side && placeFacing(kit, kit.ch, "side").mirror;
   return (
     <span class="tw-fig-box" style={{ width: `${(b.right - b.left) * scale}px`, height: `${(b.bottom - b.top) * scale}px` }}>
-      <SpriteAnim ch={art} anim={live(Date.now())} pick={still ? undefined : live} look={kit.lookOf?.(boss)} since={since} still={still} class="tw-fig" style={{ width: `${art.w * scale}px`, height: `${art.h * scale}px`, left: `${-b.left * scale}px`, top: `${-b.top * scale}px` }} />
+      <SpriteAnim ch={art} anim={live(Date.now())} pick={still ? undefined : live} look={kit.lookOf?.(boss)} since={since} still={still} class="tw-fig" style={{ width: `${art.w * scale}px`, height: `${art.h * scale}px`, left: `${-(mirror ? art.w - b.right : b.left) * scale}px`, top: `${-b.top * scale}px`, ...(mirror ? { transform: "scaleX(-1)" } : {}) }} />
     </span>
   );
 }
@@ -280,9 +288,37 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
   );
 }
 
+/** How big a boss stands at the back of the turntable, against the front (Eric, Dec 8: "the two in the background are going to be a bit smaller"). */
+export const TT_BACK = 0.62;
+/** The turntable's turn, one boss's place to the next (ms; Eric, Dec 8: "it would rotate"), and the angle between places on its rim. */
+export const TT_TURN_MS = 600;
+const TT_STEP = 120;
+/** The ring's depth against its width: a flat ring seen from a little above (no disc drawn: Eric, Dec 8, "They just should be standing on nothing"). */
+const TT_FLAT = 0.4;
+
+/** Where a boss stands on the turntable at ring angle `deg` (90: front and center): his feet's offset (px) from the front place, his size and light. */
+export function ttPlace(deg: number, rf: number, ry: number): { x: number; up: number; depth: number; scale: number; light: number } {
+  const t = (deg * Math.PI) / 180;
+  const depth = (1 + Math.sin(t)) / 2;
+  return { x: Math.round(rf * Math.cos(t)), up: Math.round(ry * (1 - Math.sin(t))), depth, scale: TT_BACK + (1 - TT_BACK) * depth, light: 0.82 + 0.18 * depth };
+}
+/** The ring's angle that brings boss `i` to the front (each boss TT_STEP further round), and the shortest way there from `from`. */
+export function ttAngle(i: number, from?: number): number {
+  const to = 90 - i * TT_STEP;
+  if (from === undefined) return to;
+  const d = ((((to - from) % 360) + 540) % 360) - 180;
+  return from + d;
+}
+
+type TtGeo = { cx: number; floor: number; rf: number; ry: number; s: number };
+
 /**
- * A computer's figures beside the board on a floor of several: stacked top to bottom in turn order (the bar's, left to right), one
- * scale for all, each one's feet at the foot of his third of the board's height; the boss to move stepped toward the board, none dimmed (Eric, Nov 21).
+ * A floor of several beside the board (a computer's and a tablet held across): the turntable (Eric, Dec 8: "they should actually be standing
+ * in a little 3D circle sort of thing. And whosever turn it is, they get rotated to the front"; Dec 8: no disc drawn, "They just should
+ * be standing on nothing"). An unseen ring in the space left of the board, the bosses on it, TT_STEP apart; the boss to move front and center at the one size a lone boss has on this window (fitSides: the same
+ * whoever stands there), the others behind, smaller by depth and a little dimmer, drawn behind him so they never cover his face. On a turn
+ * the ring turns the shortest way (TT_TURN_MS, eased; with two bosses it swings back and forth); reduced motion: a short fade. Transforms on
+ * the figures already drawn (TowerBar's Figure). Each boss's words stand at his own head (speech-place.ts).
  */
 export function TowerSide({ boss, match, caster = null }: { boss: BossView; match: GameView; caster?: string | null }) {
   const side = sideOf(boss)!;
@@ -290,16 +326,98 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
   const until = match.phase.kind === "boss" && !match.phase.lights && !match.phase.thinking && !match.phase.intro ? match.phase.until : 0;
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const [since] = useState(() => Date.now());
-  const scale = useMemo(() => sharedScale(side.bosses.map((b) => b.name), 150, 170), [side.bosses.map((b) => b.name).join(",")]);
   const n = side.bosses.length;
+  const names = side.bosses.map((b) => b.name).join(",");
+  const front = side.bosses[side.toMove]?.name ?? side.bosses[0]!.name;
+  const el = useRef<HTMLDivElement>(null);
+  const slots = useRef<(HTMLElement | null)[]>([]);
+  const [geo, setGeo] = useState<TtGeo | null>(null);
+  const geoRef = useRef<TtGeo | null>(null);
+  geoRef.current = geo;
+  const phi = useRef(ttAngle(side.toMove));
+  // (Every figure's place, size and light at ring angle `a`: written straight on the figures, so a turn draws nothing else again.)
+  const draw = (a: number) => {
+    const g = geoRef.current;
+    if (!g) return;
+    side.bosses.forEach((_, i) => {
+      const e = slots.current[i];
+      if (!e) return;
+      const p = ttPlace(a + i * TT_STEP, g.rf, g.ry);
+      e.style.translate = `${p.x}px ${-p.up}px`;
+      e.style.zIndex = String(1 + Math.round(p.depth * 10));
+      e.style.setProperty("--tt-scale", p.scale.toFixed(3));
+      e.style.setProperty("--tt-light", p.light.toFixed(3));
+    });
+  };
+  // The room: the space left of the board, from the side menu's edge (or the boss's column's) to the board, the floor its foot; the size
+  // the lone boss would have here (fitSides, which sizes your pawn and the God King too, so they keep their size on every floor).
+  useLayoutEffect(() => {
+    const fit = () => {
+      const box = el.current;
+      const screen = box?.closest<HTMLElement>(".screen");
+      const wrap = screen?.querySelector(".board-row .board-wrap")?.getBoundingClientRect();
+      if (!box || !screen || !wrap?.width) return;
+      fitSides(box, front, true);
+      const wide = sidesOn();
+      const arena = (screen.closest<HTMLElement>(".arena") ?? screen).style;
+      const s = wide ? parseFloat(arena.getPropertyValue("--side-s")) || 2 : 1;
+      const r = box.getBoundingClientRect();
+      const space = document.querySelector(".tower-space")?.getBoundingClientRect();
+      const menu = document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect();
+      // (Boss alone's and a floor's column left of the board (`.tower-space`), else the screen's edge; never under the side menu.)
+      const lo = Math.max(space?.width ? space.left : screen.getBoundingClientRect().left, menu && menu.width && menu.right < innerWidth / 2 ? menu.right : 0) + SIDE_FEEL.margin;
+      const hi = wrap.left + (wide ? wrap.width * SIDE_FEEL.over : 0);
+      const half = Math.max(0, (hi - lo) / 2);
+      // (The back places reach as far as the widest boss behind still stands inside the room.)
+      const backHalf = Math.max(...side.bosses.map((b) => figureWidth(b.name) / 2)) * s * TT_BACK;
+      // (The back places as far out as the widest boss behind stays in the room (a little over its edges at most: his drawing's sides
+      // are its widest frame's), so the back bosses use the room's width, behind the front one's shoulders.)
+      const rf = Math.max(0, Math.min((half - backHalf * 0.85) / Math.sin((TT_STEP * Math.PI) / 180), half * 0.85));
+      const next = { cx: Math.round(lo + half - r.left), floor: Math.round(r.bottom - wrap.bottom), rf, ry: Math.round(rf * TT_FLAT), s };
+      const g = geoRef.current;
+      if (!g || Object.entries(next).some(([k, v]) => Math.abs(v - g[k as keyof TtGeo]) > 0.5)) setGeo(next);
+    };
+    return watchSides(el.current, fit);
+  }, [names, front]);
+  useLayoutEffect(() => draw(phi.current), [geo]);
+  // A turn: the ring turns the boss to move to the front.
+  useEffect(() => {
+    const from = phi.current;
+    const to = ttAngle(side.toMove, from);
+    if (to === from) return;
+    phi.current = to;
+    if (still) {
+      draw(to);
+      el.current?.classList.remove("tw-tt-fade");
+      void el.current?.offsetWidth;
+      el.current?.classList.add("tw-tt-fade");
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = () => {
+      const u = Math.min(1, (performance.now() - t0) / TT_TURN_MS);
+      const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+      draw(from + (to - from) * e);
+      if (u < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => (cancelAnimationFrame(raf), draw(to));
+  }, [side.toMove]);
   return (
-    <div class="boss-side tw-side">
+    <div ref={el} class="boss-side tw-side tw-tt" data-front={side.bosses[side.toMove]?.id}>
       {side.bosses.map((b, i) => (
-        <span class={`tw-side-fig${i === side.toMove ? " tw-to-move" : ""}${b.id === caster ? " tw-casting" : ""}`} key={`${i}-${b.id}`} data-boss={b.id} style={{ bottom: `${((n - 1 - i) * 100) / n}%`, height: `${100 / n}%` }}>
-          {/* (His words over his own head, whoever is to move: the figure's drawn box, not his third of the board's height.) */}
+        <span
+          ref={(e) => void (slots.current[i] = e)}
+          class={`tw-side-fig tw-tt-slot${i === side.toMove ? " tw-to-move" : ""}${b.id === caster ? " tw-casting" : ""}`}
+          key={`${i}-${b.id}`}
+          data-boss={b.id}
+          style={geo ? { left: `${geo.cx}px`, bottom: `${geo.floor}px` } : { visibility: "hidden" }}
+        >
+          {/* (His words at his own head (speech-place.ts), outside his scaled body, so they keep their size behind too.) */}
+          <VoiceBubble voice={bossVoice} class="bc-bubble tw-side-bubble" speaker=".tw-fig" mine={(k) => speakerOf(side, k) === i} />
           <span class="tw-side-body">
-            <VoiceBubble voice={bossVoice} class="bc-bubble tw-side-bubble" mine={(k) => speakerOf(side, k) === i} />
-            <Figure boss={b} stage={bossStage(match.phase, b)} scale={scale} since={since} still={still} />
+            <Figure boss={b} stage={bossStage(match.phase, b)} scale={geo?.s ?? 2} since={since} still={still} side />
             {/* (His prop beside him, a computer's: Babur's pump by his feet, toward the window's edge, as by a lone boss's figure.) */}
             {computer && <BossBarExtra boss={b} until={until} part="towerProp" crowdMoved={match.phase.kind === "scoring"} />}
           </span>
@@ -309,12 +427,20 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
   );
 }
 
+/** A boss's drawn width in his idle (sprite px; drawnBox), for the room his back place needs. */
+function figureWidth(name: string): number {
+  const kit = bossKit(name);
+  if (!kit) return 40;
+  const b = drawnBox(name, artOf(kit), kit.anims.idle ?? "idle");
+  return b.right - b.left;
+}
+
 /**
  * The figures beside the board (a computer's): the floor's several stacked (TowerSide), else the boss's own (BossSide), with his prop at
  * his feet from 1100 px where his UI puts it there (BossUi.sideProp: Don Dough's oven timers; the bar's room left empty: Boss.tsx BossBar).
  */
 export function SideFigures({ match, caster = null }: { match: GameView; caster?: string | null }) {
-  const wide = useMedia(SIDES);
+  const wide = sidesOn(useMedia(WIDE_SIDES), useMedia(SIDES));
   if (match.boss && sideOf(match.boss)) return <TowerSide boss={match.boss} match={match} caster={caster} />;
   const b = match.boss;
   const until = match.phase.kind === "boss" && !match.phase.lights && !match.phase.thinking && !match.phase.intro ? match.phase.until : 0;

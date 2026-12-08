@@ -131,7 +131,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await expect.poll(async () => { const f = await floorNow(ann.page); return !!f && f.t !== null && f.go !== null && f.t > f.go - 900; }, { timeout: 15_000 }).toBe(true);
   await still(ann.page, "party-walk-in");
   for (const p of [ann.page, bo.page]) await expect.poll(() => phase(p), { timeout: 120_000 }).toBe("play");
-  await expect(ann.page.locator(".tw-strip").first()).toContainText("Floor 1");
+  await expect(ann.page.locator(".tw-strip, .tw-col-title").first()).toContainText("Floor 1");
 
   // (Ann's floor pays a level-up, as the server's answer says: a one-move floor pays no XP itself.)
   await ann.page.route("**/api/xp?game=*", (route) =>
@@ -188,7 +188,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await alone.click();
   await expect.poll(async () => (await floorNow(bo.page))?.floor ?? null, { timeout: 60_000 }).toBe(2);
   await expect.poll(() => phase(bo.page), { timeout: 120_000 }).toBe("play");
-  await expect(bo.page.locator(".tw-strip").first()).toContainText("Floor 2");
+  await expect(bo.page.locator(".tw-strip, .tw-col-title").first()).toContainText("Floor 2");
   const mine = (await copies(bo.page, [bo.id]))[0]!;
   expect(JSON.parse(mine.members).alone).toBe(true);
   expect(JSON.parse(mine.fight!).lobby).toBeUndefined();
@@ -207,7 +207,7 @@ async function winFloor(pages: Page[], adminPage: Page, floor: number) {
   // (Each page through its floor room into the match: the strip names the floor. Read in the match, as a page can pass the room while
   // another is still being waited on.)
   for (const p of pages) await expect.poll(() => phase(p), { timeout: 120_000 }).toBe("play");
-  for (const p of pages) await expect(p.locator(".tw-strip").first()).toContainText(`Floor ${floor}`);
+  for (const p of pages) await expect(p.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${floor}`);
   await adminPage.getByRole("button", { name: "Win this match (testing)" }).click();
   await expect(adminPage.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled({ timeout: 20_000 });
   // (A move the board takes now, read from it, the same for every page. A floor's bosses are dealt at random, and Big Boy's snack takes

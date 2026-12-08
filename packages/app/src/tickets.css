@@ -34,7 +34,8 @@
   fill: var(--tk-mark);
 }
 
-/* ---- A won floor's stack (TicketStack): one box of one size, the tickets shot out from its middle and fallen into one pile. Beside it, its
+/* ---- A won floor's stack (TicketStack): one box of one size, the tickets shot out from its middle and fallen into piles of ten side by side
+   (Dec 7), the piles' room the most a floor pays (its width set by the component), so nothing moves when they come. Beside it, its
    count with your tickets on one line and the result's line under them (the review of #1276, m1: no row of its own, so the result screen's
    button stays on a 360 x 640 screen). ---- */
 .tk-stack {
@@ -42,14 +43,13 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 42px;
   max-width: 100%;
 }
 .tk-pile {
   position: relative;
   flex: none;
-  width: 34px;
-  height: 40px;
+  height: 42px;
 }
 .tk-words {
   display: flex;
@@ -68,25 +68,25 @@
 }
 .tk-fly {
   position: absolute;
-  left: 2px;
   bottom: 1px;
   line-height: 0;
   transform: translate(0, var(--sy)) rotate(var(--rs));
-  animation: tk-toss 900ms var(--d, 0ms) both;
+  /* (TICKET_STACK.tossMs.) */
+  animation: tk-toss 700ms var(--d, 0ms) both;
   will-change: transform;
 }
-/* Out from the middle, each its own way (up and out, turning), then down into the pile, a little apart. */
+/* Out from the middle of the piles' room (`--ox` from its pile), each its own way (up and out, turning), then down onto its pile. */
 @keyframes tk-toss {
   0% {
     opacity: 0;
-    transform: translate(0, 6px) scale(0.5) rotate(0deg);
+    transform: translate(var(--ox), 6px) scale(0.5) rotate(0deg);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   10% {
     opacity: 1;
   }
   42% {
-    transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--r));
+    transform: translate(calc(var(--ox) + var(--dx)), var(--dy)) scale(1) rotate(var(--r));
     animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45);
   }
   88% {

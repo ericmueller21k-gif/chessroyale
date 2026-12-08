@@ -92,8 +92,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   never tradeable (`tradeable()` refuses the `weekly-chest` crate's items). Its contents stay hidden until it's opened from home's
   prize note (`Open the chest`). The ledger moves it in and out with the coins (`eventChestIn` / `eventChestOut`).
 - **Home.** Boss Battle, Auto chess and Events side by side, a third wide each, the row the same height as before. The Events card's
-  chip counts down to the next event (or says LIVE). Its pop-up has the quests overlay's look: the countdown to the millisecond (days,
-  hours, minutes, seconds and ms; written straight into the page each frame), the 1st prize as a pile of gold and the secret chest,
+  chip counts down to the next event (or says LIVE). Its pop-up has the quests overlay's look: the countdown to the second (days,
+  hours, minutes and seconds; written straight into the page once a second), the 1st prize as a pile of gold and the secret chest,
   Enter (Sign up until Dec 3; or You're in, or Watch games while it runs) and View all payouts, which swaps the payout table into the
   same space so nothing moves. **It opens by itself once per event's week**: on a signed-in account's first home visit once sign-up is
   open, only for an account that can enter (the list's `refusal` is null; Dec 3) and unless you're already in; remembered per account

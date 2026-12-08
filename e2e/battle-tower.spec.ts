@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { BATTLE_TOWER, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
+import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
@@ -107,7 +107,7 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
       { timeout: 90_000, message: `floor ${n}'s match (${ids.join(", ")}) in play` },
     )
     .toBe(true);
-  await expect(page.locator(".tw-strip").first()).toContainText(`Floor ${n}`);
+  await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
 test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
@@ -316,12 +316,14 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   for (const k of [0, 1, 2]) {
     const id = (await slots.nth(k).getAttribute("data-item")) as keyof typeof TOWER_SHOP.items | null;
     expect(id && TOWER_SHOP.items[id].unlockAfter, `slot ${k}`).toBe(0);
+    // (Every item on the shelf drawn (Eric, Dec 7: "I see nothing drawn for some of these"): its icon, an svg with shapes in it.)
+    expect(await slots.nth(k).locator(`.tws-icon[data-icon="${id}"] > *`).count(), `slot ${k}'s icon`).toBeGreaterThan(0);
   }
   // (While the shop rests: the paused line in the card's foot, and the refresh greyed too.)
   await expect(shop.locator(".tws-foot")).toHaveText(pausedLine("shop"));
   const refresh = shop.locator(".tws-refresh");
   await expect(refresh).toBeDisabled();
-  await expect(refresh).toHaveText(/New items/);
+  await expect(refresh).toHaveText(/^Refresh items\s*1\/1$/);
   // (One Buy, centered in the chosen item's card: greyed, its box the box a sale's button takes too.)
   const buy = shop.getByRole("button", { name: /^Buy for/ });
   await expect(buy).toHaveCount(1);
@@ -329,7 +331,18 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await expect(slots.nth(0).locator(".tws-note")).toHaveText("Common");
   await expect(buy).toBeDisabled();
   await expect(shop.locator(".tws-why")).toHaveText("Shop resting");
-  // (Your items: three empty places on his counter.)
+  // (Your inventory (Eric, Dec 7): its label and three empty places, Buy and the refresh side by side under them, the same size.)
+  await expect(shop.locator(".tws-inv-head")).toHaveText("Inventory");
+  const [buyBox, refreshBox] = [await buy.boundingBox(), await refresh.boundingBox()];
+  expect(Math.abs(buyBox!.y - refreshBox!.y) <= 1 && Math.abs(buyBox!.width - refreshBox!.width) <= 1 && buyBox!.x + buyBox!.width <= refreshBox!.x, "Buy and the refresh side by side, one size").toBe(true);
+  // (His bubble comes from his mouth (Eric, Dec 7): it ends left of his muzzle, level with his mouth, inside his box.)
+  const sealBox = (await shop.locator(".tws-seal").boundingBox())!;
+  const sayBox = (await shop.locator(".tws-say").boundingBox())!;
+  const keeperBox = (await shop.locator(".tws-keeper").boundingBox())!;
+  const mouthY = sealBox.y + sealBox.height * 0.43;
+  expect(sayBox.x + sayBox.width <= sealBox.x + sealBox.width * 0.29 && sayBox.x + sayBox.width >= sealBox.x + sealBox.width * 0.29 - 30, "the bubble's tail at his muzzle").toBe(true);
+  expect(sayBox.y < mouthY && sayBox.y + sayBox.height > mouthY, "the bubble level with his mouth").toBe(true);
+  expect(sayBox.x >= keeperBox.x && sayBox.y >= keeperBox.y, "the bubble inside his box").toBe(true);
   await expect(shop.locator(".tws-own")).toHaveCount(TOWER_SHOP.carry);
   for (const o of await shop.locator(".tws-own").all()) await expect(o).toBeDisabled();
   await page.unroute("**/api/tower/shop");
@@ -376,7 +389,7 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   // come for a new player now; the unit tests keep it.)
   const refresh = shop.locator(".tws-refresh");
   const refreshBox = await refresh.boundingBox();
-  await expect(refresh).toHaveText(/^New items\s*FREE$/);
+  await expect(refresh).toHaveText(/^Refresh items\s*1\/1$/);
   await expect(refresh).toBeEnabled();
   const price = def.price;
   const half = Math.floor(price / 2);
@@ -403,9 +416,9 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(2);
   await expect(shop.locator(".tws-foot")).toHaveText(`The seal paid you ${half} ${half === 1 ? "ticket" : "tickets"} for ${def.name}.`);
   expect((await localSql<{ refreshed: number | null }>(page, "SELECT refreshed FROM tower_shop WHERE user_id = ?", uid))[0]?.refreshed ?? null).toBeNull();
-  // (The free refresh, once a visit, greyed "Refreshed" after, on the server, in its own box.)
+  // (The free refresh, once a visit, greyed "0/1" after (Eric, Dec 7), on the server, in its own box.)
   await refresh.click();
-  await expect(refresh).toHaveText("Refreshed");
+  await expect(refresh).toHaveText(/^Refresh items\s*0\/1$/);
   await expect(refresh).toBeDisabled();
   expectSameBoxes(await refresh.boundingBox(), refreshBox, "the refresh keeps its box");
   expect((await localSql<{ refreshed: number | null; roll: number | null }>(page, "SELECT refreshed, roll FROM tower_shop WHERE user_id = ?", uid))[0]).toEqual({ refreshed: 0, roll: 0 });
@@ -434,6 +447,14 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   // (The still once the God King's opening line has gone: on a phone it stands over the icons for a moment.)
   if (STILLS) await expect(page.locator(".gk-bubble:visible")).toHaveCount(0, { timeout: 30_000 });
   await still(page, "win-match");
+  // (The tickets fly once the XP bar has filled, never with it (Eric, Dec 7): the end screen's sequence, read as the first ticket is drawn.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__tkAt = null;
+    new MutationObserver(() => {
+      if (w.__tkAt === null && document.querySelector(".tk-fly")) w.__tkAt = document.querySelector("[data-testid=es-rewards]")?.getAttribute("data-es") ?? "none";
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   await win.click();
   await expect(page.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled();
   await playQuiet(page, A_MOVE);
@@ -446,7 +467,11 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   // as the server paid them, one ticket drawn each, settled into one stack with its count, and your tickets now.)
   const stack = won.getByTestId("ticket-stack");
   await expect(stack).toHaveAttribute("data-earned", String(floorTickets(1)));
-  await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1));
+  // (Every ticket earned flies (Eric, Dec 7: "it should just do more stack, and then it can do multiple piles of stacking"): all 30, in
+  // piles of TICKET_STACK.pile side by side, after the XP bar has filled.)
+  await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1), { timeout: 30_000 });
+  await expect(stack).toHaveAttribute("data-piles", String(Math.ceil(floorTickets(1) / TICKET_STACK.pile)));
+  expect(await page.evaluate(() => (window as any).__tkAt), "the XP's sequence had ended as the first ticket flew").toBe("done");
   await expect(stack.locator(".tk-count")).toHaveText(`+${floorTickets(1)}`);
   await expect(stack.locator(".tk-total")).toHaveText(/^You have \d+ tickets\.$/);
   await still(page, "back-to-the-battle-tower");
@@ -971,15 +996,17 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
     expect(Math.abs(under.gap - lone.gap), "the board's gap under the bar (px, its rounding)").toBeLessThanOrEqual(1);
   }
   if (desk) {
-    // The floor's title on a computer (Eric, Nov 21: "put it to the right above the moves black container"): at the top of the column
-    // right of the board, level with the bar's top, over the Moves box (its left edge and width) and the tools; the current floor, no
-    // total. Nothing between the bar and the board: only the 8 px gap every boss battle has.
+    // The floor's title on a computer (Eric, Nov 21: "put it to the right above the moves black container"; Dec 7: "Battle Tower" larger,
+    // "Floor 13" under it, the two hearts under that, the gear still there): at the top of the column right of the board, level with the
+    // bar's top, from the Moves box's left edge to the gear's, all of it over the Moves box; the current floor, no total; the hearts in it.
+    // Nothing between the bar and the board: only the 8 px gap every boss battle has.
     const col = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const [t, bar, board, mv, gear] = [".tw-col-title", ".tw-bar", ".board-wrap", ".mv-side", ".gm-tools .mm-more"].map(r) as [DOMRect, DOMRect, DOMRect, DOMRect, DOMRect];
-      return { text: document.querySelector(".tw-col-title")!.textContent, line: document.querySelectorAll(".tw-strip-line").length, right: t.left >= board.right, top: Math.round(t.top - bar.top), x: [Math.round(t.left - mv.left), Math.round(t.width - mv.width)], over: t.bottom <= (gear.top + gear.bottom) / 2 && (gear.top + gear.bottom) / 2 <= mv.top, gap: Math.round(board.top - bar.bottom) };
+      const words = [".tw-col-name", ".tw-col-floor"].map((s) => document.querySelector(s)!.textContent);
+      return { words, hearts: document.querySelectorAll(".tw-col-title .tw-match-lives").length, line: document.querySelectorAll(".tw-strip-line").length, right: t.left >= board.right, top: Math.round(t.top - bar.top), left: Math.round(t.left - mv.left), beforeGear: t.right <= gear.left, over: t.bottom <= mv.top, gap: Math.round(board.top - bar.bottom) };
     });
-    expect(col).toEqual({ text: "Battle Tower · Floor 4", line: 0, right: true, top: 0, x: [0, 0], over: true, gap: 8 });
+    expect(col).toEqual({ words: ["Battle Tower", "Floor 4"], hearts: 1, line: 0, right: true, top: 0, left: 0, beforeGear: true, over: true, gap: 8 });
   }
   const board = await boardBox();
   // A turn change: the next boss to move opens, the last folds.
@@ -1485,7 +1512,7 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   await king.click();
   await expect(menu).toContainText("Your items");
   await expect(row("extra-time")).toBeEnabled();
-  await expect(row("extra-time")).toContainText("Adds 30 seconds to your clock.");
+  await expect(row("extra-time")).toContainText("Adds 5 minutes to your clock.");
   await expect(row("freeze")).toBeEnabled();
   await expect(row("sleepy-bosses")).toBeDisabled();
   await expect(row("sleepy-bosses")).toContainText("On this floor.");

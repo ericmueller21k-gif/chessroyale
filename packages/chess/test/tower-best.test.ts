@@ -36,7 +36,7 @@ describe("best moves: the rules (pure)", () => {
     expect(bestMoveFound({ ...turn, move: "b2d4", scored: [{ move: "b2d4", expected: 0.62 }] })).toBe(false);
     // (Out of check: the White king on e1 checked by a rook on e8.)
     expect(bestMoveFound({ ...turn, fenBefore: "4r1k1/8/8/8/8/8/8/R3K3 w - - 0 30", move: "e1d2", scored: [{ move: "e1d2", expected: 0.6 }, { move: "e1f2", expected: 0.4 }] })).toBe(false);
-    expect(bestMoveTickets(5)).toBe(TOWER_SHOP.bestMove.perFloor);
+    expect(bestMoveTickets(TOWER_SHOP.bestMove.perFloor + 2)).toBe(TOWER_SHOP.bestMove.perFloor);
     expect([bestMoveTickets(2), bestMoveTickets(0), bestMoveTickets(-1), bestMoveTickets(1.5), bestMoveTickets("3")]).toEqual([2, 0, 0, 0, 0]);
   });
 

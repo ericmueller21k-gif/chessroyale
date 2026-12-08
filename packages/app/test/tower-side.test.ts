@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 import { REFUSED, REFUSED_OTHER, refusedLine } from "../src/refused.ts";
 import { moverOf, onSide, partOf, partsOf, plyMoverOf, sideOf } from "../src/boss-side.ts";
-import { drawnBox, speakerOf } from "../src/screens/TowerBar.tsx";
+import { TT_BACK, drawnBox, speakerOf, ttAngle, ttPlace } from "../src/screens/TowerBar.tsx";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { artOf, bossKit } from "../src/characters/kits.ts";
 import { renderFrame, standing } from "../src/characters/sprite.ts";
@@ -109,4 +109,29 @@ describe("Hollow's dark on a shared floor (Nov 21, beside Smudgy's mask: docs/de
       expect(away.length).toBeGreaterThan(2);
     }, 120_000);
   }
+});
+
+describe("the turntable (Eric, Dec 8): the boss to move front and center at full size, the others behind; the disc turns the shortest way", () => {
+  it("front and center at full size and light; behind, raised, smaller and darker", () => {
+    const front = ttPlace(ttAngle(0), 100, 30);
+    expect(front).toMatchObject({ x: 0, up: 0, scale: 1, light: 1 });
+    for (const i of [1, 2]) {
+      const back = ttPlace(ttAngle(0) + i * 120, 100, 30);
+      expect(Math.abs(back.x)).toBe(87);
+      expect(back.up).toBe(45);
+      expect(back.scale).toBeCloseTo(TT_BACK + (1 - TT_BACK) * 0.25, 5);
+      expect(back.light).toBeLessThan(1);
+    }
+  });
+  it("three bosses: each turn the same way round; two: back and forth", () => {
+    let a = ttAngle(0);
+    for (const i of [1, 2, 0, 1]) {
+      const next = ttAngle(i, a);
+      expect(next - a).toBe(-120);
+      a = next;
+    }
+    const two = ttAngle(1, ttAngle(0));
+    expect(two - ttAngle(0)).toBe(-120);
+    expect(ttAngle(0, two) - two).toBe(120);
+  });
 });

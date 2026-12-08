@@ -136,6 +136,16 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   spent when the plan goes back below it, as after one member's free leave; floors lost alone come back with the floors played alone:
   the review of #839, finding 1); the plan says them once one is spent (`NetTowerPlan.lives`). A floor the party goes back to and loses
   again reads "Lost floor 2 twice".
+- **Beside the board on a computer (from 900 px with a mouse: the boss's column there too, Dec 8) and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
+  the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
+  right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px (900 to 1099 px: the column is 190 px,
+  "Battle Tower" a size down on the first row by itself, the tools and the item on the right of rows 2 and 3; a boss's name a size down). The Moves box is about twice a boss
+  battle's, down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px over the
+  team). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
+  shadows: Eric, Dec 8, "They just should be standing on nothing"), the boss to move front and center at the size a lone boss has on that
+  window (`fitSides` in turntable mode, which sizes your pawn and the God King as on any floor), the others on it 120° round, smaller
+  (`TT_BACK`) and a touch darker, drawn behind him; a turn turns the ring the shortest way in 0.6 s (two bosses swing back and forth), reduced motion a short fade. Each boss's words stand at his own head (speech-place.ts).
+  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts), `test/tower-side.test.ts` (the turntable).
 - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:
@@ -145,8 +155,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   not the board (Eric, Nov 21, below: "Shouldn't we be making the boss thing bigger?"); on a phone it's the top stage's line. The beaten bosses are on
   the tower's card only. The clerk's line asks "How high can you climb?" instead of naming the floors.
 - **On screen** (nothing hidden, nothing shifts): two pixel hearts on a 9 x 8 grid (Nov 21, Eric: "drawn hearts ... like video game
-  pixelated"; `components/TowerHearts.tsx`, colors in `tower.css` `.tw-px-*`), a spent one hollow, always: beside the board on a
-  computer (`TowerBoardLives`, `.tw-board-lives`: level with the bottom rank, just outside its right edge), at the strip's right end on
+  pixelated"; `components/TowerHearts.tsx`, colors in `tower.css` `.tw-px-*`), a spent one hollow, always: on a computer in the column's title
+  under "Floor N" (`TowerColTitle`, Dec 8; they were beside the board's H1 square until then), at the strip's right end on
   a phone (`TowerStripLives`), the floor room's corner (`.tw-room-lives`) and the clerk's card, whose line says "2 lives left", "1 life
   left" or "No lives left" (no "No floors lost"). After a lost
   floor: "You lost floor 8. It still counts: 1 life left." and the next floor (`data-tower-result="lost"`), the room's elevator open;
@@ -167,13 +177,13 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 v2 (Dec 7, phase A of [the v2 design](../ideas/tower-shop-v2.md); calls: [2026-12-07-tower-shop-v2-rules.md](../decisions/2026-12-07-tower-shop-v2-rules.md)):
 the 20-item catalog, the counter drawn by weight, the free refresh, three held, selling back, and 5 tickets a win. Phase B (Dec 7) built
-twelve more items' effects (below, "v2's items"); Spyglass, Cleanse and Second Stand wait (there). Phase C (Dec 7) built the Crystal Ball
+twelve more items' effects (below, "v2's items"); Spyglass and Cleanse wait, and Second Stand stays off (there). Phase C (Dec 7) built the Crystal Ball
 and best-move tickets (below, "The Crystal Ball and best moves"). An item whose effect hasn't shipped is `ready: false` and never shows.
 
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
   moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
-  `TOWER_SHOP.tickets` (v2: 5 on floors 1 to 20, then 1 more every 20 floors, 9 on 81 to 99), plus 1 for each best move found on it, at
-  most 3 (core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
+  `TOWER_SHOP.tickets` (30 on every floor since Dec 7; it was 5, rising 1 every 20 floors), plus 1 for each best move found on it, at
+  most 10, so a floor pays 30 to 40 (Eric, Dec 7; core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
   (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
   (`takeWithTickets`: the op first, its guard the floor still under way, then the result's write), so a result taken is always a floor paid,
   whatever later writes over the row's `last` (the review of #1276, M1), and answers `tickets: {earned, total}`; the same result sent again
@@ -195,7 +205,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   moves when any floor of yours ends, won, lost, drawn or left counted (never a free leave), in the end's own batch before its write and
   guarded the same way (`shopRoll`): a solo result or counted leave, a party copy's write and, in a host's climb, every guest on its fight. Each item's state for you (core `itemState`): "Your hands are full"
   (`TOWER_SHOP.carry`: 3 held), "You have one" (its `holdMax`), "Not enough tickets", else Buy ("Coming soon" and "Unlocks after floor N"
-  stay for the server's check only). The card's foot says "More items unlock as you climb." while any item unlocks deeper than your best.
+  stay for the server's check only). The card still says `more` while any item unlocks deeper than your best; the page stopped showing it on Dec 8 (Eric).
 - **The free refresh** (Eric, Dec 6: "1 refresh is free every time you go to the shop"): `POST /api/tower/shop/refresh {roll}` sets
   `tower_shop.refreshed` (the roll it was used on; a TOWER_COLUMNS column) once a visit, so the counter shows draw 1: three new items
   while the pool has them (drawn first from the ones draw 0 left out), filled from the first three when it doesn't. A retry or a
@@ -219,16 +229,33 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   a page over the whole room's box (a computer's middle column), opaque, in #1276's charcoal and gold, the room and the town drawing no
   frames under it (crate-open/cover.ts `holdOpening`, as under a crate opening). Back (top left; Escape too) closes it; your tickets in a
   purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
-  Talk button); the three items on a shelf (a placeholder icon each, drawn in code, its price tag, name and why it's greyed, "Coming soon",
+  Talk button); the three items on a shelf (each its icon, its price tag, name and why it's greyed, "Coming soon",
   "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
-  item, greyed when it can't be bought; under it the free refresh (**New items** with a FREE tag, greyed "Refreshed" once used or "No new items" while it has nothing new), then the
+  item, greyed when it can't be bought; beside it the free refresh, the same size (**Refresh items** with "1/1", greyed "0/1" once used, or greyed while it has nothing new), then the
   foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
-  glow); your items (`.tws-mine`, three places, empty ones dashed) on the counter at the seal's right: choose one and the one button reads
+  glow); your items (`.tws-mine`, three places, empty ones dashed) in the Inventory box: choose one and the one button reads
   **Sell for N** in Buy's box, greyed "Finish your floor to sell it." while a floor is under way. Every row keeps its size loaded or not. A room's
-  box 860 px wide or more: the seal on the left, the shelf and the chosen item on the right; 700 px tall or less: the slots a step smaller.
-  **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): the tickets (drawn in code) shoot
-  out a few ways and fall into one stack, then "+3" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
-  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 40 px, kept from the
+  box 800 px wide or more: the seal on the left, the shelves and the inventory on the right; 700 px tall or less: everything a step smaller.
+  **The layout since Dec 8** (Eric's Dec 7 ask, his OK of the mockup Dec 8): the seal's bubble comes from his mouth (he stands at his
+  box's right, facing it; `.tws-keeper` is a size container, so his height and the bubble's room come from the box); the shelves' box
+  holds the chosen item's picture, name, rarity and line under the shelf; the Inventory box holds your three slots, then Buy (Sell) and
+  the refresh side by side, the same size, and the foot's line. "More items unlock as you climb." went. A phone: the same boxes stacked
+  (the refresh's arrow icon goes, so both buttons fit).
+  **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
+  too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
+  colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
+  piece, the Dice Block too), in the God King's menu rows and in the dice line. His lines are a stocked shop's (`SHOPS.tower.aside.says`:
+  the counter is never empty, so none says to come back). His chin strap and whiskers went (Dec 7): drawn large on the page they read
+  as stray lines. A buy the server takes plays **`ticketBuy`** (`tickets-sounds.ts`: a papery swipe and a two-note register chime, at
+  the coins' clink's loudness). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
+  every icon, `?stack=30` the result's ticket piles).
+  **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): every ticket earned (drawn in code;
+  Dec 7: a floor pays 30, all 30 fly) shoots out a few ways and falls onto a pile, `TICKET_STACK.pile` (10) to a pile, the piles side by
+  side in a room kept for the most a floor pays (40: `PILES_MAX`), each settling with a papery riffle (`ticketRiffle`, one a pile, on
+  timers; CSS does the flight, one animation a ticket), `TICKET_STACK.gapMs` (35) apart, each flight `tossMs` (700): 30 land in about
+  1.7 s. They fly once the end screen's rewards sequence has ended (`EndRewards` `onDone`, so after the XP bar has filled; at most
+  `waitMs` later), never with it. Then "+30" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
+  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 42 px, kept from the
   match's win, so nothing moves when the server answers. Measured at 360 x 640 after a real signed-in win (the review of #1276, m1), the
   button ends at 588 with no quest rows and 630 with one, and at 676 with two: the shared rewards block then leaves 61 px, and the tower's
   line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
@@ -326,7 +353,7 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   never your move; the turn is then dealt again as after a roll (solo `useItem`, a party's `{t: "item"}`: `LobbyCore.useItem`), the time
   spent on the move so far charged to the bank first (the runner's `chargeTurn`, solo `dealAgain` and the room's `chargeTurn`, rolls too;
   the review's m4), so a used item never gives it back.
-  **Extra Time** adds 30 s to the bank (a party's team clock); **Lullaby** empties every rage meter and calls off a warning (never an
+  **Extra Time** adds 5 minutes (300 s) to the bank (a party's team clock); **Lullaby** empties every rage meter and calls off a warning (never an
   ultimate under way), and what a boss keeps of his own toward one (`BossRules.warned`/`calm`: Dash's warned Rush, Folio's crease line,
   Chandy's, a lone Wrangler's and Birdie's own meters; m5); **Hush** quiets the next turn change at which a passive, an ultimate, a
   warning or a warning of his own would come (`prepareItems`: `prepareTurn`'s `quiet`, worked out on a copy against the loud run; the
@@ -351,8 +378,8 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   their free end as the floor ends (`takeTowerEnds`; phase B's leftover, fixed in phase C: before, the kick deleted it, so their used start
   item never came back and their copy's fight stayed set).
 - **Waiting:** Spyglass and Cleanse need each boss's kit to say when his powers come and what Cleanse clears (the design's boss-lane step
-  3f); **Second Stand** can't save you while the Last Stand never comes on a tower floor (Eric, Nov 19: "no save in tower"), so it waits on
-  Eric.
+  3f). **Second Stand stays off** (Eric, Dec 7): the Last Stand never comes on a tower floor, because the God King dies saving you and
+  then can't use any of his moves; `ready: false`, so it never shows ([2026-12-07-second-stand-off.md](../decisions/2026-12-07-second-stand-off.md)).
 - Checks: chess `tower-items.test.ts` (the new pieces' squares and rules, and every tower boss with powers), `tower-uses.test.ts` (every
   menu and start item against every tower boss with powers through the kit, every turn change's everyTurn shown and the Hush spent only on
   a power; Dash's Rush and Folio's line called off; Freeze refused with nothing to hold; one start item copy; an `off` item never lands),
@@ -394,7 +421,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 ## The Dice Block (built, Dec 6)
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
-  in the seal's shop (30 tickets, after floor 3), carried as any item. You roll it once a floor from the God King's menu on your turn, never
+  in the seal's shop (`TOWER_SHOP.items` has its price and unlock floor), carried as any item. You roll it once a floor from the God King's menu on your turn, never
   in check; the roll doesn't use your move. Six faces: pawn 45%, boss move 33%, knight and bishop 7%, rook 5%, queen 3%; a face that can't
   land now is greyed on the cube and left out (with all 8 pawns only the boss move can land). A boss move by tier (Weak 55, Decent 30,
   Strong 12, Ultimate 3 of a boss-move roll), then one of that tier's moves; nine in the pool now (holds: Freeze, Moonbeam, Rapid Fire,

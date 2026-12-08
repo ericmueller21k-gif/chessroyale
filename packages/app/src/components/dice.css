@@ -323,14 +323,11 @@
   color: #e8b84a;
   text-align: center;
 }
-.gk-dice-mini {
+/* Each item's icon in its row of the God King's menu (Dec 7: the shop's icons; the Dice Block's small cube before). */
+.gk-item-icon {
   display: inline-block;
-  width: 9px;
-  height: 9px;
+  width: 15px;
+  height: 15px;
   margin-right: 5px;
-  vertical-align: -1px;
-  box-sizing: border-box;
-  background: #2b2730;
-  border: 2px solid #e8b84a;
-  border-radius: 2px;
+  vertical-align: -3px;
 }

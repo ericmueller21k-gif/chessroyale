@@ -21,7 +21,7 @@ import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.t
 import { bossFramed, type BossView, type DodgeRun, type GameView, type LightsView, type RushView } from "../game.ts";
 import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
-import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
+import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
@@ -32,6 +32,7 @@ import { CRITICAL, VoiceBubble, bossVoice } from "../speech.tsx";
 import { BrainLoading } from "../components/BrainLoading.tsx";
 import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
+import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
 const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -499,7 +500,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : diceLine ? (
                 <>
-                  <span class="gk-dice-mini" aria-hidden="true" />
+                  <TowerItemIcon id="dice-block" glow={false} class="gk-item-icon" />
                   <strong data-dice-dock="">{diceLine}</strong>
                 </>
               ) : momentLine ? (
@@ -620,7 +621,6 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 <strong class="boss-strike-name">{name(victim)}</strong>
               </div>
             )}
-            <TowerBoardLives match={match} />
           </Board>
         </div>
       </div>
