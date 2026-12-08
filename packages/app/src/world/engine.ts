@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
 import { newLens, project, projectionMatrix, toGround, worldMatrix, type Lens } from "./lens.ts";
-import { NO_LOOK, type Color, type Light, type Look, type P3, type Page, type Pic, type WorldData } from "./types.ts";
+import { NO_LOOK, type Color, type Light, type Look, type P3, type Page, type Pic, type Sprite, type WorldData } from "./types.ts";
 
 /** A figure this frame: a picture on an upright rectangle facing the camera, its foot at (x, y), lifted `z`. */
 export interface FigureDraw {
@@ -89,7 +89,7 @@ export interface LabelDraw {
   dx: number;
   dy: number;
   alpha: number;
-  /** Pixel art (the "zzz"): each texel as it is, never filtered. (A picture is always shown one way: the first label it's in decides.) */
+  /** Pixel art (the "zzz"), or a plain color stretched (a one-texel picture): each texel as it is, never filtered. */
   crisp: boolean;
 }
 export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1, crisp: false });
@@ -598,15 +598,18 @@ void main() {
 const LABEL_VS = /* glsl */ `
 attribute vec2 aCorner;
 attribute vec4 aColor;
+attribute float aLayer;
 uniform vec2 uView;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vCrisp;
 ${PLACE}
 void main() {
   vec4 c = projectionMatrix * toView((modelMatrix * vec4(position, 1.0)).xyz);
   vec2 px = floor((c.xy / max(c.w, 1e-6) * 0.5 + 0.5) * uView + 0.5) + aCorner;
   vUv = uv;
   vAlpha = aColor.a;
+  vCrisp = aLayer;
   gl_Position = c.w > 0.0 ? vec4(px / uView * 2.0 - 1.0, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
@@ -614,8 +617,14 @@ const LABEL_FS = /* glsl */ `
 uniform sampler2D map;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vCrisp;
 void main() {
-  // (Its color is stored times its alpha, as every smooth picture's.)
+  // (Its color is stored times its alpha, as every smooth picture's. Crisp (pixel art, the "zzz"): the texel under it, as it is.)
+  if (vCrisp > 0.5) {
+    vec2 n = vec2(textureSize(map, 0));
+    gl_FragColor = textureLod(map, (floor(vUv * n) + 0.5) / n, 0.0) * vAlpha;
+    return;
+  }
   gl_FragColor = texture2D(map, vUv) * vAlpha;
 }
 `;
@@ -985,6 +994,74 @@ export class OwnSet implements SpriteSet {
 }
 
 /**
+ * Shelves on a square page (the game's own pictures' pages, `Engine`): each picture's cell is its size rounded up to `gap` and a gap
+ * more, at a place a whole number of gaps in, so the page's smaller copies (its mipmaps) never mix two pictures down to a copy `gap`
+ * times smaller. A shelf takes a picture up to its own height and no less than half of it, the lowest such first.
+ */
+export class Shelves {
+  private rows: { y: number; h: number; x: number }[] = [];
+  private bottom = 0;
+  constructor(
+    readonly size: number,
+    readonly gap: number,
+  ) {}
+  /** Room for a w x h picture: its top left, or null (no room left). */
+  fit(w: number, h: number): { x: number; y: number } | null {
+    const G = this.gap;
+    const S = this.size;
+    const cw = Math.ceil(w / G) * G + G;
+    const ch = Math.ceil(h / G) * G + G;
+    if (w <= 0 || h <= 0 || cw - G > S || ch - G > S) return null;
+    let best: { y: number; h: number; x: number } | null = null;
+    for (const r of this.rows) if (r.h >= ch && r.h <= 2 * ch && r.x + cw - G <= S && (!best || r.h < best.h)) best = r;
+    if (!best && this.bottom + ch - G <= S) {
+      this.rows.push((best = { y: this.bottom, h: ch, x: 0 }));
+      this.bottom += ch;
+    }
+    if (!best) for (const r of this.rows) if (r.h >= ch && r.x + cw - G <= S && (!best || r.h < best.h)) best = r;
+    if (!best) return null;
+    const at = { x: best.x, y: best.y };
+    best.x += cw;
+    return at;
+  }
+  clear(): void {
+    this.rows = [];
+    this.bottom = 0;
+  }
+}
+/** The game's own pictures' pages (Dec 8, neon's second audit, section 2 #1): this many texels a side, at most this many pages. */
+const OWN_PAGE = 2048;
+const OWN_GAP = 8;
+const OWN_PAGES = 12;
+/** A page of the game's own pictures: its texture, its shelves, the pictures on it, the room let go, the pictures still to copy onto it. */
+interface OwnPage {
+  tex: THREE.DataTexture;
+  shelves: Shelves;
+  live: Set<Spot>;
+  dead: number;
+  queued: Spot[];
+}
+/** A picture of the game's own on a page: where (texels), and its part of the page (0 to 1); whether its copy is waiting. */
+interface Spot {
+  page: OwnPage;
+  img: TexImageSource;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+  queued: boolean;
+}
+/** A picture's size, whatever kind it is. */
+const sizeOf = (img: TexImageSource): [number, number] => {
+  const i = img as { width?: number; height?: number; displayWidth?: number; displayHeight?: number };
+  return [i.width ?? i.displayWidth ?? 0, i.height ?? i.displayHeight ?? 0];
+};
+
+/**
  * What each thing leaves in the stencil, so the ground and the sky are drawn only where nothing stands: the blocks, sprites and
  * figures set the first bit; the ground is drawn where that bit is clear and sets the second; the shadows and marks are drawn on
  * the ground alone; the sky where nothing is. The ground then never cuts into a sprite's foot, and no pixel is drawn twice.
@@ -1028,6 +1105,50 @@ const cutPlane = (v: THREE.Vector4, l: Lens, back: number | null): THREE.Vector4
 };
 /** The ground's grid reaches this many squares from the focus each way. */
 const GRID = 30;
+
+/**
+ * (`meshes`) Which sprites have see-through pixels (an alpha from 0.02 up to under 0.9, what the solid pass leaves out and the soft pass
+ * blends: SPRITE_FS), in their picture or any frame of it: read once from the decoded pages as the world loads (every picture laid out
+ * on one canvas, read back once). Only those are drawn again, blended (Dec 8, neon's second audit, #2: every sprite chunk was drawn
+ * twice). No canvas to read with (a test): all of them.
+ */
+export function softOf(world: WorldData, pages: readonly Page[]): (s: Sprite) => boolean {
+  const key = (p: Pic) => `${p.page}|${p.x}|${p.y}|${p.w}|${p.h}`;
+  const pics = new Map<string, { p: Pic; x: number; y: number; soft: boolean }>();
+  for (const s of world.sprites) for (const p of [s.pic, ...(s.frames?.pics ?? [])]) if (!pics.has(key(p))) pics.set(key(p), { p, x: 0, y: 0, soft: true });
+  const g = typeof document === "undefined" || !pics.size ? null : document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!g) return () => true;
+  // (Shelves on one canvas, a texel apart.)
+  const W = Math.max(1024, ...[...pics.values()].map((q) => q.p.w + 1));
+  let x = 0;
+  let y = 0;
+  let row = 0;
+  for (const q of pics.values()) {
+    if (x + q.p.w > W) ((x = 0), (y += row + 1), (row = 0));
+    q.x = x;
+    q.y = y;
+    x += q.p.w + 1;
+    row = Math.max(row, q.p.h);
+  }
+  g.canvas.width = W;
+  g.canvas.height = y + row;
+  g.clearRect(0, 0, W, y + row);
+  for (const q of pics.values()) g.drawImage(pages[q.p.page]!.img as CanvasImageSource, q.p.x, q.p.y, q.p.w, q.p.h, q.x, q.y, q.p.w, q.p.h);
+  const d = g.getImageData(0, 0, W, y + row).data;
+  for (const q of pics.values()) {
+    q.soft = false;
+    for (let j = 0; j < q.p.h && !q.soft; j++)
+      for (let i = 0, o = ((q.y + j) * W + q.x) * 4 + 3; i < q.p.w; i++, o += 4) {
+        // (0.02 to under 0.9 of 255: 6 to 229.)
+        if (d[o]! >= 6 && d[o]! <= 229) {
+          q.soft = true;
+          break;
+        }
+      }
+  }
+  g.canvas.width = g.canvas.height = 0;
+  return (s) => [s.pic, ...(s.frames?.pics ?? [])].some((p) => pics.get(key(p))?.soft ?? true);
+}
 
 export class Engine {
   /** The camera: set it (`lens.ts setLens`) before each `draw`. */
@@ -1158,7 +1279,7 @@ export class Engine {
     // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     canvas.addEventListener("webglcontextrestored", this.onContextBack);
-    const built = meshes(world, this.atlas, look);
+    const built = meshes(world, this.atlas, look, softOf(world, pages));
     const u = this.u;
     u.uGlowSpan.value = 0.5 + Math.max(0, ...built.map((d) => d.span));
     // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
@@ -1221,23 +1342,24 @@ export class Engine {
       // (A block is seen from outside only: its faces turned away are never drawn.)
       block: new THREE.ShaderMaterial({ vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, defines: { PAST: "4.0" }, uniforms: { ...this.lit(), map, uCut: u.uCut, uWay: u.uWay, uSnow: u.uSnow, uSunLit: u.uSunLit, uSunShade: u.uSunShade }, side: THREE.FrontSide, ...STANDS }),
       sprite: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOLID: "0.9" }, uniforms: spriteU, side: THREE.DoubleSide, ...STANDS }),
+      // (The see-through pixels of the sprites that have any (a prop's soft shadow, a fountain's spray): blended, after the ground.)
+      soft: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER }),
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
       glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
       halo: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
       spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, defines: { FLICKER: 1 }, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear, uFlick: u.uFlick }, side: THREE.DoubleSide, ...added }),
     };
-    // The sprites' see-through pixels (a prop's soft shadow, a fountain's spray): the same mesh again, blended, after the ground.
-    const soft = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER });
-    this.keep(...Object.values(mats), soft);
+    this.keep(...Object.values(mats));
     const geos = built.map((d) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(d.position, 3));
       geo.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
       geo.setAttribute("aLayer", new THREE.BufferAttribute(d.layer, 1));
       geo.setAttribute("aColor", new THREE.BufferAttribute(d.color, 4, true));
-      if (d.kind === "sprite" || d.kind === "spriteGlow" || d.kind === "halo") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
-      if (d.kind !== "sprite" && d.kind !== "spriteGlow") geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
-      geo.setIndex(new THREE.BufferAttribute(d.position.length / 3 > 65535 ? d.index : new Uint16Array(d.index), 1));
+      const sprite = d.kind === "sprite" || d.kind === "soft" || d.kind === "spriteGlow";
+      if (sprite || d.kind === "halo") geo.setAttribute("aCorner", new THREE.BufferAttribute(d.corner, 2));
+      if (!sprite) geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
+      geo.setIndex(new THREE.BufferAttribute(d.index, 1));
       this.keep(geo);
       return geo;
     });
@@ -1261,7 +1383,6 @@ export class Engine {
           this.chunks.push({ mesh: m, x: (d.cx + 0.5) * d.size + k * g.w, y: (d.cy + 0.5) * d.size, glow: d.kind === "glow" || d.kind === "spriteGlow" || d.kind === "halo", kind: d.kind, reach: d.size * 0.75 });
         };
         put(mats[d.kind], ORDER[d.kind]);
-        if (d.kind === "sprite") put(soft, ORDER.soft);
       });
       group.updateMatrixWorld(true);
       this.scene.add(group);
@@ -1309,6 +1430,8 @@ export class Engine {
   };
   private readonly onContextBack = () => {
     this.lost = false;
+    // (The game's own pictures' pages came back empty: every picture on them copied again with the next frame.)
+    for (const p of this.pages) for (const s of p.live) this.queue(s);
     this.onLost?.(false);
   };
   /** Called as the WebGL context is lost (true) and as it's back (false): then the game loads the pages again and hands them to `refill`. */
@@ -1363,17 +1486,122 @@ export class Engine {
     return t;
   }
   /**
-   * A picture of the game's own put on the GPU now, ahead of the frame that first shows it (a ride's frames, a few a frame as it
-   * loads): a figure's first frame with a new picture then costs nothing. True: it was put there now (false: it already was).
+   * A picture of the game's own put on the GPU ahead of the frame that first shows it (a ride's frames, a few a frame as it loads): on
+   * a page, copied with the next frame drawn, before it's drawn; a figure's first frame with a new picture then costs nothing. True: it
+   * was put there now (false: it already was).
    */
   warm(img: TexImageSource): boolean {
-    if (this.own.has(img as object)) return false;
-    this.renderer.initTexture(this.ownTexture(img, false, true));
+    if (this.spots.has(img as object) || this.own.has(img as object)) return false;
+    if (!this.spotOf(img)) this.renderer.initTexture(this.ownTexture(img, false, true));
     return true;
   }
-  /** (The game changed a picture of its own: uploaded again before the next frame.) */
+  /** (The game changed a picture of its own: put on the GPU again before the next frame.) */
   touch(img: TexImageSource): void {
-    this.ownTexture(img, true);
+    const s = this.spots.get(img as object);
+    if (!s) return void (this.own.has(img as object) && this.ownTexture(img, true));
+    const [w, h] = sizeOf(img);
+    // (A new size: a new place.)
+    if (w !== s.w || h !== s.h) return void (this.forget(img), this.spotOf(img));
+    this.queue(s);
+  }
+
+  /**
+   * The game's own pictures (a name tag, a pawn dressed, a ride's frame, the sun, a cloud) on shared pages (Dec 8, neon's second audit,
+   * section 2 #1: each had a texture, a material and a draw of its own, so a crowd was a draw a figure): one page holds many, and
+   * everything on one page is one draw of its kind (the labels, the smooth figures, the sky's pictures). Smooth (filtered, with smaller
+   * copies for when it's shown small, its color times its alpha); a crisp label's texels are read as they are (LABEL_FS). A picture
+   * bigger than a page, or with every page full: a texture of its own, as before.
+   */
+  private readonly pages: OwnPage[] = [];
+  private readonly spots = new WeakMap<object, Spot>();
+  /** (`copies`) The picture being copied onto a page: never put on the GPU itself. */
+  private readonly copySrc = new THREE.Texture();
+  private readonly copyAt = new THREE.Vector2();
+  /** A picture's spot on a page, made now if it has none (its copy waiting for the next frame drawn); null: none to be had. */
+  private spotOf(img: TexImageSource): Spot | null {
+    let s = this.spots.get(img as object) ?? null;
+    if (s) return s;
+    const [w, h] = sizeOf(img);
+    if (!w || !h) return null;
+    for (const p of this.pages) if ((s = this.place(p, img, w, h))) break;
+    // (Every page full: one mostly let go is packed again with what's still on it; else a new page.)
+    if (!s) {
+      const p = this.pages.find((q) => q.dead > (OWN_PAGE * OWN_PAGE) / 2);
+      if (p) s = (this.repack(p), this.place(p, img, w, h));
+    }
+    if (!s && this.pages.length < OWN_PAGES) s = this.place(this.newPage(), img, w, h);
+    if (s) this.spots.set(img as object, s);
+    return s;
+  }
+  private place(p: OwnPage, img: TexImageSource, w: number, h: number): Spot | null {
+    const at = p.shelves.fit(w, h);
+    if (!at) return null;
+    const s: Spot = { page: p, img, x: at.x, y: at.y, w, h, u0: at.x / OWN_PAGE, v0: at.y / OWN_PAGE, u1: (at.x + w) / OWN_PAGE, v1: (at.y + h) / OWN_PAGE, queued: false };
+    p.live.add(s);
+    this.queue(s);
+    return s;
+  }
+  private queue(s: Spot): void {
+    if (s.queued) return;
+    s.queued = true;
+    s.page.queued.push(s);
+  }
+  /** Page `p` packed again with the pictures still on it (each copied again); one that no longer fits goes, and is placed again when next shown. */
+  private repack(p: OwnPage): void {
+    p.shelves.clear();
+    p.dead = 0;
+    for (const s of [...p.live]) {
+      const at = p.shelves.fit(s.w, s.h);
+      if (!at) {
+        p.live.delete(s);
+        this.spots.delete(s.img as object);
+        continue;
+      }
+      Object.assign(s, { x: at.x, y: at.y, u0: at.x / OWN_PAGE, v0: at.y / OWN_PAGE, u1: (at.x + s.w) / OWN_PAGE, v1: (at.y + s.h) / OWN_PAGE });
+      this.queue(s);
+    }
+  }
+  private newPage(): OwnPage {
+    const tex = new THREE.DataTexture(null, OWN_PAGE, OWN_PAGE, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.flipY = false;
+    tex.premultiplyAlpha = true;
+    tex.colorSpace = THREE.NoColorSpace;
+    // (Its room made with no pixels handed over: the pictures are copied in.)
+    tex.source.dataReady = false;
+    tex.needsUpdate = true;
+    this.keep(tex);
+    this.renderer.initTexture(tex);
+    const p: OwnPage = { tex, shelves: new Shelves(OWN_PAGE, OWN_GAP), live: new Set(), dead: 0, queued: [] };
+    this.pages.push(p);
+    return p;
+  }
+  /** (`draw`) The pictures waiting copied onto their pages, each page's smaller copies made once after its last. */
+  private copyPictures(): void {
+    for (const p of this.pages) {
+      const q = p.queued;
+      if (!q.length) continue;
+      let last = -1;
+      for (let i = 0; i < q.length; i++) if (p.live.has(q[i]!) && sizeOf(q[i]!.img)[0] > 0) last = i;
+      for (let i = 0; i <= last; i++) {
+        const s = q[i]!;
+        // (Let go meanwhile, or its canvas emptied: rides.ts frees a ride's frames so.)
+        if (!p.live.has(s) || sizeOf(s.img)[0] <= 0) continue;
+        p.tex.generateMipmaps = i === last;
+        this.copySrc.image = s.img;
+        this.renderer.copyTextureToTexture(this.copySrc, p.tex, null, this.copyAt.set(s.x, s.y));
+      }
+      for (const s of q) s.queued = false;
+      q.length = 0;
+      p.tex.generateMipmaps = true;
+    }
+    this.copySrc.image = null;
+  }
+  /** (Tests) The game's own pictures' pages: how many, and the pictures on them. */
+  ownPages(): { pages: number; pictures: number } {
+    return { pages: this.pages.length, pictures: this.pages.reduce((n, p) => n + p.live.size, 0) };
   }
 
   resize(W: number, H: number, DPR: number): void {
@@ -1534,7 +1762,8 @@ export class Engine {
    */
   skyPic(img: TexImageSource, x: number, y: number, w: number, h: number, alpha: number): void {
     if (alpha <= 0.004) return;
-    const tex = this.ownTexture(img, false, true);
+    const sp = this.spotOf(img);
+    const tex = sp ? sp.page.tex : this.ownTexture(img, false, true);
     let b = this.skyPics.get(tex);
     if (!b) {
       const mat = new THREE.ShaderMaterial({ vertexShader: SKY_PIC_VS, fragmentShader: SKY_PIC_FS, uniforms: { map: { value: tex }, uView: this.u.uView, uTint: this.u.uTint }, ...OVER_PRE, ...NOTHING });
@@ -1547,7 +1776,7 @@ export class Engine {
     const d = this.DPR;
     const x0 = Math.round(x * d);
     const y0 = Math.round(y * d);
-    b.add(x0, y0, 0, 0, Math.round((x + w) * d) - x0, Math.round((y + h) * d) - y0, 0, 0, 0, 1, 1, alpha);
+    b.add(x0, y0, 0, 0, Math.round((x + w) * d) - x0, Math.round((y + h) * d) - y0, 0, sp?.u0 ?? 0, sp?.v0 ?? 0, sp?.u1 ?? 1, sp?.v1 ?? 1, alpha);
   }
   /** (Tests) How many flakes fall. */
   get flakes(): number {
@@ -1696,8 +1925,9 @@ export class Engine {
   /** A label for this frame (after `begin`, before `draw`). */
   label(l: LabelDraw): void {
     if (l.alpha <= 0.004) return;
-    // (A crisp picture's texels are whole or clear, so its color times its alpha is its color: the blend is the same.)
-    const tex = this.ownTexture(l.img, false, !l.crisp);
+    // (On a page, or a texture of its own. A crisp picture's texels are whole or clear, so its color times its alpha is its color.)
+    const sp = this.spotOf(l.img);
+    const tex = sp ? sp.page.tex : this.ownTexture(l.img, false, true);
     let b = this.labels.get(tex);
     if (!b) {
       const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
@@ -1710,10 +1940,20 @@ export class Engine {
     const d = this.DPR;
     const x0 = Math.round((l.dx - l.ax * l.w) * d);
     const top = Math.round((l.dy - l.ay * l.h) * d);
-    b.add(this.near(l.x), l.y, l.z, x0, x0 + Math.round(l.w * d), -(top + Math.round(l.h * d)), -top, l.u0, l.v0, l.u1, l.v1, l.alpha);
+    const [u0, u1, v0, v1] = sp ? [sp.u0 + l.u0 * (sp.u1 - sp.u0), sp.u0 + l.u1 * (sp.u1 - sp.u0), sp.v0 + l.v0 * (sp.v1 - sp.v0), sp.v0 + l.v1 * (sp.v1 - sp.v0)] : [l.u0, l.u1, l.v0, l.v1];
+    b.add(this.near(l.x), l.y, l.z, x0, x0 + Math.round(l.w * d), -(top + Math.round(l.h * d)), -top, u0, v0, u1, v1, l.alpha, l.crisp ? 1 : 0);
   }
   /** (The game is done with a picture of its own, a label's or a figure's: its texture is let go.) */
   forget(img: TexImageSource): void {
+    // (On a page: its room let go; a page with nothing left on it starts again empty.)
+    const sp = this.spots.get(img as object);
+    if (sp) {
+      this.spots.delete(img as object);
+      const p = sp.page;
+      if (p.live.delete(sp)) p.dead += sp.w * sp.h;
+      if (!p.live.size) (p.shelves.clear(), (p.dead = 0));
+      return;
+    }
     const t = this.own.get(img as object);
     if (!t) return;
     // (Its mesh, geometry and material go with it, and the engine keeps no hold on any of them: the picture itself can go.)
@@ -1758,13 +1998,15 @@ export class Engine {
       // A picture of the game's own (a pawn, a ride's frame: drawn smooth, shown at any size): a mesh for each, filtered and
       // blended, after everything solid. They're drawn the farthest first (`draw` orders the meshes by `far`).
       if (!f.img) return;
-      const tex = this.ownTexture(f.img, false, true);
+      const sp = this.spotOf(f.img);
+      const tex = sp ? sp.page.tex : this.ownTexture(f.img, false, true);
+      if (sp) ((u0 = sp.u0 + f.u0 * (sp.u1 - sp.u0)), (u1 = sp.u0 + f.u1 * (sp.u1 - sp.u0)), (v0 = sp.v0 + f.v0 * (sp.v1 - sp.v0)), (v1 = sp.v0 + f.v1 * (sp.v1 - sp.v0)));
       let own = this.batches.get(tex);
       if (!own) {
         // (No depth written (Dec 8, the audit's section 6): a nearer pawn's soft edge never cuts a hole in one behind it. Two sharing a
         // picture are written the farthest first (`Batch` sorted), and the meshes the farthest first (`draw`, by `far`).)
         const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
-        own = new Batch(mat, ORDER.smooth, 4, true);
+        own = new Batch(mat, ORDER.smooth, 16, true);
         this.batches.set(tex, own);
         this.scene.add(own.mesh);
         this.keep(own);
@@ -1867,6 +2109,8 @@ export class Engine {
       su.uTime!.value = this.time;
       (su.uSize!.value as THREE.Vector3).set(0.06 * l.F * this.DPR, 2.2 * this.DPR, 4.5 * this.DPR);
     }
+    // (The game's own pictures new this frame, onto their pages.)
+    this.copyPictures();
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     this.meter?.start(gl);
     this.renderer.render(this.scene, this.camera);

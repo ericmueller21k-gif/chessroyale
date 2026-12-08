@@ -176,6 +176,7 @@ export class Close3D {
     if (a <= 0) return;
     const l = this.lab;
     l.img = cv;
+    l.crisp = false;
     l.x = sp.x;
     l.y = sp.y;
     l.z = 0;
@@ -217,9 +218,10 @@ export class Close3D {
     const a0 = clamp(c.quoteMs / f.quoteFadeMs, 0, 1) * c.quoteLeft;
     if (a0 <= 0) return;
     // (Each piece placed by its top left on the screen, from the statue's foot: the lens is the frame's.)
-    const put = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, v0: number, v1: number, alpha: number) => {
+    const put = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, v0: number, v1: number, alpha: number, crisp = false) => {
       const l = this.lab;
       l.img = img;
+      l.crisp = crisp;
       l.x = sp.x;
       l.y = sp.y;
       l.z = 0;
@@ -237,7 +239,8 @@ export class Close3D {
       this.engine.label(l);
     };
     const e = 0.25 * px; // (inside the field: its rim stays as drawn)
-    put(this.fieldOf(QUOTE_INK[id].field), fx + e, fy + e, fw - 2 * e, fh - 2 * e, 0, 1, a0);
+    // (A one-texel picture stretched over the field: read as it is, crisp, so its edges take nothing from beside it on its page.)
+    put(this.fieldOf(QUOTE_INK[id].field), fx + e, fy + e, fw - 2 * e, fh - 2 * e, 0, 1, a0, true);
     const q = this.artOf(c.i, lay);
     const w = q.cv.width / DPR;
     const h = q.cv.height / DPR;
@@ -252,6 +255,7 @@ export class Close3D {
     // (The label's sub-picture back to the whole, for the name tags drawn with it.)
     this.lab.v0 = 0;
     this.lab.v1 = 1;
+    this.lab.crisp = false;
   }
 
   /** The quote laid out for a panel fw x fh device pixels (render.ts `quoteFor`): the biggest whole size whose wrapped lines fit. */

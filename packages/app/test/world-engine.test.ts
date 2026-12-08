@@ -278,6 +278,32 @@ describe("the world engine: nothing piles up off the screen (Dec 8, neon's secon
   });
 });
 
+describe("the world engine: the game's own pictures share pages (Dec 8, neon's second audit, section 2 #1)", async () => {
+  const { Shelves } = await import("../src/world/engine.ts");
+  it("a page's shelves place each picture a whole number of gaps in, a gap clear of every other, and say when it's full", () => {
+    const sh = new Shelves(256, 8);
+    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    // (Name tags and pawns of many sizes, until the page is full.)
+    for (let k = 0; ; k++) {
+      const w = 10 + ((k * 37) % 70);
+      const h = 9 + ((k * 23) % 40);
+      const at = sh.fit(w, h);
+      if (!at) break;
+      placed.push({ ...at, w, h });
+    }
+    expect(placed.length).toBeGreaterThan(10);
+    for (const a of placed) {
+      expect([a.x % 8, a.y % 8]).toEqual([0, 0]);
+      expect(a.x + a.w <= 256 && a.y + a.h <= 256).toBe(true);
+      for (const b of placed) if (a !== b) expect(a.x + a.w + 8 <= b.x || b.x + b.w + 8 <= a.x || a.y + a.h + 8 <= b.y || b.y + b.h + 8 <= a.y).toBe(true);
+    }
+    // (Bigger than the page: none. Cleared: room again from the top left.)
+    expect(sh.fit(300, 10)).toBeNull();
+    sh.clear();
+    expect(sh.fit(40, 40)).toEqual({ x: 0, y: 0 });
+  });
+});
+
 describe("the world engine owns what it draws (Dec 8, Eric: \"let's build a new building, or this new dungeon, and it gets built, and it doesn't have sloppy, slow code\")", async () => {
   const { readdirSync, readFileSync, statSync } = await import("node:fs");
   const { join, relative } = await import("node:path");

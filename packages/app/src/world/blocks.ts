@@ -80,7 +80,8 @@ export const closed = (b: Block): boolean => filled(b) && b.foot.length >= 3;
 
 /** One mesh: a chunk's blocks, or a coarser chunk's sprites or lights of a kind. */
 export interface MeshData {
-  kind: "block" | "sprite" | "glow" | "spriteGlow" | "halo";
+  /** (`soft`: the sprites whose pictures have see-through pixels, again, for the blended pass: Dec 8, neon's second audit, #2.) */
+  kind: "block" | "sprite" | "soft" | "glow" | "spriteGlow" | "halo";
   /** Its chunk: its squares are [cx * size, (cx + 1) * size) east and the same north (`size`: its side, `chunkSide`). */
   cx: number;
   cy: number;
@@ -103,7 +104,7 @@ export interface MeshData {
   box: Float32Array;
   /** (Sprites) Each corner's place from the foot: across and up, in squares. */
   corner: Float32Array;
-  index: Uint32Array;
+  index: Uint16Array | Uint32Array;
   /** The tallest and widest thing in it (squares): the engine pads its bounds by them. */
   reach: number;
   /** (Lights) The most any one rectangle in it spans on the ground (squares): the engine's shader leaves one out whole only that far past the fog's end. */
@@ -147,7 +148,8 @@ class Build {
     return {
       kind: this.kind, cx: this.cx, cy: this.cy, size: this.size, reach: this.reach, span: this.span, anims: this.anims,
       position: new Float32Array(this.position), uv: new Float32Array(this.uv), layer: new Float32Array(this.layer), color: new Uint8Array(this.color),
-      box: new Float32Array(this.box), corner: new Float32Array(this.corner), index: new Uint32Array(this.index),
+      // (16-bit indices where they reach, as the GPU takes them: no second copy at load. Dec 8, neon's second audit, #5.)
+      box: new Float32Array(this.box), corner: new Float32Array(this.corner), index: this.n <= 65536 ? new Uint16Array(this.index) : new Uint32Array(this.index),
     };
   }
 }
@@ -173,9 +175,10 @@ export const chunkSide = (world: Pick<WorldData, "chunk">, kind: MeshData["kind"
 /**
  * The world's static geometry as meshes, one a chunk and kind, so the engine draws only the chunks in view. The blocks by the world's
  * chunk; the sprites and the lights (a rectangle each) by a coarser one (`chunkSide`), to keep the draws few.
- * `atlas`: where each page lies on the texture array, for the texture points.
+ * `atlas`: where each page lies on the texture array, for the texture points. `soft`: whether a sprite's picture (or a frame of it)
+ * has see-through pixels, a prop's soft shadow or a fountain's spray: only those are drawn again, blended (none: all of them).
  */
-export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): MeshData[] {
+export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK, soft: (s: Sprite) => boolean = () => true): MeshData[] {
   const builds = new Map<string, Build>();
   const at = (kind: MeshData["kind"], x: number, y: number): Build => {
     const size = chunkSide(world, kind);
@@ -365,6 +368,11 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
     const sm = at("sprite", s.x, s.y);
     spriteQuad(sm, s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
     if (s.frames) moving(sm, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+    if (soft(s)) {
+      const so = at("soft", s.x, s.y);
+      spriteQuad(so, s, s.pic, x0, x0 + s.w, z1 - s.h, z1);
+      if (s.frames) moving(so, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+    }
     const px = s.px ?? 37;
     // (With the pools on, a pool drawn at its foot is a light on the ground itself: lightmap.ts.)
     for (const g of s.glows ?? []) if (!look.pools || glowOnSprite(g, s.h, s.ay, px) > POOL_UNDER) spriteGlow(at("spriteGlow", s.x, s.y), s, g, x0, z1, px, sway(g), spriteQuad);
