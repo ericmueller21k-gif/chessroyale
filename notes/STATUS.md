@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 7, ~7:35 p.m. Central: main 1dbfd3de (tickets 30) GREEN 1380/0/0. Live.
 - Dec 7, ~7:20 p.m. Central: ERIC: "Your inventory" label above the 3 boxes, full width; boxes bigger, standing on the counter top edge right of the seal. Added to tower-shop-icons brief.
 - Dec 7, ~7:15 p.m. Central: ERIC (iPhone shop still): items onto the countertop, seal stray line, purchase sound, 30 tickets all land in piles after XP fills, papery riffle stacking sound. Added to notes/briefs/tower-shop-icons.md (now Opus high, targeted).
 - Dec 7, ~7:15 p.m. Central: ERIC: tablet sideways = laptop layout scaled, no mockup stop, smaller buttons fine. Brief updated.
