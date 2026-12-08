@@ -1585,18 +1585,25 @@ export const BATTLE_TOWER = {
  * every floor, and up to 40 with best moves; Eric, Dec 7: "let's make it 30 tickets per round up to 40 for making good plays"; it was 5,
  * rising 1 every 20 floors); a floor lost, drawn or left pays none.
  *
+ * `startTickets` (Eric, Dec 7: "the first time you go to the shop ... he says like, oh, it's your first time. Here's an extra 100 tickets
+ * to get you started"; docs/decisions/2026-12-08-tower-start-tickets.md): once a climb (a solo climb, or each member's own copy of a party's),
+ * the seal pays it on your first visit to his shop once that climb has won a floor, so starting and dropping climbs pays nothing. A visit
+ * with no climb of yours open (and no tower party) shows no shelves: he says to come back once you've started one.
+ *
  * The seal's counter shows `show` items, drawn by weight from the items your best floor has unlocked and that are built (`ready`); a
- * locked or unbuilt item never takes a slot. Deeper floors show the rarer tiers more often: an item's weight times (1 + floor ÷ `scale`'s
+ * locked or unbuilt item never takes a slot. An item with a `chance` of its own (the Dice Block's third: Eric, Dec 8, "Maybe like ... a
+ * third of the shops show a dice block") is on a visit's counter by that chance, whatever the floor, never by weight, and the free refresh
+ * doesn't bring one its roll left off. Deeper floors show the rarer tiers more often: an item's weight times (1 + floor ÷ `scale`'s
  * number for its tier; commons unchanged), "floor" the one you play next. A new counter after every floor that ends (won, lost or drawn;
  * a free leave doesn't count), and one free refresh a visit (three more, drawn first from the ones not shown). You hold at most `carry`
  * items (`holdMax`: at most that many of one item), and everything you hold goes into every floor, each item at most once a floor. The
- * seal buys any item you hold back for `sellBack` of its price, rounded down.
+ * seal buys any item you hold back for `sellBack` of what you paid for it (your latest buy of it; its price if none is found), rounded down.
  *
  * Each item: its `name` and card `line` (70 characters or fewer: the card's two rows at 360 px), `price` in tickets, `tier` (the slot's
  * color) and `weight` (how often it shows), `unlockAfter` (your best floor, solo or squad; 0: from the start), `use` (`start`: it acts as
  * the floor begins; `lands`: it acts by itself once its rule holds; `king`: you use it from the God King's menu on your turn, and it
  * doesn't use your move; `bought`: it acts as you buy it and takes no slot), `ready` (its effect is built: false, it isn't for sale and
- * never shows), and `holdMax` and `perClimb` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
+ * never shows), and `holdMax`, `perClimb` and `chance` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
  */
 /**
  * A won floor's tickets on the result screen (components/Ticket.tsx TicketStack; Eric, Dec 7: a floor pays 30, "it should just do more
@@ -1608,6 +1615,7 @@ export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000 }
 
 export const TOWER_SHOP = {
   tickets: { base: 30, every: 20, step: 0 },
+  startTickets: 100,
   show: 3,
   carry: 3,
   sellBack: 0.5,
@@ -1628,7 +1636,7 @@ export const TOWER_SHOP = {
     "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
-    "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, unlockAfter: 5, use: "king", ready: true },
+    "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, chance: 1 / 3, unlockAfter: 5, use: "king", ready: true },
     "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 10, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: true, holdMax: 1 },
     "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: true },
     "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: true, perClimb: 1 },

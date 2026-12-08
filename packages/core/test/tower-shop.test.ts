@@ -149,6 +149,32 @@ describe("the seal's counter: three items drawn by weight from what's unlocked (
     expect(shopWeight(towerItem("crystal-ball"), 50)).toBeCloseTo(6);
     expect(shopWeight(towerItem("freeze"), 50)).toBeCloseTo(12);
   });
+  it("the Dice Block is on about a third of counters at every floor once it's unlocked, never before (Eric, Dec 8: \"Maybe like ... a third of the shops show a dice block\")", () => {
+    expect(towerItem("dice-block").chance).toBeCloseTo(1 / 3);
+    // (A visit's counters: its first three and the free refresh's. The refresh never brings it when the visit's roll left it off.)
+    const share = (best: number, floor: number, rolls = 3000) => {
+      let on = 0;
+      for (let roll = 0; roll < rolls; roll++) {
+        const seen = [0, 1].flatMap((draw) => shopStock(`s${roll % 11}`, roll, draw as 0 | 1, { best, floor }));
+        if (seen.includes("dice-block")) on++;
+        if (!shopStock(`s${roll % 11}`, roll, 0, { best, floor }).includes("dice-block")) expect(seen, `roll ${roll}`).not.toContain("dice-block");
+      }
+      return on / rolls;
+    };
+    // (Floors 5 to 9 and from 10 drew it by weight: about 1 counter in 9. Now a third, deep or shallow, whatever else is unlocked.)
+    for (const [best, floor] of [[5, 6], [9, 10], [10, 11], [30, 31], [60, 61], [98, 99]] as const) {
+      const s = share(best, floor);
+      expect(s, `best ${best}, floor ${floor}`).toBeGreaterThan(0.3);
+      expect(s, `best ${best}, floor ${floor}`).toBeLessThan(0.37);
+    }
+    expect(share(4, 5, 500)).toBe(0);
+    // (A counter without it is still three items, and the free refresh still shows three new ones.)
+    for (let roll = 0; roll < 200; roll++) {
+      const first = shopStock("user-abc", roll, 0, { best: 30, floor: 31 });
+      expect(first, `roll ${roll}`).toHaveLength(3);
+      expect(shopStock("user-abc", roll, 1, { best: 30, floor: 31 }).filter((id) => first.includes(id)), `roll ${roll}`).toEqual([]);
+    }
+  });
   it("the card's foot says more items unlock until your best floor has unlocked them all", () => {
     const last = Math.max(...TOWER_ITEM_IDS.map((id) => towerItem(id).unlockAfter));
     expect([0, last - 1, last].map(moreToUnlock)).toEqual([true, true, false]);
