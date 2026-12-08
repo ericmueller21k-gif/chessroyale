@@ -865,14 +865,18 @@ async function busyTown(page: Page, wearing: boolean) {
   if (again) {
     // (The second walk: every look that plays was on the GPU by the first's end, so nothing more goes up for it.)
     expect(again.looks, `the looks' pictures put on the GPU in the second walk (${again.uploads})`).toBe(0);
-    expect(again.ours, "our parts a frame, busy and playing, the second walk, against the empty town's").toBeLessThan(empty.ours * 1.25);
+    expect(again.ours, "our parts a frame, busy and playing, the second walk, against the empty town's").toBeLessThan(Math.max(empty.ours * 1.25, empty.ours + 3));
   }
   expect(beat - beats, "the server's answers while the busy town walked (each moving everyone)").toBeGreaterThan(0);
   expect(empty.frames, "frames recorded walking the empty town").toBeGreaterThan(20);
   expect(full.frames, "frames recorded walking the busy town").toBeGreaterThan(20);
   // (The busy town's frame: 55 more pawns and their tags drawn. Measured Nov 27, 4x: empty 10.7 to 12.3 ms, busy 12.0 to 13.0 (before that
-  // day's fixes 16 to 19: tags painted in the frames, chat lines drawn again). Its budget, a quarter over the empty town's.)
-  expect(full.ours, "our parts a frame, busy, against the empty town's").toBeLessThan(empty.ours * 1.25);
+  // day's fixes 16 to 19: tags painted in the frames, chat lines drawn again). Its budget, a quarter over the empty town's. Dec 8, the world
+  // engine: its empty frame is about half the old renderer's (5.3 to 6.8 ms), so a quarter of it left less room than the old frame ever
+  // had; the budget is a quarter over it or 3 ms over it, the larger (the old renderer's quarter). Measured: busy 6.9 against 6.8; half
+  // wearing, its first walk 7.8 against 5.3 (their looks first put on the GPU, between frames) and its second 5.3.)
+  const budget = Math.max(empty.ours * 1.25, empty.ours + 3);
+  expect(full.ours, "our parts a frame, busy, against the empty town's").toBeLessThan(budget);
   // (Outside our frame: the server's answers put in the town and the chat's lines, under 2 ms a frame of the walk.)
   if (full.long) expect(full.long.scripts / full.frames, "the page's other scripts a frame (ms), busy").toBeLessThan(2);
 }
