@@ -343,6 +343,12 @@ interface Placing {
   h: number;
   bw: number;
   bh: number;
+  /**
+   * Placed while his entrance drew him (his figure's `data-anim`): placed again once he stands, never kept. His entrance's frames are no
+   * pose he keeps (Smudgy's drops him in from 35 px over where he rests), and a place taken at one stayed floating over his head at rest,
+   * as far off as a crouch is allowed to leave it (stillFits). docs/decisions/2026-12-08-entrance-placed-again.md.
+   */
+  entering?: boolean;
 }
 /** A placed box's style: its offsets in its parent, its tail's place along its edge, and a narrower width if it was given one. */
 function placedStyle(p: Place & { x: number; y: number }): Record<string, string> {
@@ -368,8 +374,8 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
   // line keeps that place for its whole life, through every screen it outlives (Eric, Nov 15: a box that moved as his next screen drew
   // it), by its key (`placings`); it's placed again only once it no longer fits there: his head come up into it (Dash's slap
   // straightening him up) or gone too far from its tail (the Hidden Boss kneeling), off the screen, over the board or the bars, or its
-  // words or font changed its size. Checked every 100 ms and
-  // on a resize. Its offsets are from its own positioned parent, so it rides along with him.
+  // words or font changed its size; and once, as he stands, if it was placed while his entrance drew him (Placing's `entering`). Checked
+  // every 100 ms and on a resize. Its offsets are from its own positioned parent, so it rides along with him.
   const [placed, setPlaced] = useState<(Place & { x: number; y: number }) | null>(null);
   const placedRef = useRef<Placing | null>(null);
   // (Its own fit step made it small (the check below that keeps a box on the screen): its own size is measured in that font.)
@@ -414,8 +420,9 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       const cv = away ?? home;
       const head = cv && drawnHead(cv);
       if (!head) return;
+      const entering = cv.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
       const cur = placedRef.current;
-      if (cur?.place && cur.w === w && cur.h === h) {
+      if (cur?.place && cur.w === w && cur.h === h && (entering || !cur.entering)) {
         // (Where it stands now, its own box as drawn: its entrance's small lift aside.)
         const r = e.getBoundingClientRect();
         if (stillFits(e, { left: r.left, top: r.top, right: r.left + e.offsetWidth, bottom: r.top + e.offsetHeight }, head, cur.place.tail, !!away)) return wait(false);
@@ -434,7 +441,7 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       e.style.width = wasW2;
       e.classList.toggle("fit1", wasSmall2);
       if (cur && !cur.place && !res.place) return;
-      apply({ place: res.place, w: res.w, h: res.h, bw, bh }, e);
+      apply({ place: res.place, w: res.w, h: res.h, bw, bh, entering }, e);
     };
     run();
     const t = setInterval(run, 100);

@@ -1539,3 +1539,11 @@ keeping a line: a line keeps its place for its life (Nov 15), and the check that
 whether it was over his head at all. A line said during his entrance, when his drawing still stood low, was placed there and kept once he
 stood up. No test said a line before the figure was settled. **The fix:** a kept line above him must be above his head; the e2e check says
 its line during the entrance and measures it after. docs/decisions/2026-12-08-tower-side-panel.md.
+
+## Words placed against a frame of his entrance (Dec 8, 2026)
+
+The day after the fix above, its new check flaked on desktop: Smudgy's line 49.7 px over his head where 42 was the limit. A frame-by-frame probe
+showed the same cause one step further on. His entrance drops him in from the air, its frames up to 35 px over where he rests, and the 100 ms
+placement check measured whichever frame it landed on. At rest the place still "fit": a kept line may sit up to 54 px over his head, so a
+crouch doesn't shake it. Both fixes treated a frame of his entrance as a pose he keeps. **The fix:** a place taken while he enters is placed
+again once he stands. docs/decisions/2026-12-08-entrance-placed-again.md.
