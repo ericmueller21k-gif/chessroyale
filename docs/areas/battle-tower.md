@@ -5,7 +5,8 @@ board layer (PR 1); every boss on it (PRs 2-5); several bosses in the match runn
 climb's rules (PR 8: core `tower.ts`, a floor's start from the deal); saving (PR 9: server `tower.ts`, the routes); the solo battle (PR 10); the
 town's tower is the tower, no screen of its own (PR 11b); the party (PR 12: a copy each, climbing on together, alone after; the clerk's
 three ways); two lives (Nov 20); Tickets and the seal's shop (Dec 5, step 1 of the tower shop; a shop page since Dec 6: below); the
-piece items (Dec 5, step 2: below); the Dice Block (Dec 6: below); v2's items (Dec 7, phase B: below).**
+piece items (Dec 5, step 2: below); the Dice Block (Dec 6: below); v2's items (Dec 7, phase B: below); a climb's 100 start tickets and
+the seal outside a climb (Dec 8: below).**
 The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-battle-tower-design.md](../decisions/2026-11-18-battle-tower-design.md).
 
 ## What it will be
@@ -192,12 +193,33 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   `MATCH_SAVE.strictMinutes`, then it's written without them). Where signing in is set up only a signed-in account earns them, as XP and
   boss tokens. A solo floor's tickets rest on the device's word and are uncapped (unlike SOLO_PAY's coins and tokens), because they only buy
   tower help: revisit if tickets ever buy anything outside the tower.
+- **A climb's start tickets** (Eric, Dec 7: "the first time you go to the shop ... he says like, oh, it's your first time. Here's an extra
+  100 tickets to get you started"; [2026-12-08-tower-start-tickets.md](../decisions/2026-12-08-tower-start-tickets.md)): `TOWER_SHOP.startTickets`
+  (100), once a climb, on your first visit to the seal once that climb has won a floor (server tower.ts `payStartTickets`, run by `POST
+  /api/tower/shop/visit` as his page opens). Every open climb of yours that qualifies is paid (your solo climb, your own party copy: a
+  party's members once each, for their own copies), op `tower-start:<run id>` (reason `tower-start`), its guard the same facts (open,
+  yours, `RUN_BEST` 1 or more: `peak` keeps a copy taken back counting) in its own statement, so a second visit, two tabs or a retry pay
+  once. The run keeps its id through the sign-in merge, so a guest's climb is never paid again as the account's. A host's guests hold no
+  climb of theirs and get none; where signing in is set up, a guest gets none. Paid while PAUSE_SHOP rests the shop, as a floor's tickets
+  are. The visit answers the card with them in it and `start: {earned, total}`; the seal says "First time at my counter this climb? Here
+  are 100 tickets to get you started." (`town/seal-lines.ts` `sealStart`) and the purse shows the total. Starting a climb, or starting
+  over, pays nothing until a floor of it is won; a climb restarted after each floor-1 win still pays 100 each time (the decision's note).
+- **Outside a climb** (Eric, Dec 7: "if it sees that you're not currently in a run ... it shouldn't be showing you anything in the shop
+  ... He can just say like, come back when you've started a run"; his own exception to "nothing hidden"): the card's `climbing` (an open
+  climb of yours, solo or a party copy) false and you're not in a tower party (a host's guest holds no climb and still buys for its floors:
+  Town.tsx passes `inParty`), the page is the seal behind his counter alone, his box filling it, saying "Come back once you've started a
+  climb." (`SEAL_CLOSED`); no shelf, price, inventory, Buy or refresh, and a tap on him keeps that line. The server still takes a buy or
+  sale sent anyway (a page opened in a climb that ended meanwhile): what you hold goes into your next climb's floors.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
-  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1) and
-  `perClimb` (Extra Life's 1). Built now: every item but Spyglass, Cleanse and Second Stand.
+  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1),
+  `perClimb` (Extra Life's 1) and `chance` (the Dice Block's 1/3: below). Built now: every item but Spyglass, Cleanse and Second Stand.
 - **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
   items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
-  counter holds the Extra Pawn alone until phase B; the slots left over show empty). Each slot draws by weight without putting back
+  counter holds the Extra Pawn alone until phase B; the slots left over show empty). **An item with a `chance` of its own** (the Dice
+  Block's third, Eric, Dec 8: "They weren't showing up that much for me ... About half is a lot. Maybe like ... a third of the shops show a
+  dice block") is on a visit's counter by its own roll (`tower-shop:<seed>:<roll>:chance`), whatever the floor, and the free refresh never
+  brings one that roll left off, so a third of visits show it from its unlock on (by weight it was on about 1 counter in 7 from floor 5 and
+  1 in 5 deep, and about half the visits that used the refresh); one left off still fills a slot nothing else can. Each slot draws by weight without putting back
   (`shopWeight`: an item's weight times 1 + floor ÷ `TOWER_SHOP.scale`'s number for its tier, commons unchanged; "floor" is the
   one kept with the roll, `tower_shop.floor`, a TOWER_COLUMNS column: the floor you play next as a floor of yours ends, 1 before the first, so
   a replaced climb or a party's START never re-deals the counter; the review of #1316, m1). The account's ledger id is random and private (never the public account id, from which anyone could
@@ -212,8 +234,10 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   second device sees it used; a floor's end brings a new one. While the pool holds no more than the three shown (core `refreshHasNew`)
   the card says `refresh: "none"` and the server refuses it (409, the card), unused (the review of #1316, m2).
 - **Holding and selling:** up to `TOWER_SHOP.carry` (3) held, one of each item going into every floor (`carriedItems`, cheapest first).
-  `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of its
-  price, rounded down (core `sellPrice`), refused while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
+  `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of what
+  you paid at your latest buy of it (Eric, Dec 8: "sell it for half of what you paid for it"; `paidFor`, from the ledger's buy ops, so a
+  price changed by a new build never changes it; half its price now when no buy is found), rounded down (core `sellPrice`; the card's
+  `sellFor` says it for each item you hold), refused while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
   host's party floor you're in (its fight's `with`, every guest as the START began it; `guestOnFloor`, read through the partial index
   `tower_runs_guests`; the review of #1316, M1). The same request again answers from the ledger what it sold and paid (m4). No floor of
   yours begins while another is under way, by the same marks (`startTowerFloor`: "You're on another floor right now. Finish or leave it
@@ -222,14 +246,14 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to hold it (and its
   `holdMax`), the roll and the draw in the buy's own statement; a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
   a refusal says why from the card as it is then: "The shop has new items" only when the counter moved, else the item's own note).
-  `GET /api/tower/shop` answers the card, with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
+  `GET /api/tower/shop` answers the card (his page reads it through `POST /api/tower/shop/visit` since Dec 8: the start tickets first), with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
   "Shop resting" and the paused line ("The shop is resting for a bit. Back soon.") takes the page's foot (step 2; the review of #1276, m4).
 - **The shop page** (`town/TowerShop.tsx`, ShopRoom's `asideCard`, given what closes it; Eric's pick B of three mockups, Dec 6:
   [2026-12-06-seal-shop-page.md](../decisions/2026-12-06-seal-shop-page.md), the stills in director-notes `notes/assets/seal-shop-look/`):
   a page over the whole room's box (a computer's middle column), opaque, in #1276's charcoal and gold, the room and the town drawing no
   frames under it (crate-open/cover.ts `holdOpening`, as under a crate opening). Back (top left; Escape too) closes it; your tickets in a
   purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
-  Talk button); the three items on a shelf (each its icon, its price tag, name and why it's greyed, "Coming soon",
+  Talk button; his first line waits for the card: the start tickets', the closed shop's or a stocked shop's); the three items on a shelf (each its icon, its price tag, name and why it's greyed, "Coming soon",
   "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
   item, greyed when it can't be bought; beside it the free refresh, the same size (**Refresh items** with "1/1", greyed "0/1" once used, or greyed while it has nothing new), then the
   foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
@@ -244,8 +268,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
   too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
   colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
-  piece, the Dice Block too), in the God King's menu rows and in the dice line. His lines are a stocked shop's (`SHOPS.tower.aside.says`:
-  the counter is never empty, so none says to come back). His chin strap and whiskers went (Dec 7): drawn large on the page they read
+  piece, the Dice Block too), in the God King's menu rows and in the dice line. His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
   as stray lines. A buy the server takes plays **`ticketBuy`** (`tickets-sounds.ts`: a papery swipe and a two-note register chime, at
   the coins' clink's loudness). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
   every icon, `?stack=30` the result's ticket piles).
@@ -262,12 +285,16 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
-  three, the states, `refreshHasNew`), server `tower-shop.test.ts` (paid once, the result and its pay one batch (a failed pay takes nothing; a
+  three, the states, `refreshHasNew`, the Dice Block on a third of visits at every floor), server `tower-shop.test.ts` (a climb's start
+  tickets: once per climb, never before a floor is won, outside a climb, twice by a race or a second visit, to a host's guest or a guest
+  where signing in is set up, nor again after the sign-in merge; the card's `climbing`; the visit route; a sale at half what was paid;
+  paid once, the result and its pay one batch (a failed pay takes nothing; a
   later floor never loses it), a loss none, guests, the party's room and its retry, the counter's roll on every floor's end and its seed, the
   refresh, the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the merge, the download
   and deleting; the review of #1316: a host's guest can't sell or begin a floor mid-floor and their counter moves once, no floor begins
   beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
-  its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box; "an admin's Win this match":
+  its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box and a shop item tapped back to
+  Buy there; "the seal outside a climb, and a climb's start tickets": his line alone and no shelf, then +100 on the first visit, never again; "an admin's Win this match":
   the stack).
 
 ## The piece items (built, Dec 5: step 2 of the tower shop)
@@ -421,7 +448,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 ## The Dice Block (built, Dec 6)
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
-  in the seal's shop (`TOWER_SHOP.items` has its price and unlock floor), carried as any item. You roll it once a floor from the God King's menu on your turn, never
+  in the seal's shop (`TOWER_SHOP.items` has its price and unlock floor; since Dec 8 its own `chance`, a third of visits, never its weight:
+  "The seal's counter" above), carried as any item. You roll it once a floor from the God King's menu on your turn, never
   in check; the roll doesn't use your move. Six faces: pawn 45%, boss move 33%, knight and bishop 7%, rook 5%, queen 3%; a face that can't
   land now is greyed on the cube and left out (with all 8 pawns only the boss move can land). A boss move by tier (Weak 55, Decent 30,
   Strong 12, Ultimate 3 of a boss-move roll), then one of that tier's moves; nine in the pool now (holds: Freeze, Moonbeam, Rapid Fire,

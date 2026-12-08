@@ -1361,6 +1361,16 @@
   border-radius: 14px;
   background: var(--tws-card);
 }
+/* No climb of yours open and no tower party (Eric, Dec 7: "it shouldn't be showing you anything in the shop ... He can just say like, come
+   back when you've started a run"): the seal behind his counter fills the page, his line in his bubble, and nothing else shows. (Kept in
+   their places but empty, the shelves' and inventory's boxes read as a page that never loaded: Dec 8's stills.) */
+.tws[data-closed] {
+  grid-template-rows: 44px minmax(0, 1fr);
+}
+.tws[data-closed] .tws-stock,
+.tws[data-closed] .tws-inv {
+  display: none;
+}
 .tws-inv-head {
   margin: 0;
   color: #ffe1a6;
@@ -1606,6 +1616,10 @@
   .tws-keeper {
     --tws-counter: 48px;
     grid-row: 2 / 4;
+  }
+  .tws[data-closed] .tws-keeper {
+    grid-column: 1 / 3;
+    grid-row: 2;
   }
   .tws-say {
     font-size: 15px;

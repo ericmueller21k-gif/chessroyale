@@ -253,6 +253,11 @@ export const towerApi = {
   farewell: (boss: string) => ask<{ farewell: string[] }>("/api/tower/farewell", { boss }),
   /** The seal's card (Dec 5; server tower-shop.ts towerShopState): your tickets, the items you carry, the counter. */
   shop: () => ask<TowerShop>("/api/tower/shop"),
+  /**
+   * His page opening (Dec 8; server tower.ts payStartTickets): a climb's start tickets paid if they're due (`start`), then the card with them
+   * in it.
+   */
+  visit: () => ask<TowerShop & { start?: TicketsPaid }>("/api/tower/shop/visit", {}),
   /** A buy at the seal's counter (`request`: this tap's id, sent again by a retry, so it buys once). Refused: its words and the card now. */
   buy: (item: string, roll: number, draw: 0 | 1, request: string) => ask<{ bought: string; message?: string; shop: TowerShop }>("/api/tower/shop/buy", { item, roll, draw, request }),
   /** This visit's free refresh (v2, Dec 7; server tower-shop.ts refreshTowerShop): the card with three new items. */
@@ -285,6 +290,10 @@ export interface TowerShop {
   busy: boolean;
   /** Some item still unlocks deeper than your best floor. */
   more: boolean;
+  /** A climb of yours is open, solo or your party copy (Dec 8: outside one, and outside a tower party, the page shows no shelves). */
+  climbing?: boolean;
+  /** What each item you hold sells for: half what you paid at your latest buy of it (Dec 8). */
+  sellFor?: Partial<Record<TowerItemId, number>>;
   /** The shop resting (PAUSE_SHOP): every Buy greyed with why (the review of #1276, m4). */
   paused?: true;
 }
