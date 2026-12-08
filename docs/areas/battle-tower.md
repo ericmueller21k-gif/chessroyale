@@ -205,28 +205,32 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   are 100 tickets to get you started." (`town/seal-lines.ts` `sealStart`) and the purse shows the total. Starting a climb, or starting
   over, pays nothing until a floor of it is won, and starting over takes the old climb's tickets (below), so a restart after each floor-1
   win holds one climb's 130 at a time, never more.
-- **A climb's end takes its tickets** (Eric, Dec 8: "The tickets are based on the run. When your run ends, your tickets go to 0. I should have
-  said that."; [2026-12-08-tickets-last-one-climb.md](../decisions/2026-12-08-tickets-last-one-climb.md)): however a climb ends, your
-  tickets go to 0 (server tower.ts `endTickets`, op `tower-end:<run id>`, reason `tower-end`; none written when you hold none). It goes in
+- **A climb's end takes its tickets and items** (Eric, Dec 8: "The tickets are based on the run. When your run ends, your tickets go to 0. I
+  should have said that."; round 6: "ticket, everything resets to 0. The tickets, the items, it's a fresh run is a fresh run";
+  [2026-12-08-tickets-last-one-climb.md](../decisions/2026-12-08-tickets-last-one-climb.md),
+  [2026-12-08-items-last-one-climb.md](../decisions/2026-12-08-items-last-one-climb.md)): however a climb ends, your tickets go to 0 and
+  every item you hold goes (server tower.ts `endHoldings`: op `tower-end:<run id>` for the tickets, `tower-end:<run id>:<item>` for each
+  item, reason `tower-end`; none written for what you hold none of). It goes in
   the batch that ends the climb, before its write and guarded by the same facts, so the two go in together or not at all and a retry takes
   nothing more: a floor that leaves it out or at the top (`finishTowerFloor`, a counted leave in `stopTower`, a party's room in
   `partyFloorWrite`, each copy's holder or a host's climb's host), a solo climb replaced by a new start (`newTowerRun`'s `confirm`: only the
   climb it read, so one begun meanwhile makes the start lose the race, asked again) and a party copy its member agreed to end for a new
-  party climb (`commitPartyFloor`, the same way). The leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`), so a
-  buy, sale, floor pay or start-ticket visit just before it is taken with the rest and one just after finds 0: never below 0, never twice.
+  party climb (`commitPartyFloor`, the same way). Each leg is minus the balance as the statement reads it (ledger.ts `zeroStatements`,
+  `zeroItemStatements`), so a buy, sale, use, floor pay or start-ticket visit just before it is taken with the rest and one just after finds
+  0: never below 0, never twice, and a sale racing the end finds nothing held, so it can't pay after it.
   Floor 99 won pays its tickets and then the end takes them, so a solo floor 99's result says "You have 0 tickets." A free leave never ends a climb. A
-  host's guests hold no climb of it and keep theirs. A solo climb and a party copy open together share one purse, so either one's end takes
-  it all. The sign-in merge's abandoned climb takes nothing: a guest can't climb where signing in is set up. Items you hold stay as they
-  were: they carry into your next climb's floors and the seal buys them back for half, with no climb open too (`TOWER_SHOP.sellBack`).
+  host's guests hold no climb of it and keep theirs, tickets and items. A solo climb and a party copy open together share one purse, so
+  either one's end takes it all. The sign-in merge's abandoned climb takes nothing: a guest can't climb where signing in is set up. An item
+  in use on a floor works as before within the climb (a use is taken once, a free leave gives it back); the next climb starts with none.
 - **Outside a climb** (Eric, Dec 7: "if it sees that you're not currently in a run ... it shouldn't be showing you anything in the shop
   ... He can just say like, come back when you've started a run"; his own exception to "nothing hidden"): the card's `climbing` (an open
   climb of yours, solo or a party copy) false and you're not in a tower party (a host's guest holds no climb and still buys for its floors:
   Town.tsx passes `inParty`), the page is the seal behind his counter alone, his box filling it, saying "Come back once you've started a
-  climb." (`SEAL_CLOSED`); no shelf, price, inventory, Buy or refresh, and a tap on him keeps that line. The server refuses a buy or
-  refresh sent anyway (a stale page): 409 with "Start a climb to shop." (`TOWER_SHOP_LINES.closed`, `shopClosed`) and the card, nothing
-  spent and the refresh kept. A tower party's page sends `party: true` on both, since the server can't see a party between floors; a
-  forged flag only buys at the counter's price, as any buy did before, so it's checked before the buy, not in its statement. Selling back
-  is still taken outside a climb.
+  climb." (`SEAL_CLOSED`); no shelf, price, inventory, Buy or refresh, and a tap on him keeps that line. The server refuses a buy,
+  refresh or sale sent anyway (a stale page): 409 with "Start a climb to shop." (`TOWER_SHOP_LINES.closed`, `shopClosed`) and the card,
+  nothing spent or sold and the refresh kept (the sale since round 6, Dec 8: what you held went with your last climb). A tower party's
+  page sends `party: true` on all three, since the server can't see a party between floors; a forged flag only buys at the counter's
+  price or sells at half, as any buy or sale did before, so it's checked before the buy or sale, not in its statement.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
   `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1),
   `perClimb` (Extra Life's 1) and `chance` (the Dice Block's 1/3: below). Built now: every item but Spyglass, Cleanse and Second Stand.
@@ -245,25 +249,34 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   guarded the same way (`shopRoll`): a solo result or counted leave, a party copy's write and, in a host's climb, every guest on its fight. Each item's state for you (core `itemState`): "Your hands are full"
   (`TOWER_SHOP.carry`: 3 held), "You have one" (its `holdMax`), "Not enough tickets", else Buy ("Coming soon" and "Unlocks after floor N"
   stay for the server's check only). The card still says `more` while any item unlocks deeper than your best; the page stopped showing it on Dec 8 (Eric).
+- **A bought item's spot refills** (Eric, Dec 8: "I just bought an extra pawn and it didn't refresh. So when you buy an item, it refreshes
+  the item that you just bought and puts a new one in its place."): a buy deals its spot one new item (core `shopShelf`), drawn by weight
+  as the counter is: an item not shown at this counter yet (its first three, the refresh's, an earlier buy's new one) that its chance roll
+  didn't leave off (so the Dice Block keeps its third); else one left off; else one shown before that isn't on the shelf now; a pool no
+  bigger than the shelf keeps the spot's item. The spots bought are kept as `tower_shop.shelf` (a TOWER_COLUMNS column, JSON `{roll,
+  draw, bought}`, read only for the roll and draw it names), written in the buy's own batch, so a reload or a second tab shows the same.
+  A buy never touches the refresh: the refresh's three are its own, and a floor's end deals a whole new counter. The page shows the new
+  item in that spot (no shift: the slots keep their boxes), fading in with the tower's `tw-tt-fade` (`.tws-slot[data-dealt]`).
 - **The free refresh** (Eric, Dec 6: "1 refresh is free every time you go to the shop"): `POST /api/tower/shop/refresh {roll}` sets
   `tower_shop.refreshed` (the roll it was used on; a TOWER_COLUMNS column) once a visit, so the counter shows draw 1: three new items
   while the pool has them (drawn first from the ones draw 0 left out), filled from the first three when it doesn't. A retry or a
   second device sees it used; a floor's end brings a new one. While the pool holds no more than the three shown (core `refreshHasNew`)
   the card says `refresh: "none"` and the server refuses it (409, the card), unused (the review of #1316, m2).
 - **Holding and selling:** up to `TOWER_SHOP.carry` (3) held, one of each item going into every floor (`carriedItems`, cheapest first).
-  `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of your
-  latest buy's price of it, for every copy you hold (Eric, Dec 8: "sell it for half of what you paid for it"; `paidFor`, from the ledger's
-  buy ops, so a price changed by a new build never changes it; half its price now when no buy is found; copies bought at different prices
-  all sell at the latest's half, the director's call on the review of #1335: no net gain unless a price rises over 4x), rounded down
-  (core `sellPrice`; the card's `sellFor` says it for each item you hold), refused while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
+  `POST /api/tower/shop/sell {item, request, party?}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half)
+  of its price, rounded down (core `sellPrice`; Eric, Dec 8: "sell it for half of what you paid for it": what you hold was bought this
+  climb, at its price. Round 4's `paidFor`, the latest buy's price from the ledger, and the card's `sellFor` went in round 6: they only
+  mattered for items carried between climbs), refused outside a climb (above) and while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
   host's party floor you're in (its fight's `with`, every guest as the START began it; `guestOnFloor`, read through the partial index
   `tower_runs_guests`; the review of #1316, M1). The same request again answers from the ledger what it sold and paid (m4). No floor of
   yours begins while another is under way, by the same marks (`startTowerFloor`: "You're on another floor right now. Finish or leave it
   first."; a party's room gone is let go first).
 - **The buy path**: `POST /api/tower/shop/buy {item, roll, draw, request}` (op `tower-buy:<ledger
   id>:<request>`: the price off your tickets, the item into `tower_items`; the ledger's guard checks the tickets, room to hold it (and its
-  `holdMax`), the roll and the draw in the buy's own statement; a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
-  a refusal says why from the card as it is then: "The shop has new items" only when the counter moved, else the item's own note).
+  `holdMax`), the roll, the draw and the shelf (`tower_shop.shelf` unchanged: no other buy since) in the buy's own statement, and deals its
+  spot a new item (above); a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
+  a refusal says why from the card as it is then: "The shop has new items" when the counter moved or the item is off the shelf (bought
+  from another tab), else the item's own note).
   `GET /api/tower/shop` answers the card (his page reads it through `POST /api/tower/shop/visit` since Dec 8: the start tickets first), with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
   "Shop resting" and the paused line ("The shop is resting for a bit. Back soon.") takes the page's foot (step 2; the review of #1276, m4).
 - **The shop page** (`town/TowerShop.tsx`, ShopRoom's `asideCard`, given what closes it; Eric's pick B of three mockups, Dec 6:

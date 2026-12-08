@@ -362,7 +362,7 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await tapRoom(page, "keeper", "Clerk");
 });
 
-test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for half, and the free refresh once a visit, each on the server; the buttons keep their box", { tag: "@phone-only" }, async ({ page }) => {
+test("the seal's shop v2 (Dec 7): buy (its spot dealt a new item in place, Dec 8), hands full at three, selling one back for half, and the free refresh once a visit, each on the server; the buttons keep their box", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
   const uid = await pageAccountId(page);
   const ticketsNow = async () => (await localSql<{ tickets: number }>(page, "SELECT tickets FROM wallets WHERE user_id = ?", uid))[0]?.tickets ?? 0;
@@ -386,7 +386,11 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   expect(id, `a slot item on the counter: ${dealt.join(", ")}`).toBeTruthy();
   const def = TOWER_SHOP.items[id];
   expect(def.unlockAfter).toBe(0);
-  const slot = shop.locator(`.tws-slot[data-item="${id}"]`);
+  const k = dealt.indexOf(id);
+  const spot = shop.locator(".tws-slot").nth(k);
+  const slots = shop.locator(".tws-slot");
+  const slotBoxes = async () => slots.evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().x, e.getBoundingClientRect().y, e.getBoundingClientRect().width, e.getBoundingClientRect().height]));
+  const shelfBoxes = await slotBoxes();
   const buy = shop.locator(".tws-buy");
   const buyBox = await buy.boundingBox();
   // (The free refresh is there from the start: the pool holds more than the three shown. The review of #1316, m2's "No new items" can't
@@ -397,14 +401,26 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   await expect(refresh).toBeEnabled();
   const price = def.price;
   const half = Math.floor(price / 2);
-  // (Two bought: your hands hold three now, so the counter's item greys with why.)
-  for (const n of [1, 2]) {
-    await slot.click();
-    await expect(buy).toBeEnabled();
-    await buy.click();
-    await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - n * price));
-  }
-  await expect(slot.locator(".tws-note")).toHaveText("Your hands are full");
+  // (Bought: the seal deals a new item into its spot (Eric, Dec 8: "when you buy an item, it refreshes the item that you just bought and
+  // puts a new one in its place"), fading in there; the other two stay put, nothing moves, and the refresh keeps its 1/1. The server keeps
+  // it: the card read again says the same.)
+  await spot.click();
+  await expect(buy).toBeEnabled();
+  await buy.click();
+  await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - price));
+  await expect(spot).not.toHaveAttribute("data-item", id);
+  await expect(spot).toHaveAttribute("data-dealt", "");
+  const now = (await slots.evaluateAll((els) => els.map((e) => e.getAttribute("data-item")))) as (keyof typeof TOWER_SHOP.items)[];
+  expect(now.filter((_, j) => j !== k)).toEqual(dealt.filter((_, j) => j !== k));
+  expect(dealt).not.toContain(now[k]);
+  expectSameBoxes(await slotBoxes(), shelfBoxes, "the shelf's slots stay put");
+  await expect(refresh).toHaveText(/^Refresh items\s*1\/1$/);
+  expect(((await (await page.request.get("/api/tower/shop")).json()) as { items: { id: string }[] }).items.map((i) => i.id)).toEqual(now);
+  // (The new one bought too: your hands hold three now, so the item dealt into its spot greys with why.)
+  const price2 = TOWER_SHOP.items[now[k]!].price;
+  await buy.click();
+  await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - price - price2));
+  await expect(spot.locator(".tws-note")).toHaveText("Your hands are full");
   await expect(buy).toBeDisabled();
   await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(3);
   // (Sell one of them back (Eric, Dec 8: "if you tap on something in your own inventory, the buy button switches to a sell button"): the one
@@ -414,17 +430,18 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   const sell = shop.getByRole("button", { name: /^Sell for/ });
   await expect(sell).toHaveText(new RegExp(`Sell for\\s*${half}$`));
   expectSameBoxes(await sell.boundingBox(), buyBox, "Sell takes Buy's box");
-  await slot.click();
+  await spot.click();
   await expect(sell).toHaveCount(0);
-  await expect(shop.getByRole("button", { name: /^Buy for/ })).toHaveText(new RegExp(`Buy for\\s*${price}$`));
+  const onSpot = (await spot.getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
+  await expect(shop.getByRole("button", { name: /^Buy for/ })).toHaveText(new RegExp(`Buy for\\s*${TOWER_SHOP.items[onSpot].price}$`));
   expectSameBoxes(await buy.boundingBox(), buyBox, "back to Buy, in its box");
   await shop.locator(`.tws-own[data-item="${id}"]`).first().click();
   await expect(sell).toHaveText(new RegExp(`Sell for\\s*${half}$`));
   await still(page, "seal-shop-v2-sell");
   await sell.click();
-  await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - 2 * price + half));
-  expect(await ticketsNow()).toBe(40 - 2 * price + half);
-  expect((await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n).toBe(1);
+  await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - price - price2 + half));
+  expect(await ticketsNow()).toBe(40 - price - price2 + half);
+  expect((await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n).toBe(0);
   await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(2);
   await expect(shop.locator(".tws-foot")).toHaveText(`The seal paid you ${half} ${half === 1 ? "ticket" : "tickets"} for ${def.name}.`);
   expect((await localSql<{ refreshed: number | null }>(page, "SELECT refreshed FROM tower_shop WHERE user_id = ?", uid))[0]?.refreshed ?? null).toBeNull();

@@ -12,8 +12,9 @@ Calls:
 - Outside a climb is Eric's own exception to "nothing hidden": the seal's box fills the page with his line, and nothing else shows. A
   tower party counts as climbing, since a host's guest buys for its floors.
 - The server refuses a buy or refresh outside a climb (409, nothing spent). The page sends `party: true` in a
-  tower party, since the server can't see one between floors. Selling back stays open.
+  tower party, since the server can't see one between floors. Selling back stays open (until round 6: a sale too).
 - The Dice Block shows on a third of visits by its own chance.
 - A sale pays half your latest buy's price, from the ledger. Every copy you hold sells at it, whatever each cost (the director, on the
   review: no net gain unless a price rises over 4x, so it stays). The Handbook says it as "half the price you paid the last time you bought it".
+  (Round 6: items last for one climb, so a sale pays half the item's price: [2026-12-08-items-last-one-climb.md](2026-12-08-items-last-one-climb.md).)
 - `startTickets` 0 turns the start tickets off: the server pays nothing and his page still opens (the review's finding 1).
