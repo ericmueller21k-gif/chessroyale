@@ -26,11 +26,12 @@ import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
-import { HOMES, PROPS, SHOP_PLACE, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import { HOMES, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
 import { setLens } from "../world/lens.ts";
+import { Close3D } from "./close3d.ts";
 import type { Rider } from "./rides.ts";
 import type { Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
@@ -307,6 +308,8 @@ export interface Looks {
   youRider: Rider | null;
   readonly riders: ReadonlyMap<string, Rider>;
   readonly keepClear: { x: number; y: number; w: number; h: number };
+  /** Statue `i`'s finer close-up drawing, once made (on the loading screen: render.ts `askAhead`), or null. */
+  closeDrawing(i: number): HTMLCanvasElement | null;
 }
 
 export class Town3D {
@@ -332,6 +335,8 @@ export class Town3D {
   private readonly boxTops: number[] = [];
   /** Each box's block's bounds (blocks.ts `boundsOf`): a block left out on the near side isn't tapped, and hides no label. */
   private readonly boxBounds: (readonly number[])[] = [];
+  /** The close-up on a statue (close3d.ts; Town.tsx shares its state with the old renderer's). */
+  readonly closeUp: Close3D;
   private readonly footBounds: (readonly number[])[] = [];
   private boxTop = 0;
   private DPR = 1;
@@ -396,6 +401,7 @@ export class Town3D {
         }
     });
     this.lab = newLabel(this.canvas);
+    this.closeUp = new Close3D(engine, view, newLabel(this.canvas));
     const times = (id: string, n: number) => pics.manifest.anims[id] ?? Array.from({ length: n }, () => 200);
     this.bossFrames = town.bosses.map((b) => {
       const ch = figureArt(b.home.id);
@@ -543,8 +549,12 @@ export class Town3D {
     if (v.rim !== rim) this.light();
     this.camX = camX;
     this.camY = camY;
-    // (The old camera, number for number: its curved ground, and heights standing parallel to the screen. camera.ts `proj`.)
-    setLens(this.engine.lens, { W: this.W, H: this.H, F: v.F, cx: this.W / 2, cy: v.cy, h: v.h, back: v.back, pitch: v.P.th, heading, x: camX, y: camY, near: 0.5, far: 200, curve: v.c, curveX: v.kx, upright: true });
+    // (The old camera, number for number: its curved ground, and heights standing parallel to the screen. camera.ts `proj`. Up close on
+    // a statue, its longer lens and its shift: close3d.ts `lens`.)
+    const apply = () =>
+      setLens(this.engine.lens, { W: this.W, H: this.H, F: v.F, cx: this.W / 2 + v.ox, cy: v.cy + v.oy, h: v.h, back: v.back, pitch: v.P.th, heading, x: camX, y: camY, near: 0.5, far: 200, curve: v.c, curveX: v.kx, upright: true });
+    apply();
+    this.closeUp.lens(this.W, this.H, 0, zoom, this.cams, apply);
     this.engine.skyline = v.hy;
   }
 
@@ -634,7 +644,7 @@ export class Town3D {
       fig.ay = ch.foot[1] / ch.h;
       fig.flip = mirrorFor(artFacing(ch.id) ?? "right", this.faceOf(b.walker) < 0 ? "left" : "right");
       // (A boss whose drawing would reach past the box's foot or side fades out first, so none is ever cut off; faded, it doesn't talk.)
-      fig.alpha = this.edgeFade(pose.x, pose.y, fig.w / 2);
+      fig.alpha = this.edgeFade(pose.x, pose.y, fig.w / 2) * this.closeUp.nearFade(pose.x, pose.y);
       shade(1.6, fig.w, 0);
       put(d, 0);
       b.onScreen = d.on && fig.alpha >= 0.5 && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
@@ -654,7 +664,7 @@ export class Town3D {
       const table = seated(p);
       const facing = table ? (w.c < table.c ? 1 : -1) : this.faceOf(w);
       // (A bot coming out from home fades in, one going home fades out.)
-      fig.alpha = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * (p.you ? 1 : this.edgeFade(pose.x, pose.y, 0.5));
+      fig.alpha = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * (p.you ? 1 : this.edgeFade(pose.x, pose.y, 0.5)) * this.closeUp.nearFade(pose.x, pose.y);
       fig.x = pose.x;
       fig.y = pose.y;
       fig.flip = facing < 0;
@@ -716,6 +726,8 @@ export class Town3D {
     // (A ride's frames going up: two a frame.)
     for (let n = 0; n < 2 && this.warming.length; ) if (e.warm(this.warming.pop()!)) n++;
     this.labels(now);
+    this.closeUp.fine(now, (i) => looks.closeDrawing(i));
+    this.closeUp.quote(this.DPR);
     REC?.mark(P.labels);
     this.placeChips(looks);
     REC?.mark(P.chips);
@@ -760,7 +772,8 @@ export class Town3D {
     town.people.forEach((p, i) => {
       const d = this.personDrawn[i]!;
       if (!d.on || !p.name) return;
-      let a = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1);
+      // (Up close on a statue, a figure nearer than it fades, and its tag with it: close3d.ts `nearFade`.)
+      let a = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * this.closeUp.nearFade(d.wx, d.wy);
       if (!p.you) {
         // Not far toward the horizon, and (by default) only near you; one whose card is open or who's at your table keeps theirs.
         const ex = wrapFX(d.wx - this.camX);
@@ -873,9 +886,13 @@ export class Town3D {
     const focusY = this.engine.project(this.camX, this.camY, 0, pt) ? pt.y : H * 0.6;
     const oy = clamp(focusY, H * 0.4, H * 0.75);
     const kf = this.engine.project(this.camX, this.camY, 0, pt) ? pt.k : 50;
+    const cu = this.closeUp.close;
+    const sb = cu.i >= 0 && cu.e > 0.5 ? this.closeUp.statueBox[cu.i] : null;
     const blocked = (x: number, y: number, n: number): boolean => {
       const r = f.chipClear;
       for (const box of [looks.keepClear, CHAT_BOX, MAP_BOX]) if (box.w > 0 && x + r > box.x && x - r < box.x + box.w && y + r > box.y && y - r < box.y + box.h) return true;
+      // (No chip over the statue up close, render.ts `keepFree`.)
+      if (sb && x + r > sb.x0 && x - r < sb.x1 && y + r > sb.y0 && y - r < sb.y1) return true;
       for (const l of this.labelsDrawn) if (Math.abs(l.x - x) < r + 30 && Math.abs(l.y - 8 - y) < r + 10) return true;
       for (let m = 0; m < n; m++) if (Math.abs(chips[m]!.x - x) < f.chipGap && Math.abs(chips[m]!.y - y) < f.chipGap) return true;
       return false;
@@ -952,7 +969,7 @@ export class Town3D {
   /**
    * (Tests, `__townAt`) A point a tap on this thing lands on, as render.ts `tapPoint` gives the old renderer's: tried at a few places on
    * it, the middle first, each one this frame's `pick` confirms (nothing nearer in front). `i`: a boss's or a person's index, a table's,
-   * a home's in HOMES (HOMES.length: the Colosseum). False: not drawn, or covered everywhere tried. (A statue isn't tapped in 3D yet.)
+   * a home's in HOMES (HOMES.length: the Colosseum), a statue's in STATUES. False: not drawn, or covered everywhere tried.
    */
   tapPoint(kind: "boss" | "home" | "statue" | "table" | "person" | "shop", i: number, out: { x: number; y: number }): boolean {
     const town = this.town;
@@ -963,6 +980,7 @@ export class Town3D {
       if (kind === "table") return h.kind === "table" && h.table === TABLES[i];
       if (kind === "shop") return h.kind === "shop";
       if (kind === "home") return i === HOMES.length ? h.kind === "coliseum" : h.kind === "house" && h.home === HOMES[i];
+      if (kind === "statue") return h.kind === "statue" && h.statue === STATUES[i];
       return false;
     };
     const tryAt = (x: number, y: number) => x > 0 && x < this.W && y > 0 && y < this.H && is(this.pick(x, y)) && ((out.x = x), (out.y = y), true);
@@ -982,7 +1000,10 @@ export class Town3D {
       for (const [dx, z] of [[0, 0.9], [0, 0.5], [-0.33, 0.2], [0.33, 0.2]] as const) if (this.project(pr.x + dx, pr.y, z, q) && tryAt(q.x, q.y)) return true;
       return false;
     }
-    if (kind === "statue") return false;
+    if (kind === "statue") {
+      const sb = this.closeUp.statueBox[i];
+      return !!sb?.on && grid(sb.x0, sb.y0, sb.x1, sb.y1, U, [0.82, 0.6, 0.4, 0.25]);
+    }
     // A building: the screen box of its footprint and its height, tried across it, its middle first.
     const boxes = this.tw.art.boxes;
     const which =
@@ -1248,6 +1269,9 @@ export class Town3D {
     const g = { x: 0, y: 0 };
     const onGround = this.engine.ground(x, y, g);
     if (hit) return hit;
+    // (A statue on the plaza, in front of any building behind it: its close-up, close3d.ts.)
+    const si = this.closeUp.statueAt(x, y, b ? this.underAt : Infinity);
+    if (si >= 0) return { kind: "statue", statue: STATUES[si]! };
     if (b) {
       if (b.kind === "ring" || b.kind === "portal") return { kind: "coliseum" };
       const home = b.home ? HOMES.find((o) => o.id === b.home) : null;

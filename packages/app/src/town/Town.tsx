@@ -3285,15 +3285,15 @@ function startTown(
           you: (eng ?? r).drawnBox(0),
           // (The street town: its zoom step's memory in the park: the step you had coming in, null if none.)
           parkBefore: sz.before,
-          mag: r.lensMag,
+          mag: eng ? eng.closeUp.lensMag : r.lensMag,
           focus: [camX, camY],
           statue: closeOn >= 0 ? STATUES[closeOn]!.id : null,
           close: closeT,
           closingIn: closeIn,
           quote: quoteMs >= 0,
           // The statue up close: its drawn box (top and bottom, as shares of the world's box) and its quote's letters' height.
-          box: closeOn >= 0 ? [r.statueBox[closeOn]!.y0 / r.H, r.statueBox[closeOn]!.y1 / r.H] : null,
-          cap: r.quoteCap,
+          box: closeOn >= 0 ? (eng ? [eng.closeUp.statueBox[closeOn]!.y0 / eng.H, eng.closeUp.statueBox[closeOn]!.y1 / eng.H] : [r.statueBox[closeOn]!.y0 / r.H, r.statueBox[closeOn]!.y1 / r.H]) : null,
+          cap: eng ? eng.closeUp.quoteCap : r.quoteCap,
           // The street town's heading (degrees from north; 90 east) as the last frame drew it, and where it's turning to.
           heading,
           headingTo: turn.to,
@@ -3748,6 +3748,9 @@ function startTown(
         districts = null;
         eng = e3;
         eng.onLost = onLost;
+        // (The statue's close-up: the same state the old renderer reads, `stepClose`, and the buttons it keeps clear of.)
+        eng.closeUp.close = r.close;
+        eng.closeUp.keepClear = r.keepClear;
         eng.resize(r.W, r.H, r.DPR);
         eng.setSky(sky);
         eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());

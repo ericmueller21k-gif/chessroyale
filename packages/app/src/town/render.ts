@@ -567,7 +567,7 @@ function canvasOf(ch: Character, mask?: Uint8Array[]): HTMLCanvasElement {
 }
 
 /** A quote's lettering at one size: its canvas, `s` device pixels a font pixel, its lines, their pitch and height. */
-interface QuoteArt {
+export interface QuoteArt {
   cv: HTMLCanvasElement;
   s: number;
   n: number;
@@ -587,7 +587,7 @@ interface QuoteLay {
 }
 
 /** A quote wrapped into lines no wider than `maxW` font pixels (null: a word alone is wider). */
-function wrapQuote(text: string, maxW: number): string[] | null {
+export function wrapQuote(text: string, maxW: number): string[] | null {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
@@ -603,7 +603,7 @@ function wrapQuote(text: string, maxW: number): string[] | null {
 }
 
 /** A quote's lettering: its lines in `s` device pixels a font pixel, `lead` font pixels apart, over their edge (e pixels down and right). */
-function quoteArt(id: StatueId, lines: string[], s: number, e: number, lead: number): QuoteArt {
+export function quoteArt(id: StatueId, lines: string[], s: number, e: number, lead: number): QuoteArt {
   const lh = lines.length * CAP + (lines.length - 1) * lead;
   const lw = Math.max(...lines.map(lineWidth));
   const ink = QUOTE_INK[id];
@@ -3704,6 +3704,10 @@ export class Renderer {
     return n;
   }
   /** (Tests, `__townPaint`) How many of the statues' close-ups are made and on the GPU (all of them once the loading card lifts: `askAhead`). */
+  /** Statue `i`'s finer close-up drawing, if the picture service has made it (asked on the loading screen, `askAhead`), else null. */
+  closeDrawing(i: number): HTMLCanvasElement | null {
+    return this.svc.get<{ cv: HTMLCanvasElement }>(this.closeKeys[i]!)?.cv ?? null;
+  }
   closeUpsMade(): number {
     return this.closeKeys.filter((key) => this.svc.get(key)).length;
   }

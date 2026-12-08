@@ -597,6 +597,28 @@ for (const st of [
   });
 }
 
+// Walking up to a statue (no tap on it) brings the close-up too, drawn by the world engine (Eric, Dec 7, on the 3D preview: "walking up
+// to the statue no longer zooms in on it like it should"): you stop on its square, the camera glides in close, your pawn nearer than the
+// statue fades, and its quote shows.
+test("walking up to a statue zooms in on it with the world engine, as a tap on it does: the longer lens, the statue filling the box, the quote", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+  const sq = statueSq("marble");
+  await page.evaluate((s) => (window as unknown as { __townWalk: (s: readonly [number, number]) => boolean }).__townWalk(s), sq);
+  await expect.poll(async () => (await you(page)).join(","), { message: "you walk up to the statue", timeout: 30_000 }).toBe(sq.join(","));
+  await expect.poll(async () => (await cam(page)).quote, { message: "the camera arrives and the quote shows", timeout: 8000 }).toBe(true);
+  const close = await cam(page);
+  expect(close.statue).toBe("marble");
+  expect(close.mag, "a longer lens").toBeGreaterThan(2);
+  expect(close.box![1] - close.box![0], `the statue fills the box (${close.box})`).toBeGreaterThan(0.7);
+  const me = (await page.evaluate(() => (window as unknown as { __townCam: () => { figures: { name: string; alpha: number }[] } }).__townCam().figures)).find((x) => x.name === "Player");
+  expect(me?.alpha ?? 0, "your pawn, nearer than the statue, faded out").toBeLessThan(0.05);
+  await expect(page.locator(".town-sr")).toHaveText("Nothing is so healing as the human touch", { useInnerText: true });
+  expect(errors).toEqual([]);
+});
+
 test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Ranked' (Nov 27: live) and 'Casual' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
