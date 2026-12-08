@@ -1847,22 +1847,6 @@ function startTown(
   };
   /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
   const glLost = () => (eng ? eng.lost : painter.lost);
-  /**
-   * The world engine couldn't start on this device (no context for it, or Three.js threw: engine3d.ts `startTown3D`). While the old
-   * renderer is kept (`?engine=old`, until Dec 14; docs/decisions/2026-12-06-world-engine.md) the town loads again on it, once: the page
-   * itself with `engine=old`, so nothing of the half-started engine stays. Reported as the town's WebGL failing as it starts
-   * ("no-context"). The old town then goes by its own rules (gl-fail.ts). From Dec 14, `fail("no-context")`: one reload, then the message.
-   */
-  const toOldTown = () => {
-    if (failed || !alive) return;
-    failed = true;
-    loss.stop();
-    reportTownFallback("no-context");
-    const u = new URL(location.href);
-    u.pathname = "/town";
-    u.searchParams.set("engine", "old");
-    location.replace(u.href);
-  };
   const loss = lossWatch(glLost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
   /** (`onLost`) How many times the context has been lost; what waits for it to come back (`onGpu`); the pictures on their way back to the GPU (`restoreTown`). */
   let losses = 0;
@@ -1909,7 +1893,7 @@ function startTown(
       return painter.pixels(x, y, w, h);
     },
   };
-  // (The world engine, everyone's since Dec 7 (`?engine=old`: the old renderer, until Dec 14): it draws on this canvas, with WebGL 2, once
+  // (The world engine, everyone's since Dec 7 (`?engine=old`: the old renderer, our own switch for now): it draws on this canvas, with WebGL 2, once
   // it's loaded. The old renderer stays for what the screen still reads from it (the chips' faces, your dressed pawn), on Canvas 2D on a
   // canvas of its own that's never shown: no second WebGL context, nothing of its on the GPU. No WebGL 2 here: "Chess Town can't run on
   // this device", as ever (gl-fail.ts); the engine failing to start or its context lost and not back go by the same rules as the old
@@ -3761,9 +3745,11 @@ function startTown(
         try {
           e3 = await startTown3D(cv, town, kind, r.view, (share) => alive && onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building"));
         } catch (e) {
-          // (The engine couldn't start here (its pictures let go, engine3d.ts): the old town, `toOldTown`.)
+          // (The engine couldn't start here: no context for it, or Three.js threw (its pictures let go, engine3d.ts). Never the old town
+          // (Eric, Dec 7: "We're not going to support these random ass old phones anyway."): one reload, then "The town didn't load.
+          // Please retry.", as a context lost and not back (`fail`, gl-fail.ts).)
           console.warn("town 3d:", e);
-          return toOldTown();
+          return void (alive && fail("no-context"));
         }
         if (!alive) return e3.dispose();
         districts = null;

@@ -278,6 +278,20 @@ void main() {
 `;
 
 /**
+ * A light's sway (`aColor.a`: 0 steady; 128 and its phase, blocks.ts `sway`): like a flame, two slow sways out of step, never a blink
+ * (the old town's `flicker`). How much of the light shows now. Wall lights (`GLOW_VS`) and a sprite's lights (`SPRITE_VS` with
+ * `FLICKER`: a lamp's flame) alike.
+ */
+const SWAY = /* glsl */ `
+uniform vec3 uFlick;
+float sway(float a) {
+  if (a < 0.5 || uFlick.y <= 0.0) return 1.0;
+  float ph = (a * 255.0 - 128.0) * 0.0495;
+  float t = uFlick.x * uFlick.z;
+  return 1.0 - uFlick.y * (0.5 + 0.3 * sin(t * 6.2832 + ph) + 0.2 * sin(t * 3.7 + ph * 5.0));
+}
+`;
+/**
  * A sprite: a rectangle that faces the camera, its corners out from its foot across the screen and up. The whole of it stands at its
  * foot's depth, a little nearer (`uNear`, and `aColor.g`: a figure's place in the frame's order, a hair at most, enough to order two
  * figures on one spot and never enough to bring one before a wall or a figure truly nearer): a wall behind its foot never cuts it,
@@ -293,10 +307,16 @@ varying vec2 vUv;
 varying float vLayer;
 varying float vAlpha;
 varying float vShow;
+#ifdef FLICKER
+${SWAY}
+#endif
 ${PLACE}
 void main() {
   vLayer = aLayer;
   vShow = 1.0;
+  #ifdef FLICKER
+  vShow = sway(aColor.a);
+  #endif
   vec4 base = modelMatrix * vec4(position, 1.0);
   vec4 mv = toView(base.xyz);
   // (It stands in its foot's light, less the higher up it: LIT's pools.)
@@ -338,7 +358,8 @@ void main() {
   // (A smooth picture, its color already times its alpha: blended over the frame, its edge as soft as it was drawn, and a fade
   // a true one.)
   if (t.a < 0.02) discard;
-  gl_FragColor = vec4(lit(t.rgb / t.a) * t.a, t.a) * vAlpha;
+  // (Its color held to 0..1: a faint edge's color divided back out can overshoot, and the pools' light would make it brighter still.)
+  gl_FragColor = vec4(lit(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a) * vAlpha;
   return;
   #endif
   #ifdef SOFT
@@ -382,8 +403,8 @@ void main() {
 const GLOW_VS = /* glsl */ `
 attribute float aLayer;
 attribute vec4 aColor;
-uniform vec3 uFlick;
 uniform float uGlowSpan;
+${SWAY}
 varying vec2 vUv;
 varying float vLayer;
 #ifdef HALO
@@ -402,11 +423,7 @@ void main() {
   // (Off the screen, whole: on the near side, or past the fog's end by more than any light spans (uGlowSpan, blocks.ts span), so
   // all its corners are, and none of it is even filled.)
   if (vShow <= 0.0 || vDist >= uFogSet.y + uGlowSpan) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  if (aColor.a > 0.5 && uFlick.y > 0.0) {
-    float ph = (aColor.a * 255.0 - 128.0) * 0.0495;
-    float t = uFlick.x * uFlick.z;
-    vShow *= 1.0 - uFlick.y * (0.5 + 0.3 * sin(t * 6.2832 + ph) + 0.2 * sin(t * 3.7 + ph * 5.0));
-  }
+  vShow *= sway(aColor.a);
   #ifdef HALO
   vHalf = aCorner;
   vTone = aColor.rgb;
@@ -634,9 +651,16 @@ export class Batch {
   private layer = new Float32Array(0);
   private color = new Uint8Array(0);
   private attrs: THREE.BufferAttribute[] = [];
+  /** (`sorts`) Each rectangle's depth this frame, the rectangles' order to write, and the indices they're written in. */
+  private depth = new Float32Array(0);
+  private order = new Uint16Array(0);
+  private idx = new Uint16Array(0);
+  /** (`sorts`) The indices aren't in the rectangles' own order: the last frame wrote them sorted. */
+  private sorted = false;
   private cap = 0;
   n = 0;
-  constructor(material: THREE.Material, order: number, cap: number) {
+  /** `sorts`: its rectangles are drawn the farthest first (blended pictures sharing one texture: the smooth figures'). */
+  constructor(material: THREE.Material, order: number, cap: number, readonly sorts = false) {
     this.mesh = new THREE.Mesh(this.geo, material);
     this.grow(cap);
     this.mesh.frustumCulled = false;
@@ -655,18 +679,33 @@ export class Batch {
     this.uv = move(this.uv, (n) => new Float32Array(n), 8);
     this.layer = move(this.layer, (n) => new Float32Array(n), 4);
     this.color = move(this.color, (n) => new Uint8Array(n), 16);
-    const idx = new Uint16Array(cap * 6);
-    for (let i = 0; i < cap; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    this.depth = move(this.depth, (n) => new Float32Array(n), 1);
+    this.order = new Uint16Array(cap);
+    const idx = (this.idx = new Uint16Array(cap * 6));
+    for (let i = 0; i < cap; i++) this.quadAt(i, i);
+    this.sorted = false;
     const old = this.cap ? this.geo : null;
     const geo = new THREE.BufferGeometry();
     const dyn = (a: THREE.BufferAttribute) => a.setUsage(THREE.DynamicDrawUsage);
     this.attrs = [dyn(new THREE.BufferAttribute(this.position, 3)), dyn(new THREE.BufferAttribute(this.corner, 2)), dyn(new THREE.BufferAttribute(this.uv, 2)), dyn(new THREE.BufferAttribute(this.layer, 1)), dyn(new THREE.BufferAttribute(this.color, 4, true))];
     ["position", "aCorner", "uv", "aLayer", "aColor"].forEach((k, i) => geo.setAttribute(k, this.attrs[i]!));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.setIndex(this.sorts ? dyn(new THREE.BufferAttribute(idx, 1)) : new THREE.BufferAttribute(idx, 1));
     this.geo = geo;
     this.mesh.geometry = geo;
     this.cap = cap;
     old?.dispose();
+  }
+  /** (`grow`, `end`) Slot `at` of the indices draws rectangle `q`: its two triangles. */
+  private quadAt(at: number, q: number): void {
+    const I = this.idx;
+    const o = at * 6;
+    const v = q * 4;
+    I[o] = v;
+    I[o + 1] = v + 1;
+    I[o + 2] = v + 2;
+    I[o + 3] = v;
+    I[o + 4] = v + 2;
+    I[o + 5] = v + 3;
   }
   /** (`add`, `addShadow`, `addFlat`) The next rectangle's index, room made for it; -1: none (past `MAX`). */
   private next(): number {
@@ -688,9 +727,10 @@ export class Batch {
    * A rectangle standing at (x, y, z): corners x0..x1 across and z0..z1 up from it, texture u0..u1, v0 (top)..v1. `front`: 0 to 1,
    * how far it's brought before the others at its depth (the later of two figures on one spot).
    */
-  add(x: number, y: number, z: number, x0: number, x1: number, z0: number, z1: number, u0: number, v0: number, u1: number, v1: number, alpha: number, layer = 0, front = 0): void {
+  add(x: number, y: number, z: number, x0: number, x1: number, z0: number, z1: number, u0: number, v0: number, u1: number, v1: number, alpha: number, layer = 0, front = 0, depth = 0): void {
     const i = this.next();
     if (i < 0) return;
+    this.depth[i] = depth;
     const P = this.position;
     const C = this.corner;
     const U = this.uv;
@@ -758,6 +798,23 @@ export class Batch {
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     this.geo.setDrawRange(0, this.n * 6);
+    // (Sorted: the farthest first, by insertion (a handful at most share a picture), its indices written in that order. One alone
+    // after a sorted frame: its own indices back.)
+    if (this.sorts && (this.n > 1 || this.sorted)) {
+      const O = this.order;
+      const D = this.depth;
+      for (let i = 0; i < this.n; i++) {
+        let j = i;
+        while (j > 0 && D[O[j - 1]!]! < D[i]!) (O[j] = O[j - 1]!), j--;
+        O[j] = i;
+      }
+      for (let i = 0; i < this.n; i++) this.quadAt(i, O[i]!);
+      this.sorted = this.n > 1;
+      const ix = this.geo.index!;
+      ix.clearUpdateRanges();
+      ix.addUpdateRange(0, this.n * 6);
+      ix.needsUpdate = true;
+    }
     for (const a of this.attrs) {
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * 4 * a.itemSize);
@@ -782,8 +839,12 @@ const NOTHING = { stencilWrite: true, stencilRef: 0, stencilFuncMask: 3, stencil
 const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 /** The same for a color already times its alpha (a smooth picture's). */
 const OVER_PRE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
-/** The order things are drawn in: what stands first, then the ground under it, the sky, and what's blended over them. */
-const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, smooth: 8, halo: 9, glow: 10, spriteGlow: 11, snow: 20, label: 30 } as const;
+/**
+ * The order things are drawn in: what stands first, then the ground under it, the sky, and what's blended over them. The lights'
+ * glows go before the smooth figures (Dec 8, the audit's section 6): they're static and behind or beside a pawn, so a pawn in front
+ * of a lamp is blended over its glow, never lit through by it.
+ */
+const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, halo: 8, glow: 9, spriteGlow: 10, smooth: 11, snow: 20, label: 30 } as const;
 /** A mesh of the game's own standing with the static world in one copy of it, and the box on the ground it stands in. */
 interface Stand {
   mesh: THREE.Mesh;
@@ -792,6 +853,18 @@ interface Stand {
   y0: number;
   y1: number;
 }
+/**
+ * How much nearer the camera a sprite or a figure stands than its foot (squares), so the wall it stands against never cuts it (Dec 8,
+ * the audit's section 6 #4: 0.3 until then, which brought a tree or a pawn standing a quarter square behind a corner or a fence in
+ * front of it). A figure's foot is half a square from a wall behind its square; this clears that wall's own thickness of art and no more.
+ */
+export const SPRITE_NEAR = 0.12;
+/** (`draw`) The near side's plane, `back` squares behind the focus across the view (null: none), into `v`. */
+const cutPlane = (v: THREE.Vector4, l: Lens, back: number | null): THREE.Vector4 => {
+  const ax = l.ahead[0]!;
+  const ay = l.ahead[1]!;
+  return back === null ? v.set(0, 0, 0, 1) : v.set(ax, ay, 0, -((l.x - ax * back) * ax + (l.y - ay * back) * ay));
+};
 /** The ground's grid reaches this many squares from the focus each way. */
 const GRID = 30;
 
@@ -854,7 +927,7 @@ export class Engine {
     uGlow: { value: 0 },
     uSnow: { value: new THREE.Vector4(1, 1, 1, 0) },
     // (A sprite is drawn before whatever stands up to this many squares nearer than its foot: the wall it stands against.)
-    uNear: { value: 0.3 },
+    uNear: { value: SPRITE_NEAR },
     uSky: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector3(0.5, 0.7, 1)) },
     uStops: { value: [0, 0.3, 0.6, 0.85, 1] },
     uHorizon: { value: new THREE.Vector2(1, 1) },
@@ -985,7 +1058,7 @@ export class Engine {
       // (A wall's light faces the way its wall does: seen from inside a cut block, it isn't there.)
       glow: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
       halo: new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: HALO_FS, defines: { HALO: 1 }, uniforms: { ...this.placed(), uGlow: u.uGlow, uCut: u.uCut, uWay: u.uWay, uFlick: u.uFlick, uHalo: u.uHalo, uGlowSpan: u.uGlowSpan }, side: THREE.FrontSide, ...added }),
-      spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...added }),
+      spriteGlow: new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: GLOW_FS, defines: { FLICKER: 1 }, uniforms: { ...this.placed(), map, uGlow: u.uGlow, uCut: u.uCutS, uNear: u.uNear, uFlick: u.uFlick }, side: THREE.DoubleSide, ...added }),
     };
     // The sprites' see-through pixels (a prop's soft shadow, a fountain's spray): the same mesh again, blended, after the ground.
     const soft = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SOFT: 1 }, uniforms: spriteU, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER });
@@ -1445,6 +1518,7 @@ export class Engine {
     let u1 = f.u1;
     let v1 = f.v1;
     let layer = 0;
+    let depth = 0;
     if (f.pic) {
       // One of the atlas's pictures: its place there.
       const A = this.atlas;
@@ -1462,19 +1536,21 @@ export class Engine {
       const tex = this.ownTexture(f.img, false, true);
       let own = this.batches.get(tex);
       if (!own) {
-        const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, ...OVER_PRE });
-        own = new Batch(mat, ORDER.smooth, 4);
+        // (No depth written (Dec 8, the audit's section 6): a nearer pawn's soft edge never cuts a hole in one behind it. Two sharing a
+        // picture are written the farthest first (`Batch` sorted), and the meshes the farthest first (`draw`, by `far`).)
+        const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1 }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
+        own = new Batch(mat, ORDER.smooth, 4, true);
         this.batches.set(tex, own);
         this.scene.add(own.mesh);
         this.keep(own);
       }
       b = own;
-      if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) own.far = Math.max(own.far, SPOT.depth);
+      if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) ((own.far = Math.max(own.far, SPOT.depth)), (depth = SPOT.depth));
     }
     const x = this.near(f.x);
     const x0 = -f.ax * f.w;
     const z1 = f.ay * f.h;
-    b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255));
+    b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
   }
   /**
    * A shadow on the ground under a foot at (x, y), for this frame: an ellipse flat to the screen, `rx` squares across and `ry` up
@@ -1510,10 +1586,9 @@ export class Engine {
     u.uView.value.set(this.W * this.DPR, this.H * this.DPR);
     const ax = l.ahead[0]!;
     const ay = l.ahead[1]!;
-    const plane = (v: THREE.Vector4, back: number | null) => (back === null ? v.set(0, 0, 0, 1) : v.set(ax, ay, 0, -((l.x - ax * back) * ax + (l.y - ay * back) * ay)));
-    plane(u.uCut.value, this.cut);
+    cutPlane(u.uCut.value, l, this.cut);
     u.uWay.value = this.cut === null ? -1e6 : this.way;
-    plane(u.uCutS.value, this.cutSprites);
+    cutPlane(u.uCutS.value, l, this.cutSprites);
     // The sky's line (device px, from the bottom): the game's, or where a level ray lands.
     const hy = this.skyline ?? l.cy - l.F * Math.tan((l.pitch * Math.PI) / 180);
     u.uHorizon.value.set(Math.max(1, hy) * this.DPR, this.H * this.DPR);

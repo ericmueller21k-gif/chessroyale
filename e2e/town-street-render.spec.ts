@@ -77,7 +77,7 @@ test("snow (Nov 30, Eric: \"a snow version… toggleable\"): off unless SNOW's w
   expect(errors, "no page or console errors").toEqual([]);
 });
 
-// (Dec 7, ?engine=old until Dec 14: the grid of what's near is the old renderer's own (the engine draws its static world from the GPU); this test goes with its code)
+// (Dec 7, ?engine=old, our own switch for now: the grid of what's near is the old renderer's own (the engine draws its static world from the GPU); this test goes with its code)
 test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, places and sorts what the grid has within reach of the camera, never the whole town, and leaves out nothing a walk over the whole town would draw: across the town and over its wrap, facing every way, at the default zoom, fully in and fully out", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
@@ -139,7 +139,7 @@ test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, p
   expect(errors, "no page or console errors").toEqual([]);
 });
 
-// (Dec 7, ?engine=old until Dec 14: the bubble made ahead by the picture service is the old renderer's own; the engine makes a bubble as it's drawn)
+// (Dec 7, ?engine=old, our own switch for now: the bubble made ahead by the picture service is the old renderer's own; the engine makes a bubble as it's drawn)
 test("a boss's line starts with its bubble there (Nov 28, the town's structure, phase 2): the bubble's picture is made ahead of the line, between frames, so every frame that draws a speaking boss draws its bubble, from the line's first, and no frame uploads anything", async ({ page }) => {
   type W = { __townCam: () => { speechLine: string; speechWanted: boolean; speechBubble: boolean }; __townPaint: () => { uploads: number }; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null; __said?: [string, boolean, boolean, number][] };
   const errors = watchErrors(page);
@@ -171,7 +171,7 @@ test("a boss's line starts with its bubble there (Nov 28, the town's structure, 
   expect(errors).toEqual([]);
 });
 
-// (Dec 7, ?engine=old until Dec 14: the labels' atlas places are the old renderer's own (the engine makes each label once a pixel ratio); this test goes with its code)
+// (Dec 7, ?engine=old, our own switch for now: the labels' atlas places are the old renderer's own (the engine makes each label once a pixel ratio); this test goes with its code)
 test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
   type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
   type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; size: number; made: number }[]; __at1x?: { size: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
@@ -341,7 +341,7 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
  * (The files' decoded copies are let go once uploaded, so nothing could be uploaded later from them; and until phase 1c a picture
  * handed to the painter during the loss, the labels', was dropped and uploaded as it first showed.)
  */
-// (Dec 7, ?engine=old until Dec 14: the loading's GPU uploads read here are the old renderer's atlas; the engine's lost context: the guard test above runs on it)
+// (Dec 7, ?engine=old, our own switch for now: the loading's GPU uploads read here are the old renderer's atlas; the engine's lost context: the guard test above runs on it)
 test("the WebGL context lost while the town loads, at either step of its loading screen: the load goes on once it's back, and everything it keeps is on the GPU as on an undisturbed load (Nov 28)", { tag: "@phone-only" }, async ({ page }) => {
   type W = { __townPaint: () => { lost: boolean; pictures: { baked: boolean; open: boolean }; atlas: { pages: number; unkept: number; groups: { pictures: number }[] }; service: { stuck: number } }; __townPictureSum: (each: boolean) => { each: number[] }; __lostAt?: string };
   const errors = watchErrors(page);
@@ -465,7 +465,7 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } | null; __townSeat: (i: number, n: 1 | 2) => void; __townTables: () => string[]; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
   const errors = watchErrors(page);
   const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
-  // (`?engine=old`, until Dec 14: the old renderer on WebGL, no engine.)
+  // (`?engine=old`, our own switch for now: the old renderer on WebGL, no engine.)
   await openStreet(page, "&engine=old");
   expect(await stats()).toBeNull();
   await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
@@ -587,33 +587,36 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
 });
 
 /**
- * The engine can't start (Dec 7, the outside audit's #4): while the old renderer is kept (`?engine=old`, until Dec 14) the town loads
- * again on it, once, and plays; the failure is reported as the town's WebGL failing as it starts. Here the browser refuses only the
- * engine's WebGL context (Three.js asks for a high-performance one; the old renderer doesn't).
+ * The engine can't start (Eric, Dec 8: "We're not going to support these random ass old phones anyway."): never the old town. The page
+ * loads the 3D town again once, then says "The town didn't load. Please retry." with Retry, as a context lost and not back (gl-fail.ts).
+ * Here the browser has WebGL 2 but gives no context of it (the town's only one is the engine's: the old renderer's leftovers are on
+ * Canvas 2D).
  */
-test("the world engine can't start: the town loads again on the old renderer (until Dec 14), once, and plays; reported once", async ({ page }) => {
+test("the world engine can't start: the 3D town loads again once (never the old town), then \"The town didn't load. Please retry.\" with Retry; reported", async ({ page }) => {
   await asAdmin(page);
   await page.addInitScript(() => {
     const own = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, o?: { powerPreference?: string }) {
-      if (type === "webgl2" && o?.powerPreference === "high-performance") return null;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, o?: unknown) {
+      if (type === "webgl2") return null;
       return (own as (t: string, o?: unknown) => RenderingContext | null).call(this, type, o);
     } as typeof own;
   });
-  // (The report goes as the page unloads for its reload, so its body can't always be read here: each one read must be this one.)
+  // (Each report goes as its page unloads or is hidden, so a body can't always be read here: each one read must be one of these.)
   const sent: (string | null)[] = [];
   page.on("request", (r) => void (r.url().endsWith("/api/problems") && r.method() === "POST" && sent.push(r.postData())));
+  let loads = 0;
+  page.on("load", () => void loads++);
   await page.goto("/town?sky=day");
-  await expect(page).toHaveURL(/[?&]engine=old/, { timeout: 40_000 });
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-  await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
-  await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
-  await expect(page.locator(".town-broken")).toHaveCount(0);
+  const box = page.locator(".town-broken");
+  await expect(box).toBeVisible({ timeout: 60_000 });
+  await expect(box).toHaveText(/^The town didn't load\. Please retry\.\s*Retry$/);
+  expect(loads, "one reload, then the message").toBe(2);
+  expect(page.url(), "never the old town").not.toMatch(/engine=old/);
+  await expect(canvas(page)).not.toHaveAttribute("data-ready", "1");
   expect(await page.evaluate(() => (window as unknown as { __town3d: () => unknown }).__town3d())).toBeNull();
-  await expect.poll(() => sent.length, { message: "the failure reported" }).toBeGreaterThan(0);
   for (const b of sent.filter((x): x is string => !!x)) {
     const body = JSON.parse(b) as { errors: { kind: string; message: string }[] };
-    expect(body.errors.map((e) => [e.kind, e.message]), "reported once, as the town's WebGL failing as it starts").toEqual([["town-gl-fallback", "no-context"]]);
+    for (const e of body.errors) expect([e.kind, e.message], "reported as the town's WebGL failing as it starts, then as given up").toEqual(["town-gl-fallback", expect.stringMatching(/^(no-context|retry)$/)]);
   }
 });
 

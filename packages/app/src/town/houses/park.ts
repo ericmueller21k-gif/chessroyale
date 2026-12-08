@@ -405,6 +405,7 @@ export const PARK_LAMP: Character = (() => {
 /** The middle of the lamp's left pane, low in its glass, in its picture's pixels (the tests look for its light there). */
 export const PARK_LAMP_HEAD: Pt = [LCX - 1, (GLASS_TOP + TRAY) / 2 + 1];
 /** The lamp's light at dusk and night: its glass, warm and bright, with a halo round it in the air. */
-export const PARK_LAMP_LIGHTS: readonly LightSpot[] = [{ x: LCX - 4, y: GLASS_TOP, w: 9, h: TRAY - GLASS_TOP, keys: "yY", color: LANTERN_LIGHT, strength: 1, halo: 26 }];
+// (Its flame flickers, as the lanterns' and torches' do: the audit's section 6, Eric's yes, Dec 7.)
+export const PARK_LAMP_LIGHTS: readonly LightSpot[] = [{ x: LCX - 4, y: GLASS_TOP, w: 9, h: TRAY - GLASS_TOP, keys: "yY", color: LANTERN_LIGHT, strength: 1, flicker: true, halo: 26 }];
 /** ... and its pool on the ground under it (about two squares across). */
 export const PARK_LAMP_POOLS: readonly LightPool[] = [{ x: LCX, y: LFOOT, rx: 36, ry: 12, color: LANTERN_LIGHT, strength: 0.26 }];

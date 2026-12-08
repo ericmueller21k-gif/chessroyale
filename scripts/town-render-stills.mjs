@@ -25,6 +25,7 @@ const SPOTS = [
   { id: "night", q: "sky=night&snow=0", at: "22,17", heading: 0, secs: 4 },
   { id: "park", q: "sky=day&snow=0&crowd=12", at: "28,26", heading: 0, secs: 6 },
   { id: "snow", q: "sky=dusk&snow=1", at: "40,14", heading: 90, secs: 5 },
+  { id: "dusk", q: "sky=dusk&snow=0&crowd=6", at: "40,14", heading: 90, secs: 5 },
   { id: "east-night", q: "sky=night&snow=0&crowd=6", at: "50,14", heading: 90, secs: 5 },
 ];
 

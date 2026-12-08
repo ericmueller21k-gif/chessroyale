@@ -163,7 +163,7 @@ describe("?ride= (Dec 7: your pawn on a ride in the town, to check it in either 
   });
 });
 
-describe("?engine= (Dec 7: the world engine draws everyone's town; `?engine=old` the old one until Dec 14)", () => {
+describe("?engine= (Dec 7: the world engine draws everyone's town; `?engine=old` the old one, our own switch for now)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();

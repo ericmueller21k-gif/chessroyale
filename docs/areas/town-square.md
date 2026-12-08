@@ -1424,20 +1424,22 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - Decision: [2026-11-05-street-controls-map.md](../decisions/2026-11-05-street-controls-map.md). Stills:
     `docs/street-controls-map/`.
 
-## The world engine (everyone's town since Dec 7; `?engine=old` until Dec 14)
+## The world engine (everyone's town since Dec 7; `?engine=old` our own switch for now)
 
 `/town` draws the town with the world engine: Three.js, a depth buffer, static geometry built once
 ([decision](../decisions/2026-12-06-world-engine.md)). Behind `?engine=3d` from Dec 6; everyone's since Dec 7 (Eric: "go keep all
-five"), with all five looks on. `?engine=3d` still asks for it. `?engine=old` (anyone's) draws the old renderer until **Dec 14**, when
-its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
-- **When it can't start** (Dec 7; the audit's #4): no WebGL 2 shows "Chess Town can't run on this device." at once, nothing loaded
-  (the old town needs it too). The engine failing to start (`startTown3D` throws: no context, or Three.js; its decoded pages let go)
-  loads the page again with `engine=old`, once, reported as "no-context" (`Town.tsx toOldTown`); from Dec 14, `fail("no-context")`. Its
-  context lost and not back within `LOST_WAIT_MS` of the page showing reloads the town once, then "The town didn't load. Please retry."
-  (gl-fail.ts). A context lost and back: the loading card comes up, the town's pages are fetched again and put on the GPU
-  (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile (`dark()`). Guards (unchanged, now on the
-  engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …", `e2e/problems.spec.ts` "the town on a device
-  without WebGL 2 …"; the fallback: `e2e/town-street-render.spec.ts` "the world engine can't start: …".
+five"), with all five looks on. `?engine=3d` still asks for it. `?engine=old` (anyone's) draws the old renderer: our own switch, kept until
+Eric has played the 3D town for about two weeks after it goes live (not Dec 14), when its code goes (`test-switches.ts TOWN_ASKED.engine3d`,
+`engine3d.ts ENGINE_3D`).
+- **When it can't start** (Eric, Dec 7: "We're not going to support these random ass old phones anyway."). Never the old town. No
+  WebGL 2: "Chess Town can't run on this device." at once, nothing loaded. The engine failing to start (`startTown3D` throws: no context,
+  or Three.js; its decoded pages let go) or its context lost and not back within `LOST_WAIT_MS` of the page showing: one reload of the 3D
+  town, then "The town didn't load. Please retry." (`Town.tsx fail`, gl-fail.ts), reported as "no-context" or "not-back", then "retry".
+  (Dec 7 to 8 a failing start loaded the old town once instead.) A context lost and back: the loading card comes up, the town's pages are
+  fetched again and put on the GPU (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile
+  (`dark()`). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",
+  `e2e/problems.spec.ts` "the town on a device without WebGL 2 …"; the failing start: `e2e/town-street-render.spec.ts` "the world engine
+  can't start: …".
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
   `blocks.ts` (pure): every block's walls, roof and lid as triangles by chunk (seen from outside only: no floor, no inside faces),
   the sprites and lights by a chunk four times the blocks' (`chunkSide`; Dec 7, the audit), each block's bounds on its corners, the
@@ -1536,7 +1538,7 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
 - **The specs' hooks answer for the engine** (Dec 7): `__townAt` (`Town3D.tapPoint`: a point the engine's `pick` confirms), `__townCam`'s
   `figures`, `you` and `boxes` (`figureBoxes`, `drawnBox`, `boxDraws`), `__townTags`, `__townNames`, `__townPaint().snow` and `backend`,
   `__townCall`'s spot (`figureSeenAt`), and the canvas's pixels in its own pixels, as `getImageData` takes them (`Engine.pixels`).
-  Eight tests of the old renderer's own atlas, districts, picture service and shader open `?engine=old` until Dec 14, each saying why.
+  Eight tests of the old renderer's own atlas, districts, picture service and shader open `?engine=old` (our own switch for now), each saying why.
 - **A statue's close-up** (Dec 7; Eric: "walking up to the statue no longer zooms in on it like it should"; `town/close3d.ts`): the
   old renderer's on the engine's lens. The same trigger and timing (`Town.tsx stepClose`, whose `close` state the engine shares), the
   same framing (render.ts `lens`'s numbers: the statue magnified to fill `closeTop`..`closeBottom`, above or beside the buttons), handed

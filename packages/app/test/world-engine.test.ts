@@ -204,6 +204,47 @@ describe("the world engine: the figures' meshes (Dec 7, the audit)", async () =>
     expect(b.geo.getAttribute("aColor").updateRanges).toEqual([{ start: 0, count: 4 * 4 }]);
     expect(b.room).toBe(512);
   });
+
+  it("smooth figures sharing a picture are written the farthest first (Dec 8, the audit's section 6), whatever order they came in; one alone after gets its own indices back", () => {
+    const b = new Batch(new THREE.MeshBasicMaterial(), 0, 2, true);
+    // (Three pawns of one picture: the nearest handed over first. Depth: how far along the view.)
+    for (const [x, depth] of [[1, 3], [2, 9], [3, 5]] as const) b.add(x, 0, 0, -0.5, 0.5, 0, 1, 0, 0, 1, 1, 1, 0, 0, depth);
+    b.end();
+    const idx = b.geo.getIndex()!;
+    const drawn = [0, 1, 2].map((k) => (b.geo.getAttribute("position").getX(idx.getX(k * 6)!) as number));
+    expect(drawn, "the farthest (x 2), then x 3, then the nearest (x 1)").toEqual([2, 3, 1]);
+    expect(idx.updateRanges).toEqual([{ start: 0, count: 18 }]);
+    b.n = 0;
+    b.add(7, 0, 0, -0.5, 0.5, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1);
+    b.end();
+    expect(b.geo.getAttribute("position").getX(idx.getX(0)!)).toBe(7);
+    // (Not sorted: the order they came in, and the indices never uploaded again.)
+    const plain = new Batch(new THREE.MeshBasicMaterial(), 0, 4);
+    for (const [x, depth] of [[1, 3], [2, 9]] as const) plain.add(x, 0, 0, -0.5, 0.5, 0, 1, 0, 0, 1, 1, 1, 0, 0, depth);
+    plain.end();
+    expect(plain.geo.getAttribute("position").getX(plain.geo.getIndex()!.getX(0)!)).toBe(1);
+    expect(plain.geo.getIndex()!.updateRanges).toEqual([]);
+  });
+});
+
+describe("the world engine owns what it draws (Dec 8, Eric: \"let's build a new building, or this new dungeon, and it gets built, and it doesn't have sloppy, slow code\")", async () => {
+  const { readdirSync, readFileSync, statSync } = await import("node:fs");
+  const { join, relative } = await import("node:path");
+  it("no file of the game but world/engine.ts uses Three.js: a world (a town, a dungeon) makes nothing drawn itself; it hands the engine data", () => {
+    const root = join(__dirname, "../src");
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(ts|tsx)$/.test(n)) files.push(p);
+      }
+    };
+    walk(root);
+    expect(files.length).toBeGreaterThan(100);
+    const users = files.filter((f) => /from ["']three["']|import\(["']three["']\)|\bTHREE\./.test(readFileSync(f, "utf8"))).map((f) => relative(root, f));
+    expect(users).toEqual(["world/engine.ts"]);
+  });
 });
 
 describe("the world engine: the look pass (Dec 7)", async () => {
@@ -262,15 +303,17 @@ describe("the world engine: the look pass (Dec 7)", async () => {
     expect(at({ ...m, data: bakePools({ ...w, ground: { ...w.ground, wrapX: false } }, lampsOf(w, SET), 4).data }, 7, 4)).toBe(0);
   });
 
-  it("with the pools on, a pool drawn at a foot isn't drawn as a picture too; each window gets its soft glow, never under the ground", () => {
+  it("with the pools on, a pool drawn at a foot isn't drawn as a picture too; a light of its own gets its soft glow, never under the ground; a window none (Dec 8)", () => {
     const b = box("a", 2, 2, 4, 4, 4);
-    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 16, y: 104, w: 32, h: 16, flicker: true }, { pic: PIC, x: 0, y: 128, w: 64, h: 16 }] };
+    // (A lantern low on the wall, a window up it, a door's pool drawn under its foot.)
+    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 16, y: 104, w: 32, h: 16, flicker: true, light: true }, { pic: PIC, x: 16, y: 16, w: 16, h: 16 }, { pic: PIC, x: 0, y: 128, w: 64, h: 16 }] };
     const w = { ...world([{ ...b, walls: [south, ...b.walls.slice(1)] }]), sprites: [lamp(6, 6)] };
     const kinds = (look?: typeof LOOK) => Object.fromEntries(meshes(w, PAGES, look).map((m) => [m.kind, m.position.length / 12]));
-    // Before: the wall's two glows and the lamp's two, as pictures. With the look: the window and the lamp's glass, and the window's halo.
-    expect(kinds()).toMatchObject({ glow: 2, spriteGlow: 2 });
+    // Before: the wall's three glows and the lamp's two, as pictures. With the look: the lantern, the window and the lamp's glass, and
+    // the lantern's halo alone (Eric, Dec 7: a soft glow in the air round every window was "way too many lights").
+    expect(kinds()).toMatchObject({ glow: 3, spriteGlow: 2 });
     expect(kinds().halo).toBeUndefined();
-    expect(kinds(LOOK)).toMatchObject({ glow: 1, spriteGlow: 1, halo: 1 });
+    expect(kinds(LOOK)).toMatchObject({ glow: 2, spriteGlow: 1, halo: 1 });
     const halo = meshes(w, PAGES, LOOK).find((m) => m.kind === "halo")!;
     // Half a square wider than the light all round, cut at the ground; each corner knows the light's half size; it sways with its light.
     expect([...halo.position].filter((_, k) => k % 3 === 2).map((z) => +z.toFixed(3))).toEqual([0, 0, 1.25, 1.25]);
@@ -279,10 +322,39 @@ describe("the world engine: the look pass (Dec 7)", async () => {
     expect(meshes(w, PAGES, LOOK).find((m) => m.kind === "glow")!.color[3]).toBe(halo.color[3]);
   });
 
+  it("a lamp's flame flickers (Dec 8, the audit's section 6 #3): a sprite's light marked to sway carries its sway, as a wall's does; one not marked, none", () => {
+    const steady = lamp(6, 6);
+    const lit = { ...steady, glows: steady.glows.map((g) => ({ ...g, flicker: true })) };
+    const sw = (sp: typeof steady) => meshes({ ...world([]), sprites: [sp] }, PAGES, LOOK).find((m) => m.kind === "spriteGlow")!.color[3];
+    expect(sw(lit)).toBeGreaterThanOrEqual(128);
+    expect(sw(steady)).toBe(0);
+  });
+
+  it("a handful of windows lit (Eric, Dec 7: \"a couple windows in a couple of the buildings lit is plenty\"): the share of them, two to a building at most, the same every time; the lights of their own and the pools at a foot all stay", async () => {
+    const { litWindows } = await import("../src/town/world-town.ts");
+    // (Forty buildings, each with ten windows up its front, a lantern by its door and a door's pool drawn under its foot.)
+    const blocks = Array.from({ length: 40 }, (_, i) => {
+      const b = box(`b${i}`, i * 3, 0, i * 3 + 2, 2, 4);
+      const glows = [...Array.from({ length: 10 }, (_, k) => ({ pic: PIC, x: 4 + k * 6, y: 56, w: 16, h: 16 })), { pic: PIC, x: 2, y: 100, w: 6, h: 6, light: true, flicker: true }, { pic: PIC, x: 0, y: 128, w: 64, h: 16 }];
+      return { ...b, walls: [{ ...b.walls[0]!, px: 32, glows }, ...b.walls.slice(1)] };
+    });
+    const count = (bl: Block[]) => {
+      const per = bl.map((b) => b.walls[0]!.glows!.filter((g) => !g.light && g.y < 100).length);
+      return { windows: per.reduce((a, n) => a + n, 0), buildings: per.filter((n) => n > 0).length, most: Math.max(...per), lights: bl.reduce((a, b) => a + b.walls[0]!.glows!.filter((g) => g.light || g.y >= 100).length, 0) };
+    };
+    const lit = litWindows(blocks, 0.05);
+    expect(count(lit)).toEqual({ windows: 20, buildings: 10, most: 2, lights: 80 });
+    expect(litWindows(blocks, 0.05).map((b) => b.walls[0]!.glows!.map((g) => g.x))).toEqual(lit.map((b) => b.walls[0]!.glows!.map((g) => g.x)));
+    expect(count(litWindows(blocks, 0))).toMatchObject({ windows: 0, lights: 80 });
+    // (A window left dark has no light at all: no picture, no pool on the ground. Each building's lantern and its door's pool light it.)
+    expect(lampsOf(world(litWindows(blocks, 0)), SET).length).toBe(80);
+    expect(lampsOf(world(blocks), SET).length).toBe(80 + 400);
+  });
+
   it("a light past the fog's end is left out whole, never half (Dec 7, the audit): wherever the focus, one with any corner past the fog's end and its mesh's span has every corner past the fog's end", () => {
     const b = box("a", 2, 2, 6, 4, 4);
     // (A wide lit doorway and a small window.)
-    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 0, y: 64, w: 96, h: 64 }, { pic: PIC, x: 100, y: 16, w: 8, h: 8 }] };
+    const south = { ...b.walls[0]!, px: 32, glows: [{ pic: PIC, x: 0, y: 64, w: 96, h: 64, light: true }, { pic: PIC, x: 100, y: 16, w: 8, h: 8, light: true }] };
     const w = { ...world([{ ...b, walls: [south, ...b.walls.slice(1)] }]), sprites: [lamp(9, 9)] };
     const lights = meshes(w, PAGES, LOOK).filter((m) => m.kind === "glow" || m.kind === "halo");
     const span = Math.max(...lights.map((m) => m.span));

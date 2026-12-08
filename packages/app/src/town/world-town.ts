@@ -19,6 +19,7 @@ import { makeTownArt, type TownArt } from "./pictures.ts";
 import { ROW_GROUND } from "./street.ts";
 import type { SideArt } from "./town-kit.ts";
 import { ARENA, GARDEN, GRASS, LOT, PAVING, PROPS, STATUES, WALL, groundAt, plotAt } from "./world.ts";
+import { POOL_UNDER, glowOnWall } from "../world/lightmap.ts";
 import type { Block, Color, Frames, Glow, Ground, P2, Page, Pic, RoofFace, Sprite, WallArt, WorldData } from "../world/types.ts";
 
 /** The town's pictures for the engine: the pages loaded, and each picture's place by its name. */
@@ -121,8 +122,40 @@ function glowsOf(pics: TownPics, id: string): Glow[] {
   const sheet = row ? pics.pic(`glow:${id}`) : null;
   if (!row || !sheet) return [];
   const out: Glow[] = [];
-  for (let i = 0; i + 6 < row.length; i += 7) out.push({ pic: { page: sheet.page, x: sheet.x + row[i]!, y: sheet.y + row[i + 1]!, w: row[i + 2]!, h: row[i + 3]! }, x: row[i + 4]!, y: row[i + 5]!, w: row[i + 2]!, h: row[i + 3]!, flicker: row[i + 6] === 1 });
+  // (Its flags, bake.ts: 1 it flickers, 2 a light of its own. A flame, a lamp or a lantern is a light; anything else lit is a window.)
+  for (let i = 0; i + 6 < row.length; i += 7) out.push({ pic: { page: sheet.page, x: sheet.x + row[i]!, y: sheet.y + row[i + 1]!, w: row[i + 2]!, h: row[i + 3]! }, x: row[i + 4]!, y: row[i + 5]!, w: row[i + 2]!, h: row[i + 3]!, flicker: (row[i + 6]! & 1) === 1, light: (row[i + 6]! & 3) !== 0 });
   return out;
+}
+
+/** (`litWindows`) A string's fixed number, 0 to 1 (FNV-1a): the same on every device, every visit. */
+const seeded = (key: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  return (h >>> 0) / 2 ** 32;
+};
+/** A window: a glow lit from inside, up its wall (not a light of its own, not a pool drawn at its foot). */
+const isWindow = (g: Glow, art: WallArt): boolean => !g.light && glowOnWall(g, art.h, art.px ?? 37).z > POOL_UNDER;
+
+/**
+ * Which windows are lit at dusk and night (Eric, Dec 7: "just the street lights is probably enough, and a couple windows in a couple
+ * of the buildings lit is plenty ... like how the Battle Tower just has a few lights on"): `share` of the town's windows, two to a
+ * building, the buildings and their windows picked by a fixed seed. Every other window is a dark pane: it's left out of its wall's
+ * glows, so it has no light, no pool on the ground and no glow in the air. The lights of their own (lamps, lanterns, flames) and the
+ * pools drawn at a wall's foot all stay.
+ */
+export function litWindows(blocks: readonly Block[], share: number): Block[] {
+  let all = 0;
+  for (const b of blocks) for (const art of [...b.walls, ...(b.extras ?? [])]) for (const g of art?.glows ?? []) if (art && isWindow(g, art)) all++;
+  let left = Math.round(all * share);
+  const lit = new Set<Glow>();
+  for (const b of [...blocks].sort((p, q) => seeded(p.id) - seeded(q.id))) {
+    if (left <= 0) break;
+    const ws: { g: Glow; k: number }[] = [];
+    for (const art of [...b.walls, ...(b.extras ?? [])]) for (const g of art?.glows ?? []) if (art && isWindow(g, art)) ws.push({ g, k: seeded(`${b.id}|${ws.length}`) });
+    for (const { g } of ws.sort((p, q) => p.k - q.k).slice(0, Math.min(2, left))) (lit.add(g), left--);
+  }
+  const keep = (art: WallArt | null): WallArt | null => (art?.glows?.length ? { ...art, glows: art.glows.filter((g) => !isWindow(g, art) || lit.has(g)) } : art);
+  return blocks.map((b) => ({ ...b, walls: b.walls.map(keep), extras: b.extras?.map((a) => keep(a)!) }));
 }
 
 /**
@@ -300,7 +333,7 @@ export interface TownWorld {
 /** The town as a world: its ground, its boxes as blocks, its props as sprites. */
 export function townWorld(pics: TownPics, art: TownArt = makeTownArt(), tone: Tone = () => null): TownWorld {
   const gaps: TownWorldGaps = { pictures: [], roofs: [] };
-  const blocks = art.boxes.map((b) => boxBlock(b, pics, gaps, art, tone));
+  const blocks = litWindows(art.boxes.map((b) => boxBlock(b, pics, gaps, art, tone)), TOWN_FEEL.litWindows);
   return { world: { ground: townGround(), blocks, sprites: propSprites(art, pics, gaps), chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps };
 }
 

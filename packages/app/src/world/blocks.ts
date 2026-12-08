@@ -276,8 +276,8 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
       }
       quad(m);
       spanned(m);
-      // (A pool drawn at the wall's foot has none: it lies on the ground.)
-      if (!look.halo || on.z <= POOL_UNDER) continue;
+      // (Only a light of its own has it, never a window (Eric, Dec 7); a pool drawn at the wall's foot has none: it lies on the ground.)
+      if (!look.halo || !g.light || on.z <= POOL_UNDER) continue;
       // Its soft glow in the air: a rectangle `reach` wider all round (never under the ground), in its tone; each corner carries
       // where it is from the light's middle and the light's half size, and the shader fades it out from the light's edge.
       const h = at("halo", mx, my);
@@ -347,12 +347,13 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
     if (fillOn && b.foot.length >= 3 && b.height > 0) flat(at("block", mx, my), b.foot, b.height, fc);
   });
 
-  const spriteQuad = (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number) => {
+  /** (`sw`: a light's sway, `sway`: a lamp's flame flickers, Dec 8.) */
+  const spriteQuad = (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number, sw = 0) => {
     for (const [cx, cz, u, v] of [[x0, z0, 0, 1], [x1, z0, 1, 1], [x1, z1, 1, 0], [x0, z1, 0, 0]] as const) {
       m.position.push(s.x, s.y, 0);
       m.corner.push(cx, cz);
       texel(m, pic.page, pic.x + u * pic.w, pic.y + v * pic.h);
-      m.color.push(s.cut ? 255 : 0, 0, 0, 0);
+      m.color.push(s.cut ? 255 : 0, 0, 0, sw);
     }
     quad(m);
     m.reach = Math.max(m.reach, Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1));
@@ -365,16 +366,16 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
     if (s.frames) moving(sm, s.frames, [[0, 1], [1, 1], [1, 0], [0, 0]]);
     const px = s.px ?? 37;
     // (With the pools on, a pool drawn at its foot is a light on the ground itself: lightmap.ts.)
-    for (const g of s.glows ?? []) if (!look.pools || glowOnSprite(g, s.h, s.ay, px) > POOL_UNDER) spriteGlow(at("spriteGlow", s.x, s.y), s, g, x0, z1, px, spriteQuad);
+    for (const g of s.glows ?? []) if (!look.pools || glowOnSprite(g, s.h, s.ay, px) > POOL_UNDER) spriteGlow(at("spriteGlow", s.x, s.y), s, g, x0, z1, px, sway(g), spriteQuad);
   }
   return [...builds.values()].filter((b) => b.index.length).map((b) => b.done());
 }
 
 /** A sprite's glow: its piece at its place in the sprite's picture, as a sprite standing at the same foot. */
-function spriteGlow(m: Build, s: Sprite, g: Glow, x0: number, z1: number, px: number, quad: (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number) => void): void {
+function spriteGlow(m: Build, s: Sprite, g: Glow, x0: number, z1: number, px: number, sw: number, quad: (m: Build, s: Sprite, pic: Pic, x0: number, x1: number, z0: number, z1: number, sw: number) => void): void {
   const gx0 = x0 + g.x / px;
   const gz1 = z1 - g.y / px;
-  quad(m, { ...s, cut: false }, g.pic, gx0, gx0 + g.w / px, gz1 - g.h / px, gz1);
+  quad(m, { ...s, cut: false }, g.pic, gx0, gx0 + g.w / px, gz1 - g.h / px, gz1, sw);
 }
 
 /** (A block that stays: its half size, past any world's.) */

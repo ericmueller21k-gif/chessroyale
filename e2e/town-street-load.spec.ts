@@ -81,7 +81,7 @@ function bakedTexels(kind: "player" | "admin"): number[] {
   });
 }
 
-// (Dec 7, ?engine=old until Dec 14: the world engine has no atlas, districts or picture service: this test is of the old renderer's own, and goes with its code)
+// (Dec 7, ?engine=old, our own switch for now: the world engine has no atlas, districts or picture service: this test is of the old renderer's own, and goes with its code)
 test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and then it stays there\"): its bar fills and goes, then walking across the town at night among the bots and a crowd's tags (Nov 26), a full turn and zooming in and out paint nothing new, upload nothing (Nov 25) and start no atlas page again, on a first visit and a second (both load the build's baked pictures, Nov 28); a lost context brings the card back until every picture is on the GPU again", { tag: "@phone-only" }, async ({ page }) => {
   type R = { __townReport: () => { state: string; summary: { frames: number; bakes: number; resets: number; uploads: number; uploadsBy: [string, number][]; between: { made: number; madeMs: number; ups: number; upMs: number } } | null } | null; __townTags: () => { text: string; size: number; made: number }[]; __townYou: () => { moving: boolean } | null; __townHeading: (d: number | null) => void; __townWalk: (s: readonly [number, number]) => boolean; __townHush: (on: boolean) => void; __townChips: () => { faces: number }; __townPaint: () => { loading: boolean; lost: boolean; resets: number; atlas: { kept: number; keptPages: number; unkept: number; groups: { pages: number; pictures: number; px: number }[] }; service: { ready: number[]; waiting: number; stuck: number; evicted: number; failed: number; close: number }; pictures: { baked: boolean; open: boolean; count: number } } };
   const errors = watchErrors(page);
@@ -258,7 +258,7 @@ test("the town's loading screen (Eric, Nov 11: \"loads it all in at once and the
  * as N squares, `?townat=c,r` starts you on a square and `?townpages=N` sets the atlas pages the town's own pictures may fill: the town
  * as it will load once it's bigger than the camera's reach.
  */
-// (Dec 7, ?engine=old until Dec 14: districts are the old renderer's own loading (the engine loads the whole town once); this test goes with its code)
+// (Dec 7, ?engine=old, our own switch for now: districts are the old renderer's own loading (the engine loads the whole town once); this test goes with its code)
 test("by district (Nov 29, phase 4, job C): an ordinary load holds every district in full and no far copy; with a short reach the districts out of it are in from afar before the loading card lifts, none with nothing, and their full pages go up between frames until every picture is on the GPU as an ordinary load has it; with too little room the farthest stay from afar, and one's page goes for a nearer one's", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(5 * 60_000);
   type Town = { room: number; files: number; far: number; soft: number; bare: number; farDraws: number };
@@ -348,7 +348,7 @@ test("by district (Nov 29, phase 4, job C): an ordinary load holds every distric
  * `doublePlan`), the second half's pictures its own files. What keeps a bigger town's frame and load what they are, by numbers (the
  * times are `@perf`'s, e2e/perf.spec.ts "Chess Town doubled").
  */
-// (Dec 7, ?engine=old until Dec 14: the doubled town's grid and atlas are the old renderer's own (the engine builds the whole town once); this test goes with its code)
+// (Dec 7, ?engine=old, our own switch for now: the doubled town's grid and atlas are the old renderer's own (the engine builds the whole town once); this test goes with its code)
 test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet a frame plans and places about what today's does; the loading card waits for the districts in reach in full and the rest from afar; a walk over the seam into the second half draws none from afar and uploads nothing inside a frame", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   type Grid = { boxes: number; allBoxes: number; still: number; allStill: number; missed: unknown[] };
@@ -465,7 +465,7 @@ test.describe(() => {
    * once is asked for again and the town loads; one that keeps failing, and the card says the town didn't load, with Retry.
    */
   for (const kind of ["player", "admin"] as const)
-// (Dec 7, ?engine=old until Dec 14: the world engine has no atlas, districts or picture service: this test is of the old renderer's own, and goes with its code)
+// (Dec 7, ?engine=old, our own switch for now: the world engine has no atlas, districts or picture service: this test is of the old renderer's own, and goes with its code)
     test(`the town loads the build's baked pictures (Nov 28): ${kind === "admin" ? "an admin" : "a player"}'s town its own files alone, its sidekicks' frames among them, and what the GPU holds for each picture is its file's pixels; a file that fails once is asked for again; one that keeps failing: "The town didn't load. Please retry." with Retry, never a half town`, { tag: "@phone-only" }, async ({ page }) => {
       type P = { __townPictureSum: (each?: boolean) => { n: number; each: number[] | null }; __townPaint: () => { pictures: { baked: boolean; files: number; bytes: number; open: boolean }; atlas: { unkept: number; groups: { pages: number }[] } } };
       const errors = watchErrors(page);

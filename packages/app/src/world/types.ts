@@ -40,6 +40,12 @@ export interface Glow {
   tone?: Color;
   /** It sways like a candle's flame. */
   flicker?: boolean;
+  /**
+   * A light of its own (a lamp, a lantern, a torch, a candle, a door's lamp): it has its soft glow in the air (`Look.halo`). Unset: a
+   * window, lit from inside, with no glow in the air. A world shows only the windows it wants lit (Eric, Dec 7: "a couple windows in a
+   * couple of the buildings lit is plenty"): a window it leaves dark simply isn't among its wall's glows.
+   */
+  light?: boolean;
 }
 
 /** A wall: an upright rectangle from `from` to `to` (left to right, seen from outside), `h` squares tall; its picture, or (null) plain. */
@@ -196,7 +202,7 @@ export interface PoolSet {
 export interface Look {
   /** Lamps and lit windows light the ground, the walls near them and whoever stands there (`lightmap.ts`); null: off. */
   pools: PoolSet | null;
-  /** A lit window's soft glow in the air round it: how far out it reaches (squares) and how strong; null: off. */
+  /** A light's soft glow in the air round it (`Glow.light`; never a window's): how far out it reaches (squares) and how strong; null: off. */
   halo: { reach: number; strength: number } | null;
   /** The lights marked `flicker` sway: how deep (0 to 1) and how slow (ms a sway); null: steady. */
   flicker: { depth: number; ms: number } | null;

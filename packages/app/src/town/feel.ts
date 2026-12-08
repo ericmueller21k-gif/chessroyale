@@ -502,6 +502,12 @@ export const TOWN_FEEL = {
     [0.78, 0.6],
     [1, 0.28],
   ] as const,
+  /**
+   * The world engine's lit windows at dusk and night (Eric, Dec 7: "just the street lights is probably enough, and a couple windows in
+   * a couple of the buildings lit is plenty"): this share of the town's windows, two to a building, picked by a fixed seed
+   * (world-town.ts `litWindows`). Every other window is a dark pane. The lamps, lanterns and flames all shine.
+   */
+  litWindows: 0.02,
   /** The flicker of the lights marked `flicker` (candles, lanterns, torches): how deep at most (0: none), and how slow (ms a sway). No blinking. */
   lightFlicker: 0.16,
   lightFlickerMs: 700,
@@ -519,7 +525,7 @@ export const TOWN_FEEL = {
      * of the flat pool drawn under each lamp.
      */
     pools: true,
-    /** A lit window's soft glow in the air round it, and the candles', lanterns' and torches' flicker (the old town's `lightFlicker`). */
+    /** A light's soft glow in the air round it (a lamp's, a lantern's, a flame's; never a window's), and the flames' flicker (the old town's `lightFlicker`). */
     glow: true,
     /** The sky's colors, the tint, the haze and the lights ease as the hour turns (the clock is read every `skyCheckMs`): no steps. */
     skyEase: true,
@@ -535,7 +541,7 @@ export const TOWN_FEEL = {
    * heights (squares) a wall's light fades out between.
    */
   look3dPools: { texels: 4, lampReach: 2.6, lampK: 1.4, doorReach: 1.4, doorK: 0.7, windowReach: 1.2, windowK: 0.5, windowTop: 3.2, color: 0xffb85c, strength: 1.2, wallFrom: 0.9, wallTo: 3.2 },
-  /** A window's soft glow: how far out from the light it reaches (squares) and how strong at the light itself. */
+  /** A light's soft glow: how far out from the light it reaches (squares) and how strong at the light itself. */
   look3dGlow: { reach: 0.42, strength: 0.2 },
   /**
    * The sun's side: what a wall turned to the light is multiplied by, and one turned away, in each look (r, g, b; day's are 1: by

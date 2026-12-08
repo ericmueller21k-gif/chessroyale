@@ -55,7 +55,10 @@ export function paintSpec(s: PaintSpec): Painted {
 export interface GlowPixels {
   /** The sheet (null: no piece lit anything). */
   sheet: Pixels | null;
-  /** Seven numbers a piece: sx, sy, w, h on the sheet; x, y (its top left in the picture's pixels); 1 if it flickers. */
+  /**
+   * Seven numbers a piece: sx, sy, w, h on the sheet; x, y (its top left in the picture's pixels); its flags: 1 if it flickers, 2 if
+   * it's a light of its own (a lamp, a lantern, a sconce: a spot with a halo in the art; a pool on the ground), not a window (Dec 8).
+   */
   pieces: number[];
 }
 /** Clear pixels between a glow's pieces on its sheet: the atlas's own padding round a picture. */
@@ -71,9 +74,9 @@ export function glowPixels(ch: Character, spots: readonly LightSpot[], pools: re
   const spill = Math.ceil(f.lightSpill[f.lightSpill.length - 1]![0]);
   const keys = frameKeys(ch, ch.anims.idle!.frames[0]!);
   /** Each piece's light as worked out (r, g, b, premultiplied), before it goes on the glow's one sheet. */
-  const made: { x0: number; y0: number; w: number; h: number; flicker: boolean; A: Float32Array }[] = [];
+  const made: { x0: number; y0: number; w: number; h: number; flags: number; A: Float32Array }[] = [];
   /** A piece over (x0, y0, w, h), in the picture's pixels: `fill` adds its light, pixel by pixel (r, g, b, premultiplied). */
-  const piece = (x0: number, y0: number, w: number, h: number, flicker: boolean, fill: (add: AddLight) => void) => {
+  const piece = (x0: number, y0: number, w: number, h: number, flags: number, fill: (add: AddLight) => void) => {
     const A = new Float32Array(w * h * 3);
     let any = false;
     fill((x, y, rgb, a) => {
@@ -86,7 +89,7 @@ export function glowPixels(ch: Character, spots: readonly LightSpot[], pools: re
       A[o + 2] = A[o + 2]! + rgb[2]! * a;
       any = true;
     });
-    if (any) made.push({ x0, y0, w, h, flicker, A });
+    if (any) made.push({ x0, y0, w, h, flags, A });
   };
   for (const s of spots) {
     const rgb = rgbOf(s.color);
@@ -125,7 +128,7 @@ export function glowPixels(ch: Character, spots: readonly LightSpot[], pools: re
           }
         }
       }
-    piece(x0, y0, PW, PH, !!s.flicker, (add) => {
+    piece(x0, y0, PW, PH, (s.flicker ? 1 : 0) | (s.halo ? 2 : 0), (add) => {
       for (let y = y0; y < y1; y++)
         for (let x = x0; x < x1; x++) {
           // Its lit pixels warm and bright; round them, the glow spilling, by how far the nearest lit one is; and its
@@ -146,7 +149,7 @@ export function glowPixels(ch: Character, spots: readonly LightSpot[], pools: re
     const y0 = Math.floor(p.y - p.ry);
     const x1 = Math.ceil(p.x + p.rx) + 1;
     const y1 = Math.ceil(p.y + p.ry) + 1;
-    piece(x0, y0, x1 - x0, y1 - y0, false, (add) => {
+    piece(x0, y0, x1 - x0, y1 - y0, 2, (add) => {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) add(x, y, rgb, p.strength * bandAt(f.lightPool, Math.hypot((x + 0.5 - p.x) / p.rx, (y + 0.5 - p.y) / p.ry)));
     });
   }
@@ -196,7 +199,7 @@ export function glowPixels(ch: Character, spots: readonly LightSpot[], pools: re
       d[o + 2] = Math.min(255, (A[i * 3 + 2]! * 255) / a);
       d[o + 3] = a;
     }
-    pieces.push(sx, sy, tw, th, p.x0, p.y0, p.flicker ? 1 : 0);
+    pieces.push(sx, sy, tw, th, p.x0, p.y0, p.flags);
   });
   return { sheet: { w: W, h: H, data: d }, pieces };
 }

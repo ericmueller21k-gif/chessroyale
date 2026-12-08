@@ -12,4 +12,4 @@ Calls made:
   a third more draws; four drew fewer than before and cut our frame's time most (phone 6.4 to 5.2 ms).
 - **A light is left out past the fog's end by the most any light spans** (worked out from the meshes), so a quad is never half moved.
 - **The soft pass for every prop, the shared label atlas, and the old renderer's load under the engine** stay as they are: listed as
-  follow-ups (`notes/pr-body.md`). The old renderer's own load goes with it on Dec 14.
+  follow-ups (`notes/pr-body.md`). The old renderer's own load goes with its code (no longer Dec 14: Eric, Dec 7).

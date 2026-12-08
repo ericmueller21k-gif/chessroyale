@@ -130,7 +130,9 @@ export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(globalThis.location?.search ?? "");
     // (`engine3d`, Dec 6: the town drawn by the world engine, town/engine3d.ts. Everyone's since Dec 7; `?engine=old`, anyone's, draws the
-    // old town until Dec 14 (docs/decisions/2026-12-06-world-engine.md). `?engine=3d` still asks for the default.)
+    // old town: our own switch, kept until Eric has played the 3D town for about two weeks after it goes live, then its code goes
+    // (docs/decisions/2026-12-08-world-engine-lights.md). Never a fallback: an engine that can't start reloads once, then says so. `?engine=3d`
+    // still asks for the default.)
     // (`look`, Dec 7: `?look=`, anyone's, with the world engine: which of its look pass's switches are on, in place of the
     // settings' own (feel.ts `look3d`): `?look=none`, or the names to keep on, `?look=pools+glow`. Null: the settings'.)
     return { crowd: q.has("crowd") ? Number(q.get("crowd")) : previewHost(globalThis.location?.hostname ?? "") ? PREVIEW_TOWN.crowd : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
