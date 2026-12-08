@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 4:40 a.m. Central Dec 8: #1333 world engine full run GREEN 1395/0/0 on f657b274 (main merged in). Preview redeployed at f657b274. Waiting for Eric's go; do not merge before.
 - 4:15 a.m. Central Dec 8: engine CI fixes in (dba62b92: tapPoint 2 px room like the old clearAt; load stalls on software GL: UNPACK reads, shader checks, warm-up waits; 4th town 27-30 s -> 10 s). Main merged in: #1333 head f657b274, full run watched. Ledger flake helper session_01JuCWRtmVtMf5KBReQ4Jg3V (Opus xhigh, alone). Then tower-start-tickets.
 - 4:10 a.m. Central Dec 8: main 67d82095 (tablet across) green 1385/0/0.
 - 3:35 a.m. Central Dec 8: #1332 tablet across merged (67d82095; e2e 1385/0/0, unit green on its one re-run). Watching main 67d82095.
