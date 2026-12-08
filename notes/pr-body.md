@@ -12,7 +12,7 @@ None.
 - `boss-side.spec.ts` "whole inside every box": the sword-up sample started at the tap → it starts once his raise begins, within 30 s. It still fails if Play move never raises his sword, and the right-edge, clip and menu-above checks are unchanged.
 
 ## Proof
-- That test ×20 on desktop (`--repeat-each 20 --project desktop -g "whole inside every box"`): RESULT
+- That test ×20 on desktop (`--repeat-each 20 --project desktop -g "whole inside every box"`, 4 workers at once for extra CPU load): 20 passed, none flaky.
 - `npm run typecheck`: passes.
 
 Lane: light (one e2e check, no game code).
