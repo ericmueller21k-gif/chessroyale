@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 12:00 p.m. Central Dec 8: #1338 Alfil caps MERGED (1385/0/0) -> main 12c897d1. Main run on 3d79f289 still watching (b2rbia58n); the next main run covers both.
 - 11:45 a.m. Central Dec 8: #1333 on e885ab02 (load bar): 1394/0/1 flaky zebra-home.spec.ts:285 phone "bakery comes into view" null. Brief zebra-home-flake-3d.md (Opus high), starts after tickets r6 (xhigh alone).
 - 11:40 a.m. Central Dec 8: #1337 tower side r2 MERGED (483/0/0) -> main 3d79f289, main run watching. flaky.sh rebuilt in notes/tools (reads e2e-summary artifacts).
 - 11:30 a.m. Central Dec 8: #1338 review: no important bug (1 minor test gap, 1 spelling nit -> SMALL.md follow-up). Merge on green. Tickets r6 helper started (xhigh alone).
