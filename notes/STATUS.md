@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- Dec 7, ~8:20 p.m. Central: ERIC: sheets still show old sideways tablet; the tablet job must make the 1024x768 cell show the scaled laptop view. Added to tablet-across-laptop brief.
 - Dec 7, ~8:15 p.m. Central: ERIC: cup countdown to seconds, no ms. Haiku helper started (notes/briefs/cup-countdown-seconds.md, claude/cup-countdown-seconds).
 - Dec 7, ~7:50 p.m. Central: tower-side round 2 (0f9749b): no disc/shadows, 900x700 boss column; but board 288 with bottom 45% empty. Sent: right column ~200 px, board takes the rest (~400-430), names shrink a step before cutting.
 - Dec 7, ~8:00 p.m. Central: ERIC: neon second read focuses on optimization (where we lacked: unseen shadows/lights, redraws, leaks) and on the engine itself (would building something new be seamless?). Saved: notes/briefs/neon-second-read-ask.md.
