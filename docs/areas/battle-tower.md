@@ -219,16 +219,28 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   a page over the whole room's box (a computer's middle column), opaque, in #1276's charcoal and gold, the room and the town drawing no
   frames under it (crate-open/cover.ts `holdOpening`, as under a crate opening). Back (top left; Escape too) closes it; your tickets in a
   purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
-  Talk button); the three items on a shelf (a placeholder icon each, drawn in code, its price tag, name and why it's greyed, "Coming soon",
+  Talk button); the three items on a shelf (each its icon, its price tag, name and why it's greyed, "Coming soon",
   "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
   item, greyed when it can't be bought; under it the free refresh (**New items** with a FREE tag, greyed "Refreshed" once used or "No new items" while it has nothing new), then the
   foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
   glow); your items (`.tws-mine`, three places, empty ones dashed) on the counter at the seal's right: choose one and the one button reads
   **Sell for N** in Buy's box, greyed "Finish your floor to sell it." while a floor is under way. Every row keeps its size loaded or not. A room's
   box 860 px wide or more: the seal on the left, the shelf and the chosen item on the right; 700 px tall or less: the slots a step smaller.
-  **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): the tickets (drawn in code) shoot
-  out a few ways and fall into one stack, then "+3" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
-  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 40 px, kept from the
+  **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
+  too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
+  colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
+  piece, the Dice Block too), in the God King's menu rows and in the dice line. His lines are a stocked shop's (`SHOPS.tower.aside.says`:
+  the counter is never empty, so none says to come back). His chin strap and whiskers went (Dec 7): drawn large on the page they read
+  as stray lines. A buy the server takes plays **`ticketBuy`** (`tickets-sounds.ts`: a papery swipe and a two-note register chime, at
+  the coins' clink's loudness). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
+  every icon, `?stack=30` the result's ticket piles).
+  **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): every ticket earned (drawn in code;
+  Dec 7: a floor pays 30, all 30 fly) shoots out a few ways and falls onto a pile, `TICKET_STACK.pile` (10) to a pile, the piles side by
+  side in a room kept for the most a floor pays (40: `PILES_MAX`), each settling with a papery riffle (`ticketRiffle`, one a pile, on
+  timers; CSS does the flight, one animation a ticket), `TICKET_STACK.gapMs` (35) apart, each flight `tossMs` (700): 30 land in about
+  1.7 s. They fly once the end screen's rewards sequence has ended (`EndRewards` `onDone`, so after the XP bar has filled; at most
+  `waitMs` later), never with it. Then "+30" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
+  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 42 px, kept from the
   match's win, so nothing moves when the server answers. Measured at 360 x 640 after a real signed-in win (the review of #1276, m1), the
   button ends at 588 with no quest rows and 630 with one, and at 676 with two: the shared rewards block then leaves 61 px, and the tower's
   line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
