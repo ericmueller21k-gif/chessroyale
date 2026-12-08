@@ -122,14 +122,14 @@ describe("the world engine: blocks", () => {
     expect(new Set(ms.find((m) => m.cx === 0)!.layer)).toEqual(new Set([0, 1]));
   });
 
-  it("the sprites are one mesh a chunk twice the blocks' (Dec 7, the audit: a whole-world mesh was drawn in full, in every copy of the world): far apart, each in its own; near, together", () => {
+  it("the sprites are one mesh a chunk four times the blocks' (Dec 7, the audit: a whole-world mesh was drawn in full, in every copy of the world): far apart, each in its own; near, together", () => {
     const sprite = (x: number, y: number) => ({ x, y, w: 1, h: 2, ax: 0.5, ay: 1, pic: PIC });
-    const w = { ...world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]), sprites: [sprite(1, 3), sprite(5, 9), sprite(21, 23), sprite(40, 40)] };
+    const w = { ...world([box("a", 0, 0, 2, 2, 2), box("b", 20, 20, 22, 22, 2)]), sprites: [sprite(1, 3), sprite(21, 23), sprite(40, 40), sprite(70, 9)] };
     const ms = meshes(w, PAGES);
     expect(ms.filter((m) => m.kind === "block").map((m) => m.size)).toEqual([8, 8]);
-    expect(chunkSide(w, "sprite")).toBe(16);
+    expect(chunkSide(w, "sprite")).toBe(32);
     const sprites = ms.filter((m) => m.kind === "sprite");
-    expect(sprites.map((m) => [m.cx, m.cy, m.size, m.position.length / 12])).toEqual([[0, 0, 16, 2], [1, 1, 16, 1], [2, 2, 16, 1]]);
+    expect(sprites.map((m) => [m.cx, m.cy, m.size, m.position.length / 12])).toEqual([[0, 0, 32, 2], [1, 1, 32, 1], [2, 0, 32, 1]]);
   });
 
   it("a moving picture: its rectangle's four corners get each frame's texture points, and nothing else of the mesh changes", () => {

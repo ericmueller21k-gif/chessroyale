@@ -162,12 +162,16 @@ const spanned = (m: Build) => {
   const n = p.length - 12;
   for (const [a, b] of [[0, 2], [1, 3]] as const) m.span = Math.max(m.span, Math.hypot(p[n + a * 3]! - p[n + b * 3]!, p[n + a * 3 + 1]! - p[n + b * 3 + 1]!));
 };
-/** The side of a mesh's chunk: a world's chunk for the blocks; twice it for the sprites and lights, which are fewer and smaller. */
-export const chunkSide = (world: Pick<WorldData, "chunk">, kind: MeshData["kind"]): number => (kind === "block" ? world.chunk : world.chunk * 2);
+/**
+ * The side of a mesh's chunk: a world's chunk for the blocks; four times it for the sprites and the lights, which are small and many to a
+ * block's chunk (Dec 7, measured on the town at night: twice it halved the triangles but added a third more draws; four times drew fewer
+ * than one mesh for the whole world in each of its copies, and our frame's own time fell most).
+ */
+export const chunkSide = (world: Pick<WorldData, "chunk">, kind: MeshData["kind"]): number => (kind === "block" ? world.chunk : world.chunk * 4);
 
 /**
  * The world's static geometry as meshes, one a chunk and kind, so the engine draws only the chunks in view. The blocks by the world's
- * chunk; the sprites and the lights (a rectangle each, fewer to a chunk) by a chunk twice as wide, to keep the draws few.
+ * chunk; the sprites and the lights (a rectangle each) by a coarser one (`chunkSide`), to keep the draws few.
  * `atlas`: where each page lies on the texture array, for the texture points.
  */
 export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): MeshData[] {
