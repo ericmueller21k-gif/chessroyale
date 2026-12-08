@@ -271,11 +271,21 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   - **Portrait (Nov 11, Eric: rotation off on phones):** a phone held sideways (landscape, 500 px high or less) is covered by `#rotate-lock` in `index.html`; the installed app is locked by its manifest, and `main.tsx` asks `screen.orientation.lock` where a browser allows it.
   - **An upright tablet (Dec 2, Eric: "the same as mobile"):** a touch screen taller than wide is never a computer, whatever its width
     (`src/media.ts`, run over every stylesheet by `vite.config.ts` and by `useMedia`): no side menu, the phone's home and pages in their
-    560 px column, a game's screens at the full width. A tablet on its side keeps the computer's layout. The phone's pages are zoomed up
+    560 px column, a game's screens at the full width. A tablet on its side takes the laptop's layout (below). The phone's pages are zoomed up
     (Dec 2, Eric: "the same as mobile", just bigger, "not edge to edge"; `styles.css`, `--tz`): the front door's column (every page and
     its pop-ups), sign-in and the end screens with no board, to about 75% of the window's width (1.37 at 1024 × 1366), less where the
     height is the limit; `vw` and the app's height are divided back by the zoom inside. Check: `landing.spec.ts`, "demo loop", at 1024 × 1366.
     [2026-12-02-tablet-portrait.md](../decisions/2026-12-02-tablet-portrait.md).
+  - **A tablet on its side (Dec 8, Eric, Dec 7: at 1024 × 768 the bosses were "just no good"; "reuse the same dimensions that we do for a
+    normal laptop"):** the laptop's layout, scaled to fit. A touch screen with no hover (`pointer: coarse`, `hover: none`), wider than tall,
+    whose screen's short side is at least `BOSS_CHECK.tabletSide` and long side under `TABLET_ACROSS.width` (1366, the laptop key size;
+    settings.ts) lays the page out 1366 px wide: `src/tablet-across.ts`, imported first by `main.tsx`, sets the viewport meta
+    (`width=1366`), and the browser scales the page to the screen, so every stylesheet and size the code reads sees a laptop-wide window
+    (1366 × 1024 at 1024 × 768, 1366 × 949 at 1180 × 820). The computer's frame asks for a mouse, so `src/media.ts` lets a query that
+    needs a computer's width and a mouse also hold on a touch screen on its side at least 1366 wide (a 12.9-inch iPad too); the town's
+    hints still say "Tap". Turned upright it goes back to `width=device-width`. Phones (sideways too:
+    `#rotate-lock`), upright tablets and computers never change. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
+    Test: `test/tablet-across.test.ts`. [2026-12-08-tablet-across-laptop.md](../decisions/2026-12-08-tablet-across-laptop.md).
   - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
     Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
     row, its panel, the line above PLAY and PLAY (Oct 28), then Chess Town's button (PLAY's size), then Other modes with Boss Battle, Auto chess and Events side by side (a little shorter) at the

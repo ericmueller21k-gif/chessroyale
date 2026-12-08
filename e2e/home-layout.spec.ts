@@ -704,6 +704,23 @@ test("a phone held sideways is covered by the 'turn upright' panel; a tablet or 
   await expect(panel).toBeHidden();
 });
 
+test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we do for a normal laptop\"): the laptop's layout scaled to fit, side menu and all; upright again, the phone's", async ({ browser }) => {
+  test.skip(!desktop(), "opens its own tablet window");
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await expect(menu).toBeVisible();
+  expect(await page.evaluate(() => innerWidth)).toBe(1366);
+  expect(await sideways(page)).toBe(0);
+  await expect(page.getByRole("dialog", { name: "Turn your phone upright" })).toBeHidden();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(768);
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await ctx.close();
+});
+
 /** A full-length name (the server keeps 16 characters) in the widest letters. */
 const LONG_NAME = "MMMMMMMMMMMMMMMM";
 
