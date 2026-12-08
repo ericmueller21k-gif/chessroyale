@@ -36,6 +36,7 @@ first frame on the emulated GPU. On a real network the engine's 500 KB no longer
   `:111` "the bakery comes into view" 5 s -> 20 s (a glide's budget, as `tapInTown`'s). `claw.spec.ts` `intoFunhouse`: the same glide
   and 5 s poll before `tapInTown` removed. Why: the glide steps at most 0.1 s a frame, and CI's phone draws one every 0.4 to 0.8 s
   (run 48114566095's flake; `docs/decisions/2026-12-08-glide-budget.md`).
+  Ran: zebra-home:286 x20 phone and desktop (40 passed), claw.spec phone and desktop (2 passed), typecheck.
 
 Ran: typecheck; unit town-load-steps, town-baked, town-controls, town-picture-service; e2e the three tests above (phone and desktop);
 `@perf` "Chess Town" phone (6 passed; longest task 490 ms). Stills: `notes/assets/town-load-bar/` (`key-sizes-mid-load.png`,
