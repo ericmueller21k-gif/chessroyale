@@ -436,7 +436,8 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   // Shown: always (always on), or from a message until the wait runs out (new messages; typing holds it). The blur: while it shows and you're typing, or whenever it shows with the setting on.
   const on = chatShows(mode, log.shown);
   const blur = chatBlurs(mode, log.shown, typing, background);
-  const hint = chatHint(mode, log.shown, typing, computer);
+  // (A tablet on its side has the computer's layout but is tapped: tablet-across.ts, Dec 8.)
+  const hint = chatHint(mode, log.shown, typing, computer && !matchMedia("(pointer: coarse)").matches);
 
   return (
     <div class="town-chat" ref={wrap} hidden={mode === "off"} data-size={computer ? "computer" : "phone"} data-mode={mode} data-on={on ? "1" : "0"} data-blur={blur ? "1" : "0"} data-typing={typing ? "1" : "0"} data-tone={room ?? tone} style={`--chat-out:${CHAT.fadeMs}ms;--chat-in:${CHAT.fadeInMs}ms`}>

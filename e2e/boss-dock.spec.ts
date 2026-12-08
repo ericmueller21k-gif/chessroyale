@@ -143,8 +143,10 @@ test("the row is exactly the board's width under its edges at every width; the G
       expect(bottom, `${s.name}: no empty bottom half`).toBeGreaterThanOrEqual(0.8 * h);
       expect(bottom, `${s.name}: the dock on the screen`).toBeLessThanOrEqual(h);
     }
-    // Everything in view across (nothing past the screen's edges).
-    expect(b.king!.r, `${s.name}: the God King in view`).toBeLessThanOrEqual(s.viewport.width);
+    // Everything in view across (nothing past the screen's edges). Against the page's laid-out width: a tablet on its side lays the
+    // page out 1366 wide and the browser scales it to the screen (tablet-across.ts, Dec 8), so at "1024" that's 1366, not 1024.
+    const across = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(b.king!.r, `${s.name}: the God King in view`).toBeLessThanOrEqual(across);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${s.name}: no sideways scroll`).toBeLessThanOrEqual(0);
     await ctx.close();
   }

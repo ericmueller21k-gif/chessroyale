@@ -15240,7 +15240,9 @@ button.fd-seat {
     font-size: 40px;
   }
 }
-@media (min-width: 1280px) {
+/* (The wide home, from 1280 px: your card beside the play column, with the live window's room at its top. A real mouse's only, as the
+   window is (any-hover: hover, media.ts's REAL_MOUSE): a sideways tablet laid out 1366 wide gets the 1024 to 1279 px home, with no hole.) */
+@media (min-width: 1280px) and (any-hover: hover) {
   .fd-root.framed .fd-home-main {
     flex: none;
     display: grid;
@@ -15356,7 +15358,7 @@ button.fd-seat {
     --q-grid: min(100%, calc(var(--app-h) - 320px));
   }
 }
-@media (min-width: 1440px) {
+@media (min-width: 1440px) and (any-hover: hover) {
   .fd-root.framed .fd-home-main {
     grid-template-columns: minmax(0, 540px) 360px;
   }

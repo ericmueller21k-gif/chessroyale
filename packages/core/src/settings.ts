@@ -3728,6 +3728,14 @@ export const BOSS_CHECK = {
   ] as readonly (readonly [number, number])[],
 } as const;
 
+/**
+ * A tablet held sideways shows the laptop's layout, scaled to fit (Eric, Dec 7: the bosses were "just no good" at 1024 × 768, and "we
+ * can reuse the same dimensions that we do for a normal laptop"; docs/decisions/2026-12-08-tablet-across-laptop.md). A touch screen
+ * with no hover, on its side, whose screen's short side is at least BOSS_CHECK.tabletSide (a tablet, never a phone) and whose long side
+ * is under `width` draws its page `width` CSS px wide (packages/app/src/tablet-across.ts sets the viewport): the laptop key size's width.
+ */
+export const TABLET_ACROSS = { width: 1366 } as const;
+
 /** How long the cut screen shows: longer when there's an augment vote to make. */
 export const cutSeconds = (s: Pick<Settings, "cutClockVote" | "stageBreakSeconds">) => (s.cutClockVote ? Math.max(s.stageBreakSeconds, 7) : s.stageBreakSeconds);
 
