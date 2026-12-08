@@ -798,7 +798,7 @@ below):
   over his head, your pawn (`FIGURE_SEL`, above or beside: Eric's rule, nothing touches), the board's squares, the bars, the panel's
   switch or the menu. A line keeps its place for its whole life, across the screens it outlives,
   and is placed again only when that place stops fitting (above him, no longer over his head: Dec 8, a line said during his entrance kept at his feet, docs/decisions/2026-12-08-tower-side-panel.md; his head come up into it or gone 40 px further from its tail, off the
-  screen, over the board). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
+  screen, over the board), and once as he stands when it was placed while his entrance drew him (Dec 8: Smudgy's drop put it 36 px over his head at rest; docs/decisions/2026-12-08-entrance-placed-again.md). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
   wider than the room from his figure's right edge to the side menu less 8 px (`--side-room`, set with his size and place; at most
   220 px): a long line wraps in it, at the speech font's 9 px, and the box keeps its size and place for the line's whole life, through
   every screen the line outlives (yours, his). (Eric, Nov 15: Don Dough's box was right at first, then grew and slid under the menu as the
