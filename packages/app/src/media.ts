@@ -17,6 +17,7 @@
  * A tablet on its side takes the laptop's layout (Eric, Dec 7; docs/decisions/2026-12-08-tablet-across-laptop.md): tablet-across.ts lays
  * its page out TABLET_ACROSS.width px wide, and here a query that needs a computer's width and a mouse (`(hover: hover) and
  * (pointer: fine)`: the side menu, the game frame, the boss's sides) also holds on a touch screen on its side at least that wide.
+ * What only a real mouse gets (the live window and the wide home built around it, Dec 8) asks for REAL_MOUSE and is left as written.
  */
 import { TABLET_ACROSS } from "../../core/src/settings.ts";
 
@@ -25,6 +26,12 @@ export const COMPUTER_FROM = 900;
 
 /** An upright touch screen: the phone's layout at any width. */
 export const UPRIGHT_TOUCH = "(orientation: portrait) and (pointer: coarse)";
+
+/**
+ * A real mouse (some pointer that hovers; a touch-only tablet has none). A query that asks for it is left as written: the sideways
+ * tablet takes the laptop's layout, but not the live window, which stays a computer's (Eric, Oct 12), nor the home's room for it.
+ */
+export const REAL_MOUSE = "(any-hover: hover)";
 
 const px = (q: string, side: "min" | "max"): number => {
   let most = -1;
@@ -42,7 +49,7 @@ const across = (q: string): string =>
 /** One query of a list, rewritten for the rule (one query may become two, joined by a comma: either matches). */
 function one(q: string): string {
   const query = q.trim();
-  if (/orientation\s*:/.test(query) || /^not\b/i.test(query)) return query;
+  if (/orientation\s*:/.test(query) || /^not\b/i.test(query) || /\(\s*any-hover\s*:\s*hover\s*\)/.test(query)) return query;
   if (px(query, "min") >= COMPUTER_FROM) {
     if (/\(\s*pointer\s*:\s*fine\s*\)/.test(query)) return `${query}, ${across(query)}`;
     return `${query} and (orientation: landscape), ${query} and (pointer: fine)`;

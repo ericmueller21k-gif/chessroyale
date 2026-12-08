@@ -22,6 +22,13 @@ describe("media: the upright-tablet rule", () => {
     );
     expect(media("(min-width: 900px) and (pointer: fine)")).toBe("(min-width: 900px) and (pointer: fine), (min-width: 900px) and (pointer: coarse) and (orientation: landscape) and (min-width: 1366px)");
   });
+  it("leaves alone what asks for a real mouse (the live window and the wide home: never a tablet's, Dec 8)", () => {
+    for (const q of [
+      "(min-width: 1280px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (any-hover: hover)",
+      "(min-width: 1280px) and (any-hover: hover)",
+    ])
+      expect(media(q)).toBe(q);
+  });
   it("leaves alone what asks for a mouse with no computer's width, a shape, or only a phone's sizes", () => {
     for (const q of [
       "(hover: hover) and (pointer: fine)",

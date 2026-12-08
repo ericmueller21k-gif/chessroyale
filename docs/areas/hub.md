@@ -284,7 +284,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (1366 × 1024 at 1024 × 768, 1366 × 949 at 1180 × 820). The computer's frame asks for a mouse, so `src/media.ts` lets a query that
     needs a computer's width and a mouse also hold on a touch screen on its side at least 1366 wide (a 12.9-inch iPad too); the town's
     hints still say "Tap". Turned upright it goes back to `width=device-width`. Phones (sideways too:
-    `#rotate-lock`), upright tablets and computers never change. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
+    `#rotate-lock`), upright tablets and computers never change. What asks for a real mouse (`REAL_MOUSE`, `(any-hover: hover)`: the
+    live window and the wide home from 1280 px built around it) is left as written, so the tablet's home is the 1024 to 1279 px one, with
+    no live window and nothing fetched. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
     Test: `test/tablet-across.test.ts`. [2026-12-08-tablet-across-laptop.md](../decisions/2026-12-08-tablet-across-laptop.md).
   - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
     Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED

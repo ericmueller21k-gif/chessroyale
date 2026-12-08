@@ -13,3 +13,9 @@ page can't lock an iPad upright. Eric: "I don't care about buttons being smaller
   and its hints say "Tap".
 - **The key-sizes sheet** gets it free: the "tablet across" cell's touch emulation honors the viewport. A 1180 × 820 cell wasn't added,
   since eric.md lists the sizes; its stills are in the PR.
+- **No live window on the tablet (the director, Dec 8):** it stays a real mouse's (Eric, Oct 12), so Home reads `LIVE_WINDOW_MEDIA` as
+  written (`useMedia(query, true)`), outside media.ts's sideways-tablet rewrite. The tablet gets the laptop's home without the bot match:
+  nothing plays, nothing is fetched.
+- **No live window on the tablet (the director, Dec 8):** it stays a real mouse's (Eric, Oct 12). A query that asks for `REAL_MOUSE`
+  (`(any-hover: hover)`, media.ts) is left as written, and the live window's query and the wide home's CSS (from 1280 px, built with
+  room for the window) ask for it, so the tablet gets the 1024 to 1279 px home: no bot match, nothing fetched, no hole where it was.
