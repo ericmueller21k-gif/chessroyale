@@ -1463,14 +1463,18 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   pitch, focal length, lens center, the ground's curve and the rim. Heights stand parallel to the screen (`LensSet.upright`): a point
   up a wall is drawn straight above its foot at its foot's size, as the old renderer drew every wall and figure.
   `world-engine.test.ts` holds the lens to `camera.ts proj` at every zoom step, on a phone's box and a computer's.
-- **A sprite is never cut or striped.** It stands whole at its foot's depth, 0.3 squares nearer, and figures on one spot keep the
+- **A sprite is never cut or striped.** It stands whole at its foot's depth, 0.12 squares nearer (`engine.ts SPRITE_NEAR`; 0.3 until
+  Dec 8, which brought a tree or a pawn a quarter square behind a corner or a fence in front of it: the audit's section 6 #4), and figures on one spot keep the
   order they were handed over in, by a hair of depth (0.02 squares at most; until the audit, up to half a square, which brought a
   later bot in front of a nearer one or a wall). One nearer the camera than that is held at the near plane, never cut away. Only a
   building in front of its foot hides it. The ground is drawn where nothing stands (the
   stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
   everything solid.
 - **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: filtered, mipmapped, their color
-  stored times their alpha, blended after everything solid, the farthest first (`engine.ts` `SMOOTH`). The bosses and sidekicks are
+  stored times their alpha (held to 0..1 as it's lit), blended after everything solid and after the lights' glows, the farthest first
+  (`engine.ts` `SMOOTH`): the meshes by their farthest figure, and two sharing a picture within their mesh (`Batch` `sorts`). They write
+  no depth (Dec 8, the audit's section 6 #1: a nearer pawn's soft edge cut a hole in one behind it); a snowflake just behind one is
+  drawn over it. The bosses and sidekicks are
   pixel art: each texel as it is. A figure's shadows are the old renderer's two (the soft one, the contact shadow), flat to the
   screen (`Engine.shadow`).
 - **A building is whole or not there** (Eric, Dec 7: "it should just be going up all the way ... really close to the edge"). No
@@ -1489,7 +1493,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   (`engine3d.ts edgeFade`, the old renderer's rule).
 - **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
   far band and fades into the sky there (a block melts away over four squares past the rim, never dithered); the ground takes the
-  old light haze. Lit windows and lamps from the bake's glows; snow on
+  old light haze. The lamps, the lanterns, the flames and a handful of windows shine (below, "The lights"); snow on
   the ground and roofs, and falling as one GPU particle system.
 - **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
   made once and drawn at its own size; none for a figure behind a building (`hidden`: the ground from the figure to the camera's foot
@@ -1498,12 +1502,13 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
 - **The look pass** (Dec 7; Eric: "make it look a bit nicer and feel like the animation, the lighting"; why, the calls and the cost: "The look pass" below):
   five switches in `feel.ts look3d`, each on its own, by day none changing a pixel. `?look=` tries them on a page
   (`?look=none`, or the names to keep on: `?look=pools+glow`; `engine3d.ts lookOn`, `townLook`).
-  - `pools`: at dusk and night the lamps and the lit windows light the ground, the walls near them and whoever stands there.
+  - `pools`: at dusk and night the lamps and the few lit windows light the ground, the walls near them and whoever stands there.
     `world/lightmap.ts` (pure): `lampsOf` finds the lights among the world's glows (one at a foot is a pool, one up a wall a window),
     `bakePools` makes one picture of the ground (`look3dPools.texels` a square), a lamp's light stopped by buildings; `engine.ts LIT`
     reads a texel of it. With it on, the pool drawn under a lamp as a picture is left out.
-  - `glow`: a soft glow round each lit window in its own color (`blocks.ts` "halo" mesh, `engine.ts HALO_FS`; `look3dGlow`), and the
-    flicker of the lights the art marks (`lightFlicker`, in `GLOW_VS`).
+  - `glow`: a soft glow round each light of its own in its own color, never round a window (`Glow.light`; `blocks.ts` "halo" mesh,
+    `engine.ts HALO_FS`; `look3dGlow`), and the flicker of the lights the art marks (`lightFlicker`, `engine.ts SWAY`: a wall's
+    lights and the street lamps' flames alike, since Dec 8).
   - `skyEase`: the sky's colors, the tint, the haze and the lights ease to each new reading of the clock over `skyCheckMs`
     (`Engine.setLight`, `easeLight`); the first reading is taken as it is.
   - `camEase`: a turn or a zoom re-aimed midway starts at the speed it had (`turn.ts glideAt`, `Turn`, `LookAround` and
@@ -1553,6 +1558,32 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   `test-switches.test.ts` "the preview's town".
 - **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", clouds, sun, moon and stars, the run's
   droplets and ride trails, snow caps on walls.
+- **The lights** (Eric, Dec 7: night "is way too many lights ... just the street lights is probably enough, and a couple windows in
+  a couple of the buildings lit is plenty ... like how the Battle Tower just has a few lights on"). The bake marks each light piece
+  (`paint-jobs.ts`, its flags: 1 flickers, 2 a light of its own, the art's spots with a `halo` and the pools). A light of its own (a
+  lamp, a lantern, a sconce, a flame) always shines, with its glow in the air. A window shines only if it's one of the handful
+  `world-town.ts litWindows` picks: `feel.ts litWindows` (3%) of the town's 2,537 windows, two to a building, on its front where it has windows (76 windows on 39 of 188), by a
+  fixed seed. Every other window is a dark pane: not among its wall's glows, so no light, no pool share and no glow in the air. The
+  street lamps' flames flicker (`park.ts PARK_LAMP_LIGHTS`, in both renderers). Halo rectangles: 2,560 a copy of the town before
+  (each drawn in up to three wrap copies: the audit's ~7,550 a frame), 23 after (the lanterns, sconces and flames up a wall). The old renderer is unchanged (it lights every window).
+  Tests: `world-engine.test.ts` "a handful of windows lit …", "… a light of its own gets its soft glow …; a window none", "a lamp's
+  flame flickers …".
+- **Building on the world engine** (Eric, Dec 7: "I want to be able to say, let's build a new building, or this new dungeon, and it
+  gets built, and it doesn't have sloppy, slow code."). A world is data (`world/types.ts`); only `world/engine.ts` touches Three.js
+  (guard: `world-engine.test.ts` "no file of the game but world/engine.ts uses Three.js"). What a world hands it and what it gets free:
+  - *A building:* a `Block` (a footprint, a height, a `WallArt` a side, roof faces) in `WorldData.blocks`. Free: merged into its chunk's
+    mesh, culled by chunk, closed from outside, left out on the near side whole, faded at the rim, lit by the hour, the pools and the sun's
+    side, snow on its roof, freed with the world. Taps: `Town3D.boxUnder` (moves to `world/` with the next map).
+  - *A light:* a `Glow` on a wall or a sprite (`light: true` for a lamp, a lantern, a flame; none for a window, and leave out a window
+    that's dark). Free: its picture, its pool on the ground (baked once, stopped by buildings), its glow in the air, its flicker
+    (`flicker`), chunked and culled, off by day.
+  - *A thing standing:* a `Sprite`. Free: chunked and culled, never cut by a wall behind it, its soft pixels blended, its frames moving.
+  - *A figure:* `Engine.figure` each frame (a `FigureDraw` reused, never a new object). Free: batched by picture, grown as a crowd needs,
+    only what it wrote uploaded, ordered by depth, its shadows (`Engine.shadow`).
+  - *A room or a dungeon:* another `WorldData`. Not free yet: inside faces, floors above the ground, lights that move (the audit's
+    section 5).
+  - Every GPU object is made by the engine and let go by `Engine.dispose` or `forget`; its frame (`begin`, `figure`, `label`, `mark`,
+    `shadow`, `draw`) allocates nothing.
 - Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn,
   what the GPU holds (`held`), the horizon's line, each home's roof on the screen and each person's drawn box; null with the old renderer).
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
@@ -1560,7 +1591,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
 - `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?ride=riding-chirp`, `&engine=old`).
 - Tests: `packages/app/test/world-engine.test.ts`, `packages/app/test/town-table-games.test.ts`, `test-switches.test.ts` ("?engine=");
   `e2e/town-street-render.spec.ts` ("/town (Dec 7: the world engine, everyone's …", "the world engine's taps", "the world engine
-  lets go of what it made"). Since Dec 7 every town spec runs on the engine.
+  lets go of what it made", "the world engine can't start: …"). Since Dec 7 every town spec runs on the engine.
 
 
 ### How the world engine got here (moved from its decision note, Dec 7)

@@ -191,7 +191,7 @@ try {
   for (let i = 0; i < RUNS; i++) {
     const r = await run(browser);
     rows.push(r);
-    console.error(`${DEV} ${SKY} run ${i + 1}: p50 ${r.p50.toFixed(1)} fps, p5 ${r.p5.toFixed(1)}, ours ${r.ours.toFixed(2)} ms, stall ${r.parts.stall}, mean ${r.mean.toFixed(1)}, over20 ${(r.over20 * 100).toFixed(1)}%`);
+    console.error(`${DEV} ${SKY} run ${i + 1}: p50 ${r.p50.toFixed(1)} fps, p5 ${r.p5.toFixed(1)}, ours ${r.ours.toFixed(2)} ms, stall ${r.parts.stall}, mean ${r.mean.toFixed(1)}, over20 ${(r.over20 * 100).toFixed(1)}%, draws ${r.drawCalls}, triangles ${r.triangles}`);
   }
   if (TRACE) trace = await traced(browser);
 } finally {
@@ -213,6 +213,9 @@ const summary = {
   mean: m("mean"),
   ours: m("ours"),
   frames: rows.map((r) => r.frames),
+  // (Dec 8: the last frame's draw calls and triangles, each run's.)
+  draws: rows.map((r) => r.drawCalls),
+  triangles: rows.map((r) => r.triangles),
   // (Dec 6, the GPU meter: each run's frames checked, the share still busy at the next frame, GPU ms where the timer is offered.)
   gpu: rows.map((r) => r.gpu),
   parts: Object.fromEntries(NAMES.map((n) => [n, +med(rows.map((r) => r.parts[n])).toFixed(3)])),

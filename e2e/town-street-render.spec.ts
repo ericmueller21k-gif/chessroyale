@@ -570,15 +570,17 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   await page.waitForTimeout(1200);
   expect(await headingTo()).toBe(180);
 
-  // The look pass (Dec 7; feel.ts `look3d`): at night the lamps' and the windows' pools are baked and the windows' soft glows drawn;
-  // by day (above) none is drawn; with `?look=none` the engine is as it was before them.
+  // The look pass (Dec 7; feel.ts `look3d`): at night the lights' pools are baked and their soft glows drawn; by day (above) none is
+  // drawn; with `?look=none` the engine is as it was before them. Dec 8 (Eric: "a couple windows in a couple of the buildings lit is
+  // plenty"): the lamps, lanterns and flames, and a handful of windows (feel.ts `litWindows`), never every window (about 2,500).
   type L = { __town3d: () => { drawn: Record<string, number>; lamps: number } };
   const look = () => page.evaluate(() => { const s = (window as unknown as L).__town3d(); return { lamps: s.lamps, halo: s.drawn.halo ?? 0, glow: s.drawn.glow ?? 0 }; });
   expect((await look()).halo, "soft glows drawn by day").toBe(0);
   await page.goto("/town?sky=night&snow=0&townat=12,17");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await look()).halo).toBeGreaterThan(0);
-  expect((await look()).lamps, "lights with a pool on the ground: the town's 47 lamps and its windows").toBeGreaterThan(100);
+  expect((await look()).lamps, "lights with a pool on the ground: the town's 47 lamps, its lanterns and a handful of windows").toBeGreaterThan(90);
+  expect((await look()).lamps, "never every window").toBeLessThan(600);
   await page.goto("/town?sky=night&snow=0&townat=12,17&look=none");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await look()).glow).toBeGreaterThan(0);

@@ -507,7 +507,7 @@ export const TOWN_FEEL = {
    * a couple of the buildings lit is plenty"): this share of the town's windows, two to a building, picked by a fixed seed
    * (world-town.ts `litWindows`). Every other window is a dark pane. The lamps, lanterns and flames all shine.
    */
-  litWindows: 0.02,
+  litWindows: 0.03,
   /** The flicker of the lights marked `flicker` (candles, lanterns, torches): how deep at most (0: none), and how slow (ms a sway). No blinking. */
   lightFlicker: 0.16,
   lightFlickerMs: 700,

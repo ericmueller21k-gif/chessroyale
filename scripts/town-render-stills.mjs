@@ -3,7 +3,7 @@
 // a still at frame N is the same scene. Spots: day and night on the promenade, the park with a crowd, snow, a turn east at night.
 // Per size: a phone (Playwright's iPhone 13) and a computer's window (1360 x 948). Writes `<out>/<size>-<spot>.png`.
 //
-//   node scripts/town-render-stills.mjs out=stills/base [base=http://localhost:8790] [only=day,night] [extra=&msaa=0]
+//   node scripts/town-render-stills.mjs out=stills/base [base=http://localhost:8790] [only=day,night] [extra=&msaa=0] [spot=id|q|c,r|heading|secs]
 //   node scripts/town-render-stills.mjs compare=stills/base,stills/after[,stills/base2]   (base2: a second run of base's build, to
 //     leave out what moves on its own from run to run)
 import { chromium, devices } from "playwright";
@@ -28,6 +28,13 @@ const SPOTS = [
   { id: "dusk", q: "sky=dusk&snow=0&crowd=6", at: "40,14", heading: 90, secs: 5 },
   { id: "east-night", q: "sky=night&snow=0&crowd=6", at: "50,14", heading: 90, secs: 5 },
 ];
+
+// (`spot=id|query|c,r|heading|secs`, Dec 8: one more spot of your own, e.g. a hedge with a crowd round it.)
+const OWN = arg("spot", "");
+if (OWN) {
+  const [id, q, at, heading, secs] = OWN.split("|");
+  SPOTS.push({ id, q, at, heading: Number(heading ?? 0), secs: Number(secs ?? 5) });
+}
 
 const raw = async (f) => {
   const { data, info } = await sharp(f).ensureAlpha().raw().toBuffer({ resolveWithObject: true });

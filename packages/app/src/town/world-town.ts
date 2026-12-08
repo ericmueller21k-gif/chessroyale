@@ -139,7 +139,7 @@ const isWindow = (g: Glow, art: WallArt): boolean => !g.light && glowOnWall(g, a
 /**
  * Which windows are lit at dusk and night (Eric, Dec 7: "just the street lights is probably enough, and a couple windows in a couple
  * of the buildings lit is plenty ... like how the Battle Tower just has a few lights on"): `share` of the town's windows, two to a
- * building, the buildings and their windows picked by a fixed seed. Every other window is a dark pane: it's left out of its wall's
+ * building (on its front, where it has windows: the street's side), the buildings and their windows picked by a fixed seed. Every other window is a dark pane: it's left out of its wall's
  * glows, so it has no light, no pool on the ground and no glow in the air. The lights of their own (lamps, lanterns, flames) and the
  * pools drawn at a wall's foot all stay.
  */
@@ -150,8 +150,11 @@ export function litWindows(blocks: readonly Block[], share: number): Block[] {
   const lit = new Set<Glow>();
   for (const b of [...blocks].sort((p, q) => seeded(p.id) - seeded(q.id))) {
     if (left <= 0) break;
+    // (Its front's windows, where it has any: the ones the street sees. A side or a back may be covered or face no street.)
     const ws: { g: Glow; k: number }[] = [];
-    for (const art of [...b.walls, ...(b.extras ?? [])]) for (const g of art?.glows ?? []) if (art && isWindow(g, art)) ws.push({ g, k: seeded(`${b.id}|${ws.length}`) });
+    const front = b.walls[0];
+    for (const art of front?.glows?.some((g) => isWindow(g, front)) ? [front] : [...b.walls, ...(b.extras ?? [])])
+      for (const g of art?.glows ?? []) if (art && isWindow(g, art)) ws.push({ g, k: seeded(`${b.id}|${ws.length}`) });
     for (const { g } of ws.sort((p, q) => p.k - q.k).slice(0, Math.min(2, left))) (lit.add(g), left--);
   }
   const keep = (art: WallArt | null): WallArt | null => (art?.glows?.length ? { ...art, glows: art.glows.filter((g) => !isWindow(g, art) || lit.has(g)) } : art);

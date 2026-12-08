@@ -207,6 +207,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     until Maia's loading step took her load out of his intro (Oct 14) and the boss screen stopped drawing its still
     parts every frame (Oct 15, DECISIONS.md, "The boss screen draws only what changed"): 1 to 2% on a quiet machine
     since. A red perf run: re-run it alone on a quiet machine before blaming a PR.
+- **Every window its own light** (Dec 8, Eric: "that would be really dumb"; `docs/areas/town-square.md`, "The lights"): a new world's
+  building, light, figure or room is data handed to the world engine (`world/types.ts`), never Three.js of its own; a light is a
+  `Glow` (`light: true` for a lamp or a flame, a window only if it's meant to be lit), and the engine chunks, culls and frees it.
 
 ## Game state
 
