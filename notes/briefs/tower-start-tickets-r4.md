@@ -1,4 +1,4 @@
-# Tower start tickets, round 4: the review's findings (+ Eric's answer on restarts, when he gives it) (Opus, effort high)
+# Tower start tickets, round 4: the review's findings (+ Eric's answer on restarts, when he gives it) (Opus, effort xhigh: wallet paths)
 
 Branch `claude/tower-start-tickets` (#1335, full lane). Commit on it, no force. The independent review (Dec 8) found no important bug.
 1. **startTickets 0 breaks the seal's page** (server/src/tower.ts ~489: the ledger refuses a leg of 0 or a fraction, so
