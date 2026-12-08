@@ -29,3 +29,18 @@ last push.
 A decision note under 250 words with Eric's words; `docs/areas/battle-tower.md` updated. Push at each real step. PR body (40 lines at
 most; checks old -> new) in `notes/pr-body.md` ON YOUR BRANCH, push, stop. Don't open a PR. Commits end with only
 `Claude-Session: <your session URL>`. American English.
+
+## Added Dec 8 (~12:30 a.m. Central), same job, same lane (full, xhigh)
+
+**Selling (Eric):** "if you tap on something in your own inventory, the buy button switches to a sell button, and it lets you sell it
+for half of what you paid for it." Tap an item in your inventory: it's picked (its details show where a shop item's do), and the
+"Buy for N" button becomes "Sell for M", M = half the price you paid, rounded down (write the call). Selling frees the slot and
+pays the tickets, server side, once per item, never more than paid; the server keeps what each item cost when bought. Tap a shop item
+again and the button goes back to Buy. Nothing moves: the same button in the same place (the shop layout PR from claude/tower-shop-icons
+lands first; build on main after it merges, or on that branch if the director says).
+
+**More Dice Blocks (Eric):** "They weren't showing up that much for me ... About half is a lot. Maybe like ... a third of the shops show
+a dice block." Today its weight is 4 among about 100 (floors 5 to 9) or 114 (from floor 10), so about 1 shop in 9 shows one. Make it
+about 1 in 3 from floor 5, every floor after: either its weight from settings, or a plain chance per shop (`diceChance: 1 / 3`), the
+simpler of the two that holds at every floor. A unit check computes the share over many rolled shops and holds it near a third.
+

@@ -20,10 +20,10 @@ sloppy, slow code."
 2. **Section 2, the engine:** #1 a first-class dynamic atlas for game-owned art (`figure`, `label`, `own`): dressed pawns and any new
    enemy or effect share it, so a crowd isn't one draw a figure. #5 picking and occlusion move into `world/` (a `WorldIndex` built from
    `WorldData`), the town using it. These two are what every next world needs; do them now.
-   **Not now** (no world uses them yet, so they'd be untested code): #2 depth-tested ground and a ground sized from the fog, #3 interior
+   **Not now** (no world uses them yet, so they'd be untested code; Eric, Dec 8: "you can make those changes" to this split): #2 depth-tested ground and a ground sized from the fog, #3 interior
    blocks and per-wall cutaway, #4 dynamic point lights, #6 `setWorld`. Write each, with neon's reason and fix, in the town page's
    "Building on the world engine" under "Before the first room or dungeon", so that job starts with them.
-3. **Section 4 (pixels) waits for Eric:** shadows fading with the fog. Don't do it unless the director passes on his yes.
+3. **Section 4 (pixels): Eric said yes (Dec 8, ~12:30 a.m. Central).** Shadows fade with the fog, as neon describes (`FLAT_FS`).
 4. Measure before and after (`scripts/town-render-pass.mjs`, night, looks on; `@perf` town specs): draws (neon expects about 15 to 25
    fewer), triangles, our code ms, the longest load task. The leak e2e still level; add a long-session check that the update-range
    count stays bounded walking away from the park and back.
