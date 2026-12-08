@@ -1,4 +1,4 @@
-# Battle Tower on a computer: the boss's words at his head, nothing cut off, the right column redone (Opus, effort high)
+# Battle Tower on a computer: the boss turntable, the boss's words at his head, nothing cut off, the right column redone (Opus, effort high)
 
 Effort high: placement logic shared by every boss, a layout at every key size, and a redesign (mockup first).
 
@@ -26,14 +26,32 @@ claude/director-notes):**
 - "Everything I've said needs to be checked on every screen device size that we use and see if it makes sense or not. Always, always,
   always." Every change here gets the key-size sheet, every cell looked at, and the PR lists any size where the idea doesn't hold.
 
-**And floor 14 (two bosses: Moo & Moon and Big Boy; still: notes/assets/tower-side/eric-dec7-d-two-bosses.png):** "all I did was go
-to the next floor and look at how different the size of my king and the pawn are. And then look at the guys on the left. They look
-horrendous." On a floor of two bosses, your pawn and the God King shrink to well under their size on a one-boss floor, and the two
-bosses on the left are small, uneven and float at odd heights. Eric's standing rule (docs/rules/eric.md): a figure keeps its size
-against the others on every screen. Fix the cause: one figure scale for the whole battle screen at a window size, the same on a floor of
-one, two or three bosses (the boss column lays two or three out at that scale, evenly spaced, feet on a line, words at their heads), and
-your pawn and the God King never change size with how many bosses there are. Sheets at every key size for floors of 1, 2 and 3 bosses,
-side by side, so the sizes can be compared at a glance. This is part of the mockup too.
+**And floor 14 (two bosses: Moo & Moon and Big Boy; still: notes/assets/tower-side/eric-dec7-d-two-bosses.png):** your pawn and the
+God King shrink on a floor of two bosses, and the two bosses on the left are small, uneven and float, with the left's white space
+unused. **Eric's design (Dec 8, ~6:15 p.m. Central Dec 7), his words:** "why aren't we using the space that we have on the left? ... it
+looks at the space for these bosses in that white space available on all the different settings. Obviously on mobile, they don't have a
+sprite because we don't have the room for that. So we're talking the wide frame views ... They should actually be standing in a little
+3D circle sort of thing. And whosever turn it is, they get rotated to the front ... imagine they're all on the outside of a circle ...
+like a disc, the bottom of the floor, it would rotate. So then whosever turn it is now front and center, and the other two are back
+behind ... correctly utilizing the full width of this white space ... when you play solo bosses, they should be taking up space ... the
+two in the background are going to be a bit smaller, because when it rotates they get sized up as the rotation happens ... whosever's
+turn it is, that size of that sprite should be the same that it would be if you were playing a 1 v 1 against that boss, on the same
+device, on the same screen."
+
+So, on every layout that shows boss figures beside the board (the wide ones; phones keep no figures):
+- **One boss:** he stands in the left space sized to use it (as big as the space allows, feet on the floor line, words at his head),
+  and this size is THE boss size for that window.
+- **Two or three bosses: the turntable.** A flat disc (a floor ellipse drawn in perspective, simple and in the game's pixel style) with
+  the bosses standing on its rim. The boss whose turn it is stands front and center at exactly the one-boss size for that window; the
+  others stand behind on the rim, smaller by depth and a little dimmer, never overlapping his face or words. When the turn passes, the
+  disc rotates (one smooth turn, about 0.6 s, eased) so the next boss comes to the front and grows to full size as he arrives. Reduced
+  motion: a short fade between places.
+- Your pawn and the God King never change size with how many bosses there are.
+- **Simplest build** (Eric, Oct 14: least code, least lag): positions on an ellipse and a scale by depth, done with transforms on the
+  figures already drawn (no new canvas, no 3D engine); the disc one drawn shape. Reuse the existing boss figure components and the shared
+  words placement (`speech-place.ts`), so the front boss's words sit at his head.
+- Mockup first: a sheet at every wide key size for floors of 1, 2 and 3 bosses side by side (the front boss the same size as the one-boss
+  cell), plus a short GIF of one rotation, in `notes/assets/tower-side/`.
 
 **1. The words (build, no mockup needed).** The shared placement is `speech-place.ts` (Dec 2, docs/decisions/2026-12-02-bubbles-above-heads.md:
 "his head read from his drawing, the bubble above it when the room holds it, else beside him"). Find out why Smudgy's words land at his
