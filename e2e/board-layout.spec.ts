@@ -53,14 +53,15 @@ const MAIN_ROW_H = 62;
  * main's size). Nov 26, the shared frame (docs/decisions/2026-11-26-boss-frame.md): the boss's column, the board and the column beside it
  * centered as one block, 28 px either side of the board, the boss's column taking half the room the block leaves: x 346 → 358 at
  * 1280 × 800 and 1440 × 900, 376 → 388.5 at 1536 × 864, 536 → 548.5 at 1920 × 1080; the sizes unchanged; 1024 × 768 (under 1100 px)
- * unchanged.
+ * unchanged. Dec 8 (the director's call, docs/decisions/2026-12-08-tower-side-panel.md): from 900 px with a mouse Boss alone has the
+ * boss's column (196 px) and the boss his real size, the board giving up the width: 1024 × 768 156, 464 → 282, 408.
  */
 const MAIN_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = {
   "1280x800": { x: 358, y: 63.2, w: 600 },
   "1440x900": { x: 358, y: 63.2, w: 760 },
   "1536x864": { x: 388.5, y: 63.2, w: 736 },
   "1920x1080": { x: 548.5, y: 63.2, w: 952 },
-  "1024x768": { x: 156, y: 63.2, w: 464 },
+  "1024x768": { x: 282, y: 63.2, w: 408 },
 };
 /**
  * A raid's board box at 1280 × 800 (its scoreboard beside it keeps the board width-bound there). Round 2: x 488 → 468, 376 → 456.
@@ -330,8 +331,8 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
       expect(pawn, `${at}: your pawn`).toBeTruthy();
       expect(pawn.x - board.r, `${at}: by the board, over it by at most ${SIDE_FEEL.over} of its side`).toBeGreaterThanOrEqual(-(board.r - board.x) * SIDE_FEEL.over - 1);
       expect(pawn.x - board.r, `${at}: by the board`).toBeLessThanOrEqual(32);
-      // (From 1100 px wide, where the figures grow: below it they're as before, its box as tall as his.)
-      const crowns = w >= 1100 ? 14 : 0;
+      // (Where the figures grow: from 1100 px wide, and since Dec 8 Boss alone from 900 px with a mouse, its boss column there too.)
+      const crowns = 14;
       expect(Math.abs(pawn.b + crowns - king.b), `${at}: on his line`).toBeLessThanOrEqual(1);
       expect(Math.abs(pawn.r - pawn.x - (king.r - king.x)), `${at}: his width`).toBeLessThanOrEqual(1);
       expect(Math.abs(pawn.b - pawn.y + crowns - (king.b - king.y)), `${at}: his height (less his crowns' row)`).toBeLessThanOrEqual(1);

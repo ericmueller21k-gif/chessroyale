@@ -982,7 +982,11 @@ below):
   which grows with the board, keeps its place beside him at every size (`pumpPlace` sizes it for the board this layout
   draws: the board's own element, not the squares' last size, which flipped it between there and the taller bar).
   From 900 to 1099 px the boss is drawn at 1× by the eval bar, so he's whole in the window; the board makes room only
-  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px).
+  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px). **Since Dec 8, Boss alone
+  and a tower floor on a computer (a mouse) from 900 px take the 1100 px layout:** the boss's column (`.tower-space`, 196 px), the boss
+  at his real size and your pawn and the God King sized as there (`SIDES`, `sidesOn`; the scoped block at the end of styles.css), the
+  board giving up the width (1024 × 768: 464 → 408 px). A raid there and a tablet on its side keep the 1× rules below.
+  docs/decisions/2026-12-08-tower-side-panel.md.
   With no eval bar (every player's board: the board takes its 24 px) he stands 24 px further out (`--bs-out`), as far
   from the board as beside the bar, so no boss's drawing goes under the board; Folio, the widest toward the board, stands
   6 sprite px further still (`--bs-head` adds its head's reach). `e2e/boss-side.spec.ts`; docs/decisions/2026-10-28-folio-desktop-fixes.md.

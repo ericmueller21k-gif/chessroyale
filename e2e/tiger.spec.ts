@@ -548,7 +548,8 @@ test("Babur's pump on a computer at 1280 × 800, 1440 × 900, 1920 × 1080 and 1
     [1280, 800, "side"],
     [1440, 900, "side"],
     [1920, 1080, "side"],
-    [1024, 768, "tall"],
+    // (From 900 px with a mouse, his own column since Dec 8: beside him there too.)
+    [1024, 768, "side"],
   ] as const) {
     const at = `${w} × ${h}`;
     await page.setViewportSize({ width: w, height: h });
