@@ -136,6 +136,15 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   spent when the plan goes back below it, as after one member's free leave; floors lost alone come back with the floors played alone:
   the review of #839, finding 1); the plan says them once one is spent (`NetTowerPlan.lives`). A floor the party goes back to and loses
   again reads "Lost floor 2 twice".
+- **Beside the board on a computer and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
+  the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
+  right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px. The Moves box is about twice a boss
+  battle's, down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px over the
+  team). A floor of several stands on **the turntable** (`TowerSide`): a disc as wide as the space left of the board, the boss to move
+  front and center at the size a lone boss has on that window (`fitSides` in turntable mode, which sizes your pawn and the God King as on
+  any floor), the others on its rim 120° round, smaller (`TT_BACK`) and a touch darker, drawn behind him; a turn turns the disc the shortest
+  way in 0.6 s (two bosses swing back and forth), reduced motion a short fade. Each boss's words stand at his own head (speech-place.ts).
+  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts), `test/tower-side.test.ts` (the turntable).
 - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:
@@ -145,8 +154,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   not the board (Eric, Nov 21, below: "Shouldn't we be making the boss thing bigger?"); on a phone it's the top stage's line. The beaten bosses are on
   the tower's card only. The clerk's line asks "How high can you climb?" instead of naming the floors.
 - **On screen** (nothing hidden, nothing shifts): two pixel hearts on a 9 x 8 grid (Nov 21, Eric: "drawn hearts ... like video game
-  pixelated"; `components/TowerHearts.tsx`, colors in `tower.css` `.tw-px-*`), a spent one hollow, always: beside the board on a
-  computer (`TowerBoardLives`, `.tw-board-lives`: level with the bottom rank, just outside its right edge), at the strip's right end on
+  pixelated"; `components/TowerHearts.tsx`, colors in `tower.css` `.tw-px-*`), a spent one hollow, always: on a computer in the column's title
+  under "Floor N" (`TowerColTitle`, Dec 8; they were beside the board's H1 square until then), at the strip's right end on
   a phone (`TowerStripLives`), the floor room's corner (`.tw-room-lives`) and the clerk's card, whose line says "2 lives left", "1 life
   left" or "No lives left" (no "No floors lost"). After a lost
   floor: "You lost floor 8. It still counts: 1 life left." and the next floor (`data-tower-result="lost"`), the room's elevator open;

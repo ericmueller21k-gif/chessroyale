@@ -1530,3 +1530,12 @@ written against the board as it stands, and the powers that keep pieces off it, 
 the piece items alike. The test that let them through now rolls against every tower boss alone with his passive on and his trigger live,
 plus floors of three, each rolled where something is in the air, hidden or tracked, with the kit's checks on every position. With the new
 marks switched off it fails three ways. docs/decisions/2026-12-06-dice-block-review-fixes.md.
+
+## Words at a boss's feet, kept there (Dec 8, 2026)
+
+Eric raised it more than once: a boss's words beside the board stood at his feet (Dec 7, Smudgy on floor 13). The placement itself was right
+each time it was looked at: stills were taken after the boss had settled, and a line placed then stands over his head. The bug was in
+keeping a line: a line keeps its place for its life (Nov 15), and the check that lets it stay asked how far over his head it was but never
+whether it was over his head at all. A line said during his entrance, when his drawing still stood low, was placed there and kept once he
+stood up. No test said a line before the figure was settled. **The fix:** a kept line above him must be above his head; the e2e check says
+its line during the entrance and measures it after. docs/decisions/2026-12-08-tower-side-panel.md.

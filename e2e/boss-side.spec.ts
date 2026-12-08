@@ -408,3 +408,56 @@ for (const [name, kit] of Object.entries(BOSS_KITS)) {
     await check("the result", () => result, () => kit.ch);
   });
 }
+
+/**
+ * A boss's words at his head (Eric, Dec 7, floor 13: Smudgy's "Artist at work. Wet paint!" at his feet, "it should just be very simple.
+ * They approximate where the head is"). A line said while his entrance draws him in, then measured once he stands: on a computer its box's
+ * bottom a tail's length over his head (within ABOVE_RISE and a few px), its tail over him; on a phone, in his bar, beside his head, level
+ * with it. Before the fix a line placed while he was drawn low kept that place, at his feet: a kept place was never asked to be above his
+ * head (speech-place.ts stillFits). docs/decisions/2026-12-08-tower-side-panel.md.
+ */
+for (const id of ["smudgy", "moo"]) {
+  test(`${id}'s words said through his entrance stand at his head once he's in (Dec 7): above it on a computer, beside it in a phone's bar`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const desk = test.info().project.name === "desktop";
+    if (desk) await page.setViewportSize({ width: 1366, height: 768 });
+    await asAdmin(page);
+    await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=${id}`);
+    await bossAloneFromHome(page);
+    const fig = desk ? ".boss-char.place-side .boss-char-sprite" : ".boss-char.place-bar .boss-char-sprite";
+    const bub = desk ? ".boss-char.place-side .bc-bubble" : ".bc-bar-bubble";
+    // (Said as soon as his figure is on the page, before the battle's first move: his entrance and the intro.)
+    await expect.poll(() => page.evaluate((fig) => [...document.querySelectorAll(fig)].some((e) => e.getBoundingClientRect().width > 0), fig), { timeout: 60_000 }).toBe(true);
+    const line = "Artist at work. Wet paint! Hold still while I find the right shade of you.";
+    await page.evaluate((t) => (globalThis as { sayBoss?: (t: string) => boolean }).sayBoss?.(t), line);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
+    await page.waitForTimeout(600);
+    const at = await page.evaluate(
+      ([fig, bub]) => {
+        const c = [...document.querySelectorAll<HTMLCanvasElement>(fig)].find((e) => e.getBoundingClientRect().width > 0)!;
+        const b = [...document.querySelectorAll<HTMLElement>(bub)].find((e) => e.getBoundingClientRect().width > 0);
+        const r = c.getBoundingClientRect();
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        let top = -1;
+        for (let y = 0; y < c.height && top < 0; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 40) (top = y), (x = c.width);
+        const k = r.height / c.height;
+        const head = { top: r.top + top * k, bottom: r.top + top * k + 0.3 * (r.bottom - (r.top + top * k)), left: r.left, right: r.right };
+        const bb = b?.getBoundingClientRect();
+        return { head, box: bb ? { left: bb.left, top: bb.top, right: bb.right, bottom: bb.bottom } : null };
+      },
+      [fig, bub] as const,
+    );
+    expect(at.box, "his line is up").not.toBeNull();
+    const { head, box } = at as { head: { top: number; bottom: number; left: number; right: number }; box: { left: number; top: number; right: number; bottom: number } };
+    if (desk) {
+      // (Above him: its bottom 14 px (the tail) over the top of his drawing, up to ABOVE_RISE (24) higher, and over him across.)
+      expect(head.top - box.bottom, `bottom ${box.bottom} over his head's top ${head.top}`).toBeGreaterThanOrEqual(10);
+      expect(head.top - box.bottom, `bottom ${box.bottom} over his head's top ${head.top}`).toBeLessThanOrEqual(14 + 24 + 4);
+      expect(box.left < head.right && box.right > head.left, "over his head").toBe(true);
+    } else {
+      // (A phone's bar: beside him, level with his head.)
+      expect(box.left, "beside him").toBeGreaterThanOrEqual(head.right - 24);
+      expect(box.top < head.bottom + 24 && box.bottom > head.top, `level with his head (${head.top}-${head.bottom}), box ${box.top}-${box.bottom}`).toBe(true);
+    }
+  });
+}
