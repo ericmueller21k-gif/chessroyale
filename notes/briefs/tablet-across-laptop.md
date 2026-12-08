@@ -7,12 +7,12 @@ issue ... look at how small the bosses are. That's just no good." Either upright
 so it'll be ... almost like a widescreen view effect ... we can reuse the same dimensions that we do for a normal laptop."
 **Director's call:** the laptop layout scaled to fit, since a web page can't lock an iPad upright and an iPad on a keyboard stand is sideways.
 
-**Mockup first (stop after it; the director shows Eric):** at 1024 x 768 and 1180 x 820 (an iPad Air sideways), touch on: the home
-screen, the town, a solo boss battle, a Battle Tower floor of three bosses, the shop. Each one is the laptop layout (1366 wide) scaled
-down to the tablet's width, with bars where it doesn't fill. Beside each, today's look. Say the smallest tap target's size in real
-pixels after the scale.
+**Eric, Dec 7 (~7:15 p.m. Central), on the call:** "I honestly don't care ... we already know that everything works on the wide screen
+size, so I don't care about buttons being smaller." **No mockup stop and no tap-target check:** build it straight away. Look at
+1024 x 768 and 1180 x 820 (touch on) on the home screen, the town, a solo boss battle, a three-boss tower floor and the shop; one
+still of each for Eric.
 
-**Then build:** one place decides it (a touch device with no hover, landscape, at most laptop width); the rest of the app doesn't know.
+**Build:** one place decides it (a touch device with no hover, landscape, at most laptop width); the rest of the app doesn't know.
 Upright tablets and phones don't change. Every key size checked; the 1024 x 768 cell now matches the laptop cell. Decision note
 under 250 words; the layout rule written where the area pages keep layout rules; `docs/rules/eric.md` untouched unless the director
 says. Lane: targeted, plus the specs that run at the tablet size. PR body in `notes/pr-body.md` ON YOUR BRANCH; push and stop.
