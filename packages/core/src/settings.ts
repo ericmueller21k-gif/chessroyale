@@ -2153,6 +2153,11 @@ export const BOSS_POWERS = {
   tusksFirst: 3,
   tusksEvery: 8,
   tusksMax: 1, // (Eric, Dec 5: "only ever fuses once per game… way too strong"; was 2.)
+  /**
+   * At most this many casts (marked pairs) a battle, whether or not they fuse (Eric, Dec 8: "his pawn fuse ... is 2 attempts max as
+   * well ... He tried 3 times"). tusksMax still counts the elephants landed.
+   */
+  tusksCastsMax: 2,
   tusksLooks: 5,
   tusksNodes: 30_000,
   /**
@@ -2526,9 +2531,10 @@ export const BOSS_POWERS = {
    * too strong."): after his second his meter stays empty and dimmed for the rest of the battle, and the admins' trigger is gone.
    * (Smudgy's Repaint keeps its own cap, repaintMax.) docs/decisions/2026-11-02-nov2-fixes.md. Dash's Time Scramble at most twice
    * (Eric, Nov 6: "about twice a game"; his Scramble Rush is his once-a-battle power besides). Chandy's Dodge once (Eric, Nov 16:
-   * "He only ults once per game, no matter what").
+   * "He only ults once per game, no matter what"). Alfil's Mammoth Slam at most twice (Eric, Dec 8: "He used his ult 4 times in
+   * the match. It should be capped at 2. It was way too much.").
    */
-  maxUltimates: { timber: 2, dash: 2, zebra: 2, chandy: 1 } as Readonly<Record<string, number>>,
+  maxUltimates: { timber: 2, dash: 2, zebra: 2, chandy: 1, alfil: 2 } as Readonly<Record<string, number>>,
   /**
    * Dash's Clock Slap (his passive; Eric's design, Nov 1; bosses/dash.ts; docs/decisions/2026-11-03-dash.md): each capture of
    * his steals time from your clock. On a time bank (Boss alone and a Boss Battle party: BOSS_CLOCK's 10 + 10, the team's one
