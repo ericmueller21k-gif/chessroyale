@@ -25,4 +25,4 @@ At dusk and night: dark windows but for a handful, halos only round real lights,
 | computer before / after | 4.42 / 4.26 | 95.5 / 83.6 | 54 / 54 | 41,631 / 12,567 |
 Our frame's CPU time is the same within its run-to-run spread (±1.5 ms); the GPU's work drops with the triangles (headless WebGL is software, so it barely shows in frame time here).
 
-Stills: `notes/assets/world-engine-lights/` (night, dusk, east at night; phone and computer; before | after) and `night.png` (every key size at night). Tests: app unit 3,538 pass; `town-street-render` locally (below). Lane: full (`full-e2e`).
+Stills: `notes/assets/world-engine-lights/` (night, dusk, east at night; phone and computer; before | after) and `night.png` (every key size at night). Tests: app unit 3,538 pass; locally on phone and desktop: `town-street-render` (the failing start, "/town (Dec 7 …)", the context-lost guard) and `problems` (no WebGL 2 guard), all pass. Lane: full (`full-e2e`).
