@@ -6,7 +6,7 @@
 # URL: https://chessroyale-preview.eric-mueller21k.workers.dev   Tear down: npx wrangler delete --name chessroyale-preview --force; npx wrangler d1 delete hunchess-preview -y
 set -euo pipefail
 B=${1:?branch}
-S=/tmp/claude-0/-home-user-chessroyale/37426f64-a77b-5541-afaa-1847c6a1f530/scratchpad
+S=${S:-/tmp/claude-0/s/240819860559/scratchpad}
 W=$S/pv
 cd /home/user/chessroyale
 timeout 120 git fetch -q origin "$B"
