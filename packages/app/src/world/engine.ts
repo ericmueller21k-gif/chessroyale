@@ -1040,6 +1040,8 @@ export class Shelves {
 /** The game's own pictures' pages (Dec 8, neon's second audit, section 2 #1): this many texels a side, at most this many pages. */
 const OWN_PAGE = 2048;
 const OWN_GAP = 8;
+/** (A page's smaller copies written with each picture: down to 1/8, where `OWN_GAP` still keeps two pictures' texels apart.) */
+const OWN_LEVELS = 3;
 const OWN_PAGES = 12;
 /** A page of the game's own pictures: its texture, its shelves, the pictures on it, the room let go, the pictures still to copy onto it. */
 interface OwnPage {
@@ -1628,23 +1630,62 @@ export class Engine {
     for (const p of this.pages) {
       const q = p.queued;
       if (!q.length) continue;
-      let last = -1;
-      for (let i = 0; i < q.length; i++) if (p.live.has(q[i]!) && sizeOf(q[i]!.img)[0] > 0) last = i;
-      for (let i = 0; i <= last; i++) {
-        const s = q[i]!;
+      // (Its own smaller copies are written with it: the page's are never made again whole, a 2048-texel page's on every frame that
+      // brought a new picture (Dec 8: a crowd arriving cost the frame a third more). `generateMipmaps` stays on for Three.js's own making
+      // of the page (its room for the smaller copies), off for the copy.)
+      p.tex.generateMipmaps = false;
+      for (const s of q) {
+        s.queued = false;
         // (Let go meanwhile, or its canvas emptied: rides.ts frees a ride's frames so.)
         if (!p.live.has(s) || sizeOf(s.img)[0] <= 0) continue;
-        p.tex.generateMipmaps = i === last;
         this.copied++;
-        this.copySrc.image = s.img;
-        this.renderer.copyTextureToTexture(this.copySrc, p.tex, null, this.copyAt.set(s.x, s.y));
+        this.copyLevels(p, s);
       }
-      for (const s of q) s.queued = false;
       q.length = 0;
       p.tex.generateMipmaps = true;
+      this.levels(p);
     }
     this.copySrc.image = null;
     this.peak = Math.max(this.peak, this.copied - c0);
+  }
+  /**
+   * (`copyPictures`) Spot `s` onto its page, and its smaller copies onto the page's: each half the one before, drawn smooth on a canvas of
+   * its own, at the spot's place there (a whole number of `OWN_GAP` texels in, so each lands on its own texels down to the smallest).
+   */
+  private copyLevels(p: OwnPage, s: Spot): void {
+    let src: TexImageSource = s.img;
+    let w = s.w;
+    let h = s.h;
+    for (let k = 0; k <= OWN_LEVELS; k++) {
+      if (k > 0) {
+        const c = (this.halves[k - 1] ??= document.createElement("canvas"));
+        const w2 = Math.max(1, Math.ceil(w / 2));
+        const h2 = Math.max(1, Math.ceil(h / 2));
+        c.width = w2;
+        c.height = h2;
+        const g = c.getContext("2d")!;
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "medium";
+        g.drawImage(src as CanvasImageSource, 0, 0, w, h, 0, 0, w2, h2);
+        [src, w, h] = [c, w2, h2];
+      }
+      this.copySrc.image = src;
+      this.renderer.copyTextureToTexture(this.copySrc, p.tex, null, this.copyAt.set(s.x >> k, s.y >> k), k);
+    }
+  }
+  /** (`copyLevels`) Its canvases for the smaller copies, one a level, reused. */
+  private readonly halves: HTMLCanvasElement[] = [];
+  /**
+   * (`copyPictures`) Page `p` is read down to its smallest copy written (`OWN_LEVELS`): a picture shown smaller than that is read from it,
+   * never from a level of the page nothing was written to. (Set again after each copy: Three.js makes the page again after a lost context.)
+   */
+  private levels(p: OwnPage): void {
+    const t = (this.renderer.properties.get(p.tex) as { __webglTexture?: WebGLTexture }).__webglTexture;
+    if (!t) return;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    this.renderer.state.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, OWN_LEVELS);
+    this.renderer.state.unbindTexture();
   }
   /** (Tests) How many of the game's own pictures were copied onto their pages, ever; and how many found no page (each a texture of its own). */
   copied = 0;

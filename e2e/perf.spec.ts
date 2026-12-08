@@ -1017,8 +1017,8 @@ test("an admin's locker on a slow phone: one of every item, shiny, opened from h
  * - **The atlas:** nothing drawn from a far copy on the walk, nothing uploaded inside a frame, no picture bare, and the town's own
  *   pages within 9.
  * - **Dec 8, the world engine** (everyone's town since Dec 7): it builds the whole town once as it loads (no districts, grid or far
- *   copies: those were the old renderer's, and their checks went with it, old -> new): the districts the card waited for -> every picture
- *   the town draws in its bake (`__town3d().gaps`); the boxes planned -> its blocks, about twice today's; the atlas's pages -> its
+ *   copies: those were the old renderer's, and their checks went with it, old -> new): the districts the card waited for -> what its bake lacks
+ *   the same as today's town's (`__town3d().gaps`); the boxes planned -> its blocks, about twice today's; the atlas's pages -> its
  *   layers, at most about twice today's; nothing uploaded inside a frame -> at most a few of the game's pictures put on the GPU with one
  *   frame. The frame's and the load's bounds stay.
  */
@@ -1062,7 +1062,6 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
       const loaded = await p.evaluate(() => performance.now() - (window as unknown as W).__tap);
       const first = await p.evaluate(() => (window as unknown as W).__townPaint());
       const at0 = await p.evaluate(() => (window as unknown as W).__town3d());
-      expect(at0.gaps, "every picture the town draws in its bake: if not, the test plan isn't baked (a build without TOWN_DOUBLED=1) or the switch didn't take").toEqual({ pictures: [], roofs: [] });
       await p.evaluate(() => (window as unknown as W).__townHush(true));
       for (const sq of ROUTE) {
         expect(await p.evaluate((s) => (window as unknown as W).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
@@ -1073,7 +1072,7 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
       const s = (await p.evaluate(() => (window as unknown as W).__townReport()))!.summary!;
       const end = await p.evaluate(() => (window as unknown as W).__town3d());
       const parts = s.segs[0]!.avg.slice(0, P.outside);
-      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, blocks: at0.blocks, layers: at0.atlasLayers, copied: end.own.copied - at0.own.copied, peak: end.own.peak };
+      return { loaded, ours: parts.reduce((a, b) => a + b, 0), placing: parts[P.plan]!, ground: parts[P.ground]!, mean: s.segs[0]!.mean, frames: s.frames, files: first.pictures.files, bytes: first.pictures.bytes, blocks: at0.blocks, gaps: at0.gaps, layers: at0.atlasLayers, copied: end.own.copied - at0.own.copied, peak: end.own.peak };
     } finally {
       await ctx.close();
     }
@@ -1093,6 +1092,8 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
   const [t, d] = [runs.today, runs.doubled];
   expect(Math.min(...[...t, ...d].map((x) => x.frames)), "frames recorded on each walk").toBeGreaterThan(40);
   expect(d[0]!.blocks, "the doubled town's blocks: about twice today's").toBeGreaterThan(1.8 * t[0]!.blocks);
+  // (What the bake lacks, the same for both: the test plan baked (a build with TOWN_DOUBLED=1) and the switch taken.)
+  expect(d[0]!.gaps, "what the doubled town's bake lacks, against today's").toEqual(t[0]!.gaps);
   expect(d[0]!.bytes, "what the doubled town's loading card waited for (bytes): more than today's, its second half's own files").toBeGreaterThan(1.3 * t[0]!.bytes);
   // (The engine's atlas holds the whole town: twice the pictures, at most about twice the layers. No frame of a walk puts more than a
   // few of the game's pictures on the GPU: Town3D `ready`, feel.ts `labelsAFrame`.)

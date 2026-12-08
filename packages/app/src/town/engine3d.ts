@@ -882,7 +882,10 @@ export class Town3D {
       const art = dressed && this.ready(dressed.img) ? dressed : null;
       const pad = art?.pad ?? 0;
       const k = 1 + 2 * pad;
-      this.figOwn(art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint)));
+      const img = art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint));
+      // (A pawn's picture new to the GPU: drawn from the frame it's there; it's fading in as it comes meanwhile.)
+      if (!this.ready(img)) continue;
+      this.figOwn(img);
       // (Sitting at a chess table: lower, on its stool.)
       fig.z = table ? f.sitSeat - f.sitCut * sq : pose.hop * (p.you ? f.youHop : f.botHop);
       fig.h = sq * k;
