@@ -9,10 +9,9 @@ The town is drawn by a 3D engine, Three.js, built as a general **world engine** 
 (`feel.ts look3d`). `?engine=old` draws the old renderer: our own switch, kept until Eric has played the 3D town for about two weeks after
 it goes live (not Dec 14; Eric, Dec 7), when its code goes.
 
-**When it can't start (our call, with the outside audit's #4):** no WebGL 2 shows "Chess Town can't run on this device." (the old
-town needs it too). The engine failing to start never loads the old town (Eric, Dec 7: "We're not going to support these random ass old
-phones anyway."; until then it did, once): the Nov 13 rule (`gl-fail.ts`), one reload, then "The town didn't load. Please retry." A
-context lost and not back goes by that rule too. [2026-12-08-world-engine-lights.md](2026-12-08-world-engine-lights.md).
+**When it can't start (our call, with the outside audit's #4):** no WebGL 2 shows "Chess Town can't run on this device." Otherwise
+the engine never falls back to the old town (Eric, Dec 7: "We're not going to support these random ass old phones anyway."): one
+reload, then "The town didn't load. Please retry." (`gl-fail.ts`). [2026-12-08-world-engine-lights.md](2026-12-08-world-engine-lights.md).
 
 ## Why (Eric, Dec 6 and 7)
 
