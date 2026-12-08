@@ -372,7 +372,7 @@ Every floor you win in the Battle Tower pays tickets, which you spend at the sea
 
 On a floor you win, each best move you find pays one more ticket, up to ${TOWER_SHOP.bestMove.perFloor}. From your ninth move on, a best move is a move that's clearly better than every other one.
 
-You can hold three items, and everything you hold comes with you into every floor. The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor. Between floors, the seal will buy back anything you hold for half of what you paid for it.
+You can hold three items, and everything you hold comes with you into every floor. The piece items, from the Extra Pawn to Queen's Return, each add a piece to your side when their moment comes, and the game picks the square, so the piece helps you back into the game without winning it for you. An item whose moment never comes stays with you for the next floor. Between floors, the seal will buy back anything you hold for half the price you paid the last time you bought it.
 
 You use other items, like Freeze, Hush or Extra Time, from your God King's menu on your turn. Using one doesn't use your move. The Crystal Ball shows you the three best moves for that turn, and no move made on that turn earns a best-move ticket. A few, like Slow Start, work from the moment the floor begins. An Extra Life is used as you buy it and gives your climb one more life.
 

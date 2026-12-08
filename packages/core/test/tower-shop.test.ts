@@ -35,6 +35,10 @@ describe("tickets a floor pays (Eric, Dec 6: about 5 a win, a little more deeper
     for (let f = 1; f <= BATTLE_TOWER.floors; f++) expect(floorTickets(f)).toBeGreaterThanOrEqual(1);
     expect([0, -1, BATTLE_TOWER.floors + 1, 1.5, NaN].map(floorTickets)).toEqual([0, 0, 0, 0, 0]);
   });
+  it("TOWER_SHOP.startTickets, a climb's start tickets: a whole number, 0 or more (0 turns them off; the review of #1335, finding 1)", () => {
+    expect(Number.isInteger(TOWER_SHOP.startTickets)).toBe(true);
+    expect(TOWER_SHOP.startTickets).toBeGreaterThanOrEqual(0);
+  });
 });
 
 /** Every item as if built: the counter's draw over the whole catalog (phase B ships the rest). */

@@ -13,4 +13,6 @@ Calls:
 - The server refuses a buy or refresh outside a climb (409, nothing spent). The page sends `party: true` in a
   tower party, since the server can't see one between floors. Selling back stays open.
 - The Dice Block shows on a third of visits by its own chance.
-- A sale pays half your latest buy's price, from the ledger.
+- A sale pays half your latest buy's price, from the ledger. Every copy you hold sells at it, whatever each cost (the director, on the
+  review: no net gain unless a price rises over 4x, so it stays). The Handbook says it as "half the price you paid the last time you bought it".
+- `startTickets` 0 turns the start tickets off: the server pays nothing and his page still opens (the review's finding 1).

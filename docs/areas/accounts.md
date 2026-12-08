@@ -191,7 +191,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   and downloaded with the wallet and the tower's store). `tower-tickets:<floor's fight id>:<ledger id>` (reason `tower-floor`) pays a floor won
   once (the seal's counter, `tower_shop.roll`, moves with every floor's end since v2, Dec 7, outside the ledger); `tower-buy:<ledger
   id>:<request>` (reason `tower-shop`) is a buy and `tower-sell:<ledger id>:<request>` (reason `tower-sell`) a sale back to the seal for half
-  what you paid (your latest buy of it, read from the ledger; Dec 8). `tower-start:<run id>` (reason `tower-start`, Dec 8) pays a climb's
+  your latest buy's price of it (read from the ledger; Dec 8). `tower-start:<run id>` (reason `tower-start`, Dec 8) pays a climb's
   `TOWER_SHOP.startTickets` once, on the first visit to the seal once it has won a floor (server tower.ts `payStartTickets`): keyed by the
   run, which keeps its id through the sign-in merge, so a guest's climb is never paid twice.
 - **The day streak** (Dec 3; `core/streak.ts`, `server/rewards.ts` `payStreak`, `STREAK` in settings; [decision](../decisions/2026-12-03-day-streak.md)): the XP days in a row

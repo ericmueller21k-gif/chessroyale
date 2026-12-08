@@ -474,9 +474,13 @@ const RUN_BEST = `MIN(MAX(peak, COALESCE(CASE WHEN json_valid(met) THEN json_ext
  * taken back counting) and hasn't had them is paid TOWER_SHOP.startTickets, once: op `tower-start:<run id>`, its guard the same facts in its
  * own statement. A run is one account's and keeps its id through the sign-in merge, so a guest's climb is never paid again as the account's;
  * a party's members are each paid once, for their own copies. A host's guests hold no climb of theirs: nothing. Where signing in is set up,
- * only a signed-in account, as a floor's tickets. Null: nothing paid on this visit.
+ * only a signed-in account, as a floor's tickets. Null: nothing paid on this visit. With startTickets 0 (turned off) or anything but a
+ * whole number above 0, nothing is ever paid or read: the ledger refuses a leg of 0 or a fraction, and his page must still open (the review
+ * of #1335, finding 1).
  */
 export async function payStartTickets(sql: Sql, userId: string, now: number, opts: { signedInOnly?: boolean } = {}): Promise<TicketsPaid | null> {
+  const n: number = TOWER_SHOP.startTickets;
+  if (!Number.isInteger(n) || n <= 0) return null;
   const due = await sql.all<{ id: string }>(
     `SELECT id FROM tower_runs WHERE user_id = ? AND status = 'open' AND ${RUN_BEST} >= 1
        AND NOT EXISTS (SELECT 1 FROM ledger WHERE op_id = 'tower-start:' || tower_runs.id AND leg = 0) ORDER BY id`,
@@ -486,7 +490,6 @@ export async function payStartTickets(sql: Sql, userId: string, now: number, opt
   if (opts.signedInOnly && !(await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
   const a = await ledgerAccount(sql, userId);
   if (!a) return null;
-  const n = TOWER_SHOP.startTickets;
   let earned = 0;
   for (const { id } of due) {
     const out = await applyOp(sql, a, {

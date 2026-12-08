@@ -237,10 +237,11 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   second device sees it used; a floor's end brings a new one. While the pool holds no more than the three shown (core `refreshHasNew`)
   the card says `refresh: "none"` and the server refuses it (409, the card), unused (the review of #1316, m2).
 - **Holding and selling:** up to `TOWER_SHOP.carry` (3) held, one of each item going into every floor (`carriedItems`, cheapest first).
-  `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of what
-  you paid at your latest buy of it (Eric, Dec 8: "sell it for half of what you paid for it"; `paidFor`, from the ledger's buy ops, so a
-  price changed by a new build never changes it; half its price now when no buy is found), rounded down (core `sellPrice`; the card's
-  `sellFor` says it for each item you hold), refused while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
+  `POST /api/tower/shop/sell {item, request}` (op `tower-sell:<ledger id>:<request>`): the seal pays `TOWER_SHOP.sellBack` (half) of your
+  latest buy's price of it, for every copy you hold (Eric, Dec 8: "sell it for half of what you paid for it"; `paidFor`, from the ledger's
+  buy ops, so a price changed by a new build never changes it; half its price now when no buy is found; copies bought at different prices
+  all sell at the latest's half, the director's call on the review of #1335: no net gain unless a price rises over 4x), rounded down
+  (core `sellPrice`; the card's `sellFor` says it for each item you hold), refused while a floor of yours is under way (what you hold is in it): solo, a party copy's, or a
   host's party floor you're in (its fight's `with`, every guest as the START began it; `guestOnFloor`, read through the partial index
   `tower_runs_guests`; the review of #1316, M1). The same request again answers from the ledger what it sold and paid (m4). No floor of
   yours begins while another is under way, by the same marks (`startTowerFloor`: "You're on another floor right now. Finish or leave it
@@ -290,8 +291,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   Checks: core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
   three, the states, `refreshHasNew`, the Dice Block on a third of visits at every floor), server `tower-shop.test.ts` (a climb's start
   tickets: once per climb, never before a floor is won, outside a climb, twice by a race or a second visit, to a host's guest or a guest
-  where signing in is set up, nor again after the sign-in merge; the card's `climbing`; the visit route; a sale at half what was paid;
-  paid once, the result and its pay one batch (a failed pay takes nothing; a
+  where signing in is set up, nor again after the sign-in merge; the card's `climbing`; the visit route and startTickets 0; a sale at half
+  the latest buy's price; paid once, the result and its pay one batch (a failed pay takes nothing; a
   later floor never loses it), a loss none, guests, the party's room and its retry, the counter's roll on every floor's end and its seed, the
   refresh, the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the merge, the download
   and deleting; the review of #1316: a host's guest can't sell or begin a floor mid-floor and their counter moves once, no floor begins
