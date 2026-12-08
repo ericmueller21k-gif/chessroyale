@@ -164,8 +164,11 @@ function framesOf(pics: TownPics, id: string): Frames | undefined {
 /** A picture's own tone, by its name (`pictureTones`); null: not known. */
 export type Tone = (name: string) => Color | null;
 
-/** Box `b` as a block. `tone`: its front's own tone, for its inside (where it's cut, it shows its own color in shade). */
-export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: Tone = () => null): Block {
+/**
+ * Box `b` as a block. `art`: the town's art (a hedge's fronts are its props' pictures). `tone`: its front's own tone, for its inside
+ * (where it's cut, it shows its own color in shade).
+ */
+export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, art: TownArt, tone: Tone = () => null): Block {
   const B = b.box;
   const px = pxOf(B);
   const p = { x: 0, y: 0 };
@@ -223,7 +226,7 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
   // (A run of hedge: each square's own front, side by side along its front line.)
   if (hedge) {
     b.props.forEach((pi, k) => {
-      const ch = hedgeArt.props[pi]!.ch;
+      const ch = art.props[pi]!.ch;
       const pic = need(`${ch.id}#0`);
       if (pic) extras.push({ pic, from: at((k * B.front.w) / b.props.length, -0.002), to: at(((k + 1) * B.front.w) / b.props.length, -0.002), h: ch.h / px, px });
     });
@@ -261,8 +264,6 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, tone: 
   const stays = hedge || b.kind === "ring" || b.kind === "portal";
   return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor, stays };
 }
-/** (The hedges' own fronts are the props' pictures: set as the world is made.) */
-let hedgeArt: TownArt;
 
 // ---- The sprites.
 
@@ -299,8 +300,7 @@ export interface TownWorld {
 /** The town as a world: its ground, its boxes as blocks, its props as sprites. */
 export function townWorld(pics: TownPics, art: TownArt = makeTownArt(), tone: Tone = () => null): TownWorld {
   const gaps: TownWorldGaps = { pictures: [], roofs: [] };
-  hedgeArt = art;
-  const blocks = art.boxes.map((b) => boxBlock(b, pics, gaps, tone));
+  const blocks = art.boxes.map((b) => boxBlock(b, pics, gaps, art, tone));
   return { world: { ground: townGround(), blocks, sprites: propSprites(art, pics, gaps), chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps };
 }
 

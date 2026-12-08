@@ -1440,14 +1440,20 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
   without WebGL 2 …"; the fallback: `e2e/town-street-render.spec.ts` "the world engine can't start: …".
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
   `blocks.ts` (pure): every block's walls, roof and lid as triangles by chunk (seen from outside only: no floor, no inside faces),
-  the sprites and lights as one mesh a kind, each block's bounds on its corners, and the near side's rule (`nearSide`). `lens.ts`
+  the sprites and lights by a chunk four times the blocks' (`chunkSide`; Dec 7, the audit), each block's bounds on its corners, the
+  atlas's shelves (`packAtlas`: a narrow page beside another), and the near side's rule (`nearSide`). `lens.ts`
   (pure): the camera's numbers, a world point to the screen, a tap to the ground. `engine.ts`: the Three.js renderer; the only file
   that imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic `import()` only when the switch is on.
 - **The town as a world** (`town/world-town.ts`): the plan's ground, every box of `boxes.ts` as a closed block with its baked front,
   sides, rear and roof, the props that aren't boxes as sprites. The pictures are the bake's own pages (`manifest.ts`), found by name.
   Each block's inside color is its front's own tone in shade (`pictureTones`, read from the pages once as the town loads).
 - **The town screen's side** (`town/engine3d.ts`, `Town.tsx`'s `eng`): each frame it sets the camera and hands over where every boss,
-  bot, sidekick and player stands. Taps (`pick`), a card's anchor and the first-time hint read the engine's projection. The engine
+  bot, sidekick and player stands. Taps (`pick`), a card's anchor and the first-time hint read the engine's projection. A tap finds
+  a building on its own drawn outline (`boxUnder`: each box's footprint crossed by the tap's screen column, up to its drawn top), so
+  a roof drawn up in the sky is tapped and so is a far building whose foot the curved ground draws on a nearer row; a figure standing
+  behind a building isn't tapped through it (`pick`: the building wins unless the figure is nearer, or within 0.35 squares of its
+  front). Dec 7, the audit: until then a tap above the horizon found nothing and one on a building could take a bot hidden behind it.
+  The engine
   draws on the town's own canvas (`canvas.town-canvas`, `data-engine="3d"`, `data-backend="webgl"`; Dec 7: until then a canvas of its
   own under it, which the door zooms' transform missed), so its taps, its door and board zooms and its WebGL rules are the engine's.
 - **The camera is the old one, number for number** (Eric, Dec 7: "the viewing angles should have not changed"). `engine3d.ts aim`
@@ -1456,7 +1462,9 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
   up a wall is drawn straight above its foot at its foot's size, as the old renderer drew every wall and figure.
   `world-engine.test.ts` holds the lens to `camera.ts proj` at every zoom step, on a phone's box and a computer's.
 - **A sprite is never cut or striped.** It stands whole at its foot's depth, 0.3 squares nearer, and figures on one spot keep the
-  order they were handed over in. Only a building in front of its foot hides it. The ground is drawn where nothing stands (the
+  order they were handed over in, by a hair of depth (0.02 squares at most; until the audit, up to half a square, which brought a
+  later bot in front of a nearer one or a wall). One nearer the camera than that is held at the near plane, never cut away. Only a
+  building in front of its foot hides it. The ground is drawn where nothing stands (the
   stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
   everything solid.
 - **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: filtered, mipmapped, their color
@@ -1482,7 +1490,8 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
   old light haze. Lit windows and lamps from the bake's glows; snow on
   the ground and roofs, and falling as one GPU particle system.
 - **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
-  made once and drawn at its own size; none for a figure behind a building. The signs' lettering lies on the fronts as decals. The edge
+  made once and drawn at its own size; none for a figure behind a building (`hidden`: the ground from the figure to the camera's foot
+  walked for a building drawn over its head). The signs' lettering lies on the fronts as decals. The edge
   chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
 - **The look pass** (Dec 7; Eric: "make it look a bit nicer and feel like the animation, the lighting"; why, the calls and the cost: "The look pass" below):
   five switches in `feel.ts look3d`, each on its own, by day none changing a pixel. `?look=` tries them on a page
@@ -1501,11 +1510,22 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
     (`look3dSun`; a wall's green in `blocks.ts`, `Light.lit` and `Light.shade`).
   - Each light's own color: `world-town.ts glowTones`, read from the pages as the town loads.
 - **One WebGL context.** With the engine the old renderer is on Canvas 2D, on a canvas never shown, and puts nothing on the GPU.
+  `Engine.dispose` gives the context back (`forceContextLoss`) and takes its listeners off; a disposed or lost engine draws nothing,
+  and a refill landing after the town closed is let go.
+- **What it lets go** (Dec 7, the audit): a picture the game is done with leaves the engine with its mesh, geometry and material
+  (`Engine.forget`, the kept things a `Set`). Someone leaving or changing clothes lets their outfit and ride go unless someone here
+  wears the same (`Town.tsx forget3d`), their name tag goes once no one of that name is here (`Town3D.forgetTags`), your old outfit
+  goes as you change (`youArtIs`), and a ride's frames go as rides.ts frees them (`watchRiderDrops`). Guard: `e2e/town-street-render.spec.ts`
+  "the world engine lets go of what it made": in and out of a shop ten times, the GPU's counts don't grow (`__town3d().held`).
+- **What a frame costs** (Dec 7, the audit): figures, shadows and labels are meshes that grow as a frame needs (`Batch`: 16-bit
+  indices, 16,383 at most) and upload only what the frame wrote; a moving front's frame uploads its four corners; the tables write
+  only the pieces that move. The sprites and the lights are culled by chunk, the signs and tables by their box; a light past the
+  fog's end is moved off the screen whole and its clear pixels aren't blended. A zoom moves the fog alone (`setFog`).
 - **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
 - **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
   once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
-  play a game (`stepGame`: the old renderer's look-only moves); the board's sprites are written only while a move's piece slides
-  and its clock once a second (`Engine.sprites` gives back a set whose `put` moves one sprite). A frame in which no game moves
+  play a game (`stepGame`: the old renderer's look-only moves); only the pieces a move moves are written, while they slide,
+  and the clock once a second (it holds at "99:59") (`Engine.sprites` gives back a set whose `put` moves one sprite). A frame in which no game moves
   writes nothing (`__town3d().tableWrites`). A waiting table's free stool has its ring on the ground.
 - **Also in 3D:** rides (their frames put on the GPU a few a frame, ahead), moving fronts and props (the fountain's water: four
   texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
@@ -1531,13 +1551,14 @@ its code goes (`test-switches.ts TOWN_ASKED.engine3d`, `engine3d.ts ENGINE_3D`).
   `test-switches.test.ts` "the preview's town".
 - **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", clouds, sun, moon and stars, the run's
   droplets and ride trails, snow caps on walls.
-- Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn;
-  null with the old renderer).
+- Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn,
+  what the GPU holds (`held`), the horizon's line, each home's roof on the screen and each person's drawn box; null with the old renderer).
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
   round the engine's frame (`Engine.meter`).
 - `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?ride=riding-chirp`, `&engine=old`).
 - Tests: `packages/app/test/world-engine.test.ts`, `packages/app/test/town-table-games.test.ts`, `test-switches.test.ts` ("?engine=");
-  `e2e/town-street-render.spec.ts` ("/town (Dec 7: the world engine, everyone's …"). Since Dec 7 every town spec runs on the engine.
+  `e2e/town-street-render.spec.ts` ("/town (Dec 7: the world engine, everyone's …", "the world engine's taps", "the world engine
+  lets go of what it made"). Since Dec 7 every town spec runs on the engine.
 
 
 ### How the world engine got here (moved from its decision note, Dec 7)
@@ -1737,8 +1758,9 @@ Stills: `notes/assets/world-engine/look/` (a sheet a switch: day, dusk and night
   which the town page loads with a dynamic `import()` when the switch is on: home and the games don't pay for it (126 kB gzipped).
 - The 3D engine reads the same baked pictures as the old renderer (the manifest and the district pages under `/town-pictures/`). No
   new art and no new bake. Every page goes on the layers of one texture array, so a chunk is one draw whatever pages its pictures
-  are on. The sprites and the lights are one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn
-  whole in one call than chunk by chunk in ten). About 40 draws a frame, by day and by night.
+  are on. The sprites and the lights were one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn
+  whole in one call than chunk by chunk in ten); since the audit (Dec 7) they're by a chunk four times the blocks'. About 40 draws a
+  frame by day, about 50 by night.
 - Three.js always makes the drawing buffer with an alpha channel. A blended pixel that left the frame's alpha under 1 let the page
   show through the canvas: the first build's shadows were lighter than the ground. Every blended material now keeps the frame's
   alpha at 1 (`engine.ts OVER`).

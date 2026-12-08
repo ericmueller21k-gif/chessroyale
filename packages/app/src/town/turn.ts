@@ -15,7 +15,7 @@ const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * 
  * into the new one, where it used to stop dead and start again). From `from` to `to` over `ms`, starting at speed `v` (a ms) and
  * ending still. With `v` 0 it is `ease` exactly: a move from rest is the same curve and the same time as ever. `t`: 0 to 1.
  */
-export const glideAt = (from: number, to: number, v: number, ms: number, t: number): number => (t >= 1 ? to : from + (to - from) * ease(t) + v * ms * t * (1 - t) * (1 - t));
+export const glideAt = (from: number, to: number, v: number, ms: number, t: number): number => (t >= 1 ? to : t <= 0 ? from : from + (to - from) * ease(t) + v * ms * t * (1 - t) * (1 - t));
 /** Its speed at `t` (a ms). */
 export const glideSpeed = (from: number, to: number, v: number, ms: number, t: number): number => (t >= 1 || t < 0 || ms <= 0 ? 0 : ((to - from) * 6 * t * (1 - t) + v * ms * (1 - t) * (1 - 3 * t)) / ms);
 /** The speed a move of `by` over `ms` may start at: no more than carries it three times its own length (past that it would swing wide). */
@@ -52,7 +52,8 @@ export class Turn {
   }
   /** Aims at `target` from `now` (nothing changes if it's already aiming there): from wherever it is, a quarter turn's time a quarter. */
   aim(target: number, now: number): void {
-    if (target === this.to) return;
+    // (No turn: a speed handed over with a placed heading is spent here all the same, never carried into a later turn.)
+    if (target === this.to) return void (this.given = 0);
     const h = this.at(now);
     const v = this.carry ? this.speed(now) + this.given : 0;
     this.given = 0;

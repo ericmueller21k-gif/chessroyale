@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { clockText, newGame, pieceAt, setUp, stepGame } from "../src/town/table-games.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 
@@ -75,5 +75,46 @@ describe("a table's game", () => {
     expect(clockText(75)).toBe("1:15");
     expect(clockText(600)).toBe("10:00");
     expect(clockText(-3)).toBe("0:00");
+    // (Past 99:59 it stays there: a board's clock has room for five characters. Dec 7, the audit: "100:0", cut and off center.)
+    expect(clockText(5999)).toBe("99:59");
+    expect(clockText(6000)).toBe("99:59");
+    expect(clockText(100000)).toBe("99:59");
+  });
+});
+
+// (Every table playing: who sits where doesn't matter to what's written.)
+vi.mock("../src/town/world.ts", async (orig) => {
+  const m = await orig<typeof import("../src/town/world.ts")>();
+  return { ...m, tableStates: () => m.TABLES.map(() => ({ kind: "playing" })) };
+});
+
+describe("the tables in the world engine (Dec 7, the audit)", () => {
+  it("a move writes only the pieces it moves, not the board's 32: a frame with a piece sliding writes that piece, one at rest writes none", async () => {
+    const { Tables } = await import("../src/town/tables3d.ts");
+    type Cell = { u0: number; v0: number; u1: number; v1: number; w: number; h: number };
+    const cell: Cell = { u0: 0, v0: 0, u1: 1, v1: 1, w: 4, h: 6 };
+    const any = new (class extends Map<string, Cell> {
+      override get(): Cell {
+        return cell;
+      }
+    })();
+    const art = { img: null, tops: [], piece: any, glyph: any } as unknown as import("../src/town/tables3d.ts").TableArt;
+    let written: number[] = [];
+    const t = new Tables(art, { people: [] } as unknown as import("../src/town/world.ts").Town, () => ({ put: (i: number) => void written.push(i) }));
+    const marks = { mark() {} };
+    // (A slot of a table's 37: its 32 pieces, then its clock's 5.)
+    const pieceWrites: number[] = [];
+    for (let now = 0; now < 40_000; now += 16) {
+      written = [];
+      t.step(now, marks);
+      pieceWrites.push(written.filter((i) => i % 37 < 32).length / Math.max(1, written.length ? new Set(written.map((i) => Math.floor(i / 37))).size : 1));
+    }
+    const moving = pieceWrites.filter((n) => n > 0);
+    // Pieces moved, a few frames' worth each; most frames wrote none; a frame that did wrote a move's one or two (a capture: the
+    // taken piece too), never the whole board (but for a game's end, when it's set up again).
+    expect(moving.length).toBeGreaterThan(10);
+    expect(moving.length).toBeLessThan(pieceWrites.length / 2);
+    const sorted = [...moving].sort((a, b) => a - b);
+    expect(sorted[Math.floor(sorted.length * 0.9)]).toBeLessThanOrEqual(2);
   });
 });
