@@ -1500,8 +1500,8 @@ const tagOverHead = (p: Page, id: string, name: string) =>
   );
 
 test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride's idle standing and its move walking, its side, back or front the way it goes; its trail instead of the droplets; its tag over its top; nothing fetched for it; another rider as others see them", { tag: "@phone-only" }, async ({ page }) => {
-  // (Five town loads since Nov 23: Birdie's Train's sound too.)
-  test.setTimeout(180_000);
+  // (Five town loads since Nov 23: Birdie's Train's sound too. 300 s since Dec 8: the other riders' wait below can take a minute on CI.)
+  test.setTimeout(300_000);
   const errors = watchErrors(page);
   await page.goto("/");
   // (Your profile: "View profile" on your card on a phone, the side menu's Profile on a computer.)
@@ -1659,12 +1659,17 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   // Another rider, as others see them (a test player on Moon's Ride; no real players walk in the town yet): on their ride, drawn
   // as it, its tag over its head; and one in Cheetah Shoes, whose steps take half a bot's (Nov 1: twice as fast).
   const look = { ride: { def: "moon-ride", color: "pearl", blemish: 10, seed: 3 } };
+  const ridersFrom = Date.now();
   await page.evaluate(([look]) => (window as unknown as { __townPlayer: (uid: string, name: string, icon?: string, rating?: number, wear?: unknown) => number }).__townPlayer("rider-1", "Moony", undefined, 1500, look), [look]);
   await page.evaluate(() => (window as unknown as { __townPlayer: (uid: string, name: string, icon?: string, rating?: number, wear?: unknown) => number }).__townPlayer("rider-2", "Speedy", undefined, 1500, { ride: { def: "cheetah-shoes", color: "red", blemish: 0, seed: 1 } }));
-  await expect.poll(async () => (await rideNow(page)).others.map((o) => [o.id, o.ride, o.color, o.ready, !!o.box, o.stepMs]).sort(), { timeout: 30_000 }).toEqual([
+  // (Another's rider is listed once its frames are composed, one job an animation frame (rides.ts `compose`; only yours is hurried):
+  // Moon's Ride is 84 jobs, about 86 frames, 1.5 s at 60 fps. CI's software-GL phone draws one every 0.35 to 0.8 s, so 30 to 70 s
+  // there: 30 s was short by a frame or two on #1333's run 48140549196, both tries. docs/decisions/2026-12-08-riders-wait.md)
+  await expect.poll(async () => (await rideNow(page)).others.map((o) => [o.id, o.ride, o.color, o.ready, !!o.box, o.stepMs]).sort(), { message: "the other riders' frames composed", timeout: 90_000 }).toEqual([
     ["player:rider-1", "moon-ride", "pearl", true, true, 200],
     ["player:rider-2", "cheetah-shoes", "red", true, true, 100],
   ]);
+  console.log(`the other riders composed in ${((Date.now() - ridersFrom) / 1000).toFixed(1)} s`);
   expect(fetched).toEqual([]);
   const moony = (await rideNow(page)).others.find((o) => o.id === "player:rider-1")!.box!;
   const moonyTag = await tagOverHead(page, "player:rider-1", "Moony");
