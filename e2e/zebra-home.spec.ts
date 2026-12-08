@@ -108,7 +108,8 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
   await townReady(page);
   // The bakery stands in an admin's town; its card is its name and Go in.
   await page.evaluate(() => (window as unknown as Hooks).__townGlide?.("zebra"));
-  await expect.poll(() => homeAt(page), { message: "the bakery comes into view" }).not.toBeNull();
+  // (A glide's budget, as `tapInTown`'s: its step is at most 0.1 s a frame, so a slow runner's frames set its length. Dec 8, #1333.)
+  await expect.poll(() => homeAt(page), { message: "the bakery comes into view", timeout: 20_000 }).not.toBeNull();
   await page.waitForTimeout(1500);
   await shot(page, "outside");
   if (SHOTS) {
@@ -293,8 +294,8 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await asAdmin(page);
   await page.goto("/town?sky=day");
   await townReady(page);
-  await page.evaluate(() => (window as unknown as Hooks).__townGlide?.("zebra"));
-  await expect.poll(() => homeAt(page), { message: "the bakery comes into view" }).not.toBeNull();
+  // (`tapInTown` glides to the bakery itself, with a glide's budget: Dec 8, #1333, a glide of our own here first waited the default 5 s
+  // and CI's phone, a frame every 0.4 to 0.8 s, glides at a step of 0.1 s a frame. docs/decisions/2026-12-08-glide-budget.md.)
   const card = page.getByRole("dialog", { name: "Rolling Dough", exact: true });
   await tapInTown(page, "home", "zebra", card);
   await card.getByRole("button", { name: "Go in" }).click();

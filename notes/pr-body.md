@@ -32,6 +32,10 @@ first frame on the emulated GPU. On a real network the engine's 500 KB no longer
 - Added to `town-street-render.spec.ts` "/town (Dec 7: the world engine…)": the 3D load's lines in piece order, at least 20, each once,
   first "Loading the town's pictures…", last "Drawing the first view…", "Compiling the walls and roofs…" among them; the bar only goes up.
 - Added `packages/app/test/town-load-steps.test.ts`.
+- `zebra-home.spec.ts:285`: its own glide and 5 s poll for the bakery before `tapInTown` removed (`tapInTown` glides itself, 20 s);
+  `:111` "the bakery comes into view" 5 s -> 20 s (a glide's budget, as `tapInTown`'s). `claw.spec.ts` `intoFunhouse`: the same glide
+  and 5 s poll before `tapInTown` removed. Why: the glide steps at most 0.1 s a frame, and CI's phone draws one every 0.4 to 0.8 s
+  (run 48114566095's flake; `docs/decisions/2026-12-08-glide-budget.md`).
 
 Ran: typecheck; unit town-load-steps, town-baked, town-controls, town-picture-service; e2e the three tests above (phone and desktop);
 `@perf` "Chess Town" phone (6 passed; longest task 490 ms). Stills: `notes/assets/town-load-bar/` (`key-sizes-mid-load.png`,

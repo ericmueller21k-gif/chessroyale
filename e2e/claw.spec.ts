@@ -32,8 +32,6 @@ const seedFor = (win: boolean) => {
 const folio = bossCrateOf("folio")!;
 
 type Hooks = {
-  __townAt?: (k: string, id: string) => { x: number; y: number } | null;
-  __townGlide?: (id: string) => void;
   __shopAt?: (k: string, sq?: readonly [number, number]) => { x: number; y: number } | null;
   __shopCam?: () => { focus: [number, number]; claw: number; clawPlay: { stage: string; held: boolean; fall: string | null; inTray: boolean; down: number } | null } | null;
 };
@@ -76,16 +74,9 @@ async function walkTo(p: Page, sq: readonly [number, number]) {
 /** Into Boingo's Funhouse from the town: his home's card, Go in. */
 async function intoFunhouse(p: Page) {
   await expect(town(p)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-  await p.evaluate(() => (window as unknown as Hooks).__townGlide?.("clown"));
-  const homeAt = async () => {
-    const xy = await p.evaluate(() => (window as unknown as Hooks).__townAt?.("home", "clown") ?? null);
-    if (!xy) return null;
-    const cv = (await town(p).boundingBox())!;
-    return { x: cv.x + xy.x, y: cv.y + xy.y };
-  };
-  await expect.poll(homeAt, { message: "Boingo's Funhouse comes into view" }).not.toBeNull();
   const card = p.getByRole("dialog", { name: "Boingo's Funhouse", exact: true });
-  // (The tap on the frame its point came from: `tapInTown`, Nov 14.)
+  // (The tap on the frame its point came from, after its own glide to the home: `tapInTown`, Nov 14. Dec 8: no glide of ours first, which
+  // waited only the default 5 s; zebra-home:297 failed that way on #1333.)
   await tapInTown(p, "home", "clown", card);
   await card.getByRole("button", { name: "Go in" }).click();
   await expect(room(p)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
