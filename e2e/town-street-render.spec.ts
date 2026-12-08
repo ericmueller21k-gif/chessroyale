@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, test } from "./helpers.ts";
+import { asAdmin, settled, tapInTown, test, townHeld } from "./helpers.ts";
 import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
 import { snowOn } from "../packages/app/src/town/snow.ts";
 
@@ -579,5 +579,93 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect.poll(async () => (await look()).glow).toBeGreaterThan(0);
   expect(await look()).toMatchObject({ lamps: 0, halo: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("the world engine's taps (Dec 7, the audit): a roof drawn up in the sky opens its building; a tap on a building with someone standing behind it lands on the building, never on them", async ({ page }) => {
+  type S = { skyline: number; roofs: ({ x: number; y: number } | null)[]; people: ({ x0: number; y0: number; x1: number; y1: number } | null)[] };
+  type E = { __town3d: () => S | null; __townPick: (x: number, y: number) => { key: string; card: string | null } | null; __townPlayer: (uid: string, name: string) => number; __townWalk: (sq: readonly [number, number]) => boolean; __townStill: () => void; __townHush: (on: boolean) => void; __townYou: () => { moving: boolean } | null };
+  const errors = watchErrors(page);
+  // (On Fountain Street, someone beside you; you walk off south-east, so Recluse's building stands between the camera and them.)
+  await openStreet(page, "&snow=0&townat=47,29");
+  await page.evaluate(() => ((window as unknown as E).__townStill(), (window as unknown as E).__townHush(true)));
+  const them = await page.evaluate(() => (window as unknown as E).__townPlayer("t-behind", "Tess"));
+  expect(await page.evaluate(() => (window as unknown as E).__townWalk([51, 24]))).toBe(true);
+  await expect.poll(() => you(page), { timeout: 30_000 }).toEqual([51, 24]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true)).toBe(false);
+  const a = (await canvas(page).boundingBox())!;
+  const pick = (x: number, y: number) => page.evaluate(([x, y]) => (window as unknown as E).__townPick(x, y), [x, y] as const);
+  await settled(page, () => page.evaluate(() => (window as unknown as E).__town3d()!.people.map((d) => d && [Math.round(d.x0), Math.round(d.y0)])));
+
+  // A home's roof drawn above the horizon's line, where no ground is under the tap: it's the home's (until Dec 7 a tap up there found
+  // nothing), and the tap opens its card.
+  const roof = await townHeld(page, async () => {
+    const st = (await page.evaluate(() => (window as unknown as E).__town3d()))!;
+    const up = st.roofs.flatMap((r) => (r && r.y < st.skyline - 4 && r.y > 4 && r.x > 4 && r.x < a.width - 4 ? [r] : []));
+    expect(up.length, "a roof drawn above the horizon").toBeGreaterThan(0);
+    for (const r of up) {
+      const p = await pick(r.x, r.y);
+      if (p?.card === "home" || p?.card === "coliseum") {
+        await page.mouse.click(a.x + r.x, a.y + r.y);
+        return p.key;
+      }
+    }
+    return null;
+  });
+  expect(roof, "a roof above the horizon picks its home").not.toBeNull();
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(1, { timeout: 10_000 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true), { timeout: 30_000 }).toBe(false);
+  if (JSON.stringify(await you(page)) !== "[51,24]") {
+    await page.evaluate(() => (window as unknown as E).__townWalk([51, 24]));
+    await expect.poll(() => you(page), { timeout: 30_000 }).toEqual([51, 24]);
+  }
+
+  // Someone behind a building: inside their drawn box, where the building is in front of them, a tap is the building's (until Dec 7
+  // it took them, unseen behind it), and it opens the building's card, never theirs.
+  const hit = await townHeld(page, async () => {
+    const d = (await page.evaluate(() => (window as unknown as E).__town3d()))!.people[them];
+    expect(d, "they're drawn (behind the building)").toBeTruthy();
+    for (let u = 0.1; u < 1; u += 0.2)
+      for (let v = 0.1; v < 1; v += 0.2) {
+        const x = d!.x0 + u * (d!.x1 - d!.x0);
+        const y = d!.y0 + v * (d!.y1 - d!.y0);
+        const p = await pick(x, y);
+        if (p?.card === "home") {
+          await page.mouse.click(a.x + x, a.y + y);
+          return p.key;
+        }
+      }
+    return null;
+  });
+  expect(hit, "a point of their box where the building is in front of them picks the building").not.toBeNull();
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.getByRole("dialog", { name: "Tess" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the world engine lets go of what it made (Dec 7, the audit): in and out of a shop ten times, its geometries, textures and shader programs come back to the same counts", { tag: "@phone-only" }, async ({ page }) => {
+  type H = { geometries: number; textures: number; programs: number; kept: number };
+  type E = { __town3d: () => { held: H } | null; __townStill: () => void; __townHush: (on: boolean) => void; __townYou: () => { moving: boolean } | null };
+  test.setTimeout(5 * 60_000);
+  const errors = watchErrors(page);
+  await openStreet(page, "&snow=0&townat=9,39");
+  // (Nothing comes or goes meanwhile: no bot sets off, no boss speaks; what's drawn on coming out is the same each time.)
+  await page.evaluate(() => ((window as unknown as E).__townStill(), (window as unknown as E).__townHush(true)));
+  const held = () => page.evaluate(() => (window as unknown as E).__town3d()!.held);
+  const room = page.locator("canvas.town-shop-canvas");
+  const counts: H[] = [];
+  for (let n = 0; n < 10; n++) {
+    const card = await tapInTown(page, "home", "tiger", page.getByRole("dialog", { name: "Babur's Circus", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(room).toHaveCount(0, { timeout: 20_000 });
+    await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true), { timeout: 30_000 }).toBe(false);
+    counts.push(await settled(page, held, 600));
+  }
+  // (The first visit may make what a later one reuses: from the second on, nothing grows.)
+  for (const c of counts.slice(2)) expect(c, JSON.stringify(counts)).toEqual(counts[1]);
   expect(errors).toEqual([]);
 });

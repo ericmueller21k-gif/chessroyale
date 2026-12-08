@@ -32,7 +32,7 @@ import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
 import { setLens } from "../world/lens.ts";
 import type { Rider } from "./rides.ts";
-import type { Look, Pic } from "../world/types.ts";
+import type { Block, Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
 /**
@@ -42,8 +42,8 @@ import type { TownKind } from "./manifest.ts";
  * the screen's edge.
  */
 const NEAR_WAY = 0.4;
-/** (`Town3D.boxUnder`) How far apart the feet looked at down the screen are (CSS px). */
-const UNDER_STEP = 3;
+/** How tall a block is drawn (squares): its tallest wall, extra wall or roof corner. */
+const blockTop = (b: Block): number => Math.max(b.height, ...b.walls.map((w) => w?.h ?? 0), ...(b.extras ?? []).map((w) => w.h), ...b.roof.flatMap((f) => f.pts.map((p) => p[2])));
 /** (`Town3D.hidden`) How far apart the points looked at on the ground between a figure and the camera are (squares). */
 const HIDE_STEP = 0.35;
 
@@ -332,7 +332,11 @@ export class Town3D {
   private readonly boxTops: number[] = [];
   /** Each box's block's bounds (blocks.ts `boundsOf`): a block left out on the near side isn't tapped, and hides no label. */
   private readonly boxBounds: (readonly number[])[] = [];
-  private boxTop = 0;
+  /** Each box's footprint's corners (x, y each), and whether a tap can land on it (not a hedge or a shed, which you see over). */
+  private readonly feet: Float64Array[] = [];
+  private readonly tapped: boolean[] = [];
+  /** (`boxUnder`) A box's corners on the screen. */
+  private readonly corners = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, depth: 0, k: 0 }));
   private DPR = 1;
   /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
   private readonly labelArt = new Map<string, LabelArt>();
@@ -364,11 +368,20 @@ export class Town3D {
     const at = { x: 0, y: 0 };
     tw.art.boxes.forEach((b, bi) => {
       const px = pxOf(b.box);
-      const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / px;
+      // (Its top as drawn: its block's tallest wall, extra or roof, where that's over the box's own (the Colosseum's ring and portal).)
+      const top = Math.max(geomOf(b.box).top / px, (b.box.front.h * 0.8) / px, blockTop(tw.world.blocks[bi]!));
       this.boxTops.push(top);
       this.boxBounds.push(boundsOf(tw.world.blocks[bi]!));
+      // (Its footprint's four corners on the ground, in order round it.)
+      const feet = new Float64Array(8);
+      [[b.box.body.x0, 0], [b.box.body.x1, 0], [b.box.body.x1, 1], [b.box.body.x0, 1]].forEach(([u, t], k) => {
+        boxPoint(b, b.box, u!, t!, at);
+        feet[k * 2] = at.x;
+        feet[k * 2 + 1] = at.y;
+      });
+      this.feet.push(feet);
+      this.tapped.push(b.kind !== "hedge" && b.kind !== "shed");
       if (b.kind === "hedge" || b.kind === "shed") return;
-      this.boxTop = Math.max(this.boxTop, top);
       let x0 = Infinity;
       let y0 = Infinity;
       let x1 = -Infinity;
@@ -1043,27 +1056,63 @@ export class Town3D {
 
   /**
    * The box of the town (boxes.ts) drawn at a screen point, the nearest, or null. A point `z` up is drawn straight up the screen from
-   * its foot, at its foot's size, so the point shows a box where, for some foot straight down the screen from it, the box stands on
-   * that foot and reaches up to `z`, the point's height over it. The feet are walked down the screen from the point (or, above the
-   * horizon, from the horizon's line, where the ground starts) to the box's foot, every `UNDER_STEP` px: a roof drawn up in the sky is
-   * found as a wall's foot is. (The boxes are looked up by the square they stand on: `boxesAt`.)
+   * its foot, at its foot's size, so down the screen's column through the point a box is drawn from its footprint's feet there up to
+   * its top over each: the point shows the box when it lies between the highest of those tops and the lowest of those feet. The
+   * column crosses the footprint between two of its edges, and the drawing is highest and lowest at those crossings, so a box is
+   * tested at its two crossings alone. Each box is tested on its own projection: a roof drawn up in the sky is found as a wall's foot
+   * is, and so is a far building whose foot the curved ground draws on the same row as nearer ground (a tap can't be followed down to
+   * the ground there). Its depth is its near crossing's.
    */
   private boxUnder(x: number, y: number): BoxInst | null {
-    const g = this.g2;
     const q = this.q2;
+    const S = this.corners;
     let best: BoxInst | null = null;
     let bestD = Infinity;
-    const from = Math.max(y, Math.ceil(this.engine.skyline ?? 0) + 1);
-    for (let sy = from; sy <= this.H + UNDER_STEP; sy += UNDER_STEP) {
-      if (!this.engine.ground(x, sy, g) || !this.engine.project(g.x, g.y, 0, q) || q.k <= 0) continue;
-      if (q.depth >= bestD) continue;
-      // (How high over this foot the point is drawn.)
-      const z = (sy - y) / q.k;
-      if (z > this.boxTop) continue;
-      const bi = this.boxOn(g.x, g.y, z);
-      if (bi < 0) continue;
-      best = this.tw.art.boxes[bi]!;
-      bestD = q.depth;
+    // (Past the rim and the blocks' melt, nothing is drawn.)
+    const reach = (this.view.rim || 16) + 4;
+    const ax = this.engine.lens.ahead[0]!;
+    const ay = this.engine.lens.ahead[1]!;
+    const boxes = this.tw.art.boxes;
+    for (let bi = 0; bi < boxes.length; bi++) {
+      if (!this.tapped[bi]) continue;
+      const bb = this.boxBounds[bi]!;
+      const mx = this.camX + wrapFX(bb[0]! - this.camX);
+      if (Math.hypot(mx - this.camX, bb[1]! - this.camY) - Math.hypot(bb[2]!, bb[3]!) > reach) continue;
+      if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, ax, ay, TOWN_FEEL.streetNearCut, NEAR_WAY)) continue;
+      const F = this.feet[bi]!;
+      let on = true;
+      for (let k = 0; k < 4 && on; k++) on = this.engine.project(F[k * 2]!, F[k * 2 + 1]!, 0, S[k]!);
+      if (!on) continue;
+      const top = this.boxTops[bi]!;
+      let high = Infinity;
+      let low = -Infinity;
+      let lowD = Infinity;
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        const xi = S[i]!.x;
+        const xj = S[j]!.x;
+        if ((xi - x) * (xj - x) > 0 || xi === xj) continue;
+        // (Where along the edge the column crosses it: the screen's share, made exact by two steps of the secant.)
+        let s0 = 0;
+        let x0 = xi;
+        let s1 = 1;
+        let x1 = xj;
+        let s = (x - xi) / (xj - xi);
+        let seen = false;
+        for (let n = 0; n < 3; n++) {
+          seen = this.engine.project(F[i * 2]! + (F[j * 2]! - F[i * 2]!) * s, F[i * 2 + 1]! + (F[j * 2 + 1]! - F[i * 2 + 1]!) * s, 0, q);
+          if (!seen || n === 2 || Math.abs(q.x - x) < 0.25) break;
+          if ((q.x - x) * (x0 - x) > 0) ((s0 = s), (x0 = q.x));
+          else ((s1 = s), (x1 = q.x));
+          s = x1 === x0 ? s : s0 + ((x - x0) * (s1 - s0)) / (x1 - x0);
+        }
+        if (!seen) continue;
+        high = Math.min(high, q.y - top * q.k);
+        if (q.y > low) ((low = q.y), (lowD = q.depth));
+      }
+      if (y < high || y > low || lowD >= bestD) continue;
+      best = boxes[bi]!;
+      bestD = lowD;
     }
     this.underAt = bestD;
     return best;
@@ -1205,8 +1254,31 @@ export class Town3D {
   }
 
   /** (Tests, `?report`) The last frame's draw calls and triangles, what the bake didn't have, and the labels the frame drew. */
-  stats(): { calls: number; triangles: number; meshes: number; drawn: Record<string, number>; lamps: number; gaps: TownWorld["gaps"]; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } {
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })), tableWrites: this.tables.writes };
+  stats(): {
+    calls: number;
+    triangles: number;
+    meshes: number;
+    drawn: Record<string, number>;
+    lamps: number;
+    gaps: TownWorld["gaps"];
+    labels: { text: string; kind: string; x: number; y: number; alpha: number }[];
+    tableWrites: number;
+    held: { geometries: number; textures: number; programs: number; kept: number };
+    skyline: number;
+    roofs: ({ x: number; y: number } | null)[];
+    people: ({ x0: number; y0: number; x1: number; y1: number; bot: boolean } | null)[];
+  } {
+    // (Each home's roof top over its front's middle, a little under its top, on the screen; each person's drawn box. Dec 7, the
+    // audit's taps: a roof drawn up in the sky, a bot behind a building.)
+    const roofs = this.tw.art.places.map((_, i) => {
+      const b = this.tw.art.homeBox[i];
+      if (!b) return null;
+      const top = Math.max(geomOf(b.box).top, b.box.front.h * 0.8) / pxOf(b.box);
+      const q = { x: 0, y: 0 };
+      return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
+    });
+    const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), skyline: this.engine.skyline ?? 0, roofs, people };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {
