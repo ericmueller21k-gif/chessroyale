@@ -12,7 +12,7 @@ import {
   refreshHasNew,
   sellPrice,
   shopItems,
-  shopStock,
+  shopShelf,
   towerItem,
   type ShopItemView,
   type TowerItemDef,
@@ -24,9 +24,9 @@ import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opO
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
  *
- *   - **Tickets** are the wallet's `tickets` (an account's, kept across climbs), moved only through the ledger (asset kind `tickets`), as
- *     coins and boss tokens are: a guest's join the account it signs in to (ledger.ts mergeMoves), deleting closes them (eraseMoves), the
- *     daily check reconciles them. A floor WON pays floorTickets(floor) once (ticketsOp: op `tower-tickets:<floor's fight id>:<ledger id>`),
+ *   - **Tickets** are the wallet's `tickets` (an account's, for one climb: a climb's end takes them, Dec 8: tower.ts endTickets), moved
+ *     only through the ledger (asset kind `tickets`), as coins and boss tokens are: a guest's join the account it signs in to (ledger.ts
+ *     mergeMoves), deleting closes them (eraseMoves), the daily check reconciles them. A floor WON pays floorTickets(floor) once (ticketsOp: op `tower-tickets:<floor's fight id>:<ledger id>`),
  *     however often its result is sent or written: the solo finish pays in its result's own batch, so a result taken is a floor paid
  *     (takeWithTickets; the review of #1276, M1), and a result sent again only answers what it paid (ticketsPaidFor); a party floor's
  *     match room pays each copy's holder before writing their copy (payTickets; tower.ts partyFloorWrite), as a crate floor's crate.
@@ -35,9 +35,11 @@ import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opO
  *   - **The counter** shows TOWER_SHOP.show items (core shopStock: by weight, from what's built and unlocked; v2, Dec 7), drawn from the
  *     account's ledger id (random, private: never its public id, which anyone could run shopStock with; the review of #1276, m2), its
  *     `roll` (`tower_shop`: one more each time a floor of yours ends, won, lost or drawn, never a free leave: shopRoll) and its draw (0, or 1
- *     once this visit's free refresh is used: `tower_shop.refreshed`, the roll it was used on; refreshTowerShop), so it changes only between
- *     floors and with the refresh, never by reloading.
- *   - **Held items** (`tower_items`, a count per item; asset kind `tower_item`): bought with tickets (buyTowerItem: op
+ *     once this visit's free refresh is used: `tower_shop.refreshed`, the roll it was used on; refreshTowerShop), then each spot bought
+ *     dealt a new item in place (core shopShelf; `tower_shop.shelf`, Dec 8), so it changes only between floors, with the refresh and with a
+ *     buy, never by reloading.
+ *   - **Held items** (`tower_items`, a count per item; asset kind `tower_item`; the account's for one climb: a climb's end takes them with
+ *     its tickets, Dec 8: tower.ts endHoldings): bought with tickets (buyTowerItem: op
  *     `tower-buy:<ledger id>:<request id>`), at most TOWER_SHOP.carry at a time (an item's `holdMax` of one), sold back for half
  *     (sellTowerItem: op `tower-sell:<ledger id>:<request id>`), carried into every floor, one of each item (carriedItems, read as a floor
  *     begins) and each used once when it lands or is used (useTowerItem, op `tower-use:<fight>:<ledger id>:<item>`; given back once if the
@@ -98,7 +100,20 @@ export const TOWER_SHOP_LINES = {
   refreshed: "You've used this visit's free refresh.",
   /** The refresh asked for while it can't show anything new (refreshHasNew: no item outside the first three). */
   noneNew: "The seal has no new items to show yet.",
+  /**
+   * A buy, refresh or sale with no climb of yours open, outside a tower party (Dec 8): the page shows none of them there (the seal's line
+   * alone, app TowerShop.tsx SEAL_CLOSED), so only a stale page or a hand-made request sends one, and it spends nothing.
+   */
+  closed: "Start a climb to shop.",
 } as const;
+
+/**
+ * No climb of yours open (the card's `climbing`) and the request not from a tower party (`party: true`: a host's guest holds no climb of
+ * their own and still buys for its floors; the server can't see a party between floors, so the page says so). Dec 8: the seal
+ * sells nothing outside a climb and buys nothing back. Checked before the buy or sale, not in its statement: a climb ending in between
+ * takes the item bought with the rest (tower.ts endHoldings), and a sale after it finds none held to sell.
+ */
+const shopClosed = (shop: TowerShopState, party: unknown): boolean => !shop.climbing && party !== true;
 
 /**
  * Whether the seal says his hint after this buy of an item used from the God King's menu (a `king` item: the Dice Block; Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap
@@ -413,6 +428,12 @@ export interface TowerShopState {
   busy: boolean;
   /** Some item still unlocks deeper than your best floor (core moreToUnlock): the card's foot says so. */
   more: boolean;
+  /**
+   * A climb of yours is open, solo or your own party copy (Eric, Dec 7: "it shouldn't be showing you anything in the shop"; Dec 8: outside
+   * one the page is the seal's line alone, and a buy, refresh or sale is refused: shopClosed). A host's guest holds none: the page counts
+   * being in a tower party too, and says so (`party`).
+   */
+  climbing: boolean;
 }
 
 /** What the card is drawn from, in one read: tickets, the roll and its refresh, the items held, the next floor, a floor under way, the seed. */
@@ -431,19 +452,26 @@ interface Facts {
   account: string | null;
   /** Your open solo climb (Extra Life's): a floor of it under way, and the lives bought for it. Null: none open. */
   climb: { busy: boolean; extra: number } | null;
+  /** Any climb of yours open, solo or a party copy. */
+  climbing: boolean;
+  /** `tower_shop.shelf` as stored (a buy's guard: the shelf unchanged since read), and the spots bought at this roll and draw's counter. */
+  shelf: string | null;
+  bought: number[];
 }
 async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
   const busy = floorUnderWay(userId);
-  const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null; climb: string | null }>(
-    `SELECT (SELECT tickets FROM wallets WHERE user_id = ?) AS tickets, s.roll AS roll, s.refreshed AS refreshed, s.floor AS floor,
+  const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null; climb: string | null; climbing: number; shelf: string | null }>(
+    `SELECT (SELECT tickets FROM wallets WHERE user_id = ?) AS tickets, s.roll AS roll, s.refreshed AS refreshed, s.floor AS floor, s.shelf AS shelf,
        (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ? AND n > 0) AS items,
        ${busy.sql} AS busy,
        (SELECT account FROM ledger_accounts WHERE user_id = ?) AS account,
-       (SELECT json_object('busy', fight IS NOT NULL, 'extra', ${EXTRA_OF}) FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open') AS climb
+       (SELECT json_object('busy', fight IS NOT NULL, 'extra', ${EXTRA_OF}) FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open') AS climb,
+       EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ? AND status = 'open') AS climbing
      FROM (SELECT 1) LEFT JOIN tower_shop s ON s.user_id = ?`,
     userId,
     userId,
     ...busy.params,
+    userId,
     userId,
     userId,
     userId,
@@ -457,11 +485,12 @@ async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
     heldN += n;
   }
   const roll = row?.roll ?? 0;
+  // (No row yet: roll 0, never refreshed.)
+  const draw = row?.refreshed === roll ? 1 : 0;
   return {
     tickets: row?.tickets ?? 0,
     roll,
-    // (No row yet: roll 0, never refreshed.)
-    draw: row?.refreshed === roll ? 1 : 0,
+    draw,
     held,
     heldN,
     floor: Math.max(1, row?.floor ?? 1),
@@ -469,7 +498,22 @@ async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
     busy: !!row?.busy,
     account: row?.account ?? null,
     climb: climb ? { busy: !!climb.busy, extra: Number(climb.extra) || 0 } : null,
+    climbing: !!row?.climbing,
+    shelf: row?.shelf ?? null,
+    bought: boughtAt(row?.shelf ?? null, roll, draw),
   };
+}
+
+/** The spots bought at the counter of this roll and draw, from `tower_shop.shelf` (none: null, not JSON, or another roll's or draw's). */
+function boughtAt(shelf: string | null, roll: number, draw: 0 | 1): number[] {
+  let v: unknown = null;
+  try {
+    v = shelf ? JSON.parse(shelf) : null;
+  } catch {
+    return [];
+  }
+  const s = v as { roll?: unknown; draw?: unknown; bought?: unknown } | null;
+  return s && s.roll === roll && s.draw === draw && Array.isArray(s.bought) ? s.bought.filter((k): k is number => Number.isInteger(k)) : [];
 }
 
 /** The lives bought for a climb (its `met`'s `extra`: tower.ts runOf), in SQL over a tower_runs row. */
@@ -480,14 +524,20 @@ const EXTRA_OF = "COALESCE(CASE WHEN json_valid(met) THEN json_extract(met, '$.e
  * `items`: the item defs (TOWER_SHOP.items; a test stands in ready ones).
  */
 export async function towerShopState(sql: Sql, userId: string, best: number, items: (id: TowerItemId) => TowerItemDef = towerItem): Promise<TowerShopState> {
+  return (await readCard(sql, userId, best, items)).card;
+}
+
+/** The card (towerShopState) and the shelf it was drawn with: `tower_shop.shelf` as stored and the spots bought at this counter. */
+async function readCard(sql: Sql, userId: string, best: number, items: (id: TowerItemId) => TowerItemDef): Promise<{ card: TowerShopState; shelf: string | null; bought: number[] }> {
   const f = await shopFacts(sql, userId);
   // (Seeded by the ledger id, made here the first time it's needed; never the public account id: the review of #1276, m2. No such
   // account: nothing it could buy.)
   const seed = f.account ?? (await ledgerAccount(sql, userId))?.account ?? "";
-  const stock = shopStock(seed, f.roll, f.draw, { best, floor: f.floor }, TOWER_ITEM_IDS, items);
+  const stock = shopShelf(seed, f.roll, f.draw, { best, floor: f.floor }, f.bought, TOWER_ITEM_IDS, items);
   const facts = { tickets: f.tickets, best, held: f.heldN, heldOf: f.held, ...(f.climb ? { climb: f.climb } : {}) };
   const refresh = f.draw === 1 ? "used" : refreshHasNew({ best }, TOWER_ITEM_IDS, items) ? "free" : "none";
-  return { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh, items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best) };
+  const card: TowerShopState = { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh, items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best), climbing: f.climbing };
+  return { card, shelf: f.shelf, bought: f.bought };
 }
 
 /** An answer: its HTTP status and body. */
@@ -497,6 +547,21 @@ export interface ShopAnswer {
 }
 
 const isDraw = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
+/** The shelf as read (`tower_shop.shelf`: the spots bought at the counter) still the same, in a buy's own statement: no other buy since. */
+const shelfIs = (userId: string, shelf: string | null): Cond => cond("(SELECT shelf FROM tower_shop WHERE user_id = ?) IS ?", userId, shelf);
+/**
+ * A buy's spot dealt a new item (Eric, Dec 8: "when you buy an item, it refreshes the item that you just bought and puts a new one in its
+ * place"): `tower_shop.shelf` with this spot added to the counter's (core shopShelf draws it), written only if the buy applies (`ours`).
+ */
+const dealInto = (userId: string, now: number, shelf: string, ours: Cond): Stmt =>
+  stmt(
+    `INSERT INTO tower_shop (user_id, roll, at, shelf) SELECT ?, 0, ?, ? WHERE ${ours.sql}
+     ON CONFLICT (user_id) DO UPDATE SET shelf = excluded.shelf`,
+    userId,
+    now,
+    shelf,
+    ...ours.params,
+  );
 /** The counter as read still the one the card showed: its roll, and its draw (0, or 1 once refreshed), in a buy's own statement. */
 const counterIs = (userId: string, roll: number, draw: 0 | 1): Cond =>
   cond(
@@ -512,18 +577,19 @@ const counterIs = (userId: string, roll: number, draw: 0 | 1): Cond =>
  * counter's draw 1 for this roll (`tower_shop.refreshed` = the roll), once a visit, never by device. Sent again for a visit already
  * refreshed (a double tap, a second device): answered with the card as it is. Refused (409) with the card and why when the counter moved
  * on (a floor ended since: "The shop has new items"), or while it can't show anything new (core refreshHasNew; the review of #1316, m2):
- * kept for when it can. The shop paused (PAUSE_SHOP): 503.
+ * kept for when it can, and with no climb of yours open outside a tower party (`party`; Dec 8, round 2: "Start a climb to shop."). The shop
+ * paused (PAUSE_SHOP): 503.
  */
-export async function refreshTowerShop(sql: Sql, userId: string, now: number, body: { roll?: unknown }, opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef }): Promise<ShopAnswer> {
+export async function refreshTowerShop(sql: Sql, userId: string, now: number, body: { roll?: unknown; party?: unknown }, opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef }): Promise<ShopAnswer> {
   const items = opts.items ?? towerItem;
   if (typeof body.roll !== "number" || !Number.isInteger(body.roll) || body.roll < 0) return { status: 400, body: { message: TOWER_SHOP_LINES.bad } };
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const roll = body.roll;
+  // (Outside a climb and a party: refused with the card, the refresh kept. Dec 8, round 2.)
+  const before = await towerShopState(sql, userId, opts.best, items);
+  if (shopClosed(before, body.party)) return { status: 409, body: { message: TOWER_SHOP_LINES.closed, shop: before } };
   // (Nothing new to show (the pool no bigger than the counter): the refresh is kept, the card as it is.)
-  if (!refreshHasNew({ best: opts.best }, TOWER_ITEM_IDS, items)) {
-    const shop = await towerShopState(sql, userId, opts.best, items);
-    return { status: 409, body: { message: shop.roll === roll ? TOWER_SHOP_LINES.noneNew : TOWER_SHOP_LINES.gone, shop } };
-  }
+  if (!refreshHasNew({ best: opts.best }, TOWER_ITEM_IDS, items)) return { status: 409, body: { message: before.roll === roll ? TOWER_SHOP_LINES.noneNew : TOWER_SHOP_LINES.gone, shop: before } };
   // (Only on the roll the card was read at, and only once: no row yet is roll 0.)
   const done =
     roll === 0
@@ -541,10 +607,13 @@ export async function refreshTowerShop(sql: Sql, userId: string, now: number, bo
 
 /**
  * POST /api/tower/shop/buy {item, roll, draw, request}: buys an item on the counter with tickets (core itemState must say `buy`), into the
- * items you hold. Once per `request` (the app's id for the tap: a retry or a double tap buys once, and answers as the first did). The
+ * items you hold, and deals its spot a new item (Eric, Dec 8: core shopShelf; `tower_shop.shelf`, so a reload or a second tab shows the
+ * same). Once per `request` (the app's id for the tap: a retry or a double tap buys once, and answers as the first did). The
  * ledger's guard checks it all again in the same statement as the buy: the tickets there, room to hold it (TOWER_SHOP.carry, its
- * `holdMax`), the counter still the one read (`roll`, `draw`). Refused (409) with the card as it is now and why (refusedWhy): the counter
- * changed (`gone`), or the item greyed (its note: "Your hands are full", "Not enough tickets", ...). The shop paused (PAUSE_SHOP): 503,
+ * `holdMax`), the counter still the one read (`roll`, `draw`, and no other buy since: shelfIs). Refused (409) with the card as it is now and
+ * why (refusedWhy): the counter changed (`gone`: a floor ended, the refresh used, or the item bought from another tab), or the item greyed
+ * (its note: "Your hands are full", "Not enough tickets", ...), or no climb of yours open and the
+ * request not from a tower party (`party: true`; Dec 8, round 2: "Start a climb to shop."). The shop paused (PAUSE_SHOP): 503,
  * after a buy already made has been answered as it was. `best`: your best floor (towerShopState); `items`: the item defs (a test stands
  * in ready ones). (A card from before the refresh sends no `draw`: 0.)
  */
@@ -552,7 +621,7 @@ export async function buyTowerItem(
   sql: Sql,
   userId: string,
   now: number,
-  body: { item?: unknown; roll?: unknown; draw?: unknown; request?: unknown },
+  body: { item?: unknown; roll?: unknown; draw?: unknown; request?: unknown; party?: unknown },
   opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef },
 ): Promise<ShopAnswer> {
   const items = opts.items ?? towerItem;
@@ -572,13 +641,18 @@ export async function buyTowerItem(
   const sourced = what?.source?.split(":").at(-1);
   if (made) return { status: 200, body: { bought: what?.item ?? (isTowerItem(sourced) ? sourced : id), shop: await towerShopState(sql, userId, opts.best, items) } };
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
-  const shop = await towerShopState(sql, userId, opts.best, items);
+  const { card: shop, shelf, bought: spots } = await readCard(sql, userId, opts.best, items);
+  // (No climb of yours open, outside a tower party: the seal sells nothing (Dec 8, round 2).)
+  if (shopClosed(shop, body.party)) return { status: 409, body: { message: TOWER_SHOP_LINES.closed, shop } };
   if (shop.roll !== roll || shop.draw !== draw || shop.items.find((i) => i.id === id)?.state !== "buy") return { status: 409, body: { message: refusedWhy(shop, id, roll, draw), shop } };
   const mid = usedMidFloor(userId, a.account);
   const midNow = async () => !!(await sql.first(`SELECT 1 AS x WHERE ${mid.sql}`, ...mid.params));
   if (await midNow()) return { status: 409, body: { message: TOWER_SHOP_LINES.midFloor, shop } };
   const def = items(id);
-  const counter = counterIs(userId, roll, draw);
+  // (The counter as read: its roll and draw, and its shelf (no other buy since). The spot bought is dealt a new item with the buy: dealInto.)
+  const read = [counterIs(userId, roll, draw), shelfIs(userId, shelf)];
+  const counter = cond(read.map((c) => c.sql).join(" AND "), ...read.flatMap((c) => c.params));
+  const dealt = JSON.stringify({ roll, draw, bought: [...spots, shop.items.findIndex((i) => i.id === id)] });
   // (An item used as it's bought (Extra Life, v2): no slot; a life for your open solo climb, in the buy's own batch, only while no floor of it
   // is under way and it has fewer than the item's perClimb bought, all checked in the buy's own statement.)
   if (def.use === "bought") {
@@ -597,10 +671,11 @@ export async function buyTowerItem(
           run.id,
           ...ours.params,
         ),
+        dealInto(userId, now, dealt, ours),
       ],
     });
     const now2 = await towerShopState(sql, userId, opts.best, items);
-    if (bought === "refused") return { status: 409, body: { message: refusedWhy(now2, id, roll, draw), shop: now2 } };
+    if (bought === "refused") return { status: 409, body: { message: shopClosed(now2, body.party) ? TOWER_SHOP_LINES.closed : refusedWhy(now2, id, roll, draw), shop: now2 } };
     return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.boughtLife, shop: now2 } };
   }
   const one = def.holdMax !== undefined ? cond("COALESCE((SELECT n FROM tower_items WHERE user_id = ? AND item = ?), 0) < ?", userId, id, def.holdMax) : cond("1");
@@ -623,10 +698,12 @@ export async function buyTowerItem(
       ...mid.params,
     ),
     legs: [leg.tickets(userId, -def.price, request), leg.towerItems(userId, id, 1, request)],
+    also: (ours) => [dealInto(userId, now, dealt, ours)],
   });
   const after = await towerShopState(sql, userId, opts.best, items);
-  // (Refused by the guard (a race: two tabs, a floor ended meanwhile): why, from the card as it is now. The review of #1276, m3.)
-  if (out === "refused") return { status: 409, body: { message: (await midNow()) ? TOWER_SHOP_LINES.midFloor : refusedWhy(after, id, roll, draw), shop: after } };
+  // (Refused by the guard (a race: two tabs, a floor ended meanwhile): why, from the card as it is now. The review of #1276, m3. Your climb
+  // ended meanwhile, with none open now: "Start a climb to shop.", as the sale says (the delta review of #1335, n2).)
+  if (out === "refused") return { status: 409, body: { message: shopClosed(after, body.party) ? TOWER_SHOP_LINES.closed : (await midNow()) ? TOWER_SHOP_LINES.midFloor : refusedWhy(after, id, roll, draw), shop: after } };
   // (An item used from the God King's menu: the seal says so, once a run.)
   const hint = def.use === "king" && (await sealHint(sql, userId, now));
   return { status: 200, body: { bought: id, message: TOWER_SHOP_LINES.bought(def.name), shop: after, ...(hint ? { hint: true } : {}) } };
@@ -644,17 +721,19 @@ function refusedWhy(shop: TowerShopState, id: TowerItemId, roll: number, draw: 0
 }
 
 /**
- * POST /api/tower/shop/sell {item, request}: the seal buys back one item you hold (Dec 6, the director's call on Eric's "we need to make
- * sure items get used ... maybe you can sell items"), for half its price, rounded down (core sellPrice), so a slot frees without forcing a
- * use. Once per `request`, answered as the first did. Never while a floor of yours is under way, solo or a party's: what you hold is in
- * it (409, "Finish the floor you're playing ..."). The ledger's guard checks both again in the sale's own statement. Refused (409) with
- * the card and why: none held (sold or used since). The shop paused: 503.
+ * POST /api/tower/shop/sell {item, request, party?}: the seal buys back one item you hold (Dec 6, the director's call on Eric's "we need to
+ * make sure items get used ... maybe you can sell items"), for half what you paid (Eric, Dec 8: "half of what you paid for it": what you
+ * hold was bought this climb, at its price), rounded down (core sellPrice), so a slot frees without forcing a use. Once per `request`,
+ * answered as the first did. Never while a floor of yours is under way, solo or a party's: what you hold is in it (409, "Finish the floor
+ * you're playing ..."). The ledger's guard checks both again in the sale's own statement. Refused (409) with the card and why: no climb of
+ * yours open and the request not from a tower party (Dec 8, round 6: "Start a climb to shop.", as a buy and the refresh), none held (sold or
+ * used since, or taken by the climb's end: a sale racing the end finds none and pays nothing). The shop paused: 503.
  */
 export async function sellTowerItem(
   sql: Sql,
   userId: string,
   now: number,
-  body: { item?: unknown; request?: unknown },
+  body: { item?: unknown; request?: unknown; party?: unknown },
   opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef },
 ): Promise<ShopAnswer> {
   const items = opts.items ?? towerItem;
@@ -675,6 +754,10 @@ export async function sellTowerItem(
     return { status: 200, body: { sold: was, message: TOWER_SHOP_LINES.sold(items(was).name, paid), shop: await towerShopState(sql, userId, opts.best, items) } };
   }
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
+  // (No climb of yours open, outside a tower party: nothing to sell (Dec 8, round 6). A climb's end takes what you hold, so a sale racing it
+  // finds none held in its own statement.)
+  const before = await towerShopState(sql, userId, opts.best, items);
+  if (shopClosed(before, body.party)) return { status: 409, body: { message: TOWER_SHOP_LINES.closed, shop: before } };
   const busy = floorUnderWay(userId);
   const out = await applyOp(sql, a, {
     id: opId,
@@ -684,7 +767,7 @@ export async function sellTowerItem(
     legs: [leg.towerItems(userId, id, -1, request), ...(pay > 0 ? [leg.tickets(userId, pay, request)] : [])],
   });
   const after = await towerShopState(sql, userId, opts.best, items);
-  if (out === "refused") return { status: 409, body: { message: after.busy ? TOWER_SHOP_LINES.sellMidFloor : TOWER_SHOP_LINES.notHeld, shop: after } };
+  if (out === "refused") return { status: 409, body: { message: shopClosed(after, body.party) ? TOWER_SHOP_LINES.closed : after.busy ? TOWER_SHOP_LINES.sellMidFloor : TOWER_SHOP_LINES.notHeld, shop: after } };
   return { status: 200, body: { sold: id, message: TOWER_SHOP_LINES.sold(def.name, pay), shop: after } };
 }
 
@@ -697,7 +780,7 @@ export const towerShopMoves = (from: string, to: string): Stmt[] => [
   // the account (towerMoves), so the hint isn't said again in a run that heard it; an account that has a row keeps its own, or takes the
   // guest's where it has none.)
   stmt(
-    "INSERT INTO tower_shop (user_id, roll, at, hinted_run, refreshed, floor) SELECT ?, roll, at, hinted_run, refreshed, floor FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
+    "INSERT INTO tower_shop (user_id, roll, at, hinted_run, refreshed, floor, shelf) SELECT ?, roll, at, hinted_run, refreshed, floor, shelf FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
     to,
     from,
   ),
@@ -708,10 +791,10 @@ export const towerShopMoves = (from: string, to: string): Stmt[] => [
 export const towerShopDeletes = (userId: string): Stmt[] => [stmt("DELETE FROM tower_shop WHERE user_id = ?", userId)];
 
 /**
- * The account's part of "Download my data": your tickets, the items you hold, how many times the counter has re-rolled, its refresh, and
- * the floor its odds were weighed for (null: none kept yet).
+ * The account's part of "Download my data": your tickets, the items you hold, how many times the counter has re-rolled, its refresh, the
+ * floor its odds were weighed for (null: none kept yet) and the spots bought at the counter now (each dealt a new item).
  */
-export async function towerShopDownload(sql: Sql, userId: string): Promise<{ tickets: number; carrying: unknown[]; shopRoll: number; shopRefreshed: boolean; shopFloor: number | null }> {
+export async function towerShopDownload(sql: Sql, userId: string): Promise<{ tickets: number; carrying: unknown[]; shopRoll: number; shopRefreshed: boolean; shopFloor: number | null; shopBought: number[] }> {
   const f = await shopFacts(sql, userId);
-  return { tickets: f.tickets, carrying: Object.entries(f.held).map(([item, n]) => ({ item, n })), shopRoll: f.roll, shopRefreshed: f.draw === 1, shopFloor: f.kept };
+  return { tickets: f.tickets, carrying: Object.entries(f.held).map(([item, n]) => ({ item, n })), shopRoll: f.roll, shopRefreshed: f.draw === 1, shopFloor: f.kept, shopBought: f.bought };
 }

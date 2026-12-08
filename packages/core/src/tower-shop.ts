@@ -4,8 +4,8 @@ import { mulberry32, shuffle } from "./rng.ts";
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; v2, Dec 7: docs/ideas/tower-shop-v2.md): the rules, pure, so the server's
  * pay, buy and sell and the app's card agree. The numbers are TOWER_SHOP's (settings.ts). The server keeps the counts (server
- * tower-shop.ts): your tickets, the items you hold, the counter's roll (one more each time a floor of yours ends) and whether this visit's
- * free refresh is used.
+ * tower-shop.ts): your tickets, the items you hold, the counter's roll (one more each time a floor of yours ends), whether this visit's
+ * free refresh is used and the spots bought at this counter (shopShelf). Tickets and items last for one climb (Dec 8).
  */
 
 /** An item of the seal's shop: TOWER_SHOP.items' ids. */
@@ -26,6 +26,12 @@ export interface TowerItemDef {
   /** At most this many of it held at once (the Crystal Ball's 1). */
   readonly holdMax?: number;
   readonly perClimb?: number;
+  /**
+   * The share of visits it's on the counter (0 to 1), by its own roll a counter, whatever the floor: never drawn by weight (the Dice
+   * Block's third, Eric, Dec 8); left off, the free refresh doesn't bring it either. Its weight only counts when it fills a slot the others
+   * can't (a pool of three or fewer). Unset: drawn by weight, as most items are.
+   */
+  readonly chance?: number;
 }
 /** Every item, cheapest first (ties by id): the order the card lists them in. */
 export const TOWER_ITEM_IDS: readonly TowerItemId[] = (Object.keys(TOWER_SHOP.items) as TowerItemId[]).sort(
@@ -104,7 +110,7 @@ function drawByWeight(rand: () => number, from: readonly TowerItemId[], n: numbe
 
 /**
  * The items on the seal's counter (Eric, Dec 5: "a rotating shop"; Dec 6: about 20 items "with different strengths, costs and odds"):
- * TOWER_SHOP.show of the pool (shopPool), drawn by weight (shopWeight) from `seed` (the server's: the account's ledger id, random and
+ * TOWER_SHOP.show of the pool (shopPool), an item with a `chance` of its own on it by that chance (the refresh too), the rest drawn by weight (shopWeight) from `seed` (the server's: the account's ledger id, random and
  * private, so nobody can work out anyone's counter ahead), `roll` (the counter's, one more each time a floor of yours ends: server
  * tower-shop.ts) and `draw` (0: the visit's first three; 1: after its free refresh), so the same items until the next floor ends, whatever
  * you reload. The refresh draws first from the items the first three left out, so it shows three new ones while the pool has them, and
@@ -121,11 +127,66 @@ export function shopStock(
 ): TowerItemId[] {
   const pool = shopPool(f, ids, defs);
   const n = Math.min(TOWER_SHOP.show, pool.length);
-  const first = drawByWeight(mulberry32(hash(`tower-shop:${seed}:${roll}:0`)), pool, n, f.floor, defs);
+  // (An item with a chance of its own (the Dice Block's third, Dec 8) is on this counter or not by its own roll (byChance), and the rest of
+  // the first three are drawn by weight from the others. One left off still fills a slot the others can't, so a small pool is shown whole.)
+  const { lucky, off } = byChance(seed, roll, pool, defs);
+  const rand0 = mulberry32(hash(`tower-shop:${seed}:${roll}:0`));
+  const first = [...lucky.slice(0, n), ...drawByWeight(rand0, pool.filter((id) => defs(id).chance === undefined), n - Math.min(n, lucky.length), f.floor, defs)];
+  first.push(...drawByWeight(rand0, off, n - first.length, f.floor, defs));
   if (draw === 0) return byPrice(first);
+  // (The refresh: new items first, never one its own roll left off this visit (so a visit shows the Dice Block a third of the time, refresh
+  // or not), then those left off, then the first three, only as needed to fill it.)
   const rand = mulberry32(hash(`tower-shop:${seed}:${roll}:1`));
-  const fresh = drawByWeight(rand, pool.filter((id) => !first.includes(id)), n, f.floor, defs);
+  const fresh = drawByWeight(rand, pool.filter((id) => !first.includes(id) && !off.includes(id)), n, f.floor, defs);
+  fresh.push(...drawByWeight(rand, off.filter((id) => !first.includes(id)), n - fresh.length, f.floor, defs));
   return byPrice([...fresh, ...drawByWeight(rand, first, n - fresh.length, f.floor, defs)]);
+}
+
+/** The pool's items with a chance of their own (TowerItemDef.chance) that this roll's counter shows (`lucky`) or leaves off (`off`), in the ids' fixed order. */
+function byChance(seed: string, roll: number, pool: readonly TowerItemId[], defs: (id: TowerItemId) => TowerItemDef): { lucky: TowerItemId[]; off: TowerItemId[] } {
+  const odds = mulberry32(hash(`tower-shop:${seed}:${roll}:chance`));
+  const lucky: TowerItemId[] = [];
+  const off: TowerItemId[] = [];
+  for (const id of byId(pool)) {
+    const c = defs(id).chance;
+    if (c !== undefined) (odds() < c ? lucky : off).push(id);
+  }
+  return { lucky, off };
+}
+
+/**
+ * The counter after this visit's buys (Eric, Dec 8: "when you buy an item, it refreshes the item that you just bought and puts a new one in
+ * its place"): shopStock's items for this roll and draw, then each buy's spot (`bought`: the spots, in the order bought) dealt one new item
+ * in place, so nothing moves. The new one is drawn by weight (shopWeight) from the pool (shopPool: built and unlocked), as shopStock draws:
+ * an item not shown at this counter yet (the visit's first three, the refresh's, an earlier buy's new one) that its own chance roll didn't
+ * leave off; else one left off; else one shown before that isn't on the shelf now. None (a pool no bigger than the shelf): the spot keeps
+ * what it had. The same seed, roll, draw, facts and spots always give the same items.
+ */
+export function shopShelf(
+  seed: string,
+  roll: number,
+  draw: 0 | 1,
+  f: StockFacts,
+  bought: readonly number[],
+  ids: readonly TowerItemId[] = TOWER_ITEM_IDS,
+  defs: (id: TowerItemId) => TowerItemDef = towerItem,
+): TowerItemId[] {
+  const shelf = shopStock(seed, roll, draw, f, ids, defs);
+  if (!bought.length) return shelf;
+  const pool = shopPool(f, ids, defs);
+  const { off } = byChance(seed, roll, pool, defs);
+  const shown = new Set([...(draw === 1 ? shopStock(seed, roll, 0, f, ids, defs) : []), ...shelf]);
+  bought.forEach((spot, k) => {
+    if (!Number.isInteger(spot) || spot < 0 || spot >= shelf.length) return;
+    const rand = mulberry32(hash(`tower-shop:${seed}:${roll}:${draw}:buy:${k}`));
+    const one = (from: TowerItemId[]) => drawByWeight(rand, from, 1, f.floor, defs)[0];
+    const next =
+      one(pool.filter((id) => !shown.has(id) && !off.includes(id))) ?? one(off.filter((id) => !shown.has(id))) ?? one(pool.filter((id) => !shelf.includes(id)));
+    if (!next) return;
+    shelf[spot] = next;
+    shown.add(next);
+  });
+  return shelf;
 }
 
 /**
