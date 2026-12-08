@@ -548,7 +548,8 @@ test("Babur's pump on a computer at 1280 × 800, 1440 × 900, 1920 × 1080 and 1
     [1280, 800, "side"],
     [1440, 900, "side"],
     [1920, 1080, "side"],
-    [1024, 768, "tall"],
+    // (From 900 px with a mouse, his own column since Dec 8: beside him there too.)
+    [1024, 768, "side"],
   ] as const) {
     const at = `${w} × ${h}`;
     await page.setViewportSize({ width: w, height: h });
@@ -618,14 +619,16 @@ test("Babur's pump on a computer at 1280 × 800, 1440 × 900, 1920 × 1080 and 1
       wd.__landed = null;
       wd.__flyFrom = null;
       const look = () => {
-        // (The flight's start as it declares it: its frame's rest box, in layout px, moved by --dx and --dy of its own size.)
+        // (The flight's start as it declares it: its frame's rest box, in layout px, moved by --dx and --dy of its own size. Its sizes and
+        // place as computed, in fractions of a px: offsetWidth and offsetLeft round to whole px, and --dx is several frames, so half a
+        // px rounded came to 4.6 px off at 1024 × 768, Dec 8.)
         const el = document.querySelector<HTMLElement>(".tg-fly");
         if (el && !wd.__flyFrom) {
           const parent = (el.offsetParent as HTMLElement).getBoundingClientRect();
           const cs = getComputedStyle(el);
-          const w = el.offsetWidth;
-          const h = el.offsetHeight;
-          wd.__flyFrom = { x: parent.left + el.offsetLeft + (16 / 32) * w + Number(cs.getPropertyValue("--dx")) * w, y: parent.top + el.offsetTop + (22 / 32) * h + Number(cs.getPropertyValue("--dy")) * h };
+          const w = parseFloat(cs.width);
+          const h = parseFloat(cs.height);
+          wd.__flyFrom = { x: parent.left + parseFloat(cs.left) + (16 / 32) * w + Number(cs.getPropertyValue("--dx")) * w, y: parent.top + parseFloat(cs.top) + (22 / 32) * h + Number(cs.getPropertyValue("--dy")) * h };
         }
         const fly = document.querySelector(".tg-fly canvas")?.getBoundingClientRect();
         const pump = document.querySelector(".tg-pump")?.getBoundingClientRect();

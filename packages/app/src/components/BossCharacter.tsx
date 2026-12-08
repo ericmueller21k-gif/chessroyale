@@ -656,10 +656,7 @@ export function BossSide({ match, children }: { match: GameView; children?: Comp
   // changes, never per frame.
   useLayoutEffect(() => {
     if (!name) return;
-    const fit = () => fitSides(el.current, name);
-    fit();
-    addEventListener("resize", fit);
-    return () => removeEventListener("resize", fit);
+    return watchSides(el.current, () => fitSides(el.current, name));
   }, [name]);
   if (!hasCharacter(match)) return null;
   return (
@@ -668,6 +665,38 @@ export function BossSide({ match, children }: { match: GameView; children?: Comp
       {children}
     </div>
   );
+}
+
+/**
+ * Runs `fit` now, on a resize, and whenever what it measures changes size after it's drawn (Eric, Dec 7: on a Battle Tower floor's first
+ * screen the God King was sized before his figure and your pawn had laid out, 1.7 where 1.45 fit, and ran past the window's right edge
+ * until the next screen): the board, the dock's figures and the screen, watched by one ResizeObserver, a fit at most once a frame (never
+ * inside the observer's own callback, so its writes don't loop it). Answers the cleanup.
+ */
+export function watchSides(el: HTMLElement | null, fit: () => void): () => void {
+  fit();
+  let raf = 0;
+  const soon = () => {
+    if (!raf) raf = requestAnimationFrame(() => ((raf = 0), fit()));
+  };
+  addEventListener("resize", soon);
+  const screen = el?.closest(".screen");
+  const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(soon);
+  const watched = new Set<Element>();
+  const watch = () => {
+    if (!ro || !screen) return;
+    for (const e of screen.querySelectorAll(":scope, .board-row .board-wrap, :scope > .boss-dock, :scope > .boss-dock > .gk-unit, :scope > .boss-dock > .you-pawn"))
+      if (!watched.has(e)) watched.add(e), ro.observe(e);
+  };
+  watch();
+  // (The dock's figures may come in after the side: watched as they do, for the screen's first second.)
+  const late = [200, 600, 1200].map((ms) => setTimeout(() => (watch(), soon()), ms));
+  return () => {
+    removeEventListener("resize", soon);
+    ro?.disconnect();
+    late.forEach(clearTimeout);
+    cancelAnimationFrame(raf);
+  };
 }
 
 /**
@@ -692,8 +721,13 @@ function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
   at.setProperty("--bs-head", `${Math.max(0, Math.ceil(out - 44 * sx))}px`);
 }
 
-/** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): a computer from 1100 px wide. */
-export const SIDES = "(min-width: 1100px) and (min-height: 600px)";
+/** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): from 1100 px wide, and a computer (a mouse) from 900. */
+// (A computer window from 900 px too, Dec 8: the director's call on Eric's "what is this device where it would have this scaling?" at
+// 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
+export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
+/** From 1100 px; from 900 px on a computer only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
+export const WIDE_SIDES = "(min-width: 1100px) and (min-height: 600px)";
+export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
 /**
  * The figures' sizes and places on this screen for the room beside its board (sideSizes): `--side-s` (the boss's size), `--side-d` (his
  * box's middle, px left of his anchor), `--side-room` (the room his words open into, from his box's right edge to the side menu's), `--king-k`
@@ -704,12 +738,12 @@ export const SIDES = "(min-width: 1100px) and (min-height: 600px)";
  * they came after the words' box had fitted itself, at the default size and place; then the figure moved and the box went under the
  * menu.)
  */
-function fitSides(side: HTMLElement | null, name: string) {
+export function fitSides(side: HTMLElement | null, name: string, turntable = false) {
   const screen = side?.closest<HTMLElement>(".screen");
   if (!side || !screen) return;
   const vars = ["--side-s", "--side-d", "--side-lift", "--side-room", "--king-k", "--first-d", "--king-room"];
   const at = (screen.closest<HTMLElement>(".arena") ?? screen).style;
-  if (!matchMedia(media(SIDES)).matches) {
+  if (!sidesOn()) {
     for (const v of vars) at.removeProperty(v);
     sideHead(side, name, at);
     return;
@@ -723,14 +757,20 @@ function fitSides(side: HTMLElement | null, name: string) {
   // (How far his drawing reaches, at rest and where each beat ends (SIDE_REACH), from his feet in his frame's box as it stands now,
   // whichever frame is showing: his entrance may be mid-drop.)
   const kit = bossKit(name);
-  const box = rect(side.querySelector(".boss-char"));
-  const sprite = side.querySelector(".boss-char-sprite");
   const drawn = kit ? SIDE_REACH[kit.ch.id] : undefined;
-  if (!wrap || !box || !sprite || !kit || !drawn) return;
+  const now = (v: string, d: number) => parseFloat(at.getPropertyValue(v)) || d;
+  // (A floor of several's turntable (TowerSide): no lone figure to measure; the boss to move stood on the board's foot at today's size,
+  // since the one size is the same whoever stands there (sideSizes), so his front place is a lone boss's size.)
+  const virtual = turntable && wrap && kit && drawn ? { s: now("--side-s", 2), x: wrap.left - 200 } : null;
+  const box = virtual ? { left: virtual.x - 1, width: 2 } : rect(side.querySelector(".boss-char"));
+  const sprite = side.querySelector(".boss-char-sprite");
+  if (!wrap || !box || (!sprite && !virtual) || !kit || !drawn) return;
   // (Mirrored to face the board (placeFacing), his reach toward it is what he reaches behind him as drawn. His box as he stands there,
   // not as a run turns him for a moment: figureRestBox.)
   const mirror = placeFacing(kit, kit.ch, "side").mirror;
-  const cv = figureRestBox(sprite, kit.ch, mirror);
+  const cv = virtual
+    ? { left: virtual.x - kit.ch.foot[0] * virtual.s, right: virtual.x + (kit.ch.w - kit.ch.foot[0]) * virtual.s, top: wrap.bottom - kit.ch.foot[1] * virtual.s, width: kit.ch.w * virtual.s }
+    : figureRestBox(sprite!, kit.ch, mirror);
   if (!cv.width) return;
   const reach = mirror ? ([drawn[2], drawn[1], drawn[0], drawn[3]] as const) : drawn;
   const sx = cv.width / kit.ch.w;
@@ -739,7 +779,6 @@ function fitSides(side: HTMLElement | null, name: string) {
   const swing = mirror ? Math.max(0, (SIDE_SWING[kit.ch.id]?.[0] ?? 0) - reach[2]) * sx : 0;
   // (His feet on the page: a mirror about them keeps them where they are, while his frame's box turns round them.)
   const feetX = mirror ? cv.right - kit.ch.foot[0] * sx : cv.left + kit.ch.foot[0] * sx;
-  const now = (v: string, d: number) => parseFloat(at.getPropertyValue(v)) || d;
   const s = now("--side-s", 2);
   const k = now("--king-k", 1);
   const anchor = side.getBoundingClientRect().left;
@@ -788,7 +827,7 @@ function fitSides(side: HTMLElement | null, name: string) {
   );
   at.setProperty("--side-s", String(place.s));
   at.setProperty("--king-k", String(place.k));
-  if (place.bossMid === null) {
+  if (place.bossMid === null || virtual) {
     at.removeProperty("--side-d");
     at.removeProperty("--side-lift");
     at.removeProperty("--side-room");

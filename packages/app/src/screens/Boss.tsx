@@ -21,7 +21,7 @@ import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.t
 import { bossFramed, type BossView, type DodgeRun, type GameView, type LightsView, type RushView } from "../game.ts";
 import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
-import { SideFigures, TowerBoardLives } from "./TowerBar.tsx";
+import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
@@ -621,7 +621,6 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 <strong class="boss-strike-name">{name(victim)}</strong>
               </div>
             )}
-            <TowerBoardLives match={match} />
           </Board>
         </div>
       </div>

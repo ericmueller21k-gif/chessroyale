@@ -12,7 +12,7 @@ import { bossAlone, cutCountdown, isCrowd, isCrowdFifty, nextCutValue, shortCoun
 import { roundsInStage } from "@chessroyale/core";
 import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
-import { TowerBar, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
+import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
 
 /**
  * Your total time left (the bank), ticking down while you think. Each move
@@ -273,11 +273,7 @@ function BossTools({ match, crowd }: { match: GameView; crowd: boolean }) {
     <div class="gm-tools">
       {/* (A Battle Tower floor: the run's title at the top of the column, over the tools and the Moves box (Eric, Nov 21: "put it to the
           right above the moves black container"), so the bar sits right above the board. tower.css, `.tw-col-title`.) */}
-      {(match.tower || match.towerParty) && (
-        <div class="tw-col-title">
-          <TowerStrip match={match} />
-        </div>
-      )}
+      {(match.tower || match.towerParty) && <TowerColTitle match={match} />}
       {(match.tower || match.towerParty) && <TowerItemSlot match={match} />}
       <span class="match-tools">
         <BrainDebug match={match} hidden />
