@@ -7,7 +7,9 @@
 //
 //   npm run build && npx wrangler dev --port 8790 --var TEST_SWITCHES:1 --var ENGINE_OFF:1 --enable-containers=false
 //   node scripts/town-render-pass.mjs [base=http://localhost:8790] [device=phone|computer] [sky=day|night] [runs=3] [trace=1]
-//     [traceSecs=15] [extra=&msaa=0] [out=file.json] [rate=N] [dpr=N]
+//     [traceSecs=15] [extra=&msaa=0] [out=file.json] [rate=N] [dpr=N] [load=1]
+// `load=1` (Dec 8): the page slowed from its start, not only for the walk, and the longest tasks of the load (from the page opening to
+// the town's first frame) reported: the loading card's freeze.
 // Headless WebGL is software (SwiftShader): GPU-side costs show as the GPU process's time, not as a real GPU's.
 import { chromium, devices } from "playwright";
 import { writeFileSync } from "node:fs";
@@ -25,6 +27,7 @@ const PHONE = DEV === "phone";
 const RATE = Number(arg("rate", PHONE ? "4" : "2"));
 // (`dpr=2`, Dec 6, the town engine: the window's device pixels a CSS pixel; a computer's 1 and the phone's own 3 unless given.)
 const DPR = Number(arg("dpr", "0"));
+const LOAD = arg("load", "") === "1";
 const CTX = PHONE ? { ...devices["iPhone 13"], ...(DPR ? { deviceScaleFactor: DPR } : {}) } : { viewport: { width: 1360, height: 948 }, deviceScaleFactor: DPR || 1 };
 // (e2e/perf.spec.ts's walk: the promenade, South Street, Seam Avenue, Fountain Street, the park; START is (22, 17).)
 const ROUTE = [[22, 14], [50, 14], [53, 14], [53, 29], [34, 29], [25, 27], [22, 17]];
@@ -40,12 +43,19 @@ async function open(browser) {
       localStorage.setItem("hunchess.quests.noPop", "1");
       localStorage.setItem("hunchess.events.quiet", "1");
     } catch {}
+    window.__long = [];
+    try {
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: "longtask", buffered: true });
+    } catch {}
   });
   const page = await ctx.newPage();
+  if (LOAD) await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: RATE });
   // (Opened at /town itself: from home's button the address becomes /town and `?sky` is lost, so the town would take the clock's sky.)
   await page.goto(`${BASE}/town?sky=${SKY}&report=300${EXTRA}`);
   const cdp = await ctx.newCDPSession(page);
   await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.dataset.ready === "1", null, { timeout: 180_000 });
+  // (The load's longest tasks, the page opening to the first frame: the longest three, ms.)
+  open.loadLong = await page.evaluate(() => [...window.__long].sort((a, b) => b - a).slice(0, 3));
   await page.waitForTimeout(2500);
   await page.evaluate(() => window.__townHush(true));
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: RATE });
@@ -79,7 +89,7 @@ async function run(browser) {
     const avg = s.segs[0].avg;
     const parts = Object.fromEntries(NAMES.map((n, i) => [n, +avg[i].toFixed(3)]));
     const ours = avg.slice(0, P.outside).reduce((a, b) => a + b, 0);
-    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three ? three.calls : paint.drawCalls, triangles: three?.triangles, long: s.long, gpu: s.gpu };
+    return { frames: s.frames, secs: s.secs, meanFps: s.meanFps, p50: s.p50, p5: s.p5, p1: s.p1, over20: s.over20, over33: s.over33, mean: s.segs[0].mean, ours, parts, uploads: s.uploads, drawCalls: three ? three.calls : paint.drawCalls, triangles: three?.triangles, long: s.long, gpu: s.gpu, loadLong: open.loadLong };
   } finally {
     await ctx.close();
   }
@@ -191,7 +201,7 @@ try {
   for (let i = 0; i < RUNS; i++) {
     const r = await run(browser);
     rows.push(r);
-    console.error(`${DEV} ${SKY} run ${i + 1}: p50 ${r.p50.toFixed(1)} fps, p5 ${r.p5.toFixed(1)}, ours ${r.ours.toFixed(2)} ms, stall ${r.parts.stall}, mean ${r.mean.toFixed(1)}, over20 ${(r.over20 * 100).toFixed(1)}%, draws ${r.drawCalls}, triangles ${r.triangles}`);
+    console.error(`${DEV} ${SKY} run ${i + 1}: p50 ${r.p50.toFixed(1)} fps, p5 ${r.p5.toFixed(1)}, ours ${r.ours.toFixed(2)} ms, stall ${r.parts.stall}, mean ${r.mean.toFixed(1)}, over20 ${(r.over20 * 100).toFixed(1)}%, draws ${r.drawCalls}, triangles ${r.triangles}, load's longest tasks ${r.loadLong.join(", ")} ms${LOAD ? "" : " (not slowed)"}`);
   }
   if (TRACE) trace = await traced(browser);
 } finally {
@@ -216,6 +226,7 @@ const summary = {
   // (Dec 8: the last frame's draw calls and triangles, each run's.)
   draws: rows.map((r) => r.drawCalls),
   triangles: rows.map((r) => r.triangles),
+  loadLong: rows.map((r) => r.loadLong),
   // (Dec 6, the GPU meter: each run's frames checked, the share still busy at the next frame, GPU ms where the timer is offered.)
   gpu: rows.map((r) => r.gpu),
   parts: Object.fromEntries(NAMES.map((n) => [n, +med(rows.map((r) => r.parts[n])).toFixed(3)])),

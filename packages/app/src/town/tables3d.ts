@@ -261,12 +261,16 @@ export class Tables {
       this.states = tableStates(this.town.people);
       this.statesAt = now;
     }
+    // (The park past the fog's end: its sets aren't drawn, so nothing is written; the boards catch up the frame they're back, only
+    // the slots that changed meanwhile. Dec 8, neon's second audit, #1.)
+    const seen = this.set.seen;
     for (const b of this.boards) {
       const st = this.states[b.table];
       if (st?.kind === "waiting") {
         const stool = TABLES[b.table]!.stools[st.free]!;
         marks.mark("ring", stool.c, stool.r, f.tableRingR, 0.16, RING, 0.55 + 0.2 * Math.sin(now / f.tableRingPulseMs));
       }
+      if (!seen) continue;
       if (st?.kind !== "playing") {
         // (Its players got up: set up again, no clock.)
         if (b.game) {

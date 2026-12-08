@@ -236,6 +236,48 @@ describe("the world engine: the figures' meshes (Dec 7, the audit)", async () =>
   });
 });
 
+describe("the world engine: nothing piles up off the screen (Dec 8, neon's second audit, #1)", async () => {
+  const THREE = await import("three");
+  const { Anims, OwnSet, RANGES, upload } = await import("../src/world/engine.ts");
+  it("a moving picture on a mesh off the screen writes nothing however many frames pass, and catches up in one write the frame it's drawn again", () => {
+    const uv = new THREE.BufferAttribute(new Float32Array(40), 2);
+    const layer = new THREE.BufferAttribute(new Float32Array(20), 1);
+    const mesh = { visible: false };
+    const anims = new Anims();
+    // (Two pictures on one mesh, each 4 frames of 100 ms.)
+    for (const first of [0, 8]) anims.add({ first, uv: [0, 1, 2, 3].map((k) => new Float32Array(8).fill(k)), layer: [0, 1, 2, 3], ends: [100, 200, 300, 400], loop: 400 }, uv, layer, [mesh]);
+    for (let ms = 0; ms < 600_000; ms += 16) anims.step(ms);
+    expect([uv.updateRanges.length, layer.updateRanges.length, uv.version, layer.version]).toEqual([0, 0, 0, 0]);
+    mesh.visible = true;
+    anims.step(600_000 + 150);
+    expect(uv.updateRanges).toEqual([{ start: 0, count: 8 }, { start: 16, count: 8 }]);
+    expect(layer.getX(8)).toBe(1);
+  });
+  it("a set of the game's own sprites off the screen keeps what's written and sends it as one part when it's drawn; no buffer ever waits on more than RANGES parts", () => {
+    const pos = new THREE.BufferAttribute(new Float32Array(100 * 12), 3);
+    const writes: number[] = [];
+    const set = new OwnSet(100, [pos], (i) => void writes.push(i));
+    const mesh = { visible: false };
+    set.on = [mesh];
+    for (let f = 0; f < 10_000; f++) {
+      set.put((f * 7) % 40, null);
+      set.flush();
+    }
+    expect(pos.updateRanges).toEqual([]);
+    expect(set.seen).toBe(false);
+    mesh.visible = true;
+    set.flush();
+    expect(pos.updateRanges).toEqual([{ start: 0, count: 40 * 4 * 3 }]);
+    expect(writes.length).toBe(10_000);
+    // (Asked for over and over with nothing drawing it: never more than RANGES parts, together covering all of them.)
+    const a = new THREE.BufferAttribute(new Float32Array(1000), 1);
+    for (let i = 0; i < 500; i++) upload(a, (i * 37) % 900, 4);
+    expect(a.updateRanges.length).toBeLessThanOrEqual(RANGES);
+    expect(Math.min(...a.updateRanges.map((r) => r.start))).toBe(0);
+    expect(Math.max(...a.updateRanges.map((r) => r.start + r.count))).toBe(Math.max(...Array.from({ length: 500 }, (_, i) => ((i * 37) % 900) + 4)));
+  });
+});
+
 describe("the world engine owns what it draws (Dec 8, Eric: \"let's build a new building, or this new dungeon, and it gets built, and it doesn't have sloppy, slow code\")", async () => {
   const { readdirSync, readFileSync, statSync } = await import("node:fs");
   const { join, relative } = await import("node:path");

@@ -100,7 +100,7 @@ describe("the tables in the world engine (Dec 7, the audit)", () => {
     })();
     const art = { img: null, tops: [], piece: any, glyph: any } as unknown as import("../src/town/tables3d.ts").TableArt;
     let written: number[] = [];
-    const t = new Tables(art, { people: [] } as unknown as import("../src/town/world.ts").Town, () => ({ put: (i: number) => void written.push(i) }));
+    const t = new Tables(art, { people: [] } as unknown as import("../src/town/world.ts").Town, () => ({ put: (i: number) => void written.push(i), seen: true }));
     const marks = { mark() {} };
     // (A slot of a table's 37: its 32 pieces, then its clock's 5.)
     const pieceWrites: number[] = [];
@@ -116,5 +116,17 @@ describe("the tables in the world engine (Dec 7, the audit)", () => {
     expect(moving.length).toBeLessThan(pieceWrites.length / 2);
     const sorted = [...moving].sort((a, b) => a - b);
     expect(sorted[Math.floor(sorted.length * 0.9)]).toBeLessThanOrEqual(2);
+    // (Dec 8, neon's second audit, #1) The park off the screen (its set not drawn): nothing written however long the games go on; back on
+    // the screen, the boards catch up in a frame, only the slots that changed.
+    const set = { put: (i: number) => void written.push(i), seen: false };
+    const far = new Tables(art, { people: [] } as unknown as import("../src/town/world.ts").Town, () => set);
+    written = [];
+    for (let now = 0; now < 40_000; now += 16) far.step(now, marks);
+    expect(written).toEqual([]);
+    set.seen = true;
+    far.step(40_016, marks);
+    // (Each board's game starts as it's seen: its pieces where they were set up, so only its clock is written.)
+    expect(written.length).toBeGreaterThan(0);
+    expect(written.every((i) => i % 37 >= 32)).toBe(true);
   });
 });

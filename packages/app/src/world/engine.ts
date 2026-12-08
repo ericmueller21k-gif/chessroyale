@@ -62,6 +62,8 @@ export interface OwnSprite {
 /** A set of the game's own sprites: `put` moves slot `i` (null: takes it away). */
 export interface SpriteSet {
   put(i: number, q: OwnSprite | null): void;
+  /** Drawn in the last frame: a set off the screen needn't be written (it catches up when it's back: `OwnSet`). */
+  readonly seen: boolean;
 }
 export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, over: 0 });
 
@@ -897,6 +899,92 @@ export class Batch {
 }
 
 /**
+ * The most parts of one buffer waiting to go to the GPU (Dec 8, neon's second audit, #1): Three.js keeps each part asked for until it
+ * draws the mesh, so writes to a mesh off the screen piled up for as long as it stayed off (and all went up the frame it came back).
+ * The engine writes a static mesh only while it's drawn (`Anims`, `OwnSet`); past this many parts waiting, they're one.
+ */
+export const RANGES = 8;
+/** Items `first` to `first + count` of a mesh's buffer sent to the GPU with its next draw: never more than `RANGES` parts waiting. */
+export function upload(a: THREE.BufferAttribute, first: number, count: number): void {
+  const r = a.updateRanges;
+  let lo = first * a.itemSize;
+  let hi = lo + count * a.itemSize;
+  if (r.length >= RANGES) {
+    for (const x of r) ((lo = Math.min(lo, x.start)), (hi = Math.max(hi, x.start + x.count)));
+    a.clearUpdateRanges();
+  }
+  a.addUpdateRange(lo, hi - lo);
+  a.needsUpdate = true;
+}
+/** (Anything drawn: a mesh, or a test's stand-in.) Whether any of these is drawn this frame. */
+const anyShown = (ms: readonly { visible: boolean }[]): boolean => {
+  for (const m of ms) if (m.visible) return true;
+  return false;
+};
+
+/**
+ * The static world's moving pictures (blocks.ts `Anim`: a fountain's water, a moving front): each its mesh's texture points, the
+ * frame it shows now, and the meshes drawing it (a chunk's, in each copy of the world). One whose meshes are all off the screen isn't
+ * written: it catches up the frame it's drawn again.
+ */
+export class Anims {
+  private readonly list: { a: Anim; uv: THREE.BufferAttribute; layer: THREE.BufferAttribute; at: number; on: readonly { visible: boolean }[] }[] = [];
+  add(a: Anim, uv: THREE.BufferAttribute, layer: THREE.BufferAttribute, on: readonly { visible: boolean }[]): void {
+    this.list.push({ a, uv, layer, at: 0, on });
+  }
+  /** The frames at `ms`: one whose frame has turned gets its four corners' texture points again; the others cost a comparison. */
+  step(ms: number): void {
+    for (const x of this.list) {
+      if (!anyShown(x.on)) continue;
+      const a = x.a;
+      const t = ms % a.loop;
+      let k = 0;
+      while (k < a.ends.length - 1 && t >= a.ends[k]!) k++;
+      if (k === x.at) continue;
+      x.at = k;
+      (x.uv.array as Float32Array).set(a.uv[k]!, a.first * 2);
+      (x.layer.array as Float32Array).fill(a.layer[k]!, a.first, a.first + 4);
+      // (Only its four corners are uploaded, not the whole mesh's.)
+      upload(x.uv, a.first, 4);
+      upload(x.layer, a.first, 4);
+    }
+  }
+}
+
+/**
+ * A set of the game's own sprites (`Engine.sprites`): `put` writes one slot (four corners) at once and marks it; what's marked goes to
+ * the GPU as one part with the next frame that draws the set (`flush`), so a set off the screen (the park's tables, far away) piles up
+ * nothing, and catches up all it missed in one part the frame it's back.
+ */
+export class OwnSet implements SpriteSet {
+  private lo = Infinity;
+  private hi = -Infinity;
+  /** Its meshes: one in each copy of the world (`Engine.standing`). */
+  on: readonly { visible: boolean }[] = [];
+  constructor(
+    private readonly n: number,
+    private readonly attrs: readonly THREE.BufferAttribute[],
+    private readonly write: (i: number, q: OwnSprite | null) => void,
+  ) {}
+  put(i: number, q: OwnSprite | null): void {
+    if (i < 0 || i >= this.n) return;
+    this.write(i, q);
+    this.lo = Math.min(this.lo, i);
+    this.hi = Math.max(this.hi, i + 1);
+  }
+  get seen(): boolean {
+    return anyShown(this.on);
+  }
+  /** (`Engine.draw`, once its meshes' places are known) What was written since its last drawn frame, to the GPU as one part. */
+  flush(): void {
+    if (this.lo >= this.hi || !this.seen) return;
+    for (const a of this.attrs) upload(a, this.lo * 4, (this.hi - this.lo) * 4);
+    this.lo = Infinity;
+    this.hi = -Infinity;
+  }
+}
+
+/**
  * What each thing leaves in the stencil, so the ground and the sky are drawn only where nothing stands: the blocks, sprites and
  * figures set the first bit; the ground is drawn where that bit is clear and sets the second; the shadows and marks are drawn on
  * the ground alone; the sky where nothing is. The ground then never cuts into a sprite's foot, and no pixel is drawn twice.
@@ -979,8 +1067,9 @@ export class Engine {
   private stars: THREE.Points | null = null;
   private readonly starU = { uStars: { value: new THREE.Vector3(0, 0, 1) } };
   private readonly flats: Batch;
-  /** The static world's moving pictures: each its mesh's texture points, and the frame it shows now. */
-  private readonly anims: { a: Anim; uv: THREE.BufferAttribute; layer: THREE.BufferAttribute; at: number }[] = [];
+  /** The static world's moving pictures, written only while drawn (`Anims`); the game's sprite sets (`sprites`), likewise. */
+  private readonly anims = new Anims();
+  private readonly ownSets: OwnSet[] = [];
   private snow: THREE.Points | null = null;
   /** Everything of the GPU's the engine made, let go with it (`dispose`); a picture the game is done with leaves it (`forget`). */
   private readonly disposables = new Set<{ dispose(): void }>();
@@ -1150,9 +1239,10 @@ export class Engine {
       if (d.kind !== "sprite" && d.kind !== "spriteGlow") geo.setAttribute("aBox", new THREE.BufferAttribute(d.box, 4));
       geo.setIndex(new THREE.BufferAttribute(d.position.length / 3 > 65535 ? d.index : new Uint16Array(d.index), 1));
       this.keep(geo);
-      for (const a of d.anims) this.anims.push({ a, uv: geo.getAttribute("uv") as THREE.BufferAttribute, layer: geo.getAttribute("aLayer") as THREE.BufferAttribute, at: 0 });
       return geo;
     });
+    // (Each geometry's meshes, in every copy of the world: its moving pictures are written only while one is drawn.)
+    const users: THREE.Mesh[][] = built.map(() => []);
     for (const k of g.wrapX ? [-1, 0, 1] : [0]) {
       const group = new THREE.Group();
       group.position.x = k * g.w;
@@ -1161,6 +1251,7 @@ export class Engine {
       built.forEach((d, i) => {
         const put = (mat: THREE.ShaderMaterial, order: number) => {
           const m = new THREE.Mesh(geos[i]!, mat);
+          users[i]!.push(m);
           m.matrixAutoUpdate = false;
           // (Which meshes are drawn is worked out here each frame, from where the focus is: `draw`.)
           m.frustumCulled = false;
@@ -1176,6 +1267,9 @@ export class Engine {
       this.scene.add(group);
       this.copies.push(group);
     }
+    built.forEach((d, i) => {
+      for (const a of d.anims) this.anims.add(a, geos[i]!.getAttribute("uv") as THREE.BufferAttribute, geos[i]!.getAttribute("aLayer") as THREE.BufferAttribute, users[i]!);
+    });
 
     // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
     {
@@ -1566,18 +1660,14 @@ export class Engine {
     };
     const boxes = n ? this.standing(geo, mat, box) : [];
     for (const q of list) if (q) grow(q);
-    return {
-      put: (i, q) => {
-        if (i < 0 || i >= n) return;
-        write(i, q);
-        if (q) grow(q);
-        // (Only this one's four corners are uploaded, not the whole set's.)
-        for (const a of attrs) {
-          a.addUpdateRange(i * 4 * a.itemSize, 4 * a.itemSize);
-          a.needsUpdate = true;
-        }
-      },
-    };
+    // (Only the slots written are uploaded, as one part, with the next frame that draws the set: `OwnSet`.)
+    const set = new OwnSet(n, attrs, (i, q) => {
+      write(i, q);
+      if (q) grow(q);
+    });
+    set.on = boxes.map((st) => st.mesh);
+    this.ownSets.push(set);
+    return set;
   }
   /** (`decals`, `sprites`) A mesh of the game's own standing with the static world, in each copy of it. */
   private standing(geo: THREE.BufferGeometry, mat: THREE.Material, box?: { x0: number; x1: number; y0: number; y1: number }): Stand[] {
@@ -1753,21 +1843,9 @@ export class Engine {
       const dy = Math.max(st.y0 - l.y, 0, l.y - st.y1);
       st.mesh.visible = (dx * dx) / (wide * wide) + dy * dy < (fog + 1) * (fog + 1);
     }
-    // The moving pictures: one whose frame has turned gets its four corners' texture points again; the others cost a comparison.
-    const ms = this.time * 1000;
-    for (const a of this.anims) {
-      const t = ms % a.a.loop;
-      let k = 0;
-      while (k < a.a.ends.length - 1 && t >= a.a.ends[k]!) k++;
-      if (k === a.at) continue;
-      a.at = k;
-      (a.uv.array as Float32Array).set(a.a.uv[k]!, a.a.first * 2);
-      (a.layer.array as Float32Array).fill(a.a.layer[k]!, a.a.first, a.a.first + 4);
-      // (Only its four corners are uploaded, not the whole mesh's.)
-      a.uv.addUpdateRange(a.a.first * 2, 8);
-      a.layer.addUpdateRange(a.a.first, 4);
-      a.uv.needsUpdate = a.layer.needsUpdate = true;
-    }
+    // The moving pictures, and the game's sprites written since their last drawn frame: only what's drawn now goes to the GPU.
+    this.anims.step(this.time * 1000);
+    for (const s of this.ownSets) s.flush();
     for (const b of this.batches.values()) {
       // (The farthest first: a nearer one's soft edge is blended over it.)
       b.mesh.renderOrder = ORDER.smooth + Math.max(0, 0.9 - b.far / 500);
