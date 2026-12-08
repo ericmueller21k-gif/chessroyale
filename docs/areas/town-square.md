@@ -1556,14 +1556,37 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   workers.dev (the host's start and its end both, so hunchess.com never matches), 25 more guests wander by default, the first 12 on a
   ride each picked at random, and your pawn rides the grasshopper. `?crowd=N` (0: none) and `?ride=` still override. Unit check:
   `test-switches.test.ts` "the preview's town".
-- **Not in 3D yet** (follow-ups, Dec 7): an item's loop frames, the "zzz", clouds, sun, moon and stars, the run's
-  droplets and ride trails, snow caps on walls.
+- **Everything the old town drew is in 3D** (Dec 8, the finish; `docs/decisions/2026-12-08-world-engine-finish.md`):
+  - *The sky:* the sun or the moon and the clouds are the old renderer's own pictures and places (`sky-draw.ts SkyPainter.place`,
+    which both renderers call), handed to the engine each frame as sky pictures (`Engine.skyPic`: a screen rectangle, drawn only where
+    the sky shows, under the hour's tint). Each look's pictures are made and put on the GPU as the town loads (`Town3D` keeps them by
+    key). The stars are one set of points made once a box size (`Engine.setStars`), shown by the night's weight (`starShine`); the
+    twinkle is worked out in the shader, so a frame writes nothing for them.
+  - *The "zzz"* over an away player: zzz.ts's three Zs (`zAt`, shared with the old renderer) as crisp labels beside the head, at the tag's
+    size, for everyone; not over a building the pawn is behind (`Town3D.zzz`).
+  - *An item's loop frames:* the frame of the moment (`loopAt`) as a second smooth figure over the still, in the same place, ordered a
+    hair nearer (`FigureDraw.over`).
+  - *Your trail:* the droplets running on foot (a flat mark, `Engine.mark("drop")`) and on a ride its marks (its pictures lying where
+    they landed, as figures), as render.ts `drawMarks`; the destination's ring never on a ride or while its frames are coming.
+  - *A ride on its way:* your pawn on foot stands in its box and under its tag (render.ts `soonBox`), so nothing moves as it comes.
+  - *Snow caps:* a town wall's and the Colosseum's ring's and portal's tops (`Block.caps`): in the block shader, a wall's texel with a
+    clear one up to four texels above it takes the snow, only while it snows.
+  - The specs' hooks read these from the engine: `__townRide` (the ride's state, `marks`, `ring`), `__townYou().item`,
+    `__townHere` (`drawn`, `tag`: each tag carries its person's index, so two players of one name are told apart), `__townAt("lamp")`
+    and `__townAt("light")` (`Town3D.lampAt`, `lightAt`: the lamp's glass and a home's lit doorway as the engine stands them).
+- **A boss's home keeps its own lights** (Dec 8): its art's few lights (a lit doorway, a lantern, a counter) always shine, as a light of
+  its own does; `litWindows` leaves its block alone and counts only the rows' windows. Until then a lit doorway up off the ground
+  counted as a window and went dark unless picked (Babur's Circus, Folio's door: `e2e/town.spec.ts` "the lights at dusk and night",
+  "Folio's Folded House").
+- **A building's screen box is its own** (Dec 8): `tapPoint` and `boxDraws` put a building's box round its footprint's middle
+  (`camX + wrapFX(x - camX)`); they had it round the camera's column (`x - wrapFX(x - camX)` is the camera's x), so only a home you
+  stood in front of could be found.
 - **The lights** (Eric, Dec 7: night "is way too many lights ... just the street lights is probably enough, and a couple windows in
   a couple of the buildings lit is plenty ... like how the Battle Tower just has a few lights on"). The bake marks each light piece
   (`paint-jobs.ts`, its flags: 1 flickers, 2 a light of its own, the art's spots with a `halo` and the pools). A light of its own (a
   lamp, a lantern, a sconce, a flame) always shines, with its glow in the air. A window shines only if it's one of the handful
-  `world-town.ts litWindows` picks: `feel.ts litWindows` (3%) of the town's 2,537 windows, two to a building, on its front where it has windows (76 windows on 39 of 188), by a
-  fixed seed. Every other window is a dark pane: not among its wall's glows, so no light, no pool share and no glow in the air. The
+  `world-town.ts litWindows` picks: `feel.ts litWindows` (3%) of the town's 2,537 windows, two to a building, on its front where it has windows (76 windows on 39 of 188 on Dec 8, before
+  the homes were left out), by a fixed seed; a boss's home keeps all its own lights and isn't counted (below, Dec 8). Every other window is a dark pane: not among its wall's glows, so no light, no pool share and no glow in the air. The
   street lamps' flames flicker (`park.ts PARK_LAMP_LIGHTS`, in both renderers). Halo rectangles: 2,560 a copy of the town before
   (each drawn in up to three wrap copies: the audit's ~7,550 a frame), 23 after (the lanterns, sconces and flames up a wall). The old renderer is unchanged (it lights every window).
   Tests: `world-engine.test.ts` "a handful of windows lit …", "… a light of its own gets its soft glow …; a window none", "a lamp's

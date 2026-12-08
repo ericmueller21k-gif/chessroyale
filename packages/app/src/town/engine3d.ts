@@ -1402,7 +1402,8 @@ export class Town3D {
   }
   /**
    * (Tests, `__townAt("light", id)`; render.ts `lightAt`) A point on a place's first light (`i`: its index, the homes then the Colosseum)
-   * where it shows now: a lit pixel of its art amid lit ones, on its front as the engine stands it, where this frame's `pick` finds the
+   * where it shows now: a lit pixel of its art amid lit ones, of the light's body (its most common lit color: not a highlight on it, as
+   * Folio's glint is, white-hot at night), on its front as the engine stands it, where this frame's `pick` finds the
    * place (nothing in front) and no label lies over it; the nearest such to the light's middle. False: none.
    */
   lightAt(i: number, out: { x: number; y: number }): boolean {
@@ -1423,25 +1424,35 @@ export class Town3D {
             const kk = keys[sp.y + y]?.[sp.x + x];
             if (kk && (sp.keys === undefined || sp.keys.includes(kk))) lit[(sp.y + y) * a.ch.w + sp.x + x] = 1;
           }
+      // (The light's body: its most common lit color within its first spot, not a highlight on it, as Folio's glint is: 2.)
+      const n = new Map<string, number>();
+      for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (lit[y * a.ch.w + x]) n.set(keys[y]![x]!, (n.get(keys[y]![x]!) ?? 0) + 1);
+      const body = [...n].sort((p, q) => q[1] - p[1])[0]?.[0];
+      for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) if (lit[y * a.ch.w + x] && keys[y]![x] === body) lit[y * a.ch.w + x] = 2;
       this.litMasks.set(i, lit);
     }
     const cw = a.ch.w;
     const amid = (x: number, y: number) => {
+      if (lit[y * cw + x] !== 2) return false;
       for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (!lit[(y + v) * cw + x + u]) return false;
       return true;
     };
     const cands: [number, number][] = [];
     for (let y = s.y + 1; y < s.y + s.h - 1; y++) for (let x = s.x + 1; x < s.x + s.w - 1; x++) if (amid(x, y)) cands.push([x, y]);
     cands.sort((p, q) => Math.hypot(p[0] - s.x - s.w / 2, p[1] - s.y - s.h / 2) - Math.hypot(q[0] - s.x - s.w / 2, q[1] - s.y - s.h / 2));
-    // (Where the engine stands a pixel of the front: `glowOnWall`'s place, along the wall from its start and down from its top.)
+    // (Where the engine stands a pixel of the front: `glowOnWall`'s place, along the wall from its start and down from its top. The front's
+    // picture is the bake's, in its own pixels: the art's are found through the light's own glow piece, made round the spot's middle.)
     const px = front.px ?? TOWN_FEEL.housePxPerSquare;
+    const g0 = front.glows?.[0];
+    const ox = g0 ? g0.x + g0.w / 2 - (s.x + s.w / 2) : 0;
+    const oy = g0 ? g0.y + g0.h / 2 - (s.y + s.h / 2) : 0;
     const len = Math.hypot(front.to[0] - front.from[0], front.to[1] - front.from[1]) || 1;
     const ux = (front.to[0] - front.from[0]) / len;
     const uy = (front.to[1] - front.from[1]) / len;
     const q = { x: 0, y: 0 };
     for (const [x, y] of cands) {
-      const along = (x + 0.5) / px;
-      if (!this.project(front.from[0] + ux * along, front.from[1] + uy * along, front.h - (y + 0.5) / px, q)) continue;
+      const along = (x + ox + 0.5) / px;
+      if (!this.project(front.from[0] + ux * along, front.from[1] + uy * along, front.h - (y + oy + 0.5) / px, q)) continue;
       if (!(q.x > 0 && q.x < this.W && q.y > 0 && q.y < this.H) || this.labelOver(q.x, q.y)) continue;
       const h = this.pick(q.x, q.y);
       if (i >= HOMES.length ? h?.kind === "coliseum" : h?.kind === "house" && h.home === HOMES[i]) return ((out.x = q.x), (out.y = q.y), true);

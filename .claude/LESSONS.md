@@ -210,6 +210,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Every window its own light** (Dec 8, Eric: "that would be really dumb"; `docs/areas/town-square.md`, "The lights"): a new world's
   building, light, figure or room is data handed to the world engine (`world/types.ts`), never Three.js of its own; a light is a
   `Glow` (`light: true` for a lamp or a flame, a window only if it's meant to be lit), and the engine chunks, culls and frees it.
+- **A test hook reads what the drawing renderer drew** (Dec 8; `docs/decisions/2026-12-08-world-engine-finish.md`): with the world
+  engine the old renderer draws nothing, so a hook reading its state (`r.youRide`, `r.zzzList()`, `r.lampAt`) read a frame that never
+  came and five specs went red. A hook reads `(eng ?? r)`, and whatever the engine draws records what the hook reads.
 
 ## Game state
 
