@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 2:00 a.m. Central Dec 8: flake fix done (test assumed every roll teases; Fischer Random 2% never does). #1331 opened, head 58516184. #1330 merges after it. Starting tablet-across-laptop helper.
 - 1:20 a.m. Central Dec 8: main 31082877 red by one flaky (shop.spec.ts:1686 Boingo tease, passed on retry). Fix helper session_01JuCWRvEojWH2Gd7tqj13G2 (Opus high, claude/boingo-tease-flake). While main is red only that fix merges; #1330 waits.
 - 1:25 a.m. Central Dec 8: #1329 tower side panel merged (31082877, 1384/0/0). #1330 seal shop opened (head 8c9e1f41, targeted); main run on 31082877 being watched. Next free slot: tablet-across-laptop (Opus high).
 - 1:05 a.m. Central Dec 8: shop helper done (claude/tower-shop-icons @ 420c9165, archived); selling already built, brief trimmed to a check. #1329 CI running on 6e7382b3; shop PR opens after it merges.
