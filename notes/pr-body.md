@@ -1,30 +1,27 @@
-Title: The world engine draws everyone's town: the old town's last pieces in 3D, its red specs green, no old-town fallback
+Title: The world engine, neon's second audit fixed: nothing piles up off the screen, shared pages for the game's pictures, the load in steps
 
 ## What changed
-- `/town` draws with the world engine, all five looks on; `?engine=old` stays our own switch for now. A failing start never loads the old town (one reload, then "The town didn't load. Please retry."). Decisions: `2026-12-06-world-engine.md`, `2026-12-07-world-engine-audit.md`, `2026-12-08-world-engine-lights.md`, `2026-12-08-world-engine-finish.md`; town page: "The world engine".
-- **Everything the old town drew is in 3D (Dec 8)**: the sun or moon and the clouds (the old renderer's own pictures and places, `SkyPainter.place`, as `Engine.skyPic`, only where the sky shows); the stars (one static set, twinkled in the shader); the "zzz" (crisp labels); an item's loop frames (a patch over the still); your trail (droplets on foot, a ride's marks; no ring on a ride); a ride on its way keeping your box and tag; snow caps on town walls and the Colosseum (`Block.caps`, in the block shader).
-- **A boss's home keeps its own lights** (its doorway's lamplight, its lantern): a lit doorway counted as a window and went dark. The 3% stays for the rows' windows.
-- **Fixed on the way**: `tapPoint` and `boxDraws` boxed a building round the camera's column, not its own (why zebra-home and Folio's corner couldn't find their homes); a tag carries its person's index (two players of one name were mixed up).
-- **No per-frame allocations** in `town/engine3d.ts`: the frame's closures are methods, the label keys are cached, the labels' record is reused, the chips' order and the lens's settings are kept; the sky asks for its pictures without making closures.
-- Earlier on this branch: the lights (Eric: "a couple windows in a couple of the buildings lit is plenty"), section 6 (1, 3, 4), neon's audit, the statue's close-up, exact far taps, the specs' hooks on the engine.
+- **Nothing piles up off the screen** (#1): a static mesh is written only while drawn (`Anims`, `OwnSet`; the park's tables write nothing while past the fog); no buffer waits on more than 8 parts.
+- **The game's own pictures share pages** (#2, section 2 #1): tags, names, bubbles, "zzz", dressed pawns, items, rides, sun, moon, clouds on 2048-texel pages: a draw a page and kind, not a picture. New ones are made and put on the GPU **between frames** (`Town3D.between`, the after-frame slice), as the old picture service did; a frame makes and uploads none. The soft pass draws only sprites with see-through pixels.
+- **Close3D lets go** (#3); **nothing past the fog** is posed or drawn (#4); **shadows fade with the fog** (section 4, Eric: yes).
+- **The load in steps under the card** (#5): each page's upload, the see-through check, meshes, light bake (buffers taken in turn), GPU meshes; then every shader compiled and used once, a program a step (`Engine.warmUp`), and one frame drawn there. 16-bit indices made once. **No search a frame** (#6).
+- **Picking and occlusion in `world/`** (`WorldIndex`, section 2 #5); the town uses it. #2, #3, #4, #6 of section 2 written in the town page, "Before the first room or dungeon".
+- **Found:** the old renderer's decoded baked files (about 150 MB) were held for every visit under the engine; let go once the engine has its pages.
+- Decision: `2026-12-08-world-engine-audit-2.md`; town page "Neon's second audit, fixed"; LESSONS.
 
 ## Player-visible
-At night: the moon, stars and night clouds over the 3D town; by day and dusk the sun and clouds. A boss's doorway and lantern shine at night. Away players show their "zzz"; items play; rides leave their marks, running leaves droplets; snow sits on the town walls' tops while it snows.
+Shadows near the horizon fade with their figures. A newcomer's tag or outfit shows a frame or two after they appear (plain pawn meanwhile). The loading card no longer freezes.
 
-## Checks changed (old → new). No spec or guard test edited.
-- Hooks read the engine: `__townRide` (`anim`, `frame`, `facing`, `view`, `marks`, `ring`), `__townYou().item`, `__townHere` (`drawn`, `tag`) from `Town3D`; `__townAt("lamp")` / `("light")`: old `render.ts lampAt/lightAt` → new `Town3D.lampAt/lightAt` (the lamp's glass; a home's light at its body's color nearest the middle, not Folio's white-hot glint, which the old point missed by 1-2 px).
-- Added (unit): `world-engine.test` "a block with `caps` marks its walls …"; "a handful of windows lit …" + a home keeps its lights.
-- The old renderer is unchanged.
+## Measured (render pass, night, 3 runs, medians; before f21d4687)
+| | our frame ms | draws (walk's end / 25 guests) | longest load task under the card |
+| --- | --- | --- | --- |
+| phone 4x before / after | 6.52 / 5.98 | 56 / 52; 62 / 50 | 1.39-1.44 s / 0.25-0.27 s |
+| computer 2x before / after | 3.15 / 2.69 | 59 / 52 | 0.98-1.06 s / 0.16-0.21 s |
+Triangles 12.9k / 12.8k. Draws fell less than neon's 15-25 at the walk's end: 37 of 52 are static chunks (every sprite chunk has a see-through sprite, so the soft pass stays); in a crowd, 12 fewer.
 
-## Red on the full suite (run 47968986097), now
-Locally green, phone and computer: `town-afk` :76, `town` :382 (lights), :651 (Folio), :1502 (rides), :1827 (rides lazy), :1934 (item), `zebra-home` :285 (already in `e2e/areas.json`; cause: `tapPoint`), `town-rows` :101 (didn't reproduce locally on this head), plus `town-fixed` and `town-street-render`'s engine tests. App unit tests: 3,539 pass.
+## Checks changed (old -> new)
+- `@perf` town specs, now green, phone and computer (they read the old renderer, null under the engine): :642 x2 `{baked, open}` + `lateReads: 0`; :707 `__townPictureSum` -> the engine's (its bake's pictures, its atlas read back); busy :754/:765 old atlas/service/uploads -> `__town3d().own` (copies in a frame: at most 4, measured 0; repacks 0; none unplaced; looks put up on the second walk 0), and **the frame budget: 1.25x empty -> max(1.25x, empty + 3 ms)** (the engine's empty frame is half the old one's; busy 6.9 vs 6.8, wearing 7.8 vs 5.3 first walk, 5.3 second): director's call; doubled :1034 districts/grid/far copies -> blocks ~2x, atlas layers <= 2x + 1, copies a frame <= 4 (frame and load bounds unchanged).
+- Added: `world-engine.test` "nothing piles up off the screen", "share pages", "found by where they stand"; `town-table-games` off-screen writes; e2e `town-street-render` "piles up nothing off the screen" (fails with the old behavior: 84 parts). Leak e2e still level.
+- `scripts/town-render-pass.mjs load=1`: the load's longest tasks, under the card apart from the app's start.
 
-## Measured (`scripts/town-render-pass.mjs`, night, 3 runs each, before = 16702ca2, after = this head; medians)
-| | our code ms | mean frame ms | draws | triangles |
-| --- | --- | --- | --- | --- |
-| phone before / after | 8.51 / 8.53 | 98.9 / 99.2 | 52 / 56 | 12,559 / 12,933 |
-| computer before / after | 4.35 / 4.20 | 73.8 / 74.4 | 54 / 58 | 12,565 / 12,937 |
-The new draws are the stars, the moon and the clouds; the triangles, the homes' own lights. Our code's time is the same within its spread.
-`@perf` town specs (perf.spec.ts :642 ×2, :704, :749, :760, :1017): red on 16702ca2 too, the same way (they read the old renderer's picture service and atlas: null, or its baked files still open, with the engine). Follow-up, not this PR.
-
-Stills: `notes/assets/world-engine-finish/` (`night.png` and `dusk.png`: every key size; `phone-night.png`, `computer-night.png`). Lane: full (`full-e2e`).
+Stills: `notes/assets/world-engine-audit-2/` (`night.png` every key size; `phone-night.png`, `computer-night.png`). Lane: full (`full-e2e`). Unit 3,545 pass; typecheck clean.

@@ -355,7 +355,9 @@ export class Town3D {
   private readonly footBounds: (readonly number[])[] = [];
   private DPR = 1;
   /** The labels' pictures, by what they say (made again at a new pixel ratio); the bubbles, the latest few. */
-  private readonly labelArt = new Map<string, LabelArt>();
+  private labelArt = new Map<string, LabelArt>();
+  /** The labels' pictures at the last pixel ratio, each drawn until it's made at the new one (`between` lets it go then). */
+  private stale = new Map<string, LabelArt>();
   private readonly bubbles: string[] = [];
   private readonly lab: LabelDraw;
   /** (Tests) The labels the last frame drew: each one's text and kind. */
@@ -364,7 +366,7 @@ export class Town3D {
   private readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number; w: number; h: number; size: number; who: number }[] = [];
   private nLabels = 0;
   /** (`labels`) Each person's tag's picture's key as last made (made again only when their name, kind or size changes), each place's name's, the bubble's. */
-  private readonly tagKeys = new WeakMap<Person, { name: string; kind: TagKind; one: number; key: string }>();
+  private readonly tagKeys = new WeakMap<Person, { name: string; kind: TagKind; one: number; key: string; last: LabelArt | null }>();
   private readonly nameKeys: string[] = [];
   private bubbleText = "";
   private bubbleKey = "";
@@ -467,8 +469,10 @@ export class Town3D {
     this.H = H;
     if (DPR !== this.DPR) {
       // (The labels are made for the screen's pixels: again at the new ratio.)
-      for (const a of this.labelArt.values()) this.engine.forget(a.cv);
-      this.labelArt.clear();
+      // (Each kept, drawn until its picture at the new ratio is made between frames: `stale`.)
+      for (const a of this.stale.values()) this.engine.forget(a.cv);
+      this.stale = this.labelArt;
+      this.labelArt = new Map();
       this.bubbles.length = 0;
       // (So are the statue's quote's lines: Dec 8, neon's second audit, #3.)
       this.closeUp.clear();
@@ -674,7 +678,9 @@ export class Town3D {
   /** The name tags of everyone who isn't here any more let go (`here`: the names of everyone in the town now). */
   forgetTags(here: ReadonlySet<string>): void {
     for (const [k, a] of this.labelArt) {
-      if (!k.startsWith("tag|") || here.has(k.slice(k.indexOf("|", 4) + 1))) continue;
+      // (Its key: `tag|kind|name`, and `|size` for one made at its size (a screen of under 1.5 device pixels a CSS pixel). Dec 8: the size
+      // was read as part of the name, so those were let go every time, and made again.)
+      if (!k.startsWith("tag|") || here.has(k.slice(k.indexOf("|", 4) + 1).replace(/\|\d+$/, ""))) continue;
       this.engine.forget(a.cv);
       this.labelArt.delete(k);
     }
@@ -1009,7 +1015,7 @@ export class Town3D {
    * between frames (`between`), and drawn from the next frame on, as the old renderer's picture service did. Under the loading card
    * (`warmUp`'s frame) it's made at once.
    */
-  private art(key: string, paint: (dpr: number) => LabelArt): LabelArt | null {
+  private art(key: string, paint: (dpr: number) => LabelArt, had: LabelArt | null = null): LabelArt | null {
     let a = this.labelArt.get(key);
     if (a) return a;
     if (this.ahead) {
@@ -1021,7 +1027,9 @@ export class Town3D {
       this.asked.add(key);
       this.toMake.push({ key, paint });
     }
-    return null;
+    // (Meanwhile the picture it had, if still on the GPU: at the last pixel ratio, or (a name tag) at its last size. Never nothing.)
+    const old = this.stale.get(key) ?? had;
+    return old && this.engine.has(old.cv) ? old : null;
   }
   /** (`art`) The labels asked for, to make between frames; the frame's count of those it wanted and lacked. */
   private readonly toMake: { key: string; paint: (dpr: number) => LabelArt }[] = [];
@@ -1048,6 +1056,13 @@ export class Town3D {
       const a = j.paint(this.DPR);
       this.labelArt.set(j.key, a);
       if (this.engine.warm(a.cv)) n++;
+      const old = this.stale.get(j.key);
+      if (old) (this.engine.forget(old.cv), this.stale.delete(j.key));
+    }
+    // (All asked for is made: what's left at the last pixel ratio no frame wanted, and goes.)
+    if (!this.toMake.length && this.stale.size) {
+      for (const a of this.stale.values()) this.engine.forget(a.cv);
+      this.stale.clear();
     }
     while (this.warming.length && performance.now() - t0 < ms) {
       const img = this.warming.pop()!;
@@ -1127,10 +1142,12 @@ export class Town3D {
       // its one 12 px picture scaled down there dims small white text. Dec 7, the name tags' guard on a computer.)
       const one = this.DPR < 1.5 ? Math.round(size) : 0;
       let tk = this.tagKeys.get(p);
-      if (tk?.name !== p.name || tk.kind !== kind || tk.one !== one) this.tagKeys.set(p, (tk = { name: p.name, kind, one, key: `tag|${kind}|${p.name}${one ? `|${one}` : ""}` }));
+      // (A new size keeps the last picture to draw until its own is made: the same name and kind only.)
+      if (tk?.name !== p.name || tk.kind !== kind || tk.one !== one) this.tagKeys.set(p, (tk = { name: p.name, kind, one, key: `tag|${kind}|${p.name}${one ? `|${one}` : ""}`, last: tk?.name === p.name && tk.kind === kind ? tk.last : null }));
       const name = p.name;
-      const art = this.art(tk.key, (dpr) => paintTag(name, kind, one ? (dpr * one) / TAG_PX : dpr));
+      const art = this.art(tk.key, (dpr) => paintTag(name, kind, one ? (dpr * one) / TAG_PX : dpr), tk.last);
       if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a, i);
+      tk.last = art ?? tk.last;
     }
     // The homes' names: as you come within a few squares of a home's ground, over its roof.
     const me = youAt ?? null;
