@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 12:20 p.m. Central Dec 8: tickets r7 in (I1, m1, n2 fixed with failing-first tests; mirror case left as is, in the decision note). #1335 head 18252088, full run (bxq08cry3) + delta re-review session_01JuCWRtKcuNjYGzGQ5oEDf3 (xhigh alone). Then zebra-home flake.
 - 12:25 p.m. Central Dec 8: main GREEN 1386/0/0 on 12c897d1 (Alfil caps live). r7 fix helper session_01JuCWRtXaj9mXtCW1ep5CV1 running.
 - 12:06 p.m. Central Dec 8: #1335 delta review: ONE IMPORTANT (I1: new party climb carries ended members' items into floor 1, free use), m1 (item given back after end via another tab), 2 nits. Brief tower-start-tickets-r7.md, fix helper starts (xhigh alone); then a short delta re-review of the fix.
 - 12:01 p.m. Central Dec 8: noon check-in (its prompt was stale; all done). Re-armed 22:00Z (4 p.m. Central) with the new scratchpad path. Running: #1335 full run, delta review.
