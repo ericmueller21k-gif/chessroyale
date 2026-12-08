@@ -145,6 +145,26 @@
   }
 }
 
+/* A computer window from 900 to 1099 px (Dec 8, the director's call on Eric's "what is this device where it would have this scaling?" at
+   900 × 700): Boss alone's and a tower floor's boss column too (`.tower-space`, 196 px: the one boss size, 2, for the widest boss, his
+   words above his head, speech-place.ts), and the figures at their real size (BossCharacter.tsx SIDES), the board giving up the width it
+   takes. A tablet on its side keeps its layout (no mouse). docs/decisions/2026-12-08-tower-side-panel.md. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .tower-space {
+    display: block;
+    flex: 0 0 196px;
+  }
+  .arena:has(> .tower-space) .screen.game {
+    --scr: min(var(--win-w) - 196px - 20px, max(1000px, var(--scr-need)));
+  }
+  .arena .boss-side .bc-bubble {
+    max-width: min(196px, var(--side-room, 196px));
+  }
+  .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
+    max-width: min(250px, calc(var(--side-w) - 98px));
+  }
+}
+
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
  * docs/decisions/2026-11-26-crowd-frame.md; Nov 25's flush line: 2026-11-25-crowd-desktop-flush.md) ----
  * Three columns on one top and one bottom line (Eric's column rule, docs/rules/eric.md): the scoreboard (340 px), the board and the column

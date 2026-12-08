@@ -721,8 +721,13 @@ function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
   at.setProperty("--bs-head", `${Math.max(0, Math.ceil(out - 44 * sx))}px`);
 }
 
-/** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): a computer from 1100 px wide. */
-export const SIDES = "(min-width: 1100px) and (min-height: 600px)";
+/** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): from 1100 px wide, and a computer (a mouse) from 900. */
+// (A computer window from 900 px too, Dec 8: the director's call on Eric's "what is this device where it would have this scaling?" at
+// 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
+export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
+/** From 1100 px; from 900 px on a computer only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
+export const WIDE_SIDES = "(min-width: 1100px) and (min-height: 600px)";
+export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
 /**
  * The figures' sizes and places on this screen for the room beside its board (sideSizes): `--side-s` (the boss's size), `--side-d` (his
  * box's middle, px left of his anchor), `--side-room` (the room his words open into, from his box's right edge to the side menu's), `--king-k`
@@ -738,7 +743,7 @@ export function fitSides(side: HTMLElement | null, name: string, turntable = fal
   if (!side || !screen) return;
   const vars = ["--side-s", "--side-d", "--side-lift", "--side-room", "--king-k", "--first-d", "--king-room"];
   const at = (screen.closest<HTMLElement>(".arena") ?? screen).style;
-  if (!matchMedia(media(SIDES)).matches) {
+  if (!sidesOn()) {
     for (const v of vars) at.removeProperty(v);
     sideHead(side, name, at);
     return;

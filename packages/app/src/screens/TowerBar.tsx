@@ -6,7 +6,7 @@ import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";
 import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
-import { BossFace, BossSide, SIDES, bossStage, fitSides, watchSides } from "../components/BossCharacter.tsx";
+import { BossFace, BossSide, SIDES, WIDE_SIDES, bossStage, fitSides, sidesOn, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
 import { BossLevel, BossNext } from "./Boss.tsx";
@@ -293,16 +293,16 @@ export const TT_BACK = 0.62;
 /** The turntable's turn, one boss's place to the next (ms; Eric, Dec 8: "it would rotate"), and the angle between places on its rim. */
 export const TT_TURN_MS = 600;
 const TT_STEP = 120;
-/** The disc's depth against its width: a flat floor seen from a little above. */
+/** The ring's depth against its width: a flat ring seen from a little above (no disc drawn: Eric, Dec 8, "They just should be standing on nothing"). */
 const TT_FLAT = 0.4;
 
-/** Where a boss stands on the turntable at disc angle `deg` (90: front and center): his feet's offset (px) from the front place, his size and light. */
+/** Where a boss stands on the turntable at ring angle `deg` (90: front and center): his feet's offset (px) from the front place, his size and light. */
 export function ttPlace(deg: number, rf: number, ry: number): { x: number; up: number; depth: number; scale: number; light: number } {
   const t = (deg * Math.PI) / 180;
   const depth = (1 + Math.sin(t)) / 2;
   return { x: Math.round(rf * Math.cos(t)), up: Math.round(ry * (1 - Math.sin(t))), depth, scale: TT_BACK + (1 - TT_BACK) * depth, light: 0.82 + 0.18 * depth };
 }
-/** The disc's angle that brings boss `i` to the front (each boss TT_STEP further round), and the shortest way there from `from`. */
+/** The ring's angle that brings boss `i` to the front (each boss TT_STEP further round), and the shortest way there from `from`. */
 export function ttAngle(i: number, from?: number): number {
   const to = 90 - i * TT_STEP;
   if (from === undefined) return to;
@@ -310,15 +310,15 @@ export function ttAngle(i: number, from?: number): number {
   return from + d;
 }
 
-type TtGeo = { cx: number; floor: number; rf: number; ry: number; rx: number; dry: number; s: number };
+type TtGeo = { cx: number; floor: number; rf: number; ry: number; s: number };
 
 /**
  * A floor of several beside the board (a computer's and a tablet held across): the turntable (Eric, Dec 8: "they should actually be standing
- * in a little 3D circle sort of thing. And whosever turn it is, they get rotated to the front"). A flat disc in the space left of the board,
- * the bosses on its rim, TT_STEP apart; the boss to move front and center at the one size a lone boss has on this window (fitSides: the same
+ * in a little 3D circle sort of thing. And whosever turn it is, they get rotated to the front"; Dec 8: no disc drawn, "They just should
+ * be standing on nothing"). An unseen ring in the space left of the board, the bosses on it, TT_STEP apart; the boss to move front and center at the one size a lone boss has on this window (fitSides: the same
  * whoever stands there), the others behind, smaller by depth and a little dimmer, drawn behind him so they never cover his face. On a turn
- * the disc turns the shortest way (TT_TURN_MS, eased; with two bosses it swings back and forth); reduced motion: a short fade. Transforms on
- * the figures already drawn (TowerBar's Figure), the disc one SVG. Each boss's words stand at his own head (speech-place.ts).
+ * the ring turns the shortest way (TT_TURN_MS, eased; with two bosses it swings back and forth); reduced motion: a short fade. Transforms on
+ * the figures already drawn (TowerBar's Figure). Each boss's words stand at his own head (speech-place.ts).
  */
 export function TowerSide({ boss, match, caster = null }: { boss: BossView; match: GameView; caster?: string | null }) {
   const side = sideOf(boss)!;
@@ -331,12 +331,11 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
   const front = side.bosses[side.toMove]?.name ?? side.bosses[0]!.name;
   const el = useRef<HTMLDivElement>(null);
   const slots = useRef<(HTMLElement | null)[]>([]);
-  const marks = useRef<SVGGElement>(null);
   const [geo, setGeo] = useState<TtGeo | null>(null);
   const geoRef = useRef<TtGeo | null>(null);
   geoRef.current = geo;
   const phi = useRef(ttAngle(side.toMove));
-  // (Every figure's place, size and light at disc angle `a`: written straight on the figures, so a turn draws nothing else again.)
+  // (Every figure's place, size and light at ring angle `a`: written straight on the figures, so a turn draws nothing else again.)
   const draw = (a: number) => {
     const g = geoRef.current;
     if (!g) return;
@@ -349,11 +348,6 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       e.style.setProperty("--tt-scale", p.scale.toFixed(3));
       e.style.setProperty("--tt-light", p.light.toFixed(3));
     });
-    marks.current?.querySelectorAll("rect").forEach((r, j) => {
-      const t = ((a + j * 30) * Math.PI) / 180;
-      r.setAttribute("x", String(Math.round(g.rx + (g.rx - 5) * Math.cos(t)) - 2));
-      r.setAttribute("y", String(Math.round(g.dry + (g.dry - 3) * Math.sin(t)) - 1));
-    });
   };
   // The room: the space left of the board, from the side menu's edge (or the boss's column's) to the board, the floor its foot; the size
   // the lone boss would have here (fitSides, which sizes your pawn and the God King too, so they keep their size on every floor).
@@ -364,7 +358,7 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       const wrap = screen?.querySelector(".board-row .board-wrap")?.getBoundingClientRect();
       if (!box || !screen || !wrap?.width) return;
       fitSides(box, front, true);
-      const wide = matchMedia(media(SIDES)).matches;
+      const wide = sidesOn();
       const arena = (screen.closest<HTMLElement>(".arena") ?? screen).style;
       const s = wide ? parseFloat(arena.getPropertyValue("--side-s")) || 2 : 1;
       const r = box.getBoundingClientRect();
@@ -376,19 +370,17 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       const half = Math.max(0, (hi - lo) / 2);
       // (The back places reach as far as the widest boss behind still stands inside the room.)
       const backHalf = Math.max(...side.bosses.map((b) => figureWidth(b.name) / 2)) * s * TT_BACK;
-      // (The disc as wide as the room; the back places as far out as the widest boss behind stays in it (a little over its edges at
-      // most: his drawing's sides are its widest frame's), so the back bosses use the room's width, behind the front one's shoulders.)
+      // (The back places as far out as the widest boss behind stays in the room (a little over its edges at most: his drawing's sides
+      // are its widest frame's), so the back bosses use the room's width, behind the front one's shoulders.)
       const rf = Math.max(0, Math.min((half - backHalf * 0.85) / Math.sin((TT_STEP * Math.PI) / 180), half * 0.85));
-      const rx = Math.max(rf + 10, half);
-      const dry = Math.max(4, Math.round(rx * TT_FLAT));
-      const next = { cx: Math.round(lo + half - r.left), floor: Math.round(r.bottom - wrap.bottom), rf, ry: Math.round(dry * (rf / rx)), rx: Math.round(rx), dry, s };
+      const next = { cx: Math.round(lo + half - r.left), floor: Math.round(r.bottom - wrap.bottom), rf, ry: Math.round(rf * TT_FLAT), s };
       const g = geoRef.current;
       if (!g || Object.entries(next).some(([k, v]) => Math.abs(v - g[k as keyof TtGeo]) > 0.5)) setGeo(next);
     };
     return watchSides(el.current, fit);
   }, [names, front]);
   useLayoutEffect(() => draw(phi.current), [geo]);
-  // A turn: the disc turns the boss to move to the front.
+  // A turn: the ring turns the boss to move to the front.
   useEffect(() => {
     const from = phi.current;
     const to = ttAngle(side.toMove, from);
@@ -414,17 +406,6 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
   }, [side.toMove]);
   return (
     <div ref={el} class="boss-side tw-side tw-tt" data-front={side.bosses[side.toMove]?.id}>
-      {geo && (
-        <svg class="tw-tt-disc" width={geo.rx * 2} height={geo.dry * 2} viewBox={`0 0 ${geo.rx * 2} ${geo.dry * 2}`} style={{ left: `${geo.cx - geo.rx}px`, bottom: `${geo.floor - (geo.dry - geo.ry)}px` }} aria-hidden="true" shape-rendering="crispEdges">
-          <ellipse class="tw-tt-rim" cx={geo.rx} cy={geo.dry} rx={Math.max(1, geo.rx - 1.5)} ry={Math.max(1, geo.dry - 1.5)} />
-          <ellipse class="tw-tt-top" cx={geo.rx} cy={geo.dry - 2} rx={Math.max(1, geo.rx - 6)} ry={Math.max(1, geo.dry - 5)} />
-          <g ref={marks} class="tw-tt-marks">
-            {Array.from({ length: 12 }, (_, j) => (
-              <rect key={j} width="4" height="2" />
-            ))}
-          </g>
-        </svg>
-      )}
       {side.bosses.map((b, i) => (
         <span
           ref={(e) => void (slots.current[i] = e)}
@@ -459,7 +440,7 @@ function figureWidth(name: string): number {
  * his feet from 1100 px where his UI puts it there (BossUi.sideProp: Don Dough's oven timers; the bar's room left empty: Boss.tsx BossBar).
  */
 export function SideFigures({ match, caster = null }: { match: GameView; caster?: string | null }) {
-  const wide = useMedia(SIDES);
+  const wide = sidesOn(useMedia(WIDE_SIDES), useMedia(SIDES));
   if (match.boss && sideOf(match.boss)) return <TowerSide boss={match.boss} match={match} caster={caster} />;
   const b = match.boss;
   const until = match.phase.kind === "boss" && !match.phase.lights && !match.phase.thinking && !match.phase.intro ? match.phase.until : 0;

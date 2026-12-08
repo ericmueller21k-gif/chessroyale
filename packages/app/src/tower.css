@@ -882,34 +882,10 @@
 .boss-side.tw-side {
   align-self: stretch;
 }
-/* ---- The turntable (Eric, Dec 8): a floor of several beside the board, the bosses on a flat disc's rim, the boss to move front and center
+/* ---- The turntable (Eric, Dec 8): a floor of several beside the board, the bosses on an unseen ring (no disc, no shadow: "They just
+   should be standing on nothing"), the boss to move front and center
    (TowerBar.tsx TowerSide). Each slot is his feet's point, moved by `translate` as the disc turns; his body stands on it, scaled by depth
-   from his feet and a little darker behind; his words hang off the slot, never scaled. Dark theme first, light below. ---- */
-:root {
-  --tt-rim: rgba(255, 238, 214, 0.3);
-  --tt-top: rgba(255, 238, 214, 0.12);
-  --tt-mark: rgba(255, 238, 214, 0.45);
-}
-:root[data-theme="light"] {
-  --tt-rim: rgba(84, 62, 44, 0.42);
-  --tt-top: rgba(150, 126, 100, 0.22);
-  --tt-mark: rgba(84, 62, 44, 0.55);
-}
-.tw-tt-disc {
-  position: absolute;
-  z-index: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-.tw-tt-rim {
-  fill: var(--tt-rim);
-}
-.tw-tt-top {
-  fill: var(--tt-top);
-}
-.tw-tt-marks rect {
-  fill: var(--tt-mark);
-}
+   from his feet and a little darker behind; his words hang off the slot, never scaled. ---- */
 .tw-side-fig {
   position: absolute;
   width: 0;
