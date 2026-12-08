@@ -1528,6 +1528,31 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   indices, 16,383 at most) and upload only what the frame wrote; a moving front's frame uploads its four corners; the tables write
   only the pieces that move. The sprites and the lights are culled by chunk, the signs and tables by their box; a light past the
   fog's end is moved off the screen whole and its clear pixels aren't blended. A zoom moves the fog alone (`setFog`).
+- **Neon's second audit, fixed** (Dec 8; [decision](../decisions/2026-12-08-world-engine-audit-2.md); measured before and after there):
+  - *Nothing piles up off the screen:* a static mesh is written only while it's drawn. The moving pictures (`Anims`) skip a chunk off the
+    screen and catch up the frame it's back; the game's sprite sets (`OwnSet`, the park's tables) send what was written as one part
+    with the next frame that draws them, and the tables write nothing while the park is past the fog. No buffer waits on more than
+    `RANGES` (8) parts. Until then Three.js kept every part asked for a mesh it didn't draw, for as long as it stayed off.
+  - *The game's own pictures share pages* (`Engine` `spotOf`, `Shelves`): name tags, the homes' names, bubbles, the "zzz", dressed pawns,
+    item frames, rides' frames and marks, the sun, the moon and the clouds go on 2048-texel pages (8 texels apart, mipmapped), one draw a
+    page and kind (labels, smooth figures, the sky's pictures), not one a picture. A page with nothing left on it starts again empty; a
+    full page mostly let go is packed again. A crisp label (the "zzz", the quote's panel) is read texel by texel (`LABEL_FS`).
+  - *The soft pass only where it's needed:* a sprite whose picture (or a frame of it) has see-through pixels is drawn again, blended
+    (`softOf`, read once from the pages as the world loads; `blocks.ts` kind "soft"). In the town every sprite chunk has some, so this
+    saved triangles, not draws.
+  - *Past the fog's end, nothing:* a boss, a bot or a player standing there isn't posed, shaded or handed over (`Town3D.pastFog`, the
+    shader's own measure). Their shadows fade with the fog as they do (`FLAT_FS`; Eric: yes, Dec 8).
+  - *The load a step at a time under the card:* the town's art, its world, the engine, each atlas page's upload, the see-through
+    check, the meshes, the light bake, the GPU's meshes, the signs and the tables, each its own task (`startTown3D`, `Engine.load`;
+    the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled, then used once in a frame
+    of its own never shown, a program a step; then one frame of the town drawn under the card with every label and ride frame it needs
+    (`Town3D.warmUp`). The first frame shown costs a frame.
+  - *A crowd goes up a few a frame:* new labels two a frame (`feel.ts labelsAFrame`), a dressed pawn's picture, an item's frame or a
+    ride's frame two a frame (`Town3D.ready`), each drawn from the frame it's there (plain, or on foot, until then).
+  - *The old renderer's decoded baked files* (about 150 MB, which it still loads beside the engine's) are let go once the engine has its
+    own; none of their pictures is read after (`__townPaint().pictures.lateReads`). Until then they were held for the whole visit.
+  - *Close-ups let go:* the statue's finer drawing, quote lines and panel leave the GPU as you leave the statue and at a new pixel ratio
+    (`Close3D.clear`).
 - **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
 - **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
   once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
@@ -1596,23 +1621,46 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   (guard: `world-engine.test.ts` "no file of the game but world/engine.ts uses Three.js"). What a world hands it and what it gets free:
   - *A building:* a `Block` (a footprint, a height, a `WallArt` a side, roof faces) in `WorldData.blocks`. Free: merged into its chunk's
     mesh, culled by chunk, closed from outside, left out on the near side whole, faded at the rim, lit by the hour, the pools and the sun's
-    side, snow on its roof, freed with the world. Taps: `Town3D.boxUnder` (moves to `world/` with the next map).
+    side, snow on its roof, freed with the world. Taps and what hides what: `world/index.ts` (`WorldIndex`, built from `WorldData`:
+    `at` a ground point, `pick` a screen point on the drawn outline, `hides` a point behind it; `solid` and `top` from the world).
   - *A light:* a `Glow` on a wall or a sprite (`light: true` for a lamp, a lantern, a flame; none for a window, and leave out a window
     that's dark). Free: its picture, its pool on the ground (baked once, stopped by buildings), its glow in the air, its flicker
     (`flicker`), chunked and culled, off by day.
   - *A thing standing:* a `Sprite`. Free: chunked and culled, never cut by a wall behind it, its soft pixels blended, its frames moving.
-  - *A figure:* `Engine.figure` each frame (a `FigureDraw` reused, never a new object). Free: batched by picture, grown as a crowd needs,
-    only what it wrote uploaded, ordered by depth, its shadows (`Engine.shadow`).
-  - *A room or a dungeon:* another `WorldData`. Not free yet: inside faces, floors above the ground, lights that move (the audit's
-    section 5).
+  - *A figure:* `Engine.figure` each frame (a `FigureDraw` reused, never a new object). Free: an atlas picture (a boss) in one mesh, a
+    picture of the game's own (a pawn, an enemy, an effect) on a shared page, a draw a page, not a figure; grown as a crowd needs, only
+    what it wrote uploaded, ordered by depth, its shadows (`Engine.shadow`), skipped past the fog by the game (`pastFog`). A label
+    (`Engine.label`) the same, on the same pages. New pictures go up with the next frame drawn (`warm` ahead of it); a world that brings
+    many at once hands them over a few a frame (`Town3D.ready`).
+  - *Its load:* `new Engine` then `await engine.load(pages, pause)` and `await engine.warmUp(pause)`, under the loading card: nothing of
+    it is one long task, and the first frame shown costs a frame.
+  - *A room or a dungeon:* another `WorldData`. Not free yet: below.
+  - **Before the first room or dungeon** (neon's second audit, section 2; Eric, Dec 8: "you can make those changes" to this split: not
+    built now, as no world uses them yet and they'd be untested code). That job starts with these:
+    - *Depth-tested ground, sized from the fog* (#2). The ground is drawn where the stencil says nothing stands, with no depth test, at
+      height 0, on a grid of `GRID` (30) squares each way. Stairs, pits, bridges or a second floor break it, and a map zoomed out past
+      the fog's 30 squares runs off its edge. Fix: draw the ground depth-tested and depth-writing (drop the stencil trick), size its grid
+      from the fog's end (or chunk it), and let `GROUND_FS` read a tile picture, not only a color a square.
+    - *Inside faces and a cutaway a wall* (#3). A block is seen from outside only (`FrontSide`), and the near side leaves out a whole block.
+      Inside a room its walls vanish, and the near rule hides the whole room. Fix: an interior or two-sided wall in `WorldData` (a wall
+      segment of its own), and a cutaway of the walls turned away from the camera on the near side, not the whole block.
+    - *Lights that move* (#4). `bakePools` is static, on the main thread, and grows with the map's area (a map 4x bigger: 16x the bake).
+      A dungeon needs a torch you carry, spells, braziers lit and put out. Fix: keep the bake for fixed lamps, and add a few (4 to 8)
+      nearest moving lights as uniforms, read in `LIT` beside `uPools`.
+    - *A world swapped on one context* (#6). The engine and its WebGL context live and die with one world. Going from the town into a
+      room means two contexts or a new one (Safari allows few; every shader compiled again). Fix: split the renderer, the shaders and the
+      game's pages (kept) from the world's chunks, atlas and light bake (`Engine.setWorld(world, pages)`, swapped).
   - Every GPU object is made by the engine and let go by `Engine.dispose` or `forget`; its frame (`begin`, `figure`, `label`, `mark`,
     `shadow`, `draw`) allocates nothing.
 - Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn,
-  what the GPU holds (`held`), the horizon's line, each home's roof on the screen and each person's drawn box; null with the old renderer).
+  what the GPU holds (`held`), the horizon's line, each home's roof on the screen and each person's drawn box; the game's pictures on the
+  shared pages (`own`: pages, pictures, copied, the most with one frame, repacks, looks put up), the atlas's layers, the blocks; null
+  with the old renderer). `__townPictureSum()` with the engine: the town's pictures in its bake and a hash of its atlas read back.
 - `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
   round the engine's frame (`Engine.meter`).
 - `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?ride=riding-chirp`, `&engine=old`).
-- Tests: `packages/app/test/world-engine.test.ts`, `packages/app/test/town-table-games.test.ts`, `test-switches.test.ts` ("?engine=");
+- Tests: `packages/app/test/world-engine.test.ts` (Dec 8: "nothing piles up off the screen", "the game's own pictures share pages",
+  "a world's blocks found by where they stand"), `packages/app/test/town-table-games.test.ts`, `test-switches.test.ts` ("?engine=");
   `e2e/town-street-render.spec.ts` ("/town (Dec 7: the world engine, everyone's …", "the world engine's taps", "the world engine
   lets go of what it made", "the world engine can't start: …"). Since Dec 7 every town spec runs on the engine.
 
