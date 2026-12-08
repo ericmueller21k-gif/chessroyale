@@ -1,0 +1,600 @@
+diff --git a/packages/app/src/tower.css b/packages/app/src/tower.css
+index 15d80f6e..b5d678b9 100644
+--- a/packages/app/src/tower.css
++++ b/packages/app/src/tower.css
+@@ -1082,22 +1082,33 @@
+ .tws-purse span {
+   min-width: 2ch;
+ }
+-/* The seal behind his counter, his line in a bubble at its top right; he stands as tall as the row lets him. */
++/* The seal behind his counter at its right, facing his bubble, its tail at his mouth (Eric, Dec 7: the bubble "comes from his mouth, as
++   every speaker's does"). The box is a size container: the seal is as tall as it leaves him, at most 300 px, and short enough that his
++   bubble keeps about 160 px on his left. (His mouth is at 29% of his drawing's width and 43% of its height: tower-shopkeeper.ts.) */
+ .tws-keeper {
++  --tws-counter: 30px;
+   position: relative;
+   overflow: hidden;
++  container-type: size;
+   border: 1.5px solid var(--tws-gold);
+   border-radius: 14px;
+   background: var(--tws-card);
+ }
+-.tws-seal {
++.tws-who {
++  /* (His height; his drawing's width is 64/68 of it, and its right 8% is empty: it runs past the box's edge.) */
++  --sh: min(100cqh - var(--tws-counter) + 6px, 300px, (100cqw - 184px) * 1.6865);
+   position: absolute;
+-  z-index: 1;
+-  left: 4px;
+-  bottom: 14px;
+-  height: calc(100% - 22px);
+-  max-height: 272px;
++  right: calc(var(--sh) * -0.075);
++  bottom: calc(var(--tws-counter) - 16px);
++  height: var(--sh);
+   aspect-ratio: 64 / 68;
++}
++.tws-seal {
++  position: relative;
++  z-index: 1;
++  display: block;
++  width: 100%;
++  height: 100%;
+   padding: 0;
+   border: 0;
+   background: none;
+@@ -1115,7 +1126,7 @@
+   left: 0;
+   right: 0;
+   bottom: 0;
+-  height: 30px;
++  height: var(--tws-counter);
+   border-top: 3px solid var(--tws-gold);
+   background: linear-gradient(180deg, #8a6438 0, #6b4a26 30%, #4a3218 100%);
+   pointer-events: none;
+@@ -1123,25 +1134,41 @@
+ .tws-say {
+   position: absolute;
+   z-index: 3;
+-  top: 12px;
+-  right: 12px;
++  right: calc(71% + 12px);
++  top: 43%;
++  transform: translateY(-50%);
+   box-sizing: border-box;
+-  width: min(190px, 52%);
++  width: max-content;
++  max-width: calc(100cqw - var(--sh) * 0.5925 - 26px);
+   margin: 0;
+   padding: 9px 12px;
+   border-radius: 14px;
+   background: #fffaf0;
+   color: #1f2530;
+   font: 600 14px/1.35 Archivo, sans-serif;
++  text-align: left;
++}
++.tws-say:empty {
++  visibility: hidden;
+ }
+ .tws-say::before {
+   content: "";
+   position: absolute;
+-  left: -9px;
+-  top: 20px;
++  right: -9px;
++  top: calc(50% - 8px);
+   border: 8px solid transparent;
+-  border-right: 10px solid #fffaf0;
+-  border-left: 0;
++  border-left: 10px solid #fffaf0;
++  border-right: 0;
++}
++/* The shelves' box (Eric, Dec 7): the three slots on their plank, then the chosen item's picture, name, rarity and line under them. */
++.tws-stock {
++  display: grid;
++  grid-template-rows: auto auto;
++  align-content: space-between;
++  min-height: 0;
++  border: 1.5px solid var(--tws-gold);
++  border-radius: 14px;
++  background: var(--tws-card);
+ }
+ /* The shelf: three slots on a plank, each its icon, its price tag hanging under it, its name and why it's greyed (two lines' room each). */
+ .tws-shelf {
+@@ -1150,11 +1177,8 @@
+   grid-template-columns: repeat(3, 1fr);
+   gap: 10px;
+   margin: 0;
+-  padding: 14px 10px 8px;
++  padding: 14px 10px 4px;
+   list-style: none;
+-  border: 1.5px solid var(--tws-gold);
+-  border-radius: 14px;
+-  background: var(--tws-card);
+ }
+ .tws {
+   --tws-art: 84px;
+@@ -1271,20 +1295,20 @@
+ .tws-slot:not([data-state="buy"]) .tws-name {
+   color: var(--tws-sub);
+ }
+-/* The chosen item: its icon, name and line, why it's greyed, then Buy, centered, the same size and place whatever it says. */
++/* The chosen item under the shelf: its picture, its name, its rarity (or why it's greyed) and its line, the same size whatever it says. */
+ .tws-pick {
+   display: grid;
+   grid-template-columns: 56px 1fr;
+-  grid-template-rows: 22px 38px 16px auto auto;
++  grid-template-rows: 22px 16px 38px;
+   column-gap: 12px;
+   row-gap: 2px;
+-  padding: 12px 14px 10px;
+-  border: 1.5px solid var(--tws-gold);
+-  border-radius: 14px;
+-  background: var(--tws-card);
++  margin: 0 14px;
++  padding: 10px 0 12px;
++  border-top: 1px solid #34364a;
+ }
+ .tws-pick-art {
+   grid-row: 1 / 4;
++  align-self: center;
+   display: grid;
+   box-sizing: border-box;
+   width: 56px;
+@@ -1314,21 +1338,43 @@
+   color: var(--tws-sub);
+   font: 700 12px/16px Archivo, sans-serif;
+ }
++/* Your inventory (Eric, Dec 7): its label, your three slots about the shelf's size and a little closer together, then Buy (Sell, for an item
++   of yours) and the refresh side by side, the same size, and one line for what the last tap did. */
++.tws-inv {
++  display: grid;
++  justify-items: center;
++  row-gap: 8px;
++  padding: 10px 14px 8px;
++  border: 1.5px solid var(--tws-gold);
++  border-radius: 14px;
++  background: var(--tws-card);
++}
++.tws-inv-head {
++  margin: 0;
++  color: #ffe1a6;
++  font: 400 15px/18px "Archivo Black", Archivo, sans-serif;
++}
++.tws-acts {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 10px;
++  width: 100%;
++  max-width: 420px;
++}
+ .tws-buy {
+-  grid-column: 1 / 3;
+-  justify-self: center;
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+-  gap: 7px;
+-  width: min(240px, 100%);
++  gap: 6px;
+   height: 46px;
+-  margin-top: 10px;
++  min-width: 0;
++  padding: 0 6px;
+   border: 1px solid #b07a12;
+   border-radius: 12px;
+   background: linear-gradient(180deg, #f6cf62, #d9a93f);
+   color: #1f2530 !important;
+-  font: 800 16px/1 Archivo, sans-serif !important;
++  font: 800 15px/1 Archivo, sans-serif !important;
++  white-space: nowrap;
+   cursor: pointer;
+ }
+ .tws-buy:disabled {
+@@ -1342,12 +1388,11 @@
+   opacity: 0.6;
+ }
+ .tws-foot {
+-  grid-column: 1 / 3;
+-  height: 30px;
+-  margin: 6px 0 0;
++  height: 16px;
++  margin: 0;
+   overflow: hidden;
+   color: var(--tws-sub);
+-  font: 600 12px/15px Archivo, sans-serif;
++  font: 600 12px/16px Archivo, sans-serif;
+   text-align: center;
+ }
+ /* v2 (Dec 7): each tier's color on the slot's frame, its word under a slot you can buy, and the chosen item's title and line (common
+@@ -1387,26 +1432,26 @@
+ .tws-slot .tws-note[class*="tier-"] {
+   font-weight: 800;
+ }
+-/* The free refresh (Eric, Dec 6: one a visit): under Buy, the same size and place, greyed "Refreshed" once used or "No new items" while
+-   it has nothing new to show. */
++/* The free refresh (Eric, Dec 6: one a visit), right of Buy in its size: "1/1" while it's there, greyed "0/1" once used, and greyed while it
++   has nothing new to show. */
+ .tws-refresh {
+-  grid-column: 1 / 3;
+-  justify-self: center;
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+-  gap: 8px;
+-  width: min(240px, 100%);
+-  height: 36px;
+-  margin-top: 8px;
++  gap: 6px;
++  height: 46px;
++  min-width: 0;
++  padding: 0 6px;
+   border: 1.5px solid var(--tws-gold);
+   border-radius: 12px;
+   background: #2a2116;
+   color: #ffe1a6 !important;
+-  font: 800 14px/1 Archivo, sans-serif !important;
++  font: 800 15px/1 Archivo, sans-serif !important;
++  white-space: nowrap;
+   cursor: pointer;
+ }
+ .tws-refresh svg {
++  flex: none;
+   width: 16px;
+   height: 16px;
+   fill: none;
+@@ -1415,12 +1460,13 @@
+   stroke-linecap: round;
+   stroke-linejoin: round;
+ }
+-.tws-free {
+-  padding: 3px 7px;
++.tws-left {
++  padding: 3px 6px;
+   border-radius: 8px;
+   background: #3fbf6a;
+   color: #0e2a18;
+-  font: 800 11px/1 Archivo, sans-serif;
++  font: 800 12px/1 Archivo, sans-serif;
++  font-variant-numeric: tabular-nums;
+ }
+ .tws-refresh:disabled {
+   border-color: #45475a;
+@@ -1428,33 +1474,26 @@
+   color: #8a8d9e !important;
+   cursor: default;
+ }
+-/* Your items (v2: up to 3), on the counter at the seal's right: choose one to sell it back. Three slots always, empty ones dashed. */
++.tws-refresh:disabled .tws-left {
++  background: #45475a;
++  color: #c9ccd6;
++}
+ .tws-mine {
+-  position: absolute;
+-  z-index: 3;
+-  right: 10px;
+-  bottom: 5px;
+   display: grid;
+-  grid-template-columns: auto repeat(3, 36px);
+-  align-items: center;
+-  column-gap: 6px;
++  grid-template-columns: repeat(3, var(--tws-own));
++  gap: 8px;
+ }
+-/* (Its words on the counter's wood, left of the places, so the seal's bubble above keeps its room on a short phone.) */
+-.tws-mine-head {
+-  max-width: 52px;
+-  color: #ffe1a6;
+-  font: 800 10px/12px Archivo, sans-serif;
+-  text-align: right;
+-  text-shadow: 0 1px 2px #000;
++.tws {
++  --tws-own: 72px;
+ }
+ .tws-own {
+   box-sizing: border-box;
+-  width: 36px;
+-  height: 36px;
++  width: var(--tws-own);
++  height: var(--tws-own);
+   padding: 0;
+   overflow: hidden;
+   border: 2px solid #45475a;
+-  border-radius: 9px;
++  border-radius: 12px;
+   background: #191a21;
+   cursor: pointer;
+ }
+@@ -1465,22 +1504,25 @@
+ }
+ .tws-own[aria-pressed="true"] {
+   outline: 3px solid #f2c14e;
+-  outline-offset: 1px;
++  outline-offset: 2px;
+ }
+-.tws-own .tws-icon {
+-  padding: 14%;
++/* A phone's width: the refresh's arrow goes, so its words and count fit beside Buy. */
++@container (max-width: 459px) {
++  .tws-refresh svg {
++    display: none;
++  }
+ }
+-/* A short phone (a 360 x 640): the slots and the chosen item's card a step smaller, so the seal keeps a row of his own. */
++/* A short phone (a 360 x 640): the slots, the chosen item and the buttons a step smaller, so the seal keeps a row of his own. */
+ @container (max-height: 700px) {
+   .tws {
+     --tws-art: 58px;
++    --tws-own: 52px;
+     gap: 8px;
+     padding-top: 8px;
+     padding-bottom: calc(8px + env(safe-area-inset-bottom));
+   }
+   .tws-shelf {
+     padding-top: 10px;
+-    padding-bottom: 4px;
+   }
+   .tws-tag {
+     margin-top: 6px;
+@@ -1489,23 +1531,21 @@
+     height: 28px;
+   }
+   .tws-note {
+-    height: 26px;
++    height: 16px;
+   }
+   .tws-pick {
+-    padding-top: 8px;
++    padding-top: 6px;
+     padding-bottom: 6px;
+   }
+-  .tws-buy {
+-    height: 42px;
+-    margin-top: 6px;
+-  }
+-  .tws-foot {
+-    height: 16px;
+-    margin-top: 4px;
++  .tws-inv {
++    row-gap: 6px;
++    padding-top: 6px;
++    padding-bottom: 6px;
+   }
++  .tws-buy,
+   .tws-refresh {
+-    height: 32px;
+-    margin-top: 4px;
++    height: 40px;
++    font-size: 14px !important;
+   }
+   .tws-say {
+     font-size: 13px;
+@@ -1513,10 +1553,12 @@
+     padding: 7px 10px;
+   }
+ }
+-/* A wide room (a tablet, a computer's column): the seal on the left, the shelf and the chosen item on the right. */
++/* A wide room (a tablet, a computer's column): the seal on the left; the shelves and the chosen item top right, your inventory and the
++   buttons under them. */
+ @container (min-width: 860px) {
+   .tws {
+     --tws-art: 108px;
++    --tws-own: 92px;
+     grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+     grid-template-rows: 44px minmax(0, 1fr) auto;
+     column-gap: 20px;
+@@ -1530,40 +1572,29 @@
+     grid-column: 1 / 3;
+   }
+   .tws-keeper {
++    --tws-counter: 48px;
+     grid-row: 2 / 4;
+   }
+-  .tws-seal {
+-    height: auto;
+-    max-height: none;
+-    width: calc(100% - 40px);
+-    bottom: 30px;
+-  }
+-  .tws-counter {
+-    height: 48px;
+-  }
+   .tws-say {
+-    width: auto;
+-    left: 18px;
+-    right: 18px;
+     font-size: 15px;
+   }
+-  .tws-say::before {
+-    left: 40px;
+-    top: auto;
+-    bottom: -9px;
+-    border: 8px solid transparent;
+-    border-top: 10px solid #fffaf0;
+-    border-bottom: 0;
++  .tws-stock {
++    align-content: space-evenly;
+   }
+   .tws-shelf {
+-    align-content: center;
+     gap: 18px;
+-    padding: 24px 18px 12px;
++    padding: 18px 18px 6px;
+   }
+   .tws-shelf li::before {
+     left: -10px;
+     right: -10px;
+   }
++  .tws-pick {
++    margin: 0 22px;
++  }
++  .tws-inv {
++    padding: 12px 18px 8px;
++  }
+ }
+ 
+ /* ---- The item you carry into a floor (Dec 5, the seal's shop, step 2; TowerItem.tsx): its piece and name, greyed with when it lands until
+diff --git a/packages/app/src/town/TowerShop.tsx b/packages/app/src/town/TowerShop.tsx
+index 8a939990..e4445f7d 100644
+--- a/packages/app/src/town/TowerShop.tsx
++++ b/packages/app/src/town/TowerShop.tsx
+@@ -24,7 +24,7 @@ export const SHOP_MORE = "More items unlock as you climb.";
+  * The free refresh's button (Eric, Dec 6: "1 refresh is free every time you go to the shop"), once it's used this visit, and while it can't
+  * show anything new (the review of #1316, m2: greyed in the same box).
+  */
+-export const REFRESH_WORDS = { free: "New items", used: "Refreshed", none: "No new items" } as const;
++export const REFRESH_WORDS = { label: "Refresh items" } as const;
+ /** An item you hold, chosen: what the seal pays (half its price), or why it can't be sold now. */
+ export const SELL_WORDS = { why: "The seal pays half its price.", busy: "Finish your floor to sell it." } as const;
+ /**
+@@ -111,7 +111,7 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
+   // (While the shop rests, one you could buy otherwise says so.)
+   const why = own ? (paused ? SHOP_RESTING : shop?.busy ? SELL_WORDS.busy : SELL_WORDS.why) : it ? (note ?? (paused ? SHOP_RESTING : `${TIER_WORDS[it.tier]}${towerItem(it.id).perClimb ? " · One a climb" : ""}`)) : null;
+   const tier = own ? ownDef!.tier : (it?.tier ?? null);
+-  const foot = msg ?? (paused ? pausedLine("shop") : shop?.more ? SHOP_MORE : SHOP_FOOT);
++  const foot = msg ?? (paused ? pausedLine("shop") : SHOP_FOOT);
+   return (
+     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined}>
+       <div class="tws-top">
+@@ -128,16 +128,59 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
+         </p>
+       </div>
+       <div class="tws-keeper">
+-        <button type="button" class="tws-seal" aria-label="Talk to the seal" onClick={talk}>
+-          {seal && <SealPicture seal={seal} talking={talked} />}
+-        </button>
+-        <p class="tws-say" aria-live="polite">
+-          {line}
+-        </p>
++        {/* (The seal and his bubble in one box his size, the bubble's tail at his mouth: Eric, Dec 7.) */}
++        <div class="tws-who">
++          <button type="button" class="tws-seal" aria-label="Talk to the seal" onClick={talk}>
++            {seal && <SealPicture seal={seal} talking={talked} />}
++          </button>
++          <p class="tws-say" aria-live="polite">
++            {line}
++          </p>
++        </div>
+         <div class="tws-counter" aria-hidden="true" />
+-        {/* (Your items on the counter (v2): choose one to sell it back to the seal.) */}
++      </div>
++      {/* (The shelves, and the chosen item's picture, name, rarity and line under them: Eric, Dec 7.) */}
++      <div class="tws-stock">
++        <ul class="tws-shelf">
++          {rows.map((i, k) => (
++            <li key={i?.id ?? k}>
++              <button
++                type="button"
++                class="tws-slot"
++                data-item={i?.id}
++                data-state={i?.state}
++                data-tier={i?.tier}
++                aria-pressed={!pick.mine && k === pick.k}
++                aria-label={i ? `${i.name}, ${ticketsWords(i.price)}, ${itemNote(i) ?? TIER_WORDS[i.tier]}` : undefined}
++                disabled={!i}
++                onClick={() => setPick({ mine: false, k })}
++              >
++                <span class="tws-art">{i && <ItemIcon id={i.id} />}</span>
++                <span class="tws-tag">
++                  {i && (
++                    <>
++                      <TicketIcon w={16} />
++                      {i.price}
++                    </>
++                  )}
++                </span>
++                <span class="tws-name">{i?.name ?? " "}</span>
++                <span class={`tws-note${i && !itemNote(i) ? ` tier-${i.tier}` : ""}`}>{(i && (itemNote(i) ?? TIER_WORDS[i.tier])) ?? " "}</span>
++              </button>
++            </li>
++          ))}
++        </ul>
++        <div class="tws-pick">
++          <span class="tws-pick-art">{(it || own) && <ItemIcon id={(own ?? it!.id) as string} />}</span>
++          <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
++          <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : own ? ` tier-${tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
++          <p class="tws-line">{ownDef?.line ?? it?.line ?? " "}</p>
++        </div>
++      </div>
++      {/* (Your inventory and the two buttons: Eric, Dec 7. Choose an item of yours to sell it back to the seal.) */}
++      <div class="tws-inv">
++        <h3 class="tws-inv-head">Inventory</h3>
+         <div class="tws-mine" role="group" aria-label="Your items">
+-          <span class="tws-mine-head">Your items</span>
+           {mine.map((id, k) => (
+             <button
+               key={k}
+@@ -154,57 +197,24 @@ export function TowerShop({ seal, says, onClose }: { seal: Character | null; say
+             </button>
+           ))}
+         </div>
+-      </div>
+-      <ul class="tws-shelf">
+-        {rows.map((i, k) => (
+-          <li key={i?.id ?? k}>
+-            <button
+-              type="button"
+-              class="tws-slot"
+-              data-item={i?.id}
+-              data-state={i?.state}
+-              data-tier={i?.tier}
+-              aria-pressed={!pick.mine && k === pick.k}
+-              aria-label={i ? `${i.name}, ${ticketsWords(i.price)}, ${itemNote(i) ?? TIER_WORDS[i.tier]}` : undefined}
+-              disabled={!i}
+-              onClick={() => setPick({ mine: false, k })}
+-            >
+-              <span class="tws-art">{i && <ItemIcon id={i.id} />}</span>
+-              <span class="tws-tag">
+-                {i && (
+-                  <>
+-                    <TicketIcon w={16} />
+-                    {i.price}
+-                  </>
+-                )}
+-              </span>
+-              <span class="tws-name">{i?.name ?? " "}</span>
+-              <span class={`tws-note${i && !itemNote(i) ? ` tier-${i.tier}` : ""}`}>{(i && (itemNote(i) ?? TIER_WORDS[i.tier])) ?? " "}</span>
++        <div class="tws-acts">
++          {own ? (
++            <button type="button" class="tws-buy" data-sell="" disabled={busy || paused || !!shop?.busy} onClick={() => sell(own)}>
++              Sell for <TicketIcon w={22} /> {sellPrice(ownDef!)}
+             </button>
+-          </li>
+-        ))}
+-      </ul>
+-      <div class="tws-pick">
+-        <span class="tws-pick-art">{(it || own) && <ItemIcon id={(own ?? it!.id) as string} />}</span>
+-        <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
+-        <p class="tws-line">{ownDef?.line ?? it?.line ?? " "}</p>
+-        <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
+-        {own ? (
+-          <button type="button" class="tws-buy" data-sell="" disabled={busy || paused || !!shop?.busy} onClick={() => sell(own)}>
+-            Sell for <TicketIcon w={22} /> {sellPrice(ownDef!)}
+-          </button>
+-        ) : (
+-          <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
+-            Buy for <TicketIcon w={22} /> {it?.price ?? ""}
++          ) : (
++            <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
++              Buy for <TicketIcon w={22} /> {it?.price ?? ""}
++            </button>
++          )}
++          <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh !== "free" || busy || paused} onClick={refresh}>
++            <svg viewBox="0 0 24 24" aria-hidden="true">
++              <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
++            </svg>
++            {REFRESH_WORDS.label}
++            <span class="tws-left">{(shop?.refresh ?? "free") === "used" ? "0/1" : "1/1"}</span>
+           </button>
+-        )}
+-        <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh !== "free" || busy || paused} onClick={refresh}>
+-          <svg viewBox="0 0 24 24" aria-hidden="true">
+-            <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+-          </svg>
+-          {REFRESH_WORDS[shop?.refresh ?? "free"]}
+-          {(shop?.refresh ?? "free") === "free" && <span class="tws-free">FREE</span>}
+-        </button>
++        </div>
+         <p class="tws-foot" aria-live="polite">
+           {foot}
+         </p>

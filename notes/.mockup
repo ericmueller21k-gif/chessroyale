@@ -1,0 +1,6 @@
+The seal's shop, new layout: mockup at notes/assets/tower-shop-icons/mockup.png (computer 1366 x 768, phone 390 x 844, small phone 360 x 640).
+Rendered from the real shop component with the layout prototyped (kept as a patch, not committed), the server's answer faked
+(packages/app/tower-shop-preview.html). Waiting for the director's message with Eric's answer before building it.
+Calls in it: the foot line stays under the two buttons for what a tap did ("The seal paid you ...", a refusal, the shop resting), with
+"New items come in after every floor." when nothing's said; the refresh reads "Refresh items 1/1", greyed "0/1" once used and greyed
+"1/1" while it has nothing new; on a phone the refresh's arrow icon goes so both buttons fit side by side.
