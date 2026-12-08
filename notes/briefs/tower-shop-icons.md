@@ -1,6 +1,6 @@
-# The seal's shop: every item drawn, the seal's lines, Extra Time 5 minutes (Opus, effort medium)
+# The seal's shop: every item drawn, the seal's lines, Extra Time 5 minutes, the counter, sounds and the ticket piles (Opus, effort high)
 
-Effort medium: icons, copy and one number, plus a type change so it can't happen again.
+Effort high: art, copy and a number, plus animation, timing and two new sounds (Dec 7 evening adds).
 
 **Eric, Dec 7 (the tower shop on his computer, live):** "He says he's stocking the shelves. Come back soon. But there's clearly stuff on
 the shelves. Also, I see nothing drawn for some of these ... We need to make sure we've drawn things. Also, I don't think we need 30
@@ -30,6 +30,22 @@ seconds on your clock extra. That's like nothing. If anything ... an extra 5 min
 5. Stills: one sheet of all 14 icons at shelf size and 2x, and the shop at a phone and a computer size, under
    `notes/assets/tower-shop-icons/`. Every key size for the shop screen (`node scripts/key-sizes.mjs`).
 
-**Lane:** light (art, copy, a number, a type). Branch `claude/tower-shop-icons` from origin/main. A decision note of about five lines
+
+**Eric, Dec 7 (~7:10 p.m. Central, on his iPhone; still: `notes/assets/tower-side/eric-dec7-shop.jpg`):**
+6. **The counter:** the "Your items" slots sit below the seal's countertop. Bring them up so they sit ON the counter, like the seal stands
+   on it. Every key size.
+7. **The seal's "weird line":** a stray line still on the seal (look at the still: the gold line running from his eye down to the bow
+   tie, and the white dashes by his mouth). Find what reads as a stray line and fix it at the art; say what it was.
+8. **A purchase sound:** a typical short "bought it" sound on a successful buy. Reuse the game's sound setup and its volume/mute
+   settings; make it in the same way the game's other own sounds are made.
+9. **The ticket piles after a floor:** a floor now pays 30 (Dec 7). Today at most 6 tickets fly (`components/Ticket.tsx` `STACK_MAX`).
+   Eric: "it should just do more stack, and then it can do multiple piles of stacking." Make every ticket earned land (30 is 30),
+   in several neat piles side by side (say 10 a pile), quick enough that 30 doesn't drag (about the coins' pace). It comes **after
+   the experience bar has filled** on the result screen, never at the same time: check the order today and fix it if not.
+   A **sound as they stack**: a papery riffle, like running a thumb across the top of a deck of cards, the ticket twin of the coins'
+   stacking sound (find the coin one and match its loudness and feel). Keep it light on a phone: one CSS animation per ticket, no
+   per-frame JS. Update the e2e check at battle-tower.spec.ts that counts `.tk-fly` (it reads `Math.min(6, ...)` today) to the new rule.
+
+**Lane:** targeted (art, copy, a number, animation and sound on the result screen; the tower shop and tower result specs). Branch `claude/tower-shop-icons` from origin/main. A decision note of about five lines
 with Eric's words. Push at each real step. PR body (what changed, player-visible changes, checks old -> new, stills' paths) in
 `notes/pr-body.md` ON YOUR BRANCH, push, stop. Don't open a PR. Commits end with only `Claude-Session: <your session URL>`. American English.
