@@ -172,8 +172,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
 
 - **Tickets** (Eric, Dec 5: a tower-only currency, "we can draw our own tickets"): the wallet's `tickets`, kept on the account across climbs,
   moved only through the ledger (asset kind `tickets`; [accounts.md](accounts.md)). A floor WON pays core `floorTickets(floor)`:
-  `TOWER_SHOP.tickets` (v2: 5 on floors 1 to 20, then 1 more every 20 floors, 9 on 81 to 99), plus 1 for each best move found on it, at
-  most 3 (core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
+  `TOWER_SHOP.tickets` (30 on every floor since Dec 7; it was 5, rising 1 every 20 floors), plus 1 for each best move found on it, at
+  most 10, so a floor pays 30 to 40 (Eric, Dec 7; core `bestMoveTickets`, in the same op; phase C, below); lost, drawn or left pays 0. Once per floor and account
   (server `tower-shop.ts` `ticketsOp`, op `tower-tickets:<fight>:<ledger id>`). The solo finish pays in the result's own batch
   (`takeWithTickets`: the op first, its guard the floor still under way, then the result's write), so a result taken is always a floor paid,
   whatever later writes over the row's `last` (the review of #1276, M1), and answers `tickets: {earned, total}`; the same result sent again
@@ -394,7 +394,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 ## The Dice Block (built, Dec 6)
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
-  in the seal's shop (30 tickets, after floor 3), carried as any item. You roll it once a floor from the God King's menu on your turn, never
+  in the seal's shop (`TOWER_SHOP.items` has its price and unlock floor), carried as any item. You roll it once a floor from the God King's menu on your turn, never
   in check; the roll doesn't use your move. Six faces: pawn 45%, boss move 33%, knight and bishop 7%, rook 5%, queen 3%; a face that can't
   land now is greyed on the cube and left out (with all 8 pawns only the boss move can land). A boss move by tier (Weak 55, Decent 30,
   Strong 12, Ultimate 3 of a boss-move roll), then one of that tier's moves; nine in the pool now (holds: Freeze, Moonbeam, Rapid Fire,
