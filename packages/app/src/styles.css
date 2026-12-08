@@ -33063,3 +33063,90 @@ body:has(.lp) {
 .jc.jc-hidden .jc-dots {
   visibility: visible;
 }
+
+
+/* A computer window from 900 to 1099 px, Boss alone and a tower floor (their boss column, `.tower-space`; Dec 8,
+   docs/decisions/2026-12-08-tower-side-panel.md): the rules above from 1100 px, the same. A raid there keeps its 1x boss. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .arena:has(> .tower-space) .screen.game:has(.board-row > .boss-side) {
+    --bs-reach: 0px;
+  }
+  /* (His box's middle `--side-d` px left of his anchor, set with his size; where it isn't, where it was: 14 px and the eval bar's room
+     out, scaled.) Over the board, where his room makes him stand over its edge (Eric, Nov 4: overlapping it is fine). */
+  .arena:has(> .tower-space) .boss-side {
+    z-index: 6;
+  }
+  .arena:has(> .tower-space) .boss-char.place-side {
+    --bc-scale: var(--side-s, 2);
+    right: calc(var(--side-d, calc((14px + var(--bs-out, 0px)) * var(--bc-scale) / 2 + 24px * var(--bc-scale))) - 24px * var(--bc-scale));
+    bottom: var(--side-lift, 0px);
+    width: calc(48px * var(--bc-scale));
+    height: calc(60px * var(--bc-scale));
+  }
+  /* (No wider than his room: from his box's right edge, where it opens, to the side menu's, less a margin (`--side-room`, set with his size
+     and place: BossCharacter.tsx fitSides). A long line wraps in it, and the box keeps its size and place for its whole life: Eric, Nov 15.) */
+  .arena:has(> .tower-space) .boss-char.place-side .bc-bubble {
+    bottom: calc(100% + 17px * var(--bc-scale));
+    max-width: min(220px, var(--side-room, 220px));
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) > .gk-unit {
+    width: calc(120px * var(--king-k, 1));
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) .gk-unit {
+    height: calc(120px * var(--king-k, 1) + 14px);
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) .gk-unit-btn,
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) .gk-unit .god-king {
+    width: calc(120px * var(--king-k, 1));
+    height: calc(120px * var(--king-k, 1));
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) .gk-unit.fallen.has-power .gk-unit-btn {
+    height: calc(106px * var(--king-k, 1));
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) .gk-unit.fallen .god-king.fallen {
+    width: calc(116px * var(--king-k, 1));
+    height: calc(116px * var(--king-k, 1));
+  }
+  /* The first figure right of the board (your pawn, else the God King): its middle `--first-d` px right of the dock's edge, set with the
+     sizes (where it isn't, where it was); the God King right of your pawn. Your pawn's box stands on the board's bottom line (its feet
+     there), so it never lies over the dock's row under the board where it comes over the board's corner. */
+  .arena:has(> .tower-space) .screen.game > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
+    --pw: calc(168px * var(--king-k, 1));
+    --feet: 0px;
+    translate: 0 -14px;
+    left: calc(100% + var(--first-d, calc(var(--gk-off, 2px) + var(--bs-out, 0px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
+    width: calc(120px * var(--king-k, 1));
+    height: calc(120px * var(--king-k, 1));
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit {
+    left: calc(100% + var(--first-d, calc(var(--gk-off, 2px) + var(--bs-out, 0px) + 60px * var(--king-k, 1))) + 60px * var(--king-k, 1));
+  }
+  .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party):not(.dk-pawn) > .gk-unit {
+    left: calc(100% + var(--first-d, calc(var(--gk-off, 26px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
+  }
+  /* (His words and his menu open right of him: no wider than the room from his left edge to the window's (`--king-room`, set with the
+     sizes), so they stay in the window: board-size.css had it from the column's width.) */
+  .arena:has(> .tower-space) .screen.game.screen:has(> .boss-dock):has(.gk-unit) > .boss-dock:not(.dk-party) .gk-bubble {
+    max-width: min(250px, var(--king-room, 250px));
+  }
+  .arena:has(> .tower-space) .screen.game.screen:has(> .boss-dock):has(.gk-unit) > .boss-dock:not(.dk-party) .gk-command {
+    width: min(176px, var(--king-room, 176px));
+  }
+  /* (The God King's frame is wider than his drawing: past the window's edge, its empty part is cut, not scrolled to. His drawing stays
+     inside the window: sideSizes, and e2e/boss-side.spec.ts.) */
+  /* (Below the window too, Dec 4: a freeze's cold burst on your back row (.pw-frost, grown to 2.1 squares) reached a pixel past the
+     window's bottom and gave the page a scrollbar for its 900 ms (formats.spec.ts, the God King on a computer). The column is the window's
+     height in a battle, so the cut is at the window's own edge: nothing seen changes.) */
+  .gm-main:has(> .arena > .tower-space):has(.screen.game > .boss-dock) {
+    overflow: clip;
+  }
+  .arena:has(> .tower-space) .boss-side > .dd-timers {
+    --dd-w: 95px;
+    z-index: 1;
+    top: auto;
+    right: 6px;
+    bottom: var(--side-lift, 0px);
+    /* (Stacked, one over the other, in the room between him and the board: a row of two reached back over his figure. Eric, Nov 27.) */
+    flex-direction: column-reverse;
+  }
+}

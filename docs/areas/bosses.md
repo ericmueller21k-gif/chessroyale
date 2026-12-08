@@ -797,7 +797,7 @@ below):
   King in a phone's strip, Dec 5); narrowed (its words wrapped, at least 96 px, then the 8 px font) before it gives up; never
   over his head, your pawn (`FIGURE_SEL`, above or beside: Eric's rule, nothing touches), the board's squares, the bars, the panel's
   switch or the menu. A line keeps its place for its whole life, across the screens it outlives,
-  and is placed again only when that place stops fitting (his head come up into it or gone 40 px further from its tail, off the
+  and is placed again only when that place stops fitting (above him, no longer over his head: Dec 8, a line said during his entrance kept at his feet, docs/decisions/2026-12-08-tower-side-panel.md; his head come up into it or gone 40 px further from its tail, off the
   screen, over the board). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
   wider than the room from his figure's right edge to the side menu less 8 px (`--side-room`, set with his size and place; at most
   220 px): a long line wraps in it, at the speech font's 9 px, and the box keeps its size and place for the line's whole life, through
@@ -982,7 +982,11 @@ below):
   which grows with the board, keeps its place beside him at every size (`pumpPlace` sizes it for the board this layout
   draws: the board's own element, not the squares' last size, which flipped it between there and the taller bar).
   From 900 to 1099 px the boss is drawn at 1× by the eval bar, so he's whole in the window; the board makes room only
-  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px).
+  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px). **Since Dec 8, Boss alone
+  and a tower floor on a computer (a mouse) from 900 px take the 1100 px layout:** the boss's column (`.tower-space`, 170 px), the boss
+  at his real size and your pawn and the God King sized as there (`SIDES`, `sidesOn`; the scoped block at the end of styles.css), the
+  column beside the board at its least (190 px) and the board the rest (900 × 700: 336 → 400 px; 1024 × 768: 464 → 528 px). A raid there and a tablet on its side keep the 1× rules below.
+  docs/decisions/2026-12-08-tower-side-panel.md.
   With no eval bar (every player's board: the board takes its 24 px) he stands 24 px further out (`--bs-out`), as far
   from the board as beside the bar, so no boss's drawing goes under the board; Folio, the widest toward the board, stands
   6 sprite px further still (`--bs-head` adds its head's reach). `e2e/boss-side.spec.ts`; docs/decisions/2026-10-28-folio-desktop-fixes.md.

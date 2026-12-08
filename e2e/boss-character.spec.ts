@@ -55,15 +55,17 @@ test("Boingo the Clown: a raid boss as a character, across the board from the Go
     expect(status.y).toBeGreaterThanOrEqual(wrap.y + wrap.height);
     expect(Math.abs(status.x - wrap.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(status.width - wrap.width)).toBeLessThanOrEqual(2);
-    // In a narrower window (900 to 1099 px, no leaderboard) he's drawn at 1× and stays whole inside it, clear of the
-    // board (Eric, Oct 14: at 1024 px half of him was off the window's left edge).
+    // In a narrower window (900 to 1099 px with a mouse) he stands in his own column at his real size, 2× or more as from 1100 px (Dec 8, the
+    // director's call: the board gives up the width), whole inside the window (Eric, Oct 14: at 1024 px half of him was off its left
+    // edge), over the board's edge by at most SIDE_FEEL.over of its side.
     for (const [width, height] of [[1024, 768], [900, 1000]] as const) {
       await page.setViewportSize({ width, height });
-      await expect.poll(async () => (await char.boundingBox())?.width).toBeCloseTo(48, 1);
+      await expect.poll(async () => (await char.boundingBox())?.width).toBeGreaterThanOrEqual(95.5);
       const sprite = (await char.locator("canvas").boundingBox())!;
       const narrow = (await page.locator(BOARD_SEL.squares).first().boundingBox())!;
+      const at = (await char.boundingBox())!;
       expect(sprite.x, `${width}×${height}`).toBeGreaterThanOrEqual(0);
-      expect((await char.boundingBox())!.x + 48).toBeLessThanOrEqual(narrow.x);
+      expect(at.x + at.width).toBeLessThanOrEqual(narrow.x + narrow.width * SIDE_FEEL.over + 1);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
   }

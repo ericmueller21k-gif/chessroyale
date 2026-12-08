@@ -145,6 +145,30 @@
   }
 }
 
+/* A computer window from 900 to 1099 px (Dec 8, the director's call on Eric's "what is this device where it would have this scaling?" at
+   900 × 700): Boss alone's and a tower floor's boss column too (`.tower-space`, 170 px: the one boss size, 2, for the widest boss, his
+   words above his head, speech-place.ts), and the figures at their real size (BossCharacter.tsx SIDES), the board giving up the width it
+   takes. A tablet on its side keeps its layout (no mouse). docs/decisions/2026-12-08-tower-side-panel.md. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  /* (Round 2, the director: the column right of the board takes the least it needs, 190 px (the Moves box narrow, your pawn and the God
+     King at 1x), the boss's 170 px (the widest boss at 2, over the board's edge by `over` as from 1100 px), and the board the rest, up to
+     what the window's height allows: 404 px at 900 × 700.) */
+  .tower-space {
+    display: block;
+    flex: 0 0 170px;
+  }
+  .arena:has(> .tower-space) .screen.game {
+    --scr: min(var(--win-w) - 170px - 20px, max(1000px, var(--scr-need)));
+    --side-w: 190px;
+  }
+  .arena .boss-side .bc-bubble {
+    max-width: min(170px, var(--side-room, 170px));
+  }
+  .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
+    max-width: min(250px, calc(var(--side-w) - 98px));
+  }
+}
+
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
  * docs/decisions/2026-11-26-crowd-frame.md; Nov 25's flush line: 2026-11-25-crowd-desktop-flush.md) ----
  * Three columns on one top and one bottom line (Eric's column rule, docs/rules/eric.md): the scoreboard (340 px), the board and the column
