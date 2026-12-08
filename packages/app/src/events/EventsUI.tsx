@@ -1,6 +1,6 @@
 /**
  * The Weekly Cup's screens (Eric, Dec 3; the approved mockups on stills/weekly-tournament; docs/areas/events.md): home's Events chip, the
- * Weekly Cup pop-up (the Quests card's frame, the countdown to the millisecond, the gold pile and the secret chest, Sign up and View all
+ * Weekly Cup pop-up (the Quests card's frame, the countdown to the second, the gold pile and the secret chest, Sign up and View all
  * payouts), the event's page (sign up, who's in, check-in, your game, the standings and the round's games, the end and its prizes), Past
  * winners, and home's note for a prize won (with the chest's opening). They draw the server's answers (events.ts) and call back.
  */
@@ -235,38 +235,21 @@ export function GoldPile({ size = 64 }: { size?: number }) {
 
 const Coin = () => <span class="ev-coin" aria-hidden="true" />;
 
-const TILES = ["Days", "Hrs", "Min", "Sec", "Ms"];
+const TILES = ["Days", "Hrs", "Min", "Sec"];
 
 /**
- * The countdown to the millisecond (Eric: "a countdown timer in milliseconds even, days hours etc"): five tiles whose digits are written
- * straight into them every other frame (about 30 times a second), never a redraw of the card. Under reduced motion the milliseconds stand
- * still and the rest tick once a second.
+ * The countdown to the second (Eric, Dec 7: "we don't need the milliseconds, just all the way through till seconds"): four tiles whose
+ * digits are written straight into them once a second, never a redraw of the card.
  */
-function MsCountdown({ at }: { at: number }) {
+function Countdown({ at }: { at: number }) {
   const digits = useRef<(HTMLSpanElement | null)[]>([]);
   const put = (parts: string[]) =>
     parts.forEach(
       (v, i) => digits.current[i] && (digits.current[i]!.textContent = v),
     );
   useLayoutEffect(() => {
-    put(countParts(at - serverNow()));
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      const t = setInterval(() => {
-        const p = countParts(at - serverNow());
-        p[4] = "000";
-        put(p);
-      }, 1000);
-      return () => clearInterval(t);
-    }
-    let raf = 0;
-    let odd = false;
-    const tick = () => {
-      odd = !odd;
-      if (odd) put(countParts(at - serverNow()));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const t = setInterval(() => put(countParts(at - serverNow())), 1000);
+    return () => clearInterval(t);
   }, [at]);
   const first = countParts(at - serverNow());
   return (
@@ -276,11 +259,7 @@ function MsCountdown({ at }: { at: number }) {
       aria-label={`Starts in ${longLeft(at - serverNow())}`}
     >
       {TILES.map((label, i) => (
-        <span
-          key={label}
-          class={`ev-tile${i === 4 ? " ms" : ""}`}
-          aria-hidden="true"
-        >
+        <span key={label} class="ev-tile" aria-hidden="true">
           <span
             class="ev-tile-d"
             ref={(el) => {
@@ -398,7 +377,7 @@ export function EventsPopup({
             ) : ev && ev.status === "scheduled" ? (
               <>
                 <span class="ev-ms-label">Starts in</span>
-                <MsCountdown at={ev.startsAt} />
+                <Countdown at={ev.startsAt} />
               </>
             ) : (
               <div class="ev-livebox">
