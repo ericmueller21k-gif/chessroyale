@@ -195,7 +195,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   moves when any floor of yours ends, won, lost, drawn or left counted (never a free leave), in the end's own batch before its write and
   guarded the same way (`shopRoll`): a solo result or counted leave, a party copy's write and, in a host's climb, every guest on its fight. Each item's state for you (core `itemState`): "Your hands are full"
   (`TOWER_SHOP.carry`: 3 held), "You have one" (its `holdMax`), "Not enough tickets", else Buy ("Coming soon" and "Unlocks after floor N"
-  stay for the server's check only). The card's foot says "More items unlock as you climb." while any item unlocks deeper than your best.
+  stay for the server's check only). The card still says `more` while any item unlocks deeper than your best; the page stopped showing it on Dec 8 (Eric).
 - **The free refresh** (Eric, Dec 6: "1 refresh is free every time you go to the shop"): `POST /api/tower/shop/refresh {roll}` sets
   `tower_shop.refreshed` (the roll it was used on; a TOWER_COLUMNS column) once a visit, so the counter shows draw 1: three new items
   while the pool has them (drawn first from the ones draw 0 left out), filled from the first three when it doesn't. A retry or a
@@ -221,11 +221,16 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   purse (top right); the seal behind his counter with one of `SHOPS.tower.aside.says` in his bubble, a tap on him saying his next one (no
   Talk button); the three items on a shelf (each its icon, its price tag, name and why it's greyed, "Coming soon",
   "Unlocks after floor N"…); the chosen one below (its line and why) with one **Buy for N**, centered, the same size and place for every
-  item, greyed when it can't be bought; under it the free refresh (**New items** with a FREE tag, greyed "Refreshed" once used or "No new items" while it has nothing new), then the
+  item, greyed when it can't be bought; beside it the free refresh, the same size (**Refresh items** with "1/1", greyed "0/1" once used, or greyed while it has nothing new), then the
   foot's line. v2: each tier's color on the slot's frame and its word under a slot you can buy (gray, green, blue, purple; the very rare
-  glow); your items (`.tws-mine`, three places, empty ones dashed) on the counter at the seal's right: choose one and the one button reads
+  glow); your items (`.tws-mine`, three places, empty ones dashed) in the Inventory box: choose one and the one button reads
   **Sell for N** in Buy's box, greyed "Finish your floor to sell it." while a floor is under way. Every row keeps its size loaded or not. A room's
-  box 860 px wide or more: the seal on the left, the shelf and the chosen item on the right; 700 px tall or less: the slots a step smaller.
+  box 800 px wide or more: the seal on the left, the shelves and the inventory on the right; 700 px tall or less: everything a step smaller.
+  **The layout since Dec 8** (Eric's Dec 7 ask, his OK of the mockup Dec 8): the seal's bubble comes from his mouth (he stands at his
+  box's right, facing it; `.tws-keeper` is a size container, so his height and the bubble's room come from the box); the shelves' box
+  holds the chosen item's picture, name, rarity and line under the shelf; the Inventory box holds your three slots, then Buy (Sell) and
+  the refresh side by side, the same size, and the foot's line. "More items unlock as you climb." went. A phone: the same boxes stacked
+  (the refresh's arrow icon goes, so both buttons fit).
   **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
   too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
   colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a

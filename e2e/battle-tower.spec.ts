@@ -323,7 +323,7 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await expect(shop.locator(".tws-foot")).toHaveText(pausedLine("shop"));
   const refresh = shop.locator(".tws-refresh");
   await expect(refresh).toBeDisabled();
-  await expect(refresh).toHaveText(/New items/);
+  await expect(refresh).toHaveText(/^Refresh items\s*1\/1$/);
   // (One Buy, centered in the chosen item's card: greyed, its box the box a sale's button takes too.)
   const buy = shop.getByRole("button", { name: /^Buy for/ });
   await expect(buy).toHaveCount(1);
@@ -331,7 +331,18 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await expect(slots.nth(0).locator(".tws-note")).toHaveText("Common");
   await expect(buy).toBeDisabled();
   await expect(shop.locator(".tws-why")).toHaveText("Shop resting");
-  // (Your items: three empty places on his counter.)
+  // (Your inventory (Eric, Dec 7): its label and three empty places, Buy and the refresh side by side under them, the same size.)
+  await expect(shop.locator(".tws-inv-head")).toHaveText("Inventory");
+  const [buyBox, refreshBox] = [await buy.boundingBox(), await refresh.boundingBox()];
+  expect(Math.abs(buyBox!.y - refreshBox!.y) <= 1 && Math.abs(buyBox!.width - refreshBox!.width) <= 1 && buyBox!.x + buyBox!.width <= refreshBox!.x, "Buy and the refresh side by side, one size").toBe(true);
+  // (His bubble comes from his mouth (Eric, Dec 7): it ends left of his muzzle, level with his mouth, inside his box.)
+  const sealBox = (await shop.locator(".tws-seal").boundingBox())!;
+  const sayBox = (await shop.locator(".tws-say").boundingBox())!;
+  const keeperBox = (await shop.locator(".tws-keeper").boundingBox())!;
+  const mouthY = sealBox.y + sealBox.height * 0.43;
+  expect(sayBox.x + sayBox.width <= sealBox.x + sealBox.width * 0.29 && sayBox.x + sayBox.width >= sealBox.x + sealBox.width * 0.29 - 30, "the bubble's tail at his muzzle").toBe(true);
+  expect(sayBox.y < mouthY && sayBox.y + sayBox.height > mouthY, "the bubble level with his mouth").toBe(true);
+  expect(sayBox.x >= keeperBox.x && sayBox.y >= keeperBox.y, "the bubble inside his box").toBe(true);
   await expect(shop.locator(".tws-own")).toHaveCount(TOWER_SHOP.carry);
   for (const o of await shop.locator(".tws-own").all()) await expect(o).toBeDisabled();
   await page.unroute("**/api/tower/shop");
@@ -378,7 +389,7 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   // come for a new player now; the unit tests keep it.)
   const refresh = shop.locator(".tws-refresh");
   const refreshBox = await refresh.boundingBox();
-  await expect(refresh).toHaveText(/^New items\s*FREE$/);
+  await expect(refresh).toHaveText(/^Refresh items\s*1\/1$/);
   await expect(refresh).toBeEnabled();
   const price = def.price;
   const half = Math.floor(price / 2);
@@ -405,9 +416,9 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(2);
   await expect(shop.locator(".tws-foot")).toHaveText(`The seal paid you ${half} ${half === 1 ? "ticket" : "tickets"} for ${def.name}.`);
   expect((await localSql<{ refreshed: number | null }>(page, "SELECT refreshed FROM tower_shop WHERE user_id = ?", uid))[0]?.refreshed ?? null).toBeNull();
-  // (The free refresh, once a visit, greyed "Refreshed" after, on the server, in its own box.)
+  // (The free refresh, once a visit, greyed "0/1" after (Eric, Dec 7), on the server, in its own box.)
   await refresh.click();
-  await expect(refresh).toHaveText("Refreshed");
+  await expect(refresh).toHaveText(/^Refresh items\s*0\/1$/);
   await expect(refresh).toBeDisabled();
   expectSameBoxes(await refresh.boundingBox(), refreshBox, "the refresh keeps its box");
   expect((await localSql<{ refreshed: number | null; roll: number | null }>(page, "SELECT refreshed, roll FROM tower_shop WHERE user_id = ?", uid))[0]).toEqual({ refreshed: 0, roll: 0 });

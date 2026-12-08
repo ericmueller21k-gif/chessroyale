@@ -3,10 +3,14 @@
 Eric, Dec 7: "He says he's stocking the shelves. Come back soon. But there's clearly stuff on the shelves. Also, I see nothing drawn for
 some of these ... an extra 5 minutes." Lane: targeted (art, copy, a number, animation and sound; the tower shop and tower result specs).
 
-**DRAFT: the shop's new layout (item 6) is waiting for the director's answer on the mockup
-(`notes/assets/tower-shop-icons/mockup.png`); its prototype is kept as `notes/tower-shop-layout.patch`.**
-
 ### What changed
+- **The shop's new layout** (Eric's OK of the mockup, Dec 8): the seal's bubble comes from his mouth (he stands at his box's right,
+  facing it); the chosen item's picture, name, rarity and line sit under the shelves; an **Inventory** box holds your three slots, then
+  **Buy for N** (Sell, for an item of yours) and **Refresh items 1/1** side by side, the same size, and one line for what a tap did.
+  "More items unlock as you climb." and the counter's "Your items" row are gone. A phone stacks the same boxes (this replaces Eric's
+  counter-top ask); the refresh's arrow goes there so both buttons fit. The two-column layout now starts at an 800 px box (was 860), so a
+  1366 x 768 laptop's middle column (855 px) gets it. A short phone shrinks the rows so the seal keeps about 110 px. The inventory slots
+  and the two buttons are where the Sell/Dice Block job can add its states without moving anything.
 - **Every item drawn.** `components/TowerItemIcon.tsx`: one `Record<TowerItemId, …>` of icons (all 20 items, the 3 not built too), so an
   item without one doesn't compile. 13 new: Extra Time (a stopwatch and the plus), Spyglass, Hush (the bosses' bolt crossed out), Extra
   Strike (the God King's bolt and the plus), Roadblock (the striped barrier), Freeze (a snowflake), Lullaby (two notes), Sleepy Bosses
@@ -27,7 +31,7 @@ some of these ... an extra 5 minutes." Lane: targeted (art, copy, a number, anim
   ticket. They fly once the end screen's rewards sequence has ended (before, they flew as soon as the server paid, alongside the XP bar).
 
 ### What a player sees
-- Icons on every shop item; the seal's new lines; no gold line or white dashes on his face.
+- The shop's new layout on every size; icons on every shop item; the seal's new lines; no gold line or white dashes on his face.
 - Extra Time adds 5 minutes.
 - A chime on a buy; on a won floor, after the XP bar, 30 tickets land in three neat piles with a riffle each.
 
@@ -37,10 +41,17 @@ some of these ... an extra 5 minutes." Lane: targeted (art, copy, a number, anim
 - `e2e/battle-tower.spec.ts` (the God King's menu rows): "Adds 30 seconds to your clock." → "Adds 5 minutes to your clock."
 - `packages/app/test/boss-clock.test.ts`: Extra Time's `+ 30_000` → `TOWER_SHOP.extraTimeSeconds * 1000`, and the dock's clock reads a
   bank over 10 minutes.
-- Added: `e2e/battle-tower.spec.ts` "the seal's shop": every shelf item draws a non-empty icon; `packages/app/test/tickets-sounds.test.ts`.
+- `e2e/battle-tower.spec.ts` "the seal's shop": the refresh's words `/New items/` → `/^Refresh items\s*1\/1$/`; "the seal's shop v2":
+  `/^New items\s*FREE$/` → `/^Refresh items\s*1\/1$/`, and "Refreshed" → `/^Refresh items\s*0\/1$/`.
+- Added: `e2e/battle-tower.spec.ts` "the seal's shop": every shelf item draws a non-empty icon; the Inventory label; Buy and the refresh
+  side by side, one size; the bubble ending at his muzzle, level with his mouth, inside his box. `packages/app/test/tickets-sounds.test.ts`.
+- Run locally (phone): both shop tests, the piece items test, "an admin's Win this match" (the piles and their order) and v2's items
+  (the menu's "Adds 5 minutes") all pass.
 - None of these guards one of Eric's standing rules.
 
 ### Stills (branch `claude/tower-shop-icons`, `notes/assets/tower-shop-icons/`)
 - `mockup.png`: the layout mockup. `icons.png`: all 20 icons at the shelf's sizes (84, 108), at 2x, and small as in a line.
 - `ticket-piles-frames.png`: the piles, frame by frame. `ticket-buy.wav`, `ticket-riffle-30.wav`, `coin-clink-for-comparison.wav`.
-- The shop at a phone and a computer, and every key size: after the layout.
+- `shop-phone-390x844.png`, `shop-computer-1366x768.png`: the real app, an item chosen, two in the inventory.
+- `key-sizes-shop.png`: every key size from the real app, except 900 x 700, whose town tap fails in the test harness: that cell is the
+  shop page alone in the room's measured box there (900 x 648 under the 52 px bar).

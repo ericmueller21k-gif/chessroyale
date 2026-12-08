@@ -12,3 +12,9 @@ tickets: "it should just do more stack, and then it can do multiple piles of sta
 - `extraTimeSeconds` is 300. A floor's bank starts at 10:00, so the clock's width doesn't change.
 - Every ticket flies, 10 to a pile, the piles' room kept for 40 (the most a floor pays) so nothing moves. One riffle a pile, on timers.
   They wait for the end screen's sequence to end (the XP fill, then the coins and quests; a tap skips it), at most 15 s.
+
+**The layout** (Eric, Dec 8, of the mockup: "Those mockups look fine. I don't see any issue here."): the bubble's tail at the seal's
+mouth; the chosen item's details under the shelves; an Inventory box with your three slots, Buy and "Refresh items 1/1" side by side;
+"More items unlock as you climb." and the counter's "Your items" gone; the phone stacks the same boxes (it replaces his counter-top ask).
+Calls: the line under the buttons stays for what a tap did; the refresh's arrow goes on phones so both buttons fit; the two-column
+breakpoint moved from 860 to 800 px so a 1366 x 768 laptop's column (855 px) gets it, as the mockup showed.
