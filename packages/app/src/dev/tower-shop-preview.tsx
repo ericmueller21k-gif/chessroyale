@@ -2,7 +2,9 @@ import { render } from "preact";
 import "../board/pieces.css";
 import "../styles.css";
 import "../town/town.css";
-import { towerItem, type TowerItemId } from "@chessroyale/core";
+import { TOWER_ITEM_IDS, towerItem, type TowerItemId } from "@chessroyale/core";
+import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
+import "../tower.css";
 import { TowerShop } from "../town/TowerShop.tsx";
 import { SIDEKICK_TOWER_SHOPKEEPER } from "../characters/tower-shopkeeper.ts";
 import { SHOPS } from "../town/shops/shops.ts";
@@ -11,7 +13,8 @@ const TOWNS_SHOPS_TOWER_SAYS = SHOPS.tower?.aside?.says ?? [];
 /**
  * Dev only: the seal's shop page alone (`/tower-shop-preview.html` on `npm run dev`), its server's answer faked. `?items=a,b,c` the
  * counter, `?held=a,b` your items, `?tickets=40`, `?pick=1` the chosen slot (`?pick=h0`: your first item), `?top=56` the app's bar
- * above the room (its box is the window less that), `?refresh=free|used|none`.
+ * above the room (its box is the window less that), `?refresh=free|used|none`. `?icons=1`: every item's icon instead, in a shelf slot at a
+ * phone's and a computer's size and at twice that, and small as in a line (the top bar's chip, the God King's menu).
  */
 const q = new URLSearchParams(location.search);
 const ids = (q.get("items") ?? "extra-time,crystal-ball,queens-return").split(
@@ -44,7 +47,36 @@ window.fetch = (async (u: RequestInfo | URL, init?: RequestInit) =>
     : real(u, init)) as typeof fetch;
 const top = Number(q.get("top") ?? 0);
 document.documentElement.dataset.theme = "dark";
-render(
+const Sheet = () => (
+  <div class="tws" style="display:block;max-width:none;height:auto;max-height:none;overflow:visible;padding:16px">
+    <div style="display:grid;grid-template-columns:repeat(5, max-content);gap:18px 22px">
+      {TOWER_ITEM_IDS.map((id) => (
+        <figure key={id} style="margin:0;display:grid;justify-items:center;gap:6px;font:700 12px Archivo,sans-serif;color:#c9ccd6">
+          <div style="display:flex;align-items:end;gap:8px">
+            {[84, 108, 216].map((w) => (
+              <span key={w} class="tws-art" style={`width:${w}px;height:${w}px`}>
+                <TowerItemIcon id={id} />
+              </span>
+            ))}
+            <span style="display:grid;gap:6px;justify-items:center">
+              <span style="width:15px;height:15px;display:inline-flex">
+                <TowerItemIcon id={id} glow={false} />
+              </span>
+              <span style="width:24px;height:24px;display:inline-flex">
+                <TowerItemIcon id={id} glow={false} />
+              </span>
+            </span>
+          </div>
+          {towerItem(id).name}
+          {towerItem(id).ready ? "" : " (not built yet)"}
+        </figure>
+      ))}
+    </div>
+  </div>
+);
+if (q.get("icons")) render(<Sheet />, document.getElementById("app")!);
+else
+  render(
   <div
     class="town-shop"
     style={`position:fixed;left:0;right:0;bottom:0;top:${top}px`}

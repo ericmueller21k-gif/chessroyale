@@ -1,14 +1,14 @@
 /**
  * The Battle Tower's shopkeeper (id "sidekick-tower-shopkeeper"): a harbor seal who keeps a little shop on the east side
  * of the lobby, across the room from the clerk. Nobody's kid: he belongs to HunChess itself, so he wears the house gold,
- * the clerk's pillbox cap with its chin strap and a gold bow tie, over his own spotted dove-gray coat. Friendly and a
+ * the clerk's pillbox cap and a gold bow tie, over his own spotted dove-gray coat. Friendly and a
  * little sly: a half-smile at one corner of the muzzle, one brow up, eyes a touch narrowed.
  *
  * Three-quarters, facing our LEFT (the clerk faces right: they face each other across the lobby), light from the top
- * left. He stands up on his hind flippers, spread flat on the floor like a little fishtail stand. The cap, face,
- * whiskers and bow tie sit in his top 26 px so they show over a 30 px counter.
+ * left. He stands up on his hind flippers, spread flat on the floor like a little fishtail stand. The cap, face and
+ * bow tie sit in his top 26 px so they show over a 30 px counter.
  *
- * Rigging, as the clerk's: the head (one per face), the body (spots painted on), the cap, the bow tie, the whiskers and
+ * Rigging, as the clerk's: the head (one per face), the body (spots painted on), the cap, the bow tie and
  * the two hind flippers are painted once; the fore-flippers are painted from points (shoulder, elbow, tip) per pose.
  */
 import { canvas, ellipse, poly, toGrid, type Canvas } from "./paint.ts";
@@ -29,7 +29,6 @@ export const SHOPKEEPER_PALETTE = {
   y: "#ffe39a",
   e: "#101216", // eyes, nose
   x: "#ffffff",
-  w: "#eef0ee", // whiskers
   q: "#e8a09a", // blush
   m: "#5a1a14", // inside the mouth
   r: "#d8706a", // tongue
@@ -90,7 +89,7 @@ function dots(cv: Canvas, pts: readonly Pt[], k: string): void {
   for (const [x, y] of pts) if (cv[y]?.[x] !== undefined) cv[y]![x] = k;
 }
 
-// ---- The head: round, a short muzzle pointing left with a dark nose, big dark eyes, the gold chin strap.
+// ---- The head: round, a short muzzle pointing left with a dark nose, big dark eyes.
 
 export type Mood = "calm" | "blink" | "glance" | "open" | "happy" | "talk1" | "talk2" | "talk3" | "talk2b" | "sniff" | "pleased";
 type Eye = "calm" | "open" | "shut" | "arc" | "glance";
@@ -159,8 +158,7 @@ function head(mood: Mood): Part {
   dots(cv, HEAD_SPOTS, "p");
   dots(cv, [[7, 14], [9, 14], [8, 15], [10, 15]], "d");
   const face = FACES[mood];
-  // The chin strap: from the cap's back corner down the cheek, round under the jaw.
-  dots(cv, [[23, 3], [23, 4], [23, 5], [23, 6], [23, 7], [22, 8], [22, 9], [22, 10], [22, 11], [21, 12], [21, 13], [21, 14], [20, 15], [20, 16], [19, 17], [18, 18], [17, 19], [16, 19], [15, 19], [14, 19], [13, 19]], "G");
+  // (No chin strap since Dec 7: drawn large on his shop's page, the gold line from the cap down his cheek to the bow tie read as a stray line.)
   stamp(cv, NEAR_EYE[face.near], 16, 6);
   stamp(cv, FAR_EYE[face.far], 10, 6);
   // Brows: the near one a touch raised (sly).
@@ -189,10 +187,8 @@ PARTS["cap"] = {
   ],
 };
 PARTS["tie"] = { grid: ["yy...gG", "yggDggG", "gG...GD"] };
-/** Whiskers: pale 1 px strokes off the muzzle, no outline. */
-PARTS["whisk:0"] = { grid: ["ww...", "..ww.", ".....", "..ww.", "ww..."], outline: false };
-PARTS["whisk:1"] = { grid: ["w....", ".w...", "..ww.", ".....", "wwww."], outline: false };
-PARTS["whisk:2"] = { grid: [".....", "wwww.", ".....", ".www.", "w...."], outline: false };
+// (No whiskers since Dec 7: drawn large on his shop's page, the pale strokes off his muzzle read as stray white dashes by his mouth. The
+// whisker spots on the muzzle stay.)
 PARTS["shadow"] = (() => {
   const cv = canvas(32, 3);
   ellipse(cv, 16, 1.5, 16, 1.5, "z");
@@ -317,7 +313,6 @@ export interface Pose {
   hy?: number;
   near?: NearFlip;
   far?: FarFlip;
-  whisk?: 0 | 1 | 2;
 }
 
 function build(p: Pose): Layer[] {
@@ -334,7 +329,6 @@ function build(p: Pose): Layer[] {
   const hx = HX0 + (p.hx ?? 0);
   const hy = HY0 + (p.hy ?? 0) + uy;
   put(`head:${p.mood ?? "calm"}`, hx, hy);
-  put("whisk:" + (p.whisk ?? 0), hx - 2, hy + 14);
   put("cap", hx + 14, hy - 2);
   put("tie", 26 + (p.hx ?? 0), 25 + uy);
   add(flipper(mv(NEAR[p.near ?? "side"]), false));
@@ -353,7 +347,7 @@ function f(ms: number, p: Pose, extra: Partial<Frame> = {}): Frame {
 // ---- Animations.
 
 /**
- * Idle (3 s): a slow 1 px breath; a slow blink; the whiskers flick twice; a sly side-glance with the brow up; a pleased
+ * Idle (3 s): a slow 1 px breath; a slow blink; a sly side-glance with the brow up; a pleased
  * little nose wiggle; another blink.
  */
 const idle: Anim = {
@@ -365,8 +359,7 @@ const idle: Anim = {
     else if (i >= 14 && i <= 18) mood = "glance";
     else if (i === 22 || i === 24) mood = "sniff";
     else if (i === 21 || i === 23 || i === 25) mood = "pleased";
-    const whisk = i === 9 || i === 11 ? 1 : i === 10 || i === 12 ? 2 : i === 23 ? 1 : 0;
-    return f(100, { bob, mood, whisk, hx: i >= 15 && i <= 17 ? 1 : 0 });
+    return f(100, { bob, mood, hx: i >= 15 && i <= 17 ? 1 : 0 });
   }),
 };
 
@@ -375,11 +368,11 @@ const talk: Anim = {
   loop: true,
   frames: [
     f(150, { mood: "talk1", near: "side" }),
-    f(150, { mood: "talk2", near: "lift", whisk: 1 }),
+    f(150, { mood: "talk2", near: "lift" }),
     f(150, { mood: "talk3", near: "show" }),
     f(150, { mood: "calm", near: "show", bob: 1 }),
     f(150, { mood: "talk2b", near: "lift" }),
-    f(150, { mood: "talk1", near: "lift", whisk: 2 }),
+    f(150, { mood: "talk1", near: "lift" }),
     f(150, { mood: "talk3", near: "side", bob: 1 }),
     f(150, { mood: "calm", near: "side" }),
   ],
@@ -391,9 +384,9 @@ const wave: Anim = {
   frames: [
     f(100, { mood: "open", near: "lift" }),
     f(120, { mood: "happy", near: "wave1", hy: -1 }, { cue: "wave" }),
-    f(120, { mood: "happy", near: "wave2", hy: -1, whisk: 1 }),
+    f(120, { mood: "happy", near: "wave2", hy: -1 }),
     f(120, { mood: "happy", near: "wave1" }),
-    f(120, { mood: "happy", near: "wave3", hy: -1, whisk: 2 }),
+    f(120, { mood: "happy", near: "wave3", hy: -1 }),
     f(120, { mood: "happy", near: "wave2", hy: -1 }),
     f(120, { mood: "happy", near: "wave1" }),
     f(120, { mood: "pleased", near: "lift" }),

@@ -1605,7 +1605,7 @@ export const TOWER_SHOP = {
   sellBack: 0.5,
   scale: { uncommon: 100, rare: 50, "very-rare": 33 } as Readonly<Record<string, number>>,
   items: {
-    "extra-time": { name: "Extra Time", line: "You get 30 more seconds on your clock.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
+    "extra-time": { name: "Extra Time", line: "You get 5 more minutes on your clock.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
     spyglass: { name: "Spyglass", line: "The bosses' cards show when their next powers come.", price: 4, tier: "common", weight: 10, unlockAfter: 0, use: "start", ready: false },
     cleanse: { name: "Cleanse", line: "Clears the board of the bosses' effects.", price: 6, tier: "common", weight: 16, unlockAfter: 0, use: "king", ready: false },
     hush: { name: "Hush", line: "The bosses' next power doesn't come.", price: 6, tier: "common", weight: 10, unlockAfter: 0, use: "king", ready: true },
@@ -1659,7 +1659,8 @@ export const TOWER_SHOP = {
    * first `slowTurns` turn changes after the first power's (BOSS_POWERS.firstPassive), the meters gathering nothing from time meanwhile;
    * **Sleepy Bosses** plays every `sleepyEvery`th of the bosses' first `sleepyMoves` moves as the God King's Strike's weaker move.
    */
-  extraTimeSeconds: 30,
+  // (300: Eric, Dec 7, "I don't think we need 30 seconds on your clock extra. That's like nothing ... an extra 5 minutes.")
+  extraTimeSeconds: 300,
   /**
    * The Crystal Ball (v2, Dec 7, phase C; docs/decisions/2026-12-07-tower-shop-v2-crystal.md; chess tower-uses.ts): used from the God King's
    * menu on your turn, it shows the engine's 3 best moves now with the 50 v 50 power-up's arrows and numbers, worked out by your own device,

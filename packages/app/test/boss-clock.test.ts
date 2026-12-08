@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_POWERS, DASH_STALL, DEFAULT_SETTINGS, RAID_SETTINGS, bossClockSettings, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, DASH_STALL, DEFAULT_SETTINGS, RAID_SETTINGS, TOWER_SHOP, bossClockSettings, type Settings } from "@chessroyale/core";
 import { bulletIncrementAt, legalMoves, stallTimeline, type UciEngine } from "@chessroyale/chess";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
 import { COUNT_FROM_SECONDS } from "../src/components/Countdown.tsx";
@@ -136,7 +136,7 @@ describe("the dock's clock and the big 3-2-1 (Eric's playtest, Oct 15: \"just th
     m.dispose();
   }, 60_000);
 
-  it("a Battle Tower item used 7 s into your move: the turn is dealt again from the bank less those 7 s (Extra Time's 30 s on top), never with them given back (the review of #1318, m4)", async () => {
+  it("a Battle Tower item used 7 s into your move: the turn is dealt again from the bank less those 7 s (Extra Time's 5 minutes on top), never with them given back (the review of #1318, m4)", async () => {
     const s = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, ...bossClockSettings({ bossMaxMoves: RAID_SETTINGS.bossMaxMoves ?? DEFAULT_SETTINGS.bossMaxMoves }), bossFixedElo: 1600, bossId: "gingerbread", bossUnfinished: true, towerFloor: 3, towerItems: [{ item: "extra-time", holder: HUMAN }] } as Settings;
     const m = new SoloMatch([engine], "Ann", s);
     m.start();
@@ -147,7 +147,9 @@ describe("the dock's clock and the big 3-2-1 (Eric's playtest, Oct 15: \"just th
     const before = bank(m);
     m.useItem("extra-time");
     expect(m.runner.state.towerItems?.[0]?.used).toBeTruthy();
-    expect(bank(m)).toBe(before - 7000 + 30_000);
+    expect(bank(m)).toBe(before - 7000 + TOWER_SHOP.extraTimeSeconds * 1000);
+    // (Over 10 minutes now (Dec 7: Extra Time is 5 minutes), the dock's clock still reads it whole.)
+    expect(clockShown(bank(m))).toMatch(/^1\d:\d\d$/);
     m.dispose();
   }, 60_000);
 });

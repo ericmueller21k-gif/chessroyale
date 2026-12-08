@@ -326,7 +326,7 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   never your move; the turn is then dealt again as after a roll (solo `useItem`, a party's `{t: "item"}`: `LobbyCore.useItem`), the time
   spent on the move so far charged to the bank first (the runner's `chargeTurn`, solo `dealAgain` and the room's `chargeTurn`, rolls too;
   the review's m4), so a used item never gives it back.
-  **Extra Time** adds 30 s to the bank (a party's team clock); **Lullaby** empties every rage meter and calls off a warning (never an
+  **Extra Time** adds 5 minutes (300 s) to the bank (a party's team clock); **Lullaby** empties every rage meter and calls off a warning (never an
   ultimate under way), and what a boss keeps of his own toward one (`BossRules.warned`/`calm`: Dash's warned Rush, Folio's crease line,
   Chandy's, a lone Wrangler's and Birdie's own meters; m5); **Hush** quiets the next turn change at which a passive, an ultimate, a
   warning or a warning of his own would come (`prepareItems`: `prepareTurn`'s `quiet`, worked out on a copy against the loud run; the

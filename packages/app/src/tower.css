@@ -1211,19 +1211,6 @@
   border-color: #f2c14e;
   box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.35), 0 0 16px rgba(242, 193, 78, 0.35);
 }
-.tws-icon {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 18%;
-  background: radial-gradient(circle at 50% 40%, var(--tint, #45475a), #191a21 75%);
-}
-.tws-ink {
-  fill: #f4efe2;
-  stroke: #1a1c24;
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
 .tws-tag {
   position: relative;
   display: inline-flex;
@@ -1686,33 +1673,13 @@
     content: none;
   }
 }
-/* The Dice Block's chip (Dec 6): a small gold-edged cube in the piece's place. */
-.ti-piece.ti-dice {
-  display: inline-block;
-  flex: none;
-  width: 11px;
-  height: 11px;
-  box-sizing: border-box;
-  background: #2b2730;
-  border: 2px solid #e8b84a;
-  border-radius: 2px;
-}
-/* An item that isn't a piece or the Dice Block (v2, Dec 7): a small gold-edged token with its first letter, in the piece's place. */
+/* The Dice Block's and every other item's that isn't a piece (Dec 7): its own icon, the shop's, in the piece's place. */
+.ti-piece.ti-dice,
 .ti-piece.ti-token {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: none;
-  width: 13px;
-  height: 13px;
-  box-sizing: border-box;
-  background: #2b2730;
-  border: 1.5px solid #e8b84a;
-  border-radius: 50%;
-  color: #f3d58a;
-  font-size: 8px;
-  font-weight: 700;
-  line-height: 1;
+  width: 15px;
+  height: 15px;
 }
 /* The Roadblock item's barrier (v2, Dec 7): striped gold and charcoal across its square while it bars the bosses' move. */
 .tw-roadblock {

@@ -316,6 +316,8 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   for (const k of [0, 1, 2]) {
     const id = (await slots.nth(k).getAttribute("data-item")) as keyof typeof TOWER_SHOP.items | null;
     expect(id && TOWER_SHOP.items[id].unlockAfter, `slot ${k}`).toBe(0);
+    // (Every item on the shelf drawn (Eric, Dec 7: "I see nothing drawn for some of these"): its icon, an svg with shapes in it.)
+    expect(await slots.nth(k).locator(`.tws-icon[data-icon="${id}"] > *`).count(), `slot ${k}'s icon`).toBeGreaterThan(0);
   }
   // (While the shop rests: the paused line in the card's foot, and the refresh greyed too.)
   await expect(shop.locator(".tws-foot")).toHaveText(pausedLine("shop"));
@@ -1487,7 +1489,7 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   await king.click();
   await expect(menu).toContainText("Your items");
   await expect(row("extra-time")).toBeEnabled();
-  await expect(row("extra-time")).toContainText("Adds 30 seconds to your clock.");
+  await expect(row("extra-time")).toContainText("Adds 5 minutes to your clock.");
   await expect(row("freeze")).toBeEnabled();
   await expect(row("sleepy-bosses")).toBeDisabled();
   await expect(row("sleepy-bosses")).toContainText("On this floor.");

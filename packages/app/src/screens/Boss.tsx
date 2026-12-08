@@ -32,6 +32,7 @@ import { CRITICAL, VoiceBubble, bossVoice } from "../speech.tsx";
 import { BrainLoading } from "../components/BrainLoading.tsx";
 import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
+import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
 const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -499,7 +500,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : diceLine ? (
                 <>
-                  <span class="gk-dice-mini" aria-hidden="true" />
+                  <TowerItemIcon id="dice-block" glow={false} class="gk-item-icon" />
                   <strong data-dice-dock="">{diceLine}</strong>
                 </>
               ) : momentLine ? (
