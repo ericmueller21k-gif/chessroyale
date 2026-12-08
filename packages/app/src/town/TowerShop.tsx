@@ -9,7 +9,7 @@ import { play, warmSounds } from "../sound.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
 import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
-import { SEAL_CLOSED, sealStart } from "./seal-lines.ts";
+import { SEAL_CLOSED, SHOP_CLOSED, sealStart } from "./seal-lines.ts";
 import "../tower.css";
 
 /**
@@ -102,15 +102,15 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     return a.ok;
   };
   // (A buy the server took: its "bought it" sound, Dec 7.)
-  const buy = (item: ShopItemView) => void ask(() => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId())).then((ok) => ok && play("ticketBuy"));
+  const buy = (item: ShopItemView) => void ask(() => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty)).then((ok) => ok && play("ticketBuy"));
   const sell = (id: TowerItemId) =>
     void ask(() => towerApi.sell(id, newRequestId())).then((ok) => {
       // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)
       if (ok) setPick({ mine: false, k: 0 });
     });
-  const refresh = () => void ask(() => towerApi.refresh(shop!.roll));
-  // (No climb of yours open and no party: he says to come back, and nothing else shows.)
+  // (No climb of yours open and no party: he says to come back, and every box stays in its place, greyed, with why under the buttons.)
   const closed = !!shop && shop.climbing === false && !inParty;
+  const refresh = () => void ask(() => towerApi.refresh(shop!.roll, inParty));
   const talk = () => {
     if (says.length < 2 || closed) return;
     setLine((l) => pickLine(says, l));
@@ -132,7 +132,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   // (While the shop rests, one you could buy otherwise says so.)
   const why = own ? (paused ? SHOP_RESTING : shop?.busy ? SELL_WORDS.busy : SELL_WORDS.why) : it ? (note ?? (paused ? SHOP_RESTING : `${TIER_WORDS[it.tier]}${towerItem(it.id).perClimb ? " · One a climb" : ""}`)) : null;
   const tier = own ? ownDef!.tier : (it?.tier ?? null);
-  const foot = msg ?? (paused ? pausedLine("shop") : SHOP_FOOT);
+  const foot = msg ?? (closed ? SHOP_CLOSED : paused ? pausedLine("shop") : SHOP_FOOT);
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined} data-closed={closed ? "" : undefined}>
       <div class="tws-top">
@@ -173,7 +173,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
                 data-tier={i?.tier}
                 aria-pressed={!pick.mine && k === pick.k}
                 aria-label={i ? `${i.name}, ${ticketsWords(i.price)}, ${itemNote(i) ?? TIER_WORDS[i.tier]}` : undefined}
-                disabled={!i}
+                disabled={!i || closed}
                 onClick={() => setPick({ mine: false, k })}
               >
                 <span class="tws-art">{i && <TowerItemIcon id={i.id} />}</span>
@@ -211,7 +211,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
               data-tier={id ? towerItem(id).tier : undefined}
               aria-pressed={pick.mine && pick.k === k}
               aria-label={id ? `${towerItem(id).name}, sells for ${ticketsWords(sellFor(id))}` : "Empty"}
-              disabled={!id}
+              disabled={!id || closed}
               onClick={() => setPick({ mine: true, k })}
             >
               {id && <TowerItemIcon id={id} />}
@@ -224,11 +224,11 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
               Sell for <TicketIcon w={22} /> {sellFor(own)}
             </button>
           ) : (
-            <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
+            <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || paused || closed} onClick={() => it && buy(it)}>
               Buy for <TicketIcon w={22} /> {it?.price ?? ""}
             </button>
           )}
-          <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh !== "free" || busy || paused} onClick={refresh}>
+          <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh !== "free" || busy || paused || closed} onClick={refresh}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
             </svg>

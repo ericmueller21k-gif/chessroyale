@@ -1588,7 +1588,8 @@ export const BATTLE_TOWER = {
  * `startTickets` (Eric, Dec 7: "the first time you go to the shop ... he says like, oh, it's your first time. Here's an extra 100 tickets
  * to get you started"; docs/decisions/2026-12-08-tower-start-tickets.md): once a climb (a solo climb, or each member's own copy of a party's),
  * the seal pays it on your first visit to his shop once that climb has won a floor, so starting and dropping climbs pays nothing. A visit
- * with no climb of yours open (and no tower party) shows no shelves: he says to come back once you've started one.
+ * with no climb of yours open (and no tower party) shows his items greyed, and nothing can be bought: he says to come back once you've
+ * started one.
  *
  * The seal's counter shows `show` items, drawn by weight from the items your best floor has unlocked and that are built (`ready`); a
  * locked or unbuilt item never takes a slot. An item with a `chance` of its own (the Dice Block's third: Eric, Dec 8, "Maybe like ... a

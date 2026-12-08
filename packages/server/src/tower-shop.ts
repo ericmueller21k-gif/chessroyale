@@ -98,7 +98,20 @@ export const TOWER_SHOP_LINES = {
   refreshed: "You've used this visit's free refresh.",
   /** The refresh asked for while it can't show anything new (refreshHasNew: no item outside the first three). */
   noneNew: "The seal has no new items to show yet.",
+  /**
+   * A buy or refresh with no climb of yours open, outside a tower party (Dec 8, round 2): the page greys both with these words under its
+   * buttons (app TowerShop.tsx SHOP_CLOSED), so only a stale page or a hand-made request sends one.
+   */
+  closed: "Start a climb to shop.",
 } as const;
+
+/**
+ * No climb of yours open (the card's `climbing`) and the request not from a tower party (`party: true`: a host's guest holds no climb of
+ * their own and still buys for its floors; the server can't see a party between floors, so the page says so). Dec 8, round 2: the seal
+ * sells nothing outside a climb. Checked before the buy, not in its statement: a climb ending in between costs nothing, as the item is
+ * carried into the next climb, the way any buy was before.
+ */
+const shopClosed = (shop: TowerShopState, party: unknown): boolean => !shop.climbing && party !== true;
 
 /**
  * Whether the seal says his hint after this buy of an item used from the God King's menu (a `king` item: the Dice Block; Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap
@@ -414,8 +427,9 @@ export interface TowerShopState {
   /** Some item still unlocks deeper than your best floor (core moreToUnlock): the card's foot says so. */
   more: boolean;
   /**
-   * A climb of yours is open, solo or your own party copy (Dec 8: outside one, the page shows no shelves; Eric, Dec 7, "it shouldn't be
-   * showing you anything in the shop"). A host's guest holds none: the page counts being in a tower party too.
+   * A climb of yours is open, solo or your own party copy (Eric, Dec 7: "it shouldn't be showing you anything in the shop"; Dec 8, round 2:
+   * outside one the page greys its items and buttons, and a buy or refresh is refused: shopClosed). A host's guest holds none: the page
+   * counts being in a tower party too, and says so (`party`).
    */
   climbing: boolean;
   /** What each item you hold sells for (sellFor: half what you paid at your latest buy of it), by id. */
@@ -552,18 +566,19 @@ const counterIs = (userId: string, roll: number, draw: 0 | 1): Cond =>
  * counter's draw 1 for this roll (`tower_shop.refreshed` = the roll), once a visit, never by device. Sent again for a visit already
  * refreshed (a double tap, a second device): answered with the card as it is. Refused (409) with the card and why when the counter moved
  * on (a floor ended since: "The shop has new items"), or while it can't show anything new (core refreshHasNew; the review of #1316, m2):
- * kept for when it can. The shop paused (PAUSE_SHOP): 503.
+ * kept for when it can, and with no climb of yours open outside a tower party (`party`; Dec 8, round 2: "Start a climb to shop."). The shop
+ * paused (PAUSE_SHOP): 503.
  */
-export async function refreshTowerShop(sql: Sql, userId: string, now: number, body: { roll?: unknown }, opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef }): Promise<ShopAnswer> {
+export async function refreshTowerShop(sql: Sql, userId: string, now: number, body: { roll?: unknown; party?: unknown }, opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef }): Promise<ShopAnswer> {
   const items = opts.items ?? towerItem;
   if (typeof body.roll !== "number" || !Number.isInteger(body.roll) || body.roll < 0) return { status: 400, body: { message: TOWER_SHOP_LINES.bad } };
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const roll = body.roll;
+  // (Outside a climb and a party: refused with the card, the refresh kept. Dec 8, round 2.)
+  const before = await towerShopState(sql, userId, opts.best, items);
+  if (shopClosed(before, body.party)) return { status: 409, body: { message: TOWER_SHOP_LINES.closed, shop: before } };
   // (Nothing new to show (the pool no bigger than the counter): the refresh is kept, the card as it is.)
-  if (!refreshHasNew({ best: opts.best }, TOWER_ITEM_IDS, items)) {
-    const shop = await towerShopState(sql, userId, opts.best, items);
-    return { status: 409, body: { message: shop.roll === roll ? TOWER_SHOP_LINES.noneNew : TOWER_SHOP_LINES.gone, shop } };
-  }
+  if (!refreshHasNew({ best: opts.best }, TOWER_ITEM_IDS, items)) return { status: 409, body: { message: before.roll === roll ? TOWER_SHOP_LINES.noneNew : TOWER_SHOP_LINES.gone, shop: before } };
   // (Only on the roll the card was read at, and only once: no row yet is roll 0.)
   const done =
     roll === 0
@@ -584,7 +599,8 @@ export async function refreshTowerShop(sql: Sql, userId: string, now: number, bo
  * items you hold. Once per `request` (the app's id for the tap: a retry or a double tap buys once, and answers as the first did). The
  * ledger's guard checks it all again in the same statement as the buy: the tickets there, room to hold it (TOWER_SHOP.carry, its
  * `holdMax`), the counter still the one read (`roll`, `draw`). Refused (409) with the card as it is now and why (refusedWhy): the counter
- * changed (`gone`), or the item greyed (its note: "Your hands are full", "Not enough tickets", ...). The shop paused (PAUSE_SHOP): 503,
+ * changed (`gone`), or the item greyed (its note: "Your hands are full", "Not enough tickets", ...), or no climb of yours open and the
+ * request not from a tower party (`party: true`; Dec 8, round 2: "Start a climb to shop."). The shop paused (PAUSE_SHOP): 503,
  * after a buy already made has been answered as it was. `best`: your best floor (towerShopState); `items`: the item defs (a test stands
  * in ready ones). (A card from before the refresh sends no `draw`: 0.)
  */
@@ -592,7 +608,7 @@ export async function buyTowerItem(
   sql: Sql,
   userId: string,
   now: number,
-  body: { item?: unknown; roll?: unknown; draw?: unknown; request?: unknown },
+  body: { item?: unknown; roll?: unknown; draw?: unknown; request?: unknown; party?: unknown },
   opts: { best: number; paused?: boolean; items?: (id: TowerItemId) => TowerItemDef },
 ): Promise<ShopAnswer> {
   const items = opts.items ?? towerItem;
@@ -613,6 +629,8 @@ export async function buyTowerItem(
   if (made) return { status: 200, body: { bought: what?.item ?? (isTowerItem(sourced) ? sourced : id), shop: await towerShopState(sql, userId, opts.best, items) } };
   if (opts.paused) return { status: 503, body: { message: pausedLine("shop"), paused: "shop" } };
   const shop = await towerShopState(sql, userId, opts.best, items);
+  // (No climb of yours open, outside a tower party: the seal sells nothing (Dec 8, round 2).)
+  if (shopClosed(shop, body.party)) return { status: 409, body: { message: TOWER_SHOP_LINES.closed, shop } };
   if (shop.roll !== roll || shop.draw !== draw || shop.items.find((i) => i.id === id)?.state !== "buy") return { status: 409, body: { message: refusedWhy(shop, id, roll, draw), shop } };
   const mid = usedMidFloor(userId, a.account);
   const midNow = async () => !!(await sql.first(`SELECT 1 AS x WHERE ${mid.sql}`, ...mid.params));

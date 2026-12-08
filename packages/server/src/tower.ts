@@ -1104,7 +1104,7 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
     const body = ((await request.json().catch(() => null)) ?? {}) as { floor?: unknown };
     return answer(await setTowerFloor(sql, userId, now, body, { pool }));
   }
-  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown; item?: unknown; roll?: unknown; draw?: unknown; request?: unknown; ply?: unknown; bestMoves?: unknown };
+  const b = ((await request.json().catch(() => null)) ?? {}) as { kind?: unknown; confirm?: unknown; fight?: unknown; outcome?: unknown; moves?: unknown; free?: unknown; device?: unknown; boss?: unknown; item?: unknown; roll?: unknown; draw?: unknown; request?: unknown; ply?: unknown; bestMoves?: unknown; party?: unknown };
   if (path === "/api/tower/farewell") return json(await seenFarewell(sql, userId, b.boss, now));
   if (path === "/api/tower/notice") return (await towerNoticeOff(sql, userId), json({ notice: false }));
   const shopOpts = async () => ({ best: await best(), ...(env.shopPaused ? { paused: true } : {}) });

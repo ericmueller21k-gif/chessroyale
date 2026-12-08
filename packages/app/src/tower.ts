@@ -258,10 +258,14 @@ export const towerApi = {
    * in it.
    */
   visit: () => ask<TowerShop & { start?: TicketsPaid }>("/api/tower/shop/visit", {}),
-  /** A buy at the seal's counter (`request`: this tap's id, sent again by a retry, so it buys once). Refused: its words and the card now. */
-  buy: (item: string, roll: number, draw: 0 | 1, request: string) => ask<{ bought: string; message?: string; shop: TowerShop }>("/api/tower/shop/buy", { item, roll, draw, request }),
+  /**
+   * A buy at the seal's counter (`request`: this tap's id, sent again by a retry, so it buys once). Refused: its words and the card now.
+   * `party`: you're in a tower party (a host's guest holds no climb of their own; outside a climb and a party the server refuses, Dec 8).
+   */
+  buy: (item: string, roll: number, draw: 0 | 1, request: string, party = false) =>
+    ask<{ bought: string; message?: string; shop: TowerShop }>("/api/tower/shop/buy", { item, roll, draw, request, ...(party ? { party: true } : {}) }),
   /** This visit's free refresh (v2, Dec 7; server tower-shop.ts refreshTowerShop): the card with three new items. */
-  refresh: (roll: number) => ask<{ shop: TowerShop }>("/api/tower/shop/refresh", { roll }),
+  refresh: (roll: number, party = false) => ask<{ shop: TowerShop }>("/api/tower/shop/refresh", { roll, ...(party ? { party: true } : {}) }),
   /** The seal buys back an item you hold, for half its price (v2; server tower-shop.ts sellTowerItem). */
   sell: (item: string, request: string) => ask<{ sold: string; message?: string; shop: TowerShop }>("/api/tower/shop/sell", { item, request }),
 };
@@ -290,7 +294,7 @@ export interface TowerShop {
   busy: boolean;
   /** Some item still unlocks deeper than your best floor. */
   more: boolean;
-  /** A climb of yours is open, solo or your party copy (Dec 8: outside one, and outside a tower party, the page shows no shelves). */
+  /** A climb of yours is open, solo or your party copy (Dec 8: outside one, and outside a tower party, the page's items and buttons grey). */
   climbing?: boolean;
   /** What each item you hold sells for: half what you paid at your latest buy of it (Dec 8). */
   sellFor?: Partial<Record<TowerItemId, number>>;
