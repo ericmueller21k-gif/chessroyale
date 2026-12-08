@@ -124,7 +124,7 @@ describe("a floor won pays its tickets, once (Eric, Dec 5: earned per floor won,
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
-  it("a loss, a draw or a win refused (too soon) pays none; the loss and the draw end their floors, so the counter moves on (v2); higher floors pay more", async () => {
+  it("a loss, a draw or a win refused (too soon) pays none; the loss and the draw end their floors, so the counter moves on (v2); deeper floors never pay less", async () => {
     const sql = await world();
     const ann = await signedIn(sql, "ann@example.com");
     let t = T0;
@@ -144,7 +144,8 @@ describe("a floor won pays its tickets, once (Eric, Dec 5: earned per floor won,
     const f31 = await nextFloor(sql, ann.id, ++t);
     expect(f31.floor).toBe(31);
     expect((await finish(sql, ann.id, f31.id, "won", (t += MIN_WIN))).body.tickets).toEqual({ earned: floorTickets(31), total: floorTickets(31) });
-    expect(floorTickets(31)).toBeGreaterThan(floorTickets(1));
+    // (Deeper floors never pay less: 30 on every floor since Dec 7.)
+    expect(floorTickets(31)).toBeGreaterThanOrEqual(floorTickets(1));
   });
 
   it("where signing in is set up, a guest earns none (as XP and boss tokens); a signed-in account does", async () => {
