@@ -1690,8 +1690,9 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   // (The stills at Eric's phone size, 428 x 746.)
   if (SHOTS && test.info().project.name === "phone") await page.setViewportSize({ width: 428, height: 746 });
   await asServerAdmin(page);
-  // (`tease=shoot`, Dec 6: its opening teases, so the frame check below meets a tease every run. A shoot rocks back on the rider's edge
-  // and then goes on past it, which the old "one way to the furthest point" check took for the strip jumping back: the flake.)
+  // (`tease=shoot`, Dec 6: its opening teases, so the frame check below meets a tease on every roll that can tease. A shoot rocks back on
+  // the rider's edge and then goes on past it, which the old "one way to the furthest point" check took for the strip jumping back: the
+  // flake. Fischer Random never teases: the check goes by the server's roll, Dec 8.)
   await page.goto("/town?sky=day&tease=shoot");
   await townReady(page);
   // Nine of Boingo's tokens and a key: three buys, the second with the key.
@@ -1761,6 +1762,8 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   // (Frame by frame from its layer's first frame, Dec 2, Eric: "it should function the same" as the winter and beta crates': the same
   // start as theirs (crate-banner.spec's first test), and the room under it draws no frames meanwhile.)
   const watched = await watchOpening(page);
+  // (The server's roll, for the tease check below.)
+  const opened = page.waitForResponse((r) => r.url().endsWith("/api/locker/open") && r.request().method() === "POST" && r.ok());
   await got.getByRole("button", { name: "Open now" }).click();
   await expect(got).toBeHidden();
   const opening = page.getByTestId("crate-opening");
@@ -1771,7 +1774,12 @@ test("Boingo's Boss Crate bought in his Funhouse: the price line is plain words,
   await expect(reveal).toBeVisible({ timeout: 30_000 });
   const frames = await watched();
   expectOpeningStart(frames, CRATE_OPEN);
-  expect(frames.some((f) => f.tease), "it teased (?tease=shoot)").toBe(true);
+  // (`?tease=shoot` teases every opening whose strip lands where a tease can play: a box, or the rider tile. Fischer Random, 2% of a boss
+  // crate's opens, lands on Transcendent, which never teases (tease.ts `rollTease`), and the server takes no test switch on a boss crate's
+  // roll. Main's run on Dec 8 met it: docs/decisions/2026-12-08-boingo-tease-flake.md. So the check goes by the server's roll.)
+  const { roll } = (await (await opened).json()) as { roll: { fischer: boolean } };
+  if (roll.fischer) expect(frames.some((f) => f.banner), "Fischer Random: Transcendent's banner").toBe(true);
+  expect(frames.some((f) => f.tease), roll.fischer ? "Fischer Random: Transcendent never teases" : "it teased (?tease=shoot)").toBe(!roll.fischer);
   expect(frames[0]!.room, "the room's frames counted").not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/boingo-reveal-${test.info().project.name}.png` });
   // Done: back in the room, the card as it was, and the room drawing again.
