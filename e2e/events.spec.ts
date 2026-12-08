@@ -150,7 +150,7 @@ test("Unregister asks first; registered but missed check-in: Join now while the 
   await expect(page.locator(".ev-yours-sub")).toHaveText("Sign-up for this event has closed.");
 });
 
-test("home's bottom row: Boss Battle, Auto chess and Events side by side, the same height; the pop-up opens from the card with the countdown to the millisecond", async ({ page }) => {
+test("home's bottom row: Boss Battle, Auto chess and Events side by side, the same height; the pop-up opens from the card with the countdown to the second", async ({ page }) => {
   // (A fixed list, a week two days off: the first test's event, live on the same server, would otherwise be the one shown.)
   const now = Date.now();
   const start = now + 2 * DAY;
@@ -179,11 +179,10 @@ test("home's bottom row: Boss Battle, Auto chess and Events side by side, the sa
   await expect(cards.nth(2)).toContainText("Events");
   await cards.nth(2).click();
   await expect(page.locator(".ev-pop .qo-title")).toHaveText("Weekly Cup");
-  await expect(page.locator(".ev-pop .ev-tile")).toHaveCount(5);
-  const ms = page.locator(".ev-pop .ev-tile.ms .ev-tile-d");
-  const a = await ms.textContent();
-  await page.waitForTimeout(250);
-  expect(await ms.textContent()).not.toBe(a);
+  await expect(page.locator(".ev-pop .ev-tile")).toHaveCount(4);
+  const sec = page.locator(".ev-pop .ev-tile").nth(3).locator(".ev-tile-d");
+  const a = await sec.textContent();
+  await expect.poll(() => sec.textContent(), { timeout: 2500 }).not.toBe(a);
 });
 
 test("the pop-up opens by itself on a signed-in account's first home visit of the week, only if it can enter (Dec 3), and Enter opens the event's page", async ({ page }) => {

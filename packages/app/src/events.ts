@@ -320,14 +320,14 @@ export function longLeft(ms: number): string {
     h || d ? `${pad(h)}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
   return d ? `${d}d ${hms}` : hms;
 }
-/** Days, hours, minutes, seconds and milliseconds, each a tile's digits. */
+/** Days, hours, minutes and seconds, each a tile's digits. */
 export function countParts(ms: number): string[] {
   const t = Math.max(0, Math.floor(ms));
   const d = Math.floor(t / 86_400_000);
   const h = Math.floor((t % 86_400_000) / 3_600_000);
   const m = Math.floor((t % 3_600_000) / 60_000);
   const s = Math.floor((t % 60_000) / 1000);
-  return [pad(d), pad(h), pad(m), pad(s), String(t % 1000).padStart(3, "0")];
+  return [pad(d), pad(h), pad(m), pad(s)];
 }
 
 export const ordinal = (n: number) =>
