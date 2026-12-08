@@ -600,7 +600,9 @@ test("the world engine can't start: the town loads again on the old renderer (un
       return (own as (t: string, o?: unknown) => RenderingContext | null).call(this, type, o);
     } as typeof own;
   });
-  const sent = page.waitForRequest((r) => r.url().endsWith("/api/problems") && r.method() === "POST");
+  // (The report goes as the page unloads for its reload, so its body can't always be read here: each one read must be this one.)
+  const sent: (string | null)[] = [];
+  page.on("request", (r) => void (r.url().endsWith("/api/problems") && r.method() === "POST" && sent.push(r.postData())));
   await page.goto("/town?sky=day");
   await expect(page).toHaveURL(/[?&]engine=old/, { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
@@ -608,6 +610,9 @@ test("the world engine can't start: the town loads again on the old renderer (un
   await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
   await expect(page.locator(".town-broken")).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __town3d: () => unknown }).__town3d())).toBeNull();
-  const body = (await sent).postDataJSON() as { errors: { kind: string; message: string }[] };
-  expect(body.errors.map((e) => [e.kind, e.message])).toEqual([["town-gl-fallback", "no-context"]]);
+  await expect.poll(() => sent.length, { message: "the failure reported" }).toBeGreaterThan(0);
+  for (const b of sent.filter((x): x is string => !!x)) {
+    const body = JSON.parse(b) as { errors: { kind: string; message: string }[] };
+    expect(body.errors.map((e) => [e.kind, e.message]), "reported once, as the town's WebGL failing as it starts").toEqual([["town-gl-fallback", "no-context"]]);
+  }
 });
