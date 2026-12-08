@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 2:45 a.m. Central Dec 8: #1332 red: live-window.spec.ts:24 (the live window mounted on a sideways touch tablet via the media.ts rewrite). Call: live window stays mouse-only (Eric Oct 12). Fix helper session_01JuCWRsqxk5Yzqurvv32wJW (Opus medium) on the same branch.
 - 3:00 a.m. Central Dec 8: main 8cac8bde green (1384/0/0). #1330 seal shop merged (f1df45a3); watching main. #1332 tablet CI running.
 - 2:30 a.m. Central Dec 8: tablet-across done; #1332 opened (head 2d49fcdc, whole suite since media.ts). Helper asked: add a 1180x820 KEY_SIZES cell? (eric.md lists sizes: needs Eric). Queue: tower-start-tickets (xhigh, alone) after audit-2 helper finishes.
 - 2:15 a.m. Central Dec 8: #1331 flake fix merged (8cac8bde; PR run 85/0/0). Watching main 8cac8bde; #1330 shop merges once it is green. Tablet-across helper session_01JuCWRukW8tTFWj9PyZ36s3 running.
