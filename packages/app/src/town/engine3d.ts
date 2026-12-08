@@ -501,6 +501,8 @@ export class Town3D {
       for (const a of this.labelArt.values()) this.engine.forget(a.cv);
       this.labelArt.clear();
       this.bubbles.length = 0;
+      // (So are the statue's quote's lines: Dec 8, neon's second audit, #3.)
+      this.closeUp.clear();
       this.DPR = DPR;
     }
     this.canvas.style.width = `${W}px`;
@@ -787,6 +789,10 @@ export class Town3D {
       const pic = frameAt(this.bossFrames[i]!, now + i * 977);
       if (!pic) continue;
       b.walker.pose(now, pose);
+      if (this.pastFog(pose.x, pose.y)) {
+        b.onScreen = false;
+        continue;
+      }
       const h = f.bossSquares * (f.bossScale[b.home.id] ?? 1);
       this.figPage(pic);
       fig.x = pose.x;
@@ -810,14 +816,18 @@ export class Town3D {
     if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
     this.youRide.anim = "";
     this.youDrawn = null;
+    this.youI = -1;
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!;
       const d = this.personDrawn[i]!;
       d.on = false;
+      if (p.you) this.youI = i;
       // (At home: not in the town.)
       if (p.home) continue;
       const w = p.walker;
       w.pose(now, pose);
+      // (Past the fog's end: the sky's color whole, so nothing of it is worked out or handed over. Dec 8, neon's second audit, #4.)
+      if (!p.you && this.pastFog(pose.x, pose.y)) continue;
       const table = seated(p);
       const facing = table ? (w.c < table.c ? 1 : -1) : this.faceOf(w);
       // (A bot coming out from home fades in, one going home fades out.)
@@ -935,6 +945,20 @@ export class Town3D {
     REC?.mark(P.submit);
   }
 
+  /**
+   * (`draw`) A figure standing at (x, y) is past the fog's end: the engine draws it wholly in the sky's color there, so not at all (its
+   * shader's `gone`, measured the same way: from the focus, across by the fog's sideways stretch, and ahead).
+   */
+  private pastFog(x: number, y: number): boolean {
+    const l = this.engine.lens;
+    const v = this.view;
+    const ex = wrapFX(x - this.camX);
+    const ey = y - this.camY;
+    const ahead = ex * l.ahead[0]! + ey * l.ahead[1]!;
+    const across = (ex * l.right[0]! + ey * l.right[1]!) / (v.rimX || 1);
+    const rim = v.rim || 16;
+    return across * across + ahead * ahead >= rim * rim;
+  }
   /** (`draw`) The figure's picture: one of the atlas's. */
   private figPage(pic: Pic): void {
     this.fig.pic = pic;
@@ -1032,7 +1056,7 @@ export class Town3D {
     // (The screen's pixels a square at the focus: a label's size follows its figure's against it, as the old renderer's.)
     const kf = this.engine.project(this.camX, this.camY, 0, this.pt) ? this.pt.k : 50;
     const mode = namesMode();
-    const youAt = this.personDrawn[town.people.indexOf(town.you)];
+    const youAt = this.personDrawn[this.youI];
     const youTable = seated(town.you);
     this.nZzz = 0;
     for (let i = 0; i < town.people.length; i++) {
@@ -1183,7 +1207,7 @@ export class Town3D {
     const chips = looks.chips;
     const places = this.tw.art.places;
     for (const c of chips) c.place = null;
-    const you = this.personDrawn[this.town.people.indexOf(this.town.you)];
+    const you = this.personDrawn[this.youI];
     const yx = you?.on ? you.wx : this.camX;
     const yy = you?.on ? you.wy : this.camY;
     const pt = this.pt;
@@ -1260,6 +1284,8 @@ export class Town3D {
     }
   }
 
+  /** (`draw`) Your index in the people this frame (-1: not among them): `labels` and `placeChips` read it, no search a frame. */
+  private youI = -1;
   /** (`placeChips`) The places in the order their chips are placed, and where you stand for it; nearer you first. */
   private readonly chipOrder: number[] = [];
   private chipX = 0;
@@ -1883,28 +1909,39 @@ const letGo = (ps: readonly { img: unknown }[]) => ps.forEach((p) => (p.img as I
 /** The engine couldn't start on the canvas: no WebGL 2 context to be had (Town.tsx: the town's WebGL failing, gl-fail.ts). */
 export class NoContext extends Error {}
 
+/** The next animation frame: the loading card's bar moves between the load's steps (Town.tsx's own slices wait the same way). */
+const aFrame = (): Promise<void> => new Promise((go) => requestAnimationFrame(() => go()));
+
 /**
  * Starts the 3D town on the town's own canvas `cv` (Dec 7: the town screen's canvas, so its taps, its door zooms and its WebGL rules
  * are the engine's): the baked manifest and this town's pages fetched (the service worker keeps them), the town made a world, the engine
  * loaded (Three.js with it) and its geometry built. `onShare`: 0 to 1 as the pages land. No WebGL 2 context: `NoContext`.
+ * The build is a step at a time, `pause` between (Dec 8, neon's second audit, #5: one task of about 1.4 s on a slowed phone froze the
+ * loading card): the town's art, its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too),
+ * the signs, the tables.
  */
-export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, onShare?: (share: number) => void, pause: () => Promise<void> = aFrame): Promise<Town3D> {
   const [manifest, mod] = await Promise.all([bakedManifest(), import("../world/engine.ts")]);
   if (!manifest) throw new Error("town 3d: no manifest");
   const pics = townPics(manifest, kind);
   const pages = await loadPages(pics, (name) => bakedFile(name), onShare);
   // (From here to the engine made, anything that throws lets the decoded pages go first: a failing start leaks none, the audit's #4.)
   let tw: TownWorld;
-  let engine: Engine;
+  let engine: Engine | null = null;
   const look = townLook();
   try {
     const art = makeTownArt();
+    await pause();
     tw = townWorld(pics, art, pictureTones(pics, pages, art));
     if (tw.gaps.pictures.length || tw.gaps.roofs.length) console.warn("town 3d: not in the bake:", tw.gaps);
     // (Each light's own color, for its pool on the ground and its soft glow: read from the pages while they're here.)
     if (look.pools || look.halo) glowTones(tw.world, pages);
+    await pause();
     engine = new mod.Engine(cv, tw.world, pages, look);
+    await pause();
+    await engine.load(pages, pause);
   } catch (e) {
+    engine?.dispose();
     letGo(pages);
     throw new NoContext(String(e));
   }
@@ -1913,10 +1950,13 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
   letGo(pages);
   // (`?report`: the GPU meter round the engine's frame, as round the old renderer's, paint-gl.ts.)
   engine.meter = REC?.gpu ?? null;
+  await pause();
   const signs = signDecals(tw);
   if (signs) engine.decals(signs.img, signs.quads);
+  await pause();
   const boards = tableArt();
   engine.decals(boards.img, boards.tops, true);
-  const tables = new Tables(boards, town, (list) => engine.sprites(boards.img, list));
+  const e = engine;
+  const tables = new Tables(boards, town, (list) => e.sprites(boards.img, list));
   return new Town3D(engine, tw, pics, town, tables, view, mod.newFigure, mod.newLabel);
 }

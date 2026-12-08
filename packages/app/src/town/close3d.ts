@@ -163,7 +163,8 @@ export class Close3D {
   fine(now: number, drawing: (i: number) => HTMLCanvasElement | null): void {
     const c = this.close;
     const f = TOWN_FEEL;
-    if (c.i < 0 || c.e <= 0) return;
+    // (Out of the close-up: what it put on the GPU let go, made again if you come back. Dec 8, neon's second audit, #3.)
+    if (c.i < 0 || c.e <= 0) return void (this.shown && (c.i < 0 || c.quoteMs < 0) && this.clear());
     const b = this.statueBox[c.i]!;
     const sp = this.spot(c.i);
     const cv = drawing(c.i);
@@ -174,6 +175,8 @@ export class Close3D {
     const swap = t * t * (3 - 2 * t) * clamp((now - this.readyAt[c.i]!) / f.closeReadyFadeMs, 0, 1);
     const a = Math.min(1, 2 * swap);
     if (a <= 0) return;
+    this.shown = true;
+    if (this.fineCv !== cv) (this.fineCv && this.engine.forget(this.fineCv), (this.fineCv = cv));
     const l = this.lab;
     l.img = cv;
     l.crisp = false;
@@ -238,6 +241,7 @@ export class Close3D {
       l.alpha = alpha;
       this.engine.label(l);
     };
+    this.shown = true;
     const e = 0.25 * px; // (inside the field: its rim stays as drawn)
     // (A one-texel picture stretched over the field: read as it is, crisp, so its edges take nothing from beside it on its page.)
     put(this.fieldOf(QUOTE_INK[id].field), fx + e, fy + e, fw - 2 * e, fh - 2 * e, 0, 1, a0, true);
@@ -256,6 +260,23 @@ export class Close3D {
     this.lab.v0 = 0;
     this.lab.v1 = 1;
     this.lab.crisp = false;
+  }
+
+  /** Whether anything of the close-up was handed to the engine since the last `clear`; the finer drawing it showed. */
+  private shown = false;
+  private fineCv: HTMLCanvasElement | null = null;
+  /**
+   * Lets go of everything the close-up put on the GPU (the finer drawing, the quote's lines, the panel's field): on leaving a statue,
+   * and at a new pixel ratio (the quote's lines are made for the screen's pixels). Each is made again when next shown.
+   */
+  clear(): void {
+    if (this.fineCv) this.engine.forget(this.fineCv);
+    this.fineCv = null;
+    for (const a of this.arts.values()) this.engine.forget(a.cv);
+    for (const cv of this.field.values()) this.engine.forget(cv);
+    this.arts.clear();
+    this.field.clear();
+    this.shown = false;
   }
 
   /** The quote laid out for a panel fw x fh device pixels (render.ts `quoteFor`): the biggest whole size whose wrapped lines fit. */

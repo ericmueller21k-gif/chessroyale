@@ -550,14 +550,17 @@ void main() {
 `;
 const FLAT_FS = /* glsl */ `
 uniform vec4 uTint;
+uniform vec4 uFogSet;
 varying vec2 vAt;
 varying vec4 vColor;
 varying float vMode;
 varying float vBorder;
+varying float vDist;
 void main() {
   float r = length(vAt);
-  // (A shadow: a warm dark of one strength under the hour's tint, its rim a pixel soft.)
-  if (vMode < 0.5) gl_FragColor = vec4(mix(vec3(0.235, 0.137, 0.039), uTint.rgb, uTint.a), vColor.a * (1.0 - smoothstep(1.0 - 1.5 * fwidth(r), 1.0, r)));
+  // (A shadow: a warm dark of one strength under the hour's tint, its rim a pixel soft; it fades with the fog as its figure does (Dec 8,
+  // neon's second audit, section 4; Eric: yes), never left dark on the hazy ground under a figure gone into the sky.)
+  if (vMode < 0.5) gl_FragColor = vec4(mix(vec3(0.235, 0.137, 0.039), uTint.rgb, uTint.a), vColor.a * (1.0 - smoothstep(1.0 - 1.5 * fwidth(r), 1.0, r)) * (1.0 - smoothstep(uFogSet.x, uFogSet.y, vDist)));
   else if (vMode < 2.5) {
     float edge = step(1.0 - vBorder, max(abs(vAt.x), abs(vAt.y)));
     if (vMode > 1.5 && edge < 0.5) discard;
@@ -899,12 +902,17 @@ export class Batch {
       ix.addUpdateRange(0, this.n * 6);
       ix.needsUpdate = true;
     }
-    for (const a of this.attrs) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, this.n * 4 * a.itemSize);
+    // (Each buffer's one part to upload, the same object every frame: Three.js lets go of the list once it has uploaded it.)
+    for (let i = 0; i < this.attrs.length; i++) {
+      const a = this.attrs[i]!;
+      const r = (this.ranges[i] ??= { start: 0, count: 0 });
+      r.count = this.n * 4 * a.itemSize;
+      a.updateRanges.length = 0;
+      a.updateRanges.push(r);
       a.needsUpdate = true;
     }
   }
+  private readonly ranges: { start: number; count: number }[] = [];
 }
 
 /**
@@ -1279,26 +1287,8 @@ export class Engine {
     // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     canvas.addEventListener("webglcontextrestored", this.onContextBack);
-    const built = meshes(world, this.atlas, look, softOf(world, pages));
     const u = this.u;
-    u.uGlowSpan.value = 0.5 + Math.max(0, ...built.map((d) => d.span));
-    // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
-    {
-      const g = world.ground;
-      const lamps = look.pools ? lampsOf(world, look.pools) : [];
-      this.lamps = lamps.length;
-      const map = look.pools ? bakePools(world, lamps, look.pools.texels) : { w: 1, h: 1, data: new Uint8Array(new ArrayBuffer(4)) };
-      const tex = new THREE.DataTexture(map.data, map.w, map.h, THREE.RGBAFormat, THREE.UnsignedByteType);
-      tex.magFilter = tex.minFilter = THREE.LinearFilter;
-      tex.wrapS = g.wrapX ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-      tex.needsUpdate = true;
-      u.uPools.value = tex;
-      u.uPoolSet.value.set(1 / g.w, 1 / g.d, 0);
-      if (look.pools) u.uPoolUp.value.set(look.pools.wallFrom, look.pools.wallTo);
-      if (look.flicker) u.uFlick.value.set(0, look.flicker.depth, 1000 / look.flicker.ms);
-      if (look.halo) u.uHalo.value.set(look.halo.reach, look.halo.strength);
-      this.keep(tex);
-    }
+    const map = { value: this.map };
 
     // The sky: one triangle over the box, drawn only where nothing else was.
     {
@@ -1333,9 +1323,60 @@ export class Engine {
       this.keep(geo, mat, this.squares);
     }
 
+    // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
+    {
+      const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...STANDS });
+      this.atlasFigures = new Batch(mat, ORDER.figure, 128);
+      this.scene.add(this.atlasFigures.mesh);
+      this.keep(this.atlasFigures);
+    }
+    // The figures' shadows and the game's marks, on the ground.
+    {
+      const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: { ...this.placed(), uTint: u.uTint }, ...OVER, ...ON_GROUND });
+      this.flats = new Batch(mat, ORDER.flat, 128);
+      this.scene.add(this.flats.mesh);
+      this.keep(this.flats);
+    }
+  }
+
+  /**
+   * The static world built, as the world loads (under its loading card), a step at a time with `pause` between (Dec 8, neon's second
+   * audit, #5: all of it in one task froze the card for about 1.4 s on a slowed phone): which sprites have see-through pixels (read
+   * from `pages`, the decoded pages, before they're let go), the meshes, the lights' pools, and their GPU things. Nothing of the static
+   * world is drawn before it's done.
+   */
+  async load(pages: readonly Page[], pause: () => Promise<void> = async () => {}): Promise<void> {
+    const world = this.world;
+    const look = this.look;
+    const g = world.ground;
+    const u = this.u;
+    const map = { value: this.map };
+    const soft = softOf(world, pages);
+    await pause();
+    const built = meshes(world, this.atlas, look, soft);
+    await pause();
+    if (this.disposed) return;
+    u.uGlowSpan.value = 0.5 + Math.max(0, ...built.map((d) => d.span));
+    // The lights' pools: baked once from the world's own glows, read by every world shader at dusk and night.
+    {
+      const lamps = look.pools ? lampsOf(world, look.pools) : [];
+      this.lamps = lamps.length;
+      const baked = look.pools ? bakePools(world, lamps, look.pools.texels) : { w: 1, h: 1, data: new Uint8Array(new ArrayBuffer(4)) };
+      const tex = new THREE.DataTexture(baked.data, baked.w, baked.h, THREE.RGBAFormat, THREE.UnsignedByteType);
+      tex.magFilter = tex.minFilter = THREE.LinearFilter;
+      tex.wrapS = g.wrapX ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+      tex.needsUpdate = true;
+      u.uPools.value = tex;
+      u.uPoolSet.value.set(1 / g.w, 1 / g.d, 0);
+      if (look.pools) u.uPoolUp.value.set(look.pools.wallFrom, look.pools.wallTo);
+      if (look.flicker) u.uFlick.value.set(0, look.flicker.depth, 1000 / look.flicker.ms);
+      if (look.halo) u.uHalo.value.set(look.halo.reach, look.halo.strength);
+      this.keep(tex);
+    }
+    await pause();
+    if (this.disposed) return;
     // The static world: one mesh a chunk and kind, all from the one atlas; where the ground wraps, three copies of it side by side
     // (the same geometry).
-    const map = { value: this.map };
     const added = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
     const spriteU = { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear };
     const mats: Record<MeshData["kind"], THREE.ShaderMaterial> = {
@@ -1392,20 +1433,6 @@ export class Engine {
       for (const a of d.anims) this.anims.add(a, geos[i]!.getAttribute("uv") as THREE.BufferAttribute, geos[i]!.getAttribute("aLayer") as THREE.BufferAttribute, users[i]!);
     });
 
-    // The figures whose pictures are the atlas's (the bosses, the sidekicks): one mesh, written again each frame.
-    {
-      const mat = new THREE.ShaderMaterial({ vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { FADES: 1 }, uniforms: { ...this.lit(), map, uCut: u.uCutS, uNear: u.uNear }, side: THREE.DoubleSide, ...STANDS });
-      this.atlasFigures = new Batch(mat, ORDER.figure, 128);
-      this.scene.add(this.atlasFigures.mesh);
-      this.keep(this.atlasFigures);
-    }
-    // The figures' shadows and the game's marks, on the ground.
-    {
-      const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, uniforms: { ...this.placed(), uTint: u.uTint }, ...OVER, ...ON_GROUND });
-      this.flats = new Batch(mat, ORDER.flat, 128);
-      this.scene.add(this.flats.mesh);
-      this.keep(this.flats);
-    }
   }
 
   /** (`disposables`) Kept, to be let go with the engine. */

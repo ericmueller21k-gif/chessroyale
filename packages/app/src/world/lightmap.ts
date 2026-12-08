@@ -196,14 +196,17 @@ export function bakePools(world: WorldData, lamps: readonly Lamp[], texels: numb
   const ground = inside.map((v) => 1 - v);
   spread(sum, soft, ground, false, null);
   // (In under the walls: two texels, a ring at a time.)
+  // (Two buffers taken in turn, no new one a pass (Dec 8, neon's second audit, #5): `sum` is free now. A texel a pass doesn't write stays
+  // what both buffers hold there, nothing: inside a wall, out of the light's reach.)
   let from = soft;
+  let to = sum;
   let lit = ground;
+  let next = ground.slice();
   for (let pass = 0; pass < 2; pass++) {
-    const to = new Float32Array(sum.length);
-    const next = lit.slice();
+    next.set(lit);
     spread(from, to, lit, true, next);
-    from = to;
-    lit = next;
+    [from, to] = [to, from];
+    [lit, next] = [next, lit];
   }
   const data = new Uint8Array(new ArrayBuffer(W * H * 4));
   for (let k = 0; k < W * H; k++) {
