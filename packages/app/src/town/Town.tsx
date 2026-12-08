@@ -3261,8 +3261,8 @@ function startTown(
     if (kind === "player") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
     if (kind === "bot") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
     if (kind === "table") return testSwitchesAllowed() && (eng ?? r).tapPoint("table", Number(id), out) ? out : null;
-    if (kind === "lamp") return testSwitchesAllowed() && r.lampAt(Number(id), out) ? out : null;
-    if (kind === "light") return testSwitchesAllowed() && r.lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
+    if (kind === "lamp") return testSwitchesAllowed() && (eng ?? r).lampAt(Number(id), out) ? out : null;
+    if (kind === "light") return testSwitchesAllowed() && (eng ?? r).lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
     if (kind === "statue") return testSwitchesAllowed() && (eng ?? r).tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
     const i = kind === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id);
     // (A home not in this town, Timber's in a player's: nowhere.)
@@ -3438,8 +3438,8 @@ function startTown(
   // still here (not left), their "zzz" as told, and whether the last frame drew one over them.
   const hookHere = () => {
     if (!testSwitchesAllowed()) return null;
-    const drawn = new Set(r.zzzList());
-    const tagged = new Set(r.tagList().map((t) => t.who));
+    const drawn = new Set((eng ?? r).zzzList());
+    const tagged = new Set((eng ?? r).tagList().map((t) => t.who));
     return town.people
       .map((p, i) => ({ p, i }))
       .filter(({ p }) => p.remote || p.you)
@@ -3469,7 +3469,7 @@ function startTown(
   const hookYou = () => {
     if (!testSwitchesAllowed()) return null;
     const lp = r.youArt?.loop;
-    const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf(r.youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
+    const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf((eng ?? r).youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
     return { ...standOf(town.you.walker), moving: town.you.walker.moving(), way: [town.you.walker.wdc, town.you.walker.wdr], item };
   };
   // ... `__townWalk([c, r])`: you walk to that square (or the free one nearest it) as a tap on it would, the camera following (to measure
@@ -3498,7 +3498,7 @@ function startTown(
     const h = town.you.walker.here();
     const rd = r.youRider;
     return {
-      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...r.youRide, box: (eng ?? r).drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: r.marksShown(), ring: r.ringShown, sound: rideSoundState() },
+      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...(eng ?? r).youRide, box: (eng ?? r).drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: (eng ?? r).marksShown(), ring: (eng ?? r).ringShown, sound: rideSoundState() },
       others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: (eng ?? r).drawnBox(town.people.findIndex((p) => p.id === id)), stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
       // (Sets of rider frames held, shared by riders who look the same.)
       held: ridersHeld(),

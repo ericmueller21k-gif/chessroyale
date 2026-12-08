@@ -40,6 +40,11 @@ export interface FigureDraw {
   flip: boolean;
   /** 0 to 1: how much of it shows (a fade is dithered, never blended). */
   alpha: number;
+  /**
+   * (A smooth picture) How much nearer the camera it's ordered than its foot (squares): a picture drawn over another on the same spot
+   * (an item's loop frame over its pawn's still) is given a hair, so it always comes after it.
+   */
+  over: number;
 }
 /** A sprite of the game's own picture (`Engine.sprites`). */
 export interface OwnSprite {
@@ -58,7 +63,7 @@ export interface OwnSprite {
 export interface SpriteSet {
   put(i: number, q: OwnSprite | null): void;
 }
-export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1 });
+export const newFigure = (): FigureDraw => ({ x: 0, y: 0, z: 0, w: 1, h: 1, ax: 0.5, ay: 1, pic: null, img: null, u0: 0, v0: 0, u1: 1, v1: 1, flip: false, alpha: 1, over: 0 });
 
 /**
  * A label this frame (a name tag, a home's name, a speech bubble): a picture at its own size on the screen, over everything, standing
@@ -82,8 +87,10 @@ export interface LabelDraw {
   dx: number;
   dy: number;
   alpha: number;
+  /** Pixel art (the "zzz"): each texel as it is, never filtered. (A picture is always shown one way: the first label it's in decides.) */
+  crisp: boolean;
 }
-export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1 });
+export const newLabel = (img: TexImageSource): LabelDraw => ({ x: 0, y: 0, z: 0, img, u0: 0, v0: 0, u1: 1, v1: 1, w: 1, h: 1, ax: 0.5, ay: 1, dx: 0, dy: 0, alpha: 1, crisp: false });
 
 const rgb = (c: Color): THREE.Vector3 => new THREE.Vector3(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
 /** A color into a vector of the engine's own (nothing made). */
@@ -509,7 +516,7 @@ void main() {
 /**
  * What lies flat on the ground, blended over it: a figure's soft shadow, and the game's marks (a pressed square, a ring where you're
  * headed). `aLayer`'s whole part is which (0 a shadow, 1 a square's face dimmed with a border on its edge, 2 the border alone, 3 a
- * ring), its fraction how wide the border is (of the mark's half size).
+ * ring, 4 a droplet), its fraction how wide the border is (of the mark's half size).
  */
 const FLAT_VS = /* glsl */ `
 attribute vec2 aCorner;
@@ -545,9 +552,15 @@ void main() {
     float edge = step(1.0 - vBorder, max(abs(vAt.x), abs(vAt.y)));
     if (vMode > 1.5 && edge < 0.5) discard;
     gl_FragColor = vec4(mix(vec3(0.157, 0.094, 0.031), vColor.rgb, edge), mix(0.12, 1.0, edge) * vColor.a);
-  } else {
+  } else if (vMode < 3.5) {
     if (r > 1.0) discard;
     gl_FragColor = vec4(vColor.rgb, mix(0.35, 1.0, step(1.0 - vBorder, r)) * vColor.a);
+  } else {
+    // (A droplet: a bright middle in a soft rim, over a faint warm shadow that shows on the light squares too.)
+    if (r > 1.0) discard;
+    vec4 c = mix(vec4(0.431, 0.275, 0.118, 0.22), vec4(vColor.rgb, 0.55), step(r, 0.933));
+    c = mix(c, vec4(vColor.rgb, 1.0), step(r, 0.667));
+    gl_FragColor = vec4(c.rgb, c.a * vColor.a);
   }
 }
 `;
@@ -594,6 +607,58 @@ varying float vAlpha;
 void main() {
   // (Its color is stored times its alpha, as every smooth picture's.)
   gl_FragColor = texture2D(map, vUv) * vAlpha;
+}
+`;
+/**
+ * A picture in the sky (the sun, the moon, a cloud): at its own place on the screen (`position`: its top left, device px; `aCorner`:
+ * its corners from there), drawn only where the sky shows, under the hour's tint as the sky is.
+ */
+const SKY_PIC_VS = /* glsl */ `
+attribute vec2 aCorner;
+attribute vec4 aColor;
+uniform vec2 uView;
+varying vec2 vUv;
+varying float vAlpha;
+void main() {
+  vec2 px = position.xy + aCorner;
+  vUv = uv;
+  vAlpha = aColor.a;
+  gl_Position = vec4(px.x / uView.x * 2.0 - 1.0, 1.0 - px.y / uView.y * 2.0, 0.0, 1.0);
+}
+`;
+const SKY_PIC_FS = /* glsl */ `
+uniform sampler2D map;
+uniform vec4 uTint;
+varying vec2 vUv;
+varying float vAlpha;
+void main() {
+  vec4 c = texture2D(map, vUv) * vAlpha;
+  gl_FragColor = vec4(mix(c.rgb, uTint.rgb * c.a, uTint.a), c.a);
+}
+`;
+/**
+ * The stars: one set of points made once a box size (each its place in CSS px, its size, brightness and twinkle's phase), shown by
+ * the night's weight; a twinkling one's brightness is worked out here from the time, so a frame writes nothing.
+ */
+const STAR_VS = /* glsl */ `
+attribute vec4 aStar;
+uniform vec2 uView;
+uniform vec3 uStars;
+varying float vA;
+void main() {
+  // (uStars: the night's weight, the time (s), device px a CSS px.)
+  vec2 px = (position.xy + aStar.x * 0.5) * uStars.z;
+  gl_Position = vec4(px.x / uView.x * 2.0 - 1.0, 1.0 - px.y / uView.y * 2.0, 0.0, 1.0);
+  gl_PointSize = aStar.x * uStars.z;
+  vA = uStars.x * (aStar.z < 0.0 ? aStar.y : 0.35 + 0.65 * (0.5 + 0.5 * sin(uStars.y * 1.6 + aStar.z)));
+  if (vA <= 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}
+`;
+const STAR_FS = /* glsl */ `
+uniform vec4 uTint;
+varying float vA;
+void main() {
+  gl_FragColor = vec4(mix(vec3(1.0), uTint.rgb, uTint.a), vA);
 }
 `;
 
@@ -844,7 +909,7 @@ const OVER_PRE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquat
  * glows go before the smooth figures (Dec 8, the audit's section 6): they're static and behind or beside a pawn, so a pawn in front
  * of a lamp is blended over its glow, never lit through by it.
  */
-const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, flat: 6, soft: 7, halo: 8, glow: 9, spriteGlow: 10, smooth: 11, snow: 20, label: 30 } as const;
+const ORDER = { block: 1, sprite: 2, figure: 3, ground: 4, sky: 5, stars: 5.3, skyPic: 5.6, flat: 6, soft: 7, halo: 8, glow: 9, spriteGlow: 10, smooth: 11, snow: 20, label: 30 } as const;
 /** A mesh of the game's own standing with the static world in one copy of it, and the box on the ground it stands in. */
 interface Stand {
   mesh: THREE.Mesh;
@@ -901,6 +966,10 @@ export class Engine {
   private readonly atlasFigures: Batch;
   private readonly batches = new Map<THREE.Texture, Batch>();
   private readonly labels = new Map<THREE.Texture, Batch>();
+  /** The sky's pictures by texture (`skyPic`), and the stars (`setStars`). */
+  private readonly skyPics = new Map<THREE.Texture, Batch>();
+  private stars: THREE.Points | null = null;
+  private readonly starU = { uStars: { value: new THREE.Vector3(0, 0, 1) } };
   private readonly flats: Batch;
   /** The static world's moving pictures: each its mesh's texture points, and the frame it shows now. */
   private readonly anims: { a: Anim; uv: THREE.BufferAttribute; layer: THREE.BufferAttribute; at: number }[] = [];
@@ -1323,6 +1392,61 @@ export class Engine {
     this.snow = new THREE.Points(geo, mat);
     this.add(this.snow, ORDER.snow);
   }
+  /**
+   * The stars for this box (made again only when it changes): each its place (CSS px from the top left), its size (px), how bright
+   * (0 to 1) and its twinkle's phase (-1: it doesn't). Shown by `starShine`, only where the sky shows.
+   */
+  setStars(list: readonly { x: number; y: number; s: number; a: number; p: number }[]): void {
+    if (this.stars) {
+      this.scene.remove(this.stars);
+      this.stars.geometry.dispose();
+      this.disposables.delete(this.stars.geometry);
+    } else {
+      const mat = new THREE.ShaderMaterial({ vertexShader: STAR_VS, fragmentShader: STAR_FS, uniforms: { uView: this.u.uView, uTint: this.u.uTint, ...this.starU }, ...OVER, ...NOTHING });
+      this.keep(mat);
+      this.stars = new THREE.Points(new THREE.BufferGeometry(), mat);
+      this.stars.frustumCulled = false;
+      this.stars.renderOrder = ORDER.stars;
+    }
+    const pos = new Float32Array(list.length * 3);
+    const star = new Float32Array(list.length * 4);
+    list.forEach((st, i) => {
+      pos[i * 3] = st.x;
+      pos[i * 3 + 1] = st.y;
+      star.set([st.s, st.a, st.p, 0], i * 4);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("aStar", new THREE.BufferAttribute(star, 4));
+    this.keep(geo);
+    this.stars.geometry = geo;
+    this.scene.add(this.stars);
+  }
+  /** How strongly the stars shine (the night's weight, 0 to 1). */
+  starShine(a: number): void {
+    this.starU.uStars.value.x = a;
+  }
+  /**
+   * A picture in the sky for this frame (the sun, the moon, a cloud): its top left (x, y) and size on the screen (CSS px), `alpha`
+   * strong. Drawn over the sky's colors and only where the sky shows, so the world stands in front of it.
+   */
+  skyPic(img: TexImageSource, x: number, y: number, w: number, h: number, alpha: number): void {
+    if (alpha <= 0.004) return;
+    const tex = this.ownTexture(img, false, true);
+    let b = this.skyPics.get(tex);
+    if (!b) {
+      const mat = new THREE.ShaderMaterial({ vertexShader: SKY_PIC_VS, fragmentShader: SKY_PIC_FS, uniforms: { map: { value: tex }, uView: this.u.uView, uTint: this.u.uTint }, ...OVER_PRE, ...NOTHING });
+      b = new Batch(mat, ORDER.skyPic, 1);
+      this.skyPics.set(tex, b);
+      this.scene.add(b.mesh);
+      this.keep(b);
+    }
+    // (Whole device pixels: a cloud's cells land pixel for pixel, as the old renderer drew them.)
+    const d = this.DPR;
+    const x0 = Math.round(x * d);
+    const y0 = Math.round(y * d);
+    b.add(x0, y0, 0, 0, Math.round((x + w) * d) - x0, Math.round((y + h) * d) - y0, 0, 0, 0, 1, 1, alpha);
+  }
   /** (Tests) How many flakes fall. */
   get flakes(): number {
     return this.snow ? this.snow.geometry.getAttribute("aSeed").count : 0;
@@ -1338,17 +1462,19 @@ export class Engine {
   begin(): void {
     for (const b of this.batches.values()) b.n = 0;
     for (const b of this.labels.values()) b.n = 0;
+    for (const b of this.skyPics.values()) b.n = 0;
     this.atlasFigures.n = 0;
     this.flats.n = 0;
     this.figures = 0;
   }
   /**
    * A mark on the ground for this frame: round (x, y), `half` squares to each side. "press": a square's face dimmed, a border on its
-   * edge; "edge": the border alone; "ring": a round with a line round it. `border`: the line's width, of `half` (under 1).
+   * edge; "edge": the border alone; "ring": a round with a line round it; "drop": a droplet, a bright round in a soft rim over a faint
+   * shadow. `border`: the line's width, of `half` (under 1).
    */
-  mark(kind: "press" | "edge" | "ring", x: number, y: number, half: number, border: number, color: Color, alpha: number): void {
+  mark(kind: "press" | "edge" | "ring" | "drop", x: number, y: number, half: number, border: number, color: Color, alpha: number): void {
     if (alpha <= 0.004) return;
-    this.flats.addFlat(this.near(x), y, 0, half, half, alpha, color, (kind === "press" ? 1 : kind === "edge" ? 2 : 3) + Math.min(0.99, Math.max(0.01, border)));
+    this.flats.addFlat(this.near(x), y, 0, half, half, alpha, color, (kind === "press" ? 1 : kind === "edge" ? 2 : kind === "ring" ? 3 : 4) + Math.min(0.99, Math.max(0.01, border)));
   }
   /**
    * Decals: one picture of the game's own (a canvas) and the flat four-cornered patches of the world that show parts of it (each its
@@ -1472,7 +1598,8 @@ export class Engine {
   /** A label for this frame (after `begin`, before `draw`). */
   label(l: LabelDraw): void {
     if (l.alpha <= 0.004) return;
-    const tex = this.ownTexture(l.img, false, true);
+    // (A crisp picture's texels are whole or clear, so its color times its alpha is its color: the blend is the same.)
+    const tex = this.ownTexture(l.img, false, !l.crisp);
     let b = this.labels.get(tex);
     if (!b) {
       const mat = new THREE.ShaderMaterial({ vertexShader: LABEL_VS, fragmentShader: LABEL_FS, uniforms: { ...this.placed(), map: { value: tex }, uView: this.u.uView }, depthTest: false, depthWrite: false, transparent: true, ...OVER_PRE });
@@ -1492,7 +1619,7 @@ export class Engine {
     const t = this.own.get(img as object);
     if (!t) return;
     // (Its mesh, geometry and material go with it, and the engine keeps no hold on any of them: the picture itself can go.)
-    for (const m of [this.labels, this.batches]) {
+    for (const m of [this.labels, this.batches, this.skyPics]) {
       const b = m.get(t);
       if (!b) continue;
       this.scene.remove(b.mesh);
@@ -1545,7 +1672,7 @@ export class Engine {
         this.keep(own);
       }
       b = own;
-      if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) ((own.far = Math.max(own.far, SPOT.depth)), (depth = SPOT.depth));
+      if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) ((depth = SPOT.depth - f.over), (own.far = Math.max(own.far, depth)));
     }
     const x = this.near(f.x);
     const x0 = -f.ax * f.w;
@@ -1640,6 +1767,13 @@ export class Engine {
       b.end();
     }
     for (const b of this.labels.values()) b.end();
+    for (const b of this.skyPics.values()) b.end();
+    if (this.stars) {
+      const su = this.starU.uStars.value;
+      su.y = this.time;
+      su.z = this.DPR;
+      this.stars.visible = su.x > 0.004;
+    }
     this.atlasFigures.end();
     this.flats.end();
     if (this.snow) {

@@ -13,26 +13,30 @@ import { mirrorFor } from "../characters/sprite-kit.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
 import { artOf } from "./houses/index.ts";
+import { PARK_LAMP, PARK_LAMP_HEAD } from "./houses/park.ts";
+import { frameKeys } from "../characters/sprite.ts";
 import { layout, renderLines } from "./sign-font.ts";
 import { Tables, tableArt } from "./tables3d.ts";
 import { geomOf } from "./box-geom.ts";
-import { TOWN_D, TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, type View } from "./camera.ts";
+import { TOWN_D, TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wrapFX, wrapFY, type View } from "./camera.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
-import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
+import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type YouArt } from "./render.ts";
+import { ZZZ_ZS, zAt, zzzGlyph, type ZAt } from "./zzz.ts";
+import { SkyPainter } from "./sky-draw.ts";
 import { CHAT_BOX } from "./chat.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "./sidekick-sheets.ts";
 import { LOOKS, SKY_STOPS, mixLights, mixMist, mixRGB, mixTint, type Look as Look4, type SkyWeights } from "./sky.ts";
 import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics, townWorld, type TownPics, type TownWorld } from "./world-town.ts";
-import { HOMES, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
+import { HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
 import { setLens } from "../world/lens.ts";
 import { Close3D } from "./close3d.ts";
-import type { Rider } from "./rides.ts";
+import type { Rider, RiderTrail } from "./rides.ts";
 import type { Block, Look, Pic } from "../world/types.ts";
 import type { TownKind } from "./manifest.ts";
 
@@ -311,6 +315,9 @@ export interface Looks {
   /** Your ride, if you're on one, and the others' by their person's id (rides.ts: every frame a picture, composed once). */
   youRider: Rider | null;
   readonly riders: ReadonlyMap<string, Rider>;
+  /** A ride whose frames are on their way (its drawing loading, its frames being composed): yours, and the others' by id. */
+  youSoon: Rider | null;
+  readonly ridersSoon: ReadonlyMap<string, Rider>;
   readonly keepClear: { x: number; y: number; w: number; h: number };
   /** Statue `i`'s finer close-up drawing, once made (on the loading screen: render.ts `askAhead`), or null. */
   closeDrawing(i: number): HTMLCanvasElement | null;
@@ -359,6 +366,36 @@ export class Town3D {
   private camY = 0;
   /** The pressed square (render.ts `pressSquare`): lit while the finger is down, one pulse of its border as it lifts. */
   private readonly press = { on: false, c: 0, r: 0, upAt: -1, pulse: false };
+  /** (Tests, `__townRide`) Your ride as the last frame drew it (render.ts `youRide`): "idle" or "move" ("" on foot), its frame, facing, view. */
+  readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
+  /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
+  youDrawn: HTMLCanvasElement | null = null;
+  /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
+  ringShown = false;
+  /**
+   * The sky's sun or moon, clouds and stars (sky-draw.ts, the old renderer's own: the same pictures, places and drift), handed to the
+   * engine: the pictures made once (each look's, as the town loads) and kept by their key; the stars made once a box size.
+   */
+  private readonly skyArt = new SkyPainter();
+  private readonly skyKept = new Map<string, { stamp: number; v: { cv: HTMLCanvasElement } }>();
+  private readonly putSky = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, a: number): void => this.engine.skyPic(img, x, y, w, h, a);
+  /** Whose pawns had a "zzz" in the last frame (indices in the people), and how many. */
+  private readonly zzzWho = new Int32Array(64);
+  private nZzz = 0;
+  private readonly zq: ZAt = { x: 0, y: 0, size: 0, a: 0 };
+  /**
+   * Your trail (render.ts `drawMarks`): the droplets you leave running (their squares, when each fell; t0 -1e9: none), and on a ride
+   * with a trail its marks instead (each one's square, when it landed, the way you went: `view` 0 side, 1 back, 2 front, `flip` -1
+   * going left; which mark of the run, `n`; whose trail).
+   */
+  private readonly drops = Array.from({ length: 8 }, () => ({ c: 0, r: 0, t0: -1e9 }));
+  private dropNext = 0;
+  private dropAt = -1e9;
+  private readonly trail = Array.from({ length: 24 }, () => ({ c: 0, r: 0, t0: -1e9, view: 0, flip: 1, n: 0, tr: null as RiderTrail | null }));
+  private trailNext = 0;
+  private trailRun = 0;
+  private lastC = -1;
+  private lastR = -1;
 
   constructor(
     private readonly engine: Engine,
@@ -417,6 +454,16 @@ export class Town3D {
           if (cc >= 0 && rr >= 0) this.boxesAt[rr * TOWN_W + cc]!.push(bi);
         }
     });
+    this.skyArt.ask = <T extends { cv: HTMLCanvasElement }>(key: string, stamp: number, make: () => T): T => {
+      const k = this.skyKept.get(key);
+      if (k?.stamp === stamp) return k.v as T;
+      // (A new size of the sun at a new box: the old one let go.)
+      if (k) this.engine.forget(k.v.cv);
+      const v = make();
+      this.skyKept.set(key, { stamp, v });
+      this.engine.warm(v.cv);
+      return v;
+    };
     this.lab = newLabel(this.canvas);
     this.closeUp = new Close3D(engine, view, newLabel(this.canvas));
     const times = (id: string, n: number) => pics.manifest.anims[id] ?? Array.from({ length: n }, () => 200);
@@ -447,11 +494,17 @@ export class Town3D {
     this.canvas.style.width = `${W}px`;
     this.canvas.style.height = `${H}px`;
     this.engine.resize(W, H, DPR);
+    // (The sky's clouds laid out again and its stars placed again for the box; every look's sun and clouds made now, not as they show.)
+    this.skyArt.resize(W, H, DPR);
+    this.skyArt.warm();
+    this.engine.setStars(this.skyArt.starList());
   }
 
   /** The hour's look: the sky, the tint, the fog toward the horizon, the lights. */
   setSky(w: SkyWeights): void {
     this.sky = w;
+    this.skyArt.setWeights(w);
+    this.engine.starShine(w.night > 0.01 ? w.night : 0);
     this.light();
   }
   private light(): void {
@@ -499,13 +552,81 @@ export class Town3D {
     ps.pulse = pulse;
     if (!pulse) ps.on = false;
   }
-  /** The marks on the ground: where you're headed on foot (a small gold ring), and the pressed square. */
-  private marks(now: number, onFoot: boolean): void {
+  /**
+   * The marks on the ground (render.ts `drawMarks`): your trail (a droplet on each square you leave as you run, one at most every
+   * `trailEveryMs`; on a ride with a trail, its mark instead, every `every` squares, pointing the way you went), where you're headed
+   * on foot (a small gold ring; never on a ride or while its frames are on their way: Eric, Nov 27, "only when we're not on
+   * anything"), and the pressed square. `rd`: your ride as drawn (null on foot), `soon`: one on its way.
+   */
+  private marks(now: number, rd: Rider | null, soon: Rider | null): void {
     const f = TOWN_FEEL;
     const e = this.engine;
-    const w = this.town.you.walker;
+    const you = this.town.you;
+    const w = you.walker;
     const ps = this.press;
-    if (w.moving() && onFoot && !(ps.on && ps.c === w.goalC() && ps.r === w.goalR())) e.mark("ring", w.goalC(), w.goalR(), f.targetSize * 0.5, 0.14, cssHex(f.pressEdge), 1);
+    const hc = w.hereC();
+    const hr = w.hereR();
+    const tr = rd && !seated(you) ? rd.trail : null;
+    if (!w.moving()) this.trailRun = 0;
+    if (hc !== this.lastC || hr !== this.lastR) {
+      if (this.lastC >= 0 && tr) {
+        if (this.trailRun++ % tr.every === 0) {
+          const m = this.trail[this.trailNext++ % this.trail.length]!;
+          const dc = wrapFX(hc - this.lastC);
+          const dr = wrapFY(hr - this.lastR);
+          m.c = this.lastC;
+          m.r = this.lastR;
+          m.t0 = now;
+          m.view = dc ? 0 : dr > 0 ? 1 : 2;
+          m.flip = dc < 0 ? -1 : 1;
+          m.n = this.trailRun - 1;
+          m.tr = tr;
+        }
+      } else if (this.lastC >= 0 && now - this.dropAt >= f.trailEveryMs) {
+        const d = this.drops[this.dropNext++ % this.drops.length]!;
+        d.c = this.lastC;
+        d.r = this.lastR;
+        d.t0 = now;
+        this.dropAt = now;
+      }
+      this.lastC = hc;
+      this.lastR = hr;
+    }
+    // (A ride's marks: its pictures lying where they landed, the size of your pawn's box's units, mirrored going left.)
+    const fig = this.fig;
+    for (const m of this.trail) {
+      const mt = m.tr;
+      const age = now - m.t0;
+      if (!mt || age < 0 || age >= mt.life) continue;
+      let fi = 0;
+      while (fi < mt.ends.length - 1 && age >= mt.ends[fi]!) fi++;
+      const img = mt.frames[m.view]?.[m.n & 1]?.[fi];
+      if (!img || !img.width) continue;
+      fig.pic = null;
+      fig.img = img;
+      fig.u0 = fig.v0 = 0;
+      fig.u1 = fig.v1 = 1;
+      fig.x = m.c;
+      fig.y = m.r;
+      fig.z = 0;
+      fig.w = (mt.w * f.youSquares) / 100;
+      fig.h = (mt.h * f.youSquares) / 100;
+      fig.ax = fig.ay = 0.5;
+      fig.flip = m.flip < 0;
+      fig.alpha = 1;
+      fig.over = 0;
+      e.figure(fig);
+    }
+    for (const d of this.drops) {
+      const a = (now - d.t0) / f.trailLifeMs;
+      if (a < 0 || a >= 1) continue;
+      e.mark("drop", d.c, d.r, f.trailSize * 0.75 * (1 - 0.6 * a), 0.5, 0xffffff, f.trailAlpha * (1 - a) * (1 - a));
+    }
+    this.ringShown = false;
+    if (w.moving() && !rd && !soon && !(ps.on && ps.c === w.goalC() && ps.r === w.goalR())) {
+      e.mark("ring", w.goalC(), w.goalR(), f.targetSize * 0.5, 0.14, cssHex(f.pressEdge), 1);
+      this.ringShown = true;
+    }
     const a = ps.upAt < 0 ? 0 : (now - ps.upAt) / f.pulseMs;
     if (ps.on && a >= 1) ps.on = false;
     if (!ps.on) return;
@@ -534,6 +655,7 @@ export class Town3D {
     if (this.warmed.has(rd)) return;
     this.warmed.add(rd);
     for (const rv of new Set(rd.views)) this.warming.push(...rv.frames.idle, ...rv.frames.move);
+    if (rd.trail) for (const v of rd.trail.frames) for (const n of v) this.warming.push(...n);
   }
   /**
    * The game is done with pictures of its own (someone's outfit gone or changed): the engine lets their textures go. One drawn again
@@ -617,7 +739,10 @@ export class Town3D {
     REC?.mark(P.camera);
 
     e.begin();
-    this.marks(now, !looks.youRider);
+    // The sun or the moon and the clouds (the stars are the engine's own): the clouds slide across as the camera turns; the sun stays put.
+    this.skyArt.place(v, camX, camY, dt, (heading / 90) * this.W * f.streetTurnClouds, this.putSky);
+    const youTable = seated(this.town.you);
+    this.marks(now, youTable ? null : looks.youRider, youTable ? null : looks.youSoon);
     this.tables.step(now, e);
     const town = this.town;
     const fig = this.fig;
@@ -632,6 +757,7 @@ export class Town3D {
       fig.u0 = fig.v0 = 0;
       fig.u1 = fig.v1 = 1;
     };
+    fig.over = 0;
     /**
      * The figure's shadows under its foot (render.ts `drawSprite`'s two): a soft one, `soft` its size (0: none) and no wider than
      * the figure's base (`base` squares), and a darker contact shadow right under the base (`pawn`: a share of its base across).
@@ -699,6 +825,8 @@ export class Town3D {
     // Everyone else: you, the bots, the sidekicks, other players.
     const people = town.people;
     if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
+    this.youRide.anim = "";
+    this.youDrawn = null;
     people.forEach((p, i) => {
       const d = this.personDrawn[i]!;
       d.on = false;
@@ -737,10 +865,19 @@ export class Town3D {
       const rd = table ? null : p.you ? looks.youRider : (looks.riders.get(p.id) ?? null);
       if (rd?.ready) {
         this.warmRider(rd);
-        const rv = rd.views[this.viewOf(w)];
+        const view = this.viewOf(w);
+        const rv = rd.views[view];
         const step = pose.step ? rv.moveIndex(pose.t) : -1;
-        const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[rv.idleIndex(p.you ? now : now + i * 577)];
+        const frame = step >= 0 ? step : rv.idleIndex(p.you ? now : now + i * 577);
+        const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
         if (img?.width) {
+          if (p.you) {
+            const yr = this.youRide;
+            yr.anim = step >= 0 ? "move" : "idle";
+            yr.frame = frame;
+            yr.facing = rv.facing === "side" ? facing : 1;
+            yr.view = rv === rd.views[0] ? 0 : view;
+          }
           own(img);
           fig.h = (sq * rv.h) / 100;
           fig.w = (fig.h * rv.w) / rv.h;
@@ -750,6 +887,12 @@ export class Town3D {
           fig.flip = rv.facing === "side" && facing < 0;
           shade(rd.shadow, fig.w, fig.z);
           put(d, rv.top);
+          // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
+          if (d.on) {
+            const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
+            d.x0 = Math.max(d.x0, d.fx - half);
+            d.x1 = Math.min(d.x1, d.fx + half);
+          }
           return;
         }
       }
@@ -766,6 +909,33 @@ export class Town3D {
       fig.ay = (pad + PAWN_FOOT) / k;
       shade(table ? 0 : 1, sq, fig.z, true);
       put(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
+      // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
+      const patch = art ? loopAt(art.loop, now) : null;
+      if (p.you) this.youDrawn = patch;
+      if (patch && art && d.on) {
+        const iw = art.img.width;
+        const ih = art.img.height;
+        const lp = art.loop!;
+        const ax = (0.5 * iw - lp.x) / patch.width;
+        own(patch);
+        fig.w = (fig.w * patch.width) / iw;
+        fig.h = (fig.h * patch.height) / ih;
+        fig.ax = fig.flip ? 1 - ax : ax;
+        fig.ay = (fig.ay * ih - lp.y) / patch.height;
+        fig.over = 0.001;
+        e.figure(fig);
+        fig.over = 0;
+      }
+      // (A ride on its way: your pawn on foot stands in its box and under its tag, so nothing moves as it comes: render.ts `soonBox`.)
+      const soon = table ? null : p.you ? looks.youSoon : (looks.ridersSoon.get(p.id) ?? null);
+      if (soon?.coming && !rd?.ready && d.on) {
+        const sv = soon.views[this.viewOf(w)];
+        const h = ((sq * sv.h) / 100) * d.k;
+        d.y0 = d.fy - sv.footY * h;
+        d.y1 = d.y0 + h;
+        d.hy = d.y0 + sv.top * h;
+        d.hz = (sv.footY - sv.top) * ((sq * sv.h) / 100);
+      }
     });
     REC?.mark(P.people);
     // (A ride's frames going up: two a frame.)
@@ -814,8 +984,10 @@ export class Town3D {
     const mode = namesMode();
     const youAt = this.personDrawn[town.people.indexOf(town.you)];
     const youTable = seated(town.you);
+    this.nZzz = 0;
     town.people.forEach((p, i) => {
       const d = this.personDrawn[i]!;
+      if (d.on && p.zzz) this.zzz(i, d, kf, p.you, now);
       if (!d.on || !p.name) return;
       // (Up close on a statue, a figure nearer than it fades, and its tag with it: close3d.ts `nearFade`.)
       let a = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * this.closeUp.nearFade(d.wx, d.wy);
@@ -892,6 +1064,52 @@ export class Town3D {
       this.put(text, "bubble", art, d.wx, d.wy, d.hz, 1, left + art.bw / 2 - hx, -9, 1);
       this.put("", "tail", this.art("tail", paintTail), d.wx, d.wy, d.hz, 1, 0, -2, 1);
     });
+  }
+
+  /**
+   * The "zzz" over an away player's pawn (zzz.ts; Eric, Nov 7): three pixel-art Zs drifting up and right from beside its head, at its
+   * tag's size, for everyone. Near or far (not toward the horizon), whether or not its tag shows; not over a building it's behind.
+   */
+  private zzz(i: number, d: Drawn, kf: number, you: boolean, now: number): void {
+    if (this.nZzz >= this.zzzWho.length || d.alpha <= 0.02) return;
+    if (!you) {
+      const v = this.view;
+      const far = clamp((wrapFX(d.wx - this.camX) * v.hs + (d.wy - this.camY) * v.hc) / Math.max(1, v.rim), 0, 1);
+      if (far >= TOWN_FEEL.tagFar) return;
+    }
+    if (!this.engine.project(d.wx, d.wy, d.hz, this.pt) || (!you && this.hidden(d))) return;
+    this.zzzWho[this.nZzz++] = i;
+    const s = clamp((11 * d.k) / kf, TAG_MIN, TAG_PX) / 11;
+    const l = this.lab;
+    l.img = zzzGlyph();
+    l.crisp = true;
+    l.x = d.wx;
+    l.y = d.wy;
+    l.z = d.hz;
+    l.ax = 0.5;
+    l.ay = 1;
+    for (let k = 0; k < ZZZ_ZS; k++) {
+      const z = zAt(k, now, s, this.zq);
+      l.w = l.h = Math.round(z.size);
+      // (Beside the head, to its right, so it's this pawn's and no neighbor's: render.ts `zzz`.)
+      l.dx = 9 * s + z.x;
+      l.dy = 10 * s + z.y;
+      l.alpha = d.alpha * z.a;
+      this.engine.label(l);
+    }
+    l.crisp = false;
+  }
+  /** (Tests, `__townRide`) Your trail now (render.ts `marksShown`): the ride's marks showing (by view: side, back, front) and the droplets showing. */
+  marksShown(): { side: number; back: number; front: number; drops: number } {
+    const now = performance.now();
+    const out = { side: 0, back: 0, front: 0, drops: 0 };
+    for (const m of this.trail) if (m.tr && now - m.t0 < m.tr.life) out[(["side", "back", "front"] as const)[m.view]!]++;
+    for (const d of this.drops) if (now - d.t0 < TOWN_FEEL.trailLifeMs) out.drops++;
+    return out;
+  }
+  /** (Tests, `__townHere`) Whose pawns had a "zzz" in the last frame (indices in the people). Allocates: a test asks, never the frame. */
+  zzzList(): number[] {
+    return Array.from(this.zzzWho.subarray(0, this.nZzz));
   }
 
   /**
@@ -1081,6 +1299,89 @@ export class Town3D {
         }
       if (x0 < x1 && grid(Math.max(0, x0), Math.max(0, y0), Math.min(this.W, x1), Math.min(this.H, y1), U2, V)) return true;
     }
+    return false;
+  }
+
+  /**
+   * (Tests, `__townAt("lamp", i)`; render.ts `lampAt`) A point on park lamp `i`'s glass (LAMPS) where it shows now: on the screen, in
+   * the clear band, with no figure, building or label in front of it. False: none.
+   */
+  lampAt(i: number, out: { x: number; y: number }): boolean {
+    const l = LAMPS[i];
+    const k = l ? PROPS.findIndex((p) => p.kind === "lamp" && p.c === l.c && p.r === l.r) : -1;
+    const pr = PROPS[k];
+    const ch = this.tw.art.props[k]?.ch;
+    if (!pr || !ch) return false;
+    const px = TOWN_FEEL.housePxPerSquare;
+    const pt = this.pt;
+    // (Its glass: the lamp's head, in its own picture's pixels; heights stand parallel to the screen, at its foot's size.)
+    const hx = (PARK_LAMP_HEAD[0] / PARK_LAMP.w) * ch.w;
+    const hy = (PARK_LAMP_HEAD[1] / PARK_LAMP.h) * ch.h;
+    if (!this.engine.project(pr.x, pr.y, (ch.foot[1] - hy) / px, pt) || pt.depth > this.view.rim + this.view.back) return false;
+    const depth = pt.depth;
+    out.x = pt.x + ((hx - ch.foot[0]) / px) * pt.k;
+    out.y = pt.y;
+    return this.clearAt(out.x, out.y, depth);
+  }
+  /**
+   * (Tests, `__townAt("light", id)`; render.ts `lightAt`) A point on a place's first light (`i`: its index, the homes then the Colosseum)
+   * where it shows now: a lit pixel of its art amid lit ones, on its front as the engine stands it, where this frame's `pick` finds the
+   * place (nothing in front) and no label lies over it; the nearest such to the light's middle. False: none.
+   */
+  lightAt(i: number, out: { x: number; y: number }): boolean {
+    const place = this.tw.art.places[i];
+    const hb = this.tw.art.homeBox[i];
+    const front = hb ? this.tw.world.blocks[hb.i]?.walls[0] : null;
+    if (!place || !hb || !front) return false;
+    const a = artOf(place);
+    const s = a.lights[0];
+    if (!s) return false;
+    let lit = this.litMasks.get(i);
+    if (!lit) {
+      const keys = frameKeys(a.ch, a.ch.anims.idle!.frames[0]!);
+      lit = new Uint8Array(a.ch.w * a.ch.h);
+      for (const sp of a.lights)
+        for (let y = 0; y < sp.h; y++)
+          for (let x = 0; x < sp.w; x++) {
+            const kk = keys[sp.y + y]?.[sp.x + x];
+            if (kk && (sp.keys === undefined || sp.keys.includes(kk))) lit[(sp.y + y) * a.ch.w + sp.x + x] = 1;
+          }
+      this.litMasks.set(i, lit);
+    }
+    const cw = a.ch.w;
+    const amid = (x: number, y: number) => {
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (!lit[(y + v) * cw + x + u]) return false;
+      return true;
+    };
+    const cands: [number, number][] = [];
+    for (let y = s.y + 1; y < s.y + s.h - 1; y++) for (let x = s.x + 1; x < s.x + s.w - 1; x++) if (amid(x, y)) cands.push([x, y]);
+    cands.sort((p, q) => Math.hypot(p[0] - s.x - s.w / 2, p[1] - s.y - s.h / 2) - Math.hypot(q[0] - s.x - s.w / 2, q[1] - s.y - s.h / 2));
+    // (Where the engine stands a pixel of the front: `glowOnWall`'s place, along the wall from its start and down from its top.)
+    const px = front.px ?? TOWN_FEEL.housePxPerSquare;
+    const len = Math.hypot(front.to[0] - front.from[0], front.to[1] - front.from[1]) || 1;
+    const ux = (front.to[0] - front.from[0]) / len;
+    const uy = (front.to[1] - front.from[1]) / len;
+    const q = { x: 0, y: 0 };
+    for (const [x, y] of cands) {
+      const along = (x + 0.5) / px;
+      if (!this.project(front.from[0] + ux * along, front.from[1] + uy * along, front.h - (y + 0.5) / px, q)) continue;
+      if (!(q.x > 0 && q.x < this.W && q.y > 0 && q.y < this.H) || this.labelOver(q.x, q.y)) continue;
+      const h = this.pick(q.x, q.y);
+      if (i >= HOMES.length ? h?.kind === "coliseum" : h?.kind === "house" && h.home === HOMES[i]) return ((out.x = q.x), (out.y = q.y), true);
+    }
+    return false;
+  }
+  /** (`lightAt`) Each place's lit pixels (its art's lights' keys), made once a test asks. */
+  private readonly litMasks = new Map<number, Uint8Array>();
+  /** (`lampAt`) Nothing drawn over screen point (x, y) nearer than `depth`: no figure, no building, no label. */
+  private clearAt(x: number, y: number, depth: number): boolean {
+    if (!(x > 0 && x < this.W && y > 0 && y < this.H) || this.labelOver(x, y)) return false;
+    for (const ds of [this.bossDrawn, this.personDrawn]) for (const d of ds) if (d.on && d.alpha > 0.02 && d.depth < depth && x >= d.x0 && x <= d.x1 && y >= d.y0 && y <= d.y1) return false;
+    return !(this.boxUnder(x, y) && this.underAt < depth);
+  }
+  /** A label (a name tag, a home's name, a bubble) the last frame drew over screen point (x, y). */
+  private labelOver(x: number, y: number): boolean {
+    for (const l of this.labelsDrawn) if (x >= l.x - l.w / 2 - 2 && x <= l.x + l.w / 2 + 2 && y >= l.y - l.h - 2 && y <= l.y + 2) return true;
     return false;
   }
 

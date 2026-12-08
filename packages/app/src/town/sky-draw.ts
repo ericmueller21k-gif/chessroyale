@@ -240,7 +240,8 @@ export class SkyPainter {
     return a;
   }
 
-  private starList() {
+  /** The stars (made once a box size): where (CSS px from the top left), how big (px), how bright, and their twinkle's phase (-1: none). */
+  starList(): readonly { x: number; y: number; s: number; a: number; p: number }[] {
     if (this.stars) return this.stars;
     const { W, H } = this;
     const h = H * 0.45;
@@ -285,6 +286,26 @@ export class SkyPainter {
         g.fillRect(s.x, s.y, s.s, s.s);
       }
     }
+    this.g = g;
+    this.place(v, camX, camY, dt, slide, this.put2d);
+    g.globalAlpha = 1;
+  }
+  /** (`draw`) The canvas drawn on this frame, and `place`'s hand onto it (made once). */
+  private g: Ctx | null = null;
+  private readonly put2d = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, a: number): void => {
+    const g = this.g!;
+    g.globalAlpha = a;
+    g.drawImage(img, x, y, w, h);
+  };
+
+  /**
+   * The sun or moon and the clouds for this frame, each handed to `put` (its picture, its top left and size in CSS px, how strongly it
+   * shows), the farthest first: both renderers place them with it. `dt`: seconds since the last frame (the clouds' drift).
+   */
+  place(v: View, camX: number, camY: number, dt: number, slide: number, put: (img: HTMLCanvasElement, x: number, y: number, w: number, h: number, alpha: number) => void): void {
+    const { W, H } = this;
+    const w = this.weights;
+    const f = TOWN_FEEL;
     // The sun or the moon: one place in the world, low over the horizon, swinging only a little as you walk round (dawn's
     // sun rises on the other side of the sky from where dusk's sets).
     const R = clamp(Math.min(W, H) * f.sunSize, 22, 80);
@@ -296,8 +317,7 @@ export class SkyPainter {
       const a = this.sunArt(l, R);
       if (!a) continue;
       const size = Math.ceil(Math.ceil(R * 4.4) * this.DPR) / this.DPR;
-      g.globalAlpha = w[l];
-      g.drawImage(a, sx - size / 2, sy - size / 2, size, size);
+      put(a, sx - size / 2, sy - size / 2, size, size, w[l]);
     }
     // The clouds, up in the sky: drifting, and shifting a little as you walk.
     this.drift += dt * f.cloudDrift;
@@ -307,7 +327,6 @@ export class SkyPainter {
     for (const l of LOOKS) {
       const wl = w[l] * lookOf(l).cloudAlpha;
       if (wl < 0.01) continue;
-      g.globalAlpha = wl;
       for (const c of this.clouds) {
         if (l === "night" && !c.night) continue;
         const cw = c.shape.w * px;
@@ -318,9 +337,8 @@ export class SkyPainter {
         // (Whole, inside the sky: never cut by the top of the box, never down on the horizon.)
         const y = Math.round(Math.max(4, Math.min(v.hy - c.v * v.hy - ch, v.hy * (1 - f.cloudBand[0]) - ch)));
         const art = this.cloudArt(c, l);
-        if (art) g.drawImage(art, Math.round(x), y, cw, ch);
+        if (art) put(art, Math.round(x), y, cw, ch, wl);
       }
     }
-    g.globalAlpha = 1;
   }
 }
