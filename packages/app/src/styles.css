@@ -6584,31 +6584,40 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   }
 }
 
-/* His commands: a little Final Fantasy-style window above his head. */
+/* His commands: a little Final Fantasy-style window above his head. Twice its old size where it fits (Eric, Dec 8: "this move thing should
+   be like bigger ... like twice as big"): every length here times `--gkm`, which BossDock.tsx (fitCommandMenu) sets as it opens: beside the
+   board 2, else the largest step down that is whole in the screen, off the board and above his drawing; under the board (a phone, a
+   tablet upright, where it opens over the board) 1. */
 .gk-command {
+  --gkm: 1;
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px + var(--gk-lift, 0px));
   z-index: 12;
-  width: min(176px, 52vw);
+  width: calc(176px * var(--gkm));
   display: grid;
   gap: 0;
-  padding: 5px 4px;
+  padding: calc(5px * var(--gkm)) calc(4px * var(--gkm));
   font-family: "Press Start 2P", ui-monospace, monospace;
   color: #fff;
   background: linear-gradient(180deg, #2a3cbd 0%, #13207a 55%, #0a1150 100%);
-  border: 3px solid #f4f4f4;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px #0b0b1a, 4px 6px 0 rgba(0, 0, 0, 0.35);
+  border: calc(3px * var(--gkm)) solid #f4f4f4;
+  border-radius: calc(6px * var(--gkm));
+  box-shadow: 0 0 0 calc(2px * var(--gkm)) #0b0b1a, calc(4px * var(--gkm)) calc(6px * var(--gkm)) 0 rgba(0, 0, 0, 0.35);
   animation: gk-command-in 120ms steps(3, end) both;
 }
 .gk-command::after {
   content: "";
   position: absolute;
   right: 20px;
-  bottom: -10px;
-  border: 7px solid transparent;
+  bottom: calc(-10px * var(--gkm));
+  border: calc(7px * var(--gkm)) solid transparent;
   border-top-color: #f4f4f4;
+}
+/* (Its tail over his head wherever the window was moved to fit: BossDock.tsx fitCommandMenu. Above every layout's own place for it.) */
+.boss-dock .gk-unit > .gk-command.gk-fit.gk-fit::after {
+  left: calc(var(--gk-tail) - 7px * var(--gkm));
+  right: auto;
 }
 @keyframes gk-command-in {
   from {
@@ -6619,8 +6628,8 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .gk-command-item {
   position: relative;
   display: grid;
-  gap: 5px;
-  padding: 6px 4px 6px 20px;
+  gap: calc(5px * var(--gkm));
+  padding: calc(6px * var(--gkm)) calc(4px * var(--gkm)) calc(6px * var(--gkm)) calc(20px * var(--gkm));
   border: none;
   background: none;
   color: #fff;
@@ -6629,20 +6638,20 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   cursor: pointer;
 }
 .gk-command-label {
-  font-size: 10px;
-  text-shadow: 2px 2px 0 #0b0b1a;
+  font-size: calc(10px * var(--gkm));
+  text-shadow: calc(2px * var(--gkm)) calc(2px * var(--gkm)) 0 #0b0b1a;
 }
 .gk-command-note {
-  font-size: 7px;
+  font-size: calc(7px * var(--gkm));
   line-height: 1.6;
   color: #c9d1ff;
 }
 .gk-command-item.at::before {
   content: "▶";
   position: absolute;
-  left: 4px;
-  top: 6px;
-  font-size: 10px;
+  left: calc(4px * var(--gkm));
+  top: calc(6px * var(--gkm));
+  font-size: calc(10px * var(--gkm));
   color: #fff;
   animation: gk-cursor 0.5s steps(2, end) infinite;
 }
@@ -6655,8 +6664,12 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   opacity: 0.45;
   cursor: default;
 }
-.gk-unit.open .gk-unit-btn {
-  box-shadow: 0 0 0 2px #f2c14e, 0 0 14px rgba(242, 193, 78, 0.6);
+/* (No box or ring round him when his menu is open or he has the focus (Eric, Dec 7 and Dec 8: "it still has this soft rectangle around
+   him ... it just looks sloppy"): a gold ring when open, and the browser's own focus ring, both drawn on his button's rounded box. The
+   menu itself shows he's chosen; the keyboard's focus moves into it.) */
+.gk-unit-btn:focus,
+.gk-unit-btn:focus-visible {
+  outline: none;
 }
 
 /* The God King's cut-in: the START banner's motion in his colors, his portrait, the move, the piece. */
@@ -10689,6 +10702,13 @@ html body:has(.crates-backdrop),
   }
   .screen.game > .boss-dock > .gk-unit.fallen.has-power {
     bottom: calc(100% + 10px);
+  }
+  /* (Over the Moves box and the chat, never behind them (Eric, Dec 8: "The move list should be behind the pawn and the king. He raised the
+     sword and it shows behind it."): he, your pawn and a party's teammates, in every beat, with his words and his menu.) */
+  .screen.game > .boss-dock > .gk-unit,
+  .screen.game > .boss-dock > .you-pawn,
+  .screen.game > .boss-dock > .dk-mates {
+    z-index: 1;
   }
   /* His words and his menu above him, out from the board as the boss's are (over the board they'd hide pieces). */
   .screen.game > .boss-dock .gk-bubble {
@@ -17135,20 +17155,21 @@ img.qicon {
   .screen.game > .boss-dock:not(.dk-party):not(.dk-pawn) > .gk-unit {
     left: calc(100% + var(--first-d, calc(var(--gk-off, 26px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
   }
-  /* (His words and his menu open right of him: no wider than the room from his left edge to the window's (`--king-room`, set with the
+  /* (His words open right of him (his menu fits itself as it opens: BossDock.tsx fitCommandMenu): no wider than the room from his left edge to the window's (`--king-room`, set with the
      sizes), so they stay in the window: board-size.css had it from the column's width.) */
   .screen.game.screen:has(> .boss-dock):has(.gk-unit) > .boss-dock:not(.dk-party) .gk-bubble {
     max-width: min(250px, var(--king-room, 250px));
-  }
-  .screen.game.screen:has(> .boss-dock):has(.gk-unit) > .boss-dock:not(.dk-party) .gk-command {
-    width: min(176px, var(--king-room, 176px));
   }
   /* (The God King's frame is wider than his drawing: past the window's edge, its empty part is cut, not scrolled to. His drawing stays
      inside the window: sideSizes, and e2e/boss-side.spec.ts.) */
   /* (Below the window too, Dec 4: a freeze's cold burst on your back row (.pw-frost, grown to 2.1 squares) reached a pixel past the
      window's bottom and gave the page a scrollbar for its 900 ms (formats.spec.ts, the God King on a computer). The column is the window's
      height in a battle, so the cut is at the window's own edge: nothing seen changes.) */
-  .gm-main:has(.screen.game > .boss-dock) {
+  /* (Cut at the window's edges, on the app's own box (as wide as the window), never on `.gm-main`: the game frame is centered with a max
+     width, so its edge is 10 px inside a 1360 px window and 177 px inside a 2560 px one, and it cut the God King's cape and his menu's ring
+     while his size was worked out to the window's edge (Eric, Dec 7 and Dec 8: "why aren't we making him fit there?";
+     docs/decisions/2026-12-08-tower-side-r2.md). He may use the empty room past the frame's edge.) */
+  #app:has(.gm-main .screen.game > .boss-dock) {
     overflow: clip;
   }
 }
@@ -33126,20 +33147,18 @@ body:has(.lp) {
   .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party):not(.dk-pawn) > .gk-unit {
     left: calc(100% + var(--first-d, calc(var(--gk-off, 26px) + 60px * var(--king-k, 1))) - 60px * var(--king-k, 1));
   }
-  /* (His words and his menu open right of him: no wider than the room from his left edge to the window's (`--king-room`, set with the
+  /* (His words open right of him (his menu fits itself as it opens: BossDock.tsx fitCommandMenu): no wider than the room from his left edge to the window's (`--king-room`, set with the
      sizes), so they stay in the window: board-size.css had it from the column's width.) */
   .arena:has(> .tower-space) .screen.game.screen:has(> .boss-dock):has(.gk-unit) > .boss-dock:not(.dk-party) .gk-bubble {
     max-width: min(250px, var(--king-room, 250px));
-  }
-  .arena:has(> .tower-space) .screen.game.screen:has(> .boss-dock):has(.gk-unit) > .boss-dock:not(.dk-party) .gk-command {
-    width: min(176px, var(--king-room, 176px));
   }
   /* (The God King's frame is wider than his drawing: past the window's edge, its empty part is cut, not scrolled to. His drawing stays
      inside the window: sideSizes, and e2e/boss-side.spec.ts.) */
   /* (Below the window too, Dec 4: a freeze's cold burst on your back row (.pw-frost, grown to 2.1 squares) reached a pixel past the
      window's bottom and gave the page a scrollbar for its 900 ms (formats.spec.ts, the God King on a computer). The column is the window's
      height in a battle, so the cut is at the window's own edge: nothing seen changes.) */
-  .gm-main:has(> .arena > .tower-space):has(.screen.game > .boss-dock) {
+  /* (The window's edges, as from 1100 px: on the app's box, never `.gm-main`'s, which is 10 px inside the window.) */
+  #app:has(.gm-main > .arena > .tower-space):has(.screen.game > .boss-dock) {
     overflow: clip;
   }
   .arena:has(> .tower-space) .boss-side > .dd-timers {

@@ -1547,3 +1547,12 @@ showed the same cause one step further on. His entrance drops him in from the ai
 placement check measured whichever frame it landed on. At rest the place still "fit": a kept line may sit up to 54 px over his head, so a
 crouch doesn't shake it. Both fixes treated a frame of his entrance as a pose he keeps. **The fix:** a place taken while he enters is placed
 again once he stands. docs/decisions/2026-12-08-entrance-placed-again.md.
+
+## A fix checked against the window, not the screenshot (Dec 8, 2026)
+
+Eric asked twice (Dec 7, Dec 8) for the God King not to be cut off on the right. #1329 found a real cause (he was sized before the dock laid
+out) and its check passed: his drawing inside the window. Eric's still showed the cut 47 px inside his window, with empty page past it,
+so the window's edge was never what cut him: `.gm-main`, the centered game frame, clipped him at its own edge. Nobody laid the fix's still
+beside Eric's, which would have shown his cut wasn't at the window's edge. The gold ring round him (Dec 7, "this border around the king")
+was in the same brief and never looked for. **The fix:** the clip moved to the window's edges, the sizes measure every clipping box, and
+the check measures his drawn pixels against each. docs/decisions/2026-12-08-tower-side-r2.md.

@@ -6,7 +6,8 @@
  * of his pawns anywhere on the board (they glow; the engine's pick, tusksPairs). On the crowd's turn, taking either one
  * stops it. On his next turn, the fusion is his move: both are lifted off, an elephant (a bishop in every way) lands on
  * one of their two squares, the engine's pick (fuseFrom), and the crowd's turn begins (in check, it waits for his next
- * turn, the marks staying, and he answers the check with a move). At most tusksMax a battle. His elephants' squares are
+ * turn, the marks staying, and he answers the check with a move). At most tusksMax a battle, and at most tusksCastsMax casts,
+ * fused or not (Eric, Dec 8). His elephants' squares are
  * tracked as they move, so the app can draw them with their own art.
  *
  * His ultimate, the Mammoth Slam: his rage meter full (its warning as a crowd turn begins), at the start of his turn,
@@ -15,7 +16,8 @@
  * a bishop on its color, a pawn never on the first or last rank, never giving check, never left hanging when another
  * square avoids it; landing). The engine picks the three so the hit is real but capped (slamFrom: it plays the turns
  * out and puts them down), and they come down early, at the start of his turn, when he has a mate in one only because
- * they're up. A Slam that lifts nothing keeps the meter and comes again on his next turn.
+ * they're up. A Slam that lifts nothing keeps the meter and comes again on his next turn. At most maxUltimates.alfil (two)
+ * a battle (Eric, Dec 8): after the last his meter stays on the bar, empty and dimmed, and the test trigger refuses.
  *
  * Never an illegal position: the fusion never leaves his king attacked (the crowd moves next), gives check, leaves the
  * crowd without a move or ends the game (a dead draw), the lift never leaves the crowd's king in check or adds a check on
@@ -537,6 +539,9 @@ export function airborneView(p: Pick<BossPowerState, "airborne" | "slam" | "turn
 /** Alfil's step's ask (BossStep.ask): the candidates, and for his fusion the Slam's pieces that land right after it. */
 type AlfilAsk = StepPick & { land?: SlamPiece[] };
 
+/** How many Mammoth Slams a battle he has at most (BOSS_POWERS.maxUltimates.alfil; none set: no cap). */
+const slamMax = (s: Pick<BossPowerSettings, "maxUltimates"> = BOSS_POWERS): number => s.maxUltimates?.["alfil"] ?? Infinity;
+
 export const ALFIL: BossRules = {
   id: "alfil",
   // (His turn's steps, one after another (the Mammoth Slam, the fusion of his last cast, a new cast), each its own screen, then his
@@ -573,14 +578,21 @@ export const ALFIL: BossRules = {
   // turn, after the crowd's move (slamDue). The test switch: warned as the second turn begins. The trigger (`ultNext`,
   // kept): at the start of his next turn, without the warning.
   ultimate(next, t) {
+    if ((next.ults ?? 0) >= slamMax(t.s)) return false;
     if (next.warnAt === undefined && !t.ultNext && (meterFull(next, t) || testSwitch(t, next))) {
       next.warnAt = t.turn;
       t.events.push({ kind: "warn", turn: t.turn });
     }
     return false;
   },
-  // The Slam runs (the meter held empty, no other ultimate) while its pieces are up.
-  ultimateRunning: (p) => !!p.airborne?.length,
+  // The Slam runs (the meter held empty, no other ultimate) while its pieces are up. After his last (maxUltimates.alfil), for the
+  // rest of the battle: none come.
+  ultimateRunning: (p, _turn, s) => (p.ults ?? 0) >= slamMax(s) || !!p.airborne?.length,
+  // At most maxUltimates.alfil Slams a battle (Eric, Dec 8: two): after the last his meter stays empty, shown dimmed.
+  get ultimateMax() {
+    return slamMax();
+  },
+  spentMeterShown: true,
   // As a crowd turn begins: his fusion, when it was his move just now (alfilBattle.apply), and the landing (after his
   // move or fusion: alfilBattle.landDue).
   everyTurn(next, t) {
@@ -671,7 +683,7 @@ export const alfilBattle = {
    * the fusion of his last cast (his move: his turn ends with it, unless it fails; in check, it waits, the marks staying,
    * and he answers the check with a move: no fusion can; and when passing would lose real material, the pass guard, it
    * waits the same way: `passWait`), a new cast (his turn from tusksFirst, every tusksEvery, at most tusksMax
-   * elephants; then his move). Null: nothing (or it isn't his turn). Each is done once (its state moves on), so his turn
+   * elephants and tusksCastsMax casts; then his move). Null: nothing (or it isn't his turn). Each is done once (its state moves on), so his turn
    * can begin with more than one.
    */
   step(b: Battle, s: BossPowerSettings = BOSS_POWERS): AlfilStep | null {
@@ -684,7 +696,8 @@ export const alfilBattle = {
     const checked = gridKingAttacked(gridOf(boardOf(b).fen), other(boss.crowdSide));
     if (p.tusks) return p.tusks.turn < turn && !checked && p.passWait !== boss.crowdMoves ? "fuse" : null;
     const { first } = tusksSchedule(b, s);
-    if (!checked && (p.fused ?? 0) < s.tusksMax && turn >= (p.tusksNext ?? first) && castPairs(b, turn).length) return "tusks";
+    // (At most tusksMax elephants and tusksCastsMax casts a battle, fused or not: Eric, Dec 8.)
+    if (!checked && (p.fused ?? 0) < s.tusksMax && (p.tusksCasts ?? 0) < s.tusksCastsMax && turn >= (p.tusksNext ?? first) && castPairs(b, turn).length) return "tusks";
     return null;
   },
 
@@ -767,7 +780,7 @@ export const alfilBattle = {
     const turn = hisTurn(boss, boardOf(b).history.length);
     if (step === "tusks") {
       const pawns = castPick(castPairs(b, turn), pick)!;
-      setPowers(b, (p) => ({ ...p, tusks: { turn, at: boss.crowdMoves, pawns }, tusksNext: turn + tusksSchedule(b, s).every, events: [...p.events, { kind: "tusks", turn: p.turn, squares: pawns }] }));
+      setPowers(b, (p) => ({ ...p, tusks: { turn, at: boss.crowdMoves, pawns }, tusksCasts: (p.tusksCasts ?? 0) + 1, tusksNext: turn + tusksSchedule(b, s).every, events: [...p.events, { kind: "tusks", turn: p.turn, squares: pawns }] }));
     } else if (step === "fuse") {
       const pawns = boss.powers!.tusks!.pawns;
       const options = fusionOptions(fen, pawns, other(crowd));

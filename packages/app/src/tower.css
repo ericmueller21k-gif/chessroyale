@@ -1802,17 +1802,18 @@
   height: 10px;
 }
 
-/* ---- A floor's Moves box, taller (Eric, Dec 7: "maybe this moves thing could be a bit bigger and take up that space that's above the pawn
-   and the king ... about twice the size of what it is now"): a computer's and a tablet held across. Twice a boss battle's (--mv-h there:
-   half the board less 73 px), down to 12 px over your pawn's box and the God King's head at rest (both 152 px a size, `--king-k`, over the
-   board's foot; the God King's tallest beat may pass over the box's foot for its moment, as over the board). In a party the chat under it
-   keeps 150 px over the team (2 x 84 px and their checks): the moves first, the chat the rest. ---- */
+/* ---- A floor's Moves box, as tall as the room it has (Eric, Dec 7: "take up that space that's above the pawn and the king"; Dec 8: "moving
+   in accordance to how much space is available ... if we're in a group of 4 here, then it should get pushed up"): a computer's and a tablet
+   held across. From the board's top line down to 12 px over your pawn's box and the God King's head at rest (both 152 px a size, `--king-k`,
+   over the board's foot), so it grows and shrinks with the board and their size. He and your pawn draw over it (styles.css, z-index 1), so
+   his raised sword passes in front of it. In a party the chat under it keeps 150 px over the team (2 x 84 px and their checks): the moves
+   first (120 px at least), the chat the rest. ---- */
 @media (min-width: 900px) and (min-height: 600px) {
   .screen.game:has(> .mv-side):has(> .boss-dock:not(.dk-party)):has(.tw-col-title, .tw-strip) {
-    --mv-h: min(2 * max(120px, calc(var(--board-px, 456px) / 2 - 73px)), calc(var(--board-px, 456px) - 152px * var(--king-k, 1) - 12px));
+    --mv-h: calc(var(--board-px, 456px) - 152px * var(--king-k, 1) - 12px);
   }
   .screen.game:has(> .mv-side):has(> .boss-dock.dk-party):has(.tw-col-title, .tw-strip) {
-    --mv-h: max(120px, min(2 * max(120px, calc(var(--board-px, 456px) / 2 - 73px)), calc(var(--board-px, 456px) - 2 * 84px - 32px - 24px - 150px)));
+    --mv-h: max(120px, calc(var(--board-px, 456px) - 2 * 84px - 32px - 24px - 150px));
   }
 }
 
