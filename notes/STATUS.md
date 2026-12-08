@@ -1,4 +1,5 @@
 - Nov 20 ~17:45 UTC: ERIC refined: primary rule only for "add pieces" non-ult powers on shared tower floors (brief updated); Wrangler: ult off only on SHARED tower floors (solo floor keeps it) + in ALL modes at most once a game then greyed (sent to tower-fixes helper).
+- 6:00 a.m. Central Dec 8: MY MISTAKE: Eric named the closed shop page as his exception to nothing-hidden (my own brief said so). Round 3 helper restores round 1 page, keeps the server refusal, trims note and body.
 - 5:30 a.m. Central Dec 8: tower-start-tickets done (claude/tower-start-tickets). Closed page hid the shop (breaks nothing-hidden): round 2 helper session_01JuCWRt9g7gC4phrWvEoz5M (Opus high) greys it instead. Asked Eric: restarting after each floor-1 win pays 130 a win (farm). No PR yet.
 - 5:55 a.m. Central Dec 8: main 07907186 green 1385/0/0.
 - 5:20 a.m. Central Dec 8: #1334 ledger flake merged (07907186; PR 38/0/0, check green). Watching main. Check-in re-armed for 8 a.m. Central (14:00Z).
