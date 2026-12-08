@@ -1550,7 +1550,9 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   - *A crowd goes up between frames:* a frame makes no label and puts no picture on the GPU. New labels, a dressed pawn's picture, an
     item's frame or a ride's frame are asked for and made and put on their pages between frames (`Town3D.between`, in Town.tsx's
     `pumpSoon` slice, `picSliceMs`), as the old renderer's picture service did; each is drawn from the frame after (plain, or on foot,
-    until then). Measured first: making a page's smaller copies again on every frame that brought a picture cost a crowd's arrival a
+    until then; a tag at a new pixel ratio or a new size keeps drawing its last picture until the new one is made). Fixed on the way:
+    `forgetTags` read a sized tag's key (`tag|bot|Name|10`, a screen under 1.5 device pixels a CSS pixel) as the name "Name|10", so every
+    sized tag was let go each time it ran. Measured first: making a page's smaller copies again on every frame that brought a picture cost a crowd's arrival a
     third more a frame, and writing each picture's own smaller copies from canvases cost more still.
   - *The old renderer's decoded baked files* (about 150 MB, which it still loads beside the engine's) are let go once the engine has its
     own; none of their pictures is read after (`__townPaint().pictures.lateReads`). Until then they were held for the whole visit.

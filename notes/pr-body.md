@@ -6,7 +6,7 @@ Title: The world engine, neon's second audit fixed: nothing piles up off the scr
 - **Close3D lets go** (#3); **nothing past the fog** is posed or drawn (#4); **shadows fade with the fog** (section 4, Eric: yes).
 - **The load in steps under the card** (#5): each page's upload, the see-through check, meshes, light bake (buffers taken in turn), GPU meshes; then every shader compiled and used once, a program a step (`Engine.warmUp`), and one frame drawn there. 16-bit indices made once. **No search a frame** (#6).
 - **Picking and occlusion in `world/`** (`WorldIndex`, section 2 #5); the town uses it. #2, #3, #4, #6 of section 2 written in the town page, "Before the first room or dungeon".
-- **Found:** the old renderer's decoded baked files (about 150 MB) were held for every visit under the engine; let go once the engine has its pages.
+- **Found:** the old renderer's decoded baked files (about 150 MB) were held for every visit under the engine; let go once the engine has its pages. `forgetTags` read a sized tag's key (`tag|bot|Name|10`, computers at 1x) as the name "Name|10" and let every sized tag go each time; fixed.
 - Decision: `2026-12-08-world-engine-audit-2.md`; town page "Neon's second audit, fixed"; LESSONS.
 
 ## Player-visible
