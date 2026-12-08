@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
-import { SEAL_CLOSED, SHOP_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
+import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -296,7 +296,7 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   await intoTower(page);
   // (The shop resting (PAUSE_SHOP, which the local server can't turn on mid-run): its card says `paused`, and a Buy greys with why. The
   // card as the server sends it as his page opens (Dec 8: POST …/visit), `paused` set, its first item one you could buy otherwise and its
-  // refresh free, a climb of yours open (outside one every button greys: Dec 8). The review of #1276, m4.)
+  // refresh free, a climb of yours open (outside one the page shows no shelves: Dec 8). The review of #1276, m4.)
   await page.route("**/api/tower/shop/visit", async (route) => {
     const res = await route.fetch();
     const body = (await res.json()) as { items: { state: string }[] };
@@ -438,31 +438,21 @@ test("the seal's shop v2 (Dec 7): buy, hands full at three, selling one back for
   await expect(shop).toBeHidden();
 });
 
-test("the seal outside a climb, and a climb's start tickets (Eric, Dec 7: \"come back when you've started a run\"; \"Here's an extra 100 tickets to get you started\"): no climb, his line, every box in its place greyed and \"Start a climb to shop.\"; a climb with a floor won, +100 on the first visit, never again", { tag: "@phone-only" }, async ({ page }) => {
+test("the seal outside a climb, and a climb's start tickets (Eric, Dec 7: \"come back when you've started a run\"; \"Here's an extra 100 tickets to get you started\"): no climb, his line alone and no shelf, price or Buy; a climb with a floor won, +100 on the first visit, never again", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
   const uid = await pageAccountId(page);
   const ticketsNow = async () => (await localSql<{ tickets: number }>(page, "SELECT tickets FROM wallets WHERE user_id = ?", uid))[0]?.tickets ?? 0;
   await localSql(page, "INSERT INTO wallets (user_id, tickets) VALUES (?, 12) ON CONFLICT (user_id) DO UPDATE SET tickets = 12", uid);
-  await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, 'extra-pawn', 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", uid);
-  // (No climb (Dec 8, round 2: "nothing hidden, nothing shifts"): the seal says to come back; the shelf's three items, the chosen one's box,
-  // the inventory with what you carry, Buy and the refresh all in their places, greyed and not tappable, with why under the buttons.)
+  // (No climb: the seal says to come back, and the page shows nothing else, whatever a tap on him.)
   let shop = await tapRoom(page, "aside", "Shop");
   const card = shop.getByTestId("tower-shop");
   await expect(card).toHaveAttribute("data-ready", "");
   await expect(card).toHaveAttribute("data-closed", "");
   await expect(shop.locator(".tws-say")).toHaveText(SEAL_CLOSED);
-  await expect(shop.locator(".tws-slot[data-item]")).toHaveCount(TOWER_SHOP.show);
-  for (const slot of await shop.locator(".tws-slot").all()) await expect(slot).toBeDisabled();
-  await expect(shop.locator(".tws-pick h3")).not.toBeEmpty();
-  await expect(shop.locator('.tws-own[data-item="extra-pawn"]')).toBeDisabled();
-  for (const greyed of [".tws-buy", ".tws-refresh"]) await expect(shop.locator(greyed), greyed).toBeDisabled();
-  await expect(shop.locator(".tws-foot")).toHaveText(SHOP_CLOSED);
+  for (const hidden of [".tws-shelf", ".tws-slot", ".tws-inv", ".tws-buy", ".tws-refresh"]) await expect(shop.locator(hidden).first(), hidden).toBeHidden();
   await expect(shop.getByTestId("tower-tickets")).toHaveText("12");
   await shop.getByRole("button", { name: "Talk to the seal" }).click();
   await expect(shop.locator(".tws-say")).toHaveText(SEAL_CLOSED);
-  // (The line under the buttons keeps its row; its box is its text's width, which changes with what it says.)
-  const boxes = [".tws-keeper", ".tws-shelf", ".tws-pick", ".tws-inv", ".tws-buy", ".tws-refresh"] as const;
-  const closedBoxes = await Promise.all(boxes.map((b) => shop.locator(b).boundingBox()));
   await still(page, "seal-shop-closed");
   await shop.getByRole("button", { name: "Back", exact: true }).click();
   await expect(shop).toBeHidden();
@@ -477,11 +467,6 @@ test("the seal outside a climb, and a climb's start tickets (Eric, Dec 7: \"come
   await expect(shop.getByTestId("tower-tickets")).toHaveText(String(12 + TOWER_SHOP.startTickets));
   expect(await ticketsNow()).toBe(12 + TOWER_SHOP.startTickets);
   await expect(shop.locator(".tws-slot[data-item]")).toHaveCount(TOWER_SHOP.show);
-  // (Open now: the same boxes in the same places, and something to buy.)
-  expectSameBoxes(await Promise.all(boxes.map((b) => shop.locator(b).boundingBox())), closedBoxes, "nothing moves between the closed shop and the open one");
-  await expect(shop.locator(".tws-slot").first()).toBeEnabled();
-  await expect(shop.locator('.tws-own[data-item="extra-pawn"]')).toBeEnabled();
-  await expect(shop.locator(".tws-foot")).not.toHaveText(SHOP_CLOSED);
   await still(page, "seal-shop-start");
   await shop.getByRole("button", { name: "Back", exact: true }).click();
   await expect(shop).toBeHidden();

@@ -205,17 +205,14 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   are 100 tickets to get you started." (`town/seal-lines.ts` `sealStart`) and the purse shows the total. Starting a climb, or starting
   over, pays nothing until a floor of it is won; a climb restarted after each floor-1 win still pays 100 each time (the decision's note).
 - **Outside a climb** (Eric, Dec 7: "if it sees that you're not currently in a run ... it shouldn't be showing you anything in the shop
-  ... He can just say like, come back when you've started a run"; Dec 8, round 2: Eric's "nothing hidden, nothing shifts" holds here too):
-  the card's `climbing` (an open climb of yours, solo or a party copy) false and you're not in a tower party (a host's guest holds no climb
-  and still buys for its floors: Town.tsx passes `inParty`), the page keeps the open shop's layout at every size, `data-closed` on it. The
-  seal says "Come back once you've started a climb." (`SEAL_CLOSED`), and a tap on him keeps that line. Today's three items stay on the
-  shelf and the first stays in the item box, greyed. The inventory shows what you carry, and Buy and "Refresh items" are greyed; none of
-  them can be tapped. The line under the buttons says "Start a climb to shop." (`SHOP_CLOSED`, both in `town/seal-lines.ts`). Nothing
-  moves between the closed page and the open one. The server refuses a buy or refresh sent anyway (a stale page) with the same words
-  (409, `TOWER_SHOP_LINES.closed`, the card with it; `shopClosed`), nothing spent and the refresh kept. A tower party's page sends
-  `party: true` on both, since the server can't see a party between floors; a forged flag only buys at the counter's price, as any buy
-  outside a climb did before. Checked before the buy, not in its statement, for the same reason. Selling back is still taken outside a
-  climb.
+  ... He can just say like, come back when you've started a run"; his own exception to "nothing hidden"): the card's `climbing` (an open
+  climb of yours, solo or a party copy) false and you're not in a tower party (a host's guest holds no climb and still buys for its floors:
+  Town.tsx passes `inParty`), the page is the seal behind his counter alone, his box filling it, saying "Come back once you've started a
+  climb." (`SEAL_CLOSED`); no shelf, price, inventory, Buy or refresh, and a tap on him keeps that line. The server refuses a buy or
+  refresh sent anyway (a stale page): 409 with "Start a climb to shop." (`TOWER_SHOP_LINES.closed`, `shopClosed`) and the card, nothing
+  spent and the refresh kept. A tower party's page sends `party: true` on both, since the server can't see a party between floors; a
+  forged flag only buys at the counter's price, as any buy did before, so it's checked before the buy, not in its statement. Selling back
+  is still taken outside a climb.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
   `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1),
   `perClimb` (Extra Life's 1) and `chance` (the Dice Block's 1/3: below). Built now: every item but Spyglass, Cleanse and Second Stand.
@@ -300,8 +297,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   and deleting; the review of #1316: a host's guest can't sell or begin a floor mid-floor and their counter moves once, no floor begins
   beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
   its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box and a shop item tapped back to
-  Buy there; "the seal outside a climb, and a climb's start tickets": his line, every box in its place greyed and not tappable, "Start a climb to
-  shop.", the same boxes once a climb is open, then +100 on the first visit, never again; "an admin's Win this match":
+  Buy there; "the seal outside a climb, and a climb's start tickets": his line alone and no shelf, then +100 on the first visit, never again; "an admin's Win this match":
   the stack).
 
 ## The piece items (built, Dec 5: step 2 of the tower shop)

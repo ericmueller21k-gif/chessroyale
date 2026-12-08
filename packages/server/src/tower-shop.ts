@@ -99,15 +99,15 @@ export const TOWER_SHOP_LINES = {
   /** The refresh asked for while it can't show anything new (refreshHasNew: no item outside the first three). */
   noneNew: "The seal has no new items to show yet.",
   /**
-   * A buy or refresh with no climb of yours open, outside a tower party (Dec 8, round 2): the page greys both with these words under its
-   * buttons (app TowerShop.tsx SHOP_CLOSED), so only a stale page or a hand-made request sends one.
+   * A buy or refresh with no climb of yours open, outside a tower party (Dec 8): the page shows neither there (the seal's line alone, app
+   * TowerShop.tsx SEAL_CLOSED), so only a stale page or a hand-made request sends one, and it spends nothing.
    */
   closed: "Start a climb to shop.",
 } as const;
 
 /**
  * No climb of yours open (the card's `climbing`) and the request not from a tower party (`party: true`: a host's guest holds no climb of
- * their own and still buys for its floors; the server can't see a party between floors, so the page says so). Dec 8, round 2: the seal
+ * their own and still buys for its floors; the server can't see a party between floors, so the page says so). Dec 8: the seal
  * sells nothing outside a climb. Checked before the buy, not in its statement: a climb ending in between costs nothing, as the item is
  * carried into the next climb, the way any buy was before.
  */

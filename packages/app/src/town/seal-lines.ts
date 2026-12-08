@@ -11,14 +11,6 @@ export const sealStart = (n: number) => `First time at my counter this climb? He
 
 /**
  * His line with no climb of yours open and no tower party (Eric, Dec 7: "it shouldn't be showing you anything in the shop ... He can just
- * say like, come back when you've started a run."). The rest of the page stays in its place, greyed, with "Start a climb to shop." under its
- * buttons (Dec 8, round 2: "nothing hidden, nothing shifts").
+ * say like, come back when you've started a run."): the page shows nothing else, his own exception to "nothing hidden".
  */
 export const SEAL_CLOSED = "Come back once you've started a climb.";
-
-/**
- * The line under the shop's buttons outside a climb (Dec 8, round 2: the page keeps every box in its place, greyed; Eric's "nothing hidden,
- * nothing shifts"): why nothing can be bought. The server refuses a buy or refresh sent anyway with the same words (server tower-shop.ts
- * TOWER_SHOP_LINES.closed).
- */
-export const SHOP_CLOSED = "Start a climb to shop.";

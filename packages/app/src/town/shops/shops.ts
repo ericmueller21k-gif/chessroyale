@@ -188,7 +188,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
       talkAt: [{ c: 6, r: 4 }, { c: 7, r: 4 }, { c: 8, r: 4 }],
       // (His lines for a stocked shop, Dec 7: Eric, "He says he's stocking the shelves. Come back soon. But there's clearly stuff on the
       // shelves." The counter is never empty (three items unlock from the start), so no line says to come back. Outside a climb (Dec 8) he
-      // says town/seal-lines.ts SEAL_CLOSED instead, and the page's items and buttons grey.)
+      // says town/seal-lines.ts SEAL_CLOSED instead, and the page shows no shelves.)
       says: ["Fresh stock on the shelves today. Take your time and look around.", "Everything here has been up the tower at least once. Most of it came back.", "The clerk sends you up, and I make sure you're ready for it. What can I get you?"],
     },
     prizes: [],

@@ -15,7 +15,7 @@ const TOWNS_SHOPS_TOWER_SAYS = SHOPS.tower?.aside?.says ?? [];
 /**
  * Dev only: the seal's shop page alone (`/tower-shop-preview.html` on `npm run dev`), its server's answer faked. `?items=a,b,c` the
  * counter, `?held=a,b` your items, `?tickets=40`, `?pick=1` the chosen slot (`?pick=h0`: your first item), `?top=56` the app's bar
- * above the room (its box is the window less that), `?refresh=free|used|none`, `?climbing=0` (no climb: the page greyed), `?start=100`
+ * above the room (its box is the window less that), `?refresh=free|used|none`, `?climbing=0` (no climb: the seal's line alone), `?start=100`
  * (this visit paid a climb's start tickets). `?icons=1`: every item's icon instead, in a shelf slot at a
  * phone's and a computer's size and at twice that, and small as in a line (the top bar's chip, the God King's menu). `?stack=30`: a won
  * floor's ticket piles (TicketStack) instead, `?best=3` of them for best moves.
