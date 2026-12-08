@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER, TOWER_ITEM_IDS, TOWER_SHOP, finishFloor, floorTickets, newRun, sellPrice, shopStock, towerItem, towerPool, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
-import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
-import { TOWER_LINES, commitPartyFloor, finishTowerFloor, newTowerRun, partyFloorWrite, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, towerDownload, towerState, type Fight } from "../src/tower.ts";
+import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
+import { TOWER_LINES, commitPartyFloor, finishTowerFloor, newTowerRun, partyFloorWrite, payStartTickets, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, towerDownload, towerResponse, towerState, type Fight } from "../src/tower.ts";
 import { TOWER_SHOP_LINES, buyTowerItem, payTickets, refreshTowerShop, sellTowerItem, shopRoll, ticketsOf, towerShopState, useTowerItem } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
@@ -871,6 +871,190 @@ describe("tower shop v2, phase B: Extra Life (used as it's bought: a life for yo
       const end = await finish(sql, ann.id, next.id, "lost", T0 + 101 + k * 10);
       expect(end.body, `loss ${k + 2}`).toMatchObject({ status: k < 2 ? "open" : "out", lives: k < 2 ? 1 - k : 0 });
     }
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+});
+
+describe("a climb's start tickets (Eric, Dec 7: \"the first time you go to the shop ... Here's an extra 100 tickets to get you started\")", () => {
+  const S = TOWER_SHOP.startTickets;
+  /** Floors lost until the open solo climb is out (its lives, then the one that ends it). */
+  async function outOf(sql: Sql, userId: string, t: number) {
+    for (let k = 0; (await towerState(sql, userId, POOL)).runs.solo && k < 10; k++) {
+      const f = await nextFloor(sql, userId, ++t);
+      await finish(sql, userId, f.id, "lost", (t += MIN_WIN));
+    }
+    return t;
+  }
+  /** A party of `uids` (each a copy: their own climb) begins a floor and the room writes `outcome` for everyone. */
+  async function partyFloor(sql: Sql, uids: string[], now: number, id: string, outcome: "won" | "lost", host?: string) {
+    const read = await preparePartyFloor(sql, uids, now, { pool: POOL, seed: 777, ...(host ? { host } : {}) });
+    if (!read.ok) throw new Error("refused");
+    const fight: Fight = { id, startedAt: now, lobby: `R${id.slice(-4)}` };
+    expect(await commitPartyFloor(sql, read.prep, fight, now, new Set())).toBe(true);
+    const rec = { code: fight.lobby, towerQueue: uids.map((uid) => ({ fight: id, end: { uid, outcome } })) } as unknown as LobbyRecord;
+    await writeTowerEnds({ sql, paused: false, off: [] }, rec, now + 1000, async () => undefined);
+    return read.prep.plan.kind;
+  }
+
+  it("paid on the first visit once the climb has won a floor, never before (none open, a floor under way, a floor lost), never twice (a second visit, two tabs at once)", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    expect(S).toBe(100);
+    expect(await payStartTickets(sql, ann.id, T0)).toBeNull();
+    let t = T0;
+    const f1 = await floorUnderWay(sql, ann.id, t);
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    // (Floor 1 lost: a life spent and floor 2 next, but no floor won yet.)
+    await finish(sql, ann.id, f1, "lost", (t += MIN_WIN));
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    const f2 = await nextFloor(sql, ann.id, ++t);
+    await finish(sql, ann.id, f2.id, "won", (t += MIN_WIN));
+    const won = await ticketsOf(sql, ann.id);
+    expect(won).toBe(floorTickets(2));
+    expect(await payStartTickets(sql, ann.id, ++t)).toEqual({ earned: S, total: won + S });
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    // (Two tabs opening his page at once: whichever goes second finds it paid.)
+    expect((await Promise.all([payStartTickets(sql, ann.id, ++t), payStartTickets(sql, ann.id, ++t)])).filter(Boolean)).toEqual([]);
+    // (Later floors and later visits: nothing more for this climb.)
+    const f3 = await nextFloor(sql, ann.id, ++t);
+    await finish(sql, ann.id, f3.id, "won", (t += MIN_WIN));
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(2) + floorTickets(3) + S);
+    expect(await sql.all("SELECT op_id, delta, reason FROM ledger WHERE reason = 'tower-start'")).toHaveLength(1);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("a visit read as due whose pay another visit took first (a race): nothing more, and it answers none", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const f1 = await floorUnderWay(sql, ann.id);
+    await finish(sql, ann.id, f1, "won", T0 + 1 + MIN_WIN);
+    // (The other visit's pay lands between this one's read and its statement.)
+    const batch = sql.batch.bind(sql);
+    let meanwhile = true;
+    sql.batch = async (list) => {
+      if (meanwhile && list.some((x) => JSON.stringify(x.params).includes("tower-start:"))) {
+        meanwhile = false;
+        expect((await payStartTickets(sql, ann.id, T0 + 2 + MIN_WIN))?.earned).toBe(S);
+      }
+      return batch(list);
+    };
+    expect(await payStartTickets(sql, ann.id, T0 + 3 + MIN_WIN)).toBeNull();
+    expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(1) + S);
+  });
+
+  it("once per climb: a new climb pays again only once its own floor is won; starting over, a climb that's out and a climb replaced before a win pay nothing", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    let t = T0 + 1;
+    const f1 = await floorUnderWay(sql, ann.id, T0);
+    await finish(sql, ann.id, f1, "won", (t += MIN_WIN));
+    expect((await payStartTickets(sql, ann.id, ++t))?.earned).toBe(S);
+    // (Started over: a new climb, nothing until a floor of it is won.)
+    expect((await newTowerRun(sql, ann.id, ++t, { confirm: true, pool: POOL, seed: 99 })).status).toBe(200);
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    for (let k = 0; k < 3; k++) expect((await newTowerRun(sql, ann.id, ++t, { confirm: true, pool: POOL, seed: 100 + k })).status).toBe(200);
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    const f = await nextFloor(sql, ann.id, ++t);
+    await finish(sql, ann.id, f.id, "won", (t += MIN_WIN));
+    expect((await payStartTickets(sql, ann.id, ++t))?.earned).toBe(S);
+    // (A climb that has won a floor but ends before a visit (out): no climb, nothing.)
+    expect((await newTowerRun(sql, ann.id, ++t, { confirm: true, pool: POOL, seed: 200 })).status).toBe(200);
+    const g = await nextFloor(sql, ann.id, ++t);
+    await finish(sql, ann.id, g.id, "won", (t += MIN_WIN));
+    t = await outOf(sql, ann.id, t);
+    expect((await towerState(sql, ann.id, POOL)).runs.solo).toBeNull();
+    expect(await payStartTickets(sql, ann.id, ++t)).toBeNull();
+    expect(await sql.all("SELECT op_id FROM ledger WHERE reason = 'tower-start'")).toHaveLength(2);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("the card says whether a climb of yours is open (outside one, the page shows no shelves): none, solo, a party copy, a climb that's out", async () => {
+    const sql = await world();
+    const [ann, bo] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com")];
+    expect((await towerShopState(sql, ann.id, 0)).climbing).toBe(false);
+    let t = await floorUnderWay(sql, ann.id).then(() => T0 + 1);
+    expect((await towerShopState(sql, ann.id, 0)).climbing).toBe(true);
+    // (The floor under way ends: out after the lives.)
+    const under = (await towerState(sql, ann.id, POOL)).runs.solo!.fight!.id;
+    await finish(sql, ann.id, under, "lost", (t += MIN_WIN));
+    t = await outOf(sql, ann.id, t);
+    expect((await towerState(sql, ann.id, POOL)).runs.solo).toBeNull();
+    expect((await towerShopState(sql, ann.id, 0)).climbing).toBe(false);
+    // (Only a party copy: climbing.)
+    await partyFloor(sql, [ann.id, bo.id], t + 1, "f00000000000000801", "lost");
+    expect([(await towerShopState(sql, ann.id, 0)).climbing, (await towerShopState(sql, bo.id, 0)).climbing]).toEqual([true, true]);
+  });
+
+  it("a party: each member once, for their own copy; a host's guest, holding no climb of theirs, nothing; where signing in is set up, a guest nothing", async () => {
+    const sql = await world();
+    const now = Date.now();
+    const [ann, bo, cy] = [await signedIn(sql, "ann@example.com", now), await signedIn(sql, "bo@example.com", now), await signedIn(sql, "cy@example.com", now)];
+    expect(await partyFloor(sql, [ann.id, bo.id], now, "f00000000000000901", "won")).toBe("new");
+    for (const u of [ann, bo]) {
+      expect(await payStartTickets(sql, u.id, now + 2000)).toEqual({ earned: S, total: floorTickets(1) + S });
+      expect(await payStartTickets(sql, u.id, now + 3000)).toBeNull();
+    }
+    // (Ann leads Cy, who holds no climb, up Ann's solo climb: Ann's climb pays Ann once it's won a floor; Cy is paid nothing, ever.)
+    expect((await newTowerRun(sql, ann.id, now + 4000, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    expect(await partyFloor(sql, [ann.id, cy.id], now + 5000, "f00000000000000902", "won", ann.id)).toBe("host");
+    expect((await payStartTickets(sql, ann.id, now + 7000))?.earned).toBe(S);
+    expect(await payStartTickets(sql, cy.id, now + 7000)).toBeNull();
+    expect((await towerShopState(sql, cy.id, 0)).climbing).toBe(false);
+    // (Where signing in is set up, a guest's climb pays nothing.)
+    const g = await guest(sql, now);
+    const f = await floorUnderWay(sql, g.id, now);
+    await finish(sql, g.id, f, "won", now + 1 + MIN_WIN);
+    expect(await payStartTickets(sql, g.id, now + 2 + MIN_WIN, { signedInOnly: true })).toBeNull();
+    for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
+  });
+
+  it("a guest's climb paid, then signed in: the climb moves to the account and is never paid again", async () => {
+    const sql = await world();
+    const g = await guest(sql);
+    const f = await floorUnderWay(sql, g.id);
+    await finish(sql, g.id, f, "won", T0 + 1 + MIN_WIN);
+    expect((await payStartTickets(sql, g.id, T0 + 2 + MIN_WIN))?.earned).toBe(S);
+    const ann = await signInWithIdentity(sql, g, "email", "ann@example.com", {}, T0 + 3 + MIN_WIN);
+    expect((await towerState(sql, ann.id, POOL)).runs.solo).not.toBeNull();
+    expect(await payStartTickets(sql, ann.id, T0 + 4 + MIN_WIN)).toBeNull();
+    expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(1) + S);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("POST /api/tower/shop/visit: the card with the tickets in it and `start` on the visit that paid; then the card alone", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const f = await floorUnderWay(sql, ann.id);
+    await finish(sql, ann.id, f, "won", T0 + 1 + MIN_WIN);
+    const visit = async () => (await (await towerResponse(new Request("https://x/api/tower/shop/visit", { method: "POST", body: "{}" }), sql, ann.id, { off: [], soloPaused: false, testSwitches: false }, T0 + 2 + MIN_WIN))!.json()) as { tickets: number; climbing: boolean; start?: unknown };
+    expect(await visit()).toMatchObject({ tickets: floorTickets(1) + S, climbing: true, start: { earned: S, total: floorTickets(1) + S } });
+    const again = await visit();
+    expect(again).toMatchObject({ tickets: floorTickets(1) + S, climbing: true });
+    expect(again.start).toBeUndefined();
+  });
+});
+
+describe("selling back for half what you paid (Eric, Dec 8: \"it lets you sell it for half of what you paid for it\")", () => {
+  it("a price changed since the buy (a new build) never changes what it sells for; an item with no buy found sells for half its price now", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    for (let f = 0; f < 6; f++) await payTickets(sql, ann.id, { fight: `${f}`.repeat(18), floor: 99, now: T0 });
+    const s = await towerShopState(sql, ann.id, 99, ready);
+    const item = s.items.find((i) => i.state === "buy")!;
+    expect((await buyTowerItem(sql, ann.id, T0, { item: item.id, roll: s.roll, draw: s.draw, request: "buy-000001" }, { best: 99, items: ready })).status).toBe(200);
+    const paid = item.price;
+    // (Its price doubled since: the card and the sale both pay half of what was paid.)
+    const dearer = (id: TowerItemId): TowerItemDef => ({ ...ready(id), price: ready(id).price * 2 });
+    expect((await towerShopState(sql, ann.id, 99, dearer)).sellFor).toEqual({ [item.id]: sellPrice({ price: paid }) });
+    const before = await ticketsOf(sql, ann.id);
+    const sold = await sellTowerItem(sql, ann.id, T0 + 10, { item: item.id, request: "sell-000001" }, { best: 99, items: dearer });
+    expect(sold).toMatchObject({ status: 200, body: { sold: item.id } });
+    expect(await ticketsOf(sql, ann.id)).toBe(before + sellPrice({ price: paid }));
+    // (One given outside a buy (no buy of it in the ledger): half its price now.)
+    const a = (await ledgerAccount(sql, ann.id))!;
+    expect(await applyOp(sql, a, { id: "test-gift:1", reason: "test", now: T0, legs: [leg.towerItems(ann.id, "hush", 1, "gift")] })).toBe("applied");
+    expect((await towerShopState(sql, ann.id, 99, dearer)).sellFor.hush).toBe(sellPrice({ price: 2 * towerItem("hush").price }));
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 });

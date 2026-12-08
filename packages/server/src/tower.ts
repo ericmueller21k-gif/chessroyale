@@ -1,8 +1,8 @@
-import { BATTLE_TOWER, CRYSTAL_BALL, DICE_ITEM, TOWER_PARTY, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
+import { BATTLE_TOWER, CRYSTAL_BALL, DICE_ITEM, TOWER_PARTY, TOWER_SHOP, diceDraw, diceSeed, finishFloor, isDiceFace, isDiceMove, isTowerItem, floorBossCount, floorStrength, floorUnlocks, floorSettings, floorsWonBest, leaveFloor, livesLeft, newRun, pausedLine, sideRefusal, startFloor, towerPartySettings, towerPool, type Settings, type TowerItemId, type TowerRun } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { recordBossBattle, type BossRecord } from "./fairplay-bosses.ts";
 import { bossMarks } from "./boss-marks.ts";
-import { cond, type Cond } from "./ledger.ts";
+import { applyOp, cond, ledgerAccount, leg, type Cond } from "./ledger.ts";
 import type { PartyFloorEnd } from "./lobby.ts";
 import {
   buyTowerItem,
@@ -18,9 +18,11 @@ import {
   sellTowerItem,
   shopRoll,
   takeWithTickets,
+  ticketsOf,
   ticketsPaidFor,
   ticketsPay,
   towerShopState,
+  type TicketsPaid,
   useCrystalBall,
   useTowerItem,
 } from "./tower-shop.ts";
@@ -465,6 +467,40 @@ const openRow = (sql: Sql, userId: string, kind: TowerKind) => sql.first<RunRow>
  * Never above BATTLE_TOWER.floors, should a run be saved above it.
  */
 const RUN_BEST = `MIN(MAX(peak, COALESCE(CASE WHEN json_valid(met) THEN json_extract(met, '$.won') END, CASE WHEN status = 'top' THEN floor ELSE floor - 1 END)), ${BATTLE_TOWER.floors})`;
+/**
+ * A climb's start tickets (Eric, Dec 7: "the first time you go to the shop ... he says like, oh, it's your first time. Here's an extra 100
+ * tickets to get you started"; docs/decisions/2026-12-08-tower-start-tickets.md): on a visit to the seal's shop (POST /api/tower/shop/visit,
+ * as his page opens), every open climb of yours (your solo climb, your own party copy) that has won a floor (RUN_BEST: `peak` keeps a copy
+ * taken back counting) and hasn't had them is paid TOWER_SHOP.startTickets, once: op `tower-start:<run id>`, its guard the same facts in its
+ * own statement. A run is one account's and keeps its id through the sign-in merge, so a guest's climb is never paid again as the account's;
+ * a party's members are each paid once, for their own copies. A host's guests hold no climb of theirs: nothing. Where signing in is set up,
+ * only a signed-in account, as a floor's tickets. Null: nothing paid on this visit.
+ */
+export async function payStartTickets(sql: Sql, userId: string, now: number, opts: { signedInOnly?: boolean } = {}): Promise<TicketsPaid | null> {
+  const due = await sql.all<{ id: string }>(
+    `SELECT id FROM tower_runs WHERE user_id = ? AND status = 'open' AND ${RUN_BEST} >= 1
+       AND NOT EXISTS (SELECT 1 FROM ledger WHERE op_id = 'tower-start:' || tower_runs.id AND leg = 0) ORDER BY id`,
+    userId,
+  );
+  if (!due.length) return null;
+  if (opts.signedInOnly && !(await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
+  const a = await ledgerAccount(sql, userId);
+  if (!a) return null;
+  const n = TOWER_SHOP.startTickets;
+  let earned = 0;
+  for (const { id } of due) {
+    const out = await applyOp(sql, a, {
+      id: `tower-start:${id}`,
+      reason: "tower-start",
+      now,
+      when: cond(`EXISTS (SELECT 1 FROM tower_runs WHERE id = ? AND user_id = ? AND status = 'open' AND ${RUN_BEST} >= 1)`, id, userId),
+      legs: [leg.tickets(userId, n, `tower-start:${id}`)],
+    });
+    if (out === "applied") earned += n;
+  }
+  return earned ? { earned, total: await ticketsOf(sql, userId) } : null;
+}
+
 /** The best a climb counts for, in SQL (Dec 4): a squad climb's the squad best (stored kind 'party'), any other the solo best. */
 const RUN_BEST_KIND = "CASE WHEN squad = 1 THEN 'party' ELSE 'solo' END";
 
@@ -1017,6 +1053,7 @@ const POSTS = new Set([
   "/api/tower/stop",
   "/api/tower/farewell",
   "/api/tower/notice",
+  "/api/tower/shop/visit",
   "/api/tower/shop/buy",
   "/api/tower/shop/refresh",
   "/api/tower/shop/sell",
@@ -1041,6 +1078,7 @@ const SHOP = "/api/tower/shop";
  *   POST /api/tower/farewell {boss} → {farewell} (seenFarewell)
  *   POST /api/tower/notice → {notice: false} (the squad heads-up's "Don't show this again": towerNoticeOff)
  *   GET /api/tower/shop → the seal's card (Dec 5; tower-shop.ts towerShopState: your tickets, the items you carry, the counter)
+ *   POST /api/tower/shop/visit → the card, and `start: {earned, total}` when this visit paid a climb's start tickets (Dec 8: payStartTickets)
  *   POST /api/tower/shop/buy {item, roll, draw, request} → {bought, message, shop} | 400 | 409 {message, shop} | 503 (PAUSE_SHOP)
  *   POST /api/tower/shop/refresh {roll} → {shop} | 400 | 409 {message, shop} | 503 (v2, Dec 7: the visit's free refresh)
  *   POST /api/tower/shop/sell {item, request} → {sold, message, shop} | 400 | 409 {message, shop} | 503 (v2: the seal pays half)
@@ -1070,6 +1108,11 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   if (path === "/api/tower/farewell") return json(await seenFarewell(sql, userId, b.boss, now));
   if (path === "/api/tower/notice") return (await towerNoticeOff(sql, userId), json({ notice: false }));
   const shopOpts = async () => ({ best: await best(), ...(env.shopPaused ? { paused: true } : {}) });
+  // (His page opening: a climb's start tickets first (paid while the shop rests too, as a floor's are), then the card with them in it.)
+  if (path === "/api/tower/shop/visit") {
+    const start = await payStartTickets(sql, userId, now, env.signedInOnly ? { signedInOnly: true } : {});
+    return json({ ...(await towerShopState(sql, userId, await best())), ...(env.shopPaused ? { paused: true } : {}), ...(start ? { start } : {}) });
+  }
   if (path === "/api/tower/shop/buy") return answer(await buyTowerItem(sql, userId, now, b, await shopOpts()));
   if (path === "/api/tower/shop/refresh") return answer(await refreshTowerShop(sql, userId, now, b, await shopOpts()));
   if (path === "/api/tower/shop/sell") return answer(await sellTowerItem(sql, userId, now, b, await shopOpts()));

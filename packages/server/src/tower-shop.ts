@@ -413,6 +413,13 @@ export interface TowerShopState {
   busy: boolean;
   /** Some item still unlocks deeper than your best floor (core moreToUnlock): the card's foot says so. */
   more: boolean;
+  /**
+   * A climb of yours is open, solo or your own party copy (Dec 8: outside one, the page shows no shelves; Eric, Dec 7, "it shouldn't be
+   * showing you anything in the shop"). A host's guest holds none: the page counts being in a tower party too.
+   */
+  climbing: boolean;
+  /** What each item you hold sells for (sellFor: half what you paid at your latest buy of it), by id. */
+  sellFor: Partial<Record<TowerItemId, number>>;
 }
 
 /** What the card is drawn from, in one read: tickets, the roll and its refresh, the items held, the next floor, a floor under way, the seed. */
@@ -431,19 +438,23 @@ interface Facts {
   account: string | null;
   /** Your open solo climb (Extra Life's): a floor of it under way, and the lives bought for it. Null: none open. */
   climb: { busy: boolean; extra: number } | null;
+  /** Any climb of yours open, solo or a party copy. */
+  climbing: boolean;
 }
 async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
   const busy = floorUnderWay(userId);
-  const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null; climb: string | null }>(
+  const row = await sql.first<{ tickets: number | null; roll: number | null; refreshed: number | null; items: string | null; floor: number | null; busy: number; account: string | null; climb: string | null; climbing: number }>(
     `SELECT (SELECT tickets FROM wallets WHERE user_id = ?) AS tickets, s.roll AS roll, s.refreshed AS refreshed, s.floor AS floor,
        (SELECT json_group_object(item, n) FROM tower_items WHERE user_id = ? AND n > 0) AS items,
        ${busy.sql} AS busy,
        (SELECT account FROM ledger_accounts WHERE user_id = ?) AS account,
-       (SELECT json_object('busy', fight IS NOT NULL, 'extra', ${EXTRA_OF}) FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open') AS climb
+       (SELECT json_object('busy', fight IS NOT NULL, 'extra', ${EXTRA_OF}) FROM tower_runs WHERE user_id = ? AND kind = 'solo' AND status = 'open') AS climb,
+       EXISTS (SELECT 1 FROM tower_runs WHERE user_id = ? AND status = 'open') AS climbing
      FROM (SELECT 1) LEFT JOIN tower_shop s ON s.user_id = ?`,
     userId,
     userId,
     ...busy.params,
+    userId,
     userId,
     userId,
     userId,
@@ -469,8 +480,33 @@ async function shopFacts(sql: Sql, userId: string): Promise<Facts> {
     busy: !!row?.busy,
     account: row?.account ?? null,
     climb: climb ? { busy: !!climb.busy, extra: Number(climb.extra) || 0 } : null,
+    climbing: !!row?.climbing,
   };
 }
+
+/**
+ * What you paid for each item at your latest buy of it (Eric, Dec 8: the seal pays "half of what you paid for it"), from the ledger: a buy's
+ * op (`tower-buy`, reason `tower-shop`) has the tickets as its leg 0 and the item as its leg 1. Only `items` (those you hold) are read; one
+ * with no buy found (a gift, a guest's buy merged in by the ledger's moves) is left out, and sells for half its price now. Read by the
+ * ledger's (account, reason, created_at) index; a price changed since your buy (a new build) never changes what it sells for.
+ */
+async function paidFor(sql: Sql, account: string | null, items: readonly TowerItemId[]): Promise<Partial<Record<TowerItemId, number>>> {
+  if (!account || !items.length) return {};
+  // (SQLite's MAX picks its row's other columns: each item's latest buy.)
+  const rows = await sql.all<{ item: string; paid: number | null }>(
+    `SELECT b.item AS item, -(SELECT t.delta FROM ledger t WHERE t.op_id = b.op_id AND t.leg = 0 AND t.asset_kind = 'tickets') AS paid
+     FROM (SELECT asset_id AS item, op_id, MAX(created_at) FROM ledger
+           WHERE account = ? AND reason = 'tower-shop' AND leg = 1 AND asset_kind = 'tower_item' AND asset_id IN (SELECT value FROM json_each(?))
+           GROUP BY asset_id) b`,
+    account,
+    JSON.stringify(items),
+  );
+  const out: Partial<Record<TowerItemId, number>> = {};
+  for (const r of rows) if (isTowerItem(r.item) && typeof r.paid === "number" && r.paid > 0) out[r.item] = r.paid;
+  return out;
+}
+/** What an item you hold sells for: TOWER_SHOP.sellBack of what you paid (paidFor), else of its price now; rounded down (core sellPrice). */
+const sellFor = (def: TowerItemDef, paid: number | undefined): number => sellPrice({ price: paid ?? def.price });
 
 /** The lives bought for a climb (its `met`'s `extra`: tower.ts runOf), in SQL over a tower_runs row. */
 const EXTRA_OF = "COALESCE(CASE WHEN json_valid(met) THEN json_extract(met, '$.extra') END, 0)";
@@ -487,7 +523,11 @@ export async function towerShopState(sql: Sql, userId: string, best: number, ite
   const stock = shopStock(seed, f.roll, f.draw, { best, floor: f.floor }, TOWER_ITEM_IDS, items);
   const facts = { tickets: f.tickets, best, held: f.heldN, heldOf: f.held, ...(f.climb ? { climb: f.climb } : {}) };
   const refresh = f.draw === 1 ? "used" : refreshHasNew({ best }, TOWER_ITEM_IDS, items) ? "free" : "none";
-  return { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh, items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best) };
+  const heldIds = Object.keys(f.held) as TowerItemId[];
+  const paid = await paidFor(sql, f.account, heldIds);
+  const sells: Partial<Record<TowerItemId, number>> = {};
+  for (const id of heldIds) sells[id] = sellFor(items(id), paid[id]);
+  return { tickets: f.tickets, held: f.held, roll: f.roll, draw: f.draw, refresh, items: shopItems(stock, facts, items), busy: f.busy, more: moreToUnlock(best), climbing: f.climbing, sellFor: sells };
 }
 
 /** An answer: its HTTP status and body. */
@@ -645,8 +685,8 @@ function refusedWhy(shop: TowerShopState, id: TowerItemId, roll: number, draw: 0
 
 /**
  * POST /api/tower/shop/sell {item, request}: the seal buys back one item you hold (Dec 6, the director's call on Eric's "we need to make
- * sure items get used ... maybe you can sell items"), for half its price, rounded down (core sellPrice), so a slot frees without forcing a
- * use. Once per `request`, answered as the first did. Never while a floor of yours is under way, solo or a party's: what you hold is in
+ * sure items get used ... maybe you can sell items"), for half what you paid at your latest buy of it (Eric, Dec 8: "half of what you paid
+ * for it"; paidFor, else half its price now), rounded down (core sellPrice), so a slot frees without forcing a use. Once per `request`, answered as the first did. Never while a floor of yours is under way, solo or a party's: what you hold is in
  * it (409, "Finish the floor you're playing ..."). The ledger's guard checks both again in the sale's own statement. Refused (409) with
  * the card and why: none held (sold or used since). The shop paused: 503.
  */
@@ -665,7 +705,8 @@ export async function sellTowerItem(
   if (!a) return { status: 400, body: { message: TOWER_SHOP_LINES.bad } };
   const opId = keyFor(opKeys.request("tower-sell", request), a);
   const def = items(id);
-  const pay = sellPrice(def);
+  // (Half what you paid at your latest buy of it, else of its price now: paidFor. Dec 8.)
+  const pay = sellFor(def, (await paidFor(sql, a.account, [id]))[id]);
   // (A sale already made with this request: answered from the ledger, as the buy is: the item it sold (leg 0) and what it paid (leg 1;
   // none for an item that paid 0), whatever this request names or the prices are now. The review of #1316, m4.)
   const made = await firstLeg(sql, opId);
