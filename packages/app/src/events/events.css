@@ -264,7 +264,7 @@
 }
 .ev-ms {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
 }
@@ -287,9 +287,6 @@
     sans-serif;
   font-variant-numeric: tabular-nums;
   color: #fff;
-}
-.ev-tile.ms .ev-tile-d {
-  color: var(--fd-gold);
 }
 .ev-tile small {
   font-size: 10px;
