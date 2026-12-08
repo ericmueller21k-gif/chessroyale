@@ -34,7 +34,7 @@ import { HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite,
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
-import { setLens } from "../world/lens.ts";
+import { setLens, type LensSet } from "../world/lens.ts";
 import { Close3D } from "./close3d.ts";
 import type { Rider, RiderTrail } from "./rides.ts";
 import type { Block, Look, Pic } from "../world/types.ts";
@@ -83,6 +83,8 @@ export function townLook(on: Record<LookName, boolean> = lookOn()): Look {
 
 const hex = (c: readonly number[]): number => ((Math.round(c[0]!) & 255) << 16) | ((Math.round(c[1]!) & 255) << 8) | (Math.round(c[2]!) & 255);
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+/** A point within `r` of a box on the screen (a box of no width: none). */
+const within = (box: { x: number; y: number; w: number; h: number }, x: number, y: number, r: number): boolean => box.w > 0 && x + r > box.x && x - r < box.x + box.w && y + r > box.y && y - r < box.y + box.h;
 /** Three numbers of every look of the sky, mixed by the looks' weights. */
 const mix3 = (w: SkyWeights, pick: (l: Look4) => readonly [number, number, number]): [number, number, number] => {
   const out: [number, number, number] = [0, 0, 0];
@@ -361,11 +363,21 @@ export class Town3D {
   private readonly lab: LabelDraw;
   /** (Tests) The labels the last frame drew: each one's text and kind. */
   /** (`w`, `h`: its body's size on screen, CSS px; its body's bottom middle at x, y.) */
-  readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number; w: number; h: number; size: number }[] = [];
+  /** (Its records are kept and written again each frame: the first `nLabels` are this frame's.) */
+  private readonly labelsDrawn: { text: string; kind: string; x: number; y: number; alpha: number; w: number; h: number; size: number; who: number }[] = [];
+  private nLabels = 0;
+  /** (`labels`) Each person's tag's picture's key as last made (made again only when their name, kind or size changes), each place's name's, the bubble's. */
+  private readonly tagKeys = new WeakMap<Person, { name: string; kind: TagKind; one: number; key: string }>();
+  private readonly nameKeys: string[] = [];
+  private bubbleText = "";
+  private bubbleKey = "";
   private camX = 0;
   private camY = 0;
   /** The pressed square (render.ts `pressSquare`): lit while the finger is down, one pulse of its border as it lifts. */
   private readonly press = { on: false, c: 0, r: 0, upAt: -1, pulse: false };
+  /** (`draw`) This frame's looks, and statue `i`'s finer close-up drawing from them (made once: close3d.ts `fine`). */
+  private looksNow: Looks | null = null;
+  private readonly closeDrawing = (i: number): HTMLCanvasElement | null => this.looksNow?.closeDrawing(i) ?? null;
   /** (Tests, `__townRide`) Your ride as the last frame drew it (render.ts `youRide`): "idle" or "move" ("" on foot), its frame, facing, view. */
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
   /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
@@ -706,6 +718,25 @@ export class Town3D {
    * The camera for this frame, exactly the old renderer's (Eric, Dec 7: "the viewing angles should have not changed"): the zoom
    * step's numbers blended by the box's shape, its curved ground and its rim.
    */
+  /** (`aim`) The lens's settings, written again from the view (made once), and setting them (the close-up sets them again with its own view). */
+  private readonly lensSet: LensSet = { W: 0, H: 0, F: 1, cx: 0, cy: 0, h: 1, back: 0, pitch: 0, heading: 0, x: 0, y: 0, near: 0.5, far: 200, curve: 0, curveX: 0, upright: true };
+  private readonly applyLens = (): void => {
+    const v = this.view;
+    const s = this.lensSet;
+    s.W = this.W;
+    s.H = this.H;
+    s.F = v.F;
+    s.cx = this.W / 2 + v.ox;
+    s.cy = v.cy + v.oy;
+    s.h = v.h;
+    s.back = v.back;
+    s.pitch = v.P.th;
+    s.x = this.camX;
+    s.y = this.camY;
+    s.curve = v.c;
+    s.curveX = v.kx;
+    setLens(this.engine.lens, s);
+  };
   private aim(camX: number, camY: number, zoom: number, heading: number): void {
     const v = this.view;
     if (zoom !== this.camsAt) stepCams(TOWN_FEEL.streetZoomSteps, (this.camsAt = zoom), this.cams);
@@ -718,10 +749,9 @@ export class Town3D {
     this.camY = camY;
     // (The old camera, number for number: its curved ground, and heights standing parallel to the screen. camera.ts `proj`. Up close on
     // a statue, its longer lens and its shift: close3d.ts `lens`.)
-    const apply = () =>
-      setLens(this.engine.lens, { W: this.W, H: this.H, F: v.F, cx: this.W / 2 + v.ox, cy: v.cy + v.oy, h: v.h, back: v.back, pitch: v.P.th, heading, x: camX, y: camY, near: 0.5, far: 200, curve: v.c, curveX: v.kx, upright: true });
-    apply();
-    this.closeUp.lens(this.W, this.H, 0, zoom, this.cams, apply);
+    this.lensSet.heading = heading;
+    this.applyLens();
+    this.closeUp.lens(this.W, this.H, 0, zoom, this.cams, this.applyLens);
     this.engine.skyline = v.hy;
   }
 
@@ -747,65 +777,18 @@ export class Town3D {
     const town = this.town;
     const fig = this.fig;
     const pose = this.pose;
-    const page = (pic: Pic) => {
-      fig.pic = pic;
-      fig.img = null;
-    };
-    const own = (img: TexImageSource) => {
-      fig.pic = null;
-      fig.img = img;
-      fig.u0 = fig.v0 = 0;
-      fig.u1 = fig.v1 = 1;
-    };
     fig.over = 0;
-    /**
-     * The figure's shadows under its foot (render.ts `drawSprite`'s two): a soft one, `soft` its size (0: none) and no wider than
-     * the figure's base (`base` squares), and a darker contact shadow right under the base (`pawn`: a share of its base across).
-     * Both smaller and lighter the higher the figure is off the ground (`lift`).
-     */
-    const shade = (soft: number, base: number, lift: number, pawn = false) => {
-      if (soft <= 0) return;
-      const up = Math.max(0, lift);
-      const grow = 1 / (1 + up * f.shadowLiftShrink);
-      const fade = Math.max(0, 1 - up * f.shadowLiftFade);
-      e.shadow(fig.x, fig.y, Math.min(base * 0.42, 0.42 * soft) * grow, 0.12 * soft * grow, fig.alpha * f.shadowAlpha * (0.5 + 0.5 * fade));
-      e.shadow(fig.x, fig.y, (pawn ? base * f.contactShadowW : f.contactShadowW * 1.45 * Math.min(soft, 1.2)) * grow, f.contactShadowDepth * grow, fig.alpha * f.contactShadowAlpha * fade);
-    };
-    /** The figure as set, drawn; its box on the screen kept for taps and cards. `head`: its head's top, 0 to 1 down its picture. */
-    const put = (d: Drawn, head: number) => {
-      d.on = false;
-      if (fig.alpha <= 0.004) return;
-      e.figure(fig);
-      if (!e.project(fig.x, fig.y, fig.z, this.pt)) return;
-      const k = this.pt.k;
-      // (Heights stand parallel to the screen: its height there is its height at its foot's size.)
-      const hk = k;
-      d.on = true;
-      d.alpha = fig.alpha;
-      d.fx = this.pt.x;
-      d.fy = this.pt.y;
-      d.depth = this.pt.depth;
-      d.x0 = this.pt.x - fig.ax * fig.w * k;
-      d.x1 = d.x0 + fig.w * k;
-      d.y0 = this.pt.y - fig.ay * fig.h * hk;
-      d.y1 = d.y0 + fig.h * hk;
-      d.hy = d.y0 + head * fig.h * hk;
-      d.wx = fig.x;
-      d.wy = fig.y;
-      d.hz = fig.z + (fig.ay - head) * fig.h;
-      d.k = k;
-    };
-
     // The bosses out front: each its animation's frame, turned to the way it walks.
-    town.bosses.forEach((b, i) => {
+    for (let i = 0; i < town.bosses.length; i++) {
+      const b = town.bosses[i]!;
       const d = this.bossDrawn[i]!;
       d.on = false;
       const ch = figureArt(b.home.id);
       const pic = frameAt(this.bossFrames[i]!, now + i * 977);
-      if (!pic) return;
+      if (!pic) continue;
       b.walker.pose(now, pose);
       const h = f.bossSquares * (f.bossScale[b.home.id] ?? 1);
-      page(pic);
+      this.figPage(pic);
       fig.x = pose.x;
       fig.y = pose.y;
       fig.z = 0;
@@ -816,10 +799,10 @@ export class Town3D {
       fig.flip = mirrorFor(artFacing(ch.id) ?? "right", this.faceOf(b.walker) < 0 ? "left" : "right");
       // (A boss whose drawing would reach past the box's foot or side fades out first, so none is ever cut off; faded, it doesn't talk.)
       fig.alpha = this.edgeFade(pose.x, pose.y, fig.w / 2) * this.closeUp.nearFade(pose.x, pose.y);
-      shade(1.6, fig.w, 0);
-      put(d, 0);
+      this.shade(1.6, fig.w, 0);
+      this.putFig(d, 0);
       b.onScreen = d.on && fig.alpha >= 0.5 && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
-    });
+    }
 
     REC?.mark(P.bosses);
     // Everyone else: you, the bots, the sidekicks, other players.
@@ -827,11 +810,12 @@ export class Town3D {
     if (this.personDrawn.length !== people.length) this.personDrawn = people.map(newDrawn);
     this.youRide.anim = "";
     this.youDrawn = null;
-    people.forEach((p, i) => {
+    for (let i = 0; i < people.length; i++) {
+      const p = people[i]!;
       const d = this.personDrawn[i]!;
       d.on = false;
       // (At home: not in the town.)
-      if (p.home) return;
+      if (p.home) continue;
       const w = p.walker;
       w.pose(now, pose);
       const table = seated(p);
@@ -845,19 +829,19 @@ export class Town3D {
       if (!p.you && isSprite(lk)) {
         const sheet = lk.sprite;
         const sp = this.sidekicks.get(sheet);
-        if (!sp) return;
+        if (!sp) continue;
         const anim = spriteAnim(p, now);
         const pic = frameAt(sp.frames[anim], anim === "wave" ? now - p.waved : now + i * 613, anim === "wave");
-        if (!pic) return;
-        page(pic);
+        if (!pic) continue;
+        this.figPage(pic);
         fig.z = 0;
         fig.h = sp.squares;
         fig.w = (sp.squares * sheet.w) / sheet.h;
         fig.ax = sheet.foot[0] / sheet.w;
         fig.ay = sheet.foot[1] / sheet.h;
-        shade(table ? 0 : f.sidekickShadow, fig.w, 0);
-        put(d, sp.top[anim]);
-        return;
+        this.shade(table ? 0 : f.sidekickShadow, fig.w, 0);
+        this.putFig(d, sp.top[anim]);
+        continue;
       }
       const sq = p.you ? f.youSquares : f.botSquares;
       // On its ride (rides.ts; not at a table): one picture, the pawn on its seat. Standing, the ride's idle; stepping, its move,
@@ -878,37 +862,37 @@ export class Town3D {
             yr.facing = rv.facing === "side" ? facing : 1;
             yr.view = rv === rd.views[0] ? 0 : view;
           }
-          own(img);
+          this.figOwn(img);
           fig.h = (sq * rv.h) / 100;
           fig.w = (fig.h * rv.w) / rv.h;
           fig.ax = rv.footX;
           fig.ay = rv.footY;
           fig.z = step >= 0 ? (rv.lift[step]! * sq) / 100 : 0;
           fig.flip = rv.facing === "side" && facing < 0;
-          shade(rd.shadow, fig.w, fig.z);
-          put(d, rv.top);
+          this.shade(rd.shadow, fig.w, fig.z);
+          this.putFig(d, rv.top);
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
             const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
             d.x0 = Math.max(d.x0, d.fx - half);
             d.x1 = Math.min(d.x1, d.fx + half);
           }
-          return;
+          continue;
         }
       }
       // A pawn: dressed (its crate items, made once by the old renderer's picture service) or plain.
       const art = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
       const pad = art?.pad ?? 0;
       const k = 1 + 2 * pad;
-      own(art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint)));
+      this.figOwn(art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint)));
       // (Sitting at a chess table: lower, on its stool.)
       fig.z = table ? f.sitSeat - f.sitCut * sq : pose.hop * (p.you ? f.youHop : f.botHop);
       fig.h = sq * k;
       fig.w = sq * k;
       fig.ax = 0.5;
       fig.ay = (pad + PAWN_FOOT) / k;
-      shade(table ? 0 : 1, sq, fig.z, true);
-      put(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
+      this.shade(table ? 0 : 1, sq, fig.z, true);
+      this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       const patch = art ? loopAt(art.loop, now) : null;
       if (p.you) this.youDrawn = patch;
@@ -917,7 +901,7 @@ export class Town3D {
         const ih = art.img.height;
         const lp = art.loop!;
         const ax = (0.5 * iw - lp.x) / patch.width;
-        own(patch);
+        this.figOwn(patch);
         fig.w = (fig.w * patch.width) / iw;
         fig.h = (fig.h * patch.height) / ih;
         fig.ax = fig.flip ? 1 - ax : ax;
@@ -936,12 +920,13 @@ export class Town3D {
         d.hy = d.y0 + sv.top * h;
         d.hz = (sv.footY - sv.top) * ((sq * sv.h) / 100);
       }
-    });
+    }
     REC?.mark(P.people);
     // (A ride's frames going up: two a frame.)
     for (let n = 0; n < 2 && this.warming.length; ) if (e.warm(this.warming.pop()!)) n++;
     this.labels(now);
-    this.closeUp.fine(now, (i) => looks.closeDrawing(i));
+    this.looksNow = looks;
+    this.closeUp.fine(now, this.closeDrawing);
     this.closeUp.quote(this.DPR);
     REC?.mark(P.labels);
     this.placeChips(looks);
@@ -950,13 +935,68 @@ export class Town3D {
     REC?.mark(P.submit);
   }
 
+  /** (`draw`) The figure's picture: one of the atlas's. */
+  private figPage(pic: Pic): void {
+    this.fig.pic = pic;
+    this.fig.img = null;
+  }
+  /** (`draw`) The figure's picture: one of the game's own (a pawn, a ride's frame), all of it. */
+  private figOwn(img: TexImageSource): void {
+    const fig = this.fig;
+    fig.pic = null;
+    fig.img = img;
+    fig.u0 = fig.v0 = 0;
+    fig.u1 = fig.v1 = 1;
+  }
+  /**
+   * The figure's shadows under its foot (render.ts `drawSprite`'s two): a soft one, `soft` its size (0: none) and no wider than
+   * the figure's base (`base` squares), and a darker contact shadow right under the base (`pawn`: a share of its base across).
+   * Both smaller and lighter the higher the figure is off the ground (`lift`).
+   */
+  private shade(soft: number, base: number, lift: number, pawn = false): void {
+    if (soft <= 0) return;
+    const f = TOWN_FEEL;
+    const e = this.engine;
+    const fig = this.fig;
+    const up = Math.max(0, lift);
+    const grow = 1 / (1 + up * f.shadowLiftShrink);
+    const fade = Math.max(0, 1 - up * f.shadowLiftFade);
+    e.shadow(fig.x, fig.y, Math.min(base * 0.42, 0.42 * soft) * grow, 0.12 * soft * grow, fig.alpha * f.shadowAlpha * (0.5 + 0.5 * fade));
+    e.shadow(fig.x, fig.y, (pawn ? base * f.contactShadowW : f.contactShadowW * 1.45 * Math.min(soft, 1.2)) * grow, f.contactShadowDepth * grow, fig.alpha * f.contactShadowAlpha * fade);
+  }
+  /** The figure as set, drawn; its box on the screen kept for taps and cards (`d`). `head`: its head's top, 0 to 1 down its picture. */
+  private putFig(d: Drawn, head: number): void {
+    const fig = this.fig;
+    const e = this.engine;
+    d.on = false;
+    if (fig.alpha <= 0.004) return;
+    e.figure(fig);
+    if (!e.project(fig.x, fig.y, fig.z, this.pt)) return;
+    // (Heights stand parallel to the screen: its height there is its height at its foot's size.)
+    const k = this.pt.k;
+    d.on = true;
+    d.alpha = fig.alpha;
+    d.fx = this.pt.x;
+    d.fy = this.pt.y;
+    d.depth = this.pt.depth;
+    d.x0 = this.pt.x - fig.ax * fig.w * k;
+    d.x1 = d.x0 + fig.w * k;
+    d.y0 = this.pt.y - fig.ay * fig.h * k;
+    d.y1 = d.y0 + fig.h * k;
+    d.hy = d.y0 + head * fig.h * k;
+    d.wx = fig.x;
+    d.wy = fig.y;
+    d.hz = fig.z + (fig.ay - head) * fig.h;
+    d.k = k;
+  }
+
   private art(key: string, paint: (dpr: number) => LabelArt): LabelArt {
     let a = this.labelArt.get(key);
     if (!a) this.labelArt.set(key, (a = paint(this.DPR)));
     return a;
   }
   /** A label's picture at world point (x, y, z): its body `size` px tall of its made `made`, its body's bottom middle `dy` px from the point. */
-  private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number): void {
+  private put(key: string, kind: string, a: LabelArt, x: number, y: number, z: number, scale: number, dx: number, dy: number, alpha: number, who = -1): void {
     const l = this.lab;
     l.img = a.cv;
     l.x = x;
@@ -970,7 +1010,17 @@ export class Town3D {
     l.dy = dy;
     l.alpha = alpha;
     this.engine.label(l);
-    if (this.engine.project(x, y, z, this.pt)) this.labelsDrawn.push({ text: key, kind, x: this.pt.x + dx, y: this.pt.y + dy, alpha, w: a.bw * scale, h: a.bh * scale, size: scale });
+    if (!this.engine.project(x, y, z, this.pt)) return;
+    const r = (this.labelsDrawn[this.nLabels++] ??= { text: "", kind: "", x: 0, y: 0, alpha: 0, w: 0, h: 0, size: 0, who: -1 });
+    r.who = who;
+    r.text = key;
+    r.kind = kind;
+    r.x = this.pt.x + dx;
+    r.y = this.pt.y + dy;
+    r.alpha = alpha;
+    r.w = a.bw * scale;
+    r.h = a.bh * scale;
+    r.size = scale;
   }
 
   /** The frame's labels: the name tags (yours always; the others' near you, tags.ts), the homes' names as you come near, a boss's line. */
@@ -978,17 +1028,18 @@ export class Town3D {
     const f = TOWN_FEEL;
     const v = this.view;
     const town = this.town;
-    this.labelsDrawn.length = 0;
+    this.nLabels = 0;
     // (The screen's pixels a square at the focus: a label's size follows its figure's against it, as the old renderer's.)
     const kf = this.engine.project(this.camX, this.camY, 0, this.pt) ? this.pt.k : 50;
     const mode = namesMode();
     const youAt = this.personDrawn[town.people.indexOf(town.you)];
     const youTable = seated(town.you);
     this.nZzz = 0;
-    town.people.forEach((p, i) => {
+    for (let i = 0; i < town.people.length; i++) {
+      const p = town.people[i]!;
       const d = this.personDrawn[i]!;
       if (d.on && p.zzz) this.zzz(i, d, kf, p.you, now);
-      if (!d.on || !p.name) return;
+      if (!d.on || !p.name) continue;
       // (Up close on a statue, a figure nearer than it fades, and its tag with it: close3d.ts `nearFade`.)
       let a = clamp(Math.min(now - p.came, p.leaves - now) / f.botFadeMs, 0, 1) * this.closeUp.nearFade(d.wx, d.wy);
       if (!p.you) {
@@ -996,7 +1047,7 @@ export class Town3D {
         const ex = wrapFX(d.wx - this.camX);
         const ey = d.wy - this.camY;
         const far = clamp((ex * v.hs + ey * v.hc) / Math.max(1, v.rim), 0, 1);
-        if (far >= f.tagFar) return;
+        if (far >= f.tagFar) continue;
         const table = seated(p);
         const always = p === town.hold || p === town.meet?.bot || p === town.leave?.bot || (!!table && table === youTable);
         const ux = youAt ? wrapFX(d.wx - youAt.wx) : 0;
@@ -1004,46 +1055,54 @@ export class Town3D {
         const dist = Math.max(Math.abs(ux * v.hc - uy * v.hs), Math.abs(ux * v.hs + uy * v.hc));
         a *= tagAlpha(mode, dist, always, clamp((f.tagFar - far) / 0.12, 0, 1));
       }
-      if (a <= 0.02) return;
+      if (a <= 0.02) continue;
       // (Someone behind a building: no tag floating over its wall.)
-      if (!p.you && this.engine.project(d.wx, d.wy, d.hz, this.pt) && this.hidden(d)) return;
+      if (!p.you && this.engine.project(d.wx, d.wy, d.hz, this.pt) && this.hidden(d)) continue;
       const kind: TagKind = p.you ? "you" : isSprite(p.look) ? "sidekick" : "bot";
       const size = clamp((11 * d.k) / kf, TAG_MIN, TAG_PX);
       // (A screen of under 1.5 device pixels a CSS pixel: a picture at the size the tag shows at, as the old renderer's `picOneSizeFrom`;
       // its one 12 px picture scaled down there dims small white text. Dec 7, the name tags' guard on a computer.)
       const one = this.DPR < 1.5 ? Math.round(size) : 0;
-      const art = this.art(`tag|${kind}|${p.name}${one ? `|${one}` : ""}`, (dpr) => paintTag(p.name, kind, one ? (dpr * one) / TAG_PX : dpr));
-      this.put(p.name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a);
-    });
+      let tk = this.tagKeys.get(p);
+      if (tk?.name !== p.name || tk.kind !== kind || tk.one !== one) this.tagKeys.set(p, (tk = { name: p.name, kind, one, key: `tag|${kind}|${p.name}${one ? `|${one}` : ""}` }));
+      let art = this.labelArt.get(tk.key);
+      if (!art) this.labelArt.set(tk.key, (art = paintTag(p.name, kind, one ? (this.DPR * one) / TAG_PX : this.DPR)));
+      this.put(p.name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a, i);
+    }
     // The homes' names: as you come within a few squares of a home's ground, over its roof.
     const me = youAt ?? null;
-    if (f.floatingNames && me)
-      this.tw.art.places.forEach((h, i) => {
-        const b = this.tw.art.homeBox[i];
-        if (!b) return;
-        // (A name shows only with its home: not while the home is left out on the near side.)
-        const bb = this.boxBounds[b.i]!;
-        if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, f.streetNearCut, NEAR_WAY)) return;
-        const dd = Math.max(0, Math.abs(wrapFX(me.wx - h.cx)) - h.half, Math.abs(me.wy - h.cy) - h.half);
-        const a = clamp((f.nameShowFrom - dd) / (f.nameShowFrom - f.nameFullAt), 0, 1);
-        if (a <= 0.01) return;
-        const px = pxOf(b.box);
-        const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / px;
-        if (!this.engine.project(b.fx, b.fy, top, this.pt)) return;
-        const art = this.art(`name|${h.name}`, (dpr) => paintName(h.name, dpr));
-        const size = clamp((15 * this.pt.k) / kf, NAME_MIN, NAME_PX);
-        // (Never half off the side of the box.)
-        const half = (art.bw * size) / NAME_PX / 2;
-        if (this.pt.x - half < 2 || this.pt.x + half > this.W - 2) return;
-        this.put(h.name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
-      });
+    const places = this.tw.art.places;
+    for (let i = 0; f.floatingNames && me && i < places.length; i++) {
+      const h = places[i]!;
+      const b = this.tw.art.homeBox[i];
+      if (!b) continue;
+      // (A name shows only with its home: not while the home is left out on the near side.)
+      const bb = this.boxBounds[b.i]!;
+      if (nearSide(bb, bb[0]! - wrapFX(bb[0]! - this.camX), this.camY, this.engine.lens.ahead[0]!, this.engine.lens.ahead[1]!, f.streetNearCut, NEAR_WAY)) continue;
+      const dd = Math.max(0, Math.abs(wrapFX(me.wx - h.cx)) - h.half, Math.abs(me.wy - h.cy) - h.half);
+      const a = clamp((f.nameShowFrom - dd) / (f.nameShowFrom - f.nameFullAt), 0, 1);
+      if (a <= 0.01) continue;
+      const px = pxOf(b.box);
+      const top = (this.pics.manifest.tops[b.box.id] ?? Math.max(geomOf(b.box).top, b.box.front.h * 0.8)) / px;
+      if (!this.engine.project(b.fx, b.fy, top, this.pt)) continue;
+      const key = (this.nameKeys[i] ??= `name|${h.name}`);
+      let art = this.labelArt.get(key);
+      if (!art) this.labelArt.set(key, (art = paintName(h.name, this.DPR)));
+      const size = clamp((15 * this.pt.k) / kf, NAME_MIN, NAME_PX);
+      // (Never half off the side of the box.)
+      const half = (art.bw * size) / NAME_PX / 2;
+      if (this.pt.x - half < 2 || this.pt.x + half > this.W - 2) continue;
+      this.put(h.name, "name", art, b.fx, b.fy, top, size / NAME_PX, 0, -f.nameOverRoof + (1 - a) * f.nameRise, a);
+    }
     // A boss's line, in a bubble over its head; and each boss on screen with a line coming is told its bubble is ready (world.ts).
-    town.bosses.forEach((b, i) => {
+    for (let i = 0; i < town.bosses.length; i++) {
+      const b = town.bosses[i]!;
       const d = this.bossDrawn[i]!;
       if (b.onScreen && b.nextLine !== null && town.speech.next < Infinity) lineBubble(b, true, false);
-      if (town.speech.boss !== b || !d.on || !town.speech.line) return;
+      if (town.speech.boss !== b || !d.on || !town.speech.line) continue;
       const text = town.speech.line;
-      const key = `bubble|${text}`;
+      if (text !== this.bubbleText) ((this.bubbleText = text), (this.bubbleKey = `bubble|${text}`));
+      const key = this.bubbleKey;
       if (!this.labelArt.has(key)) {
         // (The latest few lines' bubbles are kept; an older one's picture is let go.)
         this.bubbles.push(key);
@@ -1055,15 +1114,16 @@ export class Town3D {
         }
       }
       // (Only over a speaker in the box: its head's own place on the screen, which isn't straight over its foot off the middle.)
-      if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) return;
+      if (!this.engine.project(d.wx, d.wy, d.hz, this.pt)) continue;
       const hx = this.pt.x;
-      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden(d)) return;
-      const art = this.art(key, (dpr) => paintBubble(text, dpr));
+      if (hx < 0 || hx > this.W || this.pt.y < 0 || this.pt.y > this.H || this.hidden(d)) continue;
+      let art = this.labelArt.get(key);
+      if (!art) this.labelArt.set(key, (art = paintBubble(text, this.DPR)));
       // (Kept inside the box's sides; its tail stays over the speaker.)
       const left = clamp(hx - art.bw / 2, 6, Math.max(6, this.W - art.bw - 6));
       this.put(text, "bubble", art, d.wx, d.wy, d.hz, 1, left + art.bw / 2 - hx, -9, 1);
       this.put("", "tail", this.art("tail", paintTail), d.wx, d.wy, d.hz, 1, 0, -2, 1);
-    });
+    }
   }
 
   /**
@@ -1127,7 +1187,10 @@ export class Town3D {
     const yx = you?.on ? you.wx : this.camX;
     const yy = you?.on ? you.wy : this.camY;
     const pt = this.pt;
-    const order: number[] = [];
+    const order = this.chipOrder;
+    order.length = 0;
+    this.chipX = yx;
+    this.chipY = yy;
     const homes = places.length - 1;
     for (let i = 0; i < places.length; i++) {
       const b = this.tw.art.homeBox[i];
@@ -1136,8 +1199,7 @@ export class Town3D {
       if (i < homes && this.town.bosses[i]?.onScreen) continue;
       order.push(i);
     }
-    const d2 = (i: number) => wrapFX(places[i]!.cx - yx) ** 2 + (places[i]!.cy - yy) ** 2;
-    order.sort((a, b) => d2(a) - d2(b));
+    order.sort(this.nearerChip);
     // The Colosseum, when it's among the nearest few, is placed first.
     const col = order.indexOf(homes);
     if (col > 0 && col < chips.length) {
@@ -1151,15 +1213,6 @@ export class Town3D {
     const kf = this.engine.project(this.camX, this.camY, 0, pt) ? pt.k : 50;
     const cu = this.closeUp.close;
     const sb = cu.i >= 0 && cu.e > 0.5 ? this.closeUp.statueBox[cu.i] : null;
-    const blocked = (x: number, y: number, n: number): boolean => {
-      const r = f.chipClear;
-      for (const box of [looks.keepClear, CHAT_BOX, MAP_BOX]) if (box.w > 0 && x + r > box.x && x - r < box.x + box.w && y + r > box.y && y - r < box.y + box.h) return true;
-      // (No chip over the statue up close, render.ts `keepFree`.)
-      if (sb && x + r > sb.x0 && x - r < sb.x1 && y + r > sb.y0 && y - r < sb.y1) return true;
-      for (const l of this.labelsDrawn) if (Math.abs(l.x - x) < r + 30 && Math.abs(l.y - 8 - y) < r + 10) return true;
-      for (let m = 0; m < n; m++) if (Math.abs(chips[m]!.x - x) < f.chipGap && Math.abs(chips[m]!.y - y) < f.chipGap) return true;
-      return false;
-    };
     let n = 0;
     for (let o = 0; o < order.length && o < chips.length; o++) {
       const h = places[order[o]!]!;
@@ -1189,11 +1242,11 @@ export class Town3D {
       for (let s = 0; at0 - s * f.chipSlideStep >= M || at0 + s * f.chipSlideStep <= end; s++) {
         const up = at0 + s * f.chipSlideStep;
         const down = at0 - s * f.chipSlideStep;
-        if (up <= end && !blocked(side ? x0 : up, side ? up : y0, n)) {
+        if (up <= end && !this.chipBlocked(side ? x0 : up, side ? up : y0, n, looks, sb)) {
           found = up;
           break;
         }
-        if (s > 0 && down >= M && !blocked(side ? x0 : down, side ? down : y0, n)) {
+        if (s > 0 && down >= M && !this.chipBlocked(side ? x0 : down, side ? down : y0, n, looks, sb)) {
           found = down;
           break;
         }
@@ -1205,6 +1258,30 @@ export class Town3D {
       c.y = side ? found : y0;
       c.angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
     }
+  }
+
+  /** (`placeChips`) The places in the order their chips are placed, and where you stand for it; nearer you first. */
+  private readonly chipOrder: number[] = [];
+  private chipX = 0;
+  private chipY = 0;
+  private readonly nearerChip = (a: number, b: number): number => {
+    const p = this.tw.art.places;
+    return wrapFX(p[a]!.cx - this.chipX) ** 2 + (p[a]!.cy - this.chipY) ** 2 - (wrapFX(p[b]!.cx - this.chipX) ** 2 + (p[b]!.cy - this.chipY) ** 2);
+  };
+  /** (`placeChips`) A chip at (x, y) would lie over the buttons, the chat's box, the minimap, the statue up close, a label or one of the first `n` chips. */
+  private chipBlocked(x: number, y: number, n: number, looks: Looks, sb: { x0: number; y0: number; x1: number; y1: number } | null | undefined): boolean {
+    const f = TOWN_FEEL;
+    const r = f.chipClear;
+    if (within(looks.keepClear, x, y, r) || within(CHAT_BOX, x, y, r) || within(MAP_BOX, x, y, r)) return true;
+    // (No chip over the statue up close, render.ts `keepFree`.)
+    if (sb && x + r > sb.x0 && x - r < sb.x1 && y + r > sb.y0 && y - r < sb.y1) return true;
+    for (let j = 0; j < this.nLabels; j++) {
+      const l = this.labelsDrawn[j]!;
+      if (Math.abs(l.x - x) < r + 30 && Math.abs(l.y - 8 - y) < r + 10) return true;
+    }
+    const chips = looks.chips;
+    for (let m = 0; m < n; m++) if (Math.abs(chips[m]!.x - x) < f.chipGap && Math.abs(chips[m]!.y - y) < f.chipGap) return true;
+    return false;
   }
 
   /** A world point on the screen (CSS px). */
@@ -1282,7 +1359,7 @@ export class Town3D {
     const V = [0.85, 0.7, 0.92, 0.96, 0.55, 0.4];
     for (const bi of which) {
       const bb = this.footBounds[bi]!;
-      const mx = bb[0]! - wrapFX(bb[0]! - this.camX);
+      const mx = this.camX + wrapFX(bb[0]! - this.camX);
       const hx = bb[2]!;
       const hy = bb[3]!;
       let x0 = Infinity;
@@ -1381,7 +1458,10 @@ export class Town3D {
   }
   /** A label (a name tag, a home's name, a bubble) the last frame drew over screen point (x, y). */
   private labelOver(x: number, y: number): boolean {
-    for (const l of this.labelsDrawn) if (x >= l.x - l.w / 2 - 2 && x <= l.x + l.w / 2 + 2 && y >= l.y - l.h - 2 && y <= l.y + 2) return true;
+    for (let j = 0; j < this.nLabels; j++) {
+      const l = this.labelsDrawn[j]!;
+      if (x >= l.x - l.w / 2 - 2 && x <= l.x + l.w / 2 + 2 && y >= l.y - l.h - 2 && y <= l.y + 2) return true;
+    }
     return false;
   }
 
@@ -1402,7 +1482,7 @@ export class Town3D {
       const bb0 = this.boxBounds[bi]!;
       if (nearSide(bb0, bb0[0]! - wrapFX(bb0[0]! - this.camX), this.camY, ax, ay, TOWN_FEEL.streetNearCut, NEAR_WAY)) return;
       const bb = this.footBounds[bi]!;
-      const mx = bb[0]! - wrapFX(bb[0]! - this.camX);
+      const mx = this.camX + wrapFX(bb[0]! - this.camX);
       const hx = bb[2]!;
       const hy = bb[3]!;
       let near = Infinity;
@@ -1454,16 +1534,18 @@ export class Town3D {
   tagList(): { text: string; kind: TagKind; alpha: number; pill: string; ink: string; x: number; y: number; w: number; h: number; who: number; size: number; made: number }[] {
     const kinds: readonly string[] = ["you", "bot", "sidekick", "player"];
     return this.labelsDrawn
+      .slice(0, this.nLabels)
       .filter((l) => kinds.includes(l.kind))
       .map((l) => {
         const kind = l.kind as TagKind;
         const size = Math.round(l.size * TAG_PX);
-        return { text: l.text, kind, alpha: l.alpha, ...TAG_STYLE[kind], x: l.x - l.w / 2, y: l.y - l.h, w: l.w, h: l.h, who: this.town.people.findIndex((p) => p.name === l.text), size, made: TAG_PX };
+        return { text: l.text, kind, alpha: l.alpha, ...TAG_STYLE[kind], x: l.x - l.w / 2, y: l.y - l.h, w: l.w, h: l.h, who: l.who, size, made: TAG_PX };
       });
   }
   /** (Tests, `__townNames()`) The homes' names the last frame drew, as render.ts `namesList`. */
   namesList(): { text: string; size: number; alpha: number; x: number; y: number; w: number; h: number; drawn: boolean; made: number }[] {
     return this.labelsDrawn
+      .slice(0, this.nLabels)
       .filter((l) => l.kind === "name")
       .map((l) => ({ text: l.text, size: Math.round(l.size * NAME_PX), alpha: l.alpha, x: l.x - l.w / 2, y: l.y, w: l.w, h: l.h, drawn: true, made: NAME_PX }));
   }
@@ -1747,7 +1829,7 @@ export class Town3D {
       return this.project(b.fx, b.fy, top * 0.9, q) ? q : null;
     });
     const people = this.personDrawn.map((d, i) => (d.on ? { x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, bot: !!this.town.people[i]?.bot } : null));
-    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), skyline: this.engine.skyline ?? 0, roofs, people };
+    return { ...this.engine.stats(), gaps: this.tw.gaps, labels: this.labelsDrawn.slice(0, this.nLabels).map((l) => ({ ...l })), tableWrites: this.tables.writes, held: this.engine.held(), skyline: this.engine.skyline ?? 0, roofs, people };
   }
   /** (Tests) The frame's pixels as a 2D context would give them. */
   pixels(x: number, y: number, w: number, h: number): ImageData {

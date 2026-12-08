@@ -256,7 +256,8 @@ void main() {
 `;
 /**
  * A block's faces. `aColor.a`: 1 is a plain face in `aColor.rgb`; less is a textured one shaded by `aColor.rgb`, and (a roof) how
- * much snow lies on it. Only faces turned to the camera are drawn: a block has no inside.
+ * much snow lies on it. `aColor.b` 0: a wall with snow on its tops (a texel with a clear one up to four texels above it), only
+ * while it snows. Only faces turned to the camera are drawn: a block has no inside.
  */
 const BLOCK_FS = /* glsl */ `
 precision highp sampler2DArray;
@@ -278,7 +279,14 @@ void main() {
     if (t.a < 0.5) discard;
     // (Its shade, and the hour's light on its side: the sun's on a wall turned to it, the shade's on one turned away. By day both are 1.)
     c = t.rgb * vColor.r * mix(uSunShade, uSunLit, vColor.g);
-    c = mix(c, uSnow.rgb, uSnow.a * vColor.a * 1.25);
+    float k = uSnow.a * vColor.a * 1.25;
+    if (vColor.b < 0.02 && uSnow.a > 0.0) {
+      float up = 1.0 / float(textureSize(map, 0).y);
+      float clear = 1.0;
+      for (int i = 1; i <= 4; i++) clear = min(clear, texture(map, vec3(vUv.x, vUv.y - float(i) * up, vLayer)).a);
+      if (clear < 0.5) k = min(1.0, uSnow.a * 1.1);
+    }
+    c = mix(c, uSnow.rgb, k);
   }
   gl_FragColor = vec4(lit(c), 1.0);
 }

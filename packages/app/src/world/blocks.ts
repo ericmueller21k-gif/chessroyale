@@ -91,7 +91,8 @@ export interface MeshData {
   uv: Float32Array;
   layer: Float32Array;
   /**
-   * (Blocks) r, g, b, mode a corner: a textured face's shade in r (mode 0; g: how far it's turned to the sun, with `Look.sun`), or a plain face's own color (mode 255).
+   * (Blocks) r, g, b, mode a corner: a textured face's shade in r (mode 0; g: how far it's turned to the sun, with `Look.sun`; b 0: a
+   * wall of a block with `caps`, snow on its tops), or a plain face's own color (mode 255).
    * (Sprites) its cut switch in r (255: left out between the camera and the focus).
    */
   color: Uint8Array;
@@ -318,14 +319,14 @@ export function meshes(world: WorldData, atlas: Atlas, look: Look = NO_LOOK): Me
       const pic = art?.pic ?? null;
       const m = at("block", mx, my);
       const sh = Math.round(255 * Math.min(1, art?.shade ?? 1));
-      wallRect(m, w.from, w.to, len, w.h, { s0: 0, s1: len, z0: 0, z1: w.h }, pic, pic ? [sh, sunward(w.from, w.to, len, sh), sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames, art?.flip);
+      wallRect(m, w.from, w.to, len, w.h, { s0: 0, s1: len, z0: 0, z1: w.h }, pic, pic ? [sh, sunward(w.from, w.to, len, sh), b.caps ? 0 : sh] : plain, pic ? 0 : 255, !fillOn, 0, art?.frames, art?.flip);
       if (art && pic) glowsOf(art, len, mx, my);
     });
     for (const art of b.extras ?? []) {
       const len = Math.hypot(art.to[0] - art.from[0], art.to[1] - art.from[1]);
       if (len < 1e-6 || art.h <= 0 || !art.pic) continue;
       const sh = Math.round(255 * Math.min(1, art.shade ?? 1));
-      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sunward(art.from, art.to, len, sh), sh], 0, true, 0, art.frames);
+      wallRect(at("block", mx, my), art.from, art.to, len, art.h, { s0: 0, s1: len, z0: 0, z1: art.h }, art.pic, [sh, sunward(art.from, art.to, len, sh), b.caps ? 0 : sh], 0, true, 0, art.frames);
       glowsOf(art, len, mx, my);
     }
     for (const f of b.roof) {

@@ -110,6 +110,15 @@ describe("the world engine: blocks", () => {
     };
     expect(us(true)).toEqual([...us(false)].map((u, i, all) => all[i === 0 || i === 3 ? 1 : 0]!));
   });
+  it("a block with `caps` (a town wall, the Colosseum's ring) marks its walls for snow on their tops (their color's blue 0); any other, none", () => {
+    const b = box("a", 0, 0, 2, 3, 4);
+    const blues = (o: Partial<Block>) => {
+      const [m] = meshes(world([{ ...b, ...o, walls: [b.walls[0]!, null, null, null] }]), PAGES);
+      return new Set([...m!.color.subarray(0, 16)].filter((_, i) => i % 4 === 2));
+    };
+    expect([...blues({ caps: true })]).toEqual([0]);
+    expect([...blues({})].every((v) => v > 0)).toBe(true);
+  });
 
   it("static geometry is cut into chunks, one mesh a chunk whatever pages its pictures are on", () => {
     const two = packAtlas([{ w: 256, h: 256 }, { w: 200, h: 100 }], 256);
@@ -349,6 +358,10 @@ describe("the world engine: the look pass (Dec 7)", async () => {
     // (A window left dark has no light at all: no picture, no pool on the ground. Each building's lantern and its door's pool light it.)
     expect(lampsOf(world(litWindows(blocks, 0)), SET).length).toBe(80);
     expect(lampsOf(world(blocks), SET).length).toBe(80 + 400);
+    // (Dec 8: a boss's home keeps every light of its own, its lit doorway too, and isn't counted among the windows.)
+    const own = litWindows(blocks, 0.05, (b) => b.id === "b0");
+    expect(own[0]!.walls[0]!.glows).toHaveLength(12);
+    expect(count(own.slice(1)).windows).toBe(Math.round(390 * 0.05));
   });
 
   it("a light past the fog's end is left out whole, never half (Dec 7, the audit): wherever the focus, one with any corner past the fog's end and its mesh's span has every corner past the fog's end", () => {

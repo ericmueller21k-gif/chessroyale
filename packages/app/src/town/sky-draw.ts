@@ -95,6 +95,8 @@ interface Cloud {
   keys: Record<Look, string>;
   /** Night shows only some of the clouds. */
   night: boolean;
+  /** Its picture made in each look (`SkyPainter.ask`'s maker, made once with the cloud: asking every frame makes nothing). */
+  make: Record<Look, () => { cv: HTMLCanvasElement }>;
 }
 /** The clouds' pictures' keys by cloud (cloud `i` is the same shape at any width of the box), and the sun's and moon's by look. */
 const CLOUD_KEYS: Record<Look, string>[] = [];
@@ -165,14 +167,15 @@ export class SkyPainter {
       const [lo, hi] = f.cloudBand;
       const v = lo + (hi - lo) * (((i * 0.618) % 1) * 0.8 + r() * 0.2);
       // (Cloud `i`'s shape is the same whatever the strip's width (the random numbers before it don't depend on it): its pictures' keys too.)
-      this.clouds.push({ shape, x: ((i + r() * 0.5) / n) * this.stripW - (shape.w * px) / 2, v, keys: (CLOUD_KEYS[i] ??= Object.fromEntries(LOOKS.map((l) => [l, `cloud|${i}|${l}`])) as Record<Look, string>), night: i % 2 === 0 });
+      const c: Cloud = { shape, x: ((i + r() * 0.5) / n) * this.stripW - (shape.w * px) / 2, v, keys: (CLOUD_KEYS[i] ??= Object.fromEntries(LOOKS.map((l) => [l, `cloud|${i}|${l}`])) as Record<Look, string>), night: i % 2 === 0, make: {} as Cloud["make"] };
+      for (const l of LOOKS) c.make[l] = () => ({ cv: this.paintCloud(c, l, Math.max(1, Math.round(TOWN_FEEL.cloudPixel * this.DPR))) });
+      this.clouds.push(c);
     }
   }
 
   /** A cloud's picture in a look, once the picture service has it (null: left out). */
   private cloudArt(c: Cloud, look: Look): HTMLCanvasElement | null {
-    const s = Math.max(1, Math.round(TOWN_FEEL.cloudPixel * this.DPR));
-    return this.ask(c.keys[look], s, () => ({ cv: this.paintCloud(c, look, s) }))?.cv ?? null;
+    return this.ask(c.keys[look], Math.max(1, Math.round(TOWN_FEEL.cloudPixel * this.DPR)), c.make[look])?.cv ?? null;
   }
   private paintCloud(c: Cloud, look: Look, s: number): HTMLCanvasElement {
     const { w, h, cells } = c.shape;
@@ -193,8 +196,12 @@ export class SkyPainter {
 
   /** The sun's or moon's picture in a look at radius `R`, once the picture service has it (null: left out; one of another size, drawn at this one, while this one's is made). */
   private sunArt(look: Look, R: number): HTMLCanvasElement | null {
-    return this.ask(SUN_KEYS[look], Math.round(R * 64) * 8 + this.DPR, () => ({ cv: this.paintSun(look, R) }))?.cv ?? null;
+    this.sunR = R;
+    return this.ask(SUN_KEYS[look], Math.round(R * 64) * 8 + this.DPR, this.sunMake[look])?.cv ?? null;
   }
+  /** (`sunArt`) The radius asked for, and each look's sun's maker (made once: asking every frame makes nothing). */
+  private sunR = 22;
+  private readonly sunMake = Object.fromEntries(LOOKS.map((l) => [l, () => ({ cv: this.paintSun(l, this.sunR) })])) as Record<Look, () => { cv: HTMLCanvasElement }>;
   /** The sun (dawn, day, dusk) or the moon (night): a big soft disc and its glow. */
   private paintSun(look: Look, R: number): HTMLCanvasElement {
     const L = lookOf(look);

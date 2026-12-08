@@ -141,15 +141,17 @@ const isWindow = (g: Glow, art: WallArt): boolean => !g.light && glowOnWall(g, a
  * of the buildings lit is plenty ... like how the Battle Tower just has a few lights on"): `share` of the town's windows, two to a
  * building (on its front, where it has windows: the street's side), the buildings and their windows picked by a fixed seed. Every other window is a dark pane: it's left out of its wall's
  * glows, so it has no light, no pool on the ground and no glow in the air. The lights of their own (lamps, lanterns, flames) and the
- * pools drawn at a wall's foot all stay.
+ * pools drawn at a wall's foot all stay. `own`: a block whose every light stays (a boss's home: its art's few lights, its doorway's
+ * lamplight, its lantern, its counter, are its own, as the Battle Tower's few lights are; Dec 8), its windows not counted.
  */
-export function litWindows(blocks: readonly Block[], share: number): Block[] {
+export function litWindows(blocks: readonly Block[], share: number, own: (b: Block) => boolean = () => false): Block[] {
   let all = 0;
-  for (const b of blocks) for (const art of [...b.walls, ...(b.extras ?? [])]) for (const g of art?.glows ?? []) if (art && isWindow(g, art)) all++;
+  for (const b of blocks) if (!own(b)) for (const art of [...b.walls, ...(b.extras ?? [])]) for (const g of art?.glows ?? []) if (art && isWindow(g, art)) all++;
   let left = Math.round(all * share);
   const lit = new Set<Glow>();
   for (const b of [...blocks].sort((p, q) => seeded(p.id) - seeded(q.id))) {
     if (left <= 0) break;
+    if (own(b)) continue;
     // (Its front's windows, where it has any: the ones the street sees. A side or a back may be covered or face no street.)
     const ws: { g: Glow; k: number }[] = [];
     const front = b.walls[0];
@@ -158,7 +160,7 @@ export function litWindows(blocks: readonly Block[], share: number): Block[] {
     for (const { g } of ws.sort((p, q) => p.k - q.k).slice(0, Math.min(2, left))) (lit.add(g), left--);
   }
   const keep = (art: WallArt | null): WallArt | null => (art?.glows?.length ? { ...art, glows: art.glows.filter((g) => !isWindow(g, art) || lit.has(g)) } : art);
-  return blocks.map((b) => ({ ...b, walls: b.walls.map(keep), extras: b.extras?.map((a) => keep(a)!) }));
+  return blocks.map((b) => (own(b) ? b : { ...b, walls: b.walls.map(keep), extras: b.extras?.map((a) => keep(a)!) }));
 }
 
 /**
@@ -298,7 +300,9 @@ export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, art: T
   const fillColor = own === null ? FILL : hex([(own >> 16) & 255, (own >> 8) & 255, own & 255].map((v) => v * 0.62));
   // (A hedge is low: drawn between the camera and you too. The Colosseum's ring and portal: you're always before it, on the plaza.)
   const stays = hedge || b.kind === "ring" || b.kind === "portal";
-  return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor, stays };
+  // (Snow on the tops of a town wall and the Colosseum's ring and portal, whose tops are their walls' own: render.ts `capsOf`.)
+  const caps = b.kind === "wall" || b.kind === "ring" || b.kind === "portal";
+  return { id: `${b.i}:${B.id}`, foot, height, walls, roof, extras, fill: !B.back, fillColor, plain: hedge ? HEDGE_GREEN : fillColor, stays, caps };
 }
 
 // ---- The sprites.
@@ -336,7 +340,10 @@ export interface TownWorld {
 /** The town as a world: its ground, its boxes as blocks, its props as sprites. */
 export function townWorld(pics: TownPics, art: TownArt = makeTownArt(), tone: Tone = () => null): TownWorld {
   const gaps: TownWorldGaps = { pictures: [], roofs: [] };
-  const blocks = litWindows(art.boxes.map((b) => boxBlock(b, pics, gaps, art, tone)), TOWN_FEEL.litWindows);
+  const made = art.boxes.map((b) => boxBlock(b, pics, gaps, art, tone));
+  // (A boss's home keeps all its own lights: `litWindows`.)
+  const homes = new Set(made.filter((_, i) => art.boxes[i]!.kind === "home").map((b) => b.id));
+  const blocks = litWindows(made, TOWN_FEEL.litWindows, (b) => homes.has(b.id));
   return { world: { ground: townGround(), blocks, sprites: propSprites(art, pics, gaps), chunk: TOWN_FEEL.gridCell * 2, fillColor: FILL }, art, gaps };
 }
 

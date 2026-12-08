@@ -97,6 +97,8 @@ export interface Block {
   plain?: Color;
   /** Never left out on the near side (a low hedge you see over; a great ring you never stand behind). */
   stays?: boolean;
+  /** Snow lies on its walls' tops while it snows (a town wall, the Colosseum's ring): where a wall's texel has clear above it. */
+  caps?: boolean;
 }
 
 /** A thing standing still (a tree, a lamp): a picture on an upright rectangle that faces the camera, its foot at (x, y). */
