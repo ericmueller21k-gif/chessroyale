@@ -32,8 +32,11 @@ seconds on your clock extra. That's like nothing. If anything ... an extra 5 min
 
 
 **Eric, Dec 7 (~7:10 p.m. Central, on his iPhone; still: `notes/assets/tower-side/eric-dec7-shop.jpg`):**
-6. **The counter:** the "Your items" slots sit below the seal's countertop. Bring them up so they sit ON the counter, like the seal stands
-   on it. Every key size.
+6. **The counter (Eric, Dec 7, two messages):** the "Your items" slots sit below the countertop today. Change: the label says
+   **"Your inventory"**, sits **above** the three boxes and spans their full width; the three boxes are **bigger** and stand **on the top
+   edge of the counter, to the right of the seal**, on the same line he stands on (not on the counter's front face). Eric: "I see how you
+   put it, like ... a 3D counter, but I think it just makes more sense to put them on the top bar of the counter. And you can make those
+   boxes bigger." Every key size; nothing overlaps the seal or his speech bubble.
 7. **The seal's "weird line":** a stray line still on the seal (look at the still: the gold line running from his eye down to the bow
    tie, and the white dashes by his mouth). Find what reads as a stray line and fix it at the art; say what it was.
 8. **A purchase sound:** a typical short "bought it" sound on a successful buy. Reuse the game's sound setup and its volume/mute
