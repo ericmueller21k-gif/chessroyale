@@ -124,8 +124,6 @@ export interface RoomArt {
   levels?: LevelsArt;
   /** A pool of light on the floor of its own, at a square (Ginger's: the battle spot's cool shine), its size in the room's pixels. */
   icePool?: { readonly at: readonly [number, number]; readonly rx: number; readonly ry: number; readonly color: string; readonly strength: number };
-  /** Ginger's elves at work (his igloo): the walkers' loops and the dispensing pair's, and their sprites. */
-  elves?: ElvesArt;
 
   /**
    * Words written on a piece's face, crisp at the screen's pixels (Boingo's price sign): its face's box in the piece's pixels, its lines,
@@ -202,15 +200,6 @@ interface RoomSign {
   readonly ink?: string;
   readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string };
 }
-/** Ginger's elves, as his art has them (shops/ginger-art.ts, shops/ginger-elves-art.ts). */
-interface ElvesArt {
-  walkers: Readonly<Record<"red" | "green" | "blue", readonly { readonly at: readonly [number, number]; readonly pause: number }[]>>;
-  path: readonly DispenseStop[];
-  chars: Readonly<Record<ElfName, Character>>;
-}
-type ElfName = "red" | "green" | "blue" | "box" | "pad";
-/** An elf's frames, each drawn once into a canvas, by animation, with each frame's time. */
-type ElfFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; loop: boolean }>;
 /** Grex's warehouse's crew, as its art places them (shops/grex-art.ts). */
 interface CrewPlaces {
   liftPath: readonly Waypoint[];
@@ -385,7 +374,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       };
     }),
   gingerbread: () =>
-    Promise.all([chunk(import("./ginger-art.ts")), chunk(import("./ginger-elves-art.ts"))]).then(([m, e]) => ({
+    chunk(import("./ginger-art.ts")).then((m) => ({
       layout: m.SHOP_GINGER_LAYOUT,
       pieces: m.SHOP_GINGER_PIECES,
       crateAt: m.SHOP_GINGER_CRATE_AT,
@@ -395,11 +384,6 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       floor: m.SHOP_GINGER_FLOOR,
       levels: { upper: m.SHOP_GINGER_UPPER, stairs: m.SHOP_GINGER_STAIRS },
       icePool: m.SHOP_GINGER_ICE_POOL,
-      elves: {
-        walkers: m.SHOP_GINGER_WALKERS,
-        path: m.SHOP_GINGER_DISPENSE_PATH,
-        chars: { red: e.NPC_GINGER_ELF_RED, green: e.NPC_GINGER_ELF_GREEN, blue: e.NPC_GINGER_ELF_BLUE, box: e.NPC_GINGER_ELF_BOX, pad: e.NPC_GINGER_ELF_PAD },
-      },
     })),
 };
 
@@ -419,8 +403,6 @@ export interface LoadedRoom {
   kid: { sheet: SidekickSheet; img: HTMLImageElement };
   /** Grex's crew's baked sheets (their pictures loaded), or null: another room. */
   crew: Readonly<Record<CrewName, HTMLImageElement>> | null;
-  /** Ginger's elves' frames (drawn as the room loads, behind the fade: about 40 ms on a computer for their 99), or null: another room. */
-  elves: Readonly<Record<ElfName, ElfFrames>> | null;
   /** Its people's frames (Rolling Dough's: RoomArt.people), each frame's top (its first drawn row, for a speech bubble), or null. */
   people: Readonly<Record<string, PersonFrames>> | null;
   /** The second keeper's frames (RoomArt.aside: idle, wave, talk), or null: none. */
@@ -433,7 +415,7 @@ const ASIDE_ANIMS = ["idle", "wave", "talk"] as const;
 /** A room's key: its home's id, or "<id>-back" for its back room (ART's, the loads'). */
 export const roomKey = (home: HomeId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
 
-const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement => {
+export const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement => {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
   const c = document.createElement("canvas");
   c.width = w;
@@ -533,15 +515,6 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
         t0 = performance.now();
       }
     }
-    // (Ginger's elves: every frame of every animation of theirs.)
-    const elves = art.elves
-      ? (Object.fromEntries(
-          Object.entries(art.elves.chars).map(([k, ch]) => [
-            k,
-            Object.fromEntries(Object.entries(ch.anims).map(([a, an]) => [a, { frames: an.frames.map((_, i) => toCanvas(ch, i, a)), ms: an.frames.map((f) => f.ms), loop: an.loop }])),
-          ]),
-        ) as Record<ElfName, ElfFrames>)
-      : null;
     // (Rolling Dough's people: each animation the room plays, every frame.)
     const people = art.people
       ? Object.fromEntries(
@@ -568,7 +541,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
           }),
         ) as PersonFrames)
       : null;
-    return { def, art, frames, kid: { sheet, img }, crew: crewImgs, elves, people, aside };
+    return { def, art, frames, kid: { sheet, img }, crew: crewImgs, people, aside };
   });
   p.catch(() => loading.delete(key));
   loading.set(key, p);
@@ -644,6 +617,16 @@ export interface RoomFx {
   tapSquare?: (sq: Sq) => Sq | null;
   /** Its own controls are open (the away rule's clock holds). */
   busy?: () => boolean;
+  /** Before you step this frame: something of its own in your way (you stop where you are, wait, or go round). */
+  beforeYou?: () => void;
+  /** A square the arrow keys can't step you onto now (one of its own stands there). */
+  noStep?: (c: number, r: number) => boolean;
+  /** A way from `from` to `to` round what's its own where it is now; null: none now. */
+  way?: (from: Sq, to: Sq) => Sq[] | null;
+  /** With no way round now where the room has one, you wait where you are and go once there is (`RoomKit.waitFor`). */
+  waits?: boolean;
+  /** Its figures this frame, put in the room's list (`RoomKit.fig`): each drawn at its row among the room's pieces. */
+  collect?: (now: number) => void;
   /** The room stops. */
   stop?: () => void;
   /** (Tests) Where to tap for something of its own (`__shopAt(kind)`), null: not there now; undefined: not its own. Its part of `__shopCam()`. */
@@ -1052,7 +1035,7 @@ function startRoom(
   // (Up the screen is a row less here: keyWalk turns it by `you.rowsUp`. Ginger's levels: along their chain only.)
   const keys = keyWalk(
     you,
-    (c, r) => walkable(room, c, r) && !(boss && boss.goalC() === c && boss.goalR() === r) && !elfTakes(c, r),
+    (c, r) => walkable(room, c, r) && !(boss && boss.goalC() === c && boss.goalR() === r) && !roomFx?.noStep?.(c, r),
     undefined,
     (c, r, dc, dr) => stepRound(room, round, c, r, dc, dr),
   );
@@ -1941,115 +1924,11 @@ function startRoom(
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (crewTakes(c, r)) b[r * n + c] = 1;
     return findPath(crewRoom, from, to) ?? findPath(room, from, to);
   };
-  // ---- Ginger's elves (his igloo, Nov 5; shops/ginger-elves.ts): the three walkers on their loops round the battle spot, the
-  // dispensing pair along the back wall, up the east stairs, along the catwalk and down the west stairs (the height curve yours is:
-  // levels.ts). Each waits while you (or the boss walking in) stand on or just ahead of its way; each takes its square (and, walking,
-  // the one just ahead): a tap walks you round them, the other staircase if one's on the nearer; one in your way and you wait.
-  const EA = art.elves ?? null;
-  const EF = S.elves;
-  const ef = loaded.elves;
-  const WALKERS = ["red", "green", "blue"] as const;
-  const walkerLoops = EA ? WALKERS.map((k) => new ElfLoop(walkerLegs(EA.walkers[k], EF.walkerSpeed), EF.walkerStart[k])) : [];
-  /** A's four jobs at a stop and their lengths (his art's): tap, hold the box out, fill it, tip it into his sack. */
-  const STOP_JOBS = ef ? (["tap", "boxOut", "fill", "full"] as const).map((a) => ({ anim: a, ms: ef.box[a]!.ms.reduce((x, y) => x + y, 0) })) : [];
-  const pair = EA ? new ElfLoop(pairLegs(EA.path, EF.pairSpeed, STOP_JOBS.reduce((x, j) => x + j.ms, 0) + EF.stopBeatMs)) : null;
-  const stops = EA ? EA.path.filter((p) => p.stop).map((p) => ({ face: p.stop!.face, b: p.b! })) : [];
-  const newPose = (): ElfPose => ({ x: 0, y: 0, face: 1, anim: "idle", t: 0, waiting: false });
-  /** The elves' poses this frame: the walkers, then A and B. */
-  const elfPoses = [newPose(), newPose(), newPose(), newPose(), newPose()];
-  /** The squares the elves take this frame (k = r * n + c), and how many. */
-  const elfSq = new Int16Array(10);
-  let elfN = 0;
-  const esq = { c: 0, r: 0 };
-  const eahead = { x: 0, y: 0 };
-  // (On the stairs and the catwalk nobody blocks anyone: one lane wide, an elf waiting for you while you waited for it stood there
-  // for good (main's e2e, Nov 5: you on the east flight's low step, the pair's elf at its foot to go up). Figures pass there.)
-  const elfTakes = (c: number, r: number): boolean => {
-    if (isUp(lv, c, r)) return false;
-    const k = r * n + c;
-    for (let i = 0; i < elfN; i++) if (elfSq[i] === k) return true;
-    return false;
-  };
-  /** You (the square you're on, leaving or stepping onto) or the boss walking in are on the square under (x, y). */
-  const inElfWay = (x: number, y: number): boolean => {
-    squareOf(lv, x, y, esq);
-    if (isUp(lv, esq.c, esq.r)) return false;
-    return figureOn(esq.c, esq.r) || (you.c === esq.c && you.r === esq.r);
-  };
-  const takeSq = (x: number, y: number) => {
-    squareOf(lv, x, y, esq);
-    const k = esq.r * n + esq.c;
-    for (let i = 0; i < elfN; i++) if (elfSq[i] === k) return;
-    if (elfN < elfSq.length) elfSq[elfN++] = k;
-  };
-  const legAt = { i: 0, u: 0 };
-  const job = { anim: "idle", t: 0 };
-  /** The elves a frame on: each walks on unless someone's in its way; then where each stands and the squares they take. */
-  const stepElves = (dtMs: number) => {
-    if (!EA || !pair) return;
-    elfN = 0;
-    for (let i = 0; i < walkerLoops.length; i++) {
-      walkerLoops[i]!.update(dtMs, inElfWay, EF.look);
-      walkerLoops[i]!.pose(elfPoses[i]!);
-    }
-    pair.update(dtMs, inElfWay, EF.look);
-    const a = pair.pose(elfPoses[3]!, (k) => stops[k]!.face);
-    const lg = pair.leg(legAt);
-    const l = pair.legs[lg.i]!;
-    if (l.kind === "stand" && l.stop >= 0) {
-      stopJob(STOP_JOBS, lg.u, job);
-      a.anim = job.anim;
-      a.t = job.t;
-    }
-    elfB(pair, stops, EF.bBehind, EF.bMoveMs, elfPoses[4]!);
-    for (let i = 0; i < 5; i++) {
-      const p = elfPoses[i]!;
-      takeSq(p.x, p.y);
-      if (p.anim === "walk") {
-        const loop = i < 3 ? walkerLoops[i]! : pair;
-        if (i === 4) loop.pointAt(EF.takesAhead - EF.bBehind, eahead);
-        else loop.pointAt(EF.takesAhead, eahead);
-        takeSq(eahead.x, eahead.y);
-      }
-    }
-  };
-  /** A way from `from` to `to` round the elves where they are now, or null: none now. */
-  const elfRoom: Room | null = EA ? { ...room, blocked: new Uint8Array(room.blocked) } : null;
-  const wayRoundElves = (from: Sq, to: Sq): Sq[] | null => {
-    const b = elfRoom!.blocked as Uint8Array;
-    b.set(room.blocked);
-    for (let i = 0; i < elfN; i++) if (elfSq[i] !== from.r * n + from.c) b[elfSq[i]!] = 1;
-    return findPath(elfRoom!, from, to);
-  };
-  /** (Tests, Ginger's igloo) Your figure as drawn, frame by frame (hookElves). */
+  /** (Tests, a room with a second level) Your figure as drawn, frame by frame (`RoomKit.youTrail`). */
   const youTrail: { x: number; y: number; up: number; sy: number; z: number; t: number }[] = new Array(6000);
   let youTrailN = 0;
-  /** Where you're waiting to go while the elves are in your way (a tap's square), or null. */
+  /** Where you're waiting to go while something of the room's scene is in your way (a tap's square), or null. */
   let waitFor: Sq | null = null;
-  /** Your walk round the elves: re-routed when one steps into your way; waiting where you are while there's no way, and going once there is. */
-  const stepYouElves = () => {
-    if (!EA || ci) return;
-    const nx = you.peek();
-    if (nx && elfTakes(nx.c, nx.r)) {
-      waitFor = you.goal();
-      you.halt();
-    }
-    if (!waitFor || you.moving()) return;
-    const here = you.here();
-    if (here.c === waitFor.c && here.r === waitFor.r) return void (waitFor = null);
-    const path = wayRoundElves(here, waitFor);
-    // (On the stairs or the catwalk the only way round is back the way you came and over by the other staircase: you wait for the
-    // way ahead to clear instead (Eric, Nov 5: it turned back halfway down), unless an elf is waiting for you too.)
-    if (path && isUp(lv, here.c, here.r) && !(walkerLoops.some((w) => w.waiting) || pair!.waiting) && path.length > (findPath(room, here, waitFor)?.length ?? 0)) return;
-    if (path) {
-      you.go(path);
-      waitFor = null;
-    } else if (walkerLoops.some((w) => w.waiting) || pair!.waiting) {
-      // (An elf waiting for you while you wait for it: you give way, standing where you are; tap again to go round.)
-      waitFor = null;
-      dest.on = false;
-    }
-  };
   /** One of the crew (or an elf) to draw this frame: a frame of a sheet, its foot at (c, r), mirrored or not, raised `up` px; drawn by `z`. */
   const crewFigs: SheetFig[] = Array.from({ length: CREW_MAX }, () => ({ img: null, elf: false, sx: 0, sy: 0, w: 0, h: 0, fx: 0, fy: 0, k: 1, c: 0, r: 0, z: 0, flip: false, up: 0, a: 1 }));
   let crewN = 0;
@@ -2065,21 +1944,6 @@ function startRoom(
   const addDealer = (row: 0 | 1, frame: number, c: number, r: number, flip: boolean) => {
     if (crewN >= CREW_MAX) return;
     Object.assign(crewFigs[crewN++]!, { img: loaded.kid.img, elf: false, sx: frame * sheet.w, sy: row * sheet.h, w: sheet.w, h: sheet.h, fx: sheet.foot[0], fy: sheet.foot[1], k: (kidSquares * SQ) / sheet.h, c, r, z: r, flip, up: 0 });
-  };
-  const ELF_NAMES: readonly ElfName[] = ["red", "green", "blue", "box", "pad"];
-  /** Ginger's elves where they stand this frame (their poses from stepElves), lifted by the height curve, into `crewFigs`; in his intro, the board carriers and the board too. */
-  const collectElves = () => {
-    if (!EA || !ef) return;
-
-    for (let i = 0; i < 5; i++) {
-      if (crewN >= CREW_MAX) return;
-      const p = elfPoses[i]!;
-      const fr = ef[ELF_NAMES[i]!];
-      const an = fr[p.anim] ?? fr.idle!;
-      const img = an.frames[frameOf(an.ms, p.t, an.loop)]!;
-      const up = liftAt(lv, p.x, p.y);
-      Object.assign(crewFigs[crewN++]!, { img, elf: true, sx: 0, sy: 0, w: img.width, h: img.height, fx: EA.chars[ELF_NAMES[i]!].foot[0], fy: EA.chars[ELF_NAMES[i]!].foot[1], k: 1, c: p.x, r: p.y, z: levelZ(p.y, up), flip: p.face < 0, up });
-    }
   };
   /** The pallet with the forklift (`at` its pose): on its forks, on the shelf (eased the last few px onto the slot), or on the floor. */
   const addPallet = (at: MachinePose) => {
@@ -3511,6 +3375,19 @@ function startRoom(
       return follow;
     },
     setLens: (mag, oy) => setView(v, W, H, 0, mag, oy, 0, sets),
+    dest,
+    get waitFor() {
+      return waitFor;
+    },
+    set waitFor(q) {
+      waitFor = q;
+    },
+    figureOn,
+    youTrail: (clear) => {
+      const t = youTrail.slice(0, youTrailN);
+      if (clear) youTrailN = 0;
+      return t;
+    },
     findPath: (from, to) => findPath(room, from, to),
   };
   introFx = ci?.fx?.(R) ?? null;
@@ -3620,7 +3497,7 @@ function startRoom(
     // (Grex's crew, each by his row.)
     collectCrew(now);
     introFx?.collect?.(now);
-    collectElves();
+    roomFx?.collect?.(now);
     collectPeople(now);
     for (let i = 0; i < crewN; i++) addFig(crewFigs[i]!.z, 8 + i);
     if (roomFx) {
@@ -3854,14 +3731,13 @@ function startRoom(
       const nx = you.peek();
       if (nx && crewTakes(nx.c, nx.r)) you.halt();
     }
-    // (Ginger's elves: one in your way and you wait, then go on or round.)
-    stepYouElves();
+    // (Something of the room's scene in your way: you stop, wait or go round, as its scene has it.)
+    roomFx?.beforeYou?.();
     you.update(now);
     // (Your ride's moving sound inside too, as in the town: ride-sound.ts.)
     if (you.moving()) rideMoving(riding()?.id);
     stepIntro(now);
     stepCrew(dt * 1000, now);
-    stepElves(dt * 1000);
     stepScene(now);
     // (The room's scene, a frame on.)
     roomFx?.step?.(dt * 1000, now);
@@ -4076,10 +3952,10 @@ function startRoom(
   };
   /** Sets you off to `to`: round Grex's machines where they are now; round Ginger's elves, or wait where you are while they're in the way. False: no way. */
   const setOff = (to: Sq): boolean => {
-    const path = EA ? wayRoundElves(you.here(), to) : findWay(you.here(), to);
+    const path = roomFx?.way ? roomFx.way(you.here(), to) : findWay(you.here(), to);
     waitFor = null;
     if (!path) {
-      if (!EA || !findPath(room, you.here(), to)) return false;
+      if (!roomFx?.waits || !findPath(room, you.here(), to)) return false;
       if (you.moving()) you.halt();
       waitFor = { c: to.c, r: to.r };
       Object.assign(dest, { c: to.c, r: to.r, on: true });
@@ -4233,25 +4109,6 @@ function startRoom(
     const m = (p: MachinePose, mc: Machine) => ({ at: [Math.round(p.c * 100) / 100, Math.round(p.r * 100) / 100], anim: p.anim, waiting: p.waiting, leg: mc.i });
     return { lift: m(liftPose, lift!), forklift: m(forkPose, fork!), pallet: fork!.pallet, figs: crewSeen(R), you: [you.hereC(), you.hereR()] };
   };
-  /**
-   * (Tests) Ginger's igloo: the elves (each one's foot, lift, animation, whether it's waiting for you), the squares they take, and your
-   * figure as drawn in each of the last frames (`trail`: your foot in squares, your lift, your feet on screen and your draw order),
-   * cleared by `clear`.
-   */
-  const hookElves = (clear = false) => {
-    if (!testSwitchesAllowed() || !EA) return null;
-    const names = ["red", "green", "blue", "box", "pad"];
-    const out = {
-      elves: elfPoses.map((p, i) => ({ name: names[i]!, at: [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100], up: Math.round(liftAt(lv, p.x, p.y) * 10) / 10, anim: p.anim, waiting: p.waiting })),
-      taken: Array.from(elfSq.slice(0, elfN), (k) => [k % n, Math.floor(k / n)]),
-      you: [you.hereC(), you.hereR()],
-      waiting: waitFor ? [waitFor.c, waitFor.r] : null,
-      pairT: Math.round(pair!.t),
-      trail: youTrail.slice(0, youTrailN),
-    };
-    if (clear) youTrailN = 0;
-    return out;
-  };
   const hookBench = (k: number, move = false) => {
     if (!testSwitchesAllowed()) return null;
     const now = performance.now();
@@ -4359,7 +4216,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts

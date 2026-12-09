@@ -163,7 +163,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // under the CANDY sign, drawn at his art's size (25 px: shop-ginger-nov5.md), facing our right, on his squares. He has no name:
   // "Shopkeeper". Packed snow under warm candy-shop light: the day tone. The room's second walking level (the catwalk and its two
   // staircases) is its art's (shops/levels.ts).
-  gingerbread: { home: "gingerbread", boss: "Ginger", crate: "Ginger's Boss Crate", kid: "elf", at: [9.5, 5.2], tall: 25, keeper: [{ c: 9, r: 5 }, { c: 10, r: 5 }], prizes: ["ginger-sled"], roof: "igloo", chatTone: "day" },
+  gingerbread: { home: "gingerbread", boss: "Ginger", crate: "Ginger's Boss Crate", kid: "elf", at: [9.5, 5.2], tall: 25, keeper: [{ c: 9, r: 5 }, { c: 10, r: 5 }], prizes: ["ginger-sled"], roof: "igloo", chatTone: "day", scene: () => chunk(import("./ginger-elves-scene.ts")).then((m) => m.gingerElvesFx()) },
   // Folio's sanctuary (Nov 5): its paper turtle behind the middle of the low (19 px) writing counter, at the art's keeper spot
   // (shop-folio-nov5.md: its squares 9 and 10 of row 2, drawn at 9.5, 2.4). It has no name: "Shopkeeper". A room of pale paper: the
   // day tone. Its Paper Crane first in its crate (its ride).

@@ -147,6 +147,14 @@ export interface RoomKit {
   setLens(mag: number, oy: number): void;
   /** The room's own way from `from` to `to`, or null: none. */
   findPath(from: Sq, to: Sq): Sq[] | null;
+  /** Your destination's ring on the floor (a tap's square), while it shows. */
+  readonly dest: { c: number; r: number; on: boolean };
+  /** (now, and to set) Where you're waiting to go while something of the scene's is in your way (a tap's square), or null. */
+  waitFor: Sq | null;
+  /** Someone stands on the square, or is stepping onto it: you, or the boss walking in with you. */
+  figureOn(c: number, r: number): boolean;
+  /** (Tests, a room with a second level) Your figure as drawn in each of the last frames; cleared with `clear`. */
+  youTrail(clear: boolean): { x: number; y: number; up: number; sy: number; z: number; t: number }[];
 }
 
 /** A figure of an intro's own this frame: drawn at its row (`z`, squares) among the room's pieces, far to near. */
