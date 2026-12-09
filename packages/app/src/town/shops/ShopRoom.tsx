@@ -53,23 +53,18 @@ import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, ho
 import { roomMusicLoad } from "../../music.ts";
 import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
-import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
-import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, lineMs, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
+import { pickLine } from "./zebra-lines.ts";
+import { ZEBRA_BACK_SET_SQUARES, lineMs } from "./zebra-scene.ts";
 import { introCam } from "./challenge.ts";
 
-import { CHALLENGE_FEEL, attackStart, attackTime, bubbleSize, caveLight, chantOf, drainAt, frameAt as animFrame, castIntroAt, introAt, introCues, introLength, isDark, lineOf, marksFeel, marksOf, seatedMarks, type DarkNow, type DrawnMarks, type IntroNow } from "./challenge.ts";
+import { CHALLENGE_FEEL, attackStart, attackTime, chantOf, frameAt as animFrame, castIntroAt, introAt, introCues, introLength, lineOf, marksFeel, marksOf, seatedMarks, type DrawnMarks, type IntroNow } from "./challenge.ts";
 import { castBefore, placeOf, standAt, timelineCues, type ActorNow } from "./timeline.ts";
-import { CREW_D_SEAT, CREW_FORK_AT, CREW_SHEETS, CREW_STEP_OFF, type CrewName } from "./grex-crew-sheets.ts";
-import { Machine, along, forkLegs, frameOf, liftLegs, routeLength, type MachinePose, type Sq as CrewSq, type Waypoint } from "./grex-crew.ts";
-import type { CrewKey } from "./intro.ts";
-import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./levels.ts";
+import { isUp, levelZ, liftAt, makeLevels, type LevelsArt } from "./levels.ts";
 import { pressKey, squareUnder } from "./tap.ts";
-import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
-import { HOLLOW, HOLLOW_HEART, hollowBuild } from "../../characters/hollow.ts";
 import { play, warmCrateSounds, type SoundName } from "../../sound.ts";
-import { paintTable, playCue, slabFrontY, third, type Emis, type LoadedIntro } from "./intro.ts";
+import { paintTable, playCue, slabFrontY, type LoadedIntro } from "./intro.ts";
 
-import { PARK_TABLE, TABLE_BOARD } from "../houses/park.ts";
+import { TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
 import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
 import { paintBubble } from "./bubble.ts";
@@ -129,7 +124,6 @@ export interface RoomArt {
   sign?: RoomSign;
   /** More signs written the same way (the Battle Tower's lobby: the seal's "SHOP" over his shop, Dec 5). */
   signs?: readonly RoomSign[];
-
 
   /**
    * A table standing in the room as its piece (Birdie's Station, Nov 23): its flat top, the renderer's slab and board (`paintTable`, no
@@ -435,7 +429,6 @@ const LIT_ROOMS: ReadonlySet<string> = new Set(["recluse", "recluse-landing", "r
 export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<RoomArt>): Promise<LoadedRoom> {
   let p = loading.get(key);
   if (p) return p;
-  const home = def.home;
   const sheet = SIDEKICK_SHEETS[def.kid];
   const img = new Image();
   const kid = new Promise<void>((ok, no) => {
@@ -963,8 +956,6 @@ function startRoom(
   /** Its line this time (Grex's: one of his four calls, at random), one not yet said this visit; null: none left, it says nothing. */
   const introLine = ci ? lineOf(ci.def, Math.random, ci.home) : null;
 
-
-
   const across = marks?.layout === "across";
   // (Every boss walks in beside you: from the town's door, or (Don Dough, met in his back room) out of the door from it.)
   const boss = ci && marks ? new Walker(ci.def.fromDoor && arrive ? { c: arrive.c - 1, r: arrive.r } : { c: room.start.c - 1, r: room.start.r }, C.walkStepMs, false) : null;
@@ -1082,7 +1073,6 @@ function startRoom(
     introT = t;
     introNow = ca ? castIntroAt(ca.data.timeline, t) : introAt(ci.beats, ci.anims, t);
     introFx?.step?.(now, t);
-
 
     if (!said) {
       said = true;
@@ -1267,7 +1257,6 @@ function startRoom(
   /** Where his feet are on screen this frame and a pixel of his, as drawBoss drew him; and your feet's, as drawYou drew you. */
   const hisFoot = { x: 0, y: 0, k: 0, on: false };
   const youFoot = { x: 0, y: 0, k: 0, on: false };
-
 
   // ---- Tags: each drawn once (its pill and its words), stamped every frame.
   const tagArt = new Map<string, HTMLCanvasElement>();
@@ -1889,7 +1878,6 @@ function startRoom(
     // (A boss's own intro stands in for a piece of the room.)
     if (introFx?.hides?.(u.name)) return;
 
-
     // (An intro as data that stands in for a room's piece (Smudgy's covered table, from the walk in): drawCast draws it there.)
     if (ca?.data.stands?.includes(u.name)) return;
     // (The room's scene draws a piece its own way: a solid cabinet in 3D.)
@@ -2475,10 +2463,6 @@ function startRoom(
     const own = castMoveAt();
     if (own) return drawCastMove(own);
 
-
-
-
-
     if (attackFrame >= 0 && ci.attack) return drawAttack(now);
     boss.pose(now, bossPose);
     if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
@@ -2538,7 +2522,6 @@ function startRoom(
     const y = pt.y;
     const put = (img: HTMLCanvasElement, ch: Character, fx = ch.foot[0]) => g.drawImage(img, x - fx * s, y - ch.foot[1] * s, img.width * s, img.height * s);
     g.imageSmoothingEnabled = false;
-
 
     if (n.table) {
       const T = ci.table;
@@ -3032,7 +3015,6 @@ function startRoom(
     // (A boss's own intro's flat things on the floor.)
     introFx?.floor?.(now);
 
-
     // Your destination: a small gold ring on its square until you're there.
     if (dest.on && (you.moving() || waitFor) && P(dest.c, dest.r)) {
       // (On Ginger's catwalk or stairs: on the deck or the step there.)
@@ -3102,9 +3084,6 @@ function startRoom(
       g.fillRect(0, 0, W, H);
       drawGlows(now);
     }
-
-
-
 
     introFx?.over?.(now);
     roomFx?.over?.(fxd, now);

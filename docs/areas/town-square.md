@@ -695,6 +695,27 @@ in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window. 
 (screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
 sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
 
+**Intros and room features out of the room's loop (Dec 9, Eric: "a new room should be easy to build ... there was just so much
+slop"; [decision](../decisions/2026-12-09-rooms-intros-out.md)):** the room's loop (`ShopRoom.tsx startRoom`) names no boss and no
+building. It makes one kit (`shops/room-kit.ts` `RoomKit`: what it draws with, who is in it, its camera and state this frame, its list
+of figures drawn from pictures) and calls two things at fixed places in its frame:
+- **A boss's own intro** (`IntroFx`, `shops/intro-fx/<home>.ts`, its default export, found by its file's name and loaded with its
+  art: `intro.ts` `LoadedIntro.fx`): `dash.ts`, `folio.ts`, `gingerbread.ts`, `pig.ts` (Wrangler), `grex.ts`, `hollow.ts`. It may step
+  once you're on your marks, lay things flat on the floor, stand in for or swap a room piece, change a piece's picture and a light's
+  strength, draw the boss, the table or a whole set between you by its rows, add figures, lift you, draw over the room, say a line,
+  and add its part to `__shopIntro()`. An intro as data (`shops/intros/<home>.ts`) and the default have none.
+- **The room's scene** (`RoomFx`, named by `ShopDef.scene`): the scene itself, or a function of the kit called as the room starts
+  (`RoomScene`). The six that were in the loop are scenes now: Grex's crew (`grex-crew-scene.ts`), Ginger's elves
+  (`ginger-elves-scene.ts`), Boingo's claw machine (`boingo-claw.ts`), Birdie's flap board (`birdie-flaps.ts`, with his birds),
+  Chandy's water (`chandy-water.ts`), Rolling Dough's people in both rooms (`zebra-people.ts`). Beyond a scene's figures and what it
+  draws over the room, a scene may step each frame, stand in your way (`beforeYou`, `noStep`, `way`, `waits`), put figures in the
+  room's list (`collect`), draw a piece its own way or over a piece, be shallow water, bring the camera in on something of its own
+  (`closeUp`), take taps, set your pace, hold the cards, draw at a challenge's table, say lines, take the keeper's Talk and the boss's
+  Challenge, and add test hooks. Each loads what it needs (sheets, frames) with the room, once a page.
+`RoomArt` no longer has `crew`, `elves`, `claw`, `flaps`, `wade`, `people`, `scene` or `overTable`; Ginger's catwalk stays its
+`levels` (the room's shape). A new intro of its own is one file in `intro-fx/`; a new room feature is a scene module and one line in
+its room's definition.
+
 **Rooms on the engine (Dec 9, Eric: "Every single thing should be built on the new engine in the entire open world ... Why would we run
 them both in tandem ever?"):** a room's frame is drawn by the world engine itself: its ordered layer (`world/pen.ts`, `Engine.pen()`), on
 the town's own canvas (`canvas.town-canvas`) and the engine's one WebGL context. The page has no other WebGL context, and the room's own
@@ -886,7 +907,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   aim at you, each turned to your side, his roll at your angle, `aimAt`, following you as you move), then the walk-out (`WalkOut`: four
   goons pick up the set kept before his table, `ZEBRA_BACK_SET`, and carry it out, Don and you following; no taps), then
   fades to the front room's pad (`SHOP_ZEBRA_PAD`), the goons carry the set-up in from behind the door (`SetupScene`), five watch, `intros/zebra.ts` plays: his line, his `breadPop`, Beanie's line over him (`crewLine`), his bread splash as the wipe (`zebra-intro-art.ts`, sounds `zebraWhoosh`, `zebraTumble`). Hook `__shopZebra()`; tests `shop-zebra.test.ts`, `e2e/zebra-home.spec.ts`; docs/decisions/2026-11-11-zebra-home.md.
-  Don sits behind his table: his part over its top is drawn again just after it (RoomArt `overTable`, Nov 27), so it hides only his lap.
+  Don sits behind his table: his part over its top is drawn again just after it (his room's scene, `zebra-people.ts` `OverTable`, Nov 27), so it hides only his lap.
   Its floor tiles' names start `floor-` (`floor-back-*`, `floor-rug-*`, `floor-mat-*`: room.ts `isFloor`), so they're baked into the
   floor; a tile named otherwise stands up as a piece every frame (Nov 11: the back room's 196, ghosted as you walked behind them).
 - **Which homes.** Babur's Circus (`tiger`), Puddles' Botanical Garden (`gardener`) and Alfil's Pyramid (`alfil`, Nov 2: Woolly the Shopkeeper, "Alfil's Boss Crate" with Alfil's Howdah, a sandstone ceiling, the chat's day tone) and Big Boy's Crib (`bigboy`, Nov 2: Blocky the Shopkeeper, "Big Boy's Boss Crate" with Big Boy's Buggy, a nursery ceiling of sky, clouds and stars, the chat's day tone; a ball pit, solid, under a walkway, the shop's platform and the battle circle you walk on, the circle in the walkway's foam squares with a zoo-animal rug in its middle; his toy airplane, three squares deep, stands up whole at its foot, `RoomArt.upright`, rather than lying flat as a plan) and Timber's Lumber Lodge (`timber`, Nov 3, an admin's town only: Rivet the Shopkeeper behind the middle of the workbench, "Timber's Boss Crate" with The Log Roller, a lodge's ceiling of dark planks between heavy beams, the chat's day tone; the giant king being carved on its dais, 4 × 2 squares, stands up whole, `RoomArt.upright`; the circle's branded start marks, `SHOP_TIMBER_MARKS`, passed as Big Boy's are; his challenge his own intro since Nov 3, the log he gnaws into the table, his line "Hard hats on. We're building today.")) and Dash's Kicks (`dash`, Nov 3, an admin's town only: Tick the Shopkeeper on the counter's middle squares, drawn half a square back and west (`at` [9, 1.5]) so the low tortoise's head shows over the 30 px counter, clear of its shoe boxes; "Dash's Boss Crate" with Cheetah Shoes; a store's ceiling of white tiles and light panels; the chat's day tone; the halfpipe, 4 × 2 squares, stands up whole, `RoomArt.upright`; his try-on mats, `SHOP_BLITZ_MARKS`, passed as Timber's are) and Hollow Peak (`hollow`, Nov 3, everyone's town: below, "Hollow's cave") and Wrangler's Stall (`pig`, Nov 4, everyone's town: above, "Wrangler's barn") and Grex's Fireworks (`grex`, Nov 4, everyone's town: above, "Grex's warehouse") and Ginger Igloo (`gingerbread`, Nov 5, everyone's town: above, "Ginger's igloo") and Folio's Folded House (`folio`, Nov 5, everyone's town: above, "Folio's sanctuary") and Boingo's Funhouse (`clown`, Nov 6, everyone's town: above): `SHOPS` in `town/shops/shops.ts`. Their home's card
@@ -2191,7 +2212,7 @@ noted wherever a slice changed one.
   (one file per home, fourteen in all, the Colosseum's `coliseum.ts`, the park's `park.ts`, the kit of shared pieces and the index),
   `sidekick-sheets.ts` and `sidekicks/*.png` (the sidekicks' baked frames, generated), `CardIcons.tsx` (the card's crossed swords and
   rating bars, inline SVG), `shops/` (inside a shop: `shops.ts` which homes and the crate's words and the buy stub, `room.ts` the room's
-  walking, `ShopRoom.tsx` the room, `babur-art.ts` and `puddles-art.ts` the rooms' art; the Walk-up's: `houses/recluse.ts`, `shops/recluse-stairs-art.ts`,
+  walking, `ShopRoom.tsx` the room's loop, `room-kit.ts` what it hands an intro or a scene, `intro-fx/` each boss's own intro's part in its room, the scenes (`grex-crew-scene.ts`, `ginger-elves-scene.ts`, `boingo-claw.ts`, `birdie-flaps.ts`, `chandy-water.ts`, `zebra-people.ts`), `babur-art.ts` and `puddles-art.ts` the rooms' art; the Walk-up's: `houses/recluse.ts`, `shops/recluse-stairs-art.ts`,
   `recluse-art.ts`, `recluse-scene.ts`, `recluse-game.ts`).
 - The sidekicks' art: `packages/app/src/characters/sidekicks/<boss>.ts` (one `Character` each, `sidekick-<boss>`, copied
   as drawn from `claude/boss-art`), baked by `scripts/bake-sidekicks.ts` (`npx tsx scripts/bake-sidekicks.ts`).

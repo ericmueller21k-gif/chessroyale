@@ -196,7 +196,11 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     home: "birdie", boss: "Birdie", crate: "Birdie's Boss Crate", says: ["Seed's fresh. Scooped it myself.", "Next train's on the board. Grab a stool till then.", "Birdie? Never late. Not once."], kid: "birdiebartender", at: [257 / 37 - 0.5, 134 / 37 - 0.5], tall: 55, keeper: [{ c: 6, r: 3 }, { c: 7, r: 3 }], talkAt: [{ c: 6, r: 6 }, { c: 7, r: 6 }], prizes: ["birdie-train"], roof: "store", chatTone: "day",
     // (Nov 26: the birds at the bar, who fly off when you come up to it: birdie-birds.ts.)
     // (And the split-flap board on its back wall, written by the game: birdie-flaps.ts.)
-    scene: (host) => Promise.all([chunk(import("./birdie-birds.ts")), chunk(import("./birdie-flaps.ts"))]).then(([m, f]) => (R) => ({ ...m.birdieFx(host.youAt), ...f.birdieFlapsFx(R) })),
+    scene: (host) => Promise.all([chunk(import("./birdie-birds.ts")), chunk(import("./birdie-flaps.ts"))]).then(([m, f]) => {
+        // (The birds made as the room loads, as before; the board's part from the room as it starts.)
+        const birds = m.birdieFx(host.youAt);
+        return (R) => ({ ...birds, ...f.birdieFlapsFx(R) });
+      }),
   },
   // The Battle Tower's lobby (Nov 19): its clerk, a penguin bellhop (nobody's kid), behind the counter at the back left, drawn at his art's
   // size (57 px: his face and bow tie clear the 30 px counter). His tag and card say "Clerk"; his card starts or continues your climb
