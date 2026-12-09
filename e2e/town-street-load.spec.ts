@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { expect, type Page, type Route } from "@playwright/test";
 import { RECLUSE_MUSIC, TOWN_BAKED_FALLBACK, TOWN_PICTURES } from "@chessroyale/core";
-import { asAdmin, leaveQueue, pickMode, test } from "./helpers.ts";
+import { asAdmin, leaveQueue, pickMode, tapInTown, test } from "./helpers.ts";
 import type { TownManifest } from "../packages/app/src/town/manifest.ts";
 import { ALL_HOMES } from "../packages/app/src/town/world.ts";
 import { unpng } from "../scripts/png.ts";
@@ -638,4 +638,28 @@ test.describe(() => {
     await page.waitForTimeout(3000);
     expect(gets, "Music off: nothing fetched").toEqual([]);
   });
+});
+
+test("the town opened again after a visit that ended inside a shop (the app closed there, a reload) starts on the plaza with the street loaded, not back in the shop, and no spot is kept for a shop (Eric, Dec 9: \"a switch in the battle tower ... Everything else you can always just spawn back in the center of town\")", { tag: "@phone-only" }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const room = page.locator("canvas.town-shop-canvas");
+  const spots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("brc.town.spot")));
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const start = await you(page);
+  const card = await tapInTown(page, "home", "gardener", page.getByRole("dialog", { name: "Puddles' Botanical Garden", exact: true }));
+  await card.getByRole("button", { name: "Go in" }).click();
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(room).toHaveAttribute("data-room", "gardener");
+  expect(await spots(), "inside a building that isn't the return point: no spot kept").toEqual([]);
+  // The page loaded again, as the app opened again: the street, you at its start. (The tower's side, straight back in: e2e/battle-tower.spec.ts.)
+  await page.reload();
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(page.locator(".town-loading")).toHaveCount(0, { timeout: 40_000 });
+  await expect(room).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
+  expect(await you(page), "on the plaza, where the town starts you").toEqual(start);
+  expect(await spots()).toEqual([]);
+  expect(errors).toEqual([]);
 });
