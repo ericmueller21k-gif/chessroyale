@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { pageAccountId, test } from "./helpers.ts";
 
 /**
  * The first-time walkthrough over the home screen (13 slides: PLAY, the three RANKED modes, the rest of the home spots, the
@@ -243,6 +243,57 @@ test("Go to your inventory closes it and opens the shop's Crates tab with the We
   await expect(dialogOf(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/shop\?crates$/);
   await expect(page.getByText(/Welcome Crate 1/).first()).toBeVisible();
+});
+
+test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Quests opened together)", () => {
+  test.use({ questsSeen: false });
+
+  test("Eric's window, 2000 × 1090, a fresh guest whose game moved a quest: the walkthrough shows alone, the page never scrolls sideways on any slide, and Daily Quests opens once it's closed", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "a computer's window");
+    await page.setViewportSize({ width: 2000, height: 1090 });
+    // (A quest the last game moved: the server's count is 1, this device last showed 0.)
+    await page.goto("/?quests=fifty-fifty,winner,regular:1");
+    const user = await pageAccountId(page);
+    type Answer = { quests: { id: string; name: string }[] };
+    const answer = async () => (await (await page.request.get("/api/quests")).json()) as Answer;
+    await expect.poll(async () => (await answer()).quests.map((q) => q.name), { timeout: 20_000 }).toEqual(["Fifty-Fifty", "Winner", "Regular"]);
+    const at = Object.fromEntries((await answer()).quests.map((q) => [q.id, 0]));
+    await page.evaluate((v) => localStorage.setItem("hunchess.quests.shown", JSON.stringify(v)), { user, at });
+    const came = page.waitForResponse((r) => r.url().endsWith("/api/quests"));
+    await page.goto("/");
+    await came;
+    await expect(dialogOf(page)).toBeVisible();
+    await page.waitForTimeout(1_000);
+    const quests = page.getByRole("dialog", { name: "Daily Quests" });
+    await expect(quests).toHaveCount(0);
+    // (The page itself never scrolls sideways: nothing past either edge of the window, whatever a slide lights.)
+    const sideways = () =>
+      page.evaluate(() => ({
+        scrollLeft: document.scrollingElement!.scrollLeft,
+        scrollWidth: document.scrollingElement!.scrollWidth,
+        past: [...document.querySelectorAll("body *")]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5);
+          })
+          .map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute("class") ?? ""}`),
+      }));
+    const flat = { scrollLeft: 0, scrollWidth: 2000, past: [] };
+    for (let i = 0; i < LAST; i++) {
+      await expect(dialogOf(page).locator(".wt-count")).toHaveText(`${i + 1} of ${SLIDES.length}`);
+      await page.waitForTimeout(300);
+      expect(await sideways()).toEqual(flat);
+      await expect(quests).toHaveCount(0);
+      await tapOn(page);
+    }
+    expect(await sideways()).toEqual(flat);
+    await ok(page).click();
+    await expect(dialogOf(page)).toHaveCount(0);
+    // (Closed: the quests it held back open by themselves, the moved one with them.)
+    await expect(quests).toBeVisible();
+    await expect(quests.locator(".qo-row")).toHaveCount(3);
+    expect(await sideways()).toEqual(flat);
+  });
 });
 
 test("stills: PLAY, a mode, Play anywhere and the last slide", async ({ page }, testInfo) => {
