@@ -5372,11 +5372,12 @@ function startRoom(
     return ms;
   };
   /**
-   * (Tests) The room's back kept while the view rests: frames that drew it from the kept copy, and copies made; whether WebGL draws it
+   * (Tests) The room's back. On the engine's layer (world/pen.ts) nothing is kept (`drawn` and `made` stay 0), the GPU draws it (`gl`)
+   * and its floor's triangles are `glTris`. On a 2D canvas (`?engine=old`): kept while the view rests: frames that drew it from the kept copy, and copies made; whether WebGL draws it
    * (back-gl.ts), the floor's triangles the 2D canvas laid in the last back drawn (none with WebGL) and WebGL's; the upright pieces drawn
    * in the last frame and those drawn see-through over you.
    */
-  const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: !!gb && !gb.lost, backTris, glTris: gb?.tris ?? 0, ups: upsN, ghosts: ghosts.slice(0, ghostN) } : null);
+  const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: pen ? !pen.lost : !!gb && !gb.lost, backTris: pen ? 0 : backTris, glTris: pen ? backTris : (gb?.tris ?? 0), ups: upsN, ghosts: ghosts.slice(0, ghostN) } : null);
   /**
    * (Tests) The back drawn both ways at the view now, WebGL's and the 2D way's (Nov 11, "same pixels as now"): the share of the canvas's
    * pixels that differ by more than 8 and more than 48 in a channel, and the mean difference. Null without WebGL. The next frame draws as
@@ -5403,19 +5404,18 @@ function startRoom(
   };
   /**
    * (Tests) The engine's layer (world/pen.ts) in the last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU,
-   * the pages held, any call it couldn't draw (`missed`: none is the rule); `px`: the canvas's pixels in a box (device pixels, rows from
-   * the top), a frame drawn for it now. Null: the room is on a 2D canvas (`?engine=old`).
+   * the pages held, any call it couldn't draw (`missed`: none is the rule). Null: the room is on a 2D canvas (`?engine=old`).
    */
-  const hookPen = (box?: { x: number; y: number; w: number; h: number }) => {
-    if (!testSwitchesAllowed() || !pen) return null;
-    let px: number[] | null = null;
-    if (box) {
-      draw(performance.now());
-      const all = pen.pixels();
-      px = [];
-      for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x * 4; x < (box.x + box.w) * 4; x++) px.push(all[y * cv.width * 4 + x]!);
-    }
-    return { ...pen.stats, missed: [...pen.missed], lost: pen.lost, px };
+  const hookPen = () => (testSwitchesAllowed() && pen ? { ...pen.stats, missed: [...pen.missed], lost: pen.lost } : null);
+  /** (Tests) The room's pixels as drawn now in a box of its canvas (device pixels, rows from the top): a frame drawn for it, then read. */
+  const hookPixels = (x: number, y: number, w: number, h: number): Uint8ClampedArray | null => {
+    if (!testSwitchesAllowed()) return null;
+    if (!pen) return (g as CanvasRenderingContext2D).getImageData(x, y, w, h).data;
+    draw(performance.now());
+    const all = pen.pixels();
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let j = 0; j < h; j++) out.set(all.subarray(((y + j) * cv.width + x) * 4, ((y + j) * cv.width + x + w) * 4), j * w * 4);
+    return out;
   };
   /** (Tests) The view brought to the door, as a drag there would (a computer has no back button since Nov 7: e2e leaves by the door). */
   const hookLook = (kind: "door" | "pass", to?: RoomPart) => {
@@ -5462,7 +5462,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
