@@ -39,6 +39,12 @@ export interface ShopDef {
    * Its pieces are `talk`'s, each spoken to from its own square of `talkAt` (`talkNear`).
    */
   locked?: readonly string[];
+  /**
+   * The keepers' cards open only from a tap on a keeper or his counter (walked there first if you're away), never as you walk up to them
+   * (the Battle Tower's lobby, Dec 9, Eric: "You should only be able to open the menu by tapping on the counter or tapping on one of the
+   * two guys in here"). None: a card opens as you arrive in talking range, as every other shop's does (Eric: keep those as they are).
+   */
+  tapOnly?: true;
   /** A tap on a talk piece walks you to the `talkAt` square nearest it (room.ts Room.talkNear). */
   talkNear?: true;
   /** The talk card's name ("Don Dough"), and the name tag over a drawn keeper (the Battle Tower's "Clerk"); none: "Shopkeeper". */
@@ -180,6 +186,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     tall: 57,
     keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }],
     talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }],
+    tapOnly: true,
     aside: {
       name: "Shop",
       at: [6.5, 2.7],
