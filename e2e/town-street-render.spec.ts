@@ -359,7 +359,23 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
   expect(pen!.missed).toEqual([]);
   expect(await marked(), "lost in a room and back: no reload").toBe(true);
   await expect(page.locator(".town-broken")).toHaveCount(0);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  // (Out: a phone's back button; a computer has none since Nov 7, so by the door: the view brought to it, a tap on it, its card's Go out.)
+  if (test.info().project.name === "phone") await page.getByRole("button", { name: "Back", exact: true }).click();
+  else {
+    type D = { __shopLook?: (k: "door") => boolean; __shopAt?: (k: string) => { x: number; y: number } | null };
+    const door = page.getByRole("dialog", { name: "Door", exact: true });
+    await expect(async () => {
+      if (await door.isVisible()) return;
+      await page.evaluate(() => (window as unknown as D).__shopLook?.("door"));
+      await page.waitForTimeout(300);
+      const at = await page.evaluate(() => (window as unknown as D).__shopAt?.("door") ?? null);
+      expect(at, "the door on screen").not.toBeNull();
+      const box = (await room.boundingBox())!;
+      await page.mouse.click(box.x + at!.x, box.y + at!.y);
+      await expect(door).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 60_000 });
+    await door.getByRole("button", { name: "Go out" }).click();
+  }
   await expect(room).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator(".town-loading"), "out on the street: its pictures on the GPU again").toHaveCount(0, { timeout: 40_000 });
   await expect.poll(() => page.evaluate(() => (window as unknown as R).__town3d()?.triangles ?? 0), { message: "the street is drawn by the same engine", timeout: 30_000 }).toBeGreaterThan(1000);

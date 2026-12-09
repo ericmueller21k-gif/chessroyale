@@ -4518,7 +4518,10 @@ function startRoom(
     }
     bgLast.set(bgNow);
   };
+  /** The moment the last frame was drawn for (a frame drawn again for a copy or a test's read is that same frame). */
+  let drawnAt = 0;
   const draw = (now: number) => {
+    drawnAt = now;
     emN = 0;
     upsN = ghostN = 0;
     // (Closing in on the claw machine, the camera comes down to the Close camera too, so you look at the cabinet, not down into it.)
@@ -4686,7 +4689,7 @@ function startRoom(
   };
 
   // (A picture of the screen, Folio's crumple: the room's frame drawn again as it's copied, world/pen.ts `freshen`.)
-  if (pen) pen.redraw = () => alive && draw(performance.now());
+  if (pen) pen.redraw = () => alive && draw(drawnAt || performance.now());
   // ---- The cards: the Shopkeeper's and the way out's show when you stop near them; the crate's from Talk.
   let card: ShopCard | null = null;
   /** The square where you closed a card: it doesn't open again until you've moved on (and where you came in through a door between rooms). */
@@ -5426,7 +5429,8 @@ function startRoom(
   const hookPixels = (x: number, y: number, w: number, h: number): Uint8ClampedArray | null => {
     if (!testSwitchesAllowed()) return null;
     if (!pen) return (g as CanvasRenderingContext2D).getImageData(x, y, w, h).data;
-    draw(performance.now());
+    // (The frame last drawn, drawn again as it was: the same moment, so what the other hooks say of that frame holds for these pixels.)
+    draw(drawnAt || performance.now());
     const all = pen.pixels();
     const out = new Uint8ClampedArray(w * h * 4);
     for (let j = 0; j < h; j++) out.set(all.subarray(((y + j) * cv.width + x) * 4, ((y + j) * cv.width + x + w) * 4), j * w * 4);
