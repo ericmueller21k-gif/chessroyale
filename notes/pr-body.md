@@ -45,6 +45,14 @@ head of the stairs you climbed (3,5). Kept exactly as it was (`arrived: true` in
 - `town-street-load.spec.ts`: + a reload inside Puddles' greenhouse starts on the plaza, the street loaded, no spot kept.
 - No check changed or removed.
 
+**From the review** (three small ones, all true before this PR; fixed in `enterRoom`'s callers):
+- The town closed while the engine was being made for a room opened straight in: nothing shown, no music started.
+- Back from a floor whose room doesn't load: a result that failed to send is still said, on the street; no floor script kept.
+- A room that doesn't load as you go through a door: his room's server is told you've left (it had counted you in); the tower keeps
+  the script of the floor room you're still in.
+- New check, `town-street-load.spec.ts` "a room that doesn't load": his room's cards' file blocked, you're back on the landing with
+  the black lifted, the server asked `enter` then `leave`. It fails without the fix.
+
 **Proven locally** (headless Chromium, this branch's build): typecheck; the app's unit tests for the changed modules (187 pass);
 phone: `town-street-render` four paths, `zebra-home` (2), `battle-tower` (the clerk's Start to floor 2 and a reload, sharp pawn by
 door, refresh and back, the seal's shop, Win this match, the elevator from across, a free leave and out of the door), `hidden-boss-room`
