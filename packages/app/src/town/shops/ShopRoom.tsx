@@ -197,11 +197,6 @@ export interface RoomArt {
   cueSounds?: Readonly<Record<string, SoundName>>;
   /** The ground past its low front wall (none: the bright day; Rolling Dough's back room: the dark planks of the hall beyond). */
   outside?: string;
-  /**
-   * A floor of shallow water (Chandy's Swamp, Nov 16): who walks in it is hidden below its surface, `depth` of the room's pixels (37 a
-   * square) up from their feet, a ripple round them there, and a few drops of spray kick up as they go (`line` and `spray` its colors).
-   */
-  wade?: { readonly depth: number; readonly line: string; readonly spray: string };
 }
 /** Words written on a piece's face (RoomArt `sign`). */
 interface RoomSign {
@@ -290,7 +285,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   // (Chandy's Swamp, Nov 16: no building, the town's sky overhead; its light follows the time of day as it loads. The battle spot is
   // hidden under the water: its marks are the art's, never drawn.)
   chandy: (light) =>
-    chunk(import("./chandy-art.ts")).then((m) => ({ n: m.SHOP_CHANDY_N, layout: m.SHOP_CHANDY_LAYOUT, ...m.chandyLit(light), crateAt: m.SHOP_CHANDY_CRATE_AT, marks: m.SHOP_CHANDY_MARKS, outside: "#3d3220", wade: m.SHOP_CHANDY_WADE })),
+    chunk(import("./chandy-art.ts")).then((m) => ({ n: m.SHOP_CHANDY_N, layout: m.SHOP_CHANDY_LAYOUT, ...m.chandyLit(light), crateAt: m.SHOP_CHANDY_CRATE_AT, marks: m.SHOP_CHANDY_MARKS, outside: "#3d3220" })),
   // (Birdie's Station, Nov 23: its lobby, a 12 x 12 box room built from the art's parts (birdie-art.ts); the split-flap board on its back
   // wall written by the game, made as the room loads (flap-board.ts); his Boss Crate on the bar's run, the room's own.)
   birdie: () =>
@@ -634,8 +629,21 @@ export interface RoomFx {
   // ---- What a scene made from the room's kit may also do (room-kit.ts `RoomScene`), each at its place in the room's frame.
   /** A room piece was just drawn (its picture's corner on screen, `s` px a pixel): its own over it, as solid as the piece. */
   drawn?: (u: Up, x: number, y: number, s: number, now: number) => void;
+  /** A floor of shallow water: who stands in it is drawn clipped at its surface, a ripple round them, spray as they go. */
+  water?: RoomWater;
   /** (Tests) Its own hooks on `window`, put on and taken off with the room's. */
   hooks?: Readonly<Record<string, unknown>>;
+}
+/** A room's shallow water (RoomFx `water`), as the room's figures are drawn in it. */
+export interface RoomWater {
+  /** Clips what's drawn next to above the water's surface over feet at screen y (`k` px a square there); `ripple` puts it back. */
+  clip: (y: number, k: number) => boolean;
+  /** Ends the clip and draws the ripple round the figure at its surface (`w` the figure's width on the screen). */
+  ripple: (x: number, y: number, k: number, w: number, now: number) => void;
+  /** A figure in the water at (c, r) now: spray once it's gone a third of a square since its last. */
+  splash: (who: string, c: number, r: number, now: number) => void;
+  /** The spray in the air now. */
+  spray: (now: number) => void;
 }
 /** What a scene draws with: the room's canvas (CSS pixels), its camera and focus this frame, and the box's size. */
 export interface FxDraw {
@@ -1873,90 +1881,12 @@ function startRoom(
   const youHead = { x: 0, y: 0, on: false };
   /** Your figure's box this frame and your row (a cave's see-through pieces: drawUp), drawn before anything nearer than you. */
   const youFig = { x0: 0, y0: 0, x1: 0, y1: 0, z: 0, on: false };
-  // ---- Wading (Chandy's Swamp, Nov 16: art.wade): a figure in the water is drawn clipped at the surface, a ripple round it there, and
-  // a few drops of spray kick up behind it as it goes (a fixed pool of drops on this one canvas, drawn as the figures are: no loop).
-  const wade = art.wade ?? null;
-  /** Each drop: where it left the water (room squares), its sideways and upward speed (room px a second), when; t < 0: free. */
-  const drops = Array.from({ length: 24 }, () => ({ c: 0, r: 0, vx: 0, vz: 0, t: -1 }));
-  let dropAt = 0;
-  /** Where each figure last kicked up spray (room squares), by who. */
-  const lastSplash: Record<string, { c: number; r: number }> = {};
-  const DROP_G = 520;
-  /** A figure in the water at (c, r) now: spray once it's gone a third of a square since its last. */
-  const splashFrom = (who: string, c: number, r: number, now: number) => {
-    const l = (lastSplash[who] ??= { c, r });
-    if (Math.hypot(c - l.c, r - l.r) < 0.34) return;
-    l.c = c;
-    l.r = r;
-    for (let i = 0; i < 5; i++) {
-      const d = drops[dropAt]!;
-      dropAt = (dropAt + 1) % drops.length;
-      const s = Math.sin(now * 0.37 + i * 2.1);
-      Object.assign(d, { c: c + s * 0.12, r: r + 0.02, vx: s * 46, vz: 95 + 30 * Math.cos(now * 0.53 + i), t: now });
-    }
-    const ring = rings[ringAt]!;
-    ringAt = (ringAt + 1) % rings.length;
-    Object.assign(ring, { c, r, t: now });
-  };
-  /** The rings each step leaves on the water, widening and fading (400 ms). */
-  const rings = Array.from({ length: 6 }, () => ({ c: 0, r: 0, t: -1 }));
-  let ringAt = 0;
-  /** The spray in the air now (each drop a square of the room's 2 px, falling back to the water). */
-  const drawSpray = (now: number) => {
-    if (!wade) return;
-    g.strokeStyle = wade.line;
-    for (const o of rings) {
-      if (o.t < 0) continue;
-      const s = (now - o.t) / 400;
-      if (s > 1) {
-        o.t = -1;
-        continue;
-      }
-      if (!P(o.c, o.r)) continue;
-      const rw = (8 + 16 * s) * (pt.k / SQ);
-      g.globalAlpha = 1 - s;
-      g.lineWidth = Math.max(1, (1.4 * pt.k) / SQ);
-      g.beginPath();
-      g.ellipse(pt.x, pt.y - (wade.depth * pt.k) / SQ, rw, rw * 0.3, 0, 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = wade.spray;
-    for (const d of drops) {
-      if (d.t < 0) continue;
-      const s = (now - d.t) / 1000;
-      const z = d.vz * s - (DROP_G * s * s) / 2;
-      if (z < 0 || s > 1) {
-        d.t = -1;
-        continue;
-      }
-      if (!P(d.c, d.r)) continue;
-      const u = pt.k / SQ;
-      const sz = Math.max(2, Math.round(3 * u));
-      g.fillRect(Math.round(pt.x + d.vx * s * u), Math.round(pt.y - (z + wade.depth) * u), sz, sz);
-    }
-  };
-  /** Clips what's drawn next to above the water's surface over feet at screen y (`k` px a square there); `unwade` puts it back. */
-  const wadeIn = (y: number, k: number): boolean => {
-    if (!wade) return false;
-    g.save();
-    g.beginPath();
-    g.rect(-1e5, -1e5, 2e5, y - (wade.depth * k) / SQ + 1e5);
-    g.clip();
-    return true;
-  };
-  /** Ends the clip and draws the ripple round the figure at its surface (`w` the figure's width on the screen). */
-  const unwade = (x: number, y: number, k: number, w: number, now: number) => {
-    if (!wade) return;
-    g.restore();
-    const sy = y - (wade.depth * k) / SQ;
-    const rw = w * (0.32 + 0.03 * Math.sin(now / 260));
-    g.strokeStyle = wade.line;
-    g.lineWidth = Math.max(1, (1.6 * k) / SQ);
-    g.beginPath();
-    g.ellipse(x, sy, rw, rw * 0.22, 0, 0, Math.PI * 2);
-    g.stroke();
-  };
+  // ---- Wading (a room whose scene has water, RoomFx `water`): a figure in it is drawn clipped at the surface, a ripple round it there,
+  // and spray kicks up behind it as it goes.
+  const wadeIn = (y: number, k: number): boolean => roomFx?.water?.clip(y, k) ?? false;
+  const unwade = (x: number, y: number, k: number, w: number, now: number) => roomFx?.water?.ripple(x, y, k, w, now);
+  const splashFrom = (who: string, c: number, r: number, now: number) => roomFx?.water?.splash(who, c, r, now);
+  const drawSpray = (now: number) => roomFx?.water?.spray(now);
   const dest = { c: 0, r: 0, on: false };
   const pose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
   const sheet = loaded.kid.sheet;
@@ -2899,7 +2829,7 @@ function startRoom(
     const soft = rd.shadow;
     // (Chandy's Swamp, Nov 16, Eric: "just make it a fixed kind of depth for all of them": every ride wades as you do on foot, cut at
     // the water's one depth, its ripple and spray the same; no shadow in the water. Lifted onto his platform: dry.)
-    const inWater = !!wade && castLift("you") < 0.02;
+    const inWater = !!roomFx?.water && castLift("you") < 0.02;
     seen.wading = inWater;
     if (!inWater) {
     g.fillStyle = SHADOW;
@@ -2967,7 +2897,7 @@ function startRoom(
     const lift = (pose.hop * f.youHop + hopLift("you")) * pt.k;
     // (In the water, no shadow: its ripple instead.)
     // (Lifted onto Chandy's platform, the shadow rides up with you: on the deck, not the water.)
-    if (!wade || castLift("you") >= 0.02) shadows(pt.x, pt.y - castLift("you") * pt.k, pt.k, h / kk);
+    if (!roomFx?.water || castLift("you") >= 0.02) shadows(pt.x, pt.y - castLift("you") * pt.k, pt.k, h / kk);
     const y0 = pt.y - fy * h - lift;
     const footX = pt.x;
     const footY = pt.y;
@@ -3057,7 +2987,7 @@ function startRoom(
     const img = mover.frames[mv.anim!]![mv.frame]!;
     // (Lifted with what he stands on, or hopping: Chandy's platform, Nov 16.)
     const up = (mv.hop + mv.lift) * pt.k;
-    if (!wade || up > 0.5) drawShadows(pt.x, pt.y - up, b.ch.w * k);
+    if (!roomFx?.water || up > 0.5) drawShadows(pt.x, pt.y - up, b.ch.w * k);
     const wading = up <= 0.5 && wadeIn(pt.y, pt.k);
     const [fx, fy, fk] = [pt.x, pt.y, pt.k];
     g.save();
@@ -3113,7 +3043,7 @@ function startRoom(
     const w = (h * b.ch.w) / b.ch.h;
     const x0 = pt.x - (b.ch.foot[0] / b.ch.w) * w;
     const y0 = pt.y - (b.ch.foot[1] / b.ch.h) * h - hopLift("boss") * pt.k;
-    if (!wade || castLift("boss") >= 0.02) drawShadows(pt.x, pt.y - castLift("boss") * pt.k, w);
+    if (!roomFx?.water || castLift("boss") >= 0.02) drawShadows(pt.x, pt.y - castLift("boss") * pt.k, w);
     const [bfx, bfy, bfk] = [pt.x, pt.y, pt.k];
     const bWading = castLift("boss") < 0.02 && wadeIn(bfy, bfk);
     g.save();

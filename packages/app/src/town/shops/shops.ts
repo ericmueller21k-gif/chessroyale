@@ -183,7 +183,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // Chandy's Swamp (Nov 16; an admin's town only while he's in the game for admins first): the old bullfrog in his bucket hat behind
   // the middle of the stand on stilts at the back, drawn at his art's size (40 px). He has no name: "Shopkeeper". No roof but the
   // town's sky (`sky`); a swamp under the open sky: the day tone. His crate isn't sold yet (core has no Boss Crate of Chandy's: the item-builder's), so Talk has him say a line, as Rolling Dough's.
-  chandy: { home: "chandy", boss: "Chandy", crate: null, says: ["Crates come in on the next boat. Gators don't rush.", "Watch your step. Some of these logs bite.", "Chandy? He's out there. You won't see him till he wants you to."], kid: "swampkeeper", at: [9.5, 2.3], tall: 40, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "sky", chatTone: "day" },
+  chandy: { home: "chandy", boss: "Chandy", crate: null, says: ["Crates come in on the next boat. Gators don't rush.", "Watch your step. Some of these logs bite.", "Chandy? He's out there. You won't see him till he wants you to."], kid: "swampkeeper", at: [9.5, 2.3], tall: 40, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "sky", chatTone: "day", scene: () => chunk(import("./chandy-water.ts")).then((m) => m.chandyWaterFx) },
   // Birdie's Station (Nov 23; an admin's town only while he's in the game for admins first): its lobby, the bartender pigeon behind the
   // U-shaped bar (his own sidekick drawing) its Shopkeeper, drawn at his art's size, just behind the bar's front run as the art's notes
   // have him (shops/birdie-art.ts: his scoop dips in the vat beside him and pours into a feeder on the counter). He has no name:
