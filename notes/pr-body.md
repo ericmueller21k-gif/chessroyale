@@ -9,7 +9,7 @@
   the quiet load skips those (`artLoaded`) and the card covers them.
 - **`/town?report`: "After the card"**: each card's 5 longest frames in its next 10 s and every shader program linked after it: what
   Eric sends from his PC (ANGLE's D3D11 compiles never show on our software GPU). The 3D warm-up compiles with `compileAsync`.
-- Sheet: `reports/screenshots/back-to-tower/card-key-sizes.png` (the card, every key size).
+- Sheet: the card in every key size (`card-key-sizes.png`, off the branch: in commit 32b3fc014 for claude/director-notes).
 - **Checks changed (old -> new), `battle-tower.spec.ts`:** first test: after floor 1's Back, new: `__towerAhead` done, no card, no
   program linked once the room shows; after floor 3's Back and down to the lobby, the same. Free-leave test: new at its end: out of
   the lobby's door, the town's card up and down once with its lines, then the street (a guard: it held before too). The first
