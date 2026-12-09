@@ -25,10 +25,10 @@ const BASE = opt("--base", "http://localhost:8788");
 // tower floor's start is the server's time, and a page whose date is past it skips the walk-in.)
 const T0 = Number(opt("--date", Date.now()));
 /** A room's still is taken this many frames after it opened (10 s), its Close view this many frames after Zoom in. */
-const STILL = 600;
+const STILL = Number(opt("--still", 600));
 const ZOOM = 240;
 /** The floor room's walk-in still: this many frames in (its bosses mid-walk). An intro's stills: the first, and one every so many. */
-const WALK = 90;
+const WALK = 70;
 const INTRO_FIRST = 120;
 const INTRO_EVERY = 150;
 
@@ -59,13 +59,14 @@ async function tapRoom(page, kind, name, s) {
   return card;
 }
 /** Through a door of the room (its card `name`, its button `button`) into the home's `to` room. */
-async function through(page, name, button, to) {
+async function through(page, name, button, to, hold = true) {
   const there = (ms) => part(page, to, ms).then(() => true, () => false);
   for (let i = 0; i < 4 && !(await there(200)); i++) {
     const card = await tapRoom(page, "pass", name, to === "back" ? undefined : to);
     // (A tap while the room still fades in is dropped: tapped again; a slow page gets there in its own time.)
     // (You stand at the door, its card up: the clock held from here, so the next room and its scene start at one time.)
-    await page.evaluate(() => window.__frameRun(0));
+    // (`hold` false: a door whose card shows before you reach it. You walk the last steps on the running clock.)
+    if (hold) await page.evaluate(() => window.__frameRun(0));
     await card.getByRole("button", { name: button }).click({ timeout: 5000 }).catch(() => {});
     if (await there(25_000)) break;
   }
@@ -148,7 +149,7 @@ const ROOMS = {
   // (The floor room as its bosses walk out of the elevator: its frame WALK. Both engines on one account: the same floor, the same bosses.)
   "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true, share: true },
   "tower-floor": { spot: "tower", query: "&win=1", then: floorWon },
-  "zebra-back": { spot: "zebra", then: (page) => through(page, "Door", "Go in", "back") },
+  "zebra-back": { spot: "zebra", then: (page) => through(page, "Door", "Go in", "back", false) },
   recluse: { street: true, then: walkUp },
   "recluse-landing": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing")) },
   "recluse-top": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing"), await through(page, "Stairs", "Go up", "top")) },
