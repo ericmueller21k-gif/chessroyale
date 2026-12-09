@@ -22,8 +22,21 @@ new room should be easy to build."
   without its scene).
 - The tower's and the Hidden Boss's cards are chunks of their own, loaded with their rooms (`town/tower-cards.tsx`,
   `town/hidden-cards.tsx`); `tower-ahead.ts` loads the tower's ahead with its rooms.
-- Kept as it was: on the walk-up's landing you arrive by the stairs up whichever way you came (`arrived: true`), though
-  `recluse-building.test.ts` says "you arrive at the stairs you came by". Changing where a player lands wasn't asked for here.
+- On the walk-up's landing you used to arrive by the stairs up whichever way you came (Town.tsx sent `arrived: true` for every home
+  but the tower), though `recluse-building.test.ts` says "you arrive at the stairs you came by". Left as it was at first, and asked.
+
+**Eric's answers (Dec 9, about 7:50 a.m. Central, through the director):**
+1. The return point is the tower's alone: yes.
+2. The walk-up's landing: the tested design. Up the stairs you land at the head of the stairs you climbed (3,5), not by the stairs up
+   (4,1). `goThrough` now passes the room you left for every home (`arrived: from`); coming down from his room is unchanged (4,1).
+3. Step 6 of the scope (the street let go as a challenge goes in): not doing it. The battle keeps loading after the intro, behind its
+   cover. The street's load from a room stays measured only (`scripts/street-from-room.mjs`: 2.8 s at 1x, 4.9 s at 4x).
+
+**From the review of #1344** (all three already true before, cheap now that the way in is one place): the town closed while the
+engine was being made for a room opened straight in shows nothing and starts no music; back from a floor whose room doesn't load,
+a result that failed to send is still said (on the street) and no floor script is kept; a room that doesn't load as you go through a
+door leaves things as they were: his room's server is told you've left (it counted you in as you climbed), and the tower keeps the
+script of the floor room you're still in. Test: `e2e/town-street-load.spec.ts`, "a room that doesn't load".
 
 **From the review of #1344** (all three already true before, cheap now that the way in is one place): the town closed while the
 engine was being made for a room opened straight in shows nothing and starts no music; back from a floor whose room doesn't load,
