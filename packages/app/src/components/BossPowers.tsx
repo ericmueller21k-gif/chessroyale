@@ -30,6 +30,7 @@ import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
+import { DiceHolds } from "./DiceCast.tsx";
 import { onSquare, Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL, bossVoice, type Priority } from "../speech.tsx";
 import { useFrameNow } from "./Countdown.tsx";
@@ -252,8 +253,23 @@ export function PowerBoard({ boss, orientation, moments = [], now = Date.now(), 
       <div class="power-board" aria-hidden="true">
         {layer?.over}
       </div>
-      {/* (The Dice Block's cube while its roll is weighed: DiceBlock.tsx.) */}
+    </>
+  );
+}
+
+/**
+ * The Battle Tower's items over the board: the Dice Block's cube while its roll is weighed (DiceBlock.tsx), a hold's marks on his pieces,
+ * each its own boss's (DiceCast.tsx), and Roadblock's barrier. Drawn once, from the view's top level, where the floor's items are: a
+ * screen draws PowerBoard once a boss, and on a floor of several each boss's part carries none (Eric's floor, Dec 9: Babur and Chub &
+ * Chirp, nothing of the Dice Block drawn on the board; docs/decisions/2026-12-09-dice-cast-on-board.md).
+ */
+export function ItemBoard({ boss, orientation, moments = [], now = Date.now() }: { boss: BossView; orientation: "white" | "black"; moments?: readonly Moment[]; now?: number }) {
+  const turn = useContext(BoardTurn);
+  if (!boss.towerItems?.length) return null;
+  return (
+    <>
       <DiceHover boss={boss} moments={moments} />
+      <DiceHolds boss={boss} moments={moments} now={now} orientation={orientation} />
       <RoadblockMark boss={boss} orientation={orientation} turn={turn} />
     </>
   );

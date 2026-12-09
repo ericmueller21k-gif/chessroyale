@@ -23,7 +23,7 @@ import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
 import { coachLine } from "../crowd-coach.ts";
-import { DarkCost, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
+import { DarkCost, ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { goldClink, zebraGold } from "../components/Zebra.tsx";
 import { DarkForced, HOLLOW_BULB_LINES, HollowBlackout, hollowTaunt } from "../components/Hollow.tsx";
 import { bossKit } from "../characters/kits.ts";
@@ -325,6 +325,7 @@ export function PlayScreen({
             {/* (Stepping back through the game keeps the dark on its squares: it belongs to the square.) */}
             {/* (A floor of several: every boss's marks, each from his own part of the view: audit 2, finding 1.) */}
             {match.boss?.powers && (!history.browsing || dark.length > 0) && partsOf(match.boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} fen={fen} />)}
+            {match.boss && !history.browsing && <ItemBoard boss={match.boss} orientation={orientation} />}
             {note && !note.pending && <DarkCost square={note.move.slice(2, 4)} since={note.at} now={now} orientation={orientation} points={!strand} />}
             {note?.forced && <DarkForced since={note.at} now={now} />}
             {match.boss && wipPower() && <WipPreview fen={fen} orientation={orientation} crowd={match.boss.crowdSide} />}

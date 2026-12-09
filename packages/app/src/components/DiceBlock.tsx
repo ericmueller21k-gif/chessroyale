@@ -11,6 +11,7 @@ import { BossPortrait } from "./BossPortrait.tsx";
 import { squareXY } from "./GodKing.tsx";
 import { PIECE_WORD, SoundAt, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { reactionLine, type ReactionKind } from "./dice-lines.ts";
+import { CastPlay, castBoard, editLandMs, usePrewarmCast } from "./DiceCast.tsx";
 import "./dice.css";
 
 /**
@@ -25,7 +26,8 @@ import "./dice.css";
  *   ribbon says what came up. A piece: the cube goes and the piece falls onto its square (the item landing's drop and thump). A boss move:
  *   the cube goes and the reel opens in the board's middle (the Carrot Patch's spin, every move in the pool on a card: its boss's face and
  *   its name, the ultimates gold), stops on the move drawn, says what it does, then the move shows on the board.
- * - **His held pieces** (battleDecor's diceDecor): the ice, the moonlight or the dizzy ring on each, for as long as the hold lasts.
+ * - **The move cast** (DiceCast.tsx, Dec 9): from the reel's end, the move played on the board as its own boss plays it, and a hold's
+ *   marks (Ginger's ice, Moo's beam, Chandy's dizzy stars) on his pieces for as long as it holds (PowerBoard's DiceHolds).
  * - **The God King's menu's row** (diceRow): Roll, or greyed with why.
  * - **The boss's line**: one of the shared reaction lines (dice-lines.ts), as the result shows.
  */
@@ -135,15 +137,23 @@ function Faces({ side, can, faceBoss, lit }: { side: "w" | "b"; can: readonly st
   );
 }
 
-/** The cube on its stand over the board's middle: its shadow, its bob (`bob`), its turn (`rot`, degrees), a squash (`squash`). */
-function Cube(p: { side: "w" | "b"; can: readonly string[]; faceBoss: string | null; lit: DiceFace | null; rot: [number, number]; scale?: number; squash?: number; bob: boolean; fade?: number; cls?: string }) {
+/** The cube's tilt toward you in the air (degrees, [x, y]): seen a little from above and the side, so it reads as a cube while it bobs and tumbles. */
+const TILT = [-16, 22] as const;
+
+/**
+ * The cube on its stand over the board's middle: its shadow, its bob (`bob`), its turn (`rot`, degrees), a squash (`squash`), and how much
+ * of its tilt it has (`tilt`, 1 in the air to 0 landed: Eric, Dec 9, "should be one side flat face up", so the face it lands on rests
+ * square to you, the others edge on).
+ */
+function Cube(p: { side: "w" | "b"; can: readonly string[]; faceBoss: string | null; lit: DiceFace | null; rot: [number, number]; scale?: number; squash?: number; tilt?: number; bob: boolean; fade?: number; cls?: string }) {
   const sq = p.squash ?? 0;
+  const k = p.tilt ?? 1;
   return (
     <div class={`db-stage${p.bob ? " bobbing" : ""}${p.cls ? ` ${p.cls}` : ""}`} aria-hidden="true" style={p.fade !== undefined ? { opacity: String(r2(p.fade)) } : undefined}>
       <span class="db-shadow" />
       <div class="db-lift" style={{ transform: `scale(${r2((p.scale ?? 1) * (1 + sq * 0.08))}, ${r2((p.scale ?? 1) * (1 - sq * 0.1))})` }}>
         <div class="db-bob">
-          <div class="db-tilt">
+          <div class="db-tilt" style={{ transform: `rotateX(${r2(TILT[0] * k)}deg) rotateY(${r2(TILT[1] * k)}deg)` }}>
             <div class="db-cube" style={{ transform: `rotateX(${r2(p.rot[0])}deg) rotateY(${r2(p.rot[1])}deg)` }}>
               <Faces side={p.side} can={p.can} faceBoss={p.faceBoss} lit={p.lit} />
             </div>
@@ -169,21 +179,26 @@ const faceBossOf = (boss: Pick<BossView, "startMove">, holder: string) => diceFa
  */
 export function DiceHover({ boss, moments }: { boss: BossView; moments: readonly Moment[] }) {
   const p = pendingRoll(boss);
+  // (A boss move's effects made ahead while it's weighed, tumbles and reels: its cast never stalls a phone on its first frame.)
+  usePrewarmCast(p?.roll?.move);
   if (!p?.roll || moments.some((m) => m.kind === "dice" || m.kind === "diceCast")) return null;
   return <Cube side={boss.crowdSide} can={p.roll.can.faces} faceBoss={faceBossOf(boss, p.holder)} lit={null} rot={[0, 0]} bob cls="popping" />;
 }
 
 // ---------------- The moments ----------------
 
-/** The cube's turn at `t` into its moment: a hop, then the tumble to the face drawn, settling at landAt. */
-function cubeAt(t: number, face: DiceFace): { rot: [number, number]; scale: number; squash: number } {
+/**
+ * The cube's turn at `t` into its moment: a hop, then the tumble to the face drawn, settling at landAt, its tilt going as it slows (none
+ * from landAt: the face drawn flat to you, every face's turn a whole number of quarter turns from its place, SHOW).
+ */
+function cubeAt(t: number, face: DiceFace): { rot: [number, number]; scale: number; squash: number; tilt: number } {
   const [sx, sy] = SHOW[face];
-  const u = easeOut((t - B.popMs) / B.tumbleMs);
-  const rot: [number, number] = t < B.popMs ? [0, 0] : [u * (sx - 360 * TURNS.x), u * (sy - 360 * TURNS.y)];
+  const u = t < B.popMs ? 0 : easeOut((t - B.popMs) / B.tumbleMs);
+  const rot: [number, number] = [u * (sx - 360 * TURNS.x), u * (sy - 360 * TURNS.y)];
   // (A little hop as it starts, and a squash as it lands.)
   const hop = t < B.popMs ? Math.sin((t / B.popMs) * Math.PI) * 0.12 : 0;
   const land = t >= B.landAt && t < B.landAt + 260 ? Math.sin(((t - B.landAt) / 260) * Math.PI) : 0;
-  return { rot, scale: 1 + hop, squash: land };
+  return { rot, scale: 1 + hop, squash: land, tilt: 1 - u };
 }
 
 /** How many quarter turns the cube has passed at `t` (a tick each, slowing with it). */
@@ -218,7 +233,7 @@ function CubeMoment({ boss, moment, t, roll, goneAt }: { boss: BossView; moment:
   return (
     <>
       {landed && <span class="db-burst" aria-hidden="true" />}
-      <Cube side={boss.crowdSide} can={roll.can.faces} faceBoss={faceBossOf(boss, holder)} lit={landed ? face : null} rot={c.rot} scale={c.scale * (t < goneAt ? 1 : 0.6 + 0.4 * fade)} squash={c.squash} bob={false} fade={fade} />
+      <Cube side={boss.crowdSide} can={roll.can.faces} faceBoss={faceBossOf(boss, holder)} lit={landed ? face : null} rot={c.rot} scale={c.scale * (t < goneAt ? 1 : 0.6 + 0.4 * fade)} squash={c.squash} tilt={c.tilt} bob={false} fade={fade} />
       {landed && (
         <span class="db-ribbon" data-dice-face={face} aria-hidden="true">
           {FACE_WORD[face]}
@@ -304,17 +319,21 @@ function DiceReel({ moment, t, move, words }: { moment: Moment; t: number; move:
   );
 }
 
-/** A boss move: the cube, then the reel, then the move on the board (an edit's squares glowing as the board changes). */
-function castMoment({ boss, moment, t, orientation }: MomentProps) {
+/**
+ * A boss move: the cube, then the reel, then the move played on the board as its boss plays it (DiceCast.tsx), an edit's squares glowing
+ * as it lands.
+ */
+function castMoment({ boss, moment, now, t, orientation }: MomentProps) {
   const roll = rollOf(boss, moment);
   if (!roll || !isDiceMove(roll.move)) return null;
   const words = rollWords(roll, boss.board.fen);
   const edit = !diceMove(roll.move).hold;
-  const glow = edit && t >= B.castAt ? [roll.done?.square, roll.done?.from, ...(roll.done?.squares ?? [])].filter((s): s is string => !!s) : [];
+  const glow = edit && t >= B.castAt + editLandMs(roll.move) ? [roll.done?.square, roll.done?.from, ...(roll.done?.squares ?? [])].filter((s): s is string => !!s) : [];
   return (
     <div class="power-moment pm-dice pm-stay" data-dice="boss" data-dice-move={roll.move}>
       {t < B.reelAt + 300 && <CubeMoment boss={boss} moment={moment} t={t} roll={roll} goneAt={B.reelAt} />}
       {t >= B.reelAt && t < B.castAt && <DiceReel moment={moment} t={t} move={roll.move} words={words} />}
+      {t >= B.castAt && <CastPlay roll={roll} fen={boss.board.fen} t={t - B.castAt} at={moment.at + B.castAt} now={now} orientation={orientation} side={boss.crowdSide} id={`${moment.key}:${boss.startMove}`} />}
       {glow.length > 0 && (
         <div class="db-glows" aria-hidden="true">
           {[...new Set(glow)].map((sq) => {
@@ -396,14 +415,18 @@ function beforeEdit(fen: string, roll: DiceRoll, crowd: "w" | "b"): string {
 
 /**
  * What the board shows during a Dice Block's moment (BossPowers.tsx shownBoardOf, with the piece items'): a piece face's board without its
- * piece until it lands; an edit's board as it stood until the move shows (castAt). Null: none playing.
+ * piece until it lands; an edit's board as it stood until the move plays (castAt), then without its pieces in the air until they land
+ * (DiceCast.tsx castBoard). Null: none playing.
  */
 export function diceShownBoard(boss: BossView, moments: readonly Moment[], now: number, fen: string): ShownBoard | null {
   const m = moments.find((x) => (x.kind === "dice" || x.kind === "diceCast") && now < x.at + x.ms);
   const roll = m ? rollOf(boss, m) : null;
   if (!m || !roll?.done) return null;
   if (m.kind === "dice") return roll.done.square && now < m.at + B.dropAt + B.fallMs ? { fen: withoutPiece(fen, roll.done.square), still: true, under: true } : { fen, still: true, under: true };
-  if (isDiceMove(roll.move) && !diceMove(roll.move).hold && now < m.at + B.castAt) return { fen: beforeEdit(fen, roll, boss.crowdSide), still: true, under: true };
+  if (isDiceMove(roll.move) && !diceMove(roll.move).hold && now < m.at + B.castAt + editLandMs(roll.move)) {
+    const before = beforeEdit(fen, roll, boss.crowdSide);
+    return { fen: now < m.at + B.castAt ? before : castBoard(roll, before, fen, now - m.at - B.castAt), still: true, under: true };
+  }
   return { fen, still: true, under: true };
 }
 
@@ -414,8 +437,9 @@ const hiddenOf = (boss: BossView): Set<string> =>
   new Set(partsOf(boss).flatMap((b) => [...(b.powers?.dark ?? []).map((d) => d.square), ...(b.powers?.camo?.square ? [b.powers.camo.square] : [])]));
 
 /**
- * The holds' look on his pieces (BossPowers.tsx battleDecor): each piece a hold has now (chess diceHeldSquares) wears its ice, its
- * moonlight or its dizzy ring, from the moment the move shows (castAt) for as long as the hold lasts.
+ * Which of his pieces a hold has now (BossPowers.tsx battleDecor): each (chess diceHeldSquares) marked `db-held db-<kind>`, from the moment
+ * the move is cast (castAt) for as long as the hold lasts. Its look is its boss's own, drawn over the board (DiceCast.tsx DiceHolds: Ginger's
+ * ice, Moo's beam, Chandy's dizzy stars), not here.
  */
 export function diceDecor(boss: BossView | null | undefined, moments: readonly Moment[], now: number): PieceDecor | undefined {
   // (A roll that landed, or a Freeze item's hold (v2, Dec 7): both read through diceHeldSquares.)
@@ -429,7 +453,7 @@ export function diceDecor(boss: BossView | null | undefined, moments: readonly M
     key: `dice:${held.map((h) => `${h.square}${h.kind}`).join()}`,
     of: (square) => {
       const kind = by.get(square);
-      return kind ? { cls: `db-held db-${kind}`, kids: <span class="db-held-mark" aria-hidden="true" /> } : null;
+      return kind ? { cls: `db-held db-${kind}`, kids: null } : null;
     },
   };
 }

@@ -87,8 +87,8 @@ export function scorchItems(squares: readonly string[], moment: Pick<Moment, "ki
   return out;
 }
 
-/** The beams over the board: each a column eight squares tall whose bottom square is the target, clipped at the board's top. */
-function Beams({ squares, moment, fadeAt, orientation, now, boss }: { squares: readonly string[]; moment: Pick<Moment, "kind" | "at"> | null; fadeAt: number; orientation: Orientation; now: number; boss: Pick<BossView, "id" | "startMove"> }) {
+/** The beams over the board: each a column eight squares tall whose bottom square is the target, clipped at the board's top (his, and a Dice Block's Moonbeam: DiceCast.tsx). */
+export function Beams({ squares, moment, fadeAt, orientation, now, boss }: { squares: readonly string[]; moment: Pick<Moment, "kind" | "at"> | null; fadeAt: number; orientation: Orientation; now: number; boss: Pick<BossView, "id" | "startMove"> }) {
   const fx = EFFECTS.moonbeam;
   const flurry = moment?.kind === "flurry";
   return (

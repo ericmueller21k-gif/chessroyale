@@ -28,9 +28,7 @@
 .db-stage.bobbing .db-bob {
   animation: db-bob 1.5s ease-in-out infinite;
 }
-.db-tilt {
-  transform: rotateX(-16deg) rotateY(22deg);
-}
+/* (Its tilt toward you, in the air only: DiceBlock.tsx Cube's `tilt`, none once it lands, the face drawn flat to you.) */
 .db-face {
   position: absolute;
   inset: 0;
@@ -210,31 +208,8 @@
   box-shadow: inset 0 0 0 0.5cqw rgba(242, 193, 78, 0.9);
   animation: db-glow 1.2s ease-out both;
 }
-/* His held pieces (diceDecor): ice, moonlight or a dizzy ring over the piece, for as long as the hold lasts. */
-.db-held {
-  position: relative;
-}
-.db-held-mark {
-  position: absolute;
-  inset: 4%;
-  border-radius: 12%;
-  pointer-events: none;
-}
-.db-frozen .db-held-mark {
-  background: linear-gradient(135deg, rgba(190, 235, 255, 0.6), rgba(120, 190, 240, 0.4));
-  border: 0.35cqw solid rgba(235, 250, 255, 0.9);
-}
-.db-stunned .db-held-mark {
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 246, 200, 0) 45%, rgba(255, 238, 160, 0.55) 70%, rgba(255, 238, 160, 0) 74%);
-  box-shadow: 0 0 1.2cqw rgba(255, 238, 160, 0.7);
-}
-.db-dizzy .db-held-mark {
-  inset: -2% 10% auto;
-  height: 30%;
-  border-radius: 50%;
-  border: 0.4cqw dotted rgba(255, 140, 200, 0.95);
-}
+/* (His held pieces: `db-held db-<kind>` marks which (diceDecor); their look is each hold's own boss's, Ginger's ice, Moo's beam and
+   Chandy's dizzy stars, drawn over the board: DiceCast.tsx DiceHolds, Dec 9.) */
 @keyframes db-pop {
   0% {
     transform: scale(0.2);

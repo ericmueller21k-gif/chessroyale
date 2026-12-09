@@ -1620,7 +1620,7 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
   }
 });
 
-test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's menu (his commands, then Your items: Roll); a piece face tumbles, lands and drops its piece, and your turn begins again with the roll used once on the server and Roll greyed; a boss move's reel stops on it, and his frozen piece neither moves nor is taken while it's held", { tag: "@phone-only" }, async ({ page }) => {
+test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's menu (his commands, then Your items: Roll); a piece face tumbles, lands flat, the face square to you (Eric, Dec 9), and drops its piece, and your turn begins again with the roll used once on the server and Roll greyed; a boss move's reel stops on it and, on a floor of two (Eric's, Dec 9), the move plays on the board as its boss plays it (Ginger's bolt and ice), and his frozen piece neither moves nor is taken while it's held", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   // (?item=1: the floor starts a pawn down (1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6), so every face can land; ?dice=pawn comes up a pawn.)
   await intoTower(page, "&item=1&dice=pawn");
@@ -1635,11 +1635,16 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   const watch = () =>
     page.evaluate(() => {
       const w = window as any;
-      w.__dice = { hover: false, ribbon: "", drop: false, reel: "", dock: [] as string[] };
+      w.__dice = { hover: false, ribbon: "", drop: false, reel: "", dock: [] as string[], rest: [] as string[], bolt: false };
       const look = () => {
         if (document.querySelector(".db-stage.bobbing")) w.__dice.hover = true;
         const r = document.querySelector(".db-ribbon")?.textContent ?? "";
         if (r) w.__dice.ribbon = r;
+        // (Landed: its tilt and its turn while the ribbon shows, the face flat to you: Eric, Dec 9, "should be one side flat face up".)
+        const tilt = (document.querySelector(".db-tilt") as HTMLElement | null)?.style.transform;
+        const cube = (document.querySelector(".db-cube") as HTMLElement | null)?.style.transform;
+        if (r && tilt && cube && w.__dice.rest.at(-1) !== `${tilt}|${cube}`) w.__dice.rest.push(`${tilt}|${cube}`);
+        if (document.querySelector(".pw-flight.iceBolt")) w.__dice.bolt = true;
         if (document.querySelector(".pm-dice [data-item-drop]")) w.__dice.drop = true;
         const reel = document.querySelector(".db-reel")?.getAttribute("data-reel") ?? "";
         if (reel && reel !== "spin") w.__dice.reel = reel;
@@ -1688,6 +1693,13 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   expect(Number(sq[1])).toBeLessThanOrEqual(4);
   const seen = await page.evaluate(() => (window as any).__dice);
   expect(seen.ribbon).toBe("Pawn!");
+  // (At rest the cube has no tilt, and its turn is whole quarter turns: the face drawn square to you, every face as SHOW turns it.)
+  expect(seen.rest.length).toBeGreaterThan(0);
+  for (const at of seen.rest as string[]) {
+    const [tilt, cube] = at.split("|");
+    expect(tilt).toBe("rotateX(0deg) rotateY(0deg)");
+    expect([...cube!.matchAll(/(-?[\d.]+)deg/g)].every((m) => Number(m[1]) % 90 === 0), cube).toBe(true);
+  }
   expect(seen.drop).toBe(true);
   expect(seen.dock).toContain("Rolling the Dice Block…");
   expect(seen.dock).toContain("A pawn joins your side.");
@@ -1710,15 +1722,16 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   await page.waitForTimeout(1500);
   expect(await held()).toBe(0);
 
-  // ---- A boss move: Freeze ----
+  // ---- A boss move: Freeze, on a floor of two (Eric's, Dec 9: Babur and Chub & Chirp) ----
   await page.goto("/town?debug&pace=quick&sky=day&item=1&dice=freeze");
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
   await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await carry();
+  await localSql(page, "UPDATE tower_runs SET floor = 2, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["tiger", "hopper"]], deck: [], decks: 1 }), uid);
   await watch();
   const clerk2 = await tapRoom(page, "keeper", "Clerk");
-  await clerk2.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
-  await floorThenMatch(page, 1, 1);
+  await clerk2.getByRole("button", { name: "Continue: floor 2" }).click();
+  await floorThenMatch(page, 2, 2);
   await king.click();
   await roll.click();
   await expect.poll(async () => (await rolled())?.done?.squares?.length ?? 0, { timeout: 30_000 }).toBe(1);
@@ -1730,7 +1743,12 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   const seen2 = await page.evaluate(() => (window as any).__dice);
   expect(seen2.ribbon).toBe("Boss move!");
   expect(seen2.reel).toBe("freeze");
-  // (His piece wears its ice on your turn.)
+  // (The floor's items drawn on a floor of two (their layer once, from the view's top level): the cube hovering while it's weighed; the
+  // move cast as Ginger casts it, his ice bolt, then his ice on the piece, held on your turn.)
+  expect(seen2.hover).toBe(true);
+  expect(seen2.bolt).toBe(true);
+  const ice = page.locator(`.db-holds .pw-ice[data-square="${frozen}"]`);
+  await expect(ice).toHaveCount(1);
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
   await still(page, "dice-frozen");
   // (Your move, then his: the frozen piece stays where it is; and on your next turn it can't be taken.)
@@ -1740,6 +1758,7 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   expect(String(last).slice(0, 2)).not.toBe(frozen);
   // (Still held through his next move: the ice stays on your turn between.)
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
+  await expect(ice).toHaveCount(1);
 });
 
 test("v2's items (Dec 7, phase B): three carried in, each a token in the top line; the God King's menu lists them (Extra Time and Freeze live, Sleepy Bosses on this floor), each row its small icon before its name and its note under it, every row in view (Eric's phone, Dec 9: come from home); each used once on the server; Freeze's ice on the piece they'd move, which then stays put", { tag: "@phone-only" }, async ({ page }) => {

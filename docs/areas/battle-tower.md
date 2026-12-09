@@ -306,7 +306,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
   too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
   colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
-  piece, the Dice Block too), in the God King's menu rows and in the dice line. His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
+  piece, the Dice Block too), in the God King's menu rows and in the dice line. Its own sheet's sizes weigh nothing (`:where`), so the
+  menu's and the dice line's 15 px win in any load order (Eric's phone, Dec 9: [2026-12-09-tower-menu-icons.md](../decisions/2026-12-09-tower-menu-icons.md)). His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
   as stray lines. A buy the server takes plays **`ticketBuy`** (`tickets-sounds.ts`: a papery swipe and a two-note register chime, at
   the coins' clink's loudness). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
   every icon, `?stack=30` the result's ticket piles).
@@ -521,8 +522,13 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   check.", "Nothing can land now.": the view's `nothing`, the runner's `diceRollable` through `diceAny`); with a Dice Block his menu opens
   with no charges left too. The cube over the board's middle, 1.7 squares wide, half a square up
   (`DiceHover` while the roll is weighed; the moments `dice` and `diceCast`, each on a screen of its own: tumble, land, ribbon, then the
-  piece's drop, or the reel and the move on the board); his held pieces' ice, moonlight or dizzy ring (`diceDecor`, in `battleDecor`; never
-  on a square a boss hides now); the dock's words ("Rolling the Dice Block…", then the result in 25 characters or fewer, a hold's with the
+  piece's drop, or the reel and the move on the board). It tilts toward you in the air and lands flat, the face drawn square to you
+  (Eric, Dec 9: [2026-12-09-dice-lands-flat.md](../decisions/2026-12-09-dice-lands-flat.md)). A boss move plays on the board as its boss
+  plays it, from the reel's end, in the cast's 1.4 s (`DiceCast.tsx`, Eric, Dec 9: [2026-12-09-dice-cast-on-board.md](../decisions/2026-12-09-dice-cast-on-board.md)):
+  Ginger's bolt and ice, Moo's beam and crescent, Chandy's rounds and dizzy stars, the hop's arc, Wrangler's tug, Alfil's fusion, Timber's
+  teeth; a hold's mark (his ice, beam or stars) stays on each piece it holds (`DiceHolds`; `db-held db-<kind>` on the piece marks which;
+  never on a square a boss hides now). The cube, the holds and Roadblock's barrier are drawn once, from the view's top level (`ItemBoard`,
+  BossPowers.tsx): a floor of several's boss parts carry no items; the dock's words ("Rolling the Dice Block…", then the result in 25 characters or fewer, a hold's with the
   count it caught); the boss's line from the shared reaction lines (none of them another speaker's); the
   top line's chip ("Dice Block · Roll from the God King", lit "Rolled"). Test switch `?dice=FACE|MOVE` (TEST_SWITCHES): that face or move
   whenever it can land.
@@ -531,7 +537,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 - Checks: core and chess `tower-dice.test.ts` (chess: the sweep against every tower boss with his powers live and floors of three, the kit's
   checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's), server `tower-dice.test.ts` (M1's free leave,
   m2's seed, the hint's mark over a sign-in), app `dice-words.test.ts` (the words at 1 to 5 pieces, the menu's greyed row),
-  `e2e/battle-tower.spec.ts` ("the Dice Block", and its `@perf` roll on a slowed phone).
+  `e2e/battle-tower.spec.ts` ("the Dice Block": the landing flat, and since Dec 9 its Freeze on a floor of two, Ginger's bolt and ice; and
+  its `@perf` roll on a slowed phone).
 
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)
 
