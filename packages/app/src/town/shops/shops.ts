@@ -240,7 +240,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     scene: (host) => chunk(import("./tower-scene.ts")).then((m) => m.towerLobbyFx(host.tower.best)),
     cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_LOBBY_CARDS),
   },
-  zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day" },
+  zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day", scene: () => chunk(import("./zebra-people.ts")).then((m) => m.zebraPeopleFx("front")) },
 };
 
 /**
@@ -264,6 +264,8 @@ export const BACK_ROOMS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     prizes: [],
     roof: "backroom",
     chatTone: "night",
+    // (Don Dough and his crew at the table, the chatter, his talk beat, the walk-out: zebra-people.ts.)
+    scene: () => chunk(import("./zebra-people.ts")).then((m) => m.zebraPeopleFx("back")),
   },
 };
 /** The Hidden Boss's name: core's one string (his real one never appears anywhere). */

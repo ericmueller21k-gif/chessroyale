@@ -142,23 +142,10 @@ export interface RoomArt {
    */
   plays?: Readonly<Record<string, { readonly lower: string; readonly down: string }>>;
   /**
-   * Its people (Rolling Dough's, Nov 11: the door guards, Don Dough and his crew), drawn from their art: each one's character and the
-   * animations the room plays (drawn once as the room loads); who does what is its `scene`'s (shops/zebra-scene.ts).
-   */
-  people?: Readonly<Record<string, { readonly ch: Character; readonly anims: readonly string[] }>>;
-  /**
    * The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn from his art at its own size: his `idle` on and
    * on, his `wave` once as his card opens, his `talk` while his line shows.
    */
   aside?: Character;
-  scene?: "zebra-front" | "zebra-back";
-  /**
-   * Someone seated at a table that stands up (`upright`) and is drawn after them, nearer: their part higher than the table's top (`top`,
-   * the room's px over their foot) is drawn again just after the table (row `z`), so the table hides only their lap, never their head
-   * and shoulders, as a table really would (Rolling Dough's back room, Don at its head: Eric, Nov 27, "his head gets covered up").
-   * Only while they're on their seat (`at`).
-   */
-  overTable?: { readonly who: string; readonly at: readonly [number, number]; readonly z: number; readonly top: number };
   /**
    * Only these pieces go see-through over you (its near wall and its door), though it has a floor's shape, or has none (the walk-up's
    * box rooms, Nov 13) (Rolling Dough's rooms: the
@@ -307,7 +294,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       seeThru: ["entrance", "hem"],
     })),
   zebra: () =>
-    Promise.all([chunk(import("./zebra-art.ts")), chunk(import("./zebra-crew.ts"))]).then(([m, c]) => ({
+    chunk(import("./zebra-art.ts")).then((m) => ({
       layout: m.SHOP_ZEBRA_LAYOUT,
       pieces: m.SHOP_ZEBRA_PIECES,
       crateAt: m.SHOP_ZEBRA_CRATE_AT,
@@ -315,24 +302,13 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       pools: m.SHOP_ZEBRA_POOLS,
       floor: m.SHOP_ZEBRA_FLOOR,
       upright: ["mixer"],
-      // (The guards watching you; and for his challenge's set-up, the goons who carry it out and watch: zebra-scene.ts SetupScene.)
-      people: {
-        "guard-a": { ch: c.NPC_ZEBRA_GUARD_A, anims: ["watch", "guard", "walk", "carry"] },
-        "guard-b": { ch: c.NPC_ZEBRA_GUARD_B, anims: ["watch", "guard", "walk"] },
-        "crew-c": { ch: c.NPC_ZEBRA_CREW_C, anims: ["carry", "walk", "puff"] },
-        "crew-d": { ch: c.NPC_ZEBRA_CREW_D, anims: ["carry", "walk", "puff"] },
-        "crew-e": { ch: c.NPC_ZEBRA_CREW_E, anims: ["carry", "walk", "puff"] },
-      },
-      scene: "zebra-front" as const,
       seeThru: ["entrance", "hem", "hem-bread"],
       standing: m.SHOP_ZEBRA_GUARDS.map((g) => g.square),
       // (The Big Mix's thump, the TV's click and the table's murmur are off: Eric, Nov 11, "it just sounds like pounding, it's really
       // distracting ... disable that for now". The sounds stay in zebra-sounds.ts for a later, gentler pass.)
     })),
   "zebra-back": () =>
-    Promise.all([chunk(import("./zebra-art.ts")), chunk(import("./zebra-crew.ts")), chunk(import("./zebra-don.ts"))]).then(([m, c, d]) => {
-      // (The crew's chatter and challenge beat (`aimAt`: aiming at you), and the walk-out: zebra-scene.ts WalkOut.)
-      const CREW = ["sitListen", "sitTalk", "sitArgue", "sitPuff", "standUp", "draw", "aim", "aimAt", "lower", "puff", "walk", "carry"];
+    chunk(import("./zebra-art.ts")).then((m) => {
       return {
         n: m.SHOP_ZEBRA_BACK_N,
         layout: m.SHOP_ZEBRA_BACK_LAYOUT,
@@ -342,18 +318,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
         pools: m.SHOP_ZEBRA_BACK_POOLS,
         floor: m.SHOP_ZEBRA_BACK_FLOOR,
         upright: ["table"],
-        overTable: { who: "don", at: m.SHOP_ZEBRA_BACK_SEATS.kingpin.at, z: m.SHOP_ZEBRA_BACK_TABLE_ROW, top: m.SHOP_ZEBRA_BACK_TABLE_TOP },
-        people: {
-          don: { ch: d.BOSS_ZEBRA, anims: ["sitListen", "sitTalk", "sitScoff", "sitRelax", "idle"] },
-          "crew-c": { ch: c.NPC_ZEBRA_CREW_C, anims: CREW },
-          "crew-d": { ch: c.NPC_ZEBRA_CREW_D, anims: CREW },
-          "crew-e": { ch: c.NPC_ZEBRA_CREW_E, anims: CREW },
-          // (The flat-cap door guard, in for your chair; the set kept before his table, the park table his front room's pad sets up.)
-          "guard-a": { ch: c.NPC_ZEBRA_GUARD_A, anims: ["walk", "carry"] },
-          set: { ch: PARK_TABLE, anims: ["idle"] },
-        },
         standing: ZEBRA_BACK_SET_SQUARES,
-        scene: "zebra-back" as const,
         seeThru: ["bdoor", "bhem", "bhem-post"],
         dim: SHOP_FEEL.zebra.dim,
         outside: "#2a1d14",
@@ -388,13 +353,11 @@ export interface LoadedRoom {
   frames: Record<string, Frames>;
   /** The kid's sheet (its picture loaded). */
   kid: { sheet: SidekickSheet; img: HTMLImageElement };
-  /** Its people's frames (Rolling Dough's: RoomArt.people), each frame's top (its first drawn row, for a speech bubble), or null. */
-  people: Readonly<Record<string, PersonFrames>> | null;
   /** The second keeper's frames (RoomArt.aside: idle, wave, talk), or null: none. */
   aside: PersonFrames | null;
 }
 /** A person's frames, by animation: each drawn once into a canvas, each one's ms and top row, and whether it loops. */
-type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; top: number[]; loop: boolean }>;
+export type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; top: number[]; loop: boolean }>;
 /** The second keeper's animations the room plays (RoomArt.aside). */
 const ASIDE_ANIMS = ["idle", "wave", "talk"] as const;
 /** A room's key: its home's id, or "<id>-back" for its back room (ART's, the loads'). */
@@ -409,7 +372,7 @@ export const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasEle
   return c;
 };
 /** A frame drawn into a canvas, and its first drawn row (its top). */
-const toCanvasTop = (ch: Character, i: number, anim: string): { c: HTMLCanvasElement; top: number } => {
+export const toCanvasTop = (ch: Character, i: number, anim: string): { c: HTMLCanvasElement; top: number } => {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
   const c = document.createElement("canvas");
   c.width = w;
@@ -495,21 +458,6 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
         t0 = performance.now();
       }
     }
-    // (Rolling Dough's people: each animation the room plays, every frame.)
-    const people = art.people
-      ? Object.fromEntries(
-          Object.entries(art.people).map(([k, { ch, anims }]) => [
-            k,
-            Object.fromEntries(
-              anims.map((a) => {
-                const an = ch.anims[a]!;
-                const drawn = an.frames.map((_, i) => toCanvasTop(ch, i, a));
-                return [a, { frames: drawn.map((d) => d.c), top: drawn.map((d) => d.top), ms: an.frames.map((f) => Math.max(16, f.ms)), loop: an.loop }];
-              }),
-            ),
-          ]),
-        )
-      : null;
     // (The room's second keeper: his idle, wave and talk, every frame.)
     const sk = art.aside;
     const aside = sk
@@ -521,7 +469,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
           }),
         ) as PersonFrames)
       : null;
-    return { def, art, frames, kid: { sheet, img }, people, aside };
+    return { def, art, frames, kid: { sheet, img }, aside };
   });
   p.catch(() => loading.delete(key));
   loading.set(key, p);
@@ -599,6 +547,18 @@ export interface RoomFx {
   busy?: () => boolean;
   /** The room doesn't draw its Shopkeeper now: he's one of the scene's own figures. */
   hideKeeper?: () => boolean;
+  /** Your step's ms while it walks you at its own pace; null: your own. */
+  pace?: () => number | null;
+  /** No cards open now (its people are talking, or walking you out). */
+  noCards?: () => boolean;
+  /** Drawn at the table's row in a challenge, before an intro as data's props: what its people have set down there. */
+  atTable?: (now: number) => void;
+  /** Its own speech bubbles, with the room's tags and bubbles. */
+  labels?: (now: number) => void;
+  /** The Shopkeeper's Talk in a shop with no crate: what he says to it. */
+  talk?: () => void;
+  /** The boss's card's Challenge: its own beat first; true once that has begun (the card closes). */
+  challenge?: () => boolean;
   /** Before you step this frame: something of its own in your way (you stop where you are, wait, or go round). */
   beforeYou?: () => void;
   /** A square the arrow keys can't step you onto now (one of its own stands there). */
@@ -1918,176 +1878,6 @@ function startRoom(
     if (a < 1) g.globalAlpha = 1;
   };
 
-  // ---- Rolling Dough's people (Nov 11; shops/zebra-scene.ts): the guards watching you by the door; Don Dough and his crew at the back
-  // table, the chatter, the talk beat. Drawn as the crew are (crewFigs), from their frames drawn as the room loaded.
-  const pf = loaded.people;
-  const clips: SceneClips = pf ? Object.fromEntries(Object.entries(pf).map(([k, a]) => [k, Object.fromEntries(Object.entries(a).map(([n, x]) => [n, { ms: x.ms, loop: x.loop }]))])) : {};
-  const sceneT0 = performance.now();
-  const front = art.scene === "zebra-front" ? new FrontScene(clips, Math.random, sceneT0) : null;
-  const backScene = art.scene === "zebra-back" ? new BackScene(clips, sceneT0) : null;
-  // (His challenge, on the front room's pad: the goons carry the table, the chairs and the board out of the back door after you and him,
-  // set them up and step back to watch with the fifth: zebra-scene.ts SetupScene. Their carried things and the set-up as drawn now.)
-  const setup =
-    art.scene === "zebra-front" && ci && marks && arrive
-      ? new SetupScene(clips, (a, b) => findPath(room, a, b), marks, arrive, ZEBRA_GUARDS[1].at, sceneT0 + C.insideMs)
-      : null;
-  /**
-   * The back room's walk-out once his beat is over (zebra-scene.ts WalkOut), or null: the goons carry the set out of the back door, Don
-   * and you following (you're walked: no taps, no keys, no cards); once you're through, the front room (`onWalkedOut`).
-   */
-  let walkOut: WalkOut | null = null;
-  let youOut = false;
-  let youWay: Sq[] | null = null;
-  let walkedOut = false;
-  /** The set's things still kept in the back room (the walk-out's `kept`; all of them until it starts). */
-  const keptNow: SetupItem[] = backScene ? ["youChair", "bossChair", "table", "board"] : [];
-  /**
-   * The set as drawn (the park table cut in thirds: a stool, the leg; the slab's colors): the challenge's own in the front room, the back
-   * room's kept before his table (its people's `set`). Null: neither.
-   */
-  const setImg = pf?.set?.idle?.frames[0];
-  const setArt = ci ? ci.table : setImg ? { ch: PARK_TABLE, img: setImg, leg: third(setImg, 1), stool: third(setImg, 0), palette: PARK_TABLE.palette } : null;
-  const carriedNow: CarriedNow[] = [];
-  const sceneFigs: SceneFig[] = [];
-  let say: SceneSay | null = null;
-  let beat: BeatStep | null = null;
-  /** The counter zebra's next line (his Talk says them in turn). */
-  let saidLast: string | null = null;
-  const stepScene = (now: number) => {
-    if (front) {
-      const h = you.here();
-      // (Beside the guards, or by the back door: their lines come sooner.)
-      const near = ZEBRA_GUARDS.some((q) => Math.abs(h.c - q.at[0]) <= 2 && Math.abs(h.r - q.at[1]) <= 2) || onPass(room, h.c, h.r);
-      front.step(now, near);
-      say = front.saying();
-    } else if (backScene && !ci) {
-      beat = backScene.step(now);
-      say = backScene.saying(now);
-      // (His beat over: the walk-out. You set off after Don, the room's way to the door and through it; once you're in the doorway the
-      // room fades to the front room.)
-      if (beat === "done" && !walkOut) {
-        walkOut = new WalkOut(clips, now);
-        dest.on = false;
-        waitFor = null;
-        // (You wait at the foot of his table, his card's spot, clear of their way out, wherever the beat left you.)
-        const wait = { c: 8, r: 7 };
-        if (!inTalkRange(room, you.goalC(), you.goalR())) you.go(findPath(room, you.here(), wait) ?? []);
-        else if (you.moving()) you.halt();
-      }
-      if (walkOut) {
-        walkOut.kept(now, keptNow);
-        // (Then out after Don: set off at `youAt`, and not so soon you'd reach the door before he's through it.)
-        if (!youOut && now >= walkOut.youAt && !you.moving()) {
-          if (!youWay) {
-            const door = room.pass!.inside[room.pass!.inside.length - 1]!;
-            const to = room.pass!.squares.find((q) => q.c === door.c) ?? room.pass!.squares[0]!;
-            youWay = [...(findPath(room, you.here(), door) ?? []), to, { c: to.c, r: to.r + 1 }];
-          }
-          if (now >= walkOut.donGone() - (youWay.length - 2) * C.walkStepMs) {
-            youOut = true;
-            you.go(youWay);
-          }
-        }
-        if (youOut && !walkedOut && you.pose(now, pose).y >= room.pass!.squares[0]!.r - 0.3) {
-          walkedOut = true;
-          onWalkedOut();
-        }
-      }
-    }
-  };
-  /** (Tests) A seated figure's top part drawn over its table in the last frame (RoomArt `overTable`): its frame, its rows, its row. */
-  let overDrawn: { img: CanvasImageSource & { width: number; height: number }; rows: number; z: number } | null = null;
-  /** Rolling Dough's people where they stand this frame, into `crewFigs` (each by its row among the pieces). */
-  const collectPeople = (now: number) => {
-    overDrawn = null;
-    if (!pf) return;
-    if (setup) setup.figs(now, sceneFigs, carriedNow);
-    else if (front) {
-      you.pose(now, pose);
-      front.figs(now, pose.x, pose.y, sceneFigs);
-    } else if (walkOut) walkOut.figs(now, sceneFigs, carriedNow);
-    else if (backScene) {
-      you.pose(now, pose);
-      backScene.figs(now, sceneFigs, pose.x, pose.y);
-    }
-    for (const p of sceneFigs) {
-      if (crewN >= CREW_MAX) return;
-      const an = pf[p.name]?.[p.anim];
-      if (!an) continue;
-      const img = an.frames[p.frame]!;
-      const ch = art.people![p.name]!.ch;
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: ch.foot[0], fy: ch.foot[1], k: 1, c: p.c, r: p.r, z: p.r, flip: p.flip, up: p.up ?? 0, a: p.a ?? 1 });
-      // (Seated at the table, which stands nearer and is drawn after him: his part over its top again, just after it. RoomArt `overTable`.)
-      const o = art.overTable;
-      const cut = o ? ch.foot[1] - o.top + (p.up ?? 0) : 0;
-      if (o && p.name === o.who && Math.abs(p.c - o.at[0]) < 0.01 && Math.abs(p.r - o.at[1]) < 0.01 && cut > 0 && crewN < CREW_MAX) {
-        Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: Math.min(img.height, cut), fx: ch.foot[0], fy: ch.foot[1], k: 1, c: p.c, r: p.r, z: o.z, flip: p.flip, up: p.up ?? 0, a: p.a ?? 1 });
-        overDrawn = { img, rows: Math.min(img.height, cut), z: o.z };
-      }
-    }
-    if (!setArt) return;
-    // (The back room's set, kept before his table until it's picked up: the stools and the table on the floor, the board on the table.)
-    for (const it of keptNow) {
-      if (crewN >= CREW_MAX) return;
-      const at = ZEBRA_BACK_SET[it];
-      const img = it === "table" ? setArt.leg : it === "board" ? boardSlab() : setArt.stool;
-      const fy = it === "board" ? img.height : setArt.ch.foot[1];
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: img.width / 2, fy, k: 1, c: at[0], r: at[1], z: at[1] + (it === "board" ? 0.01 : 0), flip: false, up: it === "board" ? SHOP_FEEL.zebra.boardUp : 0, a: 1 });
-    }
-    // (What the goons carry: at their hooves, in front of them, a hair nearer than them.)
-    for (const q of carriedNow) {
-      if (crewN >= CREW_MAX) return;
-      const img = q.item === "table" ? setArt.leg : q.item === "board" ? boardSlab() : setArt.stool;
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: img.width / 2, fy: img.height, k: 1, c: q.c + (q.flip ? -0.45 : 0.45), r: q.r, z: q.r + 0.01, flip: false, up: SHOP_FEEL.zebra.carryUp, a: q.a ?? 1 });
-    }
-  };
-  let slab: HTMLCanvasElement | null = null;
-  /** The board as a goon carries it: a slab of the table's palette's two squares, 8 across (made once). */
-  const boardSlab = (): HTMLCanvasElement => {
-    if (slab) return slab;
-    const c = (slab = document.createElement("canvas"));
-    c.width = 32;
-    c.height = 6;
-    const q = c.getContext("2d")!;
-    const P = setArt!.palette;
-    q.fillStyle = P["4"] ?? "#6b4a2e";
-    q.fillRect(0, 2, 32, 4);
-    for (let i = 0; i < 8; i++) {
-      q.fillStyle = (i % 2 ? P.D : P.L) ?? (i % 2 ? "#5b3a22" : "#e8d2a8");
-      q.fillRect(i * 4, 0, 4, 2);
-    }
-    return c;
-  };
-  /** His set-up on the pad: each thing as it's set down (the table's leg, the chairs, the board on the table). At the table's row. */
-  const drawSetup = (now: number) => {
-    if (!setup || !ci || !marks) return;
-    const T = ci.table;
-    const placed = setup.placed(now);
-    g.imageSmoothingEnabled = false;
-    const put = (img: HTMLCanvasElement, at: { c: number; r: number }, fx: number) => {
-      if (!P(at.c, at.r)) return;
-      const s = pt.k / SQ;
-      g.drawImage(img, pt.x - fx * s, pt.y - T.ch.foot[1] * s, img.width * s, img.height * s);
-    };
-    if (placed.includes("bossChair")) put(T.stool, marks.bossStool, T.stool.width / 2);
-    if (placed.includes("youChair")) put(T.stool, marks.youStool, T.stool.width / 2);
-    if (placed.includes("table")) put(T.leg, marks.table, T.ch.foot[0] - T.leg.width);
-    if (placed.includes("board") && P(marks.table.c, marks.table.r)) paintTable(g, v, marks.table.c - camX, camY - marks.table.r, T.palette, marks.layout);
-  };
-  const sayHead = { x: 0, y: 0, px: 0 };
-  /** Where the one talking has his head on screen this frame (his bubble's tail), or false: he isn't drawn. */
-  const headOf = (who: string): boolean => {
-    if (who === "keeper") {
-      if (!kidBox.on) return false;
-      return !!Object.assign(sayHead, { x: kidBox.hx, y: kidBox.hy, px: kidBox.px });
-    }
-    const p = sceneFigs.find((x) => x.name === who);
-    if (!p || !P(p.c, p.r)) return false;
-    const ch = art.people![p.name]!.ch;
-    const tall = (ch.foot[1] - pf![p.name]![p.anim]!.top[p.frame]!) * (pt.k / SQ);
-    return !!Object.assign(sayHead, { x: pt.x, y: pt.y - tall, px: tall });
-  };
-
   /** Your figure's middle (its middle third across), for the igloo's see-through walls. */
   const youCore = { x0: 0, y0: 0, x1: 0, y1: 0 };
   const youMid = () => {
@@ -2738,7 +2528,8 @@ function startRoom(
   const drawCenter = () => {
     const n = introNow;
     if (ca) {
-      drawSetup(performance.now());
+      // (What the room's scene has set down at the table, before an intro as data's props.)
+      roomFx?.atTable?.(performance.now());
       return drawCast(false);
     }
     if (!ci || !marks || !n || !P(marks.table.c, marks.table.r)) return;
@@ -3158,7 +2949,11 @@ function startRoom(
     flat,
     drawBubble,
     fig: () => (crewN < CREW_MAX ? crewFigs[crewN++]! : null),
+    figsFull: () => crewN >= CREW_MAX,
     figsDrawn: () => crewFigs.slice(0, crewN),
+    kidBox,
+    arrive,
+    walkedOut: onWalkedOut,
     touch: (img) => pen?.touch(img),
     get following() {
       return follow;
@@ -3288,7 +3083,6 @@ function startRoom(
     crewN = 0;
     introFx?.collect?.(now);
     roomFx?.collect?.(now);
-    collectPeople(now);
     for (let i = 0; i < crewN; i++) addFig(crewFigs[i]!.z, 8 + i);
     if (roomFx) {
       Object.assign(fxd, { g, v, camX, camY, W, H, dpr: DPR });
@@ -3329,11 +3123,9 @@ function startRoom(
       if (zzz()) drawZzz(g, youHead.x + 9, youHead.y + 10, 1, now, tagA);
     }
     if (ci && introLine && introNow?.line && bossHead.on) drawBubble(introLine, bossHead.x, bossHead.y, bossHead.px);
-    // (Rolling Dough: a guard's or the counter zebra's line, the back table's chatter, the talk beat's lines. In Don Dough's challenge,
-    // Beanie's line after his pop, over him where he watches: intros/zebra.ts's `crewLine` beat.)
-    if (!ci && say && headOf(say.who)) drawBubble(say.text, sayHead.x, sayHead.y, sayHead.px);
+    // (The room's scene's own speech bubbles: a line of one of its people.)
+    roomFx?.labels?.(now);
     if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
-    if (setup && ci?.def.crewLine && introNow?.cast?.crewLine?.on && headOf("crew-e")) drawBubble(ci.def.crewLine, sayHead.x, sayHead.y, sayHead.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
 
     introFx?.labels?.(now);
@@ -3405,7 +3197,7 @@ function startRoom(
    * opens asks this: the ones that show as you arrive, and a tap on a door's picture (Nov 20: it skipped this, and a tap on the floor
    * behind the back door mid-beat opened its card and stopped your walk).
    */
-  const noCards = () => !!ci || !!backScene?.talking();
+  const noCards = () => !!ci || !!roomFx?.noCards?.();
   const stepCards = () => {
     if (noCards()) return;
     const h = you.here();
@@ -3482,7 +3274,7 @@ function startRoom(
   let alive = true;
   /** Held arrow keys walk you (the town's rule: a key set off closes the room's card and clears a tap's walk; the walk runs on). */
   const keysWalk = () => {
-    if (ci || walkOut || roomFx?.hold?.()) return;
+    if (ci || roomFx?.hold?.()) return;
     if (!anyHeld()) {
       keysOn = false;
       return;
@@ -3514,7 +3306,7 @@ function startRoom(
     if (Math.abs(zoomTarget - zoomCur) < 0.001) zoomCur = zoomTarget;
     // (On your ride inside, at its pace: RIDES.speed, as in the town.)
     // (Don Dough's walk-out: at the challenge's pace, as a challenge walks you.)
-    if (!ci) you.stepMs = walkOut ? C.walkStepMs : f.youStepMs / rideSpeed(riding()?.id);
+    if (!ci) you.stepMs = roomFx?.pace?.() ?? f.youStepMs / rideSpeed(riding()?.id);
     keysWalk();
     // (Something of the room's scene in your way: you stop, wait or go round, as its scene has it.)
     roomFx?.beforeYou?.();
@@ -3522,7 +3314,6 @@ function startRoom(
     // (Your ride's moving sound inside too, as in the town: ride-sound.ts.)
     if (you.moving()) rideMoving(riding()?.id);
     stepIntro(now);
-    stepScene(now);
     // (The room's scene, a frame on.)
     roomFx?.step?.(dt * 1000, now);
     if (!ci) stepSounds(now);
@@ -3636,18 +3427,8 @@ function startRoom(
   const onKid = (x: number, y: number): boolean => kidBox.on && x >= kidBox.x0 && x <= kidBox.x1 && y >= kidBox.y0 && y <= kidBox.y1;
   /** (x, y) is on the room's second keeper's picture. */
   const onAside = (x: number, y: number): boolean => asideBox.on && x >= asideBox.x0 && x <= asideBox.x1 && y >= asideBox.y0 && y <= asideBox.y1;
-  /** Rolling Dough's front room: the guard whose picture (x, y) is on (as drawn this frame, a finger's 44 px across at least), or null. */
-  const guardAt = (x: number, y: number): "guard-a" | "guard-b" | null => {
-    if (!front || ci) return null;
-    for (const g of ZEBRA_GUARDS) {
-      if (!headOf(g.name)) continue;
-      const hw = Math.max(22, sayHead.px * 0.3);
-      if (Math.abs(x - sayHead.x) <= hw && y >= sayHead.y && y <= sayHead.y + sayHead.px) return g.who;
-    }
-    return null;
-  };
   /** What a press or its release at (x, y) is on (tap.ts `pressKey`): the same at both walks you, as in the town. */
-  const keyAt = (x: number, y: number): string => (roomFx?.tapKey?.(x, y) ?? (guardAt(x, y) ? `zebra-${guardAt(x, y)}` : onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y))));
+  const keyAt = (x: number, y: number): string => (roomFx?.tapKey?.(x, y) ?? (onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y))));
   /**
    * The door whose card a tap at (x, y) opens at once (its picture, from anywhere: Nov 20), or -1. Not the Shopkeeper over it, and not the
    * floor just inside a door: that still walks you there, its card showing as you arrive (as before). None while there are no cards
@@ -3677,7 +3458,7 @@ function startRoom(
     return { x: e.clientX - rc.left, y: e.clientY - rc.top };
   };
   const onDown = (e: PointerEvent) => {
-    if (ci || walkOut || roomFx?.hold?.()) return; // (A challenge plays out on its own: no walking, no looking around. Don Dough's walk-out too; the tower's floor walk-in.)
+    if (ci || roomFx?.hold?.()) return; // (A challenge plays out on its own: no walking, no looking around. Don Dough's walk-out too; the tower's floor walk-in.)
     cv.setPointerCapture?.(e.pointerId);
     P(camX, camY - 0.5, pq[0]);
     P(camX, camY + 0.5, pq[1]);
@@ -3719,12 +3500,6 @@ function startRoom(
     }
     if (press.up(keyAt(xy.x, xy.y)) !== "walk") return;
     going = null;
-    // (Rolling Dough's front room: a tapped guard tells you he's in the back. You stay where you are.)
-    const gd = guardAt(xy.x, xy.y);
-    if (gd) {
-      front!.guard(performance.now(), gd, (saidLast = pickLine(ZEBRA_BACK_LINES, saidLast)));
-      return;
-    }
     // (A tap on something of the scene's own.)
     if (roomFx?.tap?.(xy.x, xy.y)) return;
     // (A door's picture, from anywhere in the room: its card at once; its button runs you there. Nov 20.)
@@ -3777,7 +3552,7 @@ function startRoom(
   cv.dataset.room = def.home;
   // (Rolling Dough: which of its rooms.)
   if (def.part) cv.dataset.part = def.part;
-  const hookAt = (kind: "keeper" | "aside" | "door" | "pass" | "pic" | "square" | "slot" | "guard-a" | "guard-b", sq?: readonly [number, number] | DoorTo) => {
+  const hookAt = (kind: string, sq?: readonly [number, number] | DoorTo) => {
     if (!testSwitchesAllowed()) return null;
     // (A door's picture (Nov 20; `sq`: where it leads, "out" the way out): a point on it, high on its picture, that a tap finds, or null.)
     if (kind === "pic") {
@@ -3794,19 +3569,10 @@ function startRoom(
         }
       return null;
     }
-    // (Rolling Dough's front room: the middle of the part of a guard's tap box (`guardAt`, head to feet) that's on screen this frame.
-    // On a computer, with the camera at rest on you in the middle of the room, his feet are below the room's bottom edge: his middle was
-    // off screen and this said null while a finger could still tap his head and chest; Nov 12.)
-    if (kind === "guard-a" || kind === "guard-b") {
-      if (!front || !headOf(kind)) return null;
-      const y0 = Math.max(sayHead.y, 0);
-      const y1 = Math.min(sayHead.y + sayHead.px, H);
-      return sayHead.x > 0 && sayHead.x < W && y1 - y0 >= 12 ? { x: sayHead.x, y: (y0 + y1) / 2 } : null;
-    }
     // (Something of the scene's own: the claw machine's coin slot.)
     const mine = roomFx?.hookAt?.(kind);
     if (mine !== undefined) return mine;
-    if (kind === "slot") return null;
+    if (kind !== "keeper" && kind !== "aside" && kind !== "door" && kind !== "pass" && kind !== "square") return null;
     // (The keeper: a point on his box that a tap finds, low on him first, and not under the chat box, a card or the buttons over the room,
     // as a door's picture is: at a tablet across the town chat covers the tower clerk's head and chest. The review of #1242, finding 6.)
     if (kind === "keeper" || kind === "aside") {
@@ -3955,41 +3721,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  /**
-   * (Tests) Rolling Dough's people: each one drawn (its name, animation, frame, foot and mirroring), who's talking and what, the talk
-   * beat's step, the chatter's place, and you. Null in any other room.
-   */
-  const hookZebra = () => {
-    if (!testSwitchesAllowed() || !pf) return null;
-    const now = performance.now();
-    you.pose(now, pose);
-    return {
-      part: def.part ?? "front",
-      figs: sceneFigs.map((p) => ({ name: p.name, anim: p.anim, frame: p.frame, at: [p.c, p.r], flip: p.flip })),
-      say,
-      beat,
-      chatter: backScene?.where() ?? null,
-      you: [pose.x, pose.y],
-      // (The walk-out: whether it's on, the set's things still kept, and what's carried where, how solid.)
-      out: walkOut ? { kept: keptNow.slice(), carried: carriedNow.map((q) => ({ item: q.item, at: [q.c, q.r], a: q.a ?? 1 })) } : null,
-      alpha: Object.fromEntries(sceneFigs.map((p) => [p.name, p.a ?? 1])),
-      // (Don's part drawn over his table, seated: its rows from his frame's top, and where in them his drawing starts (its first row with
-      // a pixel), so a test reads how much of him shows over the table. RoomArt `overTable`.)
-      over: overDrawn ? { z: overDrawn.z, rows: overDrawn.rows, from: firstRow(overDrawn.img) } : null,
-    };
-  };
-  /** (Tests) The first row of a picture with a pixel in it. */
-  const firstRow = (img: CanvasImageSource & { width: number; height: number }): number => {
-    const c = document.createElement("canvas");
-    c.width = img.width;
-    c.height = img.height;
-    const q = c.getContext("2d")!;
-    q.drawImage(img, 0, 0);
-    const d = q.getImageData(0, 0, c.width, c.height).data;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
-    return c.height;
-  };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -3999,9 +3731,7 @@ function startRoom(
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
     /** Talk with no crate (Rolling Dough's counter zebra): he says his next line. The card stays open. */
-    talk: () => {
-      if (front && def.says?.length) front.keeper(performance.now(), (saidLast = pickLine(def.says, saidLast)));
-    },
+    talk: () => roomFx?.talk?.(),
     /**
      * The second keeper's Talk (the Battle Tower's seal, Dec 5): his card closes and he says one of his lines, a new one each time, in a
      * bubble over him, talking as it shows.
@@ -4017,9 +3747,7 @@ function startRoom(
     },
     /** Don Dough's Challenge: his card steps aside and his beat plays (once a visit), then the walk-out, then the challenge. */
     challenge: () => {
-      if (!backScene || backScene.talking()) return;
-      backScene.talk(performance.now());
-      close();
+      if (roomFx?.challenge?.()) close();
     },
     recenter: () => {
       follow = true;

@@ -98,6 +98,10 @@ export interface RoomKit {
   /** Where his feet are on screen this frame and a pixel of his; and your feet's, `k` px a square there. */
   readonly hisFoot: Spot & { k: number };
   readonly youFoot: Spot & { k: number };
+  /** Where the Shopkeeper was drawn this frame: his box, his head's point and his height on screen (`on` false: not drawn). */
+  readonly kidBox: { x0: number; y0: number; x1: number; y1: number; on: boolean; hx: number; hy: number; px: number };
+  /** Where you came in through the door from the home's other room, or null: from the street. */
+  readonly arrive: Sq | null;
   /** A light's middle on screen, as `litAt` last worked it out. */
   readonly lit: { x: number; y: number };
 
@@ -139,12 +143,16 @@ export interface RoomKit {
   drawBubble(text: string, ax: number, ay: number, px: number): void;
   /** The next free figure of this frame's list (to fill: `Object.assign`), or null: the list is full. */
   fig(): SheetFig | null;
+  /** The list is full: `fig()` would give none. */
+  figsFull(): boolean;
   /** (Tests) The figures of the list as the last frame filled it. */
   figsDrawn(): SheetFig[];
   /** A canvas the room draws from was drawn on again: its pixels are sent to the GPU again. */
   touch(img: CanvasImageSource): void;
   /** The camera's lens over the plain camera this frame: `mag` times nearer, the picture moved `oy` px down (camera.ts setView). */
   setLens(mag: number, oy: number): void;
+  /** The scene has walked you out through the door to the home's other room: what was begun here goes on there. */
+  walkedOut(): void;
   /** The room's own way from `from` to `to`, or null: none. */
   findPath(from: Sq, to: Sq): Sq[] | null;
   /** How tall the Shopkeeper is drawn, in squares (his sheet's whole frame). */
