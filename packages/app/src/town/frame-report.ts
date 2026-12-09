@@ -132,6 +132,8 @@ export interface RunData {
   /** Pictures uploaded, pictures painted (counts). */
   ups: Uint16Array;
   bakes: Uint16Array;
+  /** Ride frames made since the frame before (`noteRideFrame`). */
+  rides: Uint16Array;
   /** (Nov 26) The run's uploads by what each picture is (`upName`: "glow", "tag", "bubble"…; a reason after it: "glow (redrawn)"). */
   upsBy: Map<string, number>;
   /**
@@ -179,7 +181,7 @@ export interface Between {
 }
 
 export function newRun(max = MAX_FRAMES): RunData {
-  return { n: 0, total: new Float32Array(max), part: new Float32Array(max * NP), flags: new Uint16Array(max), turn: new Float32Array(max), ups: new Uint16Array(max), bakes: new Uint16Array(max), upsBy: new Map(), between: { made: 0, madeMs: 0, ups: 0, upMs: 0 }, long: { seen: false, n: 0, ms: 0, scripts: 0, layout: 0, by: new Map() }, gpu: { checked: 0, busy: 0, timer: false, timed: 0, ms: 0 } };
+  return { n: 0, total: new Float32Array(max), part: new Float32Array(max * NP), flags: new Uint16Array(max), turn: new Float32Array(max), ups: new Uint16Array(max), bakes: new Uint16Array(max), rides: new Uint16Array(max), upsBy: new Map(), between: { made: 0, madeMs: 0, ups: 0, upMs: 0 }, long: { seen: false, n: 0, ms: 0, scripts: 0, layout: 0, by: new Map() }, gpu: { checked: 0, busy: 0, timer: false, timed: 0, ms: 0 } };
 }
 
 /**
@@ -187,6 +189,8 @@ export function newRun(max = MAX_FRAMES): RunData {
  * `take(part, ms)` for work timed where it happens inside another part (taken out of that part), then `end` with what was happening.
  */
 export class FrameRec {
+  /** (`noteRideFrame`) The count as the last frame was recorded. */
+  private ridesSeen = rideFrames;
   readonly run: RunData;
   /** "wait": for the first move; "rec": recording; "done": the run is over (the panel shows). */
   state: "wait" | "rec" | "done" = "wait";
@@ -322,6 +326,8 @@ export class FrameRec {
     r.turn[i] = turnRate;
     r.ups[i] = this.ups;
     r.bakes[i] = this.bakes;
+    r.rides[i] = Math.min(65535, rideFrames - this.ridesSeen);
+    this.ridesSeen = rideFrames;
     r.n = i + 1;
     const sec = Math.floor((now - this.startAt) / 1000);
     if (sec !== this.sec) {
@@ -618,6 +624,7 @@ export function whatOf(r: RunData, i: number): string {
   if (r.bakes[i]) out.push(`${r.bakes[i]} painted`);
   if (f & F.sight) out.push("sight lines");
   if (r.ups[i]) out.push(`${r.ups[i]} upload${r.ups[i] === 1 ? "" : "s"}`);
+  if (r.rides?.[i]) out.push(`${r.rides[i]} ride frame${r.rides[i] === 1 ? "" : "s"} made`);
   if (f & F.room) out.push("in a room");
   if (f & F.goIn) out.push("going in");
   if (f & F.goOut) out.push("going out");
@@ -798,6 +805,14 @@ export function watchPrograms(): void {
 }
 /** (Tests) A program linked at `at`, as `watchPrograms` notes one. */
 export const noteLinked = (at: number): void => void linked.push(at);
+/**
+ * (Dec 9, Eric's tower lag) Ride frames made so far on this page (rides.ts, one a job): each is two drawings rasterized and a canvas made,
+ * work outside our measured code. A worst frame says how many were made just before it, and a card's line how many after it.
+ */
+let rideFrames = 0;
+export const noteRideFrame = (): void => void rideFrames++;
+// (Tests) `__rideFrames()`: ride frames made so far on this page.
+if (typeof window !== "undefined") Object.defineProperty(window, "__rideFrames", { configurable: true, value: () => rideFrames });
 
 /** One card's readout: what it loaded, the frames after it, the longest of them (ms, longest first), and the programs linked after it. */
 export interface AfterCard {
@@ -810,6 +825,8 @@ export interface AfterCard {
   over50: number;
   /** Each program linked after the card (ms after it), until the next card. */
   programs: number[];
+  /** Ride frames made after it (`noteRideFrame`), until its `AFTER_CARD_MS` are over. */
+  rides: number;
   /** Its `AFTER_CARD_MS` are over. */
   done: boolean;
 }
@@ -837,13 +854,15 @@ export class CardWatch {
   /** A loading card has gone (`what` it loaded), at `now`. */
   gone(what: string, now: number): void {
     this.stop();
-    const c: AfterCard = { what, at: now, frames: 0, worst: [], over50: 0, programs: [], done: false };
+    const c: AfterCard = { what, at: now, frames: 0, worst: [], over50: 0, programs: [], rides: 0, done: false };
+    const ridesAt = rideFrames;
     this.cards.push(c);
     if (this.cards.length > 2) this.cards.shift();
     let last = 0;
     const tick = (t: number) => {
       if (last) afterFrame(c, t - last);
       last = t;
+      c.rides = rideFrames - ridesAt;
       if (t - c.at >= AFTER_CARD_MS) {
         c.done = true;
         this.raf = 0;

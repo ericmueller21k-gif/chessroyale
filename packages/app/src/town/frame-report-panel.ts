@@ -87,7 +87,7 @@ export function afterLine(c: AfterCard): string {
   const where = c.what === "room" ? "into the building" : "the street";
   const worst = c.worst.length ? `${c.worst.map(ms).join(" · ")} ms` : "none yet";
   const progs = c.programs.length ? `${c.programs.length} (at ${c.programs.slice(0, 4).map((t) => `${(t / 1000).toFixed(1)} s`).join(", ")}${c.programs.length > 4 ? ", …" : ""})` : "none";
-  return `<b>After the card</b> (${where}, ${c.frames} frames): longest ${worst}, ${c.over50} over 50 ms · shaders compiled after it: ${progs}`;
+  return `<b>After the card</b> (${where}, ${c.frames} frames): longest ${worst}, ${c.over50} over 50 ms · shaders compiled after it: ${progs} · ride frames made after it: ${c.rides ?? 0}`;
 }
 
 /** (Dec 6) The panel's GPU line. */

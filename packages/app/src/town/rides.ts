@@ -26,7 +26,7 @@ import { FACINGS, HIDE_ALL, viewOf, type RiderDraft, type RiderFacing } from "..
 import { loadRide, rideCells } from "../components/rides/load.ts";
 import { RideLayer, RideMark, svgImage, svgText, type RideColors } from "../components/rides/draw.tsx";
 import { art2d } from "./paint.ts";
-import { upName } from "./frame-report.ts";
+import { noteRideFrame, upName } from "./frame-report.ts";
 
 /** The pawn a rider carries: its picture (the square's, dressed or plain), the margin round the pawn's box in it, and its top (a share of the picture, down). */
 export interface RiderPawn {
@@ -246,7 +246,7 @@ export class Rider {
           const layer = (part: "Back" | "Front") => svgText(h(RideLayer, { d, view: rv.facing, c: this.colors, anim, f: i, part }), cell, s * k);
           // (A ride that hides its rider by a shape of its own, behind its seat's lip: the pose's `hide`, in place of the straight cut.)
           const hide = viewOf(d, rv.facing).pose(anim, i).hide;
-          jobs.push({ make: () => [layer("Back"), layer("Front")], done: ([b, f]) => (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, hide)) });
+          jobs.push({ make: () => [layer("Back"), layer("Front")], done: ([b, f]) => (noteRideFrame(), (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, hide))) });
         }
     }
     const tr = this.trail;

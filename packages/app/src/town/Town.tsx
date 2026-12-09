@@ -2182,7 +2182,15 @@ function startTown(
     return got;
   };
   /** Someone else's pawn (a bot, the test player; real players later) as the square draws it, made once: its items, its ride. */
+  /**
+   * (Dec 9, Eric's PC: "10 seconds at 5 frames per second" as the town opened straight into the tower) Opened straight into a building
+   * (`defer`): nobody else is dressed until the street wakes (`loadTown`), whose card waits for their rides. Each rider's frames are about
+   * 80 jobs, one an animation frame, each two drawings rasterized and a canvas made: the preview's 12 crowd riders ran behind the room
+   * for about 80 frames, outside our code, at 5 fps. None of them is in a room.
+   */
+  let dressLater: Person[] | null = defer ? [] : null;
   const dressPerson = (p: Person) => {
+    if (dressLater) return void (dressLater.includes(p) || dressLater.push(p));
     const lk = p.look;
     if (isSprite(lk) || !lk.wear) return;
     const plain = pawnImage(lk.side, lk.tint);
@@ -2214,11 +2222,12 @@ function startTown(
   if (crowdN > 0) {
     addCrowd(town, crowdN);
     // (The preview, Eric Dec 7, "a real busy town": its first PREVIEW_TOWN.riders guests each on a ride of its own, picked at random
-    // from every ride, in a random item color; dressed with the bots below.)
-    if (PREVIEW) {
+    // from every ride, in a random item color; dressed with the bots below. `?crowdRides=N` (Dec 9): a test's crowd the same.)
+    const riders = Math.floor(TOWN_ASKED.crowdRides) || 0;
+    if (riders > 0) {
       const rides = ITEM_DEFS.filter((d) => d.slot === "ride");
       const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
-      for (const p of town.crowd.slice(0, PREVIEW_TOWN.riders))
+      for (const p of town.crowd.slice(0, riders))
         if (!isSprite(p.look)) p.look = { ...p.look, wear: { ride: { def: pick(rides).id, color: pick(ITEM_COLORS).id, blemish: 0, seed: 0 } } };
     }
     cv.dataset.crowd = String(crowdN);
@@ -3731,6 +3740,10 @@ function startTown(
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
     if (failed) return;
     const t0 = performance.now();
+    // (Everyone held back while you were in the building you opened straight into, dressed now: the card below waits for them.)
+    const later = dressLater;
+    dressLater = null;
+    if (later) for (const p of later) if (!hasLeft(p)) dressPerson(p);
     // (The loading card's bar and lines (Eric, Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded"):
     // each piece of the load below says its line and moves the bar through its measured share, load-steps.ts.)
     const bar = (lastLoad = new LoadBar(ENGINE_3D ? LOAD_3D : LOAD_OLD, (share, line) => alive && onLoading(share, line)));

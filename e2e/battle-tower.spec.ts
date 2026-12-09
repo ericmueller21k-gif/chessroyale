@@ -389,7 +389,7 @@ async function expectSharp(page: Page, where: string) {
   expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
 }
 
-test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window)", async ({ page }, info) => {
+test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
   test.setTimeout(6 * 60_000);
   // (Eric's PC, Dec 8: a window about 2000 px wide at a pixel ratio of 1, where your figure was drawn 1.0 to 1.5 times its pixels.)
   if (info.project.name === "desktop") await page.setViewportSize({ width: 2000, height: 1090 });
@@ -407,9 +407,16 @@ test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn s
   // (By the door, and on the floor, the Close view has you partly off the screen: their views alone. Close, by the clerk, a phone's
   // figure is drawn 2.6 times its pixels.)
   await expectSharp(page, "the lobby, in by its door");
-  await page.reload();
+  // (Opened again, as from the home screen, into a busy town as the preview's: 6 guests, 3 on rides. Eric, Dec 9: "10 seconds at 5
+  // frames per second" as it opened: their rides' frames were made behind the room, about 80 a rider, one a frame. Now they're made
+  // as the street wakes, under its card: none once the room shows.)
+  await page.goto("/town?debug&pace=quick&sky=day&win=1&ride=riding-chirp&crowd=6&crowdRides=3");
   await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   await expect(room(page)).toHaveAttribute("data-room", "tower");
+  await expect(page.locator(".town-loading")).toHaveCount(0, { timeout: 40_000 });
+  const made = await page.evaluate(() => (window as any).__rideFrames());
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => (window as any).__rideFrames()), "no ride frames made behind the room (Eric's lag, Dec 9)").toBe(made);
   await both("the lobby, by a refresh");
   // Floor 1 won (?win=1: Qxf7 mates), back from its result: the floor room, opened straight in.
   const clerk = await tapRoom(page, "keeper", "Clerk");
