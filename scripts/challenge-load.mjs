@@ -159,7 +159,7 @@ for (const id of BOSSES)
         await confirm.getByRole("button", { name: "Fight" }).click();
         await page.waitForFunction(() => window.__ch.end && performance.now() > window.__ch.end + 100, null, { timeout: 180_000 });
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-        const ch = await page.evaluate(() => ({ ...window.__ch, figure: performance.getEntriesByName("boss-ahead")[0]?.duration ?? null }));
+        const ch = await page.evaluate(() => window.__ch);
         const s = stretches(ch);
         // The intro's end (the transition starts) to the battle showing (it starts to go off); the wait covered.
         const r = { id, slow, run, s, toBattle: s.in.ms + s.covered.ms, held: s.covered.ms, intro: { worst: Math.max(s.door.worst, s.room.worst), over50: s.door.over50 + s.room.over50, long: s.door.long + s.room.long }, errors };
@@ -167,7 +167,7 @@ for (const id of BOSSES)
         all.push(r);
         const f = (k) => `${k} ${Math.round(s[k].ms)} ms (worst ${Math.round(s[k].worst)}, >50: ${s[k].over50}, long ${s[k].long}/${Math.round(s[k].longMs)})`;
         console.log(
-          `${id} x${slow} run ${run}: ${["door", "black", "room", "in", "covered", "off", "battle"].map(f).join("; ")}${ch.figure === null ? "" : `; his figure made ahead in ${Math.round(ch.figure)} ms`}${errors.length ? `; ERRORS ${errors.join(" | ")}` : ""}`,
+          `${id} x${slow} run ${run}: ${["door", "black", "room", "in", "covered", "off", "battle"].map(f).join("; ")}${errors.length ? `; ERRORS ${errors.join(" | ")}` : ""}`,
         );
       } catch (e) {
         // (A tap that never opened his card, a town that didn't load: the run again, three times at the most.)

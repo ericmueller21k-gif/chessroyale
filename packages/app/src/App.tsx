@@ -1219,11 +1219,7 @@ export function App() {
     setHomeIntent(null);
     setRaidOpen(false);
     history.replaceState(null, "", `/${location.search}`);
-    // (Dec 9: his figure and sounds made while Stockfish starts, a third of a second in which the page has nothing else to do, so they
-    // don't cost his battle its first frames as his transition slides off. BossStage.tsx `makeBossAhead`. Measured, the same work
-    // under the black on the way into his home cost more black than it saved here: docs/decisions/2026-12-09-challenge-loading.md.)
-    void game.preload().then((m) => m?.makeBossAhead(bossDef(id)?.name));
-    // (`?lateStart=MS`, a test switch: the start held back, for the late card's check.)
+    // (`?lateStart=MS`, a test switch: the start held back under the transition, for the late card's check: town/late-card.ts.)
     const hold = Number(testParams().get("lateStart")) || 0;
     if (hold > 0) await new Promise<void>((ok) => setTimeout(ok, hold));
     await startSolo("raid", { town: id });

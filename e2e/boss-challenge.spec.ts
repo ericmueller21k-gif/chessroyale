@@ -15,7 +15,7 @@ import { BOARD_SEL, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, t
  * finishes (a battle the server counted: 5 minutes by its clock, Dec 4); a first challenge quit (the gear's Leave or Resign before 10
  * moves) posts no outcome, and the second posts no start line.
  * A late start (Dec 9; the first challenge's is held back 3 s, `?lateStart`): "Loading the battle…" on a small card over his storm
- * (`.challenge-late`), gone as the battle shows; his figure was made under the storm.
+ * (`.challenge-late`), gone as the battle shows.
  * Babur (the default intro, round 2): in with him to his ring, across the table from him, his line, the table popping in, his attack
  * swung in place, the flash and the wipe (`canvas.boss-wipe`), the battle under it, and the gear's Leave back to where you stood.
  * Big Boy (his own intro, Nov 2): in with him to his crib's circle, onto its rug's marks across the table's place from him, his line, his
@@ -177,8 +177,6 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
     await expect(page.locator(BOARD_SEL.wrap).first()).toBeVisible({ timeout: 60_000 });
     await expect(storm(page)).toHaveCount(0, { timeout: 10_000 });
     await expect(late).toHaveCount(0);
-    // (His figure was made under the storm, while Stockfish started: BossStage.tsx makeBossAhead.)
-    expect(await page.evaluate(() => performance.getEntriesByName("boss-ahead").length), "his figure made ahead").toBe(1);
     await page.getByRole("button", { name: "Match options" }).click();
     const quit = page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Leave|Resign)$/ });
     const how = (await quit.textContent())!.trim();
