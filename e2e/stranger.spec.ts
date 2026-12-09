@@ -490,7 +490,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
     const end = performance.now() + 4000;
     const look = () => {
       const f = w.__towerFloor?.();
-      w.__after.push({ walkIn: f?.t ?? null, bye: f?.farewell ? f.farewell.a ?? 0 : 0 });
+      w.__after.push({ at: performance.now(), walkIn: f?.t ?? null, bye: f?.farewell ? f.farewell.a ?? 0 : 0 });
       if (performance.now() < end) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -500,8 +500,12 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   // (Floor 11's own walk-in once it's closed.)
   await expect.poll(() => page.evaluate(() => (window as any).__towerFloor?.()?.t ?? null), { timeout: 10_000 }).not.toBeNull();
   await page.waitForTimeout(1500);
-  const after = (await page.evaluate(() => (window as any).__after)) as { walkIn: number | null; bye: number }[];
-  expect(after.filter((f) => f.walkIn !== null).length, "the walk-in watched").toBeGreaterThan(30);
+  const after = (await page.evaluate(() => (window as any).__after)) as { at: number; walkIn: number | null; bye: number }[];
+  // (Watched by the clock, not by a count of frames. Until Dec 9 this asked for over 30 frames, half a second at 60 a second; a room's
+  // frames on CI's software GPU are about 100 ms apart since the room is drawn by the engine, and #1342's run saw 23 in the same time.)
+  const walkIn = after.filter((f) => f.walkIn !== null);
+  expect(walkIn.length, "the walk-in watched").toBeGreaterThanOrEqual(5);
+  expect(walkIn.at(-1)!.at - walkIn[0]!.at, "the walk-in watched for a second or more").toBeGreaterThanOrEqual(1000);
   expect(after.filter((f) => f.bye > 0).length, "him never drawn after his farewell, nor beside floor 11's bosses").toBe(0);
   await expect(notice).toHaveCount(0);
   const ten = await page.evaluate(async () => {

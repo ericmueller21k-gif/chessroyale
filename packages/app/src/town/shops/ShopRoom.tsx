@@ -72,6 +72,9 @@ import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
 import { prepareCrumple } from "./crumple-gl.ts";
 import { PARK_TABLE, TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
+import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
+import { paintBubble } from "./bubble.ts";
+import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
 import { CAB_H, cabinetOf, drawCabinet, newHits } from "./claw-cabinet.ts";
 import { drawZzz } from "../zzz.ts";
@@ -635,7 +638,7 @@ export interface RoomFx {
 }
 /** What a scene draws with: the room's canvas (CSS pixels), its camera and focus this frame, and the box's size. */
 export interface FxDraw {
-  g: CanvasRenderingContext2D;
+  g: Pen;
   v: ReturnType<typeof newView>;
   camX: number;
   camY: number;
@@ -657,7 +660,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -674,7 +677,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
       setCard(c);
       setPassTo(to);
       setMsg("");
-    }, intro, zzz, arrived, () => onChallenge?.(), onReady, fx, at, atKeeper, settle));
+    }, intro, zzz, arrived, () => onChallenge?.(), onReady, fx, at, atKeeper, settle, pen, onPenDone));
     ctl.current = r;
 
     return () => {
@@ -913,7 +916,7 @@ const CREW_MAX = 12;
 /** The pawn's base's foot down its box (render.ts's PAWN_FOOT: the path's bottom at y 39.5, and half its outline). */
 const PAWN_FOOT = (39.5 + 0.75) / 45;
 const SHADOW = "rgb(60,35,10)";
-const PAWN = new Path2D(PAWN_PATH);
+const PAWN = pathOf(PAWN_PATH);
 const CAM_KEYS = ["h", "back", "th", "cy"] as const;
 
 /** An upright thing in the room, drawn at its foot, sorted far to near by `z` (its row). */
@@ -967,6 +970,10 @@ function startRoom(
    * have settled (`settled`), not after `warmFrames` or `warmMaxMs`.
    */
   settleFirst = false,
+  /** The engine's ordered layer to draw with (the town's: world/pen.ts), or none: the room on its own 2D canvas (`?engine=old`). */
+  roomPen: () => GlPen | null = () => null,
+  /** The room is done with the engine's canvas. */
+  onPenDone: () => void = () => {},
 ) {
   const f = TOWN_FEEL;
   const S = SHOP_FEEL;
@@ -986,7 +993,18 @@ function startRoom(
   // now: crewTakes.)
   if (art.crew) for (const k of ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const) room.blocked[art.crew.places[k].at[1] * room.n + art.crew.places[k].at[0]] = 1;
   const n = room.n;
-  const g = cv.getContext("2d")!;
+  /**
+   * The room is drawn by the world engine (Dec 9; Eric: "it's the same engine"): its ordered layer (world/pen.ts, `Engine.pen`), every
+   * picture a textured rectangle on the GPU, far to near, on the town's own canvas and WebGL context (`pen.canvas`). The room's own
+   * canvas (`cv`) is never drawn on: it takes the taps and carries what tests read. `?engine=old` (the street's own switch) draws the
+   * room on that canvas with a 2D context as before; so does a device with no engine (the town itself doesn't open there).
+   */
+  const pen: GlPen | null = ENGINE_3D ? roomPen() : null;
+  /** The engine's canvas the room is drawn on (the town's), or null. */
+  const tcv = pen?.canvas ?? null;
+  const g: Pen = pen ?? cv.getContext("2d")!;
+  cv.dataset.engine = pen ? "3d" : "old";
+  cv.dataset.backend = pen ? "webgl" : "2d";
   // (Through the door from the home's other room: just inside it, facing away from it, into the room.)
   const arrive = arrived ? passArrive(room, typeof arrived === "string" ? arrived : undefined) : null;
   const keeperSq = (from: Sq): Sq | null => (def.keeper[0] ? tapTarget(room, from, def.keeper[0].c, def.keeper[0].r).dest : null);
@@ -1923,6 +1941,7 @@ function startRoom(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     drawRoof();
+    pen?.touch(roof);
     gb?.roofChanged();
     bgStill[0] = NaN;
     return true;
@@ -1932,9 +1951,11 @@ function startRoom(
   let triN = 0;
   /** A source triangle of `img` (u, v pixels) onto a screen triangle, clipped to it (a hair wider, so no seam shows). */
   const tri = (img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, u0: number, v0: number, u1: number, v1: number, u2: number, v2: number, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number) => {
+    triN++;
+    // (The engine's layer: the GPU's own triangle, the picture stretched straight across it as the clipped one is.)
+    if (pen) return pen.tri(img, sx - 1, sy - 1, sw + 2, sh + 2, u0, v0, u1, v1, u2, v2, x0, y0, x1, y1, x2, y2);
     const cx = (x0 + x1 + x2) / 3;
     const cy = (y0 + y1 + y2) / 3;
-    triN++;
     g.save();
     g.beginPath();
     g.moveTo(x0 + Math.sign(x0 - cx) * 0.6, y0 + Math.sign(y0 - cy) * 0.6);
@@ -2771,7 +2792,8 @@ function startRoom(
     // (Birdie's split-flap board: moved on, its flaps drawn over the board, smoothed from its own finer pixels.)
     if (art.flaps && u.name === art.flaps.piece) {
       const fl = art.flaps;
-      fl.board.tick(now);
+      // (Its canvas drawn on again: sent to the GPU again, the engine's layer.)
+      if (fl.board.tick(now)) pen?.touch(fl.board.canvas);
       g.imageSmoothingEnabled = true;
       g.drawImage(fl.board.canvas, x + fl.x * s, y + fl.y * s, fl.w * s, fl.h * s);
       g.imageSmoothingEnabled = false;
@@ -2820,10 +2842,12 @@ function startRoom(
       x1 = Math.max(x1, cX[i]! + iw * s);
       y1 = Math.max(y1, cY[i]! + card * s);
     }
-    const rest = sameBg(bgNow, k.prev);
+    // (The engine's layer draws its slices each frame: a few rectangles on the GPU, nothing kept.)
+    const rest = !pen && sameBg(bgNow, k.prev);
     k.prev.set(bgNow);
-    let c: CanvasRenderingContext2D = g;
+    let c: Pen = g;
     if (rest) {
+      let kc: CanvasRenderingContext2D;
       // (The view rests: its own canvas, the part on screen, on whole device pixels.)
       const X0 = Math.floor(Math.max(0, x0) * DPR);
       const Y0 = Math.floor(Math.max(0, y0) * DPR);
@@ -2833,11 +2857,12 @@ function startRoom(
       if (k.cv.width < w || k.cv.height < h) ((k.cv.width = Math.max(k.cv.width, w)), (k.cv.height = Math.max(k.cv.height, h)));
       Object.assign(k, { x: X0 / DPR, y: Y0 / DPR, w, h });
       k.key.set(bgNow);
-      c = k.cv.getContext("2d")!;
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, k.cv.width, k.cv.height);
-      c.setTransform(DPR, 0, 0, DPR, -X0, -Y0);
-      c.imageSmoothingEnabled = false;
+      kc = k.cv.getContext("2d")!;
+      kc.setTransform(1, 0, 0, 1, 0, 0);
+      kc.clearRect(0, 0, k.cv.width, k.cv.height);
+      kc.setTransform(DPR, 0, 0, DPR, -X0, -Y0);
+      kc.imageSmoothingEnabled = false;
+      c = kc;
       if (w === 0 || h === 0) return;
     }
     for (let i = 0; i < n; i++) {
@@ -4083,57 +4108,12 @@ function startRoom(
     rc?.mark(k === 1 ? RP.you : k === 2 ? RP.bosses : k >= 3 && k <= 6 ? RP.props : RP.people);
   };
   /** A speech bubble's lines (wrapped once for its words, at its size). */
-  const bubbles = new Map<string, { lines: string[]; w: number }>();
   /**
    * The boss's line in a speech bubble (the town's: white, rounded, its tail pointing down at the speaker's head `ax`, `ay`), sized for
    * the boss drawn `px` tall (challenge.ts bubbleSize: Eric, Nov 4, a speech bubble for his size, just over his head), inside the view.
    */
-  const drawBubble = (text: string, ax: number, ay: number, px: number) => {
-    const z = bubbleSize(px);
-    const s = z.s;
-    g.font = `500 ${z.font}px Archivo, system-ui, sans-serif`;
-    const key = `${z.font}|${text}`;
-    let b = bubbles.get(key);
-    if (!b) {
-      const lines: string[] = [];
-      let line = "";
-      for (const w of text.split(" ")) {
-        const tt = line ? `${line} ${w}` : w;
-        if (g.measureText(tt).width > z.wrap && line) {
-          lines.push(line);
-          line = w;
-        } else line = tt;
-      }
-      if (line) lines.push(line);
-      b = { lines, w: Math.max(...lines.map((l) => g.measureText(l).width)) + 16 * s };
-      if (bubbles.size > 40) bubbles.clear();
-      bubbles.set(key, b);
-    }
-    const lh = 14 * s;
-    const h = b.lines.length * lh + 8 * s;
-    const bx = Math.max(6, Math.min(W - b.w - 6, ax - b.w / 2));
-    const by = Math.max(6, ay - z.gap - h - 7 * s);
-    g.save();
-    g.shadowColor = "rgba(0,0,0,.25)";
-    g.shadowBlur = 8 * s;
-    g.shadowOffsetY = 2 * s;
-    g.fillStyle = "#fff";
-    g.beginPath();
-    g.roundRect(bx, by, b.w, h, 12 * s);
-    g.fill();
-    const tx = Math.max(bx + 14 * s, Math.min(bx + b.w - 14 * s, ax));
-    g.beginPath();
-    g.moveTo(tx - 6 * s, by + h - 1);
-    g.lineTo(tx + 6 * s, by + h - 1);
-    g.lineTo(tx, by + h + 7 * s);
-    g.closePath();
-    g.fill();
-    g.restore();
-    g.fillStyle = "#1d1b19";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    for (let i = 0; i < b.lines.length; i++) g.fillText(b.lines[i]!, bx + b.w / 2, by + 5 * s + lh / 2 + i * lh);
-  };
+  /** A line in the town's speech bubble over a head (shops/bubble.ts). */
+  const drawBubble = (text: string, ax: number, ay: number, px: number) => paintBubble(g, W, text, ax, ay, px, DPR);
   const drawTag = (text: string, kind: TagKind, x: number, y: number) => {
     const c = tag(text, kind);
     const w = c.width / DPR;
@@ -4389,10 +4369,10 @@ function startRoom(
     setView(v, W, H, 0, mag, (S.claw.atY * H - (lensA.y + lensB.y) / 2) * clawE, 0, sets);
   };
   /** A plan lying flat on its squares (Puddles' pond garden), its frame now. */
-  const drawFlat = (p: ShopPlace, now: number) => {
+  const drawFlat = (p: ShopPlace, now: number, B: number = S.floorBlock) => {
     const img = frameAt(p.name, now);
     const d = p.d ?? 1;
-    flat(img, 0, img.height - d * SQ, p.col, p.row - d + 1, p.w ?? 1, d, S.floorBlock);
+    flat(img, 0, img.height - d * SQ, p.col, p.row - d + 1, p.w ?? 1, d, B);
   };
   /** The plans that come first and have one frame (they never change): drawn with the floor, so kept with it. */
   let backFlats = 0;
@@ -4512,8 +4492,11 @@ function startRoom(
     }
     rc?.mark(RP.sky);
     const t0 = triN;
-    flat(floor, 0, 0, 0, 0, n, n, S.floorBlock);
-    for (let i = 0; i < backFlats; i++) drawFlat(flats[i]!, 0);
+    // (The engine's layer lays every square by itself, as the old room's WebGL back did (back-gl.ts): nothing of the floor shifts.
+    // The 2D canvas's own way, `?back=2d`, lays far squares `floorBlock` to a block.)
+    const B = pen ? 1 : S.floorBlock;
+    flat(floor, 0, 0, 0, 0, n, n, B);
+    for (let i = 0; i < backFlats; i++) drawFlat(flats[i]!, 0, B);
     backTris = triN - t0;
     rc?.mark(RP.ground);
   };
@@ -4535,7 +4518,10 @@ function startRoom(
     }
     bgLast.set(bgNow);
   };
+  /** The moment the last frame was drawn for (a frame drawn again for a copy or a test's read is that same frame). */
+  let drawnAt = 0;
   const draw = (now: number) => {
+    drawnAt = now;
     emN = 0;
     upsN = ghostN = 0;
     // (Closing in on the claw machine, the camera comes down to the Close camera too, so you look at the cabinet, not down into it.)
@@ -4557,7 +4543,20 @@ function startRoom(
     bgNow[4] = W;
     bgNow[5] = H;
     bgNow[6] = DPR;
-    if (still && sameBg(bgNow, bgStill)) {
+    if (pen && tcv) {
+      // (The engine's layer: the whole frame handed to the GPU each time, the back's floor as its own triangles. Nothing is kept.
+      // The engine's canvas at the room's size while the room shows: the street's own is put back as the room goes, `onPenDone`.)
+      if (tcv.width !== cv.width || tcv.height !== cv.height) {
+        tcv.width = cv.width;
+        tcv.height = cv.height;
+      }
+      if (tcv.style.width !== cv.style.width || tcv.style.height !== cv.style.height) {
+        tcv.style.width = cv.style.width;
+        tcv.style.height = cv.style.height;
+      }
+      pen.begin(cv.width, cv.height);
+      drawBack2d(rc);
+    } else if (still && sameBg(bgNow, bgStill)) {
       // The view rests: the back as it was kept, pixel for pixel.
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.imageSmoothingEnabled = false;
@@ -4680,6 +4679,7 @@ function startRoom(
       if (P((a.c + b.c) / 2, (a.r + b.r) / 2)) drawBubble(cl, pt.x, pt.y - 28 * (pt.k / SQ), 25 * (pt.k / SQ));
     }
     rc?.mark(RP.labels);
+    pen?.end();
     placeCard();
     rc?.mark(RP.chips);
     const h = you.here();
@@ -4688,6 +4688,8 @@ function startRoom(
     if (cv.dataset.ready !== "1") cv.dataset.ready = "1";
   };
 
+  // (A picture of the screen, Folio's crumple: the room's frame drawn again as it's copied, world/pen.ts `freshen`.)
+  if (pen) pen.redraw = () => alive && draw(drawnAt || performance.now());
   // ---- The cards: the Shopkeeper's and the way out's show when you stop near them; the crate's from Talk.
   let card: ShopCard | null = null;
   /** The square where you closed a card: it doesn't open again until you've moved on (and where you came in through a door between rooms). */
@@ -5388,22 +5390,24 @@ function startRoom(
     return ms;
   };
   /**
-   * (Tests) The room's back kept while the view rests: frames that drew it from the kept copy, and copies made; whether WebGL draws it
+   * (Tests) The room's back. On the engine's layer (world/pen.ts) nothing is kept (`drawn` and `made` stay 0), the GPU draws it (`gl`)
+   * and its floor's triangles are `glTris`. On a 2D canvas (`?engine=old`): kept while the view rests: frames that drew it from the kept copy, and copies made; whether WebGL draws it
    * (back-gl.ts), the floor's triangles the 2D canvas laid in the last back drawn (none with WebGL) and WebGL's; the upright pieces drawn
    * in the last frame and those drawn see-through over you.
    */
-  const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: !!gb && !gb.lost, backTris, glTris: gb?.tris ?? 0, ups: upsN, ghosts: ghosts.slice(0, ghostN) } : null);
+  const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: pen ? !pen.lost : !!gb && !gb.lost, backTris: pen ? 0 : backTris, glTris: pen ? backTris : (gb?.tris ?? 0), ups: upsN, ghosts: ghosts.slice(0, ghostN) } : null);
   /**
    * (Tests) The back drawn both ways at the view now, WebGL's and the 2D way's (Nov 11, "same pixels as now"): the share of the canvas's
    * pixels that differ by more than 8 and more than 48 in a channel, and the mean difference. Null without WebGL. The next frame draws as
    * usual.
    */
   const hookBackDiff = () => {
-    if (!testSwitchesAllowed() || !gb || gb.lost) return null;
+    if (!testSwitchesAllowed() || pen || !gb || gb.lost) return null;
+    const g2 = g as CanvasRenderingContext2D;
     drawBack2d(null);
-    const a = g.getImageData(0, 0, cv.width, cv.height).data;
+    const a = g2.getImageData(0, 0, cv.width, cv.height).data;
     drawBackGl(gb, null);
-    const b = g.getImageData(0, 0, cv.width, cv.height).data;
+    const b = g2.getImageData(0, 0, cv.width, cv.height).data;
     let over8 = 0;
     let over48 = 0;
     let sum = 0;
@@ -5415,6 +5419,22 @@ function startRoom(
     }
     const px = a.length / 4;
     return { px, over8: over8 / px, over48: over48 / px, mean: sum / px };
+  };
+  /**
+   * (Tests) The engine's layer (world/pen.ts) in the last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU,
+   * the pages held, any call it couldn't draw (`missed`: none is the rule). Null: the room is on a 2D canvas (`?engine=old`).
+   */
+  const hookPen = () => (testSwitchesAllowed() && pen ? { ...pen.stats, missed: [...pen.missed], lost: pen.lost } : null);
+  /** (Tests) The room's pixels as drawn now in a box of its canvas (device pixels, rows from the top): a frame drawn for it, then read. */
+  const hookPixels = (x: number, y: number, w: number, h: number): Uint8ClampedArray | null => {
+    if (!testSwitchesAllowed()) return null;
+    if (!pen) return (g as CanvasRenderingContext2D).getImageData(x, y, w, h).data;
+    // (The frame last drawn, drawn again as it was: the same moment, so what the other hooks say of that frame holds for these pixels.)
+    draw(drawnAt || performance.now());
+    const all = pen.pixels();
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let j = 0; j < h; j++) out.set(all.subarray(((y + j) * cv.width + x) * 4, ((y + j) * cv.width + x + w) * 4), j * w * 4);
+    return out;
   };
   /** (Tests) The view brought to the door, as a drag there would (a computer has no back button since Nov 7: e2e leaves by the door). */
   const hookLook = (kind: "door" | "pass", to?: RoomPart) => {
@@ -5461,7 +5481,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -5564,6 +5584,11 @@ function startRoom(
       offHooks();
       gb?.dispose();
       gb = null;
+      // (The room's pictures leave the GPU; the engine's canvas is the street's size again.)
+      if (pen) {
+        pen.release();
+        onPenDone();
+      }
     },
   };
 }

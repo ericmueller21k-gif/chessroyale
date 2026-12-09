@@ -239,11 +239,24 @@ test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles's Mower; the back
   expect(errors).toEqual([]);
 });
 
-test("?fps in a room (Nov 11, Eric's iPhone: frozen at 42-44 inside, 2-4 going out): the pill reads the room's frames, never spans the visit going out; standing still, the room's back is drawn from its kept copy", { tag: "@phone-only" }, async ({ page }) => {
+test("?fps in a room (Nov 11, Eric's iPhone: frozen at 42-44 inside, 2-4 going out): the pill reads the room's frames, never spans the visit going out; the room is drawn by the engine's GPU layer, never on a 2D canvas (Eric, Dec 9)", { tag: "@phone-only" }, async ({ page }) => {
+  // (Every drawing context a canvas of the page gives, by its kind and the canvas's class: the room draws on the engine's one.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __contexts: string[] };
+    w.__contexts = [];
+    const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) => unknown;
+    const seen = new WeakSet<HTMLCanvasElement>();
+    (HTMLCanvasElement.prototype as unknown as { getContext: typeof get }).getContext = function (kind, ...rest) {
+      const c = get.call(this, kind, ...rest);
+      if (c && !seen.has(this)) (seen.add(this), w.__contexts.push(`${kind}:${this.className}`));
+      return c;
+    };
+  });
   await page.goto("/town?sky=day&fps");
   await townReady(page);
   await goIn(page, "gardener", "Puddles' Botanical Garden");
-  type Seen = { __pill: string[]; __pillAt: number[]; __pillSince: number; __shopStill?: () => { drawn: number; made: number } | null };
+  type Pen = { quads: number; tris: number; calls: number; missed: string[]; lost: boolean };
+  type Seen = { __pill: string[]; __pillAt: number[]; __pillSince: number; __shopPen?: () => Pen | null };
   // Every reading the pill is given from here (before: none inside a room, its town reading stood still), and when it came.
   await page.evaluate(() => {
     const el = document.querySelector(".town-fps")!;
@@ -259,10 +272,22 @@ test("?fps in a room (Nov 11, Eric's iPhone: frozen at 42-44 inside, 2-4 going o
   await page.waitForTimeout(2500);
   const inside = await page.evaluate(() => [...(window as unknown as Seen).__pill]);
   expect(inside.length, `the pill reads the room twice a second: ${inside.join(" | ")}`).toBeGreaterThanOrEqual(3);
-  // Standing still: the ceiling and floor come from the copy kept as the view came to rest (one copy, drawn every frame since).
-  const still = await page.evaluate(() => (window as unknown as Seen).__shopStill?.() ?? null);
-  expect(still!.made, "kept once the view rests").toBeGreaterThanOrEqual(1);
-  expect(still!.drawn, "drawn from the copy while you stand").toBeGreaterThan(30);
+  // (Dec 9, Eric: "Every single thing should be built on the new engine in the entire open world ... Why would we run them both in tandem
+  // ever?" Until then: the room's own 2D canvas, its back kept as a copy while you stood.) The room is drawn by the engine's own renderer:
+  // the page has one WebGL context, the town's canvas's, and the room's own canvas has none of any kind; its frame is some hundreds of
+  // pictures in a handful of draw calls, and nothing it was asked to draw was left out.
+  const drawn = await page.evaluate(() => {
+    const cv = document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")!;
+    const w = window as unknown as Seen & { __contexts: string[] };
+    return { backend: cv.dataset.backend, engine: cv.dataset.engine, contexts: w.__contexts.filter((c) => /webgl|town-shop-canvas/.test(c)), pen: w.__shopPen?.() ?? null };
+  });
+  expect(drawn.backend, "the room's frame").toBe("webgl");
+  expect(drawn.engine).toBe("3d");
+  expect(drawn.contexts, "one WebGL context, the engine's on the town's canvas; none on the room's own canvas").toEqual(["webgl2:town-canvas"]);
+  expect(drawn.pen!.lost).toBe(false);
+  expect(drawn.pen!.quads, "the room's pictures, drawn by the GPU").toBeGreaterThan(20);
+  expect(drawn.pen!.calls, "a frame's draw calls").toBeLessThanOrEqual(40);
+  expect(drawn.pen!.missed, "everything the room draws is drawn").toEqual([]);
   // Out: every reading is the frames of its last second (before: the frames before you went in over the whole visit, "1 fps").
   const room = Number.parseInt(inside[inside.length - 1]!);
   // (How long the readings have been watched inside when Back is tapped: the visit a wrong reading out would span, at the least.)
@@ -288,7 +313,7 @@ test("?fps in a room (Nov 11, Eric's iPhone: frozen at 42-44 inside, 2-4 going o
   for (const x of out) expect(Number.parseInt(x), `going out: ${out.join(" | ")}`).toBeGreaterThan(0);
 });
 
-test("a room's report records while walking, and walking lays no floor triangles (Nov 11, Eric: inside it's \"just like capped\"; ?report \"is pausing when I run into the building\"): the pill counts on inside; WebGL draws the back, the same picture as the 2D way's", { tag: "@phone-only" }, async ({ page }) => {
+test("a room's report records while walking, and walking lays no floor triangles on a 2D canvas (Nov 11, Eric: inside it's \"just like capped\"; ?report \"is pausing when I run into the building\"): the pill counts on inside; the GPU draws the back", { tag: "@phone-only" }, async ({ page }) => {
   await page.goto("/town?sky=day&report");
   await townReady(page);
   await goIn(page, "gardener", "Puddles' Botanical Garden");
@@ -339,9 +364,10 @@ test("a room's report records while walking, and walking lays no floor triangles
   // Walking: the back is WebGL's, no floor triangle laid on the 2D canvas in any frame the view moved (before: some hundreds a frame).
   expect(seen.backs.length, "frames the view moved").toBeGreaterThan(20);
   expect(seen.backs.every((b) => b.gl && b.backTris === 0 && b.glTris > 0), JSON.stringify(seen.backs.slice(0, 3))).toBe(true);
-  // The same picture: drawn both ways at this view, all but tile edges a pixel off (measured Nov 11: 1 to 6% of pixels past 48).
-  const diff = await page.evaluate(() => (window as unknown as { __shopBackDiff?: () => { over48: number; mean: number } | null }).__shopBackDiff?.() ?? null);
-  expect(diff!.over48, JSON.stringify(diff)).toBeLessThan(0.1);
+  // (Until Dec 9 the back was drawn both ways here, WebGL's against the 2D canvas's, and compared: the room has no 2D canvas now. What
+  // it's asked to draw, the engine's layer draws: nothing left out.)
+  const pen = await page.evaluate(() => (window as unknown as { __shopPen?: () => { missed: string[] } | null }).__shopPen?.() ?? null);
+  expect(pen!.missed).toEqual([]);
 });
 
 test("Alfil's Pyramid (Nov 2): Go in, Woolly's crate with Alfil's Howdah; the chat's words dark over the sandstone", { tag: "@phone-only" }, async ({ page }) => {

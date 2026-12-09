@@ -747,7 +747,9 @@ test("challenging Wrangler in the town: his own intro (in to where you stand, hi
   await shot("wrangler-start");
   // The spin, the throw: the loop flies to the bale on the stand and cinches round it.
   await expect.poll(async () => ropeOf(await look())?.move, { message: "he spins the lasso", intervals: [30] }).toBe("spin");
-  await expect.poll(async () => ropeOf(await look())?.lasso, { message: "the loop flies", intervals: [30] }).toBe("fly");
+  // (The loop's `fly` is 388 ms, then its `catch` (323) and `cinched` (1,830): waited for from the throw on. A room's frames on CI's
+  // software GPU are about 100 ms apart since Dec 9; measured from a recorded run.)
+  await expect.poll(async () => ropeOf(await look())?.lasso, { message: "the loop flies", intervals: [30] }).toMatch(/fly|catch|cinched/);
   await expect.poll(async () => ropeOf(await look())?.lasso, { message: "it cinches round the bale", intervals: [30] }).toBe("cinched");
   // The yank: from then the corner's board is his bale, dragged in; it lands where the table stands.
   await expect.poll(async () => ropeOf(await look())?.standHidden, { message: "the yank takes the board from its corner", intervals: [30] }).toBe(true);
@@ -926,8 +928,12 @@ test("challenging Ginger in the town: his own intro (in to your marks in his igl
   await shot("ginger-start");
   // He charges his staff and blasts; the blast flies and bursts over the battle spot; the icicle forms there and falls point first.
   await expect.poll(async () => iceOf(await look())?.move, { message: "he charges", intervals: [30] }).toBe("charge");
-  await expect.poll(async () => iceOf(await look())?.blast, { message: "the blast flies", intervals: [30] }).toBe("fly");
-  await expect.poll(async () => iceOf(await look())?.shard?.anim, { message: "the icicle falls", intervals: [20] }).toBe("fall");
+  // (Each moment waited for from when it starts, on: `__shopIntro()` is the last frame drawn, and a room's frames on CI's software GPU
+  // are about 100 ms apart since Dec 9, so a state that lasts under about 400 ms may have no frame in it. The blast's `fly` is 377 ms
+  // (then its burst, 400), the icicle's `fall` 253 (then its `land`, 378, then the table), the light's `shine` 431 (then its fade, 417,
+  // then the pieces): measured from a recorded run. The intro's order is unchanged: each wait starts where the one before it ended.)
+  await expect.poll(async () => ((i) => !!i && (i.blast === "fly" || i.blast === "burst" || !!i.shard || i.table))(iceOf(await look())), { message: "the blast flies", intervals: [30] }).toBe(true);
+  await expect.poll(async () => ((i) => !!i && (i.shard?.anim === "fall" || i.shard?.anim === "land" || i.table))(iceOf(await look())), { message: "the icicle falls", intervals: [20] }).toBe(true);
   // It stabs in: the crack, and its round top is the table from then on (in place before any cover).
   await expect.poll(async () => iceOf(await look())?.table, { message: "the table", timeout: 5000, intervals: [30] }).toBe(true);
   expect(iceOf(await look())?.crack).not.toBeNull();
@@ -939,7 +945,7 @@ test("challenging Ginger in the town: his own intro (in to your marks in his igl
   await expect.poll(async () => iceOf(await look())?.onTable, { message: "the board on the table", timeout: 5000, intervals: [30] }).toBe(true);
   // He casts; the light on the board; the pieces come in as it fades.
   await expect.poll(async () => iceOf(await look())?.move, { message: "he casts", intervals: [30] }).toBe("cast");
-  await expect.poll(async () => iceOf(await look())?.light, { message: "the light", intervals: [30] }).toBe("shine");
+  await expect.poll(async () => ((i) => !!i && (i.light === "shine" || i.light === "fade" || i.pieces === 1))(iceOf(await look())), { message: "the light", intervals: [30] }).toBe(true);
   await expect.poll(async () => iceOf(await look())?.pieces, { message: "the pieces in", timeout: 5000, intervals: [30] }).toBe(1);
   await shot("ginger-board");
   // His brag, then his attack swung in place before the blizzard.
@@ -1023,7 +1029,9 @@ test("challenging Big Boy in the town: his own intro (his line, his toy blocks b
   await expect.poll(step, { message: "the blocks build", intervals: [50] }).toBe("build");
   expect((await intro(page))!.blocks?.anim).toBe("build");
   await shot("bb-build");
-  await expect.poll(step, { message: "the board plops on", intervals: [50] }).toMatch(/plop|chairs/);
+  // (The `plop` is 363 ms, a pause, then `chairs` (649) and on: waited for from the plop on. A room's frames on CI's software GPU are
+  // about 100 ms apart since Dec 9; measured from a recorded run.)
+  await expect.poll(step, { message: "the board plops on", intervals: [50] }).toMatch(/plop|chairs|table|swing|done/);
   await expect.poll(async () => (await intro(page))?.stools.length, { message: "the stools drop in", intervals: [50] }).toBe(2);
   expect((await intro(page))!.stools).toEqual([[8.5, 10.5], [10.5, 10.5]]);
   await expect.poll(step, { message: "the table stands", intervals: [50] }).toMatch(/table|swing|done/);
@@ -1106,10 +1114,18 @@ test("challenging Dash in an admin's town: his own intro in his store (you both 
   await expect(room(page)).toHaveAttribute("data-room", "dash", { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Dash's Kicks" })).toBeVisible();
   const step = async () => (await intro(page))?.step ?? "";
-  /** Waits (in the page, each frame) until his intro shows this, then takes its still (the page's frames held while it's taken). */
+  /**
+   * Waits (in the page, each frame) until his intro shows this, then takes its still (the page's frames held while it's taken).
+   * `past(step)`: the intro is past that step. Each moment is waited for from when it starts, on: `__shopIntro()` is the last frame
+   * drawn, and a room's frames on CI's software GPU are about 100 ms apart (Dec 9, the room drawn by the engine), so a moment that
+   * lasts 60 or 80 ms may have no frame in it. #1342's runs timed out twice on such a moment and passed on the retry: his bolt's frame
+   * 3 alone (60 ms), then him standing between his last dash and his brag (80 ms: the wait then matched after the brag, and the wait
+   * for the brag found it over). Each moment's length, from the intro's own timings (challenge.ts blitzTimes), is beside its wait.
+   */
   const when = async (name: string, pred: string) => {
     const hold = SHOTS ? "window.__hold = true;" : "";
-    await page.waitForFunction(`(() => { const i = window.__shopIntro?.(); const b = i?.blitz; const ok = !!(i && b && (${pred})); if (ok) { ${hold} } return ok; })()`, null, { timeout: 20_000, polling: 16 });
+    const order = JSON.stringify(["face", "line", "dashTable", "dashBoard", "dashPieces", "dashStools", "brag", "swing", "done"]);
+    await page.waitForFunction(`(() => { const i = window.__shopIntro?.(); const b = i?.blitz; const O = ${order}; const past = (s) => !!i && O.indexOf(i.step) > O.indexOf(s); const ok = !!(i && b && (${pred})); if (ok) { ${hold} } return ok; })()`, null, { timeout: 20_000, polling: 16 });
     await shot(name);
     if (SHOTS) await page.evaluate(() => (window as unknown as { __go: () => void }).__go());
   };
@@ -1126,11 +1142,16 @@ test("challenging Dash in an admin's town: his own intro in his store (you both 
   expect(atLine.line).toBe(true);
   expect(atLine.blitz).toMatchObject({ move: null, gone: false, here: true, table: null, board: null, pieces: false, stools: null });
   // The first bolt: off his spot in a trail of dust; the table lands; the board's toss; the pieces' pop; the stools; his brag.
-  await when("dash-bolt", "b.move === 'bolt' && b.frame === 3 && i.step === 'dashTable'");
-  await when("dash-drop", "i.step === 'dashBoard' && b.move === 'arrive' && b.board !== null");
-  await when("dash-pop", "b.pop && b.pieces && i.step === 'dashPieces'");
-  await when("dash-stools", "b.stools === 'idle' && !b.move");
-  await when("dash-brag", "b.move === 'brag' && b.frame >= 4");
+  // (His launch: bolt frame 3 is 60 ms; from it to the end of the first dash is 1,190 ms, then any later step.)
+  await when("dash-bolt", "(i.step === 'dashTable' && ((b.move === 'bolt' && b.frame >= 3) || b.gone || b.move === 'arrive' || !!b.table)) || past('dashTable')");
+  // (The board's toss: 460 ms with his arrive still playing; the board is there from then on.)
+  await when("dash-drop", "(i.step === 'dashBoard' && b.board !== null) || past('dashBoard')");
+  // (The pieces' pop: its own frames show for 350 ms; the pieces are on the board from then on.)
+  await when("dash-pop", "b.pieces && (i.step === 'dashPieces' || past('dashPieces'))");
+  // (The stools standing: with him standing too it was 80 ms before his brag; they stand from then on.)
+  await when("dash-stools", "b.stools === 'idle'");
+  // (His brag's finger guns: 620 ms; then any later step.)
+  await when("dash-brag", "(b.move === 'brag' && b.frame >= 4) || past('brag')");
   // The attack's beat: no God King attack was drawn for him, so he stands.
   await expect.poll(step, { message: "the attack's beat", intervals: [50] }).toBe("swing");
   expect((await intro(page)) as Look).toMatchObject({ attack: false, line: false, table: true, stools: [[8.5, 10.5], [10.5, 10.5]], blitz: { move: null, here: true, table: "idle", board: 0, pieces: true, stools: "idle" } });

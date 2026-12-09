@@ -5,6 +5,7 @@
  * challenge draws him), the pieces coming up on the board, and the elevator's doors open while they come out and after a win. Loaded
  * with the room, given to it as its `fx` (Town.tsx). One canvas, the room's; nothing made a frame.
  */
+import type { Pen } from "../../world/pen.ts";
 import type { Character } from "../../characters/sprite.ts";
 import { spriteCanvas } from "../../characters/sprite-kit.ts";
 import { proj, newPt } from "../camera.ts";
@@ -143,7 +144,7 @@ const arrowHi = ARROW_SHAPE.map(() => newPt());
 const arrowIn = ARROW_SHAPE.map(() => newPt());
 const blink = { a: 1, nudge: 0 };
 /** A closed path through the arrow's corners `pts`. */
-function arrowPath(g: CanvasRenderingContext2D, pts: readonly { x: number; y: number }[]): void {
+function arrowPath(g: Pen, pts: readonly { x: number; y: number }[]): void {
   g.beginPath();
   g.moveTo(pts[0]!.x, pts[0]!.y);
   for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]!.x, pts[i]!.y);

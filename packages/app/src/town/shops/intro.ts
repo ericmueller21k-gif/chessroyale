@@ -18,6 +18,7 @@
  *   battle opens under it): the storm's tile (tiled, 3x, crisp) sweeps in behind its front, holds while the battle loads, and slides
  *   out with its front mirrored.
  */
+import type { Pen } from "../../world/pen.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { bossKit } from "../../characters/kits.ts";
 import { BULB_KEYS } from "../../characters/hollow.ts";
@@ -773,7 +774,7 @@ export function slabFrontY(v: View, dx: number, dz: number): number | null {
  * gold far edge, the 8 x 8 squares lying flat, the pieces standing on them, far ones first, turned for the layout (`boardSquare`:
  * white's nearest you). `alpha`: how much it shows.
  */
-export function paintTable(g: CanvasRenderingContext2D, v: View, dx: number, dz: number, pal: Readonly<Record<string, string>>, how: IntroLayout, alpha = 1, pieces = 1): void {
+export function paintTable(g: Pen, v: View, dx: number, dz: number, pal: Readonly<Record<string, string>>, how: IntroLayout, alpha = 1, pieces = 1): void {
   const B = TABLE_BOARD;
   if (!proj(v, dx, dz, 0, bp)) return;
   const fx = bp.x;

@@ -17,6 +17,7 @@
  * splash into it; the board wobbles up and down and settles; quiet. Then the transition: the room closes in on the board (an iris) to
  * black, and the match. Times in feel.ts `HIDDEN_ROOM_FEEL`. One canvas, the room's; a few hundred particles at most.
  */
+import { pathOf, type Pen } from "../../world/pen.ts";
 import { renderFrame, type Character } from "../../characters/sprite.ts";
 import { RECLUSE_CHILD_SIDE, RECLUSE_CHILD_SIT, playName, sideName, sideRest, sideShoulder, type PlayPose, type SidePose } from "../../characters/recluse-ages.ts";
 import { proj, newPt } from "../camera.ts";
@@ -456,7 +457,7 @@ function drawArm(d: FxDraw, k: KidDraw, box: KidBox) {
 
 // ---- The stand-in players: plain pawns, four colors, a little life in them until the freeze.
 
-const PAWN = typeof Path2D === "undefined" ? null : new Path2D(PAWN_PATH);
+const PAWN = typeof Path2D === "undefined" ? null : pathOf(PAWN_PATH);
 const PAWN_FOOT = (39.5 + 0.75) / 45;
 export const STAND_INS = ["#ffffff", "#2b2b33", "#8fc7ff", "#ffb3c9"] as const;
 const STAND_IN_PAWNS = SHOP_RECLUSE_SCENE.players.map(([c, r], i) => ({ c, r, color: STAND_INS[i]! }));
@@ -821,7 +822,7 @@ const light = () =>
     glow: lightImg(96, 96, [255, 248, 214], round),
   });
 /** `img` drawn from its foot (its bottom's middle) at (x0, y0) to its tip at (x1, y1), (wx, wy) its width across. */
-function streak(g: CanvasRenderingContext2D, img: HTMLCanvasElement, x0: number, y0: number, x1: number, y1: number, wx: number, wy: number, alpha: number) {
+function streak(g: Pen, img: HTMLCanvasElement, x0: number, y0: number, x1: number, y1: number, wx: number, wy: number, alpha: number) {
   if (alpha < 0.01) return;
   g.save();
   g.globalAlpha = Math.min(1, alpha);
