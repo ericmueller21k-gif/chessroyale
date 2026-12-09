@@ -72,7 +72,7 @@ import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
 import { prepareCrumple } from "./crumple-gl.ts";
 import { PARK_TABLE, TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
-import { GlPen, type Pen } from "../../world/pen.ts";
+import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
 import { paintBubble } from "./bubble.ts";
 import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
@@ -916,7 +916,7 @@ const CREW_MAX = 12;
 /** The pawn's base's foot down its box (render.ts's PAWN_FOOT: the path's bottom at y 39.5, and half its outline). */
 const PAWN_FOOT = (39.5 + 0.75) / 45;
 const SHADOW = "rgb(60,35,10)";
-const PAWN = new Path2D(PAWN_PATH);
+const PAWN = pathOf(PAWN_PATH);
 const CAM_KEYS = ["h", "back", "th", "cy"] as const;
 
 /** An upright thing in the room, drawn at its foot, sorted far to near by `z` (its row). */
@@ -5401,6 +5401,22 @@ function startRoom(
     const px = a.length / 4;
     return { px, over8: over8 / px, over48: over48 / px, mean: sum / px };
   };
+  /**
+   * (Tests) The engine's layer (world/pen.ts) in the last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU,
+   * the pages held, any call it couldn't draw (`missed`: none is the rule); `px`: the canvas's pixels in a box (device pixels, rows from
+   * the top), a frame drawn for it now. Null: the room is on a 2D canvas (`?engine=old`).
+   */
+  const hookPen = (box?: { x: number; y: number; w: number; h: number }) => {
+    if (!testSwitchesAllowed() || !pen) return null;
+    let px: number[] | null = null;
+    if (box) {
+      draw(performance.now());
+      const all = pen.pixels();
+      px = [];
+      for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x * 4; x < (box.x + box.w) * 4; x++) px.push(all[y * cv.width * 4 + x]!);
+    }
+    return { ...pen.stats, missed: [...pen.missed], lost: pen.lost, px };
+  };
   /** (Tests) The view brought to the door, as a drag there would (a computer has no back button since Nov 7: e2e leaves by the door). */
   const hookLook = (kind: "door" | "pass", to?: RoomPart) => {
     const ps = to ? room.passes.find((q) => q.to === to) : room.pass;
@@ -5446,7 +5462,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts

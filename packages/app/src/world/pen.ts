@@ -245,6 +245,102 @@ const sizeOf = (img: CanvasImageSource): [number, number] => {
   return [i.width as number, i.height as number];
 };
 
+/** An outline in its own space: its points (x, y each), whether it's closed, and its triangles once they've been worked out. */
+interface Outline {
+  pts: number[];
+  closed: boolean;
+  tris?: number[];
+}
+/**
+ * A path from an SVG path's words (`M L C Q A Z`, absolute) that both a 2D canvas and the pen fill and stroke: a `Path2D` that keeps its
+ * words, since a `Path2D` can't be read back.
+ */
+export function pathOf(d: string): Path2D {
+  return Object.assign(new Path2D(d), { d });
+}
+const outlines = new Map<string, Outline[]>();
+/** The outlines of an SVG path's words, each curve in straight pieces, worked out once. */
+function outlinesOf(d: string): Outline[] {
+  const have = outlines.get(d);
+  if (have) return have;
+  const out: Outline[] = [];
+  let cur: Outline | null = null;
+  let x = 0;
+  let y = 0;
+  const to = (nx: number, ny: number) => {
+    cur!.pts.push(nx, ny);
+    x = nx;
+    y = ny;
+  };
+  const tok = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? [];
+  let i = 0;
+  const num = () => Number(tok[i++]);
+  let cmd = "";
+  while (i < tok.length) {
+    if (/[a-zA-Z]/.test(tok[i]!)) cmd = tok[i++]!;
+    if (cmd === "M") {
+      cur = { pts: [], closed: false };
+      out.push(cur);
+      to(num(), num());
+      cmd = "L";
+    } else if (cmd === "L" && cur) to(num(), num());
+    else if (cmd === "C" && cur) {
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = [x, y, num(), num(), num(), num(), num(), num()];
+      for (let k = 1; k <= 12; k++) {
+        const t = k / 12;
+        const m = 1 - t;
+        to(m * m * m * x0 + 3 * m * m * t * x1 + 3 * m * t * t * x2 + t * t * t * x3, m * m * m * y0 + 3 * m * m * t * y1 + 3 * m * t * t * y2 + t * t * t * y3);
+      }
+    } else if (cmd === "Q" && cur) {
+      const [x0, y0, x1, y1, x2, y2] = [x, y, num(), num(), num(), num()];
+      for (let k = 1; k <= 10; k++) {
+        const t = k / 10;
+        const m = 1 - t;
+        to(m * m * x0 + 2 * m * t * x1 + t * t * x2, m * m * y0 + 2 * m * t * y1 + t * t * y2);
+      }
+    } else if (cmd === "A" && cur) {
+      // (An arc given by its two ends: its middle and angles worked out, the SVG way.)
+      let rx = Math.abs(num());
+      let ry = Math.abs(num());
+      const phi = (num() * Math.PI) / 180;
+      const large = num() !== 0;
+      const sweep = num() !== 0;
+      const [x0, y0, x1, y1] = [x, y, num(), num()];
+      const co = Math.cos(phi);
+      const si = Math.sin(phi);
+      const dx = (x0 - x1) / 2;
+      const dy = (y0 - y1) / 2;
+      const px = co * dx + si * dy;
+      const py = -si * dx + co * dy;
+      const lam = (px * px) / (rx * rx) + (py * py) / (ry * ry);
+      if (lam > 1) ((rx *= Math.sqrt(lam)), (ry *= Math.sqrt(lam)));
+      const den = rx * rx * py * py + ry * ry * px * px;
+      const f = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / (den || 1)));
+      const cxp = (f * rx * py) / ry;
+      const cyp = (-f * ry * px) / rx;
+      const cx = co * cxp - si * cyp + (x0 + x1) / 2;
+      const cy = si * cxp + co * cyp + (y0 + y1) / 2;
+      const a0 = Math.atan2((py - cyp) / ry, (px - cxp) / rx);
+      let da = Math.atan2((-py - cyp) / ry, (-px - cxp) / rx) - a0;
+      if (sweep && da < 0) da += Math.PI * 2;
+      if (!sweep && da > 0) da -= Math.PI * 2;
+      const n = Math.max(4, Math.ceil(Math.abs(da) / (Math.PI / 12)));
+      for (let k = 1; k <= n; k++) {
+        const t = a0 + (da * k) / n;
+        to(cx + rx * Math.cos(t) * co - ry * Math.sin(t) * si, cy + rx * Math.cos(t) * si + ry * Math.sin(t) * co);
+      }
+    } else if ((cmd === "Z" || cmd === "z") && cur) {
+      cur.closed = true;
+      cur = null;
+    } else {
+      console.warn(`pen: a path's "${cmd}" isn't drawn`);
+      break;
+    }
+  }
+  outlines.set(d, out);
+  return out;
+}
+
 /** The text's lines made once as pictures: by font, color, alignment, size on the screen and the words. */
 interface TextPic {
   cv: HTMLCanvasElement;
@@ -1111,7 +1207,26 @@ export class GlPen implements Pen {
     if (left.length === 3) out.push(left[0]!, left[1]!, left[2]!);
     return out;
   }
-  fill(): void {
+  /** A kept path's outlines (`pathOf`), or null: the path being drawn; undefined: a `Path2D` whose words weren't kept (not drawn). */
+  private kept(path: unknown): Outline[] | null | undefined {
+    if (typeof path !== "object" || path === null) return null;
+    const d = (path as { d?: unknown }).d;
+    if (typeof d === "string") return outlinesOf(d);
+    this.miss("a Path2D without its words (pen.ts pathOf)");
+    return undefined;
+  }
+  fill(path?: Path2D | CanvasFillRule): void {
+    const k = this.kept(path);
+    if (k === undefined) return;
+    if (k) {
+      // (Its triangles are worked out once, in its own space: the space now only moves its points.)
+      for (const o of k) {
+        if (o.pts.length < 6) continue;
+        o.tris ??= [...this.triangulate(o.pts)];
+        this.fillTris(this.s.fill, o.pts, o.tris, false);
+      }
+      return;
+    }
     for (const sub of this.subs) {
       if (sub.pts.length < 6) continue;
       this.fillTris(this.s.fill, sub.pts, this.triangulate(sub.pts), true);
@@ -1141,15 +1256,29 @@ export class GlPen implements Pen {
     for (let i = 0; i < n; i++) P.push(x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r);
     for (let i = 0; i < n; i++) this.strokeTris.push(k, k + 1 + i, k + 1 + ((i + 1) % n));
   }
-  stroke(): void {
+  private readonly scratch: { pts: number[]; closed: boolean }[] = [];
+  stroke(path?: Path2D): void {
     const s = this.s;
+    const kp = this.kept(path);
+    if (kp === undefined) return;
+    let subs = this.subs;
+    if (kp) {
+      // (A kept path: its points put on the screen now.)
+      subs = this.scratch;
+      subs.length = 0;
+      for (const o of kp) {
+        const pts: number[] = [];
+        for (let i = 0; i < o.pts.length; i += 2) pts.push(s.a * o.pts[i]! + s.c * o.pts[i + 1]! + s.e, s.b * o.pts[i]! + s.d * o.pts[i + 1]! + s.f);
+        subs.push({ pts, closed: o.closed });
+      }
+    }
     const k = Math.sqrt(Math.max(Math.abs(s.a * s.d - s.b * s.c), 1e-12));
     const hw = (s.lineWidth * k) / 2;
     const round = s.lineCap === "round";
     const dash = s.dash.length ? s.dash.map((d) => d * k) : null;
     this.strokePts.length = 0;
     this.strokeTris.length = 0;
-    for (const sub of this.subs) {
+    for (const sub of subs) {
       const p = sub.pts;
       const n = p.length / 2;
       if (n < 2) continue;
