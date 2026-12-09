@@ -12,6 +12,6 @@
 - Sheet: `reports/screenshots/back-to-tower/card-key-sizes.png` (the card, every key size).
 - **Checks changed (old -> new), `battle-tower.spec.ts`:** first test: after floor 1's Back, new: `__towerAhead` done, no card, no
   program linked once the room shows; after floor 3's Back and down to the lobby, the same. Free-leave test: new at its end: out of
-  the lobby's door, the town's card up and down once with its lines, then the street. Both fail before the change (no card ever showed;
-  no quiet load). Unit: `town-frame-report.test.ts` +2. Nothing removed.
+  the lobby's door, the town's card up and down once with its lines, then the street (a guard: it held before too). The first
+  test's new checks fail before the change (no quiet load: `__towerAhead` never done). Unit: `town-frame-report.test.ts` +2. Nothing removed.
 - Ran: typecheck; unit (frame report, load steps, world engine); those two tests (phone); `@perf` "Chess Town" x6 (phone, green).
