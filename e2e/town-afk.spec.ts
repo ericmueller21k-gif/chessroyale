@@ -155,7 +155,7 @@ test("no input for the limit: home with the pop-up \"You've been dropped from th
 });
 
 test("in the background for the limit: the server drops your pawn for another player while your page runs nothing, and back on it you're home with the pop-up", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const r = room();
   const bo = await another(browser, info.project.name === "phone");
   await openIn(bo, r, "600,900,900");
@@ -171,7 +171,21 @@ test("in the background for the limit: the server drops your pawn for another pl
   // Her hidden beat isn't a timer: it goes as she hides, with the clock stopped. Paused 1 s on from her page's time as read: the read
   // and the pause are two round trips, and on a busy runner they took over 100 ms, the margin until Nov 16, so the pause fell in her
   // past: "Cannot fast-forward to the past", main's run 43743117092, desktop. Her page runs that second's timers at once as it pauses.)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // Her town is up, on the page her clock stops on (Dec 9, #1344's flaky: "toHaveCount(1) got 0" below, phone, shard 15). The town loads
+  // again once when its WebGL context is lost and not back within 5 s (gl-fail.ts: its rule, as built; CI's software GPU drops one
+  // under load), and a clock stopped on the page that load makes, before the town is on it, keeps it blank for good: nothing mounts,
+  // and her town is gone before she's back. Reproduced here by losing her context 5.3 s before the stop: the same "got 0", her page
+  // empty at /town. The second's jump as the clock stops can fire that reload itself, when the context was lost 4 to 5 s before. So:
+  // stopped on a page whose town is up, and still that page with its town up two round trips later; loaded again meanwhile, her clock
+  // goes on, her town comes up again and it's stopped again. A town that can't come back (lost for good) fails here, saying so.
+  await expect(async () => {
+    await page.clock.resume();
+    await townReady(page);
+    const doc = await page.evaluate(() => ((window as any).__annPage ??= Math.random()) as number);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const now = await page.evaluate(() => [(window as any).__annPage ?? null, document.querySelector<HTMLCanvasElement>("canvas.town-canvas")?.dataset.ready ?? null]);
+    expect(now, "her clock stopped on the page it was read on, its town up").toEqual([doc, "1"]);
+  }).toPass({ timeout: 90_000 });
   await setHidden(page, true);
   // The server drops her pawn by itself after 4 s in the background.
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000, message: "the server drops Ann for Bo" }).toBe(false);
