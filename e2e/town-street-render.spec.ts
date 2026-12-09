@@ -734,6 +734,69 @@ test("the world engine lets go of what it made (Dec 7, the audit): in and out of
   expect(errors).toEqual([]);
 });
 
+test("a room is drawn by the engine's own renderer on every way in (Dec 9, Eric: \"it's the same engine ... Why would we run them both in tandem ever?\"): in by the door, out to the street, back in, the town opened straight into the building, out as the street loads into the same engine, in again; the page's one WebGL context is the town canvas's throughout", { tag: "@phone-only" }, async ({ page }) => {
+  type Pen = { quads: number; calls: number; missed: string[]; lost: boolean };
+  type E = { __contexts: string[]; __shopPen?: () => Pen | null; __town3d: () => { calls: number; triangles: number } | null };
+  test.setTimeout(5 * 60_000);
+  const errors = watchErrors(page);
+  // (Every drawing context a canvas of the page gives, by its kind and the canvas's class; set again on each load.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __contexts: string[] };
+    w.__contexts = [];
+    const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) => unknown;
+    const seen = new WeakSet<HTMLCanvasElement>();
+    (HTMLCanvasElement.prototype as unknown as { getContext: typeof get }).getContext = function (kind, ...rest) {
+      const c = get.call(this, kind, ...rest);
+      if (c && !seen.has(this)) (seen.add(this), w.__contexts.push(`${kind}:${this.className}`));
+      return c;
+    };
+  });
+  const room = page.locator("canvas.town-shop-canvas");
+  // (The WebGL contexts made on the page, and any context at all on the room's own canvas.)
+  const contexts = () => page.evaluate(() => (window as unknown as E).__contexts.filter((c) => /webgl|town-shop-canvas/.test(c)));
+  const inRoom = async (how: string) => {
+    await expect(room, how).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await expect(room, how).toHaveAttribute("data-backend", "webgl");
+    // (A few frames drawn.)
+    await page.waitForTimeout(600);
+    const pen = await page.evaluate(() => (window as unknown as E).__shopPen?.() ?? null);
+    expect(pen, `${how}: the room is drawn by the engine's layer`).not.toBeNull();
+    expect(pen!.lost, how).toBe(false);
+    expect(pen!.quads, `${how}: the room's pictures, drawn by the GPU`).toBeGreaterThan(20);
+    expect(pen!.missed, `${how}: everything the room draws is drawn`).toEqual([]);
+    expect(await contexts(), `${how}: one WebGL context, the engine's on the town's canvas; none on the room's own canvas`).toEqual(["webgl2:town-canvas"]);
+  };
+  const onStreet = async (how: string) => {
+    await expect(room, how).toHaveCount(0, { timeout: 20_000 });
+    await expect(canvas(page), how).toHaveAttribute("data-ready", "1", { timeout: 90_000 });
+    await expect(page.locator(".town-loading"), how).toHaveCount(0, { timeout: 90_000 });
+    // (The street drawn by the same engine after the room: its static world's triangles in a frame.)
+    await expect.poll(() => page.evaluate(() => (window as unknown as E).__town3d()?.triangles ?? 0), { message: `${how}: the street is drawn`, timeout: 30_000 }).toBeGreaterThan(1000);
+    expect(await contexts(), `${how}: still the one context`).toEqual(["webgl2:town-canvas"]);
+  };
+  const goIn = async () => {
+    const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+  };
+  const goOut = () => page.getByRole("button", { name: "Back", exact: true }).click();
+  await openStreet(page, "&snow=0");
+  await goIn();
+  await inRoom("in by the door");
+  await goOut();
+  await onStreet("out to the street");
+  await goIn();
+  await inRoom("back in");
+  // (The last spot kept, town/spot.ts: the town opens straight into the tower, the street not loaded; the engine starts with no world.)
+  await page.reload();
+  await inRoom("opened straight in");
+  expect(await page.evaluate(() => (window as unknown as E).__town3d()), "the street isn't loaded yet").toBeNull();
+  await goOut();
+  await onStreet("out, the street loading into the room's engine");
+  await goIn();
+  await inRoom("in again");
+  expect(errors).toEqual([]);
+});
+
 test("the world engine piles up nothing off the screen (Dec 8, neon's second audit, #1): a game at the park's table and the fountain going on while you're far away, then back, the parts waiting to go to the GPU stay a handful", { tag: "@phone-only" }, async ({ page }) => {
   type E = { __town3d: () => { waiting: { parts: number; most: number }; tableWrites: number } | null; __townSeat: (i: number, n: number) => void; __townTables: () => string[]; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null };
   test.setTimeout(4 * 60_000);
