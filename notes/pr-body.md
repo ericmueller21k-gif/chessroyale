@@ -7,11 +7,19 @@
   engine's figure pages (`magFilter` nearest; mipmaps kept for small).
 - **Player-visible:** your pawn, its ride and every figure crisp when enlarged (rooms and street, phone and computer); unchanged when drawn
   smaller. Stills: `reports/screenshots/tower-blur/` (key-sizes sheet of the lobby; before/after crops at 2000 px, lobby and street).
-- **Lag (10 s at 5 fps after loading in):** not reproduced headless. "After the card", refresh into the lobby at 2000 x 1090: before 597
-  frames in 10 s, worst 33.3 ms, 0 programs linked; after 596, worst 50 ms, 0 programs. At 4x CPU: about 17 fps steady both (the room's own
-  drawing), no 10 s burst; our JS is 0.6 s of those 11 s. Needs Eric's `/town?report` from that PC.
-- **Checks changed (old -> new):** none changed. New: `battle-tower.spec.ts` "your pawn and its ride drawn sharp in the tower…" (phone and
-  2000 x 1090): fails before (computer 2.51 px against 2.25 allowed; phone 1.91 against 1.87), passes after. New Eric rule + guard in
+- **Tower lag (Eric: "10 seconds at 5 frames per second" opening Town into his saved tower spot).** Cause: opened straight into a building,
+  `startTown` still dressed every bot and the preview's crowd (12 riders, ~80 frames each, one an animation frame); on the street that runs
+  under the card, here behind the room, outside our code (his `?report`: ~100 ms a frame of stalls). Fix: nobody else is dressed until the
+  street wakes (`dressLater`), its card waiting for them as before. As the preview, at 2000 x 1090: before 5–6 fps for 8 s after the card
+  (~70 canvases, ~130 SVGs a second); after 60 fps from the card's going, nothing made. Going out: their frames made under the street's card.
+- **`?report`:** a worst frame says "N ride frames made"; the After the card line "ride frames made after it: N". New switch `?crowdRides=N`
+  (preview default unchanged), hook `__rideFrames()`.
+- **Checks changed (old -> new):** `town-frame-report.test.ts` "after the card (Dec 9)": its panel lines end "… shaders compiled after it: …"
+  -> the same plus " · ride frames made after it: N". New: `battle-tower.spec.ts` "your pawn and its ride drawn sharp in the tower…; opened
+  straight in, nobody's ride frames made behind the room" (phone and 2000 x 1090): the sharp reads fail before (computer 2.51 px against
+  2.25 allowed; phone 1.91 against 1.87); the busy town (crowd 6, 3 riding) opened straight in fails before (99 -> 200 ride frames in 2 s),
+  passes after. New Eric rule + guard in
   docs/rules/eric.md. Hooks: `__shopRide()` adds `box`, `scale`; `__shopYouPic()`.
-- Ran: typecheck; unit tests recluse-room, world-engine, town-bot-game; the new check both projects, before and after.
+- Ran: typecheck; unit tests recluse-room, world-engine, town-bot-game; the new check both projects, before and after; battle-tower's
+  "the clerk's Start…" and "no Last Stand…" (phone).
 - Decision: `docs/decisions/2026-12-09-figures-sharp.md`. Lesson added (.claude/LESSONS.md, docs/history/lessons.md).

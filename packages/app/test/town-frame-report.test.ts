@@ -561,8 +561,8 @@ describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)
     w.stop();
     expect(cb).toBeNull();
     // Its line on the panel.
-    expect(afterLine(c!)).toBe("<b>After the card</b> (into the building, 10 frames): longest 183 · 150 · 60 · 33 · 17 ms, 3 over 50 ms · shaders compiled after it: 2 (at 0.4 s, 2.1 s)");
-    expect(afterLine({ what: "street", at: 0, frames: 0, worst: [], over50: 0, programs: [], done: false })).toBe("<b>After the card</b> (the street, 0 frames): longest none yet, 0 over 50 ms · shaders compiled after it: none");
+    expect(afterLine(c!)).toBe("<b>After the card</b> (into the building, 10 frames): longest 183 · 150 · 60 · 33 · 17 ms, 3 over 50 ms · shaders compiled after it: 2 (at 0.4 s, 2.1 s) · ride frames made after it: 0");
+    expect(afterLine({ what: "street", at: 0, frames: 0, worst: [], over50: 0, programs: [], rides: 12, done: false })).toBe("<b>After the card</b> (the street, 0 frames): longest none yet, 0 over 50 ms · shaders compiled after it: none · ride frames made after it: 12");
     const r = newRun(4);
     r.n = 1;
     r.total[0] = 16.7;

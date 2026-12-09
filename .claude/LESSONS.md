@@ -634,3 +634,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A figure is never smoothed up; a picture's scale is counted in the screen's own pixels** (Dec 9, [story](../docs/history/lessons.md#a-figure-smoothed-up-by-a-rule-written-in-css-pixels-dec-9-2026);
   Eric's rule): a figure drawn bigger than its picture is drawn nearest; only drawn smaller is it smoothed. Use `smoothDown` (town/sharp.ts)
   with the canvas's pixel ratio, never a threshold in CSS pixels. A new figure draw, or a new picture filter in the street's engine, follows it.
+- **A path that skips a load's card skips what the card waited for, too** (Dec 9, [story](../docs/history/lessons.md#work-a-card-waited-for-left-running-where-the-card-was-skipped-dec-9-2026)):
+  work a loading card hides (riders' frames, pictures, uploads) must not start on a path that never shows that card; hold it until the card's
+  load, or do it under the card that does show. Measure such a path with the preview's busy town (`?crowd=25&crowdRides=12`), not an empty one.

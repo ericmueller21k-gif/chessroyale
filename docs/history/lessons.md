@@ -1566,3 +1566,12 @@ on a phone (2 device pixels a CSS pixel) the Close view enlarged it 2.6 times an
 the same way when enlarged. No test read a figure's pixels at a computer's size, and the rule lived in a dozen copies. **The fix:** one
 rule (`town/sharp.ts`): smoothed only when drawn smaller than its pixels on the screen's own; a check reads the pawn's outline in the tower
 at 2000 px and on a phone. docs/decisions/2026-12-09-figures-sharp.md.
+
+## Work a card waited for, left running where the card was skipped (Dec 9, 2026)
+
+Opening Town into a saved building skips the street's load and its card (Nov 27). But `startTown` still dressed every bot and the
+preview's crowd as it started, and each of the crowd's 12 riders makes its ~80 frames one an animation frame. On the street the loading
+card waits for those riders, so nobody saw the cost; straight into the tower nothing waited, and it ran behind the room for ~10 s at 5 fps
+on Eric's PC, all of it outside the code the report measures. Headless runs had no crowd (it's the preview's), so they ran at 60 fps.
+**The fix:** whatever the street's card waits for waits for the street (`dressLater`); a busy-town check (`?crowdRides=`) opens straight in
+and counts ride frames made after the card. docs/decisions/2026-12-09-figures-sharp.md.

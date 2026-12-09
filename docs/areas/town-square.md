@@ -171,7 +171,10 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **Straight into a building, and the last town spot** (Nov 27, [decision](../decisions/2026-11-27-town-return.md)): back from a tower
   floor, or with a building kept as your last spot (`town/spot.ts`: set as a room shows, let go on the street; this device's, by account),
   the town opens inside it (the tower in front of its clerk), the street not loaded (`startTown`'s `defer`) until you go out (`wake`, its
-  loading card up). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
+  loading card up). Nobody else is dressed until then either (Dec 9, Eric's PC: "10 seconds at 5 frames per second" opening into the
+  tower: the preview crowd's 12 riders made their ~80 frames each behind the room, one a frame; `dressLater`, flushed as `loadTown`
+  starts, under its card; `?crowdRides=N` puts a test's crowd on rides, `__rideFrames()` counts ride frames made, `?report` says
+  "N ride frames made" on a worst frame and after a card). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
   (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: the tower's @perf test (`e2e/mem-probe.js`).
   **Back with no wait (Dec 9, [decision](../decisions/2026-12-09-back-to-tower-card.md)):** while a floor's result shows, its floor room
   and the lobby are loaded quietly (`town/tower-ahead.ts`, started by `useTowerEnd`): the town's and the rooms' code, the scenes, then
