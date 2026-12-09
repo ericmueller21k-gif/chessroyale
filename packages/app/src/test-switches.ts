@@ -1,4 +1,4 @@
-import { RIDES } from "@chessroyale/core";
+import { PREVIEW_TOWN, RIDES } from "@chessroyale/core";
 import { account, type AccountState } from "./account.ts";
 
 /**
@@ -129,11 +129,32 @@ const TIMING_ASKED = (() => {
 export const TOWN_ASKED = (() => {
   try {
     const q = new URLSearchParams(globalThis.location?.search ?? "");
-    return { crowd: Number(q.get("crowd")), fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q) };
+    // (`engine3d`, Dec 6: the town drawn by the world engine, town/engine3d.ts. Everyone's since Dec 7; `?engine=old`, anyone's, draws the
+    // old town: our own switch, kept until Eric has played the 3D town for about two weeks after it goes live, then its code goes
+    // (docs/decisions/2026-12-08-world-engine-lights.md). Never a fallback: an engine that can't start reloads once, then says so. `?engine=3d`
+    // still asks for the default.)
+    // (`look`, Dec 7: `?look=`, anyone's, with the world engine: which of its look pass's switches are on, in place of the
+    // settings' own (feel.ts `look3d`): `?look=none`, or the names to keep on, `?look=pools+glow`. Null: the settings'.)
+    // (`crowdRides`, Dec 9: the crowd's first N on random rides, as the preview's (its PREVIEW_TOWN.riders): a test's busy town.)
+    const preview = previewHost(globalThis.location?.hostname ?? "");
+    return { crowd: q.has("crowd") ? Number(q.get("crowd")) : preview ? PREVIEW_TOWN.crowd : 0, crowdRides: q.has("crowdRides") ? Number(q.get("crowdRides")) : preview ? PREVIEW_TOWN.riders : 0, fps: q.has("fps"), report: q.has("report"), reportS: q.get("report"), back2d: q.get("back") === "2d", snow: q.get("snow"), draw: drawAsked(q), engine3d: q.get("engine") !== "old", look: q.get("look") };
   } catch {
-    return { crowd: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()) };
+    return { crowd: 0, crowdRides: 0, fps: false, report: false, reportS: null as string | null, back2d: false, snow: null as string | null, draw: drawAsked(new URLSearchParams()), engine3d: true, look: null as string | null };
   }
 })();
+/** Whether this page is the preview (settings.ts `PREVIEW_TOWN`): its host starts with the preview's worker name and ends in workers.dev. */
+export function previewHost(host: string): boolean {
+  return host.startsWith(PREVIEW_TOWN.host) && host.endsWith(PREVIEW_TOWN.suffix);
+}
+/** This page is the preview's: its town's defaults (`PREVIEW_TOWN`) are on. Read once, as the page opens. */
+export const PREVIEW = (() => {
+  try {
+    return previewHost(globalThis.location?.hostname ?? "");
+  } catch {
+    return false;
+  }
+})();
+
 /**
  * (Dec 6, the town's render pass: docs/decisions/2026-12-06-town-render-pass.md) Ways of drawing the town that change its pixels, each
  * only with its switch, anyone's (as `?report`), for Eric to try on his own phone and laptop; none of them without it:
@@ -186,3 +207,18 @@ const RIDE_SCALE_ASKED = (() => {
 /** The ride size this page's `?rideScale=` asks for, if it counts now (allowed); else null: each ride's own. */
 export const rideScaleFor = (asked: number | null, allowed: () => boolean): number | null => (asked !== null && allowed() ? asked : null);
 export const rideScaleAsked = (): number | null => rideScaleFor(RIDE_SCALE_ASKED, testSwitchesAllowed);
+
+/** `?ride=` as the page opened, read as `pool` is: the town's code loads after the tap on Chess Town, the address "/town" by then. */
+const TOWN_RIDE_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("ride");
+  } catch {
+    return null;
+  }
+})();
+/**
+ * `?ride=<ride id>` (a test switch, Dec 7: a ride checked in the town's old renderer and in the world engine,
+ * `/town?ride=riding-chirp` and `/town?engine=3d&ride=riding-chirp`): your own pawn rides it in the town, in the first item color,
+ * whatever your locker wears. Null: no switch, or not allowed. (The town checks that it names a ride.)
+ */
+export const townRideAsked = (): string | null => (TOWN_RIDE_ASKED && testSwitchesAllowed() ? TOWN_RIDE_ASKED : null);

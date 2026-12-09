@@ -45,6 +45,33 @@ async function intoTower(page: Page, query = "") {
   await expect(room(page)).toHaveAttribute("data-room", "tower");
 }
 
+/**
+ * (Dec 9) Installed before the app: every shader program linked (`__links`), and each time the town's loading card comes up or goes
+ * (`__card`: its count up and down, the lines it said, the programs linked as it went).
+ */
+function cardProbe() {
+  const w = window as any;
+  w.__links = 0;
+  for (const G of [w.WebGLRenderingContext, w.WebGL2RenderingContext]) {
+    const link = G?.prototype.linkProgram;
+    if (link)
+      G.prototype.linkProgram = function (this: unknown, p: unknown) {
+        w.__links++;
+        return link.call(this, p);
+      };
+  }
+  const c = (w.__card = { ups: 0, downs: 0, lines: [] as string[], links: -1 });
+  let up = false;
+  new MutationObserver(() => {
+    const el = document.querySelector(".town-loading:not(.town-broken):not(.town-narrow)");
+    if (el && !up) c.ups++;
+    if (!el && up) ((c.downs += 1), (c.links = w.__links));
+    up = !!el;
+    const line = el?.querySelector(".boss-loading-note")?.textContent;
+    if (line && c.lines.at(-1) !== line) c.lines.push(line);
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+}
+
 /** A thing in the room tapped (its point as drawn, `__shopAt`) until its card shows. */
 async function tapRoom(page: Page, kind: "keeper" | "aside" | "pass", name: string, part?: "top" | "front") {
   const card = page.getByRole("dialog", { name, exact: true });
@@ -123,8 +150,9 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
   await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
-test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
+test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as the result showed: no card), up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
+  await page.addInitScript(cardProbe);
   await intoTower(page, "&win=1");
   // The clerk: Start (no run), "Start over" greyed under it.
   const clerk = await tapRoom(page, "keeper", "Clerk");
@@ -191,7 +219,16 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   const back = won.getByRole("button", { name: "Back to the Battle Tower" });
   await expect(back).toBeEnabled({ timeout: 20_000 });
   await still(page, "result-won");
+  // (Dec 9, Eric: "quietly load the Battle Tower floor room AND the tower's main lobby room ... while the result screen shows", then
+  // "Back to town" opens it with no loading bar: town/tower-ahead.ts.) Loaded as the result showed; back, the room from black once its
+  // first frames settle, no card, and no shader program linked once it shows.
+  await expect.poll(() => page.evaluate(() => (window as any).__towerAhead?.()), { timeout: 30_000 }).toEqual({ floor: 1, done: true });
+  await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
   await back.click();
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".town-fade")!).opacity), { timeout: 20_000 }).toBe("0");
+  const shown = await page.evaluate(() => (window as any).__links);
+  expect(await page.evaluate(() => (window as any).__card.ups), "no loading card").toBe(0);
   // Back in the floor room, standing there, the elevator open: up to floor 2.
   await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
   expect((await floorNow(page))!.floor).toBe(1);
@@ -228,6 +265,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   const walked = (await page.evaluate(() => (window as any).__youSeen)) as string[];
   expect(walked[0], "from your mark").toBe("4,7");
   expect(walked.filter((k) => ["4,4", "5,4", "4,5", "5,5"].includes(k)), "never on the table").toEqual([]);
+  expect(await page.evaluate(() => (window as any).__links), "no shader program linked once the room shows").toBe(shown);
   const lift = await tapRoom(page, "pass", "Elevator", "top");
   await lift.getByRole("button", { name: "Up to floor 2" }).click();
   await floorThenMatch(page, 2, 2);
@@ -271,6 +309,10 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   // Floor 3 lost too: no life left, still climbing; floor 4's loss (the third) ends the run, its floors lost listed.
   await loseFloor(page, "counts as a loss: it costs a life (no lives left after).");
   await expect(page.getByTestId("es-line")).toHaveText("Floor 3 lost · no lives left", { timeout: 30_000 });
+  // (Dec 9: after the reload the tower's art was built under floor 2's card; here both rooms are loaded as the result shows, so neither
+  // the floor room nor the lobby below it has a card, and no program is linked once each shows.)
+  await expect.poll(() => page.evaluate(() => (window as any).__towerAhead?.()), { timeout: 30_000 }).toEqual({ floor: 3, done: true });
+  await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
   await page.locator('[data-tower-result="lost"]').getByRole("button", { name: "Back to the Battle Tower" }).click();
   await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
   await heartsAre(page.locator(".tw-room-lives .tw-hearts"), 0);
@@ -278,10 +320,14 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   const way = await tapRoom(page, "pass", "Way down", "front");
   await way.getByRole("button", { name: "Down to the lobby" }).click();
   await expect(room(page)).not.toHaveAttribute("data-part", "top", { timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".town-fade")!).opacity), { timeout: 20_000 }).toBe("0");
+  const lobbyShown = await page.evaluate(() => (window as any).__links);
   const desk = await tapRoom(page, "keeper", "Clerk");
   await heartsAre(desk.locator(".tw-desk-lives .tw-hearts"), 0);
   await expect(desk.locator(".tw-desk-lives")).toContainText("No lives left");
   await still(page, "clerk-recap");
+  expect(await page.evaluate(() => (window as any).__card.ups), "no loading card back on floor 3 or down in the lobby").toBe(0);
+  expect(await page.evaluate(() => (window as any).__links), "no shader program linked once the lobby shows").toBe(lobbyShown);
   await desk.getByRole("button", { name: "Continue: floor 4" }).click();
   await floorThenMatch(page, 4, 3);
   await loseFloor(page, "Your run ends here: leaving now counts as a loss.");
@@ -302,6 +348,99 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   await expect(room(page)).not.toHaveAttribute("data-part", "top", { timeout: 20_000 });
   const again = await tapRoom(page, "keeper", "Clerk");
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
+});
+
+/**
+ * (Dec 9, Eric: "the pawn should always be sharp"; docs/rules/eric.md) Your figure as the room last drew it: the grey between its black
+ * outline and its white fill, across each row (`drawn`, screen pixels), against the same in the picture it was drawn from (`own`), and
+ * how many screen pixels a pixel of it took (`scale`). Drawn sharp (nearest), each of its pixels is copied whole, so the grey is its own
+ * times the scale; smoothed up, a ramp is laid between each pixel and the next, about one of its pixels wider. Null: on foot (a vector).
+ */
+const sharpness = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    const r = w.__shopRide?.();
+    const pic = w.__shopYouPic?.() as HTMLCanvasElement | null;
+    const cv = document.querySelector("canvas.town-shop-canvas") as HTMLCanvasElement | null;
+    if (!r?.scale || !pic || !cv) return null;
+    // (The grey's width at each change from black to white or back along a row: only through neutral pixels, all solid.)
+    const greys = (d: Uint8ClampedArray, W: number, H: number) => {
+      const out: number[] = [];
+      for (let j = 0; j < H; j++) {
+        let dark = -1;
+        let light = -1;
+        for (let i = 0; i < W; i++) {
+          const o = (j * W + i) * 4;
+          const [R, G, B, A] = [d[o]!, d[o + 1]!, d[o + 2]!, d[o + 3]!];
+          if (A < 250 || Math.abs(R - G) > 9 || Math.abs(G - B) > 9) dark = light = -1;
+          else if (R < 50) ((light >= 0 && out.push(i - light - 1)), (dark = i), (light = -1));
+          else if (R > 235) ((dark >= 0 && out.push(i - dark - 1)), (light = i), (dark = -1));
+        }
+      }
+      return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
+    };
+    const k = cv.width / cv.getBoundingClientRect().width;
+    const [x, y, bw, bh] = (r.box as number[]).map((v) => Math.round(v * k));
+    const x0 = Math.max(0, x!);
+    const y0 = Math.max(0, y!);
+    const cw = Math.min(cv.width, x! + bw!) - x0;
+    const ch = Math.min(cv.height, y! + bh!) - y0;
+    const drawn = greys(cv.getContext("2d")!.getImageData(x0, y0, cw, ch).data, cw, ch);
+    const own = greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height);
+    return { scale: r.scale as number, drawn, own, ride: r.ride as string | null };
+  });
+/** Your pawn and its ride drawn sharp now (`where`): drawn bigger than its pixels, its grey between outline and fill is its own times the scale. */
+async function expectSharp(page: Page, where: string) {
+  // (A frame or two after the camera settles.)
+  await page.waitForTimeout(600);
+  const s = await sharpness(page);
+  expect(s?.ride, `${where}: on the ride`).toBe("riding-chirp");
+  expect(s!.drawn, `${where}: your pawn's outline on screen`).not.toBeNaN();
+  // (Drawn smaller than its pixels it's smoothed down, as it should be: nothing to read.)
+  if (s!.scale < 1.05) return;
+  expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
+}
+
+test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
+  test.setTimeout(6 * 60_000);
+  // (Eric's PC, Dec 8: a window about 2000 px wide at a pixel ratio of 1, where your figure was drawn 1.0 to 1.5 times its pixels.)
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 2000, height: 1090 });
+  const zoom = async (close: boolean) => {
+    await page.getByRole("button", { name: close ? "Zoom in" : "Zoom out" }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__shopCam?.()?.zoom), { timeout: 10_000 }).toBe(close ? 0 : 1);
+  };
+  const both = async (where: string) => {
+    await expectSharp(page, where);
+    await zoom(true);
+    await expectSharp(page, `${where}, Close`);
+    await zoom(false);
+  };
+  await intoTower(page, "&win=1&ride=riding-chirp");
+  // (By the door, and on the floor, the Close view has you partly off the screen: their views alone. Close, by the clerk, a phone's
+  // figure is drawn 2.6 times its pixels.)
+  await expectSharp(page, "the lobby, in by its door");
+  // (Opened again, as from the home screen, into a busy town as the preview's: 6 guests, 3 on rides. Eric, Dec 9: "10 seconds at 5
+  // frames per second" as it opened: their rides' frames were made behind the room, about 80 a rider, one a frame. Now they're made
+  // as the street wakes, under its card: none once the room shows.)
+  await page.goto("/town?debug&pace=quick&sky=day&win=1&ride=riding-chirp&crowd=6&crowdRides=3");
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await expect(room(page)).toHaveAttribute("data-room", "tower");
+  await expect(page.locator(".town-loading")).toHaveCount(0, { timeout: 40_000 });
+  const made = await page.evaluate(() => (window as any).__rideFrames());
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => (window as any).__rideFrames()), "no ride frames made behind the room (Eric's lag, Dec 9)").toBe(made);
+  await both("the lobby, by a refresh");
+  // Floor 1 won (?win=1: Qxf7 mates), back from its result: the floor room, opened straight in.
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: "Start", exact: true }).click();
+  await floorThenMatch(page, 1, 1);
+  await submitMove(page, "h5f7");
+  const back = page.locator('[data-tower-result="won"]').getByRole("button", { name: "Back to the Battle Tower" });
+  await expect(back).toBeEnabled({ timeout: 120_000 });
+  await back.click();
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
+  await expectSharp(page, "floor 1, back from its result");
 });
 
 test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, the items your best floor has unlocked, greyed with why, the paused line while the shop rests; one Buy and the free refresh, greyed, the same box for each; your items on his counter), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's; walking up to either counter opens nothing (Dec 9)", { tag: "@phone-only" }, async ({ page }) => {
@@ -657,8 +796,9 @@ test("an admin's Battle Tower floor in Settings (Eric, Nov 28: \"I want to go ba
   await floorThenMatch(page, 9, floorBossCount(9));
 });
 
-test("no Last Stand on a floor; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload", { tag: "@phone-only" }, async ({ page }) => {
+test("no Last Stand on a floor; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload; out of the door, the town's loading card", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
+  await page.addInitScript(cardProbe);
   await page.addInitScript(() => {
     const w = window as any;
     w.__kinds = [];
@@ -695,6 +835,17 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await expect(page.getByRole("alertdialog")).toContainText("Start over from floor 1?");
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(desk.getByRole("button", { name: "Continue: floor 1" })).toBeVisible();
+  // (Dec 9, Eric: walking out of the tower's main entrance shows the town's loading card and bar, as from the main menu, and loads the
+  // town then; never before.) Out of the door: the card up and down once, saying the town's own lines, then the street.
+  await expect(page.locator("canvas.town-canvas")).not.toHaveAttribute("data-ready", "1");
+  await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__card.downs), { timeout: 90_000 }).toBe(1);
+  const out = await page.evaluate(() => (window as any).__card);
+  expect(out.ups, "the town's card came up").toBe(1);
+  expect(out.lines, "its lines").toContain("Loading the town's pictures…");
+  expect(out.lines.length, "and the rest of the town's load").toBeGreaterThan(5);
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
 });
 
 test("a shared floor (audit 2, finding 1): every boss drawn from his own part: Sawyer's cut on Ginger's turn, its banner and words Sawyer's, the move list naming each boss", { tag: "@phone-only" }, async ({ page }) => {

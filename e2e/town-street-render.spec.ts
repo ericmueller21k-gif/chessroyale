@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, test } from "./helpers.ts";
+import { asAdmin, settled, tapInTown, test, townHeld } from "./helpers.ts";
 import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
 import { snowOn } from "../packages/app/src/town/snow.ts";
 
@@ -77,10 +77,11 @@ test("snow (Nov 30, Eric: \"a snow version… toggleable\"): off unless SNOW's w
   expect(errors, "no page or console errors").toEqual([]);
 });
 
+// (Dec 7, ?engine=old, our own switch for now: the grid of what's near is the old renderer's own (the engine draws its static world from the GPU); this test goes with its code)
 test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, places and sorts what the grid has within reach of the camera, never the whole town, and leaves out nothing a walk over the whole town would draw: across the town and over its wrap, facing every way, at the default zoom, fully in and fully out", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day");
+  await page.goto("/town?engine=old&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   type G = { boxes: number; allBoxes: number; items: number; still: number; allStill: number; cells: number; missed: string[]; frame: number; planned: number };
   type W = { __townGrid: () => G | null; __townGlide: (to: readonly [number, number]) => void; __townHeading: (d: number | null) => void; __townCam: () => { zoom: number; focus: number[] } };
@@ -138,10 +139,11 @@ test("only what's near (Nov 28, the town's structure, phase 4): a frame plans, p
   expect(errors, "no page or console errors").toEqual([]);
 });
 
+// (Dec 7, ?engine=old, our own switch for now: the bubble made ahead by the picture service is the old renderer's own; the engine makes a bubble as it's drawn)
 test("a boss's line starts with its bubble there (Nov 28, the town's structure, phase 2): the bubble's picture is made ahead of the line, between frames, so every frame that draws a speaking boss draws its bubble, from the line's first, and no frame uploads anything", async ({ page }) => {
   type W = { __townCam: () => { speechLine: string; speechWanted: boolean; speechBubble: boolean }; __townPaint: () => { uploads: number }; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null; __said?: [string, boolean, boolean, number][] };
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day");
+  await page.goto("/town?engine=old&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // To Smudgy's front: he stands there, on screen, near enough to talk.
   await page.evaluate(() => (window as unknown as W).__townWalk([19, 15]));
@@ -169,11 +171,12 @@ test("a boss's line starts with its bubble there (Nov 28, the town's structure, 
   expect(errors).toEqual([]);
 });
 
+// (Dec 7, ?engine=old, our own switch for now: the labels' atlas places are the old renderer's own (the engine makes each label once a pixel ratio); this test goes with its code)
 test("the screen's pixel ratio changes and comes back (a window dragged to another screen and back): the labels are made again between frames, the places the old ones left on the atlas are taken again, and your tag is drawn pixel for pixel as it was (Nov 28, the town's structure, phase 2)", { tag: "@phone-only" }, async ({ page }) => {
   type P = { resets: number; atlas: { pages: number; unkept: number; reused: number; groups: { pages: number; pictures: number; px: number }[] }; service: { waiting: number; stuck: number; evicted: number; made: number } };
   type W = { __townPaint: () => P; __townPadding: () => { reused: number; dirty: number }; __townTags: () => { kind: string; x: number; y: number; w: number; h: number; size: number; made: number }[]; __at1x?: { size: number; made: number }[]; __townHold: (on: boolean) => void; __townHush: (on: boolean) => void; __townStill: () => void; __townBots: () => { moving: boolean }[] };
   const errors = watchErrors(page);
-  await page.goto("/town?sky=day");
+  await page.goto("/town?engine=old&sky=day");
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   // Nothing moving, nobody talking, the picture service at rest; then the frames held, so the same frame is read before and after.
   await page.evaluate(() => {
@@ -338,6 +341,7 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
  * (The files' decoded copies are let go once uploaded, so nothing could be uploaded later from them; and until phase 1c a picture
  * handed to the painter during the loss, the labels', was dropped and uploaded as it first showed.)
  */
+// (Dec 7, ?engine=old, our own switch for now: the loading's GPU uploads read here are the old renderer's atlas; the engine's lost context: the guard test above runs on it)
 test("the WebGL context lost while the town loads, at either step of its loading screen: the load goes on once it's back, and everything it keeps is on the GPU as on an undisturbed load (Nov 28)", { tag: "@phone-only" }, async ({ page }) => {
   type W = { __townPaint: () => { lost: boolean; pictures: { baked: boolean; open: boolean }; atlas: { pages: number; unkept: number; groups: { pictures: number }[] }; service: { stuck: number } }; __townPictureSum: (each: boolean) => { each: number[] }; __lostAt?: string };
   const errors = watchErrors(page);
@@ -363,7 +367,7 @@ test("the WebGL context lost while the town loads, at either step of its loading
   const load = async (loseAt: string | null) => {
     await page.goto("/version.json");
     await page.evaluate((at) => (at ? sessionStorage.setItem("loseAt", at) : sessionStorage.removeItem("loseAt")), loseAt);
-    await page.goto("/town?sky=day");
+    await page.goto("/town?engine=old&sky=day");
     await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
     await expect(page.locator(".town-loading")).toHaveCount(0);
     const got = await page.evaluate(() => {
@@ -381,7 +385,8 @@ test("the WebGL context lost while the town loads, at either step of its loading
   expect(plain).toMatchObject({ lostAt: null, lost: false, off: 0, pictures: { baked: true, open: false }, made: { labels: true, looks: true, stuck: 0 } });
   // (Phase 3: 2,405, with one painting a roof and no wall again a step darker; 3,125 until then.)
   expect(plain.atlas.kept, "pictures kept on an undisturbed load").toBeGreaterThan(2000);
-  for (const step of ["Loading the town's pictures", "Building"]) {
+  // (Dec 8: the card names each file's district as it lands, load-steps.ts: "Loading Meadow Street West…" and the like.)
+  for (const step of ["Loading", "Building"]) {
     const got = await load(step);
     expect(got.lostAt, `the context was lost during "${step}…"`).toContain(step);
     expect({ ...got, lostAt: null }, `lost during "${step}…": the town as an undisturbed load has it`).toEqual(plain);
@@ -454,5 +459,310 @@ test("/town?report (Eric, Nov 11): it waits for your first move, records 3 s of 
   // Close: the panel goes; the town goes on.
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(panel).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engine draws on the town's own canvas with nothing missing from the bake, your name tag is over your pawn, you walk by a tap and by a key, the zoom steps, and nothing errors; `?engine=old` draws the old town, with no engine", async ({ page }) => {
+  type E = { __town3d: () => { calls: number; triangles: number; meshes: number; gaps: { pictures: string[]; roofs: string[] }; labels: { text: string; kind: string; x: number; y: number; alpha: number }[]; tableWrites: number } | null; __townSeat: (i: number, n: 1 | 2) => void; __townTables: () => string[]; __townAt: (k: string, id?: unknown) => { x: number; y: number } | null };
+  const errors = watchErrors(page);
+  const stats = () => page.evaluate(() => (window as unknown as E).__town3d());
+  // (The loading card's bar as it shows, every frame: Dec 8, below.)
+  await page.addInitScript(() => {
+    const seen: number[] = ((window as unknown as { __bar: number[] }).__bar = []);
+    const f = () => {
+      const v = document.querySelector(".town-loading [role=progressbar]")?.getAttribute("aria-valuenow");
+      if (v != null) seen.push(Number(v));
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  // (`?engine=old`, our own switch for now: the old renderer on WebGL, no engine.)
+  await openStreet(page, "&engine=old");
+  expect(await stats()).toBeNull();
+  await expect(canvas(page)).not.toHaveAttribute("data-engine", "3d");
+
+  // (The default, and `?engine=3d` asks for it too: the engine draws on the town's own canvas, which shows and takes the
+  // taps; the old renderer isn't on the GPU at all, on Canvas 2D off the page for what the screen still reads from it.)
+  for (const q of ["", "&engine=3d"]) {
+    await page.goto(`/town?sky=day&snow=0${q}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+    await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
+  }
+  // (Dec 8, Eric: "the bar loading should move from 0-100 … and keep moving as it loads … add more lines of what's actually being
+  // loaded … like even 20 lines") The card said each piece of the 3D town's load in order, its line once, from the pictures to the first
+  // view, about 20 lines and more; and its bar only went up.
+  const load = await page.evaluate(() => ({ bar: (window as unknown as { __bar: number[] }).__bar, steps: (window as unknown as { __townPaint: () => { loadSteps: { piece: string; line: string }[] } }).__townPaint().loadSteps }));
+  const order = ["files", "fonts", "place", "make", "items", "rides", "looks", "engine", "pages", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
+  const idx = load.steps.map((s) => order.indexOf(s.piece));
+  expect(idx.every((k, i) => k >= 0 && (i === 0 || k >= idx[i - 1]!)), `its pieces in order: ${load.steps.map((s) => s.piece).join(",")}`).toBe(true);
+  expect(load.steps.length, load.steps.map((s) => s.line).join(" / ")).toBeGreaterThanOrEqual(20);
+  expect(new Set(load.steps.map((s) => s.line)).size, "each line once").toBe(load.steps.length);
+  expect([load.steps[0]!.line, load.steps.at(-1)!.line]).toEqual(["Loading the town's pictures…", "Drawing the first view…"]);
+  expect(load.steps.map((s) => s.line)).toContain("Compiling the walls and roofs…");
+  expect(load.bar.length, "the bar showed").toBeGreaterThan(0);
+  expect(load.bar.every((v, i) => i === 0 || v >= load.bar[i - 1]!), `the bar only goes up: ${load.bar.join(",")}`).toBe(true);
+  expect(await canvas(page).evaluate((el) => [getComputedStyle(el).opacity, !!(el as HTMLCanvasElement).getContext("webgl2")])).toEqual(["1", true]);
+  const a = (await canvas(page).boundingBox())!;
+  // It draws: geometry on the GPU, every picture found, and a frame with the ground's, the sky's and the buildings' colors in it.
+  await expect.poll(async () => (await stats())!.calls).toBeGreaterThan(5);
+  const st = (await stats())!;
+  expect(st.triangles).toBeGreaterThan(200);
+  expect(st.gaps).toEqual({ pictures: [], roofs: [] });
+  const colors = await canvas(page).evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const w = c.width;
+    const h = c.height;
+    const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, w, h).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+    return seen.size;
+  });
+  expect(colors).toBeGreaterThan(40);
+  // Your name tag is over your pawn, inside the box.
+  const tag = st.labels.find((l) => l.kind === "you")!;
+  expect(tag).toBeTruthy();
+  expect(tag.alpha).toBeGreaterThan(0.9);
+  expect(tag.x).toBeGreaterThan(a.width * 0.3);
+  expect(tag.x).toBeLessThan(a.width * 0.7);
+  expect(tag.y).toBeGreaterThan(0);
+  expect(tag.y).toBeLessThan(a.height);
+
+  // Its WebGL context lost and back: the atlas's pages are put on the GPU again, and the buildings are back in the frame.
+  const count = () =>
+    canvas(page).evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const d = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set<number>();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+      return seen.size;
+    });
+  await canvas(page).evaluate((el) => {
+    const ext = (el as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+    ext.loseContext();
+    setTimeout(() => ext.restoreContext(), 300);
+  });
+  await page.waitForTimeout(600);
+  // (As many colors as before it was lost, or nearly: without its buildings a frame has far fewer.)
+  await expect.poll(count, { timeout: 15_000 }).toBeGreaterThan(colors * 0.8);
+
+  // A tap on a square walks you there; an arrow key walks you on.
+  const [c0, r0] = await you(page);
+  const at = (await page.evaluate(([c, r]) => (window as unknown as E).__townAt("tap-square", [c, r]), [c0, r0 + 2] as const))!;
+  expect(at).not.toBeNull();
+  await page.mouse.click(a.x + at.x, a.y + at.y);
+  await expect.poll(() => you(page)).toEqual([c0, r0 + 2]);
+  await page.keyboard.down("ArrowRight");
+  await expect.poll(async () => (await you(page))[0]).toBeGreaterThan(c0);
+  await page.keyboard.up("ArrowRight");
+  // The zoom steps in and out, and the frames keep coming.
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(700);
+  expect((await stats())!.calls).toBeGreaterThan(5);
+  // The park's tables (Dec 7): a board is written only when its game moves. With no game on, frame after frame writes nothing; two
+  // bots sat down at a table, its game plays and its board is written.
+  const writes = async () => (await stats())!.tableWrites;
+  const tables = () => page.evaluate(() => (window as unknown as E).__townTables());
+  if (!(await tables()).includes("playing")) {
+    const w0 = await writes();
+    await page.waitForTimeout(600);
+    if (!(await tables()).includes("playing")) expect(await writes()).toBe(w0);
+  }
+  const before = await writes();
+  await page.evaluate(() => (window as unknown as E).__townSeat(0, 2));
+  await expect.poll(async () => (await tables())[0], { timeout: 40_000 }).toBe("playing");
+  await expect.poll(writes, { timeout: 15_000 }).toBeGreaterThan(before);
+
+  // Stopped right against a row that's behind the camera, the camera turns to face the row (Eric, Dec 7), and keeps that heading as
+  // you step away ("once the camera does its 180 spin, we want to just keep that"): only a row behind it on the other side turns it
+  // again. On Fountain Street, a square off the south row: one step down the screen puts you against it.
+  await page.goto("/town?sky=day&snow=0&townat=47,27");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  // (Its heading on the world, 0 to 359: a turn may come round to 360.)
+  const headingTo = () => page.evaluate(() => (((window as unknown as { __townCam: () => { headingTo: number } }).__townCam().headingTo % 360) + 360) % 360);
+  expect(await headingTo()).toBe(0);
+  // (The key is held until you've stepped, as the other specs' arrows are: a tap walks you only if a frame comes while it's down.)
+  await page.keyboard.down("ArrowDown");
+  await expect.poll(() => you(page)).toEqual([47, 26]);
+  await page.keyboard.up("ArrowDown");
+  await expect.poll(headingTo).toBe(180);
+  // (The keys go by the screen: down the screen is now away from the row.) Back on the street, the camera stays as it turned.
+  await page.keyboard.down("ArrowDown");
+  await expect.poll(() => you(page)).toEqual([47, 27]);
+  await page.keyboard.up("ArrowDown");
+  await page.waitForTimeout(1200);
+  expect(await headingTo()).toBe(180);
+
+  // The look pass (Dec 7; feel.ts `look3d`): at night the lights' pools are baked and their soft glows drawn; by day (above) none is
+  // drawn; with `?look=none` the engine is as it was before them. Dec 8 (Eric: "a couple windows in a couple of the buildings lit is
+  // plenty"): the lamps, lanterns and flames, and a handful of windows (feel.ts `litWindows`), never every window (about 2,500).
+  type L = { __town3d: () => { drawn: Record<string, number>; lamps: number } };
+  const look = () => page.evaluate(() => { const s = (window as unknown as L).__town3d(); return { lamps: s.lamps, halo: s.drawn.halo ?? 0, glow: s.drawn.glow ?? 0 }; });
+  expect((await look()).halo, "soft glows drawn by day").toBe(0);
+  await page.goto("/town?sky=night&snow=0&townat=12,17");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect.poll(async () => (await look()).halo).toBeGreaterThan(0);
+  expect((await look()).lamps, "lights with a pool on the ground: the town's 47 lamps, its lanterns and a handful of windows").toBeGreaterThan(90);
+  expect((await look()).lamps, "never every window").toBeLessThan(600);
+  await page.goto("/town?sky=night&snow=0&townat=12,17&look=none");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect.poll(async () => (await look()).glow).toBeGreaterThan(0);
+  expect(await look()).toMatchObject({ lamps: 0, halo: 0 });
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The engine can't start (Eric, Dec 8: "We're not going to support these random ass old phones anyway."): never the old town. The page
+ * loads the 3D town again once, then says "The town didn't load. Please retry." with Retry, as a context lost and not back (gl-fail.ts).
+ * Here the browser has WebGL 2 but gives no context of it (the town's only one is the engine's: the old renderer's leftovers are on
+ * Canvas 2D).
+ */
+test("the world engine can't start: the 3D town loads again once (never the old town), then \"The town didn't load. Please retry.\" with Retry; reported", async ({ page }) => {
+  await asAdmin(page);
+  await page.addInitScript(() => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, o?: unknown) {
+      if (type === "webgl2") return null;
+      return (own as (t: string, o?: unknown) => RenderingContext | null).call(this, type, o);
+    } as typeof own;
+  });
+  // (Each report goes as its page unloads or is hidden, so a body can't always be read here: each one read must be one of these.)
+  const sent: (string | null)[] = [];
+  page.on("request", (r) => void (r.url().endsWith("/api/problems") && r.method() === "POST" && sent.push(r.postData())));
+  let loads = 0;
+  page.on("load", () => void loads++);
+  await page.goto("/town?sky=day");
+  const box = page.locator(".town-broken");
+  await expect(box).toBeVisible({ timeout: 60_000 });
+  await expect(box).toHaveText(/^The town didn't load\. Please retry\.\s*Retry$/);
+  expect(loads, "one reload, then the message").toBe(2);
+  expect(page.url(), "never the old town").not.toMatch(/engine=old/);
+  await expect(canvas(page)).not.toHaveAttribute("data-ready", "1");
+  expect(await page.evaluate(() => (window as unknown as { __town3d: () => unknown }).__town3d())).toBeNull();
+  for (const b of sent.filter((x): x is string => !!x)) {
+    const body = JSON.parse(b) as { errors: { kind: string; message: string }[] };
+    for (const e of body.errors) expect([e.kind, e.message], "reported as the town's WebGL failing as it starts, then as given up").toEqual(["town-gl-fallback", expect.stringMatching(/^(no-context|retry)$/)]);
+  }
+});
+
+test("the world engine's taps (Dec 7, the audit): a roof drawn up in the sky opens its building; a tap on a building with someone standing behind it lands on the building, never on them", async ({ page }) => {
+  type S = { skyline: number; roofs: ({ x: number; y: number } | null)[]; people: ({ x0: number; y0: number; x1: number; y1: number } | null)[] };
+  type E = { __town3d: () => S | null; __townPick: (x: number, y: number) => { key: string; card: string | null } | null; __townPlayer: (uid: string, name: string) => number; __townWalk: (sq: readonly [number, number]) => boolean; __townStill: () => void; __townHush: (on: boolean) => void; __townYou: () => { moving: boolean } | null };
+  const errors = watchErrors(page);
+  // (On Fountain Street, someone beside you; you walk off south-east, so Recluse's building stands between the camera and them.)
+  await openStreet(page, "&snow=0&townat=47,29");
+  await page.evaluate(() => ((window as unknown as E).__townStill(), (window as unknown as E).__townHush(true)));
+  const them = await page.evaluate(() => (window as unknown as E).__townPlayer("t-behind", "Tess"));
+  expect(await page.evaluate(() => (window as unknown as E).__townWalk([51, 24]))).toBe(true);
+  await expect.poll(() => you(page), { timeout: 30_000 }).toEqual([51, 24]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true)).toBe(false);
+  const a = (await canvas(page).boundingBox())!;
+  const pick = (x: number, y: number) => page.evaluate(([x, y]) => (window as unknown as E).__townPick(x, y), [x, y] as const);
+  await settled(page, () => page.evaluate(() => (window as unknown as E).__town3d()!.people.map((d) => d && [Math.round(d.x0), Math.round(d.y0)])));
+
+  // A home's roof drawn above the horizon's line, where no ground is under the tap: it's the home's (until Dec 7 a tap up there found
+  // nothing), and the tap opens its card.
+  const roof = await townHeld(page, async () => {
+    const st = (await page.evaluate(() => (window as unknown as E).__town3d()))!;
+    const up = st.roofs.flatMap((r) => (r && r.y < st.skyline - 4 && r.y > 4 && r.x > 4 && r.x < a.width - 4 ? [r] : []));
+    expect(up.length, "a roof drawn above the horizon").toBeGreaterThan(0);
+    for (const r of up) {
+      const p = await pick(r.x, r.y);
+      if (p?.card === "home" || p?.card === "coliseum") {
+        await page.mouse.click(a.x + r.x, a.y + r.y);
+        return p.key;
+      }
+    }
+    return null;
+  });
+  expect(roof, "a roof above the horizon picks its home").not.toBeNull();
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(1, { timeout: 10_000 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true), { timeout: 30_000 }).toBe(false);
+  if (JSON.stringify(await you(page)) !== "[51,24]") {
+    await page.evaluate(() => (window as unknown as E).__townWalk([51, 24]));
+    await expect.poll(() => you(page), { timeout: 30_000 }).toEqual([51, 24]);
+  }
+
+  // Someone behind a building: inside their drawn box, where the building is in front of them, a tap is the building's (until Dec 7
+  // it took them, unseen behind it), and it opens the building's card, never theirs.
+  const hit = await townHeld(page, async () => {
+    const d = (await page.evaluate(() => (window as unknown as E).__town3d()))!.people[them];
+    expect(d, "they're drawn (behind the building)").toBeTruthy();
+    for (let u = 0.1; u < 1; u += 0.2)
+      for (let v = 0.1; v < 1; v += 0.2) {
+        const x = d!.x0 + u * (d!.x1 - d!.x0);
+        const y = d!.y0 + v * (d!.y1 - d!.y0);
+        const p = await pick(x, y);
+        if (p?.card === "home") {
+          await page.mouse.click(a.x + x, a.y + y);
+          return p.key;
+        }
+      }
+    return null;
+  });
+  expect(hit, "a point of their box where the building is in front of them picks the building").not.toBeNull();
+  await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.getByRole("dialog", { name: "Tess" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the world engine lets go of what it made (Dec 7, the audit): in and out of a shop ten times, its geometries, textures and shader programs come back to the same counts", { tag: "@phone-only" }, async ({ page }) => {
+  type H = { geometries: number; textures: number; programs: number; kept: number };
+  type E = { __town3d: () => { held: H } | null; __townStill: () => void; __townHush: (on: boolean) => void; __townYou: () => { moving: boolean } | null };
+  test.setTimeout(5 * 60_000);
+  const errors = watchErrors(page);
+  await openStreet(page, "&snow=0&townat=9,39");
+  // (Nothing comes or goes meanwhile: no bot sets off, no boss speaks; what's drawn on coming out is the same each time.)
+  await page.evaluate(() => ((window as unknown as E).__townStill(), (window as unknown as E).__townHush(true)));
+  const held = () => page.evaluate(() => (window as unknown as E).__town3d()!.held);
+  const room = page.locator("canvas.town-shop-canvas");
+  const counts: H[] = [];
+  for (let n = 0; n < 10; n++) {
+    const card = await tapInTown(page, "home", "tiger", page.getByRole("dialog", { name: "Babur's Circus", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(room).toHaveCount(0, { timeout: 20_000 });
+    await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true), { timeout: 30_000 }).toBe(false);
+    counts.push(await settled(page, held, 600));
+  }
+  // (The first visit may make what a later one reuses: from the second on, nothing grows.)
+  for (const c of counts.slice(2)) expect(c, JSON.stringify(counts)).toEqual(counts[1]);
+  expect(errors).toEqual([]);
+});
+
+test("the world engine piles up nothing off the screen (Dec 8, neon's second audit, #1): a game at the park's table and the fountain going on while you're far away, then back, the parts waiting to go to the GPU stay a handful", { tag: "@phone-only" }, async ({ page }) => {
+  type E = { __town3d: () => { waiting: { parts: number; most: number }; tableWrites: number } | null; __townSeat: (i: number, n: number) => void; __townTables: () => string[]; __townHush: (on: boolean) => void; __townWalk: (s: readonly [number, number]) => boolean; __townYou: () => { moving: boolean } | null };
+  test.setTimeout(4 * 60_000);
+  const errors = watchErrors(page);
+  await openStreet(page, "&snow=0");
+  await page.evaluate(() => (window as unknown as E).__townHush(true));
+  const stats = () => page.evaluate(() => (window as unknown as E).__town3d()!);
+  const walk = async (sq: readonly [number, number]) => {
+    expect(await page.evaluate((s) => (window as unknown as E).__townWalk(s), sq), `a way to (${sq})`).toBe(true);
+    await page.waitForTimeout(300);
+    await expect.poll(() => page.evaluate(() => (window as unknown as E).__townYou()?.moving ?? true), { timeout: 120_000 }).toBe(false);
+  };
+  // (A game at the park's first table: its clock is written once a second, its pieces as they move; the fountain's water turns.)
+  await page.evaluate(() => (window as unknown as E).__townSeat(0, 2));
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as E).__townTables()))[0], { timeout: 40_000 }).toBe("playing");
+  // Far from the park, past the fog's end, for 20 s: until Dec 8 every write there was a part waiting, hundreds by now.
+  await walk([53, 14]);
+  await walk([53, 29]);
+  const away: { parts: number; most: number }[] = [];
+  for (let k = 0; k < 4; k++) {
+    await page.waitForTimeout(5000);
+    away.push((await stats()).waiting);
+  }
+  // Back at the park: what changed meanwhile went up as one part, and nothing waits.
+  await walk([34, 29]);
+  await walk([25, 27]);
+  await page.waitForTimeout(1000);
+  const back = (await stats()).waiting;
+  expect(Math.max(...away.map((w) => w.parts)), `the parts waiting while away (${JSON.stringify(away)})`).toBeLessThanOrEqual(16);
+  expect(back.parts, `the parts waiting back at the park (${JSON.stringify(back)})`).toBeLessThanOrEqual(16);
   expect(errors).toEqual([]);
 });

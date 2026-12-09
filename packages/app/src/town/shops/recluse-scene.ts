@@ -27,6 +27,7 @@ import { KID_SPOTS, RECLUSE_GAME, kidAt, sideOf, stepsOf, walkPath, type Board, 
 import { SHOP_RECLUSE_N, SHOP_RECLUSE_SCENE, SHOP_RECLUSE_WALL_H, sideWallGrid } from "./recluse-art.ts";
 import type { FxDraw, RoomFx } from "./ShopRoom.tsx";
 import { sideWalls } from "./side-walls.ts";
+import { smoothDown } from "../sharp.ts";
 
 const SQ = 37;
 const K = HIDDEN_ROOM_FEEL.kid;
@@ -374,7 +375,7 @@ function drawKid(d: FxDraw, k: KidDraw, alpha = 1) {
   const [fx, fy] = k.ch.foot;
   g.save();
   g.globalAlpha = alpha;
-  g.imageSmoothingEnabled = box.s < 1.5;
+  g.imageSmoothingEnabled = smoothDown(box.s, d.dpr);
   g.translate(box.x, box.y);
   if (k.flip) g.scale(-1, 1);
   g.drawImage(img, -fx * box.s, -fy * box.s, img.width * box.s, img.height * box.s);

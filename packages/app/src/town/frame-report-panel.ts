@@ -3,7 +3,7 @@
  * start" / "● Recording 12 s" with Done), and at the end one panel, the size of the world's box, made to be screenshotted. Made once
  * each (the pill's seconds set at most once a second), never per frame.
  */
-import { NS, STALL, SUM_NAMES, SUM_SHORT, WAIT, type Summary } from "./frame-report.ts";
+import { NS, STALL, SUM_NAMES, SUM_SHORT, WAIT, type AfterCard, type Summary } from "./frame-report.ts";
 
 export interface Device {
   /** The browser and device ("Safari 18.1 · iPhone"). */
@@ -25,7 +25,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const fps = (x: number) => (x ? Math.round(x).toString() : "–");
 
 /** The panel's text, as HTML (pure but for the strings: the e2e and the stills read it from the page). */
-export function panelHtml(s: Summary, d: Device): string {
+export function panelHtml(s: Summary, d: Device, cards: readonly AfterCard[] = []): string {
   const [all, , turn] = s.segs;
   const lines: string[] = [];
   lines.push(`<div class="tfr-head"><b>Town frame report</b><span class="tfr-btns"><button type="button" data-tfr="again">Again</button><button type="button" data-tfr="close">Close</button></span></div>`);
@@ -50,6 +50,8 @@ export function panelHtml(s: Summary, d: Device): string {
   // (Dec 6) The GPU meter: is the GPU a limit (Eric's laptop on battery)? Its time a frame where the browser offers it; the share of
   // frames it was still drawing as the next began, always.
   if (s.frames) lines.push(`<div class="tfr-out tfr-gpu" data-tfr-gpu-busy="${Math.round(s.gpu.busy * 100)}">${gpuLine(s.gpu)}</div>`);
+  // (Dec 9) The first seconds after each loading card (the last two): what Eric sends from his PC (frame-report.ts CardWatch).
+  for (const c of cards) lines.push(`<div class="tfr-out tfr-after" data-tfr-after-programs="${c.programs.length}">${afterLine(c)}</div>`);
   // (Nov 26) What was uploaded, by source, the most first (the rest summed): Eric's 1,211 couldn't be placed from the panel.
   if (s.uploadsBy.length) {
     const top = s.uploadsBy.slice(0, 6).map(([k, n]) => `${esc(k)} ${n}`);
@@ -78,6 +80,14 @@ export function panelHtml(s: Summary, d: Device): string {
   w += `</ol></div>`;
   lines.push(w);
   return lines.join("");
+}
+
+/** (Dec 9) A card's line: its longest frames in the seconds after it, and the shader programs linked after it. */
+export function afterLine(c: AfterCard): string {
+  const where = c.what === "room" ? "into the building" : "the street";
+  const worst = c.worst.length ? `${c.worst.map(ms).join(" · ")} ms` : "none yet";
+  const progs = c.programs.length ? `${c.programs.length} (at ${c.programs.slice(0, 4).map((t) => `${(t / 1000).toFixed(1)} s`).join(", ")}${c.programs.length > 4 ? ", …" : ""})` : "none";
+  return `<b>After the card</b> (${where}, ${c.frames} frames): longest ${worst}, ${c.over50} over 50 ms · shaders compiled after it: ${progs} · ride frames made after it: ${c.rides ?? 0}`;
 }
 
 /** (Dec 6) The panel's GPU line. */
@@ -117,12 +127,12 @@ export function reportPill(parent: HTMLElement, done: () => void): { set(text: s
 }
 
 /** The panel over the world's box; its Again and Close buttons call back. */
-export function reportPanel(parent: HTMLElement, s: Summary, d: Device, again: () => void, close: () => void): HTMLElement {
+export function reportPanel(parent: HTMLElement, s: Summary, d: Device, again: () => void, close: () => void, cards: readonly AfterCard[] = []): HTMLElement {
   const el = document.createElement("div");
   el.className = "tfr-panel";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Town frame report");
-  el.innerHTML = panelHtml(s, d);
+  el.innerHTML = panelHtml(s, d, cards);
   for (const ev of ["pointerdown", "pointerup", "wheel", "touchstart"]) el.addEventListener(ev, (e) => e.stopPropagation());
   el.addEventListener("click", (e) => {
     e.stopPropagation();

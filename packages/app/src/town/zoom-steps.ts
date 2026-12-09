@@ -11,8 +11,7 @@
 import { STREET_PARK } from "./street.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { colI, rowI } from "./camera.ts";
-
-const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+import { glideAt, glideSpeed, glideStart } from "./turn.ts";
 
 /** Is square (c, r) the park's (its box: the plus with its twelve tables, and the walks in it)? */
 export function isPark(c: number, r: number): boolean {
@@ -39,6 +38,8 @@ export class StreetZoom {
   private from: number;
   private t0 = -Infinity;
   private ms = 0;
+  /** (`carry`) The speed this glide started at (steps a ms). */
+  private v = 0;
   /** The step you had as the park zoomed you out (null: the park hasn't, or you pressed − or + since). */
   before: number | null = null;
   /** Whether you're in the park (as `where` last heard: fully in, until fully out). */
@@ -48,6 +49,8 @@ export class StreetZoom {
     /** Where you open: in the park, it doesn't zoom you out as the town opens (you didn't come into it); it does once you leave and come back. */
     openInPark = false,
     readonly last: number = TOWN_FEEL.streetZoomSteps.length - 1,
+    /** A glide caught midway (a second press of − or +) carries its speed into the new one (turn.ts `glideAt`). Off: each starts from rest. */
+    readonly carry = false,
   ) {
     this.step = this.from = start;
     this.inPark = openInPark;
@@ -55,12 +58,13 @@ export class StreetZoom {
   /** The zoom at `now` (fractional while it glides). */
   at(now: number): number {
     if (this.ms <= 0) return this.step;
-    const t = (now - this.t0) / this.ms;
-    return t >= 1 ? this.step : this.from + (this.step - this.from) * ease(t);
+    return glideAt(this.from, this.step, this.v, this.ms, (now - this.t0) / this.ms);
   }
   private aim(step: number, now: number, ms: number): void {
     if (step === this.step) return;
-    this.from = this.at(now);
+    const at = this.at(now);
+    this.v = this.carry ? glideStart(glideSpeed(this.from, this.step, this.v, this.ms, (now - this.t0) / this.ms), step - at, ms) : 0;
+    this.from = at;
     this.step = step;
     this.t0 = now;
     this.ms = ms;
@@ -75,6 +79,7 @@ export class StreetZoom {
   set(step: number): void {
     this.step = this.from = step;
     this.ms = 0;
+    this.v = 0;
     this.before = null;
   }
   /** Where you stand (`parkSide`: true fully in the park, false fully out, null the slack): the park's zoom, eased. */

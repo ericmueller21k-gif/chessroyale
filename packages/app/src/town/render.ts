@@ -60,6 +60,7 @@ import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
+import { smoothDown } from "./sharp.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -90,7 +91,7 @@ export const BOSS_FACE: Record<HomeId, readonly [x: number, y: number, size: num
 
 // ---- Colors (the prototype's, sampled from Eric's reference picture).
 /** (Tests) How far round a test hook's tap point must still be on its target: a tap's whole pixel, and then some (`clearAt`). */
-const TAP_ROOM_PX = 2;
+export const TAP_ROOM_PX = 2;
 const SQ_LIGHT = [238, 197, 139] as const;
 const SQ_DARK = [173, 128, 88] as const;
 const MIX_STEPS = 64;
@@ -567,7 +568,7 @@ function canvasOf(ch: Character, mask?: Uint8Array[]): HTMLCanvasElement {
 }
 
 /** A quote's lettering at one size: its canvas, `s` device pixels a font pixel, its lines, their pitch and height. */
-interface QuoteArt {
+export interface QuoteArt {
   cv: HTMLCanvasElement;
   s: number;
   n: number;
@@ -587,7 +588,7 @@ interface QuoteLay {
 }
 
 /** A quote wrapped into lines no wider than `maxW` font pixels (null: a word alone is wider). */
-function wrapQuote(text: string, maxW: number): string[] | null {
+export function wrapQuote(text: string, maxW: number): string[] | null {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
@@ -603,7 +604,7 @@ function wrapQuote(text: string, maxW: number): string[] | null {
 }
 
 /** A quote's lettering: its lines in `s` device pixels a font pixel, `lead` font pixels apart, over their edge (e pixels down and right). */
-function quoteArt(id: StatueId, lines: string[], s: number, e: number, lead: number): QuoteArt {
+export function quoteArt(id: StatueId, lines: string[], s: number, e: number, lead: number): QuoteArt {
   const lh = lines.length * CAP + (lines.length - 1) * lead;
   const lw = Math.max(...lines.map(lineWidth));
   const ink = QUOTE_INK[id];
@@ -667,7 +668,7 @@ function litOf(g: Glow): Uint8Array {
 /** A glow from its sheet (null: no pieces) and seven numbers a piece (paint-jobs.ts GlowPixels; as the build's manifest has it: `TownManifest.glows`). */
 function keptGlow(cv: HTMLCanvasElement | null, row: readonly number[], ch: Character, spots: readonly LightSpot[]): Glow {
   const pieces: GlowPiece[] = [];
-  for (let k = 0; cv && k < row.length; k += 7) pieces.push({ cv, sx: row[k]!, sy: row[k + 1]!, w: row[k + 2]!, h: row[k + 3]!, x: row[k + 4]!, y: row[k + 5]!, flicker: row[k + 6] === 1 });
+  for (let k = 0; cv && k < row.length; k += 7) pieces.push({ cv, sx: row[k]!, sy: row[k + 1]!, w: row[k + 2]!, h: row[k + 3]!, x: row[k + 4]!, y: row[k + 5]!, flicker: (row[k + 6]! & 1) === 1 });
   return { pieces, lit: null, ch, spots };
 }
 /** A piece on a table's board: its square (f: rank from white's side, g: file), where it slid from, when, and when it's gone. */
@@ -2154,6 +2155,10 @@ export class Renderer {
   }
   private warmJobs: ((budgetMs: number) => "more" | void)[] | null = null;
   private warmAt0 = 0;
+  /** (`warm`, the loading card's line, load-steps.ts) On its last job: the picture service making the device's own pictures, `svc.waiting` of them left. */
+  get warmMaking(): boolean {
+    return !!this.warmJobs && this.warmAt0 >= this.warmJobs.length - 1;
+  }
   /** The loading screen's pictures: the build's baked ones, each listed once in the order the jobs come to them (keep-pictures.ts; set by the first `warm`). */
   pics: Pictures | null = null;
   /**
@@ -3704,6 +3709,10 @@ export class Renderer {
     return n;
   }
   /** (Tests, `__townPaint`) How many of the statues' close-ups are made and on the GPU (all of them once the loading card lifts: `askAhead`). */
+  /** Statue `i`'s finer close-up drawing, if the picture service has made it (asked on the loading screen, `askAhead`), else null. */
+  closeDrawing(i: number): HTMLCanvasElement | null {
+    return this.svc.get<{ cv: HTMLCanvasElement }>(this.closeKeys[i]!)?.cv ?? null;
+  }
   closeUpsMade(): number {
     return this.closeKeys.filter((key) => this.svc.get(key)).length;
   }
@@ -3820,8 +3829,8 @@ export class Renderer {
       ctx.scale(-1, 1);
       ctx.translate(-p.x, 0);
     }
-    // Pixel art stays crisp when it's drawn bigger than its pixels, smooth when smaller.
-    ctx.imageSmoothingEnabled = h < (img as HTMLCanvasElement).height * 1.5;
+    // Sharp when it's drawn bigger than its pixels on the screen's own, smooth when smaller (Eric, Dec 9: sharp.ts).
+    ctx.imageSmoothingEnabled = smoothDown(h / (img as HTMLCanvasElement).height, this.DPR);
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.75 * s);
     else {
       ctx.drawImage(img, x0, y0, w, h);

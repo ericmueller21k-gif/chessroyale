@@ -11,6 +11,7 @@
  */
 import { renderFrame, type Character, type Frame, type Part } from "../../characters/sprite.ts";
 import type { ShopPlace } from "./room.ts";
+import { noteArtIn } from "./load-slice.ts";
 import { grain, groundShadow, signBoard, signFace, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const T = 37;
@@ -1000,3 +1001,6 @@ export const SHOP_TOWER_SHOPKEEPER_AT = [6.5, 2.7] as const;
 export const SHOP_TOWER_CAM = { x: 4.5, y: 4.0 } as const;
 
 export type { LightPool, LightSpot };
+
+// (Its pictures built: the tower's quiet load may load this room ahead now, tower-ahead.ts.)
+noteArtIn("tower");

@@ -10,6 +10,17 @@ import { TOWN_FEEL } from "./feel.ts";
 /** Smooth in and out over 0..1. */
 const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
+/**
+ * An eased move that can start already moving (the world engine's look pass, Dec 7: a turn or a zoom caught midway carries its speed
+ * into the new one, where it used to stop dead and start again). From `from` to `to` over `ms`, starting at speed `v` (a ms) and
+ * ending still. With `v` 0 it is `ease` exactly: a move from rest is the same curve and the same time as ever. `t`: 0 to 1.
+ */
+export const glideAt = (from: number, to: number, v: number, ms: number, t: number): number => (t >= 1 ? to : t <= 0 ? from : from + (to - from) * ease(t) + v * ms * t * (1 - t) * (1 - t));
+/** Its speed at `t` (a ms). */
+export const glideSpeed = (from: number, to: number, v: number, ms: number, t: number): number => (t >= 1 || t < 0 || ms <= 0 ? 0 : ((to - from) * 6 * t * (1 - t) + v * ms * (1 - t) * (1 - 3 * t)) / ms);
+/** The speed a move of `by` over `ms` may start at: no more than carries it three times its own length (past that it would swing wide). */
+export const glideStart = (v: number, by: number, ms: number): number => (ms <= 0 ? 0 : Math.max(-3 * Math.abs(by), Math.min(3 * Math.abs(by), v * ms)) / ms);
+
 /** The camera's heading over time: where it eases from, where to, and since when. */
 export class Turn {
   from = 0;
@@ -17,14 +28,23 @@ export class Turn {
   t0 = -Infinity;
   /** How long this turn takes (ms): a quarter turn's time, less for a shorter one (a turn back caught midway). */
   ms = 0;
-  constructor(start = 0) {
+  /** (`carry`) The speed this turn started at (degrees a ms). */
+  private v = 0;
+  constructor(
+    start = 0,
+    /** A turn caught midway carries its speed into the new one (`glideAt`). Off: each starts from rest. */
+    readonly carry = false,
+  ) {
     this.from = this.to = start;
   }
   /** The heading at `now` (degrees: 0 north to 90 east; the town's headings are those two). */
   at(now: number): number {
     if (this.ms <= 0) return this.to;
-    const t = (now - this.t0) / this.ms;
-    return t >= 1 ? this.to : this.from + (this.to - this.from) * ease(t);
+    return glideAt(this.from, this.to, this.v, this.ms, (now - this.t0) / this.ms);
+  }
+  /** How fast it's turning at `now` (degrees a ms). */
+  speed(now: number): number {
+    return glideSpeed(this.from, this.to, this.v, this.ms, (now - this.t0) / this.ms);
   }
   /** Whether it's still turning at `now`. */
   turning(now: number): boolean {
@@ -32,18 +52,26 @@ export class Turn {
   }
   /** Aims at `target` from `now` (nothing changes if it's already aiming there): from wherever it is, a quarter turn's time a quarter. */
   aim(target: number, now: number): void {
-    if (target === this.to) return;
+    // (No turn: a speed handed over with a placed heading is spent here all the same, never carried into a later turn.)
+    if (target === this.to) return void (this.given = 0);
     const h = this.at(now);
+    const v = this.carry ? this.speed(now) + this.given : 0;
+    this.given = 0;
     this.from = h;
     this.to = target;
     this.t0 = now;
     this.ms = (TOWN_FEEL.streetTurnMs * Math.abs(target - h)) / 90;
+    this.v = glideStart(v, target - h, this.ms);
   }
-  /** Straight to `h`, no easing (the camera placed, not turned). */
-  set(h: number): void {
+  /** Straight to `h`, no easing (the camera placed, not turned). `v` (`carry`): the speed the camera has there, for the next `aim`. */
+  set(h: number, v = 0): void {
     this.from = this.to = h;
     this.ms = 0;
+    this.v = 0;
+    this.given = this.carry ? v : 0;
   }
+  /** (`set`) A speed handed over with a placed heading, taken by the next `aim`. */
+  private given = 0;
 }
 
 /** The quarter turn a heading is nearest (0 north, 1 east, 2 south, 3 west): the arrow keys' frame. */
@@ -94,6 +122,10 @@ export class LookAround {
   private dragFrom: number | null = null;
   /** The quarter (0, 90, 180 or 270: a heading on the world) the last let-go snapped to, when it isn't the normal heading's; else null. */
   snapped: number | null = null;
+  /** (`carry`) The speed the ease on now started at (degrees a ms). */
+  private v = 0;
+  /** `carry`: an ease caught midway carries its speed into the next (`glideAt`). Off: each starts from rest. */
+  constructor(readonly carry = false) {}
   /** The offset at `now` (degrees, clockwise: positive looks right). */
   at(now: number): number {
     if (this.t0 === -Infinity) return this.off;
@@ -104,7 +136,11 @@ export class LookAround {
       if (mod360(this.off) === 0) this.off = 0;
       return this.off;
     }
-    return this.from + (this.off - this.from) * ease(t);
+    return glideAt(this.from, this.off, this.v, this.ms, t);
+  }
+  /** How fast the offset is easing at `now` (degrees a ms; a drag's own pace isn't counted). */
+  speed(now: number): number {
+    return this.t0 === -Infinity ? 0 : glideSpeed(this.from, this.off, this.v, this.ms, (now - this.t0) / this.ms);
   }
   /** Whether it's turned off the normal view (or still easing) at `now`. */
   turned(now: number): boolean {
@@ -179,6 +215,7 @@ export class LookAround {
   }
   /** Eases from where it is at `now` (or `from`) to offset `to` over `ms`. */
   private ease(to: number, now: number, ms: number, from = this.at(now)): void {
+    this.v = this.carry ? glideStart(this.speed(now), to - from, ms) : 0;
     this.from = from;
     this.off = to;
     this.t0 = now;
@@ -194,10 +231,12 @@ export class LookAround {
  */
 export function lockIn(turn: Turn, look: LookAround, now: number): number | null {
   const off = look.at(now);
+  // (With `carry`, the snap's last degrees go on at the pace they had: the camera doesn't stop as the heading is handed over.)
+  const v = turn.speed(now) + look.speed(now);
   const base = look.lock();
   if (base === null) return null;
   const h = turn.at(now) + off;
-  turn.set(h);
+  turn.set(h, v);
   turn.aim(nearestTurn(base, h), now);
   return base;
 }

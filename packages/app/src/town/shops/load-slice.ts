@@ -20,3 +20,13 @@ export const nextFrame = (): Promise<void> =>
       ok();
     });
   });
+
+/**
+ * (Dec 9) The rooms' art modules this page has run (each builds its pictures as it loads, one long task: the Battle Tower's floor room's
+ * about 0.14 s on a phone). The tower's quiet load (tower-ahead.ts) loads ahead only what's in already, never one of these first.
+ */
+const artIn = new Set<string>();
+/** An art module has run (`name`: its room). */
+export const noteArtIn = (name: string): void => void artIn.add(name);
+/** Whether room `name`'s art module has run on this page. */
+export const artLoaded = (name: string): boolean => artIn.has(name);

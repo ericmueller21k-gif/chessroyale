@@ -597,6 +597,28 @@ for (const st of [
   });
 }
 
+// Walking up to a statue (no tap on it) brings the close-up too, drawn by the world engine (Eric, Dec 7, on the 3D preview: "walking up
+// to the statue no longer zooms in on it like it should"): you stop on its square, the camera glides in close, your pawn nearer than the
+// statue fades, and its quote shows.
+test("walking up to a statue zooms in on it with the world engine, as a tap on it does: the longer lens, the statue filling the box, the quote", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(canvas(page)).toHaveAttribute("data-engine", "3d");
+  const sq = statueSq("marble");
+  await page.evaluate((s) => (window as unknown as { __townWalk: (s: readonly [number, number]) => boolean }).__townWalk(s), sq);
+  await expect.poll(async () => (await you(page)).join(","), { message: "you walk up to the statue", timeout: 30_000 }).toBe(sq.join(","));
+  await expect.poll(async () => (await cam(page)).quote, { message: "the camera arrives and the quote shows", timeout: 8000 }).toBe(true);
+  const close = await cam(page);
+  expect(close.statue).toBe("marble");
+  expect(close.mag, "a longer lens").toBeGreaterThan(2);
+  expect(close.box![1] - close.box![0], `the statue fills the box (${close.box})`).toBeGreaterThan(0.7);
+  const me = (await page.evaluate(() => (window as unknown as { __townCam: () => { figures: { name: string; alpha: number }[] } }).__townCam().figures)).find((x) => x.name === "Player");
+  expect(me?.alpha ?? 0, "your pawn, nearer than the statue, faded out").toBeLessThan(0.05);
+  await expect(page.locator(".town-sr")).toHaveText("Nothing is so healing as the human touch", { useInnerText: true });
+  expect(errors).toEqual([]);
+});
+
 test("a chess table in the park: a tap on one walks you to a free stool and you sit; its card (no title: Eric, Oct 27) shows 'Ranked' (Nov 27: live) and 'Casual' greyed and 'Coming soon'; a tap elsewhere closes it and you stand", { tag: "@phone-only" }, async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
@@ -1478,8 +1500,8 @@ const tagOverHead = (p: Page, id: string, name: string) =>
   );
 
 test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride's idle standing and its move walking, its side, back or front the way it goes; its trail instead of the droplets; its tag over its top; nothing fetched for it; another rider as others see them", { tag: "@phone-only" }, async ({ page }) => {
-  // (Five town loads since Nov 23: Birdie's Train's sound too.)
-  test.setTimeout(180_000);
+  // (Five town loads since Nov 23: Birdie's Train's sound too. 300 s since Dec 8: the other riders' wait below can take a minute on CI.)
+  test.setTimeout(300_000);
   const errors = watchErrors(page);
   await page.goto("/");
   // (Your profile: "View profile" on your card on a phone, the side menu's Profile on a computer.)
@@ -1637,12 +1659,17 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   // Another rider, as others see them (a test player on Moon's Ride; no real players walk in the town yet): on their ride, drawn
   // as it, its tag over its head; and one in Cheetah Shoes, whose steps take half a bot's (Nov 1: twice as fast).
   const look = { ride: { def: "moon-ride", color: "pearl", blemish: 10, seed: 3 } };
+  const ridersFrom = Date.now();
   await page.evaluate(([look]) => (window as unknown as { __townPlayer: (uid: string, name: string, icon?: string, rating?: number, wear?: unknown) => number }).__townPlayer("rider-1", "Moony", undefined, 1500, look), [look]);
   await page.evaluate(() => (window as unknown as { __townPlayer: (uid: string, name: string, icon?: string, rating?: number, wear?: unknown) => number }).__townPlayer("rider-2", "Speedy", undefined, 1500, { ride: { def: "cheetah-shoes", color: "red", blemish: 0, seed: 1 } }));
-  await expect.poll(async () => (await rideNow(page)).others.map((o) => [o.id, o.ride, o.color, o.ready, !!o.box, o.stepMs]).sort(), { timeout: 30_000 }).toEqual([
+  // (Another's rider is listed once its frames are composed, one job an animation frame (rides.ts `compose`; only yours is hurried):
+  // Moon's Ride is 84 jobs, about 86 frames, 1.5 s at 60 fps. CI's software-GL phone draws one every 0.35 to 0.8 s, so 30 to 70 s
+  // there: 30 s was short by a frame or two on #1333's run 48140549196, both tries. docs/decisions/2026-12-08-riders-wait.md)
+  await expect.poll(async () => (await rideNow(page)).others.map((o) => [o.id, o.ride, o.color, o.ready, !!o.box, o.stepMs]).sort(), { message: "the other riders' frames composed", timeout: 90_000 }).toEqual([
     ["player:rider-1", "moon-ride", "pearl", true, true, 200],
     ["player:rider-2", "cheetah-shoes", "red", true, true, 100],
   ]);
+  console.log(`the other riders composed in ${((Date.now() - ridersFrom) / 1000).toFixed(1)} s`);
   expect(fetched).toEqual([]);
   const moony = (await rideNow(page)).others.find((o) => o.id === "player:rider-1")!.box!;
   const moonyTag = await tagOverHead(page, "player:rider-1", "Moony");

@@ -265,12 +265,11 @@ export const TOWN_FEEL = {
   picOneSizeFrom: 1.5,
   /**
    * The street town's loading screen (Nov 11, Eric: "loads it all in at once and then it stays there"; Town.tsx `loadTown`): the work done
-   * between two of its frames (ms; the bar moves between them), and the bar's share for painting every picture (the rest: uploading them).
+   * between two of its frames (ms; the bar moves between them).
    */
   loadSliceMs: 40,
-  loadPaintShare: 0.5,
-  /** (Nov 28, the build's baked pictures: baked.ts) The share of the pictures' part of the bar that is their files coming in; the rest, each put in its place. */
-  loadFetchShare: 0.8,
+  /** (Dec 8) The lines of what's loading shown above the newest one, under the bar (load-steps.ts): faded, the oldest at the top. */
+  loadLinesShown: 3,
   /**
    * (Nov 28, Eric: "I don't want it to lag at all when the town loads"; "Load the town first so it doesn't lag") The warm-up: frames drawn
    * under the loading card, each waited for on the GPU (`settle`), so the first use of the textures and shaders is paid there, until this
@@ -281,6 +280,15 @@ export const TOWN_FEEL = {
   loadWarmSmoothMs: 20,
   loadWarmSettled: 1.3,
   loadWarmMaxFrames: 30,
+  /**
+   * (Eric, Dec 8: "make it a smoother load bar") Each piece of the town's load (load-steps.ts `LOAD_3D`, `LOAD_OLD`): its weight on the
+   * bar, its share of a load as measured, so the bar moves at about an even speed: tens of ms on an iPhone 13's screen slowed 4x
+   * (Dec 8, `__townPaint().loadSteps`, a load at 4.3 to 4.5 s; the files over a local server, so on a phone's network they take longer
+   * and the bar moves by their bytes). `gpu`: the old renderer's (`?engine=old`). `result`, `room` and `roomFrame` (Dec 9): the card
+   * over a building the town opens straight into (back from a tower floor, `LOAD_ROOM`): the floor's result sent, the room's code and
+   * pictures, its first frames until they settle (about 0.1, 0.3 and 0.1 s headless).
+   */
+  loadWeights: { files: 80, fonts: 1, place: 30, make: 45, items: 1, rides: 1, looks: 1, gpu: 100, engine: 2, pages: 38, world: 10, start: 6, upload: 69, soft: 2, meshes: 6, pools: 13, scene: 4, signs: 3, tables: 16, shaders: 95, frame: 45, result: 20, room: 60, roomFrame: 20 },
   /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
   nameOverRoof: 6,
   nameDropStep: 3,
@@ -502,11 +510,58 @@ export const TOWN_FEEL = {
     [0.78, 0.6],
     [1, 0.28],
   ] as const,
+  /**
+   * The world engine's lit windows at dusk and night (Eric, Dec 7: "just the street lights is probably enough, and a couple windows in
+   * a couple of the buildings lit is plenty"): this share of the town's windows, two to a building, picked by a fixed seed
+   * (world-town.ts `litWindows`). Every other window is a dark pane. The lamps, lanterns and flames all shine.
+   */
+  litWindows: 0.03,
   /** The flicker of the lights marked `flicker` (candles, lanterns, torches): how deep at most (0: none), and how slow (ms a sway). No blinking. */
   lightFlicker: 0.16,
   lightFlickerMs: 700,
   /** The light layer is cleared and laid on the world in tiles this many CSS pixels square: only the tiles a light touches. */
   lightTilePx: 64,
+
+  // ---- The world engine's look (`/town?engine=3d`; Dec 7, Eric: "if we're doing this on the new engine, you'd think we would actually
+  // be able to even improve on the look a little bit ... make it look a bit nicer and feel like the animation, the lighting ...
+  // that's the point of designing your own engine, is that you can have total control"). Each a switch of its own: set one false and
+  // the 3D town draws without it. `?look=` tries them on a page: `?look=none`, or the ones to keep on (`?look=pools+glow`).
+  look3d: {
+    /**
+     * At dusk and night the lamps and the lit windows light the ground round them, the walls near them and whoever stands there
+     * (world/lightmap.ts: one small picture of the ground, baked as the town loads; a lamp's light stops at a building). In place
+     * of the flat pool drawn under each lamp.
+     */
+    pools: true,
+    /** A light's soft glow in the air round it (a lamp's, a lantern's, a flame's; never a window's), and the flames' flicker (the old town's `lightFlicker`). */
+    glow: true,
+    /** The sky's colors, the tint, the haze and the lights ease as the hour turns (the clock is read every `skyCheckMs`): no steps. */
+    skyEase: true,
+    /** A turn or a zoom caught midway carries its speed into the new one (turn.ts, zoom-steps.ts): no dead stop, nothing slower. */
+    camEase: true,
+    /** Dawn's, dusk's and night's light has a side: the walls turned to the sun (the moon) take its color, the others the shade's. */
+    sunSide: true,
+  },
+  /**
+   * The pools: texels a square of their picture; a lamp's reach (times its drawn pool's half width, about a square) and strength; the
+   * same for the pool in front of an open door; a window's reach on the ground (squares), its strength at ground level, and the height from which it lights nothing; the light of
+   * a glow with no color of its own; how strongly a pool lights what it falls on (at night; dusk's share is `lightsAt`); and the
+   * heights (squares) a wall's light fades out between.
+   */
+  look3dPools: { texels: 4, lampReach: 2.6, lampK: 1.4, doorReach: 1.4, doorK: 0.7, windowReach: 1.2, windowK: 0.5, windowTop: 3.2, color: 0xffb85c, strength: 1.2, wallFrom: 0.9, wallTo: 3.2 },
+  /** A light's soft glow: how far out from the light it reaches (squares) and how strong at the light itself. */
+  look3dGlow: { reach: 0.42, strength: 0.2 },
+  /**
+   * The sun's side: what a wall turned to the light is multiplied by, and one turned away, in each look (r, g, b; day's are 1: by
+   * day nothing changes). Dusk: warm against a cool violet shade. Dawn: a soft rose light. Night: the moon's pale blue, the shade a
+   * touch deeper.
+   */
+  look3dSun: {
+    dawn: { lit: [1.06, 1.0, 0.97], shade: [0.95, 0.96, 1.02] },
+    day: { lit: [1, 1, 1], shade: [1, 1, 1] },
+    dusk: { lit: [1.16, 1.02, 0.84], shade: [0.82, 0.84, 1.0] },
+    night: { lit: [1.0, 1.04, 1.14], shade: [0.84, 0.86, 0.96] },
+  } as Record<"dawn" | "day" | "dusk" | "night", { lit: readonly [number, number, number]; shade: readonly [number, number, number] }>,
 
   // ---- The world's edge.
   /** A dark line along the world's rim instead of the haze alone (Eric was curious; off by default)... */

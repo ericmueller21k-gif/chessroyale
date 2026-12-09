@@ -46,8 +46,8 @@ export interface TownManifest {
   /** Each roof (`roof:<box>`): seven numbers a face (its sheet, the roof's `/<n>` picture; sx, sy, w, h there; ox, oy: where its
    * texture's (0, 0) lies on the sheet). */
   roofs: Record<string, number[]>;
-  /** Each glow (`glow:<art>`): seven numbers a piece (sx, sy, w, h on its sheet, the picture of its name; x, y in its art's pixels; 1 if
-   * it flickers). None: no light, and no picture. */
+  /** Each glow (`glow:<art>`): seven numbers a piece (sx, sy, w, h on its sheet, the picture of its name; x, y in its art's pixels; its
+   * flags: 1 if it flickers, 2 if it's a light of its own, not a window: paint-jobs.ts `GlowPixels`). None: no light, and no picture. */
   glows: Record<string, number[]>;
   /** Each animated art's frames' times (ms a frame), by the art's id: how many frames it has, with no animation built to count them. */
   anims: Record<string, number[]>;

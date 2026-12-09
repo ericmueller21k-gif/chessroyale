@@ -195,6 +195,10 @@ export class PictureService {
   get busy(): boolean {
     return this.toMake.length > 0 || this.sent.length > 0 || this.stuck.some((s) => s.retryAt <= this.tickNo);
   }
+  /** (The loading card's bar, Town.tsx `loadTown`) Pictures waiting to be made (not those made and waiting to go up). */
+  get toMakeCount(): number {
+    return this.toMake.length;
+  }
   /** (Tests, the loading screen) Pictures asked for and not ready yet, those waiting for room among them. */
   get waiting(): number {
     return this.toMake.length + this.sent.length + this.stuck.length;

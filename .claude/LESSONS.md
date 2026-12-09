@@ -210,6 +210,18 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     until Maia's loading step took her load out of his intro (Oct 14) and the boss screen stopped drawing its still
     parts every frame (Oct 15, DECISIONS.md, "The boss screen draws only what changed"): 1 to 2% on a quiet machine
     since. A red perf run: re-run it alone on a quiet machine before blaming a PR.
+- **Every window its own light** (Dec 8, Eric: "that would be really dumb"; `docs/areas/town-square.md`, "The lights"): a new world's
+  building, light, figure or room is data handed to the world engine (`world/types.ts`), never Three.js of its own; a light is a
+  `Glow` (`light: true` for a lamp or a flame, a window only if it's meant to be lit), and the engine chunks, culls and frees it.
+- **A test hook reads what the drawing renderer drew** (Dec 8; `docs/decisions/2026-12-08-world-engine-finish.md`): with the world
+  engine the old renderer draws nothing, so a hook reading its state (`r.youRide`, `r.zzzList()`, `r.lampAt`) read a frame that never
+  came and five specs went red. A hook reads `(eng ?? r)`, and whatever the engine draws records what the hook reads.
+- **Nothing the GPU waits on piles up, and nothing a frame does is done once** (Dec 8, neon's second audit;
+  `docs/decisions/2026-12-08-world-engine-audit-2.md`): Three.js keeps every part of a buffer asked for until it draws the mesh, so a
+  mesh off the screen written each frame piled up parts for as long as it stayed off. Write a static mesh only while it's drawn (the
+  engine's `Anims`, `OwnSet`). Work done once (a shader's compile, a page's upload, a crowd's tags) goes under the loading card a step
+  at a time (`Engine.load`, `warmUp`) or between frames (`Town3D.between`), never in a frame. And when a renderer is
+  replaced, look for what the old one still loads for nothing (its 150 MB of decoded files were held for every visit).
 
 ## Game state
 
@@ -619,3 +631,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A fix is checked against the screenshot it answers** (Dec 8, [story](../docs/history/lessons.md#a-fix-checked-against-the-window-not-the-screenshot-dec-8-2026);
   Eric asked twice): lay the fix's still beside Eric's, at his window, and say for each of his points what changed in it. "Inside the window" is
   not "whole": a figure is measured against every box that clips it (an `overflow` other than visible), which may end well inside the window.
+- **A figure is never smoothed up; a picture's scale is counted in the screen's own pixels** (Dec 9, [story](../docs/history/lessons.md#a-figure-smoothed-up-by-a-rule-written-in-css-pixels-dec-9-2026);
+  Eric's rule): a figure drawn bigger than its picture is drawn nearest; only drawn smaller is it smoothed. Use `smoothDown` (town/sharp.ts)
+  with the canvas's pixel ratio, never a threshold in CSS pixels. A new figure draw, or a new picture filter in the street's engine, follows it.
+- **A path that skips a load's card skips what the card waited for, too** (Dec 9, [story](../docs/history/lessons.md#work-a-card-waited-for-left-running-where-the-card-was-skipped-dec-9-2026)):
+  work a loading card hides (riders' frames, pictures, uploads) must not start on a path that never shows that card; hold it until the card's
+  load, or do it under the card that does show. Measure such a path with the preview's busy town (`?crowd=25&crowdRides=12`), not an empty one.

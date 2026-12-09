@@ -44,6 +44,29 @@ interface Drawer {
   drawImage(img: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;
 }
 
+/** One Z of a "zzz" at a moment: its middle's foot (`x`, `y`: px from where the first Z starts), its size (px) and how strongly it shows. */
+export interface ZAt {
+  x: number;
+  y: number;
+  size: number;
+  a: number;
+}
+/** How many Zs a "zzz" has. */
+export const ZZZ_ZS = ZS;
+/**
+ * Z `i` of a "zzz" at `now` (ms), `s` its scale (1: a Z from 8 to 13 px tall), into `out` (nothing made): each drifts up and to the
+ * right from over the head, growing a little and fading as it goes, one after another. Both renderers place their Zs with it.
+ */
+export function zAt(i: number, now: number, s: number, out: ZAt): ZAt {
+  const t = (((now / TRIP_MS + i / ZS) % 1) + 1) % 1;
+  out.a = t < 0.2 ? t / 0.2 : t > 0.7 ? (1 - t) / 0.3 : 1;
+  out.size = (8 + 5 * t) * s;
+  out.x = (14 * t + 1.5 * Math.sin(t * Math.PI * 2)) * s;
+  out.y = -22 * t * s;
+  return out;
+}
+const Z_AT: ZAt = { x: 0, y: 0, size: 0, a: 0 };
+
 /**
  * Draws a "zzz" whose first Z starts at (x, y) (just over a head, a little right of it), `s` its scale (1: a Z from 8 to 13 px tall),
  * at `alpha`, as it is at `now` (ms); `img`: the Z's picture (the town's, from its picture service). Leaves globalAlpha at 1.
@@ -53,13 +76,9 @@ export function drawZzz(g: Drawer, x: number, y: number, s: number, now: number,
   const smooth = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = false;
   for (let i = 0; i < ZS; i++) {
-    const t = (((now / TRIP_MS + i / ZS) % 1) + 1) % 1;
-    const a = t < 0.2 ? t / 0.2 : t > 0.7 ? (1 - t) / 0.3 : 1;
-    const size = (8 + 5 * t) * s;
-    const dx = x + (14 * t + 1.5 * Math.sin(t * Math.PI * 2)) * s;
-    const dy = y - 22 * t * s;
-    g.globalAlpha = alpha * a;
-    g.drawImage(img, Math.round(dx - size / 2), Math.round(dy - size), Math.round(size), Math.round(size));
+    const z = zAt(i, now, s, Z_AT);
+    g.globalAlpha = alpha * z.a;
+    g.drawImage(img, Math.round(x + z.x - z.size / 2), Math.round(y + z.y - z.size), Math.round(z.size), Math.round(z.size));
   }
   g.globalAlpha = 1;
   g.imageSmoothingEnabled = smooth;

@@ -33,7 +33,7 @@
  * docs/areas/town-square.md.
  */
 import { roomLoadSlice } from "./shops/load-slice.ts";
-import { F as RF, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames } from "./frame-report.ts";
+import { F as RF, CardWatch, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames, watchPrograms } from "./frame-report.ts";
 import { reportPanel, reportPill, type Device } from "./frame-report-panel.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
@@ -41,7 +41,7 @@ import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { openProfile } from "../profile-nav.ts";
 import { account, askForfeitFirst, myPawnColor, onAccountChange, playerName } from "../account.ts";
-import { TOWN_ASKED, testParams, testSwitchesAllowed } from "../test-switches.ts";
+import { PREVIEW, TOWN_ASKED, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
 import { keepSpot, readSpot, spotKey } from "./spot.ts";
@@ -63,19 +63,22 @@ import { Press } from "./press.ts";
 import { Pinch } from "./pinch.ts";
 import { HINT, hasMoved, noteMoved } from "./hint.ts";
 import { anyHeld, hold, isHeld, keyWalk, listenKeys, onHeld, type Dir } from "./arrows.ts";
-import { LookAround, Turn, freshView, lockIn, nearestTurn, quarterOf, screenStep } from "./turn.ts";
+import { LookAround, Turn, freshView, lockIn, mod360, nearestTurn, quarterOf, screenStep } from "./turn.ts";
 import { FingerRun } from "./run.ts";
 import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
 import { PAWN_HEAD, PAWN_PX, Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
-import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
+import { dropRiders, leaveRider, ridersHeld, rideArt, shareRider, watchRiderDrops, type Rider, type RiderPawn } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, MUSIC, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
+import { ENGINE_3D, engineModule, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
+import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
+import { hurryTowerAhead, towerAheadReady } from "./tower-ahead.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -86,7 +89,7 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
@@ -286,7 +289,7 @@ export function TownScreen({
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each
   // time through it.)
-  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean } | null>(null);
+  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened straight in (back from a tower floor, the last spot): ready once its frames settle, under the card or the black. */ settle?: boolean } | null>(null);
   const insideNow = useRef(inside);
   insideNow.current = inside;
   /** The shop you're in (its home's id), for the away rule's beats; null in the town square. */
@@ -331,8 +334,35 @@ export function TownScreen({
   // (Under a page layer, the same: no frames while it can't be seen. `covered`.)
   narrowNow.current = narrow || covered || crateUp;
   useEffect(() => ctl.current?.squeeze(narrow || covered || crateUp), [narrow, covered, crateUp]);
-  /** The step it's on, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading?"): `LOAD_STEPS`. */
-  const [loadStep, setLoadStep] = useState<LoadStep>("pictures");
+  /**
+   * What it's loading, named under its bar (Eric, Nov 14: "what happened to it showing what it's downloading?"; Dec 8: "add more lines of
+   * what's actually being loaded as it loads"): the newest line (`loadNote`) under the few before it (`loadLines`), written directly as
+   * each comes (load-steps.ts), not by a render a line.
+   */
+  const loadNote = useRef<HTMLElement>(null);
+  const loadLines = useRef<HTMLElement>(null);
+  /** The card's bar at `share` (0 to 1) and, if new, `line` under it: the one showing moves up with the ones before it, the oldest goes (the card keeps its size). */
+  const showLoad = (share: number, line?: string | null) => {
+    const note = loadNote.current;
+    if (line && note && note.textContent !== line) {
+      const up = [...(loadLines.current?.children ?? [])];
+      up.forEach((el, i) => (el.textContent = i < up.length - 1 ? up[i + 1]!.textContent : note.textContent));
+      note.textContent = line;
+    }
+    const bar = loadBar.current;
+    if (bar) {
+      bar.style.transform = `scaleX(${share})`;
+      bar.parentElement!.setAttribute("aria-valuenow", String(Math.round(share * 100)));
+    }
+  };
+  /**
+   * (Dec 9, Eric: "make sure that loading bar for the town is still happening when you hit ... back to battle tower") Opened straight
+   * into a building (back from a tower floor, or the last town spot: `direct`), the card's bar over its load (load-steps.ts `LOAD_ROOM`):
+   * the floor's result sent, the room loaded, its first frames drawn under it until they settle (`shopReady`). Null once it's gone.
+   */
+  const roomBar = useRef<LoadBar | null>(null);
+  /** (`?report`) The card up as last drawn: its going is when the report's "After the card" starts (`cardGone`). */
+  const cardWas = useRef(true);
   useLayoutEffect(() => {
     if (!gated) return;
     // (No key reaches the town or a room under the pop-up: the arrow keys would walk you on.)
@@ -811,10 +841,12 @@ export function TownScreen({
   const towerBack = async (b: TowerBack) => {
     doorBusy.current = true;
     opening.current = { home: "tower", challenge: false };
+    roomBar.current?.say("result");
     // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; Nov 28: always, roomMusicOn.)
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
+    roomBar.current?.say("room", lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`);
     // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back. Read as the
     // room loads, not before it; the room's scene, made after, draws him.)
     const pendingNow = lobby ? undefined : towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
@@ -827,7 +859,8 @@ export function TownScreen({
     if (back.error) setNote(back.error);
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
-    setInside({ ...got, intro: null, fx, n: 1, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
+    roomBar.current?.say("roomFrame");
+    setInside({ ...got, intro: null, fx, n: 1, settle: true, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
     roomMusic(roomMusicFor(got.room.def));
   };
   /**
@@ -837,6 +870,7 @@ export function TownScreen({
   const enterStraight = async (id: HomeId) => {
     doorBusy.current = true;
     opening.current = { home: id, challenge: false };
+    roomBar.current?.say("room", id === "tower" ? "Opening the Battle Tower…" : `Opening ${HOMES.find((h) => h.id === id)?.name ?? "the room"}…`);
     if (roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     const got = await chunk(import("./shops/ShopRoom.tsx"))
       .then(async (m) => (m ? { room: await m.loadRoom(id), View: m.ShopRoom } : null))
@@ -846,11 +880,13 @@ export function TownScreen({
     if (!got || !box.current || (scene && !fx)) return void streetInstead();
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
-    setInside({ ...got, intro: null, fx, n: 1, ...(id === "tower" ? { atKeeper: true } : {}) });
+    roomBar.current?.say("roomFrame");
+    setInside({ ...got, intro: null, fx, n: 1, settle: true, ...(id === "tower" ? { atKeeper: true } : {}) });
     roomMusic(roomMusicFor(got.room.def));
   };
   /** A building the town opened straight into didn't load: the street after all (loaded now, its card up meanwhile), you at its door. */
   const streetInstead = async () => {
+    roomBar.current = null;
     if (ctl.current?.asleep()) setLoading(true);
     await ctl.current?.wake();
     if (gone.current) return;
@@ -955,6 +991,13 @@ export function TownScreen({
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;
+    // (Opened straight in under the loading card: its frames have settled, so the card goes, the black under it at once.)
+    const bar = roomBar.current;
+    if (bar) {
+      roomBar.current = null;
+      bar.done();
+      setLoading(false);
+    }
     // (Inside: this building is where the next town load starts you, spot.ts; not the Hidden Boss's room, which needs its way in.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
@@ -963,7 +1006,7 @@ export function TownScreen({
       roomMusic(roomMusicFor(at.room.def));
       setBanner({ ...areaBannerOf(at.room.def, HOMES.find((h) => h.id === at.room.def.home)?.name ?? ""), n: ++bannerN.current });
     }
-    fadeTo(0, SHOP_FEEL.fadeMs);
+    fadeTo(0, bar ? 0 : SHOP_FEEL.fadeMs);
     setTimeout(() => {
       doorBusy.current = false;
       doorPhase(0);
@@ -1181,7 +1224,7 @@ export function TownScreen({
     const t = startTown(box.current!, canvas.current!, chips.current, cardEl.current!, live.current!, setZoomStep, setCard, seatOf(seat), (s, face) => {
       const b = TOWN_BOTS[s.bot!]!;
       onPlayBot?.({ seat: seatText(s), name: botLabel(b), rating: b.rating, look: isSprite(b.look) ? null : b.look.wear, face });
-    }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, step, again) => {
+    }, (id, x, y, challenge, clerk) => void goIn(id, x, y, challenge, clerk), stand ?? back?.stand ?? (door ? { c: door.c, r: door.r, facing: 1, view: 0 } : null), () => step("cancel"), (share, line, again) => {
       // (The pictures going back on the GPU after a lost context, startTown's `restoreTown`: the card again, on the street only.)
       if (again) setReloading(share !== null);
       if (again && share === null) return;
@@ -1198,12 +1241,7 @@ export function TownScreen({
         if (i >= 0) requestAnimationFrame(() => (back!.open!.challenge ? fight(i) : ctl.current?.goIn(i)));
         return;
       }
-      if (step) setLoadStep(step);
-      const bar = loadBar.current;
-      if (bar) {
-        bar.style.transform = `scaleX(${share})`;
-        bar.parentElement!.setAttribute("aria-valuenow", String(Math.round(share * 100)));
-      }
+      showLoad(share, line);
     }, (why) => {
       broken = true;
       setLoading(false);
@@ -1213,7 +1251,17 @@ export function TownScreen({
     if (direct) {
       loaded = true;
       startGuest();
-      setLoading(false);
+      // (Back from a tower floor whose rooms were loaded as its result showed (tower-ahead.ts; Eric, Dec 9): no card, the room from black
+      // once its first frames settle, as a door's. Otherwise the card stays up over the room's load, its own bar (`roomBar`, lifted in
+      // `shopReady`), whatever's left of the quiet load painted at once. Until Dec 9 the room showed from black with nothing said.)
+      const floorBack = tower ? ("play" in tower ? tower.play.floor : "party" in tower ? tower.party.floor : 0) : 0;
+      if (floorBack && towerAheadReady(floorBack)) setLoading(false);
+      else {
+        hurryTowerAhead();
+        // (Its first line its own: the street's "Loading the town's pictures…" never said here.)
+        if (loadNote.current) loadNote.current.textContent = "\u00a0";
+        roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
+      }
       requestAnimationFrame(() => void (tower ? towerBack(tower) : enterStraight(spotIn as HomeId)));
     }
     // (Opened already squeezed: no frames until it's wider.)
@@ -1287,6 +1335,12 @@ export function TownScreen({
     if (flow.current !== "town" || doorBusy.current) return;
     if (ctl.current?.challenge(i)) step("fight");
   };
+  // (`?report`, Dec 9) A loading card gone (the street's, or the one over a building opened straight into): its first seconds watched.
+  const cardUp = loading || (reloading && !inside && !broken);
+  useEffect(() => {
+    if (cardWas.current && !cardUp && !broken) ctl.current?.cardGone(inside ? "room" : "street");
+    cardWas.current = cardUp;
+  }, [cardUp]);
 
   return (
     <div class={framed ? "town-screen in-frame" : "town-screen"}>
@@ -1344,6 +1398,7 @@ export function TownScreen({
             arrived={inside.room.def.home === "tower" ? (inside.arrived ?? false) : !!inside.arrived}
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
+            settle={!!inside.settle}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
             /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
             {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} /> } : {})}
@@ -1601,14 +1656,20 @@ export function TownScreen({
             inside a building (it's the town's). */}
         <TownMap hidden={!!inside} faces={() => ctl.current?.mapFaces() ?? []} onHome={(id) => ctl.current?.walkHome(id)} />
         {/* The street town's loading screen (Nov 11): the boss's loading card's look, its bar real progress. */}
-        {(loading || (reloading && !inside && !broken)) && (
+        {cardUp && (
           <div class="boss-loading town-loading" role="status" aria-live="polite">
             <strong class="boss-loading-title">Loading Chess Town…</strong>
             <span class="boss-loading-bar" role="progressbar" aria-label="Loading Chess Town" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
               <i ref={loadBar} />
             </span>
-            <span class="boss-loading-note" data-step={loadStep}>
-              {LOAD_STEPS[loadStep]}
+            {/* (Dec 8) The lines before the newest, faded, oldest at the top: always there, blank until said, so the card never grows. */}
+            <span class="town-load-lines" ref={loadLines} aria-hidden="true">
+              {Array.from({ length: TOWN_FEEL.loadLinesShown }, (_, i) => (
+                <span key={i}>{"\u00a0"}</span>
+              ))}
+            </span>
+            <span class="boss-loading-note" ref={loadNote}>
+              {LOAD_LINES.files}
             </span>
           </div>
         )}
@@ -1696,20 +1757,12 @@ export const GATE_YOUNG = "Accounts are for players 13 and older.";
 
 /** The on-screen arrows: their directions, and their chevrons (12 × 12, the stroke in the key's color). */
 /**
- * The town's loading screen's steps, named under its title (Eric, Nov 14: "what happened to it showing what it's downloading? Like
- * loading the sprites, music etc."), in order; the bar moves through them (`loadTown`). "pictures": the build's baked pictures
- * fetched and each put in its place (`TOWN_FEEL.loadPaintShare` of the bar); "building": the pictures put on the GPU for good. (The music
- * is no step since Nov 14: it comes after the first frame.)
- */
-/**
  * What a device kept of the town it painted itself, before the build baked its pictures (until Nov 28): its pictures in IndexedDB
  * (about 5.8 MB) and the boxes' tops in localStorage. Let go once a page, after a load (`loadTown`).
  */
 const SAVED_DB = "hunchess-town";
 const TOPS_KEY = "brc.townTops";
 let savedCleared = false;
-const LOAD_STEPS = { pictures: "Loading the town's pictures…", building: "Building the town…" } as const;
-type LoadStep = keyof typeof LOAD_STEPS;
 
 /** The farthest zoom step (− greys there; + greys at 0). */
 const ZOOM_LAST = TOWN_FEEL.streetZoomSteps.length - 1;
@@ -1724,10 +1777,17 @@ function padPress(e: PointerEvent, d: Dir, down: boolean): void {
   hold(d, down);
 }
 
+/** One step the way a quarter faces (north, east, south, west): columns east, rows north. */
+const AHEAD: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
 /** Your look as the town dresses you (dress(), readyYou): what's drawn (an outfit, Nov 10: only it and any eyewear, the outfit by the
  * rides' machinery: core's shownLook, mountOf), your ride, your pawn's color and the key your pictures are made for. */
 function yourLook() {
-  const look = shownLook(account().profile?.locker?.look);
+  const worn = shownLook(account().profile?.locker?.look);
+  // (`?ride=<ride id>`, a test switch: on that ride, in the first item color, over whatever you wear; no outfit, which would hide it.)
+  // (The preview, Eric Dec 7: your pawn on PREVIEW_TOWN's ride unless `?ride=` asks for another; the preview has no sign-in.)
+  const asked = townRideAsked() ?? (PREVIEW ? PREVIEW_TOWN.ride : null);
+  const look: ItemLook | null | undefined = asked && itemDef(asked)?.slot === "ride" ? { ...worn, outfit: undefined, ride: { def: asked, color: ITEM_COLORS[0]!.id, blemish: 0, seed: 0 } } : worn;
   const color = myPawnColor();
   const side: "light" | "dark" = color === "black" ? "dark" : "light";
   return { on: mountOf(look), color, side, key: `${side}|${lookKey(look)}`, wear: offRide(look) };
@@ -1805,8 +1865,8 @@ function startTown(
   stand: Stand | null = null,
   /** A boss's challenge called off on the way to its door (a tap elsewhere walked you away). */
   onChallengeOff: () => void = () => {},
-  /** The loading screen's progress (0 to 1) and the step it's on, then null once the town is loaded (`loadTown`). */
-  onLoading: (share: number | null, step?: LoadStep, again?: boolean) => void = () => {},
+  /** The loading screen's progress (0 to 1) and a new line of what it's loading (load-steps.ts), then null once the town is loaded (`loadTown`). */
+  onLoading: (share: number | null, line?: string | null, again?: boolean) => void = () => {},
   /** The street town can't run here (no WebGL 2), or didn't load again after its reload (gl-fail.ts): the town's box says so. */
   onFail: (why: TownBroken) => void = () => {},
   /** A table's Ranked (you sit there and search) or Spectate (a ranked game there): TownScreen's `onRanked` and `onWatchGame`. */
@@ -1844,13 +1904,15 @@ function startTown(
     u.pathname = "/town";
     location.replace(u.href);
   };
-  const loss = lossWatch(() => painter.lost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
+  /** The context that draws the town is lost: the world engine's once it's started (it draws on this canvas), else the painter's. */
+  const glLost = () => (eng ? eng.lost : painter.lost);
+  const loss = lossWatch(glLost, () => document.hidden, LOST_WAIT_MS, () => alive && fail("not-back"));
   /** (`onLost`) How many times the context has been lost; what waits for it to come back (`onGpu`); the pictures on their way back to the GPU (`restoreTown`). */
   let losses = 0;
   let contextBack: (() => void) | null = null;
   let refilling = false;
   /** Nothing can be drawn now: the context is lost, or back with the town's pictures not on it again yet. */
-  const dark = () => painter.lost || refilling;
+  const dark = () => glLost() || refilling;
   const onLost = (lost: boolean) => {
     loss.changed();
     if (lost) return void losses++;
@@ -1858,7 +1920,8 @@ function startTown(
     contextBack = null;
     if (!alive || failed || loading || refilling) return;
     // (The town showing: its pictures go back on the GPU first, under the loading card. Still asleep or loading: its load puts them there.)
-    if (baked) void restoreTown();
+    if (eng) void restoreTown3D();
+    else if (baked) void restoreTown();
   };
   const makePainter = (): Painter => {
     const p = painterGL(cv, onLost);
@@ -1884,12 +1947,19 @@ function startTown(
   };
   const pixelReader = {
     getImageData: (x: number, y: number, w: number, h: number) => {
+      if (eng) return eng.pixels(x, y, w, h);
       if (!dark()) r.draw(drawnAt, camX, camY, zoomCur, 0);
       return painter.pixels(x, y, w, h);
     },
   };
-  const painter: Painter = makePainter();
-  cv.dataset.backend = painter.kind;
+  // (The world engine, everyone's since Dec 7 (`?engine=old`: the old renderer, our own switch for now): it draws on this canvas, with WebGL 2, once
+  // it's loaded. The old renderer stays for what the screen still reads from it (the chips' faces, your dressed pawn), on Canvas 2D on a
+  // canvas of its own that's never shown: no second WebGL context, nothing of its on the GPU. No WebGL 2 here: "Chess Town can't run on
+  // this device", as ever (gl-fail.ts); the engine failing to start or its context lost and not back go by the same rules as the old
+  // renderer's, and never to the old renderer.)
+  const painter: Painter = ENGINE_3D ? shim(painter2d(document.createElement("canvas"))) : makePainter();
+  if (ENGINE_3D && typeof WebGL2RenderingContext === "undefined") fail("no-webgl2");
+  cv.dataset.backend = ENGINE_3D ? "webgl" : painter.kind;
   // (`?townat=c,r`, a test switch: you start on that square, as back from a challenge there. Phase 4, job C: a start with districts out
   // of the camera's reach, loaded from afar.)
   const testAt = !stand && !seat && testSwitchesAllowed() ? /^(\d+),(\d+)$/.exec(testParams().get("townat") ?? "") : null;
@@ -1900,6 +1970,20 @@ function startTown(
   /** The world itself (the loader below names its share of the bar `town`). */
   const world = town;
   const r = new Renderer(painter, town, HOMES);
+  /**
+   * The world engine (Dec 6, `?engine=3d`; engine3d.ts, docs/decisions/2026-12-06-world-engine.md): once it's loaded (`loadTown`) it
+   * draws the town on a canvas of its own under this one, and the old renderer draws nothing. Null: the old renderer, as ever.
+   */
+  let eng: Town3D | null = null;
+  /** The pressed square, on whichever draws (the old renderer keeps its own, should it draw again). */
+  const pressSquare = (c: number, rr: number) => {
+    r.pressSquare(c, rr);
+    eng?.pressSquare(c, rr);
+  };
+  const releaseSquare = (now: number, pulse: boolean) => {
+    r.release(now, pulse);
+    eng?.release(now, pulse);
+  };
   // (Your ride's boings, a step at a time: told by your walker as each step begins, inside the frame loop's tick: ride-sound.ts.)
   town.you.walker.onStep = (t0, ms) => rideStep(r.youRider?.id, t0, ms);
   // The arrow keys (arrows.ts): hold one and you walk that way, on squares you can stand on and nobody's (the walker's own check).
@@ -1931,8 +2015,10 @@ function startTown(
   });
   // (The signs' pixel font is the game's own; it's loaded on first use, so ask for it now.)
   void document.fonts?.load('8px "Press Start 2P"').catch(() => {});
-  // The bosses' sounds for a tap on one, made ahead off the page's thread (the sound worker), so a tap never costs a frame.
-  warmSounds([...Object.values(SELECT_SOUND), ...Object.values(TOWN_SOUNDS).flat(), "bannerStart"]);
+  // The bosses' sounds for a tap on one, made ahead off the page's thread (the sound worker), so a tap never costs a frame. Opened
+  // straight into a building, as the street wakes (`streetWakes`: nothing from outside the door before then, Eric's rule, Dec 9).
+  const warmStreetSounds = () => warmSounds([...Object.values(SELECT_SOUND), ...Object.values(TOWN_SOUNDS).flat(), "bannerStart"]);
+  if (!defer) warmStreetSounds();
   /** How often each boss has been tapped (its town sounds go in turn); how often each home's card (its boss's or its own) has opened (its lines go in turn). */
   const taps = new Map<string, number>();
   const opens = new Map<string, number>();
@@ -1949,12 +2035,14 @@ function startTown(
    * The street town's turning camera (Nov 5, round 3; turn.ts): north everywhere but Seam Avenue, east there, turning in its crossings
    * as you walk (the square you're on says which), eased; a chip's glide turns it to where it glides. Today's town: always north.
    */
-  const turn = new Turn(0);
+  // (The world engine's look pass, Dec 7: a turn or a zoom caught midway carries its speed on. feel.ts `look3d.camEase`.)
+  const camCarry = ENGINE_3D && lookOn().camEase;
+  const turn = new Turn(0, camCarry);
   let heading = turn.to;
   /** (The street town's keys: the quarter you faced as the keys held changed.) */
   let keyQuarter = 0;
   /** (Round 5) A drag's look round, on top of the normal heading (north, or a home's strip's). */
-  const look = new LookAround();
+  const look = new LookAround(camCarry);
   /**
    * The base heading (Nov 5, brief-street-controls-map.md): the normal heading off a home's strip, north, east, south or west. A look round
    * snapped to a quarter and locked in by any way of setting off (a tap, a run, an arrow: turn.ts lockIn) sets it. North as the town
@@ -1970,11 +2058,11 @@ function startTown(
   let glide: { x: number; y: number } | null = null;
   // The street town's zoom (round 4, zoom-steps.ts): steps, and the park's step out; zoomCur is its step there (0 in .. 3 the overview).
   const startSq = town.you.walker.here();
-  const sz = new StreetZoom(f.streetStartZoomedOut ? f.streetZoomStart + 1 : f.streetZoomStart, parkSide(startSq.c, startSq.r) !== false);
+  const sz = new StreetZoom(f.streetStartZoomedOut ? f.streetZoomStart + 1 : f.streetZoomStart, parkSide(startSq.c, startSq.r) !== false, undefined, camCarry);
   let zoomCur = sz.step;
   let zoomTarget = zoomCur;
   // The sky by the device's clock, read about once a minute; `?sky=day|dawn|dusk|night` holds one look (for Eric, tests).
-  const pinned = skyOverride(new URLSearchParams(location.search).get("sky"));
+  let pinned = skyOverride(new URLSearchParams(location.search).get("sky"));
   const clock = (): SkyWeights => {
     const d = new Date();
     return skyWeights(d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60);
@@ -2034,21 +2122,42 @@ function startTown(
     const pre = prepared?.key === key ? prepared : null;
     if (pre) {
       prepared = null;
-      r.youArt = pre.art;
+      youArtIs(pre.art);
       mount(pre.art, pre.back);
       if (pre.rider) leaveRider(pre.rider);
     } else if (!lookKey(wear)) {
-      r.youArt = null;
+      youArtIs(null);
       mount(null, null);
     } else
       dressing.push(
         dressed(wear, pawnImage(side, null), !!on, sideOfPawn(color)).then(([art, back]) => {
           if (youLook !== key || !alive) return;
-          r.youArt = art;
+          youArtIs(art);
           mount(art, back);
         }),
       );
   };
+  /** Your dressed pawn now `art`: the world engine lets the old one's texture go, unless someone here still wears it. */
+  const youArtIs = (art: YouArt | null) => {
+    const old = r.youArt;
+    r.youArt = art;
+    if (eng && old && old !== art && ![...r.botArt.values()].includes(old)) eng.forget([old.img]);
+  };
+  /**
+   * (`others`) `p` left, or is changing clothes: the world engine lets their outfit's and ride's pictures go, unless you or someone
+   * still here wears the same (one set of pictures for all who look the same: `dressedShared`, rides.ts `shareRider`). Drawn again
+   * later, they're made again.
+   */
+  const forget3d = (p: Person) => {
+    if (!eng) return;
+    const here = town.people.filter((o) => o !== p && !hasLeft(o));
+    const art = r.botArt.get(p.id);
+    if (art && art !== r.youArt && !here.some((o) => r.botArt.get(o.id) === art)) eng.forget([art.img]);
+    const rd = r.riders.get(p.id);
+    if (rd && rd !== r.youRider && rd !== r.youSoon && !here.some((o) => r.riders.get(o.id) === rd)) eng.forgetRider(rd);
+  };
+  /** (A ride's frames freed, rides.ts: the world engine's textures of them go too.) */
+  const offRiderDrops = watchRiderDrops((rd) => eng?.forgetRider(rd));
   /** The rider your look asked for last (its frames may still be coming), and the one drawn now: each holds a share. */
   let youRide: Rider | null = null;
   let youShown: Rider | null = null;
@@ -2075,7 +2184,24 @@ function startTown(
     return got;
   };
   /** Someone else's pawn (a bot, the test player; real players later) as the square draws it, made once: its items, its ride. */
+  /**
+   * (Dec 9, Eric's PC: "10 seconds at 5 frames per second" as the town opened straight into the tower; Eric's rule: nothing from outside
+   * the door loads or runs until you walk out of it, then under the street's card) Opened straight into a building (`defer`): nobody else
+   * is dressed, and no one's tag made, until the street wakes (`loadTown`), whose card waits for them. Non-null: the street sleeps. Each rider's frames are about
+   * 80 jobs, one an animation frame, each two drawings rasterized and a canvas made: the preview's 12 crowd riders ran behind the room
+   * for about 80 frames, outside our code, at 5 fps. None of them is in a room.
+   */
+  let dressLater: Person[] | null = defer ? [] : null;
+  /** The street wakes after you opened straight into a building: everyone held back dressed now (the street's card waits for them), its sounds made. */
+  const streetWakes = () => {
+    const later = dressLater;
+    if (!later) return;
+    dressLater = null;
+    warmStreetSounds();
+    for (const p of later) if (!hasLeft(p)) dressPerson(p);
+  };
   const dressPerson = (p: Person) => {
+    if (dressLater) return void (dressLater.includes(p) || dressLater.push(p));
     const lk = p.look;
     if (isSprite(lk) || !lk.wear) return;
     const plain = pawnImage(lk.side, lk.tint);
@@ -2106,6 +2232,15 @@ function startTown(
   const crowdN = Math.min(CROWD_MAX, Math.floor(TOWN_ASKED.crowd) || 0);
   if (crowdN > 0) {
     addCrowd(town, crowdN);
+    // (The preview, Eric Dec 7, "a real busy town": its first PREVIEW_TOWN.riders guests each on a ride of its own, picked at random
+    // from every ride, in a random item color; dressed with the bots below. `?crowdRides=N` (Dec 9): a test's crowd the same.)
+    const riders = Math.floor(TOWN_ASKED.crowdRides) || 0;
+    if (riders > 0) {
+      const rides = ITEM_DEFS.filter((d) => d.slot === "ride");
+      const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
+      for (const p of town.crowd.slice(0, riders))
+        if (!isSprite(p.look)) p.look = { ...p.look, wear: { ride: { def: pick(rides).id, color: pick(ITEM_COLORS).id, blemish: 0, seed: 0 } } };
+    }
     cv.dataset.crowd = String(crowdN);
   }
   // The bots' dressed pawns, drawn once now (their crate items over their pawns), never per frame; plain meanwhile. (The
@@ -2122,7 +2257,8 @@ function startTown(
     fpsEl.className = "town-fps";
     fpsEl.dataset.fps = "";
     // (The backend follows the numbers, "· WebGL" or "· 2D", from town.css: the pill's text stays the numbers.)
-    fpsEl.dataset.backend = BACKEND_LABEL[painter.kind];
+    // (`?engine=3d`: the world engine draws, whatever the old renderer is on.)
+    fpsEl.dataset.backend = ENGINE_3D ? "3D" : BACKEND_LABEL[painter.kind];
     cv.parentElement?.append(fpsEl);
     setFps((fps = new FpsCount(fpsEl)));
   }
@@ -2133,6 +2269,10 @@ function startTown(
   setRec(rec);
   // (Nov 27: the browser's long frames, what the page did in a stall, where it says.)
   const unwatchLong = rec ? watchLongFrames(rec) : null;
+  // (Dec 9, Eric's PC back from a tower floor: "super laggy ... for like 10 seconds") The first seconds after each loading card, and
+  // every shader program linked after it (frame-report.ts CardWatch): the panel's "After the card" lines.
+  const cards = rec ? new CardWatch() : null;
+  if (rec) watchPrograms();
   let recPill: ReturnType<typeof reportPill> | null = null;
   let recPanel: HTMLElement | null = null;
   if (rec) {
@@ -2146,7 +2286,7 @@ function startTown(
     rec.onDone = () => {
       recPill?.set("Report ready", false);
       setRec(null);
-      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
+      const dev: Device = { browser: browserOf(navigator.userAgent), ratio: window.devicePixelRatio || 1, drawn: r.DPR, w: cv.width, h: cv.height, backend: `${ENGINE_3D ? "WebGL · world engine" : BACKEND_LABEL[painter.kind]}${TOWN_ASKED.back2d ? " (rooms 2D)" : ""}`, timer };
       recPanel = reportPanel(
         host,
         summarize(rec.run),
@@ -2162,6 +2302,7 @@ function startTown(
           recPanel?.remove();
           recPanel = null;
         },
+        cards?.read(),
       );
     };
   }
@@ -2170,12 +2311,14 @@ function startTown(
   let raf = 0;
   let last = performance.now();
   let alive = true;
+  // (The preview's crowd on its rides, dressed once the town is alive: a ride with nothing else worn mounts at once, `dressPerson`.)
+  for (const p of town.crowd) dressPerson(p);
   /** Aborted as the town closes: the baked files' fetching and decoding stop (`loadTown`, baked.ts). */
   const townClosed = new AbortController();
   /** (Tests, `__townHold`) The frame loop held: the last frame stays, and nothing moves. */
   let held = false;
   /** The loading screen is up (`loadTown`): no frames yet. */
-  let loading = painter.kind === "webgl";
+  let loading = painter.kind === "webgl" || (ENGINE_3D && !failed);
   /** Inside a shop: the town waits as you left it (no frames, nothing moves) until you come out. */
   let away = false;
   /** A home's "Go in" sent you to its door (its index in HOMES; -1: none): you go in once you stand there. */
@@ -2289,6 +2432,7 @@ function startTown(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     r.resize(W, H, DPR);
+    eng?.resize(W, H, DPR);
     // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
     if (districts) districts.reach = testReach() ?? r.reachAll();
     // The buttons' box, in the world's pixels: the chips keep off it.
@@ -2321,7 +2465,7 @@ function startTown(
       noteMoved();
       return;
     }
-    if (!r.headOf(0, hintAt)) return;
+    if (!(eng ?? r).headOf(0, hintAt)) return;
     const x = Math.round(hintAt.x);
     const y = Math.round(hintAt.y - HINT.above);
     if (x === hintX && y === hintY) return;
@@ -2359,6 +2503,17 @@ function startTown(
     // strip, facing its front (strips.ts), eased either way; walking, the arrows and taps never turn it. A drag's look round goes on top
     // (LookAround), eased back as you set off.
     const h = town.you.walker.here();
+    // The world engine (Eric, Dec 7: standing "right up against the building ... it's fine for it to just rotate around ... so you're
+    // facing the buildings"; and "once the camera does its 180 spin, we want to just keep that as now what it's set to"): stopped on a
+    // square right against a row that's behind the camera, the camera turns to face the row, and that is the base heading from then
+    // on, as a look round locked in is. Stepping away doesn't turn it back; reaching a row behind it on the other side turns it again.
+    // Never while a drag looks round or you walk, and never on a home's strip, which has its own heading.
+    if (eng && !stripAt(h.c, h.r) && !town.you.walker.moving() && !look.dragging() && !look.turned(now)) {
+      const behind = AHEAD[quarterOf(base + 180)]!;
+      const ahead = AHEAD[quarterOf(base)]!;
+      // (Not where a building stands right ahead as well, a lane one square wide: it would turn back and forth.)
+      if (eng.buildingOn(h.c + behind[0], h.r + behind[1]) && !eng.buildingOn(h.c + ahead[0], h.r + ahead[1])) base = mod360(base + 180);
+    }
     turn.aim(nearestTurn(baseHeading(h.c, h.r, base), turn.to), now);
     // (Any way of setting off locks a snapped quarter in, the base heading; with nothing snapped, your first step eases the view back.)
     if (town.you.walker.moving()) {
@@ -2371,11 +2526,14 @@ function startTown(
 
   const draw = (now: number, dt = 0) => {
     drawnAt = now;
-    if (!dark()) r.draw(now, camX, camY, zoomCur, dt, heading);
+    if (dark()) {
+      // (Nothing can be drawn: the context is lost, or back with the town's pictures not on it again yet.)
+    } else if (eng) eng.draw(now, camX, camY, zoomCur, dt, heading, r);
+    else r.draw(now, camX, camY, zoomCur, dt, heading);
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
     // (Phase 4, job C: while a district isn't in full, its loader is in the slice too: district-load.ts.)
-    if (r.svc.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
+    if (r.svc.busy || eng?.busy || districts?.wants(glide?.x ?? camX, glide?.y ?? camY)) pumpSoon();
     placeChips();
     placeCard();
     if (hintEl) hintTick();
@@ -2408,7 +2566,10 @@ function startTown(
     if (!pinned && now - skyAt > f.skyCheckMs) {
       skyAt = now;
       const w = clock();
-      if (!sameWeights(w, sky)) r.setSky((sky = w));
+      if (!sameWeights(w, sky)) {
+        r.setSky((sky = w));
+        eng?.setSky(w);
+      }
     }
     // (A press held still past the hold time: a run, street town only.)
     if (press.hold(performance.now())) startRun(performance.now());
@@ -2440,7 +2601,7 @@ function startTown(
       const h = HOMES[goingIn]!;
       goingIn = -1;
       const at = { x: r.W / 2, y: r.H / 2 };
-      r.squareAt(h.entry.c, h.entry.r, at);
+      (eng ?? r).squareAt(h.entry.c, h.entry.r, at);
       onGoIn(h.id, at.x, at.y, challenging >= 0, goingClerk);
       goingClerk = false;
     }
@@ -2476,6 +2637,13 @@ function startTown(
     setTimeout(() => {
       pumping = false;
       if (!alive || failed || loading || dark()) return;
+      // (The world engine's own, Dec 8: the labels and pictures its frames asked for, made and put on the GPU here, not in a frame.)
+      if (eng) {
+        const t0 = performance.now();
+        const { n, more } = eng.between(f.picSliceMs);
+        REC?.made(n, performance.now() - t0);
+        if (more && !raf) setTimeout(pumpSoon, 50);
+      }
       // (Phase 4, job C: a district's full page coming in, district-load.ts: its next strips of rows go up in the same `kept` as the
       // service's pictures, after them, in what's left of the slice and one strip at least: one a slice, not one a call. `tick` then
       // sees it there and looks for the next district to bring in, nearest first to where the camera is going.)
@@ -2768,7 +2936,7 @@ function startTown(
       cardW = cardEl.offsetWidth;
       cardH = cardEl.offsetHeight;
     }
-    if (!r.anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : "home", card.i, A)) {
+    if (!(eng ?? r).anchor(card.kind === "boss" ? "boss" : card.kind === "table" ? "table" : card.kind === "person" ? "person" : card.kind === "shop" ? "shop" : "home", card.i, A)) {
       cardEl.style.visibility = "hidden";
       return;
     }
@@ -2821,7 +2989,7 @@ function startTown(
    */
   const steer = () => {
     const rc = box.getBoundingClientRect();
-    const b = r.drawnBox(0);
+    const b = (eng ?? r).drawnBox(0);
     let x = b ? (b.x0 + b.x1) / 2 : r.W / 2;
     let y = b ? (b.y0 + b.fy) / 2 : r.H * 0.6;
     // (Your pose as the last frame drew it, with that frame's camera: on a slow frame the walk has gone on since.)
@@ -2839,7 +3007,7 @@ function startTown(
    */
   const startRun = (now: number) => {
     if (closing) return;
-    r.release(now, false);
+    releaseSquare(now, false);
     leaveClose();
     const b = lockIn(turn, look, now);
     if (b !== null) base = b;
@@ -2922,9 +3090,9 @@ function startTown(
    * hides the door (Eric, Nov 12): a tap on you over a home (its picture, plot or foot row: `homeNear`) is that home's.
    */
   const pickTap = (x: number, y: number): Hit | null => {
-    const hit = r.pick(x, y);
+    const hit = (eng ?? r).pick(x, y);
     if (hit?.kind !== "person" || !hit.person.you) return hit;
-    const under = r.pick(x, y, true);
+    const under = (eng ?? r).pick(x, y, true);
     return under?.kind === "house" || under?.kind === "shop" || (under?.kind === "square" && (homeNear(under.c, under.r) || onShop(under.c, under.r))) ? under : hit;
   };
   /** Any walk of yours, a tap or the arrow keys: it stands you up, calls off a game you were walking to with a bot and a way into a shop. */
@@ -3037,7 +3205,7 @@ function startTown(
     if (closing) return press.down(e.clientX, e.clientY, "", now);
     downHit = pickTap(at.x, at.y);
     const p = plan(downHit);
-    if (p?.dest) r.pressSquare(p.dest.c, p.dest.r);
+    if (p?.dest) pressSquare(p.dest.c, p.dest.r);
     press.down(e.clientX, e.clientY, p?.dest || p?.card ? p.key : "", now);
   };
   const onMove = (e: PointerEvent) => {
@@ -3074,7 +3242,7 @@ function startTown(
     }
     if (was === "press") {
       // Past the threshold: the square lets go (no pulse, no walk) and you look around.
-      r.release(performance.now(), false);
+      releaseSquare(performance.now(), false);
       leaveClose();
       // (The street town, round 5: a drag turns the camera about your pawn, which stays put and keeps facing its way.)
       look.grab(performance.now());
@@ -3111,13 +3279,13 @@ function startTown(
     // (A tap a busy frame took for a run, press.ts: its finger never moved, the run's camera did. It taps what it pressed.)
     if (was === "run" && res === "walk") p = plan(downHit);
     if (res !== "walk" || !p) {
-      if (res === "cancel") r.release(now, false);
+      if (res === "cancel") releaseSquare(now, false);
       return;
     }
     // (A tap a busy frame took for a run: the run let its square go; it presses again, to pulse as you set off.)
-    if (was === "run" && p.dest) r.pressSquare(p.dest.c, p.dest.r);
+    if (was === "run" && p.dest) pressSquare(p.dest.c, p.dest.r);
     // Released on the same thing: the border pulses once and you set off (no sound, no vibration: Eric).
-    r.release(now, true);
+    releaseSquare(now, true);
     // (A tap's walk after a look round snapped to a quarter locks it in: the new base heading, the camera staying where it is.)
     if (p.dest) {
       const b = lockIn(turn, look, now);
@@ -3145,7 +3313,7 @@ function startTown(
     look.release(performance.now(), turn.to);
     finger.stop();
     press.cancel();
-    r.release(performance.now(), false);
+    releaseSquare(performance.now(), false);
   };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -3177,20 +3345,20 @@ function startTown(
   // now, in the box.
   const hookAt = (kind: "boss" | "home" | "coliseum" | "statue" | "table" | "lamp" | "light" | "bot" | "player" | "square" | "tap-square" | "shop", id?: HomeId | StatueId | "coliseum" | number | string | readonly [number, number]) => {
     const out = { x: 0, y: 0 };
-    if (kind === "shop") return testSwitchesAllowed() && r.tapPoint("shop", 0, out) ? out : null;
-    if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && r.squareAt(id[0]!, id[1]!, out) ? out : null;
+    if (kind === "shop") return testSwitchesAllowed() && (eng ?? r).tapPoint("shop", 0, out) ? out : null;
+    if (kind === "square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).squareAt(id[0]!, id[1]!, out) ? out : null;
     // (Round 4: where a tap on the square reaches it, clear of whatever stands over its middle on screen.)
-    if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && r.tapSquareAt(id[0]!, id[1]!, out) ? out : null;
-    if (kind === "player") return testSwitchesAllowed() && r.tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
-    if (kind === "bot") return testSwitchesAllowed() && r.tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
-    if (kind === "table") return testSwitchesAllowed() && r.tapPoint("table", Number(id), out) ? out : null;
-    if (kind === "lamp") return testSwitchesAllowed() && r.lampAt(Number(id), out) ? out : null;
-    if (kind === "light") return testSwitchesAllowed() && r.lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
-    if (kind === "statue") return testSwitchesAllowed() && r.tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
+    if (kind === "tap-square") return testSwitchesAllowed() && Array.isArray(id) && (eng ?? r).tapSquareAt(id[0]!, id[1]!, out) ? out : null;
+    if (kind === "player") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.uid === id && !p.home), out) ? out : null;
+    if (kind === "bot") return testSwitchesAllowed() && (eng ?? r).tapPoint("person", town.people.findIndex((p) => p.bot === TOWN_BOTS[Number(id)]), out) ? out : null;
+    if (kind === "table") return testSwitchesAllowed() && (eng ?? r).tapPoint("table", Number(id), out) ? out : null;
+    if (kind === "lamp") return testSwitchesAllowed() && (eng ?? r).lampAt(Number(id), out) ? out : null;
+    if (kind === "light") return testSwitchesAllowed() && (eng ?? r).lightAt(id === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id), out) ? out : null;
+    if (kind === "statue") return testSwitchesAllowed() && (eng ?? r).tapPoint("statue", STATUES.findIndex((s) => s.id === id), out) ? out : null;
     const i = kind === "coliseum" ? HOMES.length : HOMES.findIndex((h) => h.id === id);
     // (A home not in this town, Timber's in a player's: nowhere.)
     if (i < 0) return null;
-    return testSwitchesAllowed() && r.tapPoint(kind === "boss" ? "boss" : "home", i, out) ? out : null;
+    return testSwitchesAllowed() && (eng ?? r).tapPoint(kind === "boss" ? "boss" : "home", i, out) ? out : null;
   };
   // ... `__townCam()`: the camera now: its zoom (0 in, 1 out), its lens (1: none; more up close), where it looks (the
   // focus square), the statue it's close on (null: none), how far its glide has come, and its quote; the street town's heading, the
@@ -3210,28 +3378,28 @@ function startTown(
           gesture: press.gesture(),
           run: finger.dir,
           // (Your pawn as the last frame drew it: the finger's run is steered from its middle.)
-          you: r.drawnBox(0),
+          you: (eng ?? r).drawnBox(0),
           // (The street town: its zoom step's memory in the park: the step you had coming in, null if none.)
           parkBefore: sz.before,
-          mag: r.lensMag,
+          mag: eng ? eng.closeUp.lensMag : r.lensMag,
           focus: [camX, camY],
           statue: closeOn >= 0 ? STATUES[closeOn]!.id : null,
           close: closeT,
           closingIn: closeIn,
           quote: quoteMs >= 0,
           // The statue up close: its drawn box (top and bottom, as shares of the world's box) and its quote's letters' height.
-          box: closeOn >= 0 ? [r.statueBox[closeOn]!.y0 / r.H, r.statueBox[closeOn]!.y1 / r.H] : null,
-          cap: r.quoteCap,
+          box: closeOn >= 0 ? (eng ? [eng.closeUp.statueBox[closeOn]!.y0 / eng.H, eng.closeUp.statueBox[closeOn]!.y1 / eng.H] : [r.statueBox[closeOn]!.y0 / r.H, r.statueBox[closeOn]!.y1 / r.H]) : null,
+          cap: eng ? eng.closeUp.quoteCap : r.quoteCap,
           // The street town's heading (degrees from north; 90 east) as the last frame drew it, and where it's turning to.
           heading,
           headingTo: turn.to,
           // Every figure drawn in the last frame (bosses, you, the bots): its box on screen and how strongly it showed (Eric, Nov 4:
           // whole on screen at rest).
-          figures: r.figureBoxes(),
+          figures: (eng ?? r).figureBoxes(),
           // (Round 4: the horizon's height in the box, px; the sky over it, the street below.)
           horizon: r.view.hy,
           // The street town's boxes drawn in the last frame.
-          boxes: r.boxDraws(),
+          boxes: (eng ?? r).boxDraws(),
           // The boss whose speech bubble is up (null: none): drawn over the world, so a pixel check of the world quiets it (`__townHush`).
           speech: town.speech.boss?.home.id ?? null,
           // (The line in that bubble, "" for none: a boss's goodbye on the way back from its battle, Eric, Nov 7.)
@@ -3287,7 +3455,7 @@ function startTown(
     // figure, not hiding one. Main 65902dc3: one stopped behind your pawn, hidden by it; #720's fixed rule (off the camera's line through
     // you) then put the third bot called on the row behind you, faded at the screen's bottom on a computer. (None seen: any square beside you.)
     const here = town.you.walker.here();
-    const to = b && (spotNear(town, b.walker, here, true, (c, rr) => r.figureSeenAt(c, rr, b)) ?? destFor(town, b.walker, { kind: "beside", at: here }));
+    const to = b && (spotNear(town, b.walker, here, true, (c, rr) => (eng ?? r).figureSeenAt(c, rr, b)) ?? destFor(town, b.walker, { kind: "beside", at: here }));
     if (b && to) walkWalker(b.walker, to);
   };
   const hookBots = () =>
@@ -3333,9 +3501,9 @@ function startTown(
   };
   // ... `__townTags()`: the name tags drawn in the last frame: name, kind ("you", "bot", "sidekick"), alpha, pill and ink colors, and
   // where the pill is on the screen (Oct 28: they show only near you unless Town settings says "Everyone"; a sidekick's is blue).
-  const hookTags = () => (testSwitchesAllowed() ? r.tagList() : null);
+  const hookTags = () => (testSwitchesAllowed() ? (eng ?? r).tagList() : null);
   // ... `__townNames()`: the homes' floating names drawn in the last frame (render.ts namesList).
-  const hookNames = () => (testSwitchesAllowed() ? r.namesList() : null);
+  const hookNames = () => (testSwitchesAllowed() ? (eng ?? r).namesList() : null);
   // ... `__townTurns(ms)`: the bots' turns every `ms` instead of a minute, the next one now (to watch one go home and another come out).
   const hookTurns = (ms: number) => {
     if (!testSwitchesAllowed()) return;
@@ -3361,8 +3529,8 @@ function startTown(
   // still here (not left), their "zzz" as told, and whether the last frame drew one over them.
   const hookHere = () => {
     if (!testSwitchesAllowed()) return null;
-    const drawn = new Set(r.zzzList());
-    const tagged = new Set(r.tagList().map((t) => t.who));
+    const drawn = new Set((eng ?? r).zzzList());
+    const tagged = new Set((eng ?? r).tagList().map((t) => t.who));
     return town.people
       .map((p, i) => ({ p, i }))
       .filter(({ p }) => p.remote || p.you)
@@ -3392,7 +3560,7 @@ function startTown(
   const hookYou = () => {
     if (!testSwitchesAllowed()) return null;
     const lp = r.youArt?.loop;
-    const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf(r.youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
+    const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf((eng ?? r).youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
     return { ...standOf(town.you.walker), moving: town.you.walker.moving(), way: [town.you.walker.wdc, town.you.walker.wdr], item };
   };
   // ... `__townWalk([c, r])`: you walk to that square (or the free one nearest it) as a tap on it would, the camera following (to measure
@@ -3421,8 +3589,8 @@ function startTown(
     const h = town.you.walker.here();
     const rd = r.youRider;
     return {
-      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...r.youRide, box: r.drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: r.marksShown(), ring: r.ringShown, sound: rideSoundState() },
-      others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: r.drawnBox(town.people.findIndex((p) => p.id === id)), stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
+      you: { ride: rd?.id ?? null, color: rd?.color ?? null, scale: rd?.scale ?? null, ready: !!rd?.ready, coming: r.youSoon?.coming ? r.youSoon.id : null, ...(eng ?? r).youRide, box: (eng ?? r).drawnBox(you), at: [h.c, h.r], stepMs: town.you.walker.stepMs, marks: (eng ?? r).marksShown(), ring: (eng ?? r).ringShown, sound: rideSoundState() },
+      others: [...r.riders].map(([id, x]) => ({ id, ride: x.id, color: x.color, scale: x.scale, ready: x.ready, box: (eng ?? r).drawnBox(town.people.findIndex((p) => p.id === id)), stepMs: town.people.find((p) => p.id === id)?.walker.stepMs ?? null })),
       // (Sets of rider frames held, shared by riders who look the same.)
       held: ridersHeld(),
     };
@@ -3453,6 +3621,13 @@ function startTown(
   // ... `__townGrid()` (Nov 28, phase 4): the last frame's reach (render.ts `gridState`): the boxes planned and the things placed, of how
   // many in the town, and whatever a walk over the whole town would have drawn that the grid left out (none, ever).
   const hookGrid = () => (testSwitchesAllowed() && !dark() ? r.gridState(drawnAt) : null);
+  // ... `__townSky(look)`: the sky held at that look from now on, as `?sky=` holds it from the start (the hour turning, on demand).
+  const hookSky = (name: string) => {
+    const w = testSwitchesAllowed() ? skyOverride(name) : null;
+    if (!w) return;
+    r.setSky((sky = pinned = w));
+    eng?.setSky(w);
+  };
   // ... `__townHush(on)`: the bosses' speech bubbles stop (the one up goes at once) or start again, so a pixel check sees the world alone.
   const hookHush = (on: boolean) => {
     if (!testSwitchesAllowed()) return;
@@ -3475,6 +3650,8 @@ function startTown(
       state: rec.state,
       frames: n,
       summary: rec.state === "done" ? summarize(u) : null,
+      // (Dec 9) Each loading card's first seconds and the programs linked after it (CardWatch).
+      cards: cards?.read() ?? [],
       // (raw: every frame's numbers, for a measurement script.)
       raw: raw ? { total: [...u.total.subarray(0, n)], part: [...u.part.subarray(0, n * NP)], flags: [...u.flags.subarray(0, n)], turn: [...u.turn.subarray(0, n)], ups: [...u.ups.subarray(0, n)], bakes: [...u.bakes.subarray(0, n)] } : null,
     };
@@ -3483,13 +3660,18 @@ function startTown(
     if (!testSwitchesAllowed()) return null;
     const p = painter as Painter & { uploads?: number; inFrames?: number; resets?: number; stats?: () => unknown };
     // (`lost`: nothing can be drawn now: the context lost, or back with the pictures still on their way to it again, `restoreTown`.)
-    return { backend: painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: r.snowState() };
+    // (`backend`: what draws the town, as the canvas's `data-backend`: WebGL with the world engine; the rest is the old renderer's.)
+    return { backend: ENGINE_3D ? "webgl" : painter.kind, drawCalls: painter.drawCalls, lost: dark(), uploads: p.uploads ?? 0, inFrames: p.inFrames ?? 0, resets: p.resets ?? 0, atlas: p.stats?.() ?? null, loading, loadMs, loadPaintMs, warmMs, loadSteps: lastLoad?.times ?? [], pictures: { ...pictures, count: r.pics?.list.length ?? 0, open: !!baked?.open }, districts: districts ? { ...districts.state(), reach: districts.reach, first: firstDistricts } : null, tagsQueued: eng ? eng.labelsWaiting : r.svc.waiting, service: { ...r.svc.stats(), close: r.closeUpsMade() }, snow: (eng ?? r).snowState() };
   };
   /** (Tests) A hash of every picture the loading screen kept, their pixels in order: a later visit's must be the first's. */
   /** (Tests) The pictures placed where another had been on the atlas, and the texels round them that aren't clear (paint-gl.ts `padding`). */
   const hookPadding = () => (testSwitchesAllowed() ? (painter.padding?.() ?? null) : null);
   const hookPictureSum = (each = false) => {
-    if (!testSwitchesAllowed() || !r.pics) return null;
+    if (!testSwitchesAllowed()) return null;
+    // (With the world engine (Dec 8): the town's pictures as it holds them, its atlas's texels read back from the GPU. The old renderer's
+    // own are let go with their files once the engine has its pages.)
+    if (eng) return each ? null : eng.pictureSum();
+    if (!r.pics) return null;
     const gpu = painter.texels?.(r.pics.list) ?? null;
     // (`each`: each picture's hash of what the GPU holds for it, 0 for none: a test compares them across a lost context.)
     if (each) return { n: r.pics.list.length, each: gpu ? [...gpu] : null };
@@ -3549,13 +3731,15 @@ function startTown(
     }
     return null;
   };
-  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding });
+  /** (Tests) `__town3d()`: the world engine's last frame (draw calls, triangles, meshes) and what the bake didn't have; null: the old renderer draws. */
+  const hook3d = () => (testSwitchesAllowed() && eng ? eng.stats() : null);
+  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
    * picture the street town can show loaded (the build's baked files, baked.ts) and put in its place (render.ts `warm`), then uploaded
    * for good onto an atlas made once as deep as they need (paint-gl.ts `adopt`, `keep`, `kept`), a slice a frame (`f.loadSliceMs`) so
-   * the bar moves: loading its first share (`f.loadPaintShare`), uploading the rest. The frames, and so the town's clock, start once
+   * the bar moves through each piece's share (load-steps.ts, `TOWN_FEEL.loadWeights`). The frames, and so the town's clock, start once
    * it's done.
    * The bosses' music never holds it up (Eric, Nov 14: "christ it's taking forever"; 44 MB since that day's stereo 192 kbps, fetched
    * beside the painting, took the network from the town's own files, then "Loading music…" waited up to 3 s more): the town's own music is
@@ -3567,6 +3751,14 @@ function startTown(
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
     if (failed) return;
     const t0 = performance.now();
+    streetWakes();
+    // (The loading card's bar and lines (Eric, Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded"):
+    // each piece of the load below says its line and moves the bar through its measured share, load-steps.ts.)
+    const bar = (lastLoad = new LoadBar(ENGINE_3D ? LOAD_3D : LOAD_OLD, (share, line) => alive && onLoading(share, line)));
+    bar.say("files");
+    // (The world engine's code, about 500 KB with Three.js, fetched beside the pictures, not after them: until Dec 8 it was asked for
+    // only as the engine started, the bar standing still at half while it came.)
+    if (ENGINE_3D) void engineModule().catch(() => undefined);
     // (Tests: how many times this page has loaded the street town; back from a tower floor it never loads twice, Nov 27.)
     const w = window as unknown as { __townLoads?: number };
     w.__townLoads = (w.__townLoads ?? 0) + 1;
@@ -3588,7 +3780,7 @@ function startTown(
       painter.reserve?.(PIC_GROUP.town, testRoomPages() * ATLAS.page * ATLAS.page);
       const got = await loadBaked(kind, NET, domPageIO(art2d), {
         closed: townClosed.signal,
-        onShare: (share) => alive && onLoading(share * f.loadFetchShare * f.loadPaintShare, "pictures"),
+        onShare: (share, file) => bar.part("files", share, fileLine(file)),
         first: (m) => {
           const files = (districts = new Districts(m, kind, testReach() ?? r.reachAll(), port)).first(camX, camY);
           const st = districts.state();
@@ -3628,27 +3820,67 @@ function startTown(
         stalled = true;
         if (alive) reportTownLate(what);
       };
+      bar.say("fonts");
       await wait("fonts", fonts);
-      // (Each picture put in its place, the labels made: the bar's share left after the files' bytes.)
-      for (let share = 0; share < 1 && alive; ) {
+      // (Each picture put in its place, the labels made.)
+      // (Then the labels, the pawns and the sky made: `warm`'s last job, most of its time, moving the bar by what's left to make.)
+      bar.say("place");
+      for (let share = 0, most = 0; share < 1 && alive; ) {
         share = r.warm(f.loadSliceMs);
-        onLoading((f.loadFetchShare + (1 - f.loadFetchShare) * share) * f.loadPaintShare, "pictures");
+        if (r.warmMaking) bar.part("make", 1 - r.svc.toMakeCount / (most = Math.max(most, r.svc.toMakeCount, 1)));
+        else bar.part("place", share);
         await aFrame();
       }
       if (!alive) return;
       // (The pawns' crate items, Nov 26, kept with the rest; the rides' frames and trail marks too, Nov 28: Eric's first 6 s uploaded 35
       // frames of his ride and 19 of its marks as each first showed.)
+      bar.say("items");
       await wait("items", dressing);
+      bar.say("rides");
       const riders = new Set([r.youSoon, ...r.ridersSoon.values()].filter((rd): rd is Rider => !!rd));
       await wait("rides", [...riders].map((rd) => new Promise<void>((go) => rd.settled(go))));
       if (!alive) return;
       // (Each one's outfit and ride, and an item's loop frames, Nov 27: asked of the picture service now, uploaded below with the rest,
       // so walking uploads none. And whatever else was asked for meanwhile, someone come in during the load: made now.)
+      bar.say("looks");
       r.askLooks();
       while (alive && r.svc.pump(f.loadSliceMs, false)) await aFrame();
       if (!alive) return;
       loadPaintMs = performance.now() - t0;
-      if (!(await onGpu())) return;
+      if (!ENGINE_3D && !(await onGpu())) return;
+      // (`?engine=3d`: the world engine, loaded and built under the loading card too. From here it draws; this canvas shows nothing.
+      // The old renderer's pictures aren't put on the GPU, and its districts' pages aren't brought in as you walk: the engine has its own.)
+      if (ENGINE_3D && !eng) {
+        // (Its pages fetched and its geometry built, a piece at a time, each moving the bar.)
+        let e3: Town3D;
+        try {
+          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line));
+        } catch (e) {
+          // (The engine couldn't start here: no context for it, or Three.js threw (its pictures let go, engine3d.ts). Never the old town
+          // (Eric, Dec 7: "We're not going to support these random ass old phones anyway."): one reload, then "The town didn't load.
+          // Please retry.", as a context lost and not back (`fail`, gl-fail.ts).)
+          console.warn("town 3d:", e);
+          return void (alive && fail("no-context"));
+        }
+        if (!alive) return e3.dispose();
+        districts = null;
+        eng = e3;
+        eng.onLost = onLost;
+        // (The statue's close-up: the same state the old renderer reads, `stepClose`, and the buttons it keeps clear of.)
+        eng.closeUp.close = r.close;
+        eng.closeUp.keepClear = r.keepClear;
+        eng.resize(r.W, r.H, r.DPR);
+        eng.setSky(sky);
+        eng.setSnow(snowOn(TOWN_ASKED.snow, new Date()), !stillNow());
+        cv.dataset.engine = "3d";
+        // (Its shaders compiled and used once, its sky's pictures on their page, still under the card: the first frame shown costs a frame.)
+        await e3.warmUp(() => draw(performance.now()), (piece, within, line) => alive && bar.part(piece, within, line));
+        if (!alive) return;
+        // (The old renderer's decoded baked files, its own load's: held for nothing here, the engine has its own pages (Dec 8, neon's second
+        // audit's known list: the old load lets them go only once its painter has them on the GPU, which it never does here). Let go now;
+        // a picture of theirs asked for after that reads nothing (`lateReads`, none measured on the town's walks).)
+        baked?.release(lateRead);
+      }
     } catch (e) {
       // (A job that failed, a picture short: never a half town.)
       console.warn("town load:", e);
@@ -3657,6 +3889,7 @@ function startTown(
     if (!alive) return;
     loadMs = performance.now() - t0;
     loading = false;
+    bar.done();
     onLoading(null);
     // (A boss's goodbye as you come back from its battle, set as the town was made: its time starts with the first frame, not under the
     // loading screen, which can outlast it. Nov 13: the street town's loading screen is everyone's now.)
@@ -3720,17 +3953,20 @@ function startTown(
       // (After a lost context, their decoded copies let go: what was on the GPU, fetched and decoded again; the service worker has the files.)
       const held = districts!.held();
       if (!held.every((i) => b.pages([i]).length)) {
-        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * f.loadPaintShare, "pictures", again) });
+        const got = await b.load(held, NET, { closed: townClosed.signal, onShare: (share) => alive && onLoading(share * 0.5, null, again) });
         if (got === null) return false;
         if (got !== "ok") return unloaded(got), false;
         if (lost()) continue;
       }
       // (No room for what the first frames need: the Retry card, never a town with a picture short.)
       if (!painter.adopt?.(b.pages(held))) return unloaded("gpu"), false;
-      onLoading(f.loadPaintShare, "building", again);
+      const bar = again ? null : lastLoad;
+      if (bar) bar.say("gpu");
+      else onLoading(0.5, LOAD_LINES.gpu, again);
       for (let share = 0; share < 1 && alive && !lost(); ) {
         share = painter.kept?.(f.loadSliceMs) ?? 1;
-        onLoading(f.loadPaintShare + (1 - f.loadPaintShare) * share, "building", again);
+        if (bar) bar.part("gpu", share * 0.8);
+        else onLoading(0.5 + 0.5 * share, null, again);
         if (share < 1) await aFrame();
       }
       if (!alive) return false;
@@ -3759,6 +3995,11 @@ function startTown(
       if (!alive) return false;
       if (!lost()) return true;
     }
+  };
+  /** (With the world engine) A baked picture's pixels asked for after its file was let go: none, and counted (`__townPaint().pictures`). */
+  const lateRead = (): null => {
+    pictures.lateReads++;
+    return null;
   };
   /** (`Baked.release`) A baked picture's pixels as the GPU holds them, for a 2D context that asks after its file is let go. */
   const gpuRead = (c: HTMLCanvasElement) => painter.read?.(c) ?? null;
@@ -3799,7 +4040,7 @@ function startTown(
     // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`, and the reach in full with it.)
     districts?.lost();
     districts?.first(camX, camY);
-    onLoading(0, "pictures", true);
+    onLoading(0, AGAIN_LINE, true);
     const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
     refilling = false;
     onLoading(null, undefined, true);
@@ -3807,15 +4048,51 @@ function startTown(
     run();
     draw(performance.now());
   };
+  /**
+   * The world engine's context back after a loss, the town showing (`onLost`): as `restoreTown`, the loading card comes back up (no frames
+   * meanwhile), the town's pages are fetched again and put on the GPU (`Town3D.refill`), then the town draws again. Lost again meanwhile:
+   * it waits for that one to come back and goes again.
+   */
+  const restoreTown3D = async () => {
+    refilling = true;
+    halt();
+    onLoading(0, AGAIN_LINE, true);
+    let ok = true;
+    try {
+      for (;;) {
+        if (!alive || failed || !eng) return;
+        if (eng.lost) {
+          await new Promise<void>((go) => (contextBack = go));
+          continue;
+        }
+        const l0 = losses;
+        await eng.refill((share) => alive && onLoading(share, null, true));
+        if (!alive || !eng) return;
+        if (!eng.lost && losses === l0) break;
+      }
+    } catch (e) {
+      console.warn("town load:", e);
+      ok = false;
+    } finally {
+      refilling = false;
+      onLoading(null, undefined, true);
+    }
+    if (!ok) return unloaded("gpu");
+    if (!alive || failed) return;
+    run();
+    draw(performance.now());
+  };
   let loadMs = 0;
   let loadPaintMs = 0;
+  /** (`loadTown`) The street's load's bar: its lines and their times for the tests (`__townPaint().loadSteps`). */
+  let lastLoad: LoadBar | null = null;
   /** (`onGpu`, tests) How long the warm-up took on the loading screen (ms). */
   let warmMs = 0;
   /** (`loadTown`) The build's baked pictures, once the town has loaded them: their files let go as the town closes. */
   let baked: Baked | null = null;
   /** (Tests, `hookPaint`) The pictures: loaded from the build's baked files (how long fetching and decoding them took, ms; how many
    * files, their bytes). */
-  const pictures: { baked: boolean; bakedMs: number; files: number; bytes: number } = { baked: false, bakedMs: 0, files: 0, bytes: 0 };
+  const pictures: { baked: boolean; bakedMs: number; files: number; bytes: number; lateReads: number } = { baked: false, bakedMs: 0, files: 0, bytes: 0, lateReads: 0 };
   // (The street town failed as it started (its painter is Canvas 2D then): the loading card stays up until the page reloads, or the
   // message has replaced it. No frames ever run on a 2D painter.)
   /** The street's load (`loadTown`): under way or done; null while it waits for `wake` (`defer`). */
@@ -3826,9 +4103,11 @@ function startTown(
      * The street loaded, if it waited (`defer`): its loading card up until it's done (the screen's `onLoading`). Resolves at once when
      * it's loaded already, or is loading.
      */
-    wake: (): Promise<void> => (woken ??= loading ? loadTown() : Promise.resolve()),
+    wake: (): Promise<void> => (woken ??= loading ? loadTown() : (streetWakes(), Promise.resolve())),
     /** The street waits for `wake` (`defer`): nothing of it is loaded yet. */
     asleep: (): boolean => woken === null && loading,
+    /** (`?report`) A loading card has gone (`what` it loaded: the street, or a building it opened straight into): its first seconds watched. */
+    cardGone: (what: "street" | "room") => cards?.gone(what, performance.now()),
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
     placeCard,
     /**
@@ -3839,12 +4118,21 @@ function startTown(
      */
     others: (left: Person[], dressed: Person[], came: Person[] = []) => {
       if (card?.kind === "person" && left.includes(town.people[card.i]!)) setCard(null);
-      for (const p of left) r.forgetLook(p);
+      for (const p of left) {
+        forget3d(p);
+        r.forgetLook(p);
+      }
       r.forgetTags();
-      // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
-      r.askTags(came);
-      pumpSoon();
+      // (The world engine's tags of whoever left let go too.)
+      eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => o.name)));
+      // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags. Not while the street sleeps, `dressLater`: its
+      // load makes everyone's, under its card.)
+      if (!dressLater) {
+        r.askTags(came);
+        pumpSoon();
+      }
       for (const p of dressed) {
+        forget3d(p);
         r.forgetLook(p);
         r.botArt.delete(p.id);
         r.riders.delete(p.id);
@@ -4057,10 +4345,13 @@ function startTown(
       contextBack?.();
       baked?.close();
       baked = null;
+      eng?.dispose();
+      eng = null;
       // (Every rider's frames freed: they'd stay in memory into a game otherwise.)
       r.youRider = r.youSoon = null;
       r.riders.clear();
       r.ridersSoon.clear();
+      offRiderDrops();
       dropRiders();
       loss.stop();
       offAccount();
@@ -4069,6 +4360,7 @@ function startTown(
       recPill?.remove();
       recPanel?.remove();
       unwatchLong?.();
+      cards?.stop();
       if (REC === rec) setRec(null);
       halt();
       ro.disconnect();

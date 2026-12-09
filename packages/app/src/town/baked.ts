@@ -26,7 +26,7 @@
 import { TOWN_PICTURES, type TownBakedFallback } from "@chessroyale/core";
 import type { PageIO, Page } from "./keep-pictures.ts";
 import type { AtlasPage } from "./paint.ts";
-import type { TownKind, TownManifest } from "./manifest.ts";
+import type { TownFile, TownKind, TownManifest } from "./manifest.ts";
 
 /** The baked town, loaded: its manifest and the files of this town's it has fetched, decoded while they're open. */
 export interface Baked {
@@ -74,8 +74,8 @@ export interface BakedNet {
 export interface LoadBaked {
   /** (`loadBaked`) The files to fetch with the manifest, once it's read: what the first frames are drawn from (district-load.ts `first`). */
   first?: (m: TownManifest) => readonly number[];
-  /** The share of its bytes in and decoded so far (0 to 1), as each file lands. */
-  onShare?: (share: number) => void;
+  /** The share of its bytes in and decoded so far (0 to 1), as each file lands, and that file (the loading card names it: load-steps.ts). */
+  onShare?: (share: number, file: TownFile) => void;
   /** Aborted as the town closes: nothing more is fetched or decoded, and null comes back (not a failure: nothing to report). */
   closed?: AbortSignal;
   /** The limit with nothing arriving (`TOWN_PICTURES.stallMs`). */
@@ -217,7 +217,7 @@ async function pagesOf(m: TownManifest, want: readonly number[], net: BakedNet, 
           throw new Error("size");
         }
         ask.moved();
-        onShare((got += f.bytes) / total);
+        onShare((got += f.bytes) / total, f);
         return pg;
       },
     );

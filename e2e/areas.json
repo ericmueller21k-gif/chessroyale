@@ -784,7 +784,7 @@
       "specs": ["e2e/events.spec.ts", "e2e/home-layout.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
     "the town square (/town)": {
-      "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],
+      "paths": ["packages/app/src/window-hooks.ts", "packages/app/src/town/**", "packages/app/src/world/**", "packages/app/src/stale.ts", "packages/app/src/characters/sidekicks/**", "packages/app/src/characters/ginger-intro.ts", "packages/app/src/characters/dash-intro.ts", "scripts/bake-town.ts", "scripts/png.ts"],
       "specs": ["e2e/town.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/town-rows.spec.ts", "e2e/town-fixed.spec.ts", "e2e/town-controls.spec.ts", "e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-desktop.spec.ts", "e2e/town-tags.spec.ts", "e2e/colosseum.spec.ts", "e2e/shop.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/town-afk.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-ranked.spec.ts"]
     },
     "the town's frame around every room (Dec 4: the walking keys, the zoom and the hint in town.css and Town.tsx show inside the shops too; #1234's keys broke two rooms' specs its PR never ran)": {

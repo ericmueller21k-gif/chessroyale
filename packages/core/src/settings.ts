@@ -5739,6 +5739,15 @@ export type TownGlFallback = (typeof TOWN_GL_FALLBACK.reasons)[number];
  * botStepMs / speed). The town's walking isn't sent to the server (no real players walk in the town yet), so there's no
  * server-side check of it to scale (docs/decisions/2026-11-01-rides-v2.md).
  */
+/**
+ * The preview's town (Eric, Dec 7, for trying the world engine: "a real busy town"). Only on the preview, chessroyale-preview on
+ * workers.dev (`host` and `suffix` both, app test-switches.ts `previewHost`): hunchess.com and every other address never match, so
+ * none of this ever shows there. `crowd` more guests wander the town by default (`?crowd=N` still overrides, 0 for none; up to
+ * CROWD_MAX), the first `riders` of them each on a ride picked at random from every ride; and your own pawn rides `ride` (the
+ * preview has no sign-in; `?ride=` still overrides).
+ */
+export const PREVIEW_TOWN = { host: "chessroyale-preview.", suffix: ".workers.dev", crowd: 25, riders: 12, ride: "riding-chirp" } as const;
+
 export const RIDES = {
   defaultScale: 0.75,
   // (An outfit is drawn round the pawn's own head, so at its size as drawn.)

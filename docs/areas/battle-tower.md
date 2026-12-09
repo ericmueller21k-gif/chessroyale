@@ -539,7 +539,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   Start over that asks) → you walk into the elevator → the floor room (`shops/tower-floor*.ts`: N on its walls, you to your mark, its bosses out
   of the elevator one by one, the pieces up, the zoom; a floor that is the Stranger's alone plays his own entrance, about 10 s: out of the
   elevator slower, his two lines in the town's bubble, his blades drawn as the pieces come up: `tower-floor.ts` `STRANGER_ENTRANCE`, `ownEntrance`, the scene's `entrance`, `bubble.ts`; Nov 27) → `enterTowerFloor()` → Boss alone's battle (no Last Stand; `TowerBar.tsx`) → the
-  end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark, straight in (Nov 27: the street not loaded again; town-square.md, "Straight into a building"): won (or a life spent), the elevator open
+  end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark, straight in (Nov 27: the street not loaded again; Dec 9: loaded quietly as the result shows, so no card, else under the town's loading card, the room shown once its frames settle; town-square.md, "Straight into a building"): won (or a life spent), the elevator open
   (Up to floor N+1), a blinking arrow on the floor before it; out, shut, the arrow before the way down. The room's table is solid: held keys
   walk you round it (Nov 21: [2026-11-21-tower-room-arrow.md](../decisions/2026-11-21-tower-room-arrow.md); town-square.md, "Floor room"). Bests on the lobby's board. Between floors leave by the way down or Back. A match's address is `/tower`: a reload rejoins it
   (`brc.tower.solo`, the restore). A start carries this device's id (`brc.tower.device`, kept in `fight`): a lost start answer is still its own. Calls: [2026-11-19-tower-solo-screens.md](../decisions/2026-11-19-tower-solo-screens.md), [2026-11-19-tower-flow.md](../decisions/2026-11-19-tower-flow.md).
@@ -751,6 +751,12 @@ take from `startSide`) fixed in PR 8 (above).
 | Saving | built: `packages/server/src/tower.ts` (`tower_runs`, `tower_best`, the routes' logic and `towerResponse`), routed from `api.ts`; `account-data.ts` (store `tower`); the sign-in merge in `accounts.ts` (`towerMoves`) |
 | The party | built: `packages/server/src/squads-party.ts` (kind "tower"), `squads-do.ts` (its START, plan, open line), `tower.ts` (the copies: `partyPlan`, `preparePartyFloor`, `commitPartyFloor`, `partyFloorWrite`), `lobby.ts` (`takeTowerEnds`), `lobby-do.ts` (`towerQueue`), `town-chat.ts` (the "party" line); app `tower-party.ts`, `town/TowerDesk.tsx`, `town/TownChat.tsx`, `screens/TowerResult.tsx` (`TowerPartyResult`) |
 | The screens | built (solo): the town's tower (`town/TowerDesk.tsx`, `shops/tower-floor.ts`, `tower-floor-scene.ts`, `tower-floor-art.ts`, Town.tsx), `TowerBar.tsx`, `TowerResult.tsx`, app `tower.ts`; no screen and no home card (Eric, Nov 19: the town's clerk only) |
+
+## Figures sharp (Dec 9)
+
+Your pawn and its ride are drawn sharp in the tower's rooms, whichever way you come in (Eric's rule: docs/rules/eric.md; town-square.md,
+"Figures sharp"). Guard: "your pawn and its ride drawn sharp in the tower" in `e2e/battle-tower.spec.ts` (phone and a 2000 × 1090
+computer window): the lobby by its door and by a refresh (its view and Close), and floor 1 back from its result.
 
 ## Tests (planned)
 

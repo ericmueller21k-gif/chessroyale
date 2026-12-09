@@ -1556,3 +1556,22 @@ so the window's edge was never what cut him: `.gm-main`, the centered game frame
 beside Eric's, which would have shown his cut wasn't at the window's edge. The gold ring round him (Dec 7, "this border around the king")
 was in the same brief and never looked for. **The fix:** the clip moved to the window's edges, the sizes measure every clipping box, and
 the check measures his drawn pixels against each. docs/decisions/2026-12-08-tower-side-r2.md.
+
+## A figure smoothed up by a rule written in CSS pixels (Dec 9, 2026)
+
+Eric loaded into the tower's lobby on his PC (a 2000 px window) and saw his pawn and its Grasshopper blurred, after saying the pawn should
+always be sharp. The rooms chose smoothing per figure with "drawn under 1.5 times its picture, smooth", a rule meant for drawing a picture
+smaller, written in CSS pixels. At his window the ride's frame was drawn 1.32 times its size, so it was enlarged with bilinear filtering;
+on a phone (2 device pixels a CSS pixel) the Close view enlarged it 2.6 times and smoothed it too. The street's 3D engine filtered figures
+the same way when enlarged. No test read a figure's pixels at a computer's size, and the rule lived in a dozen copies. **The fix:** one
+rule (`town/sharp.ts`): smoothed only when drawn smaller than its pixels on the screen's own; a check reads the pawn's outline in the tower
+at 2000 px and on a phone. docs/decisions/2026-12-09-figures-sharp.md.
+
+## Work a card waited for, left running where the card was skipped (Dec 9, 2026)
+
+Opening Town into a saved building skips the street's load and its card (Nov 27). But `startTown` still dressed every bot and the
+preview's crowd as it started, and each of the crowd's 12 riders makes its ~80 frames one an animation frame. On the street the loading
+card waits for those riders, so nobody saw the cost; straight into the tower nothing waited, and it ran behind the room for ~10 s at 5 fps
+on Eric's PC, all of it outside the code the report measures. Headless runs had no crowd (it's the preview's), so they ran at 60 fps.
+**The fix:** whatever the street's card waits for waits for the street (`dressLater`); a busy-town check (`?crowdRides=`) opens straight in
+and counts ride frames made after the card. docs/decisions/2026-12-09-figures-sharp.md.

@@ -25,6 +25,7 @@ import { PAWN_FOOT, pawnImage } from "../render.ts";
 import { PARTY_COLORS } from "../../board/logic.ts";
 import type { RunKind } from "../../tower.ts";
 import type { PartyFloorEntry } from "../../tower-party.ts";
+import { smoothDown } from "../sharp.ts";
 
 const SQ = 37;
 
@@ -265,7 +266,7 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       g.beginPath();
       g.ellipse(pt.x, pt.y, h * 0.22, pt.k * 0.1, 0, 0, Math.PI * 2);
       g.fill();
-      g.imageSmoothingEnabled = true;
+      g.imageSmoothingEnabled = smoothDown(h / img.height, d.dpr);
       g.drawImage(img, pt.x - h / 2, pt.y - h * PAWN_FOOT - hop, h, h);
       g.restore();
     },

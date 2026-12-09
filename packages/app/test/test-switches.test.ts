@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountState, Profile } from "../src/account.ts";
-import { RIDES } from "@chessroyale/core";
+import { PREVIEW_TOWN, RIDES } from "@chessroyale/core";
 import { TOWN_ASKED, bannerPlusFor, drawAsked, rideScaleFor, rideScaleValue, testParams, testSwitchesFor, timingSeconds } from "../src/test-switches.ts";
 
 /**
@@ -139,6 +139,68 @@ describe("?rideScale= (Eric, Nov 1: \"I wanna see it at 75%\")", () => {
     expect(rideScale("riding-chirp")).toBe(RIDES.scale["riding-chirp"] ?? RIDES.defaultScale);
     expect(rideScale("moon-ride")).toBe(RIDES.scale["moon-ride"] ?? RIDES.defaultScale);
     expect(rideScale("not-a-ride")).toBe(RIDES.defaultScale);
+  });
+});
+
+describe("?ride= (Dec 7: your pawn on a ride in the town, to check it in either renderer)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  it("read from the address once, as the page opens; counts only where the test switches do; absent without it", async () => {
+    vi.stubGlobal("location", { search: "?engine=3d&ride=riding-chirp" });
+    vi.resetModules();
+    const sw = await import("../src/test-switches.ts");
+    vi.stubGlobal("location", { search: "" });
+    vi.stubEnv("DEV", true);
+    expect(sw.townRideAsked()).toBe("riding-chirp");
+    vi.stubEnv("DEV", false);
+    expect(sw.townRideAsked()).toBeNull();
+    vi.resetModules();
+    vi.stubEnv("DEV", true);
+    expect((await import("../src/test-switches.ts")).townRideAsked()).toBeNull();
+  });
+});
+
+describe("?engine= (Dec 7: the world engine draws everyone's town; `?engine=old` the old one, our own switch for now)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  it("the world engine unless the page opened with `?engine=old`; `?engine=3d` asks for the default", async () => {
+    for (const [q, on] of [["", true], ["?engine=3d", true], ["?sky=night&engine=old", false], ["?engine=x", true]] as const) {
+      vi.stubGlobal("location", { search: q });
+      vi.resetModules();
+      expect((await import("../src/test-switches.ts")).TOWN_ASKED.engine3d, q).toBe(on);
+    }
+  });
+});
+
+describe("the preview's town (Eric, Dec 7: a busy town on the preview only; settings.ts PREVIEW_TOWN)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  it("only the preview's host: chessroyale-preview on workers.dev; never hunchess.com or any other", async () => {
+    const { previewHost } = await import("../src/test-switches.ts");
+    expect(previewHost("chessroyale-preview.eric.workers.dev")).toBe(true);
+    for (const h of ["hunchess.com", "www.hunchess.com", "chessroyale.eric.workers.dev", "chessroyale-preview.hunchess.com", "localhost", "chessroyale-preview.eric.workers.dev.evil.com", ""])
+      expect(previewHost(h), h).toBe(false);
+  });
+  it("there, 25 more guests by default; `?crowd=N` overrides (0: none); elsewhere none unless asked", async () => {
+    const crowd = async (hostname: string, search: string) => {
+      vi.stubGlobal("location", { hostname, search });
+      vi.resetModules();
+      const sw = await import("../src/test-switches.ts");
+      return [sw.TOWN_ASKED.crowd, sw.PREVIEW];
+    };
+    expect(await crowd("chessroyale-preview.eric.workers.dev", "")).toEqual([PREVIEW_TOWN.crowd, true]);
+    expect(await crowd("chessroyale-preview.eric.workers.dev", "?crowd=52")).toEqual([52, true]);
+    expect(await crowd("chessroyale-preview.eric.workers.dev", "?crowd=0")).toEqual([0, true]);
+    expect(await crowd("hunchess.com", "")).toEqual([0, false]);
+    expect(await crowd("hunchess.com", "?crowd=50")).toEqual([50, false]);
+    expect(PREVIEW_TOWN).toMatchObject({ crowd: 25, riders: 12, ride: "riding-chirp" });
   });
 });
 

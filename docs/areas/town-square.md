@@ -171,8 +171,22 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **Straight into a building, and the last town spot** (Nov 27, [decision](../decisions/2026-11-27-town-return.md)): back from a tower
   floor, or with a building kept as your last spot (`town/spot.ts`: set as a room shows, let go on the street; this device's, by account),
   the town opens inside it (the tower in front of its clerk), the street not loaded (`startTown`'s `defer`) until you go out (`wake`, its
-  loading card up). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
+  loading card up). Nobody else is dressed, and no one's tag made, until then either (Eric's rule, Dec 9: nothing from outside the door
+  loads or runs until you walk out of it; the street's frames never run before it: `drawable()` is false while loading) (Dec 9, Eric's PC: "10 seconds at 5 frames per second" opening into the
+  tower: the preview crowd's 12 riders made their ~80 frames each behind the room, one a frame; `dressLater`, flushed as `loadTown`
+  starts, under its card; `?crowdRides=N` puts a test's crowd on rides, `__rideFrames()` counts ride frames made, `?report` says
+  "N ride frames made" on a worst frame and after a card). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
   (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: the tower's @perf test (`e2e/mem-probe.js`).
+  **Back with no wait (Dec 9, [decision](../decisions/2026-12-09-back-to-tower-card.md)):** while a floor's result shows, its floor room
+  and the lobby are loaded quietly (`town/tower-ahead.ts`, started by `useTowerEnd`): the town's and the rooms' code, the scenes, then
+  each room's frames painted `SHOP_FEEL.loadSliceMs` a frame (load-slice.ts), only where both rooms' art modules have run on this page
+  (`artLoaded`: a module's first run builds its pictures in one task, 0.5 s at 4x). Loaded: "Back to the Battle Tower" opens the room
+  from black, no card. Not loaded (a reload mid-floor, a friend's party): the same loading card as the street's, its own lines
+  (`LOAD_ROOM`: "Saving your floor…", "Opening floor 3…", "Drawing the room…"; the last spot: "Opening the Battle Tower…"), whatever's
+  left painted at once. Either way the room shows only once its first frames settle (ShopRoom `settleFirst`, by `TOWN_FEEL.loadWarm*`,
+  no time cap), so its shader and first draws are paid under the black or the card. The street loads only as you walk out of the
+  tower's door, under its own card. Hook `__towerAhead()`. Tests: e2e `battle-tower.spec.ts` (`cardProbe`): back with no card and no
+  program linked once the room (and the lobby below it) shows; out of the lobby's door, the town's card.
 - **A deploy while the town is open** (Nov 15, [decision](../decisions/2026-11-15-stale-tab.md)): its rooms' and intros' code comes
   from the tab's own version's files, which the service worker keeps while the tab is open ([ops.md](ops.md), "A deploy and the tabs
   already open"). Where it can't (no worker yet), `stale.ts` loads the page again and the town comes back where you were: your square
@@ -669,6 +683,13 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     `botLeaveAfterGameMs` (4 s), unless its table's card holds it.
 
 ## Inside a shop (Nov 2, round 1)
+
+**Figures sharp (Dec 9, Eric's rule: docs/rules/eric.md):** every figure the room draws (your pawn, its ride, a boss, the keepers, a
+crew, party mates) is smoothed only when it's drawn smaller than its pixels on the screen's own (`town/sharp.ts` `smoothDown(cssPxAPixel,
+DPR)`; room scenes get the room's `dpr` in `FxDraw`); bigger, nearest. Until Dec 9 the rooms smoothed one drawn under 1.5 times its size
+in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window. `__shopRide()` gives your figure's `box` and `scale`
+(screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
+sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
 
 **Frame rate inside (Nov 11):** the room keeps its back (ceiling, what's past the walls, the floor and the one-frame plans that come first) as one picture while the camera rests (`drawBack`, `__shopStill()`): the floor is laid every frame as some hundreds of clipped, stretched triangles, the costliest drawing of a room's frame (headless, CPU slowed 4x: 20 fps with it, 60 without). The second frame the view is the same (camX, camY, the zoom, the claw's close-in, the canvas size) the back is copied as drawn; while it stays, one copy draws it. The camera's follow spring now settles exactly (within 1e-4 of a square) so a resting view stays the same. A moving view draws as before (walking in a room is still about the floor's cost: the next step if it matters). [2026-11-11-town-room-perf.md](../decisions/2026-11-11-town-room-perf.md). **Walking (Nov 11):** the back is drawn by WebGL (`shops/back-gl.ts`): the ceiling's picture, a cave's rock, the day outside and the floor (its picture with the still plans, uploaded once; each frame one mesh, two triangles a square, through the room's `P`) into one opaque picture, copied onto the canvas in one `drawImage` where the back was, so the pools, figures and darks blend with it as before. No WebGL or a lost context: the 2D way (`drawBack2d`). `?back=2d` (anyone's) draws it the 2D way, to compare with `?report` on a phone. Hooks: `__shopStill()` adds `gl`, `backTris` (2D floor triangles in the last back: 0 with WebGL) and `glTris`; `__shopBackDiff()` draws the back both ways and compares; `__shopBench(n, true)` times a draw with the view moving. Scripts: `scripts/perf-room.mjs`, `scripts/stills-room.mjs`. Headless can't show its speed (no GPU: WebGL is software there). [2026-11-11-room-smooth.md](../decisions/2026-11-11-room-smooth.md). **Going in (Nov 11, Eric: "just make it take an extra second"):** while the town zooms on the door the room's pictures are painted at most `SHOP_FEEL.loadSliceMs` (4 ms) a frame (`shops/load-slice.ts`), the rest once it's black; the black lifts once the room has drawn `warmFrames` (3) frames, `warmMaxMs` (1 s) at the most, so their first-time costs are under it. Measure with `scripts/door-room.mjs`.
 
@@ -1424,6 +1445,503 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
   - Decision: [2026-11-05-street-controls-map.md](../decisions/2026-11-05-street-controls-map.md). Stills:
     `docs/street-controls-map/`.
 
+## The world engine (everyone's town since Dec 7; `?engine=old` our own switch for now)
+
+`/town` draws the town with the world engine: Three.js, a depth buffer, static geometry built once
+([decision](../decisions/2026-12-06-world-engine.md)). Behind `?engine=3d` from Dec 6; everyone's since Dec 7 (Eric: "go keep all
+five"), with all five looks on. `?engine=3d` still asks for it. `?engine=old` (anyone's) draws the old renderer: our own switch, kept until
+Eric has played the 3D town for about two weeks after it goes live (not Dec 14), when its code goes (`test-switches.ts TOWN_ASKED.engine3d`,
+`engine3d.ts ENGINE_3D`).
+- **When it can't start** (Eric, Dec 7: "We're not going to support these random ass old phones anyway."). Never the old town. No
+  WebGL 2: "Chess Town can't run on this device." at once, nothing loaded. The engine failing to start (`startTown3D` throws: no context,
+  or Three.js; its decoded pages let go) or its context lost and not back within `LOST_WAIT_MS` of the page showing: one reload of the 3D
+  town, then "The town didn't load. Please retry." (`Town.tsx fail`, gl-fail.ts), reported as "no-context" or "not-back", then "retry".
+  (Dec 7 to 8 a failing start loaded the old town once instead.) A context lost and back: the loading card comes up, the town's pages are
+  fetched again and put on the GPU (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile
+  (`dark()`). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",
+  `e2e/problems.spec.ts` "the town on a device without WebGL 2 …"; the failing start: `e2e/town-street-render.spec.ts` "the world engine
+  can't start: …".
+- **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
+  `blocks.ts` (pure): every block's walls, roof and lid as triangles by chunk (seen from outside only: no floor, no inside faces),
+  the sprites and lights by a chunk four times the blocks' (`chunkSide`; Dec 7, the audit), each block's bounds on its corners, the
+  atlas's shelves (`packAtlas`: a narrow page beside another), and the near side's rule (`nearSide`). `lens.ts`
+  (pure): the camera's numbers, a world point to the screen, a tap to the ground. `engine.ts`: the Three.js renderer; the only file
+  that imports Three.js (`three@0.170.0`, pinned), loaded by a dynamic `import()` only when the switch is on.
+- **The town as a world** (`town/world-town.ts`): the plan's ground, every box of `boxes.ts` as a closed block with its baked front,
+  sides, rear and roof, the props that aren't boxes as sprites. The pictures are the bake's own pages (`manifest.ts`), found by name.
+  Each block's inside color is its front's own tone in shade (`pictureTones`, read from the pages once as the town loads).
+- **The town screen's side** (`town/engine3d.ts`, `Town.tsx`'s `eng`): each frame it sets the camera and hands over where every boss,
+  bot, sidekick and player stands. Taps (`pick`), a card's anchor and the first-time hint read the engine's projection. A tap finds
+  a building on its own drawn outline (`boxUnder`: each box's footprint crossed by the tap's screen column, up to its drawn top), so
+  a roof drawn up in the sky is tapped and so is a far building whose foot the curved ground draws on a nearer row; a figure standing
+  behind a building isn't tapped through it (`pick`: the building wins unless the figure is nearer, or within 0.35 squares of its
+  front). Dec 7, the audit: until then a tap above the horizon found nothing and one on a building could take a bot hidden behind it.
+  The engine
+  draws on the town's own canvas (`canvas.town-canvas`, `data-engine="3d"`, `data-backend="webgl"`; Dec 7: until then a canvas of its
+  own under it, which the door zooms' transform missed), so its taps, its door and board zooms and its WebGL rules are the engine's.
+- **The camera is the old one, number for number** (Eric, Dec 7: "the viewing angles should have not changed"). `engine3d.ts aim`
+  works the view out with `camera.ts setView` (the zoom step's numbers, the box's shape) and gives the lens its height, distance back,
+  pitch, focal length, lens center, the ground's curve and the rim. Heights stand parallel to the screen (`LensSet.upright`): a point
+  up a wall is drawn straight above its foot at its foot's size, as the old renderer drew every wall and figure.
+  `world-engine.test.ts` holds the lens to `camera.ts proj` at every zoom step, on a phone's box and a computer's.
+- **A sprite is never cut or striped.** It stands whole at its foot's depth, 0.12 squares nearer (`engine.ts SPRITE_NEAR`; 0.3 until
+  Dec 8, which brought a tree or a pawn a quarter square behind a corner or a fence in front of it: the audit's section 6 #4), and figures on one spot keep the
+  order they were handed over in, by a hair of depth (0.02 squares at most; until the audit, up to half a square, which brought a
+  later bot in front of a nearer one or a wall). One nearer the camera than that is held at the near plane, never cut away. Only a
+  building in front of its foot hides it. The ground is drawn where nothing stands (the
+  stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
+  everything solid.
+- **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: shown smaller than their pixels,
+  filtered and mipmapped; shown bigger, nearest, never smoothed up (Eric's rule, Dec 9: docs/rules/eric.md, `town/sharp.ts`); their color
+  stored times their alpha (held to 0..1 as it's lit), blended after everything solid and after the lights' glows, the farthest first
+  (`engine.ts` `SMOOTH`): the meshes by their farthest figure, and two sharing a picture within their mesh (`Batch` `sorts`). They write
+  no depth (Dec 8, the audit's section 6 #1: a nearer pawn's soft edge cut a hole in one behind it); a snowflake just behind one is
+  drawn over it. The bosses and sidekicks are
+  pixel art: each texel as it is. A figure's shadows are the old renderer's two (the soft one, the contact shadow), flat to the
+  screen (`Engine.shadow`).
+- **A building is whole or not there** (Eric, Dec 7: "it should just be going up all the way ... really close to the edge"). No
+  block is sliced. A block is left out only when it stands across the line of sight: it reaches the near side (from
+  `streetNearCut` behind you toward the camera) within `NEAR_WAY` (0.4) squares of the line from the camera to your pawn. Every
+  other block stands whole, each face with its picture, down to the screen's edge; a covered side wears its own picture, its
+  opposite side's mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's
+  `NEAR_SIDE`; a sign and a wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown.
+  Hedges and the Colosseum's ring and portal always stand (`Block.stays`).
+- **Against a row, the camera turns to face it, and stays** (with the world engine only; `Town.tsx`, where `turn.aim` is called):
+  stopped on a square right against a row's building (`Town3D.buildingOn`) with the row behind the camera, the base heading turns
+  half round, so the camera eases round to face the row (`streetTurnMs`) and stays that way as you step away. A row behind it on
+  the other side of the street turns it again. Not during a drag's look round, not while you walk, not on a home's strip, not in a
+  lane one square wide.
+- **Every figure whole on screen** (Eric, Nov 4): a boss, a bot or a sidekick fades out before the box's foot or side would cut it
+  (`engine3d.ts edgeFade`, the old renderer's rule).
+- **The hour and the weather:** the sky's colors, the tint and the lights from `sky.ts`. What stands stays crisp up to the old rim's
+  far band and fades into the sky there (a block melts away over four squares past the rim, never dithered); the ground takes the
+  old light haze. The lamps, the lanterns, the flames and a handful of windows shine (below, "The lights"); snow on
+  the ground and roofs, and falling as one GPU particle system.
+- **Over the world:** name tags (the old rule: yours always, the others' near you), the homes' names, a boss's bubble, each a picture
+  made once and drawn at its own size; none for a figure behind a building (`hidden`: the ground from the figure to the camera's foot
+  walked for a building drawn over its head). The signs' lettering lies on the fronts as decals. The edge
+  chips, the pressed square and the ring where you're headed follow the old renderer's rules from the engine's projection.
+- **The look pass** (Dec 7; Eric: "make it look a bit nicer and feel like the animation, the lighting"; why, the calls and the cost: "The look pass" below):
+  five switches in `feel.ts look3d`, each on its own, by day none changing a pixel. `?look=` tries them on a page
+  (`?look=none`, or the names to keep on: `?look=pools+glow`; `engine3d.ts lookOn`, `townLook`).
+  - `pools`: at dusk and night the lamps and the few lit windows light the ground, the walls near them and whoever stands there.
+    `world/lightmap.ts` (pure): `lampsOf` finds the lights among the world's glows (one at a foot is a pool, one up a wall a window),
+    `bakePools` makes one picture of the ground (`look3dPools.texels` a square), a lamp's light stopped by buildings; `engine.ts LIT`
+    reads a texel of it. With it on, the pool drawn under a lamp as a picture is left out.
+  - `glow`: a soft glow round each light of its own in its own color, never round a window (`Glow.light`; `blocks.ts` "halo" mesh,
+    `engine.ts HALO_FS`; `look3dGlow`), and the flicker of the lights the art marks (`lightFlicker`, `engine.ts SWAY`: a wall's
+    lights and the street lamps' flames alike, since Dec 8).
+  - `skyEase`: the sky's colors, the tint, the haze and the lights ease to each new reading of the clock over `skyCheckMs`
+    (`Engine.setLight`, `easeLight`); the first reading is taken as it is.
+  - `camEase`: a turn or a zoom re-aimed midway starts at the speed it had (`turn.ts glideAt`, `Turn`, `LookAround` and
+    `StreetZoom`'s `carry`); from rest, the same curve and time as ever. 3D only.
+  - `sunSide`: at dawn, dusk and night a wall turned to the sun takes the light's color and one turned away the shade's
+    (`look3dSun`; a wall's green in `blocks.ts`, `Light.lit` and `Light.shade`).
+  - Each light's own color: `world-town.ts glowTones`, read from the pages as the town loads.
+- **One WebGL context.** With the engine the old renderer is on Canvas 2D, on a canvas never shown, and puts nothing on the GPU.
+  `Engine.dispose` gives the context back (`forceContextLoss`) and takes its listeners off; a disposed or lost engine draws nothing,
+  and a refill landing after the town closed is let go.
+- **What it lets go** (Dec 7, the audit): a picture the game is done with leaves the engine with its mesh, geometry and material
+  (`Engine.forget`, the kept things a `Set`). Someone leaving or changing clothes lets their outfit and ride go unless someone here
+  wears the same (`Town.tsx forget3d`), their name tag goes once no one of that name is here (`Town3D.forgetTags`), your old outfit
+  goes as you change (`youArtIs`), and a ride's frames go as rides.ts frees them (`watchRiderDrops`). Guard: `e2e/town-street-render.spec.ts`
+  "the world engine lets go of what it made": in and out of a shop ten times, the GPU's counts don't grow (`__town3d().held`).
+- **What a frame costs** (Dec 7, the audit): figures, shadows and labels are meshes that grow as a frame needs (`Batch`: 16-bit
+  indices, 16,383 at most) and upload only what the frame wrote; a moving front's frame uploads its four corners; the tables write
+  only the pieces that move. The sprites and the lights are culled by chunk, the signs and tables by their box; a light past the
+  fog's end is moved off the screen whole and its clear pixels aren't blended. A zoom moves the fog alone (`setFog`).
+- **Neon's second audit, fixed** (Dec 8; [decision](../decisions/2026-12-08-world-engine-audit-2.md); measured before and after there):
+  - *Nothing piles up off the screen:* a static mesh is written only while it's drawn. The moving pictures (`Anims`) skip a chunk off the
+    screen and catch up the frame it's back; the game's sprite sets (`OwnSet`, the park's tables) send what was written as one part
+    with the next frame that draws them, and the tables write nothing while the park is past the fog. No buffer waits on more than
+    `RANGES` (8) parts. Until then Three.js kept every part asked for a mesh it didn't draw, for as long as it stayed off.
+  - *The game's own pictures share pages* (`Engine` `spotOf`, `Shelves`): name tags, the homes' names, bubbles, the "zzz", dressed pawns,
+    item frames, rides' frames and marks, the sun, the moon and the clouds go on 2048-texel pages (8 texels apart, mipmapped), one draw a
+    page and kind (labels, smooth figures, the sky's pictures), not one a picture. A page with nothing left on it starts again empty; a
+    full page mostly let go is packed again. A crisp label (the "zzz", the quote's panel) is read texel by texel (`LABEL_FS`).
+  - *The soft pass only where it's needed:* a sprite whose picture (or a frame of it) has see-through pixels is drawn again, blended
+    (`softOf`, read once from the pages as the world loads; `blocks.ts` kind "soft"). In the town every sprite chunk has some, so this
+    saved triangles, not draws.
+  - *Past the fog's end, nothing:* a boss, a bot or a player standing there isn't posed, shaded or handed over (`Town3D.pastFog`, the
+    shader's own measure). Their shadows fade with the fog as they do (`FLAT_FS`; Eric: yes, Dec 8).
+  - *The load a step at a time under the card:* the town's art, its world, the engine, each atlas page's upload, the see-through
+    check, the meshes, the light bake, the GPU's meshes, the signs and the tables, each its own task (`startTown3D`, `Engine.load`;
+    the bake's buffers taken in turn, 16-bit indices made once). Then `Engine.warmUp`: every shader compiled (Dec 9: `compileAsync`, so
+    where the GPU offers KHR_parallel_shader_compile they link side by side without blocking the card), then used once in a frame
+    of its own never shown, one after another, and each program's link checked once; then one frame of the town drawn under the card
+    with every label and ride frame it needs (`Town3D.warmUp`). The first frame shown costs a frame.
+  - *A crowd goes up between frames:* a frame makes no label and puts no picture on the GPU. New labels, a dressed pawn's picture, an
+    item's frame or a ride's frame are asked for and made and put on their pages between frames (`Town3D.between`, in Town.tsx's
+    `pumpSoon` slice, `picSliceMs`), as the old renderer's picture service did; each is drawn from the frame after (plain, or on foot,
+    until then; a tag at a new pixel ratio or a new size keeps drawing its last picture until the new one is made). Fixed on the way:
+    `forgetTags` read a sized tag's key (`tag|bot|Name|10`, a screen under 1.5 device pixels a CSS pixel) as the name "Name|10", so every
+    sized tag was let go each time it ran. Measured first: making a page's smaller copies again on every frame that brought a picture cost a crowd's arrival a
+    third more a frame, and writing each picture's own smaller copies from canvases cost more still.
+  - *The old renderer's decoded baked files* (about 150 MB, which it still loads beside the engine's) are let go once the engine has its
+    own; none of their pictures is read after (`__townPaint().pictures.lateReads`). Until then they were held for the whole visit.
+  - *Close-ups let go:* the statue's finer drawing, quote lines and panel leave the GPU as you leave the statue and at a new pixel ratio
+    (`Close3D.clear`).
+  - *The full run's two failures* (Dec 8, #1333, both green on main): **a town's load waited on the GPU process** (`town-ranked.spec`,
+    a fourth town not ready in 90 s): Three.js reads UNPACK_ROW_LENGTH and UNPACK_IMAGE_HEIGHT back before each copy, which Chrome
+    asks the GPU process each time, and its own shader check asks three questions more a program. With three other towns drawing on CI's
+    software GPU each question waits a turn behind their frames: about 200 a load, 27 s of a fourth town's 30 (old renderer: 7.5 s).
+    The engine's context answers the two settings from its own record (`keepUnpackState`), Three.js's shader check is off and
+    `warmUp` checks each link once, and the warm-up's renders go one after another, not a frame apart: 10.4 s. **A tap point 0.3 px off
+    a figure** (`town.spec` "Hollow's card"): `Town3D.tapPoint` took a point its `pick` confirmed at that point only, and the tap's whole
+    pixel landed on Hollow beside his cave. It now asks for 2 px of room every way, as the old renderer's `clearAt` does.
+- **The canvas's pixels:** the old renderer's (at most 2 device pixels a CSS pixel; `?dpr=1.5` tries fewer, in either renderer).
+- **The park's tables** (`town/tables3d.ts`, `town/table-games.ts`): each table's slab, board, pieces and clock characters are built
+  once (one picture, the tops as decals, one mesh of small sprites with a slot for every piece and clock character). Two sitting
+  play a game (`stepGame`: the old renderer's look-only moves); only the pieces a move moves are written, while they slide,
+  and the clock once a second (it holds at "99:59") (`Engine.sprites` gives back a set whose `put` moves one sprite). A frame in which no game moves
+  writes nothing (`__town3d().tableWrites`). A waiting table's free stool has its ring on the ground.
+- **Also in 3D:** rides (their frames put on the GPU a few a frame, ahead), moving fronts and props (the fountain's water: four
+  texture points rewritten as a frame turns), and a lost context's recovery (the pages fetched and put back).
+- **Taps far off** (Dec 7, found as every town spec moved to the engine): `lens.ts toGround` meets the curved ground exactly (a quadratic;
+  its search didn't settle far up the screen, so a tap on ground drawn far ahead landed nowhere), and `engine3d.ts boxUnder` walks down
+  the screen from the tap at each foot's own size (an eighth of a square, 2 px at least), so a tall far wall takes a tap from its foot
+  to its top (until then only the Colosseum's lowest part did).
+- **The specs' hooks answer for the engine** (Dec 7): `__townAt` (`Town3D.tapPoint`: a point the engine's `pick` confirms, with
+  `TAP_ROOM_PX` of room every way since Dec 8), `__townCam`'s
+  `figures`, `you` and `boxes` (`figureBoxes`, `drawnBox`, `boxDraws`), `__townTags`, `__townNames`, `__townPaint().snow` and `backend`,
+  `__townCall`'s spot (`figureSeenAt`), and the canvas's pixels in its own pixels, as `getImageData` takes them (`Engine.pixels`).
+  Eight tests of the old renderer's own atlas, districts, picture service and shader open `?engine=old` (our own switch for now), each saying why.
+- **A statue's close-up** (Dec 7; Eric: "walking up to the statue no longer zooms in on it like it should"; `town/close3d.ts`): the
+  old renderer's on the engine's lens. The same trigger and timing (`Town.tsx stepClose`, whose `close` state the engine shares), the
+  same framing (render.ts `lens`'s numbers: the statue magnified to fill `closeTop`..`closeBottom`, above or beside the buttons), handed
+  to the lens through `setView`'s `mag` and shift (`engine3d.ts aim`). The finer close-up drawing (made on the loading screen by the old
+  renderer's picture service, `Renderer.closeDrawing`) crossfades in over `closeSwap`; figures and their tags nearer than the statue
+  fade (`closeNearFade`); no chip lies over it; the quote is written on the panel line by line as labels. Statues take taps
+  (`pick`, `tapPoint`). The finer drawing still comes from the old renderer's code: it moves with the leftovers when that code goes.
+  Tests: `e2e/town.spec.ts` "the bronze/marble statue …" and "walking up to a statue zooms in on it with the world engine …".
+- **The preview's town** (Eric, Dec 7; `settings.ts PREVIEW_TOWN`, `test-switches.ts previewHost`): only on chessroyale-preview on
+  workers.dev (the host's start and its end both, so hunchess.com never matches), 25 more guests wander by default, the first 12 on a
+  ride each picked at random, and your pawn rides the grasshopper. `?crowd=N` (0: none) and `?ride=` still override. Unit check:
+  `test-switches.test.ts` "the preview's town".
+- **Everything the old town drew is in 3D** (Dec 8, the finish; `docs/decisions/2026-12-08-world-engine-finish.md`):
+  - *The sky:* the sun or the moon and the clouds are the old renderer's own pictures and places (`sky-draw.ts SkyPainter.place`,
+    which both renderers call), handed to the engine each frame as sky pictures (`Engine.skyPic`: a screen rectangle, drawn only where
+    the sky shows, under the hour's tint). Each look's pictures are made and put on the GPU as the town loads (`Town3D` keeps them by
+    key). The stars are one set of points made once a box size (`Engine.setStars`), shown by the night's weight (`starShine`); the
+    twinkle is worked out in the shader, so a frame writes nothing for them.
+  - *The "zzz"* over an away player: zzz.ts's three Zs (`zAt`, shared with the old renderer) as crisp labels beside the head, at the tag's
+    size, for everyone; not over a building the pawn is behind (`Town3D.zzz`).
+  - *An item's loop frames:* the frame of the moment (`loopAt`) as a second smooth figure over the still, in the same place, ordered a
+    hair nearer (`FigureDraw.over`).
+  - *Your trail:* the droplets running on foot (a flat mark, `Engine.mark("drop")`) and on a ride its marks (its pictures lying where
+    they landed, as figures), as render.ts `drawMarks`; the destination's ring never on a ride or while its frames are coming.
+  - *A ride on its way:* your pawn on foot stands in its box and under its tag (render.ts `soonBox`), so nothing moves as it comes.
+  - *Snow caps:* a town wall's and the Colosseum's ring's and portal's tops (`Block.caps`): in the block shader, a wall's texel with a
+    clear one up to four texels above it takes the snow, only while it snows.
+  - The specs' hooks read these from the engine: `__townRide` (the ride's state, `marks`, `ring`), `__townYou().item`,
+    `__townHere` (`drawn`, `tag`: each tag carries its person's index, so two players of one name are told apart), `__townAt("lamp")`
+    and `__townAt("light")` (`Town3D.lampAt`, `lightAt`: the lamp's glass and a home's lit doorway as the engine stands them).
+- **A boss's home keeps its own lights** (Dec 8): its art's few lights (a lit doorway, a lantern, a counter) always shine, as a light of
+  its own does; `litWindows` leaves its block alone and counts only the rows' windows. Until then a lit doorway up off the ground
+  counted as a window and went dark unless picked (Babur's Circus, Folio's door: `e2e/town.spec.ts` "the lights at dusk and night",
+  "Folio's Folded House").
+- **A building's screen box is its own** (Dec 8): `tapPoint` and `boxDraws` put a building's box round its footprint's middle
+  (`camX + wrapFX(x - camX)`); they had it round the camera's column (`x - wrapFX(x - camX)` is the camera's x), so only a home you
+  stood in front of could be found.
+- **The lights** (Eric, Dec 7: night "is way too many lights ... just the street lights is probably enough, and a couple windows in
+  a couple of the buildings lit is plenty ... like how the Battle Tower just has a few lights on"). The bake marks each light piece
+  (`paint-jobs.ts`, its flags: 1 flickers, 2 a light of its own, the art's spots with a `halo` and the pools). A light of its own (a
+  lamp, a lantern, a sconce, a flame) always shines, with its glow in the air. A window shines only if it's one of the handful
+  `world-town.ts litWindows` picks: `feel.ts litWindows` (3%) of the town's 2,537 windows, two to a building, on its front where it has windows (76 windows on 39 of 188 on Dec 8, before
+  the homes were left out), by a fixed seed; a boss's home keeps all its own lights and isn't counted (below, Dec 8). Every other window is a dark pane: not among its wall's glows, so no light, no pool share and no glow in the air. The
+  street lamps' flames flicker (`park.ts PARK_LAMP_LIGHTS`, in both renderers). Halo rectangles: 2,560 a copy of the town before
+  (each drawn in up to three wrap copies: the audit's ~7,550 a frame), 23 after (the lanterns, sconces and flames up a wall). The old renderer is unchanged (it lights every window).
+  Tests: `world-engine.test.ts` "a handful of windows lit …", "… a light of its own gets its soft glow …; a window none", "a lamp's
+  flame flickers …".
+- **Building on the world engine** (Eric, Dec 7: "I want to be able to say, let's build a new building, or this new dungeon, and it
+  gets built, and it doesn't have sloppy, slow code."). A world is data (`world/types.ts`); only `world/engine.ts` touches Three.js
+  (guard: `world-engine.test.ts` "no file of the game but world/engine.ts uses Three.js"). What a world hands it and what it gets free:
+  - *A building:* a `Block` (a footprint, a height, a `WallArt` a side, roof faces) in `WorldData.blocks`. Free: merged into its chunk's
+    mesh, culled by chunk, closed from outside, left out on the near side whole, faded at the rim, lit by the hour, the pools and the sun's
+    side, snow on its roof, freed with the world. Taps and what hides what: `world/index.ts` (`WorldIndex`, built from `WorldData`:
+    `at` a ground point, `pick` a screen point on the drawn outline, `hides` a point behind it; `solid` and `top` from the world).
+  - *A light:* a `Glow` on a wall or a sprite (`light: true` for a lamp, a lantern, a flame; none for a window, and leave out a window
+    that's dark). Free: its picture, its pool on the ground (baked once, stopped by buildings), its glow in the air, its flicker
+    (`flicker`), chunked and culled, off by day.
+  - *A thing standing:* a `Sprite`. Free: chunked and culled, never cut by a wall behind it, its soft pixels blended, its frames moving.
+  - *A figure:* `Engine.figure` each frame (a `FigureDraw` reused, never a new object). Free: an atlas picture (a boss) in one mesh, a
+    picture of the game's own (a pawn, an enemy, an effect) on a shared page, a draw a page, not a figure; grown as a crowd needs, only
+    what it wrote uploaded, ordered by depth, its shadows (`Engine.shadow`), skipped past the fog by the game (`pastFog`). A label
+    (`Engine.label`) the same, on the same pages. New pictures go up with the next frame drawn (`warm` ahead of it); a world that brings
+    many at once hands them over between frames (`Town3D.ready`, `between`; `Engine.copyPictures`).
+  - *Its load:* `new Engine` then `await engine.load(pages, pause, step)` and `await engine.warmUp(pause, step, sliceMs)`, under the loading
+    card: nothing of it is one long task (shaders used a program at a time, a frame every `sliceMs`), each step named on the card
+    (`EngineStep`, load-steps.ts), and the first frame shown costs a frame. The engine's code is fetched as the town starts loading,
+    beside the pictures (`engineModule`, Dec 8).
+  - *A room or a dungeon:* another `WorldData`. Not free yet: below.
+  - **Before the first room or dungeon** (neon's second audit, section 2; Eric, Dec 8: "you can make those changes" to this split: not
+    built now, as no world uses them yet and they'd be untested code). That job starts with these:
+    - *Depth-tested ground, sized from the fog* (#2). The ground is drawn where the stencil says nothing stands, with no depth test, at
+      height 0, on a grid of `GRID` (30) squares each way. Stairs, pits, bridges or a second floor break it, and a map zoomed out past
+      the fog's 30 squares runs off its edge. Fix: draw the ground depth-tested and depth-writing (drop the stencil trick), size its grid
+      from the fog's end (or chunk it), and let `GROUND_FS` read a tile picture, not only a color a square.
+    - *Inside faces and a cutaway a wall* (#3). A block is seen from outside only (`FrontSide`), and the near side leaves out a whole block.
+      Inside a room its walls vanish, and the near rule hides the whole room. Fix: an interior or two-sided wall in `WorldData` (a wall
+      segment of its own), and a cutaway of the walls turned away from the camera on the near side, not the whole block.
+    - *Lights that move* (#4). `bakePools` is static, on the main thread, and grows with the map's area (a map 4x bigger: 16x the bake).
+      A dungeon needs a torch you carry, spells, braziers lit and put out. Fix: keep the bake for fixed lamps, and add a few (4 to 8)
+      nearest moving lights as uniforms, read in `LIT` beside `uPools`.
+    - *A world swapped on one context* (#6). The engine and its WebGL context live and die with one world. Going from the town into a
+      room means two contexts or a new one (Safari allows few; every shader compiled again). Fix: split the renderer, the shaders and the
+      game's pages (kept) from the world's chunks, atlas and light bake (`Engine.setWorld(world, pages)`, swapped).
+  - Every GPU object is made by the engine and let go by `Engine.dispose` or `forget`; its frame (`begin`, `figure`, `label`, `mark`,
+    `shadow`, `draw`) allocates nothing.
+- Test hook: `__town3d()` (draw calls, triangles, meshes and how many of each kind were drawn, the lights whose pools were baked, what the bake lacked, the labels drawn,
+  what the GPU holds (`held`), the horizon's line, each home's roof on the screen and each person's drawn box; the game's pictures on the
+  shared pages (`own`: pages, pictures, copied, the most with one frame, repacks, looks put up), the atlas's layers, the blocks; null
+  with the old renderer). `__townPictureSum()` with the engine: the town's pictures in its bake and a hash of its atlas read back.
+- `?report` names the 3D frame's parts (Camera, Bosses, Others, Labels, Chips, Submit: the engine's own draw), and its GPU meter runs
+  round the engine's frame (`Engine.meter`).
+- `?ride=<ride id>` (a test switch): your pawn on that ride, in either renderer (`/town?ride=riding-chirp`, `&engine=old`).
+- Tests: `packages/app/test/world-engine.test.ts` (Dec 8: "nothing piles up off the screen", "the game's own pictures share pages",
+  "a world's blocks found by where they stand"), `packages/app/test/town-table-games.test.ts`, `test-switches.test.ts` ("?engine=");
+  `e2e/town-street-render.spec.ts` ("/town (Dec 7: the world engine, everyone's …", "the world engine's taps", "the world engine
+  lets go of what it made", "the world engine can't start: …"). Since Dec 7 every town spec runs on the engine.
+
+
+### How the world engine got here (moved from its decision note, Dec 7)
+
+The module map, who owns what, Eric's tries and what each changed, the look pass and the calls made along the way. What the engine does today is the list above.
+
+### The module map
+
+`packages/app/src/world/` knows nothing about the town. A world is data (`types.ts`):
+
+- **ground**: a grid of squares, a color a square (light and dark), seams drawn in the shader; it may wrap east-west.
+- **blocks**: closed boxes. A footprint, a height, a picture or a plain color for each wall, roof faces, a lid. A block is seen
+  from outside only (no floor, no inside faces) and is whole or not there: every block has all its walls, so any block can be left
+  out on its own and its neighbors still stand closed.
+- **sprites**: things standing still (trees, lamps, benches): camera-facing rectangles of pixel art, alpha-tested; their
+  see-through pixels blended.
+- **figures**: sprites that move (players, bots, bosses). The game sets where each stands and which picture it shows, each frame.
+- **lights**: the hour's light and fog; lit windows and lamps at dusk and night.
+- **weather**: snow, one GPU particle system.
+
+| File | What it is |
+| --- | --- |
+| `world/types.ts` | The world as data. |
+| `world/blocks.ts` | Pure: every block's walls, roof and lid as triangles by chunk, the sprites and lights one mesh a kind, each block's bounds, and the near side's rule (`nearSide`). No Three.js. |
+| `world/lens.ts` | Pure: the camera's numbers (height, pitch, distance back, focal length, lens center) as a view and a projection; a world point to the screen and a screen point to the ground. |
+| `world/engine.ts` | Three.js: the renderer, the chunks, the sprites, the figures, the light, the sky, the snow. Loaded only with the town page. |
+| `town/world-town.ts` | The town as a world: built from `street.ts`, `boxes.ts`, `world.ts` and the baked pictures. |
+| `town/engine3d.ts` | The town screen's side: feeds the engine the camera and the figures each frame, answers taps. |
+| `town/tables3d.ts`, `town/table-games.ts` | The park's chess tables: boards and pieces built once, a game's moves written only when they happen. |
+
+### Who owns what
+
+- **The engine owns** drawing: the depth buffer, clipping at the near plane, frustum culling by chunk, the static geometry (merged
+  once at load into one mesh a chunk and atlas page), the light and fog, the snow, and the projection (a world point to the screen,
+  a tap to the ground).
+- **The game owns** everything else: the map, who walks where, the chase camera's numbers (`turn.ts`, `feel.ts`, `zoom-steps.ts`),
+  taps and keys, cards, chat. Each frame it hands the engine the camera and where the figures stand. Nothing else changes per frame.
+
+### How a full-size map or a dungeon plugs in
+
+It is other data for the same engine. Static geometry is already cut into chunks (`WorldData.chunk` squares a side), each culled
+on its own. A bigger map streams by chunk: build a chunk's mesh when the camera comes near it and drop it when it's far, and load
+its atlas page the same way (the town's baked pages are already filed by district). A dungeon is blocks with `fill` on and a ceiling
+for a roof, with its own lights. Neither needs engine changes beyond the loader that decides which chunks are in.
+
+### Eric's first try, and what it changed (Dec 7)
+
+Eric tried the first build on his preview: "the viewing angles should have not changed, and I just verified they're not right."
+The first build was true 3D: flat ground, real perspective on every wall, figures standing upright in the world. It also showed
+sprites cut and striped by the walls behind them and by each other (a lollipop fused into the building behind it, a lamp striped
+into a wall, a pawn striped through a boss).
+
+**The camera is now the old one, number for number.** The lens takes the old camera's height, distance back, pitch, focal length
+and lens center at each zoom step, its curved ground and its rim. Heights stand parallel to the screen: a point up a wall is drawn
+straight above its foot, at its foot's size, as the old renderer drew every wall and figure. A unit test holds the engine's lens
+to `camera.ts proj` at every zoom step, on a phone's box and a computer's. This is still a depth buffer and geometry built once:
+the bend and the upright heights are a few lines of the vertex shader.
+
+**A sprite is never cut or striped (our call).** A sprite stands whole at its foot's depth, 0.3 squares nearer, so a wall behind
+its foot never cuts it. Two figures on one spot keep the order they were handed over in, a tiny step of depth each, so neither
+stripes through the other. A sprite is hidden only by a building in front of its foot. The ground is drawn only where nothing
+stands (the stencil), so it never cuts into a sprite's foot. The 0.3 is under a third of a square: a thing must stand at least that
+far behind a wall's line to go behind it, which nothing in the town comes close to breaking.
+
+### Eric's second try (Dec 7, later)
+
+"Why is this getting worse every time ... stand somewhere and hold like the mouse and do a 360, and every single angle looks
+horrific." And of his pawn: "Look at how shitty the coloring is around the [pawn] now ... It's all like pixelated." His own
+diagnosis of the slabs: "if you're running down a town street left and right, then yeah, you don't want to show the buildings that
+are in front of you because then it would block your view. But ... if you're running ... vertically ... then you would want to
+have the sides of you rendered out."
+
+What was wrong, and what replaced it:
+
+- **The near cut sliced buildings.** It was one upright plane across the screen behind your pawn: every building it crossed,
+  the rows beside you too, showed a flat face on the cut, a quarter of the screen at some headings. A sign's lettering and an
+  arch stayed behind and floated over the face. **Now a block is never sliced: it is whole or not there** (`blocks.ts nearSide`,
+  the same rule in the shader; what leaves one out changed once more on his third try, below). A sign and a wall's lights go with
+  their block. A block left out isn't tapped, and its home's name isn't shown.
+- **Every block has all its walls.** The first builds left out the wall two touching blocks share (Eric's "3 buildings could just
+  be one ... if the inner walls are shared"). With blocks left out one by one, a neighbor's shared wall shows, so it has to be
+  there. It costs nothing while both stand: it faces into its neighbor and the depth buffer drops it.
+- **A covered side has a picture.** The bake makes no picture of a side a taller neighbor covers. Such a side wears its own
+  picture where the bake has it (another of that box stands with the side free), else its opposite side's mirrored, else its own
+  front's (the same bricks and windows, a little narrower). The old renderer drew nothing there.
+- **The pawn was magnified texel by texel and cut out at half alpha.** Your pawn, a bot's and a ride's frames are smooth pictures
+  drawn at one size and shown at another. They are now filtered when small, from smaller copies (enlarged, nearest: Dec 9), their color stored
+  times their alpha (no dark fringe), and blended after everything solid, the farthest first. The bosses and sidekicks are pixel
+  art and stay as they were.
+- **The shadows are the old town's two**: the soft one and the contact shadow under the base, flat to the screen, under the hour's
+  tint.
+- **Far blocks melt into the sky** smoothly, up to four squares past the rim, as the old renderer draws them. They were thinned
+  out with a dither pattern: the Colosseum's wings looked like ghosts.
+- **A held press's run** steers by the camera the engine drew with: the 3D town sets the town screen's own view.
+
+### Eric's third try (Dec 7, night)
+
+On the build above a block was left out when all of it was nearer the camera than the line behind you (the old renderer's rule
+for a wall), or when it reached over that line within 2 squares of the line of sight. Running down a street, that dropped the rows
+beside you from your pawn's line down, and the bottom corners of the screen were bare ground. Eric: "it's still like making the
+stuff disappear too soon when you're running ... it should just be going up all the way ... really close to the edge ... you
+shouldn't see those empty gaps." And of standing against a row that was hidden because it was behind the camera: "when I'm on the
+lighter square tile, which is like right up against the building, I think at that point it's fine for it to just rotate around,
+like do an auto rotate. So you're facing the buildings."
+
+- **Only what stands across the line of sight is left out.** A block is left out when it reaches the near side (from
+  `streetNearCut` behind you toward the camera) within `NEAR_WAY` (0.4) squares of the line from the camera to your pawn: the
+  line of sight crosses it or grazes it. Being nearer than you is no reason any more. The rows lining a street stand whole down to
+  the bottom of the screen; a row you walk along, a square from your pawn's middle, is outside the way and stands too.
+- **Against a row, the camera turns to face it, and stays** (`Town.tsx`, where `turn.aim` is called; with the world engine only, the old renderer's camera is
+  left as it is). Stopped on a square right against a building of a row (`Town3D.buildingOn`) with that row behind the camera,
+  the camera turns to face the row, the same eased turn as a home's strip (`streetTurnMs`), and that heading is the base heading
+  from then on, as a look round locked in is. Eric, on the first version, which turned back as you stepped away: "once the camera
+  does its 180 spin, we want to just keep that as now what it's set to. But then if we were to run down to the other side of the
+  street ... it would flip 180, but then not auto flip back." So stepping away doesn't turn it; reaching a row behind it on the
+  other side turns it again. It never starts during a drag's look round or while you walk (a held key), a home's strip keeps its
+  own heading, and it doesn't fire in a lane one square wide (a building right ahead too). Then nothing of the row needs leaving
+  out.
+
+The bar from here (the director's): at any of 8 headings and 3 zoom steps, the 3D town looks at least as good as the old renderer
+at the same spot. `notes/assets/world-engine/spin/` has the sheets, old next to 3D, for six spots.
+
+### The look pass (Dec 7)
+
+Eric, after the fourth build ("looking better now"): "if we're doing this on the new engine, you'd think we would actually be able to
+even improve on the look a little bit ... as opposed to being like, let's cut corners to make it faster ... make it look a bit nicer
+and feel like the animation, the lighting ... that's the point of designing your own engine, is that you can have total control."
+His bar is unchanged: "butter smooth on a laptop with battery ... it must be smooth and the code clean."
+
+Five small things, each its own switch in `feel.ts look3d` (set one false and the 3D town draws without it), each tried on a page
+with `?look=` (`?look=none`, or the names to keep on: `?look=pools+glow`). By day none of them changes a pixel: the spin check drew
+144 views (6 spots, 3 zoom steps, 8 headings) with the look off and on, and the only pixels that differ are the walkers'.
+
+1. **`pools`: lamps and lit windows light what's round them.** At dusk and night a lamp lights the ground under it, the walls near it
+   and whoever walks through, and a lit window lights the street under it. It is one small picture of the whole ground, 4 texels a
+   square (216 x 216 for the town), baked once as the town loads from the glows the world already has (`world/lightmap.ts`): a glow
+   lying at a lamp's foot or in front of a door is a pool, a glow up a wall is a window. A lamp's light stops at a building, so the
+   ground behind one is in its shadow. Every world shader reads one texel of it at dusk and night and none by day. The light is added
+   in the thing's own colors over the tint and by the room left to full brightness, so a lit patch of ground keeps its checks and the
+   pale ground of dusk barely changes. It replaces the flat pool that was drawn under each lamp as a picture facing the camera.
+   Baked, because a list of lights in the shader costs every pixel a loop and caps how many lights a world can have; a texel costs
+   the same for 47 lamps or 4,000.
+2. **`glow`: a lit window glows softly, and flames flicker.** Each window's light gets a soft glow in the air round it, 0.42 squares
+   out, in the window's own color (Ginger's are ice-blue, the funhouse's pink): one more rectangle a light, shaded by a few lines with no
+   texture read, all in one draw at dusk and night. The candles, lanterns and torches the art marks sway as they do in the old town
+   (`lightFlicker`), worked out per light in the vertex shader. A full-screen bloom was the other way; it costs two more passes over
+   every pixel on a laptop at 2 device pixels, which is the opposite of the bar.
+3. **`skyEase`: the hour turns without a step.** The town reads the clock once a minute. The engine now eases the sky's colors, the
+   tint, the haze and the lights' strength to each new reading over that minute, where they used to jump (a small jump each minute
+   of a blend, a big one coming back to a tab). The fog's distances are the camera's and are still taken at once.
+4. **`camEase`: a turn or a zoom caught midway keeps its speed.** A turn re-aimed while it turns (the camera sent on round to face a
+   row, a snap locked in by setting off) and a second press of − or + used to stop dead and start again. Now the new move starts at
+   the speed the old one had (`turn.ts glideAt`). A move from rest is the same curve and takes the same time as before, so nothing
+   is slower and nothing lags a finger: a drag still turns the camera with the finger, frame for frame.
+5. **`sunSide` (ours): the low sun has a side.** At dawn, dusk and night the walls turned to the sun (west and a little south, the
+   side the art's own shade is lightest on) take a warm light and the ones turned away a cool shade, so a street at dusk catches the
+   sunset. By day both are 1. One multiply a pixel of a wall.
+
+**Calls made:**
+- The switches are the engine's (`world/types.ts Look`); the town's numbers are in `feel.ts` (`look3dPools`, `look3dGlow`,
+  `look3dSun`). The engine still knows nothing about the town: any world with glows gets pools.
+- A light's color is read from its own baked piece (its mean color, as the fronts' tones are read), once as the town loads.
+- The light on a figure is its foot's, less toward its head. A tall boss's head is a little darker than its feet under a lamp.
+- `camEase` is on only with the world engine. The old town's camera is as it was.
+- Not done here, and why: the sun, the moon, the stars and the clouds are still missing from the 3D sky (the next job on the list,
+  and the biggest lift left at night); shadows cast by figures in lamplight would need the lights per pixel.
+
+**Cost, as measured here** (the same walk under `?report`, at night, medians of three pairs taken in turn): our own code's time is the same; a night frame has 49 draws where it had 46 and 44,700 triangles where it had 29,600; by day
+nothing of the look runs. On this machine's software renderer the frame rate at night is 9 to 15% lower with all five on (a laptop's
+window at 2 device pixels: 4.78 to 4.07 fps; the slowed phone: 11.75 to 10.15), about half of it the pools' texel and a third the
+glows' blending. A software renderer pays for every pixel's work on the CPU; a real GPU could not be measured from here, and that is
+the reading that decides whether each switch stays on: `/town?engine=3d&sky=night&report` on Eric's laptop, against `&look=none`.
+
+Stills: `notes/assets/world-engine/look/` (a sheet a switch: day, dusk and night, a laptop and a phone, before and after).
+
+### What changes in the look
+
+- **Solid buildings.** Every building is a closed block drawn with the depth buffer: nothing shows through one, and none is cut at
+  a slant or sliced. A building is whole or left out (above).
+- **A building near you that the old town dropped wall by wall** now stands whole unless it's across the line of sight: at some headings a
+  nearby building fills a corner of the screen where the old renderer showed the street through its missing walls.
+- **Far things.** What stands stays crisp up to the old rim's far band, then fades into the sky's own color at its height on the
+  screen. The old renderer made far things see-through there.
+- **Light.** The walls and roofs take their shade from one sun direction in the world. In the old renderer the light turned with the
+  camera.
+- **Labels** (name tags, homes' names, a bubble) are drawn at their own size over the world; one whose figure is behind a building is
+  left out.
+- **The canvas's pixels** are the old renderer's (at most 2 device pixels a CSS pixel). A cap of 1.5 on computers was tried for
+  the GPU's sake (44% fewer pixels a frame) and taken back: a name tag and a pawn were a little softer than the old town's on a
+  laptop, and Eric's bar is that they're as sharp. `?dpr=1.5` shows the town with fewer, in either renderer, to try on a laptop
+  on battery.
+- **Not drawn yet in 3D** is listed in the PR body and updated as it lands.
+
+### Calls made along the way
+
+- Three.js `0.170.0` exactly, with `@types/three` `0.170.0`, in `packages/app/package.json`. It is imported only by `world/engine.ts`,
+  which the town page loads with a dynamic `import()` when the switch is on: home and the games don't pay for it (126 kB gzipped).
+- The 3D engine reads the same baked pictures as the old renderer (the manifest and the district pages under `/town-pictures/`). No
+  new art and no new bake. Every page goes on the layers of one texture array, so a chunk is one draw whatever pages its pictures
+  are on. The sprites and the lights were one mesh a kind for the whole world (a rectangle each, a few hundred in all: cheaper drawn
+  whole in one call than chunk by chunk in ten); since the audit (Dec 7) they're by a chunk four times the blocks'. About 40 draws a
+  frame by day, about 50 by night.
+- Three.js always makes the drawing buffer with an alpha channel. A blended pixel that left the frame's alpha under 1 let the page
+  show through the canvas: the first build's shadows were lighter than the ground. Every blended material now keeps the frame's
+  alpha at 1 (`engine.ts OVER`).
+- Opaque things are drawn nearest first (blocks, sprites, figures), then the ground, then the sky, so the depth buffer skips hidden
+  pixels. Cut-outs are alpha-tested and fades are dithered: nothing is sorted and nothing is blended but shadows, lights and labels.
+- A block's lid sits just under its lower eave, so it never lies in a flat roof's own plane.
+- Under the switch the old renderer is kept for what the town screen still reads from it (the chips' faces, a dressed pawn's picture,
+  the labels' fonts), on Canvas 2D: it puts nothing on the GPU and the page holds one WebGL context. Its loading of the first
+  districts' files still runs; retiring that is listed as next.
+- All full pages are loaded at once (88 MB on the GPU for a player's town). Streaming them by district, with the far copies, is the
+  phone's follow-up.
+- A block has no inside: no floor and no faces turned away, and the blocks are drawn nearest first. Drawing the insides was most
+  of a frame's overdraw (a frame at 1360 x 948, 2 device pixels a CSS pixel, software GL: 155 ms with them, 120 ms without).
+- The park's table games keep the old renderer's look-only rules in a module of their own (`table-games.ts`), so the old renderer is
+  left as it is; when it goes, its copy inside `render.ts` goes with it. A board costs one comparison a frame while no move is on.
+
+**The look pass, one switch at a time** (one run each, at night, a laptop's window at CPU 1x / at 4x / the slowed phone, against the look off
+at 4.74 and 4.61 / 3.94 and 3.61 / 10.83 and 10.49 fps at the start and the end of the set): `pools` 4.31 / 3.56 / 10.12 fps, the same
+46 draws; `glow` 4.44 / 3.54 / 10.34 fps, 48 or 49 draws and 15,300 more triangles; `sunSide` 4.60 / 3.72 / 11.08 fps, the same
+draws; `skyEase` and `camEase` not measurable. By day, off and on: 4.96 and 5.11, 3.81 and 3.92, 11.11 and 11.08 fps.
+**By day nothing matched moved:** 144 day views (6 spots, 3 zoom steps, 8 headings), the look off next to the look on
+(`notes/assets/world-engine/look/spin-day/`, 18 sheets): the median view differs in 0.8% of its pixels and the most in 9.1%, and what
+differs is the walkers (each page has its own bots and bosses; `most-different-cells.png`).
+
+### Local runs (from the PR's notes, Dec 7)
+
+- The look pass, locally: the `/town?engine=3d` test passed on the desktop project alone 5 of 5 and on the phone 6 of 6. Run on
+  both projects in one go, its desktop half failed 3 times in 8 at the "against a row" step: the second ArrowDown left you on
+  (47, 26). The commit before the look pass passed 4 of 4 the same way. The step tapped the key (`keyboard.press`), and a tap walks
+  you only if a frame comes while the key is down; the camera's numbers there are the same with `camEase` on. The two presses now
+  hold the key until you've stepped, as the other specs' arrows do: 6 of 6 on both projects since. Why the tap lost the race more
+  often on this build wasn't found.
+- Locally: that spec file passed whole on both projects (13 of 13) at the last build. Once in seven runs its old-renderer `?report`
+  test failed on the phone project (the panel 602 px tall in a 599 px box, since #1315's GPU line); 4 of 4 on a rerun. Not from this
+  PR, and not fixed here. Lane: targeted (`packages/app/package.json` changed: every spec runs).
+- The director's "a drag walks you in 3D": from a fresh page a drag walks you in neither renderer; a press held still for over a
+  second starts the game's run in both (the script's middle step). The run's steering did read a stale camera in 3D: fixed.
+
 ## Frame-rate pill (`?fps`)
 `/town?fps` shows anyone (Eric, Oct 30: no admin needed, the site is behind Cloudflare Access) a pill in the world's top-right corner, "60 fps · 16.7 ms · 2D": frames over the last second and their mean time, text set twice a second from plain counters in the frame loop, then the drawing's backend ("· WebGL" in the street town; added by town.css from `data-backend`, so the pill's text stays the numbers). Without `?fps` there is none. `?crowd=N` is anyone's too (only that device draws the pawns). Since Nov 11 the count is shared (`FpsCount`, `FPS` in `frame-report.ts`): the town's frames and a room's both tick it, so inside a building it reads the room (before, it stood still on the town's last reading there, and its first two readings out divided the frames from before you went in by the whole visit: Eric's "42-44 inside, 2-4 going out", Nov 11). A hidden tab restarts it; the black between the town and a room doesn't (that wait is real).
 `?fps`, `?report` and `?crowd=N` are read once as the page opens (`TOWN_ASKED`, test-switches.ts), so a later replaceState can't lose them; they apply as the town opens.
@@ -1437,14 +1955,23 @@ named where it's made, `upName`, only with `?report`; a reason after it: "redraw
 "other W×H" for one not named). The chat does no per-frame work. `?report=S` (Nov 26; 5 to 300 seconds, else 30: `reportMs`) records S s
 instead: the night guard asks for 120, as its roam outlasts 30 s at a CI runner's 4 fps (the town's steps are capped at 0.1 s, so a slow
 frame rate stretches every walk), and checks the run still records as it presses Done. Hook `__townReport()`; tests `packages/app/test/town-frame-report.test.ts`, `e2e/town-street-render.spec.ts`.
+**After the card (Dec 9; [decision](../decisions/2026-12-09-back-to-tower-card.md)):** with `?report`, each loading card's going
+(the street's, or a building's opened straight into) starts a watch of its own (`CardWatch`, frame-report.ts): its longest 5 frames
+and how many went over 50 ms in the next `AFTER_CARD_MS` (10 s), and every shader program the page linked after it (`watchPrograms`
+wraps `linkProgram`, only with `?report`). The panel's "After the card" lines (the last two cards; `data-tfr-after-programs`) and
+`__townReport().cards`. On Windows a program's first use compiles HLSL (ANGLE on D3D11): a software GPU never shows that stall.
 **The GPU meter (Dec 6; [decision](../decisions/2026-12-06-town-gpu-meter.md)):** with `?report` only, `GpuGauge` (`frame-report.ts`, called from `paint-gl.ts` `frame` and `done` through `REC`) sets a fence after each frame and reads it at the next frame's start without waiting, and where the browser offers `EXT_disjoint_timer_query_webgl2` times each frame on the GPU (at most 4 queries in flight, a disjoint's results dropped). The panel's line: "GPU N ms a frame · busy at the next frame P%" (or "GPU time not offered · busy at the next frame P%": one short line, a phone's panel being at its full height, Dec 7; `data-tfr-gpu-busy`). `scripts/town-render-pass.mjs` takes `dpr=` and reports `gpu` per run.
 **Waiting vs stalls (Nov 27; [decision](../decisions/2026-11-27-town-hitches-2.md)):** the panel splits "outside our code" into **waiting for the screen** (idle until the next refresh) and **stalls** (past it), worked out at the summary (`splitParts`), and adds the browser's long animation frames (`watchLongFrames`: other scripts by what ran them, style and layout; Chrome and Edge). **A busy town:** newcomers' tags are painted between frames (`queueTags`, an idle callback; one new tag a frame at most), chat lines render once (TownChat's `lineEls`). `@perf` "Chess Town busy": 55 others and a line every 250 ms against an empty town. **Squeezed:** a mouse device's box under `narrowAspect` (0.45) pauses under "Make the window wider to keep playing" (e2e `town-desktop.spec.ts`, "squeezed too narrow").
 **Rooms (Nov 11):** a room's own loop (`shops/ShopRoom.tsx`) records into the same run, its parts under the town's names (ceiling and what's past the walls: sky; floor: ground; sorting: placing; pieces and the fight's set: props; you, the boss, everyone else; glows and darks: lights; tags and bubbles: labels; the card: chips), each frame marked "in a room"; from a home's Go in until the room's black lifts the frames are "going in", from Go out until the town's zoom ends "going out" (`REC.door`, set by `TownScreen`). Two columns more: **Room** and **In/out** (Walk, Turn and Load are the town's own frames); a room's first frame is recorded with the wait before it (the room's art painting behind the black on a first visit), not dropped as a pause. The pill's seconds come from the recorder (`FrameRec.onSec`), so they count on inside a room too (Nov 11: they were set by the town's loop alone, and Eric saw the report "pausing" as he went in). Tests: the same unit file, "rooms, and going in and out"; `e2e/shop.spec.ts`, "?fps in a room" and "a room's report records while walking".
 **The loading screen (Nov 11; [decision](../decisions/2026-11-11-town-loading.md)):** the street town opens on "Loading Chess Town…"
-(`.town-loading`, the boss loading card's look, its bar real progress: half loading, half uploading; under the bar, the step it's on (Nov 14,
-Eric: "what happened to it showing what it's downloading?"; `LOAD_STEPS` in `Town.tsx`, the boss card's `.boss-loading-note`): "Loading the
-town's pictures…" while the build's baked files come in and each picture is put in its place, "Building the town…" while it uploads;
-`Town.tsx` `loadTown`, `f.loadSliceMs`, `f.loadPaintShare`). It loads every picture (`render.ts` `warm`; baked, below) and uploads them for good
+(`.town-loading`, the boss loading card's look, its bar real progress; under the bar, what's loading (Nov 14, Eric: "what happened to it
+showing what it's downloading?"; Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded";
+[decision](../decisions/2026-12-08-town-load-bar.md)): `town/load-steps.ts` lists the load's pieces in order (`LOAD_3D`, the old renderer's
+`LOAD_OLD`), each a real step with its line ("Loading Meadow Street West…", "Writing the name tags…", "Sending the pictures to the graphics
+card…", "Compiling the walls and roofs…", "Drawing the first view…": about 45 in a 3D load) and its weight on the bar from its measured
+time (`f.loadWeights`); a piece that knows how far it is moves the bar inside its share. The newest line shows under the three before it,
+faded (`f.loadLinesShown`), the card a fixed size. The bar eases on the compositor (CSS transition), only up, full only when the town is
+drawn. Each line and its time: `__townPaint().loadSteps`. `Town.tsx` `loadTown`, `LoadBar`, `f.loadSliceMs`). It loads every picture (`render.ts` `warm`; baked, below) and uploads them for good
 (`paint-gl.ts` `keep`, `kept`: tallest first, the atlas made once as deep as they need; since Nov 28, phase 2, what the device makes itself
 is on pages of its own with room to spare, and no page ever starts again). Then the frames start. Measured then, painted on the device, headless at 1x:
 4.5 s (painting 4.3, uploading 0.2); slowed 4x: about 21 s. 10 kept pages, 12 in all (192 MB). After it, 30 s of walking and turning: 0 painted,
