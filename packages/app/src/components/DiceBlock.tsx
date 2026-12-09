@@ -473,7 +473,8 @@ export interface DiceRow {
 export function diceRow(match: GameView, holder: string | null): DiceRow | null {
   const mine = dicePlay(match.boss, holder);
   if (!mine || mine.gone) return null;
-  if (mine.roll) return { state: "used", note: "Dice Block. Used on this floor." };
+  // (The refilling test switch, Eric's preview: live again once the last roll has landed.)
+  if (mine.roll && !(match.settings?.towerUnlimitedTest && mine.roll.done)) return { state: "used", note: "Dice Block. Used on this floor." };
   if (match.phase.kind !== "play") return { state: "turn", note: "Dice Block. Wait for your turn." };
   if (inCheck(match.phase.board.fen)) return { state: "check", note: "Dice Block. Not while you're in check." };
   if (mine.nothing) return { state: "nothing", note: "Dice Block. Nothing can land now." };

@@ -350,6 +350,20 @@ describe("the Dice Block in the match (the runner's step, the boss kit's checks 
     expect(c.diceRefusal("you")).toBe("check");
   });
 
+  it("the refilling test switch (Eric's preview, Dec 9: settings.towerUnlimitedTest): Roll live again once the roll has landed, never while it's weighed; each roll drawn afresh", async () => {
+    const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 30 }, { towerFloor: 4, towerItems: [{ item: "dice-block", holder: "you", seed: 9 }], towerUnlimitedTest: true });
+    const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    const first = r.rollDice("you");
+    expect(first?.n).toBeUndefined();
+    expect(r.diceRefusal("you")).toBe("used");
+    await r.playStep([fakeEngine()]);
+    expect(r.state.towerItems?.[0]?.roll?.done).toBeTruthy();
+    expect(r.diceRefusal("you")).toBeNull();
+    const second = r.rollDice("you");
+    expect(second?.n).toBe(1);
+    expect(r.state.towerItems?.[0]?.roll?.done).toBeUndefined();
+  });
+
   it("online: the host's answer must be one of the server's candidates (anything else lands the first); answerStep routes it by kind", async () => {
     const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 30 }, { towerFloor: 4, towerItems: [{ item: "dice-block", holder: "uid-a", seed: 77 }], towerDiceTest: "drag" });
     const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });

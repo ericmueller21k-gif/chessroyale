@@ -379,7 +379,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   widest words, "Reinforcement Bishop · Wait: 2 pawns down", fit a 360 px phone's line, the chip about 225 px of its 242 (Dec 6: "Waiting:" became "Wait:" after CI's Chromium cut the longer words by 2 px; the e2e
   measures every item's words there, and anything longer needs shorter words). v2 (Dec 7): with several items, one small icon each, lit as
   it lands (the Dice Block as it's rolled), and only the next one's waiting words, no name (`.ti-many`), so it stays one line. The God
-  King's menu lists every item you carried in under "Your items" (`itemRows`): the Dice Block's Roll live on your turn, a piece item
+  King's menu lists every item you carried in under "Items" (`itemRows`; "Your items" until Dec 9): the Dice Block's Roll live on your turn, a piece item
   greyed with its waiting words ("Wait: move 11.") or "Landed."; with any, his menu opens with no charges left too.
 - **Carried and used (server):** a solo floor's start reads what you hold (`tower-shop.ts` `carriedItemsOf`: one of each item, `n > 0`, up
   to 3, cheapest first) into its fight (`Fight.items`; a fight from before v2 kept `item`, read as one) and settings (`towerItems`, holder
@@ -518,7 +518,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   (`aloft`: Alfil's Slam) count in the engine's guard, so nothing put down makes a ninth pawn once they land. The runner follows the board
   after the dice step on a floor of several. [The review's fixes](../decisions/2026-12-06-dice-block-review-fixes.md).
 - **On screen** (app `components/DiceBlock.tsx`, `dice.css`, `dice-lines.ts`): the God King's menu (BossDock `CommandMenu`): his commands, a
-  gold line, "Your items", Roll ("Dice Block. Doesn't use your turn."), greyed with why ("Used on this floor.", "Not while you're in
+  gold line, "Items", Roll ("Dice Block. Doesn't use your turn."), greyed with why ("Used on this floor.", "Not while you're in
   check.", "Nothing can land now.": the view's `nothing`, the runner's `diceRollable` through `diceAny`); with a Dice Block his menu opens
   with no charges left too. The cube over the board's middle, 1.7 squares wide, half a square up
   (`DiceHover` while the roll is weighed; the moments `dice` and `diceCast`, each on a screen of its own: tumble, land, ribbon, then the

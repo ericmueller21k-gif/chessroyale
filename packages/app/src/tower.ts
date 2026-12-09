@@ -1,4 +1,4 @@
-import { BATTLE_TOWER, CRYSTAL_BALL, MUSIC, TOWER_SHOP, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, CRYSTAL_BALL, DICE_ITEM, MUSIC, TOWER_SHOP, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
 import { accountReady } from "./boss-tokens.ts";
@@ -677,7 +677,9 @@ export class FloorPlay {
     const had = usedOf(this.kept);
     // (Each item by its place in the floor's list: its id, once it has landed or rolled.)
     // (v2, Dec 7: an item used from the God King's menu or as the floor began, as it's used.)
-    const fresh = listed.flatMap((c, i) => (plays[i] && (plays[i]!.landed || plays[i]!.roll || plays[i]!.used) && !had.includes(c.item) ? [{ item: c.item, roll: plays[i]!.roll }] : []));
+    // (The refilling test switch, Eric's preview: a Dice Block's roll is never reported, so the server keeps it for the next floor.)
+    const keepDice = !!this.kept.settings.towerUnlimitedTest;
+    const fresh = listed.flatMap((c, i) => (plays[i] && (plays[i]!.landed || plays[i]!.roll || plays[i]!.used) && !had.includes(c.item) && !(keepDice && c.item === DICE_ITEM) ? [{ item: c.item, roll: plays[i]!.roll }] : []));
     this.kept = { ...this.kept, game, ...(fresh.length ? { used: [...had, ...fresh.map((f) => f.item)] } : {}) };
     saveKept(this.kept);
     // (A Crystal Ball is kept used only once the server has spent it, by its ask with the ply (askBall): nothing more to send.)

@@ -132,6 +132,13 @@ export interface Settings {
    */
   towerDiceTest?: string;
   /**
+   * Test switch, a solo floor on a server with TEST_SWITCHES on (Eric's preview; never production, an admin's included: ?unlimited=1,
+   * app test-switches.ts unlimitedSwitch): the Dice Block refills. Once a roll has landed, Roll is live again (the next roll replaces it,
+   * its hold ending), each drawn afresh (DiceRoll's `n`), and the device never reports its use, so the server keeps it for the next floor.
+   * Eric, Dec 9: "give me infinite dice blocks in my inventory to test with, if I use one it just refreshes in my item menu during the game".
+   */
+  towerUnlimitedTest?: boolean;
+  /**
    * The draw rule "party"'s tie (partyMove): with no majority, another tied move within this many centipawns of the engine's best
    * may be played instead, one of them at random. Unset: BOSS_PARTY.closeCp (30). The Battle Tower's party sets 0 (TOWER_PARTY):
    * Eric's "followed by best engine move if draws", always the best.

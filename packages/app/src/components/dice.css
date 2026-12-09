@@ -281,24 +281,8 @@
   }
 }
 
-/* The God King's menu with your items under his commands (BossDock.tsx CommandMenu): a gold line, "Your items", then the Dice Block's
-   Roll, a small gold cube before it. The window grows upward from his head (it's anchored at its bottom). */
-.gk-command-sep {
-  display: block;
-  height: calc(2px * var(--gkm, 1));
-  margin: calc(4px * var(--gkm, 1)) calc(6px * var(--gkm, 1)) calc(2px * var(--gkm, 1));
-  background: rgba(232, 184, 74, 0.7);
-}
-.gk-command-head {
-  display: block;
-  margin: calc(2px * var(--gkm, 1)) 0 0;
-  font-size: calc(7px * var(--gkm, 1));
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #e8b84a;
-  text-align: center;
-}
-/* Each item's icon in its row of the God King's menu (Dec 7: the shop's icons; the Dice Block's small cube before). */
+/* (The God King's menu's gold line, "Items" and its rows' icons: styles.css, with the menu, Dec 9.) The Dice Block's small cube before the
+   dock's line while it rolls (Boss.tsx). */
 .gk-item-icon {
   display: inline-block;
   width: calc(15px * var(--gkm, 1));

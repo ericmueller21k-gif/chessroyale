@@ -481,7 +481,8 @@ export function diceRefusal(b: Battle, holder: string): DiceRefusal | null {
   if (i < 0) return "none";
   const kept = b.state.towerItems?.[i];
   if (kept?.gone) return "none";
-  if (kept?.roll) return "used";
+  // (The refilling test switch: Roll live again once the last roll has landed.)
+  if (kept?.roll && !(b.settings.towerUnlimitedTest && kept.roll.done)) return "used";
   const boss = b.state.boss;
   if (!boss?.powers || boss.result || b.finalGameOver() || b.bossToMove()) return "turn";
   const fen = boardOf(b).fen;
@@ -505,9 +506,13 @@ export function rollDice(b: Battle, holder: string, env: DiceEnv): DiceRoll | nu
   const seed = listed[i]!.seed ?? boss.powers!.seed;
   const at = boss.crowdMoves;
   const can = diceCan(fen, boss.crowdSide, seed, at, marksOf(env, b, fen));
-  const draw = diceDraw(seed, at, can, b.settings.towerDiceTest);
+  // (The refilling test switch: each roll after the first drawn from the seed moved on by its count, so a second roll on one turn isn't
+  // the first again.)
+  const prev = b.state.towerItems?.[i]?.roll;
+  const n = b.settings.towerUnlimitedTest && prev ? (prev.n ?? 0) + 1 : 0;
+  const draw = diceDraw(n ? (seed + n * 1_000_003) >>> 0 : seed, at, can, b.settings.towerDiceTest);
   if (!draw) return null;
-  const r: DiceRoll = { at, can: { faces: [...can.faces], moves: [...can.moves] }, face: draw.face, ...(draw.tier ? { tier: draw.tier } : {}), ...(draw.move ? { move: draw.move } : {}) };
+  const r: DiceRoll = { at, can: { faces: [...can.faces], moves: [...can.moves] }, face: draw.face, ...(draw.tier ? { tier: draw.tier } : {}), ...(draw.move ? { move: draw.move } : {}), ...(n ? { n } : {}) };
   const kept = plays(b);
   kept[i] = { ...kept[i]!, roll: r };
   b.state = { ...b.state, towerItems: kept };

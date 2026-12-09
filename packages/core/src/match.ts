@@ -318,6 +318,8 @@ export interface DiceRoll {
   tier?: string;
   move?: string;
   done?: { square?: string; from?: string; squares?: string[]; pieces?: string[]; gain?: number; ply?: number };
+  /** Its count on this floor under the refilling test switch (settings.towerUnlimitedTest): each roll drawn afresh. Unset: the first. */
+  n?: number;
 }
 
 /** Who a cut is among: a team in Crowd 50 v 50 (the same number go from each), else everyone. */

@@ -68,7 +68,7 @@ import { measureSound } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
-import { debugSwitch, queuePool, spareSwitch, testParams } from "./test-switches.ts";
+import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
@@ -315,6 +315,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     ...(q.get("item") === "1" ? { towerItemTest: true } : {}),
     // (The Dice Block's test switch, Dec 6: ?dice=FACE or ?dice=MOVE comes up whenever it can land.)
     ...(q.get("dice") ? { towerDiceTest: q.get("dice")! } : {}),
+    // (The Dice Block refilling, Eric's preview only: test-switches.ts unlimitedSwitch.)
+    ...(unlimitedSwitch() ? { towerUnlimitedTest: true } : {}),
     // Testing, solo: ?cutscene=SECONDS (1 to 120), the Hidden Boss's cutscene in that long, sped up to fit (fitCutscene).
     ...(n("cutscene") !== undefined && n("cutscene")! >= 1 && n("cutscene")! <= 120 ? { cutsceneHoldMs: Math.round(n("cutscene")! * 1000) } : {}),
     // Testing, solo: ?carrots=N (0 to 5, with ?boss=hopper&power=carrotpatch), N of Chub & Chirp's carrots a step from
@@ -1928,7 +1930,8 @@ export function App() {
     // (The floor's own strength: no difficulty, no Maia of your pick, no boss avoided or resting: the server dealt them.)
     const settings: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl("raid"), bossDifficulty: 0, bossAloneMaia: 0, bossHidden: false, bossUnfinished: false, bossesOff: undefined, ...e.start.settings };
     const m = new soloCode.SoloMatch(engines, playerName(), settings, false, false);
-    m.tower = new FloorPlay(e.kept, e.best);
+    // (The refilling test switch kept with the floor, so its rolls are never reported, after a reload too: tower.ts FloorPlay.keep.)
+    m.tower = new FloorPlay(settings.towerUnlimitedTest ? { ...e.kept, settings: { ...e.kept.settings, towerUnlimitedTest: true } } : e.kept, e.best);
     // (Kept at once: a reload before its first step still knows this device holds the floor.)
     m.tower.begin();
     // (XP: every floor is a counted solo game, timed by the server; a rejoin goes on with the floor's own: xp.ts noteFloorGame.)

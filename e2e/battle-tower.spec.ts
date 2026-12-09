@@ -1620,7 +1620,7 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
   }
 });
 
-test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's menu (his commands, then Your items: Roll); a piece face tumbles, lands flat, the face square to you (Eric, Dec 9), and drops its piece, and your turn begins again with the roll used once on the server and Roll greyed; a boss move's reel stops on it and, on a floor of two (Eric's, Dec 9), the move plays on the board as its boss plays it (Ginger's bolt and ice), and his frozen piece neither moves nor is taken while it's held", { tag: "@phone-only" }, async ({ page }) => {
+test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's menu (his commands, then Items: Roll); a piece face tumbles, lands flat, the face square to you (Eric, Dec 9), and drops its piece, and your turn begins again with the roll used once on the server and Roll greyed; a boss move's reel stops on it and, on a floor of two (Eric's, Dec 9), the move plays on the board as its boss plays it (Ginger's bolt and ice), and his frozen piece neither moves nor is taken while it's held", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   // (?item=1: the floor starts a pawn down (1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6), so every face can land; ?dice=pawn comes up a pawn.)
   await intoTower(page, "&item=1&dice=pawn");
@@ -1670,7 +1670,7 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   const before = (await fen(page))!;
   await king.click();
   await expect(menu).toBeVisible();
-  await expect(menu).toContainText("Your items");
+  await expect(menu.locator(".gk-command-head")).toHaveText("Items");
   await expect(menu.locator('[data-command="move"]')).toBeEnabled();
   await expect(roll).toBeEnabled();
   await expect(roll).toContainText("Doesn't use your turn.");
@@ -1783,13 +1783,14 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   const menu = page.getByRole("menu", { name: "God King commands" });
   const row = (item: string) => menu.locator(`[data-item="${item}"]`);
   await king.click();
-  await expect(menu).toContainText("Your items");
+  await expect(menu.locator(".gk-command-head")).toHaveText("Items");
   await expect(row("extra-time")).toBeEnabled();
   await expect(row("extra-time")).toContainText("Adds 5 minutes to your clock.");
   await expect(row("freeze")).toBeEnabled();
   await expect(row("sleepy-bosses")).toBeDisabled();
   await expect(row("sleepy-bosses")).toContainText("On this floor.");
-  // (Eric's phone, Dec 9: each icon 15 px whatever stylesheet loaded last, the note under its label, the menu whole on the screen.)
+  // (Eric's phone, Dec 9: each icon 16 px whatever stylesheet loaded last (his layout: the icon beside the name, the note under them),
+  // the menu whole on the screen.)
   const look = await menu.evaluate((m) => ({
     icons: [...m.querySelectorAll(".gk-item-icon")].map((e) => Math.round(e.getBoundingClientRect().width)),
     rows: [...m.querySelectorAll(".gk-command-item")].map((b) => {
@@ -1799,7 +1800,7 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
     }),
     box: m.getBoundingClientRect().toJSON(),
   }));
-  expect(look.icons).toEqual([15, 15, 15]);
+  expect(look.icons).toEqual([16, 16, 16]);
   expect(look.rows.every((r) => r.under && r.top >= 0)).toBe(true);
   expect(look.box.top).toBeGreaterThanOrEqual(0);
   expect(look.box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
