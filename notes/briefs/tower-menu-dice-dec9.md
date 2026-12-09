@@ -40,3 +40,22 @@ Branch `claude/fix-tower-menu-dice` from main, pushed at each real step. Stills 
 (`notes/assets/tower-menu-dice/`), never on the PR branch. Then send_message the director (@parent): each cause in 2-3 lines, the head
 SHA, the stills' paths, and a short PR body (what changed, player-visible changes, changed checks old -> new). Don't open the PR. Commits
 end only with the Claude-Session line (no Co-Authored-By). American English.
+
+## Added later on Dec 9 (Eric, verbatim)
+"I used freeze, there was no animation..we are supposed to be using the same animations the boss use if it's a boss move, the freeze was
+not so that's fine, but it should have made the freeze noise and your king says something like their bishop is frozen! Or the enemy says
+"Nooo not my bishop" etc, doesn't need to be exactly this,
+
+I played my dice block on my first turn, but that's allowed, just adding for more context.  Send me the dev link when I can test, give me
+infinite dice blocks in my inventory to test with, if I use one it just refreshes in my item menu during the game "Items" instead of Your
+items, I need to see the size like in the game the full view of during a match."
+
+4. Freeze (the item): when used, play the freeze sound, and a line: your God King's ("Their bishop is frozen!") or the boss's reaction
+   ("Nooo, not my bishop!"), naming the frozen piece. Write the lines per docs/rules/writing.md. A boss move rolled on the Dice Block
+   uses that boss's own animation and sound (bug 3).
+5. The menu's head reads "Items", not "Your items".
+6. A test switch, on Eric's preview only (never production): the Dice Block (and the other tower items, if it's no extra work) is
+   unlimited: using one refills it in the menu during the game. Put it behind the preview's existing test switches; the director deploys
+   the preview from your branch (notes/tools/preview.sh) and sends Eric the link.
+7. Order: push the menu (1, 5) and the switch (6) first as their own step and send the director a phone still of a whole match screen
+   with the menu open (the real game, iPhone size, the three items), so Eric can see its size in a match. Then 2, 3 and 4.
