@@ -120,10 +120,14 @@ const GRAD_ROWS = 256;
 const STRIDE = 10;
 const VERTS_MOST = 65535;
 /**
- * A picture square to the screen whose left or top edge lies exactly on a pixel's middle is put this far on (pixels): a 2D canvas
- * rounds such an edge on to the next pixel (measured: a picture drawn at x = 10.5 starts at pixel 11), the GPU keeps the pixel. A name
- * tag an odd number of pixels wide over a pawn at the middle of the view lands exactly there, and sat a pixel left of the old room's.
- * An eighth, as a GPU keeps a point's place only to a sixteenth of a pixel or so (a 512th was lost).
+ * EDGES. A picture square to the screen has its edges put on whole pixels before the GPU sees them, as a 2D canvas rounds them: a
+ * pixel is the picture's when its middle is inside, and an edge exactly on a middle goes on to the next pixel (measured: a picture
+ * drawn at x = 10.5 starts at pixel 11). Left to the GPU, an edge is first rounded to a sixteenth of a pixel or so (a software GPU's;
+ * others keep more), so one just past a pixel's middle (10.53) became exactly the middle and the GPU, which keeps that pixel, drew the
+ * picture a pixel early: a keeper's name tag at a part-square sat a pixel left or up of the old room's (measured Dec 9: Ginger's at
+ * 262.53, Birdie's at 109.53). With whole-pixel corners no pixel's middle is near an edge, so every GPU fills the same pixels; what
+ * each pixel shows is unchanged (the picture's place at each corner is moved by as much as the corner was).
+ * `TIE`: where the edge is exactly on a middle, the picture is read this far on (pixels), so its first pixel lands on the next one too.
  */
 const TIE = 1 / 8;
 
@@ -1026,28 +1030,48 @@ export class GlPen implements Pen {
         faint *= down;
       }
     }
-    if (s.b === 0 && s.c === 0) {
-      // (Square to the screen: an edge exactly on a pixel's middle falls as a 2D canvas rounds it, `TIE`.)
-      const lx = Math.min(ax, bx);
-      const ty = Math.min(ay, ey);
-      if (Math.abs(lx - Math.floor(lx) - 0.5) < 1e-3) {
-        ax += TIE;
-        bx += TIE;
-        cx += TIE;
-        ex += TIE;
-      }
-      if (Math.abs(ty - Math.floor(ty) - 0.5) < 1e-3) {
-        ay += TIE;
-        by += TIE;
-        cy += TIE;
-        ey += TIE;
+    let ua = u0;
+    let ub = u1;
+    let ta = t0;
+    let tb = t1;
+    if (s.b === 0 && s.c === 0 && faint === 1 && bx !== ax && ey !== ay) {
+      // (Square to the screen: its edges are put on whole pixels here, as a 2D canvas rounds them (a half goes on to the next pixel),
+      // and each pixel still shows the part of the picture it would have: `EDGES`.)
+      const wx = bx - ax;
+      const hy = ey - ay;
+      const l = Math.floor(ax + 0.5);
+      const t = Math.floor(ay + 0.5);
+      if (m && wx > 0 && hy > 0 && Math.abs(wx - sw) < 1e-6 && Math.abs(hy - sh) < 1e-6 && Number.isInteger(sw) && Number.isInteger(sh)) {
+        // (Its own size and sharp: a pixel of the picture a pixel of the screen, from the rounded corner.)
+        ax = ex = l;
+        bx = cx = l + sw;
+        ay = by = t;
+        cy = ey = t + sh;
+      } else {
+        // (An edge exactly on a pixel's middle: the picture is read from `TIE` further on, so the pixel it lands on is the canvas's.)
+        const tx = Math.abs(Math.min(ax, bx) - Math.floor(Math.min(ax, bx)) - 0.5) < 1e-3 ? TIE : 0;
+        const ty = Math.abs(Math.min(ay, ey) - Math.floor(Math.min(ay, ey)) - 0.5) < 1e-3 ? TIE : 0;
+        const ku = (u1 - u0) / wx;
+        const kv = (t1 - t0) / hy;
+        const r = Math.floor(bx + tx + 0.5);
+        const d = Math.floor(ey + ty + 0.5);
+        const l2 = Math.floor(ax + tx + 0.5);
+        const t2 = Math.floor(ay + ty + 0.5);
+        ua = u0 + (l2 - ax - tx) * ku;
+        ub = u1 + (r - bx - tx) * ku;
+        ta = t0 + (t2 - ay - ty) * kv;
+        tb = t1 + (d - ey - ty) * kv;
+        ax = ex = l2;
+        bx = cx = r;
+        ay = by = t2;
+        cy = ey = d;
       }
     }
     const col = this.tint(faint);
-    this.vert(ax, ay, u0, t0, r0, r1, r2, r3, col, m);
-    this.vert(bx, by, u1, t0, r0, r1, r2, r3, col, m);
-    this.vert(cx, cy, u1, t1, r0, r1, r2, r3, col, m);
-    this.vert(ex, ey, u0, t1, r0, r1, r2, r3, col, m);
+    this.vert(ax, ay, ua, ta, r0, r1, r2, r3, col, m);
+    this.vert(bx, by, ub, ta, r0, r1, r2, r3, col, m);
+    this.vert(cx, cy, ub, tb, r0, r1, r2, r3, col, m);
+    this.vert(ex, ey, ua, tb, r0, r1, r2, r3, col, m);
     this.quadIdx(v0);
     this.stats.quads++;
   }

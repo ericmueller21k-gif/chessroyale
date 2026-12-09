@@ -718,7 +718,10 @@ tests read (`data-you`, `data-ready`, its size).
   (a staff wall seen edge on) is drawn a pixel thick and as much fainter, as the 2D canvas's smoothing showed it; words square to the
   screen (signs, tags) are made at their own size on the screen's pixels, at their place to a quarter of a pixel, and put down pixel for
   pixel, so they're as sharp at 1 pixel a pixel as at 2; the claw cabinet is drawn live (its kept pictures, painted again in place, went
-  stale on the GPU: a canvas painted again needs `pen.touch`).
+  stale on the GPU: a canvas painted again needs `pen.touch`). A picture square to the screen has its edges put on whole pixels by the pen
+  before the GPU sees them, as the 2D canvas rounds them (a half goes on to the next pixel; pen.ts `EDGES`): a GPU first rounds a corner
+  to a sixteenth of a pixel or so, which drew a picture whose edge was just past a pixel's middle one pixel early (three keepers' name
+  tags sat a pixel left or up).
 - **A context lost while you stand in a room:** the pen makes its GPU things again as the context is back and the room's pictures go up
   again with its next frame; no reload. The street's own rule refills its pages (`e2e/town-street-render.spec.ts`, the lost-context test).
 - **Edges:** the engine's context has no smoothing of its own (MSAA cost a third of the frame rate on a software GPU, measured Dec 9):
