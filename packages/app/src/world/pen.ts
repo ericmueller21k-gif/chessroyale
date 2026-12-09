@@ -15,6 +15,9 @@
  * as a picture). Blends: source-over, lighter, multiply. A clip is a rectangle square to the screen. Not here (a room's frame uses
  * none): shadows, patterns, filters, a clip of another shape, a path with holes.
  *
+ * Edges: the GPU's own smoothing (MSAA) is off, as on the street's engine (it cost a third of a frame on a software GPU); a shape's
+ * edge is feathered over one screen pixel in its own triangles, and a picture's edge is its own pixels'.
+ *
  * No Three.js: one program, one vertex buffer written a frame. The canvas is the room's own (opaque).
  */
 
@@ -413,8 +416,15 @@ export class GlPen implements Pen {
   private readonly onLost: (e: Event) => void;
   private readonly onBack: () => void;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    /**
+     * The GPU smooths every edge itself (4 samples a pixel). Off, as on the street's engine: a shape's edge (a path filled or
+     * stroked) is feathered over one screen pixel here instead, and a picture's edge is its own pixels'.
+     */
+    smoothEdges = false,
+  ) {
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: smoothEdges, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("no WebGL 2");
     this.gl = gl;
     this.onLost = (e) => {
@@ -1001,7 +1011,7 @@ export class GlPen implements Pen {
    * The points `pts` (x, y each, in the space the style lies in: `user` true, or on the screen with `inv` to take them back) as the
    * triangles `tris` (their numbers), filled with `style`.
    */
-  private fillTris(style: string | CanvasGradient | CanvasPattern, pts: readonly number[], tris: readonly number[], onScreen: boolean): void {
+  private fillTris(style: string | CanvasGradient | CanvasPattern, pts: readonly number[], tris: readonly number[], onScreen: boolean, wts?: readonly number[]): void {
     const s = this.s;
     if (s.alpha <= 0) return;
     const n = pts.length / 2;
@@ -1049,7 +1059,11 @@ export class GlPen implements Pen {
         gu = (ux - g.x1) / (g.r1 || 1);
         gv = (uy - g.y1) / (g.r1 || 1);
       } else if (g) gu = ((ux - g.x0) * lx + (uy - g.y0) * ly) / ll;
-      this.vert(x, y, gu, gv, g ? g.row : 0, 0, 0, 0, col, mode);
+      // (A feathered edge: its outer points fade to nothing; every channel, as colors are stored times their alpha.)
+      let c = col;
+      const w = wts ? wts[i]! : 1;
+      if (w < 1) c = ((Math.round((col >>> 24) * w) << 24) | (Math.round(((col >>> 16) & 255) * w) << 16) | (Math.round(((col >>> 8) & 255) * w) << 8) | Math.round((col & 255) * w)) >>> 0;
+      this.vert(x, y, gu, gv, g ? g.row : 0, 0, 0, 0, c, mode);
     }
     const ix = this.idx;
     for (let i = 0; i < tris.length; i++) ix[this.in_++] = v0 + tris[i]!;
@@ -1237,46 +1251,132 @@ export class GlPen implements Pen {
     this.miss("a Path2D without its words (pen.ts pathOf)");
     return undefined;
   }
+  private readonly fp: number[] = [];
+  private readonly fw: number[] = [];
+  private readonly ft: number[] = [];
+  /**
+   * A simple outline on the screen (`p`, its triangles `tris`) filled, its edge feathered over one pixel: each point drawn half a
+   * pixel inside its place at full strength and half a pixel outside at none, as a 2D canvas smooths a shape's edge.
+   */
+  private fillShape(style: string | CanvasGradient | CanvasPattern, p: readonly number[], tris: readonly number[]): void {
+    let n = p.length / 2;
+    if (n > 2 && Math.abs(p[0]! - p[n * 2 - 2]!) < 1e-6 && Math.abs(p[1]! - p[n * 2 - 1]!) < 1e-6) n--;
+    if (n < 3) return;
+    let area = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) area += p[j * 2]! * p[i * 2 + 1]! - p[i * 2]! * p[j * 2 + 1]!;
+    const sgn = area >= 0 ? 1 : -1;
+    const P = this.fp;
+    const Wt = this.fw;
+    const T = this.ft;
+    P.length = n * 4;
+    Wt.length = n * 2;
+    T.length = 0;
+    for (let i = 0; i < n; i++) {
+      const a = (i + n - 1) % n;
+      const b = (i + 1) % n;
+      const x = p[i * 2]!;
+      const y = p[i * 2 + 1]!;
+      let e1x = x - p[a * 2]!;
+      let e1y = y - p[a * 2 + 1]!;
+      let e2x = p[b * 2]! - x;
+      let e2y = p[b * 2 + 1]! - y;
+      const l1 = Math.hypot(e1x, e1y) || 1;
+      const l2 = Math.hypot(e2x, e2y) || 1;
+      e1x /= l1;
+      e1y /= l1;
+      e2x /= l2;
+      e2y /= l2;
+      // (Each edge's way out, and the corner's: far enough along both that each edge moves half a pixel; a sharp corner held to 1.5.)
+      const k = Math.min(3, 1 / Math.max(1e-3, 1 + (e1y * e2y + e1x * e2x)));
+      const mx = (e1y + e2y) * sgn * k * 0.5;
+      const my = (-e1x - e2x) * sgn * k * 0.5;
+      P[i * 2] = x - mx;
+      P[i * 2 + 1] = y - my;
+      P[(n + i) * 2] = x + mx;
+      P[(n + i) * 2 + 1] = y + my;
+      Wt[i] = 1;
+      Wt[n + i] = 0;
+    }
+    for (let i = 0; i < tris.length; i++) T.push(tris[i]!);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      T.push(i, j, n + j, i, n + j, n + i);
+    }
+    this.fillTris(style, P, T, true, Wt);
+  }
+  private readonly kp: number[] = [];
   fill(path?: Path2D | CanvasFillRule): void {
     const k = this.kept(path);
     if (k === undefined) return;
     if (k) {
       // (Its triangles are worked out once, in its own space: the space now only moves its points.)
+      const s = this.s;
+      const q = this.kp;
       for (const o of k) {
         if (o.pts.length < 6) continue;
         o.tris ??= [...this.triangulate(o.pts)];
-        this.fillTris(this.s.fill, o.pts, o.tris, false);
+        q.length = 0;
+        for (let i = 0; i < o.pts.length; i += 2) q.push(s.a * o.pts[i]! + s.c * o.pts[i + 1]! + s.e, s.b * o.pts[i]! + s.d * o.pts[i + 1]! + s.f);
+        this.fillShape(s.fill, q, o.tris);
       }
       return;
     }
     for (const sub of this.subs) {
       if (sub.pts.length < 6) continue;
-      this.fillTris(this.s.fill, sub.pts, this.triangulate(sub.pts), true);
+      this.fillShape(this.s.fill, sub.pts, this.triangulate(sub.pts));
     }
   }
   private readonly strokePts: number[] = [];
   private readonly strokeTris: number[] = [];
-  /** A line's piece from (x0, y0) to (x1, y1) on the screen, `hw` to each side, into the stroke's mesh. */
+  private readonly strokeW: number[] = [];
+  /**
+   * A line's piece from (x0, y0) to (x1, y1) on the screen, `hw` to each side, into the stroke's mesh: full strength to half a pixel
+   * inside its edge, fading to nothing half a pixel outside (a line thinner than a pixel is that much fainter).
+   */
   private seg(x0: number, y0: number, x1: number, y1: number, hw: number): void {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const l = Math.hypot(dx, dy);
     if (l < 1e-6) return;
-    const nx = (-dy / l) * hw;
-    const ny = (dx / l) * hw;
+    const ux = -dy / l;
+    const uy = dx / l;
+    const inn = Math.max(0, hw - 0.5);
+    const out = hw + 0.5;
+    const w = Math.min(1, hw * 2);
     const P = this.strokePts;
+    const W = this.strokeW;
     const k = P.length / 2;
-    P.push(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
-    this.strokeTris.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    P.push(x0 + ux * inn, y0 + uy * inn, x1 + ux * inn, y1 + uy * inn, x1 - ux * inn, y1 - uy * inn, x0 - ux * inn, y0 - uy * inn);
+    P.push(x0 + ux * out, y0 + uy * out, x1 + ux * out, y1 + uy * out, x1 - ux * out, y1 - uy * out, x0 - ux * out, y0 - uy * out);
+    W.push(w, w, w, w, 0, 0, 0, 0);
+    const T = this.strokeTris;
+    if (inn > 0) T.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    T.push(k + 4, k + 5, k + 1, k + 4, k + 1, k, k + 3, k + 2, k + 6, k + 3, k + 6, k + 7);
   }
-  /** A round dot on the screen (a round end or joint), into the stroke's mesh. */
+  /** A round dot on the screen (a round end or joint), into the stroke's mesh, its edge feathered as a line's. */
   private dot(x: number, y: number, r: number): void {
     const n = Math.max(6, Math.min(24, Math.ceil(r * 2.5)));
+    const inn = Math.max(0, r - 0.5);
+    const out = r + 0.5;
+    const w = Math.min(1, r * 2);
     const P = this.strokePts;
+    const W = this.strokeW;
+    const T = this.strokeTris;
     const k = P.length / 2;
     P.push(x, y);
-    for (let i = 0; i < n; i++) P.push(x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r);
-    for (let i = 0; i < n; i++) this.strokeTris.push(k, k + 1 + i, k + 1 + ((i + 1) % n));
+    W.push(w);
+    for (let i = 0; i < n; i++) {
+      const co = Math.cos((i / n) * Math.PI * 2);
+      const si = Math.sin((i / n) * Math.PI * 2);
+      P.push(x + co * inn, y + si * inn, x + co * out, y + si * out);
+      W.push(w, 0);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = k + 1 + i * 2;
+      const b = k + 1 + ((i + 1) % n) * 2;
+      if (inn > 0) T.push(k, a, b);
+      T.push(a, a + 1, b + 1, a, b + 1, b);
+    }
   }
   private readonly scratch: { pts: number[]; closed: boolean }[] = [];
   stroke(path?: Path2D): void {
@@ -1300,6 +1400,7 @@ export class GlPen implements Pen {
     const dash = s.dash.length ? s.dash.map((d) => d * k) : null;
     this.strokePts.length = 0;
     this.strokeTris.length = 0;
+    this.strokeW.length = 0;
     for (const sub of subs) {
       const p = sub.pts;
       const n = p.length / 2;
@@ -1343,7 +1444,7 @@ export class GlPen implements Pen {
       }
       if (!dash && round && !sub.closed) (this.dot(p[0]!, p[1]!, hw), this.dot(p[n * 2 - 2]!, p[n * 2 - 1]!, hw));
     }
-    if (this.strokeTris.length) this.fillTris(s.stroke, this.strokePts, this.strokeTris, true);
+    if (this.strokeTris.length) this.fillTris(s.stroke, this.strokePts, this.strokeTris, true, this.strokeW);
   }
   /** The clip: the path's one rectangle, square to the screen (crossed with the clip already set). */
   clip(): void {

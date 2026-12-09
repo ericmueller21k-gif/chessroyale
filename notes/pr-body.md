@@ -13,8 +13,10 @@ about 40 fps with our code at 0.4 ms a frame: the room redrew a 2D canvas every 
 - Bubbles are made once as pictures (`shops/bubble.ts`); the plain pawn's outline is a path that keeps its SVG words (`pathOf`);
   a picture of the screen (Folio's crumple, `snap.ts`) asks the room to draw again before it copies its canvas (`freshen`).
 
-**What a player sees:** the same rooms. Edges of shapes are smoothed by the GPU, as the 2D canvas smoothed them. Pictures keep the
-room's own nearest-or-smooth rule (`sharp.ts`).
+**What a player sees:** the same rooms. A shape's edge (the plain pawn, shadows, rings, ropes) is feathered over a pixel, as the 2D
+canvas smoothed it. A picture's edge is its own pixels': a wall's sloping top shows pixel steps, as the street's buildings do (the
+GPU's own smoothing is off, as on the street: one flag, `new GlPen(canvas, true)`, if Eric wants it). Pictures keep the room's own
+nearest-or-smooth rule (`sharp.ts`).
 
 **Not in this PR (written in the decision note):** one renderer shared by the street and the rooms (the room has its own WebGL canvas;
 the street's loop is paused while you're inside, as before); rooms as world data with a depth buffer; the battle's transition overlays
@@ -31,6 +33,11 @@ draw, `__shopBench`, standing / with the view moving)
 | Big Boy's Crib | 2.6 / 30.8 ms | 0.8 / 0.8 ms | 258 pictures, 6 draw calls |
 | Boingo's Funhouse | 1.0 / 35.1 ms | 1.7 / 1.0 ms | 179 pictures, 16 draw calls |
 | The other 14 front rooms | 0.2 to 1.0 / 30 to 45 ms | 0.5 to 1.3 / 0.5 to 1.1 ms | 40 to 165 pictures, 4 to 9 draw calls |
+
+**Real frames here are slower than before, and that's the software GPU:** headless Chromium has no GPU, so WebGL fills every pixel
+on the CPU. The tower lobby runs at 30 fps here on the layer (33 ms a frame, standing or walking) against 60 on the 2D canvas; the
+street runs at 8 to 9 on CI's runners the same way. So this container can't show the win, only that our thread's cost fell and the
+frame is a handful of draw calls. CI's room tests will see about half the frame rate they saw.
 
 Standing still in a simple room the 2D canvas's one kept copy is cheaper on our thread in Chromium (0.2 ms against 0.6): Chromium's
 2D canvas is on the GPU. Safari's isn't, which is what Eric's report showed (20 ms outside our code). Not measured here: Safari, and

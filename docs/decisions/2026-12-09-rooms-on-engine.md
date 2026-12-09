@@ -23,8 +23,14 @@ that WebGL canvas. The town page, "Rooms on the engine", has the details.
   before (the street's and the room's; until now the street's and back-gl's). The street draws nothing while you're inside.
 - **`?engine=old` keeps the 2D room** (the street's own switch): the kept back, back-gl and the counter's and claw cabinet's kept
   pictures are used only there. They go with the old street's code.
-- **Edges smoothed by the GPU (MSAA)**, as a 2D canvas smooths a shape's edge. Pictures are still sampled nearest or smooth by the
-  room's own rule (`sharp.ts`).
+- **The GPU's own edge smoothing (MSAA) is off, as on the street's engine.** On, it cost a third of the frame rate on a software GPU
+  (20 fps against 30 here; CI's runners draw that way) for edges a pixel wide. A shape's edge (the plain pawn's outline, a shadow, a
+  ring, a rope) is feathered over one screen pixel in its own triangles, as the 2D canvas smoothed it. A picture's edge is its own
+  pixels': a wall's sloping top shows the pixel steps the street's buildings show. `new GlPen(canvas, true)` turns MSAA on if Eric
+  wants those smooth. Pictures are sampled nearest or smooth by the room's own rule (`sharp.ts`), as before.
+- **On a software GPU the room is slower than the 2D canvas was** (headless Chromium here: 30 fps against 60, standing or walking;
+  the street is 8 to 9 there). Our own thread's cost fell (a walking frame 26 ms to under 1 ms); the rest is the software GPU filling
+  the screen. A real GPU does that fill in well under a millisecond. Tests that count a room's frames run at about half the rate.
 - **A speech bubble is made once as a picture** (its soft shadow isn't a thing the layer draws) and placed on whole screen pixels.
 - **The plain pawn's outline** is a path that keeps its SVG words (`pathOf`), since a `Path2D` can't be read back.
 
