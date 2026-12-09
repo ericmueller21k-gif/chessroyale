@@ -3900,10 +3900,11 @@ function startTown(
         try {
           // (An engine a room started, the town opened straight into a building: the street's world goes into it.)
           await bareMaking;
-          const mine = bare;
+          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, bare);
           bare = null;
-          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, mine);
         } catch (e) {
+          // (A room's engine it was given is let go with the failed start: engine3d.ts.)
+          bare = null;
           // (The engine couldn't start here: no context for it, or Three.js threw (its pictures let go, engine3d.ts). Never the old town
           // (Eric, Dec 7: "We're not going to support these random ass old phones anyway."): one reload, then "The town didn't load.
           // Please retry.", as a context lost and not back (`fail`, gl-fail.ts).)
