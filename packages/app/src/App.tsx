@@ -1235,9 +1235,10 @@ export function App() {
    * below); a challenge from the town never shows that screen, so until Dec 9 it all loaded under the boss's transition.
    * - "tap" (his confirm's Fight): Maia's files, where he may play with it, fetched into the service worker's cache: the network's
    *   work, off the page's own thread, so the town's frames keep their time.
-   * - "black" (the black on the way into his home): the match's screens, solo's code and the opening library. A chunk's first run is
-   *   one long task (the screens with every boss's kit: a slow phone's second or two), so it runs where no frame shows. Resolves once
-   *   they're in; one that won't load is asked for again as the battle starts, which says so.
+   * - "black" (the black on the way into his home): the match's screens, solo's code and the opening library, then his figure's moves
+   *   and his sounds (BossStage.tsx `makeBossAhead`). A chunk's first run is one long task (the screens with every boss's kit: a slow
+   *   phone's second or two) and so is a boss's figure, so they run where no frame shows. Resolves once they're in; code that won't
+   *   load is asked for again as the battle starts, which says so.
    * Stockfish's workers still start as the town closes, under the transition: the town keeps them ended while it's open (TownPage.tsx,
    * Nov 27: about 56 MB each beside the town's pictures, and iOS reloads a page that runs out of memory). They start off the page's
    * thread, so they cost the transition no frame.
@@ -1248,7 +1249,7 @@ export function App() {
       prefetchBossAlone(id, account().profile?.rating ?? null);
       return Promise.resolve();
     }
-    return Promise.all([game.preload(), solo.preload().then((m) => m?.loadOpenings())]).then(
+    return Promise.all([game.preload().then((m) => m?.makeBossAhead(bossDef(id)?.name)), solo.preload().then((m) => m?.loadOpenings())]).then(
       () => undefined,
       () => undefined,
     );

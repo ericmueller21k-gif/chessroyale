@@ -471,11 +471,12 @@ export const CHALLENGE_FEEL = {
   stormOutMs: 600,
   /**
    * The battle loaded ahead (Eric, Dec 9; App.tsx `bossAhead`): the black on the way in holds for the battle's code `aheadMaxMs` at the
-   * most (ms; then the intro goes on and the rest loads as it lands). A load still going `lateCardMs` into that black, or into the
-   * transition's cover, says so on a small card (town/late-card.ts) until it's done.
+   * most (ms; then the intro goes on and the rest loads as it lands). A load still going `lateCardMs` after the room itself has
+   * loaded under that black, or into the transition's cover, says so on a small card (town/late-card.ts) until it's done: longer than
+   * a slow phone's usual wait at either (about a second), so the card never blinks on and off.
    */
   aheadMaxMs: 8000,
-  lateCardMs: 600,
+  lateCardMs: 1500,
   /**
    * The room's camera through a challenge, by layout: looking at this many squares south of the table (and west of it: the boss is
    * wider than you, and stands further out), at this zoom (0 Close, 1 the town's zoomed-in camera): you, the table, both stools and

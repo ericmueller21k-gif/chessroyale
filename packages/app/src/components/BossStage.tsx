@@ -1,7 +1,8 @@
 import { artOf, bossKit, placeFacing } from "../characters/kits.ts";
 import { placeOnStage } from "../characters/stand.ts";
-import { SpriteAnim, prewarmAnims } from "./BossEffect.tsx";
+import { SpriteAnim, frameImage, prewarmAnims } from "./BossEffect.tsx";
 import { bossAnims } from "./BossCharacter.tsx";
+import { warmSounds } from "../sound.ts";
 
 /**
  * The boss select's stage figure (BossSelect.tsx): the picked boss in his idle, from his kit. In the match's chunk with his code (Nov 16,
@@ -24,3 +25,21 @@ export function BossStageFigure({ name, since, still, rise }: { name: string; si
 
 /** The picked boss's moves made ahead in quiet slices (sprite.ts lazyAnim; BossEffect.tsx prewarmAnims), on the Boss raid screen. */
 export const prewarmBoss = (name: string | undefined): (() => void) => prewarmAnims(bossAnims(name));
+
+/**
+ * A boss's figure and sounds made ahead, all at once (Dec 9: a challenge from the town, under the black on the way into his home, where
+ * no frame shows; App.tsx `bossAhead`): his moves and his phone bar's (what `prewarmBoss` makes in slices), the pixels of his first
+ * seconds' frames (his entrance, his idle, his thinking: each frame's are made the first time it's drawn, BossEffect.tsx `frameImage`),
+ * and his sounds, made in the sound worker. Made in his battle instead, the first of these cost its first frames, and the rest ran
+ * while his transition slid off it. How long it took: the page's "boss-ahead" measure.
+ */
+export function makeBossAhead(name: string | undefined): void {
+  const kit = bossKit(name);
+  if (!kit) return;
+  const t0 = performance.now();
+  for (const a of bossAnims(name)) void a.frames;
+  const first = new Set<string>([kit.anims.entrance ?? "entrance", kit.loops?.idle ?? "idle", kit.anims.thinking ?? "thinking", kit.loops?.thinking ?? "thinking"]);
+  for (const ch of [kit.ch, ...(kit.bar ? [kit.bar] : [])]) for (const a of first) for (const f of ch.anims[a]?.frames ?? []) frameImage(ch, f);
+  warmSounds(Object.values(kit.sounds));
+  performance.measure("boss-ahead", { start: t0, end: performance.now() });
+}

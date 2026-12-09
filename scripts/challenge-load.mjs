@@ -33,7 +33,19 @@ function record(cover) {
   const tick = (t) => {
     const c = document.querySelector(cover);
     const room = document.querySelector("canvas.town-shop-canvas");
-    const at = c ? (c.dataset.phase === "out" ? "off" : c.dataset.covered === "1" ? "covered" : "in") : document.querySelector(".hb") ? "battle" : room?.dataset.ready === "1" && Number(getComputedStyle(fade).opacity) < 1 ? "room" : fade && Number(getComputedStyle(fade).opacity) >= 1 ? "black" : "door";
+    const at = c
+      ? c.dataset.phase === "out"
+        ? "off"
+        : c.dataset.covered === "1"
+          ? "covered"
+          : "in"
+      : document.querySelector(".hb")
+        ? "battle"
+        : room?.dataset.ready === "1" && Number(getComputedStyle(fade).opacity) < 1
+          ? "room"
+          : fade && Number(getComputedStyle(fade).opacity) >= 1
+            ? "black"
+            : "door";
     w.__ch.frames.push([t, at]);
     if (at !== "battle" || !w.__ch.end || t < w.__ch.end) requestAnimationFrame(tick);
     if (at === "battle" && !w.__ch.end) w.__ch.end = t + 1500;
@@ -125,32 +137,34 @@ for (const id of BOSSES)
         });
       });
       try {
-      await page.goto(`${BASE}/town?sky=day`);
-      await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.dataset.ready === "1", null, { timeout: 90_000 });
-      const name = NAMES[id] ?? id;
-      const card = page.getByRole("dialog", { name, exact: true });
-      await openCard(page, id, card);
-      await card.getByRole("button", { name: "Challenge alone" }).click();
-      const confirm = page.getByRole("dialog", { name: `Challenge ${name}?` });
-      await confirm.getByRole("button", { name: "Fight" }).waitFor();
-      // (Once you've walked up to him and the town's own loading has gone quiet.)
-      await page.waitForFunction(() => window.__townYou?.()?.moving === false, null, { timeout: 30_000 });
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(1500);
-      const cdp = await ctx.newCDPSession(page);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
-      await page.evaluate(record, COVER);
-      await confirm.getByRole("button", { name: "Fight" }).click();
-      await page.waitForFunction(() => window.__ch.end && performance.now() > window.__ch.end + 100, null, { timeout: 180_000 });
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-      const ch = await page.evaluate(() => window.__ch);
-      const s = stretches(ch);
-      // The intro's end (the transition starts) to the battle showing (it starts to go off); the wait covered.
-      const r = { id, slow, run, s, toBattle: s.in.ms + s.covered.ms, held: s.covered.ms, intro: { worst: Math.max(s.door.worst, s.room.worst), over50: s.door.over50 + s.room.over50, long: s.door.long + s.room.long }, errors };
-      runs.push(r);
-      all.push(r);
-      const f = (k) => `${k} ${Math.round(s[k].ms)} ms (worst ${Math.round(s[k].worst)}, >50: ${s[k].over50}, long ${s[k].long}/${Math.round(s[k].longMs)})`;
-      console.log(`${id} x${slow} run ${run}: ${["door", "black", "room", "in", "covered", "off", "battle"].map(f).join("; ")}${errors.length ? `; ERRORS ${errors.join(" | ")}` : ""}`);
+        await page.goto(`${BASE}/town?sky=day`);
+        await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.dataset.ready === "1", null, { timeout: 90_000 });
+        const name = NAMES[id] ?? id;
+        const card = page.getByRole("dialog", { name, exact: true });
+        await openCard(page, id, card);
+        await card.getByRole("button", { name: "Challenge alone" }).click();
+        const confirm = page.getByRole("dialog", { name: `Challenge ${name}?` });
+        await confirm.getByRole("button", { name: "Fight" }).waitFor();
+        // (Once you've walked up to him and the town's own loading has gone quiet.)
+        await page.waitForFunction(() => window.__townYou?.()?.moving === false, null, { timeout: 30_000 });
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(1500);
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+        await page.evaluate(record, COVER);
+        await confirm.getByRole("button", { name: "Fight" }).click();
+        await page.waitForFunction(() => window.__ch.end && performance.now() > window.__ch.end + 100, null, { timeout: 180_000 });
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+        const ch = await page.evaluate(() => ({ ...window.__ch, figure: performance.getEntriesByName("boss-ahead")[0]?.duration ?? null }));
+        const s = stretches(ch);
+        // The intro's end (the transition starts) to the battle showing (it starts to go off); the wait covered.
+        const r = { id, slow, run, s, toBattle: s.in.ms + s.covered.ms, held: s.covered.ms, intro: { worst: Math.max(s.door.worst, s.room.worst), over50: s.door.over50 + s.room.over50, long: s.door.long + s.room.long }, errors };
+        runs.push(r);
+        all.push(r);
+        const f = (k) => `${k} ${Math.round(s[k].ms)} ms (worst ${Math.round(s[k].worst)}, >50: ${s[k].over50}, long ${s[k].long}/${Math.round(s[k].longMs)})`;
+        console.log(
+          `${id} x${slow} run ${run}: ${["door", "black", "room", "in", "covered", "off", "battle"].map(f).join("; ")}${ch.figure === null ? "" : `; his figure made ahead in ${Math.round(ch.figure)} ms`}${errors.length ? `; ERRORS ${errors.join(" | ")}` : ""}`,
+        );
       } catch (e) {
         // (A tap that never opened his card, a town that didn't load: the run again, three times at the most.)
         if (++tries > 3) throw e;

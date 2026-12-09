@@ -568,11 +568,11 @@ export function TownScreen({
     await later(F.doorZoomMs);
     roomLoadSlice(0);
     // (A challenge: the battle's code runs now, under the black, and the black holds for it.)
-    const battle = challenge ? aheadUnderBlack(id) : null;
+    const battle = challenge ? ahead(id, "black") : null;
     const got = await load.catch(() => null);
     const fight = intro ? await intro.catch(() => null) : null;
     const fx = scene ? await scene.catch(() => null) : null;
-    await battle;
+    if (battle) await holdBlack(battle);
     if (!got || !box.current || (challenge && !fight) || (scene && !fx)) {
       // (It didn't load: back out to the town as you were.)
       roomMusic(null);
@@ -617,13 +617,14 @@ export function TownScreen({
    */
   const ahead = (id: HomeId, at: "tap" | "black"): Promise<void> => (bossIn(id) ? onBossAhead?.(id, at) : undefined) ?? Promise.resolve();
   /**
-   * Under the black on the way in: the battle's code, whose first run is a long task (the match's screens with every boss's kit: a slow
-   * phone's second or two). The black holds for it (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"),
-   * `aheadMaxMs` at the most, with the late card over it after `lateCardMs`.
+   * Under the black on the way in: the battle's code and the boss's figure (`ahead`'s "black", started as the black came up), whose first
+   * run is a long task (the match's screens with every boss's kit: a slow phone's second or two). Once the room itself is loaded the
+   * black holds for what's left of it (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"), `aheadMaxMs` at
+   * the most, the late card over it after `lateCardMs`.
    */
-  const aheadUnderBlack = async (id: HomeId) => {
+  const holdBlack = async (battle: Promise<void>) => {
     const late = lateCard();
-    await Promise.race([ahead(id, "black"), later(CHALLENGE_FEEL.aheadMaxMs)]);
+    await Promise.race([battle, later(CHALLENGE_FEEL.aheadMaxMs)]);
     late();
   };
   /**
@@ -648,7 +649,8 @@ export function TownScreen({
     }
     const ready = Promise.race([music, later(MUSIC.splashHoldMs)]);
     step("stormCovers");
-    // (Loaded ahead since Dec 9, so the cover holds its shortest; a load that's late all the same says so on a small card.)
+    // (Its code, files and figure came ahead (Dec 9), so the cover holds for the town closing, the engines and the battle's first
+    // drawing alone; a start that's late all the same says so on a small card.)
     const late = lateCard();
     try {
       await onBossChallenge?.(id, ctl.current?.challengeStand() ?? null);
@@ -1005,10 +1007,10 @@ export function TownScreen({
     doorPhase(RF.goIn);
     fadeTo(1, F.fadeMs);
     await later(F.fadeMs);
-    const battle = aheadUnderBlack(id);
+    const battle = ahead(id, "black");
     const fight = await intro.catch(() => null);
     const room = await front.catch(() => null);
-    await battle;
+    await holdBlack(battle);
     if (!fight?.intro || !room || !box.current) {
       step("cancel");
       fadeTo(0, F.fadeMs);
@@ -1367,7 +1369,9 @@ export function TownScreen({
     if (flow.current !== "town" || doorBusy.current) return;
     if (!ctl.current?.challenge(i)) return;
     step("fight");
+    // (From this tap, Eric, Dec 9: the battle's files, and his theme, which the door's zoom started loading until now.)
     void ahead(HOMES[i]!.id, "tap");
+    roomMusicLoad(homeTheme(HOMES[i]!.id));
   };
   // (`?report`, Dec 9) A loading card gone (the street's, or the one over a building opened straight into): its first seconds watched.
   const cardUp = loading || (reloading && !inside && !broken);
