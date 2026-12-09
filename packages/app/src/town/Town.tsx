@@ -720,12 +720,14 @@ export function TownScreen({
       }
       floorS.current = s;
     } else if (tower) floorS.current = null;
-    // (A tower floor: you come in at its way in, from below, whichever way you came up; reduced motion, on your mark already. The
-    // tower's rooms are one place: no banner or new music between them. Every other home: you arrive just inside the door, as before.)
+    // (You arrive by the door from the room you left: on the walk-up's landing, at the head of the stairs you climbed, or the foot of the
+    // ones you came down (Eric, Dec 9; until then every home but the tower landed you at the room's first door, the stairs up). A tower
+    // floor: you come in at its way in, from below, whichever way you came up; reduced motion, on your mark already. The tower's rooms
+    // are one place: no banner or new music between them.)
     const up = tower && to === "top";
     const shown = await enterRoom(at.room.def.home, to, {
       by: "pass",
-      arrived: tower ? (up ? "front" : from) : true,
+      arrived: up ? "front" : from,
       ...(tower ? { quiet: true } : {}),
       ...(up ? { floor: floorS.current!.floor } : {}),
       ...(up && stillNow() ? { at: FLOOR_YOU.sq } : {}),
@@ -4399,12 +4401,12 @@ type TableAsk = { kind: "ranked"; seat: string } | { kind: "watch"; code: string
  * boss's `challenge`, its intro plays in the room; `atKeeper`: you land by its keeper); through a door from another of the home's rooms
  * (`pass`); by a challenge started inside the home (its intro plays in the room you're shown: Don Dough's walk-out); or with the town
  * opening straight into it (`straight`: back from a tower floor, the last town spot; the street not loaded, its card saying `line`).
- * `arrived`: you start just inside the door from the room you left (true: the room's own door between rooms); `at`: on this square;
+ * `arrived`: you start just inside the door from the room you left (which room that was); `at`: on this square;
  * `floor`: the Battle Tower's floor room, which floor's; `quiet`: no banner or new music as it shows (the home's rooms are one place).
  */
 type Way =
   | { by: "door"; x: number; y: number; challenge?: boolean; atKeeper?: boolean }
-  | { by: "pass"; arrived: true | RoomPart; at?: { c: number; r: number }; floor?: number; quiet?: boolean }
+  | { by: "pass"; arrived: RoomPart; at?: { c: number; r: number }; floor?: number; quiet?: boolean }
   | { by: "challenge" }
   | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
 /** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */

@@ -712,6 +712,8 @@ function roomFails() {
     await expect(room).toHaveAttribute("data-part", "landing", { timeout: 20_000 });
     await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
     await expect.poll(fade, { message: "the landing shows", timeout: 10_000 }).toBe(0);
+    // (Eric, Dec 9: up from the hall you stand at the head of the stairs you climbed, not by the next flight up.)
+    await expect(room, "on the landing, at the head of the stairs from the hall").toHaveAttribute("data-you", "3,5");
     // Up to his room: the server counts you in, the room's cards don't load, and you're back on the landing with the black lifted.
     await stairs("top");
     await expect.poll(() => blocked, { message: "his room's cards were asked for", timeout: 20_000 }).toBeGreaterThan(0);

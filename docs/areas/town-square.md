@@ -1026,7 +1026,8 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   come up). Its door in the front wall leads down to the landing.
 - **The stairs** are room-to-room doors (Rolling Dough's back door's kind, room.ts `door: RoomPart`): a room can have several now
   (`Room.passes`; `pass` is the first), each naming the room it leads to; its card says **Go up** or **Go down** (by the floors), and you
-  arrive at the stairs you came by (`passArrive(room, from)`). The same fade as Rolling Dough's door.
+  arrive at the stairs you came by (`passArrive(room, from)`; in the game since Dec 9, Eric: until then Town.tsx passed no room, so up from
+  the hall you landed by the stairs up; test: `e2e/town-street-load.spec.ts`, "a room that doesn't load"). The same fade as Rolling Dough's door.
 - **The flats' doors** are talk pieces with `locked` lines: a tap walks you to that door's own spot (`talkNear`), and its card
   ("Apartment door") says a short line in turn, with OK. His room: a tap on his board walks you round to its front; his card ("Hidden
   Boss") has the room's own challenge (below: **His room's challenge**).
