@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
-import { named, pickMode, test, expectSameBoxes } from "./helpers.ts";
+import { matchScreens, named, pickMode, test, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Friends and invites (docs/decisions/2026-10-15-friends-and-invites.md; the friends page, docs/decisions/2026-11-11-friends-page.md),
@@ -433,6 +433,8 @@ test("50 v 50 Party reloads (the fix round of #747, M2) and the leader leaving m
   const status = /\/api\/lobby\/[A-Z2-9]{5}$/;
   let asked = 0;
   await bo.page.route(status, (r) => (asked++, r.fulfill({ json: { open: true, phase: "playing" } })));
+  // (Ann reloaded too: her match's screens are in before her tap into the match, as the helpers wait for them.)
+  await matchScreens(ann.page);
   await ann.page.getByRole("button", { name: "Find match" }).click();
   await expect.poll(() => lobbyOf(ann.page)).toBeTruthy();
   const placedAt = Date.now();
@@ -443,12 +445,16 @@ test("50 v 50 Party reloads (the fix round of #747, M2) and the leader leaving m
   // (Time passing is the point: the placing older than its 20 s hold. This party's lobby fills 45 s after it opened.)
   await bo.page.waitForTimeout(Math.max(0, placedAt + 21_000 - Date.now()));
   await bo.page.reload();
+  // (A reload loads the match's screens again, every boss's code with them: seconds on a busy runner. Waited for here with a load's
+  // budget, as the helpers do (matchScreens), so that work never falls inside the 5 s checks below.)
+  await matchScreens(bo.page);
   const lobby = await sameLobby(ann.page, bo.page);
   await expect(bo.page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50 · Party");
   await expect.poll(() => partyGroups(ann.page, lobby)).toEqual([[ann.id, bo.id].sort()]);
 
   // (b) Bo reloads inside the lobby: back on the party's screen there; Ann's Cancel brings him back to idle, out of the lobby.
   await bo.page.reload();
+  await matchScreens(bo.page);
   await expect.poll(() => lobbyOf(bo.page)).toBe(lobby);
   await expect(bo.page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50 · Party");
   await expect(waiting).toBeDisabled();

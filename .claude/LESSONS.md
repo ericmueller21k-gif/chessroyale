@@ -625,6 +625,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A wait for something the game does under its loading card waits for the card** (Dec 5, [story](../docs/history/lessons.md#the-town-back-after-a-lost-context-on-a-busy-runner-dec-5-2026)):
   a town load (the first, or again after a lost context) has no time cap, so a test waits for `.town-loading` to go with a load's budget
   (40 s, as `openStreet`), never an `expect.poll` default of 5 s. A PR that turns a quick step into a load greps the specs for every wait on it.
+  A spec's own `reload()` into a match or its queue loads the match's chunk again: `await matchScreens(page)` after it, before any 5 s check
+  (Dec 9, `docs/decisions/2026-12-09-friends-party-reload-flake.md`).
 - **A figure's entrance is no pose he keeps** (Dec 8, [story](../docs/history/lessons.md#words-placed-against-a-frame-of-his-entrance-dec-8-2026);
   twice in two days on Smudgy's words): anything measured from his drawing while it plays his entrance (a bubble's place, a size, a reach)
   is measured again once he stands, or taken from his rest pose. A check on it says its line during the entrance and measures it at rest.
