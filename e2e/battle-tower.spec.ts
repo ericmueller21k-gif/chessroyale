@@ -91,6 +91,18 @@ async function tapRoom(page: Page, kind: "keeper" | "aside" | "pass", name: stri
   return card;
 }
 
+/** You walked onto square (c, r) of the room by a tap on its floor (its point as drawn, `__shopAt("square")`). */
+async function walkOnto(page: Page, c: number, r: number) {
+  await expect(async () => {
+    if ((await room(page).getAttribute("data-you")) === `${c},${r}`) return;
+    const xy = await page.evaluate((sq) => (window as any).__shopAt?.("square", sq) ?? null, [c, r]);
+    const cv = xy && (await room(page).boundingBox());
+    expect(xy && cv, `square ${c},${r} on screen`).toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(room(page)).toHaveAttribute("data-you", `${c},${r}`, { timeout: 8000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 /** Your 2nd move on the floor, then Resign (a loss as the tower counts it, the confirm saying `note`). */
 async function loseFloor(page: Page, note: string) {
   for (const n of [1, 2]) {
@@ -431,8 +443,17 @@ test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn s
   await expectSharp(page, "floor 1, back from its result");
 });
 
-test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, the items your best floor has unlocked, greyed with why, the paused line while the shop rests; one Buy and the free refresh, greyed, the same box for each; your items on his counter), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
+test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, the items your best floor has unlocked, greyed with why, the paused line while the shop rests; one Buy and the free refresh, greyed, the same box for each; your items on his counter), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's; walking up to either counter opens nothing (Dec 9)", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
+  // (Dec 9, Eric: "running up to either counter in here should not trigger it to open the menu. You should only be able to open the menu
+  // by tapping on the counter or tapping on one of the two guys": walked up to the clerk's counter, then the seal's, no card; a tap on the
+  // seal from there opens his below, and one on the clerk from across the lobby walks you to him and opens his.)
+  for (const [c, r] of [[2, 4], [7, 4]] as const) {
+    await walkOnto(page, c, r);
+    await page.waitForTimeout(800);
+    await expect(page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Shop", exact: true })).toBeHidden();
+  }
   // (The shop resting (PAUSE_SHOP, which the local server can't turn on mid-run): its card says `paused`, and a Buy greys with why. The
   // card as the server sends it as his page opens (Dec 8: POST …/visit), `paused` set, its first item one you could buy otherwise and its
   // refresh free, a climb of yours open (outside one the page shows no shelves: Dec 8). The review of #1276, m4.)
@@ -697,12 +718,15 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   // again (only the first visit's load), and the page never reloaded.
   expect(await page.evaluate(() => (window as any).__townLoads), "the street loaded once").toBe(1);
   expect(loads, "no page reload").toBe(1);
-  // A reload (the app closed and opened again): back in the tower, in front of the clerk, his card open (the street still not loaded).
+  // A reload (the app closed and opened again): back in the tower, in front of the clerk, his card closed until you tap him (Dec 9: tap
+  // only; the street still not loaded).
   await page.reload();
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
   await expect(room(page)).not.toHaveAttribute("data-part", "top");
-  const clerk2 = page.getByRole("dialog", { name: "Clerk", exact: true });
-  await expect(clerk2).toBeVisible({ timeout: 20_000 });
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.waitForTimeout(800);
+  await expect(page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden();
+  const clerk2 = await tapRoom(page, "keeper", "Clerk");
   expect(await page.evaluate(() => (window as any).__townLoads ?? 0), "the street not loaded in the tower").toBe(0);
   await clerk2.getByRole("button", { name: "Continue: floor 2" }).click();
   await floorThenMatch(page, 2, 2);
@@ -801,7 +825,7 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
   await expect(room(page)).not.toHaveAttribute("data-part", "top");
   // A reload: straight back in the tower in front of the clerk (Eric, Nov 27: the last town spot, town/spot.ts; the street not loaded),
-  // his card open saying Continue: floor 1, "Start over" under it asks first.
+  // his card (a tap on him, Dec 9) saying Continue: floor 1, "Start over" under it asks first.
   await page.reload();
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
   await expect(page.locator("canvas.town-canvas")).not.toHaveAttribute("data-ready", "1");

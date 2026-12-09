@@ -307,6 +307,46 @@ export function SHOP_TOWER_SIDE_WALL_GRID(west: boolean, run: number): { grid: s
   void west;
   return { grid: c.map((r) => r.join("")), palette: PALETTE };
 }
+/**
+ * The staff walls (Dec 9, Eric: "let's close the gap here on the sides of the shop and of the clerk ... they would need technically a little
+ * door to get through"): one picture for each of the two short walls running back from the counters' inner ends to the back wall, `run`
+ * squares long (x along the wall from the back wall): the side walls' plaster, dado and frieze, a closed slate staff door with a gold frame
+ * and knob at its middle, and a slate post edged in gold where it meets the counter's end.
+ */
+export function SHOP_TOWER_STAFF_WALL_GRID(run: number): { grid: string[]; palette: Record<string, string> } {
+  const w = run * T;
+  const c = wallCv(w);
+  // The door: its frame (lit on its left and top, deep on its right), the leaf's two recessed panels, the knob, a little plate.
+  const dx0 = Math.round(w / 2) - 14;
+  const dx1 = dx0 + 28;
+  const dy0 = 44;
+  for (let y = dy0; y < WALL_H; y++)
+    for (let x = dx0; x <= dx1; x++) {
+      const edge = x < dx0 + 3 || x > dx1 - 3 || y < dy0 + 3;
+      let k: string;
+      if (edge) k = x === dx0 || y === dy0 ? "Y" : x > dx1 - 3 ? (x === dx1 ? "h" : "g") : "G";
+      else if (y === dy0 + 3 || x === dx0 + 3) k = "1"; // the leaf's shade under the frame
+      else {
+        const px = x - (dx0 + 3);
+        const inPanel = px >= 3 && px <= 19 && ((y >= dy0 + 9 && y <= dy0 + 38) || (y >= dy0 + 44 && y <= WALL_H - 9));
+        const rim = inPanel && (px === 3 || px === 19 || y === dy0 + 9 || y === dy0 + 38 || y === dy0 + 44 || y === WALL_H - 9);
+        k = rim ? (px === 19 || y === dy0 + 38 || y === WALL_H - 9 ? "5" : "2") : inPanel ? "4" : "3";
+      }
+      put(c, x, y, k);
+    }
+  rect(c, dx1 - 7, 86, 3, 3, "G");
+  put(c, dx1 - 7, 86, "Y");
+  rect(c, dx1 - 7, 89, 3, 1, "h");
+  rect(c, dx0 + 9, dy0 + 13, 11, 4, "g");
+  rect(c, dx0 + 10, dy0 + 14, 9, 2, "G");
+  // The post at its front end: slate edged in gold, as the counter's end beside it.
+  for (let y = 0; y < WALL_H; y++)
+    for (let x = w - 5; x < w; x++) put(c, x, y, x === w - 5 ? "g" : x === w - 1 ? "G" : y < 3 ? "Y" : "4");
+  return { grid: c.map((r) => r.join("")), palette: PALETTE };
+}
+/** The staff walls' line (squares), the rows they run (from the back wall, row 0, to the counters' fronts, row 3), and the post at
+ * each one's front end (its thickness in room pixels; slate edged in gold, a pale gold cap). */
+export const SHOP_TOWER_STAFF_WALLS = { cols: [3.5, 5.5], r0: 0, r1: 3, post: 8, postColors: [PALETTE["4"]!, PALETTE.G!, PALETTE.h!, PALETTE.Y!] } as const;
 /** The height of the walls (room pixels). */
 export const SHOP_TOWER_WALL_H = WALL_H;
 
@@ -927,6 +967,9 @@ at("counter", 1, 3, true);
 // south); the seal stands between them on row 2.
 at("shop-shelf", 6, 1, true);
 at("shop-counter", 6, 3, true);
+// -- The staff areas (Dec 9): behind the counters, closed off by the staff walls (the scene draws them, SHOP_TOWER_STAFF_WALL_GRID), so
+// only the clerk and the seal stand there: their free squares solid blanks.
+for (const [col, row] of [[1, 1], [2, 1], [3, 1], [1, 2], [8, 2]] as const) at("wall-none", col, row, true);
 // -- The front: the hem, and the way out at columns 4-5.
 at("wall-none", 0, N - 1, true);
 at("wall-none", N - 1, N - 1, true);

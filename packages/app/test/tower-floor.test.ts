@@ -379,6 +379,15 @@ describe("the tower's shopkeeper", () => {
     expect(f.x >= 0 && f.y >= 0 && f.x + f.w <= shelf.w && f.y + f.h <= shelf.h && f.w >= 44 && f.h >= 16).toBe(true);
   });
 
+  it("the staff walls (Dec 9): nobody walks behind either counter; the lobby opens its keepers' cards only from a tap", () => {
+    expect(def.tapOnly).toBe(true);
+    for (const [c, r] of [[1, 1], [2, 1], [3, 1], [1, 2], [8, 2]] as const) expect(walkable(lobby, c, r), `${c},${r}`).toBe(false);
+    // (The elevator's alcove between the walls stays open.)
+    for (const [c, r] of [[4, 1], [5, 1], [4, 2], [5, 2]] as const) expect(walkable(lobby, c, r), `${c},${r}`).toBe(true);
+    // (Every other shop still opens on walk-up: Eric, "you can just keep the other ones like they are".)
+    expect(Object.values(SHOPS).filter((s) => s?.tapOnly).map((s) => s!.home)).toEqual(["tower"]);
+  });
+
   it("talks only from the three squares under his counter; the clerk's three stay the clerk's", () => {
     const his: string[] = [];
     const clerk: string[] = [];
