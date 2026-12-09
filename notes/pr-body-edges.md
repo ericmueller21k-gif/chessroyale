@@ -1,7 +1,7 @@
 # Rooms on the engine: a picture's edges on whole pixels (the keepers' name tags)
 
-Follows #1342, which listed this as a known difference. Light lane: one function of the room's drawing layer and its page; no rule,
-no stored data, no test changed.
+Follows #1342, which listed this as a known difference. Targeted lane (the director decides): one function of the room's drawing
+layer and its page; it touches every room's pictures, so the touched area is the rooms' specs. No rule, stored data or test changed.
 
 ## What changed
 
