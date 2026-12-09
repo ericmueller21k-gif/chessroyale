@@ -12,6 +12,7 @@
  */
 import { renderFrame, type Character, type Frame, type Part } from "../../characters/sprite.ts";
 import type { ShopPlace } from "./room.ts";
+import { noteArtIn } from "./load-slice.ts";
 import { grain, groundShadow, type LightPool, type LightSpot, type Pt } from "../houses/kit.ts";
 
 const T = 37;
@@ -819,3 +820,6 @@ export const SHOP_TOWER_FLOOR_ARROW_PALETTE = { top: PALETTE.G!, rim: PALETTE.Y!
 export const SHOP_TOWER_FLOOR_CAM = { x: 4.5, y: 4.2 } as const;
 
 export type { LightPool, LightSpot };
+
+// (Its pictures built: the tower's quiet load may load this room ahead now, tower-ahead.ts.)
+noteArtIn("tower-top");

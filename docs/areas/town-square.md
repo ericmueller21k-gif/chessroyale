@@ -173,11 +173,16 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the town opens inside it (the tower in front of its clerk), the street not loaded (`startTown`'s `defer`) until you go out (`wake`, its
   loading card up). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
   (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: the tower's @perf test (`e2e/mem-probe.js`).
-  **The card on the way in (Dec 9, [decision](../decisions/2026-12-09-back-to-tower-card.md)):** the same loading card and bar as the
-  street's, its own pieces (`LOAD_ROOM`: "Saving your floor…", "Opening floor 3…" or "Opening the Battle Tower…", "Drawing the room…"),
-  up until the room's first frames settle (ShopRoom's `underCard`: `warmFrames` smooth frames in a row by `TOWN_FEEL.loadWarm*`, no time
-  cap), so the room's shader and first draws are paid under it (`roomBar`, `shopReady`). The street stays unloaded. Test: e2e
-  `battle-tower.spec.ts`, the first test (`cardProbe`: the card up and down once, its lines, no program linked after it).
+  **Back with no wait (Dec 9, [decision](../decisions/2026-12-09-back-to-tower-card.md)):** while a floor's result shows, its floor room
+  and the lobby are loaded quietly (`town/tower-ahead.ts`, started by `useTowerEnd`): the town's and the rooms' code, the scenes, then
+  each room's frames painted `SHOP_FEEL.loadSliceMs` a frame (load-slice.ts), only where both rooms' art modules have run on this page
+  (`artLoaded`: a module's first run builds its pictures in one task, 0.5 s at 4x). Loaded: "Back to the Battle Tower" opens the room
+  from black, no card. Not loaded (a reload mid-floor, a friend's party): the same loading card as the street's, its own lines
+  (`LOAD_ROOM`: "Saving your floor…", "Opening floor 3…", "Drawing the room…"; the last spot: "Opening the Battle Tower…"), whatever's
+  left painted at once. Either way the room shows only once its first frames settle (ShopRoom `settleFirst`, by `TOWN_FEEL.loadWarm*`,
+  no time cap), so its shader and first draws are paid under the black or the card. The street loads only as you walk out of the
+  tower's door, under its own card. Hook `__towerAhead()`. Tests: e2e `battle-tower.spec.ts` (`cardProbe`): back with no card and no
+  program linked once the room (and the lobby below it) shows; out of the lobby's door, the town's card.
 - **A deploy while the town is open** (Nov 15, [decision](../decisions/2026-11-15-stale-tab.md)): its rooms' and intros' code comes
   from the tab's own version's files, which the service worker keeps while the tab is open ([ops.md](ops.md), "A deploy and the tabs
   already open"). Where it can't (no worker yet), `stale.ts` loads the page again and the town comes back where you were: your square

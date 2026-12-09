@@ -297,6 +297,10 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   // Floor 3 lost too: no life left, still climbing; floor 4's loss (the third) ends the run, its floors lost listed.
   await loseFloor(page, "counts as a loss: it costs a life (no lives left after).");
   await expect(page.getByTestId("es-line")).toHaveText("Floor 3 lost · no lives left", { timeout: 30_000 });
+  // (Dec 9: after the reload the tower's art was built under floor 2's card; here both rooms are loaded as the result shows, so neither
+  // the floor room nor the lobby below it has a card, and no program is linked once each shows.)
+  await expect.poll(() => page.evaluate(() => (window as any).__towerAhead?.()), { timeout: 30_000 }).toEqual({ floor: 3, done: true });
+  await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
   await page.locator('[data-tower-result="lost"]').getByRole("button", { name: "Back to the Battle Tower" }).click();
   await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
   await heartsAre(page.locator(".tw-room-lives .tw-hearts"), 0);
@@ -304,10 +308,14 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   const way = await tapRoom(page, "pass", "Way down", "front");
   await way.getByRole("button", { name: "Down to the lobby" }).click();
   await expect(room(page)).not.toHaveAttribute("data-part", "top", { timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".town-fade")!).opacity), { timeout: 20_000 }).toBe("0");
+  const lobbyShown = await page.evaluate(() => (window as any).__links);
   const desk = await tapRoom(page, "keeper", "Clerk");
   await heartsAre(desk.locator(".tw-desk-lives .tw-hearts"), 0);
   await expect(desk.locator(".tw-desk-lives")).toContainText("No lives left");
   await still(page, "clerk-recap");
+  expect(await page.evaluate(() => (window as any).__card.ups), "no loading card back on floor 3 or down in the lobby").toBe(0);
+  expect(await page.evaluate(() => (window as any).__links), "no shader program linked once the lobby shows").toBe(lobbyShown);
   await desk.getByRole("button", { name: "Continue: floor 4" }).click();
   await floorThenMatch(page, 4, 3);
   await loseFloor(page, "Your run ends here: leaving now counts as a loss.");

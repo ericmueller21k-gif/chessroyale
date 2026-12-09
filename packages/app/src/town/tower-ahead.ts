@@ -4,19 +4,24 @@
  * result shows, its floor room and the lobby are loaded (the town's code, the rooms' code and scenes, every piece's frames painted), a
  * slice a frame (`SHOP_FEEL.loadSliceMs`, as a room's load slices while the town zooms on its door: load-slice.ts), so the result
  * screen's frames keep their time (Eric, Dec 8: the coins and their animation never lag). "Back to the Battle Tower" then opens the
- * room with no loading card (Town.tsx `direct`); not done yet, the card shows for what's left, the rest painted at once. The street is
+ * room with no loading card (Town.tsx `direct`); not done yet, the card shows for what's left, the rest painted at once. Only rooms
+ * whose art module has run on this page (load-slice.ts `artLoaded`): a module's first run is one long task. The street is
  * never loaded here: it loads, under its own card, as you walk out of the tower's door.
  */
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { chunk } from "../stale.ts";
 import { SHOP_FEEL } from "./feel.ts";
-import { nextFrame, roomLoadSlice } from "./shops/load-slice.ts";
+import { artLoaded, nextFrame, roomLoadSlice } from "./shops/load-slice.ts";
 
 let ahead: { floor: number; done: boolean } | null = null;
 
 /** Floor `floor`'s room and the lobby, loaded quietly from now (once a floor; a call for the same floor does nothing). */
 export function loadTowerAhead(floor: number): void {
   if (ahead?.floor === floor) return;
+  // (Only with both rooms' art in already (the tower walked into on this page): a room's art module builds its pictures as it runs, one
+  // task too long for the result screen's frames (about 0.14 s on a phone, measured 0.5 s at 4x). Otherwise the tower opens under its
+  // card, the art built there.)
+  if (!artLoaded("tower") || !artLoaded("tower-top")) return;
   const a = { floor, done: false };
   ahead = a;
   roomLoadSlice(SHOP_FEEL.loadSliceMs);
