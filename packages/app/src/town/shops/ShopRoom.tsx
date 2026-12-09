@@ -660,7 +660,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -677,7 +677,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
       setCard(c);
       setPassTo(to);
       setMsg("");
-    }, intro, zzz, arrived, () => onChallenge?.(), onReady, fx, at, atKeeper, settle));
+    }, intro, zzz, arrived, () => onChallenge?.(), onReady, fx, at, atKeeper, settle, pen, onPenDone));
     ctl.current = r;
 
     return () => {
@@ -970,6 +970,10 @@ function startRoom(
    * have settled (`settled`), not after `warmFrames` or `warmMaxMs`.
    */
   settleFirst = false,
+  /** The engine's ordered layer to draw with (the town's: world/pen.ts), or none: the room on its own 2D canvas (`?engine=old`). */
+  roomPen: () => GlPen | null = () => null,
+  /** The room is done with the engine's canvas. */
+  onPenDone: () => void = () => {},
 ) {
   const f = TOWN_FEEL;
   const S = SHOP_FEEL;
@@ -990,18 +994,14 @@ function startRoom(
   if (art.crew) for (const k of ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const) room.blocked[art.crew.places[k].at[1] * room.n + art.crew.places[k].at[0]] = 1;
   const n = room.n;
   /**
-   * The room is drawn by the world engine's ordered layer (Dec 9, world/pen.ts: every picture a textured rectangle on the GPU, far to
-   * near, on the room's own WebGL canvas), as the street is by the engine. `?engine=old` (the street's own switch) draws it on a 2D
-   * canvas as before; so does a device whose WebGL 2 won't start (the town itself doesn't open there).
+   * The room is drawn by the world engine (Dec 9; Eric: "it's the same engine"): its ordered layer (world/pen.ts, `Engine.pen`), every
+   * picture a textured rectangle on the GPU, far to near, on the town's own canvas and WebGL context (`pen.canvas`). The room's own
+   * canvas (`cv`) is never drawn on: it takes the taps and carries what tests read. `?engine=old` (the street's own switch) draws the
+   * room on that canvas with a 2D context as before; so does a device with no engine (the town itself doesn't open there).
    */
-  let pen: GlPen | null = null;
-  if (ENGINE_3D) {
-    try {
-      pen = new GlPen(cv);
-    } catch {
-      pen = null;
-    }
-  }
+  const pen: GlPen | null = ENGINE_3D ? roomPen() : null;
+  /** The engine's canvas the room is drawn on (the town's), or null. */
+  const tcv = pen?.canvas ?? null;
   const g: Pen = pen ?? cv.getContext("2d")!;
   cv.dataset.engine = pen ? "3d" : "old";
   cv.dataset.backend = pen ? "webgl" : "2d";
@@ -4536,8 +4536,17 @@ function startRoom(
     bgNow[4] = W;
     bgNow[5] = H;
     bgNow[6] = DPR;
-    if (pen) {
-      // (The engine's layer: the whole frame handed to the GPU each time, the back's floor as its own triangles. Nothing is kept.)
+    if (pen && tcv) {
+      // (The engine's layer: the whole frame handed to the GPU each time, the back's floor as its own triangles. Nothing is kept.
+      // The engine's canvas at the room's size while the room shows: the street's own is put back as the room goes, `onPenDone`.)
+      if (tcv.width !== cv.width || tcv.height !== cv.height) {
+        tcv.width = cv.width;
+        tcv.height = cv.height;
+      }
+      if (tcv.style.width !== cv.style.width || tcv.style.height !== cv.style.height) {
+        tcv.style.width = cv.style.width;
+        tcv.style.height = cv.style.height;
+      }
       pen.begin(cv.width, cv.height);
       drawBack2d(rc);
     } else if (still && sameBg(bgNow, bgStill)) {
@@ -5567,7 +5576,11 @@ function startRoom(
       offHooks();
       gb?.dispose();
       gb = null;
-      pen?.dispose();
+      // (The room's pictures leave the GPU; the engine's canvas is the street's size again.)
+      if (pen) {
+        pen.release();
+        onPenDone();
+      }
     },
   };
 }

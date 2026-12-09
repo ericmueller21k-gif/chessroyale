@@ -15,10 +15,11 @@
  * as a picture). Blends: source-over, lighter, multiply. A clip is a rectangle square to the screen. Not here (a room's frame uses
  * none): shadows, patterns, filters, a clip of another shape, a path with holes.
  *
- * Edges: the GPU's own smoothing (MSAA) is off, as on the street's engine (it cost a third of a frame on a software GPU); a shape's
+ * Edges: the engine's context has no smoothing of its own (MSAA: a third of a frame on a software GPU, measured Dec 9); a shape's
  * edge is feathered over one screen pixel in its own triangles, and a picture's edge is its own pixels'.
  *
- * No Three.js: one program, one vertex buffer written a frame. The canvas is the room's own (opaque).
+ * No Three.js, and no canvas or context of its own: it draws on the world engine's (`Engine.pen()`), one program and one vertex
+ * buffer written a frame, and tells the engine's renderer after each frame that the context's state is no longer what it left.
  */
 
 /** The calls a room's frame makes: the same on a 2D canvas (`?engine=old`) and on the pen. */
@@ -418,16 +419,15 @@ export class GlPen implements Pen {
   private readonly onLost: (e: Event) => void;
   private readonly onBack: () => void;
 
+  /**
+   * On the world engine's own canvas and context (`Engine.pen()`: the pen makes none of its own). `after`: called once the pen has
+   * touched the context outside the engine's renderer (each frame's end, its set-up), so the renderer takes its own state as unknown.
+   */
   constructor(
     readonly canvas: HTMLCanvasElement,
-    /**
-     * The GPU smooths every edge itself (4 samples a pixel). Off, as on the street's engine: a shape's edge (a path filled or
-     * stroked) is feathered over one screen pixel here instead, and a picture's edge is its own pixels'.
-     */
-    smoothEdges = false,
+    gl: WebGL2RenderingContext,
+    private readonly after: () => void = () => {},
   ) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: smoothEdges, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
-    if (!gl) throw new Error("no WebGL 2");
     this.gl = gl;
     this.onLost = (e) => {
       e.preventDefault();
@@ -487,11 +487,8 @@ export class GlPen implements Pen {
     this.owns.clear();
     this.grad = null;
     this.gen++;
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.enable(gl.BLEND);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    this.after();
   }
 
   private newTex(w: number, h: number): WebGLTexture {
@@ -595,9 +592,24 @@ export class GlPen implements Pen {
       this.gen++;
       st.resets++;
     }
+    // (The context is the engine's: whatever its renderer left set, everything the pen's drawing reads is set here.)
     const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.colorMask(true, true, true, true);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
@@ -606,6 +618,15 @@ export class GlPen implements Pen {
     this.flush();
     this.stats.pages = this.pages.length;
     this.stats.own = this.owns.size;
+    if (this.lost) return;
+    // (The engine's renderer draws on this context next: the upload settings as a new context has them, nothing of the pen's bound.)
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    gl.useProgram(null);
+    this.after();
   }
   private flush(): void {
     const gl = this.gl;
@@ -669,14 +690,34 @@ export class GlPen implements Pen {
     for (let y = 0; y < h; y++) out.set(raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
     return out;
   }
-  /** Let go: the context given back, the listeners off. */
+  /** A room is done: its pictures leave the GPU (the next room's go up as it's first drawn, under its black). */
+  release(): void {
+    this.redraw = null;
+    this.texts.clear();
+    if (this.lost) return;
+    const gl = this.gl;
+    for (const p of this.pages) gl.deleteTexture(p.tex);
+    for (const p of this.owns) gl.deleteTexture(p.tex);
+    if (this.grad) gl.deleteTexture(this.grad.tex);
+    this.pages = [];
+    this.owns.clear();
+    this.grad = null;
+    this.gen++;
+  }
+  /** Let go with its engine: everything of the GPU's the pen made, its listeners off. The context is the engine's to give back. */
   dispose(): void {
+    this.release();
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onBack);
     pens.delete(this.canvas);
-    this.redraw = null;
+    if (!this.lost) {
+      const gl = this.gl;
+      gl.deleteProgram(this.prog);
+      gl.deleteVertexArray(this.vao);
+      gl.deleteBuffer(this.vbo);
+      gl.deleteBuffer(this.ibo);
+    }
     this.lost = true;
-    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
   // ---- Vertices.
