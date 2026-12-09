@@ -1,7 +1,6 @@
 # A challenge's late start says so; loading the battle ahead measured and dropped
 
-Lane: targeted (the battle's start flow from the town). Brief: `notes/briefs/challenge-loading.md` (Eric, Dec 9: "the moment you hit
-challenge, it can probably just start loading it in the background"; "loading screens are preferred over any time a frame is dropped").
+Lane: targeted. Eric, Dec 9: "the moment you hit challenge, it can probably just start loading it in the background"; "loading screens are preferred over any time a frame is dropped".
 
 ## The finding
 The battle can't load ahead under today's rules, and what could be moved doesn't pay. Under the boss's transition the cover holds for
