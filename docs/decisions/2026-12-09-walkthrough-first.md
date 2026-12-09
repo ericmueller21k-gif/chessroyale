@@ -2,6 +2,10 @@
 
 **Eric (Dec 8):** "It just should take priority. So if you're still on the tutorial, the quest shouldn't pop up at all until you fully click through it or turned it off."
 
-- **What changed:** home knows the walkthrough is due from its first draw (`walkthroughDue`), and `useQuests`'s new `wait` holds the quests' one decision until it closes; then the pop-up opens if it's still due, in the same visit. The first-visit rule's own check of the walkthrough's flag is gone (the wait covers it), so a walkthrough closed "for now" no longer keeps the day's quests from opening once it's closed. Your account's one-time notices on home (a moderator's note, Rank Protection's points back, a chargeback) wait under it too, so every pop-up on home follows one rule. The walkthrough never opens over a pop-up already up (Daily Quests or the Weekly Cup opened by a tap or a link): it waits, unseen, until that closes.
-- **The sideways scroll in Eric's still:** not the page. At 1920 × 1080, 2000 × 1090 and his window's real size (about 2440 × 1300 CSS px, from the walkthrough's 520 px box in the still), with chat on and real scrollbars, every slide and the quests pop-up leave `scrollLeft` 0 and nothing past either edge. In the still the fixed overlays are centered about 20 px left of the screen's middle and there's no scrollbar, so the browser window itself ran past the screen's left edge. The new check guards the page side.
+- **What changed:** home knows the walkthrough is due from its first draw (`walkthroughDue`); `useQuests`'s new `wait` holds the
+  quests' one decision until it closes, then opens the pop-up if it's still due, in the same visit. Home's one-time account notices
+  wait under it too, so every pop-up on home follows one rule, and the walkthrough never opens over a pop-up already up.
+- **The sideways scroll in Eric's still:** not the page. At 1920 × 1080, 2000 × 1090 and his window's real size (about 2440 × 1300),
+  every slide and the quests pop-up leave `scrollLeft` 0 with nothing past either edge; in the still the overlays sit about 20 px
+  left of the screen's middle with no scrollbar, so the browser window itself ran past the screen's left edge.
 - **Guard:** `e2e/walkthrough.spec.ts`, "Eric's window, 2000 × 1090 …" (fails before the change: both opened).
