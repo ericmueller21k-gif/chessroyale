@@ -331,3 +331,5 @@ Paste into every helper brief, under "Before you start":
 - **One engine for the whole open world (Eric, Dec 9, 1:20 a.m. Central):** "Chess Town" means everything in the open-world part of the game: the street, every building's rooms, and anything built in future. All of it is drawn by the same 3D world engine (`packages/app/src/world/`). No new 2D room. The Dec 6 world engine covered only the street; rooms were moving over from Dec 9.
 
 - **Fable for the rooms-on-the-engine job (Eric, Dec 9: "you just use Fable for this").** Model id claude-fable-5-2. Other jobs keep CLAUDE.md's Opus/Haiku split unless Eric says otherwise.
+
+- **Buildings, one way (Eric, Dec 9):** one code path for every building; the tower differs only as a return point (you come back into it); other buildings return you outside their door (the street loads). Inside a room nothing from outside loads or runs. A loading card beats any dropped frame: load in the background or at a clever moment (a result screen), else show a card. A new room should be a definition and its art, no more.

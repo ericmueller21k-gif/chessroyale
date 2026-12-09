@@ -43,3 +43,24 @@ Branch: claude/rooms-engine from main. Time: Eric wants it when he wakes (about 
 works so the director can ship it, then the rest. When a piece is ready: PR body in notes/pr-body.md (short: what changed, player-visible,
 checks old -> new, the numbers), stills to reports/screenshots/rooms-engine/, send_message the director (session_01JuCWRuPpvjpkJLcU3sM3cR)
 with the head. Say in your plan which pieces a second helper could take in parallel once your path is pushed.
+
+## Eric's last message before bed (verbatim, Dec 9, about 1:30 a.m. Central)
+"one set of code for every room, even the battle tower. The only difference is a switch in the battle tower that basically says, hey, if
+you left the town, you spawn back here after you've left. Everything else you can always just spawn back in the center of town. But other
+than that, I mean, all the idea behind a building should be coded the same ... say you just play one of the bosses in their building, and
+then after the game's over, you hit back to the town, because, you know, in that case, you never stay in their building. It always spawns
+you right outside their door. So, like, for those cases, you know, like, you're gonna have to load the town itself, not the building. ...
+I'm gonna notice lag in the room, and then it's gonna be like, oh, we're accidentally loaded the whole town, like, instantly. And I just
+don't want that to happen again. I mean, again, loading screens, if we can't load in the background, or if we can't load during, like, a
+clever spot, like on an endgame screen, loading screens are preferred over any time a frame is dropped. ... more important than that even
+is making sure, like, all those audit problems we ran into, that there was just so much slop. ... once this new engine is done well, a new
+room should be easy to build, because effectively what we're doing here is we're just converting all these rooms using the new engine. So
+we shouldn't be running into any of these problems."
+
+What that means for the build:
+- One building class/path for every room. The tower differs by one setting: it's a return point (you come back into it). Every other
+  building returns you outside its door, which loads the street, not the building.
+- Inside a room, nothing from outside it loads or runs (the street's world, people, pictures, sounds). Guard it in a test.
+- A dropped frame is worse than a loading card: load in the background or at a clever moment (a result screen) where you can; otherwise
+  show a card. Never load while the player is moving around.
+- Clean, small code with no slop: adding a new room later should be a room definition and its art, nothing more.
