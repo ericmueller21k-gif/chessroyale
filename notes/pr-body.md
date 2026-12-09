@@ -53,6 +53,15 @@ head of the stairs you climbed (3,5). Kept exactly as it was (`arrived: true` in
 - New check, `town-street-load.spec.ts` "a room that doesn't load": his room's cards' file blocked, you're back on the landing with
   the black lifted, the server asked `enter` then `leave`. It fails without the fix.
 
+**The first full run's flaky** (`town-afk.spec.ts:157`, phone, line 179 "toHaveCount(1) got 0"): the test's fault, not this PR's code
+(nobody enters a room in it). The town loads again once when its WebGL context is lost and not back in 5 s (its rule, as built);
+the test then stopped Ann's clock on that fresh page before the town had mounted, which keeps it blank. Reproduced by losing her
+context 5.3 s before the stop: the same "got 0", her page empty at /town. CI's failed try kept no trace, so the lost context there is
+inferred (its 19 s stall just before the stop fits a page loading again). Fix, in the test: the clock stops only on a page whose town
+is up, and stops again if the page loaded meanwhile. Check changed: one step of `town-afk.spec.ts` "in the background for the limit"
+(`pauseAt` alone → `pauseAt` on a ready town, checked to be the same page after; its timeout 120 → 180 s). Not a guard test. Proof:
+the forced loss passes 6 of 6 with the fix; the whole spec 5 times under three workers, 65 of 65, no retry.
+
 **Proven locally** (headless Chromium, this branch's build): typecheck; the app's unit tests for the changed modules (187 pass);
 phone: `town-street-render` four paths, `zebra-home` (2), `battle-tower` (the clerk's Start to floor 2 and a reload, sharp pawn by
 door, refresh and back, the seal's shop, Win this match, the elevator from across, a free leave and out of the door), `hidden-boss-room`
