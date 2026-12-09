@@ -74,7 +74,8 @@ async function walkUp(page) {
 /** The tower's floor 1 from the lobby: the clerk's Start. Answers once the floor room shows, its bosses walking out of the elevator. */
 async function floorStart(page) {
   const clerk = await tapRoom(page, "keeper", "Clerk");
-  const start = clerk.getByRole("button", { name: "Start", exact: true });
+  // (Start, or the same button going on with the climb the old engine's page started: the same floor, so the same bosses.)
+  const start = clerk.locator(".tw-solo-go");
   await start.waitFor({ state: "visible", timeout: 20_000 });
   for (let i = 0; i < 40 && !(await start.isEnabled()); i++) await page.waitForTimeout(500);
   await start.click();
@@ -102,8 +103,9 @@ const fronts = Object.fromEntries(["tower", "tiger", "gardener", "alfil", "bigbo
 const ROOMS = {
   ...fronts,
   // (The floor room as its bosses walk out of the elevator: the clock held from the room's first frame, stepped to 1.3 s in.)
-  "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true },
-  "tower-floor": { spot: "tower", query: "&win=1", then: floorWon, freeze: T0 + 900_000 },
+  "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true, share: true },
+  // (Its arrow blinks by the room's own time: each still is taken at the blink's brightest.)
+  "tower-floor": { spot: "tower", query: "&win=1", then: floorWon, freeze: T0 + 900_000, arrow: true },
   "zebra-back": { spot: "zebra", then: (page) => through(page, "Door", "Go in", "back") },
   recluse: { street: true, then: walkUp, freeze: T0 + 600_000 },
   "recluse-landing": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing")), freeze: T0 + 600_000 },
@@ -147,6 +149,21 @@ async function step(page, ms) {
     await page.waitForTimeout(40);
   }
 }
+/** The page's clock held at `at`: jumped there 40 s at a time, a key each time (no "zzz" over your pawn, no drop for being away). */
+async function jumpTo(page, at) {
+  for (;;) {
+    const now = await page.evaluate(() => Date.now());
+    if (at < now) throw new Error(`the clock is already past the still's moment by ${now - at} ms`);
+    await page.clock.pauseAt(Math.min(at, now + 40_000));
+    await page.keyboard.press("Shift");
+    if (at <= now + 40_000) return;
+  }
+}
+/** The floor room's arrow at its brightest (it blinks by the room's own time, which the two engines' pages don't share). */
+async function arrowPeak(page) {
+  for (let i = 0; i < 130 && ((await page.evaluate(() => window.__towerFloor?.()?.arrow?.a ?? 1)) < 0.995); i++) await page.clock.runFor(8);
+  await page.waitForTimeout(200);
+}
 /** The room's canvas as it's on screen now. */
 async function shot(page, name) {
   const box = await room(page).boundingBox();
@@ -154,13 +171,16 @@ async function shot(page, name) {
 }
 
 const log = [];
+/** A room both engines open on one account (`share`): the old engine's page's cookies and storage, and its account's id. */
+const shared = {};
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium", args: ["--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 for (const size of sizes) {
   for (const engine of ["old", "new"]) {
     for (const name of rooms) {
       const how = ROOMS[name];
       // (A context a room: its own account, so a climb or a spot left by one room never reaches the next.)
-      const ctx = await browser.newContext({ ...SIZES[size], baseURL: BASE });
+      const mine = how.share && engine === "new" ? shared[`${name}.${size}`] : null;
+      const ctx = await browser.newContext({ ...SIZES[size], baseURL: BASE, ...(mine ? { storageState: mine.state } : {}) });
       await ctx.addInitScript(init);
       // (An admin's town: every home in it, e2e/helpers.ts asAdmin.)
       await ctx.route("**/api/me*", async (route) => {
@@ -172,7 +192,7 @@ for (const size of sizes) {
           await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
         } catch {}
       });
-      const id = (await (await ctx.request.get("/api/me")).json()).user.id;
+      const id = mine?.id ?? (await (await ctx.request.get("/api/me")).json()).user.id;
       const page = await ctx.newPage();
       const errors = [];
       page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 200)));
@@ -200,21 +220,23 @@ for (const size of sizes) {
           for (let i = 0; i < 400 && (await page.evaluate(() => window.__towerFloor?.()?.t ?? 0)) < 1300; i++) await page.clock.runFor(16);
           await page.waitForTimeout(300);
           await shot(page, `${name}.${size}.out.${engine}.png`);
+          if (how.share && engine === "old") shared[`${name}.${size}`] = { id, state: await ctx.storageState() };
           log.push({ name, size, engine, at, ms: Date.now() - t, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms`);
         } else {
           await page.waitForTimeout(1500);
           // The same moment in both engines; a key first, so you're not away (the "zzz" over your pawn).
           await page.evaluate(() => window.__reseed());
-          await page.clock.pauseAt(how.freeze ?? T0 + 180_000);
-          await page.keyboard.press("Shift");
+          await jumpTo(page, how.freeze ?? T0 + 180_000);
           await step(page, 3000);
+          if (how.arrow) await arrowPeak(page);
           await shot(page, `${name}.${size}.out.${engine}.png`);
           const zoomIn = page.getByRole("button", { name: "Zoom in" });
           let close = false;
           if (await zoomIn.isEnabled().catch(() => false)) {
             await zoomIn.click();
             await step(page, 4000);
+            if (how.arrow) await arrowPeak(page);
             await shot(page, `${name}.${size}.close.${engine}.png`);
             close = true;
           }
@@ -223,7 +245,7 @@ for (const size of sizes) {
             return p ? { ...p, px: undefined } : null;
           });
           const cam = await page.evaluate(() => window.__shopCam?.() ?? null);
-          log.push({ name, size, engine, at, close, ms: Date.now() - t, pen, cam, errors });
+          log.push({ name, size, engine, at, close, ms: Date.now() - t, pen, cam, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${close ? ", close" : ""}${pen?.missed?.length ? `, MISSED ${JSON.stringify(pen.missed)}` : ""}${errors.length ? `, errors ${JSON.stringify(errors)}` : ""}`);
         }
       } catch (e) {

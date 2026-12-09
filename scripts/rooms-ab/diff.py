@@ -3,7 +3,7 @@ the share of pixels that differ, where, a sheet (old | new | where they differ) 
 
   python3 scripts/rooms-ab/diff.py <stills dir> <out dir> [--crops 4]
 
-Writes `<out>/sheets/<name>.jpg` (old | new | diff, half scale), `<out>/crops/<name>.<n>.png` (old | new | diff of one place, pixels
+Writes `<out>/sheets/<name>.jpg` (old | new | diff, at most 1700 px wide), `<out>/crops/<name>.<n>.png` (old | new | diff of one place, pixels
 enlarged) and `<out>/summary.json`; prints a line a pair. A pixel "differs" when any channel is more than 8 apart (of 255), "differs a
 lot" past 48.
 """
@@ -109,7 +109,8 @@ def main():
             x0, y0, x1, y1 = r["box"]
             dr.rectangle([2 * (w + 20) + x0 - 6, 44 + y0 - 6, 2 * (w + 20) + x1 + 6, 44 + y1 + 6], outline=(0, 90, 255), width=3)
             dr.text((2 * (w + 20) + x0 - 4, 44 + y0 - 36), str(n + 1), fill=(0, 90, 255), font_size=28)
-        sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS).save(out / "sheets" / f"{name}.jpg", quality=88)
+        k = min(0.5, 1700 / sheet.width)
+        sheet.resize((round(sheet.width * k), round(sheet.height * k)), Image.LANCZOS).save(out / "sheets" / f"{name}.jpg", quality=80)
         # The crops: each place that differs, old | new | diff, pixels enlarged (nearest).
         for n, r in enumerate(regs[:ncrops]):
             x0, y0, x1, y1 = r["box"]
