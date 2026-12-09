@@ -385,7 +385,8 @@ const sharpness = (page: Page) =>
     const y0 = Math.max(0, y!);
     const cw = Math.min(cv.width, x! + bw!) - x0;
     const ch = Math.min(cv.height, y! + bh!) - y0;
-    const drawn = greys(cv.getContext("2d")!.getImageData(x0, y0, cw, ch).data, cw, ch);
+    // (The room is drawn by the engine's GPU layer since Dec 9: its pixels are read through the room's own hook, a frame drawn for it.)
+    const drawn = greys(w.__shopPixels(x0, y0, cw, ch) as Uint8ClampedArray, cw, ch);
     const own = greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height);
     return { scale: r.scale as number, drawn, own, ride: r.ride as string | null };
   });

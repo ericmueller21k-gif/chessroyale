@@ -13,6 +13,7 @@
  *
  * World: x east, y north, z up, in squares (Three.js doesn't mind which axis is up; the camera's matrices are set from `lens.ts`).
  */
+import { GlPen } from "./pen.ts";
 import * as THREE from "three";
 import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
@@ -1205,9 +1206,9 @@ export class Engine {
   skyline: number | null = null;
   readonly renderer: THREE.WebGLRenderer;
   /** Where each page lies on the atlas, and the atlas: one texture array. */
-  readonly atlas: Atlas;
-  private readonly map: THREE.DataArrayTexture;
-  private readonly squares: THREE.DataTexture;
+  atlas!: Atlas;
+  private map!: THREE.DataArrayTexture;
+  private squares!: THREE.DataTexture;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.Camera();
   private readonly own = new WeakMap<object, THREE.Texture>();
@@ -1216,14 +1217,14 @@ export class Engine {
   /** The game's own meshes standing with the static world (`decals`, `sprites`), in each copy of it: the box they lie in on the ground. */
   private readonly stands: Stand[] = [];
   private readonly copies: THREE.Group[] = [];
-  private readonly atlasFigures: Batch;
+  private atlasFigures!: Batch;
   private readonly batches = new Map<THREE.Texture, Batch>();
   private readonly labels = new Map<THREE.Texture, Batch>();
   /** The sky's pictures by texture (`skyPic`), and the stars (`setStars`). */
   private readonly skyPics = new Map<THREE.Texture, Batch>();
   private stars: THREE.Points | null = null;
   private readonly starU = { uStars: { value: new THREE.Vector3(0, 0, 1) } };
-  private readonly flats: Batch;
+  private flats!: Batch;
   /** The static world's moving pictures, written only while drawn (`Anims`); the game's sprite sets (`sprites`), likewise. */
   private readonly anims = new Anims();
   private readonly ownSets: OwnSet[] = [];
@@ -1268,11 +1269,20 @@ export class Engine {
     // (The most a light's rectangle spans on the ground, squares, and a hair: GLOW_VS.)
     uGlowSpan: { value: 1 },
   };
-  private readonly groundU: Record<string, THREE.IUniform>;
+  private groundU!: Record<string, THREE.IUniform>;
 
+  /** The world it draws (`setWorld`); none yet for an engine started for a room alone (opened straight into a building). */
+  world!: WorldData;
+  /** The ordered layer (`pen`), once a room has asked for it. */
+  private layer: GlPen | null = null;
+
+  /**
+   * `world` null: the engine with no world yet (Dec 9: the town opened straight into a building, its room drawn by the engine's
+   * ordered layer, `pen`); the street's goes in with `setWorld` as you walk out, under its card.
+   */
   constructor(
     canvas: HTMLCanvasElement,
-    readonly world: WorldData,
+    world: WorldData | null,
     pages: readonly Page[],
     /** The look pass's switches (types.ts `Look`); none: the engine as it was before them. */
     readonly look: Look = NO_LOOK,
@@ -1287,7 +1297,35 @@ export class Engine {
     this.renderer.debug.checkShaderErrors = false;
     this.camera.matrixAutoUpdate = false;
     this.scene.matrixWorldAutoUpdate = false;
+    // (A lost context: nothing is drawn until it's back. Back: Three.js makes its own things again; the atlas's pages are the game's to
+    // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
+    canvas.addEventListener("webglcontextrestored", this.onContextBack);
+    if (world) this.setWorld(world, pages);
+  }
 
+  /**
+   * The ordered layer on this engine's canvas and context (world/pen.ts): a world seen from inside (a room) is drawn through it,
+   * far to near, while the static world isn't drawn. Its raw drawing leaves the context's state unknown to Three.js, which is told
+   * after each of its frames.
+   */
+  pen(): GlPen {
+    return (this.layer ??= new GlPen(this.renderer.domElement, this.renderer.getContext() as WebGL2RenderingContext, () => this.renderer.resetState()));
+  }
+  /** A room is done with the canvas (it drew at its own size): the canvas the static world's size again. */
+  fit(): void {
+    if (this.W <= 1 && this.H <= 1) return;
+    this.renderer.setPixelRatio(this.DPR);
+    this.renderer.setSize(this.W, this.H, false);
+  }
+
+  /**
+   * The world this engine draws, given once (in the constructor, or later for an engine started for a room alone): its atlas's room,
+   * its sky, ground and figures' meshes. `load` then builds its static world.
+   */
+  setWorld(world: WorldData, pages: readonly Page[]): void {
+    if (this.world) throw new Error("engine: it has its world");
+    this.world = world;
     // The atlas: every page on the layers of one texture array, each put there straight from its decoded picture.
     this.atlas = packAtlas(pages);
     {
@@ -1315,10 +1353,6 @@ export class Engine {
       this.keep(arr);
       // (Its pages go in as the world loads, one a step: `load`.)
     }
-    // (A lost context: nothing is drawn until it's back. Back: Three.js makes its own things again; the atlas's pages are the game's to
-    // hand over again, `refill`. Three.js's own listeners, added as the renderer was made, run first.)
-    canvas.addEventListener("webglcontextlost", this.onContextLost);
-    canvas.addEventListener("webglcontextrestored", this.onContextBack);
     const u = this.u;
     const map = { value: this.map };
 
@@ -2397,6 +2431,8 @@ export class Engine {
     this.setSnow(0);
     for (const d of this.disposables) d.dispose();
     this.disposables.clear();
+    this.layer?.dispose();
+    this.layer = null;
     this.renderer.dispose();
     // (A context lost already has nothing to give back.)
     if (!this.lost) this.renderer.forceContextLoss();

@@ -202,8 +202,22 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
+export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
+  // (Dec 9) A room is drawn by the world engine's ordered layer (world/pen.ts), which names in the console any call it can't draw (a
+  // shadow, a pattern, a clip that isn't a rectangle): none may be made, in any room, scene or intro a test walks through.
+  penDrawsAll: [
+    async ({ page }, use) => {
+      const missed: string[] = [];
+      page.on("console", (m) => {
+        const t = m.text();
+        if (t.startsWith("pen: ")) missed.push(t);
+      });
+      await use();
+      expect(missed, "a room asked the engine's layer (world/pen.ts) for something it doesn't draw").toEqual([]);
+    },
+    { auto: true },
+  ],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
     async ({ tutorialSeen }, use) => {

@@ -76,7 +76,9 @@ import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sou
 import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
-import { ENGINE_3D, engineModule, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
+import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, type Town3D } from "./engine3d.ts";
+import type { Engine } from "../world/engine.ts";
+import type { GlPen } from "../world/pen.ts";
 import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
 import { hurryTowerAhead, towerAheadReady } from "./tower-ahead.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
@@ -490,6 +492,14 @@ export function TownScreen({
     el.style.pointerEvents = to ? "auto" : "none";
   };
   const townCanvas = () => box.current?.querySelector<HTMLCanvasElement>("canvas.town-canvas") ?? null;
+  /** The door's zoom on the town's canvas as you went in (its transform and origin), put back for the zoom out; null: none (opened straight in). */
+  const doorZoomed = useRef<{ transform: string; origin: string } | null>(null);
+  // (A room shows: it's drawn on the town's own canvas by the engine (Dec 9), so no zoom is left on it: the door's, or a tower floor's
+  // board's from the room before.)
+  useLayoutEffect(() => {
+    const cv = townCanvas();
+    if (inside && ENGINE_3D && cv) cv.style.transition = cv.style.transform = "";
+  }, [inside]);
   /** (`?report`) The frames from now on are going in or out of a building (RF.goIn, RF.goOut; 0: neither): frame-report.ts. */
   const doorPhase = (f: number) => {
     if (REC) REC.door = f;
@@ -576,6 +586,8 @@ export function TownScreen({
       return;
     }
     ctl.current?.pause();
+    // (The room is drawn on the town's own canvas by the engine, Dec 9: the door's zoom comes off it under the black, kept for the way out.)
+    doorZoomed.current = ENGINE_3D && cv?.style.transform ? { transform: cv.style.transform, origin: cv.style.transformOrigin } : null;
     // (You start inside zoomed out, the − pressed: SHOP_FEEL.startZoom, a challenge's camera too.)
     setShopOut(F.startZoom === 1);
     if (fight) step("inside");
@@ -815,7 +827,8 @@ export function TownScreen({
     doorBusy.current = true;
     const F = TOWER_FLOOR_FEEL;
     const ask = s.party ? null : askFloor(towerBest.current ?? 0, s.kind ?? "solo");
-    const cv = box.current?.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas") ?? null;
+    // (The room is drawn on the town's canvas by the engine: the zoom into the board is that canvas's. `?engine=old`: the room's own.)
+    const cv = (ENGINE_3D ? townCanvas() : null) ?? box.current?.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas") ?? null;
     if (cv && s.board && !still) {
       cv.style.transformOrigin = `${s.board.x.toFixed(1)}px ${s.board.y.toFixed(1)}px`;
       cv.style.transition = `transform ${F.zoomMs}ms ease-in`;
@@ -857,6 +870,8 @@ export function TownScreen({
     const fx = await (roomFxOf("tower", lobby ? "front" : "top") ?? Promise.resolve(null)).catch(() => null);
     if (!got || !box.current) return void streetInstead();
     if (back.error) setNote(back.error);
+    // (The engine, made with no world yet: the room is drawn by it. Dec 9.)
+    await ctl.current?.roomReady();
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
     roomBar.current?.say("roomFrame");
@@ -878,6 +893,7 @@ export function TownScreen({
     const scene = roomFxOf(id, "front");
     const fx = scene ? await scene.catch(() => null) : null;
     if (!got || !box.current || (scene && !fx)) return void streetInstead();
+    await ctl.current?.roomReady();
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
     roomBar.current?.say("roomFrame");
@@ -1053,6 +1069,14 @@ export function TownScreen({
     }
     ctl.current?.resume();
     const cv = townCanvas();
+    if (cv && doorZoomed.current) {
+      // (Zoomed on the door again, still under the black, as it was left when you went in: the zoom out starts from there.)
+      cv.style.transition = "";
+      cv.style.transformOrigin = doorZoomed.current.origin;
+      cv.style.transform = doorZoomed.current.transform;
+      void cv.offsetWidth;
+    }
+    doorZoomed.current = null;
     if (cv) {
       cv.style.transition = `transform ${F.doorZoomMs}ms ease-out`;
       cv.style.transform = "";
@@ -1399,6 +1423,8 @@ export function TownScreen({
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
             settle={!!inside.settle}
+            pen={() => ctl.current?.roomPen() ?? null}
+            onPenDone={() => ctl.current?.roomDone()}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
             /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
             {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} /> } : {})}
@@ -1975,6 +2001,24 @@ function startTown(
    * draws the town on a canvas of its own under this one, and the old renderer draws nothing. Null: the old renderer, as ever.
    */
   let eng: Town3D | null = null;
+  /**
+   * The engine with no world yet (Dec 9, Eric: "it's the same engine ... Why would we run them both in tandem ever?"): opened straight
+   * into a building, its room is drawn by the engine's own renderer on this canvas (`Engine.pen`), so the engine is made for the room;
+   * the street's world goes into it as you walk out (`startTown3D`'s `bare`).
+   */
+  let bare: Engine | null = null;
+  let bareMaking: Promise<void> | null = null;
+  const roomReady = (): Promise<void> => {
+    if (!ENGINE_3D || eng || bare) return Promise.resolve();
+    return (bareMaking ??= startBare3D(cv).then(
+      (e) => {
+        if (!alive || eng) return e.dispose();
+        bare = e;
+        cv.dataset.engine = "3d";
+      },
+      (e) => console.warn("town 3d (a room's):", e),
+    ));
+  };
   /** The pressed square, on whichever draws (the old renderer keeps its own, should it draw again). */
   const pressSquare = (c: number, rr: number) => {
     r.pressSquare(c, rr);
@@ -3854,8 +3898,13 @@ function startTown(
         // (Its pages fetched and its geometry built, a piece at a time, each moving the bar.)
         let e3: Town3D;
         try {
-          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line));
+          // (An engine a room started, the town opened straight into a building: the street's world goes into it.)
+          await bareMaking;
+          e3 = await startTown3D(cv, town, kind, r.view, (piece, within, line) => alive && bar.part(piece, within, line), undefined, bare);
+          bare = null;
         } catch (e) {
+          // (A room's engine it was given is let go with the failed start: engine3d.ts.)
+          bare = null;
           // (The engine couldn't start here: no context for it, or Three.js threw (its pictures let go, engine3d.ts). Never the old town
           // (Eric, Dec 7: "We're not going to support these random ass old phones anyway."): one reload, then "The town didn't load.
           // Please retry.", as a context lost and not back (`fail`, gl-fail.ts).)
@@ -4106,6 +4155,12 @@ function startTown(
     wake: (): Promise<void> => (woken ??= loading ? loadTown() : (streetWakes(), Promise.resolve())),
     /** The street waits for `wake` (`defer`): nothing of it is loaded yet. */
     asleep: (): boolean => woken === null && loading,
+    /** The engine is there for a room to draw with (made now, with no world, if the street hasn't loaded: opened straight into a building). */
+    roomReady,
+    /** The engine's ordered layer for a room (world/pen.ts), on the town's own canvas and context; null: `?engine=old`, or no engine. */
+    roomPen: (): GlPen | null => (ENGINE_3D ? (eng?.pen() ?? bare?.pen() ?? null) : null),
+    /** A room is done with the canvas: the street's size again. */
+    roomDone: (): void => (eng ? eng.fit() : bare?.fit()),
     /** (`?report`) A loading card has gone (`what` it loaded: the street, or a building it opened straight into): its first seconds watched. */
     cardGone: (what: "street" | "room") => cards?.gone(what, performance.now()),
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
@@ -4347,6 +4402,8 @@ function startTown(
       baked = null;
       eng?.dispose();
       eng = null;
+      bare?.dispose();
+      bare = null;
       // (Every rider's frames freed: they'd stay in memory into a game otherwise.)
       r.youRider = r.youSoon = null;
       r.riders.clear();

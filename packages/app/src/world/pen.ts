@@ -15,7 +15,11 @@
  * as a picture). Blends: source-over, lighter, multiply. A clip is a rectangle square to the screen. Not here (a room's frame uses
  * none): shadows, patterns, filters, a clip of another shape, a path with holes.
  *
- * No Three.js: one program, one vertex buffer written a frame. The canvas is the room's own (opaque).
+ * Edges: the engine's context has no smoothing of its own (MSAA: a third of a frame on a software GPU, measured Dec 9); a shape's
+ * edge is feathered over one screen pixel in its own triangles, and a picture's edge is its own pixels'.
+ *
+ * No Three.js, and no canvas or context of its own: it draws on the world engine's (`Engine.pen()`), one program and one vertex
+ * buffer written a frame, and tells the engine's renderer after each frame that the context's state is no longer what it left.
  */
 
 /** The calls a room's frame makes: the same on a 2D canvas (`?engine=old`) and on the pen. */
@@ -109,6 +113,8 @@ const SHARED_MOST = 1024;
 const GAP = 2;
 /** Past this many shared pages, every picture is placed again from the first (a long stay's bubbles and tags used up and let go). */
 const PAGES_MOST = 8;
+/** Past this many big pictures on pages of their own (some let go since, their pages still held), likewise. */
+const OWN_MOST = 48;
 const GRAD_ROWS = 256;
 /** Floats a vertex: x, y, u, v, the source rectangle (4), the color (4 bytes as one float's bits), the mode. */
 const STRIDE = 10;
@@ -350,8 +356,22 @@ interface TextPic {
   k: number;
 }
 
+const pens = new WeakMap<HTMLCanvasElement, GlPen>();
+/**
+ * `canvas`'s frame drawn again now, if the pen draws it: a WebGL canvas keeps its pixels only until the browser has shown them, so
+ * whoever copies the canvas (a picture of the screen: shops/snap.ts) asks for them first, and copies before yielding.
+ */
+export function freshen(canvas: HTMLCanvasElement): void {
+  const p = pens.get(canvas);
+  if (p && !p.lost) p.redraw?.();
+}
+
 export class GlPen implements Pen {
   readonly gl: WebGL2RenderingContext;
+  /** The owner's way to draw its frame again now (`freshen`), or none. */
+  redraw: (() => void) | null = null;
+  /** The biggest picture this GPU takes (a side, pixels). */
+  private most = 4096;
   /** The context is lost (until it's back): nothing is drawn. */
   lost = false;
   /** The last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU; the pages held. */
@@ -399,9 +419,15 @@ export class GlPen implements Pen {
   private readonly onLost: (e: Event) => void;
   private readonly onBack: () => void;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
-    if (!gl) throw new Error("no WebGL 2");
+  /**
+   * On the world engine's own canvas and context (`Engine.pen()`: the pen makes none of its own). `after`: called once the pen has
+   * touched the context outside the engine's renderer (each frame's end, its set-up), so the renderer takes its own state as unknown.
+   */
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    gl: WebGL2RenderingContext,
+    private readonly after: () => void = () => {},
+  ) {
     this.gl = gl;
     this.onLost = (e) => {
       e.preventDefault();
@@ -411,6 +437,7 @@ export class GlPen implements Pen {
       this.lost = false;
       this.setUp();
     };
+    pens.set(canvas, this);
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onBack);
     this.setUp();
@@ -454,16 +481,14 @@ export class GlPen implements Pen {
     gl.enableVertexAttribArray(4);
     gl.vertexAttribPointer(4, 1, gl.FLOAT, false, B, 36);
     gl.bindVertexArray(null);
+    this.most = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
     this.bufCap = this.idxCap = 0;
     this.pages = [];
     this.owns.clear();
     this.grad = null;
     this.gen++;
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.enable(gl.BLEND);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    this.after();
   }
 
   private newTex(w: number, h: number): WebGLTexture {
@@ -482,6 +507,10 @@ export class GlPen implements Pen {
   private spotOf(img: CanvasImageSource): Spot | null {
     const [w, h] = sizeOf(img);
     if (!(w > 0 && h > 0)) return null;
+    if (w > this.most || h > this.most) {
+      this.miss("a picture bigger than this GPU's textures");
+      return null;
+    }
     let s = this.spots.get(img as object);
     if (s && (s.gen !== this.gen || s.w !== w || s.h !== h)) {
       // (Another size now: a page of its own is let go; a place on a shared page is left, as nothing on it moves.)
@@ -554,7 +583,7 @@ export class GlPen implements Pen {
     const st = this.stats;
     st.quads = st.tris = st.calls = st.uploads = 0;
     if (this.lost) return;
-    if (this.pages.length > PAGES_MOST) {
+    if (this.pages.length > PAGES_MOST || this.owns.size > OWN_MOST) {
       // (Used up by pictures long let go: every picture is placed again as it's next drawn.)
       for (const p of this.pages) this.gl.deleteTexture(p.tex);
       for (const p of this.owns) this.gl.deleteTexture(p.tex);
@@ -563,9 +592,24 @@ export class GlPen implements Pen {
       this.gen++;
       st.resets++;
     }
+    // (The context is the engine's: whatever its renderer left set, everything the pen's drawing reads is set here.)
     const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.colorMask(true, true, true, true);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
@@ -574,6 +618,15 @@ export class GlPen implements Pen {
     this.flush();
     this.stats.pages = this.pages.length;
     this.stats.own = this.owns.size;
+    if (this.lost) return;
+    // (The engine's renderer draws on this context next: the upload settings as a new context has them, nothing of the pen's bound.)
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    gl.useProgram(null);
+    this.after();
   }
   private flush(): void {
     const gl = this.gl;
@@ -637,12 +690,34 @@ export class GlPen implements Pen {
     for (let y = 0; y < h; y++) out.set(raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
     return out;
   }
-  /** Let go: the context given back, the listeners off. */
+  /** A room is done: its pictures leave the GPU (the next room's go up as it's first drawn, under its black). */
+  release(): void {
+    this.redraw = null;
+    this.texts.clear();
+    if (this.lost) return;
+    const gl = this.gl;
+    for (const p of this.pages) gl.deleteTexture(p.tex);
+    for (const p of this.owns) gl.deleteTexture(p.tex);
+    if (this.grad) gl.deleteTexture(this.grad.tex);
+    this.pages = [];
+    this.owns.clear();
+    this.grad = null;
+    this.gen++;
+  }
+  /** Let go with its engine: everything of the GPU's the pen made, its listeners off. The context is the engine's to give back. */
   dispose(): void {
+    this.release();
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onBack);
+    pens.delete(this.canvas);
+    if (!this.lost) {
+      const gl = this.gl;
+      gl.deleteProgram(this.prog);
+      gl.deleteVertexArray(this.vao);
+      gl.deleteBuffer(this.vbo);
+      gl.deleteBuffer(this.ibo);
+    }
     this.lost = true;
-    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
   // ---- Vertices.
@@ -698,8 +773,8 @@ export class GlPen implements Pen {
     f[o + 9] = mode;
   }
   /** A picture's color: white at the alpha now (its pixels are stored times their own alpha). */
-  private tint(): number {
-    const a = Math.max(0, Math.min(255, Math.round(this.s.alpha * 255)));
+  private tint(k = 1): number {
+    const a = Math.max(0, Math.min(255, Math.round(this.s.alpha * k * 255)));
     return ((a << 24) | (a << 16) | (a << 8) | a) >>> 0;
   }
   /** A CSS color at the alpha now, times its alpha, as a vertex's bytes. */
@@ -889,14 +964,66 @@ export class GlPen implements Pen {
     const r1 = t0 + 0.5;
     const r2 = Math.max(r0, u1 - 0.5);
     const r3 = Math.max(r1, t1 - 0.5);
-    const col = this.tint();
     const m = s.smooth ? 0 : 1;
     const x1 = dx + dw;
     const y1 = dy + dh;
-    this.vert(s.a * dx + s.c * dy + s.e, s.b * dx + s.d * dy + s.f, u0, t0, r0, r1, r2, r3, col, m);
-    this.vert(s.a * x1 + s.c * dy + s.e, s.b * x1 + s.d * dy + s.f, u1, t0, r0, r1, r2, r3, col, m);
-    this.vert(s.a * x1 + s.c * y1 + s.e, s.b * x1 + s.d * y1 + s.f, u1, t1, r0, r1, r2, r3, col, m);
-    this.vert(s.a * dx + s.c * y1 + s.e, s.b * dx + s.d * y1 + s.f, u0, t1, r0, r1, r2, r3, col, m);
+    // Its four corners on the screen.
+    let ax = s.a * dx + s.c * dy + s.e;
+    let ay = s.b * dx + s.d * dy + s.f;
+    let bx = s.a * x1 + s.c * dy + s.e;
+    let by = s.b * x1 + s.d * dy + s.f;
+    let cx = s.a * x1 + s.c * y1 + s.e;
+    let cy = s.b * x1 + s.d * y1 + s.f;
+    let ex = s.a * dx + s.c * y1 + s.e;
+    let ey = s.b * dx + s.d * y1 + s.f;
+    // (Thinner than a pixel one way (a wall seen edge on, a far sliver): the GPU would draw it whole where it crosses a pixel's
+    // middle and not at all where it doesn't. Drawn a pixel thick and as much fainter instead, as a 2D canvas's own smoothing shows it.)
+    let faint = 1;
+    const ux = bx - ax;
+    const uy = by - ay;
+    const vx = ex - ax;
+    const vy = ey - ay;
+    const cr = ux * vy - uy * vx;
+    const lu = Math.hypot(ux, uy);
+    const lv = Math.hypot(vx, vy);
+    if (cr !== 0 && lu > 0 && lv > 0) {
+      const sg = cr > 0 ? 1 : -1;
+      const across = Math.abs(cr) / lv;
+      if (across < 1) {
+        const k = ((1 - across) / 2) * sg;
+        const nx = (vy / lv) * k;
+        const ny = (-vx / lv) * k;
+        ax -= nx;
+        ay -= ny;
+        ex -= nx;
+        ey -= ny;
+        bx += nx;
+        by += ny;
+        cx += nx;
+        cy += ny;
+        faint *= across;
+      }
+      const down = Math.abs(cr) / lu;
+      if (down < 1) {
+        const k = ((1 - down) / 2) * sg;
+        const nx = (-uy / lu) * k;
+        const ny = (ux / lu) * k;
+        ax -= nx;
+        ay -= ny;
+        bx -= nx;
+        by -= ny;
+        ex += nx;
+        ey += ny;
+        cx += nx;
+        cy += ny;
+        faint *= down;
+      }
+    }
+    const col = this.tint(faint);
+    this.vert(ax, ay, u0, t0, r0, r1, r2, r3, col, m);
+    this.vert(bx, by, u1, t0, r0, r1, r2, r3, col, m);
+    this.vert(cx, cy, u1, t1, r0, r1, r2, r3, col, m);
+    this.vert(ex, ey, u0, t1, r0, r1, r2, r3, col, m);
     this.quadIdx(v0);
     this.stats.quads++;
   }
@@ -979,7 +1106,7 @@ export class GlPen implements Pen {
    * The points `pts` (x, y each, in the space the style lies in: `user` true, or on the screen with `inv` to take them back) as the
    * triangles `tris` (their numbers), filled with `style`.
    */
-  private fillTris(style: string | CanvasGradient | CanvasPattern, pts: readonly number[], tris: readonly number[], onScreen: boolean): void {
+  private fillTris(style: string | CanvasGradient | CanvasPattern, pts: readonly number[], tris: readonly number[], onScreen: boolean, wts?: readonly number[]): void {
     const s = this.s;
     if (s.alpha <= 0) return;
     const n = pts.length / 2;
@@ -1027,7 +1154,11 @@ export class GlPen implements Pen {
         gu = (ux - g.x1) / (g.r1 || 1);
         gv = (uy - g.y1) / (g.r1 || 1);
       } else if (g) gu = ((ux - g.x0) * lx + (uy - g.y0) * ly) / ll;
-      this.vert(x, y, gu, gv, g ? g.row : 0, 0, 0, 0, col, mode);
+      // (A feathered edge: its outer points fade to nothing; every channel, as colors are stored times their alpha.)
+      let c = col;
+      const w = wts ? wts[i]! : 1;
+      if (w < 1) c = ((Math.round((col >>> 24) * w) << 24) | (Math.round(((col >>> 16) & 255) * w) << 16) | (Math.round(((col >>> 8) & 255) * w) << 8) | Math.round((col & 255) * w)) >>> 0;
+      this.vert(x, y, gu, gv, g ? g.row : 0, 0, 0, 0, c, mode);
     }
     const ix = this.idx;
     for (let i = 0; i < tris.length; i++) ix[this.in_++] = v0 + tris[i]!;
@@ -1215,46 +1346,132 @@ export class GlPen implements Pen {
     this.miss("a Path2D without its words (pen.ts pathOf)");
     return undefined;
   }
+  private readonly fp: number[] = [];
+  private readonly fw: number[] = [];
+  private readonly ft: number[] = [];
+  /**
+   * A simple outline on the screen (`p`, its triangles `tris`) filled, its edge feathered over one pixel: each point drawn half a
+   * pixel inside its place at full strength and half a pixel outside at none, as a 2D canvas smooths a shape's edge.
+   */
+  private fillShape(style: string | CanvasGradient | CanvasPattern, p: readonly number[], tris: readonly number[]): void {
+    let n = p.length / 2;
+    if (n > 2 && Math.abs(p[0]! - p[n * 2 - 2]!) < 1e-6 && Math.abs(p[1]! - p[n * 2 - 1]!) < 1e-6) n--;
+    if (n < 3) return;
+    let area = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) area += p[j * 2]! * p[i * 2 + 1]! - p[i * 2]! * p[j * 2 + 1]!;
+    const sgn = area >= 0 ? 1 : -1;
+    const P = this.fp;
+    const Wt = this.fw;
+    const T = this.ft;
+    P.length = n * 4;
+    Wt.length = n * 2;
+    T.length = 0;
+    for (let i = 0; i < n; i++) {
+      const a = (i + n - 1) % n;
+      const b = (i + 1) % n;
+      const x = p[i * 2]!;
+      const y = p[i * 2 + 1]!;
+      let e1x = x - p[a * 2]!;
+      let e1y = y - p[a * 2 + 1]!;
+      let e2x = p[b * 2]! - x;
+      let e2y = p[b * 2 + 1]! - y;
+      const l1 = Math.hypot(e1x, e1y) || 1;
+      const l2 = Math.hypot(e2x, e2y) || 1;
+      e1x /= l1;
+      e1y /= l1;
+      e2x /= l2;
+      e2y /= l2;
+      // (Each edge's way out, and the corner's: far enough along both that each edge moves half a pixel; a sharp corner held to 1.5.)
+      const k = Math.min(3, 1 / Math.max(1e-3, 1 + (e1y * e2y + e1x * e2x)));
+      const mx = (e1y + e2y) * sgn * k * 0.5;
+      const my = (-e1x - e2x) * sgn * k * 0.5;
+      P[i * 2] = x - mx;
+      P[i * 2 + 1] = y - my;
+      P[(n + i) * 2] = x + mx;
+      P[(n + i) * 2 + 1] = y + my;
+      Wt[i] = 1;
+      Wt[n + i] = 0;
+    }
+    for (let i = 0; i < tris.length; i++) T.push(tris[i]!);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      T.push(i, j, n + j, i, n + j, n + i);
+    }
+    this.fillTris(style, P, T, true, Wt);
+  }
+  private readonly kp: number[] = [];
   fill(path?: Path2D | CanvasFillRule): void {
     const k = this.kept(path);
     if (k === undefined) return;
     if (k) {
       // (Its triangles are worked out once, in its own space: the space now only moves its points.)
+      const s = this.s;
+      const q = this.kp;
       for (const o of k) {
         if (o.pts.length < 6) continue;
         o.tris ??= [...this.triangulate(o.pts)];
-        this.fillTris(this.s.fill, o.pts, o.tris, false);
+        q.length = 0;
+        for (let i = 0; i < o.pts.length; i += 2) q.push(s.a * o.pts[i]! + s.c * o.pts[i + 1]! + s.e, s.b * o.pts[i]! + s.d * o.pts[i + 1]! + s.f);
+        this.fillShape(s.fill, q, o.tris);
       }
       return;
     }
     for (const sub of this.subs) {
       if (sub.pts.length < 6) continue;
-      this.fillTris(this.s.fill, sub.pts, this.triangulate(sub.pts), true);
+      this.fillShape(this.s.fill, sub.pts, this.triangulate(sub.pts));
     }
   }
   private readonly strokePts: number[] = [];
   private readonly strokeTris: number[] = [];
-  /** A line's piece from (x0, y0) to (x1, y1) on the screen, `hw` to each side, into the stroke's mesh. */
+  private readonly strokeW: number[] = [];
+  /**
+   * A line's piece from (x0, y0) to (x1, y1) on the screen, `hw` to each side, into the stroke's mesh: full strength to half a pixel
+   * inside its edge, fading to nothing half a pixel outside (a line thinner than a pixel is that much fainter).
+   */
   private seg(x0: number, y0: number, x1: number, y1: number, hw: number): void {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const l = Math.hypot(dx, dy);
     if (l < 1e-6) return;
-    const nx = (-dy / l) * hw;
-    const ny = (dx / l) * hw;
+    const ux = -dy / l;
+    const uy = dx / l;
+    const inn = Math.max(0, hw - 0.5);
+    const out = hw + 0.5;
+    const w = Math.min(1, hw * 2);
     const P = this.strokePts;
+    const W = this.strokeW;
     const k = P.length / 2;
-    P.push(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
-    this.strokeTris.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    P.push(x0 + ux * inn, y0 + uy * inn, x1 + ux * inn, y1 + uy * inn, x1 - ux * inn, y1 - uy * inn, x0 - ux * inn, y0 - uy * inn);
+    P.push(x0 + ux * out, y0 + uy * out, x1 + ux * out, y1 + uy * out, x1 - ux * out, y1 - uy * out, x0 - ux * out, y0 - uy * out);
+    W.push(w, w, w, w, 0, 0, 0, 0);
+    const T = this.strokeTris;
+    if (inn > 0) T.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    T.push(k + 4, k + 5, k + 1, k + 4, k + 1, k, k + 3, k + 2, k + 6, k + 3, k + 6, k + 7);
   }
-  /** A round dot on the screen (a round end or joint), into the stroke's mesh. */
+  /** A round dot on the screen (a round end or joint), into the stroke's mesh, its edge feathered as a line's. */
   private dot(x: number, y: number, r: number): void {
     const n = Math.max(6, Math.min(24, Math.ceil(r * 2.5)));
+    const inn = Math.max(0, r - 0.5);
+    const out = r + 0.5;
+    const w = Math.min(1, r * 2);
     const P = this.strokePts;
+    const W = this.strokeW;
+    const T = this.strokeTris;
     const k = P.length / 2;
     P.push(x, y);
-    for (let i = 0; i < n; i++) P.push(x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r);
-    for (let i = 0; i < n; i++) this.strokeTris.push(k, k + 1 + i, k + 1 + ((i + 1) % n));
+    W.push(w);
+    for (let i = 0; i < n; i++) {
+      const co = Math.cos((i / n) * Math.PI * 2);
+      const si = Math.sin((i / n) * Math.PI * 2);
+      P.push(x + co * inn, y + si * inn, x + co * out, y + si * out);
+      W.push(w, 0);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = k + 1 + i * 2;
+      const b = k + 1 + ((i + 1) % n) * 2;
+      if (inn > 0) T.push(k, a, b);
+      T.push(a, a + 1, b + 1, a, b + 1, b);
+    }
   }
   private readonly scratch: { pts: number[]; closed: boolean }[] = [];
   stroke(path?: Path2D): void {
@@ -1278,12 +1495,15 @@ export class GlPen implements Pen {
     const dash = s.dash.length ? s.dash.map((d) => d * k) : null;
     this.strokePts.length = 0;
     this.strokeTris.length = 0;
+    this.strokeW.length = 0;
     for (const sub of subs) {
       const p = sub.pts;
       const n = p.length / 2;
       if (n < 2) continue;
       const last = sub.closed ? n : n - 1;
       let di = 0;
+      let pux = 0;
+      let puy = 0;
       let left = dash ? dash[0]! : Infinity;
       let on = true;
       for (let i = 0; i < last; i++) {
@@ -1295,8 +1515,11 @@ export class GlPen implements Pen {
         if (l < 1e-6) continue;
         const ux = (x1 - x0) / l;
         const uy = (y1 - y0) / l;
-        // (The joints: a round dot where two pieces meet, so a bend has no notch; skipped for a hairline.)
-        if (!dash && hw > 0.75 && (i > 0 || sub.closed)) this.dot(x0, y0, hw);
+        // (The joints: a round dot where two pieces meet at a bend, so it has no notch; skipped for a hairline, and where the line
+        // barely turns (a curve's own pieces): the notch there is a small part of a pixel.)
+        if (!dash && hw > 0.75 && (i > 0 || sub.closed) && (i === 0 || hw * Math.abs(pux * uy - puy * ux) > 0.3 || pux * ux + puy * uy < 0)) this.dot(x0, y0, hw);
+        pux = ux;
+        puy = uy;
         while (l > 0) {
           const take = Math.min(l, left);
           if (on) {
@@ -1316,7 +1539,7 @@ export class GlPen implements Pen {
       }
       if (!dash && round && !sub.closed) (this.dot(p[0]!, p[1]!, hw), this.dot(p[n * 2 - 2]!, p[n * 2 - 1]!, hw));
     }
-    if (this.strokeTris.length) this.fillTris(s.stroke, this.strokePts, this.strokeTris, true);
+    if (this.strokeTris.length) this.fillTris(s.stroke, this.strokePts, this.strokeTris, true, this.strokeW);
   }
   /** The clip: the path's one rectangle, square to the screen (crossed with the clip already set). */
   clip(): void {
@@ -1364,6 +1587,51 @@ export class GlPen implements Pen {
   fillText(text: string, x: number, y: number): void {
     const s = this.s;
     if (typeof s.fill !== "string" || !text) return;
+    if (s.b === 0 && s.c === 0 && s.a > 0 && Math.abs(s.a - s.d) < 1e-6 * s.a) {
+      // Words square to the screen (every sign, tag and bubble): made as a picture at their own size on the screen's pixels, at their
+      // place to a quarter of a pixel, and put down pixel for pixel: as sharp as a 2D canvas writes them, at any pixel ratio.
+      const k = s.a;
+      const X = s.a * x + s.e;
+      const Y = s.d * y + s.f;
+      let px = Math.floor(X);
+      let py = Math.floor(Y);
+      let qx = Math.round((X - px) * 4) / 4;
+      let qy = Math.round((Y - py) * 4) / 4;
+      if (qx >= 1) ((qx = 0), px++);
+      if (qy >= 1) ((qy = 0), py++);
+      const key = `=${s.font}|${s.fill}|${s.align}|${s.baseline}|${k.toFixed(4)}|${qx}|${qy}|${text}`;
+      let t = this.texts.get(key);
+      if (!t) {
+        const m = this.measureText(text);
+        const size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(s.font)?.[1] ?? "16");
+        const pad = 3;
+        const left = Math.ceil(Math.max(m.actualBoundingBoxLeft ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? m.width : 0) * k) + pad;
+        const right = Math.ceil(Math.max(m.actualBoundingBoxRight ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? 0 : m.width) * k) + pad;
+        const up = Math.ceil(Math.max(m.actualBoundingBoxAscent ?? 0, size * 1.2) * k) + pad;
+        const down = Math.ceil(Math.max(m.actualBoundingBoxDescent ?? 0, size * 0.8) * k) + pad;
+        const cv = document.createElement("canvas");
+        cv.width = left + right;
+        cv.height = up + down;
+        const g = cv.getContext("2d")!;
+        g.setTransform(k, 0, 0, k, left + qx, up + qy);
+        g.font = s.font;
+        g.fillStyle = s.fill;
+        g.textAlign = s.align;
+        g.textBaseline = s.baseline;
+        g.fillText(text, 0, 0);
+        t = { cv, ax: left, ay: up, k: 1 };
+        if (this.texts.size > 300) this.texts.clear();
+        this.texts.set(key, t);
+      }
+      const keep = [s.a, s.d, s.e, s.f, s.smooth] as const;
+      s.a = s.d = 1;
+      s.e = s.f = 0;
+      s.smooth = false;
+      this.drawImage(t.cv, px - t.ax, py - t.ay);
+      [s.a, s.d, s.e, s.f] = [keep[0], keep[1], keep[2], keep[3]];
+      s.smooth = keep[4];
+      return;
+    }
     const k = Math.round(Math.sqrt(Math.max(Math.abs(s.a * s.d - s.b * s.c), 1e-12)) * 100) / 100;
     const key = `${s.font}|${s.fill}|${s.align}|${s.baseline}|${k}|${text}`;
     let t = this.texts.get(key);

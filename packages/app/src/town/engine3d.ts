@@ -34,6 +34,7 @@ import { beyondColor, glowTones, groundColors, loadPages, pictureTones, townPics
 import { HOMES, LAMPS, PROPS, SHOP_PLACE, STATUES, TABLES, figureName, isSprite, lineBubble, seated, spriteAnim, type Person, type Pose, type SpriteAnim, type Town, type Walker } from "./world.ts";
 import { TAG_STYLE, namesMode, tagAlpha, type TagKind } from "./tags.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
+import type { GlPen } from "../world/pen.ts";
 import { boundsOf, nearSide } from "../world/blocks.ts";
 import { WorldIndex, blockTop, type Near } from "../world/index.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
@@ -1904,6 +1905,23 @@ export class Town3D {
     this.disposed = true;
     this.engine.dispose();
   }
+  /** The engine's ordered layer, for a room (world/pen.ts). */
+  pen(): GlPen {
+    return this.engine.pen();
+  }
+  /** A room is done with the canvas: the street's size again. */
+  fit(): void {
+    this.engine.fit();
+  }
+}
+
+/**
+ * The engine alone, with no world yet (Dec 9, Eric: "it's the same engine"): made for a room when the town opens straight into a
+ * building, so the room is drawn by the engine's own renderer (`Engine.pen`); `startTown3D` gives it the street's world as you walk out.
+ */
+export async function startBare3D(cv: HTMLCanvasElement): Promise<Engine> {
+  const mod = await engineModule();
+  return new mod.Engine(cv, null, [], townLook());
 }
 
 /** The decoded pages let go once they're on the GPU. */
@@ -1940,7 +1958,7 @@ export const engineModule = (): Promise<typeof import("../world/engine.ts")> =>
  * loading card): the town's art, its world, the engine and its pages on the GPU, its static world (`Engine.load`, a step at a time too),
  * the signs, the tables.
  */
-export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame): Promise<Town3D> {
+export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownKind, view: View, step: LoadStep = () => {}, pause: () => Promise<void> = aFrame, bare: Engine | null = null): Promise<Town3D> {
   step("engine", 0);
   // (`?towndouble`, a test switch: the test plan's town, from its own bake, as the old renderer loads it: test-plan.ts.)
   const [manifest, mod] = await Promise.all([TOWN_DOUBLED ? bakedManifest({}, TEST_MANIFEST) : bakedManifest(), engineModule()]);
@@ -1950,7 +1968,8 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
   const pages = await loadPages(pics, (name) => bakedFile(name), (share) => step("pages", share));
   // (From here to the engine made, anything that throws lets the decoded pages go first: a failing start leaks none, the audit's #4.)
   let tw: TownWorld;
-  let engine: Engine | null = null;
+  // (`bare`: the engine a room started with no world, the town opened straight into a building: the street's world goes into it.)
+  let engine: Engine | null = bare;
   const look = townLook();
   try {
     step("world", 0);
@@ -1963,7 +1982,8 @@ export async function startTown3D(cv: HTMLCanvasElement, town: Town, kind: TownK
     if (look.pools || look.halo) glowTones(tw.world, pages);
     step("start", 0);
     await pause();
-    engine = new mod.Engine(cv, tw.world, pages, look);
+    if (engine) engine.setWorld(tw.world, pages);
+    else engine = new mod.Engine(cv, tw.world, pages, look);
     await engine.load(pages, pause, step);
   } catch (e) {
     engine?.dispose();

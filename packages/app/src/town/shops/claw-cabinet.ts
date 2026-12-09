@@ -116,7 +116,9 @@ export function drawCabinet(g: Pen, p3: P3, _camX: number, c: Cabinet, pose: Cla
   // Still for a second frame running (the close-up while you play): what doesn't move is drawn from two pictures made once, the inside
   // (layers to 2) and the glass and front (layers 3 and 4), the moving parts live between them. Otherwise the whole model, live.
   // (The engine's layer, world/pen.ts: the whole model live each frame, its faces rectangles on the GPU; nothing is kept.)
-  const cv = (g as Partial<CanvasRenderingContext2D>).canvas ?? null;
+  // (Only a 2D canvas keeps the still parts as pictures: they're painted again in place as the view changes, which the pen would
+  // not see. Dec 9: the pen has a `canvas` of its own, so it's told apart by what it is.)
+  const cv = typeof CanvasRenderingContext2D !== "undefined" && g instanceof CanvasRenderingContext2D ? g.canvas : null;
   const key = cv ? viewKey(kp3, at, took, pose.inTray, cv) : "";
   const steady = !!cv && key === last;
   last = key;

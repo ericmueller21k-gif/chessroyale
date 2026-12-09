@@ -11,6 +11,7 @@
  * - Anything it can't take (a picture from another origin, a background image by URL) is left out, never waited for. The DOM's picture
  *   has a time limit: past it, `snapPage` gives the canvases alone (`dom: false`), so the crumple never waits long on it.
  */
+import { freshen } from "../../world/pen.ts";
 
 /** The page's style rules as text, made again when a stylesheet is added (a lazily loaded screen's), `:root` read as the copy's `html`. */
 let css = { n: -1, text: "" };
@@ -188,6 +189,8 @@ export function compose(W: number, H: number, dpr: number, big: readonly HTMLCan
     if (!c.isConnected) continue;
     const r = c.getBoundingClientRect();
     try {
+      // (A room drawn by the engine's layer: its frame drawn again first, as a WebGL canvas keeps its pixels only until they're shown.)
+      freshen(c);
       g.drawImage(c, r.left, r.top, r.width, r.height);
     } catch {
       // (A canvas that can't be read: left out.)
