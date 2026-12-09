@@ -14,7 +14,7 @@ import { chunk } from "../../stale.ts";
 import type { HomeId } from "../world.ts";
 import type { SkyTone } from "../sky.ts";
 import type { RoomPart, Sq } from "./room.ts";
-import type { RoomFx } from "./ShopRoom.tsx";
+import type { RoomScene } from "./room-kit.ts";
 import type { RoomCards, RoomHost } from "./extras.ts";
 import { ZEBRA_BACK_LINES } from "./zebra-lines.ts";
 
@@ -62,8 +62,10 @@ export interface ShopDef {
    * from what the town's screen gives every room (extras.ts `RoomHost`); its code is a chunk of its own, loaded only then. None: the
    * room as its art has it. (The walk-up's side walls and the child at his game, Nov 13; the Battle Tower's lobby board and its floor
    * room's walk-in, Nov 19; the birds at Birdie's bar, Nov 26.)
+   * A scene that needs the room itself (its camera, who's in it, its list of figures) is a function of the room's kit, called as the
+   * room starts (room-kit.ts `RoomScene`, Dec 9: a room's crew, its elves, its claw machine, its water, its people).
    */
-  scene?: (host: RoomHost) => Promise<RoomFx>;
+  scene?: (host: RoomHost) => Promise<RoomScene>;
   /**
    * The room's own cards (extras.ts `RoomCards`: the Battle Tower's clerk's desk, its seal's shop and its elevator's buttons; the
    * Hidden Boss's room's challenge), a chunk of their own, loaded with the room. None: the room's usual cards.
@@ -193,7 +195,8 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   birdie: {
     home: "birdie", boss: "Birdie", crate: "Birdie's Boss Crate", says: ["Seed's fresh. Scooped it myself.", "Next train's on the board. Grab a stool till then.", "Birdie? Never late. Not once."], kid: "birdiebartender", at: [257 / 37 - 0.5, 134 / 37 - 0.5], tall: 55, keeper: [{ c: 6, r: 3 }, { c: 7, r: 3 }], talkAt: [{ c: 6, r: 6 }, { c: 7, r: 6 }], prizes: ["birdie-train"], roof: "store", chatTone: "day",
     // (Nov 26: the birds at the bar, who fly off when you come up to it: birdie-birds.ts.)
-    scene: (host) => chunk(import("./birdie-birds.ts")).then((m) => m.birdieFx(host.youAt)),
+    // (And the split-flap board on its back wall, written by the game: birdie-flaps.ts.)
+    scene: (host) => Promise.all([chunk(import("./birdie-birds.ts")), chunk(import("./birdie-flaps.ts"))]).then(([m, f]) => (R) => ({ ...m.birdieFx(host.youAt), ...f.birdieFlapsFx(R) })),
   },
   // The Battle Tower's lobby (Nov 19): its clerk, a penguin bellhop (nobody's kid), behind the counter at the back left, drawn at his art's
   // size (57 px: his face and bow tie clear the 30 px counter). His tag and card say "Clerk"; his card starts or continues your climb

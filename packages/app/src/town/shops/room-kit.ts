@@ -139,6 +139,8 @@ export interface RoomKit {
   fig(): SheetFig | null;
   /** (Tests) The figures of the list as the last frame filled it. */
   figsDrawn(): SheetFig[];
+  /** A canvas the room draws from was drawn on again: its pixels are sent to the GPU again. */
+  touch(img: CanvasImageSource): void;
   /** The room's own way from `from` to `to`, or null: none. */
   findPath(from: Sq, to: Sq): Sq[] | null;
 }

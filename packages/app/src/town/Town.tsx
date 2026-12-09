@@ -55,7 +55,8 @@ import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
 import { canChallengeInside, homeTheme, isReturnPoint, roomDef, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
 import { loadExtras, type RoomCards, type RoomHost } from "./shops/extras.ts";
 import type { RoomPart } from "./shops/room.ts";
-import type { LoadedRoom, RoomFx, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
+import type { LoadedRoom, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
+import type { RoomScene } from "./shops/room-kit.ts";
 import { CHALLENGE_FEEL, introOf, nextFlow, type ChallengeEvent, type ChallengeFlow } from "./shops/challenge.ts";
 import { BarsIcon, SwordsIcon } from "./CardIcons.tsx";
 import { TownChat } from "./TownChat.tsx";
@@ -289,7 +290,7 @@ export function TownScreen({
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each
   // time through it.)
-  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; /** The room's own scene and cards, as its ShopDef names them (shops/extras.ts). */ fx?: RoomFx | null; cards?: RoomCards | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened straight in (back from a tower floor, the last spot): ready once its frames settle, under the card or the black. */ settle?: boolean } | null>(null);
+  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; /** The room's own scene and cards, as its ShopDef names them (shops/extras.ts). */ fx?: RoomScene | null; cards?: RoomCards | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened straight in (back from a tower floor, the last spot): ready once its frames settle, under the card or the black. */ settle?: boolean } | null>(null);
   const insideNow = useRef(inside);
   insideNow.current = inside;
   /** The shop you're in (its home's id), for the away rule's beats; null in the town square. */

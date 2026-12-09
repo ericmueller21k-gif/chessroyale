@@ -139,12 +139,7 @@ export interface RoomArt {
   /** More signs written the same way (the Battle Tower's lobby: the seal's "SHOP" over his shop, Dec 5). */
   signs?: readonly RoomSign[];
   claw?: { readonly at: { readonly col: number; readonly row: number; readonly w: number; readonly d: number }; readonly spot: Sq };
-  /**
-   * A split-flap board the game writes (Birdie's Station, Nov 23: shops/flap-board.ts): its piece, where its canvas goes in that piece's
-   * pixels (from its header strip's top), and the board, made as the room loads; each frame it's moved on (drawing only the flaps that
-   * move) and its canvas drawn over the piece.
-   */
-  flaps?: { readonly piece: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly board: { readonly canvas: HTMLCanvasElement; tick(now: number): boolean; text(): { title: string; rows: string[] } } };
+
   /**
    * A table standing in the room as its piece (Birdie's Station, Nov 23): its flat top, the renderer's slab and board (`paintTable`, no
    * pieces, in `palette`), drawn over the piece, as every boss's battle table's lies flat. In a challenge the intro stands in for it.
@@ -309,7 +304,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       upright: m.SHOP_BIRDIE_UPRIGHT,
       counters: m.SHOP_BIRDIE_COUNTERS,
       marks: m.SHOP_BIRDIE_MARKS,
-      flaps: m.birdieFlaps(performance.now()),
+
       tableTop: m.SHOP_BIRDIE_TABLE_TOP,
       plays: m.SHOP_BIRDIE_GATE_PLAYS,
     })),
@@ -636,6 +631,11 @@ export interface RoomFx {
   hold?: () => boolean;
   /** The lines written on the room's sign's body now (the Battle Tower's "Best floors" board: your best), under its head's. */
   signBody?: () => readonly string[] | null;
+  // ---- What a scene made from the room's kit may also do (room-kit.ts `RoomScene`), each at its place in the room's frame.
+  /** A room piece was just drawn (its picture's corner on screen, `s` px a pixel): its own over it, as solid as the piece. */
+  drawn?: (u: Up, x: number, y: number, s: number, now: number) => void;
+  /** (Tests) Its own hooks on `window`, put on and taken off with the room's. */
+  hooks?: Readonly<Record<string, unknown>>;
 }
 /** What a scene draws with: the room's canvas (CSS pixels), its camera and focus this frame, and the box's size. */
 export interface FxDraw {
@@ -2569,15 +2569,8 @@ function startRoom(
           // (Its frame's bottom on screen, the face's 5 px of bevel and frame under it: the second keeper's tag keeps below it.)
           signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
         }
-    // (Birdie's split-flap board: moved on, its flaps drawn over the board, smoothed from its own finer pixels.)
-    if (art.flaps && u.name === art.flaps.piece) {
-      const fl = art.flaps;
-      // (Its canvas drawn on again: sent to the GPU again, the engine's layer.)
-      if (fl.board.tick(now)) pen?.touch(fl.board.canvas);
-      g.imageSmoothingEnabled = true;
-      g.drawImage(fl.board.canvas, x + fl.x * s, y + fl.y * s, fl.w * s, fl.h * s);
-      g.imageSmoothingEnabled = false;
-    }
+    // (The room's scene's own over a piece: a board the game writes.)
+    roomFx?.drawn?.(u, x, y, s, now);
     // (A table's flat top over its leg: `tableTop`.)
     if (art.tableTop && u.name === art.tableTop.piece) paintTable(g, v, u.c - camX, camY - u.r, art.tableTop.palette, "across", g.globalAlpha, 0);
     g.globalAlpha = 1;
@@ -3598,6 +3591,7 @@ function startRoom(
     drawBubble,
     fig: () => (crewN < CREW_MAX ? crewFigs[crewN++]! : null),
     figsDrawn: () => crewFigs.slice(0, crewN),
+    touch: (img) => pen?.touch(img),
     findPath: (from, to) => findPath(room, from, to),
   };
   introFx = ci?.fx?.(R) ?? null;
@@ -4464,7 +4458,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
