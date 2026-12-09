@@ -56,5 +56,16 @@ any real GPU. Eric's iPhone is the test.
 - `e2e/helpers.ts` (new, every test): fails if the layer names a call it couldn't draw (`pen: …` in the console), in any room, scene
   or intro a test walks through.
 
-**Lane:** `ShopRoom.tsx` and `e2e/helpers.ts` are shared foundations, so the PR runs every spec. Run locally (phone): see the helper's
-message.
+**Lane:** `ShopRoom.tsx` and `e2e/helpers.ts` are shared foundations, so the PR runs every spec.
+
+**Run locally** (phone project unless said): `shop.spec.ts` 33/33; `boss-challenge.spec.ts` 13/13 (every intro; Folio with WebGL off
+falls back to the 2D room); `battle-tower.spec.ts` five picked (Start to floor 1 and back, the sharp guard, the seal's shop, the
+elevator, the free leave) and the sharp guard on the desktop project; `hidden-boss-room.spec.ts` 3/3; `zebra-home.spec.ts` 2/2
+(`:252` "frames sampled" got 30 where it needs more than 30 once, with two other runs on the machine; passed alone); `claw.spec.ts`
+1/1; `birdie-home`, `chandy-home`, `tower-party` 9/9. By eye against `?engine=old`: the 18 homes with a room, Hollow's dark, Wrangler's
+rope and Ginger's icicle mid-intro, the plain pawn; the tower lobby at the eight key sizes
+(`reports/screenshots/rooms-engine/`). Not run: the rest of the desktop project and the full suite.
+
+**A local tool that's slower now:** `CHALLENGE_SHOTS` (boss-challenge.spec.ts's stills mode, which screenshots in a loop) fails
+Hollow's intro here: a screenshot of a WebGL page takes longer on a software GPU and the iris is over before its still. Without it
+the test passes.

@@ -112,6 +112,8 @@ const SHARED_MOST = 1024;
 const GAP = 2;
 /** Past this many shared pages, every picture is placed again from the first (a long stay's bubbles and tags used up and let go). */
 const PAGES_MOST = 8;
+/** Past this many big pictures on pages of their own (some let go since, their pages still held), likewise. */
+const OWN_MOST = 48;
 const GRAD_ROWS = 256;
 /** Floats a vertex: x, y, u, v, the source rectangle (4), the color (4 bytes as one float's bits), the mode. */
 const STRIDE = 10;
@@ -584,7 +586,7 @@ export class GlPen implements Pen {
     const st = this.stats;
     st.quads = st.tris = st.calls = st.uploads = 0;
     if (this.lost) return;
-    if (this.pages.length > PAGES_MOST) {
+    if (this.pages.length > PAGES_MOST || this.owns.size > OWN_MOST) {
       // (Used up by pictures long let go: every picture is placed again as it's next drawn.)
       for (const p of this.pages) this.gl.deleteTexture(p.tex);
       for (const p of this.owns) this.gl.deleteTexture(p.tex);
