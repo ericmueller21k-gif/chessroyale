@@ -63,17 +63,26 @@ export function paintBubble(g: Pen, W: number, text: string, ax: number, ay: num
   const tx = Math.max(bx + 14 * s, Math.min(bx + b.w - 14 * s, ax));
   // (A 2D canvas, `?engine=old`: drawn straight on it, as ever.)
   if ("shadowBlur" in g) return paint(g as CanvasRenderingContext2D, b, s, z.font, bx, by, tx);
-  // (The engine's layer: the same drawing made once as a picture on the screen's own pixels, placed on a whole one.)
-  const off = Math.round((tx - bx) * dpr) / dpr;
-  const mk = `${key}|${off}|${dpr}`;
+  // (The engine's layer: the same drawing made once as a picture on the screen's own pixels, at its own place to an eighth of a pixel:
+  // each line of its words then lands on the same pixels as a 2D canvas writes it there.)
+  const pad = Math.ceil(12 * s) + 2;
+  const X = (bx - pad) * dpr;
+  const Y = (by - pad) * dpr;
+  let ox = Math.floor(X);
+  let oy = Math.floor(Y);
+  let qx = Math.round((X - ox) * 8) / 8;
+  let qy = Math.round((Y - oy) * 8) / 8;
+  if (qx >= 1) ((qx = 0), ox++);
+  if (qy >= 1) ((qy = 0), oy++);
+  const off = Math.round((tx - bx) * dpr * 8) / 8 / dpr;
+  const mk = `${key}|${off}|${dpr}|${qx}|${qy}`;
   let m = made.get(mk);
   if (!m) {
-    const pad = Math.ceil(12 * s) + 2;
     const cv = document.createElement("canvas");
-    cv.width = Math.ceil((b.w + 2 * pad) * dpr);
-    cv.height = Math.ceil((h + 7 * s + 2 * pad) * dpr);
+    cv.width = Math.ceil((b.w + 2 * pad) * dpr) + 1;
+    cv.height = Math.ceil((h + 7 * s + 2 * pad) * dpr) + 1;
     const c = cv.getContext("2d")!;
-    c.scale(dpr, dpr);
+    c.setTransform(dpr, 0, 0, dpr, qx, qy);
     paint(c, b, s, z.font, pad, pad, pad + off);
     m = { cv, pad };
     if (made.size > 60) made.clear();
@@ -81,6 +90,6 @@ export function paintBubble(g: Pen, W: number, text: string, ax: number, ay: num
   }
   const was = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = false;
-  g.drawImage(m.cv, Math.round((bx - m.pad) * dpr) / dpr, Math.round((by - m.pad) * dpr) / dpr, m.cv.width / dpr, m.cv.height / dpr);
+  g.drawImage(m.cv, ox / dpr, oy / dpr, m.cv.width / dpr, m.cv.height / dpr);
   g.imageSmoothingEnabled = was;
 }
