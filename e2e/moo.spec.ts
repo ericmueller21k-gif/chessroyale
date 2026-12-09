@@ -357,11 +357,19 @@ test("Moo & Moon: the Full Moon warns, its cinematic plays (the field, the close
   expect(flurryAt).toBeGreaterThan(0);
   const held = rec.slice(flurryAt).find((r) => r.stunned.length >= 2)!.stunned;
   expect(held.length).toBeGreaterThanOrEqual(3);
-  const fallStart = (sq: string) => rec.find((r) => r.beams.some((b) => b.square === sq && b.phase === "fall"))!.t;
+  // (A beam began to fall between the last frame sampled without it and the first with it: `before` and `seen`. The frames are only
+  // samples, and a slow one moves a beam's first sight by its whole length (CI, Dec 9: a 130 ms frame before beam 1 left 31 ms to beam
+  // 2's), so the gap between two beams is held to what the samples allow: it can be 60 ms or more, and it can be 200 ms or less.)
+  const fallStart = (sq: string) => {
+    const i = rec.findIndex((r, k) => k >= flurryAt && r.beams.some((b) => b.square === sq && b.phase !== "fade"));
+    expect(i, `the beam on ${sq} shows`).toBeGreaterThan(0);
+    return { before: rec[i - 1]!.t, seen: rec[i]!.t };
+  };
   const starts = held.map(fallStart);
   for (let i = 1; i < starts.length; i++) {
-    expect(starts[i]! - starts[i - 1]!, `beam ${i + 1} after beam ${i}`).toBeGreaterThanOrEqual(60);
-    expect(starts[i]! - starts[i - 1]!, `beam ${i + 1} after beam ${i}`).toBeLessThanOrEqual(200);
+    expect(starts[i]!.seen, `beam ${i + 1} never before beam ${i}`).toBeGreaterThanOrEqual(starts[i - 1]!.seen);
+    expect(starts[i]!.seen - starts[i - 1]!.before, `beam ${i + 1} after beam ${i}, at the most`).toBeGreaterThanOrEqual(60);
+    expect(starts[i]!.before - starts[i - 1]!.seen, `beam ${i + 1} after beam ${i}, at the least`).toBeLessThanOrEqual(200);
   }
   expect(rec.some((r) => r.beams.filter((b) => b.phase === "hold").length === held.length), "all held together").toBe(true);
   // Never a beam on a square the rules didn't stun.
