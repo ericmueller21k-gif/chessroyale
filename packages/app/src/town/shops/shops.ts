@@ -14,7 +14,7 @@ import { chunk } from "../../stale.ts";
 import type { HomeId } from "../world.ts";
 import type { SkyTone } from "../sky.ts";
 import type { RoomPart, Sq } from "./room.ts";
-import type { RoomFx } from "./ShopRoom.tsx";
+import type { RoomScene } from "./room-kit.ts";
 import type { RoomCards, RoomHost } from "./extras.ts";
 import { ZEBRA_BACK_LINES } from "./zebra-lines.ts";
 
@@ -62,8 +62,10 @@ export interface ShopDef {
    * from what the town's screen gives every room (extras.ts `RoomHost`); its code is a chunk of its own, loaded only then. None: the
    * room as its art has it. (The walk-up's side walls and the child at his game, Nov 13; the Battle Tower's lobby board and its floor
    * room's walk-in, Nov 19; the birds at Birdie's bar, Nov 26.)
+   * A scene that needs the room itself (its camera, who's in it, its list of figures) is a function of the room's kit, called as the
+   * room starts (room-kit.ts `RoomScene`, Dec 9: a room's crew, its elves, its claw machine, its water, its people).
    */
-  scene?: (host: RoomHost) => Promise<RoomFx>;
+  scene?: (host: RoomHost) => Promise<RoomScene>;
   /**
    * The room's own cards (extras.ts `RoomCards`: the Battle Tower's clerk's desk, its seal's shop and its elevator's buttons; the
    * Hidden Boss's room's challenge), a chunk of their own, loaded with the room. None: the room's usual cards.
@@ -161,7 +163,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // under the CANDY sign, drawn at his art's size (25 px: shop-ginger-nov5.md), facing our right, on his squares. He has no name:
   // "Shopkeeper". Packed snow under warm candy-shop light: the day tone. The room's second walking level (the catwalk and its two
   // staircases) is its art's (shops/levels.ts).
-  gingerbread: { home: "gingerbread", boss: "Ginger", crate: "Ginger's Boss Crate", kid: "elf", at: [9.5, 5.2], tall: 25, keeper: [{ c: 9, r: 5 }, { c: 10, r: 5 }], prizes: ["ginger-sled"], roof: "igloo", chatTone: "day" },
+  gingerbread: { home: "gingerbread", boss: "Ginger", crate: "Ginger's Boss Crate", kid: "elf", at: [9.5, 5.2], tall: 25, keeper: [{ c: 9, r: 5 }, { c: 10, r: 5 }], prizes: ["ginger-sled"], roof: "igloo", chatTone: "day", scene: () => chunk(import("./ginger-elves-scene.ts")).then((m) => m.gingerElvesFx()) },
   // Folio's sanctuary (Nov 5): its paper turtle behind the middle of the low (19 px) writing counter, at the art's keeper spot
   // (shop-folio-nov5.md: its squares 9 and 10 of row 2, drawn at 9.5, 2.4). It has no name: "Shopkeeper". A room of pale paper: the
   // day tone. Its Paper Crane first in its crate (its ride).
@@ -172,8 +174,8 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // Boingo's Funhouse (Nov 6): the clown attendant behind the middle of the glass prize counter (columns 9-12 of row 3, its
   // squares 10 and 11 of row 2), the pogo on its pedestal beside him. He has no name: "Shopkeeper". A dark arcade full of lights:
   // the night tone. His pogo first in his crate (his ride). The room is 24 x 24 (boingo-art.ts SHOP_BOINGO_N).
-  clown: { home: "clown", boss: "Boingo", crate: "Boingo's Boss Crate", kid: "funkeeper", at: [10.5, 2.2], keeper: [{ c: 10, r: 2 }, { c: 11, r: 2 }], prizes: ["boingo-pogo"], roof: "arcade", chatTone: "night" },
-  grex: { home: "grex", boss: "Grex", crate: "Grex's Boss Crate", kid: "dealer", at: [16.8, 3.2], tall: 79, flip: true, talk: ["crate", "corner-shop"], keeper: [{ c: 16, r: 3 }, { c: 17, r: 3 }], prizes: ["jefferson-giraffe"], roof: "warehouse", chatTone: "day" },
+  clown: { home: "clown", boss: "Boingo", crate: "Boingo's Boss Crate", kid: "funkeeper", at: [10.5, 2.2], keeper: [{ c: 10, r: 2 }, { c: 11, r: 2 }], prizes: ["boingo-pogo"], roof: "arcade", chatTone: "night", scene: () => chunk(import("./boingo-claw.ts")).then((m) => m.boingoClawFx) },
+  grex: { home: "grex", boss: "Grex", crate: "Grex's Boss Crate", kid: "dealer", at: [16.8, 3.2], tall: 79, flip: true, talk: ["crate", "corner-shop"], keeper: [{ c: 16, r: 3 }, { c: 17, r: 3 }], prizes: ["jefferson-giraffe"], roof: "warehouse", chatTone: "day", scene: () => chunk(import("./grex-crew-scene.ts")).then((m) => m.grexCrewFx()) },
   // Rolling Dough (Nov 11, Don Dough's bakery; an admin's town only while he's in the game for admins first): the counter zebra in his
   // baker's cap behind the counter, left of the register, facing into the room (the art's SHOP_ZEBRA_KEEPER), drawn at his art's size
   // (73 px). He has no name: "Shopkeeper". No crate yet (his items come later): Talk has him say one of his lines. A bright bakery:
@@ -181,7 +183,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // Chandy's Swamp (Nov 16; an admin's town only while he's in the game for admins first): the old bullfrog in his bucket hat behind
   // the middle of the stand on stilts at the back, drawn at his art's size (40 px). He has no name: "Shopkeeper". No roof but the
   // town's sky (`sky`); a swamp under the open sky: the day tone. His crate isn't sold yet (core has no Boss Crate of Chandy's: the item-builder's), so Talk has him say a line, as Rolling Dough's.
-  chandy: { home: "chandy", boss: "Chandy", crate: null, says: ["Crates come in on the next boat. Gators don't rush.", "Watch your step. Some of these logs bite.", "Chandy? He's out there. You won't see him till he wants you to."], kid: "swampkeeper", at: [9.5, 2.3], tall: 40, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "sky", chatTone: "day" },
+  chandy: { home: "chandy", boss: "Chandy", crate: null, says: ["Crates come in on the next boat. Gators don't rush.", "Watch your step. Some of these logs bite.", "Chandy? He's out there. You won't see him till he wants you to."], kid: "swampkeeper", at: [9.5, 2.3], tall: 40, keeper: [{ c: 9, r: 2 }, { c: 10, r: 2 }], prizes: [], roof: "sky", chatTone: "day", scene: () => chunk(import("./chandy-water.ts")).then((m) => m.chandyWaterFx) },
   // Birdie's Station (Nov 23; an admin's town only while he's in the game for admins first): its lobby, the bartender pigeon behind the
   // U-shaped bar (his own sidekick drawing) its Shopkeeper, drawn at his art's size, just behind the bar's front run as the art's notes
   // have him (shops/birdie-art.ts: his scoop dips in the vat beside him and pours into a feeder on the counter). He has no name:
@@ -193,7 +195,12 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   birdie: {
     home: "birdie", boss: "Birdie", crate: "Birdie's Boss Crate", says: ["Seed's fresh. Scooped it myself.", "Next train's on the board. Grab a stool till then.", "Birdie? Never late. Not once."], kid: "birdiebartender", at: [257 / 37 - 0.5, 134 / 37 - 0.5], tall: 55, keeper: [{ c: 6, r: 3 }, { c: 7, r: 3 }], talkAt: [{ c: 6, r: 6 }, { c: 7, r: 6 }], prizes: ["birdie-train"], roof: "store", chatTone: "day",
     // (Nov 26: the birds at the bar, who fly off when you come up to it: birdie-birds.ts.)
-    scene: (host) => chunk(import("./birdie-birds.ts")).then((m) => m.birdieFx(host.youAt)),
+    // (And the split-flap board on its back wall, written by the game: birdie-flaps.ts.)
+    scene: (host) => Promise.all([chunk(import("./birdie-birds.ts")), chunk(import("./birdie-flaps.ts"))]).then(([m, f]) => {
+        // (The birds made as the room loads, as before; the board's part from the room as it starts.)
+        const birds = m.birdieFx(host.youAt);
+        return (R) => ({ ...birds, ...f.birdieFlapsFx(R) });
+      }),
   },
   // The Battle Tower's lobby (Nov 19): its clerk, a penguin bellhop (nobody's kid), behind the counter at the back left, drawn at his art's
   // size (57 px: his face and bow tie clear the 30 px counter). His tag and card say "Clerk"; his card starts or continues your climb
@@ -237,7 +244,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     scene: (host) => chunk(import("./tower-scene.ts")).then((m) => m.towerLobbyFx(host.tower.best)),
     cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_LOBBY_CARDS),
   },
-  zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day" },
+  zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day", scene: () => chunk(import("./zebra-people.ts")).then((m) => m.zebraPeopleFx("front")) },
 };
 
 /**
@@ -261,6 +268,8 @@ export const BACK_ROOMS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     prizes: [],
     roof: "backroom",
     chatTone: "night",
+    // (Don Dough and his crew at the table, the chatter, his talk beat, the walk-out: zebra-people.ts.)
+    scene: () => chunk(import("./zebra-people.ts")).then((m) => m.zebraPeopleFx("back")),
   },
 };
 /** The Hidden Boss's name: core's one string (his real one never appears anywhere). */

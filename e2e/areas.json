@@ -820,7 +820,7 @@
       "specs": ["e2e/hidden-boss-room.spec.ts", "e2e/town-leave.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts"]
     },
     "Boingo's claw machine in his Funhouse (the play on the server, the cabinet in the room)": {
-      "paths": ["packages/server/src/claw.ts", "packages/app/src/town/shops/boingo-art.ts", "packages/app/src/town/shops/claw-cabinet.ts", "packages/app/src/town/kit/models/claw-cabinet.ts"],
+      "paths": ["packages/server/src/claw.ts", "packages/app/src/town/shops/boingo-art.ts", "packages/app/src/town/shops/claw-cabinet.ts", "packages/app/src/town/shops/boingo-claw.ts", "packages/app/src/town/kit/models/claw-cabinet.ts"],
       "specs": ["e2e/claw.spec.ts", "e2e/shop.spec.ts"]
     },
     "a boss challenged from the town (Pokémon-gym style: the walk in, the intro, the storm, the battle, back to town; the server's chat lines)": {

@@ -9,7 +9,8 @@ import type { ComponentChildren } from "preact";
 import type { RunKind } from "../../tower.ts";
 import type { HiddenRoomClient } from "../hidden-net.ts";
 import type { RoomPart } from "./room.ts";
-import type { LoadedRoom, RoomFx } from "./ShopRoom.tsx";
+import type { RoomScene } from "./room-kit.ts";
+import type { LoadedRoom } from "./ShopRoom.tsx";
 import type { ShopDef } from "./shops.ts";
 import type { LivePawn, RecluseScene } from "./recluse-scene.ts";
 import type { FloorScript } from "./tower-floor-scene.ts";
@@ -63,7 +64,7 @@ export interface RoomCards {
 
 /** A room's extras, loaded: its scene and its cards, each null when the room names none. */
 export interface RoomExtras {
-  fx: RoomFx | null;
+  fx: RoomScene | null;
   cards: RoomCards | null;
 }
 

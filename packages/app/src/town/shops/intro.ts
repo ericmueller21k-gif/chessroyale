@@ -37,6 +37,7 @@ import { timelineBeats, type IntroData } from "./timeline.ts";
 import { FOLIO_MOVES, FOLIO_PLANE, folioAnims, type FolioMove, type FolioPlane } from "./challenge.ts";
 import { BLITZ_MOVES, CHALLENGE_FEEL, CREW_MOVES, blitzAnims, type BlitzMove, DARK_MOVES, ROPE_MOVES, crewAnims, type CrewMove, boardSquare, darkAnims, drainAt, drawnTop, frameAt, introBeats, introOf, ropeAnims, stormEdge, wipeAt, type BossIntro, type DarkMove, type IntroAnims, type IntroBeat, type IntroLayout, type RopeMove } from "./challenge.ts";
 import { chunk } from "../../stale.ts";
+import type { IntroFxMake } from "./room-kit.ts";
 
 /**
  * A boss's intro art, as its file exports it: an intro as data (its file's IntroData), or one still on its own state machine (its art,
@@ -162,6 +163,11 @@ export interface LoadedIntro {
   dash: DashArt | null;
   /** Folio's folding (null: another's): its moves' frames, the sheets', stools', table's, plane's and board's; see FolioArt. */
   folio: FolioArt | null;
+  /**
+   * Its own part in its room (room-kit.ts `IntroFx`: what it draws and does in the room's frame), made from the room's kit as the
+   * challenge's room starts; null: an intro as data, or the default. Its code is shops/intro-fx/<home>.ts, loaded with its art.
+   */
+  fx: IntroFxMake | null;
 }
 
 /** An intro as data, ready (ShopRoom draws it: `drawCast`): its data; each prop's frames by animation; the boss's own moves' (null: none). */
@@ -172,7 +178,7 @@ export interface CastArt {
 }
 
 /**
- * Folio's intro, ready (shops/folio-intro-art.ts, characters/folio-intro.ts; ShopRoom draws it): its moves' frames (BOSS_FOLIO_INTRO,
+ * Folio's intro, ready (shops/folio-intro-art.ts, characters/folio-intro.ts; its part in the room: intro-fx/): its moves' frames (BOSS_FOLIO_INTRO,
  * at its town figure's pixels, drawn facing our left: mirrored to face east), the flat sheets' top views and their size in squares, a
  * stool's and the table's folding and standing frames (the table's top `top` px over its foot), the plane's, and the board's top views
  * (the packet, its unfolding, `squares` across on the table's top). At the room's scale (1:1), but Folio's.
@@ -187,7 +193,7 @@ export interface FolioArt {
 }
 
 /**
- * Dash's intro, ready (shops/blitz-intro-art.ts, characters/dash-intro.ts; ShopRoom draws it): his moves' frames (BOSS_BLITZ_INTRO,
+ * Dash's intro, ready (shops/blitz-intro-art.ts, characters/dash-intro.ts; its part in the room: intro-fx/): his moves' frames (BOSS_BLITZ_INTRO,
  * at his town figure's pixels, facing you as drawn: not mirrored) and his dust trail's (at his pixels: its foot at his spot); the
  * shoe-box table's and a stool's frames (`land`, `idle`) and the pop's (at the room's scale, their feet the table's and the stools').
  */
@@ -200,8 +206,8 @@ export interface DashArt {
 }
 
 /**
- * Ginger's intro, ready (shops/ginger-intro-art.ts, characters/ginger-intro.ts, the carriers of shops/ginger-elves-art.ts; ShopRoom
- * draws it): his moves' frames (BOSS_GINGER_INTRO, at his town figure's pixels, as drawn: not mirrored) and where the blast leaves his
+ * Ginger's intro, ready (shops/ginger-intro-art.ts, characters/ginger-intro.ts, the carriers of shops/ginger-elves-art.ts; its
+ * part in the room: intro-fx/): his moves' frames (BOSS_GINGER_INTRO, at his town figure's pixels, as drawn: not mirrored) and where the blast leaves his
  * hook on them; each prop's frames by its animation (ICE_GEAR) with its sprite (its foot); the carriers' frames and the board's
  * heights in their hands; the route, the spots, the table's place and its top's height. At the room's scale (1:1), but his.
  */
@@ -224,7 +230,7 @@ export interface IceArt {
 }
 
 /**
- * Grex's intro, ready (shops/grex-intro-art.ts; ShopRoom draws it): his moves' frames (BOSS_GREX_INTRO, at his town figure's
+ * Grex's intro, ready (shops/grex-intro-art.ts; its part in the room: intro-fx/): his moves' frames (BOSS_GREX_INTRO, at his town figure's
  * pixels, as drawn: not mirrored); the crate-stack table's frames (INTRO_GREX_TABLE: its slab and board drawn on it `top` px over its
  * foot, shifted by `sway` a frame, as the top crate wobbles); your lift's (INTRO_GREX_LIFT: the plate `h` px up a frame). At the
  * room's scale but his.
@@ -241,7 +247,7 @@ export interface CrewArt {
 export type CrewKey = "lift-guy" | "fork-guy" | "leaner-a" | "leaner-b" | "crew-c" | "crew-d" | "dealer";
 
 /**
- * Wrangler's lasso, ready (shops/pig-intro-art.ts; ShopRoom draws it): his moves' frames (BOSS_PIG_INTRO, at his town figure's
+ * Wrangler's lasso, ready (shops/pig-intro-art.ts; its part in the room: intro-fx/): his moves' frames (BOSS_PIG_INTRO, at his town figure's
  * pixels, as drawn: not mirrored) and where each rope leaves his fists on them (PIG_INTRO_HANDS, _HANDS2: his frame's pixels); the
  * loop's frames and where its line meets it (INTRO_PIG_ROPE_KNOT); the bale's (INTRO_PIG_TABLE: its slab and board raised by
  * INTRO_PIG_TABLE_LIFT); each bucket's, `b` the black (his, from our left) and `w` the white (yours, from our right), and where its
@@ -270,7 +276,7 @@ export interface Lit {
   emis: Emis | null;
 }
 /**
- * Hollow's dark, ready (shops/hollow-intro-art.ts; ShopRoom draws it): his moves' frames at each count of his strand's bulbs he plays
+ * Hollow's dark, ready (shops/hollow-intro-art.ts; its part in the room: intro-fx/): his moves' frames at each count of his strand's bulbs he plays
  * them with (`him[move][bulbs]`: the charge and swell all lit, the drink at each, full and settle none), his idle with his strand dark
  * (once he has settled), his eyes alone in the black (full, settle); the cave's pieces going out (`pieces[name][anim]`: the lanterns'
  * `gutter<k>` and dark `idle`, the bulbs' `l<n>` / `r<n>`, the tree's `drain` and dark `idle`) and, for the cave's own frames still lit,
@@ -339,6 +345,11 @@ export const third = (img: HTMLCanvasElement, i: number): HTMLCanvasElement => {
  * each a chunk with its art loaded when you challenge that boss. A new one is its file alone.
  */
 const DATA = import.meta.glob<IntroData>(["./intros/*.ts", "!./intros/common.ts"], { import: "default" });
+/**
+ * Every boss's own intro's part in its room (shops/intro-fx/<home>.ts, its default export: room-kit.ts `IntroFxMake`), found by its
+ * file's name, each a chunk loaded with its art when you challenge that boss.
+ */
+const FX = import.meta.glob<IntroFxMake>("./intro-fx/*.ts", { import: "default" });
 const artOf = (home: HomeId): (() => Promise<IntroArt>) | undefined => {
   const d = DATA[`./intros/${home}.ts`];
   return d ? () => d().then((data) => ({ data })) : ART[home];
@@ -352,7 +363,7 @@ export function loadIntro(home: HomeId): Promise<LoadedIntro> | null {
   if (!def || (def.custom && !load)) return null;
   let p = loading.get(home);
   if (p) return p;
-  p = (def.custom && load ? load() : Promise.resolve(null)).then((art) => {
+  p = Promise.all([def.custom && load ? load() : null, def.custom ? (FX[`./intro-fx/${home}.ts`]?.() ?? null) : null]).then(([art, fx]) => {
     let anims: IntroAnims | null = null;
     let cast: CastArt | null = null;
     let storm: StormArt | null = null;
@@ -521,6 +532,7 @@ export function loadIntro(home: HomeId): Promise<LoadedIntro> | null {
       ice,
       dash,
       folio,
+      fx,
     };
   });
   p.catch(() => loading.delete(home));

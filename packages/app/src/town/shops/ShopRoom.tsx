@@ -53,38 +53,32 @@ import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, ho
 import { roomMusicLoad } from "../../music.ts";
 import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
-import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
-import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, lineMs, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
-import { iceAt, introCam, isIce, type IceNow } from "./challenge.ts";
-import type { BlitzNow } from "./challenge.ts";
-import { CHALLENGE_FEEL, attackStart, attackTime, bubbleSize, caveLight, chantOf, drainAt, frameAt as animFrame, castIntroAt, introAt, introCues, introLength, isDark, lineOf, marksFeel, marksOf, seatedMarks, type DarkNow, type DrawnMarks, type IntroNow } from "./challenge.ts";
+import { pickLine } from "./zebra-lines.ts";
+import { ZEBRA_BACK_SET_SQUARES, lineMs } from "./zebra-scene.ts";
+import { introCam } from "./challenge.ts";
+
+import { CHALLENGE_FEEL, attackStart, attackTime, chantOf, frameAt as animFrame, castIntroAt, introAt, introCues, introLength, lineOf, marksFeel, marksOf, seatedMarks, type DrawnMarks, type IntroNow } from "./challenge.ts";
 import { castBefore, placeOf, standAt, timelineCues, type ActorNow } from "./timeline.ts";
-import { CREW_D_SEAT, CREW_FORK_AT, CREW_SHEETS, CREW_STEP_OFF, type CrewName } from "./grex-crew-sheets.ts";
-import { Machine, along, forkLegs, frameOf, liftLegs, routeLength, type MachinePose, type Sq as CrewSq, type Waypoint } from "./grex-crew.ts";
-import type { CrewKey } from "./intro.ts";
-import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./levels.ts";
+import { isUp, levelZ, liftAt, makeLevels, type LevelsArt } from "./levels.ts";
 import { pressKey, squareUnder } from "./tap.ts";
-import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
-import { HOLLOW, HOLLOW_HEART, hollowBuild } from "../../characters/hollow.ts";
 import { play, warmCrateSounds, type SoundName } from "../../sound.ts";
-import { paintTable, playCue, slabFrontY, third, type Emis, type LoadedIntro } from "./intro.ts";
-import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
-import { prepareCrumple } from "./crumple-gl.ts";
-import { PARK_TABLE, TABLE_BOARD } from "../houses/park.ts";
+import { paintTable, playCue, slabFrontY, type LoadedIntro } from "./intro.ts";
+
+import { TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
 import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
 import { paintBubble } from "./bubble.ts";
 import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
-import { CAB_H, cabinetOf, drawCabinet, newHits } from "./claw-cabinet.ts";
+
 import { drawZzz } from "../zzz.ts";
 import { LOOKS, SKY_STOPS, look, roomLight, skyNow, type RoomLight } from "../sky.ts";
-import { CLAW_PLAY, clawPose, newPose as newClawPose } from "../../claw/view.ts";
-import { closeClawMachine, openClawMachine } from "../../claw/index.ts";
+
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
 import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
 import { smoothDown } from "../sharp.ts";
+import { INTRO_HOOK_NONE, type IntroFig, type IntroFx, type RoomKit, type RoomScene, type SheetFig, type Up } from "./room-kit.ts";
 
 /** A room's art, as its file exports it. */
 export interface RoomArt {
@@ -118,18 +112,11 @@ export interface RoomArt {
   stand?: { readonly col: number; readonly row: number };
   /** Its foot this many room pixels south of its row's middle (Grex's: on the marks' line), as the art places it. */
   standDy?: number;
-  /** Grex's crew (his warehouse): the machines' loops, the idle crew's places, the pallet's floor and shelf spots. */
-  crew?: CrewPlaces;
   /** A second walking level (Ginger's igloo: the catwalk and its two staircases; levels.ts). */
   levels?: LevelsArt;
   /** A pool of light on the floor of its own, at a square (Ginger's: the battle spot's cool shine), its size in the room's pixels. */
   icePool?: { readonly at: readonly [number, number]; readonly rx: number; readonly ry: number; readonly color: string; readonly strength: number };
-  /** Ginger's elves at work (his igloo): the walkers' loops and the dispensing pair's, and their sprites. */
-  elves?: ElvesArt;
-  /**
-   * A claw machine (Boingo's Funhouse, Nov 6): its square and the square in front where you play it. Standing there, a tap on the
-   * machine calls `openClawMachine()` (claw/index.ts, loaded only then); from anywhere else the tap walks you up to it.
-   */
+
   /**
    * Words written on a piece's face, crisp at the screen's pixels (Boingo's price sign): its face's box in the piece's pixels, its lines,
    * and their ink (none: Boingo's purple; the Battle Tower's "Best floors" board: its slate).
@@ -137,13 +124,7 @@ export interface RoomArt {
   sign?: RoomSign;
   /** More signs written the same way (the Battle Tower's lobby: the seal's "SHOP" over his shop, Dec 5). */
   signs?: readonly RoomSign[];
-  claw?: { readonly at: { readonly col: number; readonly row: number; readonly w: number; readonly d: number }; readonly spot: Sq };
-  /**
-   * A split-flap board the game writes (Birdie's Station, Nov 23: shops/flap-board.ts): its piece, where its canvas goes in that piece's
-   * pixels (from its header strip's top), and the board, made as the room loads; each frame it's moved on (drawing only the flaps that
-   * move) and its canvas drawn over the piece.
-   */
-  flaps?: { readonly piece: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly board: { readonly canvas: HTMLCanvasElement; tick(now: number): boolean; text(): { title: string; rows: string[] } } };
+
   /**
    * A table standing in the room as its piece (Birdie's Station, Nov 23): its flat top, the renderer's slab and board (`paintTable`, no
    * pieces, in `palette`), drawn over the piece, as every boss's battle table's lies flat. In a challenge the intro stands in for it.
@@ -155,23 +136,10 @@ export interface RoomArt {
    */
   plays?: Readonly<Record<string, { readonly lower: string; readonly down: string }>>;
   /**
-   * Its people (Rolling Dough's, Nov 11: the door guards, Don Dough and his crew), drawn from their art: each one's character and the
-   * animations the room plays (drawn once as the room loads); who does what is its `scene`'s (shops/zebra-scene.ts).
-   */
-  people?: Readonly<Record<string, { readonly ch: Character; readonly anims: readonly string[] }>>;
-  /**
    * The room's second keeper (ShopDef `aside`: the Battle Tower's seal, Dec 5), drawn from his art at its own size: his `idle` on and
    * on, his `wave` once as his card opens, his `talk` while his line shows.
    */
   aside?: Character;
-  scene?: "zebra-front" | "zebra-back";
-  /**
-   * Someone seated at a table that stands up (`upright`) and is drawn after them, nearer: their part higher than the table's top (`top`,
-   * the room's px over their foot) is drawn again just after the table (row `z`), so the table hides only their lap, never their head
-   * and shoulders, as a table really would (Rolling Dough's back room, Don at its head: Eric, Nov 27, "his head gets covered up").
-   * Only while they're on their seat (`at`).
-   */
-  overTable?: { readonly who: string; readonly at: readonly [number, number]; readonly z: number; readonly top: number };
   /**
    * Only these pieces go see-through over you (its near wall and its door), though it has a floor's shape, or has none (the walk-up's
    * box rooms, Nov 13) (Rolling Dough's rooms: the
@@ -201,11 +169,6 @@ export interface RoomArt {
   cueSounds?: Readonly<Record<string, SoundName>>;
   /** The ground past its low front wall (none: the bright day; Rolling Dough's back room: the dark planks of the hall beyond). */
   outside?: string;
-  /**
-   * A floor of shallow water (Chandy's Swamp, Nov 16): who walks in it is hidden below its surface, `depth` of the room's pixels (37 a
-   * square) up from their feet, a ripple round them there, and a few drops of spray kick up as they go (`line` and `spray` its colors).
-   */
-  wade?: { readonly depth: number; readonly line: string; readonly spray: string };
 }
 /** Words written on a piece's face (RoomArt `sign`). */
 interface RoomSign {
@@ -214,24 +177,6 @@ interface RoomSign {
   readonly lines: readonly string[];
   readonly ink?: string;
   readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string };
-}
-/** Ginger's elves, as his art has them (shops/ginger-art.ts, shops/ginger-elves-art.ts). */
-interface ElvesArt {
-  walkers: Readonly<Record<"red" | "green" | "blue", readonly { readonly at: readonly [number, number]; readonly pause: number }[]>>;
-  path: readonly DispenseStop[];
-  chars: Readonly<Record<ElfName, Character>>;
-}
-type ElfName = "red" | "green" | "blue" | "box" | "pad";
-/** An elf's frames, each drawn once into a canvas, by animation, with each frame's time. */
-type ElfFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; loop: boolean }>;
-/** Grex's warehouse's crew, as its art places them (shops/grex-art.ts). */
-interface CrewPlaces {
-  liftPath: readonly Waypoint[];
-  forkPath: readonly Waypoint[];
-  /** The idle crew's places (a figure's foot, squares) and facing (1 east), and the machines' homes. */
-  places: Readonly<Record<"leaner-a" | "leaner-b" | "crew-c" | "crew-d", { readonly at: readonly [number, number]; readonly face: number }>>;
-  palletAt: readonly [number, number];
-  shelf: { readonly col: number; readonly row: number; readonly lift: number };
 }
 /**
  * Each room's art by its key (`roomKey`: its home's id, or "<id>-back" for a home's back room), loaded only when you go in. A room with a
@@ -263,7 +208,6 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       floor: m.SHOP_GREX_FLOOR,
       stand: m.SHOP_GREX_BOARD_AT,
       standDy: m.SHOP_GREX_BOARD_AT.footDy,
-      crew: { liftPath: m.SHOP_GREX_LIFT_PATH, forkPath: m.SHOP_GREX_FORK_PATH, places: m.SHOP_GREX_CREW, palletAt: m.SHOP_GREX_PALLET_AT, shelf: m.SHOP_GREX_SHELF_SLOT },
     })),
   // (Folio's sanctuary, Nov 5: a box room, the clean page its battle spot (its `page-` tiles); its windows' colored pools drift with the
   // sun and lie on the paper as color, not light.)
@@ -274,7 +218,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
     chunk(import("./folio-art.ts")).then((m) => ({ layout: m.SHOP_FOLIO_LAYOUT, pieces: m.SHOP_FOLIO_PIECES, crateAt: m.SHOP_FOLIO_CRATE_AT, lights: m.SHOP_FOLIO_LIGHTS, pools: m.SHOP_FOLIO_POOLS, marks: m.SHOP_FOLIO_MARKS, poolBlend: "multiply" as const })),
   // (Boingo's Funhouse, Nov 6: an arcade, a box room of 24 x 24; the play structure stands up whole at its foot.)
   clown: () =>
-    chunk(import("./boingo-art.ts")).then((m) => ({ n: m.SHOP_BOINGO_N, layout: m.SHOP_BOINGO_LAYOUT, pieces: m.SHOP_BOINGO_PIECES, crateAt: m.SHOP_BOINGO_CRATE_AT, lights: m.SHOP_BOINGO_LIGHTS, pools: m.SHOP_BOINGO_POOLS, upright: ["play", "claw"], marks: m.SHOP_BOINGO_MARKS, claw: { at: m.SHOP_BOINGO_CLAW_AT, spot: m.SHOP_BOINGO_CLAW_SPOT }, sign: { piece: "price-sign", face: m.SIGN_FACE, lines: m.SIGN_LINES() } })),
+    chunk(import("./boingo-art.ts")).then((m) => ({ n: m.SHOP_BOINGO_N, layout: m.SHOP_BOINGO_LAYOUT, pieces: m.SHOP_BOINGO_PIECES, crateAt: m.SHOP_BOINGO_CRATE_AT, lights: m.SHOP_BOINGO_LIGHTS, pools: m.SHOP_BOINGO_POOLS, upright: ["play", "claw"], marks: m.SHOP_BOINGO_MARKS, sign: { piece: "price-sign", face: m.SIGN_FACE, lines: m.SIGN_LINES() } })),
   // (An igloo with a round floor's shape, as Hollow's cave, but not a cave; its catwalk and staircases, a second walking level; the
   // elves at work.)
   // (Rolling Dough, Nov 11: the front room, a floor's shape as Hollow's (16 x 12: the back room is behind its back wall), the guards by
@@ -294,7 +238,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   // (Chandy's Swamp, Nov 16: no building, the town's sky overhead; its light follows the time of day as it loads. The battle spot is
   // hidden under the water: its marks are the art's, never drawn.)
   chandy: (light) =>
-    chunk(import("./chandy-art.ts")).then((m) => ({ n: m.SHOP_CHANDY_N, layout: m.SHOP_CHANDY_LAYOUT, ...m.chandyLit(light), crateAt: m.SHOP_CHANDY_CRATE_AT, marks: m.SHOP_CHANDY_MARKS, outside: "#3d3220", wade: m.SHOP_CHANDY_WADE })),
+    chunk(import("./chandy-art.ts")).then((m) => ({ n: m.SHOP_CHANDY_N, layout: m.SHOP_CHANDY_LAYOUT, ...m.chandyLit(light), crateAt: m.SHOP_CHANDY_CRATE_AT, marks: m.SHOP_CHANDY_MARKS, outside: "#3d3220" })),
   // (Birdie's Station, Nov 23: its lobby, a 12 x 12 box room built from the art's parts (birdie-art.ts); the split-flap board on its back
   // wall written by the game, made as the room loads (flap-board.ts); his Boss Crate on the bar's run, the room's own.)
   birdie: () =>
@@ -308,7 +252,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       upright: m.SHOP_BIRDIE_UPRIGHT,
       counters: m.SHOP_BIRDIE_COUNTERS,
       marks: m.SHOP_BIRDIE_MARKS,
-      flaps: m.birdieFlaps(performance.now()),
+
       tableTop: m.SHOP_BIRDIE_TABLE_TOP,
       plays: m.SHOP_BIRDIE_GATE_PLAYS,
     })),
@@ -344,7 +288,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       seeThru: ["entrance", "hem"],
     })),
   zebra: () =>
-    Promise.all([chunk(import("./zebra-art.ts")), chunk(import("./zebra-crew.ts"))]).then(([m, c]) => ({
+    chunk(import("./zebra-art.ts")).then((m) => ({
       layout: m.SHOP_ZEBRA_LAYOUT,
       pieces: m.SHOP_ZEBRA_PIECES,
       crateAt: m.SHOP_ZEBRA_CRATE_AT,
@@ -352,24 +296,13 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       pools: m.SHOP_ZEBRA_POOLS,
       floor: m.SHOP_ZEBRA_FLOOR,
       upright: ["mixer"],
-      // (The guards watching you; and for his challenge's set-up, the goons who carry it out and watch: zebra-scene.ts SetupScene.)
-      people: {
-        "guard-a": { ch: c.NPC_ZEBRA_GUARD_A, anims: ["watch", "guard", "walk", "carry"] },
-        "guard-b": { ch: c.NPC_ZEBRA_GUARD_B, anims: ["watch", "guard", "walk"] },
-        "crew-c": { ch: c.NPC_ZEBRA_CREW_C, anims: ["carry", "walk", "puff"] },
-        "crew-d": { ch: c.NPC_ZEBRA_CREW_D, anims: ["carry", "walk", "puff"] },
-        "crew-e": { ch: c.NPC_ZEBRA_CREW_E, anims: ["carry", "walk", "puff"] },
-      },
-      scene: "zebra-front" as const,
       seeThru: ["entrance", "hem", "hem-bread"],
       standing: m.SHOP_ZEBRA_GUARDS.map((g) => g.square),
       // (The Big Mix's thump, the TV's click and the table's murmur are off: Eric, Nov 11, "it just sounds like pounding, it's really
       // distracting ... disable that for now". The sounds stay in zebra-sounds.ts for a later, gentler pass.)
     })),
   "zebra-back": () =>
-    Promise.all([chunk(import("./zebra-art.ts")), chunk(import("./zebra-crew.ts")), chunk(import("./zebra-don.ts"))]).then(([m, c, d]) => {
-      // (The crew's chatter and challenge beat (`aimAt`: aiming at you), and the walk-out: zebra-scene.ts WalkOut.)
-      const CREW = ["sitListen", "sitTalk", "sitArgue", "sitPuff", "standUp", "draw", "aim", "aimAt", "lower", "puff", "walk", "carry"];
+    chunk(import("./zebra-art.ts")).then((m) => {
       return {
         n: m.SHOP_ZEBRA_BACK_N,
         layout: m.SHOP_ZEBRA_BACK_LAYOUT,
@@ -379,18 +312,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
         pools: m.SHOP_ZEBRA_BACK_POOLS,
         floor: m.SHOP_ZEBRA_BACK_FLOOR,
         upright: ["table"],
-        overTable: { who: "don", at: m.SHOP_ZEBRA_BACK_SEATS.kingpin.at, z: m.SHOP_ZEBRA_BACK_TABLE_ROW, top: m.SHOP_ZEBRA_BACK_TABLE_TOP },
-        people: {
-          don: { ch: d.BOSS_ZEBRA, anims: ["sitListen", "sitTalk", "sitScoff", "sitRelax", "idle"] },
-          "crew-c": { ch: c.NPC_ZEBRA_CREW_C, anims: CREW },
-          "crew-d": { ch: c.NPC_ZEBRA_CREW_D, anims: CREW },
-          "crew-e": { ch: c.NPC_ZEBRA_CREW_E, anims: CREW },
-          // (The flat-cap door guard, in for your chair; the set kept before his table, the park table his front room's pad sets up.)
-          "guard-a": { ch: c.NPC_ZEBRA_GUARD_A, anims: ["walk", "carry"] },
-          set: { ch: PARK_TABLE, anims: ["idle"] },
-        },
         standing: ZEBRA_BACK_SET_SQUARES,
-        scene: "zebra-back" as const,
         seeThru: ["bdoor", "bhem", "bhem-post"],
         dim: SHOP_FEEL.zebra.dim,
         outside: "#2a1d14",
@@ -398,7 +320,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       };
     }),
   gingerbread: () =>
-    Promise.all([chunk(import("./ginger-art.ts")), chunk(import("./ginger-elves-art.ts"))]).then(([m, e]) => ({
+    chunk(import("./ginger-art.ts")).then((m) => ({
       layout: m.SHOP_GINGER_LAYOUT,
       pieces: m.SHOP_GINGER_PIECES,
       crateAt: m.SHOP_GINGER_CRATE_AT,
@@ -408,11 +330,6 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       floor: m.SHOP_GINGER_FLOOR,
       levels: { upper: m.SHOP_GINGER_UPPER, stairs: m.SHOP_GINGER_STAIRS },
       icePool: m.SHOP_GINGER_ICE_POOL,
-      elves: {
-        walkers: m.SHOP_GINGER_WALKERS,
-        path: m.SHOP_GINGER_DISPENSE_PATH,
-        chars: { red: e.NPC_GINGER_ELF_RED, green: e.NPC_GINGER_ELF_GREEN, blue: e.NPC_GINGER_ELF_BLUE, box: e.NPC_GINGER_ELF_BOX, pad: e.NPC_GINGER_ELF_PAD },
-      },
     })),
 };
 
@@ -430,23 +347,17 @@ export interface LoadedRoom {
   frames: Record<string, Frames>;
   /** The kid's sheet (its picture loaded). */
   kid: { sheet: SidekickSheet; img: HTMLImageElement };
-  /** Grex's crew's baked sheets (their pictures loaded), or null: another room. */
-  crew: Readonly<Record<CrewName, HTMLImageElement>> | null;
-  /** Ginger's elves' frames (drawn as the room loads, behind the fade: about 40 ms on a computer for their 99), or null: another room. */
-  elves: Readonly<Record<ElfName, ElfFrames>> | null;
-  /** Its people's frames (Rolling Dough's: RoomArt.people), each frame's top (its first drawn row, for a speech bubble), or null. */
-  people: Readonly<Record<string, PersonFrames>> | null;
   /** The second keeper's frames (RoomArt.aside: idle, wave, talk), or null: none. */
   aside: PersonFrames | null;
 }
 /** A person's frames, by animation: each drawn once into a canvas, each one's ms and top row, and whether it loops. */
-type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; top: number[]; loop: boolean }>;
+export type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: number[]; top: number[]; loop: boolean }>;
 /** The second keeper's animations the room plays (RoomArt.aside). */
 const ASIDE_ANIMS = ["idle", "wave", "talk"] as const;
 /** A room's key: its home's id, or "<id>-back" for its back room (ART's, the loads'). */
 export const roomKey = (home: HomeId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
 
-const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement => {
+export const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement => {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
   const c = document.createElement("canvas");
   c.width = w;
@@ -455,7 +366,7 @@ const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement =>
   return c;
 };
 /** A frame drawn into a canvas, and its first drawn row (its top). */
-const toCanvasTop = (ch: Character, i: number, anim: string): { c: HTMLCanvasElement; top: number } => {
+export const toCanvasTop = (ch: Character, i: number, anim: string): { c: HTMLCanvasElement; top: number } => {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
   const c = document.createElement("canvas");
   c.width = w;
@@ -468,11 +379,8 @@ const toCanvasTop = (ch: Character, i: number, anim: string): { c: HTMLCanvasEle
 const SHEET_URL: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>("../sidekicks/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
 );
-const CREW_URL: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>("./grex-crew/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
-);
 /** A picture, loaded. */
-const picture = (url: string, what: string) =>
+export const picture = (url: string, what: string) =>
   new Promise<HTMLImageElement>((ok, no) => {
     const img = new Image();
     img.onload = () => ok(img);
@@ -521,7 +429,6 @@ const LIT_ROOMS: ReadonlySet<string> = new Set(["recluse", "recluse-landing", "r
 export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<RoomArt>): Promise<LoadedRoom> {
   let p = loading.get(key);
   if (p) return p;
-  const home = def.home;
   const sheet = SIDEKICK_SHEETS[def.kid];
   const img = new Image();
   const kid = new Promise<void>((ok, no) => {
@@ -529,9 +436,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
     img.onerror = () => no(new Error(`the ${def.kid} sheet didn't load`));
     img.src = SHEET_URL[def.kid]!;
   });
-  // (Grex's warehouse: his crew's nine sheets too.)
-  const crew = home === "grex" ? Promise.all((Object.keys(CREW_SHEETS) as CrewName[]).map((k) => picture(CREW_URL[k]!, `the ${k} sheet`).then((img) => [k, img] as const))).then((l) => Object.fromEntries(l) as Record<CrewName, HTMLImageElement>) : Promise.resolve(null);
-  p = Promise.all([artOf(), kid, crew]).then(async ([art, , crewImgs]) => {
+  p = Promise.all([artOf(), kid]).then(async ([art]) => {
     const frames: Record<string, Frames> = {};
     // (While the town zooms on the door: a slice a frame, load-slice.ts; behind the black, all at once.)
     let t0 = performance.now();
@@ -546,30 +451,6 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
         t0 = performance.now();
       }
     }
-    // (Ginger's elves: every frame of every animation of theirs.)
-    const elves = art.elves
-      ? (Object.fromEntries(
-          Object.entries(art.elves.chars).map(([k, ch]) => [
-            k,
-            Object.fromEntries(Object.entries(ch.anims).map(([a, an]) => [a, { frames: an.frames.map((_, i) => toCanvas(ch, i, a)), ms: an.frames.map((f) => f.ms), loop: an.loop }])),
-          ]),
-        ) as Record<ElfName, ElfFrames>)
-      : null;
-    // (Rolling Dough's people: each animation the room plays, every frame.)
-    const people = art.people
-      ? Object.fromEntries(
-          Object.entries(art.people).map(([k, { ch, anims }]) => [
-            k,
-            Object.fromEntries(
-              anims.map((a) => {
-                const an = ch.anims[a]!;
-                const drawn = an.frames.map((_, i) => toCanvasTop(ch, i, a));
-                return [a, { frames: drawn.map((d) => d.c), top: drawn.map((d) => d.top), ms: an.frames.map((f) => Math.max(16, f.ms)), loop: an.loop }];
-              }),
-            ),
-          ]),
-        )
-      : null;
     // (The room's second keeper: his idle, wave and talk, every frame.)
     const sk = art.aside;
     const aside = sk
@@ -581,7 +462,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
           }),
         ) as PersonFrames)
       : null;
-    return { def, art, frames, kid: { sheet, img }, crew: crewImgs, elves, people, aside };
+    return { def, art, frames, kid: { sheet, img }, aside };
   });
   p.catch(() => loading.delete(key));
   loading.set(key, p);
@@ -635,6 +516,70 @@ export interface RoomFx {
   hold?: () => boolean;
   /** The lines written on the room's sign's body now (the Battle Tower's "Best floors" board: your best), under its head's. */
   signBody?: () => readonly string[] | null;
+  // ---- What a scene made from the room's kit may also do (room-kit.ts `RoomScene`), each at its place in the room's frame.
+  /** A room piece was just drawn (its picture's corner on screen, `s` px a pixel): its own over it, as solid as the piece. */
+  drawn?: (u: Up, x: number, y: number, s: number, now: number) => void;
+  /** A floor of shallow water: who stands in it is drawn clipped at its surface, a ripple round them, spray as they go. */
+  water?: RoomWater;
+  /** A frame on, `dtMs` since the last: before the cards, the camera and the frame's drawing. */
+  step?: (dtMs: number, now: number) => void;
+  /** Draws a room piece its own way (a cabinet in 3D); false: the room draws it. */
+  drawsPiece?: (u: Up, now: number) => boolean;
+  /**
+   * Its close-up: how far the camera is in on something of its own now (`e`: 0 not at all, 1 whole), where it looks then (squares),
+   * and its lens, set on the view once the plain camera is (`RoomKit.setLens`).
+   */
+  closeUp?: { readonly e: () => number; readonly x: number; readonly y: number; readonly lens: () => void };
+  /** What a press at (x, y) is on, of its own (a key the press and its release agree on), or null: the room's. */
+  tapKey?: (x: number, y: number) => string | null;
+  /** A tap at (x, y) on something of its own: true once it has taken it. */
+  tap?: (x: number, y: number) => boolean;
+  /** A tapped square that is something of its own: the square you walk to for it, or null: the room's. */
+  tapSquare?: (sq: Sq) => Sq | null;
+  /** Its own controls are open (the away rule's clock holds). */
+  busy?: () => boolean;
+  /** The room doesn't draw its Shopkeeper now: he's one of the scene's own figures. */
+  hideKeeper?: () => boolean;
+  /** Your step's ms while it walks you at its own pace; null: your own. */
+  pace?: () => number | null;
+  /** No cards open now (its people are talking, or walking you out). */
+  noCards?: () => boolean;
+  /** Drawn at the table's row in a challenge, before an intro as data's props: what its people have set down there. */
+  atTable?: (now: number) => void;
+  /** Its own speech bubbles, with the room's tags and bubbles. */
+  labels?: (now: number) => void;
+  /** The Shopkeeper's Talk in a shop with no crate: what he says to it. */
+  talk?: () => void;
+  /** The boss's card's Challenge: its own beat first; true once that has begun (the card closes). */
+  challenge?: () => boolean;
+  /** Before you step this frame: something of its own in your way (you stop where you are, wait, or go round). */
+  beforeYou?: () => void;
+  /** A square the arrow keys can't step you onto now (one of its own stands there). */
+  noStep?: (c: number, r: number) => boolean;
+  /** A way from `from` to `to` round what's its own where it is now; null: none now. */
+  way?: (from: Sq, to: Sq) => Sq[] | null;
+  /** With no way round now where the room has one, you wait where you are and go once there is (`RoomKit.waitFor`). */
+  waits?: boolean;
+  /** Its figures this frame, put in the room's list (`RoomKit.fig`): each drawn at its row among the room's pieces. */
+  collect?: (now: number) => void;
+  /** The room stops. */
+  stop?: () => void;
+  /** (Tests) Where to tap for something of its own (`__shopAt(kind)`), null: not there now; undefined: not its own. Its part of `__shopCam()`. */
+  hookAt?: (kind: string) => { x: number; y: number } | null | undefined;
+  hookCam?: () => Record<string, unknown>;
+  /** (Tests) Its own hooks on `window`, put on and taken off with the room's. */
+  hooks?: Readonly<Record<string, unknown>>;
+}
+/** A room's shallow water (RoomFx `water`), as the room's figures are drawn in it. */
+export interface RoomWater {
+  /** Clips what's drawn next to above the water's surface over feet at screen y (`k` px a square there); `ripple` puts it back. */
+  clip: (y: number, k: number) => boolean;
+  /** Ends the clip and draws the ripple round the figure at its surface (`w` the figure's width on the screen). */
+  ripple: (x: number, y: number, k: number, w: number, now: number) => void;
+  /** A figure in the water at (c, r) now: spray once it's gone a third of a square since its last. */
+  splash: (who: string, c: number, r: number, now: number) => void;
+  /** The spray in the air now. */
+  spray: (now: number) => void;
 }
 /** What a scene draws with: the room's canvas (CSS pixels), its camera and focus this frame, and the box's size. */
 export interface FxDraw {
@@ -648,6 +593,8 @@ export interface FxDraw {
   dpr: number;
 }
 const FX_MAX = 16;
+/** The most things in a boss's own intro's set between you (room-kit.ts `IntroFx.set`). */
+const SET_MAX = 4;
 
 /**
  * A boss's challenge played in its room (shops/challenge.ts): you and the boss walk in to the battle circle's marks, it says its
@@ -660,7 +607,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomScene | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -910,7 +857,7 @@ function toneOf(c: HTMLCanvasElement | undefined): string {
   return k ? `rgb(${Math.round(r / k)},${Math.round(gg / k)},${Math.round(b / k)})` : "#1e1c25";
 }
 
-/** The most of Grex's crew drawn in a frame (seven giraffes, two machines, the pallet). */
+/** The most figures drawn from pictures in a frame (a crew of seven, two machines and a pallet). */
 const CREW_MAX = 12;
 
 /** The pawn's base's foot down its box (render.ts's PAWN_FOOT: the path's bottom at y 39.5, and half its outline). */
@@ -918,28 +865,6 @@ const PAWN_FOOT = (39.5 + 0.75) / 45;
 const SHADOW = "rgb(60,35,10)";
 const PAWN = pathOf(PAWN_PATH);
 const CAM_KEYS = ["h", "back", "th", "cy"] as const;
-
-/** An upright thing in the room, drawn at its foot, sorted far to near by `z` (its row). */
-interface Up {
-  name: string;
-  /** Its placement's column (its west-most square), and its place in the room's list (set once sorted). */
-  col: number;
-  i: number;
-  /** Its foot: a square (fractions allowed). */
-  c: number;
-  r: number;
-  z: number;
-  /** Moved from its foot this many of its pixels (the crate on the counter). */
-  ox: number;
-  oy: number;
-  flip: boolean;
-  /** Only this strip of its picture, from its top (a deep piece's part that stands up): its height in pixels; 0 = all. */
-  cut: number;
-  /** How far into its loop it stands (ms; ShopPlace `t0`). */
-  t0?: number;
-  /** A counter's squares deep (RoomArt `counters`): drawn in slices along its depth. */
-  deep?: number;
-}
 
 /** Runs the room in `box` on `cv`: the loop, the camera, the input and the cards. Returns its controls and its stop. */
 function startRoom(
@@ -959,8 +884,8 @@ function startRoom(
   onWalkedOut: () => void = () => {},
   /** The room has drawn its first `warmFrames` frames (or `warmMaxMs` went by): the black may lift. */
   onWarm: () => void = () => {},
-  /** The room's own scene (RoomFx), or none. */
-  fx: RoomFx | null = null,
+  /** The room's own scene (RoomFx; or one made from the room's kit as the room starts: room-kit.ts), or none. */
+  scene: RoomScene | null = null,
   /** You start on this square, not at a door (the Battle Tower's floor, back from its match). */
   startAt: Sq | null = null,
   /** You start in talking range of the Shopkeeper (as a tap on it would take you from the door), its card open. */
@@ -979,8 +904,8 @@ function startRoom(
   const S = SHOP_FEEL;
   const SQ = f.housePxPerSquare;
   const { def, art, frames } = loaded;
-  /** The room's scene (`fx`, by another name: drawing code below names a foot's x `fx`). */
-  const roomFx = fx;
+  /** The room's scene (not `fx`: drawing code below names a foot's x `fx`). One made from the room's kit is made with it, below. */
+  let roomFx: RoomFx | null = typeof scene === "function" ? null : scene;
   // (Ginger's igloo: its catwalk and staircases, a second walking level: levels.ts.)
   const lv = art.levels ? makeLevels(art.levels, art.n ?? 20) : null;
   const room: Room = makeRoom(art.layout, def.keeper, art.n ?? 20, art.floor, def.talk, lv, def.talkAt ?? null, !!def.talkNear, def.aside ?? null);
@@ -989,9 +914,6 @@ function startRoom(
   // (The Battle Tower's floor table: solid, and a held arrow key walks you round it, Nov 21.)
   const round = art.round?.length ? new Uint8Array(room.n * room.n) : null;
   for (const q of art.round ?? []) room.blocked[q.r * room.n + q.c] = round![q.r * room.n + q.c] = 1;
-  // (Grex's idle crew stand on their squares: nobody walks through them. His machines and the floor pallet block where they are
-  // now: crewTakes.)
-  if (art.crew) for (const k of ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const) room.blocked[art.crew.places[k].at[1] * room.n + art.crew.places[k].at[0]] = 1;
   const n = room.n;
   /**
    * The room is drawn by the world engine (Dec 9; Eric: "it's the same engine"): its ordered layer (world/pen.ts, `Engine.pen`), every
@@ -1033,16 +955,7 @@ function startRoom(
   const chant = ci ? chantOf(ci.def) : null;
   /** Its line this time (Grex's: one of his four calls, at random), one not yet said this visit; null: none left, it says nothing. */
   const introLine = ci ? lineOf(ci.def, Math.random, ci.home) : null;
-  /** Hollow's dark (his intro's art and timing), or null: any other room or boss. */
-  const dk = ci?.dark ?? null;
-  const da = ci?.anims && isDark(ci.anims) ? ci.anims : null;
-  /** Wrangler's lasso (his intro's art and timing), or null: any other room or boss. */
-  const rp = ci?.rope ?? null;
-  /** Folio's folding (its intro's art and timing: the sheets, the stools and table, the plane, the board), or null. */
-  const fo = ci?.folio ?? null;
-  const foT = fo && ci?.anims && isFolio(ci.anims) ? folioTimes(ci.anims) : null;
-  /** Its crumple's DOM layer has been started (as its quiet line goes: crumple-gl.ts prepareCrumple). */
-  let crumpleReady = false;
+
   const across = marks?.layout === "across";
   // (Every boss walks in beside you: from the town's door, or (Don Dough, met in his back room) out of the door from it.)
   const boss = ci && marks ? new Walker(ci.def.fromDoor && arrive ? { c: arrive.c - 1, r: arrive.r } : { c: room.start.c - 1, r: room.start.r }, C.walkStepMs, false) : null;
@@ -1052,7 +965,7 @@ function startRoom(
   // (Up the screen is a row less here: keyWalk turns it by `you.rowsUp`. Ginger's levels: along their chain only.)
   const keys = keyWalk(
     you,
-    (c, r) => walkable(room, c, r) && !(boss && boss.goalC() === c && boss.goalR() === r) && !elfTakes(c, r),
+    (c, r) => walkable(room, c, r) && !(boss && boss.goalC() === c && boss.goalR() === r) && !roomFx?.noStep?.(c, r),
     undefined,
     (c, r, dc, dr) => stepRound(room, round, c, r, dc, dr),
   );
@@ -1063,8 +976,9 @@ function startRoom(
   let bossAt = -1;
   let onMarksAt = -1;
   let introNow: IntroNow | null = null;
-  /** Ginger's intro now (his props, the carriers, the board), or null. */
-  let iceNow: IceNow | null = null;
+  /** The intro's own part in the room (room-kit.ts `IntroFx`: a boss's own intro's), made with the room's kit below; null: none. */
+  let introFx: IntroFx | null = null;
+
   /** Ms into the intro (from you both on your marks), as of the last step. */
   let introT = 0;
   let cueN = 0;
@@ -1152,21 +1066,14 @@ function startRoom(
     if (onMarksAt < 0 && youAt >= 0 && bossAt >= 0) onMarksAt = Math.max(youAt, bossAt) + C.settleMs;
     if (onMarksAt < 0 || now < onMarksAt) {
       introNow = null;
-      darkNow = null;
       if (cv.dataset.intro !== "walk") cv.dataset.intro = "walk";
       return;
     }
     const t = now - onMarksAt;
     introT = t;
     introNow = ca ? castIntroAt(ca.data.timeline, t) : introAt(ci.beats, ci.anims, t);
-    darkNow = introNow.dark;
-    // (Folio's: once its quiet line has gone nothing on the page changes until the crumple, so its DOM layer is taken now.)
-    if (foT && !crumpleReady && t >= foT.quietEnd) {
-      crumpleReady = true;
-      prepareCrumple();
-    }
-    // (Ginger's: his props and his board carriers, from his art's places.)
-    iceNow = ci.ice && ci.anims && isIce(ci.anims) ? iceAt(ci.anims, t, ci.ice.at) : null;
+    introFx?.step?.(now, t);
+
     if (!said) {
       said = true;
       challenge.onMarks?.();
@@ -1338,26 +1245,6 @@ function startRoom(
     lit.y = pt.y + (u.oy + ly - ch.foot[1]) * s;
   };
 
-  // ---- Hollow's dark (his challenge intro, Nov 3; shops/challenge.ts darkAt): which cave pieces go out, and how. Made once.
-  const DK = C.dark;
-  /** Each upright piece's part in it, by its place in `ups`: a lantern (its place in `dark.lanterns`' order), -1 none. */
-  const lanternOf = new Int8Array(ups.length).fill(-1);
-  /** A bulb piece: its first bulb in the string's run (-1 none) and how many of the run's are its. */
-  const runFirst = new Int16Array(ups.length).fill(-1);
-  const runCount = new Uint8Array(ups.length);
-  if (dk) {
-    for (const u of ups) {
-      const li = DK.lanterns.findIndex(([c, r]) => u.name.startsWith("lantern") && u.col === c && u.r === r);
-      if (li >= 0) lanternOf[u.i] = li;
-      dk.art.INTRO_HOLLOW_BULB_RUN.forEach((b, i) => {
-        if (b.piece !== u.name || b.col !== u.col || b.row !== u.r) return;
-        if (runFirst[u.i]! < 0) runFirst[u.i] = i;
-        runCount[u.i]!++;
-      });
-    }
-  }
-  /** Hollow's intro now (null: not his, or not yet on the marks). */
-  let darkNow: DarkNow | null = null;
   /** A room piece's frame index on the room's clock (`frameAt`'s). */
   const frameIdx = (name: string, t: number): number => {
     const fr = frames[name]!;
@@ -1367,146 +1254,9 @@ function startRoom(
     while (i < fr.ends.length - 1 && u >= fr.ends[i]!) i++;
     return i;
   };
-  /** How many of a bulb piece's own bulbs have gone dark now. */
-  const runOut = (u: Up) => (runFirst[u.i]! < 0 || !darkNow ? 0 : Math.min(runCount[u.i]!, Math.max(0, darkNow.run - runFirst[u.i]!)));
-  const gutterMs = da ? da.gutter.reduce((a, b) => a + b, 0) : 0;
-  /** The lit pixels of the piece `darkPiece` looked at last (for over the dark), or null. */
-  let pieceEmis: Emis | null = null;
-  /**
-   * In Hollow's intro, an upright piece's frame now if it differs from the cave's own (a lantern going out or out, bulbs gone dark,
-   * the tree draining or dark), else null (the cave's own); its lit pixels into `pieceEmis` either way.
-   */
-  const darkPiece = (u: Up, now: number): HTMLCanvasElement | null => {
-    pieceEmis = null;
-    if (!dk || !da || !darkNow) return null;
-    const idx = () => frameIdx(u.name, now);
-    const li = lanternOf[u.i]!;
-    if (li >= 0) {
-      const st = darkNow.lanterns[li]!;
-      if (st.since < 0) {
-        pieceEmis = dk.lit[u.name]![idx()] ?? null;
-        return null;
-      }
-      const P = dk.pieces[u.name]!;
-      // (Its going out starts on its sway frame then, `gutter<k>`, and keeps the room's clock; then its dark idle on it.)
-      const lt = st.since < gutterMs ? P[`gutter${frameIdx(u.name, now - st.since)}`]![animFrame(da.gutter, st.since, false)]! : P.idle![idx()]!;
-      pieceEmis = lt.emis;
-      return lt.img;
-    }
-    if (runFirst[u.i]! >= 0) {
-      const n = runOut(u);
-      if (!n) {
-        pieceEmis = dk.lit[u.name]![idx()] ?? null;
-        return null;
-      }
-      // (One on the way to the last has its first flicker frame alone: it shows for a bulb's turn.)
-      const fr = dk.pieces[u.name]![`${u.flip ? "r" : "l"}${n}`]!;
-      const lt = fr[idx()] ?? fr[0]!;
-      pieceEmis = lt.emis;
-      return lt.img;
-    }
-    if (u.name === "showpiece") {
-      const f = darkNow.tree.frame;
-      if (f < 0) {
-        pieceEmis = dk.lit.showpiece![idx()] ?? null;
-        return null;
-      }
-      const P = dk.pieces.showpiece!;
-      const lt = f < P.drain!.length ? P.drain![f]! : P.idle![0]!;
-      pieceEmis = lt.emis;
-      return lt.img;
-    }
-    return null;
-  };
-  /**
-   * A light's strength now in Hollow's intro (1 otherwise): its lantern's, its bulbs' share still lit (the backdrop's all gone with its
-   * first, its candle too), the tree's; none from the blackout on.
-   */
-  const lightMul = (u: Up): number => {
-    if (!darkNow) return 1;
-    const li = lanternOf[u.i]!;
-    return caveLight(darkNow, li >= 0 ? { lantern: li } : runFirst[u.i]! >= 0 ? { out: runOut(u), of: runCount[u.i]!, backdrop: u.name === "backdrop" } : u.name === "showpiece" ? "tree" : null);
-  };
-
-  /** The lit pixels drawn this frame, to draw again over the dark (each its picture, place, size, mirrored, alpha). */
-  let emN = 0;
-  const emImg: HTMLCanvasElement[] = [];
-  const emX = new Float64Array(ups.length + 4);
-  const emY = new Float64Array(ups.length + 4);
-  const emS = new Float64Array(ups.length + 4);
-  const emFlip = new Uint8Array(ups.length + 4);
-  const emA = new Float64Array(ups.length + 4);
-  /** Queues `e` (the lit pixels of a picture `w` pixels wide drawn at (x, y), `s` a pixel, mirrored or not) for over the dark. */
-  const addEmis = (e: Emis | null, x: number, y: number, s: number, w: number, flip: boolean, a: number) => {
-    if (!e || a <= 0 || emN >= emX.length) return;
-    const i = emN++;
-    emImg[i] = e.img;
-    emX[i] = flip ? x + (w - e.x - e.img.width) * s : x + e.x * s;
-    emY[i] = y + e.y * s;
-    emS[i] = s;
-    emFlip[i] = flip ? 1 : 0;
-    emA[i] = a;
-  };
-
-  /**
-   * The motes of light (CHALLENGE_FEEL.dark.mote), made once: each its kind, when it leaves (ms into the intro), and where from: a
-   * piece's pixel at its place (`u`, `lx`, `ly`), one of his own bulbs (`who` 1: his pixels), or your pawn (`who` 2: squares from your
-   * feet). Each lands once (`landed`: ms into the intro; -1 not yet).
-   */
-  interface Mote {
-    kind: string;
-    at: number;
-    who: 0 | 1 | 2;
-    u: Up | null;
-    lx: number;
-    ly: number;
-    landed: number;
-  }
-  const motes: Mote[] = [];
-  /** The tree's lights in its pixels, bottom to top (as the art's mockup): from `x0` across `w` (narrowing by `narrow` to the top, drifting `drift` right), from `y0` up `h`. */
-  const TREE_LIGHTS = { x0: 15, w: 80, narrow: 0.7, drift: 25, y0: 150, h: 110 } as const;
-  /** A lantern's motes leave its glass: round this pixel (its ring's middle, a few pixels down), `spread` pixels across. */
-  const LANTERN_GLASS = { x: 18, y: 59, spread: 5 } as const;
-  if (dk && da && ci) {
-    const M = DK.mote;
-    const d = drainAt();
-    const drink = ci.beats.find((b) => b.step === "drink")!.at;
-    const hash = (n: number) => (((Math.sin(n * 127.1) * 43758.5453) % 1) + 1) % 1;
-    const upAt = (name: string, col: number, row: number) => ups.find((u) => u.name === name && u.col === col && u.r === row) ?? null;
-    const G = LANTERN_GLASS;
-    d.lanterns.forEach((ms, li) => {
-      const [c, r] = DK.lanterns[li]!;
-      const u = ups.find((x) => x.name.startsWith("lantern") && x.col === c && x.r === r) ?? null;
-      for (let j = 0; j < M.perLantern; j++)
-        motes.push({ kind: j < 2 ? "warm-l" : j < 5 ? "warm-m" : "warm-s", at: drink + ms + M.lead + j * M.every, who: 0, u, lx: G.x + (hash(li * 9 + j) - 0.5) * G.spread, ly: G.y + (hash(li * 7 + j + 3) - 0.5) * G.spread, landed: -1 });
-    });
-    const run = dk.art.INTRO_HOLLOW_BULB_RUN;
-    run.forEach((b, i) => {
-      const kind = dk.runMote[i];
-      if (kind) motes.push({ kind: kind + (i % 3 === 1 ? "-s" : ""), at: drink + d.string + (i * d.stringMs) / run.length, who: 0, u: upAt(b.piece, b.col, b.row), lx: b.at[0], ly: b.at[1], landed: -1 });
-    });
-    const tree = ups.find((u) => u.name === "showpiece") ?? null;
-    const cols = ["red", "green", "blue", "gold", "orange", "pink"];
-    const T = TREE_LIGHTS;
-    for (let i = 0; i < M.tree; i++) {
-      const v = i / (M.tree - 1);
-      motes.push({ kind: cols[i % 6]! + (i % 2 ? "-s" : ""), at: drink + d.tree + i * M.treeEvery, who: 0, u: tree, lx: T.x0 + hash(i + 50) * T.w * (1 - v * T.narrow) + v * T.drift, ly: T.y0 - v * T.h, landed: -1 });
-    }
-    const star = dk.art.INTRO_HOLLOW_STAR_AT;
-    for (let i = 0; i < M.star; i++) motes.push({ kind: i === 0 ? "star" : "gold", at: drink + d.tree + M.starAt + i * M.starEvery, who: 0, u: tree, lx: star[0], ly: star[1], landed: -1 });
-    // His own strand, a third at a time, from where his bulbs hang as he drinks.
-    const bulbs = hollowBuild({ crouch: 2, feet: "wide", free: "out", arm: "low", mood: "roar" }).bulbs;
-    d.strand.forEach((ms, third) =>
-      bulbs.forEach((b, n) => {
-        if (n % 3 === 2 - third) motes.push({ kind: ["red", "gold", "blue"][n % 3]!, at: drink + ms + n * M.strandEvery, who: 1, u: null, lx: b[0] + 1.5, ly: b[1] + 3, landed: -1 });
-      }),
-    );
-    for (let i = 0; i < M.pawn; i++) motes.push({ kind: i % 2 ? "pawn-s" : "pawn", at: drink + d.pawn + M.pawnLead + i * M.pawnEvery, who: 2, u: null, lx: (hash(i + 90) - 0.5) * 0.4, ly: -(0.45 + hash(i + 70) * 0.5), landed: -1 });
-  }
   /** Where his feet are on screen this frame and a pixel of his, as drawBoss drew him; and your feet's, as drawYou drew you. */
   const hisFoot = { x: 0, y: 0, k: 0, on: false };
   const youFoot = { x: 0, y: 0, k: 0, on: false };
-  let lastSip = -Infinity;
 
   // ---- Tags: each drawn once (its pill and its words), stamped every frame.
   const tagArt = new Map<string, HTMLCanvasElement>();
@@ -2060,90 +1810,12 @@ function startRoom(
   const youHead = { x: 0, y: 0, on: false };
   /** Your figure's box this frame and your row (a cave's see-through pieces: drawUp), drawn before anything nearer than you. */
   const youFig = { x0: 0, y0: 0, x1: 0, y1: 0, z: 0, on: false };
-  // ---- Wading (Chandy's Swamp, Nov 16: art.wade): a figure in the water is drawn clipped at the surface, a ripple round it there, and
-  // a few drops of spray kick up behind it as it goes (a fixed pool of drops on this one canvas, drawn as the figures are: no loop).
-  const wade = art.wade ?? null;
-  /** Each drop: where it left the water (room squares), its sideways and upward speed (room px a second), when; t < 0: free. */
-  const drops = Array.from({ length: 24 }, () => ({ c: 0, r: 0, vx: 0, vz: 0, t: -1 }));
-  let dropAt = 0;
-  /** Where each figure last kicked up spray (room squares), by who. */
-  const lastSplash: Record<string, { c: number; r: number }> = {};
-  const DROP_G = 520;
-  /** A figure in the water at (c, r) now: spray once it's gone a third of a square since its last. */
-  const splashFrom = (who: string, c: number, r: number, now: number) => {
-    const l = (lastSplash[who] ??= { c, r });
-    if (Math.hypot(c - l.c, r - l.r) < 0.34) return;
-    l.c = c;
-    l.r = r;
-    for (let i = 0; i < 5; i++) {
-      const d = drops[dropAt]!;
-      dropAt = (dropAt + 1) % drops.length;
-      const s = Math.sin(now * 0.37 + i * 2.1);
-      Object.assign(d, { c: c + s * 0.12, r: r + 0.02, vx: s * 46, vz: 95 + 30 * Math.cos(now * 0.53 + i), t: now });
-    }
-    const ring = rings[ringAt]!;
-    ringAt = (ringAt + 1) % rings.length;
-    Object.assign(ring, { c, r, t: now });
-  };
-  /** The rings each step leaves on the water, widening and fading (400 ms). */
-  const rings = Array.from({ length: 6 }, () => ({ c: 0, r: 0, t: -1 }));
-  let ringAt = 0;
-  /** The spray in the air now (each drop a square of the room's 2 px, falling back to the water). */
-  const drawSpray = (now: number) => {
-    if (!wade) return;
-    g.strokeStyle = wade.line;
-    for (const o of rings) {
-      if (o.t < 0) continue;
-      const s = (now - o.t) / 400;
-      if (s > 1) {
-        o.t = -1;
-        continue;
-      }
-      if (!P(o.c, o.r)) continue;
-      const rw = (8 + 16 * s) * (pt.k / SQ);
-      g.globalAlpha = 1 - s;
-      g.lineWidth = Math.max(1, (1.4 * pt.k) / SQ);
-      g.beginPath();
-      g.ellipse(pt.x, pt.y - (wade.depth * pt.k) / SQ, rw, rw * 0.3, 0, 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = wade.spray;
-    for (const d of drops) {
-      if (d.t < 0) continue;
-      const s = (now - d.t) / 1000;
-      const z = d.vz * s - (DROP_G * s * s) / 2;
-      if (z < 0 || s > 1) {
-        d.t = -1;
-        continue;
-      }
-      if (!P(d.c, d.r)) continue;
-      const u = pt.k / SQ;
-      const sz = Math.max(2, Math.round(3 * u));
-      g.fillRect(Math.round(pt.x + d.vx * s * u), Math.round(pt.y - (z + wade.depth) * u), sz, sz);
-    }
-  };
-  /** Clips what's drawn next to above the water's surface over feet at screen y (`k` px a square there); `unwade` puts it back. */
-  const wadeIn = (y: number, k: number): boolean => {
-    if (!wade) return false;
-    g.save();
-    g.beginPath();
-    g.rect(-1e5, -1e5, 2e5, y - (wade.depth * k) / SQ + 1e5);
-    g.clip();
-    return true;
-  };
-  /** Ends the clip and draws the ripple round the figure at its surface (`w` the figure's width on the screen). */
-  const unwade = (x: number, y: number, k: number, w: number, now: number) => {
-    if (!wade) return;
-    g.restore();
-    const sy = y - (wade.depth * k) / SQ;
-    const rw = w * (0.32 + 0.03 * Math.sin(now / 260));
-    g.strokeStyle = wade.line;
-    g.lineWidth = Math.max(1, (1.6 * k) / SQ);
-    g.beginPath();
-    g.ellipse(x, sy, rw, rw * 0.22, 0, 0, Math.PI * 2);
-    g.stroke();
-  };
+  // ---- Wading (a room whose scene has water, RoomFx `water`): a figure in it is drawn clipped at the surface, a ripple round it there,
+  // and spray kicks up behind it as it goes.
+  const wadeIn = (y: number, k: number): boolean => roomFx?.water?.clip(y, k) ?? false;
+  const unwade = (x: number, y: number, k: number, w: number, now: number) => roomFx?.water?.ripple(x, y, k, w, now);
+  const splashFrom = (who: string, c: number, r: number, now: number) => roomFx?.water?.splash(who, c, r, now);
+  const drawSpray = (now: number) => roomFx?.water?.spray(now);
   const dest = { c: 0, r: 0, on: false };
   const pose = { x: 0, y: 0, hop: 0, tilt: 0, step: false, t: 0 };
   const sheet = loaded.kid.sheet;
@@ -2152,361 +1824,19 @@ function startRoom(
   let kidT = 0;
   const kidEnds = sheet.ms.idle.map((ms) => (kidT += Math.max(16, ms)));
 
-  // ---- Grex's crew (his warehouse, Nov 4; shops/grex-crew.ts): the scissor lift and the forklift on their loops (they wait for
-  // anyone in their way), the idle crew at their places; in his intro they stop work and come round the table to watch. Drawn from
-  // their baked sheets (grex-crew-sheets.ts), 1:1 at the room's scale, each by its row among the pieces.
-  const cw = art.crew ?? null;
-  const KC = C.crew;
-  const lift = cw ? new Machine("lift", liftLegs(cw.liftPath, S.crew)) : null;
-  const fork = cw ? new Machine("forklift", forkLegs(cw.forkPath, S.crew)) : null;
-  const liftPose: MachinePose = { c: 0, r: 0, anim: "idle", frame: 0, flip: false, waiting: false };
-  const forkPose: MachinePose = { c: 0, r: 0, anim: "idle", frame: 0, flip: false, waiting: false };
   /** Someone stands on the square, or is stepping onto it: you, or the boss walking in with you. */
   const figureOn = (c: number, r: number): boolean => {
     if (you.hereC() === c && you.hereR() === r) return true;
     return !!boss && boss.hereC() === c && boss.hereR() === r;
   };
-  /** The floor pallet's square (the forklift's loop picks it up there and sets it down again). */
-  const palletSq = cw ? { c: Math.round(cw.palletAt[0]), r: Math.round(cw.palletAt[1]) } : { c: -1, r: -1 };
-  /** A machine or the pallet on the floor takes the square now: nobody walks onto it. */
-  const crewTakes = (c: number, r: number): boolean =>
-    !!cw && (lift!.occupies(c, r) || fork!.occupies(c, r) || (fork!.pallet === "floor" && c === palletSq.c && r === palletSq.r));
-  /** A way from `from` to `to` round the machines and the pallet where they are now (else the room's own way: you stop if one's in it). */
-  const crewRoom: Room | null = cw ? { ...room, blocked: new Uint8Array(room.blocked) } : null;
-  const findWay = (from: Sq, to: Sq): Sq[] | null => {
-    if (!crewRoom) return findPath(room, from, to);
-    const b = crewRoom.blocked as Uint8Array;
-    b.set(room.blocked);
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (crewTakes(c, r)) b[r * n + c] = 1;
-    return findPath(crewRoom, from, to) ?? findPath(room, from, to);
-  };
-  // ---- Ginger's elves (his igloo, Nov 5; shops/ginger-elves.ts): the three walkers on their loops round the battle spot, the
-  // dispensing pair along the back wall, up the east stairs, along the catwalk and down the west stairs (the height curve yours is:
-  // levels.ts). Each waits while you (or the boss walking in) stand on or just ahead of its way; each takes its square (and, walking,
-  // the one just ahead): a tap walks you round them, the other staircase if one's on the nearer; one in your way and you wait.
-  const EA = art.elves ?? null;
-  const EF = S.elves;
-  const ef = loaded.elves;
-  const WALKERS = ["red", "green", "blue"] as const;
-  const walkerLoops = EA ? WALKERS.map((k) => new ElfLoop(walkerLegs(EA.walkers[k], EF.walkerSpeed), EF.walkerStart[k])) : [];
-  /** A's four jobs at a stop and their lengths (his art's): tap, hold the box out, fill it, tip it into his sack. */
-  const STOP_JOBS = ef ? (["tap", "boxOut", "fill", "full"] as const).map((a) => ({ anim: a, ms: ef.box[a]!.ms.reduce((x, y) => x + y, 0) })) : [];
-  const pair = EA ? new ElfLoop(pairLegs(EA.path, EF.pairSpeed, STOP_JOBS.reduce((x, j) => x + j.ms, 0) + EF.stopBeatMs)) : null;
-  const stops = EA ? EA.path.filter((p) => p.stop).map((p) => ({ face: p.stop!.face, b: p.b! })) : [];
-  const newPose = (): ElfPose => ({ x: 0, y: 0, face: 1, anim: "idle", t: 0, waiting: false });
-  /** The elves' poses this frame: the walkers, then A and B. */
-  const elfPoses = [newPose(), newPose(), newPose(), newPose(), newPose()];
-  /** The squares the elves take this frame (k = r * n + c), and how many. */
-  const elfSq = new Int16Array(10);
-  let elfN = 0;
-  const esq = { c: 0, r: 0 };
-  const eahead = { x: 0, y: 0 };
-  // (On the stairs and the catwalk nobody blocks anyone: one lane wide, an elf waiting for you while you waited for it stood there
-  // for good (main's e2e, Nov 5: you on the east flight's low step, the pair's elf at its foot to go up). Figures pass there.)
-  const elfTakes = (c: number, r: number): boolean => {
-    if (isUp(lv, c, r)) return false;
-    const k = r * n + c;
-    for (let i = 0; i < elfN; i++) if (elfSq[i] === k) return true;
-    return false;
-  };
-  /** You (the square you're on, leaving or stepping onto) or the boss walking in are on the square under (x, y). */
-  const inElfWay = (x: number, y: number): boolean => {
-    squareOf(lv, x, y, esq);
-    if (isUp(lv, esq.c, esq.r)) return false;
-    return figureOn(esq.c, esq.r) || (you.c === esq.c && you.r === esq.r);
-  };
-  const takeSq = (x: number, y: number) => {
-    squareOf(lv, x, y, esq);
-    const k = esq.r * n + esq.c;
-    for (let i = 0; i < elfN; i++) if (elfSq[i] === k) return;
-    if (elfN < elfSq.length) elfSq[elfN++] = k;
-  };
-  const legAt = { i: 0, u: 0 };
-  const job = { anim: "idle", t: 0 };
-  /** The elves a frame on: each walks on unless someone's in its way; then where each stands and the squares they take. */
-  const stepElves = (dtMs: number) => {
-    if (!EA || !pair) return;
-    elfN = 0;
-    for (let i = 0; i < walkerLoops.length; i++) {
-      walkerLoops[i]!.update(dtMs, inElfWay, EF.look);
-      walkerLoops[i]!.pose(elfPoses[i]!);
-    }
-    pair.update(dtMs, inElfWay, EF.look);
-    const a = pair.pose(elfPoses[3]!, (k) => stops[k]!.face);
-    const lg = pair.leg(legAt);
-    const l = pair.legs[lg.i]!;
-    if (l.kind === "stand" && l.stop >= 0) {
-      stopJob(STOP_JOBS, lg.u, job);
-      a.anim = job.anim;
-      a.t = job.t;
-    }
-    elfB(pair, stops, EF.bBehind, EF.bMoveMs, elfPoses[4]!);
-    for (let i = 0; i < 5; i++) {
-      const p = elfPoses[i]!;
-      takeSq(p.x, p.y);
-      if (p.anim === "walk") {
-        const loop = i < 3 ? walkerLoops[i]! : pair;
-        if (i === 4) loop.pointAt(EF.takesAhead - EF.bBehind, eahead);
-        else loop.pointAt(EF.takesAhead, eahead);
-        takeSq(eahead.x, eahead.y);
-      }
-    }
-  };
-  /** A way from `from` to `to` round the elves where they are now, or null: none now. */
-  const elfRoom: Room | null = EA ? { ...room, blocked: new Uint8Array(room.blocked) } : null;
-  const wayRoundElves = (from: Sq, to: Sq): Sq[] | null => {
-    const b = elfRoom!.blocked as Uint8Array;
-    b.set(room.blocked);
-    for (let i = 0; i < elfN; i++) if (elfSq[i] !== from.r * n + from.c) b[elfSq[i]!] = 1;
-    return findPath(elfRoom!, from, to);
-  };
-  /** (Tests, Ginger's igloo) Your figure as drawn, frame by frame (hookElves). */
+  /** (Tests, a room with a second level) Your figure as drawn, frame by frame (`RoomKit.youTrail`). */
   const youTrail: { x: number; y: number; up: number; sy: number; z: number; t: number }[] = new Array(6000);
   let youTrailN = 0;
-  /** Where you're waiting to go while the elves are in your way (a tap's square), or null. */
+  /** Where you're waiting to go while something of the room's scene is in your way (a tap's square), or null. */
   let waitFor: Sq | null = null;
-  /** Your walk round the elves: re-routed when one steps into your way; waiting where you are while there's no way, and going once there is. */
-  const stepYouElves = () => {
-    if (!EA || ci) return;
-    const nx = you.peek();
-    if (nx && elfTakes(nx.c, nx.r)) {
-      waitFor = you.goal();
-      you.halt();
-    }
-    if (!waitFor || you.moving()) return;
-    const here = you.here();
-    if (here.c === waitFor.c && here.r === waitFor.r) return void (waitFor = null);
-    const path = wayRoundElves(here, waitFor);
-    // (On the stairs or the catwalk the only way round is back the way you came and over by the other staircase: you wait for the
-    // way ahead to clear instead (Eric, Nov 5: it turned back halfway down), unless an elf is waiting for you too.)
-    if (path && isUp(lv, here.c, here.r) && !(walkerLoops.some((w) => w.waiting) || pair!.waiting) && path.length > (findPath(room, here, waitFor)?.length ?? 0)) return;
-    if (path) {
-      you.go(path);
-      waitFor = null;
-    } else if (walkerLoops.some((w) => w.waiting) || pair!.waiting) {
-      // (An elf waiting for you while you wait for it: you give way, standing where you are; tap again to go round.)
-      waitFor = null;
-      dest.on = false;
-    }
-  };
   /** One of the crew (or an elf) to draw this frame: a frame of a sheet, its foot at (c, r), mirrored or not, raised `up` px; drawn by `z`. */
-  interface CrewFig {
-    img: CanvasImageSource | null;
-    /** An elf: its small shadow on the floor or the planks under its feet (the art's), wherever it stands. */
-    elf?: boolean;
-    sx: number;
-    sy: number;
-    w: number;
-    h: number;
-    fx: number;
-    fy: number;
-    k: number;
-    c: number;
-    r: number;
-    z: number;
-    flip: boolean;
-    up: number;
-    /** How solid (Rolling Dough's, through a door; 1 unless set). */
-    a?: number;
-  }
-  const crewFigs: CrewFig[] = Array.from({ length: CREW_MAX }, () => ({ img: null, elf: false, sx: 0, sy: 0, w: 0, h: 0, fx: 0, fy: 0, k: 1, c: 0, r: 0, z: 0, flip: false, up: 0, a: 1 }));
+  const crewFigs: SheetFig[] = Array.from({ length: CREW_MAX }, () => ({ img: null, elf: false, sx: 0, sy: 0, w: 0, h: 0, fx: 0, fy: 0, k: 1, c: 0, r: 0, z: 0, flip: false, up: 0, a: 1 }));
   let crewN = 0;
-  const sheetAnim = (name: CrewName, anim: string) => (CREW_SHEETS[name].anims as Record<string, { row: number; loop: boolean; ms: readonly number[]; cues: readonly (string | null)[] }>)[anim]!;
-  /** Adds a frame of a crew sheet (its foot at c, r). */
-  const addCrew = (name: CrewName, anim: string, frame: number, c: number, r: number, flip: boolean, z = r, up = 0) => {
-    if (crewN >= CREW_MAX || !loaded.crew) return;
-    const sh = CREW_SHEETS[name];
-    const a = sheetAnim(name, anim);
-    Object.assign(crewFigs[crewN++]!, { img: loaded.crew[name], elf: false, sx: frame * sh.w, sy: a.row * sh.h, w: sh.w, h: sh.h, fx: sh.foot[0], fy: sh.foot[1], k: 1, c, r, z, flip, up });
-  };
-  /** Adds a frame of the dealer's sheet (the Shopkeeper's: its idle row 0, walk row 1), at his size. */
-  const addDealer = (row: 0 | 1, frame: number, c: number, r: number, flip: boolean) => {
-    if (crewN >= CREW_MAX) return;
-    Object.assign(crewFigs[crewN++]!, { img: loaded.kid.img, elf: false, sx: frame * sheet.w, sy: row * sheet.h, w: sheet.w, h: sheet.h, fx: sheet.foot[0], fy: sheet.foot[1], k: (kidSquares * SQ) / sheet.h, c, r, z: r, flip, up: 0 });
-  };
-  const ELF_NAMES: readonly ElfName[] = ["red", "green", "blue", "box", "pad"];
-  /** Ginger's elves where they stand this frame (their poses from stepElves), lifted by the height curve, into `crewFigs`; in his intro, the board carriers and the board too. */
-  const collectElves = () => {
-    if (!EA || !ef) return;
-    const I = ci?.ice;
-    if (I && iceNow?.carriers) {
-      for (const [i, cn] of iceNow.carriers.entries()) {
-        if (crewN >= CREW_MAX) break;
-        const ca = i === 0 ? I.carriers.a : I.carriers.b;
-        const img = ca.frames[cn.anim][cn.frame]!;
-        Object.assign(crewFigs[crewN++]!, { img, elf: true, sx: 0, sy: 0, w: img.width, h: img.height, fx: ca.ch.foot[0], fy: ca.ch.foot[1], k: 1, c: cn.c, r: cn.r, z: cn.r, flip: cn.face < 0, up: 0 });
-      }
-    }
-    if (I && iceNow?.board && crewN < CREW_MAX) {
-      const bd = iceNow.board;
-      const img = bd.anim === "spin" ? I.props.spin.frames[bd.frame]! : I.board.carry;
-      // (Just in front of them; over the table's top as it lands.)
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: I.board.ch.foot[0], fy: I.board.ch.foot[1], k: 1, c: bd.c, r: bd.r, z: bd.r + 0.02, flip: false, up: bd.lift });
-    }
-    for (let i = 0; i < 5; i++) {
-      if (crewN >= CREW_MAX) return;
-      const p = elfPoses[i]!;
-      const fr = ef[ELF_NAMES[i]!];
-      const an = fr[p.anim] ?? fr.idle!;
-      const img = an.frames[frameOf(an.ms, p.t, an.loop)]!;
-      const up = liftAt(lv, p.x, p.y);
-      Object.assign(crewFigs[crewN++]!, { img, elf: true, sx: 0, sy: 0, w: img.width, h: img.height, fx: EA.chars[ELF_NAMES[i]!].foot[0], fy: EA.chars[ELF_NAMES[i]!].foot[1], k: 1, c: p.x, r: p.y, z: levelZ(p.y, up), flip: p.face < 0, up });
-    }
-  };
-  /** The pallet with the forklift (`at` its pose): on its forks, on the shelf (eased the last few px onto the slot), or on the floor. */
-  const addPallet = (at: MachinePose) => {
-    const F = CREW_SHEETS.forklift;
-    const onForks = (anim: string, frame: number) => {
-      const p = CREW_FORK_AT[anim]?.[frame] ?? CREW_FORK_AT.idle![0]!;
-      return { c: at.c + (p[0] - F.foot[0]) / SQ, up: F.foot[1] - p[1] };
-    };
-    const since = fork!.clock - fork!.palletSince;
-    const ease = Math.min(1, Math.max(0, since / S.crew.palletEaseMs));
-    if (fork!.pallet === "forks") {
-      const p = onForks(at.anim, at.frame);
-      // (Just lifted off the shelf: eased from the slot's middle onto the forks.)
-      const c = fork!.palletSince > -Infinity && ease < 1 && at.anim === "lift" ? cw!.shelf.col + (p.c - cw!.shelf.col) * ease : p.c;
-      addCrew("pallet", "idle", 0, c, at.r, false, at.r + 0.001, p.up);
-    } else if (fork!.pallet === "shelf") {
-      const from = onForks("set", 1).c;
-      addCrew("pallet", "idle", 0, from + (cw!.shelf.col - from) * ease, cw!.shelf.row, false, cw!.shelf.row + 0.002, cw!.shelf.lift);
-    } else addCrew("pallet", "idle", 0, cw!.palletAt[0], cw!.palletAt[1], false);
-  };
-  /** Each idle crew member's loop starts at its own place in it (so they don't move as one). */
-  const OFFSET: Readonly<Record<string, number>> = { "leaner-a": 0, "leaner-b": 700, "crew-c": 300, "crew-d": 1100 };
-  const IDLE = ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const;
-  /** The crew walking over in his intro: each one's way (from where he set off, round the table's north side, to his spot), when he goes (ms after the stop), how fast. */
-  interface Walk {
-    key: CrewKey;
-    pts: CrewSq[];
-    start: number;
-    speed: number;
-    spot: readonly [number, number];
-    face: number;
-    lastFrame: number;
-  }
-  let walks: Walk[] | null = null;
-  const at3 = { c: 0, r: 0, face: 1 as 1 | -1, done: false };
-  let lastStep = -Infinity;
-  /** The crew stop (his intro): the machines park where they are, each walker's way is set from where he is. */
-  const planCrew = () => {
-    const cr = ci?.crew;
-    if (!cr || !cw || !ci?.anims) return;
-    lift!.stop();
-    fork!.stop();
-    lift!.pose(liftPose);
-    fork!.pose(forkPose);
-    const rise = ci.anims && "rise" in ci.anims ? ci.anims.rise.reduce((a, b) => a + b, 0) : 0;
-    const off = (sheet: CrewName) => sheetAnim(sheet, "stepOff").ms.reduce((a, b) => a + b, 0);
-    const wake = sheetAnim("crew-d", "wake").ms.reduce((a, b) => a + b, 0);
-    const from: Record<CrewKey, CrewSq> = {
-      "lift-guy": { c: liftPose.c + ((liftPose.flip ? -1 : 1) * CREW_STEP_OFF.lift[0]) / SQ, r: liftPose.r + CREW_STEP_OFF.lift[1] / SQ },
-      "fork-guy": { c: forkPose.c + CREW_STEP_OFF.forklift[0] / SQ, r: forkPose.r + CREW_STEP_OFF.forklift[1] / SQ },
-      "leaner-a": { c: cw.places["leaner-a"].at[0], r: cw.places["leaner-a"].at[1] },
-      "leaner-b": { c: cw.places["leaner-b"].at[0], r: cw.places["leaner-b"].at[1] },
-      "crew-c": { c: cw.places["crew-c"].at[0], r: cw.places["crew-c"].at[1] },
-      "crew-d": { c: cw.places["crew-d"].at[0], r: cw.places["crew-d"].at[1] },
-      dealer: { c: def.at[0], r: def.at[1] },
-    };
-    walks = (Object.keys(cr.spots) as CrewKey[]).map((key) => {
-      const own = KC.setOffMs + cr.setoff[key];
-      // (The machine guys once they're off; the dozer once he's awake.)
-      const start = key === "lift-guy" ? Math.max(own, off("lift")) : key === "fork-guy" ? Math.max(own, off("forklift")) : key === "crew-d" ? own + wake : own;
-      const spot = cr.spots[key];
-      const pts = [from[key], ...KC.via[key].map(([c, r]) => ({ c, r })), { c: spot.at[0], r: spot.at[1] }];
-      // (At least `speed`; faster if he must, to be at his spot by the time your lift locks.)
-      const left = Math.max(500, KC.setOffMs + KC.walkMs + rise - start);
-      return { key, pts, start, speed: Math.max(KC.speed, routeLength(pts) / (left / 1000)), spot: spot.at, face: spot.face, lastFrame: -1 };
-    });
-  };
-  /** The machines a frame on (until the crew stop in his intro). */
-  const stepCrew = (dtMs: number, now: number) => {
-    if (!cw) return;
-    const cn = introNow?.crew;
-    if (cn && cn.stopped >= 0) {
-      if (!walks) planCrew();
-      stepWalkSounds(cn.stopped, now);
-      return;
-    }
-    lift!.update(dtMs, figureOn);
-    fork!.update(dtMs, figureOn);
-  };
-  /** The crew's steps as they walk over: each walk frame's `step` cue, at most one a `stepGapMs`. */
-  const stepWalkSounds = (since: number, now: number) => {
-    if (!walks || !ci) return;
-    for (const w of walks) {
-      const t = since - w.start;
-      if (t < 0) continue;
-      along(w.pts, w.speed, t, at3);
-      if (at3.done) continue;
-      const ms = w.key === "dealer" ? sheet.ms.walk : sheetAnim(crewSheet(w.key), "walk").ms;
-      const fr = frameOf(ms, t, true);
-      if (fr === w.lastFrame) continue;
-      w.lastFrame = fr;
-      const cue = w.key === "dealer" ? (fr === 0 || fr === 3 ? "step" : null) : sheetAnim(crewSheet(w.key), "walk").cues[fr];
-      if (cue && now - lastStep >= KC.stepGapMs) {
-        lastStep = now;
-        playCue(ci, cue);
-      }
-    }
-  };
-  const crewSheet = (k: CrewKey): CrewName => (k === "lift-guy" ? "lift-guy" : k === "fork-guy" ? "fork-guy" : k === "dealer" ? "crew-c" : k);
-  /** Who of the crew stands where this frame (each a frame of its sheet), into `crewFigs`. */
-  const collectCrew = (now: number) => {
-    crewN = 0;
-    if (!cw || !loaded.crew) return;
-    const cn = introNow?.crew;
-    const stopped = cn && cn.stopped >= 0 && walks ? cn.stopped : -1;
-    lift!.pose(liftPose);
-    fork!.pose(forkPose);
-    if (stopped < 0) {
-      for (const k of IDLE) {
-        const pl = cw.places[k];
-        const a = sheetAnim(k, "idle");
-        // (The dozer on his pallet: drawn after it.)
-        addCrew(k, "idle", frameOf(a.ms, now + OFFSET[k]!, true), pl.at[0], pl.at[1], pl.face < 0, pl.at[1] + (k === "crew-d" ? 0.005 : 0));
-      }
-      addCrew("lift", liftPose.anim, liftPose.frame, liftPose.c, liftPose.r, liftPose.flip);
-      addCrew("forklift", forkPose.anim, forkPose.frame, forkPose.c, forkPose.r, false);
-      addPallet(forkPose);
-      // (In his challenge, before the stop, the dealer stands in his corner too.)
-      if (ci) addDealer(0, frameOf(sheet.ms.idle, now, true), def.at[0], def.at[1], !!def.flip);
-      return;
-    }
-    // His intro, from the stop: the machines park (their guys step off), each of the crew goes when it's his turn.
-    for (const [name, pose] of [["lift", liftPose], ["forklift", forkPose]] as const) {
-      const so = sheetAnim(name, "stepOff");
-      const len = so.ms.reduce((a, b) => a + b, 0);
-      const anim = stopped < len ? "stepOff" : "parked";
-      const fr = anim === "stepOff" ? frameOf(so.ms, stopped, false) : 0;
-      addCrew(name, anim, fr, pose.c, pose.r, name === "lift" && pose.flip);
-      if (name === "forklift") addPallet({ ...pose, anim, frame: fr });
-    }
-    const wakeA = sheetAnim("crew-d", "wake");
-    const wakeLen = wakeA.ms.reduce((a, b) => a + b, 0);
-    for (const w of walks!) {
-      const t = stopped - w.start;
-      if (t < 0) {
-        // (Not his turn yet: the machine guys are still climbing off (their machines' frames); the dozer waking; the rest as they were.)
-        if (w.key === "lift-guy" || w.key === "fork-guy") continue;
-        if (w.key === "dealer") addDealer(0, frameOf(sheet.ms.idle, now, true), def.at[0], def.at[1], !!def.flip);
-        else if (w.key === "crew-d") addCrew("crew-d", "wake", frameOf(wakeA.ms, stopped, false), w.pts[0]!.c, w.pts[0]!.r, false, w.pts[0]!.r + 0.005);
-        else addCrew(w.key, "idle", 0, w.pts[0]!.c, w.pts[0]!.r, cw.places[w.key].face < 0);
-        continue;
-      }
-      along(w.pts, w.speed, t, at3);
-      const flip = (at3.done ? w.face : at3.face) < 0;
-      if (w.key === "dealer") {
-        if (at3.done) addDealer(0, frameOf(sheet.ms.idle, now, true), at3.c, at3.r, flip);
-        else addDealer(1, frameOf(sheet.ms.walk, t, true), at3.c, at3.r, flip);
-        continue;
-      }
-      const name = crewSheet(w.key);
-      if (at3.done) addCrew(name, "watch", frameOf(sheetAnim(name, "watch").ms, now + (OFFSET[w.key] ?? 400), true), at3.c, at3.r, flip);
-      else addCrew(name, "walk", frameOf(sheetAnim(name, "walk").ms, t, true), at3.c, at3.r, flip);
-      void wakeLen;
-    }
-  };
   /** One of the crew (`crewFigs[i]`), its foot on its square, its shadows the town's. */
   const drawCrewFig = (i: number) => {
     const fg = crewFigs[i]!;
@@ -2537,176 +1867,6 @@ function startRoom(
     if (a < 1) g.globalAlpha = 1;
   };
 
-  // ---- Rolling Dough's people (Nov 11; shops/zebra-scene.ts): the guards watching you by the door; Don Dough and his crew at the back
-  // table, the chatter, the talk beat. Drawn as the crew are (crewFigs), from their frames drawn as the room loaded.
-  const pf = loaded.people;
-  const clips: SceneClips = pf ? Object.fromEntries(Object.entries(pf).map(([k, a]) => [k, Object.fromEntries(Object.entries(a).map(([n, x]) => [n, { ms: x.ms, loop: x.loop }]))])) : {};
-  const sceneT0 = performance.now();
-  const front = art.scene === "zebra-front" ? new FrontScene(clips, Math.random, sceneT0) : null;
-  const backScene = art.scene === "zebra-back" ? new BackScene(clips, sceneT0) : null;
-  // (His challenge, on the front room's pad: the goons carry the table, the chairs and the board out of the back door after you and him,
-  // set them up and step back to watch with the fifth: zebra-scene.ts SetupScene. Their carried things and the set-up as drawn now.)
-  const setup =
-    art.scene === "zebra-front" && ci && marks && arrive
-      ? new SetupScene(clips, (a, b) => findPath(room, a, b), marks, arrive, ZEBRA_GUARDS[1].at, sceneT0 + C.insideMs)
-      : null;
-  /**
-   * The back room's walk-out once his beat is over (zebra-scene.ts WalkOut), or null: the goons carry the set out of the back door, Don
-   * and you following (you're walked: no taps, no keys, no cards); once you're through, the front room (`onWalkedOut`).
-   */
-  let walkOut: WalkOut | null = null;
-  let youOut = false;
-  let youWay: Sq[] | null = null;
-  let walkedOut = false;
-  /** The set's things still kept in the back room (the walk-out's `kept`; all of them until it starts). */
-  const keptNow: SetupItem[] = backScene ? ["youChair", "bossChair", "table", "board"] : [];
-  /**
-   * The set as drawn (the park table cut in thirds: a stool, the leg; the slab's colors): the challenge's own in the front room, the back
-   * room's kept before his table (its people's `set`). Null: neither.
-   */
-  const setImg = pf?.set?.idle?.frames[0];
-  const setArt = ci ? ci.table : setImg ? { ch: PARK_TABLE, img: setImg, leg: third(setImg, 1), stool: third(setImg, 0), palette: PARK_TABLE.palette } : null;
-  const carriedNow: CarriedNow[] = [];
-  const sceneFigs: SceneFig[] = [];
-  let say: SceneSay | null = null;
-  let beat: BeatStep | null = null;
-  /** The counter zebra's next line (his Talk says them in turn). */
-  let saidLast: string | null = null;
-  const stepScene = (now: number) => {
-    if (front) {
-      const h = you.here();
-      // (Beside the guards, or by the back door: their lines come sooner.)
-      const near = ZEBRA_GUARDS.some((q) => Math.abs(h.c - q.at[0]) <= 2 && Math.abs(h.r - q.at[1]) <= 2) || onPass(room, h.c, h.r);
-      front.step(now, near);
-      say = front.saying();
-    } else if (backScene && !ci) {
-      beat = backScene.step(now);
-      say = backScene.saying(now);
-      // (His beat over: the walk-out. You set off after Don, the room's way to the door and through it; once you're in the doorway the
-      // room fades to the front room.)
-      if (beat === "done" && !walkOut) {
-        walkOut = new WalkOut(clips, now);
-        dest.on = false;
-        waitFor = null;
-        // (You wait at the foot of his table, his card's spot, clear of their way out, wherever the beat left you.)
-        const wait = { c: 8, r: 7 };
-        if (!inTalkRange(room, you.goalC(), you.goalR())) you.go(findPath(room, you.here(), wait) ?? []);
-        else if (you.moving()) you.halt();
-      }
-      if (walkOut) {
-        walkOut.kept(now, keptNow);
-        // (Then out after Don: set off at `youAt`, and not so soon you'd reach the door before he's through it.)
-        if (!youOut && now >= walkOut.youAt && !you.moving()) {
-          if (!youWay) {
-            const door = room.pass!.inside[room.pass!.inside.length - 1]!;
-            const to = room.pass!.squares.find((q) => q.c === door.c) ?? room.pass!.squares[0]!;
-            youWay = [...(findPath(room, you.here(), door) ?? []), to, { c: to.c, r: to.r + 1 }];
-          }
-          if (now >= walkOut.donGone() - (youWay.length - 2) * C.walkStepMs) {
-            youOut = true;
-            you.go(youWay);
-          }
-        }
-        if (youOut && !walkedOut && you.pose(now, pose).y >= room.pass!.squares[0]!.r - 0.3) {
-          walkedOut = true;
-          onWalkedOut();
-        }
-      }
-    }
-  };
-  /** (Tests) A seated figure's top part drawn over its table in the last frame (RoomArt `overTable`): its frame, its rows, its row. */
-  let overDrawn: { img: CanvasImageSource & { width: number; height: number }; rows: number; z: number } | null = null;
-  /** Rolling Dough's people where they stand this frame, into `crewFigs` (each by its row among the pieces). */
-  const collectPeople = (now: number) => {
-    overDrawn = null;
-    if (!pf) return;
-    if (setup) setup.figs(now, sceneFigs, carriedNow);
-    else if (front) {
-      you.pose(now, pose);
-      front.figs(now, pose.x, pose.y, sceneFigs);
-    } else if (walkOut) walkOut.figs(now, sceneFigs, carriedNow);
-    else if (backScene) {
-      you.pose(now, pose);
-      backScene.figs(now, sceneFigs, pose.x, pose.y);
-    }
-    for (const p of sceneFigs) {
-      if (crewN >= CREW_MAX) return;
-      const an = pf[p.name]?.[p.anim];
-      if (!an) continue;
-      const img = an.frames[p.frame]!;
-      const ch = art.people![p.name]!.ch;
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: ch.foot[0], fy: ch.foot[1], k: 1, c: p.c, r: p.r, z: p.r, flip: p.flip, up: p.up ?? 0, a: p.a ?? 1 });
-      // (Seated at the table, which stands nearer and is drawn after him: his part over its top again, just after it. RoomArt `overTable`.)
-      const o = art.overTable;
-      const cut = o ? ch.foot[1] - o.top + (p.up ?? 0) : 0;
-      if (o && p.name === o.who && Math.abs(p.c - o.at[0]) < 0.01 && Math.abs(p.r - o.at[1]) < 0.01 && cut > 0 && crewN < CREW_MAX) {
-        Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: Math.min(img.height, cut), fx: ch.foot[0], fy: ch.foot[1], k: 1, c: p.c, r: p.r, z: o.z, flip: p.flip, up: p.up ?? 0, a: p.a ?? 1 });
-        overDrawn = { img, rows: Math.min(img.height, cut), z: o.z };
-      }
-    }
-    if (!setArt) return;
-    // (The back room's set, kept before his table until it's picked up: the stools and the table on the floor, the board on the table.)
-    for (const it of keptNow) {
-      if (crewN >= CREW_MAX) return;
-      const at = ZEBRA_BACK_SET[it];
-      const img = it === "table" ? setArt.leg : it === "board" ? boardSlab() : setArt.stool;
-      const fy = it === "board" ? img.height : setArt.ch.foot[1];
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: img.width / 2, fy, k: 1, c: at[0], r: at[1], z: at[1] + (it === "board" ? 0.01 : 0), flip: false, up: it === "board" ? SHOP_FEEL.zebra.boardUp : 0, a: 1 });
-    }
-    // (What the goons carry: at their hooves, in front of them, a hair nearer than them.)
-    for (const q of carriedNow) {
-      if (crewN >= CREW_MAX) return;
-      const img = q.item === "table" ? setArt.leg : q.item === "board" ? boardSlab() : setArt.stool;
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: img.width / 2, fy: img.height, k: 1, c: q.c + (q.flip ? -0.45 : 0.45), r: q.r, z: q.r + 0.01, flip: false, up: SHOP_FEEL.zebra.carryUp, a: q.a ?? 1 });
-    }
-  };
-  let slab: HTMLCanvasElement | null = null;
-  /** The board as a goon carries it: a slab of the table's palette's two squares, 8 across (made once). */
-  const boardSlab = (): HTMLCanvasElement => {
-    if (slab) return slab;
-    const c = (slab = document.createElement("canvas"));
-    c.width = 32;
-    c.height = 6;
-    const q = c.getContext("2d")!;
-    const P = setArt!.palette;
-    q.fillStyle = P["4"] ?? "#6b4a2e";
-    q.fillRect(0, 2, 32, 4);
-    for (let i = 0; i < 8; i++) {
-      q.fillStyle = (i % 2 ? P.D : P.L) ?? (i % 2 ? "#5b3a22" : "#e8d2a8");
-      q.fillRect(i * 4, 0, 4, 2);
-    }
-    return c;
-  };
-  /** His set-up on the pad: each thing as it's set down (the table's leg, the chairs, the board on the table). At the table's row. */
-  const drawSetup = (now: number) => {
-    if (!setup || !ci || !marks) return;
-    const T = ci.table;
-    const placed = setup.placed(now);
-    g.imageSmoothingEnabled = false;
-    const put = (img: HTMLCanvasElement, at: { c: number; r: number }, fx: number) => {
-      if (!P(at.c, at.r)) return;
-      const s = pt.k / SQ;
-      g.drawImage(img, pt.x - fx * s, pt.y - T.ch.foot[1] * s, img.width * s, img.height * s);
-    };
-    if (placed.includes("bossChair")) put(T.stool, marks.bossStool, T.stool.width / 2);
-    if (placed.includes("youChair")) put(T.stool, marks.youStool, T.stool.width / 2);
-    if (placed.includes("table")) put(T.leg, marks.table, T.ch.foot[0] - T.leg.width);
-    if (placed.includes("board") && P(marks.table.c, marks.table.r)) paintTable(g, v, marks.table.c - camX, camY - marks.table.r, T.palette, marks.layout);
-  };
-  const sayHead = { x: 0, y: 0, px: 0 };
-  /** Where the one talking has his head on screen this frame (his bubble's tail), or false: he isn't drawn. */
-  const headOf = (who: string): boolean => {
-    if (who === "keeper") {
-      if (!kidBox.on) return false;
-      return !!Object.assign(sayHead, { x: kidBox.hx, y: kidBox.hy, px: kidBox.px });
-    }
-    const p = sceneFigs.find((x) => x.name === who);
-    if (!p || !P(p.c, p.r)) return false;
-    const ch = art.people![p.name]!.ch;
-    const tall = (ch.foot[1] - pf![p.name]![p.anim]!.top[p.frame]!) * (pt.k / SQ);
-    return !!Object.assign(sayHead, { x: pt.x, y: pt.y - tall, px: tall });
-  };
-
   /** Your figure's middle (its middle third across), for the igloo's see-through walls. */
   const youCore = { x0: 0, y0: 0, x1: 0, y1: 0 };
   const youMid = () => {
@@ -2714,28 +1874,14 @@ function startRoom(
     const half = (youFig.x1 - youFig.x0) / 6;
     return Object.assign(youCore, { x0: m - half, x1: m + half, y0: youFig.y0, y1: youFig.y1 });
   };
-  // ---- Boingo's claw machine (Nov 6): the cabinet, its claw's pose this frame, its coin slot's box on screen.
-  const cab = art.claw ? cabinetOf(art.claw.at.col, art.claw.at.row, art.claw.at.w, art.claw.at.d) : null;
-  const clawNow = newClawPose();
-  /** The close-up on the cabinet (the statue's): gliding in (0 to 1) while you stand still at its spot, eased into `clawE`. */
-  let clawT = 0;
-  let clawE = 0;
-  const cabHits = newHits();
-  const p3 = (x: number, z: number, y: number, out: typeof pt) => proj(v, x - camX, camY - z, y, out);
-  const drawClaw = (now: number) => {
-    if (!cab) return;
-    clawPose(CLAW_PLAY, now, clawNow);
-    drawCabinet(g, p3, camX, cab, clawNow, now, cabHits, clawE > 0.5 && !CLAW_PLAY.open, DPR);
-  };
   const drawUp = (u: Up, now: number) => {
-    // (Wrangler's intro: from the yank, the board on its stand is his bale, drawn as it's dragged: drawRopeCenter.)
-    if (introNow?.rope?.bale && u.name === "board-stand") return;
-    // (Grex's challenge: his intro's crate stack stands in its place from the walk in, the same picture: drawCrewCenter.)
-    if (cw && ci?.crew && u.name === "board-stand") return;
+    // (A boss's own intro stands in for a piece of the room.)
+    if (introFx?.hides?.(u.name)) return;
+
     // (An intro as data that stands in for a room's piece (Smudgy's covered table, from the walk in): drawCast draws it there.)
     if (ca?.data.stands?.includes(u.name)) return;
-    // (Boingo's claw machine: a solid cabinet in 3D, its own claw posed from the play: claw-cabinet.ts.)
-    if (cab && u.name === "claw") return drawClaw(now);
+    // (The room's scene draws a piece its own way: a solid cabinet in 3D.)
+    if (roomFx?.drawsPiece?.(u, now)) return;
     if (!P(u.c, u.r)) return;
     // Near the camera (between it and you, up close: the front wall as you stand at the door) a piece fades out, so it never fills
     // the screen in front of you.
@@ -2745,7 +1891,7 @@ function startRoom(
     // (The Battle Tower's floor: its elevator open, the scene's `swap`.)
     // (Birdie's crossing gates: their `lower`, then their `down`, from you both on your marks: `plays`.)
     const play = playing(u.name, now);
-    const img = play ? frameAt(play.name, play.t) : (darkPiece(u, now) ?? frameAt(roomFx?.swap?.(u.name) ?? (iceNow?.door && u.name === "bay-door" ? "bay-door-open" : u.name), now + (u.t0 ?? 0)));
+    const img = play ? frameAt(play.name, play.t) : (introFx?.piece?.(u, now) ?? frameAt(roomFx?.swap?.(u.name) ?? introFx?.swap?.(u.name) ?? u.name, now + (u.t0 ?? 0)));
     const ch = frames[play?.name ?? u.name]!.ch;
     if (u.deep) {
       g.globalAlpha = upAlpha(pt.depth, false, false);
@@ -2773,7 +1919,7 @@ function startRoom(
     g.globalAlpha = upAlpha(pt.depth, ghost, thru);
     upsN++;
     if (ghost && ghostN < ghosts.length) ghosts[ghostN++] = u.name;
-    if (pieceEmis && darkNow && darkNow.level > 0) addEmis(pieceEmis, x, y, s, img.width, u.flip, g.globalAlpha * (1 - darkNow.black));
+    introFx?.drawn?.(u, x, y, s, img.width, u.flip, g.globalAlpha);
     if (u.flip) {
       g.save();
       g.translate(x + w, y);
@@ -2789,15 +1935,8 @@ function startRoom(
           // (Its frame's bottom on screen, the face's 5 px of bevel and frame under it: the second keeper's tag keeps below it.)
           signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
         }
-    // (Birdie's split-flap board: moved on, its flaps drawn over the board, smoothed from its own finer pixels.)
-    if (art.flaps && u.name === art.flaps.piece) {
-      const fl = art.flaps;
-      // (Its canvas drawn on again: sent to the GPU again, the engine's layer.)
-      if (fl.board.tick(now)) pen?.touch(fl.board.canvas);
-      g.imageSmoothingEnabled = true;
-      g.drawImage(fl.board.canvas, x + fl.x * s, y + fl.y * s, fl.w * s, fl.h * s);
-      g.imageSmoothingEnabled = false;
-    }
+    // (The room's scene's own over a piece: a board the game writes.)
+    roomFx?.drawn?.(u, x, y, s, now);
     // (A table's flat top over its leg: `tableTop`.)
     if (art.tableTop && u.name === art.tableTop.piece) paintTable(g, v, u.c - camX, camY - u.r, art.tableTop.palette, "across", g.globalAlpha, 0);
     g.globalAlpha = 1;
@@ -3027,8 +2166,8 @@ function startRoom(
     kidBox.on = false;
     // (Rolling Dough's back room: no Shopkeeper; Don Dough is one of its people.)
     if (def.hideKid) return;
-    // (Grex's challenge: his dealer is one of the crew, who come over to watch: drawCrewFig.)
-    if (cw && ci) return;
+    // (The Shopkeeper is one of the room's scene's own figures now.)
+    if (roomFx?.hideKeeper?.()) return;
     if (!P(def.at[0], def.at[1])) return;
     const s = (kidSquares * pt.k) / sheet.h;
     // (Raised onto the counter's top, `lift` of the room's pixels: Wrangler's rooster. His shadows there too.)
@@ -3126,7 +2265,7 @@ function startRoom(
     const soft = rd.shadow;
     // (Chandy's Swamp, Nov 16, Eric: "just make it a fixed kind of depth for all of them": every ride wades as you do on foot, cut at
     // the water's one depth, its ripple and spray the same; no shadow in the water. Lifted onto his platform: dry.)
-    const inWater = !!wade && castLift("you") < 0.02;
+    const inWater = !!roomFx?.water && castLift("you") < 0.02;
     seen.wading = inWater;
     if (!inWater) {
     g.fillStyle = SHADOW;
@@ -3168,12 +2307,12 @@ function startRoom(
     youFig.on = false;
     seen.anim = "";
     seen.scale = 0;
-    if (fx?.hideYou?.()) return;
+    if (roomFx?.hideYou?.()) return;
     you.pose(now, pose);
-    // (Grex's intro: your lift under you, you standing on its plate, lifted with it.)
-    if (cw && introNow?.crew) drawLift();
+    // (A boss's own intro: what you stand on, drawn just before you, and you lifted with it.)
+    introFx?.underYou?.();
     if (!P(pose.x + youOx(now), pose.y + youOy(now))) return;
-    if (cw && introNow?.crew) pt.y -= (plateUp() * pt.k) / SQ;
+    if (introFx?.youUp) pt.y -= (introFx.youUp() * pt.k) / SQ;
     // (Ginger's catwalk and stairs: lifted by the height curve where your feet are, levels.ts; your shadows and tag with you.)
     const up = liftAt(lv, pose.x, pose.y);
     if (up) pt.y -= (up * pt.k) / SQ;
@@ -3194,7 +2333,7 @@ function startRoom(
     const lift = (pose.hop * f.youHop + hopLift("you")) * pt.k;
     // (In the water, no shadow: its ripple instead.)
     // (Lifted onto Chandy's platform, the shadow rides up with you: on the deck, not the water.)
-    if (!wade || castLift("you") >= 0.02) shadows(pt.x, pt.y - castLift("you") * pt.k, pt.k, h / kk);
+    if (!roomFx?.water || castLift("you") >= 0.02) shadows(pt.x, pt.y - castLift("you") * pt.k, pt.k, h / kk);
     const y0 = pt.y - fy * h - lift;
     const footX = pt.x;
     const footY = pt.y;
@@ -3218,7 +2357,7 @@ function startRoom(
       g.translate(-h / 2, y0 - pt.y);
       g.scale(u, u);
       // (Hollow's intro: its light drawn off, the pawn greys a touch, to a light grey-lilac.)
-      const tint = darkNow?.pawn.tint ?? 0;
+      const tint = introFx?.youTint?.() ?? 0;
       g.fillStyle = tint ? `rgb(${Math.round(255 - 38 * tint)},${Math.round(255 - 38 * tint)},${Math.round(255 - 26 * tint)})` : "#ffffff";
       g.fill(PAWN);
       g.lineWidth = 1.5;
@@ -3284,7 +2423,7 @@ function startRoom(
     const img = mover.frames[mv.anim!]![mv.frame]!;
     // (Lifted with what he stands on, or hopping: Chandy's platform, Nov 16.)
     const up = (mv.hop + mv.lift) * pt.k;
-    if (!wade || up > 0.5) drawShadows(pt.x, pt.y - up, b.ch.w * k);
+    if (!roomFx?.water || up > 0.5) drawShadows(pt.x, pt.y - up, b.ch.w * k);
     const wading = up <= 0.5 && wadeIn(pt.y, pt.k);
     const [fx, fy, fk] = [pt.x, pt.y, pt.k];
     g.save();
@@ -3298,405 +2437,6 @@ function startRoom(
     pt.y -= up;
     Object.assign(bossHead, { x: pt.x, y: pt.y - (b.ch.foot[1] - b.ch.h * b.head) * k, on: true, px: b.squares * pt.k });
   };
-  /**
-   * Hollow in his intro (the dark): his own move's frame (BOSS_HOLLOW_INTRO, his strand's bulbs as lit as the drain has left them), or
-   * once he has settled his idle with his strand dark; at his town size, his feet where he stands, as his town figure is drawn. His lit
-   * pixels queued for over the dark, and his eyes alone in the black.
-   */
-  const drawDarkBoss = (now: number, dn: DarkNow) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const k = (b.squares * pt.k) / b.ch.h;
-    let img: HTMLCanvasElement;
-    let emis: Emis | null = null;
-    let eyes: Emis | null = null;
-    if (dn.move) {
-      const by = dk!.him[dn.move.anim];
-      // (At the strand's count now; a frame not drawn at it (never shown there) from the nearest count that has it.)
-      const f = dn.move.frame;
-      let lt = by[dn.bulbs]?.[f];
-      for (let n = 0; !lt && n <= 3; n++) lt = by[dn.bulbs - n]?.[f] ?? by[dn.bulbs + n]?.[f];
-      img = lt!.img;
-      emis = lt!.emis;
-      if (dn.move.anim === "full" || dn.move.anim === "settle") eyes = dk!.eyes[dn.move.anim][dn.move.frame] ?? null;
-    } else {
-      const u = now % b.loop;
-      let i = 0;
-      while (i < b.ends.length - 1 && u >= b.ends[i]!) i++;
-      img = dk!.idle0[i]!;
-    }
-    const x0 = pt.x - b.ch.foot[0] * k;
-    const y0 = pt.y - b.ch.foot[1] * k;
-    drawShadows(pt.x, pt.y, b.ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    if (dn.level > 0) addEmis(emis, x0, y0, k, img.width, false, 1 - dn.black);
-    if (dn.eyes > 0) addEmis(eyes, x0, y0, k, img.width, false, dn.eyes);
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-    Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
-  };
-  // ---- Wrangler's lasso (his intro, Nov 4; challenge.ts ropeAt): he stands where he walked on to all along, his moves as drawn.
-  /** Where each of his fists holds a rope this frame (screen px; `on` false: no rope in it), and his frame's last grips (his pixels). */
-  const fist1 = { x: 0, y: 0, on: false };
-  const fist2 = { x: 0, y: 0, on: false };
-  let grip1: readonly [number, number] = [15, 47];
-  let grip2: readonly [number, number] = [61, 50];
-  /** Where the loop's line meets it on the bale this frame (screen px), and each bucket's handle grip. */
-  const knot = { x: 0, y: 0, on: false };
-  const grips = { b: { x: 0, y: 0, on: false }, w: { x: 0, y: 0, on: false } };
-  /**
-   * Him in his intro: his own move's frame (BOSS_PIG_INTRO), or his idle, as drawn (not mirrored: his moves throw and haul to our left
-   * and right as drawn; his attack, after, faces you as every boss's), at his town size, his feet where he stands; his fists' grips.
-   */
-  const drawRopeBoss = (now: number) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const mv = introNow!.rope!.move;
-    let img: HTMLCanvasElement;
-    if (mv) img = rp!.mover.frames[mv.anim][mv.frame]!;
-    else {
-      const u = now % b.loop;
-      let i = 0;
-      while (i < b.ends.length - 1 && u >= b.ends[i]!) i++;
-      img = b.frames[i]!;
-    }
-    const ch = rp!.mover.ch;
-    const k = (b.squares * pt.k) / ch.h;
-    const x0 = pt.x - ch.foot[0] * k;
-    const y0 = pt.y - ch.foot[1] * k;
-    drawShadows(pt.x, pt.y, ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    // (A fist without a rope's grip this frame keeps its last: the line still runs to it as he stands, or reels in to it.)
-    const h1 = mv ? rp!.hands[mv.anim]?.[mv.frame] : null;
-    const h2 = mv ? rp!.hands2[mv.anim]?.[mv.frame] : null;
-    if (h1) grip1 = h1;
-    if (h2) grip2 = h2;
-    Object.assign(fist1, { x: x0 + grip1[0] * k, y: y0 + grip1[1] * k, on: true });
-    Object.assign(fist2, { x: x0 + grip2[0] * k, y: y0 + grip2[1] * k, on: true });
-    Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-  };
-  /**
-   * Grex in his intro: his own move's frame (BOSS_GREX_INTRO: his call, his wave over, his brag), as drawn (not mirrored: he faces
-   * you, east), at his town size, his feet where he stands.
-   */
-  const drawCrewBoss = (now: number, mv: { anim: "call" | "waveOver" | "brag"; frame: number }) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const M = ci!.crew!.mover;
-    const img = M.frames[mv.anim][mv.frame]!;
-    const k = (b.squares * pt.k) / M.ch.h;
-    const x0 = pt.x - M.ch.foot[0] * k;
-    const y0 = pt.y - M.ch.foot[1] * k;
-    drawShadows(pt.x, pt.y, M.ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-  };
-  /** Ginger in his intro: his own move's frame (BOSS_GINGER_INTRO: his charge, blast, cast, brag), as drawn, at his town size. */
-  const drawIceBoss = (now: number, mv: { anim: "charge" | "blast" | "cast" | "brag"; frame: number }) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const M = ci!.ice!.mover;
-    const img = M.frames[mv.anim][mv.frame]!;
-    const k = (b.squares * pt.k) / M.ch.h;
-    const x0 = pt.x - M.ch.foot[0] * k;
-    const y0 = pt.y - M.ch.foot[1] * k;
-    drawShadows(pt.x, pt.y, M.ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-    // (Where his hook is on screen: the blast leaves it.)
-    Object.assign(hisHook, { x: x0 + M.blastFrom[0] * k, y: y0 + M.blastFrom[1] * k, on: true });
-  };
-  const hisHook = { x: 0, y: 0, on: false };
-  /**
-   * Dash's dust trail in his intro (INTRO_BLITZ_DUST, its foot at his spot, at his pixels: it runs off to our left behind him), drawn
-   * just before him.
-   */
-  const drawBlitzDust = (now: number, n: BlitzNow) => {
-    if (n.dust < 0) return;
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const D = ci!.dash!.dust;
-    const k = (b.squares * pt.k) / b.ch.h;
-    const img = D.frames[n.dust]!;
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, pt.x - D.ch.foot[0] * k, pt.y - D.ch.foot[1] * k, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-  };
-  /**
-   * Dash in his intro (his dashes): his own move's frame (BOSS_BLITZ_INTRO, facing you as drawn: his bolt running off and his arrive
-   * racing back are in its frames), at his town figure's pixels, his foot on his spot; or none of him while he's off. The town's
-   * shadows only while he's on his spot (his frames mid-run carry their own).
-   */
-  const drawBlitzBoss = (now: number, n: BlitzNow) => {
-    if (n.gone || !n.move) return;
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const k = (b.squares * pt.k) / b.ch.h;
-    const M = ci!.dash!.mover;
-    const img = M.frames[n.move.anim][n.move.frame]!;
-    const x0 = pt.x - M.ch.foot[0] * k;
-    const y0 = pt.y - M.ch.foot[1] * k;
-    if (n.here) drawShadows(pt.x, pt.y, b.ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    if (n.here) {
-      Object.assign(bossHead, { x: pt.x, y: pt.y - (b.ch.foot[1] - b.ch.h * b.head) * k, on: true, px: b.squares * pt.k });
-      Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-    }
-  };
-  /** A prop's frame at its foot on screen (x, y), `s` screen px a room px, mirrored or not. */
-  const putProp = (img: CanvasImageSource & { width: number; height: number }, foot: readonly number[], x: number, y: number, s: number) =>
-    g.drawImage(img, x - foot[0]! * s, y - foot[1]! * s, img.width * s, img.height * s);
-  /**
-   * Ginger's table (his intro): the icicle forming over the table's spot, falling and stabbing in, then the table (its round flat top
-   * 27 px up) with the board on it once it lands (`paintTable`, its pieces coming in as the light fades), the white light on it, and
-   * the puff of snow at its foot.
-   */
-  const drawIceCenter = (now: number) => {
-    const n = iceNow;
-    const I = ci?.ice;
-    if (!n || !I || !marks || !P(I.at.table[0], I.at.table[1])) return;
-    const s = pt.k / SQ;
-    const x = pt.x;
-    const y = pt.y;
-    g.imageSmoothingEnabled = false;
-    if (n.shard) {
-      const pr = I.props[n.shard.anim];
-      putProp(pr.frames[n.shard.frame]!, pr.ch.foot, x, y - n.shard.lift * s, s);
-    }
-    if (n.table >= 0) {
-      const pr = I.props.tableIdle;
-      putProp(pr.frames[n.table]!, pr.ch.foot, x, y, s);
-      if (n.onTable) {
-        // (On its round top, 27 px up: the park table's 26 and a pixel.)
-        g.save();
-        g.translate(0, -(I.at.top - TABLE_BOARD.top) * s);
-        paintTable(g, v, I.at.table[0] - camX, camY - I.at.table[1], ci!.table.palette, marks.layout, 1, n.pieces);
-        g.restore();
-      }
-    }
-    if (n.light) {
-      const pr = I.props[n.light.anim];
-      putProp(pr.frames[n.light.frame]!, pr.ch.foot, x, y - (I.at.top + 4) * s, s);
-    }
-    if (n.puff >= 0) putProp(I.props.puff.frames[n.puff]!, I.props.puff.ch.foot, x, y + 2 * s, s);
-  };
-  /** Ginger's blast (his intro): flying from his hook to over the table's spot on a little arc, then bursting there. Over everything. */
-  const drawIceBlast = () => {
-    const n = iceNow;
-    const I = ci?.ice;
-    if (!n?.blast || !I || !P(I.blastTo.at[0], I.blastTo.at[1])) return;
-    const s = pt.k / SQ;
-    const tx = pt.x;
-    const ty = pt.y - I.blastTo.lift * s;
-    const pr = I.props[n.blast.anim];
-    const u = n.blast.u;
-    const fx = hisHook.on ? hisHook.x : tx;
-    const fy = hisHook.on ? hisHook.y : ty;
-    const x = fx + (tx - fx) * u;
-    const y = fy + (ty - fy) * u - Math.sin(Math.PI * u) * C.ice.flyArc * s;
-    g.imageSmoothingEnabled = false;
-    putProp(pr.frames[n.blast.frame]!, pr.ch.foot, x, y, s);
-  };
-  /** The bale's place now (squares): on its stand until it slides, along its curve (control point CHALLENGE_FEEL.rope.bend), then the table's. */
-  const baleSq = { c: 0, r: 0 };
-  const ropeBale = () => {
-    const st = art.stand ?? { col: marks!.table.c, row: marks!.table.r };
-    const u = introNow?.rope?.bale?.u ?? 0;
-    const [qc, qr] = C.rope.bend;
-    const T = marks!.table;
-    baleSq.c = (1 - u) ** 2 * st.col + 2 * (1 - u) * u * qc + u * u * T.c;
-    baleSq.r = (1 - u) ** 2 * st.row + 2 * (1 - u) * u * qr + u * u * T.r;
-    return baleSq;
-  };
-  /**
-   * The bale with the board (his table; INTRO_PIG_TABLE) where it's dragged, its slab and board on it (`paintTable`, raised by its
-   * slide's lift), and the loop round it (dropping over it, cinched, flicked free: from the stand, before the bale takes its place).
-   */
-  const drawRopeCenter = () => {
-    const n = introNow!.rope!;
-    knot.on = false;
-    const at = ropeBale();
-    if (!P(at.c, at.r)) return;
-    const s = pt.k / SQ;
-    const x = pt.x;
-    const y = pt.y;
-    g.imageSmoothingEnabled = false;
-    let lift = 0;
-    if (n.bale) {
-      const B = rp!.bale;
-      lift = B.lift[n.bale.anim]?.[n.bale.frame] ?? 0;
-      const img = B.frames[n.bale.anim][n.bale.frame]!;
-      g.drawImage(img, x - B.ch.foot[0] * s, y - B.ch.foot[1] * s, img.width * s, img.height * s);
-      g.save();
-      g.translate(0, -lift * s);
-      paintTable(g, v, at.c - camX, camY - at.r, ci!.table.palette, marks!.layout);
-      g.restore();
-      P(at.c, at.r);
-    }
-    const ls = n.lasso;
-    if (ls && ls.anim !== "fly") {
-      const L = rp!.loop;
-      const img = L.frames[ls.anim][ls.frame]!;
-      const ly = y - lift * s;
-      g.drawImage(img, x - L.ch.foot[0] * s, ly - L.ch.foot[1] * s, img.width * s, img.height * s);
-      const kn = L.knot[ls.anim]?.[ls.frame];
-      if (kn) Object.assign(knot, { x: x + (kn[0] - L.ch.foot[0]) * s, y: ly + (kn[1] - L.ch.foot[1]) * s, on: true });
-    }
-  };
-  /** A bucket's place (squares): from just off the screen's edge on its side (`offCol`), along the floor, to its stool's place. */
-  const bucketSq = { b: { c: 0, r: 0 }, w: { c: 0, r: 0 } };
-  const offAt = { b: { c: 0, r: 0 }, w: { c: 0, r: 0 } };
-  /**
-   * Where a bucket starts (and its rope's thrown to): the nearest column out from the table on its side (our left for the black, right
-   * for the white) where the whole bucket is off the screen, `tumbleSouth` in front of the table's row; kept inside the barn's walls.
-   */
-  const offSq = (side: "b" | "w") => {
-    const T = marks!.table;
-    const dir = side === "b" ? -1 : 1;
-    const r = T.r + C.rope.tumbleSouth;
-    const ch = rp!.buckets[side].ch;
-    let c = T.c + dir;
-    for (let i = 0; i < 60; i++, c += dir * 0.25) {
-      if (!P(c, r)) break;
-      const s = pt.k / SQ;
-      if (dir < 0 ? pt.x + (ch.w - ch.foot[0]) * s < 0 : pt.x - ch.foot[0] * s > W) break;
-    }
-    const o = offAt[side];
-    o.c = Math.max(0.6, Math.min(n - 1.6, c));
-    o.r = r;
-    return o;
-  };
-  const bucketAt = (side: "b" | "w") => {
-    const o = offSq(side);
-    const u = introNow?.rope?.buckets?.u ?? 0;
-    const to = side === "b" ? marks!.bossStool : marks!.youStool;
-    const q = bucketSq[side];
-    q.c = o.c + (to.c - o.c) * u;
-    q.r = o.r + (to.r - o.r) * u;
-    return q;
-  };
-  /** A bucket (INTRO_PIG_BUCKET_B, his, or _W, yours) tumbling in, landing upside down, standing as its stool; its handle's grip. */
-  const drawBucket = (side: "b" | "w") => {
-    const bk = introNow?.rope?.buckets;
-    grips[side].on = false;
-    if (!bk) return;
-    const at = bucketAt(side);
-    if (!P(at.c, at.r)) return;
-    const B = rp!.buckets[side];
-    const s = pt.k / SQ;
-    const img = B.frames[bk.anim][bk.frame]!;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, pt.x - B.ch.foot[0] * s, pt.y - B.ch.foot[1] * s, img.width * s, img.height * s);
-    const gp = rp!.handle[`${side}:${bk.anim === "drop" ? "land" : "tumble"}`]?.[bk.frame];
-    if (gp && bk.anim !== "stool") Object.assign(grips[side], { x: pt.x + (gp[0] - B.ch.foot[0]) * s, y: pt.y + (gp[1] - B.ch.foot[1]) * s, on: true });
-  };
-  /** A rope's line from (ax, ay) to (bx, by), bowing down `sag` px at its middle (INTRO_PIG_ROPE_INK: an outline, the cord, a twist tick every `twist` art px). */
-  const ropeLine = (ax: number, ay: number, bx: number, by: number, sag: number, s: number) => {
-    const I = rp!.ink;
-    g.beginPath();
-    g.moveTo(ax, ay);
-    g.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 2 * sag, bx, by);
-    g.lineCap = "round";
-    g.strokeStyle = I.outline;
-    g.lineWidth = (I.width + 1.6) * s;
-    g.stroke();
-    g.strokeStyle = I.mid;
-    g.lineWidth = I.width * s;
-    g.stroke();
-    g.setLineDash([s, I.twist * s - s]);
-    g.strokeStyle = I.dark;
-    g.stroke();
-    g.setLineDash([]);
-  };
-  /** A loop in flight (its `fly` frame `f`), its middle at (x, y), `s` a room pixel: and where its knot is, into `fly`. */
-  const fly = { x: 0, y: 0 };
-  const drawFly = (f: number, x: number, y: number, s: number) => {
-    const L = rp!.loop;
-    const img = L.frames.fly[f % L.frames.fly.length]!;
-    g.drawImage(img, x - L.ch.foot[0] * s, y - L.ch.foot[1] * s, img.width * s, img.height * s);
-    const kn = L.knot.fly?.[f % L.frames.fly.length] ?? L.ch.foot;
-    fly.x = x + (kn[0] - L.ch.foot[0]) * s;
-    fly.y = y + (kn[1] - L.ch.foot[1]) * s;
-  };
-  /**
-   * His ropes' lines, over the room (as the art's mockup draws them): the lasso flying to the bale on the stand (its loop with it,
-   * arcing up), then taut to its knot through the catch and the drag, reeled in once it's free; the two ropes thrown out each way
-   * (the black bucket's from his other fist, to our left, the white's from his lasso fist, to our right: crossed), taut to just off the
-   * screen, then to the buckets' handles as they tumble in, reeled in once untied.
-   */
-  const drawRopeLines = () => {
-    const n = introNow!.rope!;
-    if (!fist1.on || !hisFoot.on || !marks) return;
-    const s = hisFoot.k * (ci!.boss.ch.h / (ci!.boss.squares * SQ));
-    const R = C.rope;
-    const I = rp!.ink;
-    g.imageSmoothingEnabled = false;
-    const ls = n.lasso;
-    if (ls?.anim === "fly") {
-      const st = art.stand ?? { col: marks.table.c, row: marks.table.r };
-      if (P(st.col, st.row)) {
-        const ss = pt.k / SQ;
-        const u = Math.min(1, ls.u);
-        const tx = pt.x;
-        const ty = pt.y - 4 * ss;
-        const x = fist1.x + (tx - fist1.x) * u;
-        const y = fist1.y + (ty - fist1.y) * u - Math.sin(Math.PI * u) * R.flyArc * pt.k;
-        drawFly(ls.frame, x, y, ss);
-        ropeLine(fist1.x, fist1.y, fly.x, fly.y, I.sag * Math.hypot(fly.x - fist1.x, fly.y - fist1.y), s);
-      }
-    } else if (ls && knot.on) {
-      ropeLine(fist1.x, fist1.y, knot.x, knot.y, ls.anim === "catch" ? 3 * s : 0, s);
-      Object.assign(reelFrom, { x: knot.x, y: knot.y });
-    } else if (n.reel >= 0) {
-      ropeLine(fist1.x, fist1.y, reelFrom.x + (fist1.x - reelFrom.x) * n.reel, reelFrom.y + (fist1.y - reelFrom.y) * n.reel, 2 * s * (1 - n.reel), s);
-    }
-    for (const side of ["b", "w"] as const) {
-      const fist = side === "b" ? fist2 : fist1;
-      const gp = grips[side];
-      if (n.tied && n.buckets && gp.on) {
-        ropeLine(fist.x, fist.y, gp.x, gp.y, 1.5 * s, s);
-        Object.assign(reelTo[side], { x: gp.x, y: gp.y });
-      } else if (n.reel2 >= 0) {
-        const e = reelTo[side];
-        ropeLine(fist.x, fist.y, e.x + (fist.x - e.x) * n.reel2, e.y + (fist.y - e.y) * n.reel2, 2 * s * (1 - n.reel2), s);
-      } else if (n.out >= 0 && !n.buckets) {
-        const o = offSq(side);
-        if (!P(o.c, o.r)) continue;
-        const ss = pt.k / SQ;
-        const ex = pt.x;
-        const ey = pt.y - 14 * ss;
-        const u = n.out;
-        const x = fist.x + (ex - fist.x) * u;
-        const y = fist.y + (ey - fist.y) * u - Math.sin(Math.PI * u) * R.offArc * pt.k;
-        if (u < 1) {
-          drawFly(Math.floor(introT / 60), x, y, ss);
-          ropeLine(fist.x, fist.y, fly.x, fly.y, I.sag * Math.hypot(fly.x - fist.x, fly.y - fist.y) * (1 - u), s);
-        } else ropeLine(fist.x, fist.y, x, y, 0, s);
-        Object.assign(reelTo[side], { x, y });
-      }
-    }
-  };
-  /** Where a reeling line starts from: the loop's knot as it was freed, each bucket's grip as it came untied. */
-  const reelFrom = { x: 0, y: 0 };
-  const reelTo = { b: { x: 0, y: 0 }, w: { x: 0, y: 0 } };
   /** The town's two shadows under a boss (a soft one, `w` wide at most, and the contact one at its feet). */
   const drawShadows = (x: number, y: number, w: number) => {
     const soft = 1.6;
@@ -3713,23 +2453,16 @@ function startRoom(
   };
   const drawBoss = (now: number) => {
     bossHead.on = false;
-    hisHook.on = false;
+
     hisFoot.on = false;
-    fist1.on = fist2.on = false;
+
     if (!ci || !boss) return;
-    if (fo) return drawFolioBoss(now);
+    // (A boss's own intro draws him its own way: room-kit.ts `IntroFx.boss`.)
+    if (introFx?.boss?.(now)) return;
+
     const own = castMoveAt();
     if (own) return drawCastMove(own);
-    if (dk && darkNow && (darkNow.move || darkNow.bulbs < 3)) return drawDarkBoss(now, darkNow);
-    if (rp && introNow?.rope && attackFrame < 0) return drawRopeBoss(now);
-    if (ci.crew && introNow?.crew?.move && attackFrame < 0) return drawCrewBoss(now, introNow.crew.move);
-    if (ci.ice && iceNow?.move && attackFrame < 0) return drawIceBoss(now, iceNow.move);
-    // (Dash's: his dust trail at his spot, under him; his own moves, or none of him while he's off.)
-    const bz = introNow?.blitz;
-    if (ci.dash && bz && attackFrame < 0) {
-      drawBlitzDust(now, bz);
-      if (bz.move || bz.gone) return drawBlitzBoss(now, bz);
-    }
+
     if (attackFrame >= 0 && ci.attack) return drawAttack(now);
     boss.pose(now, bossPose);
     if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
@@ -3742,7 +2475,7 @@ function startRoom(
     const w = (h * b.ch.w) / b.ch.h;
     const x0 = pt.x - (b.ch.foot[0] / b.ch.w) * w;
     const y0 = pt.y - (b.ch.foot[1] / b.ch.h) * h - hopLift("boss") * pt.k;
-    if (!wade || castLift("boss") >= 0.02) drawShadows(pt.x, pt.y - castLift("boss") * pt.k, w);
+    if (!roomFx?.water || castLift("boss") >= 0.02) drawShadows(pt.x, pt.y - castLift("boss") * pt.k, w);
     const [bfx, bfy, bfk] = [pt.x, pt.y, pt.k];
     const bWading = castLift("boss") < 0.02 && wadeIn(bfy, bfk);
     g.save();
@@ -3779,7 +2512,8 @@ function startRoom(
   const drawCenter = () => {
     const n = introNow;
     if (ca) {
-      drawSetup(performance.now());
+      // (What the room's scene has set down at the table, before an intro as data's props.)
+      roomFx?.atTable?.(performance.now());
       return drawCast(false);
     }
     if (!ci || !marks || !n || !P(marks.table.c, marks.table.r)) return;
@@ -3788,8 +2522,7 @@ function startRoom(
     const y = pt.y;
     const put = (img: HTMLCanvasElement, ch: Character, fx = ch.foot[0]) => g.drawImage(img, x - fx * s, y - ch.foot[1] * s, img.width * s, img.height * s);
     g.imageSmoothingEnabled = false;
-    if (ci.dash) return drawBlitzCenter(n, x, y, s);
-    if (fo) return drawFolioCenter(x, y, s);
+
     if (n.table) {
       const T = ci.table;
       const popping = n.pop < 1;
@@ -3886,176 +2619,6 @@ function startRoom(
       }
     }
   };
-  /**
-   * Dash's table (his intro), the table's foot at (x, y), `s` a room pixel: the shoe-box stack as it lands (its `land`, then its `idle`:
-   * its top box's own teal lid until the board comes), both stools at their places as they land, the slab and board on it
-   * (`paintTable`, falling on from `board` squares up; its pieces from the pop's own frame), and the pop over it.
-   */
-  const drawBlitzCenter = (n: IntroNow, x: number, y: number, s: number) => {
-    const z = n.blitz;
-    const D = ci?.dash;
-    if (!z || !D || !marks) return;
-    const put = (img: HTMLCanvasElement, ch: Character, px: number, py: number, k: number) => g.drawImage(img, px - ch.foot[0] * k, py - ch.foot[1] * k, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    if (z.table) put(D.table.frames[z.table.anim][z.table.frame]!, D.table.ch, x, y, s);
-    if (z.stools) {
-      const img = D.stool.frames[z.stools.anim][z.stools.frame]!;
-      for (const at of [marks.bossStool, marks.youStool]) if (P(at.c, at.r, pq[0])) put(img, D.stool.ch, pq[0]!.x, pq[0]!.y, pq[0]!.k / SQ);
-    }
-    if (z.board !== null) {
-      g.save();
-      g.translate(0, -z.board * s * SQ);
-      paintTable(g, v, marks.table.c - camX, camY - marks.table.r, ci!.table.palette, marks.layout, 1, z.pieces ? 1 : 0);
-      g.restore();
-    }
-    if (z.pop >= 0) put(D.pop.frames[z.pop]!, D.pop.ch, x, y, s);
-  };
-  /**
-   * Grex's table (his intro, from the walk in): the crate stack where the room's board stand stood (the same picture, its foot on
-   * the marks' line), its slight wobble or its bigger one, and on it the slab and board (`paintTable`), `top` px over its foot (32 higher
-   * than a park table's), riding on the top crate (its sway).
-   */
-  const crewCenter = { c: 0, r: 0 };
-  const crewTableAt = () => {
-    const st = art.stand ?? { col: marks!.table.c - 0.5, row: marks!.table.r };
-    crewCenter.c = st.col + 0.5;
-    crewCenter.r = st.row + (art.standDy ?? 0) / SQ;
-    return crewCenter;
-  };
-  const drawCrewCenter = (now: number) => {
-    const cr = ci?.crew;
-    if (!cr || !marks) return;
-    const at = crewTableAt();
-    if (!P(at.c, at.r)) return;
-    const T = cr.table;
-    const n = introNow?.crew;
-    const anim = n?.table.anim ?? "idle";
-    const fr = n ? n.table.frame : animFrame(T.ch.anims.idle!.frames.map((x) => x.ms), now, true);
-    const img = T.frames[anim][fr]!;
-    const s = pt.k / SQ;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, pt.x - T.ch.foot[0] * s, pt.y - T.ch.foot[1] * s, img.width * s, img.height * s);
-    const [dx, dy] = T.sway[anim]?.[fr] ?? [0, 0];
-    g.save();
-    g.translate(dx * s, (dy - (T.top - TABLE_BOARD.top)) * s);
-    paintTable(g, v, at.c - camX, camY - at.r, ci!.table.palette, marks.layout);
-    g.restore();
-  };
-  /** Your lift's plate now (px over the floor, Grex's intro: INTRO_GREX_LIFT_H), 0 otherwise. */
-  const plateUp = (): number => {
-    const n = introNow?.crew;
-    if (!n || !ci?.crew) return 0;
-    return ci.crew.lift.h[n.lift.anim]?.[n.lift.frame] ?? 0;
-  };
-  /** Your lift at your mark (its plate the mark's; Grex's intro), drawn just before you on it. */
-  const drawLift = () => {
-    const n = introNow?.crew;
-    const L = ci?.crew?.lift;
-    if (!n || !L || !marks || !P(marks.you.c, marks.you.r, pq[3])) return;
-    const q = pq[3]!;
-    const img = L.frames[n.lift.anim][n.lift.frame]!;
-    const s = q.k / SQ;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, q.x - L.ch.foot[0] * s, q.y - L.ch.foot[1] * s, img.width * s, img.height * s);
-  };
-  // ---- Folio's intro (Nov 5): its own moves, the sheets folding up into its stools and table, the plane, the board.
-  /** A flat picture laid on the room, its middle at (c, r), `w` x `d` squares, `h` squares up: its whole picture on that rectangle. */
-  const flatAt = (img: HTMLCanvasElement, c: number, r: number, w: number, d: number, h: number) => {
-    const [a, b, cc, dd] = pq as [typeof pt, typeof pt, typeof pt, typeof pt];
-    const L = (x: number, y: number, o: typeof pt) => proj(v, x - camX, camY - y, h, o);
-    if (!L(c - w / 2, r - d / 2, a) || !L(c + w / 2, r - d / 2, b) || !L(c + w / 2, r + d / 2, cc) || !L(c - w / 2, r + d / 2, dd)) return;
-    const iw = img.width;
-    const ih = img.height;
-    tri(img, 0, 0, iw, ih, 0, 0, iw, 0, iw, ih, a.x, a.y, b.x, b.y, cc.x, cc.y);
-    tri(img, 0, 0, iw, ih, 0, 0, iw, ih, 0, ih, a.x, a.y, cc.x, cc.y, dd.x, dd.y);
-  };
-  /** The three sheets lying flat on the clean page (the art's top views, at their size in squares), each until its fold starts. */
-  const drawFolioSheets = () => {
-    const z = introNow?.folio;
-    const F = fo!;
-    const lying = (k: FoldNow | undefined) => !k || k.anim === "sheet";
-    g.imageSmoothingEnabled = false;
-    const [sw, sd] = F.sheets.squares.stool;
-    if (lying(z?.stools[0])) flatAt(F.sheets.stool, marks!.bossStool.c, marks!.bossStool.r, sw, sd, 0);
-    if (lying(z?.stools[1])) flatAt(F.sheets.stool, marks!.youStool.c, marks!.youStool.r, sw, sd, 0);
-    const [tw, td] = F.sheets.squares.table;
-    if (lying(z?.table)) flatAt(F.sheets.table, marks!.table.c, marks!.table.r, tw, td, 0);
-  };
-  /**
-   * Folio itself through its challenge (BOSS_FOLIO_INTRO, at its town figure's size, drawn facing our left: mirrored to face east): its
-   * glide walking on and stepping back, its bow, its idle. Its own warm see-through shadow is in its frames (the art's note 14: FOLIO's
-   * near-black one cut a hard bar on the pale paper), so the town's dark shadows aren't drawn under it.
-   */
-  const drawFolioBoss = (now: number) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const M = fo!.mover;
-    const k = (b.squares * pt.k) / b.ch.h;
-    const z = introNow?.folio;
-    const fa = ci!.anims && isFolio(ci!.anims) ? ci!.anims : null;
-    const walking = boss!.moving();
-    const anim = z ? z.move.anim : walking ? "glide" : "idle";
-    const frame = z ? z.move.frame : fa ? animFrame(fa.moves[anim], now, true) : 0;
-    const img = M.frames[anim][frame]!;
-    g.save();
-    if (boss!.facing > 0) {
-      g.translate(pt.x, 0);
-      g.scale(-1, 1);
-      g.translate(-pt.x, 0);
-    }
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, pt.x - M.ch.foot[0] * k, pt.y - M.ch.foot[1] * k, img.width * k, img.height * k);
-    g.restore();
-    g.imageSmoothingEnabled = false;
-    Object.assign(bossHead, { x: pt.x, y: pt.y - (b.ch.foot[1] - b.ch.h * b.head) * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-  };
-  /**
-   * Folio's table and stools (its intro), the table's foot at (x, y), `s` a room pixel: each stool folding up and standing at its place,
-   * the table folding up and standing; on its top (`top` px up) the board's top view as the packet falls flat onto it, lies and unfolds
-   * (`INTRO_FOLIO_BOARD_SQUARES` across), then the game's own board (`paintTable`, its squares as wide as the unfolded sheet's).
-   */
-  const foC = newPt();
-  const drawFolioCenter = (x: number, y: number, s: number) => {
-    const z = introNow?.folio;
-    const F = fo;
-    if (!z || !F || !marks) return;
-    const put = (img: HTMLCanvasElement, ch: Character, px: number, py: number, k: number) => g.drawImage(img, px - ch.foot[0] * k, py - ch.foot[1] * k, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    z.stools.forEach((st, i) => {
-      if (st.anim === "sheet") return;
-      const at = i ? marks.youStool : marks.bossStool;
-      if (P(at.c, at.r, foC)) put(F.stool.frames[st.anim][st.frame]!, F.stool.ch, foC.x, foC.y, foC.k / SQ);
-    });
-    if (z.table.anim !== "sheet") put(F.table.frames[z.table.anim][z.table.frame]!, F.table.ch, x, y, s);
-    const sq = F.board.squares;
-    const top = F.table.top / SQ;
-    const T = marks.table;
-    // (Falling flat from the plane's height to the top, faster and faster, swaying a hair: the art's 280 ms.)
-    if (z.packet) flatAt(F.board.frames.packet[0]!, T.c + Math.sin(z.packet.u * 6) * 0.05, T.r, sq, sq, top + (z.packet.from - top) * (1 - z.packet.u * z.packet.u));
-    if (z.board) {
-      g.globalAlpha = 1 - z.swap;
-      flatAt(F.board.frames[z.board.anim][z.board.frame]!, T.c, T.r, sq, sq, top);
-      g.globalAlpha = 1;
-    }
-    if (z.real) {
-      // (The game's own board, as on every boss's table, lifted to this table's top: it comes in over the unfolded sheet.)
-      g.save();
-      g.translate(0, -(F.table.top - TABLE_BOARD.top) * s);
-      paintTable(g, v, T.c - camX, camY - T.r, ci!.table.palette, marks.layout, z.swap);
-      g.restore();
-    }
-  };
-  /** The paper plane (its intro), `lift` squares up over its place on the room, at the room's scale, flying west as drawn. */
-  const drawFolioPlane = (pl: { anim: string; frame: number; c: number; r: number; lift: number }) => {
-    const F = fo!;
-    if (!proj(v, pl.c - camX, camY - pl.r, pl.lift, foC)) return;
-    const img = F.plane.frames[pl.anim as "fly"][pl.frame]!;
-    const k = foC.k / SQ;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, foC.x - F.plane.ch.foot[0] * k, foC.y - F.plane.ch.foot[1] * k, img.width * k, img.height * k);
-  };
   /** A stool on its own (facing: the table's north one, or its south one), as the table's picture has it. */
   const drawStool = (at: { c: number; r: number }) => {
     const n = introNow;
@@ -4084,8 +2647,10 @@ function startRoom(
    * What stands among the pieces this frame (the Shopkeeper 0, you 1, the boss 2, the board 3, facing the boss's stool 4 and yours 5,
    * and Timber's shavings' fog 6), by row: drawn far to near.
    */
-  const figZ = new Float64Array(8 + CREW_MAX + FX_MAX);
-  const figK = new Uint8Array(8 + CREW_MAX + FX_MAX);
+  const figZ = new Float64Array(8 + CREW_MAX + FX_MAX + SET_MAX);
+  const figK = new Uint8Array(8 + CREW_MAX + FX_MAX + SET_MAX);
+  /** A boss's own intro's set between you this frame (room-kit.ts `IntroFx.set`), drawn as figure 200 + i. */
+  let introSet: readonly IntroFig[] = [];
   /** The scene's figures this frame (RoomFx), drawn as figure 100 + i, and what they draw with. */
   let fxFigs: ReturnType<NonNullable<RoomFx["figures"]>> = [];
   const fxd: FxDraw = { g: null as unknown as CanvasRenderingContext2D, v: null as unknown as FxDraw["v"], camX: 0, camY: 0, W: 0, H: 0, dpr: 1 };
@@ -4101,11 +2666,11 @@ function startRoom(
     figK[i] = k;
   };
   const drawFigure = (k: number, now: number) =>
-    k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (ci?.ice ? drawIceCenter(now) : cw && ci?.crew ? drawCrewCenter(now) : rp ? drawRopeCenter() : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : rp ? drawBucket(k === 4 ? "b" : "w") : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
+    k >= 200 ? introSet[k - 200]!.draw(now) : k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (introFx?.center ? introFx.center(now) : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
   /** A figure drawn, and (`?report`) its time marked: you, the boss, the fight's set as props, everyone else as other players. */
   const drawFig = (k: number, now: number, rc: typeof REC) => {
     drawFigure(k, now);
-    rc?.mark(k === 1 ? RP.you : k === 2 ? RP.bosses : k >= 3 && k <= 6 ? RP.props : RP.people);
+    rc?.mark(k === 1 ? RP.you : k === 2 ? RP.bosses : (k >= 3 && k <= 6) || k >= 200 ? RP.props : RP.people);
   };
   /** A speech bubble's lines (wrapped once for its words, at its size). */
   /**
@@ -4135,7 +2700,7 @@ function startRoom(
       // (A drifting pool (Folio's windows'): its middle on its sine now, one sun for them all.)
       const d = driftAt(l.drift, now, u.flip, drift);
       litAt(u, l.x + (u.flip ? -d.x : d.x), l.y + d.y);
-      g.globalAlpha = Math.min(1, l.strength * S.glow * near * lightMul(u));
+      g.globalAlpha = Math.min(1, l.strength * S.glow * near * (introFx?.light?.(u) ?? 1));
       if (g.globalAlpha <= 0.003) continue;
       g.drawImage(art.poolBlend ? tint(l.color) : glow(l.color), lit.x - l.rx * 2 * s, lit.y - l.ry * 2 * s, l.rx * 4 * s, l.ry * 4 * s);
     }
@@ -4147,7 +2712,7 @@ function startRoom(
       const s = pt.k / SQ;
       // A torch's slow, gentle flicker (as the town's lights flicker: two slow waves, never dark), each place out of step.
       const fl = l.flicker ? 0.85 + 0.1 * Math.sin(now / 170 + u.c) + 0.05 * Math.sin(now / 53 + u.r) : 1;
-      g.globalAlpha = Math.min(1, 0.35 * l.strength * S.glow * fl * near * lightMul(u));
+      g.globalAlpha = Math.min(1, 0.35 * l.strength * S.glow * fl * near * (introFx?.light?.(u) ?? 1));
       if (g.globalAlpha <= 0.003) continue;
       const r = l.halo! * s;
       litAt(u, l.x + l.w / 2, l.y + l.h / 2);
@@ -4157,217 +2722,6 @@ function startRoom(
     g.globalCompositeOperation = "source-over";
   };
 
-  /** His void's radius, his pixels (the ball's when it isn't out: the art's notes). */
-  const VOID_R = 5.5;
-  /** Your pawn's light gathering, as the art's mockup draws it: a pale glow `r` squares round a point `up` squares over your feet, at `a` at its strongest. */
-  const PAWN_GLOW = { color: "#e4e0ff", r: 0.9, up: 0.75, a: 0.55 } as const;
-  /** The ball's middle on screen now and its radius (screen pixels), as drawn this frame. */
-  const heart = { x: 0, y: 0, r: 0 };
-  const heartNow = (dn: DarkNow) => {
-    const m = dn.move;
-    const hp = m ? dk!.art.HOLLOW_INTRO_HEART[m.anim]![m.frame]! : HOLLOW_HEART;
-    heart.x = hisFoot.x + (hp[0] - HOLLOW.foot[0]) * hisFoot.k;
-    heart.y = hisFoot.y + (hp[1] - HOLLOW.foot[1]) * hisFoot.k;
-    heart.r = ((m ? dk!.art.HOLLOW_INTRO_BALL_R[m.anim]![m.frame]! : 0) || VOID_R) * hisFoot.k;
-  };
-  const moteMs = dk ? dk.art.INTRO_HOLLOW_MOTE.anims.red!.frames.map((x) => x.ms) : [];
-  const sipMs = dk ? dk.art.INTRO_HOLLOW_MOTE.anims.sip!.frames.map((x) => x.ms) : [];
-  const moteHash = (n: number) => (((Math.sin(n * 127.1) * 43758.5453) % 1) + 1) % 1;
-  /** A mote's flight from (sx, sy) to the ball, `el` ms after it left: into `mp`; true once it's in (at its end, or at the ball's rim). */
-  const mp = { x: 0, y: 0 };
-  const flight = (sx: number, sy: number, el: number): boolean => {
-    const M = DK.mote;
-    const dx = heart.x - sx;
-    const dy = heart.y - sy;
-    const dist = Math.hypot(dx, dy) || 1;
-    const dur = Math.max(M.minMs, Math.min(M.maxMs, M.ms + dist * M.msPerPx));
-    const u = Math.max(0, Math.min(1, el / dur));
-    const e = u ** M.ease;
-    // (A curve bowing upward by `bow` of its length.)
-    const nx = -dy / dist;
-    const ny = dx / dist;
-    const side = ny < 0 ? 1 : -1;
-    const cx = (sx + heart.x) / 2 + nx * side * dist * M.bow;
-    const cy = (sy + heart.y) / 2 + ny * side * dist * M.bow;
-    mp.x = (1 - e) ** 2 * sx + 2 * (1 - e) * e * cx + e * e * heart.x;
-    mp.y = (1 - e) ** 2 * sy + 2 * (1 - e) * e * cy + e * e * heart.y;
-    return u >= 1 || Math.hypot(mp.x - heart.x, mp.y - heart.y) < heart.r * 0.9;
-  };
-  /** The motes in flight now (and each one's sip as it lands, every other one; its sound at most one a `sipGapMs`). */
-  const drawMotes = (t: number) => {
-    if (!dk || !hisFoot.on) return;
-    const M = DK.mote;
-    const art = dk.motes;
-    for (let n = 0; n < motes.length; n++) {
-      const m = motes[n]!;
-      if (t < m.at) continue;
-      if (m.landed >= 0) {
-        const since = t - m.landed;
-        if (n % 2 || since >= M.sipMs) continue;
-        const img = art.sip![animFrame(sipMs, since, false)]!;
-        const s = Math.max(hisFoot.k, M.minScale);
-        g.drawImage(img, heart.x + (moteHash(n) - 0.5) * heart.r - 6 * s, heart.y + (moteHash(n + 1) - 0.5) * heart.r - 6 * s, img.width * s, img.height * s);
-        continue;
-      }
-      let sx: number;
-      let sy: number;
-      let s: number;
-      if (m.who === 0) {
-        if (!m.u || !P(m.u.c, m.u.r)) continue;
-        litAt(m.u, m.lx, m.ly);
-        [sx, sy, s] = [lit.x, lit.y, pt.k / SQ];
-      } else if (m.who === 1) [sx, sy, s] = [hisFoot.x + (m.lx - HOLLOW.foot[0]) * hisFoot.k, hisFoot.y + (m.ly - HOLLOW.foot[1]) * hisFoot.k, hisFoot.k];
-      else {
-        if (!youFoot.on) continue;
-        [sx, sy, s] = [youFoot.x + m.lx * youFoot.k, youFoot.y + m.ly * youFoot.k, youFoot.k / SQ];
-      }
-      if (flight(sx, sy, t - m.at)) {
-        m.landed = t;
-        if (t - lastSip >= DK.sipGapMs) {
-          lastSip = t;
-          playCue(ci!, "sip");
-        }
-        continue;
-      }
-      const x = mp.x;
-      const y = mp.y;
-      const color = dk.art.INTRO_HOLLOW_MOTE_GLOW[m.kind] ?? "#ffffff";
-      const ms = Math.max(s, M.minScale);
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = M.glowA;
-      const r = M.glowPx * ms;
-      g.drawImage(glow(color), x - r, y - r, 2 * r, 2 * r);
-      for (let i = 0; i < M.trail.length; i++) {
-        flight(sx, sy, Math.max(0, t - m.at - M.trail[i]!));
-        g.globalAlpha = M.trailA[i]!;
-        const rr = (2.2 - i * 0.4) * ms;
-        g.drawImage(glow(color), mp.x - rr, mp.y - rr, 2 * rr, 2 * rr);
-      }
-      g.globalCompositeOperation = "source-over";
-      g.globalAlpha = 1;
-      const img = art[m.kind]![animFrame(moteMs, t - m.at + n * 23, true)]!;
-      g.drawImage(img, x - 6 * ms, y - 6 * ms, img.width * ms, img.height * ms);
-    }
-  };
-  /**
-   * Hollow's dark over the room (his intro; the art's mockup's order): the dark laid over everything at its level, the dim light's pool
-   * cut out of it and tinted (closing in on the board as the iris), then the lights still lit (their glows, the ball's violet glow, your
-   * pawn's), their lit pixels over that, his eyes in the black, and the motes. Before he's on his mark: the glows only (drawn over the
-   * room in his challenge throughout, as the mockup draws them).
-   */
-  const drawDarkPass = (now: number) => {
-    const dn = darkNow;
-    if (dn && dn.level > 0 && !(marks && P(marks.table.c - dk!.art.INTRO_HOLLOW_DIMPOOL.west, marks.table.r))) {
-      // (The table's place out of the view: the dark alone.)
-      g.globalAlpha = dn.level;
-      g.fillStyle = dk!.art.INTRO_HOLLOW_DARK.tone;
-      g.fillRect(0, 0, W, H);
-      g.globalAlpha = 1;
-    } else if (dn && dn.level > 0 && marks) {
-      const D = dk!.art.INTRO_HOLLOW_DARK;
-      const Q = dk!.art.INTRO_HOLLOW_DIMPOOL;
-      const tone = D.tone;
-      let cx = pt.x;
-      let cy = pt.y - Q.lift * pt.k;
-      let rx = Q.rx * pt.k;
-      let ry = Q.ry * pt.k;
-      if (dn.iris > 0 && P(marks.table.c, marks.table.r)) {
-        // (The iris: the pool closing in on the board, the table's top.)
-        const bx = pt.x;
-        const by = pt.y - (TABLE_BOARD.top * pt.k) / SQ;
-        cx += (bx - cx) * dn.iris;
-        cy += (by - cy) * dn.iris;
-        rx *= 1 - dn.iris;
-        ry *= 1 - dn.iris;
-      }
-      const [tr, tg, tb] = [1, 3, 5].map((j) => parseInt(tone.slice(j, j + 2), 16));
-      if (dn.pool > 0 && rx > 0.5 && ry > 0.5) {
-        // The dark, the pool cut out of it: the room at `level` in its middle out to `inner`, then smoothly to the black at its edge.
-        g.save();
-        g.translate(cx, cy);
-        g.scale(rx, ry);
-        const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-        for (let i = 0; i <= 10; i++) {
-          const u = i / 10;
-          const v = u <= Q.inner ? 1 : 1 - ((u - Q.inner) / (1 - Q.inner)) ** 2 * (3 - 2 * ((u - Q.inner) / (1 - Q.inner)));
-          gr.addColorStop(u, `rgba(${tr},${tg},${tb},${(dn.level * (1 - Q.level * dn.pool * v)).toFixed(3)})`);
-        }
-        g.fillStyle = gr;
-        g.fillRect(-cx / rx, -cy / ry, W / rx, H / ry);
-        // Its cool tint.
-        g.globalCompositeOperation = "multiply";
-        const tint = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-        tint.addColorStop(0, Q.tint);
-        tint.addColorStop(1, "#ffffff");
-        g.globalAlpha = dn.pool;
-        g.fillStyle = tint;
-        g.beginPath();
-        g.arc(0, 0, 1, 0, Math.PI * 2);
-        g.fill();
-        g.restore();
-      } else {
-        g.globalAlpha = dn.level;
-        g.fillStyle = tone;
-        g.fillRect(0, 0, W, H);
-        g.globalAlpha = 1;
-      }
-    }
-    drawGlows(now);
-    if (!dn) return;
-    g.globalCompositeOperation = "lighter";
-    if (hisFoot.on) {
-      heartNow(dn);
-      const BG = dk!.art.INTRO_HOLLOW_BALL_GLOW as Readonly<Record<string, { r: number; a: number } | string>>;
-      const bg = dn.move ? BG[dn.move.anim] : undefined;
-      if (bg && typeof bg !== "string" && dn.black < 1) {
-        const r = bg.r * hisFoot.k + heart.r;
-        g.globalAlpha = Math.min(1, bg.a * (0.85 + 0.15 * Math.sin(now / DK.pulseMs)) * (1 - dn.black));
-        g.drawImage(glow(dk!.art.INTRO_HOLLOW_BALL_GLOW.color), heart.x - r, heart.y - r * 0.9, 2 * r, 2 * r * 0.9);
-      }
-    }
-    if (dn.pawn.glow > 0 && youFoot.on) {
-      g.globalAlpha = PAWN_GLOW.a * dn.pawn.glow;
-      const r = youFoot.k * PAWN_GLOW.r;
-      g.drawImage(glow(PAWN_GLOW.color), youFoot.x - r, youFoot.y - youFoot.k * PAWN_GLOW.up - r, 2 * r, 2 * r);
-    }
-    g.globalCompositeOperation = "source-over";
-    // The lights' own lit pixels over the dark (and his eyes in the black).
-    for (let i = 0; i < emN; i++) {
-      const img = emImg[i]!;
-      const s = emS[i]!;
-      g.globalAlpha = Math.min(1, emA[i]!);
-      if (emFlip[i]) {
-        g.save();
-        g.translate(emX[i]! + img.width * s, emY[i]!);
-        g.scale(-1, 1);
-        g.drawImage(img, 0, 0, img.width * s, img.height * s);
-        g.restore();
-      } else g.drawImage(img, emX[i]!, emY[i]!, img.width * s, img.height * s);
-    }
-    g.globalAlpha = 1;
-    drawMotes(introT);
-  };
-
-  /**
-   * The close-up's lens (the statue's longer lens, camera.ts `mag` and `oy`): the cabinet `SHOP_FEEL.claw.tall` of the screen's height
-   * (or `wide` of its width), its middle `atY` down the screen, blended in by `clawE`. Worked out from the cabinet as the plain camera
-   * sees it this frame, so it frames the same on every screen.
-   */
-  const lensA = newPt();
-  const lensB = newPt();
-  const clawLens = () => {
-    const c = cab!;
-    const mx = (c.x0 + c.x1) / 2;
-    // (Its whole extent on screen: from the front's foot up to the back of its glass ceiling.)
-    if (!p3(mx, c.z1 + 0.2, 0, lensA) || !p3(mx, c.z0, CAB_H.top, lensB)) return;
-    const tall = Math.max(1, lensA.y - lensB.y);
-    const wide = Math.max(1, (c.x1 - c.x0) * lensA.k);
-    const magT = Math.max(1, Math.min(S.claw.maxMag, (S.claw.tall * H) / tall, (S.claw.wide * W) / wide));
-    const mag = 1 + (magT - 1) * clawE;
-    setView(v, W, H, 0, mag, 0, 0, sets);
-    if (!p3(mx, c.z1 + 0.2, 0, lensA) || !p3(mx, c.z0, CAB_H.top, lensB)) return;
-    setView(v, W, H, 0, mag, (S.claw.atY * H - (lensA.y + lensB.y) / 2) * clawE, 0, sets);
-  };
   /** A plan lying flat on its squares (Puddles' pond garden), its frame now. */
   const drawFlat = (p: ShopPlace, now: number, B: number = S.floorBlock) => {
     const img = frameAt(p.name, now);
@@ -4518,20 +2872,111 @@ function startRoom(
     }
     bgLast.set(bgNow);
   };
+  // ---- The room's kit (room-kit.ts): what a boss's own intro, and a scene made from the room, draw with and read. The intro's part
+  // and such a scene are made here, once, from it.
+  const R: RoomKit = {
+    g,
+    cv,
+    v,
+    pt,
+    pq,
+    loaded,
+    room,
+    lv,
+    ups,
+    you,
+    pose,
+    ci,
+    marks,
+    boss,
+    bossPose,
+    bossHead,
+    hisFoot,
+    youFoot,
+    lit,
+    get W() {
+      return W;
+    },
+    get H() {
+      return H;
+    },
+    get DPR() {
+      return DPR;
+    },
+    get camX() {
+      return camX;
+    },
+    get camY() {
+      return camY;
+    },
+    get introNow() {
+      return introNow;
+    },
+    get introT() {
+      return introT;
+    },
+    get attackFrame() {
+      return attackFrame;
+    },
+    P,
+    youOx,
+    youOy,
+    bossOx,
+    bossOy,
+    drawShadows,
+    glow,
+    litAt,
+    drawGlows,
+    frameIdx,
+    tri,
+    flat,
+    drawBubble,
+    fig: () => (crewN < CREW_MAX ? crewFigs[crewN++]! : null),
+    figsFull: () => crewN >= CREW_MAX,
+    figsDrawn: () => crewFigs.slice(0, crewN),
+    kidBox,
+    arrive,
+    walkedOut: onWalkedOut,
+    touch: (img) => pen?.touch(img),
+    get following() {
+      return follow;
+    },
+    setLens: (mag, oy) => setView(v, W, H, 0, mag, oy, 0, sets),
+    dest,
+    kidSquares,
+    get waitFor() {
+      return waitFor;
+    },
+    set waitFor(q) {
+      waitFor = q;
+    },
+    figureOn,
+    youTrail: (clear) => {
+      const t = youTrail.slice(0, youTrailN);
+      if (clear) youTrailN = 0;
+      return t;
+    },
+    findPath: (from, to) => findPath(room, from, to),
+  };
+  introFx = ci?.fx?.(R) ?? null;
+  if (typeof scene === "function") roomFx = scene(R);
   /** The moment the last frame was drawn for (a frame drawn again for a copy or a test's read is that same frame). */
   let drawnAt = 0;
   const draw = (now: number) => {
     drawnAt = now;
-    emN = 0;
+    introFx?.begin?.();
     upsN = ghostN = 0;
-    // (Closing in on the claw machine, the camera comes down to the Close camera too, so you look at the cabinet, not down into it.)
-    const zoomNow = cab ? zoomCur * (1 - clawE) : zoomCur;
+    // (Closing in on something of the scene's (RoomFx `closeUp`), the camera comes down to the Close camera too, so you look at it,
+    // not down into it.)
+    const cu = roomFx?.closeUp;
+    const cuE = cu ? cu.e() : 0;
+    const zoomNow = cu ? zoomCur * (1 - cuE) : zoomCur;
     for (const k of CAM_KEYS) {
       tall[k] = S.close[k] + (f.camTall[k] - S.close[k]) * zoomNow;
       wide[k] = S.close[k] + (f.camWide[k] - S.close[k]) * zoomNow;
     }
     setView(v, W, H, 0, 1, 0, 0, sets);
-    if (cab && clawE > 0) clawLens();
+    if (cu && cuE > 0) cu.lens();
     // (`?report`: the room's parts under the town's names, frame-report.ts: the ceiling and what's past the walls as the sky, the floor
     // as the ground, the pieces and the fight's set as props, the figures, the lights, the tags and bubbles, the card.)
     const rc = REC;
@@ -4539,7 +2984,7 @@ function startRoom(
     bgNow[0] = camX;
     bgNow[1] = camY;
     bgNow[2] = zoomNow;
-    bgNow[3] = clawE;
+    bgNow[3] = cuE;
     bgNow[4] = W;
     bgNow[5] = H;
     bgNow[6] = DPR;
@@ -4567,14 +3012,9 @@ function startRoom(
     } else drawBack(rc);
     // The plans lying flat on their squares (those of one frame are in the back already, as they come first).
     for (let i = backFlats; i < flats.length; i++) drawFlat(flats[i]!, now);
-    // (Folio's intro: the three flat sheets on the clean page, each until it starts folding up; from the walk in.)
-    if (fo && marks) drawFolioSheets();
-    // (Ginger's intro: the crack round the icicle's foot, flat on the ice, 3 squares by 2, centred on the table's spot.)
-    if (iceNow?.crack && ci?.ice) {
-      const fr = ci.ice.props.crack.frames;
-      const img = iceNow.crack.anim === "crack" ? fr[iceNow.crack.frame]! : fr[fr.length - 1]!;
-      flat(img, 0, 0, ci.ice.at.table[0] - 1, ci.ice.at.table[1] - 0.5, 3, 2, 1);
-    }
+    // (A boss's own intro's flat things on the floor.)
+    introFx?.floor?.(now);
+
     // Your destination: a small gold ring on its square until you're there.
     if (dest.on && (you.moving() || waitFor) && P(dest.c, dest.r)) {
       // (On Ginger's catwalk or stairs: on the deck or the step there.)
@@ -4589,7 +3029,7 @@ function startRoom(
     // (Hollow's challenge: the glows over the room, with his dark: drawDarkPass.)
     // (A dim room, Rolling Dough's back room: its lights go on over its dark wash, after everything's drawn.)
     rc?.mark(RP.ground);
-    if (!dk && !art.dim) drawGlows(now);
+    if (!introFx?.holdsGlows && !art.dim) drawGlows(now);
     rc?.mark(RP.lights);
     // Far to near: the pieces by their rows, the Shopkeeper and you (and in a challenge the boss and the board between you) each
     // drawn before the first piece nearer than them.
@@ -4605,14 +3045,12 @@ function startRoom(
     if (boss && marks) {
       boss.pose(now, bossPose);
       addFig(castMoveAt()?.r ?? bossPose.y + bossOy(now), 2);
-      if (rp && introNow) {
-        // (Wrangler's: the bale where it's dragged (the loop on the stand before), the buckets where they tumble: each by its row.)
-        addFig(ropeBale().r - 0.01, 3);
-        if (introNow.rope?.buckets) {
-          addFig(bucketAt("b").r, 4);
-          addFig(bucketAt("w").r, 5);
-        }
-      } else if (introNow || ca || (cw && ci?.crew)) {
+      // (A boss's own intro's set in place of the table and its stools, each thing by its row.)
+      const set = introFx?.set?.(now) ?? null;
+      if (set) {
+        introSet = set;
+        for (let i = 0; i < Math.min(set.length, SET_MAX); i++) addFig(set[i]!.z, 200 + i);
+      } else if (introNow || ca || introFx?.fromWalkIn) {
         // (Across, you and the boss stand on the table's row, at its stools: the table first, you in front of yours. An intro as data's
         // props from the walk in (Timber's log lying there); its `over` ones over everyone (his fog, as it boils up round where he works).)
         addFig(across ? marks.table.r - 0.01 : marks.table.r, 3);
@@ -4623,14 +3061,14 @@ function startRoom(
         }
       }
     }
-    // (Grex's crew, each by his row.)
-    collectCrew(now);
-    collectElves();
-    collectPeople(now);
+    // (The figures drawn from pictures this frame, each by its row: a boss's own intro's, then the room's scene's.)
+    crewN = 0;
+    introFx?.collect?.(now);
+    roomFx?.collect?.(now);
     for (let i = 0; i < crewN; i++) addFig(crewFigs[i]!.z, 8 + i);
-    if (fx) {
+    if (roomFx) {
       Object.assign(fxd, { g, v, camX, camY, W, H, dpr: DPR });
-      fxFigs = fx.figures?.(now) ?? [];
+      fxFigs = roomFx.figures?.(now) ?? [];
       for (let i = 0; i < Math.min(fxFigs.length, FX_MAX); i++) addFig(fxFigs[i]!.z, 100 + i);
     }
     rc?.mark(RP.plan);
@@ -4646,18 +3084,16 @@ function startRoom(
       g.fillRect(0, 0, W, H);
       drawGlows(now);
     }
-    if (iceNow) drawIceBlast();
-    if (fo && introNow?.folio?.plane) drawFolioPlane(introNow.folio.plane);
-    if (rp && introNow?.rope) drawRopeLines();
-    if (dk) drawDarkPass(now);
-    fx?.over?.(fxd, now);
+
+    introFx?.over?.(now);
+    roomFx?.over?.(fxd, now);
     rc?.mark(RP.lights);
     // (The keeper's tag: "Shopkeeper", or its own name: the Battle Tower's "Clerk".)
     if (kidBox.on && !ci && !cave) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
     // (The second keeper's: the Battle Tower seal's "Shop", its pill (20.7 px tall over its foot) 2 px under his sign's frame.)
     if (asideBox.on && !ci) drawTag(def.aside!.name, "sidekick", asideBox.hx, Math.max(asideBox.hy, signLow + 23));
     // (Hollow's intro: your tag fades as the drain starts, so the dark isn't broken by a bright label.)
-    const tagA = darkNow?.tag ?? 1;
+    const tagA = introFx?.youTag?.() ?? 1;
     if (youHead.on && tagA > 0) {
       g.globalAlpha = tagA;
       drawTag(youName(), "you", youHead.x, youHead.y);
@@ -4666,18 +3102,12 @@ function startRoom(
       if (zzz()) drawZzz(g, youHead.x + 9, youHead.y + 10, 1, now, tagA);
     }
     if (ci && introLine && introNow?.line && bossHead.on) drawBubble(introLine, bossHead.x, bossHead.y, bossHead.px);
-    // (Rolling Dough: a guard's or the counter zebra's line, the back table's chatter, the talk beat's lines. In Don Dough's challenge,
-    // Beanie's line after his pop, over him where he watches: intros/zebra.ts's `crewLine` beat.)
-    if (!ci && say && headOf(say.who)) drawBubble(say.text, sayHead.x, sayHead.y, sayHead.px);
+    // (The room's scene's own speech bubbles: a line of one of its people.)
+    roomFx?.labels?.(now);
     if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
-    if (setup && ci?.def.crewLine && introNow?.cast?.crewLine?.on && headOf("crew-e")) drawBubble(ci.def.crewLine, sayHead.x, sayHead.y, sayHead.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
-    // (Ginger's board carriers call out as they come: over them, their size.)
-    const cl = ci?.def.crewLine;
-    if (cl && iceNow?.line && iceNow.carriers) {
-      const [a, b] = iceNow.carriers;
-      if (P((a.c + b.c) / 2, (a.r + b.r) / 2)) drawBubble(cl, pt.x, pt.y - 28 * (pt.k / SQ), 25 * (pt.k / SQ));
-    }
+
+    introFx?.labels?.(now);
     rc?.mark(RP.labels);
     pen?.end();
     placeCard();
@@ -4746,7 +3176,7 @@ function startRoom(
    * opens asks this: the ones that show as you arrive, and a tap on a door's picture (Nov 20: it skipped this, and a tap on the floor
    * behind the back door mid-beat opened its card and stopped your walk).
    */
-  const noCards = () => !!ci || !!backScene?.talking();
+  const noCards = () => !!ci || !!roomFx?.noCards?.();
   const stepCards = () => {
     if (noCards()) return;
     const h = you.here();
@@ -4823,7 +3253,7 @@ function startRoom(
   let alive = true;
   /** Held arrow keys walk you (the town's rule: a key set off closes the room's card and clears a tap's walk; the walk runs on). */
   const keysWalk = () => {
-    if (ci || walkOut || fx?.hold?.()) return;
+    if (ci || roomFx?.hold?.()) return;
     if (!anyHeld()) {
       keysOn = false;
       return;
@@ -4855,31 +3285,19 @@ function startRoom(
     if (Math.abs(zoomTarget - zoomCur) < 0.001) zoomCur = zoomTarget;
     // (On your ride inside, at its pace: RIDES.speed, as in the town.)
     // (Don Dough's walk-out: at the challenge's pace, as a challenge walks you.)
-    if (!ci) you.stepMs = walkOut ? C.walkStepMs : f.youStepMs / rideSpeed(riding()?.id);
+    if (!ci) you.stepMs = roomFx?.pace?.() ?? f.youStepMs / rideSpeed(riding()?.id);
     keysWalk();
-    // (Grex's crew: one in your way (a machine, the pallet on the floor) and you stop where you are; tap again to go round.)
-    if (cw && !ci) {
-      const nx = you.peek();
-      if (nx && crewTakes(nx.c, nx.r)) you.halt();
-    }
-    // (Ginger's elves: one in your way and you wait, then go on or round.)
-    stepYouElves();
+    // (Something of the room's scene in your way: you stop, wait or go round, as its scene has it.)
+    roomFx?.beforeYou?.();
     you.update(now);
     // (Your ride's moving sound inside too, as in the town: ride-sound.ts.)
     if (you.moving()) rideMoving(riding()?.id);
     stepIntro(now);
-    stepCrew(dt * 1000, now);
-    stepElves(dt * 1000);
-    stepScene(now);
+    // (The room's scene, a frame on.)
+    roomFx?.step?.(dt * 1000, now);
     if (!ci) stepSounds(now);
     stepCards();
-    // Boingo's claw machine: standing still at its spot (and the view on you), the camera glides in on the cabinet; out as you leave.
-    if (cab) {
-      const h = you.here();
-      const at = !ci && follow && !you.moving() && h.c === art.claw!.spot.c && h.r === art.claw!.spot.r;
-      clawT = Math.max(0, Math.min(1, clawT + ((at ? 1 : -1) * dt * 1000) / S.claw.glideMs));
-      clawE = clawT * clawT * (3 - 2 * clawT);
-    }
+
     if (follow) {
       // A critically damped spring toward you (the town's), solved exactly for the frame; in a challenge, toward its framing.
       you.pose(now, pose);
@@ -4888,10 +3306,12 @@ function startRoom(
       // (Rolling Dough's back room: seen whole from its own camera; at Close, following you, no nearer its front than that.)
       const fc = art.fixCam;
       if (fc && !marks) [gx, gy] = zoomTarget === 1 ? [fc.x, fc.y] : [gx, Math.min(gy, fc.y + 1)];
-      // (Closing in on the claw machine: toward the cabinet's front middle.)
-      if (cab && clawE > 0) {
-        gx += ((cab.x0 + cab.x1) / 2 - gx) * clawE;
-        gy += (cab.z1 - gy) * clawE;
+      // (Closing in on something of the scene's: toward where its close-up looks.)
+      const cu = roomFx?.closeUp;
+      const cuE = cu ? cu.e() : 0;
+      if (cu && cuE > 0) {
+        gx += (cu.x - gx) * cuE;
+        gy += (cu.y - gy) * cuE;
       }
       const w = f.followSpring;
       const e = Math.exp(-w * dt);
@@ -4916,9 +3336,8 @@ function startRoom(
     REC?.end(you.moving(), NaN, NaN, RF.room);
     FPS?.tick(now);
     if (warmLeft > 0 && (settleFirst ? settled(gap) : --warmLeft === 0)) warmed();
-    // (Folio's: once its intro hands over to the crumple, the room is under the crumple's cover, its last frame what the crumple
-    // took: it stops drawing, so the crumple has the page's thread to itself.)
-    if (fo && introDone) {
+    // (An intro whose transition takes the room's last frame: the room stops drawing, so that has the page's thread to itself.)
+    if (introFx?.stopsWhenDone && introDone) {
       raf = 0;
       return;
     }
@@ -4987,18 +3406,8 @@ function startRoom(
   const onKid = (x: number, y: number): boolean => kidBox.on && x >= kidBox.x0 && x <= kidBox.x1 && y >= kidBox.y0 && y <= kidBox.y1;
   /** (x, y) is on the room's second keeper's picture. */
   const onAside = (x: number, y: number): boolean => asideBox.on && x >= asideBox.x0 && x <= asideBox.x1 && y >= asideBox.y0 && y <= asideBox.y1;
-  /** Rolling Dough's front room: the guard whose picture (x, y) is on (as drawn this frame, a finger's 44 px across at least), or null. */
-  const guardAt = (x: number, y: number): "guard-a" | "guard-b" | null => {
-    if (!front || ci) return null;
-    for (const g of ZEBRA_GUARDS) {
-      if (!headOf(g.name)) continue;
-      const hw = Math.max(22, sayHead.px * 0.3);
-      if (Math.abs(x - sayHead.x) <= hw && y >= sayHead.y && y <= sayHead.y + sayHead.px) return g.who;
-    }
-    return null;
-  };
   /** What a press or its release at (x, y) is on (tap.ts `pressKey`): the same at both walks you, as in the town. */
-  const keyAt = (x: number, y: number): string => (onSlot(x, y) ? "claw-slot" : guardAt(x, y) ? `zebra-${guardAt(x, y)}` : onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y)));
+  const keyAt = (x: number, y: number): string => (roomFx?.tapKey?.(x, y) ?? (onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y))));
   /**
    * The door whose card a tap at (x, y) opens at once (its picture, from anywhere: Nov 20), or -1. Not the Shopkeeper over it, and not the
    * floor just inside a door: that still walks you there, its card showing as you arrive (as before). None while there are no cards
@@ -5018,33 +3427,17 @@ function startRoom(
     if (onAside(x, y)) return tapTarget(room, here, def.aside!.keeper[0]!.c, def.aside!.keeper[0]!.r);
     const sq = squareAt(x, y);
     if (!sq) return null;
-    if (onCabinet(sq)) return { kind: "square" as const, dest: { c: art.claw!.spot.c, r: art.claw!.spot.r } };
+    // (A square of something of the scene's: you walk up to it, to its spot.)
+    const own = roomFx?.tapSquare?.(sq);
+    if (own) return { kind: "square" as const, dest: own };
     return tapTarget(room, here, sq.c, sq.r);
-  };
-  /**
-   * On the claw machine's coin slot (Boingo's Funhouse), zoomed in at it: its box on screen as drawn this frame, grown to a finger's
-   * 44 px at least.
-   */
-  const onSlot = (x: number, y: number): boolean => {
-    const b = cabHits.slot;
-    if (!cab || !b.on || clawE < 0.5 || ci) return false;
-    const cx = (b.x0 + b.x1) / 2;
-    const cy = (b.y0 + b.y1) / 2;
-    const hw = Math.max(22, (b.x1 - b.x0) / 2);
-    const hh = Math.max(22, (b.y1 - b.y0) / 2);
-    return Math.abs(x - cx) <= hw && Math.abs(y - cy) <= hh;
-  };
-  /** A square of the claw machine's (a tap there walks you up to it, to its spot). */
-  const onCabinet = (sq: Sq | null): boolean => {
-    const cl = art.claw;
-    return !!cl && !!sq && sq.c >= cl.at.col && sq.c < cl.at.col + cl.at.w && sq.r > cl.at.row - cl.at.d && sq.r <= cl.at.row;
   };
   const local = (e: PointerEvent) => {
     const rc = box.getBoundingClientRect();
     return { x: e.clientX - rc.left, y: e.clientY - rc.top };
   };
   const onDown = (e: PointerEvent) => {
-    if (ci || walkOut || fx?.hold?.()) return; // (A challenge plays out on its own: no walking, no looking around. Don Dough's walk-out too; the tower's floor walk-in.)
+    if (ci || roomFx?.hold?.()) return; // (A challenge plays out on its own: no walking, no looking around. Don Dough's walk-out too; the tower's floor walk-in.)
     cv.setPointerCapture?.(e.pointerId);
     P(camX, camY - 0.5, pq[0]);
     P(camX, camY + 0.5, pq[1]);
@@ -5086,16 +3479,8 @@ function startRoom(
     }
     if (press.up(keyAt(xy.x, xy.y)) !== "walk") return;
     going = null;
-    // (Rolling Dough's front room: a tapped guard tells you he's in the back. You stay where you are.)
-    const gd = guardAt(xy.x, xy.y);
-    if (gd) {
-      front!.guard(performance.now(), gd, (saidLast = pickLine(ZEBRA_BACK_LINES, saidLast)));
-      return;
-    }
-    if (onSlot(xy.x, xy.y)) {
-      openClawMachine();
-      return;
-    }
+    // (A tap on something of the scene's own.)
+    if (roomFx?.tap?.(xy.x, xy.y)) return;
     // (A door's picture, from anywhere in the room: its card at once; its button runs you there. Nov 20.)
     const di = doorTap(xy.x, xy.y);
     if (di >= 0) return aimDoor(di);
@@ -5105,10 +3490,10 @@ function startRoom(
   };
   /** Sets you off to `to`: round Grex's machines where they are now; round Ginger's elves, or wait where you are while they're in the way. False: no way. */
   const setOff = (to: Sq): boolean => {
-    const path = EA ? wayRoundElves(you.here(), to) : findWay(you.here(), to);
+    const path = roomFx?.way ? roomFx.way(you.here(), to) : findPath(room, you.here(), to);
     waitFor = null;
     if (!path) {
-      if (!EA || !findPath(room, you.here(), to)) return false;
+      if (!roomFx?.waits || !findPath(room, you.here(), to)) return false;
       if (you.moving()) you.halt();
       waitFor = { c: to.c, r: to.r };
       Object.assign(dest, { c: to.c, r: to.r, on: true });
@@ -5146,7 +3531,7 @@ function startRoom(
   cv.dataset.room = def.home;
   // (Rolling Dough: which of its rooms.)
   if (def.part) cv.dataset.part = def.part;
-  const hookAt = (kind: "keeper" | "aside" | "door" | "pass" | "pic" | "square" | "slot" | "guard-a" | "guard-b", sq?: readonly [number, number] | DoorTo) => {
+  const hookAt = (kind: string, sq?: readonly [number, number] | DoorTo) => {
     if (!testSwitchesAllowed()) return null;
     // (A door's picture (Nov 20; `sq`: where it leads, "out" the way out): a point on it, high on its picture, that a tap finds, or null.)
     if (kind === "pic") {
@@ -5163,20 +3548,10 @@ function startRoom(
         }
       return null;
     }
-    // (Rolling Dough's front room: the middle of the part of a guard's tap box (`guardAt`, head to feet) that's on screen this frame.
-    // On a computer, with the camera at rest on you in the middle of the room, his feet are below the room's bottom edge: his middle was
-    // off screen and this said null while a finger could still tap his head and chest; Nov 12.)
-    if (kind === "guard-a" || kind === "guard-b") {
-      if (!front || !headOf(kind)) return null;
-      const y0 = Math.max(sayHead.y, 0);
-      const y1 = Math.min(sayHead.y + sayHead.px, H);
-      return sayHead.x > 0 && sayHead.x < W && y1 - y0 >= 12 ? { x: sayHead.x, y: (y0 + y1) / 2 } : null;
-    }
-    // (Boingo's claw machine's coin slot, as drawn this frame: null unless you're zoomed in at it.)
-    if (kind === "slot") {
-      const b = cabHits.slot;
-      return cab && b.on && clawE >= 0.5 ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;
-    }
+    // (Something of the scene's own: the claw machine's coin slot.)
+    const mine = roomFx?.hookAt?.(kind);
+    if (mine !== undefined) return mine;
+    if (kind !== "keeper" && kind !== "aside" && kind !== "door" && kind !== "pass" && kind !== "square") return null;
     // (The keeper: a point on his box that a tap finds, low on him first, and not under the chat box, a card or the buttons over the room,
     // as a door's picture is: at a tablet across the town chat covers the tower clerk's head and chest. The review of #1242, finding 6.)
     if (kind === "keeper" || kind === "aside") {
@@ -5209,7 +3584,7 @@ function startRoom(
   };
   const hookCam = () =>
     testSwitchesAllowed()
-      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
+      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: 0, clawPlay: null, ...roomFx?.hookCam?.() }
       : null;
   const hookRide = () => (testSwitchesAllowed() ? { ...seen, stepMs: you.stepMs, foot: youFoot.on ? [youFoot.x, youFoot.y] : null } : null);
   /** (Tests) A challenge's state: its step ("walk" until you're both on your marks), where you and the boss stand, the line and the board showing. */
@@ -5233,101 +3608,17 @@ function startRoom(
       line: !!introNow?.line && bossHead.on,
       // (Birdie's crossing gates: what each plays now, "idle", "lower" or "down": `plays`.)
       plays: art.plays ? Object.fromEntries(Object.entries(art.plays).map(([n, pl]) => [n, playing(n, now)?.name === pl.lower ? "lower" : playing(n, now) ? "down" : "idle"])) : null,
-      // (Ginger's own: his move, the blast, the icicle, the table, the crack, the door, the carriers, the board, the light, the pieces.)
-      ice: iceNow
-        ? {
-            move: iceNow.move?.anim ?? null,
-            blast: iceNow.blast?.anim ?? null,
-            shard: iceNow.shard ? { anim: iceNow.shard.anim, lift: Math.round(iceNow.shard.lift) } : null,
-            table: iceNow.table >= 0,
-            crack: iceNow.crack?.anim ?? null,
-            door: iceNow.door,
-            carriers: iceNow.carriers?.map((c) => ({ at: [Math.round(c.c * 100) / 100, Math.round(c.r * 100) / 100], anim: c.anim })) ?? null,
-            board: iceNow.board ? { at: [Math.round(iceNow.board.c * 100) / 100, Math.round(iceNow.board.r * 100) / 100], lift: Math.round(iceNow.board.lift) } : null,
-            onTable: iceNow.onTable,
-            light: iceNow.light?.anim ?? null,
-            pieces: Math.round(iceNow.pieces * 100) / 100,
-            crewLine: !!iceNow.line,
-          }
-        : null,
-      // (Folio's own: its move, the stools' and table's folding (sheet, fold, idle), the plane, the packet, the board on the table, the
-      // game's own board.)
-      folio: introNow?.folio
-        ? {
-            move: introNow.folio.move.anim,
-            stools: introNow.folio.stools.map((x) => x.anim),
-            table: introNow.folio.table.anim,
-            plane: introNow.folio.plane ? { anim: introNow.folio.plane.anim, at: [Math.round(introNow.folio.plane.c * 100) / 100, Math.round(introNow.folio.plane.r * 100) / 100], lift: Math.round(introNow.folio.plane.lift * 100) / 100 } : null,
-            packet: !!introNow.folio.packet,
-            board: introNow.folio.board?.anim ?? null,
-            real: introNow.folio.real,
-          }
-        : null,
-      // (Hollow's own: his channel line this time, while it shows; and the dark: his move, his strand, the lanterns out, the string's
-      // bulbs dark, the tree, the dark's level, the blackout, the dim light, the iris.)
+      // (Its channel line this time, while it shows.)
       chant: introNow?.chant && bossHead.on ? chant : null,
-      dark: darkNow
-        ? {
-            move: darkNow.move?.anim ?? null,
-            bulbs: darkNow.bulbs,
-            lanterns: darkNow.lanterns.filter((l) => l.since >= 0).length,
-            run: darkNow.run,
-            tree: darkNow.tree.out,
-            tag: darkNow.tag,
-            level: darkNow.level,
-            black: darkNow.black,
-            pool: darkNow.pool,
-            iris: darkNow.iris,
-          }
-        : null,
-      // (Wrangler's own: his move, the lasso's loop, the bale (how far along its drag; the stand hidden from the yank), the ropes out,
-      // the buckets.)
-      rope: introNow?.rope
-        ? {
-            move: introNow.rope.move?.anim ?? null,
-            lasso: introNow.rope.lasso?.anim ?? null,
-            bale: introNow.rope.bale ? Math.round(introNow.rope.bale.u * 100) / 100 : null,
-            baleAt: introNow.rope.bale ? [Math.round(ropeBale().c * 100) / 100, Math.round(ropeBale().r * 100) / 100] : null,
-            standHidden: !!introNow.rope.bale,
-            out: introNow.rope.out,
-            buckets: introNow.rope.buckets?.anim ?? null,
-          }
-        : null,
-      // (Grex's own: his move, the line he called this time, the crew (stopped, walking, each one where and doing what), your
-      // lift and its plate's height, the table's wobble, where it stands.)
+      // (The line it said this time, of its several.)
       lineText: introNow?.line && bossHead.on ? introLine : null,
-      crew: introNow?.crew
-        ? {
-            move: introNow.crew.move?.anim ?? null,
-            stopped: introNow.crew.stopped,
-            walk: introNow.crew.walk,
-            lift: introNow.crew.lift.anim,
-            plate: plateUp(),
-            table: introNow.crew.table.anim,
-            tableAt: [Math.round(crewTableAt().c * 1000) / 1000, Math.round(crewTableAt().r * 1000) / 1000],
-            figs: crewHook(),
-          }
-        : null,
-      // (Dash's own: his move, whether he's off or on his spot, his dust trail, the shoe-box table, the board (how far over the
-      // table: 0 on it), the pieces, the pop, the stools.)
-      blitz: introNow?.blitz
-        ? {
-            move: introNow.blitz.move?.anim ?? null,
-            frame: introNow.blitz.move?.frame ?? -1,
-            gone: introNow.blitz.gone,
-            here: introNow.blitz.here,
-            dust: introNow.blitz.dust >= 0,
-            table: introNow.blitz.table?.anim ?? null,
-            board: introNow.blitz.board === null ? null : Math.round(introNow.blitz.board * 100) / 100,
-            pieces: introNow.blitz.pieces,
-            pop: introNow.blitz.pop >= 0,
-            stools: introNow.blitz.stools?.anim ?? null,
-          }
-        : null,
+
       table: !!introNow?.table,
       stools: introNow?.stools ? [[marks!.bossStool.c, marks!.bossStool.r], [marks!.youStool.c, marks!.youStool.r]] : [],
       // (An intro as data's own, in the names its e2e reads (its data's `view`: Alfil's pyramid, Big Boy's blocks and the board's
       // drop, Timber's wood, Smudgy's cloth); none of them for any other.)
+      ...INTRO_HOOK_NONE,
+      ...introFx?.hook?.(),
       pyramid: null,
       blocks: null,
       drop: 0,
@@ -5335,44 +3626,6 @@ function startRoom(
       cloth: null,
       ...(introNow?.cast ? ca?.data.view?.(introNow.cast) : null),
     };
-  };
-  /** (Tests) The crew drawn last frame: each one's sheet's row's animation, where (squares), mirrored, raised. */
-  const crewHook = () =>
-    crewFigs.slice(0, crewN).map((fg) => {
-      const name = fg.img === loaded.kid.img ? "dealer" : (Object.keys(CREW_SHEETS) as CrewName[]).find((k) => loaded.crew?.[k] === fg.img) ?? "?";
-      const anims = name === "dealer" ? { idle: { row: 0 }, walk: { row: 1 } } : (CREW_SHEETS[name as CrewName].anims as Record<string, { row: number }>);
-      const anim = Object.entries(anims).find(([, a]) => a.row * fg.h === fg.sy)?.[0] ?? "?";
-      return { name, anim, frame: Math.round(fg.sx / fg.w), at: [Math.round(fg.c * 100) / 100, Math.round(fg.r * 100) / 100], flip: fg.flip, up: fg.up };
-    });
-  /**
-   * (Tests) Grex's machines and crew in his shop: each machine's foot, animation, whether it's waiting for someone in its way, the
-   * squares it takes; the pallet; every figure drawn.
-   */
-  const hookCrew = () => {
-    if (!testSwitchesAllowed() || !cw) return null;
-    lift!.pose(liftPose);
-    fork!.pose(forkPose);
-    const m = (p: MachinePose, mc: Machine) => ({ at: [Math.round(p.c * 100) / 100, Math.round(p.r * 100) / 100], anim: p.anim, waiting: p.waiting, leg: mc.i });
-    return { lift: m(liftPose, lift!), forklift: m(forkPose, fork!), pallet: fork!.pallet, figs: crewHook(), you: [you.hereC(), you.hereR()] };
-  };
-  /**
-   * (Tests) Ginger's igloo: the elves (each one's foot, lift, animation, whether it's waiting for you), the squares they take, and your
-   * figure as drawn in each of the last frames (`trail`: your foot in squares, your lift, your feet on screen and your draw order),
-   * cleared by `clear`.
-   */
-  const hookElves = (clear = false) => {
-    if (!testSwitchesAllowed() || !EA) return null;
-    const names = ["red", "green", "blue", "box", "pad"];
-    const out = {
-      elves: elfPoses.map((p, i) => ({ name: names[i]!, at: [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100], up: Math.round(liftAt(lv, p.x, p.y) * 10) / 10, anim: p.anim, waiting: p.waiting })),
-      taken: Array.from(elfSq.slice(0, elfN), (k) => [k % n, Math.floor(k / n)]),
-      you: [you.hereC(), you.hereR()],
-      waiting: waitFor ? [waitFor.c, waitFor.r] : null,
-      pairT: Math.round(pair!.t),
-      trail: youTrail.slice(0, youTrailN),
-    };
-    if (clear) youTrailN = 0;
-    return out;
   };
   const hookBench = (k: number, move = false) => {
     if (!testSwitchesAllowed()) return null;
@@ -5447,41 +3700,7 @@ function startRoom(
     camY = focus.y;
     return true;
   };
-  /**
-   * (Tests) Rolling Dough's people: each one drawn (its name, animation, frame, foot and mirroring), who's talking and what, the talk
-   * beat's step, the chatter's place, and you. Null in any other room.
-   */
-  const hookZebra = () => {
-    if (!testSwitchesAllowed() || !pf) return null;
-    const now = performance.now();
-    you.pose(now, pose);
-    return {
-      part: def.part ?? "front",
-      figs: sceneFigs.map((p) => ({ name: p.name, anim: p.anim, frame: p.frame, at: [p.c, p.r], flip: p.flip })),
-      say,
-      beat,
-      chatter: backScene?.where() ?? null,
-      you: [pose.x, pose.y],
-      // (The walk-out: whether it's on, the set's things still kept, and what's carried where, how solid.)
-      out: walkOut ? { kept: keptNow.slice(), carried: carriedNow.map((q) => ({ item: q.item, at: [q.c, q.r], a: q.a ?? 1 })) } : null,
-      alpha: Object.fromEntries(sceneFigs.map((p) => [p.name, p.a ?? 1])),
-      // (Don's part drawn over his table, seated: its rows from his frame's top, and where in them his drawing starts (its first row with
-      // a pixel), so a test reads how much of him shows over the table. RoomArt `overTable`.)
-      over: overDrawn ? { z: overDrawn.z, rows: overDrawn.rows, from: firstRow(overDrawn.img) } : null,
-    };
-  };
-  /** (Tests) The first row of a picture with a pixel in it. */
-  const firstRow = (img: CanvasImageSource & { width: number; height: number }): number => {
-    const c = document.createElement("canvas");
-    c.width = img.width;
-    c.height = img.height;
-    const q = c.getContext("2d")!;
-    q.drawImage(img, 0, 0);
-    const d = q.getImageData(0, 0, c.width, c.height).data;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
-    return c.height;
-  };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
+  const offHooks = setHooks({ __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
@@ -5491,9 +3710,7 @@ function startRoom(
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
     /** Talk with no crate (Rolling Dough's counter zebra): he says his next line. The card stays open. */
-    talk: () => {
-      if (front && def.says?.length) front.keeper(performance.now(), (saidLast = pickLine(def.says, saidLast)));
-    },
+    talk: () => roomFx?.talk?.(),
     /**
      * The second keeper's Talk (the Battle Tower's seal, Dec 5): his card closes and he says one of his lines, a new one each time, in a
      * bubble over him, talking as it shows.
@@ -5509,9 +3726,7 @@ function startRoom(
     },
     /** Don Dough's Challenge: his card steps aside and his beat plays (once a visit), then the walk-out, then the challenge. */
     challenge: () => {
-      if (!backScene || backScene.talking()) return;
-      backScene.talk(performance.now());
-      close();
+      if (roomFx?.challenge?.()) close();
     },
     recenter: () => {
       follow = true;
@@ -5564,13 +3779,12 @@ function startRoom(
         you.go(path);
       }
     },
-    busy: () => !!cab && CLAW_PLAY.open,
+    busy: () => !!roomFx?.busy?.(),
     stop: () => {
       alive = false;
       if (warmTimer > 0) clearTimeout(warmTimer);
       warmTimer = -1;
-      // (Out of the Funhouse: its claw machine's controls close; any play is already done on the server.)
-      if (cab) closeClawMachine();
+      roomFx?.stop?.();
       halt();
       offOpening();
       ro.disconnect();
