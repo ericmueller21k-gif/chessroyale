@@ -773,8 +773,8 @@ export class GlPen implements Pen {
     f[o + 9] = mode;
   }
   /** A picture's color: white at the alpha now (its pixels are stored times their own alpha). */
-  private tint(): number {
-    const a = Math.max(0, Math.min(255, Math.round(this.s.alpha * 255)));
+  private tint(k = 1): number {
+    const a = Math.max(0, Math.min(255, Math.round(this.s.alpha * k * 255)));
     return ((a << 24) | (a << 16) | (a << 8) | a) >>> 0;
   }
   /** A CSS color at the alpha now, times its alpha, as a vertex's bytes. */
@@ -964,14 +964,66 @@ export class GlPen implements Pen {
     const r1 = t0 + 0.5;
     const r2 = Math.max(r0, u1 - 0.5);
     const r3 = Math.max(r1, t1 - 0.5);
-    const col = this.tint();
     const m = s.smooth ? 0 : 1;
     const x1 = dx + dw;
     const y1 = dy + dh;
-    this.vert(s.a * dx + s.c * dy + s.e, s.b * dx + s.d * dy + s.f, u0, t0, r0, r1, r2, r3, col, m);
-    this.vert(s.a * x1 + s.c * dy + s.e, s.b * x1 + s.d * dy + s.f, u1, t0, r0, r1, r2, r3, col, m);
-    this.vert(s.a * x1 + s.c * y1 + s.e, s.b * x1 + s.d * y1 + s.f, u1, t1, r0, r1, r2, r3, col, m);
-    this.vert(s.a * dx + s.c * y1 + s.e, s.b * dx + s.d * y1 + s.f, u0, t1, r0, r1, r2, r3, col, m);
+    // Its four corners on the screen.
+    let ax = s.a * dx + s.c * dy + s.e;
+    let ay = s.b * dx + s.d * dy + s.f;
+    let bx = s.a * x1 + s.c * dy + s.e;
+    let by = s.b * x1 + s.d * dy + s.f;
+    let cx = s.a * x1 + s.c * y1 + s.e;
+    let cy = s.b * x1 + s.d * y1 + s.f;
+    let ex = s.a * dx + s.c * y1 + s.e;
+    let ey = s.b * dx + s.d * y1 + s.f;
+    // (Thinner than a pixel one way (a wall seen edge on, a far sliver): the GPU would draw it whole where it crosses a pixel's
+    // middle and not at all where it doesn't. Drawn a pixel thick and as much fainter instead, as a 2D canvas's own smoothing shows it.)
+    let faint = 1;
+    const ux = bx - ax;
+    const uy = by - ay;
+    const vx = ex - ax;
+    const vy = ey - ay;
+    const cr = ux * vy - uy * vx;
+    const lu = Math.hypot(ux, uy);
+    const lv = Math.hypot(vx, vy);
+    if (cr !== 0 && lu > 0 && lv > 0) {
+      const sg = cr > 0 ? 1 : -1;
+      const across = Math.abs(cr) / lv;
+      if (across < 1) {
+        const k = ((1 - across) / 2) * sg;
+        const nx = (vy / lv) * k;
+        const ny = (-vx / lv) * k;
+        ax -= nx;
+        ay -= ny;
+        ex -= nx;
+        ey -= ny;
+        bx += nx;
+        by += ny;
+        cx += nx;
+        cy += ny;
+        faint *= across;
+      }
+      const down = Math.abs(cr) / lu;
+      if (down < 1) {
+        const k = ((1 - down) / 2) * sg;
+        const nx = (-uy / lu) * k;
+        const ny = (ux / lu) * k;
+        ax -= nx;
+        ay -= ny;
+        bx -= nx;
+        by -= ny;
+        ex += nx;
+        ey += ny;
+        cx += nx;
+        cy += ny;
+        faint *= down;
+      }
+    }
+    const col = this.tint(faint);
+    this.vert(ax, ay, u0, t0, r0, r1, r2, r3, col, m);
+    this.vert(bx, by, u1, t0, r0, r1, r2, r3, col, m);
+    this.vert(cx, cy, u1, t1, r0, r1, r2, r3, col, m);
+    this.vert(ex, ey, u0, t1, r0, r1, r2, r3, col, m);
     this.quadIdx(v0);
     this.stats.quads++;
   }
@@ -1535,6 +1587,51 @@ export class GlPen implements Pen {
   fillText(text: string, x: number, y: number): void {
     const s = this.s;
     if (typeof s.fill !== "string" || !text) return;
+    if (s.b === 0 && s.c === 0 && s.a > 0 && Math.abs(s.a - s.d) < 1e-6 * s.a) {
+      // Words square to the screen (every sign, tag and bubble): made as a picture at their own size on the screen's pixels, at their
+      // place to a quarter of a pixel, and put down pixel for pixel: as sharp as a 2D canvas writes them, at any pixel ratio.
+      const k = s.a;
+      const X = s.a * x + s.e;
+      const Y = s.d * y + s.f;
+      let px = Math.floor(X);
+      let py = Math.floor(Y);
+      let qx = Math.round((X - px) * 4) / 4;
+      let qy = Math.round((Y - py) * 4) / 4;
+      if (qx >= 1) ((qx = 0), px++);
+      if (qy >= 1) ((qy = 0), py++);
+      const key = `=${s.font}|${s.fill}|${s.align}|${s.baseline}|${k.toFixed(4)}|${qx}|${qy}|${text}`;
+      let t = this.texts.get(key);
+      if (!t) {
+        const m = this.measureText(text);
+        const size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(s.font)?.[1] ?? "16");
+        const pad = 3;
+        const left = Math.ceil(Math.max(m.actualBoundingBoxLeft ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? m.width : 0) * k) + pad;
+        const right = Math.ceil(Math.max(m.actualBoundingBoxRight ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? 0 : m.width) * k) + pad;
+        const up = Math.ceil(Math.max(m.actualBoundingBoxAscent ?? 0, size * 1.2) * k) + pad;
+        const down = Math.ceil(Math.max(m.actualBoundingBoxDescent ?? 0, size * 0.8) * k) + pad;
+        const cv = document.createElement("canvas");
+        cv.width = left + right;
+        cv.height = up + down;
+        const g = cv.getContext("2d")!;
+        g.setTransform(k, 0, 0, k, left + qx, up + qy);
+        g.font = s.font;
+        g.fillStyle = s.fill;
+        g.textAlign = s.align;
+        g.textBaseline = s.baseline;
+        g.fillText(text, 0, 0);
+        t = { cv, ax: left, ay: up, k: 1 };
+        if (this.texts.size > 300) this.texts.clear();
+        this.texts.set(key, t);
+      }
+      const keep = [s.a, s.d, s.e, s.f, s.smooth] as const;
+      s.a = s.d = 1;
+      s.e = s.f = 0;
+      s.smooth = false;
+      this.drawImage(t.cv, px - t.ax, py - t.ay);
+      [s.a, s.d, s.e, s.f] = [keep[0], keep[1], keep[2], keep[3]];
+      s.smooth = keep[4];
+      return;
+    }
     const k = Math.round(Math.sqrt(Math.max(Math.abs(s.a * s.d - s.b * s.c), 1e-12)) * 100) / 100;
     const key = `${s.font}|${s.fill}|${s.align}|${s.baseline}|${k}|${text}`;
     let t = this.texts.get(key);

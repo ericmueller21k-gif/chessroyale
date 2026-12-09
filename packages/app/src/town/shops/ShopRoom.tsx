@@ -1941,6 +1941,7 @@ function startRoom(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     drawRoof();
+    pen?.touch(roof);
     gb?.roofChanged();
     bgStill[0] = NaN;
     return true;
@@ -4368,10 +4369,10 @@ function startRoom(
     setView(v, W, H, 0, mag, (S.claw.atY * H - (lensA.y + lensB.y) / 2) * clawE, 0, sets);
   };
   /** A plan lying flat on its squares (Puddles' pond garden), its frame now. */
-  const drawFlat = (p: ShopPlace, now: number) => {
+  const drawFlat = (p: ShopPlace, now: number, B: number = S.floorBlock) => {
     const img = frameAt(p.name, now);
     const d = p.d ?? 1;
-    flat(img, 0, img.height - d * SQ, p.col, p.row - d + 1, p.w ?? 1, d, S.floorBlock);
+    flat(img, 0, img.height - d * SQ, p.col, p.row - d + 1, p.w ?? 1, d, B);
   };
   /** The plans that come first and have one frame (they never change): drawn with the floor, so kept with it. */
   let backFlats = 0;
@@ -4491,8 +4492,11 @@ function startRoom(
     }
     rc?.mark(RP.sky);
     const t0 = triN;
-    flat(floor, 0, 0, 0, 0, n, n, S.floorBlock);
-    for (let i = 0; i < backFlats; i++) drawFlat(flats[i]!, 0);
+    // (The engine's layer lays every square by itself, as the old room's WebGL back did (back-gl.ts): nothing of the floor shifts.
+    // The 2D canvas's own way, `?back=2d`, lays far squares `floorBlock` to a block.)
+    const B = pen ? 1 : S.floorBlock;
+    flat(floor, 0, 0, 0, 0, n, n, B);
+    for (let i = 0; i < backFlats; i++) drawFlat(flats[i]!, 0, B);
     backTris = triN - t0;
     rc?.mark(RP.ground);
   };
