@@ -2012,8 +2012,9 @@ function startTown(
     if (!ENGINE_3D || eng || bare) return Promise.resolve();
     return (bareMaking ??= startBare3D(cv).then(
       (e) => {
-        if (!alive || eng) e.dispose();
-        else bare = e;
+        if (!alive || eng) return e.dispose();
+        bare = e;
+        cv.dataset.engine = "3d";
       },
       (e) => console.warn("town 3d (a room's):", e),
     ));

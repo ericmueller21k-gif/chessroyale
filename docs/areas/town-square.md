@@ -691,23 +691,38 @@ in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window. 
 (screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
 sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
 
-**Rooms on the engine (Dec 9, Eric: "Every single thing should be built on the new engine in the entire open world."):** a room's frame is
-drawn by the world engine's ordered layer (`world/pen.ts`), on the room's own WebGL canvas (`canvas.town-shop-canvas`, `data-engine="3d"`,
-`data-backend="webgl"`). Every picture (the ceiling, the floor's squares as triangles, the walls' strips, each piece, figure, light, tag and
-bubble) is a textured rectangle or triangle sent to the GPU in the order the room draws it, far to near; a lobby frame is about 270
-pictures in 6 draw calls. `g` in `ShopRoom.tsx` and in every scene (`FxDraw.g`) is a `Pen`: the 2D canvas's calls a room uses, so room
-code is written as before. What a room may not use (the pen names it once in the console and `__shopPen().missed` lists it): shadows,
-patterns, filters, a clip that isn't a rectangle square to the screen, a `Path2D` without its words (`pathOf`). A canvas drawn on again
-after it was first shown needs `pen.touch(canvas)` (Birdie's flap board). A WebGL canvas keeps its pixels only until they're shown, so
-whoever copies the room's canvas calls `freshen(canvas)` first and copies before yielding (`shops/snap.ts`, Folio's crumple). The GPU's own edge smoothing is off, as on the street (it cost a third of
-the frame rate on a software GPU): a shape's edge (the plain pawn, a shadow, a ring, a rope) is feathered over one screen pixel in its own
-triangles; a picture's edge is its own pixels' (`new GlPen(canvas, true)` turns the GPU's smoothing on). On a software GPU (headless
-Chromium, CI) a room draws at about half the 2D canvas's rate (30 fps against 60 in the lobby, measured Dec 9): the CPU fills WebGL's
-pixels there. Nothing is kept between frames: the Nov 11 kept back, `back-gl.ts`,
-the counter's and the claw cabinet's kept pictures are `?engine=old`'s alone (the street's switch draws the 2D room as before). Hooks:
-`__shopPen()` (rectangles, triangles, draw calls, pages, `missed`), `__shopPixels(x, y, w, h)` (the room's pixels now, either way);
-`__shopStill()` says `gl` true, `backTris` 0 and the floor's triangles as `glTris`. Guard: `e2e/shop.spec.ts`, "?fps in a room …: the room
-is drawn by the engine's GPU layer, never on a 2D canvas". [2026-12-09-rooms-on-engine.md](../decisions/2026-12-09-rooms-on-engine.md).
+**Rooms on the engine (Dec 9, Eric: "Every single thing should be built on the new engine in the entire open world ... Why would we run
+them both in tandem ever?"):** a room's frame is drawn by the world engine itself: its ordered layer (`world/pen.ts`, `Engine.pen()`), on
+the town's own canvas (`canvas.town-canvas`) and the engine's one WebGL context. The page has no other WebGL context, and the room's own
+canvas (`canvas.town-shop-canvas`, `data-engine="3d"`, `data-backend="webgl"`) has no context at all: it takes the taps and carries what
+tests read (`data-you`, `data-ready`, its size).
+- **The frame:** every picture (the ceiling, the floor's squares as triangles, the walls' strips, each piece, figure, light, tag and
+  bubble) is a textured rectangle or triangle sent to the GPU in the order the room draws it, far to near; a lobby frame is about 270
+  pictures in 6 draw calls. `g` in `ShopRoom.tsx` and in every scene (`FxDraw.g`) is a `Pen`: the 2D canvas's calls a room uses, so room
+  code is written as before. What a room may not use (the pen names it once in the console and `__shopPen().missed` lists it): shadows,
+  patterns, filters, a clip that isn't a rectangle square to the screen, a `Path2D` without its words (`pathOf`). A canvas drawn on again
+  after it was first shown needs `pen.touch(canvas)` (Birdie's flap board).
+- **One engine, one loop at a time:** inside, the street's loop is paused (as before) and the room's own loop draws through the engine;
+  the static world isn't drawn. The pen's raw drawing leaves the context's state unknown to Three.js, which is told after each of the
+  pen's frames (`renderer.resetState()`); the pen sets everything it reads as its frame begins. A room's pictures leave the GPU as the
+  room goes (`pen.release()`), and the canvas is the street's size again (`Engine.fit()`).
+- **Opened straight into a building** (the last spot, back from a tower floor): the engine is made with no world (`startBare3D`,
+  `new Engine(canvas, null, …)`; Town.tsx `roomReady`) and draws the room; as you walk out the street's world goes into the same
+  engine under its card (`Engine.setWorld`, `startTown3D`'s `bare`). In by the door: the street's engine draws the room.
+- **The door's zoom** is a transform on the town's canvas: it comes off under the black as the room shows (Town.tsx `doorZoomed`) and is
+  put back, still under the black, for the zoom out. A tower floor's zoom into the board is the same canvas's.
+- **A picture of the screen** (Folio's crumple, `shops/snap.ts`): a WebGL canvas keeps its pixels only until they're shown, so whoever
+  copies the canvas calls `freshen(canvas)` first and copies before yielding.
+- **Edges:** the engine's context has no smoothing of its own (MSAA cost a third of the frame rate on a software GPU, measured Dec 9):
+  a shape's edge (the plain pawn, a shadow, a ring, a rope) is feathered over one screen pixel in its own triangles; a picture's edge is
+  its own pixels'. On a software GPU (headless Chromium, CI) a room draws at about half the 2D canvas's rate (30 fps against 60 in the
+  lobby): the CPU fills WebGL's pixels there.
+- **`?engine=old`** (the street's switch) draws the room on its own canvas with a 2D context as before: the Nov 11 kept back,
+  `back-gl.ts`, the counter's and the claw cabinet's kept pictures are that path's alone.
+- Hooks: `__shopPen()` (rectangles, triangles, draw calls, pages, `missed`), `__shopPixels(x, y, w, h)` (the room's pixels now, either
+  way); `__shopStill()` says `gl` true, `backTris` 0 and the floor's triangles as `glTris`. Guard: `e2e/shop.spec.ts`, "?fps in a room
+  …: the room is drawn by the engine's GPU layer, never on a 2D canvas" (one WebGL context on the page, the town canvas's; none on the
+  room's canvas). [2026-12-09-rooms-on-engine.md](../decisions/2026-12-09-rooms-on-engine.md).
 
 **Frame rate inside (Nov 11; `?engine=old` only since Dec 9):** the room keeps its back (ceiling, what's past the walls, the floor and the one-frame plans that come first) as one picture while the camera rests (`drawBack`, `__shopStill()`): the floor is laid every frame as some hundreds of clipped, stretched triangles, the costliest drawing of a room's frame (headless, CPU slowed 4x: 20 fps with it, 60 without). The second frame the view is the same (camX, camY, the zoom, the claw's close-in, the canvas size) the back is copied as drawn; while it stays, one copy draws it. The camera's follow spring now settles exactly (within 1e-4 of a square) so a resting view stays the same. A moving view draws as before (walking in a room is still about the floor's cost: the next step if it matters). [2026-11-11-town-room-perf.md](../decisions/2026-11-11-town-room-perf.md). **Walking (Nov 11):** the back is drawn by WebGL (`shops/back-gl.ts`): the ceiling's picture, a cave's rock, the day outside and the floor (its picture with the still plans, uploaded once; each frame one mesh, two triangles a square, through the room's `P`) into one opaque picture, copied onto the canvas in one `drawImage` where the back was, so the pools, figures and darks blend with it as before. No WebGL or a lost context: the 2D way (`drawBack2d`). `?back=2d` (anyone's) draws it the 2D way, to compare with `?report` on a phone. Hooks: `__shopStill()` adds `gl`, `backTris` (2D floor triangles in the last back: 0 with WebGL) and `glTris`; `__shopBackDiff()` draws the back both ways and compares; `__shopBench(n, true)` times a draw with the view moving. Scripts: `scripts/perf-room.mjs`, `scripts/stills-room.mjs`. Headless can't show its speed (no GPU: WebGL is software there). [2026-11-11-room-smooth.md](../decisions/2026-11-11-room-smooth.md). **Going in (Nov 11, Eric: "just make it take an extra second"):** while the town zooms on the door the room's pictures are painted at most `SHOP_FEEL.loadSliceMs` (4 ms) a frame (`shops/load-slice.ts`), the rest once it's black; the black lifts once the room has drawn `warmFrames` (3) frames, `warmMaxMs` (1 s) at the most, so their first-time costs are under it. Measure with `scripts/door-room.mjs`.
 
@@ -1556,7 +1571,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   - `sunSide`: at dawn, dusk and night a wall turned to the sun takes the light's color and one turned away the shade's
     (`look3dSun`; a wall's green in `blocks.ts`, `Light.lit` and `Light.shade`).
   - Each light's own color: `world-town.ts glowTones`, read from the pages as the town loads.
-- **One WebGL context.** With the engine the old renderer is on Canvas 2D, on a canvas never shown, and puts nothing on the GPU.
+- **One WebGL context.** With the engine the old renderer is on Canvas 2D, on a canvas never shown, and puts nothing on the GPU. A room is
+  drawn on this same context, by the engine's ordered layer (Dec 9: "Inside a shop", "Rooms on the engine").
   `Engine.dispose` gives the context back (`forceContextLoss`) and takes its listeners off; a disposed or lost engine draws nothing,
   and a refill landing after the town closed is let go.
 - **What it lets go** (Dec 7, the audit): a picture the game is done with leaves the engine with its mesh, geometry and material
@@ -1745,7 +1761,7 @@ The module map, who owns what, Eric's tries and what each changed, the look pass
 | `world/types.ts` | The world as data. |
 | `world/blocks.ts` | Pure: every block's walls, roof and lid as triangles by chunk, the sprites and lights one mesh a kind, each block's bounds, and the near side's rule (`nearSide`). No Three.js. |
 | `world/lens.ts` | Pure: the camera's numbers (height, pitch, distance back, focal length, lens center) as a view and a projection; a world point to the screen and a screen point to the ground. |
-| `world/pen.ts` | The ordered layer (Dec 9): a world seen from inside (a room) drawn far to near as textured rectangles and triangles on WebGL 2, taking a 2D canvas's calls. No Three.js; the room's own canvas. |
+| `world/pen.ts` | The ordered layer (Dec 9, `Engine.pen()`): a world seen from inside (a room) drawn far to near as textured rectangles and triangles, taking a 2D canvas's calls. No Three.js, and no canvas or context of its own: the engine's. |
 | `world/engine.ts` | Three.js: the renderer, the chunks, the sprites, the figures, the light, the sky, the snow. Loaded only with the town page. |
 | `town/world-town.ts` | The town as a world: built from `street.ts`, `boxes.ts`, `world.ts` and the baked pictures. |
 | `town/engine3d.ts` | The town screen's side: feeds the engine the camera and the figures each frame, answers taps. |

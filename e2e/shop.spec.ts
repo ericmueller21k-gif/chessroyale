@@ -240,6 +240,18 @@ test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles's Mower; the back
 });
 
 test("?fps in a room (Nov 11, Eric's iPhone: frozen at 42-44 inside, 2-4 going out): the pill reads the room's frames, never spans the visit going out; the room is drawn by the engine's GPU layer, never on a 2D canvas (Eric, Dec 9)", { tag: "@phone-only" }, async ({ page }) => {
+  // (Every drawing context a canvas of the page gives, by its kind and the canvas's class: the room draws on the engine's one.)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __contexts: string[] };
+    w.__contexts = [];
+    const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) => unknown;
+    const seen = new WeakSet<HTMLCanvasElement>();
+    (HTMLCanvasElement.prototype as unknown as { getContext: typeof get }).getContext = function (kind, ...rest) {
+      const c = get.call(this, kind, ...rest);
+      if (c && !seen.has(this)) (seen.add(this), w.__contexts.push(`${kind}:${this.className}`));
+      return c;
+    };
+  });
   await page.goto("/town?sky=day&fps");
   await townReady(page);
   await goIn(page, "gardener", "Puddles' Botanical Garden");
@@ -260,16 +272,18 @@ test("?fps in a room (Nov 11, Eric's iPhone: frozen at 42-44 inside, 2-4 going o
   await page.waitForTimeout(2500);
   const inside = await page.evaluate(() => [...(window as unknown as Seen).__pill]);
   expect(inside.length, `the pill reads the room twice a second: ${inside.join(" | ")}`).toBeGreaterThanOrEqual(3);
-  // (Dec 9, Eric: "Every single thing should be built on the new engine in the entire open world." Until then: the room's 2D canvas,
-  // its back kept as a copy while you stood.) The room's canvas is the engine's WebGL one: no 2D context can be had from it; its frame is
-  // some hundreds of pictures in a handful of draw calls, and nothing it was asked to draw was left out.
+  // (Dec 9, Eric: "Every single thing should be built on the new engine in the entire open world ... Why would we run them both in tandem
+  // ever?" Until then: the room's own 2D canvas, its back kept as a copy while you stood.) The room is drawn by the engine's own renderer:
+  // the page has one WebGL context, the town's canvas's, and the room's own canvas has none of any kind; its frame is some hundreds of
+  // pictures in a handful of draw calls, and nothing it was asked to draw was left out.
   const drawn = await page.evaluate(() => {
     const cv = document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")!;
-    return { backend: cv.dataset.backend, engine: cv.dataset.engine, twoD: cv.getContext("2d") !== null, pen: (window as unknown as Seen).__shopPen?.() ?? null };
+    const w = window as unknown as Seen & { __contexts: string[] };
+    return { backend: cv.dataset.backend, engine: cv.dataset.engine, contexts: w.__contexts.filter((c) => /webgl|town-shop-canvas/.test(c)), pen: w.__shopPen?.() ?? null };
   });
-  expect(drawn.backend, "the room's canvas").toBe("webgl");
+  expect(drawn.backend, "the room's frame").toBe("webgl");
   expect(drawn.engine).toBe("3d");
-  expect(drawn.twoD, "the room draws on no 2D canvas").toBe(false);
+  expect(drawn.contexts, "one WebGL context, the engine's on the town's canvas; none on the room's own canvas").toEqual(["webgl2:town-canvas"]);
   expect(drawn.pen!.lost).toBe(false);
   expect(drawn.pen!.quads, "the room's pictures, drawn by the GPU").toBeGreaterThan(20);
   expect(drawn.pen!.calls, "a frame's draw calls").toBeLessThanOrEqual(40);
