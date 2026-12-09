@@ -1096,12 +1096,17 @@ export function HomeScreen({
       {bossMenu && (
         <BossMenu only={bossMenu === "solo" ? pick : undefined} value={bossMenu === "solo" ? pick : chosenBoss(isAdmin())} rating={profile?.rating ?? null} difficulty={difficulty} onDifficulty={pickDifficulty} onPick={pickBoss} onClose={() => setBossMenu(null)} />
       )}
-      {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
-      <ChatNotice />
-      {/* (Rank Protection's points back, once: ChatNotice.tsx.) */}
-      <PointsBackNotice />
-      {/* (A chargeback's one-time message, payments PR 9: Coins.tsx.) */}
-      <ChargebackNotice />
+      {/* (Your account's one-time notices, each until you close it; under the walkthrough they wait for it to close, as every pop-up here: Dec 9.) */}
+      {!tourUp && (
+        <>
+          {/* (A moderator's warning or chat ban, once: chat moderation's.) */}
+          <ChatNotice />
+          {/* (Rank Protection's points back, once: ChatNotice.tsx.) */}
+          <PointsBackNotice />
+          {/* (A chargeback's one-time message, payments PR 9: Coins.tsx.) */}
+          <ChargebackNotice />
+        </>
+      )}
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp} home />
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
