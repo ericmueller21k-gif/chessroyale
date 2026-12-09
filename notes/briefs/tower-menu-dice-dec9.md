@@ -59,3 +59,18 @@ items, I need to see the size like in the game the full view of during a match."
    the preview from your branch (notes/tools/preview.sh) and sends Eric the link.
 7. Order: push the menu (1, 5) and the switch (6) first as their own step and send the director a phone still of a whole match screen
    with the menu open (the real game, iPhone size, the three items), so Eric can see its size in a match. Then 2, 3 and 4.
+
+## The Dice Block's sounds (Eric, Dec 9, verbatim)
+"We have a sound pack that I don't think we use at the moment, but it's basically like, it was one that we had for like deciding what
+move. It was almost, I think I had described it a long time ago, it was like a Mario sort of item sound. And we had made our own, and it
+would be perfect to use for the dice while the dice is spinning. And then when it picks a move, we just use the selector sound that we
+already use for when it picks which move is used in like the 50 versus 50, how it does like a 3 beep or something, or maybe it's a 2 beep,
+I don't know. But see if you can find those sounds, and we could just combine them into using it for the dice block roll. It would make
+sense to me. I think they're literally like, we had different instruments, but I want to use whatever the default one that we had."
+
+8. Found by the director: they're the reveal's roulette in `sound.ts`. `reel` is one step up the C-E-G-C arpeggio with a grace note, and
+   `select` is the winner's three same notes, 0.2 s apart. Both are in the voices of `REEL_VOICES`, and the default is the steel pan
+   (`pan`). Reveal.tsx plays `reel` per reel step and `select` as it lands. While the dice spins, play a `reel` step for each face that
+   flicks past, slowing as it slows. As it lands on its pick, play `select`. Always use the steel pan, whatever voice the player chose
+   for the reveal (as `levelUp` always uses the pan). These replace `hopperTick` and the landing's `hopperStop` on the dice. Keep the
+   piece's drop thump (`alfilThump`).
