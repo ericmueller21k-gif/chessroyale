@@ -83,6 +83,16 @@ removed (old → new) and says whether any of them guards a rule here.
   different screen." Your pawn has one size of its own, and every boss and the God King have theirs. A screen picks one scale and draws
   them all at it, so the pawn beside a boss is the same pair in the boss select, the match and the result screen. Being worked
   out in notes/briefs/boss-stage-center.md; its guard test lands with that PR.
+- **Your pawn and every figure are always drawn sharp (Eric, Dec 9: "I said that the pawn should always be sharp").** Your pawn, its
+  ride, a bot's, a boss, a keeper and a sidekick are drawn at the screen's own pixels: shown bigger than their picture, each of its
+  pixels is copied whole (nearest), never smoothed up; only shown smaller than their picture are they smoothed down. One rule for the
+  rooms, the street and the old renderer (`town/sharp.ts` `smoothDown`, counted in device pixels; the street's engine samples them
+  nearest when magnified). Until Dec 9 the rooms smoothed a figure drawn up to 1.5 times its size in CSS pixels, so on Eric's PC
+  (2000 px, pixel ratio 1 to 1.25) and on a phone's Close view your pawn and its Grasshopper were blurred.
+  - Guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn sharp in the tower (Eric, Dec 9…)", phone and computer (2000 ×
+    1090): in the lobby by its door and by a refresh (its view and its Close) and back from a floor's result, the grey between your
+    pawn's outline and its fill is its picture's own times the scale, never wider.
+  - Decision: [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
 - **Really small phones get the easiest fix that makes sense (Eric, Dec 6).** "For these really small phones, you can just do what you
   want ... just do what's the easiest fix that makes the most sense. I don't want to fuck around with small phones." A really small phone
   is a window under 900 px wide and 650 px tall or less (360 × 640 among the key sizes; the end screen's `@media (max-width: 899px) and

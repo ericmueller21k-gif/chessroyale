@@ -745,6 +745,12 @@ take from `startSide`) fixed in PR 8 (above).
 | The party | built: `packages/server/src/squads-party.ts` (kind "tower"), `squads-do.ts` (its START, plan, open line), `tower.ts` (the copies: `partyPlan`, `preparePartyFloor`, `commitPartyFloor`, `partyFloorWrite`), `lobby.ts` (`takeTowerEnds`), `lobby-do.ts` (`towerQueue`), `town-chat.ts` (the "party" line); app `tower-party.ts`, `town/TowerDesk.tsx`, `town/TownChat.tsx`, `screens/TowerResult.tsx` (`TowerPartyResult`) |
 | The screens | built (solo): the town's tower (`town/TowerDesk.tsx`, `shops/tower-floor.ts`, `tower-floor-scene.ts`, `tower-floor-art.ts`, Town.tsx), `TowerBar.tsx`, `TowerResult.tsx`, app `tower.ts`; no screen and no home card (Eric, Nov 19: the town's clerk only) |
 
+## Figures sharp (Dec 9)
+
+Your pawn and its ride are drawn sharp in the tower's rooms, whichever way you come in (Eric's rule: docs/rules/eric.md; town-square.md,
+"Figures sharp"). Guard: "your pawn and its ride drawn sharp in the tower" in `e2e/battle-tower.spec.ts` (phone and a 2000 × 1090
+computer window): the lobby by its door and by a refresh (its view and Close), and floor 1 back from its result.
+
 ## Tests (planned)
 
 `packages/chess/test/board-layer.test.ts` (every mark, overlaps, the lift, castling, promotion, en passant) and each boss's own test; the

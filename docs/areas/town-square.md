@@ -680,6 +680,13 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 
 ## Inside a shop (Nov 2, round 1)
 
+**Figures sharp (Dec 9, Eric's rule: docs/rules/eric.md):** every figure the room draws (your pawn, its ride, a boss, the keepers, a
+crew, party mates) is smoothed only when it's drawn smaller than its pixels on the screen's own (`town/sharp.ts` `smoothDown(cssPxAPixel,
+DPR)`; room scenes get the room's `dpr` in `FxDraw`); bigger, nearest. Until Dec 9 the rooms smoothed one drawn under 1.5 times its size
+in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window. `__shopRide()` gives your figure's `box` and `scale`
+(screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
+sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
+
 **Frame rate inside (Nov 11):** the room keeps its back (ceiling, what's past the walls, the floor and the one-frame plans that come first) as one picture while the camera rests (`drawBack`, `__shopStill()`): the floor is laid every frame as some hundreds of clipped, stretched triangles, the costliest drawing of a room's frame (headless, CPU slowed 4x: 20 fps with it, 60 without). The second frame the view is the same (camX, camY, the zoom, the claw's close-in, the canvas size) the back is copied as drawn; while it stays, one copy draws it. The camera's follow spring now settles exactly (within 1e-4 of a square) so a resting view stays the same. A moving view draws as before (walking in a room is still about the floor's cost: the next step if it matters). [2026-11-11-town-room-perf.md](../decisions/2026-11-11-town-room-perf.md). **Walking (Nov 11):** the back is drawn by WebGL (`shops/back-gl.ts`): the ceiling's picture, a cave's rock, the day outside and the floor (its picture with the still plans, uploaded once; each frame one mesh, two triangles a square, through the room's `P`) into one opaque picture, copied onto the canvas in one `drawImage` where the back was, so the pools, figures and darks blend with it as before. No WebGL or a lost context: the 2D way (`drawBack2d`). `?back=2d` (anyone's) draws it the 2D way, to compare with `?report` on a phone. Hooks: `__shopStill()` adds `gl`, `backTris` (2D floor triangles in the last back: 0 with WebGL) and `glTris`; `__shopBackDiff()` draws the back both ways and compares; `__shopBench(n, true)` times a draw with the view moving. Scripts: `scripts/perf-room.mjs`, `scripts/stills-room.mjs`. Headless can't show its speed (no GPU: WebGL is software there). [2026-11-11-room-smooth.md](../decisions/2026-11-11-room-smooth.md). **Going in (Nov 11, Eric: "just make it take an extra second"):** while the town zooms on the door the room's pictures are painted at most `SHOP_FEEL.loadSliceMs` (4 ms) a frame (`shops/load-slice.ts`), the rest once it's black; the black lifts once the room has drawn `warmFrames` (3) frames, `warmMaxMs` (1 s) at the most, so their first-time costs are under it. Measure with `scripts/door-room.mjs`.
 
 Eric, Nov 2: walk up to Babur's home and go in; inside, the Shopkeeper sells **Babur's Boss Crate**. Round 1 was the town side, with
@@ -1480,7 +1487,8 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   building in front of its foot hides it. The ground is drawn where nothing stands (the
   stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
   everything solid.
-- **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: filtered, mipmapped, their color
+- **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: shown smaller than their pixels,
+  filtered and mipmapped; shown bigger, nearest, never smoothed up (Eric's rule, Dec 9: docs/rules/eric.md, `town/sharp.ts`); their color
   stored times their alpha (held to 0..1 as it's lit), blended after everything solid and after the lights' glows, the farthest first
   (`engine.ts` `SMOOTH`): the meshes by their farthest figure, and two sharing a picture within their mesh (`Batch` `sorts`). They write
   no depth (Dec 8, the audit's section 6 #1: a nearer pawn's soft edge cut a hole in one behind it); a snowflake just behind one is
@@ -1776,7 +1784,7 @@ What was wrong, and what replaced it:
   picture where the bake has it (another of that box stands with the side free), else its opposite side's mirrored, else its own
   front's (the same bricks and windows, a little narrower). The old renderer drew nothing there.
 - **The pawn was magnified texel by texel and cut out at half alpha.** Your pawn, a bot's and a ride's frames are smooth pictures
-  drawn at one size and shown at another. They are now filtered, with smaller copies for when they're small, their color stored
+  drawn at one size and shown at another. They are now filtered when small, from smaller copies (enlarged, nearest: Dec 9), their color stored
   times their alpha (no dark fringe), and blended after everything solid, the farthest first. The bosses and sidekicks are pixel
   art and stay as they were.
 - **The shadows are the old town's two**: the soft one and the contact shadow under the base, flat to the screen, under the hour's

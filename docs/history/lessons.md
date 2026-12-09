@@ -1556,3 +1556,13 @@ so the window's edge was never what cut him: `.gm-main`, the centered game frame
 beside Eric's, which would have shown his cut wasn't at the window's edge. The gold ring round him (Dec 7, "this border around the king")
 was in the same brief and never looked for. **The fix:** the clip moved to the window's edges, the sizes measure every clipping box, and
 the check measures his drawn pixels against each. docs/decisions/2026-12-08-tower-side-r2.md.
+
+## A figure smoothed up by a rule written in CSS pixels (Dec 9, 2026)
+
+Eric loaded into the tower's lobby on his PC (a 2000 px window) and saw his pawn and its Grasshopper blurred, after saying the pawn should
+always be sharp. The rooms chose smoothing per figure with "drawn under 1.5 times its picture, smooth", a rule meant for drawing a picture
+smaller, written in CSS pixels. At his window the ride's frame was drawn 1.32 times its size, so it was enlarged with bilinear filtering;
+on a phone (2 device pixels a CSS pixel) the Close view enlarged it 2.6 times and smoothed it too. The street's 3D engine filtered figures
+the same way when enlarged. No test read a figure's pixels at a computer's size, and the rule lived in a dozen copies. **The fix:** one
+rule (`town/sharp.ts`): smoothed only when drawn smaller than its pixels on the screen's own; a check reads the pawn's outline in the tower
+at 2000 px and on a phone. docs/decisions/2026-12-09-figures-sharp.md.

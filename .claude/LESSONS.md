@@ -631,3 +631,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A fix is checked against the screenshot it answers** (Dec 8, [story](../docs/history/lessons.md#a-fix-checked-against-the-window-not-the-screenshot-dec-8-2026);
   Eric asked twice): lay the fix's still beside Eric's, at his window, and say for each of his points what changed in it. "Inside the window" is
   not "whole": a figure is measured against every box that clips it (an `overflow` other than visible), which may end well inside the window.
+- **A figure is never smoothed up; a picture's scale is counted in the screen's own pixels** (Dec 9, [story](../docs/history/lessons.md#a-figure-smoothed-up-by-a-rule-written-in-css-pixels-dec-9-2026);
+  Eric's rule): a figure drawn bigger than its picture is drawn nearest; only drawn smaller is it smoothed. Use `smoothDown` (town/sharp.ts)
+  with the canvas's pixel ratio, never a threshold in CSS pixels. A new figure draw, or a new picture filter in the street's engine, follows it.

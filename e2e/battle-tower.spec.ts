@@ -384,7 +384,6 @@ async function expectSharp(page: Page, where: string) {
   const s = await sharpness(page);
   expect(s?.ride, `${where}: on the ride`).toBe("riding-chirp");
   expect(s!.drawn, `${where}: your pawn's outline on screen`).not.toBeNaN();
-  console.log(`sharp ${where}: ${JSON.stringify(s)}`);
   // (Drawn smaller than its pixels it's smoothed down, as it should be: nothing to read.)
   if (s!.scale < 1.05) return;
   expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
