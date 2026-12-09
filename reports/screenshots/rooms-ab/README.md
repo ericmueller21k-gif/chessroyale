@@ -32,6 +32,19 @@ Headless Chromium draws WebGL in software here. Speed and a real phone's blur ar
 | 5 | **Name tags and speech bubbles, every room** | **Shift, a hair.** A tag's or a bubble's words sit about one device pixel off. Their sharpness is the same to the eye. | 1 px. | `tags.gingerbread.phone.close.png`, `bubble.zebra.phone.close.png` |
 | 6 | **Edges of pictures, every room** | A picture whose pixels are enlarged by a part-pixel puts its doubled row or column one pixel over in places (the little board on the tower's table, plank and block edges, the walk-up's side walls). Not visible at normal size on either screen. | 1 px. | `one-pixel.tower-floor.desktop.out.png` |
 
+## The bosses' intros (phone)
+
+All 15 bosses challenged from the street (`?introPreview=1`), a still every 2.5 s of each intro on both engines: 65 pairs. One sheet an
+intro is in `sheets/intro-<home>.phone.f<frame>.jpg`. These are judged by eye only: an intro's beats start when you and the boss reach
+your marks, which the frame clock doesn't pin, so a boss is often a frame or a pose apart between the two stills, and a boss with
+several lines says a different one.
+
+- Every boss, his props, his table and board, the speech bubbles, the dark rooms and their lights (Hollow's cave) are there in both, in
+  the same order, the same size, with sharp pixels. Nothing is missing.
+- The floor's shift (1) shows in every intro: the battle circle, ring or pond under the table sits a few px off.
+- The claw machine (2) is out of place in Boingo's intro too (`sheets/intro-clown.phone.f0270.jpg`, top right).
+- No call the engine's layer couldn't draw, no console error.
+
 ## The same in both
 
 - **Figures keep their size and their sharp pixels**: your pawn, every shopkeeper, the clerk and the seal, the zebras and Don Dough's
