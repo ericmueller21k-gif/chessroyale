@@ -869,7 +869,7 @@ export function TownScreen({
   const enterStraight = async (id: HomeId) => {
     doorBusy.current = true;
     opening.current = { home: id, challenge: false };
-    roomBar.current?.say("room", `Opening ${HOMES.find((h) => h.id === id)?.name ?? "the room"}…`);
+    roomBar.current?.say("room", id === "tower" ? "Opening the Battle Tower…" : `Opening ${HOMES.find((h) => h.id === id)?.name ?? "the room"}…`);
     if (roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     const got = await chunk(import("./shops/ShopRoom.tsx"))
       .then(async (m) => (m ? { room: await m.loadRoom(id), View: m.ShopRoom } : null))
@@ -1252,6 +1252,8 @@ export function TownScreen({
       startGuest();
       // (The card stays up over the room's load, its own bar: `roomBar`, lifted in `shopReady`. Until Dec 9 it went at once, and the
       // room showed from black with nothing said: Eric, back from a tower floor, "doesn't bring the same ... loading bar".)
+      // (Its first line its own: the street's "Loading the town's pictures…" never said here.)
+      if (loadNote.current) loadNote.current.textContent = "\u00a0";
       roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
       requestAnimationFrame(() => void (tower ? towerBack(tower) : enterStraight(spotIn as HomeId)));
     }
