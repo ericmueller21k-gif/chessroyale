@@ -138,7 +138,7 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
   await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
-test("the clerk's Start, the elevator, floor 1 won, back in the room under the town's loading card, up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
+test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as the result showed: no card), up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   await page.addInitScript(cardProbe);
   await intoTower(page, "&win=1");
@@ -207,16 +207,16 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room under the t
   const back = won.getByRole("button", { name: "Back to the Battle Tower" });
   await expect(back).toBeEnabled({ timeout: 20_000 });
   await still(page, "result-won");
-  // (The street's own card, as the town first opened, counted no more.)
+  // (Dec 9, Eric: "quietly load the Battle Tower floor room AND the tower's main lobby room ... while the result screen shows", then
+  // "Back to town" opens it with no loading bar: town/tower-ahead.ts.) Loaded as the result showed; back, the room from black once its
+  // first frames settle, no card, and no shader program linked once it shows.
+  await expect.poll(() => page.evaluate(() => (window as any).__towerAhead?.()), { timeout: 30_000 }).toEqual({ floor: 1, done: true });
   await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
   await back.click();
-  // (Dec 9, Eric: "make sure that loading bar for the town is still happening when you hit ... back to battle tower") The town's loading
-  // card over the way back, its lines saying what it loads, gone once the room's frames have settled; no shader program linked after it.
-  await expect.poll(() => page.evaluate(() => (window as any).__card.downs), { timeout: 60_000 }).toBe(1);
-  const card = await page.evaluate(() => (window as any).__card);
-  expect(card.ups, "the card came up").toBe(1);
-  expect(card.lines, "its lines").toEqual(expect.arrayContaining(["Saving your floor…", "Opening floor 1…", "Drawing the room…"]));
-  await expect(room(page)).toHaveAttribute("data-ready", "1");
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".town-fade")!).opacity), { timeout: 20_000 }).toBe("0");
+  const shown = await page.evaluate(() => (window as any).__links);
+  expect(await page.evaluate(() => (window as any).__card.ups), "no loading card").toBe(0);
   // Back in the floor room, standing there, the elevator open: up to floor 2.
   await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
   expect((await floorNow(page))!.floor).toBe(1);
@@ -253,7 +253,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room under the t
   const walked = (await page.evaluate(() => (window as any).__youSeen)) as string[];
   expect(walked[0], "from your mark").toBe("4,7");
   expect(walked.filter((k) => ["4,4", "5,4", "4,5", "5,5"].includes(k)), "never on the table").toEqual([]);
-  expect(await page.evaluate(() => (window as any).__links), "no shader program linked after the card").toBe(card.links);
+  expect(await page.evaluate(() => (window as any).__links), "no shader program linked once the room shows").toBe(shown);
   const lift = await tapRoom(page, "pass", "Elevator", "top");
   await lift.getByRole("button", { name: "Up to floor 2" }).click();
   await floorThenMatch(page, 2, 2);
@@ -671,8 +671,9 @@ test("an admin's Battle Tower floor in Settings (Eric, Nov 28: \"I want to go ba
   await floorThenMatch(page, 9, floorBossCount(9));
 });
 
-test("no Last Stand on a floor; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload", { tag: "@phone-only" }, async ({ page }) => {
+test("no Last Stand on a floor; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload; out of the door, the town's loading card", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
+  await page.addInitScript(cardProbe);
   await page.addInitScript(() => {
     const w = window as any;
     w.__kinds = [];
@@ -709,6 +710,17 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await expect(page.getByRole("alertdialog")).toContainText("Start over from floor 1?");
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(desk.getByRole("button", { name: "Continue: floor 1" })).toBeVisible();
+  // (Dec 9, Eric: walking out of the tower's main entrance shows the town's loading card and bar, as from the main menu, and loads the
+  // town then; never before.) Out of the door: the card up and down once, saying the town's own lines, then the street.
+  await expect(page.locator("canvas.town-canvas")).not.toHaveAttribute("data-ready", "1");
+  await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__card.downs), { timeout: 90_000 }).toBe(1);
+  const out = await page.evaluate(() => (window as any).__card);
+  expect(out.ups, "the town's card came up").toBe(1);
+  expect(out.lines, "its lines").toContain("Loading the town's pictures…");
+  expect(out.lines.length, "and the rest of the town's load").toBeGreaterThan(5);
+  await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
 });
 
 test("a shared floor (audit 2, finding 1): every boss drawn from his own part: Sawyer's cut on Ginger's turn, its banner and words Sawyer's, the move list naming each boss", { tag: "@phone-only" }, async ({ page }) => {

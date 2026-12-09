@@ -78,6 +78,7 @@ import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts"
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
 import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
+import { hurryTowerAhead, towerAheadReady } from "./tower-ahead.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -288,7 +289,7 @@ export function TownScreen({
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each
   // time through it.)
-  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened under the loading card (`roomBar`): ready once its frames settle. */ card?: boolean } | null>(null);
+  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened straight in (back from a tower floor, the last spot): ready once its frames settle, under the card or the black. */ settle?: boolean } | null>(null);
   const insideNow = useRef(inside);
   insideNow.current = inside;
   /** The shop you're in (its home's id), for the away rule's beats; null in the town square. */
@@ -859,7 +860,7 @@ export function TownScreen({
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
     roomBar.current?.say("roomFrame");
-    setInside({ ...got, intro: null, fx, n: 1, card: !!roomBar.current, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
+    setInside({ ...got, intro: null, fx, n: 1, settle: true, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
     roomMusic(roomMusicFor(got.room.def));
   };
   /**
@@ -880,7 +881,7 @@ export function TownScreen({
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
     roomBar.current?.say("roomFrame");
-    setInside({ ...got, intro: null, fx, n: 1, card: !!roomBar.current, ...(id === "tower" ? { atKeeper: true } : {}) });
+    setInside({ ...got, intro: null, fx, n: 1, settle: true, ...(id === "tower" ? { atKeeper: true } : {}) });
     roomMusic(roomMusicFor(got.room.def));
   };
   /** A building the town opened straight into didn't load: the street after all (loaded now, its card up meanwhile), you at its door. */
@@ -1250,11 +1251,17 @@ export function TownScreen({
     if (direct) {
       loaded = true;
       startGuest();
-      // (The card stays up over the room's load, its own bar: `roomBar`, lifted in `shopReady`. Until Dec 9 it went at once, and the
-      // room showed from black with nothing said: Eric, back from a tower floor, "doesn't bring the same ... loading bar".)
-      // (Its first line its own: the street's "Loading the town's pictures…" never said here.)
-      if (loadNote.current) loadNote.current.textContent = "\u00a0";
-      roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
+      // (Back from a tower floor whose rooms were loaded as its result showed (tower-ahead.ts; Eric, Dec 9): no card, the room from black
+      // once its first frames settle, as a door's. Otherwise the card stays up over the room's load, its own bar (`roomBar`, lifted in
+      // `shopReady`), whatever's left of the quiet load painted at once. Until Dec 9 the room showed from black with nothing said.)
+      const floorBack = tower ? ("play" in tower ? tower.play.floor : "party" in tower ? tower.party.floor : 0) : 0;
+      if (floorBack && towerAheadReady(floorBack)) setLoading(false);
+      else {
+        hurryTowerAhead();
+        // (Its first line its own: the street's "Loading the town's pictures…" never said here.)
+        if (loadNote.current) loadNote.current.textContent = "\u00a0";
+        roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
+      }
       requestAnimationFrame(() => void (tower ? towerBack(tower) : enterStraight(spotIn as HomeId)));
     }
     // (Opened already squeezed: no frames until it's wider.)
@@ -1391,7 +1398,7 @@ export function TownScreen({
             arrived={inside.room.def.home === "tower" ? (inside.arrived ?? false) : !!inside.arrived}
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
-            settle={!!inside.card}
+            settle={!!inside.settle}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
             /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
             {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} /> } : {})}

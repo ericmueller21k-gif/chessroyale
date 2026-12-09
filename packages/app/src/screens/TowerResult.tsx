@@ -4,6 +4,7 @@ import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, type Flo
 import { TicketStack } from "../components/Ticket.tsx";
 import type { GameView } from "../game.ts";
 import { refreshUnlocks } from "../unlocks.ts";
+import { loadTowerAhead } from "../town/tower-ahead.ts";
 
 /** The next floor's line: "Next: floor 9 · 2 bosses · rating 1270". */
 const nextLine = (n: number) => `Next: floor ${n} · ${floorBossCount(n)} ${floorBossCount(n) === 1 ? "boss" : "bosses"} · rating ${floorRating(n)}`;
@@ -70,6 +71,12 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
     };
   }, [play]);
   const p = match.phase;
+  // (Dec 9, Eric: "quietly load the Battle Tower floor room AND the tower's main lobby room ... while the result screen shows": a slice a
+  // frame, so "Back to the Battle Tower" opens it with no card. town/tower-ahead.ts.)
+  const aheadFloor = p.kind === "results" ? (play?.floor ?? match.towerParty?.floor ?? 0) : 0;
+  useEffect(() => {
+    if (aheadFloor) loadTowerAhead(aheadFloor);
+  }, [aheadFloor]);
   const left = p.kind === "results" && !!p.left;
   if (match.towerParty && !play) return partyEnd(match, left);
   if (!play) return null;

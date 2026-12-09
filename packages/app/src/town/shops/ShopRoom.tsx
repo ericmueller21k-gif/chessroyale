@@ -654,7 +654,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** (Dec 9) Under the town's loading card: ready once its frames have settled (startRoom's `settle`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -960,10 +960,10 @@ function startRoom(
   /** You start in talking range of the Shopkeeper (as a tap on it would take you from the door), its card open. */
   atKeeper = false,
   /**
-   * (Dec 9) Under the town's loading card (back from a tower floor): `onWarm` once the room's frames have settled (`settled`), not
-   * after `warmFrames` or `warmMaxMs`.
+   * (Dec 9) Opened straight in (back from a tower floor, under the town's loading card or the black): `onWarm` once the room's frames
+   * have settled (`settled`), not after `warmFrames` or `warmMaxMs`.
    */
-  underCard = false,
+  settleFirst = false,
 ) {
   const f = TOWN_FEEL;
   const S = SHOP_FEEL;
@@ -4893,7 +4893,7 @@ function startRoom(
     draw(now);
     REC?.end(you.moving(), NaN, NaN, RF.room);
     FPS?.tick(now);
-    if (warmLeft > 0 && (underCard ? settled(gap) : --warmLeft === 0)) warmed();
+    if (warmLeft > 0 && (settleFirst ? settled(gap) : --warmLeft === 0)) warmed();
     // (Folio's: once its intro hands over to the crumple, the room is under the crumple's cover, its last frame what the crumple
     // took: it stops drawing, so the crumple has the page's thread to itself.)
     if (fo && introDone) {
@@ -4913,7 +4913,7 @@ function startRoom(
     warmTimer = -1;
     onWarm();
   };
-  // (Under the town's card (Dec 9, `underCard`; Eric: the town shows "only once everything it needs is loaded"): the card lifts once
+  // (Opened straight in (Dec 9, `settleFirst`; Eric: shown "only once everything it needs is loaded"): the card (or the black) lifts once
   // `warmFrames` frames in a row come smooth, as the town's own warm-up counts them (`TOWN_FEEL.loadWarm*`): a gap under
   // loadWarmSmoothMs, or within loadWarmSettled of the quickest. Their first-time costs (a shader program linked, on Windows its HLSL
   // compiled; the pictures' first draws) are paid under it. No time cap: loadWarmMaxFrames only stops a device whose frames never settle.)
@@ -4928,7 +4928,7 @@ function startRoom(
     }
     return warmSmooth >= S.warmFrames || warmN >= f.loadWarmMaxFrames;
   };
-  if (!underCard) warmTimer = window.setTimeout(warmed, S.warmMaxMs);
+  if (!settleFirst) warmTimer = window.setTimeout(warmed, S.warmMaxMs);
   // (No frames under a crate opening, Dec 2: its "Open now" and the claw machine's open over this room. crate-open/cover.ts.)
   const run = () => {
     if (raf || !alive || document.hidden || openingUp()) return;
