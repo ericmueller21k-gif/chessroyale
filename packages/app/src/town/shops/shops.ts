@@ -175,7 +175,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // squares 10 and 11 of row 2), the pogo on its pedestal beside him. He has no name: "Shopkeeper". A dark arcade full of lights:
   // the night tone. His pogo first in his crate (his ride). The room is 24 x 24 (boingo-art.ts SHOP_BOINGO_N).
   clown: { home: "clown", boss: "Boingo", crate: "Boingo's Boss Crate", kid: "funkeeper", at: [10.5, 2.2], keeper: [{ c: 10, r: 2 }, { c: 11, r: 2 }], prizes: ["boingo-pogo"], roof: "arcade", chatTone: "night", scene: () => chunk(import("./boingo-claw.ts")).then((m) => m.boingoClawFx) },
-  grex: { home: "grex", boss: "Grex", crate: "Grex's Boss Crate", kid: "dealer", at: [16.8, 3.2], tall: 79, flip: true, talk: ["crate", "corner-shop"], keeper: [{ c: 16, r: 3 }, { c: 17, r: 3 }], prizes: ["jefferson-giraffe"], roof: "warehouse", chatTone: "day" },
+  grex: { home: "grex", boss: "Grex", crate: "Grex's Boss Crate", kid: "dealer", at: [16.8, 3.2], tall: 79, flip: true, talk: ["crate", "corner-shop"], keeper: [{ c: 16, r: 3 }, { c: 17, r: 3 }], prizes: ["jefferson-giraffe"], roof: "warehouse", chatTone: "day", scene: () => chunk(import("./grex-crew-scene.ts")).then((m) => m.grexCrewFx()) },
   // Rolling Dough (Nov 11, Don Dough's bakery; an admin's town only while he's in the game for admins first): the counter zebra in his
   // baker's cap behind the counter, left of the register, facing into the room (the art's SHOP_ZEBRA_KEEPER), drawn at his art's size
   // (73 px). He has no name: "Shopkeeper". No crate yet (his items come later): Talk has him say one of his lines. A bright bakery:

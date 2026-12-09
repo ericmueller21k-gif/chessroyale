@@ -147,6 +147,8 @@ export interface RoomKit {
   setLens(mag: number, oy: number): void;
   /** The room's own way from `from` to `to`, or null: none. */
   findPath(from: Sq, to: Sq): Sq[] | null;
+  /** How tall the Shopkeeper is drawn, in squares (his sheet's whole frame). */
+  readonly kidSquares: number;
   /** Your destination's ring on the floor (a tap's square), while it shows. */
   readonly dest: { c: number; r: number; on: boolean };
   /** (now, and to set) Where you're waiting to go while something of the scene's is in your way (a tap's square), or null. */

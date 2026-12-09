@@ -62,7 +62,6 @@ import { castBefore, placeOf, standAt, timelineCues, type ActorNow } from "./tim
 import { CREW_D_SEAT, CREW_FORK_AT, CREW_SHEETS, CREW_STEP_OFF, type CrewName } from "./grex-crew-sheets.ts";
 import { Machine, along, forkLegs, frameOf, liftLegs, routeLength, type MachinePose, type Sq as CrewSq, type Waypoint } from "./grex-crew.ts";
 import type { CrewKey } from "./intro.ts";
-import { crewSeen } from "./grex-crew-scene.ts";
 import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./levels.ts";
 import { pressKey, squareUnder } from "./tap.ts";
 import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
@@ -118,8 +117,6 @@ export interface RoomArt {
   stand?: { readonly col: number; readonly row: number };
   /** Its foot this many room pixels south of its row's middle (Grex's: on the marks' line), as the art places it. */
   standDy?: number;
-  /** Grex's crew (his warehouse): the machines' loops, the idle crew's places, the pallet's floor and shelf spots. */
-  crew?: CrewPlaces;
   /** A second walking level (Ginger's igloo: the catwalk and its two staircases; levels.ts). */
   levels?: LevelsArt;
   /** A pool of light on the floor of its own, at a square (Ginger's: the battle spot's cool shine), its size in the room's pixels. */
@@ -200,15 +197,6 @@ interface RoomSign {
   readonly ink?: string;
   readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string };
 }
-/** Grex's warehouse's crew, as its art places them (shops/grex-art.ts). */
-interface CrewPlaces {
-  liftPath: readonly Waypoint[];
-  forkPath: readonly Waypoint[];
-  /** The idle crew's places (a figure's foot, squares) and facing (1 east), and the machines' homes. */
-  places: Readonly<Record<"leaner-a" | "leaner-b" | "crew-c" | "crew-d", { readonly at: readonly [number, number]; readonly face: number }>>;
-  palletAt: readonly [number, number];
-  shelf: { readonly col: number; readonly row: number; readonly lift: number };
-}
 /**
  * Each room's art by its key (`roomKey`: its home's id, or "<id>-back" for a home's back room), loaded only when you go in. A room with a
  * window on the street (the walk-up's, Nov 14) takes the light of the town's time of day as it loads (`LIT_ROOMS`).
@@ -239,7 +227,6 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       floor: m.SHOP_GREX_FLOOR,
       stand: m.SHOP_GREX_BOARD_AT,
       standDy: m.SHOP_GREX_BOARD_AT.footDy,
-      crew: { liftPath: m.SHOP_GREX_LIFT_PATH, forkPath: m.SHOP_GREX_FORK_PATH, places: m.SHOP_GREX_CREW, palletAt: m.SHOP_GREX_PALLET_AT, shelf: m.SHOP_GREX_SHELF_SLOT },
     })),
   // (Folio's sanctuary, Nov 5: a box room, the clean page its battle spot (its `page-` tiles); its windows' colored pools drift with the
   // sun and lie on the paper as color, not light.)
@@ -401,8 +388,6 @@ export interface LoadedRoom {
   frames: Record<string, Frames>;
   /** The kid's sheet (its picture loaded). */
   kid: { sheet: SidekickSheet; img: HTMLImageElement };
-  /** Grex's crew's baked sheets (their pictures loaded), or null: another room. */
-  crew: Readonly<Record<CrewName, HTMLImageElement>> | null;
   /** Its people's frames (Rolling Dough's: RoomArt.people), each frame's top (its first drawn row, for a speech bubble), or null. */
   people: Readonly<Record<string, PersonFrames>> | null;
   /** The second keeper's frames (RoomArt.aside: idle, wave, talk), or null: none. */
@@ -437,11 +422,8 @@ const toCanvasTop = (ch: Character, i: number, anim: string): { c: HTMLCanvasEle
 const SHEET_URL: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>("../sidekicks/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
 );
-const CREW_URL: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>("./grex-crew/*.png", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [path.replace(/^.*\/|\.png$/g, ""), url]),
-);
 /** A picture, loaded. */
-const picture = (url: string, what: string) =>
+export const picture = (url: string, what: string) =>
   new Promise<HTMLImageElement>((ok, no) => {
     const img = new Image();
     img.onload = () => ok(img);
@@ -498,9 +480,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
     img.onerror = () => no(new Error(`the ${def.kid} sheet didn't load`));
     img.src = SHEET_URL[def.kid]!;
   });
-  // (Grex's warehouse: his crew's nine sheets too.)
-  const crew = home === "grex" ? Promise.all((Object.keys(CREW_SHEETS) as CrewName[]).map((k) => picture(CREW_URL[k]!, `the ${k} sheet`).then((img) => [k, img] as const))).then((l) => Object.fromEntries(l) as Record<CrewName, HTMLImageElement>) : Promise.resolve(null);
-  p = Promise.all([artOf(), kid, crew]).then(async ([art, , crewImgs]) => {
+  p = Promise.all([artOf(), kid]).then(async ([art]) => {
     const frames: Record<string, Frames> = {};
     // (While the town zooms on the door: a slice a frame, load-slice.ts; behind the black, all at once.)
     let t0 = performance.now();
@@ -541,7 +521,7 @@ export function loadRoomWith(key: string, def: ShopDef, artOf: () => Promise<Roo
           }),
         ) as PersonFrames)
       : null;
-    return { def, art, frames, kid: { sheet, img }, crew: crewImgs, people, aside };
+    return { def, art, frames, kid: { sheet, img }, people, aside };
   });
   p.catch(() => loading.delete(key));
   loading.set(key, p);
@@ -617,6 +597,8 @@ export interface RoomFx {
   tapSquare?: (sq: Sq) => Sq | null;
   /** Its own controls are open (the away rule's clock holds). */
   busy?: () => boolean;
+  /** The room doesn't draw its Shopkeeper now: he's one of the scene's own figures. */
+  hideKeeper?: () => boolean;
   /** Before you step this frame: something of its own in your way (you stop where you are, wait, or go round). */
   beforeYou?: () => void;
   /** A square the arrow keys can't step you onto now (one of its own stands there). */
@@ -922,7 +904,7 @@ function toneOf(c: HTMLCanvasElement | undefined): string {
   return k ? `rgb(${Math.round(r / k)},${Math.round(gg / k)},${Math.round(b / k)})` : "#1e1c25";
 }
 
-/** The most of Grex's crew drawn in a frame (seven giraffes, two machines, the pallet). */
+/** The most figures drawn from pictures in a frame (a crew of seven, two machines and a pallet). */
 const CREW_MAX = 12;
 
 /** The pawn's base's foot down its box (render.ts's PAWN_FOOT: the path's bottom at y 39.5, and half its outline). */
@@ -979,9 +961,6 @@ function startRoom(
   // (The Battle Tower's floor table: solid, and a held arrow key walks you round it, Nov 21.)
   const round = art.round?.length ? new Uint8Array(room.n * room.n) : null;
   for (const q of art.round ?? []) room.blocked[q.r * room.n + q.c] = round![q.r * room.n + q.c] = 1;
-  // (Grex's idle crew stand on their squares: nobody walks through them. His machines and the floor pallet block where they are
-  // now: crewTakes.)
-  if (art.crew) for (const k of ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const) room.blocked[art.crew.places[k].at[1] * room.n + art.crew.places[k].at[0]] = 1;
   const n = room.n;
   /**
    * The room is drawn by the world engine (Dec 9; Eric: "it's the same engine"): its ordered layer (world/pen.ts, `Engine.pen`), every
@@ -1896,33 +1875,10 @@ function startRoom(
   let kidT = 0;
   const kidEnds = sheet.ms.idle.map((ms) => (kidT += Math.max(16, ms)));
 
-  // ---- Grex's crew (his warehouse, Nov 4; shops/grex-crew.ts): the scissor lift and the forklift on their loops (they wait for
-  // anyone in their way), the idle crew at their places; in his intro they stop work and come round the table to watch. Drawn from
-  // their baked sheets (grex-crew-sheets.ts), 1:1 at the room's scale, each by its row among the pieces.
-  const cw = art.crew ?? null;
-  const KC = C.crew;
-  const lift = cw ? new Machine("lift", liftLegs(cw.liftPath, S.crew)) : null;
-  const fork = cw ? new Machine("forklift", forkLegs(cw.forkPath, S.crew)) : null;
-  const liftPose: MachinePose = { c: 0, r: 0, anim: "idle", frame: 0, flip: false, waiting: false };
-  const forkPose: MachinePose = { c: 0, r: 0, anim: "idle", frame: 0, flip: false, waiting: false };
   /** Someone stands on the square, or is stepping onto it: you, or the boss walking in with you. */
   const figureOn = (c: number, r: number): boolean => {
     if (you.hereC() === c && you.hereR() === r) return true;
     return !!boss && boss.hereC() === c && boss.hereR() === r;
-  };
-  /** The floor pallet's square (the forklift's loop picks it up there and sets it down again). */
-  const palletSq = cw ? { c: Math.round(cw.palletAt[0]), r: Math.round(cw.palletAt[1]) } : { c: -1, r: -1 };
-  /** A machine or the pallet on the floor takes the square now: nobody walks onto it. */
-  const crewTakes = (c: number, r: number): boolean =>
-    !!cw && (lift!.occupies(c, r) || fork!.occupies(c, r) || (fork!.pallet === "floor" && c === palletSq.c && r === palletSq.r));
-  /** A way from `from` to `to` round the machines and the pallet where they are now (else the room's own way: you stop if one's in it). */
-  const crewRoom: Room | null = cw ? { ...room, blocked: new Uint8Array(room.blocked) } : null;
-  const findWay = (from: Sq, to: Sq): Sq[] | null => {
-    if (!crewRoom) return findPath(room, from, to);
-    const b = crewRoom.blocked as Uint8Array;
-    b.set(room.blocked);
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (crewTakes(c, r)) b[r * n + c] = 1;
-    return findPath(crewRoom, from, to) ?? findPath(room, from, to);
   };
   /** (Tests, a room with a second level) Your figure as drawn, frame by frame (`RoomKit.youTrail`). */
   const youTrail: { x: number; y: number; up: number; sy: number; z: number; t: number }[] = new Array(6000);
@@ -1932,173 +1888,6 @@ function startRoom(
   /** One of the crew (or an elf) to draw this frame: a frame of a sheet, its foot at (c, r), mirrored or not, raised `up` px; drawn by `z`. */
   const crewFigs: SheetFig[] = Array.from({ length: CREW_MAX }, () => ({ img: null, elf: false, sx: 0, sy: 0, w: 0, h: 0, fx: 0, fy: 0, k: 1, c: 0, r: 0, z: 0, flip: false, up: 0, a: 1 }));
   let crewN = 0;
-  const sheetAnim = (name: CrewName, anim: string) => (CREW_SHEETS[name].anims as Record<string, { row: number; loop: boolean; ms: readonly number[]; cues: readonly (string | null)[] }>)[anim]!;
-  /** Adds a frame of a crew sheet (its foot at c, r). */
-  const addCrew = (name: CrewName, anim: string, frame: number, c: number, r: number, flip: boolean, z = r, up = 0) => {
-    if (crewN >= CREW_MAX || !loaded.crew) return;
-    const sh = CREW_SHEETS[name];
-    const a = sheetAnim(name, anim);
-    Object.assign(crewFigs[crewN++]!, { img: loaded.crew[name], elf: false, sx: frame * sh.w, sy: a.row * sh.h, w: sh.w, h: sh.h, fx: sh.foot[0], fy: sh.foot[1], k: 1, c, r, z, flip, up });
-  };
-  /** Adds a frame of the dealer's sheet (the Shopkeeper's: its idle row 0, walk row 1), at his size. */
-  const addDealer = (row: 0 | 1, frame: number, c: number, r: number, flip: boolean) => {
-    if (crewN >= CREW_MAX) return;
-    Object.assign(crewFigs[crewN++]!, { img: loaded.kid.img, elf: false, sx: frame * sheet.w, sy: row * sheet.h, w: sheet.w, h: sheet.h, fx: sheet.foot[0], fy: sheet.foot[1], k: (kidSquares * SQ) / sheet.h, c, r, z: r, flip, up: 0 });
-  };
-  /** The pallet with the forklift (`at` its pose): on its forks, on the shelf (eased the last few px onto the slot), or on the floor. */
-  const addPallet = (at: MachinePose) => {
-    const F = CREW_SHEETS.forklift;
-    const onForks = (anim: string, frame: number) => {
-      const p = CREW_FORK_AT[anim]?.[frame] ?? CREW_FORK_AT.idle![0]!;
-      return { c: at.c + (p[0] - F.foot[0]) / SQ, up: F.foot[1] - p[1] };
-    };
-    const since = fork!.clock - fork!.palletSince;
-    const ease = Math.min(1, Math.max(0, since / S.crew.palletEaseMs));
-    if (fork!.pallet === "forks") {
-      const p = onForks(at.anim, at.frame);
-      // (Just lifted off the shelf: eased from the slot's middle onto the forks.)
-      const c = fork!.palletSince > -Infinity && ease < 1 && at.anim === "lift" ? cw!.shelf.col + (p.c - cw!.shelf.col) * ease : p.c;
-      addCrew("pallet", "idle", 0, c, at.r, false, at.r + 0.001, p.up);
-    } else if (fork!.pallet === "shelf") {
-      const from = onForks("set", 1).c;
-      addCrew("pallet", "idle", 0, from + (cw!.shelf.col - from) * ease, cw!.shelf.row, false, cw!.shelf.row + 0.002, cw!.shelf.lift);
-    } else addCrew("pallet", "idle", 0, cw!.palletAt[0], cw!.palletAt[1], false);
-  };
-  /** Each idle crew member's loop starts at its own place in it (so they don't move as one). */
-  const OFFSET: Readonly<Record<string, number>> = { "leaner-a": 0, "leaner-b": 700, "crew-c": 300, "crew-d": 1100 };
-  const IDLE = ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const;
-  /** The crew walking over in his intro: each one's way (from where he set off, round the table's north side, to his spot), when he goes (ms after the stop), how fast. */
-  interface Walk {
-    key: CrewKey;
-    pts: CrewSq[];
-    start: number;
-    speed: number;
-    spot: readonly [number, number];
-    face: number;
-    lastFrame: number;
-  }
-  let walks: Walk[] | null = null;
-  const at3 = { c: 0, r: 0, face: 1 as 1 | -1, done: false };
-  let lastStep = -Infinity;
-  /** The crew stop (his intro): the machines park where they are, each walker's way is set from where he is. */
-  const planCrew = () => {
-    const cr = ci?.crew;
-    if (!cr || !cw || !ci?.anims) return;
-    lift!.stop();
-    fork!.stop();
-    lift!.pose(liftPose);
-    fork!.pose(forkPose);
-    const rise = ci.anims && "rise" in ci.anims ? ci.anims.rise.reduce((a, b) => a + b, 0) : 0;
-    const off = (sheet: CrewName) => sheetAnim(sheet, "stepOff").ms.reduce((a, b) => a + b, 0);
-    const wake = sheetAnim("crew-d", "wake").ms.reduce((a, b) => a + b, 0);
-    const from: Record<CrewKey, CrewSq> = {
-      "lift-guy": { c: liftPose.c + ((liftPose.flip ? -1 : 1) * CREW_STEP_OFF.lift[0]) / SQ, r: liftPose.r + CREW_STEP_OFF.lift[1] / SQ },
-      "fork-guy": { c: forkPose.c + CREW_STEP_OFF.forklift[0] / SQ, r: forkPose.r + CREW_STEP_OFF.forklift[1] / SQ },
-      "leaner-a": { c: cw.places["leaner-a"].at[0], r: cw.places["leaner-a"].at[1] },
-      "leaner-b": { c: cw.places["leaner-b"].at[0], r: cw.places["leaner-b"].at[1] },
-      "crew-c": { c: cw.places["crew-c"].at[0], r: cw.places["crew-c"].at[1] },
-      "crew-d": { c: cw.places["crew-d"].at[0], r: cw.places["crew-d"].at[1] },
-      dealer: { c: def.at[0], r: def.at[1] },
-    };
-    walks = (Object.keys(cr.spots) as CrewKey[]).map((key) => {
-      const own = KC.setOffMs + cr.setoff[key];
-      // (The machine guys once they're off; the dozer once he's awake.)
-      const start = key === "lift-guy" ? Math.max(own, off("lift")) : key === "fork-guy" ? Math.max(own, off("forklift")) : key === "crew-d" ? own + wake : own;
-      const spot = cr.spots[key];
-      const pts = [from[key], ...KC.via[key].map(([c, r]) => ({ c, r })), { c: spot.at[0], r: spot.at[1] }];
-      // (At least `speed`; faster if he must, to be at his spot by the time your lift locks.)
-      const left = Math.max(500, KC.setOffMs + KC.walkMs + rise - start);
-      return { key, pts, start, speed: Math.max(KC.speed, routeLength(pts) / (left / 1000)), spot: spot.at, face: spot.face, lastFrame: -1 };
-    });
-  };
-  /** The machines a frame on (until the crew stop in his intro). */
-  const stepCrew = (dtMs: number, now: number) => {
-    if (!cw) return;
-    const cn = introNow?.crew;
-    if (cn && cn.stopped >= 0) {
-      if (!walks) planCrew();
-      stepWalkSounds(cn.stopped, now);
-      return;
-    }
-    lift!.update(dtMs, figureOn);
-    fork!.update(dtMs, figureOn);
-  };
-  /** The crew's steps as they walk over: each walk frame's `step` cue, at most one a `stepGapMs`. */
-  const stepWalkSounds = (since: number, now: number) => {
-    if (!walks || !ci) return;
-    for (const w of walks) {
-      const t = since - w.start;
-      if (t < 0) continue;
-      along(w.pts, w.speed, t, at3);
-      if (at3.done) continue;
-      const ms = w.key === "dealer" ? sheet.ms.walk : sheetAnim(crewSheet(w.key), "walk").ms;
-      const fr = frameOf(ms, t, true);
-      if (fr === w.lastFrame) continue;
-      w.lastFrame = fr;
-      const cue = w.key === "dealer" ? (fr === 0 || fr === 3 ? "step" : null) : sheetAnim(crewSheet(w.key), "walk").cues[fr];
-      if (cue && now - lastStep >= KC.stepGapMs) {
-        lastStep = now;
-        playCue(ci, cue);
-      }
-    }
-  };
-  const crewSheet = (k: CrewKey): CrewName => (k === "lift-guy" ? "lift-guy" : k === "fork-guy" ? "fork-guy" : k === "dealer" ? "crew-c" : k);
-  /** Who of the crew stands where this frame (each a frame of its sheet), into `crewFigs`. */
-  const collectCrew = (now: number) => {
-    crewN = 0;
-    if (!cw || !loaded.crew) return;
-    const cn = introNow?.crew;
-    const stopped = cn && cn.stopped >= 0 && walks ? cn.stopped : -1;
-    lift!.pose(liftPose);
-    fork!.pose(forkPose);
-    if (stopped < 0) {
-      for (const k of IDLE) {
-        const pl = cw.places[k];
-        const a = sheetAnim(k, "idle");
-        // (The dozer on his pallet: drawn after it.)
-        addCrew(k, "idle", frameOf(a.ms, now + OFFSET[k]!, true), pl.at[0], pl.at[1], pl.face < 0, pl.at[1] + (k === "crew-d" ? 0.005 : 0));
-      }
-      addCrew("lift", liftPose.anim, liftPose.frame, liftPose.c, liftPose.r, liftPose.flip);
-      addCrew("forklift", forkPose.anim, forkPose.frame, forkPose.c, forkPose.r, false);
-      addPallet(forkPose);
-      // (In his challenge, before the stop, the dealer stands in his corner too.)
-      if (ci) addDealer(0, frameOf(sheet.ms.idle, now, true), def.at[0], def.at[1], !!def.flip);
-      return;
-    }
-    // His intro, from the stop: the machines park (their guys step off), each of the crew goes when it's his turn.
-    for (const [name, pose] of [["lift", liftPose], ["forklift", forkPose]] as const) {
-      const so = sheetAnim(name, "stepOff");
-      const len = so.ms.reduce((a, b) => a + b, 0);
-      const anim = stopped < len ? "stepOff" : "parked";
-      const fr = anim === "stepOff" ? frameOf(so.ms, stopped, false) : 0;
-      addCrew(name, anim, fr, pose.c, pose.r, name === "lift" && pose.flip);
-      if (name === "forklift") addPallet({ ...pose, anim, frame: fr });
-    }
-    const wakeA = sheetAnim("crew-d", "wake");
-    const wakeLen = wakeA.ms.reduce((a, b) => a + b, 0);
-    for (const w of walks!) {
-      const t = stopped - w.start;
-      if (t < 0) {
-        // (Not his turn yet: the machine guys are still climbing off (their machines' frames); the dozer waking; the rest as they were.)
-        if (w.key === "lift-guy" || w.key === "fork-guy") continue;
-        if (w.key === "dealer") addDealer(0, frameOf(sheet.ms.idle, now, true), def.at[0], def.at[1], !!def.flip);
-        else if (w.key === "crew-d") addCrew("crew-d", "wake", frameOf(wakeA.ms, stopped, false), w.pts[0]!.c, w.pts[0]!.r, false, w.pts[0]!.r + 0.005);
-        else addCrew(w.key, "idle", 0, w.pts[0]!.c, w.pts[0]!.r, cw.places[w.key].face < 0);
-        continue;
-      }
-      along(w.pts, w.speed, t, at3);
-      const flip = (at3.done ? w.face : at3.face) < 0;
-      if (w.key === "dealer") {
-        if (at3.done) addDealer(0, frameOf(sheet.ms.idle, now, true), at3.c, at3.r, flip);
-        else addDealer(1, frameOf(sheet.ms.walk, t, true), at3.c, at3.r, flip);
-        continue;
-      }
-      const name = crewSheet(w.key);
-      if (at3.done) addCrew(name, "watch", frameOf(sheetAnim(name, "watch").ms, now + (OFFSET[w.key] ?? 400), true), at3.c, at3.r, flip);
-      else addCrew(name, "walk", frameOf(sheetAnim(name, "walk").ms, t, true), at3.c, at3.r, flip);
-      void wakeLen;
-    }
-  };
   /** One of the crew (`crewFigs[i]`), its foot on its square, its shadows the town's. */
   const drawCrewFig = (i: number) => {
     const fg = crewFigs[i]!;
@@ -2599,8 +2388,8 @@ function startRoom(
     kidBox.on = false;
     // (Rolling Dough's back room: no Shopkeeper; Don Dough is one of its people.)
     if (def.hideKid) return;
-    // (Grex's challenge: his dealer is one of the crew, who come over to watch: drawCrewFig.)
-    if (cw && ci) return;
+    // (The Shopkeeper is one of the room's scene's own figures now.)
+    if (roomFx?.hideKeeper?.()) return;
     if (!P(def.at[0], def.at[1])) return;
     const s = (kidSquares * pt.k) / sheet.h;
     // (Raised onto the counter's top, `lift` of the room's pixels: Wrangler's rooster. His shadows there too.)
@@ -3376,6 +3165,7 @@ function startRoom(
     },
     setLens: (mag, oy) => setView(v, W, H, 0, mag, oy, 0, sets),
     dest,
+    kidSquares,
     get waitFor() {
       return waitFor;
     },
@@ -3494,8 +3284,8 @@ function startRoom(
         }
       }
     }
-    // (Grex's crew, each by his row.)
-    collectCrew(now);
+    // (The figures drawn from pictures this frame, each by its row: a boss's own intro's, then the room's scene's.)
+    crewN = 0;
     introFx?.collect?.(now);
     roomFx?.collect?.(now);
     collectPeople(now);
@@ -3726,18 +3516,12 @@ function startRoom(
     // (Don Dough's walk-out: at the challenge's pace, as a challenge walks you.)
     if (!ci) you.stepMs = walkOut ? C.walkStepMs : f.youStepMs / rideSpeed(riding()?.id);
     keysWalk();
-    // (Grex's crew: one in your way (a machine, the pallet on the floor) and you stop where you are; tap again to go round.)
-    if (cw && !ci) {
-      const nx = you.peek();
-      if (nx && crewTakes(nx.c, nx.r)) you.halt();
-    }
     // (Something of the room's scene in your way: you stop, wait or go round, as its scene has it.)
     roomFx?.beforeYou?.();
     you.update(now);
     // (Your ride's moving sound inside too, as in the town: ride-sound.ts.)
     if (you.moving()) rideMoving(riding()?.id);
     stepIntro(now);
-    stepCrew(dt * 1000, now);
     stepScene(now);
     // (The room's scene, a frame on.)
     roomFx?.step?.(dt * 1000, now);
@@ -3952,7 +3736,7 @@ function startRoom(
   };
   /** Sets you off to `to`: round Grex's machines where they are now; round Ginger's elves, or wait where you are while they're in the way. False: no way. */
   const setOff = (to: Sq): boolean => {
-    const path = roomFx?.way ? roomFx.way(you.here(), to) : findWay(you.here(), to);
+    const path = roomFx?.way ? roomFx.way(you.here(), to) : findPath(room, you.here(), to);
     waitFor = null;
     if (!path) {
       if (!roomFx?.waits || !findPath(room, you.here(), to)) return false;
@@ -4098,17 +3882,6 @@ function startRoom(
       ...(introNow?.cast ? ca?.data.view?.(introNow.cast) : null),
     };
   };
-  /**
-   * (Tests) Grex's machines and crew in his shop: each machine's foot, animation, whether it's waiting for someone in its way, the
-   * squares it takes; the pallet; every figure drawn.
-   */
-  const hookCrew = () => {
-    if (!testSwitchesAllowed() || !cw) return null;
-    lift!.pose(liftPose);
-    fork!.pose(forkPose);
-    const m = (p: MachinePose, mc: Machine) => ({ at: [Math.round(p.c * 100) / 100, Math.round(p.r * 100) / 100], anim: p.anim, waiting: p.waiting, leg: mc.i });
-    return { lift: m(liftPose, lift!), forklift: m(forkPose, fork!), pallet: fork!.pallet, figs: crewSeen(R), you: [you.hereC(), you.hereR()] };
-  };
   const hookBench = (k: number, move = false) => {
     if (!testSwitchesAllowed()) return null;
     const now = performance.now();
@@ -4216,7 +3989,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopAt: hookAt, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopPen: hookPen, __shopPixels: hookPixels, __shopAside: hookAside, ...roomFx?.hooks });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts
