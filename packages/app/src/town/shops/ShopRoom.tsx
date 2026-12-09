@@ -68,8 +68,7 @@ import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type E
 import { HOLLOW, HOLLOW_HEART, hollowBuild } from "../../characters/hollow.ts";
 import { play, warmCrateSounds, type SoundName } from "../../sound.ts";
 import { paintTable, playCue, slabFrontY, third, type Emis, type LoadedIntro } from "./intro.ts";
-import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
-import { prepareCrumple } from "./crumple-gl.ts";
+
 import { PARK_TABLE, TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
 import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
@@ -1017,11 +1016,7 @@ function startRoom(
   const da = ci?.anims && isDark(ci.anims) ? ci.anims : null;
   /** Wrangler's lasso (his intro's art and timing), or null: any other room or boss. */
   const rp = ci?.rope ?? null;
-  /** Folio's folding (its intro's art and timing: the sheets, the stools and table, the plane, the board), or null. */
-  const fo = ci?.folio ?? null;
-  const foT = fo && ci?.anims && isFolio(ci.anims) ? folioTimes(ci.anims) : null;
-  /** Its crumple's DOM layer has been started (as its quiet line goes: crumple-gl.ts prepareCrumple). */
-  let crumpleReady = false;
+
   const across = marks?.layout === "across";
   // (Every boss walks in beside you: from the town's door, or (Don Dough, met in his back room) out of the door from it.)
   const boss = ci && marks ? new Walker(ci.def.fromDoor && arrive ? { c: arrive.c - 1, r: arrive.r } : { c: room.start.c - 1, r: room.start.r }, C.walkStepMs, false) : null;
@@ -1142,11 +1137,7 @@ function startRoom(
     introNow = ca ? castIntroAt(ca.data.timeline, t) : introAt(ci.beats, ci.anims, t);
     darkNow = introNow.dark;
     introFx?.step?.(now, t);
-    // (Folio's: once its quiet line has gone nothing on the page changes until the crumple, so its DOM layer is taken now.)
-    if (foT && !crumpleReady && t >= foT.quietEnd) {
-      crumpleReady = true;
-      prepareCrumple();
-    }
+
     // (Ginger's: his props and his board carriers, from his art's places.)
     iceNow = ci.ice && ci.anims && isIce(ci.anims) ? iceAt(ci.anims, t, ci.ice.at) : null;
     if (!said) {
@@ -3644,7 +3635,7 @@ function startRoom(
     if (!ci || !boss) return;
     // (A boss's own intro draws him its own way: room-kit.ts `IntroFx.boss`.)
     if (introFx?.boss?.(now)) return;
-    if (fo) return drawFolioBoss(now);
+
     const own = castMoveAt();
     if (own) return drawCastMove(own);
     if (dk && darkNow && (darkNow.move || darkNow.bulbs < 3)) return drawDarkBoss(now, darkNow);
@@ -3711,7 +3702,7 @@ function startRoom(
     const put = (img: HTMLCanvasElement, ch: Character, fx = ch.foot[0]) => g.drawImage(img, x - fx * s, y - ch.foot[1] * s, img.width * s, img.height * s);
     g.imageSmoothingEnabled = false;
 
-    if (fo) return drawFolioCenter(x, y, s);
+
     if (n.table) {
       const T = ci.table;
       const popping = n.pop < 1;
@@ -3855,104 +3846,6 @@ function startRoom(
     const s = q.k / SQ;
     g.imageSmoothingEnabled = false;
     g.drawImage(img, q.x - L.ch.foot[0] * s, q.y - L.ch.foot[1] * s, img.width * s, img.height * s);
-  };
-  // ---- Folio's intro (Nov 5): its own moves, the sheets folding up into its stools and table, the plane, the board.
-  /** A flat picture laid on the room, its middle at (c, r), `w` x `d` squares, `h` squares up: its whole picture on that rectangle. */
-  const flatAt = (img: HTMLCanvasElement, c: number, r: number, w: number, d: number, h: number) => {
-    const [a, b, cc, dd] = pq as [typeof pt, typeof pt, typeof pt, typeof pt];
-    const L = (x: number, y: number, o: typeof pt) => proj(v, x - camX, camY - y, h, o);
-    if (!L(c - w / 2, r - d / 2, a) || !L(c + w / 2, r - d / 2, b) || !L(c + w / 2, r + d / 2, cc) || !L(c - w / 2, r + d / 2, dd)) return;
-    const iw = img.width;
-    const ih = img.height;
-    tri(img, 0, 0, iw, ih, 0, 0, iw, 0, iw, ih, a.x, a.y, b.x, b.y, cc.x, cc.y);
-    tri(img, 0, 0, iw, ih, 0, 0, iw, ih, 0, ih, a.x, a.y, cc.x, cc.y, dd.x, dd.y);
-  };
-  /** The three sheets lying flat on the clean page (the art's top views, at their size in squares), each until its fold starts. */
-  const drawFolioSheets = () => {
-    const z = introNow?.folio;
-    const F = fo!;
-    const lying = (k: FoldNow | undefined) => !k || k.anim === "sheet";
-    g.imageSmoothingEnabled = false;
-    const [sw, sd] = F.sheets.squares.stool;
-    if (lying(z?.stools[0])) flatAt(F.sheets.stool, marks!.bossStool.c, marks!.bossStool.r, sw, sd, 0);
-    if (lying(z?.stools[1])) flatAt(F.sheets.stool, marks!.youStool.c, marks!.youStool.r, sw, sd, 0);
-    const [tw, td] = F.sheets.squares.table;
-    if (lying(z?.table)) flatAt(F.sheets.table, marks!.table.c, marks!.table.r, tw, td, 0);
-  };
-  /**
-   * Folio itself through its challenge (BOSS_FOLIO_INTRO, at its town figure's size, drawn facing our left: mirrored to face east): its
-   * glide walking on and stepping back, its bow, its idle. Its own warm see-through shadow is in its frames (the art's note 14: FOLIO's
-   * near-black one cut a hard bar on the pale paper), so the town's dark shadows aren't drawn under it.
-   */
-  const drawFolioBoss = (now: number) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const M = fo!.mover;
-    const k = (b.squares * pt.k) / b.ch.h;
-    const z = introNow?.folio;
-    const fa = ci!.anims && isFolio(ci!.anims) ? ci!.anims : null;
-    const walking = boss!.moving();
-    const anim = z ? z.move.anim : walking ? "glide" : "idle";
-    const frame = z ? z.move.frame : fa ? animFrame(fa.moves[anim], now, true) : 0;
-    const img = M.frames[anim][frame]!;
-    g.save();
-    if (boss!.facing > 0) {
-      g.translate(pt.x, 0);
-      g.scale(-1, 1);
-      g.translate(-pt.x, 0);
-    }
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, pt.x - M.ch.foot[0] * k, pt.y - M.ch.foot[1] * k, img.width * k, img.height * k);
-    g.restore();
-    g.imageSmoothingEnabled = false;
-    Object.assign(bossHead, { x: pt.x, y: pt.y - (b.ch.foot[1] - b.ch.h * b.head) * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-  };
-  /**
-   * Folio's table and stools (its intro), the table's foot at (x, y), `s` a room pixel: each stool folding up and standing at its place,
-   * the table folding up and standing; on its top (`top` px up) the board's top view as the packet falls flat onto it, lies and unfolds
-   * (`INTRO_FOLIO_BOARD_SQUARES` across), then the game's own board (`paintTable`, its squares as wide as the unfolded sheet's).
-   */
-  const foC = newPt();
-  const drawFolioCenter = (x: number, y: number, s: number) => {
-    const z = introNow?.folio;
-    const F = fo;
-    if (!z || !F || !marks) return;
-    const put = (img: HTMLCanvasElement, ch: Character, px: number, py: number, k: number) => g.drawImage(img, px - ch.foot[0] * k, py - ch.foot[1] * k, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    z.stools.forEach((st, i) => {
-      if (st.anim === "sheet") return;
-      const at = i ? marks.youStool : marks.bossStool;
-      if (P(at.c, at.r, foC)) put(F.stool.frames[st.anim][st.frame]!, F.stool.ch, foC.x, foC.y, foC.k / SQ);
-    });
-    if (z.table.anim !== "sheet") put(F.table.frames[z.table.anim][z.table.frame]!, F.table.ch, x, y, s);
-    const sq = F.board.squares;
-    const top = F.table.top / SQ;
-    const T = marks.table;
-    // (Falling flat from the plane's height to the top, faster and faster, swaying a hair: the art's 280 ms.)
-    if (z.packet) flatAt(F.board.frames.packet[0]!, T.c + Math.sin(z.packet.u * 6) * 0.05, T.r, sq, sq, top + (z.packet.from - top) * (1 - z.packet.u * z.packet.u));
-    if (z.board) {
-      g.globalAlpha = 1 - z.swap;
-      flatAt(F.board.frames[z.board.anim][z.board.frame]!, T.c, T.r, sq, sq, top);
-      g.globalAlpha = 1;
-    }
-    if (z.real) {
-      // (The game's own board, as on every boss's table, lifted to this table's top: it comes in over the unfolded sheet.)
-      g.save();
-      g.translate(0, -(F.table.top - TABLE_BOARD.top) * s);
-      paintTable(g, v, T.c - camX, camY - T.r, ci!.table.palette, marks.layout, z.swap);
-      g.restore();
-    }
-  };
-  /** The paper plane (its intro), `lift` squares up over its place on the room, at the room's scale, flying west as drawn. */
-  const drawFolioPlane = (pl: { anim: string; frame: number; c: number; r: number; lift: number }) => {
-    const F = fo!;
-    if (!proj(v, pl.c - camX, camY - pl.r, pl.lift, foC)) return;
-    const img = F.plane.frames[pl.anim as "fly"][pl.frame]!;
-    const k = foC.k / SQ;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, foC.x - F.plane.ch.foot[0] * k, foC.y - F.plane.ch.foot[1] * k, img.width * k, img.height * k);
   };
   /** A stool on its own (facing: the table's north one, or its south one), as the table's picture has it. */
   const drawStool = (at: { c: number; r: number }) => {
@@ -4531,8 +4424,7 @@ function startRoom(
     for (let i = backFlats; i < flats.length; i++) drawFlat(flats[i]!, now);
     // (A boss's own intro's flat things on the floor.)
     introFx?.floor?.(now);
-    // (Folio's intro: the three flat sheets on the clean page, each until it starts folding up; from the walk in.)
-    if (fo && marks) drawFolioSheets();
+
     // (Ginger's intro: the crack round the icicle's foot, flat on the ice, 3 squares by 2, centred on the table's spot.)
     if (iceNow?.crack && ci?.ice) {
       const fr = ci.ice.props.crack.frames;
@@ -4611,7 +4503,7 @@ function startRoom(
       drawGlows(now);
     }
     if (iceNow) drawIceBlast();
-    if (fo && introNow?.folio?.plane) drawFolioPlane(introNow.folio.plane);
+
     if (rp && introNow?.rope) drawRopeLines();
     if (dk) drawDarkPass(now);
     introFx?.over?.(now);
@@ -4882,9 +4774,8 @@ function startRoom(
     REC?.end(you.moving(), NaN, NaN, RF.room);
     FPS?.tick(now);
     if (warmLeft > 0 && (settleFirst ? settled(gap) : --warmLeft === 0)) warmed();
-    // (Folio's: once its intro hands over to the crumple, the room is under the crumple's cover, its last frame what the crumple
-    // took: it stops drawing, so the crumple has the page's thread to itself.)
-    if ((fo || introFx?.stopsWhenDone) && introDone) {
+    // (An intro whose transition takes the room's last frame: the room stops drawing, so that has the page's thread to itself.)
+    if (introFx?.stopsWhenDone && introDone) {
       raf = 0;
       return;
     }
@@ -5214,19 +5105,6 @@ function startRoom(
             light: iceNow.light?.anim ?? null,
             pieces: Math.round(iceNow.pieces * 100) / 100,
             crewLine: !!iceNow.line,
-          }
-        : null,
-      // (Folio's own: its move, the stools' and table's folding (sheet, fold, idle), the plane, the packet, the board on the table, the
-      // game's own board.)
-      folio: introNow?.folio
-        ? {
-            move: introNow.folio.move.anim,
-            stools: introNow.folio.stools.map((x) => x.anim),
-            table: introNow.folio.table.anim,
-            plane: introNow.folio.plane ? { anim: introNow.folio.plane.anim, at: [Math.round(introNow.folio.plane.c * 100) / 100, Math.round(introNow.folio.plane.r * 100) / 100], lift: Math.round(introNow.folio.plane.lift * 100) / 100 } : null,
-            packet: !!introNow.folio.packet,
-            board: introNow.folio.board?.anim ?? null,
-            real: introNow.folio.real,
           }
         : null,
       // (Hollow's own: his channel line this time, while it shows; and the dark: his move, his strand, the lanterns out, the string's
