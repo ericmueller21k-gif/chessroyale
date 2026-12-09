@@ -2015,8 +2015,10 @@ function startTown(
   });
   // (The signs' pixel font is the game's own; it's loaded on first use, so ask for it now.)
   void document.fonts?.load('8px "Press Start 2P"').catch(() => {});
-  // The bosses' sounds for a tap on one, made ahead off the page's thread (the sound worker), so a tap never costs a frame.
-  warmSounds([...Object.values(SELECT_SOUND), ...Object.values(TOWN_SOUNDS).flat(), "bannerStart"]);
+  // The bosses' sounds for a tap on one, made ahead off the page's thread (the sound worker), so a tap never costs a frame. Opened
+  // straight into a building, as the street wakes (`streetWakes`: nothing from outside the door before then, Eric's rule, Dec 9).
+  const warmStreetSounds = () => warmSounds([...Object.values(SELECT_SOUND), ...Object.values(TOWN_SOUNDS).flat(), "bannerStart"]);
+  if (!defer) warmStreetSounds();
   /** How often each boss has been tapped (its town sounds go in turn); how often each home's card (its boss's or its own) has opened (its lines go in turn). */
   const taps = new Map<string, number>();
   const opens = new Map<string, number>();
@@ -2190,6 +2192,14 @@ function startTown(
    * for about 80 frames, outside our code, at 5 fps. None of them is in a room.
    */
   let dressLater: Person[] | null = defer ? [] : null;
+  /** The street wakes after you opened straight into a building: everyone held back dressed now (the street's card waits for them), its sounds made. */
+  const streetWakes = () => {
+    const later = dressLater;
+    if (!later) return;
+    dressLater = null;
+    warmStreetSounds();
+    for (const p of later) if (!hasLeft(p)) dressPerson(p);
+  };
   const dressPerson = (p: Person) => {
     if (dressLater) return void (dressLater.includes(p) || dressLater.push(p));
     const lk = p.look;
@@ -3741,10 +3751,7 @@ function startTown(
     // (WebGL failed as the town started: its message shows, and nothing is fetched or decoded under it; the review of phase 1c.)
     if (failed) return;
     const t0 = performance.now();
-    // (Everyone held back while you were in the building you opened straight into, dressed now: the card below waits for them.)
-    const later = dressLater;
-    dressLater = null;
-    if (later) for (const p of later) if (!hasLeft(p)) dressPerson(p);
+    streetWakes();
     // (The loading card's bar and lines (Eric, Dec 8: "make it a smoother load bar and add more lines of what's actually being loaded"):
     // each piece of the load below says its line and moves the bar through its measured share, load-steps.ts.)
     const bar = (lastLoad = new LoadBar(ENGINE_3D ? LOAD_3D : LOAD_OLD, (share, line) => alive && onLoading(share, line)));
@@ -4096,7 +4103,7 @@ function startTown(
      * The street loaded, if it waited (`defer`): its loading card up until it's done (the screen's `onLoading`). Resolves at once when
      * it's loaded already, or is loading.
      */
-    wake: (): Promise<void> => (woken ??= loading ? loadTown() : Promise.resolve()),
+    wake: (): Promise<void> => (woken ??= loading ? loadTown() : (streetWakes(), Promise.resolve())),
     /** The street waits for `wake` (`defer`): nothing of it is loaded yet. */
     asleep: (): boolean => woken === null && loading,
     /** (`?report`) A loading card has gone (`what` it loaded: the street, or a building it opened straight into): its first seconds watched. */
