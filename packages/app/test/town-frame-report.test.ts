@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { F, FpsCount, FrameRec, GpuGauge, MAX_FRAMES, NP, NS, P, PART_NAMES, PART_SHORT, REC, RUN_MS, STALL, SUM_NAMES, WAIT, browserOf, gpuOf, newRun, reportMs, quantile, refreshOf, setRec, summarize, timerStep, upName, whatOf, type RunData } from "../src/town/frame-report.ts";
-import { gpuLine, panelHtml } from "../src/town/frame-report-panel.ts";
+import { AFTER_CARD_MS, CardWatch, afterFrame, noteLinked, F, FpsCount, FrameRec, GpuGauge, MAX_FRAMES, NP, NS, P, PART_NAMES, PART_SHORT, REC, RUN_MS, STALL, SUM_NAMES, WAIT, browserOf, gpuOf, newRun, reportMs, quantile, refreshOf, setRec, summarize, timerStep, upName, whatOf, type RunData } from "../src/town/frame-report.ts";
+import { afterLine, gpuLine, panelHtml } from "../src/town/frame-report-panel.ts";
 
 /** A run of frames: each [ms, flags, parts as { part: ms }, turn deg/s, uploads, pictures painted]. */
 function runOf(frames: [number, number, Partial<Record<number, number>>?, number?, number?, number?][]): RunData {
@@ -519,5 +519,61 @@ describe("the GPU meter (Dec 6: is the GPU a limit on Eric's laptop on battery?)
     const html = panelHtml(summarize(r), { browser: "x", ratio: 1, drawn: 1, w: 1, h: 1, backend: "WebGL", timer: 0.1 });
     expect(html).toContain('data-tfr-gpu-busy="30"');
     expect(html).toContain("time not offered · busy at the next frame 30%");
+  });
+
+  it("after the card (Dec 9): the longest frames of its first 10 s, the programs linked after it (until the next card), and its panel line", () => {
+    // A frame loop of its own, driven here by hand.
+    let cb: FrameRequestCallback | null = null;
+    const w = new CardWatch((f) => ((cb = f), 1), () => (cb = null));
+    const step = (t: number) => {
+      const f = cb!;
+      cb = null;
+      f(t);
+    };
+    noteLinked(500);
+    w.gone("room", 1000);
+    // (The first frame starts the clock: no gap yet.)
+    let lastT = 1016;
+    step(lastT);
+    for (const gap of [17, 183, 17, 150, 17, 33, 17, 60, 17, 17]) step((lastT += gap));
+    noteLinked(1400);
+    noteLinked(3100);
+    const [c] = w.read();
+    expect(c!.what).toBe("room");
+    expect(c!.frames).toBe(10);
+    expect(c!.worst).toEqual([183, 150, 60, 33, 17]);
+    expect(c!.over50).toBe(3);
+    expect(c!.programs).toEqual([400, 2100]);
+    expect(c!.done).toBe(false);
+    // Past AFTER_CARD_MS its loop stops.
+    step(1000 + AFTER_CARD_MS + 5);
+    expect(cb).toBeNull();
+    expect(w.read()[0]!.done).toBe(true);
+    // A second card: the first's programs end where it starts; the last two cards kept.
+    w.gone("street", 5000);
+    noteLinked(5200);
+    const [a, b] = w.read();
+    expect(a!.programs).toEqual([400, 2100]);
+    expect(b!.what).toBe("street");
+    expect(b!.programs).toEqual([200]);
+    w.gone("room", 9000);
+    expect(w.read().map((x) => x.what)).toEqual(["street", "room"]);
+    w.stop();
+    expect(cb).toBeNull();
+    // Its line on the panel.
+    expect(afterLine(c!)).toBe("<b>After the card</b> (into the building, 10 frames): longest 183 · 150 · 60 · 33 · 17 ms, 3 over 50 ms · shaders compiled after it: 2 (at 0.4 s, 2.1 s)");
+    expect(afterLine({ what: "street", at: 0, frames: 0, worst: [], over50: 0, programs: [], done: false })).toBe("<b>After the card</b> (the street, 0 frames): longest none yet, 0 over 50 ms · shaders compiled after it: none");
+    const r = newRun(4);
+    r.n = 1;
+    r.total[0] = 16.7;
+    expect(panelHtml(summarize(r), { browser: "x", ratio: 1, drawn: 1, w: 1, h: 1, backend: "WebGL", timer: 0.1 }, [a!])).toContain('data-tfr-after-programs="2"');
+  });
+
+  it("a frame after a card: counted, over 50 ms counted, the five longest kept longest first", () => {
+    const c = { what: "room", at: 0, frames: 0, worst: [] as number[], over50: 0, programs: [], done: false };
+    for (const ms of [16.7, 80, 16.7, 51, 200, 17, 90, 16.6, 50]) afterFrame(c, ms);
+    expect(c.frames).toBe(9);
+    expect(c.over50).toBe(4);
+    expect(c.worst).toEqual([200, 90, 80, 51, 50]);
   });
 });

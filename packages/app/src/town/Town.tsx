@@ -33,7 +33,7 @@
  * docs/areas/town-square.md.
  */
 import { roomLoadSlice } from "./shops/load-slice.ts";
-import { F as RF, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames } from "./frame-report.ts";
+import { F as RF, CardWatch, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames, watchPrograms } from "./frame-report.ts";
 import { reportPanel, reportPill, type Device } from "./frame-report-panel.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
@@ -77,7 +77,7 @@ import { BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, ITEM_COLORS, ITEM_DEFS, MUSIC, 
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
-import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LoadBar } from "./load-steps.ts";
+import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -288,7 +288,7 @@ export function TownScreen({
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each
   // time through it.)
-  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean } | null>(null);
+  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened under the loading card (`roomBar`): ready once its frames settle. */ card?: boolean } | null>(null);
   const insideNow = useRef(inside);
   insideNow.current = inside;
   /** The shop you're in (its home's id), for the away rule's beats; null in the town square. */
@@ -340,6 +340,28 @@ export function TownScreen({
    */
   const loadNote = useRef<HTMLElement>(null);
   const loadLines = useRef<HTMLElement>(null);
+  /** The card's bar at `share` (0 to 1) and, if new, `line` under it: the one showing moves up with the ones before it, the oldest goes (the card keeps its size). */
+  const showLoad = (share: number, line?: string | null) => {
+    const note = loadNote.current;
+    if (line && note && note.textContent !== line) {
+      const up = [...(loadLines.current?.children ?? [])];
+      up.forEach((el, i) => (el.textContent = i < up.length - 1 ? up[i + 1]!.textContent : note.textContent));
+      note.textContent = line;
+    }
+    const bar = loadBar.current;
+    if (bar) {
+      bar.style.transform = `scaleX(${share})`;
+      bar.parentElement!.setAttribute("aria-valuenow", String(Math.round(share * 100)));
+    }
+  };
+  /**
+   * (Dec 9, Eric: "make sure that loading bar for the town is still happening when you hit ... back to battle tower") Opened straight
+   * into a building (back from a tower floor, or the last town spot: `direct`), the card's bar over its load (load-steps.ts `LOAD_ROOM`):
+   * the floor's result sent, the room loaded, its first frames drawn under it until they settle (`shopReady`). Null once it's gone.
+   */
+  const roomBar = useRef<LoadBar | null>(null);
+  /** (`?report`) The card up as last drawn: its going is when the report's "After the card" starts (`cardGone`). */
+  const cardWas = useRef(true);
   useLayoutEffect(() => {
     if (!gated) return;
     // (No key reaches the town or a room under the pop-up: the arrow keys would walk you on.)
@@ -818,10 +840,12 @@ export function TownScreen({
   const towerBack = async (b: TowerBack) => {
     doorBusy.current = true;
     opening.current = { home: "tower", challenge: false };
+    roomBar.current?.say("result");
     // (The tower's theme, as at its door: loading now, playing as its room shows, Nov 19; Nov 28: always, roomMusicOn.)
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
+    roomBar.current?.say("room", lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`);
     // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back. Read as the
     // room loads, not before it; the room's scene, made after, draws him.)
     const pendingNow = lobby ? undefined : towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
@@ -834,7 +858,8 @@ export function TownScreen({
     if (back.error) setNote(back.error);
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
-    setInside({ ...got, intro: null, fx, n: 1, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
+    roomBar.current?.say("roomFrame");
+    setInside({ ...got, intro: null, fx, n: 1, card: !!roomBar.current, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
     roomMusic(roomMusicFor(got.room.def));
   };
   /**
@@ -844,6 +869,7 @@ export function TownScreen({
   const enterStraight = async (id: HomeId) => {
     doorBusy.current = true;
     opening.current = { home: id, challenge: false };
+    roomBar.current?.say("room", `Opening ${HOMES.find((h) => h.id === id)?.name ?? "the room"}…`);
     if (roomMusicOn(id)) roomMusicLoad(homeTheme(id));
     const got = await chunk(import("./shops/ShopRoom.tsx"))
       .then(async (m) => (m ? { room: await m.loadRoom(id), View: m.ShopRoom } : null))
@@ -853,11 +879,13 @@ export function TownScreen({
     if (!got || !box.current || (scene && !fx)) return void streetInstead();
     ctl.current?.pause();
     setShopOut(SHOP_FEEL.startZoom === 1);
-    setInside({ ...got, intro: null, fx, n: 1, ...(id === "tower" ? { atKeeper: true } : {}) });
+    roomBar.current?.say("roomFrame");
+    setInside({ ...got, intro: null, fx, n: 1, card: !!roomBar.current, ...(id === "tower" ? { atKeeper: true } : {}) });
     roomMusic(roomMusicFor(got.room.def));
   };
   /** A building the town opened straight into didn't load: the street after all (loaded now, its card up meanwhile), you at its door. */
   const streetInstead = async () => {
+    roomBar.current = null;
     if (ctl.current?.asleep()) setLoading(true);
     await ctl.current?.wake();
     if (gone.current) return;
@@ -962,6 +990,13 @@ export function TownScreen({
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;
+    // (Opened straight in under the loading card: its frames have settled, so the card goes, the black under it at once.)
+    const bar = roomBar.current;
+    if (bar) {
+      roomBar.current = null;
+      bar.done();
+      setLoading(false);
+    }
     // (Inside: this building is where the next town load starts you, spot.ts; not the Hidden Boss's room, which needs its way in.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
@@ -970,7 +1005,7 @@ export function TownScreen({
       roomMusic(roomMusicFor(at.room.def));
       setBanner({ ...areaBannerOf(at.room.def, HOMES.find((h) => h.id === at.room.def.home)?.name ?? ""), n: ++bannerN.current });
     }
-    fadeTo(0, SHOP_FEEL.fadeMs);
+    fadeTo(0, bar ? 0 : SHOP_FEEL.fadeMs);
     setTimeout(() => {
       doorBusy.current = false;
       doorPhase(0);
@@ -1205,18 +1240,7 @@ export function TownScreen({
         if (i >= 0) requestAnimationFrame(() => (back!.open!.challenge ? fight(i) : ctl.current?.goIn(i)));
         return;
       }
-      // (A new line: the one showing moves up with the ones before it, the oldest goes; the card keeps its size.)
-      const note = loadNote.current;
-      if (line && note && note.textContent !== line) {
-        const up = [...(loadLines.current?.children ?? [])];
-        up.forEach((el, i) => (el.textContent = i < up.length - 1 ? up[i + 1]!.textContent : note.textContent));
-        note.textContent = line;
-      }
-      const bar = loadBar.current;
-      if (bar) {
-        bar.style.transform = `scaleX(${share})`;
-        bar.parentElement!.setAttribute("aria-valuenow", String(Math.round(share * 100)));
-      }
+      showLoad(share, line);
     }, (why) => {
       broken = true;
       setLoading(false);
@@ -1226,7 +1250,9 @@ export function TownScreen({
     if (direct) {
       loaded = true;
       startGuest();
-      setLoading(false);
+      // (The card stays up over the room's load, its own bar: `roomBar`, lifted in `shopReady`. Until Dec 9 it went at once, and the
+      // room showed from black with nothing said: Eric, back from a tower floor, "doesn't bring the same ... loading bar".)
+      roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
       requestAnimationFrame(() => void (tower ? towerBack(tower) : enterStraight(spotIn as HomeId)));
     }
     // (Opened already squeezed: no frames until it's wider.)
@@ -1300,6 +1326,12 @@ export function TownScreen({
     if (flow.current !== "town" || doorBusy.current) return;
     if (ctl.current?.challenge(i)) step("fight");
   };
+  // (`?report`, Dec 9) A loading card gone (the street's, or the one over a building opened straight into): its first seconds watched.
+  const cardUp = loading || (reloading && !inside && !broken);
+  useEffect(() => {
+    if (cardWas.current && !cardUp && !broken) ctl.current?.cardGone(inside ? "room" : "street");
+    cardWas.current = cardUp;
+  }, [cardUp]);
 
   return (
     <div class={framed ? "town-screen in-frame" : "town-screen"}>
@@ -1357,6 +1389,7 @@ export function TownScreen({
             arrived={inside.room.def.home === "tower" ? (inside.arrived ?? false) : !!inside.arrived}
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
+            settle={!!inside.card}
             talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
             /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
             {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} /> } : {})}
@@ -1614,7 +1647,7 @@ export function TownScreen({
             inside a building (it's the town's). */}
         <TownMap hidden={!!inside} faces={() => ctl.current?.mapFaces() ?? []} onHome={(id) => ctl.current?.walkHome(id)} />
         {/* The street town's loading screen (Nov 11): the boss's loading card's look, its bar real progress. */}
-        {(loading || (reloading && !inside && !broken)) && (
+        {cardUp && (
           <div class="boss-loading town-loading" role="status" aria-live="polite">
             <strong class="boss-loading-title">Loading Chess Town…</strong>
             <span class="boss-loading-bar" role="progressbar" aria-label="Loading Chess Town" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
@@ -2207,6 +2240,10 @@ function startTown(
   setRec(rec);
   // (Nov 27: the browser's long frames, what the page did in a stall, where it says.)
   const unwatchLong = rec ? watchLongFrames(rec) : null;
+  // (Dec 9, Eric's PC back from a tower floor: "super laggy ... for like 10 seconds") The first seconds after each loading card, and
+  // every shader program linked after it (frame-report.ts CardWatch): the panel's "After the card" lines.
+  const cards = rec ? new CardWatch() : null;
+  if (rec) watchPrograms();
   let recPill: ReturnType<typeof reportPill> | null = null;
   let recPanel: HTMLElement | null = null;
   if (rec) {
@@ -2236,6 +2273,7 @@ function startTown(
           recPanel?.remove();
           recPanel = null;
         },
+        cards?.read(),
       );
     };
   }
@@ -3583,6 +3621,8 @@ function startTown(
       state: rec.state,
       frames: n,
       summary: rec.state === "done" ? summarize(u) : null,
+      // (Dec 9) Each loading card's first seconds and the programs linked after it (CardWatch).
+      cards: cards?.read() ?? [],
       // (raw: every frame's numbers, for a measurement script.)
       raw: raw ? { total: [...u.total.subarray(0, n)], part: [...u.part.subarray(0, n * NP)], flags: [...u.flags.subarray(0, n)], turn: [...u.turn.subarray(0, n)], ups: [...u.ups.subarray(0, n)], bakes: [...u.bakes.subarray(0, n)] } : null,
     };
@@ -4036,6 +4076,8 @@ function startTown(
     wake: (): Promise<void> => (woken ??= loading ? loadTown() : Promise.resolve()),
     /** The street waits for `wake` (`defer`): nothing of it is loaded yet. */
     asleep: (): boolean => woken === null && loading,
+    /** (`?report`) A loading card has gone (`what` it loaded: the street, or a building it opened straight into): its first seconds watched. */
+    cardGone: (what: "street" | "room") => cards?.gone(what, performance.now()),
     /** The open card put over what it's on now (the screen's layout effect as a card opens: drawn there on its first frame). */
     placeCard,
     /**
@@ -4285,6 +4327,7 @@ function startTown(
       recPill?.remove();
       recPanel?.remove();
       unwatchLong?.();
+      cards?.stop();
       if (REC === rec) setRec(null);
       halt();
       ro.disconnect();

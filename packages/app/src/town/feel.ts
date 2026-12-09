@@ -284,9 +284,11 @@ export const TOWN_FEEL = {
    * (Eric, Dec 8: "make it a smoother load bar") Each piece of the town's load (load-steps.ts `LOAD_3D`, `LOAD_OLD`): its weight on the
    * bar, its share of a load as measured, so the bar moves at about an even speed: tens of ms on an iPhone 13's screen slowed 4x
    * (Dec 8, `__townPaint().loadSteps`, a load at 4.3 to 4.5 s; the files over a local server, so on a phone's network they take longer
-   * and the bar moves by their bytes). `gpu`: the old renderer's (`?engine=old`).
+   * and the bar moves by their bytes). `gpu`: the old renderer's (`?engine=old`). `result`, `room` and `roomFrame` (Dec 9): the card
+   * over a building the town opens straight into (back from a tower floor, `LOAD_ROOM`): the floor's result sent, the room's code and
+   * pictures, its first frames until they settle (about 0.1, 0.3 and 0.1 s headless).
    */
-  loadWeights: { files: 80, fonts: 1, place: 30, make: 45, items: 1, rides: 1, looks: 1, gpu: 100, engine: 2, pages: 38, world: 10, start: 6, upload: 69, soft: 2, meshes: 6, pools: 13, scene: 4, signs: 3, tables: 16, shaders: 95, frame: 45 },
+  loadWeights: { files: 80, fonts: 1, place: 30, make: 45, items: 1, rides: 1, looks: 1, gpu: 100, engine: 2, pages: 38, world: 10, start: 6, upload: 69, soft: 2, meshes: 6, pools: 13, scene: 4, signs: 3, tables: 16, shaders: 95, frame: 45, result: 20, room: 60, roomFrame: 20 },
   /** A home's floating name: how far over its roof it floats (px), and the step it drops by to keep off the buildings behind. */
   nameOverRoof: 6,
   nameDropStep: 3,

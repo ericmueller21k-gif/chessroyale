@@ -45,6 +45,33 @@ async function intoTower(page: Page, query = "") {
   await expect(room(page)).toHaveAttribute("data-room", "tower");
 }
 
+/**
+ * (Dec 9) Installed before the app: every shader program linked (`__links`), and each time the town's loading card comes up or goes
+ * (`__card`: its count up and down, the lines it said, the programs linked as it went).
+ */
+function cardProbe() {
+  const w = window as any;
+  w.__links = 0;
+  for (const G of [w.WebGLRenderingContext, w.WebGL2RenderingContext]) {
+    const link = G?.prototype.linkProgram;
+    if (link)
+      G.prototype.linkProgram = function (this: unknown, p: unknown) {
+        w.__links++;
+        return link.call(this, p);
+      };
+  }
+  const c = (w.__card = { ups: 0, downs: 0, lines: [] as string[], links: -1 });
+  let up = false;
+  new MutationObserver(() => {
+    const el = document.querySelector(".town-loading:not(.town-broken):not(.town-narrow)");
+    if (el && !up) c.ups++;
+    if (!el && up) ((c.downs += 1), (c.links = w.__links));
+    up = !!el;
+    const line = el?.querySelector(".boss-loading-note")?.textContent;
+    if (line && c.lines.at(-1) !== line) c.lines.push(line);
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+}
+
 /** A thing in the room tapped (its point as drawn, `__shopAt`) until its card shows. */
 async function tapRoom(page: Page, kind: "keeper" | "aside" | "pass", name: string, part?: "top" | "front") {
   const card = page.getByRole("dialog", { name, exact: true });
@@ -111,8 +138,9 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
   await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
-test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
+test("the clerk's Start, the elevator, floor 1 won, back in the room under the town's loading card, up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
+  await page.addInitScript(cardProbe);
   await intoTower(page, "&win=1");
   // The clerk: Start (no run), "Start over" greyed under it.
   const clerk = await tapRoom(page, "keeper", "Clerk");
@@ -179,7 +207,16 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   const back = won.getByRole("button", { name: "Back to the Battle Tower" });
   await expect(back).toBeEnabled({ timeout: 20_000 });
   await still(page, "result-won");
+  // (The street's own card, as the town first opened, counted no more.)
+  await page.evaluate(() => Object.assign((window as any).__card, { ups: 0, downs: 0, lines: [], links: -1 }));
   await back.click();
+  // (Dec 9, Eric: "make sure that loading bar for the town is still happening when you hit ... back to battle tower") The town's loading
+  // card over the way back, its lines saying what it loads, gone once the room's frames have settled; no shader program linked after it.
+  await expect.poll(() => page.evaluate(() => (window as any).__card.downs), { timeout: 60_000 }).toBe(1);
+  const card = await page.evaluate(() => (window as any).__card);
+  expect(card.ups, "the card came up").toBe(1);
+  expect(card.lines, "its lines").toEqual(expect.arrayContaining(["Saving your floor…", "Opening floor 1…", "Drawing the room…"]));
+  await expect(room(page)).toHaveAttribute("data-ready", "1");
   // Back in the floor room, standing there, the elevator open: up to floor 2.
   await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
   expect((await floorNow(page))!.floor).toBe(1);
@@ -216,6 +253,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room, up to floo
   const walked = (await page.evaluate(() => (window as any).__youSeen)) as string[];
   expect(walked[0], "from your mark").toBe("4,7");
   expect(walked.filter((k) => ["4,4", "5,4", "4,5", "5,5"].includes(k)), "never on the table").toEqual([]);
+  expect(await page.evaluate(() => (window as any).__links), "no shader program linked after the card").toBe(card.links);
   const lift = await tapRoom(page, "pass", "Elevator", "top");
   await lift.getByRole("button", { name: "Up to floor 2" }).click();
   await floorThenMatch(page, 2, 2);

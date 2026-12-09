@@ -38,6 +38,9 @@ export const LOAD_LINES: Record<LoadPiece, string> = {
   tables: "Setting up the tables…",
   shaders: "Compiling the shaders…",
   frame: "Drawing the first view…",
+  result: "Saving your floor…",
+  room: "Opening the room…",
+  roomFrame: "Drawing the room…",
 };
 
 /** The card's line as it comes back after a lost WebGL context (Town.tsx `restoreTown`, `restoreTown3D`): the pictures put back on the GPU. */
@@ -47,6 +50,13 @@ export const AGAIN_LINE = "Loading the town's pictures again…";
 export const LOAD_3D: readonly LoadPiece[] = ["files", "fonts", "place", "make", "items", "rides", "looks", "engine", "pages", "world", "start", "upload", "soft", "meshes", "pools", "scene", "signs", "tables", "shaders", "frame"];
 /** The old renderer's load (`?engine=old`): the same first pieces, then its pictures on the GPU and its warm-up frames (`onGpu`). */
 export const LOAD_OLD: readonly LoadPiece[] = ["files", "fonts", "place", "make", "items", "rides", "looks", "gpu"];
+
+/**
+ * (Dec 9, Eric: "make sure that loading bar for the town is still happening when you hit ... back to battle tower") A building the
+ * town opens straight into, its street not loaded (back from a tower floor, or the last town spot: Town.tsx `direct`): the same card,
+ * up until the room's first frames have settled.
+ */
+export const LOAD_ROOM: readonly LoadPiece[] = ["result", "room", "roomFrame"];
 
 /** A baked file's line as it lands: its district's name (street-plan.json), the shared pictures, or the sidekicks. */
 export function fileLine(f: Pick<TownFile, "group" | "district">): string {

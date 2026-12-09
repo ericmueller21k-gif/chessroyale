@@ -769,3 +769,99 @@ export function timerStep(clock: () => number = () => performance.now()): number
   }
   return Number.isFinite(step) ? step : 0;
 }
+
+// ---- After the loading card (Dec 9; Eric's gaming PC: "super laggy ... for like 10 seconds, my [pawn] walks ... like 5 frames per
+// second", back from a Battle Tower floor). With `?report` only: the longest frames in the first `AFTER_CARD_MS` after each loading card
+// goes, and every shader program the page links after it (on Windows, Chrome draws WebGL through ANGLE on D3D11, where a program's
+// first use can stall a frame for 100 ms or more; a software GPU never shows it). The panel's "After the card" lines; `__townReport`.
+
+/** How long after a card its frames are watched (ms). */
+export const AFTER_CARD_MS = 10_000;
+/** The longest frames kept for each card. */
+export const AFTER_WORST = 5;
+/** When each shader program on this page was linked (ms, the page's clock), from the first `watchPrograms` on. */
+const linked: number[] = [];
+let watchingPrograms = false;
+/** From now on every shader program the page links is noted (WebGL 1 and 2): once a page, with `?report`. */
+export function watchPrograms(): void {
+  if (watchingPrograms) return;
+  watchingPrograms = true;
+  for (const G of [globalThis.WebGLRenderingContext, globalThis.WebGL2RenderingContext]) {
+    const proto = G?.prototype as { linkProgram?: (p: WebGLProgram) => void } | undefined;
+    const link = proto?.linkProgram;
+    if (!proto || !link) continue;
+    proto.linkProgram = function (this: unknown, p: WebGLProgram) {
+      linked.push(performance.now());
+      return link.call(this, p);
+    };
+  }
+}
+/** (Tests) A program linked at `at`, as `watchPrograms` notes one. */
+export const noteLinked = (at: number): void => void linked.push(at);
+
+/** One card's readout: what it loaded, the frames after it, the longest of them (ms, longest first), and the programs linked after it. */
+export interface AfterCard {
+  /** "street" (the town's own load) or "room" (a building it opened straight into: back from a tower floor). */
+  what: string;
+  /** When the card went (the page's clock). */
+  at: number;
+  frames: number;
+  worst: number[];
+  over50: number;
+  /** Each program linked after the card (ms after it), until the next card. */
+  programs: number[];
+  /** Its `AFTER_CARD_MS` are over. */
+  done: boolean;
+}
+
+/** A frame of `ms` after card `c`: counted, and kept among its longest. */
+export function afterFrame(c: AfterCard, ms: number): void {
+  c.frames++;
+  if (ms > 50) c.over50++;
+  const w = c.worst;
+  if (w.length === AFTER_WORST && ms <= w[w.length - 1]!) return;
+  let i = w.length;
+  while (i > 0 && w[i - 1]! < ms) i--;
+  w.splice(i, 0, Math.round(ms * 10) / 10);
+  if (w.length > AFTER_WORST) w.pop();
+}
+
+/** The cards of a page's town (the last two), each watched for `AFTER_CARD_MS` by a frame loop of its own. */
+export class CardWatch {
+  private readonly cards: AfterCard[] = [];
+  private raf = 0;
+  constructor(
+    private readonly frame: (cb: FrameRequestCallback) => number = (cb) => requestAnimationFrame(cb),
+    private readonly cancel: (id: number) => void = (id) => cancelAnimationFrame(id),
+  ) {}
+  /** A loading card has gone (`what` it loaded), at `now`. */
+  gone(what: string, now: number): void {
+    this.stop();
+    const c: AfterCard = { what, at: now, frames: 0, worst: [], over50: 0, programs: [], done: false };
+    this.cards.push(c);
+    if (this.cards.length > 2) this.cards.shift();
+    let last = 0;
+    const tick = (t: number) => {
+      if (last) afterFrame(c, t - last);
+      last = t;
+      if (t - c.at >= AFTER_CARD_MS) {
+        c.done = true;
+        this.raf = 0;
+        return;
+      }
+      this.raf = this.frame(tick);
+    };
+    this.raf = this.frame(tick);
+  }
+  /** The cards so far, oldest first, each with the programs linked after it (and before the next). */
+  read(): AfterCard[] {
+    return this.cards.map((c, i) => {
+      const until = this.cards[i + 1]?.at ?? Infinity;
+      return { ...c, worst: [...c.worst], programs: linked.filter((t) => t >= c.at && t < until).map((t) => Math.round(t - c.at)) };
+    });
+  }
+  stop(): void {
+    if (this.raf) this.cancel(this.raf);
+    this.raf = 0;
+  }
+}

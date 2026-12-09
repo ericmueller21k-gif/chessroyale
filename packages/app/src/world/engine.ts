@@ -2144,7 +2144,15 @@ export class Engine {
       if (!one.has(m)) one.set(m, o);
     });
     const was = all.map((o) => o.visible);
-    this.renderer.compile(this.scene, this.camera);
+    // (Dec 9) Every program asked for at once, and waited for without blocking: where the GPU offers KHR_parallel_shader_compile, Three.js
+    // polls each one's COMPLETION_STATUS_KHR, so the links (on Windows, HLSL compiled by ANGLE on D3D11, often 100 ms or more each) go
+    // side by side in the GPU process while the card's bar moves. Without it, as before. A context lost or the engine let go meanwhile
+    // stops the wait (a lost program never reports done).
+    await new Promise<void>((done) => {
+      const t = setInterval(() => (this.disposed || this.lost) && (clearInterval(t), done()), 100);
+      void this.renderer.compileAsync(this.scene, this.camera).then(() => (clearInterval(t), done()), () => (clearInterval(t), done()));
+    });
+    if (this.disposed || this.lost) return;
     await pause();
     const list = [...one.values()];
     let t = performance.now();
