@@ -3,7 +3,6 @@ import { QUESTS, questCountdown, type QuestsAnswer } from "@chessroyale/core";
 import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQuests } from "./account.ts";
 import { testParams } from "./test-switches.ts";
 import { popupFree, takePopup } from "./first-games.ts";
-import { TUTORIAL_SEEN_KEY } from "./tutorial.ts";
 
 /**
  * Quests on home (Nov 9, phase 3; the server deals and pays them: server/quests.ts): the overlay's data, its once-a-day showing, the
@@ -27,8 +26,7 @@ export function questsForYou(): boolean | null {
 export function questsDueToday(a: QuestsAnswer): boolean {
   if (!account().profile?.user.signedIn) return false;
   try {
-    // (Not over the first-time walkthrough: once it's closed, the next home visit shows it.)
-    if (!localStorage.getItem(TUTORIAL_SEEN_KEY)) return false;
+    // (Never over the first-time walkthrough: useQuests's `wait` holds it until the walkthrough closes, Dec 9.)
     const seen = Number(localStorage.getItem(QUESTS_SEEN_KEY));
     return !(Number.isFinite(seen) && seen >= a.day);
   } catch {
@@ -156,47 +154,56 @@ export function otherNoticeUp(): boolean {
  * m3): as the answer comes in, the overlay doesn't open by itself and the day isn't marked seen, so it stays due until the next
  * home visit. Closed less than `QUESTS.autoOpenGapHours` ago (Nov 24), it doesn't open by itself either: the day stays due and the moved
  * counts unseen, so the next opening (the button's too) slides them. `manual`: the card is already showing (Chess Town's layer).
+ * `wait` (the first-time walkthrough is up; Eric, Dec 8: "it just should take priority"): nothing is decided until it closes, then the
+ * overlay opens if it's still due, in the same visit.
  */
-export function useQuests(on: boolean, busy = false, manual = false) {
+export function useQuests(on: boolean, busy = false, manual = false, wait = false) {
   const [answer, setAnswer] = useState<{ a: QuestsAnswer; at: number } | null>(null);
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState<Record<string, number> | null>(null);
   // (Moved quests held back by the gap: the button's opening slides them.)
   const waiting = useRef<Record<string, number> | null>(null);
   const live = useRef(true);
-  const busyNow = useRef(busy);
-  busyNow.current = busy;
+  // (Whether this fetch's answer has had its one chance to open the overlay by itself.)
+  const decided = useRef(false);
   useEffect(() => {
     live.current = true;
+    decided.current = false;
     if (!on) return;
     const asked = testQuests();
     void (asked ? setTestQuests(asked) : fetchQuests())
       .then((a) => {
         if (!live.current) return;
         setAnswer({ a, at: Date.now() });
-        const user = account().profile?.user.id ?? "";
-        noteQuestCounts(user, a);
-        const moved = questsMoved(lastShown(user), a);
-        const pop = Object.keys(moved).length > 0 && !popsOff();
-        const due = questsDueToday(a);
-        // (Home's one pop-up a visit, after a first finished game: first-games.ts. Chess Town's card is opened by a tap.)
-        const free = !busyNow.current && !otherNoticeUp() && (manual || popupFree("quests"));
-        const waits = !manual && autoOpenWaits(questsClosedAt(user), Date.now());
-        if ((due || pop) && free && !waits) {
-          if (due) markQuestsSeen(a);
-          if (!manual) takePopup("quests");
-          setFrom(pop ? moved : null);
-          setOpen(true);
-        }
-        // (Held back (queueing, another notice, the gap): the old counts stay, so the next opening slides them.)
-        if (!pop || (free && !waits)) rememberShown(user, a);
-        else if (waits) waiting.current = moved;
+        noteQuestCounts(account().profile?.user.id ?? "", a);
       })
       .catch(() => undefined);
     return () => {
       live.current = false;
     };
   }, [on]);
+  // Opens it by itself, once an answer is in and the walkthrough isn't up: at most once per answer fetched.
+  useEffect(() => {
+    if (!answer || wait || decided.current) return;
+    decided.current = true;
+    const a = answer.a;
+    const user = account().profile?.user.id ?? "";
+    const moved = questsMoved(lastShown(user), a);
+    const pop = Object.keys(moved).length > 0 && !popsOff();
+    const due = questsDueToday(a);
+    // (Home's one pop-up a visit, after a first finished game: first-games.ts. Chess Town's card is opened by a tap.)
+    const free = !busy && !otherNoticeUp() && (manual || popupFree("quests"));
+    const waits = !manual && autoOpenWaits(questsClosedAt(user), Date.now());
+    if ((due || pop) && free && !waits) {
+      if (due) markQuestsSeen(a);
+      if (!manual) takePopup("quests");
+      setFrom(pop ? moved : null);
+      setOpen(true);
+    }
+    // (Held back (queueing, another notice, the gap): the old counts stay, so the next opening slides them.)
+    if (!pop || (free && !waits)) rememberShown(user, a);
+    else if (waits) waiting.current = moved;
+  }, [answer, wait]);
   const reroll = useCallback((id: string) => {
     const got = (a: QuestsAnswer) => {
       if (!live.current) return;

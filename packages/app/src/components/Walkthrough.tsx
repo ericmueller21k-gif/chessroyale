@@ -66,6 +66,19 @@ export function replayWalkthrough(): void {
   dispatchEvent(new Event(WALKTHROUGH_REPLAY_EVENT));
 }
 
+function replayAsked(): boolean {
+  try {
+    return sessionStorage.getItem(WALKTHROUGH_REPLAY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the walkthrough opens as home mounts (home reads it on its first draw, so no pop-up opens by itself before it). */
+export function walkthroughDue(): boolean {
+  return replayAsked() || tourRequested(location.search) || shouldShowTutorial(readSeen());
+}
+
 function takeReplay(): boolean {
   try {
     const on = sessionStorage.getItem(WALKTHROUGH_REPLAY_KEY) === "1";
@@ -142,11 +155,17 @@ function holeOf(s: SpotBox) {
   return { x: s.left + (s.width - w) / 2, y: s.top + (s.height - h) / 2, width: w, height: h, rx: s.radius * s.scale };
 }
 
-/** `onOpenChange`: told whenever it opens or closes (home holds the Welcome Crate's notice while it's open). */
-export function Walkthrough({ onShop, onOpenChange }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void }) {
-  const [open, setOpen] = useState<boolean>(
-    () => takeReplay() || tourRequested(location.search) || shouldShowTutorial(readSeen()),
-  );
+/**
+ * `onOpenChange`: told whenever it opens or closes (home holds its pop-ups while it's open). `held`: one of home's pop-ups is already up
+ * (one you tapped open); it stays open but unseen, and shows once that closes, so it's never over one (Dec 9).
+ */
+export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void; held?: boolean }) {
+  const [due, setDue] = useState<boolean>(() => {
+    const on = walkthroughDue();
+    takeReplay();
+    return on;
+  });
+  const open = due && !held;
   const [step, setStep] = useState(0);
   const [dontShow, setDontShow] = useState(true);
   const [spots, setSpots] = useState<SpotBox[]>([]);
@@ -159,13 +178,13 @@ export function Walkthrough({ onShop, onOpenChange }: { onShop: (tab?: "crates")
   const isLast = step === slides.length - 1;
   const reduce = reducedMotion();
 
-  useLayoutEffect(() => onOpenChange?.(open), [open]);
+  useLayoutEffect(() => onOpenChange?.(due), [due]);
 
   useEffect(() => {
     const again = () => {
       takeReplay();
       setStep(0);
-      setOpen(true);
+      setDue(true);
     };
     addEventListener(WALKTHROUGH_REPLAY_EVENT, again);
     return () => removeEventListener(WALKTHROUGH_REPLAY_EVENT, again);
@@ -234,7 +253,7 @@ export function Walkthrough({ onShop, onOpenChange }: { onShop: (tab?: "crates")
   /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape, Go to your inventory), and by Skip. */
   const close = (dontShowAgain: boolean) => {
     if (shouldSaveSeen(dontShowAgain)) saveSeen();
-    setOpen(false);
+    setDue(false);
   };
   // Tapping goes on, but never past the last slide: there only its OK (or Escape) closes it.
   const next = () => {

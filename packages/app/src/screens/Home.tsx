@@ -25,7 +25,7 @@ import { game } from "../lazy-game.ts";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { LiveWindow } from "../components/LiveWindow.tsx";
-import { Walkthrough } from "../components/Walkthrough.tsx";
+import { Walkthrough, walkthroughDue } from "../components/Walkthrough.tsx";
 import { LIVE_WINDOW_MEDIA } from "../bot-replays.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
@@ -986,10 +986,12 @@ export function HomeScreen({
   const questsOn = questsForYou();
   // (Each mount of home is a visit: at most one pop-up opens by itself in it, first-games.ts.)
   useState(startHomeVisit);
-  // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3.)
-  const quests = useQuests(questsOn === true, queueing);
-  // (The walkthrough is open: the Welcome Crate's notice waits under it until it closes; review of #1012, S4.)
-  const [tourUp, setTourUp] = useState(false);
+  // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
+  // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
+  const [tourUp, setTourUp] = useState(walkthroughDue);
+  // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
+  // walkthrough: it opens, if still due, once that closes.)
+  const quests = useQuests(questsOn === true, queueing, false, tourUp);
   // The Weekly Cup (Eric, Dec 3; docs/areas/events.md): the list the Events card and its pop-up read, and the pop-up, open by itself once a
   // week (events.ts popDue: a signed-in account's first home visit of the event's week, remembered on this device), never over the
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
@@ -1439,7 +1441,8 @@ export function HomeScreen({
        * through Profile). No coins: the shop and your profile show them. A computer has the logo, the shop, Play with
        * friends and Settings in its side menu, your pawn top right, and friends in its live panel.)
        */}
-      <Walkthrough onShop={onShop} onOpenChange={setTourUp} />
+      {/* (Never over a pop-up already up, one you tapped open: it shows once that closes.) */}
+      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen} />
       <header class="fd-top">
         {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
             under the side menu's logo.) */}
