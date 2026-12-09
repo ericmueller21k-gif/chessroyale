@@ -1114,7 +1114,11 @@ test("challenging Dash in an admin's town: his own intro in his store (you both 
   expect(atLine.line).toBe(true);
   expect(atLine.blitz).toMatchObject({ move: null, gone: false, here: true, table: null, board: null, pieces: false, stools: null });
   // The first bolt: off his spot in a trail of dust; the table lands; the board's toss; the pieces' pop; the stools; his brag.
-  await when("dash-bolt", "b.move === 'bolt' && b.frame === 3 && i.step === 'dashTable'");
+  // (From his launch on: the bolt's last two frames (60 and 120 ms) and his 200 ms away. Until Dec 9 this waited for frame 3 alone, 60 ms
+  // long: a room's frames on CI's software GPU are about 100 ms apart since the room is drawn by the engine, so no frame need fall in
+  // it (#1342's first full run: 20 s waited, the intro long over; it passed on the retry). The intro's own order is read from every
+  // frame below, `__looks`.)
+  await when("dash-bolt", "i.step === 'dashTable' && ((b.move === 'bolt' && b.frame >= 3) || b.gone)");
   await when("dash-drop", "i.step === 'dashBoard' && b.move === 'arrive' && b.board !== null");
   await when("dash-pop", "b.pop && b.pieces && i.step === 'dashPieces'");
   await when("dash-stools", "b.stools === 'idle' && !b.move");

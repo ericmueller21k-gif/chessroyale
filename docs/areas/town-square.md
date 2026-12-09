@@ -713,6 +713,14 @@ tests read (`data-you`, `data-ready`, its size).
   put back, still under the black, for the zoom out. A tower floor's zoom into the board is the same canvas's.
 - **A picture of the screen** (Folio's crumple, `shops/snap.ts`): a WebGL canvas keeps its pixels only until they're shown, so whoever
   copies the canvas calls `freshen(canvas)` first and copies before yielding.
+- **Nothing shifts against the 2D room** (the A/B of Dec 9, `claude/rooms-ab`): every floor square is laid by itself, as `back-gl.ts`
+  laid it (the 2D canvas's own way, two far squares to a block, moved the floor by up to 10 px); a picture thinner than a pixel one way
+  (a staff wall seen edge on) is drawn a pixel thick and as much fainter, as the 2D canvas's smoothing showed it; words square to the
+  screen (signs, tags) are made at their own size on the screen's pixels, at their place to a quarter of a pixel, and put down pixel for
+  pixel, so they're as sharp at 1 pixel a pixel as at 2; the claw cabinet is drawn live (its kept pictures, painted again in place, went
+  stale on the GPU: a canvas painted again needs `pen.touch`).
+- **A context lost while you stand in a room:** the pen makes its GPU things again as the context is back and the room's pictures go up
+  again with its next frame; no reload. The street's own rule refills its pages (`e2e/town-street-render.spec.ts`, the lost-context test).
 - **Edges:** the engine's context has no smoothing of its own (MSAA cost a third of the frame rate on a software GPU, measured Dec 9):
   a shape's edge (the plain pawn, a shadow, a ring, a rope) is feathered over one screen pixel in its own triangles; a picture's edge is
   its own pixels'. On a software GPU (headless Chromium, CI) a room draws at about half the 2D canvas's rate (30 fps against 60 in the

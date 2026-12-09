@@ -204,20 +204,6 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
 
 export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
-  // (Dec 9) A room is drawn by the world engine's ordered layer (world/pen.ts), which names in the console any call it can't draw (a
-  // shadow, a pattern, a clip that isn't a rectangle): none may be made, in any room, scene or intro a test walks through.
-  penDrawsAll: [
-    async ({ page }, use) => {
-      const missed: string[] = [];
-      page.on("console", (m) => {
-        const t = m.text();
-        if (t.startsWith("pen: ")) missed.push(t);
-      });
-      await use();
-      expect(missed, "a room asked the engine's layer (world/pen.ts) for something it doesn't draw").toEqual([]);
-    },
-    { auto: true },
-  ],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
     async ({ tutorialSeen }, use) => {
@@ -255,6 +241,22 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; tut
       await quietEvents(context);
       await bossesSpare(context);
       await use();
+    },
+    { auto: true },
+  ],
+  // (Dec 9) A room is drawn by the world engine's ordered layer (world/pen.ts), which names in the console any call it can't draw (a
+  // shadow, a pattern, a clip that isn't a rectangle): none may be made, in any room, scene or intro a test walks through.
+  penDrawsAll: [
+    // (After the seen defaults: the context is made by the first fixture that asks for it, with the defaults then in force. Asked for
+    // before them (Dec 9, #1342's first full run), every `questsSeen: false` test got a context that had seen its quests.)
+    async ({ seenWalkthrough: _w, seenQuests: _q, page }, use) => {
+      const missed: string[] = [];
+      page.on("console", (m) => {
+        const t = m.text();
+        if (t.startsWith("pen: ")) missed.push(t);
+      });
+      await use();
+      expect(missed, "a room asked the engine's layer (world/pen.ts) for something it doesn't draw").toEqual([]);
     },
     { auto: true },
   ],

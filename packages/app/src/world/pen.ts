@@ -119,6 +119,8 @@ const GRAD_ROWS = 256;
 /** Floats a vertex: x, y, u, v, the source rectangle (4), the color (4 bytes as one float's bits), the mode. */
 const STRIDE = 10;
 const VERTS_MOST = 65535;
+/** How far on every point is put (pixels), so an edge exactly on a pixel's middle falls as a 2D canvas rounds it. */
+const TIE = 1 / 512;
 
 type Blend = 0 | 1 | 2;
 const BLENDS: Record<string, Blend> = { "source-over": 0, lighter: 1, multiply: 2 };
@@ -761,8 +763,10 @@ export class GlPen implements Pen {
   private vert(x: number, y: number, u: number, v: number, r0: number, r1: number, r2: number, r3: number, color: number, mode: number): void {
     const o = this.vn++ * STRIDE;
     const f = this.f32;
-    f[o] = x;
-    f[o + 1] = y;
+    // (An edge exactly on a pixel's middle: a 2D canvas rounds it on to the next pixel, the GPU keeps the pixel. A name tag an odd
+    // number of pixels wide, centered on a whole pixel, sat a pixel left of the old room's. A hair on, so the two agree.)
+    f[o] = x + TIE;
+    f[o + 1] = y + TIE;
     f[o + 2] = u;
     f[o + 3] = v;
     f[o + 4] = r0;
@@ -1587,10 +1591,12 @@ export class GlPen implements Pen {
   fillText(text: string, x: number, y: number): void {
     const s = this.s;
     if (typeof s.fill !== "string" || !text) return;
-    if (s.b === 0 && s.c === 0 && s.a > 0 && Math.abs(s.a - s.d) < 1e-6 * s.a) {
-      // Words square to the screen (every sign, tag and bubble): made as a picture at their own size on the screen's pixels, at their
-      // place to a quarter of a pixel, and put down pixel for pixel: as sharp as a 2D canvas writes them, at any pixel ratio.
+    if (s.b === 0 && s.c === 0 && s.a > 0 && s.d > 0) {
+      // Words square to the screen (every sign, tag and bubble; a sign's words squeezed to fit its face too): made as a picture at their
+      // own size on the screen's pixels, at their place to a quarter of a pixel, and put down pixel for pixel: as sharp as a 2D canvas
+      // writes them, at any pixel ratio.
       const k = s.a;
+      const ky = s.d;
       const X = s.a * x + s.e;
       const Y = s.d * y + s.f;
       let px = Math.floor(X);
@@ -1599,7 +1605,7 @@ export class GlPen implements Pen {
       let qy = Math.round((Y - py) * 4) / 4;
       if (qx >= 1) ((qx = 0), px++);
       if (qy >= 1) ((qy = 0), py++);
-      const key = `=${s.font}|${s.fill}|${s.align}|${s.baseline}|${k.toFixed(4)}|${qx}|${qy}|${text}`;
+      const key = `=${s.font}|${s.fill}|${s.align}|${s.baseline}|${k.toFixed(4)}|${ky.toFixed(4)}|${qx}|${qy}|${text}`;
       let t = this.texts.get(key);
       if (!t) {
         const m = this.measureText(text);
@@ -1607,13 +1613,13 @@ export class GlPen implements Pen {
         const pad = 3;
         const left = Math.ceil(Math.max(m.actualBoundingBoxLeft ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? m.width : 0) * k) + pad;
         const right = Math.ceil(Math.max(m.actualBoundingBoxRight ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? 0 : m.width) * k) + pad;
-        const up = Math.ceil(Math.max(m.actualBoundingBoxAscent ?? 0, size * 1.2) * k) + pad;
-        const down = Math.ceil(Math.max(m.actualBoundingBoxDescent ?? 0, size * 0.8) * k) + pad;
+        const up = Math.ceil(Math.max(m.actualBoundingBoxAscent ?? 0, size * 1.2) * ky) + pad;
+        const down = Math.ceil(Math.max(m.actualBoundingBoxDescent ?? 0, size * 0.8) * ky) + pad;
         const cv = document.createElement("canvas");
         cv.width = left + right;
         cv.height = up + down;
         const g = cv.getContext("2d")!;
-        g.setTransform(k, 0, 0, k, left + qx, up + qy);
+        g.setTransform(k, 0, 0, ky, left + qx, up + qy);
         g.font = s.font;
         g.fillStyle = s.fill;
         g.textAlign = s.align;
