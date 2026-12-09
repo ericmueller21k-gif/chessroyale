@@ -4,10 +4,14 @@
 //   node scripts/rooms-ab/capture.mjs <out dir> [--rooms tower,tiger,...] [--sizes phone,desktop] [--base http://localhost:8788]
 //
 // A front room is opened straight in (the last town spot, town/spot.ts), as an admin (every home in the town); the tower's floor, a back
-// room and the walk-up are reached from there by the steps a player takes. The page's clock is Playwright's: it runs as usual while the
-// room loads, then jumps to one fixed moment and steps a fixed time on, so both engines draw the same frame of every loop that goes by
-// the clock. Math.random is seeded the same in both. Stills: `<room>.<size>.<view>.<old|new>.png` (the room's canvas as on screen).
-// The local server: playwright.config.ts's command (wrangler dev with TEST_SWITCHES:1), on --base.
+// room, the walk-up and a boss's intro are reached by the steps a player takes.
+//
+// The room's clock is counted in frames here (`init`): from the moment a room opens, `performance.now()` and every frame's time read
+// one fixed number plus 1/60 s a frame drawn, and stop at the still's frame, however long the page took to load or to draw. So both
+// engines draw the same frames, with the same times between them, and whatever moves (by the clock, by the time since the room
+// opened, or a step a frame) is at the same place in both. Math.random is seeded the same in both. The chat's lines are left out.
+// Stills: `<room>.<size>.<view>.<old|new>.png` (the room's canvas as on screen). The local server: playwright.config.ts's command
+// (wrangler dev with TEST_SWITCHES:1), on --base.
 import { chromium, devices } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +21,13 @@ const out = args[0];
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const BASE = opt("--base", "http://localhost:8788");
 const T0 = new Date("2026-12-09T18:00:00Z").getTime();
+/** A room's still is taken at this frame of the room's clock (10 s in), its Close view this many frames after Zoom in. */
+const STILL = 600;
+const ZOOM = 240;
+/** The floor room's walk-in still: this frame of the room (its bosses mid-walk). An intro's stills: the first, and one every so many. */
+const WALK = 90;
+const INTRO_FIRST = 120;
+const INTRO_EVERY = 150;
 
 const room = (page) => page.locator("canvas.town-shop-canvas");
 const ready = (page, timeout = 60_000) => page.waitForFunction(() => document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-ready") === "1", null, { timeout });
@@ -31,7 +42,8 @@ const shopAt = async (page, kind, s) => {
 async function tapRoom(page, kind, name, s) {
   const card = page.getByRole("dialog", { name, exact: true });
   for (let i = 0; i < 12 && !(await card.isVisible()); i++) {
-    if (kind === "pass" && !(await shopAt(page, kind, s))) {
+    // (A door: the view brought to it first, as a drag there would: its point can be under the chat box.)
+    if (kind === "pass") {
       await page.evaluate((t) => window.__shopLook?.("pass", t), s);
       await page.waitForTimeout(300);
     }
@@ -71,13 +83,36 @@ async function walkUp(page) {
   await ready(page);
   await lifted(page);
 }
+/**
+ * A boss challenged from the street (`?introPreview=1`: his intro alone, to its wipe): his home's card, Challenge alone, Fight. Answers
+ * once his room shows and his intro has begun.
+ */
+const challenge = (home) => async (page) => {
+  await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.getAttribute("data-ready") === "1", null, { timeout: 120_000 });
+  const go = page.locator(".town-card").getByRole("button", { name: "Challenge alone" });
+  for (let i = 0; i < 8 && !(await go.isVisible()); i++) {
+    await page.evaluate((h) => window.__townGlide?.(h), home);
+    await page.waitForTimeout(2500);
+    const xy = await page.evaluate((h) => window.__townAt?.("home", h) ?? null, home);
+    const cv = xy && (await page.locator("canvas.town-canvas").boundingBox());
+    if (xy && cv) await page.mouse.click(cv.x + xy.x, cv.y + xy.y);
+    await go.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  }
+  await page.waitForFunction(() => !(window.__townYou?.()?.moving ?? false), null, { timeout: 30_000 });
+  await go.click();
+  await page.evaluate((f) => (window.__frameNext = f), INTRO_FIRST);
+  await page.getByRole("button", { name: "Fight", exact: true }).click();
+  await room(page).waitFor({ state: "visible", timeout: 90_000 });
+  await page.waitForFunction(() => !!window.__shopIntro?.(), null, { timeout: 60_000 });
+};
 /** The tower's floor 1 from the lobby: the clerk's Start. Answers once the floor room shows, its bosses walking out of the elevator. */
-async function floorStart(page) {
+async function floorStart(page, hold) {
   const clerk = await tapRoom(page, "keeper", "Clerk");
   // (Start, or the same button going on with the climb the old engine's page started: the same floor, so the same bosses.)
   const start = clerk.locator(".tw-solo-go");
   await start.waitFor({ state: "visible", timeout: 20_000 });
   for (let i = 0; i < 40 && !(await start.isEnabled()); i++) await page.waitForTimeout(500);
+  if (hold) await page.evaluate((f) => (window.__frameNext = f), hold);
   await start.click();
   await page.waitForFunction(() => window.__towerFloor?.()?.floor === 1, null, { timeout: 60_000 });
 }
@@ -102,17 +137,22 @@ async function floorWon(page) {
 const fronts = Object.fromEntries(["tower", "tiger", "gardener", "alfil", "bigboy", "timber", "dash", "hollow", "pig", "gingerbread", "folio", "smudgy", "clown", "grex", "chandy", "birdie", "zebra"].map((h) => [h, { spot: h }]));
 const ROOMS = {
   ...fronts,
-  // (The floor room as its bosses walk out of the elevator: the clock held from the room's first frame, stepped to 1.3 s in.)
-  "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true, share: true },
-  // (Its arrow blinks by the room's own time: each still is taken at the blink's brightest.)
-  "tower-floor": { spot: "tower", query: "&win=1", then: floorWon, freeze: T0 + 900_000, arrow: true },
+  // (The floor room as its bosses walk out of the elevator: its frame WALK. Both engines on one account: the same floor, the same bosses.)
+  "tower-floor-walk": { spot: "tower", query: "&win=1", then: (page) => floorStart(page, WALK), walk: true, share: true },
+  "tower-floor": { spot: "tower", query: "&win=1", then: floorWon },
   "zebra-back": { spot: "zebra", then: (page) => through(page, "Door", "Go in", "back") },
-  recluse: { street: true, then: walkUp, freeze: T0 + 600_000 },
-  "recluse-landing": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing")), freeze: T0 + 600_000 },
-  "recluse-top": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing"), await through(page, "Stairs", "Go up", "top")), freeze: T0 + 600_000 },
+  recluse: { street: true, then: walkUp },
+  "recluse-landing": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing")) },
+  "recluse-top": { street: true, then: async (page) => (await walkUp(page), await through(page, "Stairs", "Go up", "landing"), await through(page, "Stairs", "Go up", "top")) },
 };
+// (A boss's intro in his room: a still every 2.5 s of it.)
+for (const h of ["tiger", "gardener", "alfil", "bigboy", "timber", "dash", "hollow", "pig", "gingerbread", "folio", "smudgy", "clown", "grex", "chandy", "birdie"])
+  ROOMS[`intro-${h}`] = { street: true, query: "&introPreview=1", then: challenge(h), intro: true };
 const rooms = opt("--rooms", Object.keys(ROOMS).join(",")).split(",");
 const sizes = opt("--sizes", "phone,desktop").split(",");
+// (`--engines old`: one side only; `--query "&back=2d"`: more of the address, for a one-off look.)
+const engines = opt("--engines", "old,new").split(",");
+const QUERY = opt("--query", "");
 const SIZES = {
   phone: { ...devices["iPhone 13"], defaultBrowserType: undefined },
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
@@ -131,6 +171,41 @@ function init() {
     for (const [k, v] of [["hunchess.tutorial.dismissed", "1"], ["hunchess.crowdCoached", "99"], ["hunchess.quests.seenDay", "9999999999999"], ["hunchess.quests.noPop", "1"], ["hunchess.gamesFinished", "99"], ["hunchess.events.quiet", "1"], ["hunchess.test.spare", "1"]])
       if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
   } catch {}
+  // The room's clock, in frames: from a room's start (its canvas first used), `performance.now()` and each frame's time are K plus
+  // 1/60 s a frame drawn since, and stop at `target` (frames go on, at one time). `__frameNext`: the next room's target.
+  const K = 5_000_000;
+  const seen = new WeakSet();
+  let count = 0;
+  let target = Infinity;
+  let lastTs = -1;
+  let on = false;
+  const vnow = () => K + (count * 1000) / 60;
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (...a) {
+    if (this.classList?.contains("town-shop-canvas") && !seen.has(this)) {
+      seen.add(this);
+      if (!on) {
+        on = true;
+        const raf = window.requestAnimationFrame.bind(window);
+        Object.defineProperty(performance, "now", { value: vnow, configurable: true, writable: true });
+        window.requestAnimationFrame = (cb) =>
+          raf((ts) => {
+            if (ts !== lastTs) {
+              lastTs = ts;
+              if (count < target) count++;
+            }
+            cb(vnow());
+          });
+      }
+      count = 0;
+      target = window.__frameNext ?? Infinity;
+      window.__frameNext = undefined;
+      window.__rooms = (window.__rooms ?? 0) + 1;
+    }
+    return getContext.apply(this, a);
+  };
+  window.__frame = () => ({ count, target, held: count >= target, rooms: window.__rooms ?? 0 });
+  window.__frameTo = (t) => (target = t);
   let s = 0x2f6e2b1;
   window.__reseed = () => (s = 0x2f6e2b1);
   Math.random = () => {
@@ -142,27 +217,19 @@ function init() {
   };
 }
 
-/** The page's clock stepped on `ms`, in slices with a real pause between (pictures decoding, promises landing). */
-async function step(page, ms) {
-  for (let t = 0; t < ms; t += 250) {
-    await page.clock.runFor(Math.min(250, ms - t));
-    await page.waitForTimeout(40);
+/** The room's clock run to frame `f` and held there (a key meanwhile: no "zzz" over your pawn, no drop for being away). */
+async function holdAt(page, f) {
+  const now = await page.evaluate(() => window.__frame());
+  if (now.count > f) throw new Error(`the room is already at frame ${now.count}, past the still's frame ${f}`);
+  await page.evaluate((f) => window.__frameTo(f), f);
+  for (let i = 0; i < 1200; i++) {
+    if ((await page.evaluate(() => window.__frame().held))) break;
+    if (i % 40 === 0) await page.keyboard.press("Shift");
+    await page.waitForTimeout(250);
   }
-}
-/** The page's clock held at `at`: jumped there 40 s at a time, a key each time (no "zzz" over your pawn, no drop for being away). */
-async function jumpTo(page, at) {
-  for (;;) {
-    const now = await page.evaluate(() => Date.now());
-    if (at < now) throw new Error(`the clock is already past the still's moment by ${now - at} ms`);
-    await page.clock.pauseAt(Math.min(at, now + 40_000));
-    await page.keyboard.press("Shift");
-    if (at <= now + 40_000) return;
-  }
-}
-/** The floor room's arrow at its brightest (it blinks by the room's own time, which the two engines' pages don't share). */
-async function arrowPeak(page) {
-  for (let i = 0; i < 130 && ((await page.evaluate(() => window.__towerFloor?.()?.arrow?.a ?? 1)) < 0.995); i++) await page.clock.runFor(8);
-  await page.waitForTimeout(200);
+  if (!(await page.evaluate(() => window.__frame().held))) throw new Error(`frame ${f} never came`);
+  // (A few frames at that one time: every picture sent and drawn.)
+  await page.waitForTimeout(700);
 }
 /** The room's canvas as it's on screen now. */
 async function shot(page, name) {
@@ -175,7 +242,7 @@ const log = [];
 const shared = {};
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium", args: ["--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 for (const size of sizes) {
-  for (const engine of ["old", "new"]) {
+  for (const engine of engines) {
     for (const name of rooms) {
       const how = ROOMS[name];
       // (A context a room: its own account, so a climb or a spot left by one room never reaches the next.)
@@ -199,12 +266,17 @@ for (const size of sizes) {
       page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
       const t = Date.now();
       try {
+        // (The page's date starts the same in both; it runs as usual.)
         await page.clock.install({ time: T0 });
+        // (A room opened straight in is its still's room: its clock stops at the still's frame.)
+        if (how.spot && !how.then) await page.addInitScript((f) => (window.__frameNext = f), STILL);
+        // (The chat's lines go by the date, which the two pages don't share: left out of the stills, the room's art under them shown.)
+        await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: ".town-chat { opacity: 0 !important; }" }))));
         if (how.spot) {
           await page.goto("/api/auth/config");
           await page.evaluate(([k, v]) => (localStorage.setItem(k, v), localStorage.setItem("brc.town.spot", v)), [`brc.town.spot.${id}`, JSON.stringify({ home: how.spot, at: T0 })]);
         }
-        await page.goto(`/town?debug&sky=day&pace=quick${how.query ?? ""}${engine === "old" ? "&engine=old" : ""}`);
+        await page.goto(`/town?debug&sky=day&pace=quick${how.query ?? ""}${QUERY}${engine === "old" ? "&engine=old" : ""}`);
         if (how.spot) {
           await room(page).waitFor({ state: "visible", timeout: 60_000 });
           await ready(page);
@@ -213,40 +285,45 @@ for (const size of sizes) {
         if (how.then) await how.then(page);
         const at = await room(page).evaluate((c) => ({ room: c.dataset.room, part: c.dataset.part ?? "front", engine: c.dataset.engine }));
         if (at.engine !== (engine === "old" ? "old" : "3d")) throw new Error(`the room's engine is ${at.engine}`);
-        if (how.walk) {
-          // (Held from here: both engines step the same frames from about the room's start.)
-          await ready(page);
-          await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 20);
-          for (let i = 0; i < 400 && (await page.evaluate(() => window.__towerFloor?.()?.t ?? 0)) < 1300; i++) await page.clock.runFor(16);
-          await page.waitForTimeout(300);
+        const pen = () =>
+          page.evaluate(() => {
+            const p = window.__shopPen?.();
+            return p ? { ...p, px: undefined } : null;
+          });
+        const said = (p) => `${p?.missed?.length ? `, MISSED ${JSON.stringify(p.missed)}` : ""}${errors.length ? `, errors ${JSON.stringify(errors)}` : ""}`;
+        if (how.intro) {
+          // (A still every 2.5 s of the intro, from 2 s in, until it's over.)
+          const frames = [];
+          for (let f = INTRO_FIRST; frames.length < 12; f += INTRO_EVERY) {
+            await holdAt(page, f);
+            if (!(await page.evaluate(() => window.__shopIntro?.() ?? null)) && frames.length) break;
+            await shot(page, `${name}.${size}.f${String(f).padStart(4, "0")}.${engine}.png`);
+            frames.push(f);
+          }
+          const p = await pen();
+          log.push({ name, size, engine, at, ms: Date.now() - t, frames, pen: p, errors });
+          console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms, frames ${frames.join(" ")}${said(p)}`);
+        } else if (how.walk) {
+          await holdAt(page, WALK);
           await shot(page, `${name}.${size}.out.${engine}.png`);
           if (how.share && engine === "old") shared[`${name}.${size}`] = { id, state: await ctx.storageState() };
           log.push({ name, size, engine, at, ms: Date.now() - t, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
-          console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms`);
+          console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${said(null)}`);
         } else {
-          await page.waitForTimeout(1500);
-          // The same moment in both engines; a key first, so you're not away (the "zzz" over your pawn).
-          await page.evaluate(() => window.__reseed());
-          await jumpTo(page, how.freeze ?? T0 + 180_000);
-          await step(page, 3000);
-          if (how.arrow) await arrowPeak(page);
+          await holdAt(page, STILL);
           await shot(page, `${name}.${size}.out.${engine}.png`);
           const zoomIn = page.getByRole("button", { name: "Zoom in" });
           let close = false;
           if (await zoomIn.isEnabled().catch(() => false)) {
             await zoomIn.click();
-            await step(page, 4000);
-            if (how.arrow) await arrowPeak(page);
+            await holdAt(page, STILL + ZOOM);
             await shot(page, `${name}.${size}.close.${engine}.png`);
             close = true;
           }
-          const pen = await page.evaluate(() => {
-            const p = window.__shopPen?.();
-            return p ? { ...p, px: undefined } : null;
-          });
+          const p = await pen();
           const cam = await page.evaluate(() => window.__shopCam?.() ?? null);
-          log.push({ name, size, engine, at, close, ms: Date.now() - t, pen, cam, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
-          console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${close ? ", close" : ""}${pen?.missed?.length ? `, MISSED ${JSON.stringify(pen.missed)}` : ""}${errors.length ? `, errors ${JSON.stringify(errors)}` : ""}`);
+          log.push({ name, size, engine, at, close, ms: Date.now() - t, pen: p, cam, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
+          console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${close ? ", close" : ""}${said(p)}`);
         }
       } catch (e) {
         await page.screenshot({ path: join(out, `${name}.${size}.FAILED.${engine}.png`) }).catch(() => {});
