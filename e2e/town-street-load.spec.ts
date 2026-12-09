@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { expect, type Page, type Route } from "@playwright/test";
 import { RECLUSE_MUSIC, TOWN_BAKED_FALLBACK, TOWN_PICTURES } from "@chessroyale/core";
-import { asAdmin, leaveQueue, pickMode, test } from "./helpers.ts";
+import { asAdmin, asSignedIn, leaveQueue, pickMode, tapInTown, test } from "./helpers.ts";
 import type { TownManifest } from "../packages/app/src/town/manifest.ts";
 import { ALL_HOMES } from "../packages/app/src/town/world.ts";
 import { unpng } from "../scripts/png.ts";
@@ -639,3 +639,95 @@ test.describe(() => {
     expect(gets, "Music off: nothing fetched").toEqual([]);
   });
 });
+
+test("the town opened again after a visit that ended inside a shop (the app closed there, a reload) starts on the plaza with the street loaded, not back in the shop, and no spot is kept for a shop (Eric, Dec 9: \"a switch in the battle tower ... Everything else you can always just spawn back in the center of town\")", { tag: "@phone-only" }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const room = page.locator("canvas.town-shop-canvas");
+  const spots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("brc.town.spot")));
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const start = await you(page);
+  const card = await tapInTown(page, "home", "gardener", page.getByRole("dialog", { name: "Puddles' Botanical Garden", exact: true }));
+  await card.getByRole("button", { name: "Go in" }).click();
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(room).toHaveAttribute("data-room", "gardener");
+  expect(await spots(), "inside a building that isn't the return point: no spot kept").toEqual([]);
+  // The page loaded again, as the app opened again: the street, you at its start. (The tower's side, straight back in: e2e/battle-tower.spec.ts.)
+  await page.reload();
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(page.locator(".town-loading")).toHaveCount(0, { timeout: 40_000 });
+  await expect(room).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Town square" })).toBeVisible();
+  expect(await you(page), "on the plaza, where the town starts you").toEqual(start);
+  expect(await spots()).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// (No service worker here: it would answer for the file from its own cache, past the page's route.)
+test.describe("a room's file that never arrives", () => {
+  test.use({ serviceWorkers: "block" });
+  roomFails();
+});
+
+function roomFails() {
+  test("a room that doesn't load (its own cards' file fails, his room's up the walk-up's stairs): the black lifts on the room you were in, and his room's server, which counted you in as you climbed, is told you've left (Dec 9, the review of #1344)", { tag: "@phone-only" }, async ({ page }) => {
+    test.setTimeout(180_000);
+    type Hooks = { __shopAt?: (k: string, s?: unknown) => { x: number; y: number } | null; __shopLook?: (k: string, to?: string) => boolean };
+    const room = page.locator("canvas.town-shop-canvas");
+    const fade = () => page.evaluate(() => Number(getComputedStyle(document.querySelector(".town-fade")!).opacity));
+    // (What his room's server is asked, in order.)
+    const asks: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname === "/api/town/hidden") asks.push((r.postDataJSON() as { action: string }).action);
+    });
+    // (His room's own cards, a file of their own loaded with his room: shops.ts `ShopDef.cards`. It never arrives.)
+    let blocked = 0;
+    await page.route(/\/assets\/hidden-cards-[^/]*\.js$/, (r) => (blocked++, r.abort()));
+    const shopAt = async (to: string) => {
+      const xy = await page.evaluate((t) => (window as unknown as Hooks).__shopAt?.("pass", t) ?? null, to);
+      const cv = xy && (await room.boundingBox());
+      return xy && cv ? { x: cv.x + xy.x, y: cv.y + xy.y } : null;
+    };
+    const stairs = async (to: "landing" | "top") => {
+      const card = page.getByRole("dialog", { name: "Stairs", exact: true });
+      await expect(async () => {
+        if (await card.isVisible()) return;
+        if (!(await shopAt(to))) await page.evaluate((t) => (window as unknown as Hooks).__shopLook?.("pass", t), to);
+        const at = await shopAt(to);
+        expect(at, `the stairs to ${to} on screen`).not.toBeNull();
+        await page.mouse.click(at!.x, at!.y);
+        await expect(card).toBeVisible({ timeout: 8000 });
+      }).toPass({ timeout: 40_000 });
+      await card.getByRole("button", { name: "Go up" }).click();
+    };
+    await page.goto("/");
+    await asSignedIn(page, "roomfail");
+    await page.goto(`/town?sky=day&townroom=fail-${Date.now().toString(36)}`);
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    const card = await tapInTown(page, "home", "recluse", page.getByRole("dialog", { name: "The Walk-up", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await stairs("landing");
+    await expect(room).toHaveAttribute("data-part", "landing", { timeout: 20_000 });
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await expect.poll(fade, { message: "the landing shows", timeout: 10_000 }).toBe(0);
+    // (Eric, Dec 9: up from the hall you stand at the head of the stairs you climbed, not by the next flight up.)
+    await expect(room, "on the landing, at the head of the stairs from the hall").toHaveAttribute("data-you", "3,5");
+    // Up to his room: the server counts you in, the room's cards don't load, and you're back on the landing with the black lifted.
+    await stairs("top");
+    await expect.poll(() => blocked, { message: "his room's cards were asked for", timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => asks.filter((a) => a === "enter" || a === "leave"), { message: "counted in, then told you've left", timeout: 20_000 }).toEqual(["enter", "leave"]);
+    await expect.poll(fade, { message: "the black lifts", timeout: 10_000 }).toBe(0);
+    await expect(room).toHaveAttribute("data-part", "landing");
+    await expect(room).toHaveAttribute("data-ready", "1");
+    // (Still a room you can walk in and leave: the stairs' card opens again.)
+    await page.waitForTimeout(600);
+    await expect(async () => {
+      const at = await shopAt("front");
+      expect(at).not.toBeNull();
+      await page.mouse.click(at!.x, at!.y);
+      await expect(page.getByRole("dialog", { name: "Stairs", exact: true })).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 30_000 });
+  });
+}

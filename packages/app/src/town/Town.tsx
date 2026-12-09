@@ -52,7 +52,8 @@ import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.
 import { TOWN_W, colI, newPt, newXY, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
-import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
+import { canChallengeInside, homeTheme, isReturnPoint, roomDef, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
+import { loadExtras, type RoomCards, type RoomHost } from "./shops/extras.ts";
 import type { RoomPart } from "./shops/room.ts";
 import type { LoadedRoom, RoomFx, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
 import { CHALLENGE_FEEL, introOf, nextFlow, type ChallengeEvent, type ChallengeFlow } from "./shops/challenge.ts";
@@ -99,16 +100,12 @@ import { FdButton } from "../components/FrontDoor.tsx";
 import { LeaveTownConfirm, TOWN_BACK_TO, setRequestWaiting } from "./LeaveTown.tsx";
 import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
-import { HiddenCard, HiddenCount, RoomNote } from "./HiddenRoom.tsx";
-import { TowerDesk } from "./TowerDesk.tsx";
-import { TowerShop } from "./TowerShop.tsx";
+import { RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
-import { TowerHearts } from "../components/TowerHearts.tsx";
-import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, towerParty, type PartyFloor } from "../tower-party.ts";
-import { TowerPartyUp } from "./TowerDesk.tsx";
+import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
-import { BYE_WAIT, FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, upWords, whileShown } from "./shops/tower-floor.ts";
+import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, whileShown } from "./shops/tower-floor.ts";
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
@@ -292,7 +289,7 @@ export function TownScreen({
   // town's zoomed-in camera there). `fade` is the black the town zooms into and the room fades in from.
   // (Rolling Dough, Nov 11: a home with two rooms; `arrived` you came through the door between them, `n` the room's mount, a new one each
   // time through it.)
-  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; fx?: RoomFx | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened straight in (back from a tower floor, the last spot): ready once its frames settle, under the card or the black. */ settle?: boolean } | null>(null);
+  const [inside, setInside] = useState<{ room: LoadedRoom; View: typeof ShopRoom; intro: RoomIntro | null; arrived?: boolean | RoomPart; n?: number; /** The room's own scene and cards, as its ShopDef names them (shops/extras.ts). */ fx?: RoomFx | null; cards?: RoomCards | null; at?: { c: number; r: number }; atKeeper?: boolean; /** Opened straight in (back from a tower floor, the last spot): ready once its frames settle, under the card or the black. */ settle?: boolean } | null>(null);
   const insideNow = useRef(inside);
   insideNow.current = inside;
   /** The shop you're in (its home's id), for the away rule's beats; null in the town square. */
@@ -507,94 +504,123 @@ export function TownScreen({
   };
   const later = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
   /**
-   * A room's own scene (RoomFx), loaded with it, or null: none (every room but the walk-up's, Nov 13: its hall's and landing's side walls,
-   * one surface each; his room's walls and the child at his game, on the clock, so his game is where it is whenever you come up).
+   * The one way into a room (Dec 9, Eric: "one set of code for every room, even the battle tower ... You walk into the room, it loads the
+   * room, and that's it. But it's the same engine"), however you come (`how`): the black goes up (the door's zoom first; none when the
+   * town opened here: the black or its card is up already), the room `part` of `home` loads behind it with what it names (its scene and
+   * its cards: shops/extras.ts) and, for a challenge, its intro; the engine is made sure of (made now, with no world, if the street
+   * hasn't loaded), and the room shows. Nothing of the street's is loaded here, whichever way in (Eric's rule, Dec 9: the street loads
+   * only as you walk out to it, `goOut`). It didn't load: back where you were (the street as it was, the room you were in, or, opened
+   * straight in, the street after all). True once the room is shown; `shopReady` lifts the black.
    */
-  const roomFxOf = (id: HomeId, part: RoomPart): Promise<RoomFx | null> | null =>
-    id === "tower"
-      ? part === "top"
-        ? chunk(import("./shops/tower-floor-scene.ts")).then((m) => m.towerFloorFx(floorS.current!))
-        : chunk(import("./shops/tower-scene.ts")).then((m) => m.towerLobbyFx(() => towerBest.current))
-      : id === "birdie"
-      ? // (Birdie's Station, Nov 26: the birds at the bar, who fly off when you come up to it: shops/birdie-birds.ts.)
-        chunk(import("./shops/birdie-birds.ts")).then((m) => m.birdieFx(() => shopCtl.current?.youAt?.() ?? null))
-      : id !== "recluse"
-      ? null
-      : part === "top"
-        ? chunk(import("./shops/recluse-scene.ts")).then((m) => {
-            const me = account().profile?.user.id ?? "you";
-            const sc = m.recluseScene(Date.now() - performance.now(), true, {
-              live: true,
-              people: () => livePeople.current,
-              you: () => {
-                const p = shopCtl.current?.youAt?.();
-                return p ? { id: me, c: p.c, r: p.r } : null;
-              },
-            });
-            recluse.current = sc;
-            return sc.fx;
-          })
-        : chunk(import("./shops/recluse-stairs-scene.ts")).then((m) => m.RECLUSE_STAIRS_FX);
-  /**
-   * You stand at a shop's door (its "Go in"): the town zooms in on the door (`x`, `y` in the box) and fades to black; the room opens.
-   * A boss's challenge (`challenge`) goes in the same way, the boss beside you, with its intro's art loading too; the room plays it.
-   * `clerk`: this walk in was the town chat's "Go to the tower" (you land by its clerk; his card opens from a tap on him: Dec 9).
-   */
-  const goIn = async (id: HomeId, x: number, y: number, challenge = false, clerk = false) => {
-    if (doorBusy.current) return;
-    doorBusy.current = true;
-    opening.current = { home: id, challenge };
-    outNext.current = false;
-    passNext.current = null;
-    doorPhase(RF.goIn);
+  const enterRoom = async (home: HomeId, part: RoomPart, how: Way): Promise<boolean> => {
     const F = SHOP_FEEL;
-    // (The room's pictures painted a slice a frame while the town zooms, the rest once it's black: shops/load-slice.ts.)
-    roomLoadSlice(F.loadSliceMs);
-    if (challenge) step("atDoor");
+    const was = insideNow.current;
+    const def = roomDef(home, part);
+    const straight = how.by === "straight";
+    const door = how.by === "door" ? how : null;
+    /** A boss's challenge plays in the room: from the street's door, or started inside (Don Dough's). */
+    const fights = how.by === "challenge" || !!door?.challenge;
+    doorBusy.current = true;
+    opening.current = { home, challenge: !!door?.challenge };
+    if (!straight) doorPhase(RF.goIn);
+    if (how.by === "challenge") step("fight");
+    if (fights) step("atDoor");
+    // (Walked in on your own, by the street's door or a door between rooms: the room's banner and its music as it shows, `shopReady`.)
+    byDoor.current = door ? !fights : how.by === "pass" && !how.quiet;
     // (The boss's theme loads as the door zooms: walked in on your own, it plays as the room shows (only where roomMusicOn: the Battle
     // Tower, Eric, Nov 28; every home with ROOM_BOSS_MUSIC, off since Nov 23); by a challenge, not until its splash. Eric, Nov 11.)
-    byDoor.current = !challenge;
-    // (A challenge's too: its splash starts the theme, Eric, Nov 11; loaded now it's ready by then.)
-    if (challenge || roomMusicOn(id)) roomMusicLoad(homeTheme(id));
-    // (Its code and art load now, while the town zooms: nothing of a shop loads while you walk round the town.)
-    const load = chunk(import("./shops/ShopRoom.tsx")).then((m) => m.loadRoom(id).then((room) => ({ room, View: m.ShopRoom })));
-    const scene = roomFxOf(id, "front");
-    // (A challenge's intro art too: loaded only now, as you go in to fight.)
-    const intro = challenge ? chunk(import("./shops/intro.ts")).then(async (m) => ({ m, intro: await m.loadIntro(id)! })) : null;
+    if ((door || straight) && (fights || roomMusicOn(home))) roomMusicLoad(homeTheme(home));
+    if (how.by === "straight") roomBar.current?.say("room", how.line);
+    // (The room's pictures painted a slice a frame while the town zooms, the rest once it's black: shops/load-slice.ts.)
+    if (door) roomLoadSlice(F.loadSliceMs);
+    // (Its code and art load now, behind the black: nothing of a shop loads while you walk round the town. A challenge's intro art too.)
+    const floor = how.by === "door" || how.by === "challenge" ? undefined : how.floor;
+    const load = chunk(import("./shops/ShopRoom.tsx"))
+      .then(async (m) => ({ room: await (floor === undefined ? m.loadRoom(home, part) : m.loadTowerFloor(floor)), View: m.ShopRoom }))
+      .catch(() => null);
+    const more = def ? loadExtras(def, host).catch(() => null) : Promise.resolve(null);
+    const intro = fights ? chunk(import("./shops/intro.ts")).then(async (m) => ({ m, intro: await m.loadIntro(home) })).catch(() => null) : null;
     const cv = townCanvas();
-    if (cv) {
-      cv.style.transformOrigin = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-      cv.style.transition = `transform ${F.doorZoomMs}ms ease-in`;
-      cv.style.transform = `scale(${F.doorZoom})`;
+    if (door) {
+      // (The town zooms in on the door, `x`, `y` in the box, and fades to black.)
+      if (cv) {
+        cv.style.transformOrigin = `${door.x.toFixed(1)}px ${door.y.toFixed(1)}px`;
+        cv.style.transition = `transform ${F.doorZoomMs}ms ease-in`;
+        cv.style.transform = `scale(${F.doorZoom})`;
+      }
+      fadeTo(1, F.fadeMs, F.doorZoomMs - F.fadeMs);
+      await later(F.doorZoomMs);
+      roomLoadSlice(0);
+    } else if (!straight) {
+      fadeTo(1, F.fadeMs);
+      await later(F.fadeMs);
     }
-    fadeTo(1, F.fadeMs, F.doorZoomMs - F.fadeMs);
-    await later(F.doorZoomMs);
-    roomLoadSlice(0);
-    const got = await load.catch(() => null);
-    const fight = intro ? await intro.catch(() => null) : null;
-    const fx = scene ? await scene.catch(() => null) : null;
-    if (!got || !box.current || (challenge && !fight) || (scene && !fx)) {
-      // (It didn't load: back out to the town as you were.)
-      roomMusic(null);
-      if (cv) cv.style.transform = "";
+    const got = await load;
+    const fight = intro ? await intro : null;
+    const extras = await more;
+    const fightIntro = fight?.intro ?? null;
+    if (!got || !extras || !box.current || (fights && !(fight && fightIntro))) {
+      // (It didn't load.) Opened straight in: the street after all.
+      if (straight) {
+        await streetInstead();
+        return false;
+      }
+      // (Back out to the town as you were, or to the room you were in.)
+      if (door) {
+        roomMusic(null);
+        if (cv) cv.style.transform = "";
+      }
       fadeTo(0, F.fadeMs);
       doorBusy.current = false;
       doorPhase(0);
-      if (challenge) {
+      if (fights) {
         step("cancel");
-        ctl.current?.endChallenge();
+        if (door) ctl.current?.endChallenge();
       }
-      return;
+      return false;
     }
-    ctl.current?.pause();
+    // (The engine is there for the room to draw with: the street's, or one made now with no world. Dec 9.)
+    await ctl.current?.roomReady();
+    // (The town closed while the engine was being made, opened straight in: nothing shown, no music started for a town that's gone.)
+    if (gone.current || !box.current) return false;
+    if (!was) ctl.current?.pause();
     // (The room is drawn on the town's own canvas by the engine, Dec 9: the door's zoom comes off it under the black, kept for the way out.)
-    doorZoomed.current = ENGINE_3D && cv?.style.transform ? { transform: cv.style.transform, origin: cv.style.transformOrigin } : null;
+    if (door) doorZoomed.current = ENGINE_3D && cv?.style.transform ? { transform: cv.style.transform, origin: cv.style.transformOrigin } : null;
+    // (A challenge started inside: "Back to town" puts you at the home's door in the town, where you stood to go in.)
+    if (how.by === "challenge") ctl.current?.standHere();
     // (You start inside zoomed out, the − pressed: SHOP_FEEL.startZoom, a challenge's camera too.)
     setShopOut(F.startZoom === 1);
-    if (fight) step("inside");
-    // (The town chat's "Go to the tower": in by the clerk; his card opens from a tap on him, the lobby's keepers tap only since Dec 9.)
-    const atKeeper = id === "tower" && clerk;
-    setInside({ ...got, fx, intro: fight ? { intro: fight.intro, onMarks: () => step("onMarks"), onDone: () => void stormIn(id, fight.m, fight.intro) } : null, ...(atKeeper ? { atKeeper } : {}) });
+    if (fights) step("inside");
+    if (straight) roomBar.current?.say("roomFrame");
+    const arrived = how.by === "challenge" ? true : how.by === "door" ? undefined : how.arrived;
+    const at = how.by === "pass" || how.by === "straight" ? how.at : undefined;
+    setInside({
+      room: got.room,
+      View: got.View,
+      fx: extras.fx,
+      cards: extras.cards,
+      intro: fight && fightIntro ? { intro: fightIntro, onMarks: () => step("onMarks"), onDone: () => void stormIn(home, fight.m, fightIntro) } : null,
+      // (The room's mount: a new one each time through a door.)
+      n: (was?.n ?? 0) + 1,
+      ...(arrived !== undefined ? { arrived } : {}),
+      ...(at ? { at } : {}),
+      ...((door ?? (how.by === "straight" ? how : null))?.atKeeper ? { atKeeper: true } : {}),
+      ...(straight ? { settle: true } : {}),
+    });
+    // (Opened straight in: its theme as at its door, playing as the room shows.)
+    if (straight) roomMusic(roomMusicFor(got.room.def));
+    return true;
+  };
+  /**
+   * You stand at a shop's door (its "Go in"): the town zooms in on the door (`x`, `y` in the box) and fades to black; the room opens.
+   * A boss's challenge (`challenge`) goes in the same way, the boss beside you, with its intro's art loading too; the room plays it.
+   * `clerk`: this walk in was the town chat's "Go to the tower" (you land by its keeper; his card opens from a tap on him: Dec 9).
+   */
+  const goIn = async (id: HomeId, x: number, y: number, challenge = false, clerk = false) => {
+    if (doorBusy.current) return;
+    outNext.current = false;
+    passNext.current = null;
+    await enterRoom(id, "front", { by: "door", x, y, challenge, atKeeper: clerk });
   };
   /**
    * A Battle Tower party's line's "Go to the tower" (Eric, Nov 20: "wouldn't it make more sense to just say like go to the battle tower
@@ -663,10 +689,10 @@ export function TownScreen({
     doorBusy.current = true;
     outNext.current = false;
     passNext.current = null;
-    const F = SHOP_FEEL;
     const from: RoomPart = at.room.def.part ?? "front";
     // (Up to his room: four at most, Eric, Nov 12. A 5th is told a team is in it and stays out.)
-    if (at.room.def.home === "recluse" && to === "top") {
+    const toHisRoom = at.room.def.home === "recluse" && to === "top";
+    if (toHisRoom) {
       const r = await hiddenClient().enter();
       // (A Go up tapped again while the server answered is this same climb, not one to keep for the next room's fade: kept, it went
       // through to the top again as the top room faded in, or after the door's note on the next room you came to.)
@@ -682,6 +708,7 @@ export function TownScreen({
     // (The Battle Tower: up the elevator only with a run to play, to its floor (its number, its bosses: the server's); out of the floor
     // room, its walk-in stops.)
     const tower = at.room.def.home === "tower";
+    const floorWas = floorS.current;
     if (tower && from === "top") clearTowerTimers();
     if (tower && to === "top") {
       const s = await towerUp(from);
@@ -693,26 +720,24 @@ export function TownScreen({
       }
       floorS.current = s;
     } else if (tower) floorS.current = null;
-    byDoor.current = !tower;
-    opening.current = { home: at.room.def.home, challenge: false };
-    doorPhase(RF.goIn);
-    // (The back door's creak is off with the bakery's other room sounds: Eric, Nov 11.)
-    const load = chunk(import("./shops/ShopRoom.tsx")).then((m) => (tower && to === "top" ? m.loadTowerFloor(floorS.current!.floor) : m.loadRoom(at.room.def.home, to)));
-    const scene = roomFxOf(at.room.def.home, to);
-    fadeTo(1, F.fadeMs);
-    await later(F.fadeMs);
-    const room = await load.catch(() => null);
-    const fx = scene ? await scene.catch(() => null) : null;
-    if (!room || !box.current || (scene && !fx)) {
-      fadeTo(0, F.fadeMs);
-      doorBusy.current = false;
-      doorPhase(0);
-      return;
-    }
-    setShopOut(F.startZoom === 1);
-    // (A tower floor: you come in at its way in, from below, whichever way you came up; reduced motion, on your mark already.)
+    // (You arrive by the door from the room you left: on the walk-up's landing, at the head of the stairs you climbed, or the foot of the
+    // ones you came down (Eric, Dec 9; until then every home but the tower landed you at the room's first door, the stairs up). A tower
+    // floor: you come in at its way in, from below, whichever way you came up; reduced motion, on your mark already. The tower's rooms
+    // are one place: no banner or new music between them.)
     const up = tower && to === "top";
-    setInside({ room, View: at.View, intro: null, arrived: up ? "front" : from, n: (at.n ?? 0) + 1, fx, at: up && stillNow() ? FLOOR_YOU.sq : undefined });
+    const shown = await enterRoom(at.room.def.home, to, {
+      by: "pass",
+      arrived: up ? "front" : from,
+      ...(tower ? { quiet: true } : {}),
+      ...(up ? { floor: floorS.current!.floor } : {}),
+      ...(up && stillNow() ? { at: FLOOR_YOU.sq } : {}),
+    });
+    if (shown) return;
+    // (The room didn't load: you're still in the room you were in.) His room's server counted you in as you climbed: told you've left,
+    // so the landing never holds one of its four places.
+    if (toHisRoom) hidden.current?.leave(true);
+    // (The tower: the floor room's script is the room's you're still in, or none in the lobby.)
+    if (tower) floorS.current = floorWas;
   };
   /**
    * Up the tower's elevator (from the lobby, or the floor room once its floor is won): the run as the server has it now, its floor and
@@ -864,47 +889,27 @@ export function TownScreen({
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out" as const, lives: 0 };
     const { lobby, floor } = back;
-    roomBar.current?.say("room", lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`);
+    const line = lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`;
+    roomBar.current?.say("room", line);
+    // (The room loading from now, as the server's asked: `enterRoom` takes the same load up.)
+    void chunk(import("./shops/ShopRoom.tsx")).then((m) => (lobby ? m.loadRoom("tower") : m.loadTowerFloor(floor))).catch(() => {});
     // (His farewell pending (the server's word, read now: his first unlock just written): he's still in the room as you come back. Read as the
     // room loads, not before it; the room's scene, made after, draws him.)
-    const pendingNow = lobby ? undefined : towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
-    const room = chunk(import("./shops/ShopRoom.tsx")).then(async (m) => ({ room: await (lobby ? m.loadRoom("tower") : m.loadTowerFloor(floor)), View: m.ShopRoom }));
-    const pending = await pendingNow;
+    const pending = lobby ? undefined : await towerApi.state().then((a) => (a.ok ? a.body.farewell : undefined), () => undefined);
     floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
-    const got = await room.catch(() => null);
-    const fx = await (roomFxOf("tower", lobby ? "front" : "top") ?? Promise.resolve(null)).catch(() => null);
-    if (!got || !box.current) return void streetInstead();
-    if (back.error) setNote(back.error);
-    // (The engine, made with no world yet: the room is drawn by it. Dec 9.)
-    await ctl.current?.roomReady();
-    ctl.current?.pause();
-    setShopOut(SHOP_FEEL.startZoom === 1);
-    roomBar.current?.say("roomFrame");
-    setInside({ ...got, intro: null, fx, n: 1, settle: true, ...(lobby ? { arrived: "top" as const } : { at: FLOOR_YOU.sq }) });
-    roomMusic(roomMusicFor(got.room.def));
+    // (The lobby: in from the elevator. The floor room: on your mark.)
+    const shown = await enterRoom("tower", lobby ? "front" : "top", lobby ? { by: "straight", line, arrived: "top" } : { by: "straight", line, floor, at: FLOOR_YOU.sq });
+    // (The room didn't load: you're on the street, in no floor room.)
+    if (!shown) floorS.current = null;
+    // (A result that didn't reach the server is said wherever you land: in the room, or on the street after all.)
+    if (back.error && !gone.current) setNote(back.error);
   };
   /**
-   * The last town spot (spot.ts) on a new town load: straight into that building (its front room; the Battle Tower in front of its
-   * clerk: Eric, Nov 27; his card from a tap on him since Dec 9), the street not loaded until you go out.
+   * The last town spot (spot.ts) on a new town load: straight into that return point (its front room, by its keeper: the Battle Tower in
+   * front of its clerk, Eric, Nov 27; his card from a tap on him since Dec 9), the street not loaded until you go out. The same way in
+   * as back from a tower floor (`enterRoom`'s "straight").
    */
-  const enterStraight = async (id: HomeId) => {
-    doorBusy.current = true;
-    opening.current = { home: id, challenge: false };
-    roomBar.current?.say("room", id === "tower" ? "Opening the Battle Tower…" : `Opening ${HOMES.find((h) => h.id === id)?.name ?? "the room"}…`);
-    if (roomMusicOn(id)) roomMusicLoad(homeTheme(id));
-    const got = await chunk(import("./shops/ShopRoom.tsx"))
-      .then(async (m) => (m ? { room: await m.loadRoom(id), View: m.ShopRoom } : null))
-      .catch(() => null);
-    const scene = roomFxOf(id, "front");
-    const fx = scene ? await scene.catch(() => null) : null;
-    if (!got || !box.current || (scene && !fx)) return void streetInstead();
-    await ctl.current?.roomReady();
-    ctl.current?.pause();
-    setShopOut(SHOP_FEEL.startZoom === 1);
-    roomBar.current?.say("roomFrame");
-    setInside({ ...got, intro: null, fx, n: 1, settle: true, ...(id === "tower" ? { atKeeper: true } : {}) });
-    roomMusic(roomMusicFor(got.room.def));
-  };
+  const openSpot = (id: HomeId) => enterRoom(id, "front", { by: "straight", line: `Opening the ${HOMES.find((h) => h.id === id)?.name ?? "room"}…`, atKeeper: true });
   /** A building the town opened straight into didn't load: the street after all (loaded now, its card up meanwhile), you at its door. */
   const streetInstead = async () => {
     roomBar.current = null;
@@ -981,33 +986,10 @@ export function TownScreen({
   const challengeHere = async () => {
     const at = insideNow.current;
     if (doorBusy.current || !at || flow.current !== "town") return;
-    const id = at.room.def.home;
-    doorBusy.current = true;
-    // (Back after a reload, his room opens: his Challenge is a tap away there again.)
-    opening.current = { home: id, challenge: false };
     outNext.current = false;
-    byDoor.current = false;
-    step("fight");
-    step("atDoor");
-    const F = SHOP_FEEL;
-    // (Eric, Nov 11: "The main room is still where you fight": his intro plays in the front room, you both coming out of the back door.)
-    const intro = chunk(import("./shops/intro.ts")).then(async (m) => ({ m, intro: (await m.loadIntro(id))! }));
-    const front = chunk(import("./shops/ShopRoom.tsx")).then((m) => m.loadRoom(id, "front"));
-    doorPhase(RF.goIn);
-    fadeTo(1, F.fadeMs);
-    await later(F.fadeMs);
-    const fight = await intro.catch(() => null);
-    const room = await front.catch(() => null);
-    if (!fight?.intro || !room || !box.current) {
-      step("cancel");
-      fadeTo(0, F.fadeMs);
-      doorBusy.current = false;
-      doorPhase(0);
-      return;
-    }
-    ctl.current?.standHere();
-    step("inside");
-    setInside({ room, View: at.View, intro: { intro: fight.intro, onMarks: () => step("onMarks"), onDone: () => void stormIn(id, fight.m, fight.intro) }, arrived: true, n: (at.n ?? 0) + 1 });
+    // (Eric, Nov 11: "The main room is still where you fight": his intro plays in the front room, you both coming out of the back door.
+    // Back after a reload, his room opens: his Challenge is a tap away there again.)
+    await enterRoom(at.room.def.home, "front", { by: "challenge" });
   };
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
@@ -1019,7 +1001,7 @@ export function TownScreen({
       bar.done();
       setLoading(false);
     }
-    // (Inside: this building is where the next town load starts you, spot.ts; not the Hidden Boss's room, which needs its way in.)
+    // (Inside a return point: where the next town load starts you, spot.ts. Any other building keeps none: the plaza, Eric, Dec 9.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
     if (byDoor.current && at) {
@@ -1129,39 +1111,17 @@ export function TownScreen({
   };
   /** In the walk-up's top floor, his room: the room's client asks the server while you're there (its count, its people, your start). */
   const inTop = inside?.room.def.home === "recluse" && inside.room.def.part === "top";
-  /** In the Battle Tower's floor room. */
-  const inTowerFloor = inside?.room.def.home === "tower" && inside.room.def.part === "top";
-  /**
-   * The tower's doors' cards: the lobby's elevator, Go up; the floor room's, up to the next floor once this one's won (shut otherwise:
-   * greyed, why under it); its way in, down to the lobby.
-   */
   /** A door card's button: run to its door first when its card was opened from across the room (the room's `go`, Nov 20), then `act`. */
   const atDoor = (act: () => void) => () => (shopCtl.current?.go ? shopCtl.current.go(act) : act());
-  const towerPass = (to: RoomPart) => {
-    if (!inTowerFloor) return to === "top" ? <button type="button" class="town-btn primary" onClick={atDoor(() => void goThrough("top"))}>Go up</button> : null;
-    if (to === "front")
-      return (
-        <>
-          <button type="button" class="town-btn primary" disabled={byeOn} onClick={atDoor(() => void goThrough("front"))}>
-            Down to the lobby
-          </button>
-          {byeOn && <p class="town-card-text">{BYE_WAIT}</p>}
-        </>
-      );
-    const s = floorS.current;
-    // (In a party: its START is the way up, the leader's once everyone's READY: Nov 20.)
-    if (towerParty() && s?.mode === "won") return <TowerPartyUp />;
-    const w = upWords(s?.mode ?? "out", s?.floor ?? 1);
-    // (His farewell under way: the way up waits too, greyed, why under it.)
-    const note = byeOn && w.on ? BYE_WAIT : w.note;
-    return (
-      <>
-        <button type="button" class="town-btn primary" disabled={!w.on || byeOn} onClick={atDoor(() => void goThrough("top"))}>
-          {w.word}
-        </button>
-        {note && <p class="town-card-text">{note}</p>}
-      </>
-    );
+  /**
+   * What every room's own extras are given (shops/extras.ts `RoomHost`): its scene as it loads (`enterRoom`), its cards as they're
+   * drawn (below). The room names them (shops.ts `ShopDef.scene`, `cards`); nothing here knows which room it is.
+   */
+  const host: RoomHost = {
+    youAt: () => shopCtl.current?.youAt?.() ?? null,
+    pass: (to) => atDoor(() => void goThrough(to))(),
+    tower: { floor: () => floorS.current, best: () => towerBest.current, setBest: (b) => void (towerBest.current = b), go: (kind) => void towerGo(kind), byeOn: () => byeOn },
+    hidden: { client: hiddenClient, people: () => livePeople.current, keep: (sc) => void (recluse.current = sc) },
   };
   // (Tests) The tower's floor room now: its floor, mode and bosses, and how far into its walk-in (ms). Gone as the town goes (Nov 27: set
   // on every render and never taken away, it kept the whole town, its renderer and some 240 MB of its pictures, alive through every
@@ -1291,7 +1251,7 @@ export function TownScreen({
         if (loadNote.current) loadNote.current.textContent = "\u00a0";
         roomBar.current = new LoadBar(LOAD_ROOM, (share, line) => showLoad(share, line));
       }
-      requestAnimationFrame(() => void (tower ? towerBack(tower) : enterStraight(spotIn as HomeId)));
+      requestAnimationFrame(() => void (tower ? towerBack(tower) : openSpot(spotIn as HomeId)));
     }
     // (Opened already squeezed: no frames until it's wider.)
     t.squeeze(narrowNow.current);
@@ -1387,8 +1347,8 @@ export function TownScreen({
         // buttons. The title is gone from sight (kept for screen readers). Inside a room too.
         <header class="town-bar">
           {/* (Inside a shop, back takes you out to the town square.) */}
-          {/* (The tower's floor room: back is down to the lobby.) */}
-          <button type="button" class="town-back fd-icon-btn" aria-label="Back" onClick={inside ? () => askIfWaiting(() => void (inTowerFloor ? goThrough("front") : goOut())) : () => askLeave(TOWN_BACK_TO, onBack)}>
+          {/* (A room whose back leads to another of its home's rooms, `ShopDef.back`: the tower's floor room, down to the lobby.) */}
+          <button type="button" class="town-back fd-icon-btn" aria-label="Back" onClick={inside ? () => askIfWaiting(() => void (inside.room.def.back ? goThrough(inside.room.def.back) : goOut())) : () => askLeave(TOWN_BACK_TO, onBack)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
@@ -1424,34 +1384,28 @@ export function TownScreen({
             ctl={shopCtl}
             intro={inside.intro}
             zzz={() => !!ctl.current?.town.you.zzz}
-            arrived={inside.room.def.home === "tower" ? (inside.arrived ?? false) : !!inside.arrived}
+            arrived={inside.arrived ?? false}
             at={inside.at ?? null}
             atKeeper={!!inside.atKeeper}
             settle={!!inside.settle}
             pen={() => ctl.current?.roomPen() ?? null}
             onPenDone={() => ctl.current?.roomDone()}
-            talkCard={inside.room.def.home === "tower" && !inside.room.def.part ? <TowerDesk onGo={towerGo} onBest={(b) => void (towerBest.current = b)} /> : null}
-            /* (The seal's shop across the lobby, Dec 5: a page over the room, his lines in its bubble.) */
-            {...(inside.room.def.home === "tower" && !inside.room.def.part ? { asideCard: (close: () => void) => <TowerShop seal={inside.room.art.aside ?? null} says={inside.room.def.aside?.says ?? []} inParty={!!towerParty()} onClose={close} /> } : {})}
-            passCard={inside.room.def.home === "tower" ? towerPass : undefined}
+            /* (The room's own cards, as its ShopDef names them: shops/extras.ts.) */
+            talkCard={inside.cards?.talk?.(host) ?? null}
+            {...(inside.cards?.aside ? { asideCard: (close: () => void) => inside.cards!.aside!(host, inside.room, close) } : {})}
+            passCard={inside.cards?.pass ? (to: RoomPart) => inside.cards!.pass!(host, to) : undefined}
             onPass={(to) => askIfWaiting(() => void goThrough(to))}
             fx={inside.fx ?? null}
-            challengeCard={inTop ? <HiddenCard client={hiddenClient()} /> : null}
+            challengeCard={inside.cards?.challenge?.(host) ?? null}
             onChallenge={() => void challengeHere()}
             canChallenge={canChallengeInside(inside.room.def.home)}
           />
         )}
         {/* The room's name as you walk in (under the cards and chat; taps pass through it). */}
         {inside && banner && <AreaBanner key={banner.n} text={banner} onDone={() => setBanner(null)} />}
-        {/* His room's count ("Challengers 2 of 4"), for everyone in it from the start (0 of 4); the summoning's freeze over it all. */}
-        {inTop && <HiddenCount client={hiddenClient()} />}
-        {/* The tower's floor room: the run's lives in its corner, always (Nov 20: two hearts, a spent one greyed). */}
-        {inTowerFloor && floorS.current && (
-          <p class="tw-room-lives" data-tower-lives={livesOf(floorS.current.lives)}>
-            <span class="hb-count-label">Lives</span>
-            <TowerHearts lives={livesOf(floorS.current.lives)} />
-          </p>
-        )}
+        {/* What the room shows over itself (its cards' `over`): his room's count ("Challengers 2 of 4"), for everyone in it from the start
+            (0 of 4), the summoning's freeze over it all; the tower's floor room's lives in its corner, always (Nov 20). */}
+        {inside?.cards?.over?.(host) ?? null}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
         {note && <RoomNote text={note} onOk={() => setNote(null)} />}
         {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
@@ -4442,8 +4396,21 @@ function startTown(
 
 /** What a table's card asks the town's screen for (Nov 27): to search from that seat ("6.0"), or to watch the ranked game there. */
 type TableAsk = { kind: "ranked"; seat: string } | { kind: "watch"; code: string; stand: Stand };
-/** A building the town can open you straight into (spot.ts): one of this town's homes with a room; never the Hidden Boss's (his stairs' way up asks the server). */
-const canStartIn = (home: string): boolean => home !== "recluse" && HOMES.some((h) => h.id === home) && !!shopOf(home as HomeId);
+/**
+ * How you come into a room (`enterRoom`): by its home's door on the street (the town zooms on the door at `x`, `y` in the box; with a
+ * boss's `challenge`, its intro plays in the room; `atKeeper`: you land by its keeper); through a door from another of the home's rooms
+ * (`pass`); by a challenge started inside the home (its intro plays in the room you're shown: Don Dough's walk-out); or with the town
+ * opening straight into it (`straight`: back from a tower floor, the last town spot; the street not loaded, its card saying `line`).
+ * `arrived`: you start just inside the door from the room you left (which room that was); `at`: on this square;
+ * `floor`: the Battle Tower's floor room, which floor's; `quiet`: no banner or new music as it shows (the home's rooms are one place).
+ */
+type Way =
+  | { by: "door"; x: number; y: number; challenge?: boolean; atKeeper?: boolean }
+  | { by: "pass"; arrived: RoomPart; at?: { c: number; r: number }; floor?: number; quiet?: boolean }
+  | { by: "challenge" }
+  | { by: "straight"; line: string; arrived?: RoomPart; at?: { c: number; r: number }; floor?: number; atKeeper?: boolean };
+/** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
+const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */
 const spotKeyNow = () => spotKey(account().profile?.user.id);
 

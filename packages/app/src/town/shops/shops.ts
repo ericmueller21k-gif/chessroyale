@@ -9,10 +9,13 @@
  * Eric's Nov 2 fixes it isn't opened at once: you open it in the Crates tab, as any crate).
  */
 import { BOSS_CRATE_PRICE, BOSS_CRATE_POOL, BOSS_ROSTER, ROOM_BOSS_MUSIC, ROOM_OWN_MUSIC, adminPlayable, bossCrateOf, itemDef, tierInfo, type BossCrateDef } from "@chessroyale/core";
-import { buyBossCrateOnServer, tokenCount } from "../../account.ts";
+import { account, buyBossCrateOnServer, tokenCount } from "../../account.ts";
+import { chunk } from "../../stale.ts";
 import type { HomeId } from "../world.ts";
 import type { SkyTone } from "../sky.ts";
 import type { RoomPart, Sq } from "./room.ts";
+import type { RoomFx } from "./ShopRoom.tsx";
+import type { RoomCards, RoomHost } from "./extras.ts";
 import { ZEBRA_BACK_LINES } from "./zebra-lines.ts";
 
 export interface ShopDef {
@@ -47,6 +50,30 @@ export interface ShopDef {
   tapOnly?: true;
   /** A tap on a talk piece walks you to the `talkAt` square nearest it (room.ts Room.talkNear). */
   talkNear?: true;
+  /**
+   * The town's return point (Eric, Dec 9: "a switch in the battle tower that basically says, hey, if you left the town, you spawn back
+   * here after you've left. Everything else you can always just spawn back in the center of town"): left for a game or by closing the
+   * app from inside this building, the next town load opens straight into it, the street not loaded (town/spot.ts; Town.tsx
+   * `enterRoom`'s "straight"). None: every other building. Set on a building's front room.
+   */
+  returnPoint?: true;
+  /**
+   * The room's own scene (ShopRoom.tsx `RoomFx`: its figures among the room's pieces, what's drawn over it), made as the room loads
+   * from what the town's screen gives every room (extras.ts `RoomHost`); its code is a chunk of its own, loaded only then. None: the
+   * room as its art has it. (The walk-up's side walls and the child at his game, Nov 13; the Battle Tower's lobby board and its floor
+   * room's walk-in, Nov 19; the birds at Birdie's bar, Nov 26.)
+   */
+  scene?: (host: RoomHost) => Promise<RoomFx>;
+  /**
+   * The room's own cards (extras.ts `RoomCards`: the Battle Tower's clerk's desk, its seal's shop and its elevator's buttons; the
+   * Hidden Boss's room's challenge), a chunk of their own, loaded with the room. None: the room's usual cards.
+   */
+  cards?: () => Promise<RoomCards>;
+  /**
+   * The back button inside this room leads to this room of the home, not out to the street (the Battle Tower's floor room: down to the
+   * lobby). None: out, as every other.
+   */
+  back?: RoomPart;
   /** The talk card's name ("Don Dough"), and the name tag over a drawn keeper (the Battle Tower's "Clerk"); none: "Shopkeeper". */
   name?: string;
   /** No Shopkeeper sidekick drawn (the back room: Don Dough is one of its people, shops/zebra-scene.ts). */
@@ -163,7 +190,11 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   // Birdie's Boss Crate, his Train first in it (his ride): Talk opens it, as every Shopkeeper's. (His lobby's art has no crate of its own on
   // the bar: the card shows the Crates tab's, ShopRoom.tsx CardCrate.) His lines from before his crate are kept, unused while Talk opens
   // it (`says`: a shop with no crate's). A bright station lobby under a white ceiling: the day tone.
-  birdie: { home: "birdie", boss: "Birdie", crate: "Birdie's Boss Crate", says: ["Seed's fresh. Scooped it myself.", "Next train's on the board. Grab a stool till then.", "Birdie? Never late. Not once."], kid: "birdiebartender", at: [257 / 37 - 0.5, 134 / 37 - 0.5], tall: 55, keeper: [{ c: 6, r: 3 }, { c: 7, r: 3 }], talkAt: [{ c: 6, r: 6 }, { c: 7, r: 6 }], prizes: ["birdie-train"], roof: "store", chatTone: "day" },
+  birdie: {
+    home: "birdie", boss: "Birdie", crate: "Birdie's Boss Crate", says: ["Seed's fresh. Scooped it myself.", "Next train's on the board. Grab a stool till then.", "Birdie? Never late. Not once."], kid: "birdiebartender", at: [257 / 37 - 0.5, 134 / 37 - 0.5], tall: 55, keeper: [{ c: 6, r: 3 }, { c: 7, r: 3 }], talkAt: [{ c: 6, r: 6 }, { c: 7, r: 6 }], prizes: ["birdie-train"], roof: "store", chatTone: "day",
+    // (Nov 26: the birds at the bar, who fly off when you come up to it: birdie-birds.ts.)
+    scene: (host) => chunk(import("./birdie-birds.ts")).then((m) => m.birdieFx(host.youAt)),
+  },
   // The Battle Tower's lobby (Nov 19): its clerk, a penguin bellhop (nobody's kid), behind the counter at the back left, drawn at his art's
   // size (57 px: his face and bow tie clear the 30 px counter). His tag and card say "Clerk"; his card starts or continues your climb
   // (town/TowerDesk.tsx, the only way in: Eric, Nov 19). No crate. Its theme: the tower's own (`tower`, its home's: Nov 19), as in its floor
@@ -187,6 +218,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }],
     talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }],
     tapOnly: true,
+    returnPoint: true,
     aside: {
       name: "Shop",
       at: [6.5, 2.7],
@@ -201,6 +233,9 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     prizes: [],
     roof: "store",
     chatTone: "day",
+    // (Its "Best floors" board, your best on it: tower-scene.ts. Its cards: the clerk's desk, the seal's shop, the elevator's Go up.)
+    scene: (host) => chunk(import("./tower-scene.ts")).then((m) => m.towerLobbyFx(host.tower.best)),
+    cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_LOBBY_CARDS),
   },
   zebra: { home: "zebra", boss: "Don Dough", crate: null, says: ZEBRA_BACK_LINES, kid: "zebrakeeper", at: [12.5, 7.3], tall: 73, flip: true, keeper: [{ c: 12, r: 7 }, { c: 13, r: 7 }], prizes: [], roof: "bakery", chatTone: "day" },
 };
@@ -255,6 +290,8 @@ const RECLUSE_HALL: ShopDef = {
   roof: "lodge",
   chatTone: "night",
   music: null,
+  // (The hall's and the landing's side walls, one surface each: recluse-stairs-scene.ts.)
+  scene: () => chunk(import("./recluse-stairs-scene.ts")).then((m) => m.RECLUSE_STAIRS_FX),
 };
 export const RECLUSE_ROOMS: Readonly<Record<"front" | "landing" | "top", ShopDef>> = {
   front: RECLUSE_HALL,
@@ -276,6 +313,24 @@ export const RECLUSE_ROOMS: Readonly<Record<"front" | "landing" | "top", ShopDef
     roof: "lodge",
     chatTone: "day",
     music: "recluse-house",
+    // (His room's walls and the child at his game, on the clock, so his game is where it is whenever you come up; the others in the room
+    // and you, for the summoning: recluse-scene.ts. The town's screen keeps the scene, to start the summoning.)
+    scene: (host) =>
+      chunk(import("./recluse-scene.ts")).then((m) => {
+        const me = account().profile?.user.id ?? "you";
+        const sc = m.recluseScene(Date.now() - performance.now(), true, {
+          live: true,
+          people: host.hidden.people,
+          you: () => {
+            const p = host.youAt();
+            return p ? { id: me, c: p.c, r: p.r } : null;
+          },
+        });
+        host.hidden.keep(sc);
+        return sc.fx;
+      }),
+    // (His card's own challenge and the room's count: HiddenRoom.tsx.)
+    cards: () => chunk(import("../hidden-cards.tsx")).then((m) => m.HIDDEN_ROOM_CARDS),
   },
 };
 /**
@@ -292,7 +347,26 @@ export const canChallengeInside = (id: HomeId): boolean => id !== "recluse" && B
  * way down to the lobby (`front`). Loaded by floor: ShopRoom.tsx loadTowerFloor. Its theme: the tower's (its home's, Nov 19), carried on
  * from the lobby with no restart.
  */
-export const TOWER_FLOOR: ShopDef = { home: "tower", part: "top", boss: "Battle Tower", name: "Battle Tower", crate: null, kid: "towerclerk", hideKid: true, at: [0, 0], keeper: [], prizes: [], roof: "store", chatTone: "day" };
+export const TOWER_FLOOR: ShopDef = {
+  home: "tower",
+  part: "top",
+  boss: "Battle Tower",
+  name: "Battle Tower",
+  crate: null,
+  kid: "towerclerk",
+  hideKid: true,
+  at: [0, 0],
+  keeper: [],
+  prizes: [],
+  roof: "store",
+  chatTone: "day",
+  // (Back is down to the lobby.)
+  back: "front",
+  // (Its walk-in, its bosses and its board, by the floor's script the town's screen keeps: tower-floor-scene.ts. Its cards: the
+  // elevator's and the way down's buttons, the run's lives.)
+  scene: (host) => chunk(import("./tower-floor-scene.ts")).then((m) => m.towerFloorFx(host.tower.floor()!)),
+  cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_FLOOR_CARDS),
+};
 
 export const roomDef = (id: HomeId, part: RoomPart = "front"): ShopDef | null =>
   (id === "recluse" && part !== "back" ? RECLUSE_ROOMS[part] : id === "tower" && part === "top" ? TOWER_FLOOR : part === "back" ? BACK_ROOMS[id] : part === "front" ? SHOPS[id] : null) ?? null;
@@ -310,6 +384,8 @@ export const roomMusicFor = (def: ShopDef): string | null => (roomMusicOn(def.ho
 export const homeTheme = (id: HomeId): string => (id === "recluse" ? RECLUSE_ROOMS.top.music! : id);
 /** The shop inside a home, or null: every other home has no "Go in" yet. */
 export const shopOf = (id: HomeId): ShopDef | null => roomDef(id);
+/** Whether a building is the town's return point (`ShopDef.returnPoint`): the only kind the town opens straight into (town/spot.ts). */
+export const isReturnPoint = (home: string): boolean => !!SHOPS[home as HomeId]?.returnPoint;
 
 /** "3 Babur tokens" / "1 crate key". */
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

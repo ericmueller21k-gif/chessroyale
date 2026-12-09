@@ -37,6 +37,9 @@ export function loadTowerAhead(floor: number): void {
       await nextFrame();
       await chunk(import("./shops/tower-scene.ts"));
       await nextFrame();
+      // (The rooms' own cards: the clerk's desk, the seal's shop, the elevator's buttons.)
+      await chunk(import("./tower-cards.tsx"));
+      await nextFrame();
       await m.loadTowerFloor(floor);
       await nextFrame();
       await m.loadRoom("tower");

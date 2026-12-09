@@ -171,7 +171,30 @@ test("in the background for the limit: the server drops your pawn for another pl
   // Her hidden beat isn't a timer: it goes as she hides, with the clock stopped. Paused 1 s on from her page's time as read: the read
   // and the pause are two round trips, and on a busy runner they took over 100 ms, the margin until Nov 16, so the pause fell in her
   // past: "Cannot fast-forward to the past", main's run 43743117092, desktop. Her page runs that second's timers at once as it pauses.)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // Her clock really stopped before she hides (Dec 9, #1344's flaky, twice on CI's phone: "toHaveCount(1) got 0" below, her town gone
+  // while her clock was meant to stand still). After a long task Playwright's running clock catches up by running the page's overdue
+  // timers one by one, a real task between each, up to the time the catch-up began for (clockSource `_runTo`), and `pauseAt` doesn't end
+  // a catch-up already under way: it goes on. Both failed tries had an 18 to 19 s stall on her page just before the pause (a busy
+  // runner), so 18 s of timers were waiting, nearly all her town's frames, 16 ms of her clock each. The pause landed among them. She
+  // hid, a hidden town draws no frames, and what was left, her away check once a second, ran through seconds of her clock in a few ms:
+  // 4 s in the background by her own clock, so the away rule put her out (her leave beat, home with the pop-up) before the test moved
+  // her clock at all. Reproduced with a 10 s long task before the pause, 2 tries of 3: her clock still moving after `pauseAt`, 8 s on
+  // within half a second of hiding, her leave beat 18 ms after it, the town taken off the page for home. (A first reading, the town
+  // loading again for a lost WebGL context, gave the same "got 0" when forced but wasn't what happened: its gate passed and the test
+  // failed the same way.) So: her town's frames held first (nothing here needs her to draw, and frames are what make a catch-up slow),
+  // then the pause, then her clock read until it stays put: no catch-up is left running. The pause is tried again while one runs: a
+  // catch-up can carry her clock past the second's margin between the read and the pause ("Cannot fast-forward to the past", 2 tries
+  // of 9 with that long task); it ends within moments once her frames are held.
+  await page.evaluate(() => (window as any).__townHold(true));
+  await expect(async () => {
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const reads: number[] = [];
+    for (let n = 0; n < 4; n++) {
+      reads.push(await page.evaluate(() => Date.now()));
+      await new Promise((ok) => setTimeout(ok, 150));
+    }
+    expect(new Set(reads).size, `her clock stands still (read 150 ms apart: ${reads.map((t) => t - reads[0]!).join(", ")})`).toBe(1);
+  }).toPass({ timeout: 60_000 });
   await setHidden(page, true);
   // The server drops her pawn by itself after 4 s in the background.
   await expect.poll(async () => (await them(bo, annId))?.here, { timeout: 15_000, message: "the server drops Ann for Bo" }).toBe(false);

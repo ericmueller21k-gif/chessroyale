@@ -99,6 +99,17 @@ async function goThrough(p: Page, button: "Go in" | "Go out front", part: "back"
 }
 const shot = async (p: Page, name: string) => SHOTS && (await p.screenshot({ path: `${SHOTS}/${name}-${test.info().project.name}.png` }));
 
+/**
+ * (Dec 9, Eric: "we're accidentally loaded the whole town ... I just don't want that to happen again") The street's baked pictures asked
+ * for from now on: in a room, whichever way you came in (Town.tsx `enterRoom`: by the door, a door between rooms, a challenge started
+ * inside), none is. The town opened straight into a room: e2e/town-street-render.spec.ts.
+ */
+function streetFetches(page: Page): string[] {
+  const got: string[] = [];
+  page.on("request", (r) => void (/\/town-pictures\//.test(new URL(r.url()).pathname) && got.push(new URL(r.url()).pathname)));
+  return got;
+}
+
 test("Rolling Dough: in, the guards watch you, the counter zebra's line, through to the back room, the chatter, Don's Challenge, and back", async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
@@ -145,6 +156,8 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
   await card.getByRole("button", { name: "Go in" }).click();
   await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await expect(room(page)).toHaveAttribute("data-room", "zebra");
+  // (In by the door: nothing of the street's is fetched from here on, through the door to the back room and out front again.)
+  const streetFiles = streetFetches(page);
   await expect(page.getByRole("heading", { name: "Rolling Dough" })).toBeVisible();
   await expect(page.locator(".town-chat")).toHaveAttribute("data-tone", "day");
   // The area banner (Eric's mockup, Nov 11): walked in through the door, "DON DOUGH'S" over "ROLLING DOUGH" a third down the room,
@@ -272,6 +285,7 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
   // Back out front: you arrive just inside the back door.
   await goThrough(page, "Go out front", null);
   await expect(room(page)).toHaveAttribute("data-you", "4,7");
+  expect(streetFiles, "none of the street's pictures is fetched in the bakery's rooms: in by the door, through to the back room, out front again").toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -303,6 +317,8 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await tapInTown(page, "home", "zebra", card);
   await card.getByRole("button", { name: "Go in" }).click();
   await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  // (Nothing of the street's is fetched from here on: in the back room, and in the front room his challenge opens.)
+  const streetFiles = streetFetches(page);
   await goThrough(page, "Go in", "back");
   await walkTo(page, [8, 7]);
   const don = page.getByRole("dialog", { name: "Don Dough", exact: true });
@@ -407,5 +423,6 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   expect(Object.keys(zb.frontFirst).sort()).toEqual(["crew-c", "crew-d", "crew-e", "guard-a"]);
   for (const [n, r] of Object.entries(zb.frontFirst)) expect(r, n).toBeLessThan(6);
   expect({ crew: zb.crew, storm: zb.storm, wipe: zb.wipe }, "Beanie's line, then his bread splash as the wipe").toEqual({ crew: true, storm: true, wipe: false });
+  expect(streetFiles, "none of the street's pictures is fetched in his rooms or as his challenge opens the front room").toEqual([]);
   expect(errors).toEqual([]);
 });
