@@ -34,12 +34,12 @@ Hollow's Close on the phone. Offset of the new tag from the old one, in device p
 | recluse | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
 | alfil | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
 
-**Three shopkeepers' tags are still a pixel off, unchanged by this fix** (the same pixels as on the final run):
+**Three shopkeepers' tags are still up to a pixel off, unchanged by this fix** (the same pixels as on the final run):
 
 | Tag | Where | Offset |
 | - | - | - |
 | Ginger's "Shopkeeper" | phone, Close | 1 px left |
-| Ginger's "Shopkeeper" | computer, start view | about 1 px up |
+| Ginger's "Shopkeeper" | computer, start view | about half a pixel up (no whole-pixel shift lines it up) |
 | Birdie's "Shopkeeper" | phone, Close | 1 px up |
 | Babur's "Shopkeeper" | phone, start view | 1 px left |
 
