@@ -363,14 +363,16 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await expect(line(ann.page)).toBeVisible({ timeout: 30_000 });
   await expect(opens(clerk).getByRole("button", { name: "Joined Ann Open's party" })).toBeDisabled({ timeout: 20_000 });
   // Bo on the street (the same chat): the line's "Go to the tower" (its press never opens typing: Eric's exception, Nov 20) walks him
-  // into the tower, by the clerk, his card open on the open parties; he joins Ann's from the list.
+  // into the tower, by the clerk (his card closed until he taps him: Dec 9, tap only); he joins Ann's from the list.
   await bo.page.goto(`/town?debug&pace=quick&sky=day&townroom=${chat}`);
   await expect(bo.page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await line(bo.page).getByRole("button", { name: "Go to the tower" }).click();
   await expect(bo.page.locator(".tc-form")).toHaveAttribute("data-open", "0");
   await expect(room(bo.page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
-  const boClerk = bo.page.getByRole("dialog", { name: "Clerk", exact: true });
-  await expect(boClerk).toBeVisible({ timeout: 30_000 });
+  await expect(room(bo.page)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await bo.page.waitForTimeout(800);
+  await expect(bo.page.getByRole("dialog", { name: "Clerk", exact: true })).toBeHidden();
+  const boClerk = await tapRoom(bo.page, "keeper", "Clerk");
   const row = opens(boClerk).locator(".tw-open-row", { hasText: "Ann Open" });
   await expect(row).toContainText("1/4", { timeout: 20_000 });
   await row.getByRole("button", { name: "Join Ann Open's party" }).click();

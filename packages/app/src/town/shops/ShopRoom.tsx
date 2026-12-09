@@ -654,7 +654,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false }: { /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false }: { /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -4690,6 +4690,8 @@ function startRoom(
   let aimI = -1;
   /** The door the card's button sent you running to, and what it does once you're there (its Go out, Go up, Go in…); null: none. */
   let going: { to: DoorTo; act: () => void } | null = null;
+  /** The keeper whose card the last tap asked for (a tap on him or his counter), opened as you arrive (`tapOnly` rooms); null: none. */
+  let asked: "talk" | "aside" | null = null;
   /** The room the open door card leads to (a door to another room's), or null. */
   let cardTo: RoomPart | null = null;
   const setCard = (c: ShopCard | null, a = -1) => {
@@ -4745,10 +4747,14 @@ function startRoom(
       }
     }
     if (card || shut === key) return;
+    // (A room whose keepers open only from a tap (`tapOnly`, the Battle Tower's lobby, Dec 9): the keeper tapped, once you stand where you
+    // talk to him; walking up opens nothing, and a tap's walk that ends anywhere else forgets it.)
+    const want = asked;
+    asked = null;
     if (onDoor(room, h.c, h.r)) setCard("door");
     else if (onPass(room, h.c, h.r)) setCard("pass");
-    else if (inTalkRange(room, h.c, h.r)) setCard("talk");
-    else if (inAsideRange(room, h.c, h.r)) setCard("aside");
+    else if (inTalkRange(room, h.c, h.r) && (!def.tapOnly || want === "talk")) setCard("talk");
+    else if (inAsideRange(room, h.c, h.r) && (!def.tapOnly || want === "aside")) setCard("aside");
   };
   function placeCard() {
     if (!card) return;
@@ -4804,6 +4810,7 @@ function startRoom(
     }
     if (!keysOn) {
       keysOn = true;
+      asked = null;
       dest.on = false;
       waitFor = null;
       follow = true;
@@ -5057,6 +5064,7 @@ function startRoom(
     const di = doorTap(xy.x, xy.y);
     if (di >= 0) return aimDoor(di);
     const p = plan(xy.x, xy.y);
+    asked = p?.kind === "keeper" ? "talk" : p?.kind === "aside" ? "aside" : null;
     if (p?.dest) setOff(p.dest);
   };
   /** Sets you off to `to`: round Grex's machines where they are now; round Ginger's elves, or wait where you are while they're in the way. False: no way. */
@@ -5488,8 +5496,10 @@ function startRoom(
     toKeeper: () => {
       // (A walk of its own, as a tap: a door card's run under way is called off.)
       going = null;
+      asked = null;
       const h = you.here();
-      if (!you.moving() && inTalkRange(room, h.c, h.r)) {
+      // (A room whose keepers open only from a tap: by him, his card not opened for you; the chat's "Go to the tower", Dec 9.)
+      if (!you.moving() && inTalkRange(room, h.c, h.r) && !def.tapOnly) {
         shut = "";
         return setCard("talk");
       }

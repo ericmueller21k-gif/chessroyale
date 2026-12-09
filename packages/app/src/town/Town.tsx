@@ -497,7 +497,7 @@ export function TownScreen({
   /**
    * You stand at a shop's door (its "Go in"): the town zooms in on the door (`x`, `y` in the box) and fades to black; the room opens.
    * A boss's challenge (`challenge`) goes in the same way, the boss beside you, with its intro's art loading too; the room plays it.
-   * `clerk`: this walk in was the town chat's "Go to the tower" (you land by its clerk, his card open).
+   * `clerk`: this walk in was the town chat's "Go to the tower" (you land by its clerk; his card opens from a tap on him: Dec 9).
    */
   const goIn = async (id: HomeId, x: number, y: number, challenge = false, clerk = false) => {
     if (doorBusy.current) return;
@@ -549,14 +549,14 @@ export function TownScreen({
     // (You start inside zoomed out, the − pressed: SHOP_FEEL.startZoom, a challenge's camera too.)
     setShopOut(F.startZoom === 1);
     if (fight) step("inside");
-    // (The town chat's "Go to the tower": in by the clerk, its card open on the open parties.)
+    // (The town chat's "Go to the tower": in by the clerk; his card opens from a tap on him, the lobby's keepers tap only since Dec 9.)
     const atKeeper = id === "tower" && clerk;
     setInside({ ...got, fx, intro: fight ? { intro: fight.intro, onMarks: () => step("onMarks"), onDone: () => void stormIn(id, fight.m, fight.intro) } : null, ...(atKeeper ? { atKeeper } : {}) });
   };
   /**
    * A Battle Tower party's line's "Go to the tower" (Eric, Nov 20: "wouldn't it make more sense to just say like go to the battle tower
    * ... you should be able to click on the clerk and see the parties"): on the street, the tower's own Go in (you walk to its door and
-   * go in), landing by the clerk with his card open on the open parties; in the tower's lobby, you walk to the clerk. Elsewhere (in
+   * go in), landing by the clerk (a tap on him opens his card with the open parties: Dec 9, tap only); in the tower's lobby, you walk to the clerk. Elsewhere (in
    * another building, up in the tower, or while a boss's challenge plays on the street) it's greyed: out first. The clerk rides with that
    * walk: a walk elsewhere calls it off, so a later way in by the door is the door's (the delta review of #835, finding 6).
    */
@@ -832,7 +832,7 @@ export function TownScreen({
   };
   /**
    * The last town spot (spot.ts) on a new town load: straight into that building (its front room; the Battle Tower in front of its
-   * clerk, his card open: Eric, Nov 27), the street not loaded until you go out.
+   * clerk: Eric, Nov 27; his card from a tap on him since Dec 9), the street not loaded until you go out.
    */
   const enterStraight = async (id: HomeId) => {
     doorBusy.current = true;
