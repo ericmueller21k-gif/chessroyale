@@ -35,9 +35,17 @@ async function still(page: Page, name: string) {
 
 /** playQuiet's options for a move of yours here: the first of these quiet openers the bosses' powers allow (runner), else a quiet one. */
 const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
-/** Into the tower's lobby from the street (its card's Go in). */
-async function intoTower(page: Page, query = "") {
-  await page.goto(`/town?debug&pace=quick&sky=day${query}`);
+/**
+ * Into the tower's lobby from the street (its card's Go in). `fromHome`: from home, as a player comes (Eric's phone, Dec 9): home loads
+ * the match's chunk a moment after it shows, so its stylesheets go in before the town's (the order the menu's icons broke in); then Chess
+ * Town.
+ */
+async function intoTower(page: Page, query = "", fromHome = false) {
+  if (fromHome) {
+    await page.goto(`/?debug&pace=quick&sky=day${query}`);
+    await expect.poll(() => page.evaluate(() => !!document.querySelector('link[rel="stylesheet"][href*="BossCharacter"]')), { timeout: 30_000, message: "the match's chunk loaded from home" }).toBe(true);
+    await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
+  } else await page.goto(`/town?debug&pace=quick&sky=day${query}`);
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
   await card.getByRole("button", { name: "Go in" }).click();
@@ -1734,9 +1742,9 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
 });
 
-test("v2's items (Dec 7, phase B): three carried in, each a token in the top line; the God King's menu lists them (Extra Time and Freeze live, Sleepy Bosses on this floor); each used once on the server; Freeze's ice on the piece they'd move, which then stays put", { tag: "@phone-only" }, async ({ page }) => {
+test("v2's items (Dec 7, phase B): three carried in, each a token in the top line; the God King's menu lists them (Extra Time and Freeze live, Sleepy Bosses on this floor), each row its small icon before its name and its note under it, every row in view (Eric's phone, Dec 9: come from home); each used once on the server; Freeze's ice on the piece they'd move, which then stays put", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(6 * 60_000);
-  await intoTower(page);
+  await intoTower(page, "", true);
   const uid = await pageAccountId(page);
   const items = ["extra-time", "freeze", "sleepy-bosses"];
   await localSql(page, "UPDATE tower_items SET n = 0 WHERE user_id = ?", uid);
@@ -1762,6 +1770,20 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   await expect(row("freeze")).toBeEnabled();
   await expect(row("sleepy-bosses")).toBeDisabled();
   await expect(row("sleepy-bosses")).toContainText("On this floor.");
+  // (Eric's phone, Dec 9: each icon 15 px whatever stylesheet loaded last, the note under its label, the menu whole on the screen.)
+  const look = await menu.evaluate((m) => ({
+    icons: [...m.querySelectorAll(".gk-item-icon")].map((e) => Math.round(e.getBoundingClientRect().width)),
+    rows: [...m.querySelectorAll(".gk-command-item")].map((b) => {
+      const l = b.querySelector(".gk-command-label")!.getBoundingClientRect();
+      const n = b.querySelector(".gk-command-note")!.getBoundingClientRect();
+      return { top: Math.round(b.getBoundingClientRect().top), under: n.top >= l.bottom - 0.5 };
+    }),
+    box: m.getBoundingClientRect().toJSON(),
+  }));
+  expect(look.icons).toEqual([15, 15, 15]);
+  expect(look.rows.every((r) => r.under && r.top >= 0)).toBe(true);
+  expect(look.box.top).toBeGreaterThanOrEqual(0);
+  expect(look.box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
   await still(page, "items-menu");
   // (Extra Time: used, the turn dealt again, the server's count down once.)
   await row("extra-time").click();

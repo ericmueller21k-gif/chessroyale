@@ -94,6 +94,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   masked copy of a drawing in front of a figure to hide part of it: every edge of the copy lands on the figure as a line. Draw the thing
   once, behind, and clip the figure by a shape whose edge is a line that drawing already has (a ride's `pose.hide`). When a fix moves a
   seam and Eric sees another, change the structure, not the mask. Check his own look, zoomed 4×, every frame and view.
+- **A shared component's sheet weighs nothing; a place sizes it with its own class** (Dec 9, [story](../docs/history/lessons.md#the-god-kings-menu-icons-drawn-huge-on-a-phone-dec-9-2026)):
+  the app's sheets load in chunks, and their order changes with the path a player took (home loads the match's chunk first; the tests
+  went straight to the town). Two rules of the same weight in different chunks then win by load order. A component used in more than one
+  chunk writes its own defaults inside `:where()`, so a consumer's class wins in any order; check a fix on the path a player takes.
 - **A card hung off to the left** (Nov 20, [story](../docs/history/lessons.md#a-card-hung-off-to-the-left-nov-20-2026)):
   - One rule for every card and panel: the card stands centered, and its title, labels and short lines are centered. Long body
     text and true lists of rows may stay left inside it. Never a left label under a centered title. `docs/decisions/2026-11-20-ui-centered.md`.

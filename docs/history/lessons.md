@@ -1575,3 +1575,12 @@ card waits for those riders, so nobody saw the cost; straight into the tower not
 on Eric's PC, all of it outside the code the report measures. Headless runs had no crowd (it's the preview's), so they ran at 60 fps.
 **The fix:** whatever the street's card waits for waits for the street (`dressLater`); a busy-town check (`?crowdRides=`) opens straight in
 and counts ride frames made after the card. docs/decisions/2026-12-09-figures-sharp.md.
+
+## The God King's menu icons drawn huge on a phone (Dec 9, 2026)
+
+Eric opened the God King's menu on a tower floor with three items: each item's icon was as wide as the menu, each label sat on its note,
+and Play move and Strike were off the top of the screen. The menu sized its icons with `.gk-item-icon` (15 px, `dice.css`, the match's
+chunk); the icon's own sheet gave every `.tws-icon` 100% (the shop's slots), in a chunk the town and the match share. Same weight, so the
+sheet loaded last won. Home loads the match's chunk a moment after it shows, putting `dice.css` first and the shared sheet after it; every
+test went straight to the town, which loads the shared sheet first. **The fix:** the icon's own look in `:where()`, so any place's class
+wins; the items test now comes in from home and measures the icons. docs/decisions/2026-12-09-tower-menu-icons.md.
