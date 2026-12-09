@@ -25,6 +25,12 @@ new room should be easy to build."
 - Kept as it was: on the walk-up's landing you arrive by the stairs up whichever way you came (`arrived: true`), though
   `recluse-building.test.ts` says "you arrive at the stairs you came by". Changing where a player lands wasn't asked for here.
 
+**From the review of #1344** (all three already true before, cheap now that the way in is one place): the town closed while the
+engine was being made for a room opened straight in shows nothing and starts no music; back from a floor whose room doesn't load,
+a result that failed to send is still said (on the street) and no floor script is kept; a room that doesn't load as you go through a
+door leaves things as they were: his room's server is told you've left (it counted you in as you climbed), and the tower keeps the
+script of the floor room you're still in. Test: `e2e/town-street-load.spec.ts`, "a room that doesn't load".
+
 **Left in Town.tsx by a building's id** (game flows, not what a new room needs): the Battle Tower's climb (the elevator's run check,
 the floor's walk-in and match, back from a floor, a party's floor, the town chat's "Go to the tower") and the Hidden Boss's room (the
 server's answer before you climb to it, its client). A new room is its `ShopDef`, its art module with its line in ShopRoom.tsx's `ART`

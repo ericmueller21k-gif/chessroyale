@@ -580,6 +580,8 @@ export function TownScreen({
     }
     // (The engine is there for the room to draw with: the street's, or one made now with no world. Dec 9.)
     await ctl.current?.roomReady();
+    // (The town closed while the engine was being made, opened straight in: nothing shown, no music started for a town that's gone.)
+    if (gone.current || !box.current) return false;
     if (!was) ctl.current?.pause();
     // (The room is drawn on the town's own canvas by the engine, Dec 9: the door's zoom comes off it under the black, kept for the way out.)
     if (door) doorZoomed.current = ENGINE_3D && cv?.style.transform ? { transform: cv.style.transform, origin: cv.style.transformOrigin } : null;
@@ -684,7 +686,8 @@ export function TownScreen({
     passNext.current = null;
     const from: RoomPart = at.room.def.part ?? "front";
     // (Up to his room: four at most, Eric, Nov 12. A 5th is told a team is in it and stays out.)
-    if (at.room.def.home === "recluse" && to === "top") {
+    const toHisRoom = at.room.def.home === "recluse" && to === "top";
+    if (toHisRoom) {
       const r = await hiddenClient().enter();
       // (A Go up tapped again while the server answered is this same climb, not one to keep for the next room's fade: kept, it went
       // through to the top again as the top room faded in, or after the door's note on the next room you came to.)
@@ -700,6 +703,7 @@ export function TownScreen({
     // (The Battle Tower: up the elevator only with a run to play, to its floor (its number, its bosses: the server's); out of the floor
     // room, its walk-in stops.)
     const tower = at.room.def.home === "tower";
+    const floorWas = floorS.current;
     if (tower && from === "top") clearTowerTimers();
     if (tower && to === "top") {
       const s = await towerUp(from);
@@ -714,13 +718,19 @@ export function TownScreen({
     // (A tower floor: you come in at its way in, from below, whichever way you came up; reduced motion, on your mark already. The
     // tower's rooms are one place: no banner or new music between them. Every other home: you arrive just inside the door, as before.)
     const up = tower && to === "top";
-    await enterRoom(at.room.def.home, to, {
+    const shown = await enterRoom(at.room.def.home, to, {
       by: "pass",
       arrived: tower ? (up ? "front" : from) : true,
       ...(tower ? { quiet: true } : {}),
       ...(up ? { floor: floorS.current!.floor } : {}),
       ...(up && stillNow() ? { at: FLOOR_YOU.sq } : {}),
     });
+    if (shown) return;
+    // (The room didn't load: you're still in the room you were in.) His room's server counted you in as you climbed: told you've left,
+    // so the landing never holds one of its four places.
+    if (toHisRoom) hidden.current?.leave(true);
+    // (The tower: the floor room's script is the room's you're still in, or none in the lobby.)
+    if (tower) floorS.current = floorWas;
   };
   /**
    * Up the tower's elevator (from the lobby, or the floor room once its floor is won): the run as the server has it now, its floor and
@@ -882,7 +892,10 @@ export function TownScreen({
     floorS.current = lobby ? null : { floor, mode: back.mode, bosses: [], times: null, t0: null, board: null, lives: back.lives, ...("party" in b ? { mates: partyMates() } : {}), ...farewellOf(pending) };
     // (The lobby: in from the elevator. The floor room: on your mark.)
     const shown = await enterRoom("tower", lobby ? "front" : "top", lobby ? { by: "straight", line, arrived: "top" } : { by: "straight", line, floor, at: FLOOR_YOU.sq });
-    if (shown && back.error) setNote(back.error);
+    // (The room didn't load: you're on the street, in no floor room.)
+    if (!shown) floorS.current = null;
+    // (A result that didn't reach the server is said wherever you land: in the room, or on the street after all.)
+    if (back.error && !gone.current) setNote(back.error);
   };
   /**
    * The last town spot (spot.ts) on a new town load: straight into that return point (its front room, by its keeper: the Battle Tower in
