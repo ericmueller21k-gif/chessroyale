@@ -36,7 +36,7 @@ Crystal Ball tests). Each cause in a short decision note in `docs/decisions/`. L
 `.claude/LESSONS.md`.
 
 ## Deliver
-Branch `claude/fix-tower-menu-dice` from main, pushed at each real step. Then send_message the director (@parent): each cause in 2-3
-lines, the head SHA, the key-size sheet's path on your branch... no: stills go in the director-notes branch, never the PR branch (push
-them to `claude/director-notes` under `notes/assets/tower-menu-dice/`), and a short PR body (what changed, player-visible changes, changed
-checks old -> new). Don't open the PR. Commits end only with the Claude-Session line (no Co-Authored-By). American English.
+Branch `claude/fix-tower-menu-dice` from main, pushed at each real step. Stills and the key-size sheet go on the director-notes branch
+(`notes/assets/tower-menu-dice/`), never on the PR branch. Then send_message the director (@parent): each cause in 2-3 lines, the head
+SHA, the stills' paths, and a short PR body (what changed, player-visible changes, changed checks old -> new). Don't open the PR. Commits
+end only with the Claude-Session line (no Co-Authored-By). American English.
