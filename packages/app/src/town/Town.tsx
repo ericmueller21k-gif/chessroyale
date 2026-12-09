@@ -82,6 +82,7 @@ import type { Engine } from "../world/engine.ts";
 import type { GlPen } from "../world/pen.ts";
 import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
 import { hurryTowerAhead, towerAheadReady } from "./tower-ahead.ts";
+import { lateCard } from "./late-card.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -660,11 +661,15 @@ export function TownScreen({
     }
     const ready = Promise.race([music, later(MUSIC.splashHoldMs)]);
     step("stormCovers");
+    // (The cover holds while the town closes, Stockfish starts and the battle draws its first frame: a second at most on a slow phone.
+    // A start that's later than that, a first visit's files on a slow connection, says so on a small card: Eric, Dec 9.)
+    const late = lateCard();
     try {
       await onBossChallenge?.(id, ctl.current?.challengeStand() ?? null);
     } finally {
       step("battleReady");
       await ready;
+      late();
       await storm.out();
       step("stormGone");
       splashDone();

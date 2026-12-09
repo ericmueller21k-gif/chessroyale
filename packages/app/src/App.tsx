@@ -1219,6 +1219,9 @@ export function App() {
     setHomeIntent(null);
     setRaidOpen(false);
     history.replaceState(null, "", `/${location.search}`);
+    // (`?lateStart=MS`, a test switch: the start held back under the transition, for the late card's check: town/late-card.ts.)
+    const hold = Number(testParams().get("lateStart")) || 0;
+    if (hold > 0) await new Promise<void>((ok) => setTimeout(ok, hold));
     await startSolo("raid", { town: id });
     // (Two frames: the battle's screen is drawn under the transition before it slides off.)
     await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
