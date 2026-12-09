@@ -60,6 +60,7 @@ import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
+import { smoothDown } from "./sharp.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
 export { BOSS_ART };
@@ -3828,8 +3829,8 @@ export class Renderer {
       ctx.scale(-1, 1);
       ctx.translate(-p.x, 0);
     }
-    // Pixel art stays crisp when it's drawn bigger than its pixels, smooth when smaller.
-    ctx.imageSmoothingEnabled = h < (img as HTMLCanvasElement).height * 1.5;
+    // Sharp when it's drawn bigger than its pixels on the screen's own, smooth when smaller (Eric, Dec 9: sharp.ts).
+    ctx.imageSmoothingEnabled = smoothDown(h / (img as HTMLCanvasElement).height, this.DPR);
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.75 * s);
     else {
       ctx.drawImage(img, x0, y0, w, h);

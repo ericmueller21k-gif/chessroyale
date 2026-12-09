@@ -1539,10 +1539,11 @@ export class Engine {
   /** A texture of pixel art: sampled nearest, no mipmaps, its bytes as they are. */
   private textureOf(img: TexImageSource, smooth = false): THREE.Texture {
     const t = new THREE.Texture(img as HTMLCanvasElement);
-    // (Smooth: a picture drawn smooth at one size and shown at another, a label's text or a pawn. It's filtered both ways, with
-    // smaller copies of itself for when it's shown small, and its color is stored times its alpha, so a soft edge never takes a dark
-    // fringe from the clear pixels beside it. Everything else is pixel art: each texel as it is.)
-    t.magFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
+    // (Smooth: a picture drawn smooth at one size and shown at another, a label's text or a pawn. Shown smaller than its pixels it's
+    // filtered, with smaller copies of itself, and its color is stored times its alpha, so a soft edge never takes a dark fringe from
+    // the clear pixels beside it; shown bigger, nearest: never smoothed up (Eric, Dec 9: "the pawn should always be sharp"; town/sharp.ts).
+    // Everything else is pixel art: each texel as it is.)
+    t.magFilter = THREE.NearestFilter;
     t.minFilter = smooth ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
     t.generateMipmaps = smooth;
     t.flipY = false;
@@ -1645,7 +1646,8 @@ export class Engine {
   }
   private newPage(): OwnPage {
     const tex = new THREE.DataTexture(null, OWN_PAGE, OWN_PAGE, THREE.RGBAFormat, THREE.UnsignedByteType);
-    tex.magFilter = THREE.LinearFilter;
+    // (Smaller than its pixels: filtered, from smaller copies; bigger: nearest, never smoothed up (Dec 9, town/sharp.ts).)
+    tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
     tex.flipY = false;

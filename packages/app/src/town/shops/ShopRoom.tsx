@@ -81,6 +81,7 @@ import { closeClawMachine, openClawMachine } from "../../claw/index.ts";
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
 import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
+import { smoothDown } from "../sharp.ts";
 
 /** A room's art, as its file exports it. */
 export interface RoomArt {
@@ -640,6 +641,8 @@ export interface FxDraw {
   camY: number;
   W: number;
   H: number;
+  /** The canvas's pixels a CSS pixel (a figure smoothed only drawn smaller than its pixels on them: sharp.ts). */
+  dpr: number;
 }
 const FX_MAX = 16;
 
@@ -3116,8 +3119,8 @@ function startRoom(
       g.scale(-1, 1);
       g.translate(-pt.x, 0);
     }
-    // (Crisp drawn bigger than its pixels, smooth smaller: as the town draws it.)
-    g.imageSmoothingEnabled = h < img.height * 1.5;
+    // (Sharp: smoothed only drawn smaller than its pixels on the screen's own, sharp.ts.)
+    g.imageSmoothingEnabled = smoothDown(h / img.height, DPR);
     g.drawImage(img, x0, y0, w, h);
     g.restore();
     g.imageSmoothingEnabled = false;
@@ -3172,7 +3175,7 @@ function startRoom(
     if (pose.tilt) g.rotate((pose.tilt * f.hobbleTilt * Math.PI) / 180);
     if (you.facing < 0) g.scale(-1, 1);
     if (a) {
-      g.imageSmoothingEnabled = h < a.img.height * 1.5;
+      g.imageSmoothingEnabled = smoothDown(h / a.img.height, DPR);
       g.drawImage(a.img, -h / 2, y0 - pt.y, h, h);
     } else {
       // The plain pawn drawn as its outline at this size (crisp up close, as the mockup's), not its 160 px picture blown up.
@@ -3227,7 +3230,7 @@ function startRoom(
     // (Mirrored about its feet: they stay where they are.)
     g.translate(fx, 0);
     if (flip) g.scale(-1, 1);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, -a.ch.foot[0] * k, y0, img.width * k, img.height * k);
     g.restore();
     g.imageSmoothingEnabled = false;
@@ -3252,7 +3255,7 @@ function startRoom(
     g.save();
     g.translate(pt.x, 0);
     if (mv.flip) g.scale(-1, 1);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, -ch.foot[0] * k, pt.y - up - ch.foot[1] * k, img.width * k, img.height * k);
     g.restore();
     g.imageSmoothingEnabled = false;
@@ -3291,7 +3294,7 @@ function startRoom(
     const x0 = pt.x - b.ch.foot[0] * k;
     const y0 = pt.y - b.ch.foot[1] * k;
     drawShadows(pt.x, pt.y, b.ch.w * k);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, x0, y0, img.width * k, img.height * k);
     g.imageSmoothingEnabled = false;
     if (dn.level > 0) addEmis(emis, x0, y0, k, img.width, false, 1 - dn.black);
@@ -3330,7 +3333,7 @@ function startRoom(
     const x0 = pt.x - ch.foot[0] * k;
     const y0 = pt.y - ch.foot[1] * k;
     drawShadows(pt.x, pt.y, ch.w * k);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, x0, y0, img.width * k, img.height * k);
     g.imageSmoothingEnabled = false;
     // (A fist without a rope's grip this frame keeps its last: the line still runs to it as he stands, or reels in to it.)
@@ -3357,7 +3360,7 @@ function startRoom(
     const x0 = pt.x - M.ch.foot[0] * k;
     const y0 = pt.y - M.ch.foot[1] * k;
     drawShadows(pt.x, pt.y, M.ch.w * k);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, x0, y0, img.width * k, img.height * k);
     g.imageSmoothingEnabled = false;
     Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
@@ -3374,7 +3377,7 @@ function startRoom(
     const x0 = pt.x - M.ch.foot[0] * k;
     const y0 = pt.y - M.ch.foot[1] * k;
     drawShadows(pt.x, pt.y, M.ch.w * k);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, x0, y0, img.width * k, img.height * k);
     g.imageSmoothingEnabled = false;
     Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
@@ -3395,7 +3398,7 @@ function startRoom(
     const D = ci!.dash!.dust;
     const k = (b.squares * pt.k) / b.ch.h;
     const img = D.frames[n.dust]!;
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, pt.x - D.ch.foot[0] * k, pt.y - D.ch.foot[1] * k, img.width * k, img.height * k);
     g.imageSmoothingEnabled = false;
   };
@@ -3415,7 +3418,7 @@ function startRoom(
     const x0 = pt.x - M.ch.foot[0] * k;
     const y0 = pt.y - M.ch.foot[1] * k;
     if (n.here) drawShadows(pt.x, pt.y, b.ch.w * k);
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, x0, y0, img.width * k, img.height * k);
     g.imageSmoothingEnabled = false;
     if (n.here) {
@@ -3721,7 +3724,7 @@ function startRoom(
       g.scale(-1, 1);
       g.translate(-pt.x, 0);
     }
-    g.imageSmoothingEnabled = h < img.height * 1.5;
+    g.imageSmoothingEnabled = smoothDown(h / img.height, DPR);
     g.drawImage(img, x0, y0, w, h);
     g.restore();
     g.imageSmoothingEnabled = false;
@@ -3966,7 +3969,7 @@ function startRoom(
       g.scale(-1, 1);
       g.translate(-pt.x, 0);
     }
-    g.imageSmoothingEnabled = k < 1.5;
+    g.imageSmoothingEnabled = smoothDown(k, DPR);
     g.drawImage(img, pt.x - M.ch.foot[0] * k, pt.y - M.ch.foot[1] * k, img.width * k, img.height * k);
     g.restore();
     g.imageSmoothingEnabled = false;
@@ -4050,7 +4053,7 @@ function startRoom(
   const figK = new Uint8Array(8 + CREW_MAX + FX_MAX);
   /** The scene's figures this frame (RoomFx), drawn as figure 100 + i, and what they draw with. */
   let fxFigs: ReturnType<NonNullable<RoomFx["figures"]>> = [];
-  const fxd: FxDraw = { g: null as unknown as CanvasRenderingContext2D, v: null as unknown as FxDraw["v"], camX: 0, camY: 0, W: 0, H: 0 };
+  const fxd: FxDraw = { g: null as unknown as CanvasRenderingContext2D, v: null as unknown as FxDraw["v"], camX: 0, camY: 0, W: 0, H: 0, dpr: 1 };
   let figN = 0;
   const addFig = (z: number, k: number) => {
     let i = figN++;
@@ -4617,7 +4620,7 @@ function startRoom(
     collectPeople(now);
     for (let i = 0; i < crewN; i++) addFig(crewFigs[i]!.z, 8 + i);
     if (fx) {
-      Object.assign(fxd, { g, v, camX, camY, W, H });
+      Object.assign(fxd, { g, v, camX, camY, W, H, dpr: DPR });
       fxFigs = fx.figures?.(now) ?? [];
       for (let i = 0; i < Math.min(fxFigs.length, FX_MAX); i++) addFig(fxFigs[i]!.z, 100 + i);
     }
