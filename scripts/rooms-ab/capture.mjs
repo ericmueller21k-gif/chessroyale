@@ -28,7 +28,7 @@ const T0 = Number(opt("--date", Date.now()));
 const STILL = Number(opt("--still", 600));
 const ZOOM = 240;
 /** The floor room's walk-in still: this many frames in (its bosses mid-walk). An intro's stills: the first, and one every so many. */
-const WALK = 70;
+const WALK = Number(opt("--walk", 80));
 const INTRO_FIRST = 120;
 const INTRO_EVERY = 150;
 
@@ -101,6 +101,8 @@ const challenge = (home) => async (page) => {
   await page.waitForFunction(() => document.querySelector("canvas.town-canvas")?.getAttribute("data-ready") === "1", null, { timeout: 120_000 });
   const go = page.locator(".town-card").getByRole("button", { name: "Challenge alone" });
   for (let i = 0; i < 8 && !(await go.isVisible()); i++) {
+    // (He may have wandered off: brought back to his door from the second try on, as dash.spec does.)
+    if (i) await page.evaluate((h) => window.__townBossBack?.(h), home);
     await page.evaluate((h) => window.__townGlide?.(h), home);
     await page.waitForTimeout(2500);
     // (The boss himself, out front: his card has Challenge alone. He walks about: his point read and tapped at once.)
@@ -122,8 +124,11 @@ async function floorStart(page) {
   const start = clerk.locator(".tw-solo-go");
   await start.waitFor({ state: "visible", timeout: 20_000 });
   for (let i = 0; i < 40 && !(await start.isEnabled()); i++) await page.waitForTimeout(500);
+  const rooms = await page.evaluate(() => window.__frame().rooms);
   await start.click();
   await page.waitForFunction(() => window.__towerFloor?.()?.floor === 1, null, { timeout: 60_000 });
+  // (The floor room itself open, after the elevator's ride: the clock stops there.)
+  await page.waitForFunction((n) => window.__frame().rooms > n && document.querySelector("canvas.town-shop-canvas")?.dataset.part === "top", rooms, { timeout: 90_000 });
 }
 /** Floor 1 won (`?win=1`: the spec's move), back in the floor room, the elevator open. */
 async function floorWon(page) {
@@ -147,8 +152,9 @@ async function floorWon(page) {
 const fronts = Object.fromEntries(["tower", "tiger", "gardener", "alfil", "bigboy", "timber", "dash", "hollow", "pig", "gingerbread", "folio", "smudgy", "clown", "grex", "chandy", "birdie", "zebra"].map((h) => [h, { spot: h }]));
 const ROOMS = {
   ...fronts,
-  // (The floor room as its bosses walk out of the elevator: its frame WALK. Both engines on one account: the same floor, the same bosses.)
-  "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true, share: true },
+  // (The floor room as its bosses walk out of the elevator: WALK frames in. A climb's bosses are the server's draw, so the new
+  // engine's page starts climbs on fresh accounts until it meets the bosses the old engine's page met.)
+  "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true },
   "tower-floor": { spot: "tower", query: "&win=1", then: floorWon },
   "zebra-back": { spot: "zebra", then: (page) => through(page, "Door", "Go in", "back", false) },
   recluse: { street: true, then: walkUp },
@@ -251,16 +257,17 @@ async function shot(page, name) {
 }
 
 const log = [];
-/** A room both engines open on one account (`share`): the old engine's page's cookies and storage, and its account's id. */
-const shared = {};
+/** The walk-in's bosses as the old engine's page met them, by still. */
+const met = {};
+const RETRY = new Error("other bosses: again on a fresh account");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium", args: ["--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 for (const size of sizes) {
   for (const engine of engines) {
     for (const name of rooms) {
       const how = ROOMS[name];
       // (A context a room: its own account, so a climb or a spot left by one room never reaches the next.)
-      const mine = how.share && engine === "new" ? shared[`${name}.${size}`] : null;
-      const ctx = await browser.newContext({ ...SIZES[size], baseURL: BASE, ...(mine ? { storageState: mine.state } : {}) });
+      for (let tries = 0; tries < 40; tries++) {
+      const ctx = await browser.newContext({ ...SIZES[size], baseURL: BASE });
       await ctx.addInitScript(init, T0);
       // (An admin's town: every home in it, e2e/helpers.ts asAdmin.)
       await ctx.route("**/api/me*", async (route) => {
@@ -272,7 +279,7 @@ for (const size of sizes) {
           await route.fulfill({ response: res, json: body ? { ...body, admin: true } : body });
         } catch {}
       });
-      const id = mine?.id ?? (await (await ctx.request.get("/api/me")).json()).user.id;
+      const id = (await (await ctx.request.get("/api/me")).json()).user.id;
       const page = await ctx.newPage();
       const errors = [];
       page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 200)));
@@ -313,9 +320,16 @@ for (const size of sizes) {
           log.push({ name, size, engine, at, ms: Date.now() - t, frames, pen: p, errors });
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms, frames ${frames.join(" ")}${said(p)}`);
         } else if (how.walk) {
-          await run(page, WALK);
+          const bosses = JSON.stringify((await page.evaluate(() => window.__towerFloor?.()?.bosses ?? null)) ?? null);
+          if (engine === "old") met[`${name}.${size}`] = bosses;
+          else if (met[`${name}.${size}`] && met[`${name}.${size}`] !== bosses) throw RETRY;
+          // (The black over the room's start lifted first, on the held clock: the walk-in's frames are then seen in both.)
+          // (The match starts about 3 s after the room shows, by a timer of its own that the frame clock doesn't hold: the still is
+          // taken as soon as WALK frames have been drawn and the black has lifted.)
+          await page.evaluate((n) => window.__frameRun(n), WALK);
+          await page.waitForFunction(() => window.__frame().held && Number(getComputedStyle(document.querySelector(".town-fade")).opacity) < 0.02, null, { timeout: 10_000, polling: 30 });
+          await page.waitForTimeout(120);
           await shot(page, `${name}.${size}.out.${engine}.png`);
-          if (how.share && engine === "old") shared[`${name}.${size}`] = { id, state: await ctx.storageState() };
           log.push({ name, size, engine, at, ms: Date.now() - t, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${said(null)}`);
         } else {
@@ -335,11 +349,17 @@ for (const size of sizes) {
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${close ? ", close" : ""}${said(p)}`);
         }
       } catch (e) {
+        if (e === RETRY && tries < 39) {
+          await ctx.close();
+          continue;
+        }
         await page.screenshot({ path: join(out, `${name}.${size}.FAILED.${engine}.png`) }).catch(() => {});
         log.push({ name, size, engine, failed: String(e).slice(0, 400), errors });
         console.log(`${name} ${size} ${engine}: FAILED ${String(e).slice(0, 400)}`);
       }
       await ctx.close();
+      break;
+      }
     }
   }
 }
