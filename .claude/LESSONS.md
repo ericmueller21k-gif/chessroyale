@@ -98,6 +98,11 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   the app's sheets load in chunks, and their order changes with the path a player took (home loads the match's chunk first; the tests
   went straight to the town). Two rules of the same weight in different chunks then win by load order. A component used in more than one
   chunk writes its own defaults inside `:where()`, so a consumer's class wins in any order; check a fix on the path a player takes.
+- **Something cast for you plays as its owner plays it, and a per-boss layer can't draw what only the side has** (Dec 9, [story](../docs/history/lessons.md#a-rolled-boss-move-that-showed-nothing-dec-9-2026)):
+  an item that casts a boss's power reuses that boss's own effects (his sprites, his flights, his marks), never a stand-in ring or glow
+  of its own. And a screen draws `PowerBoard` once a boss from each boss's part of the view, which carries none of the side's things (the
+  tower's items are on the view's top level): whatever reads them is drawn once, from the top level (`ItemBoard`). Check an item on a
+  floor of several, not only floor 1.
 - **A card hung off to the left** (Nov 20, [story](../docs/history/lessons.md#a-card-hung-off-to-the-left-nov-20-2026)):
   - One rule for every card and panel: the card stands centered, and its title, labels and short lines are centered. Long body
     text and true lists of rows may stay left inside it. Never a left label under a centered title. `docs/decisions/2026-11-20-ui-centered.md`.

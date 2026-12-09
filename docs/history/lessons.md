@@ -1584,3 +1584,14 @@ chunk); the icon's own sheet gave every `.tws-icon` 100% (the shop's slots), in 
 sheet loaded last won. Home loads the match's chunk a moment after it shows, putting `dice.css` first and the shared sheet after it; every
 test went straight to the town, which loads the shared sheet first. **The fix:** the icon's own look in `:where()`, so any place's class
 wins; the items test now comes in from home and measures the icons. docs/decisions/2026-12-09-tower-menu-icons.md.
+
+## A rolled boss move that showed nothing (Dec 9, 2026)
+
+Eric rolled the Dice Block on a floor of Babur and Chub & Chirp; it came up Moonbeam, "no animation nothing happened". The power had
+run: the server used the roll and the bosses never moved the held pawn. But the Dice Block (Dec 6) cast its moves with stand-ins: after
+the reel a hold drew nothing and its piece got a faint ring; an edit's board just changed. And on a floor of several even the ring's
+layer-mates never drew: the screens draw `PowerBoard` once a boss from each boss's part of the view, and the parts carry no tower items,
+so the hovering cube and a Roadblock's barrier had never shown there either. Every test rolled on floor 1, a lone boss. **The fix:** each
+move cast with its own boss's effects (DiceCast.tsx), the items' layer drawn once from the view's top level (`ItemBoard`), and the Dice
+Block test's Freeze moved to a floor of two. docs/decisions/2026-12-09-dice-cast-on-board.md.
+
