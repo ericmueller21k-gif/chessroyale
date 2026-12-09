@@ -37,6 +37,7 @@ import { timelineBeats, type IntroData } from "./timeline.ts";
 import { FOLIO_MOVES, FOLIO_PLANE, folioAnims, type FolioMove, type FolioPlane } from "./challenge.ts";
 import { BLITZ_MOVES, CHALLENGE_FEEL, CREW_MOVES, blitzAnims, type BlitzMove, DARK_MOVES, ROPE_MOVES, crewAnims, type CrewMove, boardSquare, darkAnims, drainAt, drawnTop, frameAt, introBeats, introOf, ropeAnims, stormEdge, wipeAt, type BossIntro, type DarkMove, type IntroAnims, type IntroBeat, type IntroLayout, type RopeMove } from "./challenge.ts";
 import { chunk } from "../../stale.ts";
+import type { IntroFxMake } from "./room-kit.ts";
 
 /**
  * A boss's intro art, as its file exports it: an intro as data (its file's IntroData), or one still on its own state machine (its art,
@@ -162,6 +163,11 @@ export interface LoadedIntro {
   dash: DashArt | null;
   /** Folio's folding (null: another's): its moves' frames, the sheets', stools', table's, plane's and board's; see FolioArt. */
   folio: FolioArt | null;
+  /**
+   * Its own part in its room (room-kit.ts `IntroFx`: what it draws and does in the room's frame), made from the room's kit as the
+   * challenge's room starts; null: an intro as data, or the default. Its code is shops/intro-fx/<home>.ts, loaded with its art.
+   */
+  fx: IntroFxMake | null;
 }
 
 /** An intro as data, ready (ShopRoom draws it: `drawCast`): its data; each prop's frames by animation; the boss's own moves' (null: none). */
@@ -339,6 +345,11 @@ export const third = (img: HTMLCanvasElement, i: number): HTMLCanvasElement => {
  * each a chunk with its art loaded when you challenge that boss. A new one is its file alone.
  */
 const DATA = import.meta.glob<IntroData>(["./intros/*.ts", "!./intros/common.ts"], { import: "default" });
+/**
+ * Every boss's own intro's part in its room (shops/intro-fx/<home>.ts, its default export: room-kit.ts `IntroFxMake`), found by its
+ * file's name, each a chunk loaded with its art when you challenge that boss.
+ */
+const FX = import.meta.glob<IntroFxMake>("./intro-fx/*.ts", { import: "default" });
 const artOf = (home: HomeId): (() => Promise<IntroArt>) | undefined => {
   const d = DATA[`./intros/${home}.ts`];
   return d ? () => d().then((data) => ({ data })) : ART[home];
@@ -352,7 +363,7 @@ export function loadIntro(home: HomeId): Promise<LoadedIntro> | null {
   if (!def || (def.custom && !load)) return null;
   let p = loading.get(home);
   if (p) return p;
-  p = (def.custom && load ? load() : Promise.resolve(null)).then((art) => {
+  p = Promise.all([def.custom && load ? load() : null, def.custom ? (FX[`./intro-fx/${home}.ts`]?.() ?? null) : null]).then(([art, fx]) => {
     let anims: IntroAnims | null = null;
     let cast: CastArt | null = null;
     let storm: StormArt | null = null;
@@ -521,6 +532,7 @@ export function loadIntro(home: HomeId): Promise<LoadedIntro> | null {
       ice,
       dash,
       folio,
+      fx,
     };
   });
   p.catch(() => loading.delete(home));

@@ -85,6 +85,7 @@ import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
 import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
 import { smoothDown } from "../sharp.ts";
+import { INTRO_HOOK_NONE, type IntroFig, type IntroFx, type RoomKit, type RoomScene, type SheetFig, type Up } from "./room-kit.ts";
 
 /** A room's art, as its file exports it. */
 export interface RoomArt {
@@ -660,7 +661,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomFx | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomScene | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -919,28 +920,6 @@ const SHADOW = "rgb(60,35,10)";
 const PAWN = pathOf(PAWN_PATH);
 const CAM_KEYS = ["h", "back", "th", "cy"] as const;
 
-/** An upright thing in the room, drawn at its foot, sorted far to near by `z` (its row). */
-interface Up {
-  name: string;
-  /** Its placement's column (its west-most square), and its place in the room's list (set once sorted). */
-  col: number;
-  i: number;
-  /** Its foot: a square (fractions allowed). */
-  c: number;
-  r: number;
-  z: number;
-  /** Moved from its foot this many of its pixels (the crate on the counter). */
-  ox: number;
-  oy: number;
-  flip: boolean;
-  /** Only this strip of its picture, from its top (a deep piece's part that stands up): its height in pixels; 0 = all. */
-  cut: number;
-  /** How far into its loop it stands (ms; ShopPlace `t0`). */
-  t0?: number;
-  /** A counter's squares deep (RoomArt `counters`): drawn in slices along its depth. */
-  deep?: number;
-}
-
 /** Runs the room in `box` on `cv`: the loop, the camera, the input and the cards. Returns its controls and its stop. */
 function startRoom(
   box: HTMLDivElement,
@@ -959,8 +938,8 @@ function startRoom(
   onWalkedOut: () => void = () => {},
   /** The room has drawn its first `warmFrames` frames (or `warmMaxMs` went by): the black may lift. */
   onWarm: () => void = () => {},
-  /** The room's own scene (RoomFx), or none. */
-  fx: RoomFx | null = null,
+  /** The room's own scene (RoomFx; or one made from the room's kit as the room starts: room-kit.ts), or none. */
+  scene: RoomScene | null = null,
   /** You start on this square, not at a door (the Battle Tower's floor, back from its match). */
   startAt: Sq | null = null,
   /** You start in talking range of the Shopkeeper (as a tap on it would take you from the door), its card open. */
@@ -979,8 +958,8 @@ function startRoom(
   const S = SHOP_FEEL;
   const SQ = f.housePxPerSquare;
   const { def, art, frames } = loaded;
-  /** The room's scene (`fx`, by another name: drawing code below names a foot's x `fx`). */
-  const roomFx = fx;
+  /** The room's scene (not `fx`: drawing code below names a foot's x `fx`). One made from the room's kit is made with it, below. */
+  let roomFx: RoomFx | null = typeof scene === "function" ? null : scene;
   // (Ginger's igloo: its catwalk and staircases, a second walking level: levels.ts.)
   const lv = art.levels ? makeLevels(art.levels, art.n ?? 20) : null;
   const room: Room = makeRoom(art.layout, def.keeper, art.n ?? 20, art.floor, def.talk, lv, def.talkAt ?? null, !!def.talkNear, def.aside ?? null);
@@ -1063,6 +1042,8 @@ function startRoom(
   let bossAt = -1;
   let onMarksAt = -1;
   let introNow: IntroNow | null = null;
+  /** The intro's own part in the room (room-kit.ts `IntroFx`: a boss's own intro's), made with the room's kit below; null: none. */
+  let introFx: IntroFx | null = null;
   /** Ginger's intro now (his props, the carriers, the board), or null. */
   let iceNow: IceNow | null = null;
   /** Ms into the intro (from you both on your marks), as of the last step. */
@@ -1160,6 +1141,7 @@ function startRoom(
     introT = t;
     introNow = ca ? castIntroAt(ca.data.timeline, t) : introAt(ci.beats, ci.anims, t);
     darkNow = introNow.dark;
+    introFx?.step?.(now, t);
     // (Folio's: once its quiet line has gone nothing on the page changes until the crumple, so its DOM layer is taken now.)
     if (foT && !crumpleReady && t >= foT.quietEnd) {
       crumpleReady = true;
@@ -2290,26 +2272,7 @@ function startRoom(
     }
   };
   /** One of the crew (or an elf) to draw this frame: a frame of a sheet, its foot at (c, r), mirrored or not, raised `up` px; drawn by `z`. */
-  interface CrewFig {
-    img: CanvasImageSource | null;
-    /** An elf: its small shadow on the floor or the planks under its feet (the art's), wherever it stands. */
-    elf?: boolean;
-    sx: number;
-    sy: number;
-    w: number;
-    h: number;
-    fx: number;
-    fy: number;
-    k: number;
-    c: number;
-    r: number;
-    z: number;
-    flip: boolean;
-    up: number;
-    /** How solid (Rolling Dough's, through a door; 1 unless set). */
-    a?: number;
-  }
-  const crewFigs: CrewFig[] = Array.from({ length: CREW_MAX }, () => ({ img: null, elf: false, sx: 0, sy: 0, w: 0, h: 0, fx: 0, fy: 0, k: 1, c: 0, r: 0, z: 0, flip: false, up: 0, a: 1 }));
+  const crewFigs: SheetFig[] = Array.from({ length: CREW_MAX }, () => ({ img: null, elf: false, sx: 0, sy: 0, w: 0, h: 0, fx: 0, fy: 0, k: 1, c: 0, r: 0, z: 0, flip: false, up: 0, a: 1 }));
   let crewN = 0;
   const sheetAnim = (name: CrewName, anim: string) => (CREW_SHEETS[name].anims as Record<string, { row: number; loop: boolean; ms: readonly number[]; cues: readonly (string | null)[] }>)[anim]!;
   /** Adds a frame of a crew sheet (its foot at c, r). */
@@ -2728,6 +2691,8 @@ function startRoom(
     drawCabinet(g, p3, camX, cab, clawNow, now, cabHits, clawE > 0.5 && !CLAW_PLAY.open, DPR);
   };
   const drawUp = (u: Up, now: number) => {
+    // (A boss's own intro stands in for a piece of the room.)
+    if (introFx?.hides?.(u.name)) return;
     // (Wrangler's intro: from the yank, the board on its stand is his bale, drawn as it's dragged: drawRopeCenter.)
     if (introNow?.rope?.bale && u.name === "board-stand") return;
     // (Grex's challenge: his intro's crate stack stands in its place from the walk in, the same picture: drawCrewCenter.)
@@ -3168,7 +3133,7 @@ function startRoom(
     youFig.on = false;
     seen.anim = "";
     seen.scale = 0;
-    if (fx?.hideYou?.()) return;
+    if (roomFx?.hideYou?.()) return;
     you.pose(now, pose);
     // (Grex's intro: your lift under you, you standing on its plate, lifted with it.)
     if (cw && introNow?.crew) drawLift();
@@ -3717,6 +3682,8 @@ function startRoom(
     hisFoot.on = false;
     fist1.on = fist2.on = false;
     if (!ci || !boss) return;
+    // (A boss's own intro draws him its own way: room-kit.ts `IntroFx.boss`.)
+    if (introFx?.boss?.(now)) return;
     if (fo) return drawFolioBoss(now);
     const own = castMoveAt();
     if (own) return drawCastMove(own);
@@ -4518,6 +4485,70 @@ function startRoom(
     }
     bgLast.set(bgNow);
   };
+  // ---- The room's kit (room-kit.ts): what a boss's own intro, and a scene made from the room, draw with and read. The intro's part
+  // and such a scene are made here, once, from it.
+  const R: RoomKit = {
+    g,
+    cv,
+    v,
+    pt,
+    pq,
+    loaded,
+    room,
+    lv,
+    ups,
+    you,
+    pose,
+    ci,
+    marks,
+    boss,
+    bossPose,
+    bossHead,
+    hisFoot,
+    youFoot,
+    lit,
+    get W() {
+      return W;
+    },
+    get H() {
+      return H;
+    },
+    get DPR() {
+      return DPR;
+    },
+    get camX() {
+      return camX;
+    },
+    get camY() {
+      return camY;
+    },
+    get introNow() {
+      return introNow;
+    },
+    get introT() {
+      return introT;
+    },
+    get attackFrame() {
+      return attackFrame;
+    },
+    P,
+    youOx,
+    youOy,
+    bossOx,
+    bossOy,
+    drawShadows,
+    glow,
+    litAt,
+    drawGlows,
+    frameIdx,
+    tri,
+    flat,
+    drawBubble,
+    fig: () => (crewN < CREW_MAX ? crewFigs[crewN++]! : null),
+    findPath: (from, to) => findPath(room, from, to),
+  };
+  introFx = ci?.fx?.(R) ?? null;
+  if (typeof scene === "function") roomFx = scene(R);
   /** The moment the last frame was drawn for (a frame drawn again for a copy or a test's read is that same frame). */
   let drawnAt = 0;
   const draw = (now: number) => {
@@ -4567,6 +4598,8 @@ function startRoom(
     } else drawBack(rc);
     // The plans lying flat on their squares (those of one frame are in the back already, as they come first).
     for (let i = backFlats; i < flats.length; i++) drawFlat(flats[i]!, now);
+    // (A boss's own intro's flat things on the floor.)
+    introFx?.floor?.(now);
     // (Folio's intro: the three flat sheets on the clean page, each until it starts folding up; from the walk in.)
     if (fo && marks) drawFolioSheets();
     // (Ginger's intro: the crack round the icicle's foot, flat on the ice, 3 squares by 2, centred on the table's spot.)
@@ -4628,9 +4661,9 @@ function startRoom(
     collectElves();
     collectPeople(now);
     for (let i = 0; i < crewN; i++) addFig(crewFigs[i]!.z, 8 + i);
-    if (fx) {
+    if (roomFx) {
       Object.assign(fxd, { g, v, camX, camY, W, H, dpr: DPR });
-      fxFigs = fx.figures?.(now) ?? [];
+      fxFigs = roomFx.figures?.(now) ?? [];
       for (let i = 0; i < Math.min(fxFigs.length, FX_MAX); i++) addFig(fxFigs[i]!.z, 100 + i);
     }
     rc?.mark(RP.plan);
@@ -4650,7 +4683,8 @@ function startRoom(
     if (fo && introNow?.folio?.plane) drawFolioPlane(introNow.folio.plane);
     if (rp && introNow?.rope) drawRopeLines();
     if (dk) drawDarkPass(now);
-    fx?.over?.(fxd, now);
+    introFx?.over?.(now);
+    roomFx?.over?.(fxd, now);
     rc?.mark(RP.lights);
     // (The keeper's tag: "Shopkeeper", or its own name: the Battle Tower's "Clerk".)
     if (kidBox.on && !ci && !cave) drawTag(def.name ?? "Shopkeeper", "sidekick", kidBox.hx, kidBox.hy);
@@ -4678,6 +4712,7 @@ function startRoom(
       const [a, b] = iceNow.carriers;
       if (P((a.c + b.c) / 2, (a.r + b.r) / 2)) drawBubble(cl, pt.x, pt.y - 28 * (pt.k / SQ), 25 * (pt.k / SQ));
     }
+    introFx?.labels?.(now);
     rc?.mark(RP.labels);
     pen?.end();
     placeCard();
@@ -4823,7 +4858,7 @@ function startRoom(
   let alive = true;
   /** Held arrow keys walk you (the town's rule: a key set off closes the room's card and clears a tap's walk; the walk runs on). */
   const keysWalk = () => {
-    if (ci || walkOut || fx?.hold?.()) return;
+    if (ci || walkOut || roomFx?.hold?.()) return;
     if (!anyHeld()) {
       keysOn = false;
       return;
@@ -4918,7 +4953,7 @@ function startRoom(
     if (warmLeft > 0 && (settleFirst ? settled(gap) : --warmLeft === 0)) warmed();
     // (Folio's: once its intro hands over to the crumple, the room is under the crumple's cover, its last frame what the crumple
     // took: it stops drawing, so the crumple has the page's thread to itself.)
-    if (fo && introDone) {
+    if ((fo || introFx?.stopsWhenDone) && introDone) {
       raf = 0;
       return;
     }
@@ -5044,7 +5079,7 @@ function startRoom(
     return { x: e.clientX - rc.left, y: e.clientY - rc.top };
   };
   const onDown = (e: PointerEvent) => {
-    if (ci || walkOut || fx?.hold?.()) return; // (A challenge plays out on its own: no walking, no looking around. Don Dough's walk-out too; the tower's floor walk-in.)
+    if (ci || walkOut || roomFx?.hold?.()) return; // (A challenge plays out on its own: no walking, no looking around. Don Dough's walk-out too; the tower's floor walk-in.)
     cv.setPointerCapture?.(e.pointerId);
     P(camX, camY - 0.5, pq[0]);
     P(camX, camY + 0.5, pq[1]);
@@ -5328,6 +5363,8 @@ function startRoom(
       stools: introNow?.stools ? [[marks!.bossStool.c, marks!.bossStool.r], [marks!.youStool.c, marks!.youStool.r]] : [],
       // (An intro as data's own, in the names its e2e reads (its data's `view`: Alfil's pyramid, Big Boy's blocks and the board's
       // drop, Timber's wood, Smudgy's cloth); none of them for any other.)
+      ...INTRO_HOOK_NONE,
+      ...introFx?.hook?.(),
       pyramid: null,
       blocks: null,
       drop: 0,
