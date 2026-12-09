@@ -52,7 +52,7 @@ import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.
 import { TOWN_W, colI, newPt, newXY, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
-import { canChallengeInside, homeTheme, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
+import { canChallengeInside, homeTheme, isReturnPoint, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
 import type { RoomPart } from "./shops/room.ts";
 import type { LoadedRoom, RoomFx, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
 import { CHALLENGE_FEEL, introOf, nextFlow, type ChallengeEvent, type ChallengeFlow } from "./shops/challenge.ts";
@@ -1014,7 +1014,7 @@ export function TownScreen({
       bar.done();
       setLoading(false);
     }
-    // (Inside: this building is where the next town load starts you, spot.ts; not the Hidden Boss's room, which needs its way in.)
+    // (Inside a return point: where the next town load starts you, spot.ts. Any other building keeps none: the plaza, Eric, Dec 9.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
     if (byDoor.current && at) {
@@ -4437,8 +4437,8 @@ function startTown(
 
 /** What a table's card asks the town's screen for (Nov 27): to search from that seat ("6.0"), or to watch the ranked game there. */
 type TableAsk = { kind: "ranked"; seat: string } | { kind: "watch"; code: string; stand: Stand };
-/** A building the town can open you straight into (spot.ts): one of this town's homes with a room; never the Hidden Boss's (his stairs' way up asks the server). */
-const canStartIn = (home: string): boolean => home !== "recluse" && HOMES.some((h) => h.id === home) && !!shopOf(home as HomeId);
+/** A building the town can open you straight into (spot.ts): one of this town's homes that is a return point (shops.ts `ShopDef.returnPoint`: the Battle Tower alone, Eric, Dec 9). */
+const canStartIn = (home: string): boolean => HOMES.some((h) => h.id === home) && isReturnPoint(home);
 /** Where this account's last town spot is kept on this device (a guest's own id too). */
 const spotKeyNow = () => spotKey(account().profile?.user.id);
 

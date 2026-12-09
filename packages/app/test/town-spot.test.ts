@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { keepSpot, parseSpot, readSpot, spotKey } from "../src/town/spot.ts";
+import { BACK_ROOMS, RECLUSE_ROOMS, SHOPS, TOWER_FLOOR, isReturnPoint } from "../src/town/shops/shops.ts";
 
 /** The last town spot (Eric, Nov 27; town/spot.ts): kept as you go in, let go on the street, read back only for a building you can start in. */
 
@@ -40,6 +41,23 @@ describe("the last town spot", () => {
       expect(s.m.has("k"), raw).toBe(false);
     }
     expect(parseSpot('{"home":"tiger","at":5}', can)).toBe("tiger");
+  });
+
+  it("only a return point is kept (Eric, Dec 9: \"a switch in the battle tower ... Everything else you can always just spawn back in the center of town\"): the Battle Tower's lobby alone; a spot kept for any other building opens the plaza and is let go", () => {
+    expect(Object.values(SHOPS).filter((d) => d.returnPoint).map((d) => d.home)).toEqual(["tower"]);
+    // (A return point is a building's front room, the one its street door opens: no second room is one.)
+    for (const d of [...Object.values(BACK_ROOMS), RECLUSE_ROOMS.front, RECLUSE_ROOMS.landing, RECLUSE_ROOMS.top, TOWER_FLOOR]) expect(d.returnPoint, `${d.home} ${d.part ?? "front"}`).toBeUndefined();
+    expect(isReturnPoint("tower")).toBe(true);
+    for (const home of Object.keys(SHOPS).filter((h) => h !== "tower").concat("recluse", "gone", "")) {
+      expect(isReturnPoint(home), home).toBe(false);
+      const s = memory();
+      keepSpot("k", home || "x", 1, s);
+      expect(readSpot("k", isReturnPoint, s), home).toBeNull();
+      expect(s.m.has("k"), home).toBe(false);
+    }
+    const s = memory();
+    keepSpot("k", "tower", 1, s);
+    expect(readSpot("k", isReturnPoint, s)).toBe("tower");
   });
 
   it("no storage (a private window): nothing kept, nothing thrown", () => {

@@ -47,6 +47,13 @@ export interface ShopDef {
   tapOnly?: true;
   /** A tap on a talk piece walks you to the `talkAt` square nearest it (room.ts Room.talkNear). */
   talkNear?: true;
+  /**
+   * The town's return point (Eric, Dec 9: "a switch in the battle tower that basically says, hey, if you left the town, you spawn back
+   * here after you've left. Everything else you can always just spawn back in the center of town"): left for a game or by closing the
+   * app from inside this building, the next town load opens straight into it, the street not loaded (town/spot.ts; Town.tsx
+   * `enterRoom`'s "straight"). None: every other building. Set on a building's front room.
+   */
+  returnPoint?: true;
   /** The talk card's name ("Don Dough"), and the name tag over a drawn keeper (the Battle Tower's "Clerk"); none: "Shopkeeper". */
   name?: string;
   /** No Shopkeeper sidekick drawn (the back room: Don Dough is one of its people, shops/zebra-scene.ts). */
@@ -187,6 +194,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
     keeper: [{ c: 2, r: 2 }, { c: 3, r: 2 }],
     talkAt: [{ c: 1, r: 4 }, { c: 2, r: 4 }, { c: 3, r: 4 }],
     tapOnly: true,
+    returnPoint: true,
     aside: {
       name: "Shop",
       at: [6.5, 2.7],
@@ -310,6 +318,8 @@ export const roomMusicFor = (def: ShopDef): string | null => (roomMusicOn(def.ho
 export const homeTheme = (id: HomeId): string => (id === "recluse" ? RECLUSE_ROOMS.top.music! : id);
 /** The shop inside a home, or null: every other home has no "Go in" yet. */
 export const shopOf = (id: HomeId): ShopDef | null => roomDef(id);
+/** Whether a building is the town's return point (`ShopDef.returnPoint`): the only kind the town opens straight into (town/spot.ts). */
+export const isReturnPoint = (home: string): boolean => !!SHOPS[home as HomeId]?.returnPoint;
 
 /** "3 Babur tokens" / "1 crate key". */
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

@@ -1,11 +1,14 @@
 /**
  * The last town spot (Eric, Nov 27: "if the last spot you were was in the battle tower and you closed out of it, then the next time you
- * load into the town, it should take you right back there"): the building you were inside, kept as you go in (never every step) and let
- * go as you come out on the street. The next town load (a reload, the app closed and opened again) starts you inside it, straight in,
- * the street not loaded until you go out (Town.tsx `direct`); the Battle Tower in front of its clerk. A building that no longer exists
- * here or can't be entered straight away (the Hidden Boss's room, a home left out of this town): the plaza, as before.
+ * load into the town, it should take you right back there"): the return point you were inside, kept as you go in (never every step) and
+ * let go as you come out on the street. The next town load (a reload, the app closed and opened again) starts you inside it, straight
+ * in, the street not loaded until you go out (Town.tsx `direct`); the Battle Tower in front of its clerk.
+ * Only a return point is kept (Eric, Dec 9: "a switch in the battle tower ... if you left the town, you spawn back here after you've
+ * left. Everything else you can always just spawn back in the center of town"; shops.ts `ShopDef.returnPoint`, the tower's alone): closed
+ * inside any other building, the town opens on the plaza. A spot kept before Dec 9 for another building, or for one that no longer
+ * exists here: the plaza, and it's let go.
  * This device's for now, by account (a guest's too); following you across devices on the account is a follow-up (a stored field: the
- * full lane): docs/decisions/2026-11-27-town-return.md.
+ * full lane): docs/decisions/2026-11-27-town-return.md, docs/decisions/2026-12-09-rooms-one-path.md.
  */
 
 /** What's kept: the building's home id and when (ms). */
