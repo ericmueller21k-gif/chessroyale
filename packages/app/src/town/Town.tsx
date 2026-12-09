@@ -2183,8 +2183,9 @@ function startTown(
   };
   /** Someone else's pawn (a bot, the test player; real players later) as the square draws it, made once: its items, its ride. */
   /**
-   * (Dec 9, Eric's PC: "10 seconds at 5 frames per second" as the town opened straight into the tower) Opened straight into a building
-   * (`defer`): nobody else is dressed until the street wakes (`loadTown`), whose card waits for their rides. Each rider's frames are about
+   * (Dec 9, Eric's PC: "10 seconds at 5 frames per second" as the town opened straight into the tower; Eric's rule: nothing from outside
+   * the door loads or runs until you walk out of it, then under the street's card) Opened straight into a building (`defer`): nobody else
+   * is dressed, and no one's tag made, until the street wakes (`loadTown`), whose card waits for them. Non-null: the street sleeps. Each rider's frames are about
    * 80 jobs, one an animation frame, each two drawings rasterized and a canvas made: the preview's 12 crowd riders ran behind the room
    * for about 80 frames, outside our code, at 5 fps. None of them is in a room.
    */
@@ -4117,9 +4118,12 @@ function startTown(
       r.forgetTags();
       // (The world engine's tags of whoever left let go too.)
       eng?.forgetTags(new Set(town.people.filter((o) => !hasLeft(o)).map((o) => o.name)));
-      // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags.)
-      r.askTags(came);
-      pumpSoon();
+      // (Newcomers' tags asked for ahead, made between frames, Nov 27: render.ts askTags. Not while the street sleeps, `dressLater`: its
+      // load makes everyone's, under its card.)
+      if (!dressLater) {
+        r.askTags(came);
+        pumpSoon();
+      }
       for (const p of dressed) {
         forget3d(p);
         r.forgetLook(p);

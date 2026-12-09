@@ -171,7 +171,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 - **Straight into a building, and the last town spot** (Nov 27, [decision](../decisions/2026-11-27-town-return.md)): back from a tower
   floor, or with a building kept as your last spot (`town/spot.ts`: set as a room shows, let go on the street; this device's, by account),
   the town opens inside it (the tower in front of its clerk), the street not loaded (`startTown`'s `defer`) until you go out (`wake`, its
-  loading card up). Nobody else is dressed until then either (Dec 9, Eric's PC: "10 seconds at 5 frames per second" opening into the
+  loading card up). Nobody else is dressed, and no one's tag made, until then either (Eric's rule, Dec 9: nothing from outside the door
+  loads or runs until you walk out of it; the street's frames never run before it: `drawable()` is false while loading) (Dec 9, Eric's PC: "10 seconds at 5 frames per second" opening into the
   tower: the preview crowd's 12 riders made their ~80 frames each behind the room, one a frame; `dressLater`, flushed as `loadTown`
   starts, under its card; `?crowdRides=N` puts a test's crowd on rides, `__rideFrames()` counts ride frames made, `?report` says
   "N ride frames made" on a worst frame and after a card). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
