@@ -155,8 +155,10 @@ export interface IntroFig {
  * and the default intro have none.
  */
 export interface IntroFx {
-  /** A frame on: `t` ms into the intro (from you both on your marks), or -1: still walking in. */
+  /** A frame on, once you're both on your marks: `t` ms into the intro. */
   step?: (now: number, t: number) => void;
+  /** The frame's drawing begins. */
+  begin?: () => void;
   /** A room piece it stands in for now: the room doesn't draw it. */
   hides?: (name: string) => boolean;
   /** A room piece drawn as another of the room's pieces now, or null: as laid out. */
