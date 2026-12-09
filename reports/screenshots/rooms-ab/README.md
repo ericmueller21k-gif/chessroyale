@@ -4,7 +4,7 @@ Every room a player can enter, on `?engine=old` and on the world engine, the sam
 computer window (1440 x 900, 1 device pixel a pixel), in the view you start in (`out`) and after Zoom in (`close`). Sizes below are
 device pixels.
 
-**This is the final run, at `claude/rooms-engine` `5c319565`** (the third: the first was at `28ad70cc`, the second at `82707a91`). The
+**The full run here is the final one, at `claude/rooms-engine` `5c319565`** (the third: the first was at `28ad70cc`, the second at `82707a91`). The
 sheets and crops here are this head's; the earlier runs' are in this branch's history (`10555ed5`, `61e558fb`).
 
 - `sheets/<room>.<size>.<view>.jpg`: old | new | where they differ (orange: a channel more than 8 of 255 apart; red: more than 48).
@@ -14,6 +14,43 @@ sheets and crops here are this head's; the earlier runs' are in this branch's hi
 Compared: the Battle Tower's lobby and floor room, the 15 bosses' shops and Rolling Dough's front room, Rolling Dough's back room, the
 walk-up's hall, landing and top floor (88 pairs); the tower floor's walk-in on both sizes; and all 15 bosses' intros on the phone (65
 pairs). No call the engine's layer couldn't draw (`__shopPen().missed` is empty in every still) and no console error.
+
+## The last check: tags, at `3ac257d9`
+
+A fourth, small run after the helper's half-pixel fix: the seven rooms where your own tag sat a pixel left (both engines, phone and
+computer, start view and Close: 28 pairs), plus Babur's tent and Birdie's station on the phone for their shopkeepers' tags. The sheets
+and crops below this section are still the final run's (`5c319565`); this section's crops are `crops/tags.*`.
+
+**Your own tag ("Player"): fixed.** 0 px from the old one in all 28 stills. Before, it was 1 px left in 25 of them and 2 px left in
+Hollow's Close on the phone. Offset of the new tag from the old one, in device pixels, final run → **this run**:
+
+| Room | Phone, start view | Phone, Close | Computer, start view | Computer, Close |
+| - | - | - | - | - |
+| tower | 0 → **0** | 1 left → **0** | 0 → **0** | 1 left → **0** |
+| gingerbread | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
+| hollow | 1 left → **0** | 2 left → **0** | 1 left → **0** | 1 left → **0** |
+| zebra | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
+| pig | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
+| recluse | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
+| alfil | 1 left → **0** | 1 left → **0** | 1 left → **0** | 1 left → **0** |
+
+**Three shopkeepers' tags are still a pixel off, unchanged by this fix** (the same pixels as on the final run):
+
+| Tag | Where | Offset |
+| - | - | - |
+| Ginger's "Shopkeeper" | phone, Close | 1 px left |
+| Ginger's "Shopkeeper" | computer, start view | about 1 px up |
+| Birdie's "Shopkeeper" | phone, Close | 1 px up |
+| Babur's "Shopkeeper" | phone, start view | 1 px left |
+
+Their sharpness is the same as the old ones' (`crops/tags.shopkeepers-left.png`). Every other shopkeeper's tag measured is 0 px off:
+Alfil's, Wrangler's, Rolling Dough's and the tower's pills here, and on the final run Puddles', Big Boy's, Timber's, Dash's, Folio's,
+Smudgy's, Boingo's, Grex's and Chandy's. These three keepers stand at part-squares (Ginger at row 5.2, Babur at 12.6, 2.6, Birdie at
+257/37), so their tags don't land on the exact half pixel the fix handles.
+
+**Nothing else changed for the worse.** In all 28 pairs the share of pixels that differ a lot is the same or lower than on the final
+run (the tag's own pixels): for example Hollow's phone start view 0.31% → 0.14%, Wrangler's 0.26% → 0.11%. `__shopPen().missed` is
+empty and there's no console error.
 
 ## Where each finding stands
 
