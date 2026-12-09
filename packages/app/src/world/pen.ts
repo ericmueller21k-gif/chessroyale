@@ -119,8 +119,13 @@ const GRAD_ROWS = 256;
 /** Floats a vertex: x, y, u, v, the source rectangle (4), the color (4 bytes as one float's bits), the mode. */
 const STRIDE = 10;
 const VERTS_MOST = 65535;
-/** How far on every point is put (pixels), so an edge exactly on a pixel's middle falls as a 2D canvas rounds it. */
-const TIE = 1 / 512;
+/**
+ * A picture square to the screen whose left or top edge lies exactly on a pixel's middle is put this far on (pixels): a 2D canvas
+ * rounds such an edge on to the next pixel (measured: a picture drawn at x = 10.5 starts at pixel 11), the GPU keeps the pixel. A name
+ * tag an odd number of pixels wide over a pawn at the middle of the view lands exactly there, and sat a pixel left of the old room's.
+ * An eighth, as a GPU keeps a point's place only to a sixteenth of a pixel or so (a 512th was lost).
+ */
+const TIE = 1 / 8;
 
 type Blend = 0 | 1 | 2;
 const BLENDS: Record<string, Blend> = { "source-over": 0, lighter: 1, multiply: 2 };
@@ -763,10 +768,8 @@ export class GlPen implements Pen {
   private vert(x: number, y: number, u: number, v: number, r0: number, r1: number, r2: number, r3: number, color: number, mode: number): void {
     const o = this.vn++ * STRIDE;
     const f = this.f32;
-    // (An edge exactly on a pixel's middle: a 2D canvas rounds it on to the next pixel, the GPU keeps the pixel. A name tag an odd
-    // number of pixels wide, centered on a whole pixel, sat a pixel left of the old room's. A hair on, so the two agree.)
-    f[o] = x + TIE;
-    f[o + 1] = y + TIE;
+    f[o] = x;
+    f[o + 1] = y;
     f[o + 2] = u;
     f[o + 3] = v;
     f[o + 4] = r0;
@@ -1021,6 +1024,23 @@ export class GlPen implements Pen {
         cx += nx;
         cy += ny;
         faint *= down;
+      }
+    }
+    if (s.b === 0 && s.c === 0) {
+      // (Square to the screen: an edge exactly on a pixel's middle falls as a 2D canvas rounds it, `TIE`.)
+      const lx = Math.min(ax, bx);
+      const ty = Math.min(ay, ey);
+      if (Math.abs(lx - Math.floor(lx) - 0.5) < 1e-3) {
+        ax += TIE;
+        bx += TIE;
+        cx += TIE;
+        ex += TIE;
+      }
+      if (Math.abs(ty - Math.floor(ty) - 0.5) < 1e-3) {
+        ay += TIE;
+        by += TIE;
+        cy += TIE;
+        ey += TIE;
       }
     }
     const col = this.tint(faint);
