@@ -43,7 +43,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   label ("Resets in 4d"), each with its picture (a live boss's portrait, Squads' pawns, the board's pieces), goal, bar and count ("Done!"), and its
   reward in the shop's art (the Winter crate, the key); a reroll on each daily (each its own, once a day: only that one greys once used, or on a done quest; Nov 10); "Got it", ×, Escape
   or a tap outside close it. **By itself** on the XP day's first home visit, signed in, on this device (`hunchess.quests.seenDay`), never over the
-  walkthrough, the queue or another notice (chat's, the Welcome Crate's): then it stays due, and the day counts as seen only when it shows
+  walkthrough (it waits for it to close, then opens in the same visit: Dec 9), the queue or another notice (chat's, the Welcome Crate's): then it stays due, and the day counts as seen only when it shows
   (review of #575, m3). **After a game that moved a quest** (Nov 10, [decision](../decisions/2026-11-10-quest-progress.md)): home compares the counts
   with the ones this device last saw (`hunchess.quests.shown`, per account) and opens it by itself (same "never over" rules), each moved bar sliding to
   its new count in turn (`QUESTS.show`); one it finishes glows, pops, says "Done!" and bursts its reward; sounds by name (`questSound` in sound.ts,
@@ -64,6 +64,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
   Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
+  **It comes first (Eric, Dec 8; [2026-12-09-walkthrough-first.md](../decisions/2026-12-09-walkthrough-first.md)):** home knows it's due from its first draw
+  (`walkthroughDue`, so `tourUp` is never late), and every pop-up that opens by itself waits under it: Daily Quests decides only once it closes
+  (`useQuests`'s `wait`) and then opens if still due, in the same visit; the Weekly Cup and the Welcome Crate's notice as before, and your account's one-time notices (chat moderation's, points back, a chargeback) aren't drawn while it's up. It never opens over a
+  pop-up already up (Daily Quests or the Cup opened by a tap or a link: its `held`); it shows once that closes. Guard: `e2e/walkthrough.spec.ts`,
+  "Eric's window, 2000 × 1090 …" (the walkthrough alone, then the quests; the page never scrolls sideways on any slide).
 
 - **Kill switches and the maintenance banner** ([ops.md](ops.md) "Kill switches"): a mode, Solo and Boss alone, or
   Squads resting disables its way in on the home screen with its line ("Squads is resting for a bit. Back soon.": under
