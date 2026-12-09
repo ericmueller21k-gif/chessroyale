@@ -1,15 +1,16 @@
 // A/B stills of the rooms (Dec 9): each room on `?engine=old` (the 2D canvas) and on the world engine's ordered layer (world/pen.ts),
-// the same view at the same moment of the page's clock, on a phone (iPhone 13) and a computer window (1440 x 900, 2 device pixels a px).
+// the same view at the same moment of the page's clock, on a phone (iPhone 13) and a computer window (1440 x 900, 1 device pixel a px).
 //
 //   node scripts/rooms-ab/capture.mjs <out dir> [--rooms tower,tiger,...] [--sizes phone,desktop] [--base http://localhost:8788]
 //
 // A front room is opened straight in (the last town spot, town/spot.ts), as an admin (every home in the town); the tower's floor, a back
 // room, the walk-up and a boss's intro are reached by the steps a player takes.
 //
-// The room's clock is counted in frames here (`init`): from the moment a room opens, `performance.now()` and every frame's time read
-// one fixed number plus 1/60 s a frame drawn, and stop at the still's frame, however long the page took to load or to draw. So both
-// engines draw the same frames, with the same times between them, and whatever moves (by the clock, by the time since the room
-// opened, or a step a frame) is at the same place in both. Math.random is seeded the same in both. The chat's lines are left out.
+// The page's clock is counted in frames here (`init`): `performance.now()` and every frame's time read one fixed number plus 1/60 s a
+// frame drawn, the clock stops as a room opens, and each still is taken a set number of frames on, however long the page took to
+// load or to draw. So both engines draw the same frames, with the same times between them, and whatever moves (by the clock, by the
+// time since the room opened, or a step a frame) is at the same place in both. The date is one fixed moment and Math.random is
+// seeded the same in both. The chat's lines are left out.
 // Stills: `<room>.<size>.<view>.<old|new>.png` (the room's canvas as on screen). The local server: playwright.config.ts's command
 // (wrangler dev with TEST_SWITCHES:1), on --base.
 import { chromium, devices } from "playwright";
@@ -20,11 +21,13 @@ const args = process.argv.slice(2);
 const out = args[0];
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const BASE = opt("--base", "http://localhost:8788");
-const T0 = new Date("2026-12-09T18:00:00Z").getTime();
-/** A room's still is taken at this frame of the room's clock (10 s in), its Close view this many frames after Zoom in. */
+// (The pages' fixed date: this run's start, or `--date <ms>` so runs side by side share one. Never ahead of the server's clock: a
+// tower floor's start is the server's time, and a page whose date is past it skips the walk-in.)
+const T0 = Number(opt("--date", Date.now()));
+/** A room's still is taken this many frames after it opened (10 s), its Close view this many frames after Zoom in. */
 const STILL = 600;
 const ZOOM = 240;
-/** The floor room's walk-in still: this frame of the room (its bosses mid-walk). An intro's stills: the first, and one every so many. */
+/** The floor room's walk-in still: this many frames in (its bosses mid-walk). An intro's stills: the first, and one every so many. */
 const WALK = 90;
 const INTRO_FIRST = 120;
 const INTRO_EVERY = 150;
@@ -41,6 +44,7 @@ const shopAt = async (page, kind, s) => {
 /** A thing in the room tapped (its point as drawn) until the card named `name` shows: the card. */
 async function tapRoom(page, kind, name, s) {
   const card = page.getByRole("dialog", { name, exact: true });
+  await free(page);
   for (let i = 0; i < 12 && !(await card.isVisible()); i++) {
     // (A door: the view brought to it first, as a drag there would: its point can be under the chat box.)
     if (kind === "pass") {
@@ -56,10 +60,14 @@ async function tapRoom(page, kind, name, s) {
 }
 /** Through a door of the room (its card `name`, its button `button`) into the home's `to` room. */
 async function through(page, name, button, to) {
-  for (let i = 0; i < 4; i++) {
+  const there = (ms) => part(page, to, ms).then(() => true, () => false);
+  for (let i = 0; i < 4 && !(await there(200)); i++) {
     const card = await tapRoom(page, "pass", name, to === "back" ? undefined : to);
-    await card.getByRole("button", { name: button }).click();
-    if (await part(page, to, 8000).then(() => true, () => false)) break;
+    // (A tap while the room still fades in is dropped: tapped again; a slow page gets there in its own time.)
+    // (You stand at the door, its card up: the clock held from here, so the next room and its scene start at one time.)
+    await page.evaluate(() => window.__frameRun(0));
+    await card.getByRole("button", { name: button }).click({ timeout: 5000 }).catch(() => {});
+    if (await there(25_000)) break;
   }
   await part(page, to, 1000);
   await ready(page);
@@ -84,7 +92,7 @@ async function walkUp(page) {
   await lifted(page);
 }
 /**
- * A boss challenged from the street (`?introPreview=1`: his intro alone, to its wipe): his home's card, Challenge alone, Fight. Answers
+ * A boss challenged from the street (`?introPreview=1`: his intro alone, to its wipe): his card, Challenge alone, Fight. Answers
  * once his room shows and his intro has begun.
  */
 const challenge = (home) => async (page) => {
@@ -93,26 +101,25 @@ const challenge = (home) => async (page) => {
   for (let i = 0; i < 8 && !(await go.isVisible()); i++) {
     await page.evaluate((h) => window.__townGlide?.(h), home);
     await page.waitForTimeout(2500);
-    const xy = await page.evaluate((h) => window.__townAt?.("home", h) ?? null, home);
-    const cv = xy && (await page.locator("canvas.town-canvas").boundingBox());
+    // (The boss himself, out front: his card has Challenge alone. He walks about: his point read and tapped at once.)
+    const cv = await page.locator("canvas.town-canvas").boundingBox();
+    const xy = await page.evaluate((h) => window.__townAt?.("boss", h) ?? null, home);
     if (xy && cv) await page.mouse.click(cv.x + xy.x, cv.y + xy.y);
     await go.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
   }
   await page.waitForFunction(() => !(window.__townYou?.()?.moving ?? false), null, { timeout: 30_000 });
   await go.click();
-  await page.evaluate((f) => (window.__frameNext = f), INTRO_FIRST);
   await page.getByRole("button", { name: "Fight", exact: true }).click();
   await room(page).waitFor({ state: "visible", timeout: 90_000 });
   await page.waitForFunction(() => !!window.__shopIntro?.(), null, { timeout: 60_000 });
 };
 /** The tower's floor 1 from the lobby: the clerk's Start. Answers once the floor room shows, its bosses walking out of the elevator. */
-async function floorStart(page, hold) {
+async function floorStart(page) {
   const clerk = await tapRoom(page, "keeper", "Clerk");
   // (Start, or the same button going on with the climb the old engine's page started: the same floor, so the same bosses.)
   const start = clerk.locator(".tw-solo-go");
   await start.waitFor({ state: "visible", timeout: 20_000 });
   for (let i = 0; i < 40 && !(await start.isEnabled()); i++) await page.waitForTimeout(500);
-  if (hold) await page.evaluate((f) => (window.__frameNext = f), hold);
   await start.click();
   await page.waitForFunction(() => window.__towerFloor?.()?.floor === 1, null, { timeout: 60_000 });
 }
@@ -123,6 +130,7 @@ async function floorWon(page) {
   await page.evaluate(() => window.match.submit("h5f7"));
   const won = page.locator('[data-tower-result="won"]');
   await won.waitFor({ state: "visible", timeout: 120_000 });
+  await free(page);
   await page.getByTestId("es-title").click().catch(() => {});
   const back = won.getByRole("button", { name: "Back to the Battle Tower" });
   for (let i = 0; i < 80 && !(await back.isEnabled().catch(() => false)); i++) await page.waitForTimeout(500);
@@ -138,7 +146,7 @@ const fronts = Object.fromEntries(["tower", "tiger", "gardener", "alfil", "bigbo
 const ROOMS = {
   ...fronts,
   // (The floor room as its bosses walk out of the elevator: its frame WALK. Both engines on one account: the same floor, the same bosses.)
-  "tower-floor-walk": { spot: "tower", query: "&win=1", then: (page) => floorStart(page, WALK), walk: true, share: true },
+  "tower-floor-walk": { spot: "tower", query: "&win=1", then: floorStart, walk: true, share: true },
   "tower-floor": { spot: "tower", query: "&win=1", then: floorWon },
   "zebra-back": { spot: "zebra", then: (page) => through(page, "Door", "Go in", "back") },
   recluse: { street: true, then: walkUp },
@@ -155,8 +163,8 @@ const engines = opt("--engines", "old,new").split(",");
 const QUERY = opt("--query", "");
 const SIZES = {
   phone: { ...devices["iPhone 13"], defaultBrowserType: undefined },
-  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
-  desktop1x: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  desktop2x: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
 };
 
 if (!out) {
@@ -165,47 +173,53 @@ if (!out) {
 }
 mkdirSync(out, { recursive: true });
 
-/** Before the app: the walkthrough and pop-ups seen (as e2e/helpers.ts does), Math.random seeded (`__reseed` starts it again). */
-function init() {
+/** Before the app: the walkthrough and pop-ups seen (as e2e/helpers.ts does), the clock, Math.random seeded (`__reseed` starts it again). */
+function init(T0) {
   try {
     for (const [k, v] of [["hunchess.tutorial.dismissed", "1"], ["hunchess.crowdCoached", "99"], ["hunchess.quests.seenDay", "9999999999999"], ["hunchess.quests.noPop", "1"], ["hunchess.gamesFinished", "99"], ["hunchess.events.quiet", "1"], ["hunchess.test.spare", "1"]])
       if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
   } catch {}
-  // The room's clock, in frames: from a room's start (its canvas first used), `performance.now()` and each frame's time are K plus
-  // 1/60 s a frame drawn since, and stop at `target` (frames go on, at one time). `__frameNext`: the next room's target.
+  // The page's clock, in frames: `performance.now()` and each frame's time are K plus 1/60 s a frame drawn while the clock runs.
+  // It runs until `target` frames, and stops as a room opens (its canvas first used), so whatever was made for the room just before
+  // (its scene) and the room itself start at one time; `__frameRun(n)` runs it n frames on. The date is one fixed moment (a
+  // station's board, a wall clock, the Hidden Boss's loop read the same in both).
   const K = 5_000_000;
+  const RealDate = Date;
+  window.Date = class extends RealDate {
+    constructor(...a) {
+      if (a.length) super(...a);
+      else super(T0);
+    }
+    static now() {
+      return T0;
+    }
+  };
   const seen = new WeakSet();
   let count = 0;
   let target = Infinity;
   let lastTs = -1;
-  let on = false;
   const vnow = () => K + (count * 1000) / 60;
+  const raf = window.requestAnimationFrame.bind(window);
+  Object.defineProperty(performance, "now", { value: vnow, configurable: true, writable: true });
+  window.requestAnimationFrame = (cb) =>
+    raf((ts) => {
+      if (ts !== lastTs) {
+        lastTs = ts;
+        if (count < target) count++;
+      }
+      cb(vnow());
+    });
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
     if (this.classList?.contains("town-shop-canvas") && !seen.has(this)) {
       seen.add(this);
-      if (!on) {
-        on = true;
-        const raf = window.requestAnimationFrame.bind(window);
-        Object.defineProperty(performance, "now", { value: vnow, configurable: true, writable: true });
-        window.requestAnimationFrame = (cb) =>
-          raf((ts) => {
-            if (ts !== lastTs) {
-              lastTs = ts;
-              if (count < target) count++;
-            }
-            cb(vnow());
-          });
-      }
-      count = 0;
-      target = window.__frameNext ?? Infinity;
-      window.__frameNext = undefined;
+      target = count;
       window.__rooms = (window.__rooms ?? 0) + 1;
     }
     return getContext.apply(this, a);
   };
   window.__frame = () => ({ count, target, held: count >= target, rooms: window.__rooms ?? 0 });
-  window.__frameTo = (t) => (target = t);
+  window.__frameRun = (n) => (target = count + n);
   let s = 0x2f6e2b1;
   window.__reseed = () => (s = 0x2f6e2b1);
   Math.random = () => {
@@ -217,20 +231,20 @@ function init() {
   };
 }
 
-/** The room's clock run to frame `f` and held there (a key meanwhile: no "zzz" over your pawn, no drop for being away). */
-async function holdAt(page, f) {
-  const now = await page.evaluate(() => window.__frame());
-  if (now.count > f) throw new Error(`the room is already at frame ${now.count}, past the still's frame ${f}`);
-  await page.evaluate((f) => window.__frameTo(f), f);
-  for (let i = 0; i < 1200; i++) {
-    if ((await page.evaluate(() => window.__frame().held))) break;
+/** The page's clock run `n` frames on and held there (a key meanwhile: no drop for being away). */
+async function run(page, n) {
+  await page.evaluate((n) => window.__frameRun(n), n);
+  for (let i = 0; i < 1600; i++) {
+    if (await page.evaluate(() => window.__frame().held)) break;
     if (i % 40 === 0) await page.keyboard.press("Shift");
     await page.waitForTimeout(250);
   }
-  if (!(await page.evaluate(() => window.__frame().held))) throw new Error(`frame ${f} never came`);
+  if (!(await page.evaluate(() => window.__frame().held))) throw new Error(`${n} frames never came`);
   // (A few frames at that one time: every picture sent and drawn.)
   await page.waitForTimeout(700);
 }
+/** The clock running again (a walk to a door, a climb): it stops by itself as the next room opens. */
+const free = (page) => page.evaluate(() => window.__frameRun(Infinity));
 /** The room's canvas as it's on screen now. */
 async function shot(page, name) {
   const box = await room(page).boundingBox();
@@ -248,7 +262,7 @@ for (const size of sizes) {
       // (A context a room: its own account, so a climb or a spot left by one room never reaches the next.)
       const mine = how.share && engine === "new" ? shared[`${name}.${size}`] : null;
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: BASE, ...(mine ? { storageState: mine.state } : {}) });
-      await ctx.addInitScript(init);
+      await ctx.addInitScript(init, T0);
       // (An admin's town: every home in it, e2e/helpers.ts asAdmin.)
       await ctx.route("**/api/me*", async (route) => {
         const r = route.request();
@@ -266,10 +280,6 @@ for (const size of sizes) {
       page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
       const t = Date.now();
       try {
-        // (The page's date starts the same in both; it runs as usual.)
-        await page.clock.install({ time: T0 });
-        // (A room opened straight in is its still's room: its clock stops at the still's frame.)
-        if (how.spot && !how.then) await page.addInitScript((f) => (window.__frameNext = f), STILL);
         // (The chat's lines go by the date, which the two pages don't share: left out of the stills, the room's art under them shown.)
         await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: ".town-chat { opacity: 0 !important; }" }))));
         if (how.spot) {
@@ -295,7 +305,7 @@ for (const size of sizes) {
           // (A still every 2.5 s of the intro, from 2 s in, until it's over.)
           const frames = [];
           for (let f = INTRO_FIRST; frames.length < 12; f += INTRO_EVERY) {
-            await holdAt(page, f);
+            await run(page, frames.length ? INTRO_EVERY : INTRO_FIRST);
             if (!(await page.evaluate(() => window.__shopIntro?.() ?? null)) && frames.length) break;
             await shot(page, `${name}.${size}.f${String(f).padStart(4, "0")}.${engine}.png`);
             frames.push(f);
@@ -304,19 +314,19 @@ for (const size of sizes) {
           log.push({ name, size, engine, at, ms: Date.now() - t, frames, pen: p, errors });
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms, frames ${frames.join(" ")}${said(p)}`);
         } else if (how.walk) {
-          await holdAt(page, WALK);
+          await run(page, WALK);
           await shot(page, `${name}.${size}.out.${engine}.png`);
           if (how.share && engine === "old") shared[`${name}.${size}`] = { id, state: await ctx.storageState() };
           log.push({ name, size, engine, at, ms: Date.now() - t, floor: await page.evaluate(() => window.__towerFloor?.() ?? null), errors });
           console.log(`${name} ${size} ${engine}: ${Date.now() - t} ms${said(null)}`);
         } else {
-          await holdAt(page, STILL);
+          await run(page, STILL);
           await shot(page, `${name}.${size}.out.${engine}.png`);
           const zoomIn = page.getByRole("button", { name: "Zoom in" });
           let close = false;
           if (await zoomIn.isEnabled().catch(() => false)) {
             await zoomIn.click();
-            await holdAt(page, STILL + ZOOM);
+            await run(page, ZOOM);
             await shot(page, `${name}.${size}.close.${engine}.png`);
             close = true;
           }
