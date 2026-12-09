@@ -55,7 +55,7 @@ import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
 import { ZEBRA_BACK_LINES, pickLine } from "./zebra-lines.ts";
 import { BackScene, FrontScene, SetupScene, WalkOut, ZEBRA_BACK_SET, ZEBRA_BACK_SET_SQUARES, ZEBRA_GUARDS, lineMs, type BeatStep, type CarriedNow, type SceneClips, type SceneFig, type SceneSay, type SetupItem } from "./zebra-scene.ts";
-import { iceAt, introCam, isIce, type IceNow } from "./challenge.ts";
+import { introCam } from "./challenge.ts";
 
 import { CHALLENGE_FEEL, attackStart, attackTime, bubbleSize, caveLight, chantOf, drainAt, frameAt as animFrame, castIntroAt, introAt, introCues, introLength, isDark, lineOf, marksFeel, marksOf, seatedMarks, type DarkNow, type DrawnMarks, type IntroNow } from "./challenge.ts";
 import { castBefore, placeOf, standAt, timelineCues, type ActorNow } from "./timeline.ts";
@@ -1039,8 +1039,7 @@ function startRoom(
   let introNow: IntroNow | null = null;
   /** The intro's own part in the room (room-kit.ts `IntroFx`: a boss's own intro's), made with the room's kit below; null: none. */
   let introFx: IntroFx | null = null;
-  /** Ginger's intro now (his props, the carriers, the board), or null. */
-  let iceNow: IceNow | null = null;
+
   /** Ms into the intro (from you both on your marks), as of the last step. */
   let introT = 0;
   let cueN = 0;
@@ -1138,8 +1137,7 @@ function startRoom(
     darkNow = introNow.dark;
     introFx?.step?.(now, t);
 
-    // (Ginger's: his props and his board carriers, from his art's places.)
-    iceNow = ci.ice && ci.anims && isIce(ci.anims) ? iceAt(ci.anims, t, ci.ice.at) : null;
+
     if (!said) {
       said = true;
       challenge.onMarks?.();
@@ -2282,21 +2280,7 @@ function startRoom(
   /** Ginger's elves where they stand this frame (their poses from stepElves), lifted by the height curve, into `crewFigs`; in his intro, the board carriers and the board too. */
   const collectElves = () => {
     if (!EA || !ef) return;
-    const I = ci?.ice;
-    if (I && iceNow?.carriers) {
-      for (const [i, cn] of iceNow.carriers.entries()) {
-        if (crewN >= CREW_MAX) break;
-        const ca = i === 0 ? I.carriers.a : I.carriers.b;
-        const img = ca.frames[cn.anim][cn.frame]!;
-        Object.assign(crewFigs[crewN++]!, { img, elf: true, sx: 0, sy: 0, w: img.width, h: img.height, fx: ca.ch.foot[0], fy: ca.ch.foot[1], k: 1, c: cn.c, r: cn.r, z: cn.r, flip: cn.face < 0, up: 0 });
-      }
-    }
-    if (I && iceNow?.board && crewN < CREW_MAX) {
-      const bd = iceNow.board;
-      const img = bd.anim === "spin" ? I.props.spin.frames[bd.frame]! : I.board.carry;
-      // (Just in front of them; over the table's top as it lands.)
-      Object.assign(crewFigs[crewN++]!, { img, elf: false, sx: 0, sy: 0, w: img.width, h: img.height, fx: I.board.ch.foot[0], fy: I.board.ch.foot[1], k: 1, c: bd.c, r: bd.r, z: bd.r + 0.02, flip: false, up: bd.lift });
-    }
+
     for (let i = 0; i < 5; i++) {
       if (crewN >= CREW_MAX) return;
       const p = elfPoses[i]!;
@@ -2701,7 +2685,7 @@ function startRoom(
     // (The Battle Tower's floor: its elevator open, the scene's `swap`.)
     // (Birdie's crossing gates: their `lower`, then their `down`, from you both on your marks: `plays`.)
     const play = playing(u.name, now);
-    const img = play ? frameAt(play.name, play.t) : (darkPiece(u, now) ?? frameAt(roomFx?.swap?.(u.name) ?? (iceNow?.door && u.name === "bay-door" ? "bay-door-open" : u.name), now + (u.t0 ?? 0)));
+    const img = play ? frameAt(play.name, play.t) : (darkPiece(u, now) ?? frameAt(roomFx?.swap?.(u.name) ?? introFx?.swap?.(u.name) ?? u.name, now + (u.t0 ?? 0)));
     const ch = frames[play?.name ?? u.name]!.ch;
     if (u.deep) {
       g.globalAlpha = upAlpha(pt.depth, false, false);
@@ -3357,80 +3341,6 @@ function startRoom(
     Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
     Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
   };
-  /** Ginger in his intro: his own move's frame (BOSS_GINGER_INTRO: his charge, blast, cast, brag), as drawn, at his town size. */
-  const drawIceBoss = (now: number, mv: { anim: "charge" | "blast" | "cast" | "brag"; frame: number }) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const M = ci!.ice!.mover;
-    const img = M.frames[mv.anim][mv.frame]!;
-    const k = (b.squares * pt.k) / M.ch.h;
-    const x0 = pt.x - M.ch.foot[0] * k;
-    const y0 = pt.y - M.ch.foot[1] * k;
-    drawShadows(pt.x, pt.y, M.ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-    // (Where his hook is on screen: the blast leaves it.)
-    Object.assign(hisHook, { x: x0 + M.blastFrom[0] * k, y: y0 + M.blastFrom[1] * k, on: true });
-  };
-  const hisHook = { x: 0, y: 0, on: false };
-  /** A prop's frame at its foot on screen (x, y), `s` screen px a room px, mirrored or not. */
-  const putProp = (img: CanvasImageSource & { width: number; height: number }, foot: readonly number[], x: number, y: number, s: number) =>
-    g.drawImage(img, x - foot[0]! * s, y - foot[1]! * s, img.width * s, img.height * s);
-  /**
-   * Ginger's table (his intro): the icicle forming over the table's spot, falling and stabbing in, then the table (its round flat top
-   * 27 px up) with the board on it once it lands (`paintTable`, its pieces coming in as the light fades), the white light on it, and
-   * the puff of snow at its foot.
-   */
-  const drawIceCenter = (now: number) => {
-    const n = iceNow;
-    const I = ci?.ice;
-    if (!n || !I || !marks || !P(I.at.table[0], I.at.table[1])) return;
-    const s = pt.k / SQ;
-    const x = pt.x;
-    const y = pt.y;
-    g.imageSmoothingEnabled = false;
-    if (n.shard) {
-      const pr = I.props[n.shard.anim];
-      putProp(pr.frames[n.shard.frame]!, pr.ch.foot, x, y - n.shard.lift * s, s);
-    }
-    if (n.table >= 0) {
-      const pr = I.props.tableIdle;
-      putProp(pr.frames[n.table]!, pr.ch.foot, x, y, s);
-      if (n.onTable) {
-        // (On its round top, 27 px up: the park table's 26 and a pixel.)
-        g.save();
-        g.translate(0, -(I.at.top - TABLE_BOARD.top) * s);
-        paintTable(g, v, I.at.table[0] - camX, camY - I.at.table[1], ci!.table.palette, marks.layout, 1, n.pieces);
-        g.restore();
-      }
-    }
-    if (n.light) {
-      const pr = I.props[n.light.anim];
-      putProp(pr.frames[n.light.frame]!, pr.ch.foot, x, y - (I.at.top + 4) * s, s);
-    }
-    if (n.puff >= 0) putProp(I.props.puff.frames[n.puff]!, I.props.puff.ch.foot, x, y + 2 * s, s);
-  };
-  /** Ginger's blast (his intro): flying from his hook to over the table's spot on a little arc, then bursting there. Over everything. */
-  const drawIceBlast = () => {
-    const n = iceNow;
-    const I = ci?.ice;
-    if (!n?.blast || !I || !P(I.blastTo.at[0], I.blastTo.at[1])) return;
-    const s = pt.k / SQ;
-    const tx = pt.x;
-    const ty = pt.y - I.blastTo.lift * s;
-    const pr = I.props[n.blast.anim];
-    const u = n.blast.u;
-    const fx = hisHook.on ? hisHook.x : tx;
-    const fy = hisHook.on ? hisHook.y : ty;
-    const x = fx + (tx - fx) * u;
-    const y = fy + (ty - fy) * u - Math.sin(Math.PI * u) * C.ice.flyArc * s;
-    g.imageSmoothingEnabled = false;
-    putProp(pr.frames[n.blast.frame]!, pr.ch.foot, x, y, s);
-  };
   /** The bale's place now (squares): on its stand until it slides, along its curve (control point CHALLENGE_FEEL.rope.bend), then the table's. */
   const baleSq = { c: 0, r: 0 };
   const ropeBale = () => {
@@ -3629,7 +3539,7 @@ function startRoom(
   };
   const drawBoss = (now: number) => {
     bossHead.on = false;
-    hisHook.on = false;
+
     hisFoot.on = false;
     fist1.on = fist2.on = false;
     if (!ci || !boss) return;
@@ -3641,7 +3551,7 @@ function startRoom(
     if (dk && darkNow && (darkNow.move || darkNow.bulbs < 3)) return drawDarkBoss(now, darkNow);
     if (rp && introNow?.rope && attackFrame < 0) return drawRopeBoss(now);
     if (ci.crew && introNow?.crew?.move && attackFrame < 0) return drawCrewBoss(now, introNow.crew.move);
-    if (ci.ice && iceNow?.move && attackFrame < 0) return drawIceBoss(now, iceNow.move);
+
 
     if (attackFrame >= 0 && ci.attack) return drawAttack(now);
     boss.pose(now, bossPose);
@@ -3892,7 +3802,7 @@ function startRoom(
     figK[i] = k;
   };
   const drawFigure = (k: number, now: number) =>
-    k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (introFx?.center ? introFx.center(now) : ci?.ice ? drawIceCenter(now) : cw && ci?.crew ? drawCrewCenter(now) : rp ? drawRopeCenter() : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : rp ? drawBucket(k === 4 ? "b" : "w") : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
+    k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (introFx?.center ? introFx.center(now) : cw && ci?.crew ? drawCrewCenter(now) : rp ? drawRopeCenter() : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : rp ? drawBucket(k === 4 ? "b" : "w") : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
   /** A figure drawn, and (`?report`) its time marked: you, the boss, the fight's set as props, everyone else as other players. */
   const drawFig = (k: number, now: number, rc: typeof REC) => {
     drawFigure(k, now);
@@ -4425,12 +4335,7 @@ function startRoom(
     // (A boss's own intro's flat things on the floor.)
     introFx?.floor?.(now);
 
-    // (Ginger's intro: the crack round the icicle's foot, flat on the ice, 3 squares by 2, centred on the table's spot.)
-    if (iceNow?.crack && ci?.ice) {
-      const fr = ci.ice.props.crack.frames;
-      const img = iceNow.crack.anim === "crack" ? fr[iceNow.crack.frame]! : fr[fr.length - 1]!;
-      flat(img, 0, 0, ci.ice.at.table[0] - 1, ci.ice.at.table[1] - 0.5, 3, 2, 1);
-    }
+
     // Your destination: a small gold ring on its square until you're there.
     if (dest.on && (you.moving() || waitFor) && P(dest.c, dest.r)) {
       // (On Ginger's catwalk or stairs: on the deck or the step there.)
@@ -4481,6 +4386,7 @@ function startRoom(
     }
     // (Grex's crew, each by his row.)
     collectCrew(now);
+    introFx?.collect?.(now);
     collectElves();
     collectPeople(now);
     for (let i = 0; i < crewN; i++) addFig(crewFigs[i]!.z, 8 + i);
@@ -4502,7 +4408,7 @@ function startRoom(
       g.fillRect(0, 0, W, H);
       drawGlows(now);
     }
-    if (iceNow) drawIceBlast();
+
 
     if (rp && introNow?.rope) drawRopeLines();
     if (dk) drawDarkPass(now);
@@ -4529,12 +4435,7 @@ function startRoom(
     if (!ci && asideSay && asideBox.on) drawBubble(asideSay.text, asideBox.hx, asideBox.hy, asideBox.px);
     if (setup && ci?.def.crewLine && introNow?.cast?.crewLine?.on && headOf("crew-e")) drawBubble(ci.def.crewLine, sayHead.x, sayHead.y, sayHead.px);
     if (chant && introNow?.chant && bossHead.on) drawBubble(chant, bossHead.x, bossHead.y, bossHead.px);
-    // (Ginger's board carriers call out as they come: over them, their size.)
-    const cl = ci?.def.crewLine;
-    if (cl && iceNow?.line && iceNow.carriers) {
-      const [a, b] = iceNow.carriers;
-      if (P((a.c + b.c) / 2, (a.r + b.r) / 2)) drawBubble(cl, pt.x, pt.y - 28 * (pt.k / SQ), 25 * (pt.k / SQ));
-    }
+
     introFx?.labels?.(now);
     rc?.mark(RP.labels);
     pen?.end();
@@ -5090,23 +4991,6 @@ function startRoom(
       line: !!introNow?.line && bossHead.on,
       // (Birdie's crossing gates: what each plays now, "idle", "lower" or "down": `plays`.)
       plays: art.plays ? Object.fromEntries(Object.entries(art.plays).map(([n, pl]) => [n, playing(n, now)?.name === pl.lower ? "lower" : playing(n, now) ? "down" : "idle"])) : null,
-      // (Ginger's own: his move, the blast, the icicle, the table, the crack, the door, the carriers, the board, the light, the pieces.)
-      ice: iceNow
-        ? {
-            move: iceNow.move?.anim ?? null,
-            blast: iceNow.blast?.anim ?? null,
-            shard: iceNow.shard ? { anim: iceNow.shard.anim, lift: Math.round(iceNow.shard.lift) } : null,
-            table: iceNow.table >= 0,
-            crack: iceNow.crack?.anim ?? null,
-            door: iceNow.door,
-            carriers: iceNow.carriers?.map((c) => ({ at: [Math.round(c.c * 100) / 100, Math.round(c.r * 100) / 100], anim: c.anim })) ?? null,
-            board: iceNow.board ? { at: [Math.round(iceNow.board.c * 100) / 100, Math.round(iceNow.board.r * 100) / 100], lift: Math.round(iceNow.board.lift) } : null,
-            onTable: iceNow.onTable,
-            light: iceNow.light?.anim ?? null,
-            pieces: Math.round(iceNow.pieces * 100) / 100,
-            crewLine: !!iceNow.line,
-          }
-        : null,
       // (Hollow's own: his channel line this time, while it shows; and the dark: his move, his strand, the lanterns out, the string's
       // bulbs dark, the tree, the dark's level, the blackout, the dim light, the iris.)
       chant: introNow?.chant && bossHead.on ? chant : null,
