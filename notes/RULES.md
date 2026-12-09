@@ -325,3 +325,5 @@ Paste into every helper brief, under "Before you start":
 - API credits (Eric, Dec 6 ~19:50Z: "You drained my balance it's at \$20"): NO more API helpers (api-helper.sh) unless Eric asks again. All helper work on the weekly plan. Before any paid run, state its cap and the running total.
 
 - **Town and world engine drawing (Eric, Dec 6, night):** "if things shift a bit it's fine if it's for the best, pixel by pixel doesn't need to be a hard rule if a change is better for optimization, especially if it makes the engine easier to build." No pixel-identical gates; name the visible changes; stills to Eric.
+
+- **When Eric says to do something, build it as he said it, the first time (Eric, Dec 8).** Then prove it on his exact path before telling him it's done: the same entry (e.g. a saved tower spot, Town from home), the preview's settings (crowd and riders), a measured result. "Done" means checked on his path, not "the code is in". Dec 8: he'd said nothing outside the tower's door loads until you walk out; the Nov 27 direct entry held back the street's pictures but still dressed the street's 25-person crowd, and he lost an evening troubleshooting it.
