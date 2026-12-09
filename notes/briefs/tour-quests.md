@@ -7,6 +7,9 @@ Eric's screenshot (Windows, Chrome, his gaming PC, a window about 2000 × 1090 C
 2. **The page looks scrolled sideways:** the left menu is cut off ("ain menu", "ndbook", the logo's "Chess" only), while the fixed
    overlays sit centered on the screen. Eric's rule: no sideways page scroll, ever, and nothing shifts.
 
+**Eric (Dec 8, 10:05 p.m.):** "It just should take priority. So if you're still on the tutorial, the quest shouldn't pop up at all
+until you fully click through it or turned it off."
+
 **Job (Opus, high: home screen logic and layout, the hub's lane; read docs/areas/hub.md, `.claude/LESSONS.md`, docs/rules/eric.md):**
 1. Overlays one at a time: the quests popup doesn't open by itself while the walkthrough is up; it opens (if still due) once the
    walkthrough closes. Home.tsx already holds `tourUp` (the Cup's popup and WelcomeNotice wait on it); `useQuests(on, busy)` in
