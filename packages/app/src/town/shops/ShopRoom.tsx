@@ -62,6 +62,7 @@ import { castBefore, placeOf, standAt, timelineCues, type ActorNow } from "./tim
 import { CREW_D_SEAT, CREW_FORK_AT, CREW_SHEETS, CREW_STEP_OFF, type CrewName } from "./grex-crew-sheets.ts";
 import { Machine, along, forkLegs, frameOf, liftLegs, routeLength, type MachinePose, type Sq as CrewSq, type Waypoint } from "./grex-crew.ts";
 import type { CrewKey } from "./intro.ts";
+import { crewSeen } from "./grex-crew-scene.ts";
 import { isUp, levelZ, liftAt, makeLevels, squareOf, type LevelsArt } from "./levels.ts";
 import { pressKey, squareUnder } from "./tap.ts";
 import { ElfLoop, elfB, pairLegs, stopJob, walkerLegs, type DispenseStop, type ElfPose } from "./ginger-elves.ts";
@@ -2670,8 +2671,7 @@ function startRoom(
     // (A boss's own intro stands in for a piece of the room.)
     if (introFx?.hides?.(u.name)) return;
 
-    // (Grex's challenge: his intro's crate stack stands in its place from the walk in, the same picture: drawCrewCenter.)
-    if (cw && ci?.crew && u.name === "board-stand") return;
+
     // (An intro as data that stands in for a room's piece (Smudgy's covered table, from the walk in): drawCast draws it there.)
     if (ca?.data.stands?.includes(u.name)) return;
     // (Boingo's claw machine: a solid cabinet in 3D, its own claw posed from the play: claw-cabinet.ts.)
@@ -3110,10 +3110,10 @@ function startRoom(
     seen.scale = 0;
     if (roomFx?.hideYou?.()) return;
     you.pose(now, pose);
-    // (Grex's intro: your lift under you, you standing on its plate, lifted with it.)
-    if (cw && introNow?.crew) drawLift();
+    // (A boss's own intro: what you stand on, drawn just before you, and you lifted with it.)
+    introFx?.underYou?.();
     if (!P(pose.x + youOx(now), pose.y + youOy(now))) return;
-    if (cw && introNow?.crew) pt.y -= (plateUp() * pt.k) / SQ;
+    if (introFx?.youUp) pt.y -= (introFx.youUp() * pt.k) / SQ;
     // (Ginger's catwalk and stairs: lifted by the height curve where your feet are, levels.ts; your shadows and tag with you.)
     const up = liftAt(lv, pose.x, pose.y);
     if (up) pt.y -= (up * pt.k) / SQ;
@@ -3277,26 +3277,6 @@ function startRoom(
     Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
     Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
   };
-  /**
-   * Grex in his intro: his own move's frame (BOSS_GREX_INTRO: his call, his wave over, his brag), as drawn (not mirrored: he faces
-   * you, east), at his town size, his feet where he stands.
-   */
-  const drawCrewBoss = (now: number, mv: { anim: "call" | "waveOver" | "brag"; frame: number }) => {
-    boss!.pose(now, bossPose);
-    if (!P(bossPose.x + bossOx(now), bossPose.y + bossOy(now))) return;
-    const b = ci!.boss;
-    const M = ci!.crew!.mover;
-    const img = M.frames[mv.anim][mv.frame]!;
-    const k = (b.squares * pt.k) / M.ch.h;
-    const x0 = pt.x - M.ch.foot[0] * k;
-    const y0 = pt.y - M.ch.foot[1] * k;
-    drawShadows(pt.x, pt.y, M.ch.w * k);
-    g.imageSmoothingEnabled = smoothDown(k, DPR);
-    g.drawImage(img, x0, y0, img.width * k, img.height * k);
-    g.imageSmoothingEnabled = false;
-    Object.assign(bossHead, { x: pt.x, y: y0 + b.ch.h * b.head * k, on: true, px: b.squares * pt.k });
-    Object.assign(hisFoot, { x: pt.x, y: pt.y, k, on: true });
-  };
   /** The town's two shadows under a boss (a soft one, `w` wide at most, and the contact one at its feet). */
   const drawShadows = (x: number, y: number, w: number) => {
     const soft = 1.6;
@@ -3324,7 +3304,7 @@ function startRoom(
     if (own) return drawCastMove(own);
     if (dk && darkNow && (darkNow.move || darkNow.bulbs < 3)) return drawDarkBoss(now, darkNow);
 
-    if (ci.crew && introNow?.crew?.move && attackFrame < 0) return drawCrewBoss(now, introNow.crew.move);
+
 
 
     if (attackFrame >= 0 && ci.attack) return drawAttack(now);
@@ -3483,54 +3463,6 @@ function startRoom(
       }
     }
   };
-  /**
-   * Grex's table (his intro, from the walk in): the crate stack where the room's board stand stood (the same picture, its foot on
-   * the marks' line), its slight wobble or its bigger one, and on it the slab and board (`paintTable`), `top` px over its foot (32 higher
-   * than a park table's), riding on the top crate (its sway).
-   */
-  const crewCenter = { c: 0, r: 0 };
-  const crewTableAt = () => {
-    const st = art.stand ?? { col: marks!.table.c - 0.5, row: marks!.table.r };
-    crewCenter.c = st.col + 0.5;
-    crewCenter.r = st.row + (art.standDy ?? 0) / SQ;
-    return crewCenter;
-  };
-  const drawCrewCenter = (now: number) => {
-    const cr = ci?.crew;
-    if (!cr || !marks) return;
-    const at = crewTableAt();
-    if (!P(at.c, at.r)) return;
-    const T = cr.table;
-    const n = introNow?.crew;
-    const anim = n?.table.anim ?? "idle";
-    const fr = n ? n.table.frame : animFrame(T.ch.anims.idle!.frames.map((x) => x.ms), now, true);
-    const img = T.frames[anim][fr]!;
-    const s = pt.k / SQ;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, pt.x - T.ch.foot[0] * s, pt.y - T.ch.foot[1] * s, img.width * s, img.height * s);
-    const [dx, dy] = T.sway[anim]?.[fr] ?? [0, 0];
-    g.save();
-    g.translate(dx * s, (dy - (T.top - TABLE_BOARD.top)) * s);
-    paintTable(g, v, at.c - camX, camY - at.r, ci!.table.palette, marks.layout);
-    g.restore();
-  };
-  /** Your lift's plate now (px over the floor, Grex's intro: INTRO_GREX_LIFT_H), 0 otherwise. */
-  const plateUp = (): number => {
-    const n = introNow?.crew;
-    if (!n || !ci?.crew) return 0;
-    return ci.crew.lift.h[n.lift.anim]?.[n.lift.frame] ?? 0;
-  };
-  /** Your lift at your mark (its plate the mark's; Grex's intro), drawn just before you on it. */
-  const drawLift = () => {
-    const n = introNow?.crew;
-    const L = ci?.crew?.lift;
-    if (!n || !L || !marks || !P(marks.you.c, marks.you.r, pq[3])) return;
-    const q = pq[3]!;
-    const img = L.frames[n.lift.anim][n.lift.frame]!;
-    const s = q.k / SQ;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, q.x - L.ch.foot[0] * s, q.y - L.ch.foot[1] * s, img.width * s, img.height * s);
-  };
   /** A stool on its own (facing: the table's north one, or its south one), as the table's picture has it. */
   const drawStool = (at: { c: number; r: number }) => {
     const n = introNow;
@@ -3578,7 +3510,7 @@ function startRoom(
     figK[i] = k;
   };
   const drawFigure = (k: number, now: number) =>
-    k >= 200 ? introSet[k - 200]!.draw(now) : k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (introFx?.center ? introFx.center(now) : cw && ci?.crew ? drawCrewCenter(now) : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
+    k >= 200 ? introSet[k - 200]!.draw(now) : k >= 100 ? fxFigs[k - 100]!.draw(fxd, now) : k >= 8 ? drawCrewFig(k - 8) : k === 0 ? drawKid(now) : k === 1 ? drawYou(now) : k === 2 ? drawBoss(now) : k === 3 ? (introFx?.center ? introFx.center(now) : drawCenter()) : k === 6 ? drawCast(true) : k === 7 ? drawAside(now) : drawStool(k === 4 ? marks!.bossStool : marks!.youStool);
   /** A figure drawn, and (`?report`) its time marked: you, the boss, the fight's set as props, everyone else as other players. */
   const drawFig = (k: number, now: number, rc: typeof REC) => {
     drawFigure(k, now);
@@ -4055,6 +3987,7 @@ function startRoom(
     flat,
     drawBubble,
     fig: () => (crewN < CREW_MAX ? crewFigs[crewN++]! : null),
+    figsDrawn: () => crewFigs.slice(0, crewN),
     findPath: (from, to) => findPath(room, from, to),
   };
   introFx = ci?.fx?.(R) ?? null;
@@ -4147,7 +4080,7 @@ function startRoom(
       if (set) {
         introSet = set;
         for (let i = 0; i < Math.min(set.length, SET_MAX); i++) addFig(set[i]!.z, 200 + i);
-      } else if (introNow || ca || (cw && ci?.crew)) {
+      } else if (introNow || ca || introFx?.fromWalkIn) {
         // (Across, you and the boss stand on the table's row, at its stools: the table first, you in front of yours. An intro as data's
         // props from the walk in (Timber's log lying there); its `over` ones over everyone (his fog, as it boils up round where he works).)
         addFig(across ? marks.table.r - 0.01 : marks.table.r, 3);
@@ -4782,21 +4715,8 @@ function startRoom(
             iris: darkNow.iris,
           }
         : null,
-      // (Grex's own: his move, the line he called this time, the crew (stopped, walking, each one where and doing what), your
-      // lift and its plate's height, the table's wobble, where it stands.)
+      // (The line it said this time, of its several.)
       lineText: introNow?.line && bossHead.on ? introLine : null,
-      crew: introNow?.crew
-        ? {
-            move: introNow.crew.move?.anim ?? null,
-            stopped: introNow.crew.stopped,
-            walk: introNow.crew.walk,
-            lift: introNow.crew.lift.anim,
-            plate: plateUp(),
-            table: introNow.crew.table.anim,
-            tableAt: [Math.round(crewTableAt().c * 1000) / 1000, Math.round(crewTableAt().r * 1000) / 1000],
-            figs: crewHook(),
-          }
-        : null,
 
       table: !!introNow?.table,
       stools: introNow?.stools ? [[marks!.bossStool.c, marks!.bossStool.r], [marks!.youStool.c, marks!.youStool.r]] : [],
@@ -4812,14 +4732,6 @@ function startRoom(
       ...(introNow?.cast ? ca?.data.view?.(introNow.cast) : null),
     };
   };
-  /** (Tests) The crew drawn last frame: each one's sheet's row's animation, where (squares), mirrored, raised. */
-  const crewHook = () =>
-    crewFigs.slice(0, crewN).map((fg) => {
-      const name = fg.img === loaded.kid.img ? "dealer" : (Object.keys(CREW_SHEETS) as CrewName[]).find((k) => loaded.crew?.[k] === fg.img) ?? "?";
-      const anims = name === "dealer" ? { idle: { row: 0 }, walk: { row: 1 } } : (CREW_SHEETS[name as CrewName].anims as Record<string, { row: number }>);
-      const anim = Object.entries(anims).find(([, a]) => a.row * fg.h === fg.sy)?.[0] ?? "?";
-      return { name, anim, frame: Math.round(fg.sx / fg.w), at: [Math.round(fg.c * 100) / 100, Math.round(fg.r * 100) / 100], flip: fg.flip, up: fg.up };
-    });
   /**
    * (Tests) Grex's machines and crew in his shop: each machine's foot, animation, whether it's waiting for someone in its way, the
    * squares it takes; the pallet; every figure drawn.
@@ -4829,7 +4741,7 @@ function startRoom(
     lift!.pose(liftPose);
     fork!.pose(forkPose);
     const m = (p: MachinePose, mc: Machine) => ({ at: [Math.round(p.c * 100) / 100, Math.round(p.r * 100) / 100], anim: p.anim, waiting: p.waiting, leg: mc.i });
-    return { lift: m(liftPose, lift!), forklift: m(forkPose, fork!), pallet: fork!.pallet, figs: crewHook(), you: [you.hereC(), you.hereR()] };
+    return { lift: m(liftPose, lift!), forklift: m(forkPose, fork!), pallet: fork!.pallet, figs: crewSeen(R), you: [you.hereC(), you.hereR()] };
   };
   /**
    * (Tests) Ginger's igloo: the elves (each one's foot, lift, animation, whether it's waiting for you), the squares they take, and your

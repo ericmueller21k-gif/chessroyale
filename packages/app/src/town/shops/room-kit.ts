@@ -137,6 +137,8 @@ export interface RoomKit {
   drawBubble(text: string, ax: number, ay: number, px: number): void;
   /** The next free figure of this frame's list (to fill: `Object.assign`), or null: the list is full. */
   fig(): SheetFig | null;
+  /** (Tests) The figures of the list as the last frame filled it. */
+  figsDrawn(): SheetFig[];
   /** The room's own way from `from` to `to`, or null: none. */
   findPath(from: Sq, to: Sq): Sq[] | null;
 }
