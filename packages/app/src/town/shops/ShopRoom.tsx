@@ -76,11 +76,10 @@ import { GlPen, pathOf, type Pen } from "../../world/pen.ts";
 import { paintBubble } from "./bubble.ts";
 import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
-import { CAB_H, cabinetOf, drawCabinet, newHits } from "./claw-cabinet.ts";
+
 import { drawZzz } from "../zzz.ts";
 import { LOOKS, SKY_STOPS, look, roomLight, skyNow, type RoomLight } from "../sky.ts";
-import { CLAW_PLAY, clawPose, newPose as newClawPose } from "../../claw/view.ts";
-import { closeClawMachine, openClawMachine } from "../../claw/index.ts";
+
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
 import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
@@ -127,10 +126,7 @@ export interface RoomArt {
   icePool?: { readonly at: readonly [number, number]; readonly rx: number; readonly ry: number; readonly color: string; readonly strength: number };
   /** Ginger's elves at work (his igloo): the walkers' loops and the dispensing pair's, and their sprites. */
   elves?: ElvesArt;
-  /**
-   * A claw machine (Boingo's Funhouse, Nov 6): its square and the square in front where you play it. Standing there, a tap on the
-   * machine calls `openClawMachine()` (claw/index.ts, loaded only then); from anywhere else the tap walks you up to it.
-   */
+
   /**
    * Words written on a piece's face, crisp at the screen's pixels (Boingo's price sign): its face's box in the piece's pixels, its lines,
    * and their ink (none: Boingo's purple; the Battle Tower's "Best floors" board: its slate).
@@ -138,7 +134,7 @@ export interface RoomArt {
   sign?: RoomSign;
   /** More signs written the same way (the Battle Tower's lobby: the seal's "SHOP" over his shop, Dec 5). */
   signs?: readonly RoomSign[];
-  claw?: { readonly at: { readonly col: number; readonly row: number; readonly w: number; readonly d: number }; readonly spot: Sq };
+
 
   /**
    * A table standing in the room as its piece (Birdie's Station, Nov 23): its flat top, the renderer's slab and board (`paintTable`, no
@@ -265,7 +261,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
     chunk(import("./folio-art.ts")).then((m) => ({ layout: m.SHOP_FOLIO_LAYOUT, pieces: m.SHOP_FOLIO_PIECES, crateAt: m.SHOP_FOLIO_CRATE_AT, lights: m.SHOP_FOLIO_LIGHTS, pools: m.SHOP_FOLIO_POOLS, marks: m.SHOP_FOLIO_MARKS, poolBlend: "multiply" as const })),
   // (Boingo's Funhouse, Nov 6: an arcade, a box room of 24 x 24; the play structure stands up whole at its foot.)
   clown: () =>
-    chunk(import("./boingo-art.ts")).then((m) => ({ n: m.SHOP_BOINGO_N, layout: m.SHOP_BOINGO_LAYOUT, pieces: m.SHOP_BOINGO_PIECES, crateAt: m.SHOP_BOINGO_CRATE_AT, lights: m.SHOP_BOINGO_LIGHTS, pools: m.SHOP_BOINGO_POOLS, upright: ["play", "claw"], marks: m.SHOP_BOINGO_MARKS, claw: { at: m.SHOP_BOINGO_CLAW_AT, spot: m.SHOP_BOINGO_CLAW_SPOT }, sign: { piece: "price-sign", face: m.SIGN_FACE, lines: m.SIGN_LINES() } })),
+    chunk(import("./boingo-art.ts")).then((m) => ({ n: m.SHOP_BOINGO_N, layout: m.SHOP_BOINGO_LAYOUT, pieces: m.SHOP_BOINGO_PIECES, crateAt: m.SHOP_BOINGO_CRATE_AT, lights: m.SHOP_BOINGO_LIGHTS, pools: m.SHOP_BOINGO_POOLS, upright: ["play", "claw"], marks: m.SHOP_BOINGO_MARKS, sign: { piece: "price-sign", face: m.SIGN_FACE, lines: m.SIGN_LINES() } })),
   // (An igloo with a round floor's shape, as Hollow's cave, but not a cave; its catwalk and staircases, a second walking level; the
   // elves at work.)
   // (Rolling Dough, Nov 11: the front room, a floor's shape as Hollow's (16 x 12: the back room is behind its back wall), the guards by
@@ -631,6 +627,28 @@ export interface RoomFx {
   drawn?: (u: Up, x: number, y: number, s: number, now: number) => void;
   /** A floor of shallow water: who stands in it is drawn clipped at its surface, a ripple round them, spray as they go. */
   water?: RoomWater;
+  /** A frame on, `dtMs` since the last: before the cards, the camera and the frame's drawing. */
+  step?: (dtMs: number, now: number) => void;
+  /** Draws a room piece its own way (a cabinet in 3D); false: the room draws it. */
+  drawsPiece?: (u: Up, now: number) => boolean;
+  /**
+   * Its close-up: how far the camera is in on something of its own now (`e`: 0 not at all, 1 whole), where it looks then (squares),
+   * and its lens, set on the view once the plain camera is (`RoomKit.setLens`).
+   */
+  closeUp?: { readonly e: () => number; readonly x: number; readonly y: number; readonly lens: () => void };
+  /** What a press at (x, y) is on, of its own (a key the press and its release agree on), or null: the room's. */
+  tapKey?: (x: number, y: number) => string | null;
+  /** A tap at (x, y) on something of its own: true once it has taken it. */
+  tap?: (x: number, y: number) => boolean;
+  /** A tapped square that is something of its own: the square you walk to for it, or null: the room's. */
+  tapSquare?: (sq: Sq) => Sq | null;
+  /** Its own controls are open (the away rule's clock holds). */
+  busy?: () => boolean;
+  /** The room stops. */
+  stop?: () => void;
+  /** (Tests) Where to tap for something of its own (`__shopAt(kind)`), null: not there now; undefined: not its own. Its part of `__shopCam()`. */
+  hookAt?: (kind: string) => { x: number; y: number } | null | undefined;
+  hookCam?: () => Record<string, unknown>;
   /** (Tests) Its own hooks on `window`, put on and taken off with the room's. */
   hooks?: Readonly<Record<string, unknown>>;
 }
@@ -2424,19 +2442,6 @@ function startRoom(
     const half = (youFig.x1 - youFig.x0) / 6;
     return Object.assign(youCore, { x0: m - half, x1: m + half, y0: youFig.y0, y1: youFig.y1 });
   };
-  // ---- Boingo's claw machine (Nov 6): the cabinet, its claw's pose this frame, its coin slot's box on screen.
-  const cab = art.claw ? cabinetOf(art.claw.at.col, art.claw.at.row, art.claw.at.w, art.claw.at.d) : null;
-  const clawNow = newClawPose();
-  /** The close-up on the cabinet (the statue's): gliding in (0 to 1) while you stand still at its spot, eased into `clawE`. */
-  let clawT = 0;
-  let clawE = 0;
-  const cabHits = newHits();
-  const p3 = (x: number, z: number, y: number, out: typeof pt) => proj(v, x - camX, camY - z, y, out);
-  const drawClaw = (now: number) => {
-    if (!cab) return;
-    clawPose(CLAW_PLAY, now, clawNow);
-    drawCabinet(g, p3, camX, cab, clawNow, now, cabHits, clawE > 0.5 && !CLAW_PLAY.open, DPR);
-  };
   const drawUp = (u: Up, now: number) => {
     // (A boss's own intro stands in for a piece of the room.)
     if (introFx?.hides?.(u.name)) return;
@@ -2444,8 +2449,8 @@ function startRoom(
 
     // (An intro as data that stands in for a room's piece (Smudgy's covered table, from the walk in): drawCast draws it there.)
     if (ca?.data.stands?.includes(u.name)) return;
-    // (Boingo's claw machine: a solid cabinet in 3D, its own claw posed from the play: claw-cabinet.ts.)
-    if (cab && u.name === "claw") return drawClaw(now);
+    // (The room's scene draws a piece its own way: a solid cabinet in 3D.)
+    if (roomFx?.drawsPiece?.(u, now)) return;
     if (!P(u.c, u.r)) return;
     // Near the camera (between it and you, up close: the front wall as you stand at the door) a piece fades out, so it never fills
     // the screen in front of you.
@@ -3290,26 +3295,6 @@ function startRoom(
     g.globalCompositeOperation = "source-over";
   };
 
-  /**
-   * The close-up's lens (the statue's longer lens, camera.ts `mag` and `oy`): the cabinet `SHOP_FEEL.claw.tall` of the screen's height
-   * (or `wide` of its width), its middle `atY` down the screen, blended in by `clawE`. Worked out from the cabinet as the plain camera
-   * sees it this frame, so it frames the same on every screen.
-   */
-  const lensA = newPt();
-  const lensB = newPt();
-  const clawLens = () => {
-    const c = cab!;
-    const mx = (c.x0 + c.x1) / 2;
-    // (Its whole extent on screen: from the front's foot up to the back of its glass ceiling.)
-    if (!p3(mx, c.z1 + 0.2, 0, lensA) || !p3(mx, c.z0, CAB_H.top, lensB)) return;
-    const tall = Math.max(1, lensA.y - lensB.y);
-    const wide = Math.max(1, (c.x1 - c.x0) * lensA.k);
-    const magT = Math.max(1, Math.min(S.claw.maxMag, (S.claw.tall * H) / tall, (S.claw.wide * W) / wide));
-    const mag = 1 + (magT - 1) * clawE;
-    setView(v, W, H, 0, mag, 0, 0, sets);
-    if (!p3(mx, c.z1 + 0.2, 0, lensA) || !p3(mx, c.z0, CAB_H.top, lensB)) return;
-    setView(v, W, H, 0, mag, (S.claw.atY * H - (lensA.y + lensB.y) / 2) * clawE, 0, sets);
-  };
   /** A plan lying flat on its squares (Puddles' pond garden), its frame now. */
   const drawFlat = (p: ShopPlace, now: number, B: number = S.floorBlock) => {
     const img = frameAt(p.name, now);
@@ -3522,6 +3507,10 @@ function startRoom(
     fig: () => (crewN < CREW_MAX ? crewFigs[crewN++]! : null),
     figsDrawn: () => crewFigs.slice(0, crewN),
     touch: (img) => pen?.touch(img),
+    get following() {
+      return follow;
+    },
+    setLens: (mag, oy) => setView(v, W, H, 0, mag, oy, 0, sets),
     findPath: (from, to) => findPath(room, from, to),
   };
   introFx = ci?.fx?.(R) ?? null;
@@ -3532,14 +3521,17 @@ function startRoom(
     drawnAt = now;
     introFx?.begin?.();
     upsN = ghostN = 0;
-    // (Closing in on the claw machine, the camera comes down to the Close camera too, so you look at the cabinet, not down into it.)
-    const zoomNow = cab ? zoomCur * (1 - clawE) : zoomCur;
+    // (Closing in on something of the scene's (RoomFx `closeUp`), the camera comes down to the Close camera too, so you look at it,
+    // not down into it.)
+    const cu = roomFx?.closeUp;
+    const cuE = cu ? cu.e() : 0;
+    const zoomNow = cu ? zoomCur * (1 - cuE) : zoomCur;
     for (const k of CAM_KEYS) {
       tall[k] = S.close[k] + (f.camTall[k] - S.close[k]) * zoomNow;
       wide[k] = S.close[k] + (f.camWide[k] - S.close[k]) * zoomNow;
     }
     setView(v, W, H, 0, 1, 0, 0, sets);
-    if (cab && clawE > 0) clawLens();
+    if (cu && cuE > 0) cu.lens();
     // (`?report`: the room's parts under the town's names, frame-report.ts: the ceiling and what's past the walls as the sky, the floor
     // as the ground, the pieces and the fight's set as props, the figures, the lights, the tags and bubbles, the card.)
     const rc = REC;
@@ -3547,7 +3539,7 @@ function startRoom(
     bgNow[0] = camX;
     bgNow[1] = camY;
     bgNow[2] = zoomNow;
-    bgNow[3] = clawE;
+    bgNow[3] = cuE;
     bgNow[4] = W;
     bgNow[5] = H;
     bgNow[6] = DPR;
@@ -3871,15 +3863,11 @@ function startRoom(
     stepCrew(dt * 1000, now);
     stepElves(dt * 1000);
     stepScene(now);
+    // (The room's scene, a frame on.)
+    roomFx?.step?.(dt * 1000, now);
     if (!ci) stepSounds(now);
     stepCards();
-    // Boingo's claw machine: standing still at its spot (and the view on you), the camera glides in on the cabinet; out as you leave.
-    if (cab) {
-      const h = you.here();
-      const at = !ci && follow && !you.moving() && h.c === art.claw!.spot.c && h.r === art.claw!.spot.r;
-      clawT = Math.max(0, Math.min(1, clawT + ((at ? 1 : -1) * dt * 1000) / S.claw.glideMs));
-      clawE = clawT * clawT * (3 - 2 * clawT);
-    }
+
     if (follow) {
       // A critically damped spring toward you (the town's), solved exactly for the frame; in a challenge, toward its framing.
       you.pose(now, pose);
@@ -3888,10 +3876,12 @@ function startRoom(
       // (Rolling Dough's back room: seen whole from its own camera; at Close, following you, no nearer its front than that.)
       const fc = art.fixCam;
       if (fc && !marks) [gx, gy] = zoomTarget === 1 ? [fc.x, fc.y] : [gx, Math.min(gy, fc.y + 1)];
-      // (Closing in on the claw machine: toward the cabinet's front middle.)
-      if (cab && clawE > 0) {
-        gx += ((cab.x0 + cab.x1) / 2 - gx) * clawE;
-        gy += (cab.z1 - gy) * clawE;
+      // (Closing in on something of the scene's: toward where its close-up looks.)
+      const cu = roomFx?.closeUp;
+      const cuE = cu ? cu.e() : 0;
+      if (cu && cuE > 0) {
+        gx += (cu.x - gx) * cuE;
+        gy += (cu.y - gy) * cuE;
       }
       const w = f.followSpring;
       const e = Math.exp(-w * dt);
@@ -3997,7 +3987,7 @@ function startRoom(
     return null;
   };
   /** What a press or its release at (x, y) is on (tap.ts `pressKey`): the same at both walks you, as in the town. */
-  const keyAt = (x: number, y: number): string => (onSlot(x, y) ? "claw-slot" : guardAt(x, y) ? `zebra-${guardAt(x, y)}` : onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y)));
+  const keyAt = (x: number, y: number): string => (roomFx?.tapKey?.(x, y) ?? (guardAt(x, y) ? `zebra-${guardAt(x, y)}` : onKid(x, y) ? pressKey(room, true, null) : onAside(x, y) ? "aside" : doorTap(x, y) >= 0 ? `door-pic-${doorTap(x, y)}` : pressKey(room, false, squareAt(x, y))));
   /**
    * The door whose card a tap at (x, y) opens at once (its picture, from anywhere: Nov 20), or -1. Not the Shopkeeper over it, and not the
    * floor just inside a door: that still walks you there, its card showing as you arrive (as before). None while there are no cards
@@ -4017,26 +4007,10 @@ function startRoom(
     if (onAside(x, y)) return tapTarget(room, here, def.aside!.keeper[0]!.c, def.aside!.keeper[0]!.r);
     const sq = squareAt(x, y);
     if (!sq) return null;
-    if (onCabinet(sq)) return { kind: "square" as const, dest: { c: art.claw!.spot.c, r: art.claw!.spot.r } };
+    // (A square of something of the scene's: you walk up to it, to its spot.)
+    const own = roomFx?.tapSquare?.(sq);
+    if (own) return { kind: "square" as const, dest: own };
     return tapTarget(room, here, sq.c, sq.r);
-  };
-  /**
-   * On the claw machine's coin slot (Boingo's Funhouse), zoomed in at it: its box on screen as drawn this frame, grown to a finger's
-   * 44 px at least.
-   */
-  const onSlot = (x: number, y: number): boolean => {
-    const b = cabHits.slot;
-    if (!cab || !b.on || clawE < 0.5 || ci) return false;
-    const cx = (b.x0 + b.x1) / 2;
-    const cy = (b.y0 + b.y1) / 2;
-    const hw = Math.max(22, (b.x1 - b.x0) / 2);
-    const hh = Math.max(22, (b.y1 - b.y0) / 2);
-    return Math.abs(x - cx) <= hw && Math.abs(y - cy) <= hh;
-  };
-  /** A square of the claw machine's (a tap there walks you up to it, to its spot). */
-  const onCabinet = (sq: Sq | null): boolean => {
-    const cl = art.claw;
-    return !!cl && !!sq && sq.c >= cl.at.col && sq.c < cl.at.col + cl.at.w && sq.r > cl.at.row - cl.at.d && sq.r <= cl.at.row;
   };
   const local = (e: PointerEvent) => {
     const rc = box.getBoundingClientRect();
@@ -4091,10 +4065,8 @@ function startRoom(
       front!.guard(performance.now(), gd, (saidLast = pickLine(ZEBRA_BACK_LINES, saidLast)));
       return;
     }
-    if (onSlot(xy.x, xy.y)) {
-      openClawMachine();
-      return;
-    }
+    // (A tap on something of the scene's own.)
+    if (roomFx?.tap?.(xy.x, xy.y)) return;
     // (A door's picture, from anywhere in the room: its card at once; its button runs you there. Nov 20.)
     const di = doorTap(xy.x, xy.y);
     if (di >= 0) return aimDoor(di);
@@ -4171,11 +4143,10 @@ function startRoom(
       const y1 = Math.min(sayHead.y + sayHead.px, H);
       return sayHead.x > 0 && sayHead.x < W && y1 - y0 >= 12 ? { x: sayHead.x, y: (y0 + y1) / 2 } : null;
     }
-    // (Boingo's claw machine's coin slot, as drawn this frame: null unless you're zoomed in at it.)
-    if (kind === "slot") {
-      const b = cabHits.slot;
-      return cab && b.on && clawE >= 0.5 ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;
-    }
+    // (Something of the scene's own: the claw machine's coin slot.)
+    const mine = roomFx?.hookAt?.(kind);
+    if (mine !== undefined) return mine;
+    if (kind === "slot") return null;
     // (The keeper: a point on his box that a tap finds, low on him first, and not under the chat box, a card or the buttons over the room,
     // as a door's picture is: at a tablet across the town chat covers the tower clerk's head and chest. The review of #1242, finding 6.)
     if (kind === "keeper" || kind === "aside") {
@@ -4208,7 +4179,7 @@ function startRoom(
   };
   const hookCam = () =>
     testSwitchesAllowed()
-      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: Math.round(clawE * 1000) / 1000, clawPlay: cab ? { stage: CLAW_PLAY.stage, held: clawNow.held, fall: clawNow.fall?.into ?? null, inTray: clawNow.inTray, down: Math.round(clawNow.down * 100) / 100 } : null }
+      ? { zoom: zoomCur, zoomTarget, room: def.home, follow, focus: [camX, camY], frames: framesN, claw: 0, clawPlay: null, ...roomFx?.hookCam?.() }
       : null;
   const hookRide = () => (testSwitchesAllowed() ? { ...seen, stepMs: you.stepMs, foot: youFoot.on ? [youFoot.x, youFoot.y] : null } : null);
   /** (Tests) A challenge's state: its step ("walk" until you're both on your marks), where you and the boss stand, the line and the board showing. */
@@ -4471,13 +4442,12 @@ function startRoom(
         you.go(path);
       }
     },
-    busy: () => !!cab && CLAW_PLAY.open,
+    busy: () => !!roomFx?.busy?.(),
     stop: () => {
       alive = false;
       if (warmTimer > 0) clearTimeout(warmTimer);
       warmTimer = -1;
-      // (Out of the Funhouse: its claw machine's controls close; any play is already done on the server.)
-      if (cab) closeClawMachine();
+      roomFx?.stop?.();
       halt();
       offOpening();
       ro.disconnect();

@@ -111,6 +111,8 @@ export interface RoomKit {
   readonly introNow: IntroNow | null;
   readonly introT: number;
   readonly attackFrame: number;
+  /** (now) The camera follows you (not looked away from you by a drag). */
+  readonly following: boolean;
 
   /** The square (c, r)'s middle on screen, into `out` (the room's `pt` unless given); false: behind the camera. */
   P(c: number, r: number, out?: Pt): boolean;
@@ -141,6 +143,8 @@ export interface RoomKit {
   figsDrawn(): SheetFig[];
   /** A canvas the room draws from was drawn on again: its pixels are sent to the GPU again. */
   touch(img: CanvasImageSource): void;
+  /** The camera's lens over the plain camera this frame: `mag` times nearer, the picture moved `oy` px down (camera.ts setView). */
+  setLens(mag: number, oy: number): void;
   /** The room's own way from `from` to `to`, or null: none. */
   findPath(from: Sq, to: Sq): Sq[] | null;
 }
