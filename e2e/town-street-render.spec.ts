@@ -333,6 +333,38 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(canvas(page)).toHaveAttribute("data-backend", "webgl");
   await expect(box).toHaveCount(0);
+  // (Dec 9) Lost while you stand in a room: the room is drawn by the same engine on the same context. Back, the room draws again, its
+  // pictures sent to the GPU again, with no reload and nothing left undrawn; out of the door, the street draws with its own pictures.
+  type R = { __shopPen?: () => { quads: number; lost: boolean; missed: string[] } | null; __shopPixels?: (x: number, y: number, w: number, h: number) => Uint8ClampedArray | null; __town3d: () => { triangles: number } | null };
+  const room = page.locator("canvas.town-shop-canvas");
+  const tower = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+  await tower.getByRole("button", { name: "Go in" }).click();
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  // (How many colors the room's frame has, drawn now and read from the engine's canvas: a blank frame has one.)
+  const roomColors = () =>
+    page.evaluate(() => {
+      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")!;
+      const d = (window as unknown as R).__shopPixels?.(0, 0, cv.width, cv.height);
+      const seen = new Set<number>();
+      if (d) for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+      return seen.size;
+    });
+  expect(await roomColors(), "the room, drawn").toBeGreaterThan(40);
+  await mark();
+  await lose(true);
+  await expect.poll(roomColors, { message: "the context back: the room is drawn again", timeout: 20_000 }).toBeGreaterThan(40);
+  const pen = await page.evaluate(() => (window as unknown as R).__shopPen?.() ?? null);
+  expect(pen!.lost).toBe(false);
+  expect(pen!.quads).toBeGreaterThan(20);
+  expect(pen!.missed).toEqual([]);
+  expect(await marked(), "lost in a room and back: no reload").toBe(true);
+  await expect(page.locator(".town-broken")).toHaveCount(0);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(room).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator(".town-loading"), "out on the street: its pictures on the GPU again").toHaveCount(0, { timeout: 40_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as R).__town3d()?.triangles ?? 0), { message: "the street is drawn by the same engine", timeout: 30_000 }).toBeGreaterThan(1000);
+  expect((await paint())!.lost).toBe(false);
+  expect(await marked(), "still the same page").toBe(true);
 });
 
 /**
