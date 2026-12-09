@@ -1174,7 +1174,10 @@ function startRoom(
   };
 
   /** The test hook's view of your ride (as the town's `youRide`): its animation and frame drawn last, its side, its view. */
-  const seen = { ride: null as string | null, anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0, wading: false };
+  /** (`box`, `scale`: your figure's box as last drawn, CSS px, and its picture's pixels on the screen's a pixel of it: the sharp test.) */
+  const seen = { ride: null as string | null, anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0, wading: false, box: [0, 0, 0, 0], scale: 0 };
+  /** (Tests, `__shopYouPic()`) The picture your figure was last drawn from (your ride's frame, your dressed pawn). */
+  let youPic: HTMLCanvasElement | null = null;
 
   // ---- The floor, baked once: every tile (turned as the layout says) into one picture of the whole room, n x n squares.
   const floor = document.createElement("canvas");
@@ -3123,6 +3126,9 @@ function startRoom(
     g.imageSmoothingEnabled = smoothDown(h / img.height, DPR);
     g.drawImage(img, x0, y0, w, h);
     g.restore();
+    seen.box = [flip < 0 ? 2 * pt.x - x0 - w : x0, y0, w, h];
+    seen.scale = (h * DPR) / img.height;
+    youPic = img;
     g.imageSmoothingEnabled = false;
     if (wading) {
       unwade(pt.x, pt.y, pt.k, w * 0.6, now);
@@ -3136,6 +3142,7 @@ function startRoom(
     youHead.on = false;
     youFig.on = false;
     seen.anim = "";
+    seen.scale = 0;
     if (fx?.hideYou?.()) return;
     you.pose(now, pose);
     // (Grex's intro: your lift under you, you standing on its plate, lifted with it.)
@@ -3177,6 +3184,9 @@ function startRoom(
     if (a) {
       g.imageSmoothingEnabled = smoothDown(h / a.img.height, DPR);
       g.drawImage(a.img, -h / 2, y0 - pt.y, h, h);
+      seen.box = [pt.x - h / 2, y0, h, h];
+      seen.scale = (h * DPR) / a.img.height;
+      youPic = a.img;
     } else {
       // The plain pawn drawn as its outline at this size (crisp up close, as the mockup's), not its 160 px picture blown up.
       const u = h / 45;
@@ -5443,7 +5453,7 @@ function startRoom(
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 0) return y;
     return c.height;
   };
-  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
+  const offHooks = setHooks({ __shopZebra: hookZebra, __shopLook: hookLook, __shopElves: hookElves, __shopAt: hookAt, __shopCrew: hookCrew, __shopIntro: hookIntro, __shopRide: hookRide, __shopYouPic: () => (testSwitchesAllowed() ? youPic : null), __shopCam: hookCam, __shopBench: hookBench, __shopStill: hookStill, __shopBackDiff: hookBackDiff, __shopFlaps: (): { title: string; rows: string[] } | null => art.flaps?.board.text() ?? null, __shopAside: hookAside });
 
   run();
   draw(performance.now()); // the first frame, before the fade lifts

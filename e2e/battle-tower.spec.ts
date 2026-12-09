@@ -338,6 +338,93 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
+/**
+ * (Dec 9, Eric: "the pawn should always be sharp"; docs/rules/eric.md) Your figure as the room last drew it: the grey between its black
+ * outline and its white fill, across each row (`drawn`, screen pixels), against the same in the picture it was drawn from (`own`), and
+ * how many screen pixels a pixel of it took (`scale`). Drawn sharp (nearest), each of its pixels is copied whole, so the grey is its own
+ * times the scale; smoothed up, a ramp is laid between each pixel and the next, about one of its pixels wider. Null: on foot (a vector).
+ */
+const sharpness = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    const r = w.__shopRide?.();
+    const pic = w.__shopYouPic?.() as HTMLCanvasElement | null;
+    const cv = document.querySelector("canvas.town-shop-canvas") as HTMLCanvasElement | null;
+    if (!r?.scale || !pic || !cv) return null;
+    // (The grey's width at each change from black to white or back along a row: only through neutral pixels, all solid.)
+    const greys = (d: Uint8ClampedArray, W: number, H: number) => {
+      const out: number[] = [];
+      for (let j = 0; j < H; j++) {
+        let dark = -1;
+        let light = -1;
+        for (let i = 0; i < W; i++) {
+          const o = (j * W + i) * 4;
+          const [R, G, B, A] = [d[o]!, d[o + 1]!, d[o + 2]!, d[o + 3]!];
+          if (A < 250 || Math.abs(R - G) > 9 || Math.abs(G - B) > 9) dark = light = -1;
+          else if (R < 50) ((light >= 0 && out.push(i - light - 1)), (dark = i), (light = -1));
+          else if (R > 235) ((dark >= 0 && out.push(i - dark - 1)), (light = i), (dark = -1));
+        }
+      }
+      return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
+    };
+    const k = cv.width / cv.getBoundingClientRect().width;
+    const [x, y, bw, bh] = (r.box as number[]).map((v) => Math.round(v * k));
+    const x0 = Math.max(0, x!);
+    const y0 = Math.max(0, y!);
+    const cw = Math.min(cv.width, x! + bw!) - x0;
+    const ch = Math.min(cv.height, y! + bh!) - y0;
+    const drawn = greys(cv.getContext("2d")!.getImageData(x0, y0, cw, ch).data, cw, ch);
+    const own = greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height);
+    return { scale: r.scale as number, drawn, own, ride: r.ride as string | null };
+  });
+/** Your pawn and its ride drawn sharp now (`where`): drawn bigger than its pixels, its grey between outline and fill is its own times the scale. */
+async function expectSharp(page: Page, where: string) {
+  // (A frame or two after the camera settles.)
+  await page.waitForTimeout(600);
+  const s = await sharpness(page);
+  expect(s?.ride, `${where}: on the ride`).toBe("riding-chirp");
+  expect(s!.drawn, `${where}: your pawn's outline on screen`).not.toBeNaN();
+  console.log(`sharp ${where}: ${JSON.stringify(s)}`);
+  // (Drawn smaller than its pixels it's smoothed down, as it should be: nothing to read.)
+  if (s!.scale < 1.05) return;
+  expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
+}
+
+test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window)", async ({ page }, info) => {
+  test.setTimeout(6 * 60_000);
+  // (Eric's PC, Dec 8: a window about 2000 px wide at a pixel ratio of 1, where your figure was drawn 1.0 to 1.5 times its pixels.)
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 2000, height: 1090 });
+  const zoom = async (close: boolean) => {
+    await page.getByRole("button", { name: close ? "Zoom in" : "Zoom out" }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__shopCam?.()?.zoom), { timeout: 10_000 }).toBe(close ? 0 : 1);
+  };
+  const both = async (where: string) => {
+    await expectSharp(page, where);
+    await zoom(true);
+    await expectSharp(page, `${where}, Close`);
+    await zoom(false);
+  };
+  await intoTower(page, "&win=1&ride=riding-chirp");
+  // (By the door, and on the floor, the Close view has you partly off the screen: their views alone. Close, by the clerk, a phone's
+  // figure is drawn 2.6 times its pixels.)
+  await expectSharp(page, "the lobby, in by its door");
+  await page.reload();
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await expect(room(page)).toHaveAttribute("data-room", "tower");
+  await both("the lobby, by a refresh");
+  // Floor 1 won (?win=1: Qxf7 mates), back from its result: the floor room, opened straight in.
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: "Start", exact: true }).click();
+  await floorThenMatch(page, 1, 1);
+  await submitMove(page, "h5f7");
+  const back = page.locator('[data-tower-result="won"]').getByRole("button", { name: "Back to the Battle Tower" });
+  await expect(back).toBeEnabled({ timeout: 120_000 });
+  await back.click();
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
+  await expectSharp(page, "floor 1, back from its result");
+});
+
 test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, the items your best floor has unlocked, greyed with why, the paused line while the shop rests; one Buy and the free refresh, greyed, the same box for each; your items on his counter), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's", { tag: "@phone-only" }, async ({ page }) => {
   await intoTower(page);
   // (The shop resting (PAUSE_SHOP, which the local server can't turn on mid-run): its card says `paused`, and a Buy greys with why. The
