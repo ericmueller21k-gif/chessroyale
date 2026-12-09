@@ -74,3 +74,23 @@ sense to me. I think they're literally like, we had different instruments, but I
    flicks past, slowing as it slows. As it lands on its pick, play `select`. Always use the steel pan, whatever voice the player chose
    for the reveal (as `levelUp` always uses the pan). These replace `hopperTick` and the landing's `hopperStop` on the dice. Keep the
    piece's drop thump (`alfilThump`).
+
+## The Dice Block's sounds: Eric's pick (Dec 9, replaces item 8's steel pan)
+Eric listened to mockups (`notes/assets/dice-sound/`: the render script `voices-mockup.cjs`, voice `muted`, pattern `alt`) and chose:
+"The third one is good, the muted one" … "more of like an alternating, like infinitely playing sound" … "I like the first one, but I think
+it needs to be sped up a lot more" … "Let's go right in the middle at 50 and then ship it. … if you could just add all three of the 40, the
+50, and 60 in the files, that way if we want one changed, it can. I don't want like an actual setting for it for the people, but like
+then I can just tell you to flip a switch to change it".
+
+9. The dice's own voice, used only by the dice (not a Settings option, not the reveal's voices): "muted", a flute or ocarina an octave
+   under the piccolo. Each note: a sine at f plus a triangle at f (gain 0.25), through a low-pass at 1700 Hz (Q 0.4), a gain envelope from
+   0 rising to 0.36 x level in min(30 ms, decay / 4), then an exponential fall over `decay`, a 5.5 Hz vibrato of 0.6 % of f on the sine. Base
+   C5 (523.25 Hz). The exact code is the `muted` entry in `voices-mockup.cjs`.
+   - Spin (the cube's tumble, and the boss-move reel's spin too): a steady alternation, C6 (2 x base) then G5 (1.5 x base), back and forth,
+     one note every `stepMs`, from the tumble's start until just before it lands. It doesn't slow. Each note's level is 0.8 and its decay
+     is min(100 ms, 1.1 x stepMs).
+   - Landing (the cube on its face, and the reel stopping on its move): three G5 notes 0.2 s apart, level 1.2, decay 220 ms.
+   - Then the piece's drop thump (`alfilThump`) as now. `hopperTick` and `hopperStop` are no longer used by the dice.
+   - `stepMs` lives in settings.ts (with the dice's beats) as a choice of 40, 50 or 60, defaulting to **50**. The comment says these are the
+     three Eric heard and that he picks by how fast the cube looks. It's a tunable for the director, not a player setting.
+   - Match its loudness in the game to the reveal's sounds (its peak, about the steel pan's).
