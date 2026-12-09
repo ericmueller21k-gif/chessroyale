@@ -12,3 +12,5 @@
 - [ ] **Release known-bugs list (Dec 2):** Eric targets release in about 30 days; a short public known-bugs list at release is OK.
 
 - (Dec 8, #1338 review follow-ups, small) alfil.test.ts:294-306 Tusks test: cast, crowd takes a glowing pawn, assert tusksCasts 1, next cast 2, then null. docs/decisions/2026-12-08-alfil-caps.md:7 "greyed" -> "grayed". Fold into the next Alfil/boss PR.
+
+- After #1333: multi-page town specs hold idle towns by default (one helper in e2e/helpers.ts, as town-chat and town-ranked do by hand): the cause behind 5 CI slowness failures Dec 7-8.
