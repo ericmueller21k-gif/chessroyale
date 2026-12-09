@@ -167,15 +167,38 @@ async function tapSquare(page: Page, sq: readonly [number, number]) {
   // (The tap on the frame its point came from: `townTap`, Nov 14.)
   expect(await townTap(page, "tap-square", sq), `${sq} drawn`).toBe(true);
 }
+/**
+ * A press of an arrow key: down, and let go as the step it took begins, so it's one square (a tap of an arrow walks one: Nov 17).
+ * Answers the step (east, north), the short way round east-west.
+ */
 async function arrowStep(page: Page, key: string) {
   const from = await you(page);
+  // (Let go in the page, the moment your square changes: data-you is written by the frame that began the step, and the key's release
+  // lands before the next frame, which drops the square the held key queued. A release sent from here came about a second later on CI's
+  // software WebGL (main, Dec 9): the held key ran 12 to 16 squares, once onto a home's strip on Fountain Street's north sidewalk, which
+  // turns the camera to face the home, and the next arrow went by that.)
+  await page.evaluate(
+    ([f, code]) => {
+      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+      const w = window as unknown as { __arrowLetGo?: Promise<void> };
+      w.__arrowLetGo = new Promise<void>((done) => {
+        const mo = new MutationObserver(() => {
+          if (cv.dataset.you === f) return;
+          mo.disconnect();
+          dispatchEvent(new KeyboardEvent("keyup", { key: code, code }));
+          done();
+        });
+        mo.observe(cv, { attributes: true, attributeFilter: ["data-you"] });
+      });
+    },
+    [from.join(","), key] as const,
+  );
   await page.keyboard.down(key);
-  // (Let go the frame you've left your square, not at expect.poll's growing gaps: on a slow runner those let a held key run on for
-  // squares, off the street and onto a sidewalk's lamp.)
-  await page.waitForFunction((f) => document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!.dataset.you !== f, from.join(","), { polling: "raf", timeout: 5000 });
+  await page.evaluate(() => Promise.race([(window as unknown as { __arrowLetGo: Promise<void> }).__arrowLetGo, new Promise((_, no) => setTimeout(() => no(new Error("no step in 5 s")), 5000))]));
   await page.keyboard.up(key);
   await settle(page);
-  return way(from, await you(page));
+  const to = await you(page);
+  return [((to[0] - from[0] + 81) % 54) - 27, to[1] - from[1]];
 }
 type R = { x: number; y: number; width: number; height: number };
 // (Null at once for something not on the page: a computer has no town bar since Nov 7.)
