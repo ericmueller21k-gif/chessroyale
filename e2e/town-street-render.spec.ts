@@ -835,11 +835,25 @@ test("a room is drawn by the engine's own renderer on every way in (Dec 9, Eric:
   await goIn();
   await inRoom("back in");
   // (The last spot kept, town/spot.ts: the town opens straight into the tower, the street not loaded; the engine starts with no world.)
+  // (Eric, Dec 9: inside a room nothing from outside it loads or runs. Every one of the street's baked pictures asked for from here on.)
+  const streetFiles: string[] = [];
+  const asked = (r: { url(): string }) => void (/\/town-pictures\//.test(new URL(r.url()).pathname) && streetFiles.push(new URL(r.url()).pathname));
+  page.on("request", asked);
   await page.reload();
   await inRoom("opened straight in");
   expect(await page.evaluate(() => (window as unknown as E).__town3d()), "the street isn't loaded yet").toBeNull();
+  // (A while in the room, a few steps walked: still nothing of the street's.)
+  await page.keyboard.down("ArrowUp");
+  await page.waitForTimeout(1200);
+  await page.keyboard.up("ArrowUp");
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as unknown as E).__town3d()), "in the room a while: the street still isn't loaded").toBeNull();
+  expect(streetFiles, "none of the street's pictures is fetched while you're in the room").toEqual([]);
   await goOut();
   await onStreet("out, the street loading into the room's engine");
+  // (They're fetched now, as you walk out: the count above could have seen them.)
+  expect(streetFiles.length, "out: the street's pictures are fetched").toBeGreaterThan(0);
+  page.off("request", asked);
   await goIn();
   await inRoom("in again");
   expect(errors).toEqual([]);
