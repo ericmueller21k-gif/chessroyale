@@ -14,7 +14,8 @@ import { BOARD_SEL, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, t
  * (signed in): the server's lines (Eric, Nov 2), "<you> challenged Alfil!" as the battle starts and "Alfil beat <you> in N moves." as it
  * finishes (a battle the server counted: 5 minutes by its clock, Dec 4); a first challenge quit (the gear's Leave or Resign before 10
  * moves) posts no outcome, and the second posts no start line.
- * The battle loaded ahead (Dec 9): on the first challenge, by his line its code is in (the match's screens, solo's code, the openings).
+ * A late start (Dec 9; the first challenge's is held back 3 s, `?lateStart`): "Loading the battle…" on a small card over his storm
+ * (`.challenge-late`), gone as the battle shows; his figure was made under the storm.
  * Babur (the default intro, round 2): in with him to his ring, across the table from him, his line, the table popping in, his attack
  * swung in place, the flash and the wipe (`canvas.boss-wipe`), the battle under it, and the gear's Leave back to where you stood.
  * Big Boy (his own intro, Nov 2): in with him to his crib's circle, onto its rug's marks across the table's place from him, his line, his
@@ -36,7 +37,7 @@ import { BOARD_SEL, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, t
  * CHALLENGE_SHOTS=<dir>: the stills (both projects) and, on the phone, the intro's frames for its GIF (docs/boss-challenge/).
  * Test hooks: the room's canvas `data-intro` (its step); `window.__shopIntro()` (the step, the layout, where you and the boss stand
  * and face, the line, the board and its stools); the storm's canvas `canvas.boss-storm` and the wipe's `canvas.boss-wipe`
- * (`data-phase`); `__townYou()` (your square, the way you face); `__battleAhead()` (what of the battle's code is in on this page).
+ * (`data-phase`); `__townYou()` (your square, the way you face).
  */
 test.use({ actionTimeout: 15_000 });
 const SHOTS = process.env.CHALLENGE_SHOTS;
@@ -61,7 +62,6 @@ type Hooks = {
   __townYou?: () => Stand | null;
   __townCam?: () => { focus: [number, number] } | null;
   __shopIntro?: () => Intro | null;
-  __battleAhead?: () => { screens: boolean; solo: boolean; openings: boolean } | null;
 };
 const town = (p: Page) => p.locator("canvas.town-canvas");
 const room = (p: Page) => p.locator("canvas.town-shop-canvas");
@@ -163,14 +163,22 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
 
   // ---- A first challenge, quit: in, the battle, and the gear's Leave (or Resign, before 10 moves): no outcome line.
   {
+    // (This battle's start is held back 3 s under his storm, a test switch: a late start, as a first visit's files on a slow connection.)
+    await page.evaluate(() => history.replaceState(null, "", "/town?lateStart=3000"));
     const { confirm, stood } = await toConfirm(page);
     await confirm.getByRole("button", { name: "Fight" }).click();
-    // The battle loads from the Fight tap (Eric, Dec 9: "the moment you hit challenge, it can probably just start loading it in the
-    // background"): by his line, long before his storm, its code is in on this page (it ran under the black on the way in).
-    await expect.poll(async () => (await intro(page))?.step ?? "", { message: "on their marks: his line", timeout: 30_000, intervals: [50] }).toBe("line");
-    expect(await page.evaluate(() => (window as unknown as Hooks).__battleAhead?.() ?? null), "the battle's code is in before the intro ends").toEqual({ screens: true, solo: true, openings: true });
+    // A battle that's late under his storm says so (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"): a
+    // small card over the storm, "Loading the battle…", in the window, gone as the battle shows.
+    const late = page.locator(".challenge-late");
+    await expect(late).toBeVisible({ timeout: 60_000 });
+    await expect(late).toHaveText("Loading the battle…");
+    await expect(storm(page)).toHaveAttribute("data-covered", "1");
+    await expect(late).toBeInViewport({ ratio: 1 });
     await expect(page.locator(BOARD_SEL.wrap).first()).toBeVisible({ timeout: 60_000 });
     await expect(storm(page)).toHaveCount(0, { timeout: 10_000 });
+    await expect(late).toHaveCount(0);
+    // (His figure was made under the storm, while Stockfish started: BossStage.tsx makeBossAhead.)
+    expect(await page.evaluate(() => performance.getEntriesByName("boss-ahead").length), "his figure made ahead").toBe(1);
     await page.getByRole("button", { name: "Match options" }).click();
     const quit = page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Leave|Resign)$/ });
     const how = (await quit.textContent())!.trim();

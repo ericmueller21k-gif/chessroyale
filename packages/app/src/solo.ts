@@ -65,8 +65,6 @@ export function loadOpenings(): Promise<readonly Opening[]> {
   );
   return libraryLoad;
 }
-/** Whether the opening library is in (a test hook's: App.tsx `__battleAhead`). */
-export const openingsLoaded = (): boolean => !!library;
 function openings(): readonly Opening[] {
   if (!library) throw new Error("The opening library isn't loaded yet: await loadOpenings() first");
   return library;

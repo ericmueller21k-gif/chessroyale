@@ -1,11 +1,10 @@
 /**
- * A challenge's load that's late (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"; the brief: "if the load
- * is late, a short card, never a stall"; docs/decisions/2026-12-09-challenge-loading.md). The battle loads ahead from the Fight tap
- * (App.tsx `bossAhead`), so its two waits are short: the black on the way into the boss's home (its code runs there) and the
- * transition's cover (the town closes and the battle starts under it). A wait still going after `CHALLENGE_FEEL.lateCardMs` (a slow
- * connection, mostly) shows this card over everything, the transition too: "Loading the battle…" and the loading card's sliding bar
- * (styles.css `.boss-loading-bar.busy`, which moves on the compositor through a long task). Plain DOM on the body, as the transition's
- * canvas is: it outlives the town's page.
+ * A challenge's battle that's late (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"; the brief: "if the
+ * load is late, a short card, never a stall"; docs/decisions/2026-12-09-challenge-loading.md). The boss's transition covers the screen
+ * while the town closes, Stockfish starts and the battle draws its first frame: about half a second, a second on a slow phone. A wait
+ * still going after `CHALLENGE_FEEL.lateCardMs` (a first visit's files on a slow connection, mostly) shows this card over everything,
+ * the transition too: "Loading the battle…" and the loading card's sliding bar (styles.css `.boss-loading-bar.busy`, which moves on
+ * the compositor through a long task). Plain DOM on the body, as the transition's canvas is: it outlives the town's page.
  */
 import { CHALLENGE_FEEL } from "./shops/challenge.ts";
 

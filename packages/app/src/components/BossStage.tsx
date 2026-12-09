@@ -27,11 +27,11 @@ export function BossStageFigure({ name, since, still, rise }: { name: string; si
 export const prewarmBoss = (name: string | undefined): (() => void) => prewarmAnims(bossAnims(name));
 
 /**
- * A boss's figure and sounds made ahead, all at once (Dec 9: a challenge from the town, under the black on the way into his home, where
- * no frame shows; App.tsx `bossAhead`): his moves and his phone bar's (what `prewarmBoss` makes in slices), the pixels of his first
- * seconds' frames (his entrance, his idle, his thinking: each frame's are made the first time it's drawn, BossEffect.tsx `frameImage`),
- * and his sounds, made in the sound worker. Made in his battle instead, the first of these cost its first frames, and the rest ran
- * while his transition slid off it. How long it took: the page's "boss-ahead" measure.
+ * A boss's figure and sounds made ahead, all at once (Dec 9: a challenge from the town, under his transition while Stockfish starts,
+ * when the page has nothing else to do; App.tsx `challengeFromTown`): his moves and his phone bar's (what `prewarmBoss` makes in
+ * slices), the pixels of his first seconds' frames (his entrance, his idle, his thinking: each frame's are made the first time it's
+ * drawn, BossEffect.tsx `frameImage`), and his sounds, made in the sound worker. Made in his battle instead, the first of these cost
+ * its first frames, and the rest ran while his transition slid off it. How long it took: the page's "boss-ahead" measure.
  */
 export function makeBossAhead(name: string | undefined): void {
   const kit = bossKit(name);

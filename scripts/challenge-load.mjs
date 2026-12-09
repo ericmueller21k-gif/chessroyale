@@ -6,7 +6,9 @@
 // the CPU at 1x and slowed 4x, a first visit each time (a new browser profile: nothing kept, the town opened straight at /town).
 //
 //   npx wrangler dev --port 8790 --var TEST_SWITCHES:1 --var MAIA_TEST:1 --var ENGINE_OFF:1 --enable-containers=false   (after npm run build)
-//   node scripts/challenge-load.mjs [bosses=alfil,tiger] [runs=3] [slow=1,4] [base=http://localhost:8790] [json=out.json]
+//   node scripts/challenge-load.mjs [bosses=alfil,tiger] [runs=3] [slow=1,4] [base=http://localhost:8790] [json=out.json] [net=4g]
+// net=4g: a first visit on a phone's connection (no service worker; from the Fight tap 150 ms each way and 4 Mbit/s down), where the
+// battle's code comes over the network: where the wait for it lands.
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -16,6 +18,7 @@ const BOSSES = arg("bosses", "alfil,tiger").split(",");
 const RUNS = Number(arg("runs", "3"));
 const SLOW = arg("slow", "1,4").split(",").map(Number);
 const JSON_OUT = arg("json", "");
+const NET = arg("net", "");
 const NAMES = { alfil: "Alfil", tiger: "Babur", bigboy: "Big Boy", hollow: "Hollow", gardener: "Puddles", wrangler: "Wrangler", grex: "Grex", gingerbread: "Ginger", folio: "Folio" };
 const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const COVER = "canvas.boss-storm,canvas.boss-wipe,canvas.boss-dark,canvas.boss-crumple,canvas.boss-splatter";
@@ -125,7 +128,7 @@ for (const id of BOSSES)
   for (const slow of SLOW) {
     const runs = [];
     for (let run = 0, tries = 0; run < RUNS; run++) {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, ...(NET ? { serviceWorkers: "block" } : {}) });
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e)));
@@ -151,6 +154,7 @@ for (const id of BOSSES)
         await page.waitForTimeout(1500);
         const cdp = await ctx.newCDPSession(page);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+        if (NET === "4g") await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 500_000, uploadThroughput: 250_000 });
         await page.evaluate(record, COVER);
         await confirm.getByRole("button", { name: "Fight" }).click();
         await page.waitForFunction(() => window.__ch.end && performance.now() > window.__ch.end + 100, null, { timeout: 180_000 });
