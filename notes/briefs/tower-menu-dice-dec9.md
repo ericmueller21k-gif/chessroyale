@@ -1,0 +1,42 @@
+# Brief: the God King's menu on a phone, and the Dice Block (Eric's phone, Dec 9, about 4:30 p.m. Central, hunchess.com = main 69f1b351)
+
+Eric's words, verbatim:
+- (with the screenshot `notes/assets/tower-menu-dec9/eric-phone-menu.png` on this branch) "The fuck is this"
+- "And I rolled a dice block, it doesn't roll flat it ended sideways, should be one side flat face up, it rolled a boss move, the cow ray,
+  no animation nothing happened"
+
+## 1. The God King's menu on his phone (Battle Tower floor, Chub, 10-minute clock, items: Crystal Ball, Freeze, Dice Block)
+The screenshot: the menu opens as a tall blue panel over the right half of the board. Each item's icon is drawn huge (about the menu's
+width), and each row's label ("Crystal Ball") is drawn over its note ("Shows the 3 best moves."). Play move, Strike and "Your items" are not
+in view (probably pushed off the top of the screen by the tall rows). The director's reading so far (not proven): the rows look as though
+the menu's sized rules aren't applying, not as though they're scaled up. `.gk-item-icon` and `.gk-command-sep/-head` live in
+`components/dice.css` (imported only by `DiceBlock.tsx`); every length in the menu is `calc(... * var(--gkm))`, set by
+`fitCommandMenu` in `BossDock.tsx` (1 on a phone: `beside` is false). Commits to read: fb04ea85d (Dec 8, "his menu twice as big where it
+fits"), 58fff8166 (Dec 8, the item icons), 4167bc58c (Dec 6, the Dice Block's menu). Reproduce it on a real phone size (iPhone in
+Playwright's devices; Eric uses iPhone Safari) with these three items, find the cause and fix it. The menu must look as it does on a
+computer, at its phone size: small icons before each label, the note under the label, every row in view.
+
+## 2. The Dice Block lands on an edge
+It "ended sideways": the cube must come to rest with one face flat and up, its face readable. Find why a landing can end on an edge or
+corner (the tumble's last frame, the rest pose, a rounding in the final rotation) and fix it for every face.
+
+## 3. A rolled boss move did nothing
+The Dice Block landed on a boss move, Moo's beam ("the cow ray"), and there was no animation and nothing happened. Find out whether the
+power didn't run at all (server, protocol, the solo/online path) or ran without its animation, and fix the cause, so a rolled boss move
+plays its full animation and its effect, as it does when the boss uses it. Check every boss move the Dice Block can land on, not just
+Moo's: if one is broken, the others may be.
+
+## Lane and budget
+1 and 2: targeted (app). 3 may touch rules or the server: targeted at least; if it changes the protocol's core or the server's rules,
+say so and the director adds full-e2e. Area pages: docs/areas/battle-tower.md, god-king.md (the Dice Block's section). Run
+`node scripts/impact.mjs` before and `--diff` before pushing. Check the menu in every key size (`node scripts/key-sizes.mjs`) and send the
+director one sheet. Watch the dice's landing and the rolled move frame by frame (`npm run frames:boss` or a short Playwright frame grab):
+a few stills of each fix, not dozens. Add one focused check per bug to the existing specs (battle-tower.spec.ts has the Dice Block and
+Crystal Ball tests). Each cause in a short decision note in `docs/decisions/`. Lessons: when the cause is a class of mistake, add it to
+`.claude/LESSONS.md`.
+
+## Deliver
+Branch `claude/fix-tower-menu-dice` from main, pushed at each real step. Then send_message the director (@parent): each cause in 2-3
+lines, the head SHA, the key-size sheet's path on your branch... no: stills go in the director-notes branch, never the PR branch (push
+them to `claude/director-notes` under `notes/assets/tower-menu-dice/`), and a short PR body (what changed, player-visible changes, changed
+checks old -> new). Don't open the PR. Commits end only with the Claude-Session line (no Co-Authored-By). American English.
