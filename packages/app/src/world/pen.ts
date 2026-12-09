@@ -350,8 +350,22 @@ interface TextPic {
   k: number;
 }
 
+const pens = new WeakMap<HTMLCanvasElement, GlPen>();
+/**
+ * `canvas`'s frame drawn again now, if the pen draws it: a WebGL canvas keeps its pixels only until the browser has shown them, so
+ * whoever copies the canvas (a picture of the screen: shops/snap.ts) asks for them first, and copies before yielding.
+ */
+export function freshen(canvas: HTMLCanvasElement): void {
+  const p = pens.get(canvas);
+  if (p && !p.lost) p.redraw?.();
+}
+
 export class GlPen implements Pen {
   readonly gl: WebGL2RenderingContext;
+  /** The owner's way to draw its frame again now (`freshen`), or none. */
+  redraw: (() => void) | null = null;
+  /** The biggest picture this GPU takes (a side, pixels). */
+  private most = 4096;
   /** The context is lost (until it's back): nothing is drawn. */
   lost = false;
   /** The last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU; the pages held. */
@@ -411,6 +425,7 @@ export class GlPen implements Pen {
       this.lost = false;
       this.setUp();
     };
+    pens.set(canvas, this);
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onBack);
     this.setUp();
@@ -454,6 +469,7 @@ export class GlPen implements Pen {
     gl.enableVertexAttribArray(4);
     gl.vertexAttribPointer(4, 1, gl.FLOAT, false, B, 36);
     gl.bindVertexArray(null);
+    this.most = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
     this.bufCap = this.idxCap = 0;
     this.pages = [];
     this.owns.clear();
@@ -482,6 +498,10 @@ export class GlPen implements Pen {
   private spotOf(img: CanvasImageSource): Spot | null {
     const [w, h] = sizeOf(img);
     if (!(w > 0 && h > 0)) return null;
+    if (w > this.most || h > this.most) {
+      this.miss("a picture bigger than this GPU's textures");
+      return null;
+    }
     let s = this.spots.get(img as object);
     if (s && (s.gen !== this.gen || s.w !== w || s.h !== h)) {
       // (Another size now: a page of its own is let go; a place on a shared page is left, as nothing on it moves.)
@@ -641,6 +661,8 @@ export class GlPen implements Pen {
   dispose(): void {
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onBack);
+    pens.delete(this.canvas);
+    this.redraw = null;
     this.lost = true;
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
@@ -1284,6 +1306,8 @@ export class GlPen implements Pen {
       if (n < 2) continue;
       const last = sub.closed ? n : n - 1;
       let di = 0;
+      let pux = 0;
+      let puy = 0;
       let left = dash ? dash[0]! : Infinity;
       let on = true;
       for (let i = 0; i < last; i++) {
@@ -1295,8 +1319,11 @@ export class GlPen implements Pen {
         if (l < 1e-6) continue;
         const ux = (x1 - x0) / l;
         const uy = (y1 - y0) / l;
-        // (The joints: a round dot where two pieces meet, so a bend has no notch; skipped for a hairline.)
-        if (!dash && hw > 0.75 && (i > 0 || sub.closed)) this.dot(x0, y0, hw);
+        // (The joints: a round dot where two pieces meet at a bend, so it has no notch; skipped for a hairline, and where the line
+        // barely turns (a curve's own pieces): the notch there is a small part of a pixel.)
+        if (!dash && hw > 0.75 && (i > 0 || sub.closed) && (i === 0 || hw * Math.abs(pux * uy - puy * ux) > 0.3 || pux * ux + puy * uy < 0)) this.dot(x0, y0, hw);
+        pux = ux;
+        puy = uy;
         while (l > 0) {
           const take = Math.min(l, left);
           if (on) {

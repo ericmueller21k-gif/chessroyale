@@ -4672,6 +4672,8 @@ function startRoom(
     if (cv.dataset.ready !== "1") cv.dataset.ready = "1";
   };
 
+  // (A picture of the screen, Folio's crumple: the room's frame drawn again as it's copied, world/pen.ts `freshen`.)
+  if (pen) pen.redraw = () => alive && draw(performance.now());
   // ---- The cards: the Shopkeeper's and the way out's show when you stop near them; the crate's from Talk.
   let card: ShopCard | null = null;
   /** The square where you closed a card: it doesn't open again until you've moved on (and where you came in through a door between rooms). */

@@ -698,7 +698,8 @@ bubble) is a textured rectangle or triangle sent to the GPU in the order the roo
 pictures in 6 draw calls. `g` in `ShopRoom.tsx` and in every scene (`FxDraw.g`) is a `Pen`: the 2D canvas's calls a room uses, so room
 code is written as before. What a room may not use (the pen names it once in the console and `__shopPen().missed` lists it): shadows,
 patterns, filters, a clip that isn't a rectangle square to the screen, a `Path2D` without its words (`pathOf`). A canvas drawn on again
-after it was first shown needs `pen.touch(canvas)` (Birdie's flap board). Nothing is kept between frames: the Nov 11 kept back, `back-gl.ts`,
+after it was first shown needs `pen.touch(canvas)` (Birdie's flap board). A WebGL canvas keeps its pixels only until they're shown, so
+whoever copies the room's canvas calls `freshen(canvas)` first and copies before yielding (`shops/snap.ts`, Folio's crumple). Nothing is kept between frames: the Nov 11 kept back, `back-gl.ts`,
 the counter's and the claw cabinet's kept pictures are `?engine=old`'s alone (the street's switch draws the 2D room as before). Hooks:
 `__shopPen()` (rectangles, triangles, draw calls, pages, `missed`), `__shopPixels(x, y, w, h)` (the room's pixels now, either way);
 `__shopStill()` says `gl` true, `backTris` 0 and the floor's triangles as `glTris`. Guard: `e2e/shop.spec.ts`, "?fps in a room …: the room
