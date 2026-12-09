@@ -230,14 +230,14 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
   // Walking round to the table's end (Eric, Nov 11, his iPhone: the table and its board ghosted there, dark patches on the floor):
   // every frame, walking and at rest, the floor's tiles lie in the floor (the pieces standing: the walls, the furniture), and nothing but
   // the door and the near wall goes see-through over you. (Before: 196 tiles stood up too, the table and rug tiles see-through.)
-  type Still = { ups: number; ghosts: string[] };
+  type Still = { ups: number; ghosts: string[]; at?: number };
   await page.evaluate(() => {
     const w = window as unknown as { __ups: Still[]; __upsOn: boolean; __shopStill?: () => Still | null };
     w.__ups = [];
     w.__upsOn = true;
     const tick = () => {
       const s = w.__shopStill?.();
-      if (s) w.__ups.push({ ups: s.ups, ghosts: s.ghosts });
+      if (s) w.__ups.push({ ups: s.ups, ghosts: s.ghosts, at: performance.now() });
       if (w.__upsOn) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -249,7 +249,10 @@ test("Rolling Dough: in, the guards watch you, the counter zebra's line, through
     w.__upsOn = false;
     return w.__ups;
   });
-  expect(ups.length, "frames sampled").toBeGreaterThan(30);
+  // (Sampled by the clock, not by a count of frames. Until Dec 9 this asked for over 30 frames, half a second at 60 a second; a room's
+  // frames on a software GPU are about 100 ms apart since the room is drawn by the engine: 30 were seen once, locally, under load.)
+  expect(ups.length, "frames sampled").toBeGreaterThanOrEqual(5);
+  expect(ups.at(-1)!.at! - ups[0]!.at!, "frames sampled over the walk, half a second or more").toBeGreaterThanOrEqual(500);
   expect(Math.max(...ups.map((u) => u.ups)), "pieces standing in a frame").toBeLessThan(60);
   expect([...new Set(ups.flatMap((u) => u.ghosts))].filter((n) => !["bdoor", "bhem", "bhem-post"].includes(n)), "see-through over you").toEqual([]);
   // (From the table's end too.)
