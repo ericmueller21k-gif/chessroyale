@@ -68,7 +68,7 @@ import { measureSound } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
-import { debugSwitch, queuePool, spareSwitch, testParams } from "./test-switches.ts";
+import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed } from "./test-switches.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
@@ -106,6 +106,12 @@ const DuelWatch = game.screen("DuelWatch");
 const solo = lazyGroup(() => import("./solo.ts"));
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen");
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen");
+// (Tests) `__battleAhead()`: what of a battle's code is in on this page (the match's screens, solo's code, the opening library).
+if (typeof window !== "undefined")
+  Object.defineProperty(window, "__battleAhead", {
+    configurable: true,
+    value: () => (testSwitchesAllowed() ? { screens: !!game.loaded(), solo: !!solo.loaded(), openings: !!solo.loaded()?.openingsLoaded() } : null),
+  });
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
 
@@ -1222,6 +1228,30 @@ export function App() {
     await startSolo("raid", { town: id });
     // (Two frames: the battle's screen is drawn under the transition before it slides off.)
     await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+  };
+  /**
+   * That battle loaded ahead of its intro's end (Eric, Dec 9: "the moment you hit challenge, it can probably just start loading it in
+   * the background"; docs/decisions/2026-12-09-challenge-loading.md). The Boss Battle screen loads all this as it opens (`playNear`
+   * below); a challenge from the town never shows that screen, so until Dec 9 it all loaded under the boss's transition.
+   * - "tap" (his confirm's Fight): Maia's files, where he may play with it, fetched into the service worker's cache: the network's
+   *   work, off the page's own thread, so the town's frames keep their time.
+   * - "black" (the black on the way into his home): the match's screens, solo's code and the opening library. A chunk's first run is
+   *   one long task (the screens with every boss's kit: a slow phone's second or two), so it runs where no frame shows. Resolves once
+   *   they're in; one that won't load is asked for again as the battle starts, which says so.
+   * Stockfish's workers still start as the town closes, under the transition: the town keeps them ended while it's open (TownPage.tsx,
+   * Nov 27: about 56 MB each beside the town's pictures, and iOS reloads a page that runs out of memory). They start off the page's
+   * thread, so they cost the transition no frame.
+   */
+  const bossAhead = (id: string, at: "tap" | "black"): Promise<void> => {
+    if (isPaused("solo")) return Promise.resolve();
+    if (at === "tap") {
+      prefetchBossAlone(id, account().profile?.rating ?? null);
+      return Promise.resolve();
+    }
+    return Promise.all([game.preload(), solo.preload().then((m) => m?.loadOpenings())]).then(
+      () => undefined,
+      () => undefined,
+    );
   };
   /**
    * The Hidden Boss's room's four go in (Nov 13; town/hidden-net.ts): the summoning has played to black in the room; you join his fight,
@@ -2768,6 +2798,7 @@ export function App() {
           tower={towerBack}
           fromWatch={fromWatchOnce}
           onBossChallenge={challengeFromTown}
+          onBossAhead={bossAhead}
           onHiddenFight={hiddenFight}
           onPlayBot={playTownBot}
           onRanked={townRanked}

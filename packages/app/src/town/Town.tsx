@@ -79,6 +79,7 @@ import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startTown3D, type Town3D } from "./engine3d.ts";
 import { AGAIN_LINE, fileLine, LOAD_3D, LOAD_LINES, LOAD_OLD, LOAD_ROOM, LoadBar } from "./load-steps.ts";
 import { hurryTowerAhead, towerAheadReady } from "./tower-ahead.ts";
+import { lateCard } from "./late-card.ts";
 import { reportBakedFallback, reportTownFallback, reportTownLate, reportTownPicture } from "../problems.ts";
 import { ADMIN_TOWN } from "./admin-town.ts";
 import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
@@ -209,6 +210,7 @@ export function TownScreen({
   askLeave,
   onBossAlone,
   onBossChallenge,
+  onBossAhead,
   onHiddenFight,
   onPlayBot,
   onRanked,
@@ -250,6 +252,12 @@ export function TownScreen({
    * screen's START does) and resolve once the battle shows (the transition slides off it). `stand`: where you stood, to come back to.
    */
   onBossChallenge?: (id: HomeId, stand: Stand | null) => Promise<void>;
+  /**
+   * That battle loaded ahead (Eric, Dec 9: "the moment you hit challenge, it can probably just start loading it in the background"):
+   * "tap", its Fight, for what loads off the page's own thread; "black", the black on the way into his home, for what would hold a
+   * frame anywhere else (resolves once it's in). App.tsx `bossAhead`.
+   */
+  onBossAhead?: (id: HomeId, at: "tap" | "black") => Promise<void>;
   /** The Hidden Boss's room's four go in (hidden-net.ts): the summoning has played to black; into his fight with your pass and seat. */
   onHiddenFight?: (lobby: string, pass: string, seat: number, stand: Stand | null) => void;
   onPlayBot?: (game: BotGameAsk) => void;
@@ -559,9 +567,12 @@ export function TownScreen({
     fadeTo(1, F.fadeMs, F.doorZoomMs - F.fadeMs);
     await later(F.doorZoomMs);
     roomLoadSlice(0);
+    // (A challenge: the battle's code runs now, under the black, and the black holds for it.)
+    const battle = challenge ? aheadUnderBlack(id) : null;
     const got = await load.catch(() => null);
     const fight = intro ? await intro.catch(() => null) : null;
     const fx = scene ? await scene.catch(() => null) : null;
+    await battle;
     if (!got || !box.current || (challenge && !fight) || (scene && !fx)) {
       // (It didn't load: back out to the town as you were.)
       roomMusic(null);
@@ -601,6 +612,21 @@ export function TownScreen({
     ctl.current?.goIn(i, true);
   };
   /**
+   * A challenge's battle loaded ahead of its intro's end (Eric, Dec 9: "the moment you hit challenge, it can probably just start
+   * loading it in the background"; docs/decisions/2026-12-09-challenge-loading.md). An intro's preview has no battle.
+   */
+  const ahead = (id: HomeId, at: "tap" | "black"): Promise<void> => (bossIn(id) ? onBossAhead?.(id, at) : undefined) ?? Promise.resolve();
+  /**
+   * Under the black on the way in: the battle's code, whose first run is a long task (the match's screens with every boss's kit: a slow
+   * phone's second or two). The black holds for it (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"),
+   * `aheadMaxMs` at the most, with the late card over it after `lateCardMs`.
+   */
+  const aheadUnderBlack = async (id: HomeId) => {
+    const late = lateCard();
+    await Promise.race([ahead(id, "black"), later(CHALLENGE_FEEL.aheadMaxMs)]);
+    late();
+  };
+  /**
    * The intro is done: the boss's transition sweeps in (outside the town's tree: it stays as the town closes), the battle starts
    * under it (the app's, as Boss alone's START), and once the battle shows it slides out.
    */
@@ -622,11 +648,14 @@ export function TownScreen({
     }
     const ready = Promise.race([music, later(MUSIC.splashHoldMs)]);
     step("stormCovers");
+    // (Loaded ahead since Dec 9, so the cover holds its shortest; a load that's late all the same says so on a small card.)
+    const late = lateCard();
     try {
       await onBossChallenge?.(id, ctl.current?.challengeStand() ?? null);
     } finally {
       step("battleReady");
       await ready;
+      late();
       await storm.out();
       step("stormGone");
       splashDone();
@@ -968,6 +997,7 @@ export function TownScreen({
     byDoor.current = false;
     step("fight");
     step("atDoor");
+    void ahead(id, "tap");
     const F = SHOP_FEEL;
     // (Eric, Nov 11: "The main room is still where you fight": his intro plays in the front room, you both coming out of the back door.)
     const intro = chunk(import("./shops/intro.ts")).then(async (m) => ({ m, intro: (await m.loadIntro(id))! }));
@@ -975,8 +1005,10 @@ export function TownScreen({
     doorPhase(RF.goIn);
     fadeTo(1, F.fadeMs);
     await later(F.fadeMs);
+    const battle = aheadUnderBlack(id);
     const fight = await intro.catch(() => null);
     const room = await front.catch(() => null);
+    await battle;
     if (!fight?.intro || !room || !box.current) {
       step("cancel");
       fadeTo(0, F.fadeMs);
@@ -1333,7 +1365,9 @@ export function TownScreen({
   /** A boss with an intro: "Fight" on its confirm. You and the boss walk to its door and in (once: a challenge already going is left alone). */
   const fight = (i: number) => {
     if (flow.current !== "town" || doorBusy.current) return;
-    if (ctl.current?.challenge(i)) step("fight");
+    if (!ctl.current?.challenge(i)) return;
+    step("fight");
+    void ahead(HOMES[i]!.id, "tap");
   };
   // (`?report`, Dec 9) A loading card gone (the street's, or the one over a building opened straight into): its first seconds watched.
   const cardUp = loading || (reloading && !inside && !broken);

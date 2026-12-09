@@ -470,6 +470,13 @@ export const CHALLENGE_FEEL = {
   coveredMinMs: 250,
   stormOutMs: 600,
   /**
+   * The battle loaded ahead (Eric, Dec 9; App.tsx `bossAhead`): the black on the way in holds for the battle's code `aheadMaxMs` at the
+   * most (ms; then the intro goes on and the rest loads as it lands). A load still going `lateCardMs` into that black, or into the
+   * transition's cover, says so on a small card (town/late-card.ts) until it's done.
+   */
+  aheadMaxMs: 8000,
+  lateCardMs: 600,
+  /**
    * The room's camera through a challenge, by layout: looking at this many squares south of the table (and west of it: the boss is
    * wider than you, and stands further out), at this zoom (0 Close, 1 the town's zoomed-in camera): you, the table, both stools and
    * the boss all in view, the boss's line under the chat log. Both at 1, as a home starts (Eric, Nov 3: the further out of the two
