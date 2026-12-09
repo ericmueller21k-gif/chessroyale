@@ -14,6 +14,8 @@ import { BOARD_SEL, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, t
  * (signed in): the server's lines (Eric, Nov 2), "<you> challenged Alfil!" as the battle starts and "Alfil beat <you> in N moves." as it
  * finishes (a battle the server counted: 5 minutes by its clock, Dec 4); a first challenge quit (the gear's Leave or Resign before 10
  * moves) posts no outcome, and the second posts no start line.
+ * A late start (Dec 9; the first challenge's is held back 3 s, `?lateStart`): "Loading the battle…" on a small card over his storm
+ * (`.challenge-late`), gone as the battle shows.
  * Babur (the default intro, round 2): in with him to his ring, across the table from him, his line, the table popping in, his attack
  * swung in place, the flash and the wipe (`canvas.boss-wipe`), the battle under it, and the gear's Leave back to where you stood.
  * Big Boy (his own intro, Nov 2): in with him to his crib's circle, onto its rug's marks across the table's place from him, his line, his
@@ -161,10 +163,20 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
 
   // ---- A first challenge, quit: in, the battle, and the gear's Leave (or Resign, before 10 moves): no outcome line.
   {
+    // (This battle's start is held back 3 s under his storm, a test switch: a late start, as a first visit's files on a slow connection.)
+    await page.evaluate(() => history.replaceState(null, "", "/town?lateStart=3000"));
     const { confirm, stood } = await toConfirm(page);
     await confirm.getByRole("button", { name: "Fight" }).click();
+    // A battle that's late under his storm says so (Eric, Dec 9: "loading screens are preferred over any time a frame is dropped"): a
+    // small card over the storm, "Loading the battle…", in the window, gone as the battle shows.
+    const late = page.locator(".challenge-late");
+    await expect(late).toBeVisible({ timeout: 60_000 });
+    await expect(late).toHaveText("Loading the battle…");
+    await expect(storm(page)).toHaveAttribute("data-covered", "1");
+    await expect(late).toBeInViewport({ ratio: 1 });
     await expect(page.locator(BOARD_SEL.wrap).first()).toBeVisible({ timeout: 60_000 });
     await expect(storm(page)).toHaveCount(0, { timeout: 10_000 });
+    await expect(late).toHaveCount(0);
     await page.getByRole("button", { name: "Match options" }).click();
     const quit = page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Leave|Resign)$/ });
     const how = (await quit.textContent())!.trim();

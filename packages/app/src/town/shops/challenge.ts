@@ -470,6 +470,11 @@ export const CHALLENGE_FEEL = {
   coveredMinMs: 250,
   stormOutMs: 600,
   /**
+   * A battle still not started this long (ms) into its transition's cover says so on a small card (town/late-card.ts) until it shows:
+   * longer than a slow phone's usual wait there (about a second), so the card never blinks on and off.
+   */
+  lateCardMs: 1500,
+  /**
    * The room's camera through a challenge, by layout: looking at this many squares south of the table (and west of it: the boss is
    * wider than you, and stands further out), at this zoom (0 Close, 1 the town's zoomed-in camera): you, the table, both stools and
    * the boss all in view, the boss's line under the chat log. Both at 1, as a home starts (Eric, Nov 3: the further out of the two

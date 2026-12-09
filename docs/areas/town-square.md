@@ -1204,6 +1204,11 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   and Puddles (the default intro). Every
   other boss's card works as before (its confirm, Leave, the Boss
   raid screen). Per player: it all happens on your own screen; the boss stays at its home for everyone else.
+- **The battle's start under the transition (measured Dec 9, [decision](../decisions/2026-12-09-challenge-loading.md)):** the cover holds
+  for the town closing, Stockfish starting (ended while the town is open) and the match's first drawing: about 0.5 s, 1.2 s on a phone
+  slowed 4x. Nothing of the battle loads before the cover: each way tried cost frames or more black than it saved. A start still going
+  `CHALLENGE_FEEL.lateCardMs` (1.5 s) into the cover shows "Loading the battle…" on a small card over it (`town/late-card.ts`,
+  `.challenge-late`; `?lateStart=MS` holds the start back for its check). Measure: `scripts/challenge-load.mjs`.
 - **The layout** (`layout`, per boss): **"across"** (the default, all five today): the boss on the table's west (the screen's
   left), you on its east, side by side on the circle's middle row, each `standOff.across` (1.5) squares out, facing each other;
   **"facing"**: the boss north, you south (`standOff.facing`, 2.5: the circles' old marks). `marksOf(layout, how)` finds the circle's
