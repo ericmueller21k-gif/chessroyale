@@ -59,13 +59,14 @@ async function tapRoom(page, kind, name, s) {
   return card;
 }
 /** Through a door of the room (its card `name`, its button `button`) into the home's `to` room. */
-async function through(page, name, button, to, hold = true) {
+async function through(page, name, button, to, hold = false) {
   const there = (ms) => part(page, to, ms).then(() => true, () => false);
   for (let i = 0; i < 4 && !(await there(200)); i++) {
     const card = await tapRoom(page, "pass", name, to === "back" ? undefined : to);
     // (A tap while the room still fades in is dropped: tapped again; a slow page gets there in its own time.)
     // (You stand at the door, its card up: the clock held from here, so the next room and its scene start at one time.)
-    // (`hold` false: a door whose card shows before you reach it. You walk the last steps on the running clock.)
+    // (`hold`: the clock held from the tap, for a door that needs no time to go through. Since Dec 9 the new engine zooms through a
+    // door, which takes frames, so the clock runs through every door and stops as the next room opens.)
     if (hold) await page.evaluate(() => window.__frameRun(0));
     await card.getByRole("button", { name: button }).click({ timeout: 5000 }).catch(() => {});
     if (await there(25_000)) break;
@@ -181,7 +182,7 @@ function init(T0) {
       if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
   } catch {}
   // The page's clock, in frames: `performance.now()` and each frame's time are K plus 1/60 s a frame drawn while the clock runs.
-  // It runs until `target` frames, and stops as a room opens (its canvas first used), so whatever was made for the room just before
+  // It runs until `target` frames, and stops as a room opens (its canvas marked with its engine), so whatever was made for the room just before
   // (its scene) and the room itself start at one time; `__frameRun(n)` runs it n frames on. The date is one fixed moment (a
   // station's board, a wall clock, the Hidden Boss's loop read the same in both).
   const K = 5_000_000;
@@ -195,7 +196,6 @@ function init(T0) {
       return T0;
     }
   };
-  const seen = new WeakSet();
   let count = 0;
   let target = Infinity;
   let lastTs = -1;
@@ -210,15 +210,13 @@ function init(T0) {
       }
       cb(vnow());
     });
-  const getContext = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (...a) {
-    if (this.classList?.contains("town-shop-canvas") && !seen.has(this)) {
-      seen.add(this);
-      target = count;
-      window.__rooms = (window.__rooms ?? 0) + 1;
-    }
-    return getContext.apply(this, a);
-  };
+  // (A room's start: its canvas's `data-engine` is set, whichever engine draws it. Since Dec 9 the new engine draws the room on the
+  // town's canvas, so the room's own canvas takes no context there. Read before the next frame: the clock hasn't moved.)
+  new MutationObserver((list) => {
+    if (!list.some((m) => m.target.classList?.contains("town-shop-canvas"))) return;
+    target = count;
+    window.__rooms = (window.__rooms ?? 0) + 1;
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
   window.__frame = () => ({ count, target, held: count >= target, rooms: window.__rooms ?? 0 });
   window.__frameRun = (n) => (target = count + n);
   let s = 0x2f6e2b1;
