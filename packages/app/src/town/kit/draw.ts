@@ -10,7 +10,10 @@
  * layer it names), its near ones in its layer, so what's inside shows through.
  */
 import type { Pt } from "../camera.ts";
-import type { Ctx } from "../paint.ts";
+import type { Ctx as TownCtx } from "../paint.ts";
+
+/** What a model's faces are drawn with: the few calls both the town's painter (paint.ts) and a room's (world/pen.ts) take. */
+export type Ctx = Pick<TownCtx, "save" | "restore" | "globalAlpha" | "setTransform" | "imageSmoothingEnabled" | "drawImage">;
 import { art2d } from "../paint.ts";
 import { bakeFace, gridTexel, rampsOf, triPixels, type Cut, type Poly, type Ramps } from "./bake.ts";
 import { affine, area, facesOf, lightStep, texOf, type Model, type PFace, type Shape, type Step, type V3 } from "./prims.ts";

@@ -7,6 +7,7 @@
  *
  * Units here: room squares (x across, z along the rows, 0 at the back wall, larger toward the camera) and lift (squares up).
  */
+import type { Pen } from "../../world/pen.ts";
 import { newPt, type Pt } from "../camera.ts";
 import { CHUTE, PILE, pickCrate, type ClawPose } from "../../claw/view.ts";
 import { drawModel, type Place } from "../kit/draw.ts";
@@ -64,7 +65,7 @@ function paint(which: "back" | "front", like: HTMLCanvasElement, draw: (g: Canva
   draw(g);
 }
 /** A cached picture over the room's canvas, pixel for pixel. */
-function blit(g: CanvasRenderingContext2D, cv: HTMLCanvasElement | null): void {
+function blit(g: Pen, cv: HTMLCanvasElement | null): void {
   if (!cv) return;
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -81,7 +82,7 @@ const shown = new Set<string>();
  * sign's chase and the arrow's bob. Fills `hits` (the coin slot's box on screen). Every offset is whole texels: the claw steps
  * across the grid as the sprites do.
  */
-export function drawCabinet(g: CanvasRenderingContext2D, p3: P3, _camX: number, c: Cabinet, pose: ClawPose, now: number, hits: CabinetHits, arrow = false, dpr = 1): void {
+export function drawCabinet(g: Pen, p3: P3, _camX: number, c: Cabinet, pose: ClawPose, now: number, hits: CabinetHits, arrow = false, dpr = 1): void {
   // Its front's left foot, the model centered on the cabinet's box, its front on the box's front (toward the camera).
   const at: Place = { x: (c.x0 + c.x1) / 2 - CLAW_W / SQ / 2, y: -c.z1, lift: 0, ux: 1, uy: 0, bx: 0, by: 1, px: SQ };
   const x = Math.round(inX(pose.x));
@@ -114,15 +115,17 @@ export function drawCabinet(g: CanvasRenderingContext2D, p3: P3, _camX: number, 
   const hide = (p: string) => !shown.has(p);
   // Still for a second frame running (the close-up while you play): what doesn't move is drawn from two pictures made once, the inside
   // (layers to 2) and the glass and front (layers 3 and 4), the moving parts live between them. Otherwise the whole model, live.
-  const key = viewKey(kp3, at, took, pose.inTray, g.canvas);
-  const steady = key === last;
+  // (The engine's layer, world/pen.ts: the whole model live each frame, its faces rectangles on the GPU; nothing is kept.)
+  const cv = (g as Partial<CanvasRenderingContext2D>).canvas ?? null;
+  const key = cv ? viewKey(kp3, at, took, pose.inTray, cv) : "";
+  const steady = !!cv && key === last;
   last = key;
-  if (!steady) drawModel(g, CLAW_CABINET, at, kp3, { dpr, move, hide });
+  if (!cv || !steady) drawModel(g, CLAW_CABINET, at, kp3, { dpr, move, hide });
   else {
     if (cache.key !== key) {
       cache.key = key;
-      paint("back", g.canvas, (c) => drawModel(c, CLAW_CABINET, at, kp3, { dpr, move, hide, pick: (s, l) => l < 3 && still(s) }));
-      paint("front", g.canvas, (c) => drawModel(c, CLAW_CABINET, at, kp3, { dpr, move, hide, pick: (s, l) => l >= 3 && l < 5 && still(s) }));
+      paint("back", cv, (c) => drawModel(c, CLAW_CABINET, at, kp3, { dpr, move, hide, pick: (s, l) => l < 3 && still(s) }));
+      paint("front", cv, (c) => drawModel(c, CLAW_CABINET, at, kp3, { dpr, move, hide, pick: (s, l) => l >= 3 && l < 5 && still(s) }));
     }
     blit(g, cache.back);
     drawModel(g, CLAW_CABINET, at, kp3, { dpr, move, hide, pick: (s, l) => l < 3 && !still(s) });

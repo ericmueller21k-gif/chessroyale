@@ -72,6 +72,9 @@ import { folioTimes, isFolio, type FoldNow } from "./challenge.ts";
 import { prepareCrumple } from "./crumple-gl.ts";
 import { PARK_TABLE, TABLE_BOARD } from "../houses/park.ts";
 import { backGl, type BackGl, type XY } from "./back-gl.ts";
+import { GlPen, type Pen } from "../../world/pen.ts";
+import { paintBubble } from "./bubble.ts";
+import { ENGINE_3D } from "../engine3d.ts";
 import { nextFrame, roomSliceMs } from "./load-slice.ts";
 import { CAB_H, cabinetOf, drawCabinet, newHits } from "./claw-cabinet.ts";
 import { drawZzz } from "../zzz.ts";
@@ -635,7 +638,7 @@ export interface RoomFx {
 }
 /** What a scene draws with: the room's canvas (CSS pixels), its camera and focus this frame, and the box's size. */
 export interface FxDraw {
-  g: CanvasRenderingContext2D;
+  g: Pen;
   v: ReturnType<typeof newView>;
   camX: number;
   camY: number;
@@ -986,7 +989,22 @@ function startRoom(
   // now: crewTakes.)
   if (art.crew) for (const k of ["leaner-a", "leaner-b", "crew-c", "crew-d"] as const) room.blocked[art.crew.places[k].at[1] * room.n + art.crew.places[k].at[0]] = 1;
   const n = room.n;
-  const g = cv.getContext("2d")!;
+  /**
+   * The room is drawn by the world engine's ordered layer (Dec 9, world/pen.ts: every picture a textured rectangle on the GPU, far to
+   * near, on the room's own WebGL canvas), as the street is by the engine. `?engine=old` (the street's own switch) draws it on a 2D
+   * canvas as before; so does a device whose WebGL 2 won't start (the town itself doesn't open there).
+   */
+  let pen: GlPen | null = null;
+  if (ENGINE_3D) {
+    try {
+      pen = new GlPen(cv);
+    } catch {
+      pen = null;
+    }
+  }
+  const g: Pen = pen ?? cv.getContext("2d")!;
+  cv.dataset.engine = pen ? "3d" : "old";
+  cv.dataset.backend = pen ? "webgl" : "2d";
   // (Through the door from the home's other room: just inside it, facing away from it, into the room.)
   const arrive = arrived ? passArrive(room, typeof arrived === "string" ? arrived : undefined) : null;
   const keeperSq = (from: Sq): Sq | null => (def.keeper[0] ? tapTarget(room, from, def.keeper[0].c, def.keeper[0].r).dest : null);
@@ -1932,9 +1950,11 @@ function startRoom(
   let triN = 0;
   /** A source triangle of `img` (u, v pixels) onto a screen triangle, clipped to it (a hair wider, so no seam shows). */
   const tri = (img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, u0: number, v0: number, u1: number, v1: number, u2: number, v2: number, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number) => {
+    triN++;
+    // (The engine's layer: the GPU's own triangle, the picture stretched straight across it as the clipped one is.)
+    if (pen) return pen.tri(img, sx - 1, sy - 1, sw + 2, sh + 2, u0, v0, u1, v1, u2, v2, x0, y0, x1, y1, x2, y2);
     const cx = (x0 + x1 + x2) / 3;
     const cy = (y0 + y1 + y2) / 3;
-    triN++;
     g.save();
     g.beginPath();
     g.moveTo(x0 + Math.sign(x0 - cx) * 0.6, y0 + Math.sign(y0 - cy) * 0.6);
@@ -2771,7 +2791,8 @@ function startRoom(
     // (Birdie's split-flap board: moved on, its flaps drawn over the board, smoothed from its own finer pixels.)
     if (art.flaps && u.name === art.flaps.piece) {
       const fl = art.flaps;
-      fl.board.tick(now);
+      // (Its canvas drawn on again: sent to the GPU again, the engine's layer.)
+      if (fl.board.tick(now)) pen?.touch(fl.board.canvas);
       g.imageSmoothingEnabled = true;
       g.drawImage(fl.board.canvas, x + fl.x * s, y + fl.y * s, fl.w * s, fl.h * s);
       g.imageSmoothingEnabled = false;
@@ -2820,10 +2841,12 @@ function startRoom(
       x1 = Math.max(x1, cX[i]! + iw * s);
       y1 = Math.max(y1, cY[i]! + card * s);
     }
-    const rest = sameBg(bgNow, k.prev);
+    // (The engine's layer draws its slices each frame: a few rectangles on the GPU, nothing kept.)
+    const rest = !pen && sameBg(bgNow, k.prev);
     k.prev.set(bgNow);
-    let c: CanvasRenderingContext2D = g;
+    let c: Pen = g;
     if (rest) {
+      let kc: CanvasRenderingContext2D;
       // (The view rests: its own canvas, the part on screen, on whole device pixels.)
       const X0 = Math.floor(Math.max(0, x0) * DPR);
       const Y0 = Math.floor(Math.max(0, y0) * DPR);
@@ -2833,11 +2856,12 @@ function startRoom(
       if (k.cv.width < w || k.cv.height < h) ((k.cv.width = Math.max(k.cv.width, w)), (k.cv.height = Math.max(k.cv.height, h)));
       Object.assign(k, { x: X0 / DPR, y: Y0 / DPR, w, h });
       k.key.set(bgNow);
-      c = k.cv.getContext("2d")!;
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, k.cv.width, k.cv.height);
-      c.setTransform(DPR, 0, 0, DPR, -X0, -Y0);
-      c.imageSmoothingEnabled = false;
+      kc = k.cv.getContext("2d")!;
+      kc.setTransform(1, 0, 0, 1, 0, 0);
+      kc.clearRect(0, 0, k.cv.width, k.cv.height);
+      kc.setTransform(DPR, 0, 0, DPR, -X0, -Y0);
+      kc.imageSmoothingEnabled = false;
+      c = kc;
       if (w === 0 || h === 0) return;
     }
     for (let i = 0; i < n; i++) {
@@ -4083,57 +4107,12 @@ function startRoom(
     rc?.mark(k === 1 ? RP.you : k === 2 ? RP.bosses : k >= 3 && k <= 6 ? RP.props : RP.people);
   };
   /** A speech bubble's lines (wrapped once for its words, at its size). */
-  const bubbles = new Map<string, { lines: string[]; w: number }>();
   /**
    * The boss's line in a speech bubble (the town's: white, rounded, its tail pointing down at the speaker's head `ax`, `ay`), sized for
    * the boss drawn `px` tall (challenge.ts bubbleSize: Eric, Nov 4, a speech bubble for his size, just over his head), inside the view.
    */
-  const drawBubble = (text: string, ax: number, ay: number, px: number) => {
-    const z = bubbleSize(px);
-    const s = z.s;
-    g.font = `500 ${z.font}px Archivo, system-ui, sans-serif`;
-    const key = `${z.font}|${text}`;
-    let b = bubbles.get(key);
-    if (!b) {
-      const lines: string[] = [];
-      let line = "";
-      for (const w of text.split(" ")) {
-        const tt = line ? `${line} ${w}` : w;
-        if (g.measureText(tt).width > z.wrap && line) {
-          lines.push(line);
-          line = w;
-        } else line = tt;
-      }
-      if (line) lines.push(line);
-      b = { lines, w: Math.max(...lines.map((l) => g.measureText(l).width)) + 16 * s };
-      if (bubbles.size > 40) bubbles.clear();
-      bubbles.set(key, b);
-    }
-    const lh = 14 * s;
-    const h = b.lines.length * lh + 8 * s;
-    const bx = Math.max(6, Math.min(W - b.w - 6, ax - b.w / 2));
-    const by = Math.max(6, ay - z.gap - h - 7 * s);
-    g.save();
-    g.shadowColor = "rgba(0,0,0,.25)";
-    g.shadowBlur = 8 * s;
-    g.shadowOffsetY = 2 * s;
-    g.fillStyle = "#fff";
-    g.beginPath();
-    g.roundRect(bx, by, b.w, h, 12 * s);
-    g.fill();
-    const tx = Math.max(bx + 14 * s, Math.min(bx + b.w - 14 * s, ax));
-    g.beginPath();
-    g.moveTo(tx - 6 * s, by + h - 1);
-    g.lineTo(tx + 6 * s, by + h - 1);
-    g.lineTo(tx, by + h + 7 * s);
-    g.closePath();
-    g.fill();
-    g.restore();
-    g.fillStyle = "#1d1b19";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    for (let i = 0; i < b.lines.length; i++) g.fillText(b.lines[i]!, bx + b.w / 2, by + 5 * s + lh / 2 + i * lh);
-  };
+  /** A line in the town's speech bubble over a head (shops/bubble.ts). */
+  const drawBubble = (text: string, ax: number, ay: number, px: number) => paintBubble(g, W, text, ax, ay, px, DPR);
   const drawTag = (text: string, kind: TagKind, x: number, y: number) => {
     const c = tag(text, kind);
     const w = c.width / DPR;
@@ -4557,7 +4536,11 @@ function startRoom(
     bgNow[4] = W;
     bgNow[5] = H;
     bgNow[6] = DPR;
-    if (still && sameBg(bgNow, bgStill)) {
+    if (pen) {
+      // (The engine's layer: the whole frame handed to the GPU each time, the back's floor as its own triangles. Nothing is kept.)
+      pen.begin(cv.width, cv.height);
+      drawBack2d(rc);
+    } else if (still && sameBg(bgNow, bgStill)) {
       // The view rests: the back as it was kept, pixel for pixel.
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.imageSmoothingEnabled = false;
@@ -4680,6 +4663,7 @@ function startRoom(
       if (P((a.c + b.c) / 2, (a.r + b.r) / 2)) drawBubble(cl, pt.x, pt.y - 28 * (pt.k / SQ), 25 * (pt.k / SQ));
     }
     rc?.mark(RP.labels);
+    pen?.end();
     placeCard();
     rc?.mark(RP.chips);
     const h = you.here();
@@ -5399,11 +5383,12 @@ function startRoom(
    * usual.
    */
   const hookBackDiff = () => {
-    if (!testSwitchesAllowed() || !gb || gb.lost) return null;
+    if (!testSwitchesAllowed() || pen || !gb || gb.lost) return null;
+    const g2 = g as CanvasRenderingContext2D;
     drawBack2d(null);
-    const a = g.getImageData(0, 0, cv.width, cv.height).data;
+    const a = g2.getImageData(0, 0, cv.width, cv.height).data;
     drawBackGl(gb, null);
-    const b = g.getImageData(0, 0, cv.width, cv.height).data;
+    const b = g2.getImageData(0, 0, cv.width, cv.height).data;
     let over8 = 0;
     let over48 = 0;
     let sum = 0;
@@ -5564,6 +5549,7 @@ function startRoom(
       offHooks();
       gb?.dispose();
       gb = null;
+      pen?.dispose();
     },
   };
 }

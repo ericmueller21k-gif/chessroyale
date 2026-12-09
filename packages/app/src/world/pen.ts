@@ -1,0 +1,1268 @@
+/**
+ * The engine's ordered layer (Dec 9; Eric: "Every single thing should be built on the new engine in the entire open world."): a world
+ * seen from inside (a room) is drawn far to near, in the order its pieces are handed over, by the GPU. Each picture is a textured
+ * rectangle or triangle on WebGL 2, its pixels on shared pages (2048 a side; a big picture on a page of its own), so a frame of some
+ * hundreds of pictures is a handful of draw calls and nothing is rasterized on the CPU (Safari's 2D canvas rasterizes there: a room's
+ * 2D frame cost Eric's iPhone 20 ms outside our code, docs/decisions/2026-12-09-rooms-on-engine.md).
+ *
+ * It takes the calls a 2D canvas takes (`Pen`: the part of `CanvasRenderingContext2D` a room's frame uses), so every room, scene and
+ * intro draws through it as it drew on the 2D canvas, in the same order, with the same numbers; `?engine=old` hands the same code a 2D
+ * canvas. Beyond those calls: `tri` (a picture's triangle onto a screen triangle: the floor), `touch` (a canvas drawn on again after
+ * it was first shown), `begin` / `end` (a frame) and `pixels` (tests).
+ *
+ * What it draws: pictures (nearest or smooth, each kept inside its own source rectangle), flat fills, paths (filled: any simple
+ * outline; stroked: butt or round ends, dashes), radial and linear gradients (a row of a small page each), text (each line made once
+ * as a picture). Blends: source-over, lighter, multiply. A clip is a rectangle square to the screen. Not here (a room's frame uses
+ * none): shadows, patterns, filters, a clip of another shape, a path with holes.
+ *
+ * No Three.js: one program, one vertex buffer written a frame. The canvas is the room's own (opaque).
+ */
+
+/** The calls a room's frame makes: the same on a 2D canvas (`?engine=old`) and on the pen. */
+export type Pen = Pick<
+  CanvasRenderingContext2D,
+  | "drawImage"
+  | "save"
+  | "restore"
+  | "translate"
+  | "scale"
+  | "rotate"
+  | "transform"
+  | "setTransform"
+  | "globalAlpha"
+  | "globalCompositeOperation"
+  | "imageSmoothingEnabled"
+  | "fillStyle"
+  | "strokeStyle"
+  | "lineWidth"
+  | "lineCap"
+  | "lineJoin"
+  | "setLineDash"
+  | "fillRect"
+  | "beginPath"
+  | "closePath"
+  | "moveTo"
+  | "lineTo"
+  | "rect"
+  | "roundRect"
+  | "arc"
+  | "ellipse"
+  | "quadraticCurveTo"
+  | "bezierCurveTo"
+  | "fill"
+  | "stroke"
+  | "clip"
+  | "font"
+  | "textAlign"
+  | "textBaseline"
+  | "fillText"
+  | "measureText"
+  | "createRadialGradient"
+  | "createLinearGradient"
+>;
+
+const VS = `#version 300 es
+in vec2 aPos;
+in vec2 aUV;
+in vec4 aRect;
+in vec4 aColor;
+in float aMode;
+uniform vec2 uView;
+out vec2 vUV;
+out vec4 vRect;
+out vec4 vColor;
+out float vMode;
+void main() {
+  gl_Position = vec4(aPos.x / uView.x * 2.0 - 1.0, 1.0 - aPos.y / uView.y * 2.0, 0.0, 1.0);
+  vUV = aUV;
+  vRect = aRect;
+  vColor = aColor;
+  vMode = aMode;
+}`;
+// (Modes: 0 a picture smoothed, 1 a picture's nearest pixel, 2 a flat color, 3 a radial gradient (its row in vRect.x, vUV its place
+// in the gradient's own space, 1 at its edge), 4 a linear one (vUV.x along it).)
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uSize;
+in vec2 vUV;
+in vec4 vRect;
+in vec4 vColor;
+in float vMode;
+out vec4 o;
+void main() {
+  if (vMode > 1.5 && vMode < 2.5) { o = vColor; return; }
+  vec2 uv;
+  if (vMode > 2.5) {
+    float t = clamp(vMode > 3.5 ? vUV.x : length(vUV), 0.0, 1.0);
+    uv = vec2(0.5 + t * 255.0, vRect.x + 0.5);
+  } else {
+    uv = clamp(vUV, vRect.xy, vRect.zw);
+    if (vMode > 0.5) uv = floor(uv) + 0.5;
+  }
+  o = texture(uTex, uv / uSize) * vColor;
+}`;
+
+const PAGE = 2048;
+/** A picture wider or taller than this gets a page of its own. */
+const SHARED_MOST = 1024;
+const GAP = 2;
+/** Past this many shared pages, every picture is placed again from the first (a long stay's bubbles and tags used up and let go). */
+const PAGES_MOST = 8;
+const GRAD_ROWS = 256;
+/** Floats a vertex: x, y, u, v, the source rectangle (4), the color (4 bytes as one float's bits), the mode. */
+const STRIDE = 10;
+const VERTS_MOST = 65535;
+
+type Blend = 0 | 1 | 2;
+const BLENDS: Record<string, Blend> = { "source-over": 0, lighter: 1, multiply: 2 };
+
+interface PageTex {
+  tex: WebGLTexture;
+  w: number;
+  h: number;
+  /** A shared page's shelves: each `[y, height, x used]`. */
+  shelves: number[][] | null;
+  low: number;
+}
+interface Spot {
+  page: PageTex;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Its pixels are to go up (again) before it's next drawn. */
+  dirty: boolean;
+  gen: number;
+}
+interface Run {
+  tex: WebGLTexture | null;
+  tw: number;
+  th: number;
+  blend: Blend;
+  /** The clip: x, y, w, h in device pixels from the top-left, or -1: none. */
+  cx: number;
+  cy: number;
+  cw: number;
+  ch: number;
+  first: number;
+  count: number;
+}
+
+/** A gradient as the pen keeps it: its stops, its shape in the space it was made in, its row on the gradients' page this frame. */
+class PenGradient implements CanvasGradient {
+  readonly stops: [number, string][] = [];
+  row = -1;
+  frame = -1;
+  constructor(
+    readonly radial: boolean,
+    readonly x0: number,
+    readonly y0: number,
+    readonly x1: number,
+    readonly y1: number,
+    readonly r1: number,
+    /** The transform it was made under isn't kept: a canvas gradient lies in the space of whatever is filled with it. */
+  ) {}
+  addColorStop(offset: number, color: string): void {
+    this.stops.push([offset, color]);
+  }
+}
+
+interface State {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+  alpha: number;
+  blend: Blend;
+  comp: GlobalCompositeOperation;
+  smooth: boolean;
+  fill: string | CanvasGradient | CanvasPattern;
+  stroke: string | CanvasGradient | CanvasPattern;
+  lineWidth: number;
+  lineCap: CanvasLineCap;
+  lineJoin: CanvasLineJoin;
+  dash: number[];
+  font: string;
+  align: CanvasTextAlign;
+  baseline: CanvasTextBaseline;
+  cx: number;
+  cy: number;
+  cw: number;
+  ch: number;
+}
+const newState = (): State => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, alpha: 1, blend: 0, comp: "source-over", smooth: true, fill: "#000", stroke: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter", dash: [], font: "10px sans-serif", align: "start", baseline: "alphabetic", cx: -1, cy: 0, cw: 0, ch: 0 });
+
+/** A CSS color as premultiplied bytes packed little-endian (r, g, b, a), and its alpha; made once a color. */
+const colors = new Map<string, readonly [number, number, number, number]>();
+let colorCtx: CanvasRenderingContext2D | null = null;
+export function rgbaOf(css: string): readonly [number, number, number, number] {
+  let c = colors.get(css);
+  if (c) return c;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let a = 1;
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(css);
+  const fn = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(css);
+  if (hex && (hex[1]!.length === 6 || hex[1]!.length === 8)) {
+    const h = hex[1]!;
+    r = parseInt(h.slice(0, 2), 16);
+    g = parseInt(h.slice(2, 4), 16);
+    b = parseInt(h.slice(4, 6), 16);
+    if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
+  } else if (hex && (hex[1]!.length === 3 || hex[1]!.length === 4)) {
+    const h = hex[1]!;
+    r = parseInt(h[0]! + h[0]!, 16);
+    g = parseInt(h[1]! + h[1]!, 16);
+    b = parseInt(h[2]! + h[2]!, 16);
+    if (h.length === 4) a = parseInt(h[3]! + h[3]!, 16) / 255;
+  } else if (fn) {
+    r = +fn[1]!;
+    g = +fn[2]!;
+    b = +fn[3]!;
+    a = fn[4] === undefined ? 1 : +fn[4];
+  } else {
+    // (Any other CSS color: as a 2D canvas reads it.)
+    colorCtx ??= document.createElement("canvas").getContext("2d")!;
+    colorCtx.fillStyle = "#000";
+    colorCtx.fillStyle = css;
+    const read = colorCtx.fillStyle as string;
+    if (read !== css) return rgbaOf(read);
+  }
+  c = [r, g, b, Math.max(0, Math.min(1, a))];
+  if (colors.size > 4000) colors.clear();
+  colors.set(css, c);
+  return c;
+}
+
+const sizeOf = (img: CanvasImageSource): [number, number] => {
+  const i = img as { naturalWidth?: number; naturalHeight?: number; videoWidth?: number; videoHeight?: number; width: number | SVGAnimatedLength; height: number | SVGAnimatedLength };
+  if (i.naturalWidth) return [i.naturalWidth, i.naturalHeight!];
+  if (i.videoWidth) return [i.videoWidth, i.videoHeight!];
+  return [i.width as number, i.height as number];
+};
+
+/** The text's lines made once as pictures: by font, color, alignment, size on the screen and the words. */
+interface TextPic {
+  cv: HTMLCanvasElement;
+  /** Where the text's own anchor lies in the picture (its pixels), and the picture's pixels a unit of the text's space. */
+  ax: number;
+  ay: number;
+  k: number;
+}
+
+export class GlPen implements Pen {
+  readonly gl: WebGL2RenderingContext;
+  /** The context is lost (until it's back): nothing is drawn. */
+  lost = false;
+  /** The last frame: rectangles and triangles drawn, draw calls, pictures sent to the GPU; the pages held. */
+  readonly stats = { quads: 0, tris: 0, calls: 0, uploads: 0, pages: 0, own: 0, resets: 0 };
+  /** Calls the pen can't draw, each named once (a room's frame is meant to make none). */
+  readonly missed = new Set<string>();
+
+  private prog: WebGLProgram | null = null;
+  private vao: WebGLVertexArrayObject | null = null;
+  private vbo: WebGLBuffer | null = null;
+  private ibo: WebGLBuffer | null = null;
+  private uView: WebGLUniformLocation | null = null;
+  private uSize: WebGLUniformLocation | null = null;
+  private vcap = 4096;
+  private f32 = new Float32Array(this.vcap * STRIDE);
+  private u32 = new Uint32Array(this.f32.buffer);
+  private idx = new Uint16Array(this.vcap * 2);
+  private vn = 0;
+  private in_ = 0;
+  private bufCap = 0;
+  private idxCap = 0;
+  private runs: Run[] = [];
+  private runN = 0;
+  private run: Run | null = null;
+
+  private spots = new WeakMap<object, Spot>();
+  private gen = 1;
+  private pages: PageTex[] = [];
+  private owns = new Set<PageTex>();
+  private grad: PageTex | null = null;
+  private gradRow = 0;
+  private gradPx = new Uint8Array(256 * 4);
+  private frame = 0;
+
+  private W = 1;
+  private H = 1;
+  private s: State = newState();
+  private stack: State[] = [];
+  private depth = 0;
+  /** The path: each outline's points on the screen (x, y each), and whether it's closed. */
+  private subs: { pts: number[]; closed: boolean }[] = [];
+  private sub: { pts: number[]; closed: boolean } | null = null;
+  private texts = new Map<string, TextPic>();
+  private measure: CanvasRenderingContext2D | null = null;
+  private readonly onLost: (e: Event) => void;
+  private readonly onBack: () => void;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+    if (!gl) throw new Error("no WebGL 2");
+    this.gl = gl;
+    this.onLost = (e) => {
+      e.preventDefault();
+      this.lost = true;
+    };
+    this.onBack = () => {
+      this.lost = false;
+      this.setUp();
+    };
+    canvas.addEventListener("webglcontextlost", this.onLost);
+    canvas.addEventListener("webglcontextrestored", this.onBack);
+    this.setUp();
+  }
+
+  /** Everything of the GPU's made (again, once a lost context is back): the pictures go up again as they're next drawn. */
+  private setUp(): void {
+    const gl = this.gl;
+    const sh = (type: number, src: string) => {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    };
+    const p = gl.createProgram()!;
+    const vs = sh(gl.VERTEX_SHADER, VS);
+    const fs = sh(gl.FRAGMENT_SHADER, FS);
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    ["aPos", "aUV", "aRect", "aColor", "aMode"].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`pen: ${gl.getProgramInfoLog(p) ?? ""} ${gl.getShaderInfoLog(vs) ?? ""} ${gl.getShaderInfoLog(fs) ?? ""}`);
+    this.prog = p;
+    this.uView = gl.getUniformLocation(p, "uView");
+    this.uSize = gl.getUniformLocation(p, "uSize");
+    this.vao = gl.createVertexArray();
+    this.vbo = gl.createBuffer();
+    this.ibo = gl.createBuffer();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+    const B = STRIDE * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, B, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, B, 8);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, B, 16);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, B, 32);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, B, 36);
+    gl.bindVertexArray(null);
+    this.bufCap = this.idxCap = 0;
+    this.pages = [];
+    this.owns.clear();
+    this.grad = null;
+    this.gen++;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+  }
+
+  private newTex(w: number, h: number): WebGLTexture {
+    const gl = this.gl;
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  /** Where `img`'s pixels lie on the GPU, sent there if they aren't (or were drawn on again: `touch`); null: a picture with no size. */
+  private spotOf(img: CanvasImageSource): Spot | null {
+    const [w, h] = sizeOf(img);
+    if (!(w > 0 && h > 0)) return null;
+    let s = this.spots.get(img as object);
+    if (s && (s.gen !== this.gen || s.w !== w || s.h !== h)) {
+      // (Another size now: a page of its own is let go; a place on a shared page is left, as nothing on it moves.)
+      if (s.gen === this.gen && this.owns.delete(s.page)) this.gl.deleteTexture(s.page.tex);
+      s = undefined;
+    }
+    if (!s) {
+      s = this.place(w, h);
+      this.spots.set(img as object, s);
+    }
+    if (s.dirty) {
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, s.page.tex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, img as TexImageSource);
+      s.dirty = false;
+      this.stats.uploads++;
+    }
+    return s;
+  }
+  private place(w: number, h: number): Spot {
+    if (w > SHARED_MOST || h > SHARED_MOST) {
+      const page: PageTex = { tex: this.newTex(w, h), w, h, shelves: null, low: 0 };
+      this.owns.add(page);
+      return { page, x: 0, y: 0, w, h, dirty: true, gen: this.gen };
+    }
+    for (let i = this.pages.length - 1; i >= 0; i--) {
+      const at = this.fit(this.pages[i]!, w, h);
+      if (at) return { page: this.pages[i]!, x: at[0], y: at[1], w, h, dirty: true, gen: this.gen };
+    }
+    const page: PageTex = { tex: this.newTex(PAGE, PAGE), w: PAGE, h: PAGE, shelves: [], low: 0 };
+    this.pages.push(page);
+    const at = this.fit(page, w, h)!;
+    return { page, x: at[0], y: at[1], w, h, dirty: true, gen: this.gen };
+  }
+  /** A place for `w` x `h` on a shared page's shelves (the lowest shelf tall enough and not too tall, else a new one), or null: full. */
+  private fit(p: PageTex, w: number, h: number): [number, number] | null {
+    const need = h + GAP;
+    let best: number[] | null = null;
+    for (const sh of p.shelves!) if (sh[1]! >= need && sh[1]! <= need * 1.5 + 4 && sh[2]! + w + GAP <= p.w && (!best || sh[1]! < best[1]!)) best = sh;
+    if (!best) {
+      if (p.low + need > p.h) return null;
+      best = [p.low, need, 0];
+      p.shelves!.push(best);
+      p.low += need;
+    }
+    const x = best[2]!;
+    best[2] = x + w + GAP;
+    return [x, best[0]!];
+  }
+
+  /** `img` (a canvas) was drawn on again: its pixels go up again before it's next drawn. */
+  touch(img: CanvasImageSource): void {
+    const s = this.spots.get(img as object);
+    if (s) s.dirty = true;
+  }
+
+  // ---- A frame.
+  /** A frame of `w` x `h` device pixels begins: cleared, every setting as a new 2D canvas has it. */
+  begin(w: number, h: number): void {
+    this.W = w;
+    this.H = h;
+    this.frame++;
+    this.vn = this.in_ = this.runN = 0;
+    this.run = null;
+    this.depth = 0;
+    Object.assign(this.s, newState());
+    this.subs.length = 0;
+    this.sub = null;
+    this.gradRow = 0;
+    const st = this.stats;
+    st.quads = st.tris = st.calls = st.uploads = 0;
+    if (this.lost) return;
+    if (this.pages.length > PAGES_MOST) {
+      // (Used up by pictures long let go: every picture is placed again as it's next drawn.)
+      for (const p of this.pages) this.gl.deleteTexture(p.tex);
+      for (const p of this.owns) this.gl.deleteTexture(p.tex);
+      this.pages = [];
+      this.owns.clear();
+      this.gen++;
+      st.resets++;
+    }
+    const gl = this.gl;
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  /** The frame ends: everything handed over is drawn. */
+  end(): void {
+    this.flush();
+    this.stats.pages = this.pages.length;
+    this.stats.own = this.owns.size;
+  }
+  private flush(): void {
+    const gl = this.gl;
+    if (this.lost || !this.runN || gl.isContextLost()) {
+      this.vn = this.in_ = this.runN = 0;
+      this.run = null;
+      return;
+    }
+    gl.useProgram(this.prog);
+    gl.uniform2f(this.uView, this.W, this.H);
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    if (this.bufCap < this.vcap) {
+      gl.bufferData(gl.ARRAY_BUFFER, this.f32.byteLength, gl.DYNAMIC_DRAW);
+      this.bufCap = this.vcap;
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.f32, 0, this.vn * STRIDE);
+    if (this.idxCap < this.idx.length) {
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idx.byteLength, gl.DYNAMIC_DRAW);
+      this.idxCap = this.idx.length;
+    }
+    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, this.idx, 0, this.in_);
+    gl.activeTexture(gl.TEXTURE0);
+    let blend = -1;
+    let clip = false;
+    for (let i = 0; i < this.runN; i++) {
+      const r = this.runs[i]!;
+      if (!r.count) continue;
+      if (r.blend !== blend) {
+        blend = r.blend;
+        if (blend === 0) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        else if (blend === 1) gl.blendFunc(gl.ONE, gl.ONE);
+        else gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
+      }
+      if (r.cx >= 0) {
+        if (!clip) gl.enable(gl.SCISSOR_TEST);
+        clip = true;
+        gl.scissor(r.cx, this.H - r.cy - r.ch, r.cw, r.ch);
+      } else if (clip) {
+        gl.disable(gl.SCISSOR_TEST);
+        clip = false;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, r.tex);
+      gl.uniform2f(this.uSize, r.tw, r.th);
+      gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_SHORT, r.first * 2);
+      this.stats.calls++;
+    }
+    if (clip) gl.disable(gl.SCISSOR_TEST);
+    gl.bindVertexArray(null);
+    this.vn = this.in_ = this.runN = 0;
+    this.run = null;
+  }
+  /** The canvas's pixels as drawn (rows from the top), right after `end` (tests). */
+  pixels(): Uint8ClampedArray<ArrayBuffer> {
+    const gl = this.gl;
+    const w = this.W;
+    const h = this.H;
+    const raw = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) out.set(raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    return out;
+  }
+  /** Let go: the context given back, the listeners off. */
+  dispose(): void {
+    this.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onBack);
+    this.lost = true;
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+
+  // ---- Vertices.
+  /** Room for `v` vertices and `i` indices in a run on `tex` with the blend and clip now; the first vertex's number. */
+  private need(page: PageTex | null, v: number, i: number): number {
+    if (this.vn + v > VERTS_MOST) this.flush();
+    if (this.vn + v > this.vcap) {
+      while (this.vn + v > this.vcap) this.vcap *= 2;
+      const f = new Float32Array(this.vcap * STRIDE);
+      f.set(this.f32.subarray(0, this.vn * STRIDE));
+      this.f32 = f;
+      this.u32 = new Uint32Array(f.buffer);
+    }
+    if (this.in_ + i > this.idx.length) {
+      const n = new Uint16Array(Math.max(this.idx.length * 2, this.in_ + i));
+      n.set(this.idx.subarray(0, this.in_));
+      this.idx = n;
+    }
+    const s = this.s;
+    let r = this.run;
+    // (A flat fill goes in whatever run is open: it reads no picture.)
+    const tex = page ? page.tex : (r?.tex ?? null);
+    if (!r || r.tex !== tex || r.blend !== s.blend || r.cx !== s.cx || r.cy !== s.cy || r.cw !== s.cw || r.ch !== s.ch) {
+      r = this.runs[this.runN] ??= { tex: null, tw: 1, th: 1, blend: 0, cx: -1, cy: 0, cw: 0, ch: 0, first: 0, count: 0 };
+      this.runN++;
+      r.tex = tex;
+      r.tw = page ? page.w : (this.run?.tw ?? 1);
+      r.th = page ? page.h : (this.run?.th ?? 1);
+      r.blend = s.blend;
+      r.cx = s.cx;
+      r.cy = s.cy;
+      r.cw = s.cw;
+      r.ch = s.ch;
+      r.first = this.in_;
+      r.count = 0;
+      this.run = r;
+    }
+    r.count += i;
+    return this.vn;
+  }
+  private vert(x: number, y: number, u: number, v: number, r0: number, r1: number, r2: number, r3: number, color: number, mode: number): void {
+    const o = this.vn++ * STRIDE;
+    const f = this.f32;
+    f[o] = x;
+    f[o + 1] = y;
+    f[o + 2] = u;
+    f[o + 3] = v;
+    f[o + 4] = r0;
+    f[o + 5] = r1;
+    f[o + 6] = r2;
+    f[o + 7] = r3;
+    this.u32[o + 8] = color;
+    f[o + 9] = mode;
+  }
+  /** A picture's color: white at the alpha now (its pixels are stored times their own alpha). */
+  private tint(): number {
+    const a = Math.max(0, Math.min(255, Math.round(this.s.alpha * 255)));
+    return ((a << 24) | (a << 16) | (a << 8) | a) >>> 0;
+  }
+  /** A CSS color at the alpha now, times its alpha, as a vertex's bytes. */
+  private flatColor(css: string): number {
+    const c = rgbaOf(css);
+    const a = c[3] * Math.max(0, Math.min(1, this.s.alpha));
+    return ((Math.round(a * 255) << 24) | (Math.round(c[2] * a) << 16) | (Math.round(c[1] * a) << 8) | Math.round(c[0] * a)) >>> 0;
+  }
+
+  // ---- The transform and the settings, as a 2D canvas's.
+  save(): void {
+    const t = (this.stack[this.depth] ??= newState());
+    Object.assign(t, this.s);
+    t.dash = this.s.dash;
+    this.depth++;
+  }
+  restore(): void {
+    if (!this.depth) return;
+    Object.assign(this.s, this.stack[--this.depth]!);
+  }
+  translate(x: number, y: number): void {
+    const s = this.s;
+    s.e += s.a * x + s.c * y;
+    s.f += s.b * x + s.d * y;
+  }
+  scale(x: number, y: number): void {
+    const s = this.s;
+    s.a *= x;
+    s.b *= x;
+    s.c *= y;
+    s.d *= y;
+  }
+  rotate(r: number): void {
+    const co = Math.cos(r);
+    const si = Math.sin(r);
+    this.transform(co, si, -si, co, 0, 0);
+  }
+  transform(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    const s = this.s;
+    const na = s.a * a + s.c * b;
+    const nb = s.b * a + s.d * b;
+    const nc = s.a * c + s.c * d;
+    const nd = s.b * c + s.d * d;
+    s.e += s.a * e + s.c * f;
+    s.f += s.b * e + s.d * f;
+    s.a = na;
+    s.b = nb;
+    s.c = nc;
+    s.d = nd;
+  }
+  setTransform(a?: number | DOMMatrix2DInit, b?: number, c?: number, d?: number, e?: number, f?: number): void {
+    const s = this.s;
+    if (typeof a === "object" || a === undefined) {
+      const m = a ?? {};
+      [s.a, s.b, s.c, s.d, s.e, s.f] = [m.a ?? m.m11 ?? 1, m.b ?? m.m12 ?? 0, m.c ?? m.m21 ?? 0, m.d ?? m.m22 ?? 1, m.e ?? m.m41 ?? 0, m.f ?? m.m42 ?? 0];
+    } else [s.a, s.b, s.c, s.d, s.e, s.f] = [a, b!, c!, d!, e!, f!];
+  }
+  get globalAlpha(): number {
+    return this.s.alpha;
+  }
+  set globalAlpha(v: number) {
+    if (v >= 0 && v <= 1) this.s.alpha = v;
+  }
+  get globalCompositeOperation(): GlobalCompositeOperation {
+    return this.s.comp;
+  }
+  set globalCompositeOperation(v: GlobalCompositeOperation) {
+    const b = BLENDS[v];
+    if (b === undefined) {
+      this.miss(`blend ${v}`);
+      return;
+    }
+    this.s.comp = v;
+    this.s.blend = b;
+  }
+  get imageSmoothingEnabled(): boolean {
+    return this.s.smooth;
+  }
+  set imageSmoothingEnabled(v: boolean) {
+    this.s.smooth = v;
+  }
+  get fillStyle(): string | CanvasGradient | CanvasPattern {
+    return this.s.fill;
+  }
+  set fillStyle(v: string | CanvasGradient | CanvasPattern) {
+    this.s.fill = v;
+  }
+  get strokeStyle(): string | CanvasGradient | CanvasPattern {
+    return this.s.stroke;
+  }
+  set strokeStyle(v: string | CanvasGradient | CanvasPattern) {
+    this.s.stroke = v;
+  }
+  get lineWidth(): number {
+    return this.s.lineWidth;
+  }
+  set lineWidth(v: number) {
+    if (v > 0) this.s.lineWidth = v;
+  }
+  get lineCap(): CanvasLineCap {
+    return this.s.lineCap;
+  }
+  set lineCap(v: CanvasLineCap) {
+    this.s.lineCap = v;
+  }
+  get lineJoin(): CanvasLineJoin {
+    return this.s.lineJoin;
+  }
+  set lineJoin(v: CanvasLineJoin) {
+    this.s.lineJoin = v;
+  }
+  setLineDash(d: Iterable<number>): void {
+    this.s.dash = [...d];
+  }
+  get font(): string {
+    return this.s.font;
+  }
+  set font(v: string) {
+    this.s.font = v;
+  }
+  get textAlign(): CanvasTextAlign {
+    return this.s.align;
+  }
+  set textAlign(v: CanvasTextAlign) {
+    this.s.align = v;
+  }
+  get textBaseline(): CanvasTextBaseline {
+    return this.s.baseline;
+  }
+  set textBaseline(v: CanvasTextBaseline) {
+    this.s.baseline = v;
+  }
+  private miss(what: string): void {
+    if (this.missed.has(what)) return;
+    this.missed.add(what);
+    console.warn(`pen: not drawn: ${what}`);
+  }
+
+  // ---- Pictures.
+  drawImage(img: CanvasImageSource, a: number, b: number, c?: number, d?: number, e?: number, f?: number, g?: number, h?: number): void {
+    const sp = this.spotOf(img);
+    if (!sp) return;
+    let sx = 0;
+    let sy = 0;
+    let sw = sp.w;
+    let sh = sp.h;
+    let dx = a;
+    let dy = b;
+    let dw = c ?? sp.w;
+    let dh = d ?? sp.h;
+    if (e !== undefined) {
+      sx = a;
+      sy = b;
+      sw = c!;
+      sh = d!;
+      dx = e;
+      dy = f!;
+      dw = g!;
+      dh = h!;
+      // (A source rectangle past the picture's edge: only the part on it is drawn, where it would have been.)
+      if (sx < 0 || sy < 0 || sx + sw > sp.w || sy + sh > sp.h) {
+        const x0 = Math.max(0, sx);
+        const y0 = Math.max(0, sy);
+        const x1 = Math.min(sp.w, sx + sw);
+        const y1 = Math.min(sp.h, sy + sh);
+        if (x1 <= x0 || y1 <= y0) return;
+        const kx = dw / sw;
+        const ky = dh / sh;
+        dx += (x0 - sx) * kx;
+        dy += (y0 - sy) * ky;
+        dw = (x1 - x0) * kx;
+        dh = (y1 - y0) * ky;
+        sx = x0;
+        sy = y0;
+        sw = x1 - x0;
+        sh = y1 - y0;
+      }
+    }
+    if (!sw || !sh || !dw || !dh || this.s.alpha <= 0) return;
+    const s = this.s;
+    const v0 = this.need(sp.page, 4, 6);
+    const u0 = sp.x + sx;
+    const t0 = sp.y + sy;
+    const u1 = u0 + sw;
+    const t1 = t0 + sh;
+    const r0 = u0 + 0.5;
+    const r1 = t0 + 0.5;
+    const r2 = Math.max(r0, u1 - 0.5);
+    const r3 = Math.max(r1, t1 - 0.5);
+    const col = this.tint();
+    const m = s.smooth ? 0 : 1;
+    const x1 = dx + dw;
+    const y1 = dy + dh;
+    this.vert(s.a * dx + s.c * dy + s.e, s.b * dx + s.d * dy + s.f, u0, t0, r0, r1, r2, r3, col, m);
+    this.vert(s.a * x1 + s.c * dy + s.e, s.b * x1 + s.d * dy + s.f, u1, t0, r0, r1, r2, r3, col, m);
+    this.vert(s.a * x1 + s.c * y1 + s.e, s.b * x1 + s.d * y1 + s.f, u1, t1, r0, r1, r2, r3, col, m);
+    this.vert(s.a * dx + s.c * y1 + s.e, s.b * dx + s.d * y1 + s.f, u0, t1, r0, r1, r2, r3, col, m);
+    this.quadIdx(v0);
+    this.stats.quads++;
+  }
+  private quadIdx(v0: number): void {
+    const ix = this.idx;
+    let i = this.in_;
+    ix[i++] = v0;
+    ix[i++] = v0 + 1;
+    ix[i++] = v0 + 2;
+    ix[i++] = v0;
+    ix[i++] = v0 + 2;
+    ix[i++] = v0 + 3;
+    this.in_ = i;
+  }
+  /**
+   * A triangle of `img` (its pixels (u, v) at each corner) onto the triangle (x, y) of the space now: the picture stretched straight
+   * across it, kept inside the picture's rectangle (sx, sy, sw, sh). The floor's squares.
+   */
+  tri(img: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, u0: number, v0: number, u1: number, v1: number, u2: number, v2: number, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number): void {
+    const sp = this.spotOf(img);
+    if (!sp || this.s.alpha <= 0) return;
+    const s = this.s;
+    const n = this.need(sp.page, 3, 3);
+    const r0 = sp.x + Math.max(0, sx) + 0.5;
+    const r1 = sp.y + Math.max(0, sy) + 0.5;
+    const r2 = sp.x + Math.min(sp.w, sx + sw) - 0.5;
+    const r3 = sp.y + Math.min(sp.h, sy + sh) - 0.5;
+    const col = this.tint();
+    const m = s.smooth ? 0 : 1;
+    this.vert(s.a * x0 + s.c * y0 + s.e, s.b * x0 + s.d * y0 + s.f, sp.x + u0, sp.y + v0, r0, r1, r2, r3, col, m);
+    this.vert(s.a * x1 + s.c * y1 + s.e, s.b * x1 + s.d * y1 + s.f, sp.x + u1, sp.y + v1, r0, r1, r2, r3, col, m);
+    this.vert(s.a * x2 + s.c * y2 + s.e, s.b * x2 + s.d * y2 + s.f, sp.x + u2, sp.y + v2, r0, r1, r2, r3, col, m);
+    const ix = this.idx;
+    ix[this.in_++] = n;
+    ix[this.in_++] = n + 1;
+    ix[this.in_++] = n + 2;
+    this.stats.tris++;
+  }
+
+  // ---- Fills: a flat color, or a gradient (its row on the gradients' page, each point's place in the gradient's own space).
+  /** This frame's row of `g` on the gradients' page, made now if it isn't. */
+  private gradOf(g: PenGradient): PageTex {
+    const gl = this.gl;
+    if (!this.grad) this.grad = { tex: this.newTex(256, GRAD_ROWS), w: 256, h: GRAD_ROWS, shelves: null, low: 0 };
+    if (g.frame !== this.frame || g.row < 0) {
+      if (this.gradRow >= GRAD_ROWS) {
+        // (More gradients than rows in a frame: what's drawn so far goes out, and the rows start again.)
+        this.flush();
+        this.gradRow = 0;
+      }
+      g.frame = this.frame;
+      g.row = this.gradRow++;
+      const stops = [...g.stops].sort((p, q) => p[0] - q[0]);
+      const px = this.gradPx;
+      let k = 0;
+      for (let i = 0; i < 256; i++) {
+        const t = i / 255;
+        while (k < stops.length - 2 && t > stops[k + 1]![0]) k++;
+        const A = stops[Math.min(k, stops.length - 1)] ?? [0, "rgba(0,0,0,0)"];
+        const B = stops[Math.min(k + 1, stops.length - 1)] ?? A;
+        const span = B[0] - A[0];
+        const u = t <= A[0] ? 0 : t >= B[0] ? 1 : span > 0 ? (t - A[0]) / span : 1;
+        const ca = rgbaOf(A[1]);
+        const cb = rgbaOf(B[1]);
+        // (Blended as a 2D canvas blends: each color times its alpha first.)
+        const al = ca[3] + (cb[3] - ca[3]) * u;
+        px[i * 4] = Math.round(ca[0] * ca[3] + (cb[0] * cb[3] - ca[0] * ca[3]) * u);
+        px[i * 4 + 1] = Math.round(ca[1] * ca[3] + (cb[1] * cb[3] - ca[1] * ca[3]) * u);
+        px[i * 4 + 2] = Math.round(ca[2] * ca[3] + (cb[2] * cb[3] - ca[2] * ca[3]) * u);
+        px[i * 4 + 3] = Math.round(al * 255);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.grad.tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, g.row, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    }
+    return this.grad;
+  }
+  /**
+   * The points `pts` (x, y each, in the space the style lies in: `user` true, or on the screen with `inv` to take them back) as the
+   * triangles `tris` (their numbers), filled with `style`.
+   */
+  private fillTris(style: string | CanvasGradient | CanvasPattern, pts: readonly number[], tris: readonly number[], onScreen: boolean): void {
+    const s = this.s;
+    if (s.alpha <= 0) return;
+    const n = pts.length / 2;
+    let page: PageTex | null = null;
+    let mode = 2;
+    let col: number;
+    let g: PenGradient | null = null;
+    if (typeof style === "string") col = this.flatColor(style);
+    else if (style instanceof PenGradient) {
+      g = style;
+      page = this.gradOf(g);
+      mode = g.radial ? 3 : 4;
+      col = this.tint();
+    } else {
+      this.miss("a pattern or another canvas's gradient");
+      return;
+    }
+    const v0 = this.need(page, n, tris.length);
+    // (A gradient lies in the space now: a point on the screen is taken back into it.)
+    const det = s.a * s.d - s.b * s.c;
+    const ia = s.d / det;
+    const ib = -s.b / det;
+    const ic = -s.c / det;
+    const id = s.a / det;
+    const lx = g ? g.x1 - g.x0 : 0;
+    const ly = g ? g.y1 - g.y0 : 0;
+    const ll = lx * lx + ly * ly || 1;
+    for (let i = 0; i < n; i++) {
+      let x = pts[i * 2]!;
+      let y = pts[i * 2 + 1]!;
+      let ux = x;
+      let uy = y;
+      if (onScreen) {
+        if (g) {
+          ux = ia * (x - s.e) + ic * (y - s.f);
+          uy = ib * (x - s.e) + id * (y - s.f);
+        }
+      } else {
+        x = s.a * ux + s.c * uy + s.e;
+        y = s.b * ux + s.d * uy + s.f;
+      }
+      let gu = 0;
+      let gv = 0;
+      if (g?.radial) {
+        gu = (ux - g.x1) / (g.r1 || 1);
+        gv = (uy - g.y1) / (g.r1 || 1);
+      } else if (g) gu = ((ux - g.x0) * lx + (uy - g.y0) * ly) / ll;
+      this.vert(x, y, gu, gv, g ? g.row : 0, 0, 0, 0, col, mode);
+    }
+    const ix = this.idx;
+    for (let i = 0; i < tris.length; i++) ix[this.in_++] = v0 + tris[i]!;
+    this.stats.tris += tris.length / 3;
+  }
+  private static readonly QUAD = [0, 1, 2, 0, 2, 3];
+  private readonly q8 = [0, 0, 0, 0, 0, 0, 0, 0];
+  fillRect(x: number, y: number, w: number, h: number): void {
+    const q = this.q8;
+    q[0] = x;
+    q[1] = y;
+    q[2] = x + w;
+    q[3] = y;
+    q[4] = x + w;
+    q[5] = y + h;
+    q[6] = x;
+    q[7] = y + h;
+    this.fillTris(this.s.fill, q, GlPen.QUAD, false);
+  }
+  createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): CanvasGradient {
+    if (r0 !== 0 || x0 !== x1 || y0 !== y1) this.miss("a radial gradient that doesn't start at its own middle");
+    return new PenGradient(true, x0, y0, x1, y1, r1);
+  }
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradient {
+    return new PenGradient(false, x0, y0, x1, y1, 0);
+  }
+
+  // ---- Paths: each point put on the screen as it's given, as a 2D canvas does.
+  beginPath(): void {
+    this.subs.length = 0;
+    this.sub = null;
+  }
+  private pt(x: number, y: number): void {
+    const s = this.s;
+    this.sub!.pts.push(s.a * x + s.c * y + s.e, s.b * x + s.d * y + s.f);
+  }
+  moveTo(x: number, y: number): void {
+    this.sub = { pts: [], closed: false };
+    this.subs.push(this.sub);
+    this.pt(x, y);
+  }
+  lineTo(x: number, y: number): void {
+    if (!this.sub) this.moveTo(x, y);
+    else this.pt(x, y);
+  }
+  closePath(): void {
+    if (!this.sub) return;
+    this.sub.closed = true;
+    // (What's drawn next starts where this outline began.)
+    const p = this.sub.pts;
+    const nx = p[0]!;
+    const ny = p[1]!;
+    this.sub = { pts: [nx, ny], closed: false };
+    this.subs.push(this.sub);
+  }
+  rect(x: number, y: number, w: number, h: number): void {
+    this.moveTo(x, y);
+    this.lineTo(x + w, y);
+    this.lineTo(x + w, y + h);
+    this.lineTo(x, y + h);
+    this.closePath();
+  }
+  /** How many straight pieces a curve of about `r` (in the space now) takes to look round on the screen. */
+  private steps(r: number, sweep: number): number {
+    const s = this.s;
+    const k = Math.sqrt(Math.max(Math.abs(s.a * s.d - s.b * s.c), 1e-12));
+    return Math.max(4, Math.min(96, Math.ceil((Math.abs(sweep) / (Math.PI * 2)) * (8 + Math.sqrt(Math.abs(r) * k) * 4))));
+  }
+  ellipse(x: number, y: number, rx: number, ry: number, rot: number, a0: number, a1: number, ccw = false): void {
+    let sweep = a1 - a0;
+    const T = Math.PI * 2;
+    if (!ccw) sweep = sweep >= T ? T : ((sweep % T) + T) % T || (a1 !== a0 ? T : 0);
+    else sweep = sweep <= -T ? -T : -((((-sweep % T) + T) % T) || (a1 !== a0 ? T : 0));
+    const n = this.steps(Math.max(rx, ry), sweep);
+    const co = Math.cos(rot);
+    const si = Math.sin(rot);
+    for (let i = 0; i <= n; i++) {
+      const t = a0 + (sweep * i) / n;
+      const px = Math.cos(t) * rx;
+      const py = Math.sin(t) * ry;
+      this.lineTo(x + px * co - py * si, y + px * si + py * co);
+    }
+  }
+  arc(x: number, y: number, r: number, a0: number, a1: number, ccw = false): void {
+    this.ellipse(x, y, r, r, 0, a0, a1, ccw);
+  }
+  roundRect(x: number, y: number, w: number, h: number, radii: number | DOMPointInit | Iterable<number | DOMPointInit> = 0): void {
+    const first = typeof radii === "number" ? radii : typeof (radii as Iterable<number>)[Symbol.iterator] === "function" ? [...(radii as Iterable<number | DOMPointInit>)][0] : radii;
+    const r = Math.max(0, Math.min(typeof first === "number" ? first : ((first as DOMPointInit | undefined)?.x ?? 0), Math.abs(w) / 2, Math.abs(h) / 2));
+    if (!r) return this.rect(x, y, w, h);
+    const H = Math.PI / 2;
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.ellipse(x + w - r, y + r, r, r, 0, -H, 0);
+    this.lineTo(x + w, y + h - r);
+    this.ellipse(x + w - r, y + h - r, r, r, 0, 0, H);
+    this.lineTo(x + r, y + h);
+    this.ellipse(x + r, y + h - r, r, r, 0, H, 2 * H);
+    this.lineTo(x, y + r);
+    this.ellipse(x + r, y + r, r, r, 0, 2 * H, 3 * H);
+    this.closePath();
+  }
+  /** Where the path is now, taken back into the space now (a curve starts there). */
+  private last(): [number, number] {
+    const p = this.sub!.pts;
+    const s = this.s;
+    const det = s.a * s.d - s.b * s.c || 1;
+    const x = p[p.length - 2]! - s.e;
+    const y = p[p.length - 1]! - s.f;
+    return [(s.d * x - s.c * y) / det, (-s.b * x + s.a * y) / det];
+  }
+  quadraticCurveTo(cx: number, cy: number, x: number, y: number): void {
+    if (!this.sub) this.moveTo(cx, cy);
+    const [x0, y0] = this.last();
+    const n = this.steps(Math.hypot(x - x0, y - y0) / 2, Math.PI);
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const m = 1 - t;
+      this.pt(m * m * x0 + 2 * m * t * cx + t * t * x, m * m * y0 + 2 * m * t * cy + t * t * y);
+    }
+  }
+  bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): void {
+    if (!this.sub) this.moveTo(c1x, c1y);
+    const [x0, y0] = this.last();
+    const n = this.steps(Math.hypot(x - x0, y - y0) / 2, Math.PI * 1.5);
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const m = 1 - t;
+      this.pt(m * m * m * x0 + 3 * m * m * t * c1x + 3 * m * t * t * c2x + t * t * t * x, m * m * m * y0 + 3 * m * m * t * c1y + 3 * m * t * t * c2y + t * t * t * y);
+    }
+  }
+  private readonly trisOut: number[] = [];
+  /** A simple outline's triangles (a fan where it bulges out everywhere; else ears cut off one by one). */
+  private triangulate(p: readonly number[]): number[] {
+    const out = this.trisOut;
+    out.length = 0;
+    let n = p.length / 2;
+    // (A last point on the first: one point.)
+    if (n > 2 && Math.abs(p[0]! - p[n * 2 - 2]!) < 1e-6 && Math.abs(p[1]! - p[n * 2 - 1]!) < 1e-6) n--;
+    if (n < 3) return out;
+    let area = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) area += p[j * 2]! * p[i * 2 + 1]! - p[i * 2]! * p[j * 2 + 1]!;
+    const sgn = area >= 0 ? 1 : -1;
+    const cross = (a: number, b: number, c: number) => ((p[b * 2]! - p[a * 2]!) * (p[c * 2 + 1]! - p[a * 2 + 1]!) - (p[b * 2 + 1]! - p[a * 2 + 1]!) * (p[c * 2]! - p[a * 2]!)) * sgn;
+    let convex = true;
+    for (let i = 0; i < n && convex; i++) if (cross(i, (i + 1) % n, (i + 2) % n) < -1e-9) convex = false;
+    if (convex) {
+      for (let i = 1; i < n - 1; i++) out.push(0, i, i + 1);
+      return out;
+    }
+    const left: number[] = [];
+    for (let i = 0; i < n; i++) left.push(i);
+    let guard = n * n;
+    while (left.length > 3 && guard-- > 0) {
+      let cut = false;
+      for (let i = 0; i < left.length; i++) {
+        const a = left[(i + left.length - 1) % left.length]!;
+        const b = left[i]!;
+        const c = left[(i + 1) % left.length]!;
+        if (cross(a, b, c) <= 0) continue;
+        let clear = true;
+        for (const q of left) {
+          if (q === a || q === b || q === c) continue;
+          if (cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0) {
+            clear = false;
+            break;
+          }
+        }
+        if (!clear) continue;
+        out.push(a, b, c);
+        left.splice(i, 1);
+        cut = true;
+        break;
+      }
+      if (!cut) break;
+    }
+    if (left.length === 3) out.push(left[0]!, left[1]!, left[2]!);
+    return out;
+  }
+  fill(): void {
+    for (const sub of this.subs) {
+      if (sub.pts.length < 6) continue;
+      this.fillTris(this.s.fill, sub.pts, this.triangulate(sub.pts), true);
+    }
+  }
+  private readonly strokePts: number[] = [];
+  private readonly strokeTris: number[] = [];
+  /** A line's piece from (x0, y0) to (x1, y1) on the screen, `hw` to each side, into the stroke's mesh. */
+  private seg(x0: number, y0: number, x1: number, y1: number, hw: number): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const l = Math.hypot(dx, dy);
+    if (l < 1e-6) return;
+    const nx = (-dy / l) * hw;
+    const ny = (dx / l) * hw;
+    const P = this.strokePts;
+    const k = P.length / 2;
+    P.push(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
+    this.strokeTris.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  /** A round dot on the screen (a round end or joint), into the stroke's mesh. */
+  private dot(x: number, y: number, r: number): void {
+    const n = Math.max(6, Math.min(24, Math.ceil(r * 2.5)));
+    const P = this.strokePts;
+    const k = P.length / 2;
+    P.push(x, y);
+    for (let i = 0; i < n; i++) P.push(x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r);
+    for (let i = 0; i < n; i++) this.strokeTris.push(k, k + 1 + i, k + 1 + ((i + 1) % n));
+  }
+  stroke(): void {
+    const s = this.s;
+    const k = Math.sqrt(Math.max(Math.abs(s.a * s.d - s.b * s.c), 1e-12));
+    const hw = (s.lineWidth * k) / 2;
+    const round = s.lineCap === "round";
+    const dash = s.dash.length ? s.dash.map((d) => d * k) : null;
+    this.strokePts.length = 0;
+    this.strokeTris.length = 0;
+    for (const sub of this.subs) {
+      const p = sub.pts;
+      const n = p.length / 2;
+      if (n < 2) continue;
+      const last = sub.closed ? n : n - 1;
+      let di = 0;
+      let left = dash ? dash[0]! : Infinity;
+      let on = true;
+      for (let i = 0; i < last; i++) {
+        let x0 = p[i * 2]!;
+        let y0 = p[i * 2 + 1]!;
+        const x1 = p[((i + 1) % n) * 2]!;
+        const y1 = p[((i + 1) % n) * 2 + 1]!;
+        let l = Math.hypot(x1 - x0, y1 - y0);
+        if (l < 1e-6) continue;
+        const ux = (x1 - x0) / l;
+        const uy = (y1 - y0) / l;
+        // (The joints: a round dot where two pieces meet, so a bend has no notch; skipped for a hairline.)
+        if (!dash && hw > 0.75 && (i > 0 || sub.closed)) this.dot(x0, y0, hw);
+        while (l > 0) {
+          const take = Math.min(l, left);
+          if (on) {
+            this.seg(x0, y0, x0 + ux * take, y0 + uy * take, hw);
+            if (dash && round) (this.dot(x0, y0, hw), this.dot(x0 + ux * take, y0 + uy * take, hw));
+          }
+          x0 += ux * take;
+          y0 += uy * take;
+          l -= take;
+          left -= take;
+          if (dash && left <= 1e-9) {
+            di = (di + 1) % dash.length;
+            left = dash[di]! || 1e-3;
+            on = !on;
+          }
+        }
+      }
+      if (!dash && round && !sub.closed) (this.dot(p[0]!, p[1]!, hw), this.dot(p[n * 2 - 2]!, p[n * 2 - 1]!, hw));
+    }
+    if (this.strokeTris.length) this.fillTris(s.stroke, this.strokePts, this.strokeTris, true);
+  }
+  /** The clip: the path's one rectangle, square to the screen (crossed with the clip already set). */
+  clip(): void {
+    const sub = this.subs.find((q) => q.pts.length >= 8);
+    const s = this.s;
+    if (!sub) return;
+    const p = sub.pts;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < p.length; i += 2) {
+      x0 = Math.min(x0, p[i]!);
+      x1 = Math.max(x1, p[i]!);
+      y0 = Math.min(y0, p[i + 1]!);
+      y1 = Math.max(y1, p[i + 1]!);
+    }
+    for (let i = 0; i < p.length; i += 2)
+      if ((Math.abs(p[i]! - x0) > 0.01 && Math.abs(p[i]! - x1) > 0.01) || (Math.abs(p[i + 1]! - y0) > 0.01 && Math.abs(p[i + 1]! - y1) > 0.01)) {
+        this.miss("a clip that isn't a rectangle square to the screen");
+        return;
+      }
+    let cx = Math.max(0, Math.round(x0));
+    let cy = Math.max(0, Math.round(y0));
+    let cr = Math.min(this.W, Math.round(x1));
+    let cb = Math.min(this.H, Math.round(y1));
+    if (s.cx >= 0) {
+      cx = Math.max(cx, s.cx);
+      cy = Math.max(cy, s.cy);
+      cr = Math.min(cr, s.cx + s.cw);
+      cb = Math.min(cb, s.cy + s.ch);
+    }
+    s.cx = cx;
+    s.cy = cy;
+    s.cw = Math.max(0, cr - cx);
+    s.ch = Math.max(0, cb - cy);
+  }
+
+  // ---- Text: each line made once as a picture, at its size on the screen.
+  measureText(text: string): TextMetrics {
+    this.measure ??= document.createElement("canvas").getContext("2d")!;
+    if (this.measure.font !== this.s.font) this.measure.font = this.s.font;
+    return this.measure.measureText(text);
+  }
+  fillText(text: string, x: number, y: number): void {
+    const s = this.s;
+    if (typeof s.fill !== "string" || !text) return;
+    const k = Math.round(Math.sqrt(Math.max(Math.abs(s.a * s.d - s.b * s.c), 1e-12)) * 100) / 100;
+    const key = `${s.font}|${s.fill}|${s.align}|${s.baseline}|${k}|${text}`;
+    let t = this.texts.get(key);
+    if (!t) {
+      const m = this.measureText(text);
+      const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(s.font)?.[1] ?? "16");
+      const pad = 4;
+      const left = Math.ceil(Math.max(m.actualBoundingBoxLeft ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? m.width : 0)) + pad;
+      const right = Math.ceil(Math.max(m.actualBoundingBoxRight ?? 0, s.align === "center" ? m.width / 2 : s.align === "right" || s.align === "end" ? 0 : m.width)) + pad;
+      const up = Math.ceil(Math.max(m.actualBoundingBoxAscent ?? 0, px * 1.2)) + pad;
+      const down = Math.ceil(Math.max(m.actualBoundingBoxDescent ?? 0, px * 0.8)) + pad;
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.ceil((left + right) * k));
+      cv.height = Math.max(1, Math.ceil((up + down) * k));
+      const g = cv.getContext("2d")!;
+      g.scale(k, k);
+      g.font = s.font;
+      g.fillStyle = s.fill;
+      g.textAlign = s.align;
+      g.textBaseline = s.baseline;
+      g.fillText(text, left, up);
+      t = { cv, ax: left, ay: up, k };
+      if (this.texts.size > 300) this.texts.clear();
+      this.texts.set(key, t);
+    }
+    const smooth = s.smooth;
+    s.smooth = true;
+    this.drawImage(t.cv, x - t.ax, y - t.ay, t.cv.width / t.k, t.cv.height / t.k);
+    s.smooth = smooth;
+  }
+}
