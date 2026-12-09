@@ -31,5 +31,9 @@ the street); shapes (the plain pawn, shadows, rings, ropes) are feathered as bef
 in, straight in with none of the street's pictures fetched, out as the street loads, in again; one WebGL context throughout); the
 lost-context test, a context lost while you stand in a room; `helpers.ts`, every test fails if the layer names a call it can't draw.
 
+**The first full run's flaky** (`boss-challenge.spec.ts:1053`, Dash's intro, phone): the test's fault, not a stall. It waited for one
+60 ms frame of his bolt; a room's frames on CI's software GPU are now about 100 ms apart, so no frame need fall in it. It waits from his
+launch on now (380 ms); the intro's order is still read from every frame.
+
 **Not in this PR:** rooms as world data with depth; `boss-storm` and `boss-wipe` (they cover the switch from the town to the battle
 and outlive the town's canvas and engine, so they can't be on its renderer); the battle loading from the Challenge tap.
