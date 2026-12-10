@@ -1011,9 +1011,12 @@ export function wellBoard(well: { before: string; moves: readonly unknown[] } | 
   return { fen: well.before, still: true, evalFen: well.before };
 }
 
-/** Gravity Well's moment: its banner (up through the moment's lead, as his storm's), then the pieces slide (wellBoard). */
+/**
+ * Gravity Well's moment: its banner (up through the moment's lead, as his storm's), then the pieces slide (wellBoard). He stays where
+ * he stands (`pm-stay`: the boss bar on a phone, his place left of the board on a computer; Eric, Dec 10).
+ */
 function wellView(p: MomentProps) {
-  return <div class="power-moment pm-gravity">{p.banner("GRAVITY WELL!", undefined, "storm", 1)}</div>;
+  return <div class="power-moment pm-gravity pm-stay">{p.banner("GRAVITY WELL!", undefined, "storm", 1)}</div>;
 }
 
 export const STRANGER_UI = {
@@ -1033,7 +1036,10 @@ export const STRANGER_UI = {
     stormFire: { order: 2, appearAt: fireFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.fire : "The storm swirls."), view: stormFireMoment },
     stormBurn: { order: 0, dock: (m) => (m.fizzled?.length ? "A piece was spared." : "The marks burnt."), view: stormBurnMoment },
     // Gravity Well, at the start of his turn before his move: its own screen (as the Big Bounce's).
-    gravity: { order: 3, kit: "ultimate", dock: () => "Pieces were pulled toward the center.", own: (boss) => wellNow(boss), view: wellView },
+    // (No `kit` yet: his ultimate's animation is his storm's leap off his place, and here he stays where he stands (Eric: "he doesn't
+    // need to move from his starting position"). His poses for it, its line and its sounds come with its art. The dock's words whole on
+    // a 360 px phone, as STORM_SHORT's.)
+    gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), view: wellView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {
