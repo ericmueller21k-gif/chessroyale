@@ -3421,3 +3421,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   its command there). It reports to the director by send_message. Eric: match the storm's art quality, not the rough first pass.
 - 16:30: Eric: "$15 cap, Fable on Medium. That's the rule." The first start ($60, high) was stopped after ~1 min (17 turns, reading).
   Restarted in the same launcher chat as round 1 (rules only, $15, Fable medium, fixed in api-helper.sh). Round 2: the art.
+- 17:08: Gravity Well round 1 done on the API ($11.16 of $15; commits to 7279adde6). PR open blocked by GitHub 500s (retry loop
+  b7sfc7dx7). Round 2 (the look) started on the weekly usage, Fable medium (Eric: "We don't have the money for it"):
+  session_01JuCWRvh9kf7pmDuYnXVDKS, brief notes/briefs/stranger-gravity-well-round2.md. Reports by send_message.
