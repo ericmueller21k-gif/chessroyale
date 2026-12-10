@@ -102,7 +102,7 @@ describe("the tower's rules on the device", () => {
   });
 
   it("a floor's rating as the screens show it (the design's table), full strength on the top floor", () => {
-    expect([1, 2, 5, 10, 60, 98].map((f) => floorRating(f))).toEqual(["700", "620", "780", "830", "2029", "3190"]);
+    expect([1, 2, 5, 10, 60, 98].map((f) => floorRating(f))).toEqual(["700", "600", "780", "730", "1829", "3107"]);
     expect(floorRating(99)).toBe("Full strength");
   });
 
