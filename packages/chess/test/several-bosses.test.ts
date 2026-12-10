@@ -169,17 +169,17 @@ describe("several bosses: the deal", () => {
     expect(lone.boss!.elo).toBe(700);
     // (Floor 1's draw looser than BOSS_BRAIN's, floor 10's its own, never a gift on either: core floorDraw, carried with the plan.)
     expect(lone.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 700, stockfishShare: 0, draw: floorDraw(1) });
-    // (Folio +150 and Ginger -100 on the roster: off the tower, two strengths; on floor 10, both the floor's 830, alone or a party.)
+    // (Folio +150 and Ginger -100 on the roster: off the tower, two strengths; on floor 10, both the floor's 730 for two bosses (Dec 10: 830 less 100), alone or a party.)
     expect(runner(["folio", "gingerbread"]).state.bosses!.map((o) => o.elo)).toEqual([2150, 1900]);
     for (const people of [1, 2]) {
       const entrants = Array.from({ length: people }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false }));
       const r = new MatchRunner({ settings: kitSettings({ boss: "folio", bosses: ["folio", "gingerbread"], test: "", maxMoves: 30 }, { towerFloor: 10 }), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants, raidSide: "w" });
-      expect(r.state.bosses!.map((o) => o.elo)).toEqual([830, 830]);
-      expect(r.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 830, stockfishShare: 0, draw: { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true } });
+      expect(r.state.bosses!.map((o) => o.elo)).toEqual([730, 730]);
+      expect(r.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 730, stockfishShare: 0, draw: { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true } });
     }
-    // (Floor 60: Stockfish at 2029, each; floor 99: its best every move.)
+    // (Floor 60's three: Stockfish at 1829 (2029 less 200 since Dec 10), each; floor 99: its best every move.)
     const sf = runner(["gingerbread", "clown", "moo"], "", 5, { towerFloor: 60 });
-    expect(sf.state.bosses!.map((o) => o.elo)).toEqual([2029, 2029, 2029]);
+    expect(sf.state.bosses!.map((o) => o.elo)).toEqual([1829, 1829, 1829]);
     expect(sf.bossBrainPlan("", true)).toEqual({ brain: "stockfish", rating: null, stockfishShare: 0 });
     expect(sf.bossMoveKind()).toBe("elo");
     const top = runner(["gingerbread", "clown", "moo"], "", 5, { towerFloor: 99 });

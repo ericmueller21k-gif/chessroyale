@@ -15,7 +15,7 @@ export interface TowerRules {
   maiaStart: number;
   /** [from this floor, + this a floor] rows, in floor order (BATTLE_TOWER.maiaSteps). */
   maiaSteps: readonly (readonly [number, number])[];
-  soloBonus: number;
+  bossesBonus: readonly number[];
   stockfishFrom: number;
   stockfishStart: number;
   stockfishStep: number;
@@ -53,11 +53,12 @@ export function maiaFloorRating(floor: number, s: Pick<TowerRules, "maiaStart" |
 /**
  * Floor `floor`'s strength with `bosses` on it: before stockfishFrom, Maia at maiaFloorRating (maiaStart, then maiaSteps), held at
  * Maia's top (2500); from stockfishFrom, Stockfish at stockfishStart + stockfishStep a floor, held at ENGINE_MAX_ELO on the
- * floor that reaches it, its best from the floor after. A lone boss plays soloBonus more, within the same caps.
+ * floor that reaches it, its best from the floor after. The floor's boss count moves it by its bossesBonus (a lone boss more, two and
+ * three less), within the same caps and never under Maia's lowest.
  */
 export function floorStrength(floor: number, bosses: number, s: TowerRules = BATTLE_TOWER): FloorStrength {
-  const bonus = bosses === 1 ? s.soloBonus : 0;
-  if (floor < s.stockfishFrom) return { brain: "maia", rating: Math.min(maiaTopRating(), maiaFloorRating(floor, s) + bonus), full: false };
+  const bonus = s.bossesBonus[Math.min(Math.max(bosses, 1), s.bossesBonus.length) - 1] ?? 0;
+  if (floor < s.stockfishFrom) return { brain: "maia", rating: Math.max(BOSS_BRAIN.maiaRatingMin, Math.min(maiaTopRating(), maiaFloorRating(floor, s) + bonus)), full: false };
   const at = (f: number) => s.stockfishStart + s.stockfishStep * (f - s.stockfishFrom);
   const full = floor > s.stockfishFrom && at(floor - 1) >= ENGINE_MAX_ELO;
   return { brain: "stockfish", rating: full ? ENGINE_MAX_ELO : Math.min(ENGINE_MAX_ELO, at(floor) + bonus), full };

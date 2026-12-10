@@ -1470,8 +1470,8 @@ export const BATTLE_TOWER = {
    * (held at Maia's top, 2500). Eric, Nov 20 (the climb sim: +100 a floor ended every run by floor 8): "for the first 10 levels, it
    * should probably just climb like 20 per ... go up like 20 points for the first 5 levels, and then go up like 30 points, and then like
    * maybe 40 points ... players feel pretty comfortable getting, you know, 10 levels in ... Getting to 20 levels should be doable ...
-   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Two-boss floors: 600, 680 (floor 5), 830 (10),
-   * 1630 (30), 1710 (50); a lone boss soloBonus more. The sims' tries: reports/tower-sim.md.
+   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Before bossesBonus: 600, 680 (floor 5), 830 (10),
+   * 1630 (30), 1710 (50); bossesBonus moves it by the floor's boss count. The sims' tries: reports/tower-sim.md.
    */
   maiaStart: 600,
   maiaSteps: [
@@ -1481,11 +1481,14 @@ export const BATTLE_TOWER = {
     [31, 4],
   ] as readonly (readonly [number, number])[],
   /**
-   * A one-boss floor plays this much stronger, within the same caps (Eric: "solo bosses get a little bit extra strength"). The director's
-   * guess: +200 with +100 a floor; +100 since the gentler climb of Nov 20 (+200 made floor 1 stronger than floors 2 to 8, and the
-   * lone floors of the 30s and 40s 1900, well over Eric's "15 to 1700").
+   * A floor's rating moved by how many bosses it has: [one, two, three] (a floor with more uses the last), within the same caps and never
+   * under Maia's lowest (BOSS_BRAIN.maiaRatingMin). A lone boss +100 (Eric: "solo bosses get a little bit extra strength"; +200 until the
+   * gentler climb of Nov 20). Dec 10, Eric: "the bosses are obviously much more difficult when there's 2 or 3 of them ... make it so they
+   * get clamped down a little bit for 2 and then clamped down a little more for 3 ... 2 bosses should not be [much harder]"; the
+   * director's call: two -100 and three -200, so floors 30 to 50 read about 1730 to 1810 alone, 1530 to 1610 with two, 1430 to 1500
+   * with three. (Until Dec 10 two and three bosses were both +0.) docs/decisions/2026-12-10-tower-more-bosses-weaker.md.
    */
-  soloBonus: 100,
+  bossesBonus: [100, -100, -200] as readonly number[],
   /**
    * The first floors play like bad players (Eric, Nov 26: "everybody should be getting through the first like 6, 7, 8 without like any
    * issue, unless you're like a terrible, terrible chess player ... I want these guys to play like bad players for the first 8 to 10

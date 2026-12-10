@@ -50,7 +50,7 @@ describe("the verdict", () => {
 
   it("a climb to floor 50 (two lives spent) by a 1,500 player or stronger, or one with no online strength, isn't flagged: Maia's floors", () => {
     const climb = Array.from({ length: 50 }, (_, i) => floor(i + 1, floorStrength(i + 1, floorBossCount(i + 1)).rating, i === 17 || i === 33 ? "lost" : "won"));
-    expect(climb.at(-1)!.level).toBe(1710);
+    expect(climb.at(-1)!.level).toBe(1610); // (Floor 50 has two bosses: 1710 less 100 since Dec 10.)
     for (const strength of [null, 1500, 2000, 2400]) expect(bossVerdict(climb, strength).flag).toBe(false);
   });
 
