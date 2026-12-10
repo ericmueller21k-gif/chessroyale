@@ -365,7 +365,7 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
-${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.`).join("\n")}
+${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.${b.id === "stranger" ? " On some of his tower floors he swaps the storm for Gravity Well, which pulls pieces on both sides toward the middle of the board." : ""}`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
 Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb. When it ends, they're gone. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He buys and sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. When you buy one, he puts a new item in its place. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.

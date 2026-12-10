@@ -6,6 +6,8 @@
 //   node scripts/frames-stranger-gravity.mjs <out-dir> [phone|desktop] [light|dark]
 // The key sizes' sheet (scripts/key-sizes.mjs: every key size, the pieces mid-pull), one picture:
 //   node scripts/frames-stranger-gravity.mjs <out-dir> sheet [light|dark]
+// Its frame times on a slowed phone, beside his storm's scene measured the same way:
+//   node scripts/frames-stranger-gravity.mjs <out-dir> perf
 import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve, join } from "node:path";
@@ -73,6 +75,50 @@ if (which === "sheet") {
     await p.waitForTimeout(Math.max(0, seen + LEAD + SCENE.pulses[1] + 300 - Date.now()));
   });
   console.log(file);
+  await server.close();
+  process.exit(0);
+}
+
+if (which === "perf") {
+  // Frame times on a slowed phone (the CPU at a quarter of its speed), through the well's scene and, the same way, his storm's:
+  // each frame's gap from the one before, its middle, its 95th in a hundred and its worst.
+  const browser = await chromium.launch();
+  for (const power of ["gravity", "storm"]) {
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await p.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+    await p.goto(`${url}?debug&clock=60&nolanding&laststand=0&brain=stockfish&boss=stranger&wip=1&power=${power}`);
+    await p.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).click();
+    for (let i = 0; i < 600 && (await p.getByText("Loading the engine").count()); i++) await p.waitForTimeout(200);
+    await p.getByRole("main").getByRole("button", { name: "START" }).click();
+    await move(p, true);
+    await move(p, true);
+    const cdp = await p.context().newCDPSession(p);
+    const sel = power === "gravity" ? ".pm-gravity" : ".pm-storm";
+    for (let i = 0; i < 6000 && !(await p.locator(sel).count()); i++) await p.waitForTimeout(10);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const gaps = await p.evaluate(
+      ({ sel, lead }) =>
+        new Promise((done) => {
+          const out = [];
+          const from = performance.now();
+          let last = from;
+          const tick = (t) => {
+            if (t - from > lead) out.push(t - last);
+            last = t;
+            if (document.querySelector(sel) && t - from < 14000) requestAnimationFrame(tick);
+            else done(out);
+          };
+          requestAnimationFrame(tick);
+        }),
+      { sel, lead: LEAD },
+    );
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    const sorted = [...gaps].sort((a, b) => a - b);
+    const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))].toFixed(1);
+    console.log(`${power}'s scene at 4x slower: ${gaps.length} frames, middle ${at(0.5)} ms, 95th ${at(0.95)} ms, worst ${at(1)} ms, over 50 ms: ${gaps.filter((g) => g > 50).length}`);
+    await p.close();
+  }
+  await browser.close();
   await server.close();
   process.exit(0);
 }

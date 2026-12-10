@@ -1,9 +1,79 @@
-# The Stranger's Gravity Well, round 1: the rules (Eric, Dec 10)
+# The Stranger's Gravity Well (Eric, Dec 10): round 1, the rules; round 2, the look
 
-Lane: **boss** (targeted, plus the boss kit). Round 1 of several: the rules and a stand-in on screen. The art is round 2
-(`docs/ideas/stranger-gravity-well-next.md`).
+Lane: **boss** (targeted, plus the boss kit). Round 1 built the rules and a stand-in on screen; round 2 (below, first) drew it.
+What is left: `docs/ideas/stranger-gravity-well-next.md`.
 
-## What changed
+## Round 2: the look
+
+### What changed
+
+- **The scene** (`WELL_SCENE`, 9.3 s after its banner; `components/Stranger.tsx` `wellView`): where he stands, he lights a small purple
+  orb in his hand and lobs it underhand to the board's exact center, where it forces its way in. Ripples run out from there, one,
+  another, then a few building. Black-light beams shoot up out of the board in different directions and a see-through, spinning dome
+  swells over the whole board. He holds his hands out wide and pushes them in three times: each push pulses the dome's color and
+  lurches the pulled pieces toward their new squares, slipping back a little between pushes. At the final squeeze his hands meet, the
+  dome flares and the pieces land. The dome then fades from the board up to its tip. The clock waits throughout.
+- **The art is drawn offline in the storm's pixel style** (`scripts/well-art/render.py`: the storm's pixel size, a ten-color palette,
+  its dithering pass) and played back from `stranger-well.webp` (279 KB, 36 frames) and `stranger-well-orb.webp` (1 KB). The ripples
+  are the storm's, in purple.
+- **His poses** (`characters/stranger.ts`): the orb in his hand, the toss, hands wide, three pushes, hands together. His line for it
+  (`STRANGER_WELL_LINES`, placeholders) and his own sounds on each beat.
+- **The pull lands in its range more often** (rules: `wellFrom`, settings): 48 candidates (16), 6 confirmed (4), and a second look at 6
+  more when none of the first 6 is in range. On 24 mid-game positions with real engines the pick was in the 0.3 to 1.5 pawn band 22
+  times (15 before, and 5 of those 24 moved nothing before). The search takes about half again as long, still on a device.
+- **Words:** the banner's second line "Pieces are pulled toward the middle"; one sentence on the Stranger's line in the players'
+  Handbook; the internal handbook regenerated. His card is unchanged (the picker always brings the storm).
+- The decisions: `docs/decisions/2026-12-10-stranger-gravity-well-look.md`. The area page: `docs/areas/bosses.md`, "Gravity Well's scene".
+
+### What a player sees
+
+On floors 20, 40, 60 and 80, after the "GRAVITY WELL!" banner, the Stranger tosses a glowing orb into the middle of the board, a purple
+dome grows over it, and the outside pieces on both sides are dragged toward the middle as he pushes his hands together. Then he moves.
+
+### Checks changed (old → new)
+
+- `packages/app/test/stranger.test.ts`, the Gravity Well block: "the board holds the position before it ... until its pieces land"
+  (held until `squeezeAt` 500 ms) → held until his first push, then the same without the pulled pieces until they land
+  (`squeezeAt + landMs`), then the board as it is. Removed with it: `squeezeAt + 600 <= ms`, replaced by the beats' order and the time
+  left after landing. New: the beats in Eric's order; the dome's frames from its sheet (and the scene's beats tied to the sheet's
+  lengths); the pull's lurch and slip; his line and its voice. 2 checks → 5.
+- `packages/chess/test/stranger.test.ts`: new, the second pass (the next 6 looked at when none of the first 6 is in the band; two
+  passes at most).
+- `e2e/stranger.spec.ts`, the Gravity Well test: "he stays where he stands" was read from the `pm-stay` class → the scene's figure is
+  over his own to 1.5 px through the banner and never moves. `well.moves.length >= 3` → the same when the well moved anything (a well
+  that finds no position in range moves nothing, and the test has no seed to rule that out). New in it: the scene's stages in order,
+  the dome's opening, loop and fade drawn from its sheet, its color pulse, nothing scrolled sideways, every pulled piece drawn on its
+  way, the dock's words whole on a 360 px phone, one board between before and after, no dome or shade left at your next turn.
+- `packages/app/test/boss-bar-same.test.ts` (unchanged): it failed on the first draft of his hands-wide pose, which was 2 px wider
+  than a phone's bar has room for; the pose was narrowed.
+- No guard test in `docs/rules/eric.md` was edited.
+
+### Tests run
+
+- `npm run typecheck`: clean.
+- Unit: `npx vitest run packages/core packages/chess packages/app` and `packages/server`: all pass (the boss kit with them).
+- e2e, locally: the Gravity Well test on the phone and desktop projects, both pass. The rest of the spec is CI's.
+- Frame times at a quarter CPU speed on a phone (`node scripts/frames-stranger-gravity.mjs <dir> perf`): the well's scene, 95th
+  percentile 16.8 ms, no frame over 50 ms; his storm's scene the same way, 33.3 ms. No `@perf` spec covers his scenes, so none was run.
+- Every key size, light and dark, and frame by frame on a phone and a computer.
+
+### Stills (branch `claude/director-notes`, `notes/assets/gravity-well/round2/`)
+
+- `side-by-side.png`: three beats of the well beside three of his storm, on a phone.
+- `gravity-phone.gif`, `gravity-desktop-dark.gif`: the whole thing at real speed.
+- `gravity-phone-*.png`: the lob, the orb going in, the ripples, the beams, the dome, a pull, the squeeze, the fade.
+- `gravity-key-sizes.png`, `gravity-key-sizes-dark.png`: every key size, mid-pull.
+- `art-contact.png`: every frame of the dome's sheet and the orb's.
+
+### Not in this round
+
+- A raid sim of his floors' win rates with the well.
+- A sound made for the well (it reuses his).
+- The dome covers the line under the board and the clock while it is up (the clock waits through the scene).
+
+## Round 1: the rules
+
+### What changed
 
 - **His floors:** every tenth Battle Tower floor is the Stranger's alone, 10 to 90 (was 10, 30, 50). His unlock is unchanged.
 - **Which ultimate:** on floors 20, 40, 60 and 80 he brings Gravity Well instead of his storm; on 10, 30, 50, 70 and 90 the storm

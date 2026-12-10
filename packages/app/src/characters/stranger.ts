@@ -1054,8 +1054,9 @@ export const POSES = {
   wellRelease: { ...REST, armI: [[90, 63], [98, 54]], eyes: "narrow", mouth: "smirk", sway: 1 },
   wellAfter: { ...REST, armI: [[88, 68], [94, 70]], eyes: "narrow" },
   wellRaise: { ...REST, armF: [[41, 66], [35, 66]], armI: [[87, 66], [93, 66]], eyes: "narrow" },
-  wellWide: { ...REST, armF: [[37, 58], [25, 54]], armI: [[91, 58], [103, 54]], eyes: "narrow", mouth: "grit" },
-  wellPush1: { ...REST, armF: [[38, 61], [30, 57]], armI: [[90, 61], [98, 57]], eyes: "narrow", mouth: "grit" },
+  // (His hands at their widest are as far out as a phone's bar has room for at rest: boss-bar-same.test.ts.)
+  wellWide: { ...REST, armF: [[39, 58], [29, 54]], armI: [[89, 58], [99, 54]], eyes: "narrow", mouth: "grit" },
+  wellPush1: { ...REST, armF: [[39, 61], [32, 57]], armI: [[89, 61], [96, 57]], eyes: "narrow", mouth: "grit" },
   wellPush2: { ...REST, armF: [[39, 64], [35, 60]], armI: [[89, 64], [93, 60]], eyes: "narrow", mouth: "grit" },
   wellPush3: { ...REST, armF: [[40, 67], [41, 63]], armI: [[88, 67], [87, 63]], eyes: "narrow", mouth: "grit", head: [0, 1] },
   wellTogether: { ...REST, armF: [[43, 70], [60, 67]], armI: [[85, 70], [68, 67]], eyes: "wide", mouth: "open", head: [0, 1] },

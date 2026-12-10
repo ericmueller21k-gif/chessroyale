@@ -2816,8 +2816,9 @@ export const BOSS_POWERS = {
    * least `wellMin`) from the board's two outer rings up to `wellReach` squares toward the middle onto empty squares; of the
    * `wellConfirm` best at a glance, the pick costs you inside `wellLoss` pawns, the one that moves the most pieces first, then
    * nearest `wellTarget`. None inside: the nearest below (never one better for you); none: nothing moves.
-   * (48 candidates and 6 confirmed since round 2, 16 and 4 before: measured on 14 mid-game positions with real engines, the pick
-   * landed inside `wellLoss` in 10 of the 11 not already decided, up from 8, for about half again the searching.)
+   * (48 candidates and 6 confirmed since round 2, 16 and 4 before, and a second pass: none of the first `wellConfirm` inside the
+   * band at the proper look, the next `wellConfirm` get it too. Measured on 24 mid-game positions with real engines: the pick inside
+   * `wellLoss` 22 times, 15 before, for about half again the searching. docs/decisions/2026-12-10-stranger-gravity-well-look.md.)
    */
   stranger: {
     strikeFrom: 3,
