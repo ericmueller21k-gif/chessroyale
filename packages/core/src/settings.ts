@@ -1613,12 +1613,15 @@ export const BATTLE_TOWER = {
  * never shows), and `holdMax`, `perClimb` and `chance` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
  */
 /**
- * A won floor's tickets on the result screen (components/Ticket.tsx TicketStack; Eric, Dec 7: a floor pays 30, "it should just do more
+ * A won floor's tickets on the result screen (components/Ticket.tsx TicketsEarned; Eric, Dec 7: a floor pays 30, "it should just do more
  * stack, and then it can do multiple piles of stacking"): every ticket earned flies out and lands, `pile` to a pile, the piles side by
  * side; each `gapMs` after the one before, each flight `tossMs`. 30 land in about 1.7 s (the coins' 10 take about 1.4 s). A pile's riffle
- * (tickets-sounds.ts) plays its landings: one flick every `gapMs`. They wait for the end screen's XP to fill, at most `waitMs`.
+ * (tickets-sounds.ts) plays its landings: one flick every `gapMs`. They wait for the end screen's XP to fill, at most `waitMs`. Then
+ * (Eric, Dec 10: components/Ticket.tsx TicketsEarned) the piles rest `holdMs` and go into the small ticket under them one by one, top
+ * first, one every `inGapMs`, each flight `inMs` (tickets.css `tk-in`), the ticket bouncing `bounceMs` as each lands and your total
+ * counting up by one: 30 go in about 1.9 s.
  */
-export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000 } as const;
+export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000, holdMs: 450, inGapMs: 50, inMs: 420, bounceMs: 150 } as const;
 
 export const TOWER_SHOP = {
   tickets: { base: 30, every: 20, step: 0 },

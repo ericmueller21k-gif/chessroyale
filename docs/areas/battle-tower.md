@@ -318,18 +318,24 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   menu's and the dice line's 15 px win in any load order (Eric's phone, Dec 9: [2026-12-09-tower-menu-icons.md](../decisions/2026-12-09-tower-menu-icons.md)). His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
   as stray lines. A buy the server takes plays auto chess's reroll sound (**`acReroll`**), and a sale auto chess's sell sound (**`sell`**) (Eric, Dec 9:
   [2026-12-09-seal-shop-sounds.md](../decisions/2026-12-09-seal-shop-sounds.md); the buy's own `ticketBuy` before). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
-  every icon, `?stack=30` the result's ticket piles).
-  **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): every ticket earned (drawn in code;
-  Dec 7: a floor pays 30, all 30 fly) shoots out a few ways and falls onto a pile, `TICKET_STACK.pile` (10) to a pile, the piles side by
-  side in a room kept for the most a floor pays (40: `PILES_MAX`), each settling with a papery riffle (`ticketRiffle`, one a pile, on
-  timers; CSS does the flight, one animation a ticket), `TICKET_STACK.gapMs` (35) apart, each flight `tossMs` (700): 30 land in about
-  1.7 s. They fly once the end screen's rewards sequence has ended (`EndRewards` `onDone`, so after the XP bar has filled; at most
-  `waitMs` later), never with it. Then "+30" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
-  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 42 px, kept from the
-  match's win, so nothing moves when the server answers. Measured at 360 x 640 after a real signed-in win (the review of #1276, m1), the
-  button ends at 588 with no quest rows and 630 with one, and at 676 with two: the shared rewards block then leaves 61 px, and the tower's
-  line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
-  match's top bar wait for Eric).
+  every icon, `?stack=30&tickets=30` the result's tickets in the XP's box).
+  **The result screen** after a won floor (Eric, Dec 10, mockup G: [2026-12-10-tower-result-tickets.md](../decisions/2026-12-10-tower-result-tickets.md);
+  `components/Ticket.tsx` `TicketsEarned`, `screens/TowerResult.tsx` `TowerTickets`, `tickets.css`): once the end screen's rewards
+  sequence has ended (`EndRewards` `onDone`: after the XP bar, the coins and the quests; at most `waitMs` later), the tickets take the "XP
+  EARNED" box, drawn over it (`EndRewards` `xpOver`, absolute, on that box's own three rows), so nothing on the screen moves at any step:
+  "TICKETS EARNED" in its label's place, "+110" and "Win +50" fade, a small ticket with your tickets before this floor ("×0") shows where
+  "Win +50" was, and every ticket earned (Dec 7: a floor pays 30, all 30 fly) shoots out and falls onto a pile where "+110" was,
+  `TICKET_STACK.pile` (10) to a pile, side by side in a room kept for the most a floor pays (`PILES_MAX`), a papery riffle a pile
+  (`ticketRiffle`), `gapMs` (35) apart, each flight `tossMs` (700); "+30" lands beside them (`es-land`). After `holdMs` (450) they go into
+  the small ticket one by one, top first, `inGapMs` (50) apart, each moving and shrinking for `inMs` (420; `tk-in`, its end measured as they
+  go): the ticket bounces (`bounceMs`) and your total counts up by one with a tick (`questTick`) as each lands, to your tickets now, and
+  stays. The count's width is its final digits' from the first frame, so the ticket never moves. A tap skips to the end; reduced motion
+  shows the end at once. A party floor's total is read from the seal's card once (`towerApi.shop`; no answer: it counts this floor's); a
+  won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
+  tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
+  arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the
+  cards are from each other. Your pawn stands on the bosses' feet line (`--feet: 0` in `.es-pawn`). Where the count shows: the card and
+  the result screen (the lobby and the match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
   counted leave, a party's room for each member, a party's new run ending a copy and carrying none of its items in, a host's guest keeping
@@ -347,7 +353,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
   its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box and a shop item tapped back to
   Buy there; "the seal outside a climb, and a climb's start tickets": his line alone and no shelf, then +100 on the first visit, never again; "an admin's Win this match":
-  the stack).
+  the tickets in the XP's box after the sequence, every card's and the button's box the same every frame through them, the total counting
+  up by one to the total).
 
 ## The piece items (built, Dec 5: step 2 of the tower shop)
 
@@ -492,8 +499,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   (Folio's Revision; `countBestMoves`, `MatchState.bestMoves`, the view's `bestMoves`; the review of #1319, m1): each person's own, at
   most 3, never on a power turn, the God King's move, a flag, a Last Stand or a helped turn. Solo's result sends the count (`bestMoves`, the device's word);
   a party's won ends carry each member's (`PartyFloorEnd.best`). Paid in the floor's ticket op (`ticketsOp`), so once and only on a win.
-- **The result screen** (`TicketStack`'s `bestMoves`): on a floor with best moves, under the count, "2 of the 7 you won came from best moves." Its
-  line is there from the start (the match's own count), filled as the count lands; a floor with none has no line.
+- **The result screen:** a floor's best-move tickets are in its "+N" beside the piles; since Dec 10 there is no line for them (the row it
+  sat in went: [2026-12-10-tower-result-tickets.md](../decisions/2026-12-10-tower-result-tickets.md)).
 - Checks: chess `tower-best.test.ts` (the rules; the bank at the design's gap: 120 of 960; the runner's count, none before move 9, at most
   3, never a helped turn, for any member; never a move Revision crossed out; the cap with five balls listed), server `tower-crystal.test.ts` (the ask and 50 more, the boss record's
   items and helps, best moves paid once and capped, a party's ball told to its user alone, once, a refusal too, and each member's best moves paid), app

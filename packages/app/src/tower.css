@@ -801,6 +801,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: 100%;
   margin: 6px 0;
   text-align: center;
 }
@@ -814,6 +815,42 @@
 }
 .tw-result .btn:disabled {
   opacity: 0.5;
+}
+/* "◀ BACK TO THE TOWER" (Eric, Dec 10, mockup D): the gold arcade button, as wide as the cards above it, its words in the headline's pixel
+   type. A gold object's colors on light and dark alike. A little more room above it than between the cards (the gap and 6 px). */
+.tw-result .btn.tw-back {
+  box-sizing: border-box;
+  width: min(var(--es-col, 340px), 100%);
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 7px;
+  border: 3px solid #0b0b14;
+  border-radius: 14px;
+  background: linear-gradient(#ffcc3d, #e79a0c);
+  box-shadow:
+    0 6px 0 #8a4a00,
+    0 9px 0 #0b0b1433;
+  color: #3a1e00;
+  font: 14px/1 "Press Start 2P", ui-monospace, monospace;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 #ffe9a3;
+  white-space: nowrap;
+}
+.tw-result .btn.tw-back:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 3px 0 #8a4a00,
+    0 6px 0 #0b0b1433;
+}
+.tw-back-arrow {
+  width: 0;
+  height: 0;
+  border-block: 6px solid transparent;
+  border-right: 9px solid #3a1e00;
+  filter: drop-shadow(2px 2px 0 #ffe9a3);
 }
 
 /* ---- A computer's title over the column beside the board, and the figures stacked beside the board ---- */

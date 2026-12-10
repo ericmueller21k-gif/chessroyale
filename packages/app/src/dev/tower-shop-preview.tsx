@@ -4,7 +4,7 @@ import "../styles.css";
 import "../town/town.css";
 import { TOWER_ITEM_IDS, towerItem, type TowerItemId } from "@chessroyale/core";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
-import { TicketStack } from "../components/Ticket.tsx";
+import { TicketsEarned } from "../components/Ticket.tsx";
 import "../tower.css";
 import "../end-screen.css";
 import { TowerShop } from "../town/TowerShop.tsx";
@@ -18,7 +18,7 @@ const TOWNS_SHOPS_TOWER_SAYS = SHOPS.tower?.aside?.says ?? [];
  * above the room (its box is the window less that), `?refresh=free|used|none`, `?climbing=0` (no climb: the seal's line alone), `?start=100`
  * (this visit paid a climb's start tickets). `?icons=1`: every item's icon instead, in a shelf slot at a
  * phone's and a computer's size and at twice that, and small as in a line (the top bar's chip, the God King's menu). `?stack=30`: a won
- * floor's ticket piles (TicketStack) instead, `?best=3` of them for best moves.
+ * floor's tickets in the result's XP box (TicketsEarned) instead, `?tickets` your total after them.
  */
 const q = new URLSearchParams(location.search);
 const ids = (q.get("items") ?? "extra-time,crystal-ball,queens-return").split(
@@ -84,7 +84,14 @@ if (q.get("icons")) render(<Sheet />, document.getElementById("app")!);
 else if (q.get("stack"))
   render(
     <div class="screen" style="padding:40px 16px;color:#fff;font:14px Archivo,sans-serif">
-      <TicketStack earned={Number(q.get("stack"))} total={Number(q.get("stack")) + 12} bestMoves={Number(q.get("best") ?? 0)} under={<p class="tw-result-sub">Next: floor 2</p>} />
+      <div class="es-screen">
+        <div class="es-earned">
+          <span class="es-earned-label">XP EARNED</span>
+          <span class="es-earned-num es-settled">+110</span>
+          <span class="es-parts">Win +50</span>
+          <TicketsEarned earned={Number(q.get("stack"))} total={tickets} />
+        </div>
+      </div>
     </div>,
     document.getElementById("app")!,
   );

@@ -688,12 +688,32 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   if (STILLS) await expect(page.locator(".gk-bubble:visible")).toHaveCount(0, { timeout: 30_000 });
   await still(page, "win-match");
   // (The tickets fly once the XP bar has filled, never with it (Eric, Dec 7): the end screen's sequence, read as the first ticket is drawn.)
+  // (And nothing moves through the tickets (Dec 10, Eric: "nothing on the page shifts, period"): from the XP sequence's end, before any of
+  // them is drawn, until they're in your total, every frame, the cards' and the button's boxes against the first.)
   await page.evaluate(() => {
     const w = window as any;
     w.__tkAt = null;
+    w.__shifts = null;
+    const boxes = () =>
+      ["[data-testid=es-track-xp]", "[data-testid=es-coin-strip]", "[data-testid=es-quests]", ".tw-back"].map((q) => {
+        const b = document.querySelector(q)!.getBoundingClientRect();
+        return `${q} ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
+      });
+    const watch = () => {
+      const first = boxes();
+      w.__shifts = { frames: 0, moved: [] as string[] };
+      const f = () => {
+        w.__shifts.frames++;
+        const now = boxes();
+        now.forEach((b, i) => b !== first[i] && w.__shifts.moved.length < 5 && w.__shifts.moved.push(`${first[i]} -> ${b}`));
+        if (!document.querySelector("[data-tix=done]")) requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    };
     new MutationObserver(() => {
+      if (w.__shifts === null && document.querySelector("[data-es=done]") && document.querySelector(".tw-back")) watch();
       if (w.__tkAt === null && document.querySelector(".tk-fly")) w.__tkAt = document.querySelector("[data-testid=es-rewards]")?.getAttribute("data-es") ?? "none";
-    }).observe(document.body, { childList: true, subtree: true });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-es"] });
   });
   await win.click();
   await expect(page.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled();
@@ -704,16 +724,39 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   await expect.poll(() => finishes.length, { timeout: 20_000 }).toBe(1);
   expect(finishes[0]).toMatchObject({ outcome: "won", moves: 1 });
   // (Its tickets, Dec 5 (Eric: "they just kind of shoot out in different directions and then... land... a single stack"): floor 1's,
-  // as the server paid them, one ticket drawn each, settled into one stack with its count, and your tickets now.)
-  const stack = won.getByTestId("ticket-stack");
+  // as the server paid them, one ticket drawn each. Since Dec 10 (Eric: "nothing on the page shifts, period"), in the XP's own box once
+  // its number has gone into the bar: "TICKETS EARNED", the piles where the number was, your total where "Win +50" was.)
+  const stack = page.getByTestId("ticket-stack");
   await expect(stack).toHaveAttribute("data-earned", String(floorTickets(1)));
   // (Every ticket earned flies (Eric, Dec 7: "it should just do more stack, and then it can do multiple piles of stacking"): all 30, in
   // piles of TICKET_STACK.pile side by side, after the XP bar has filled.)
   await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1), { timeout: 30_000 });
   await expect(stack).toHaveAttribute("data-piles", String(Math.ceil(floorTickets(1) / TICKET_STACK.pile)));
   expect(await page.evaluate(() => (window as any).__tkAt), "the XP's sequence had ended as the first ticket flew").toBe("done");
+  await expect(stack.locator(".tk-label")).toHaveText("TICKETS EARNED");
   await expect(stack.locator(".tk-count")).toHaveText(`+${floorTickets(1)}`);
-  await expect(stack.locator(".tk-total")).toHaveText(/^You have \d+ tickets\.$/);
+  // (Nothing moves at any step (Dec 10): the cards and the button where they were as the XP ended, through the piles, their going into
+  // the small ticket and the end. Your total counts up one at a time from before this floor to now, and stays.)
+  const total = Number(await stack.getAttribute("data-total"));
+  await expect(stack.getByTestId("ticket-total")).toHaveText(`×${total - floorTickets(1)}`);
+  const counted = page.evaluate(
+    () =>
+      new Promise<string[]>((done) => {
+        const el = document.querySelector("[data-testid=ticket-total]")!;
+        const seen = [el.textContent ?? ""];
+        new MutationObserver(() => {
+          if (seen.at(-1) !== el.textContent) seen.push(el.textContent ?? "");
+          if (document.querySelector("[data-tix=done]")) done(seen);
+        }).observe(el, { subtree: true, characterData: true, childList: true });
+      }),
+  );
+  await expect(stack).toHaveAttribute("data-tix", "done", { timeout: 10_000 });
+  const shifts = await page.evaluate(() => (window as any).__shifts);
+  expect(shifts.frames, "watched through the tickets").toBeGreaterThan(30);
+  expect(shifts.moved, "no card or button moved through the tickets").toEqual([]);
+  const seen = await counted;
+  expect(seen, "your total counted up by one to the total").toEqual(Array.from({ length: floorTickets(1) + 1 }, (_, i) => `×${total - floorTickets(1) + i}`));
+  await expect(stack.getByTestId("ticket-total")).toHaveText(`×${total}`);
   await still(page, "back-to-the-battle-tower");
   // (Back in the town from a floor (Eric, Nov 22): its beats say so until one is answered, so the town's chat never says "entered the
   // town" for it (server town-here.ts `beat`, its unit test).)

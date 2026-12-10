@@ -253,6 +253,8 @@
 .es-pawn .you-pawn {
   --pk: 1.45;
   --pw: calc(68px * var(--pk));
+  /* (Its feet on the bosses' feet line, the row's bottom (Eric, Dec 10): the dock's 12 px over the God King's crowns isn't wanted here.) */
+  --feet: 0px;
 }
 /* A level reached: a gold ring bursts from your pawn as it hops. */
 .es-ring {
@@ -694,51 +696,78 @@
   color: var(--muted);
 }
 
-/* The quests this match moved: their rows, as many as there are (Nov 25: no empty rows kept); none (or still asking) one line. */
+/* The quests this match moved: their rows, as many as there are (Nov 25: no empty rows kept); none (or still asking) one line. Since
+   Eric, Dec 10 (mockups C and D), on every end screen, a cream card with a gold "QUESTS" ribbon over its top edge, a paper object's colors
+   on light and dark alike. The box starts at the ribbon's top (the card's edge half its height lower), so the stack's one gap is the
+   coins' bottom to the ribbon's top. */
 .es-quests {
+  --qr-h: 22px;
   box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
   width: min(var(--es-col, 340px), 100%);
   margin: 0 auto;
+  padding: calc(var(--qr-h) + 5px) 9px 9px;
   display: grid;
-  grid-template-rows: 16px;
   grid-auto-rows: 42px;
   row-gap: 4px;
+}
+.es-quests::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--qr-h) / 2) 0 0;
+  z-index: -1;
+  border: 3px solid #6b3f0a;
+  border-radius: 6px;
+  background: #fff6dd;
+  box-shadow:
+    inset 0 0 0 3px #f3c35b,
+    0 4px 0 #6b3f0a55;
 }
 .es-quests.es-quests-one {
   display: block;
 }
+/* The ribbon: "QUESTS" in the headline's pixel type, centered on the card's top edge. */
 .es-quests-head {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  height: var(--qr-h);
+  padding: 0 14px;
+  border: 3px solid #6b3f0a;
+  border-radius: 4px;
+  background: #c9820c;
+  font: 10px/calc(var(--qr-h) - 6px) "Press Start 2P", ui-monospace, monospace;
+  color: #fff;
+  text-shadow: 2px 2px 0 #6b3f0a;
   text-transform: uppercase;
-  color: var(--muted);
-  text-align: center;
+  white-space: nowrap;
 }
-/* "QUESTS  No quests this game": one line, the word bold. */
+/* "No quests this game": one line in the card. */
 .es-quests-none {
   margin: 0;
   height: 20px;
   line-height: 20px;
   text-align: center;
-  color: var(--muted);
+  color: #7a5a2a;
   font-size: 14px;
   white-space: nowrap;
 }
 .es-quests-none .es-quests-head {
-  margin-right: 6px;
-  font-size: 12px;
-  color: var(--text);
+  font-size: 10px;
+  color: #fff;
 }
 .es-q {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 56px 36px auto;
   align-items: center;
   column-gap: 8px;
-  padding: 0 10px 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
+  padding: 0 6px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #3a2405;
   font-variant-numeric: tabular-nums;
 }
 .es-q-pic {
@@ -748,7 +777,8 @@
   place-items: center;
   overflow: hidden;
   border-radius: 7px;
-  background: var(--surface-2);
+  background: #f0dcb0;
+  box-shadow: inset 0 0 0 2px #6b3f0a;
 }
 .es-q-pic .qo-boss {
   width: 32px;
@@ -773,7 +803,7 @@
 }
 .es-q-goal {
   font-size: 11px;
-  color: var(--muted);
+  color: #7a5a2a;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -783,12 +813,13 @@
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--muted) 22%, transparent);
+  background: #f0dcb0;
+  box-shadow: inset 0 0 0 1px #6b3f0a;
 }
 .es-q-fill {
   position: absolute;
   inset: 0;
-  background: var(--accent);
+  background: #2fa24a;
   transform-origin: left center;
 }
 .es-q-count {
@@ -799,21 +830,21 @@
 .es-q-reward {
   font-size: 11px;
   font-weight: 800;
-  color: var(--muted);
+  color: #2f8a3a;
 }
 .es-q-moving {
-  border-color: var(--accent);
+  border-color: #c9820c;
 }
 .es-q-done {
-  border-color: var(--good);
+  border-color: #2f8a3a;
   animation: es-q-pop 520ms ease-out both;
 }
 .es-q-done .es-q-fill {
-  background: var(--good);
+  background: #2f8a3a;
 }
 .es-q-done .es-q-count,
 .es-q-done .es-q-reward {
-  color: var(--good);
+  color: #2f8a3a;
 }
 @keyframes es-q-pop {
   0% {
@@ -992,8 +1023,8 @@
 /* Quests on ranked 1 v 1's end page (`day`, Eric, Nov 25): every quest you have, dailies then the weekly, in a box of four rows; the ones
    this game moved lit, the others still at their counts. Never "No quests moved this game". */
 .es-q.es-q-lit {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: #c9820c;
+  background: #fbe9bd;
 }
 .es-q.es-q-still {
   animation: none;
@@ -1188,11 +1219,9 @@
     font-size: calc(11 * var(--es-u));
   }
   .dv-end-col .es-quests {
-    grid-template-rows: calc(16 * var(--es-u));
     grid-auto-rows: calc(40 * var(--es-u));
     row-gap: calc(4 * var(--es-u));
   }
-  .dv-end-col .es-quests-head,
   .dv-end-col .es-q-goal,
   .dv-end-col .es-q-reward {
     font-size: calc(11 * var(--es-u));
