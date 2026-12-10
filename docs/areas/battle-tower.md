@@ -640,8 +640,15 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   plays on a screen of its own (`MomentUi.own`: Alfil's Tusks and Slam, Big Boy's Bounce, Boingo's funhouse, Hollow's and Dash's extra
   move, the Dice Block's landings) is judged on each boss's own part with only his own events (`momentsOf`'s `ownAsks`), never on the side's
   merged list, whose last event is often another boss's (Big Boy's tower step every turn hid Alfil's Slam; any boss's step after the focus
-  hid a Dice Block's landing). Checks: app `alfil.test.ts` ("which moment plays where": a floor of two), `e2e/battle-tower.spec.ts` ("a floor
-  of Alfil and Big Boy").
+  hid a Dice Block's landing). And a boss's cast on a computer plays on his own figure beside the board, as a lone boss's does: the tower draws
+  its figures itself (TowerBar.tsx `Figure`), which looped the idle only, so no cast in place (`playInPlace`, PowerParts.tsx `Cast` on a
+  computer) ever played on a shared floor ("he didnt do the slam"); a run names its boss (`who`) and his figure alone plays it, its cues'
+  sounds too (`inPlaceRun`). **Every tower boss, every step (Dec 10):** app `tower-boss-screens.test.ts` runs each boss of `towerPool()`'s
+  ultimate battle on floors of two (beside Big Boy, either order) and three (a Dice Block rolled every turn it may be), and at every step
+  checks the screens against each boss alone: the moments and own screens, the caster, his board through each moment (and that nobody's
+  answer takes it from him), the jolt. Checks: app `alfil.test.ts` ("which moment plays where": a floor of two), `tower-boss-screens.test.ts`,
+  `e2e/battle-tower.spec.ts` ("a floor of Alfil and Big Boy": the banner, the shake, the pieces on their squares as the banner shows, the
+  pieces flying, a computer's figure casting).
 - **The split bar as an accordion (Eric, Nov 21:** "maybe it's like 75% for the one that's active ... if you want to see what that boss
   is ... you just tap on theirs and then it expands their container"): `TowerBar.tsx`, `tower.css`. Each boss's card is the lone bar's own
   markup (figure or portrait, his figure drawn from his live look as the lone bar's is: Moo's Full Moon gold, Nov 22, name, LVL, meters, the status, his bar prop: Grex's candles, Hollow's bulbs, Timber's workshop, Dash's

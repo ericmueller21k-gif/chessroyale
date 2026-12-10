@@ -6,7 +6,7 @@ import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";
 import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
-import { BossFace, BossSide, SIDES, WIDE_SIDES, bossStage, fitSides, sidesOn, watchSides } from "../components/BossCharacter.tsx";
+import { BossFace, BossSide, SIDES, WIDE_SIDES, bossStage, fitSides, inPlaceRun, sidesOn, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
 import { BossLevel, BossNext } from "./Boss.tsx";
@@ -176,9 +176,15 @@ function Figure({ boss, stage, scale, since, still, side = false }: { boss: Boss
     return art.anims[a] ? a : idle;
   };
   const mirror = side && placeFacing(kit, kit.ch, "side").mirror;
+  // (His run in place, as a lone boss's figure plays it (BossCharacter.tsx): his cast on a computer, Timber's scrap, the hippo's toss, with
+  // its cues' sounds; else his idle.)
+  const pick = (now: number) => {
+    const run = inPlaceRun(art, boss.name, now);
+    return run ? { ...run, sounds: kit.sounds } : live(now);
+  };
   return (
     <span class="tw-fig-box" style={{ width: `${(b.right - b.left) * scale}px`, height: `${(b.bottom - b.top) * scale}px` }}>
-      <SpriteAnim ch={art} anim={live(Date.now())} pick={still ? undefined : live} look={kit.lookOf?.(boss)} since={since} still={still} class="tw-fig" style={{ width: `${art.w * scale}px`, height: `${art.h * scale}px`, left: `${-(mirror ? art.w - b.right : b.left) * scale}px`, top: `${-b.top * scale}px`, ...(mirror ? { transform: "scaleX(-1)" } : {}) }} />
+      <SpriteAnim ch={art} anim={live(Date.now())} pick={still ? undefined : pick} look={kit.lookOf?.(boss)} since={since} still={still} class="tw-fig" style={{ width: `${art.w * scale}px`, height: `${art.h * scale}px`, left: `${-(mirror ? art.w - b.right : b.left) * scale}px`, top: `${-b.top * scale}px`, ...(mirror ? { transform: "scaleX(-1)" } : {}) }} />
     </span>
   );
 }

@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor, BOARD_SEL } from "./helpers.ts";
 import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
@@ -1040,7 +1040,23 @@ test("a floor of Alfil and Big Boy (Eric, Dec 10: \"elephant ulted and didnt eve
     banner: { selector: ".fight-banner", text: /MAMMOTH SLAM!/ },
     shake: { selector: ".board-area.pw-crash" },
     fly: { selector: '.al-layer[data-slam="fly"] piece.al-piece' },
+    // (A computer's: his own figure beside the board plays his Slam in place, as a lone boss's does: "he didnt do the slam".)
+    ...(desk ? { cast: { selector: '.tw-side-fig[data-boss="alfil"] canvas[data-frame^="mammothSlam:"]' } } : {}),
   });
+  // (As the banner first shows: the pieces your side has drawn on the board, and the position with the lifted ones gone. Eric: "when it
+  // did the pieces were already gone": they stand on their squares until they fly.)
+  await page.evaluate((sel) => {
+    const w = window as any;
+    const obs = new MutationObserver(() => {
+      if (w.__atBanner || ![...document.querySelectorAll(".fight-banner")].some((e) => /MAMMOTH SLAM!/.test(e.textContent ?? ""))) return;
+      const b = w.match.boss;
+      const color = b.crowdSide === "w" ? "white" : "black";
+      const part = b.side.bosses.find((x: any) => x.id === "alfil");
+      w.__atBanner = { drawn: document.querySelectorAll(`${sel}.${color}:not(.ghost):not(.fading)`).length, fen: b.board.fen, crowd: b.crowdSide, lifted: part.powers.slam?.pieces.length ?? -1 };
+      obs.disconnect();
+    });
+    obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, BOARD_SEL.piece);
   const alfil = () => page.evaluate(() => (window as any).match.boss.side.bosses.find((b: any) => b.id === "alfil").powers);
   // (A computer's: each figure's feet (his slot) and his body's right edge against the board's left edge, as your turn shows them.)
   const places = () =>
@@ -1076,7 +1092,11 @@ test("a floor of Alfil and Big Boy (Eric, Dec 10: \"elephant ulted and didnt eve
   }
   expect((await alfil()).ults, "the Slam came").toBe(1);
   // The Slam's own screen played: his banner, the board's shake as he crashes, your pieces flying up.
-  expect(await seen.seen()).toEqual({ banner: true, shake: true, fly: true });
+  expect(await seen.seen()).toEqual({ banner: true, shake: true, fly: true, ...(desk ? { cast: true } : {}) });
+  const at = await page.evaluate(() => (window as any).__atBanner);
+  const yours = (fen: string, c: string) => [...fen.split(" ")[0]!].filter((ch) => /[a-z]/i.test(ch) && (c === "w" ? ch === ch.toUpperCase() : ch === ch.toLowerCase())).length;
+  expect(at.lifted).toBeGreaterThan(0);
+  expect(at.drawn, "the lifted pieces still on their squares as the banner shows").toBe(yours(at.fen, at.crowd) + at.lifted);
   if (desk) expect(new Set(fronts.slice(0, 2)).size, `the two took turns in front: ${fronts.join(", ")}`).toBe(2);
   await still(page, "two-bosses-slam");
 });

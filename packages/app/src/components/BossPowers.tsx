@@ -179,6 +179,9 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   diceCast: DICE_CAST_MOMENT,
 });
 
+/** Whether moments of this kind play on a screen of their own when theirs is the last thing that happened (MomentUi.own). */
+export const ownKind = (kind: PowerEventKind): boolean => !!MOMENT_UI()[kind]?.own;
+
 /** The moments that play on a screen of their own, in the order they're looked for. */
 let ownKinds: PowerEventKind[] | null = null;
 const OWN = (): PowerEventKind[] => (ownKinds ??= (Object.keys(MOMENT_UI()) as PowerEventKind[]).filter((k) => MOMENT_UI()[k].own));

@@ -16,3 +16,16 @@ back and forth rotation with 2 bosses not like a circle like with 3".
   nobody shifts when a smaller boss comes to the front; and the back place is raised by half the tallest boss's height, because the room
   left of the board is about one figure wide at every window (the side menu takes the rest), and side by side the back boss was hidden
   but for Big Boy's lollipop.
+
+## The sweep (Eric, Dec 10: "every boss ult needs to work in the battle tower ... all steps of it work like they do in normal boss games")
+
+- **Second cause, a computer's:** a boss's cast on a computer plays in place on his figure (`playInPlace`); a shared floor draws its own
+  figures (TowerBar.tsx `Figure`), which looped the idle and never read it, so no boss's cast animation or its sounds played on a computer
+  floor of several. Fixed there: a run names its boss and his tower figure plays it (`inPlaceRun`).
+- **The check that keeps it fixed:** app `tower-boss-screens.test.ts`, every boss the tower deals (`towerPool`), his ultimate battle on floors
+  of two and three with a Dice Block rolled every turn; the screens' view of each boss against his alone, at every step. It runs in `check`
+  on every PR (about 17 s). With the first fix taken out, all 15 bosses fail (on floors of two: Alfil's Slam and Tusks, Chub & Chirp's Pawn
+  Bounce; on floors of three: every Dice Block landing).
+- **Why the earlier tests missed it:** the boss kit checks a side's rules (positions, marks, steps) on every pair, never what the screens make
+  of the side's view; the tower's e2e floors used bosses whose powers never play on a screen of their own and checked their figures for
+  presence, not for animation.
