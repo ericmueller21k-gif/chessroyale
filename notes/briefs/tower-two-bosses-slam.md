@@ -44,3 +44,11 @@ blocks, all should function the same".
   things on the board (Dice Block, items, other bosses' marks); each plays as in his own fight; fix at the shared cause.
 - Helper 2: item 2 only (two bosses: back left, front right, back-and-forth swap; standing clear of the board). TowerBar.tsx SideFigures.
 Both push to claude/fix-tower-menu-dice; `git pull --no-rebase` before each push.
+
+## Priority (Eric, Dec 10, latest), verbatim
+"the main oconcern is the bosses not functioning correctly, the dice block is likelyt just cAUSe i rolled more than 1 i assume, every boss
+ult needs to work in the battle tower, the ones that are turned "on" at least, and all steps of it work like they do in normal boss games
+regardless of what stuff is on the board, its a big job i geuss cause tbh i thought it was resolved long ago but clearly wasnt tested enough"
+Helper 1 order: (1) every tower-enabled boss's powers and ultimate, every step, alone / floor of 2 / floor of 3 / with items on the board,
+as in his own fight; fix the shared cause. (2) The parameterized check goes into the boss kit / boss smoke; say why earlier tests missed it.
+(3) Dice Block after (stale dice on the board, a roll that flashes and vanishes, a 5 s stall); report per boss ok/broken.
