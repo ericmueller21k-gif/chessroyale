@@ -50,7 +50,7 @@ export const TOWER_FLOOR_FEEL = {
 } as const;
 
 /**
- * A boss's own entrance on a floor that is his alone (the Stranger's, floors 10, 30, 50; Eric, Nov 27: "he needs to come out of the
+ * A boss's own entrance on a floor that is his alone (the Stranger's, every tenth floor; Eric, Nov 27: "he needs to come out of the
  * elevator still, and he should have a little special, like, 10-second thing where he walks out and the first thing he says is like
  * 'you must be pretty strong to have gotten this far' ... And then he says something cool, and then the fight starts ... he could draw
  * his blades right when the fight starts"), about 10 s from the room's first frame: he walks out slower than a floor's bosses do
