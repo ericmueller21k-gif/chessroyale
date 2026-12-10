@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:P2;src:url(press-start-2p.woff2)}@font-face{font-family:AB;src:url(archivo-black.woff2)}
+body{margin:0;background:#ddd;font-family:system-ui,sans-serif}
+.wrap{display:flex;gap:24px;padding:20px;align-items:flex-start}
+.scr{position:relative;width:897px;height:1272px;background:#f3f1ec;overflow:hidden;box-shadow:0 2px 10px #0003}
+.top{position:absolute;left:0;top:0;width:897px;height:866px;background:url(base.png) 0 0/897px auto no-repeat}
+.lab{font:700 22px system-ui;margin:0 0 8px 4px}
+svg.tk{display:block}
+.pile{position:absolute;width:34px}
+.pile svg{position:absolute;left:0}
+.arc{position:absolute;inset:0;pointer-events:none}
+.chip{position:absolute;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:14px;background:#1d2a8a;border:3px solid #0b0b14;box-shadow:0 4px 0 #0b0b1455;color:#ffd24a;font:16px P2}
+.chip small{font:10px P2;color:#cfd6ff;margin-left:6px}
+.plus{position:absolute;font:20px P2;color:#e07a10;text-shadow:2px 2px 0 #7a3a00}
+/* quests A: navy like the coins card */
+.qa{position:absolute;box-sizing:border-box;left:188px;width:512px;border:3px solid #0b0b14;border-radius:14px;background:linear-gradient(#2a3aa8,#141c66);box-shadow:0 6px 0 #0b0b1455;padding:12px 16px 14px;color:#fff}
+.qa h3{margin:0 0 10px;font:13px P2;color:#ffd24a;letter-spacing:1px;display:flex;justify-content:space-between}
+.qa h3 span{color:#cfd6ff;font-size:10px}
+.qrow{display:flex;align-items:center;gap:12px}
+.qicon{width:44px;height:44px;border-radius:10px;border:2px solid #0b0b14;background:repeating-conic-gradient(#e9c79a 0 25%,#b98a5a 0 50%) 0 0/22px 22px;display:grid;place-items:center;font-size:28px}
+.qname{font:12px P2;margin-bottom:6px}
+.qsub{font:13px system-ui;color:#cfd6ff}
+.bar{display:flex;gap:3px;margin-top:8px}
+.bar i{width:22px;height:10px;background:#0b0f3a;border:2px solid #0b0b14}
+.bar i.on{background:#ffd24a}
+.qxp{margin-left:auto;text-align:right;font:12px P2;color:#7dff9a}
+.qxp b{display:block;font:16px P2;color:#fff;margin-bottom:6px}
+/* quests B: parchment and gold */
+.qb{position:absolute;box-sizing:border-box;left:188px;width:512px;border:3px solid #6b3f0a;border-radius:6px;background:#fff6dd;box-shadow:inset 0 0 0 3px #f3c35b,0 5px 0 #6b3f0a55;padding:30px 16px 14px;color:#3a2405}
+.qb .rib{position:absolute;left:50%;top:-16px;transform:translateX(-50%);background:#c9820c;color:#fff;font:12px P2;padding:8px 22px;border:3px solid #6b3f0a;border-radius:4px;text-shadow:2px 2px 0 #6b3f0a}
+.qb .qsub{color:#7a5a2a}.qb .qname{color:#3a2405}.qb .bar i{background:#f0dcb0;border-color:#6b3f0a}.qb .bar i.on{background:#2fa24a}.qb .qxp{color:#2f8a3a}.qb .qxp b{color:#3a2405}
+/* buttons */
+.ba{position:absolute;box-sizing:border-box;left:188px;width:512px;height:74px;border:3px solid #0b0b14;border-radius:14px;background:linear-gradient(#ffcc3d,#e79a0c);box-shadow:0 7px 0 #8a4a00,0 10px 0 #0b0b1433;display:flex;align-items:center;justify-content:center;gap:14px;font:18px P2;color:#3a1e00;text-shadow:2px 2px 0 #ffe9a3}
+.bb{position:absolute;box-sizing:border-box;left:188px;width:512px;height:82px;border:3px solid #0b0b14;border-radius:8px;background:linear-gradient(#3fcf66,#1f8f3e);box-shadow:inset 0 -6px 0 #13602a,0 6px 0 #0b0b1444;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;font:18px P2;text-shadow:3px 3px 0 #0d4a1e}
+.bb small{font:10px P2;color:#d8ffe2;text-shadow:none}
+.note{position:absolute;font:600 14px system-ui;color:#555}
+.cover{position:absolute;background:#f3f1ec}
+.ph{position:relative;background:#f3f1ec;overflow:hidden;border-radius:22px;box-shadow:0 2px 10px #0003}
+.row{display:flex;gap:22px;align-items:flex-start;padding:10px 20px 26px}.sec{font:800 24px system-ui;margin:16px 20px 0}
+.cap{font:600 15px system-ui;margin:0 0 6px 2px;max-width:420px}.edge{position:absolute;top:0;bottom:0;border-left:1px dashed #c2410c55}
+img.spr{position:absolute;mix-blend-mode:multiply;image-rendering:pixelated}</style></head><body><div class="row" id="r"></div><script>
+const T=(w)=>`<svg class="tk" width="${w}" height="${w*5/8}" viewBox="0 0 32 20"><path d="M3 1h26a2 2 0 0 1 2 2v4a3 3 0 0 0 0 6v4a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-4a3 3 0 0 0 0-6V3a2 2 0 0 1 2-2z" fill="#f59e2b" stroke="#b4540f" stroke-width="1.4"/><path d="M9 3.5v13" stroke="#fff2d2" stroke-width="1.3" stroke-dasharray="1.6 1.4"/><path d="M20 5.2l1.35 2.9 3.15.35-2.35 2.15.65 3.1L20 12.1l-2.8 1.6.65-3.1-2.35-2.15 3.15-.35z" fill="#fff2d2"/></svg>`;
+const crop=(x,y,w,h,l,t,k,extra='')=>`<div style="position:absolute;left:${l}px;top:${t}px;width:${w*k}px;height:${h*k}px;background:url(base.png) ${-x*k}px ${-y*k}px/${897*k}px auto no-repeat;${extra}"></div>`;
+function screen(cap,phase){
+  const W=390,H=844,C=358,L=16,k=358/514;
+  const row=document.getElementById('r');const wrap=document.createElement('div');wrap.innerHTML=`<p class="cap">${cap}</p>`;const el=document.createElement('div');el.className='ph';el.style.width=W+'px';el.style.height=H+'px';wrap.appendChild(el);row.appendChild(wrap);
+  const add=(h)=>el.insertAdjacentHTML('beforeend',h);
+  const top=40;
+  add(crop(261,160,360,92,W/2-180,top,1));                     // Victory! / Floor 1 cleared!
+  if(phase==='xp'){ add(crop(261,262,360,140,W/2-180,top+102,1)); } // XP EARNED / +110 / Win +50, as today
+  else {
+    add(`<div style="position:absolute;left:0;width:${W}px;top:${top+108}px;text-align:center;font:20px P2;color:#b7791f;letter-spacing:0">TICKETS EARNED</div>`);
+    // The piles where "+110" was (its middle ~ y top+170).
+    const pileY=top+178, cx=W/2, tw=34;
+    if(phase==='stack'){
+      [[-1,0,4],[1,0,4],[0,-4,5]].forEach(([dx,dy,z])=>{let h='';for(let i=0;i<8;i++)h+=`<div style="position:absolute;left:0;top:${-i*3}px">${T(tw)}</div>`;add(`<div class="pile" style="left:${cx-tw/2+dx*tw*0.8}px;top:${pileY+dy}px;z-index:${z}">${h}</div>`)});
+      add(`<div style="position:absolute;left:${cx+52}px;top:${pileY-6}px;font:20px P2;color:#e07a10;text-shadow:2px 2px 0 #7a3a00">+30</div>`);
+    } else {
+      // (The piles have shrunk into the little ticket below, a bounce as each lands.)
+    }
+    // The total where "Win +50" was: a plain ticket and ×N, no box.
+    const n=phase==='done'?'×30':'×0';
+    add(`<div style="position:absolute;left:0;width:${W}px;top:${top+232}px;display:flex;justify-content:center;align-items:center;gap:8px;font:16px P2;color:#b4540f${phase==='done'?';transform:scale(1.08)':''}">${T(30)}<span>${n}</span></div>`);
+  }
+  const feet=top+385;
+  const spr=(src,w,h,cx,z)=>add(`<img src="${src}" style="position:absolute;image-rendering:pixelated;width:${w}px;height:${h}px;left:${cx-w/2}px;top:${feet-h}px;z-index:${z}">`);
+  spr('cham.png',118*190/160,118,W/2-95,2); spr('pawn.png',90*100/114,90,W/2+62,3);
+  let y=feet+12;
+  add(crop(186,592,514,124,L,y,k)); y+=124*k+12;
+  add(crop(186,728,532,132,L-2*k,y-4*k,k)); y+=124*k+20;
+  add(`<div class="qb" style="left:${L}px;width:${C}px;top:${y}px;padding:26px 12px 12px"><div class="rib" style="font-size:10px;padding:6px 16px">QUESTS</div><div class="qrow" style="gap:10px"><div class="qicon" style="width:38px;height:38px;font-size:24px">♞</div><div><div class="qname" style="font-size:10px">REGULAR</div><div class="qsub" style="font-size:12px">Complete 10 games</div><div class="bar">${'<i class="on" style="width:13px"></i>'.repeat(3)}${'<i style="width:13px"></i>'.repeat(7)}</div></div><div class="qxp" style="font-size:9px"><b style="font-size:12px">3/10</b>+1,500 XP</div></div></div>`);
+  y+=104+22;
+  add(`<div class="ba" style="left:${L}px;width:${C}px;top:${y}px;height:60px;font-size:14px">◀ BACK TO THE TOWER</div>`);
+}
+screen('1 · First, as today: XP EARNED, +110 flies into the XP bar','xp');
+screen('2 · Then: TICKETS EARNED; the piles stack where +110 was; your total (×0) where "Win +50" was','stack');
+screen('3 · The piles shrink into the little ticket with a bounce each; the total counts up to ×30 and stays','done');
+</script></body></html>
