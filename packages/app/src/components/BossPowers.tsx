@@ -193,7 +193,8 @@ const OWN = (): PowerEventKind[] => (ownKinds ??= (Object.keys(MOMENT_UI()) as P
 export function momentsOf(boss: BossView, until: number): Moment[] {
   const p = boss.powers;
   if (!p || !until || !p.events.length) return [];
-  const only = OWN().find((k) => MOMENT_UI()[k].own!(boss)) ?? null;
+  const asks = ownAsks(boss);
+  const only = OWN().find((k) => asks.some((b) => MOMENT_UI()[k].own!(b))) ?? null;
   // (A moment this app doesn't know, from a newer server, is passed over rather than read: Oct 17, Alfil's.)
   const list = p.events.filter((e) => MOMENT_UI()[e.kind] && (only ? e.kind === only : !MOMENT_UI()[e.kind].own)).sort((a, b) => MOMENT_UI()[a.kind].order - MOMENT_UI()[b.kind].order);
   let t = until - powerMomentMs(list);
@@ -211,6 +212,17 @@ export function momentsOf(boss: BossView, until: number): Moment[] {
     t += lead + m.ms;
     return m;
   });
+}
+
+/**
+ * Each boss as a moment's own-screen check reads him (MomentUi.own: "the last thing that happened is mine"). Alone: the boss. On a floor
+ * of several: each boss's own part with only his own events, over the view's shared fields (the tower's items). The view lists every
+ * boss's events, the one in focus first, so the side's last event is often another boss's. Big Boy's tower step every turn hid Alfil's
+ * Mammoth Slam that way (Eric, Dec 10: "elephant ulted and didnt even do the animation").
+ */
+function ownAsks(boss: BossView): BossView[] {
+  if (!sideOf(boss)) return [boss];
+  return partsOf(boss).map((b) => ({ ...boss, ...b, powers: b.powers && { ...b.powers, events: b.powers.events.filter((e) => e.boss === b.id) } }) as BossView);
 }
 
 /**
