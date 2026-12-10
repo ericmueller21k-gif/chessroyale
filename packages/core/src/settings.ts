@@ -1741,6 +1741,13 @@ export const TOWER_SHOP = {
     },
     looks: 8,
     beats: { popMs: 300, tumbleMs: 2500, landMs: 900, reelMs: 2600 },
+    /**
+     * The dice's own sound (Eric, Dec 9: "the muted one", "an alternating, like infinitely playing sound"; app sound.ts `diceSpin`,
+     * `diceLand`). `stepMs`: one note of its spin every this many ms, while the cube tumbles and the boss move's reel spins. 40, 50 and 60
+     * are the three Eric heard; he picks by how fast the cube looks on his phone (Eric: "Let's go right in the middle at 50"). A tunable,
+     * never a player's setting. `level`: its notes' loudness, matched to the reveal's steel pan by their peaks (measured: 0.57).
+     */
+    sound: { stepMs: 50 as 40 | 50 | 60, level: 0.57 },
   },
 } as const;
 

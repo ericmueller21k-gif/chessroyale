@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { DICE_BEATS, diceHeldSquares, inCheck, pieceAt, withoutPiece } from "@chessroyale/chess";
-import { BOSS_ROSTER, DICE_FACES, DICE_ITEM, DICE_MOVES, DICE_PIECE, bossDef, diceFaceBoss, diceMove, isDiceFace, isDiceMove, type DiceFace, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
+import { BOSS_ROSTER, DICE_FACES, DICE_ITEM, DICE_MOVES, DICE_PIECE, TOWER_SHOP, bossDef, diceFaceBoss, diceMove, isDiceFace, isDiceMove, type DiceFace, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
 import type { BossView, GameView } from "../game.ts";
 import { reelAt } from "../carrot-race.ts";
 import { partsOf } from "../boss-side.ts";
@@ -201,31 +201,27 @@ function cubeAt(t: number, face: DiceFace): { rot: [number, number]; scale: numb
   return { rot, scale: 1 + hop, squash: land, tilt: 1 - u };
 }
 
-/** How many quarter turns the cube has passed at `t` (a tick each, slowing with it). */
-function quarters(t: number, face: DiceFace): number {
-  const [sx, sy] = SHOW[face];
-  const total = (Math.abs(sx - 360 * TURNS.x) + Math.abs(sy - 360 * TURNS.y)) / 90;
-  return Math.floor(easeOut((t - B.popMs) / B.tumbleMs) * total);
-}
-
-/** A tick as each quarter turn passes (at most one every 45 ms, as the reel's). */
-function useTicks(n: number, on: boolean) {
-  const last = useRef({ n: 0, at: 0 });
+/**
+ * The dice's spin (Eric, Dec 9: "an alternating, like infinitely playing sound"; sound.ts `diceSpin`): its next note every
+ * TOWER_SHOP.dice.sound.stepMs from `from` until `until` (ms into the moment), steady, never slowing. A frame that skips steps plays one.
+ */
+function useSpin(t: number, from: number, until: number) {
+  const last = useRef(-1);
+  const k = t >= from && t < until ? Math.floor((t - from) / TOWER_SHOP.dice.sound.stepMs) : -1;
   useLayoutEffect(() => {
-    const now = performance.now();
-    if (on && n > last.current.n && now - last.current.at >= 45) {
-      last.current = { n, at: now };
-      play("hopperTick");
+    if (k > last.current) {
+      last.current = k;
+      play("diceSpin");
     }
-  }, [n]);
+  }, [k]);
 }
 
 /** The cube through its moment: hop, tumble, land (the burst and the ribbon), then gone by `goneAt` ms (shrinking away). */
 function CubeMoment({ boss, moment, t, roll, goneAt }: { boss: BossView; moment: Moment; t: number; roll: DiceRoll; goneAt: number }) {
   const face = isDiceFace(roll.face) ? roll.face : "pawn";
   const c = cubeAt(t, face);
-  const n = quarters(t, face);
-  useTicks(n, t < B.landAt);
+  // (Its spin until just before it lands, then its three notes as it does: sound.ts diceSpin, diceLand.)
+  useSpin(t, B.popMs, B.landAt - 60);
   const holder = boss.towerItems?.find((i) => i.roll === roll || (i.roll?.at === roll.at && i.roll.face === roll.face))?.holder ?? "you";
   const landed = t >= B.landAt;
   const fade = t < goneAt ? 1 : Math.max(0, 1 - (t - goneAt) / 250);
@@ -239,7 +235,7 @@ function CubeMoment({ boss, moment, t, roll, goneAt }: { boss: BossView; moment:
           {FACE_WORD[face]}
         </span>
       )}
-      <SoundAt id={`${moment.key}:${boss.startMove}:land`} at={moment.at + B.landAt} now={moment.at + t} sound="hopperStop" />
+      <SoundAt id={`${moment.key}:${boss.startMove}:land`} at={moment.at + B.landAt} now={moment.at + t} sound="diceLand" />
     </>
   );
 }
@@ -299,8 +295,8 @@ function DiceReel({ moment, t, move, words }: { moment: Moment; t: number; move:
   const done = t >= B.stopAt;
   const cards = useMemo(() => strip.map((m, i) => <MoveCard key={i} move={m} won={done && i === travel} />), [strip, travel, done]);
   const pos = reelAt(travel, (t - B.reelAt) / (B.stopAt - B.reelAt));
-  const passed = Math.round(pos);
-  useTicks(passed, !done);
+  // (The dice's spin goes on while the reel spins, and its three notes as it stops on the move.)
+  useSpin(t, B.reelAt, B.stopAt - 60);
   const fade = t < B.castAt - 250 ? 1 : Math.max(0, (B.castAt - t) / 250);
   return (
     <div class={`hp-reel db-reel${done ? " stopped" : ""}`} aria-hidden="true" data-reel={done ? move : "spin"} style={{ opacity: String(r2(fade)) }}>
@@ -314,7 +310,7 @@ function DiceReel({ moment, t, move, words }: { moment: Moment; t: number; move:
       <p class={`db-say${done ? " on" : ""}`} data-dice-line={done ? "" : undefined}>
         {words}
       </p>
-      <SoundAt id={`${moment.key}:stop`} at={moment.at + B.stopAt} now={moment.at + t} sound="hopperStop" />
+      <SoundAt id={`${moment.key}:stop`} at={moment.at + B.stopAt} now={moment.at + t} sound="diceLand" />
     </div>
   );
 }

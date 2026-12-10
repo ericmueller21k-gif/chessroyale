@@ -27,6 +27,23 @@ export const REACTION_LINES: Record<ReactionKind, readonly Line[]> = {
   shrug: [{ text: "You think that's going to help you?" }, { text: "That's all you've got?" },{ text: "Cute." }, { text: "I've seen worse." }, { text: "That won't save you." }],
 };
 
+/**
+ * A Freeze item landing on his piece (Eric, Dec 9: "your king says something like their bishop is frozen! Or the enemy says "Nooo not my
+ * bishop""): the God King's line or the boss's, each naming the piece (`{piece}`).
+ */
+export const FREEZE_LINES = {
+  king: ["Their {piece} is frozen!", "Their {piece} is frozen solid."],
+  boss: ["Nooo, not my {piece}!", "My {piece}! It's frozen solid.", "Thaw out, you useless {piece}!"],
+} as const;
+
+/** Who says it and what, for a Freeze landing (`key`: the same on every screen, so everyone hears the same line): half each. */
+export function freezeLine(key: string, piece: string): { by: "king" | "boss"; text: string } {
+  const h = hash(key);
+  const by = h % 2 === 0 ? "king" : "boss";
+  const lines = FREEZE_LINES[by];
+  return { by, text: lines[(h >>> 1) % lines.length]!.replace("{piece}", piece) };
+}
+
 /** A small, stable hash (FNV-1a): the same pick on every screen. */
 const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 

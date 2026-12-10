@@ -7,7 +7,7 @@
  * choice is remembered on the device.
  */
 
-import { END_SCREEN, QUICK_CHAT, xpPingHz } from "@chessroyale/core";
+import { END_SCREEN, QUICK_CHAT, TOWER_SHOP, xpPingHz } from "@chessroyale/core";
 import { autochessSound, type AutochessSound } from "./autochess/sounds.ts";
 import { clownSound, type ClownSound } from "./characters/clown-sounds.ts";
 import { gingerSound, type GingerSound } from "./characters/gingerbread-sounds.ts";
@@ -782,6 +782,50 @@ export const REEL_VOICES = {
 export type ReelVoice = keyof typeof REEL_VOICES;
 
 /**
+ * The Dice Block's own voice (Eric, Dec 9: "the muted one"; the dice's only, never a reveal voice or a setting): a soft flute or ocarina
+ * an octave under a piccolo. A note: a sine and a triangle (a quarter as loud) at `f`, through a low-pass at 1700 Hz, rising in 30 ms (or
+ * a quarter of its decay) and falling over `decay` s, the sine with a 5.5 Hz vibrato of 0.6%. Base C5. Its level is matched to the steel
+ * pan's by their peaks (TOWER_SHOP.dice.sound.level). The mockup Eric picked from: director-notes notes/assets/dice-sound/.
+ */
+const DICE_BASE = 523.25;
+function diceNote(t: number, f: number, l: number, decay: number) {
+  const c = ctx!;
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 1700;
+  lp.Q.value = 0.4;
+  lp.connect(master!);
+  const g = c.createGain();
+  const rise = Math.min(0.03, decay / 4);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.36 * l * TOWER_SHOP.dice.sound.level, t + rise);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + rise + decay);
+  g.connect(lp);
+  const end = t + rise + decay + 0.02;
+  const o = c.createOscillator();
+  o.type = "sine";
+  o.frequency.setValueAtTime(f, t);
+  const tri = c.createOscillator();
+  tri.type = "triangle";
+  tri.frequency.setValueAtTime(f, t);
+  const g2 = c.createGain();
+  g2.gain.value = 0.25;
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 5.5;
+  const lg = c.createGain();
+  lg.gain.value = f * 0.006;
+  lfo.connect(lg).connect(o.frequency);
+  o.connect(g);
+  tri.connect(g2).connect(g);
+  for (const x of [o, tri, lfo]) {
+    x.start(t);
+    x.stop(end);
+  }
+}
+/** Where the dice's spin is: C6, then G5, back and forth (its landing starts it over). */
+let diceStep = 0;
+
+/**
  * A level reached (the end screen's XP or RP bar, auto chess, a finished quest), always in the steel pan whatever the reveal's
  * voice: a quick run into a chord (END_SCREEN.levelUp; Eric, Nov 20: "the pan is actually better than the bells").
  */
@@ -1030,6 +1074,9 @@ export type SoundName =
   | "hopperPop"
   | "hopperTick"
   | "hopperStop"
+  // (The Dice Block's own voice, Dec 9: its spin's next note, and its landing's three.)
+  | "diceSpin"
+  | "diceLand"
   // Smudgy (a raid boss, a chameleon painter): synthesized, see characters/smudgy-sounds.ts.
   | "smudgySplash"
   | "smudgyDrip"
@@ -1301,6 +1348,16 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
     const f = v.base * ARPEGGIO[rouletteStep++ % ARPEGGIO.length]!;
     v.note(t, f);
     v.note(t + 0.035, f * 1.5, 0.45);
+  },
+  // The Dice Block's spin: C6 and G5 in turn, one note a step (TOWER_SHOP.dice.sound.stepMs), never slowing; each a little shorter than a step.
+  diceSpin: (t) => {
+    const step = TOWER_SHOP.dice.sound.stepMs / 1000;
+    diceNote(t, DICE_BASE * (diceStep++ % 2 ? 1.5 : 2), 0.8, Math.min(0.1, step * 1.1));
+  },
+  // Its landing (the cube on its face, the reel on its move): three G5s, 0.2 s apart.
+  diceLand: (t) => {
+    diceStep = 0;
+    for (let i = 0; i < 3; i++) diceNote(t + i * 0.2, DICE_BASE * 1.5, 1.2, 0.22);
   },
   // The winner: three of the same note, in time with its three blinks.
   select: (t) => {

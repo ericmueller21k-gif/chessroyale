@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect } from "preact/hooks";
 import { DICE_BEATS, MOO_BEATS, PULL, diceHeldSquares, pieceAt, withoutPiece } from "@chessroyale/chess";
 import { diceMove, isDiceMove, type DiceMoveId, type DiceRoll } from "@chessroyale/core";
 import { EFFECTS, type EffectName } from "../characters/power-art.ts";
@@ -9,6 +9,10 @@ import { squareXY } from "./GodKing.tsx";
 import { prewarmGinger } from "./Ginger.tsx";
 import { Beams, scorchItems } from "./Moo.tsx";
 import { Flight, PIECE_WORD, SoundAt, onSquare, type Moment } from "./PowerParts.tsx";
+import { useFrameNow } from "./Countdown.tsx";
+import { freezeLine } from "./dice-lines.ts";
+import { kingVoice } from "../godKing.ts";
+import { NORMAL, bossVoice } from "../speech.tsx";
 
 /**
  * A boss move the Dice Block cast for you, played on the board as its boss plays it (Eric, Dec 9: "it rolled a boss move, the cow ray,
@@ -89,10 +93,11 @@ export function CastPlay({ roll, fen, t, at, now, orientation, side, id }: { rol
   const h = diceMove(move).hold;
   if (h) {
     if (h.kind !== "frozen" || !d?.squares?.length) return null;
-    // (Ginger's freeze: his ice bolt to the piece, a cold burst as it hits; the ice itself is DiceHolds'.)
+    // (Ginger's freeze: his ice bolt to the piece with his crackle, a cold burst as it hits; the ice itself is DiceHolds'.)
     const aim = move === "superFreeze" ? middleOf(d.squares) : d.squares[0]!;
     return (
       <>
+        <SoundAt id={`${id}:bolt`} at={at} now={now} sound="gingerCrackle" />
         {t < CAST.boltMs && <Flight name="iceBolt" square={aim} orientation={orientation} since={at} ms={CAST.boltMs} aim />}
         {t >= CAST.boltMs - 60 &&
           t < CAST.boltMs + 900 &&
@@ -175,19 +180,56 @@ export function castBoard(roll: DiceRoll, before: string, after: string, t: numb
 const hiddenOf = (boss: BossView): Set<string> =>
   new Set(partsOf(boss).flatMap((b) => [...(b.powers?.dark ?? []).map((d) => d.square), ...(b.powers?.camo?.square ? [b.powers.camo.square] : [])]));
 
+/** When this device first saw each Freeze item's hold (it has no moment of its own: its arrival plays from then), a battle's few. */
+const freezeSeen = new Map<string, number>();
+
+/**
+ * A Freeze item's hold that landed this turn (no move since: its `ply`), and when this device first saw it; null: none. Its square, and
+ * its piece's word.
+ */
+function freshFreeze(boss: BossView): { key: string; square: string; piece: string; at: number } | null {
+  const it = boss.towerItems?.find((i) => i.item === "freeze" && i.used && i.hold?.squares.length);
+  if (!it?.hold || boss.board.history.length !== it.hold.ply) return null;
+  const square = it.hold.squares[0]!;
+  const key = `${boss.startMove}:${it.hold.ply}:${square}`;
+  let at = freezeSeen.get(key);
+  if (at === undefined) {
+    freezeSeen.set(key, (at = Date.now()));
+    if (freezeSeen.size > 20) freezeSeen.delete(freezeSeen.keys().next().value!);
+  }
+  return { key, square, piece: PIECE_WORD[it.hold.pieces?.[0]?.[1] ?? ""] ?? "piece", at };
+}
+
 /**
  * The holds' marks on his pieces, as each hold's own boss leaves them (PowerBoard, over the board): Ginger's ice, Moo's beam over the
  * piece and the crescent burned in under it, Chandy's dizzy stars, on each piece a hold has now (chess diceHeldSquares: a Dice Block's
- * roll, or a Freeze item's hold). In a cast's moment each forms as its move lands on it (CAST); on any other screen it's simply there.
+ * roll, or a Freeze item's hold). In a cast's moment each forms as its move lands on it (CAST); a Freeze item's, as this device first sees
+ * it land (Eric, Dec 9: "it should have made the freeze noise"): Ginger's bolt with his crackle, the burst, his ice forming, and the God
+ * King's line or the boss's naming the piece. On any other screen it's simply there.
  */
-export function DiceHolds({ boss, moments, now, orientation }: { boss: BossView; moments: readonly Moment[]; now: number; orientation: Orientation }) {
+export function DiceHolds({ boss, moments, now: given, orientation }: { boss: BossView; moments: readonly Moment[]; now: number; orientation: Orientation }) {
+  // (A Freeze item carried: Ginger's bolt and ice made ahead, as a rolled Freeze's are.)
+  usePrewarmCast(boss.towerItems?.some((i) => i.item === "freeze") ? "freeze" : undefined);
+  const fresh = freshFreeze(boss);
+  // (Its arrival drawn every frame on a screen that doesn't otherwise redraw: the play screen.)
+  useFrameNow(!!fresh && Date.now() < fresh.at + CAST.boltMs + 1000);
+  const now = Math.max(given, Date.now());
+  useLayoutEffect(() => {
+    if (!fresh) return;
+    const line = freezeLine(fresh.key, fresh.piece);
+    // (The God King's in his own bubble; the boss's in the boss in focus's, keyed by his id as his power lines are: useMomentSpeech.)
+    if (line.by === "king") kingVoice.say(line.text, `freeze-item:${fresh.key}`, NORMAL);
+    else bossVoice.say(line.text, `${boss.id}:${boss.startMove}:freeze-item:${fresh.key}`, NORMAL);
+  }, [fresh?.key]);
   if (!boss.towerItems?.some((i) => i.roll?.done || i.hold)) return null;
   const held = diceHeldSquares(boss.towerItems, boss.crowdMoves, boss.board.fen, boss.board.history, hiddenOf(boss));
   if (!held.length) return null;
   const m = moments.find((x) => x.kind === "diceCast" && x.dice?.done);
   // (The cast's start, wall clock; 0: no cast on this screen, the marks simply there.)
   const castStart = m ? m.at + DICE_BEATS.castAt : 0;
-  const cast = (sq: string) => !!m && !!m.dice?.done?.squares?.includes(sq);
+  // (A square this cast's move holds, in its own kind: a Moonbeam on a piece a Freeze item iced leaves the ice as it was.)
+  const castKind = m?.dice && isDiceMove(m.dice.move) ? diceMove(m.dice.move).hold?.kind : undefined;
+  const cast = (sq: string, kind: string) => !!castKind && castKind === kind && !!m!.dice!.done!.squares?.includes(sq);
   const ice = held.filter((h) => h.kind === "frozen");
   const beams = held.filter((h) => h.kind === "stunned");
   const dizzy = held.filter((h) => h.kind === "dizzy");
@@ -195,25 +237,34 @@ export function DiceHolds({ boss, moments, now, orientation }: { boss: BossView;
   // (Moo's beams: his flurry's timing when the flurry cast them, else his Moonbeam's; the beam falling at the cast's start.)
   const flurry = beams.some((b) => b.move === "flurry");
   const beamKind = flurry ? "flurry" : "moonbeam";
-  const beamMoment = castStart && beams.some((b) => cast(b.square)) ? ({ kind: beamKind, at: castStart - (flurry ? MOO_BEATS.flurry.beamAt : MOO_BEATS.moonbeam.beamAt) } as Pick<Moment, "kind" | "at">) : null;
+  const beamMoment = castStart && beams.some((b) => cast(b.square, "stunned")) ? ({ kind: beamKind, at: castStart - (flurry ? MOO_BEATS.flurry.beamAt : MOO_BEATS.moonbeam.beamAt) } as Pick<Moment, "kind" | "at">) : null;
   const scorch = beams.length ? scorchItems(beams.map((b) => b.square), beamMoment, 0, now) : [];
   const stars: BoardItem[] = [];
   dizzy.forEach((h, i) => {
-    const since = cast(h.square) ? castStart + i * CAST.rapidStagger : 0;
+    const since = cast(h.square, "dizzy") ? castStart + i * CAST.rapidStagger : 0;
     if (since && now < since) return;
     stars.push(since ? { square: h.square, name: "chandyDizzy", anim: "hit", then: "dizzy", since, quiet: i > 0 } : { square: h.square, name: "chandyDizzy", anim: "dizzy", since: 0, quiet: true });
   });
-  const iceAt = castStart + CAST.boltMs;
+  // (Each ice's forming: from the cast's bolt, or a Freeze item's, as this device first saw it.)
+  const iceAt = (sq: string) => (cast(sq, "frozen") ? castStart + CAST.boltMs : fresh?.square === sq ? fresh.at + CAST.boltMs : 0);
+  const bolt = fresh && !cast(fresh.square, "frozen") ? fresh : null;
   return (
     <>
       {scorch.length > 0 && <BoardEffects items={scorch} orientation={orientation} class="pw-shadow-board mo-scorch" />}
       <div class="power-board db-holds" aria-hidden="true" data-held={held.map((h) => `${h.square}:${h.kind}`).join(",")}>
+        {bolt && (
+          <>
+            <SoundAt id={`freeze-item:${bolt.key}:bolt`} at={bolt.at} now={now} sound="gingerCrackle" />
+            {now < bolt.at + CAST.boltMs && <Flight name="iceBolt" square={bolt.square} orientation={orientation} since={bolt.at} ms={CAST.boltMs} aim />}
+            {now >= bolt.at + CAST.boltMs - 60 && now < bolt.at + CAST.boltMs + 900 && <span class="pw-frost" style={{ ...onSquare(bolt.square, orientation), animationDelay: `${bolt.at + CAST.boltMs - 60 - now}ms` }} />}
+          </>
+        )}
         {ice.map((h, i) => {
-          const forming = cast(h.square);
-          if (forming && now < iceAt) return null;
+          const at = iceAt(h.square);
+          if (at && now < at) return null;
           return (
             <span key={`ice-${h.square}`} class="pw-ice" style={onSquare(h.square, orientation)} data-square={h.square}>
-              {forming ? <SpriteAnim ch={fx.ch} anim={fx.start!} then={fx.loop} since={iceAt} sounds={i === 0 ? fx.sounds : {}} id={`dice-ice-${h.square}`} /> : <SpriteAnim ch={fx.ch} anim={fx.loop!} since={0} id={`dice-ice-${h.square}`} />}
+              {at ? <SpriteAnim ch={fx.ch} anim={fx.start!} then={fx.loop} since={at} sounds={i === 0 ? fx.sounds : {}} id={`dice-ice-${h.square}`} /> : <SpriteAnim ch={fx.ch} anim={fx.loop!} since={0} id={`dice-ice-${h.square}`} />}
             </span>
           );
         })}

@@ -432,7 +432,9 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   turn change skips only the ultimate's step and the passive: `everyTurn` still shows what his move did (`TurnContext.quiet` holds Dash's
   Rush; M1). Hush waits while an ultimate runs, unless it's his last for good (`ultimateSpent`, `ultCapped`); **Extra Strike** is his Strike
   with no charge (`callStrike`'s `free`; the move goes on); **Freeze** and **Roadblock** pick the bosses' best move as their step
-  (`USE_STEP`, the host's engines online) and hold its piece (the Dice Block's Freeze: its look, length and shield) or bar its square for
+  (`USE_STEP`, the host's engines online) and hold its piece (the Dice Block's Freeze: its look, length and shield; as it lands, Ginger's bolt
+  and crackle and his ice forming, and the God King's line or the boss's naming the piece, Eric, Dec 9:
+  [2026-12-09-freeze-line-and-dice-sound.md](../decisions/2026-12-09-freeze-line-and-dice-sound.md)) or bar its square for
   their next move (a square mark binding the bosses, drawn `.tw-roadblock`), both read through `diceMarks`, and never used with nothing to
   hold (useRefusal's `full`; the view's `nothing`). A use is a power turn for fair play (`usedOn`). The menu's rows: live with what each
   does, else "Used on this floor.", "Wait for your turn.", "Already struck this move.", "Their meters are empty.", "No piece of theirs to
@@ -522,7 +524,11 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   check.", "Nothing can land now.": the view's `nothing`, the runner's `diceRollable` through `diceAny`); with a Dice Block his menu opens
   with no charges left too. The cube over the board's middle, 1.7 squares wide, half a square up
   (`DiceHover` while the roll is weighed; the moments `dice` and `diceCast`, each on a screen of its own: tumble, land, ribbon, then the
-  piece's drop, or the reel and the move on the board). It tilts toward you in the air and lands flat, the face drawn square to you
+  piece's drop, or the reel and the move on the board). Its own voice (sound.ts `diceSpin`, `diceLand`, Eric's "muted" pick, Dec 9): C6
+  and G5 in turn every `TOWER_SHOP.dice.sound.stepMs` (50; 40 or 60) while it tumbles and while the reel spins, three G5s as it lands and
+  as the reel stops, then the piece's thump. Test switch `?unlimited=1` (only where the server has TEST_SWITCHES on, never production): the
+  Dice Block refills on a solo floor ([2026-12-09-tower-menu-layout-and-unlimited.md](../decisions/2026-12-09-tower-menu-layout-and-unlimited.md)).
+  It tilts toward you in the air and lands flat, the face drawn square to you
   (Eric, Dec 9: [2026-12-09-dice-lands-flat.md](../decisions/2026-12-09-dice-lands-flat.md)). A boss move plays on the board as its boss
   plays it, from the reel's end, in the cast's 1.4 s (`DiceCast.tsx`, Eric, Dec 9: [2026-12-09-dice-cast-on-board.md](../decisions/2026-12-09-dice-cast-on-board.md)):
   Ginger's bolt and ice, Moo's beam and crescent, Chandy's rounds and dizzy stars, the hop's arc, Wrangler's tug, Alfil's fusion, Timber's

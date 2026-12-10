@@ -4,6 +4,7 @@ import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
 import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
+import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -1636,6 +1637,7 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
     page.evaluate(() => {
       const w = window as any;
       w.__dice = { hover: false, ribbon: "", drop: false, reel: "", dock: [] as string[], rest: [] as string[], bolt: false };
+      w.__soundLog = [];
       const look = () => {
         if (document.querySelector(".db-stage.bobbing")) w.__dice.hover = true;
         const r = document.querySelector(".db-ribbon")?.textContent ?? "";
@@ -1702,6 +1704,11 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   }
   expect(seen.drop).toBe(true);
   expect(seen.dock).toContain("Rolling the Dice Block…");
+  // (The dice's own voice, Eric's pick, Dec 9: its spin's steady notes while it tumbles, its three as it lands; no hopper sounds.)
+  const heard = ((await page.evaluate(() => (window as any).__soundLog)) as string[]).map((x) => x.split(":")[0]);
+  expect(heard.filter((x) => x === "diceSpin").length).toBeGreaterThan(20);
+  expect(heard).toContain("diceLand");
+  expect(heard.filter((x) => x === "hopperTick" || x === "hopperStop")).toEqual([]);
   expect(seen.dock).toContain("A pawn joins your side.");
   await expect(chip).toHaveAttribute("data-landed", "1");
   await expect(chip).toHaveAttribute("aria-label", "Dice Block: Rolled");
@@ -1811,7 +1818,14 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   await expect.poll(async () => (await play("extra-time"))?.used?.at ?? null, { timeout: 20_000 }).toBe(0);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await expect.poll(() => held("extra-time"), { timeout: 20_000 }).toBe(0);
-  // (Freeze: its hold lands as the turn begins again, his piece in ice.)
+  // (Freeze: its hold lands as the turn begins again, his piece in ice. Every line said from now, as it shows: a line stays only its read time.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__said = [] as string[];
+    new MutationObserver(() => {
+      for (const m of (document.body.innerText ?? "").matchAll(/(Their \w+ is frozen[ !.a-z]*|Nooo, not my \w+!|My \w+! It's frozen solid\.|Thaw out, you useless \w+!)/g)) if (!w.__said.includes(m[1])) w.__said.push(m[1]);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await king.click();
   await expect(row("extra-time")).toBeDisabled();
   await expect(row("extra-time")).toContainText("Used on this floor.");
@@ -1821,6 +1835,14 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   await expect.poll(() => held("freeze"), { timeout: 20_000 }).toBe(0);
   const frozen = (await play("freeze")).hold.squares[0] as string;
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
+  // (Eric, Dec 9: "it should have made the freeze noise and your king says something like their bishop is frozen! Or the enemy says
+  // "Nooo not my bishop"": Ginger's ice on it, and the line his landing's key picks, the God King's or the boss's, naming the piece.)
+  await expect(page.locator(`.db-holds .pw-ice[data-square="${frozen}"]`)).toHaveCount(1);
+  const fz = await play("freeze");
+  const startMove = await page.evaluate(() => (window as any).match?.boss?.startMove);
+  const word = ({ p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" } as Record<string, string>)[String(fz.hold.pieces?.[0] ?? "").slice(1)] ?? "piece";
+  const line = freezeLine(`${startMove}:${fz.hold.ply}:${frozen}`, word).text;
+  await expect.poll(() => page.evaluate(() => (window as any).__said as string[]), { timeout: 10_000 }).toContain(line);
   await still(page, "items-frozen");
   // (Your move, then theirs: the frozen piece stays where it is.)
   await playQuiet(page, A_MOVE);
