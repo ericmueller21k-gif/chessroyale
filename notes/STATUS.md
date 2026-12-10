@@ -3412,3 +3412,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   card's ribbon pushed the buttons 9 px below 360 x 640, smaller ribbon/rows on short windows + xp.spec height (464c8f10). CI running.
 - #1350 (new, draft): tower two bosses -100, three -200 (`bossesBonus: [100, -100, -200]`; Eric: "clamped down a little bit for 2 and
   ... a little more for 3"). Light lane, no sims. Merge on green unless Eric objects (his direction was enough).
+- 08:22: #1350 merged (16a9744eb); main's full run watched. #1349 green at 464c8f10, mergeable clean after #1350; preview redeployed
+  at 464c8f10. Still HOLD for Eric's "ship it".
