@@ -3427,3 +3427,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 17:47: Thursday bloat sweep fired; held until the weekly usage resets (~03:00 UTC Dec 11). One-shot check-in trig_019gSxKw1fvVxGtKsvKc3PwA
   at 03:30 UTC runs it then (or skips if usage is still at the warning). #1351 unit red on 4ad5a111e (Stranger bar-fit numbers, the
   well's board check): sent to round 2's helper to fix in its next push.
+- 19:15: Gravity Well round 2 done (954d7a70b, Fable medium, weekly usage): textured pulses + 7 pulse sounds (unheard) per Eric's review.
+  #1351 green, clean. Video, WAV and side-by-side sent to Eric. Open: his line is a placeholder; no raid sim; e2e can meet a well that
+  moves nothing (no seed switch). Waiting on Eric: listen to the sounds; merge or preview first.
