@@ -41,7 +41,8 @@ plays and pieces on the outside of the board, yours and his, slide a square or t
 ## Tests run
 
 - `npm run typecheck`: clean.
-- Unit: core, and the chess, app and server suites (see the report for the result of the full run).
+- Unit: the core, chess, app and server suites all pass (`npx vitest run packages/core`, then `packages/chess packages/app
+  packages/server`). The internal handbook's tests were run again after its Gravity Well lines went in.
 - The boss kit (`packages/chess/test/boss-kit.test.ts`): passes with the new Gravity Well battle.
 - Frame by frame with real taps: `node scripts/frames-stranger-gravity.mjs <dir> phone|desktop|sheet` (new).
 
