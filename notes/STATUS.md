@@ -3417,3 +3417,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Dec 10 late: Eric asked for API credits again ("We could use the API instead of our weekly usage for this"): API run allowed for the
   Stranger's Gravity Well (brief notes/briefs/stranger-gravity-well.md, prompt ...-prompt.txt, branch claude/stranger-gravity-well,
   cap $60). Ideas set aside: one more tower boss; the penguin clerk as the strongest challenger.
+- Gravity Well API run: launcher chat session_01JuCWRuhstL5gLsCtywVSFk (Haiku; runs api-helper.sh on Fable, $60 cap; Eric approves
+  its command there). It reports to the director by send_message. Eric: match the storm's art quality, not the rough first pass.
