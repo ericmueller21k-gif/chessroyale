@@ -146,8 +146,14 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   "The move list should be behind the pawn and the king"; [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
   shadows: Eric, Dec 8, "They just should be standing on nothing"), the boss to move front and center at the size a lone boss has on that
   window (`fitSides` in turntable mode, which sizes your pawn and the God King as on any floor), the others on it 120° round, smaller
-  (`TT_BACK`) and a touch darker, drawn behind him; a turn turns the ring the shortest way in 0.6 s (two bosses swing back and forth), reduced motion a short fade. Each boss's words stand at his own head (speech-place.ts).
-  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts), `test/tower-side.test.ts` (the turntable).
+  (`TT_BACK`) and a touch darker, drawn behind him; a turn turns the ring the shortest way in 0.6 s, reduced motion a short fade. Each boss's words stand at his own head (speech-place.ts).
+  **Two bosses stand on no ring** (Eric, Dec 10: "keep the back left front right … a back and forth rotation with 2 bosses not like a
+  circle like with 3"; [2026-12-10-two-bosses-slam.md](../decisions/2026-12-10-two-bosses-slam.md)): the one to move front and on the right,
+  where a lone boss stands (his drawing `SIDE_FEEL.gap` off the board, over it only where the room is short and never past a lone boss's
+  `over`), the other behind his shoulder on the left at `TT_BACK`; two fixed places for the floor (the widest boss's half). A turn trades
+  them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
+  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
+  two places), `test/tower-side.test.ts` (the turntable, the pair's places).
 - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:
@@ -629,6 +635,12 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   bar's row beside it (two rows, 52 px, under the bar's 89), the bar 28 px taller than a boss battle's, in the board's room (`board-size.css`,
   `--bd-room` 151 px), so the board is main's size and place and nothing scrolls at any window. Checks: `e2e/battle-tower.spec.ts` ("a shared
   floor's moments"), `test/tower-side.test.ts` (every boss's box). Left: a computer's cast animation in place on the side figure.
+- **A boss's own-screen moment on a floor of several (Eric, Dec 10: "elephant ulted and didnt even do the animation"):** a moment that
+  plays on a screen of its own (`MomentUi.own`: Alfil's Tusks and Slam, Big Boy's Bounce, Boingo's funhouse, Hollow's and Dash's extra
+  move, the Dice Block's landings) is judged on each boss's own part with only his own events (`momentsOf`'s `ownAsks`), never on the side's
+  merged list, whose last event is often another boss's (Big Boy's tower step every turn hid Alfil's Slam; any boss's step after the focus
+  hid a Dice Block's landing). Checks: app `alfil.test.ts` ("which moment plays where": a floor of two), `e2e/battle-tower.spec.ts` ("a floor
+  of Alfil and Big Boy").
 - **The split bar as an accordion (Eric, Nov 21:** "maybe it's like 75% for the one that's active ... if you want to see what that boss
   is ... you just tap on theirs and then it expands their container"): `TowerBar.tsx`, `tower.css`. Each boss's card is the lone bar's own
   markup (figure or portrait, his figure drawn from his live look as the lone bar's is: Moo's Full Moon gold, Nov 22, name, LVL, meters, the status, his bar prop: Grex's candles, Hollow's bulbs, Timber's workshop, Dash's
