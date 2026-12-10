@@ -29,3 +29,13 @@ back and forth rotation with 2 bosses not like a circle like with 3".
 - **Why the earlier tests missed it:** the boss kit checks a side's rules (positions, marks, steps) on every pair, never what the screens make
   of the side's view; the tower's e2e floors used bosses whose powers never play on a screen of their own and checked their figures for
   presence, not for animation.
+- **The intro on a shared floor:** Big Boy eats his snack on any floor (the rules run every boss's opening), but the screen showed it only
+  when he was dealt first, so a crowd pawn was simply gone; Hollow's claim and his Lights out read the boss in focus the same way. Each now
+  reads its own boss's part and names him the caster (Boss.tsx).
+- **The Dice Block (Eric's "nothing happened ... lagged for 5 seconds", "popped up for a split second then gone"):** the same first cause.
+  Its landing goes on the boss in focus's events and the others' come after it, so its own screen never played: the server waited out the
+  moment while the screen showed nothing, and the waiting cube vanished as the roll landed. Fixed with the Slam; the screens check rolls one
+  every turn on a floor of three. The "four dice left on the board" in his screenshot are Big Boy's toy blocks (numbered tiles scattered
+  after his tower topples), as in his own fight. Real play allows one roll a floor; `?unlimited=1` one more each turn once the last landed.
+- **Found, not changed:** a shared floor's figures play their casts now, but not a lone boss's other beats (his move, a capture, a hit, his
+  check, his win or loss): the tower draws them looping the idle. That is every boss at once on a turn, a call for the director.
