@@ -378,20 +378,25 @@ describe("the buy path (built now, so step 2 only switches items on): tickets ou
     for (const u of [ann, bo, cy]) expect(await ledgerMismatches(sql, u.id)).toEqual([]);
   });
 
-  it("an item's own limit: a second Crystal Ball is refused \"You have one\", in the buy's own statement too", async () => {
-    const sql = await world();
-    const ann = await holder(sql, "ann@example.com", 20);
-    const only = (id: TowerItemId): TowerItemDef => ({ ...ready(id), weight: id === "crystal-ball" ? 1_000_000 : 1 });
-    const s = await towerShopState(sql, ann.id, 99, only);
-    expect(s.items.map((i) => i.id)).toContain("crystal-ball");
-    const go = (request: string, roll = s.roll) => buyTowerItem(sql, ann.id, T0, { item: "crystal-ball", roll, draw: 0, request }, { best: 99, items: only });
-    expect((await go("tap-000001")).status).toBe(200);
-    // (Its spot dealt a new item; the next floor's counter shows one again, greyed "You have one".)
-    await moveRoll(sql, ann.id, T0 + 1);
-    const next = await towerShopState(sql, ann.id, 99, only);
-    expect(next.items.find((i) => i.id === "crystal-ball")?.state).toBe("have");
-    expect(await go("tap-000002", next.roll)).toMatchObject({ status: 409, body: { message: "You have one" } });
-    expect((await towerShopState(sql, ann.id, 99, only)).held).toEqual({ "crystal-ball": 1 });
+  it("an item's own limit: a second Crystal Ball, or Dice Block (Eric, Dec 9: \"Only allow 1 dice block in your inventory at a time\"), is greyed \"You have one\" on the counter and refused with the seal's line, in the buy's own statement too", async () => {
+    for (const [item, name] of [["crystal-ball", "Crystal Ball"], ["dice-block", "Dice Block"]] as const) {
+      const sql = await world();
+      const ann = await holder(sql, "ann@example.com", 20);
+      const had = await ticketsOf(sql, ann.id);
+      // (On every counter: the Dice Block's own chance made sure, the Crystal Ball by its weight.)
+      const only = (id: TowerItemId): TowerItemDef => ({ ...ready(id), weight: id === item ? 1_000_000 : 1, ...(id === item && item === "dice-block" ? { chance: 1 } : {}) });
+      const s = await towerShopState(sql, ann.id, 99, only);
+      expect(s.items.map((i) => i.id)).toContain(item);
+      const go = (request: string, roll = s.roll) => buyTowerItem(sql, ann.id, T0, { item, roll, draw: 0, request }, { best: 99, items: only });
+      expect((await go("tap-000001")).status).toBe(200);
+      // (Its spot dealt a new item; the next floor's counter shows one again, greyed "You have one".)
+      await moveRoll(sql, ann.id, T0 + 1);
+      const next = await towerShopState(sql, ann.id, 99, only);
+      expect(next.items.find((i) => i.id === item)?.state, item).toBe("have");
+      expect(await go("tap-000002", next.roll)).toMatchObject({ status: 409, body: { message: `You can only carry one ${name} at a time.` } });
+      expect((await towerShopState(sql, ann.id, 99, only)).held).toEqual({ [item]: 1 });
+      expect(await ticketsOf(sql, ann.id)).toBe(had - towerItem(item).price);
+    }
   });
 
   it("a buy the guard refuses in a race says why from the card as it is then: the item's own note, new items only when the counter moved (the review of #1276, m3)", async () => {

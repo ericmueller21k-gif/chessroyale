@@ -5902,6 +5902,11 @@ button.history-label {
 body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
   visibility: hidden;
 }
+/* Nor over the God King's menu while it's open (Eric's phone, Dec 9: the "+10" drew over its bottom edge, which reaches the clock's row on a
+   phone): the menu covers it, as it covers the board. */
+body:has(.gk-command) > .dk-plus {
+  visibility: hidden;
+}
 .dk-clock.plus > .dk-time {
   animation: dk-tick 0.7s ease-out;
 }

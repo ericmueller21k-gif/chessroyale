@@ -907,7 +907,8 @@ below):
   the boss's turn, the reveal and the moments, whichever screen shows it; under an increment (Boss alone's 10 + 10, the bullet clock's once he adds one) a "+10"
   at the clock's own digit size (Eric, Dec 2) rises over it as each move begins, on the page's top layer (`ClockPlus`: a fixed portal over the dock, the panels and the boards;
   Eric, Nov 16: the status box clipped it; boss-dock.spec's element-at-point check), hidden while a modal or the options menu is open
-  (the resign confirm, the Moves/Players/Chat sheet). None during Lights out's rounds (their prompt and meter take the box: before the
+  (the resign confirm, the Moves/Players/Chat sheet), and while the God King's menu is open (Eric's phone, Dec 9: it drew over the menu's
+  bottom edge; [2026-12-10-dice-one-held.md](../decisions/2026-12-10-dice-one-held.md)). None during Lights out's rounds (their prompt and meter take the box: before the
   first round, as the night falls, the dock keeps its layout and your held clock, "Remember where his pieces are." and
   "Clocks stopped."), the phase change, or before your first move. Once the crowd's move lands, a reveal's line leads with
   your verdict, in the reveal's words ("Best move · You: e4 (+2.1)", "Best was Qxe7+ · You: e4 (+0.0)"), so a cut on a narrow phone falls

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import { mulberry32 } from "@chessroyale/core";
-import { ITEM_BEATS, ITEM_STEP, MatchRunner, pieceAt, placedSquare } from "@chessroyale/chess";
+import { DICE_STEP, ITEM_BEATS, ITEM_STEP, MatchRunner, pieceAt, placedSquare } from "@chessroyale/chess";
 import { KIT_OPENING, fakeEngine, kitSettings } from "../../chess/test/boss-kit-lib.ts";
 import { momentsOf } from "../src/components/BossPowers.tsx";
 import { itemShownBoard } from "../src/components/TowerItem.tsx";
@@ -94,6 +94,27 @@ describe("a party's two items at one turn's start (the delta review of #1283)", 
     const until = 1_000_000;
     const m = momentsOf(pawn, until).find((x) => x.square === landed.square)!;
     expect(landsAt(pawn, { kind: "boss", boss: pawn, until }, landed)).toBe(m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs);
+  });
+});
+
+describe("a party's two Dice Blocks rolled on one turn (Dec 10)", () => {
+  it("each landing's moment has a key of its own, so each one's sounds and line play", () => {
+    const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 40 }, {
+      towerFloor: 4,
+      towerDiceTest: "freeze",
+      towerItems: [
+        { item: "dice-block", holder: "uid-a", seed: 5 },
+        { item: "dice-block", holder: "uid-b", seed: 6 },
+      ],
+    });
+    const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    for (const holder of ["uid-a", "uid-b"]) {
+      expect(r.rollDice(holder)?.move).toBe("freeze");
+      r.applyStep(null, DICE_STEP);
+    }
+    const moments = momentsOf(r.bossView()!, 1_000_000);
+    expect(moments.map((m) => m.kind)).toEqual(["diceCast", "diceCast"]);
+    expect(new Set(moments.map((m) => m.key)).size).toBe(2);
   });
 });
 

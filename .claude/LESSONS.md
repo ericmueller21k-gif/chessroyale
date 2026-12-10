@@ -270,6 +270,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     mark, the pieces they hide or track, and the pieces in the air (`ItemMarks`, from the runner). It never reads only the board as it stands.
   - Its runner test runs against every boss with his powers live (passive on, trigger live, floors of several), timed for when something
     is hidden, tracked or in the air, with the kit's checks on every position. A test with the powers off only shows the change works alone.
+- **Three Dice Blocks on one turn** (Dec 10, [story](../docs/history/lessons.md#three-dice-blocks-on-one-turn-dec-10-2026)):
+  - A memo's key names everything its answer is worked out from. A step's ask kept by the board and the turn alone read the last roll's
+    ask once a roll (a hold) left the board as it was. When a test switch can repeat what the game allows once, check what it repeats.
 - **A queen banner that came back after the ult** (Oct 16, [story](../docs/history/lessons.md#a-queen-banner-that-came-back-after-the-ult-oct-16-2026)):
   - A banner for something that happened (a capture, a power) is keyed to that event happening, never to a state that
     stays true afterwards: a power that pauses the turn shows the same state again (`queenSlain`, not "the last move

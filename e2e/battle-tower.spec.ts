@@ -1701,6 +1701,8 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
     const [tilt, cube] = at.split("|");
     expect(tilt).toBe("rotateX(0deg) rotateY(0deg)");
     expect([...cube!.matchAll(/(-?[\d.]+)deg/g)].every((m) => Number(m[1]) % 90 === 0), cube).toBe(true);
+    // (Eric, Dec 9: "spin faster, like way faster": at least 8 whole turns in the same tumble's time (3 before), about a quarter turn a note.)
+    expect(Math.abs(Number(/rotateY\((-?[\d.]+)deg\)/.exec(cube!)![1])) / 360, cube).toBeGreaterThanOrEqual(8);
   }
   expect(seen.drop).toBe(true);
   expect(seen.dock).toContain("Rolling the Dice Block…");
@@ -1811,10 +1813,24 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   expect(look.rows.every((r) => r.under && r.top >= 0)).toBe(true);
   expect(look.box.top).toBeGreaterThanOrEqual(0);
   expect(look.box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
+  // (Eric's phone, Dec 9: the clock's green "+10" (BossDock ClockPlus, in the page's body) drew over the menu's bottom edge. It isn't drawn
+  // while the menu is open, and is again once it's closed.)
+  const plusDrawn = () =>
+    page.evaluate(() => {
+      const s = document.createElement("span");
+      s.className = "dk-plus";
+      s.textContent = "+10";
+      document.body.append(s);
+      const v = getComputedStyle(s).visibility;
+      s.remove();
+      return v;
+    });
+  expect(await plusDrawn()).toBe("hidden");
   await still(page, "items-menu");
   // (Extra Time: used, the turn dealt again, the server's count down once.)
   await row("extra-time").click();
   await expect(menu).toHaveCount(0);
+  expect(await plusDrawn()).toBe("visible");
   await expect.poll(async () => (await play("extra-time"))?.used?.at ?? null, { timeout: 20_000 }).toBe(0);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await expect.poll(() => held("extra-time"), { timeout: 20_000 }).toBe(0);

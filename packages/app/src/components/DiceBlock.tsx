@@ -22,7 +22,8 @@ import "./dice.css";
  *   while the roll is weighed (the step's engines). Every face shows what's on it (Eric, Dec 6: no question marks); a face that couldn't
  *   land is greyed.
  * - **Its moment** ("dice" for a piece, "diceCast" for a boss move: a screen of its own as your turn begins again): a hop, then the tumble
- *   (two turns one way, three the other, slowing), a tick each quarter turn; it lands with a squash, the face lights, a gold burst, and a
+ *   (Eric, Dec 9: fast and even, about a quarter turn a note of its spin, then a smooth second's slowdown: SPIN), its spin's steady notes
+ *   until it lands; it lands with a squash, the face lights, a gold burst, and a
  *   ribbon says what came up. A piece: the cube goes and the piece falls onto its square (the item landing's drop and thump). A boss move:
  *   the cube goes and the reel opens in the board's middle (the Carrot Patch's spin, every move in the pool on a card: its boss's face and
  *   its name, the ultimates gold), stops on the move drawn, says what it does, then the move shows on the board.
@@ -100,10 +101,33 @@ export function rollWords(roll: DiceRoll, fen: string, short = false): string {
 /** Where each face sits on the cube (its own turn), and the cube's turn that brings it to the front ([x, y] degrees). */
 const FACE_AT: Record<DiceFace, string> = { pawn: "rotateY(0deg)", boss: "rotateY(90deg)", knight: "rotateY(180deg)", bishop: "rotateY(-90deg)", rook: "rotateX(90deg)", queen: "rotateX(-90deg)" };
 const SHOW: Record<DiceFace, [number, number]> = { pawn: [0, 0], boss: [0, -90], knight: [0, -180], bishop: [0, 90], rook: [-90, 0], queen: [90, 0] };
-/** The tumble: whole turns on each axis before it settles (two and three: the mockup's). */
-const TURNS = { x: 2, y: 3 } as const;
-/** The tumble's ease: fast, slowing to a stop (an ease-out cubic). */
+/**
+ * The tumble (Eric, Dec 9: "spin faster, like way faster, and then it can halt over like the same amount of time ... like 1 second quick
+ * slowdown to stop"): an even spin, a quarter turn every step of its sound on the faster axis (TOWER_SHOP.dice.sound.stepMs), then a smooth
+ * slowdown of `slowMs` to rest, within the tumble's own time (B.tumbleMs). Whole turns on each axis, the slower two thirds of the faster's
+ * (the mockup's two and three), so it always rests on its face: 6 and 9 at stepMs 50.
+ */
+const SPIN = (() => {
+  const slowMs = 1000;
+  const evenMs = B.tumbleMs - slowMs;
+  // (The slowdown, an ease-out cubic, starts at the even spin's speed and travels a third of what that speed would in its time.)
+  const y = Math.max(1, Math.round((0.25 / TOWER_SHOP.dice.sound.stepMs) * (evenMs + slowMs / 3)));
+  return { slowMs, evenMs, turns: { x: Math.max(1, Math.round((y * 2) / 3)), y } };
+})();
+/** An ease-out cubic: fast, slowing to a stop. */
 const easeOut = (u: number) => 1 - (1 - Math.max(0, Math.min(1, u))) ** 3;
+/**
+ * How far through its turn the tumble is at `ms` into it (0 to 1): even, then slowing for SPIN.slowMs with no jump in speed, resting at 1;
+ * and how much of the slowdown has gone (0 to 1), which the tilt eases out by.
+ */
+function spinAt(ms: number): { u: number; slow: number } {
+  const { evenMs, slowMs } = SPIN;
+  const all = evenMs + slowMs / 3;
+  if (ms <= 0) return { u: 0, slow: 0 };
+  if (ms < evenMs) return { u: ms / all, slow: 0 };
+  const s = Math.min(1, (ms - evenMs) / slowMs);
+  return { u: s >= 1 ? 1 : (evenMs + (slowMs / 3) * easeOut(s)) / all, slow: easeOut(s) };
+}
 
 /** The bosses with a portrait: the boss face's picture is one of them (core diceFaceBoss). */
 let withFaces: string[] | null = null;
@@ -188,17 +212,18 @@ export function DiceHover({ boss, moments }: { boss: BossView; moments: readonly
 // ---------------- The moments ----------------
 
 /**
- * The cube's turn at `t` into its moment: a hop, then the tumble to the face drawn, settling at landAt, its tilt going as it slows (none
- * from landAt: the face drawn flat to you, every face's turn a whole number of quarter turns from its place, SHOW).
+ * The cube's turn at `t` into its moment: a hop, then the tumble to the face drawn (SPIN: fast and even, then slowing), settling at landAt,
+ * its tilt going as it slows (none from landAt: the face drawn flat to you, every face's turn a whole number of quarter turns from its
+ * place, SHOW).
  */
 function cubeAt(t: number, face: DiceFace): { rot: [number, number]; scale: number; squash: number; tilt: number } {
   const [sx, sy] = SHOW[face];
-  const u = t < B.popMs ? 0 : easeOut((t - B.popMs) / B.tumbleMs);
-  const rot: [number, number] = [u * (sx - 360 * TURNS.x), u * (sy - 360 * TURNS.y)];
+  const { u, slow } = spinAt(t - B.popMs);
+  const rot: [number, number] = [u * (sx - 360 * SPIN.turns.x), u * (sy - 360 * SPIN.turns.y)];
   // (A little hop as it starts, and a squash as it lands.)
   const hop = t < B.popMs ? Math.sin((t / B.popMs) * Math.PI) * 0.12 : 0;
   const land = t >= B.landAt && t < B.landAt + 260 ? Math.sin(((t - B.landAt) / 260) * Math.PI) : 0;
-  return { rot, scale: 1 + hop, squash: land, tilt: 1 - u };
+  return { rot, scale: 1 + hop, squash: land, tilt: 1 - slow };
 }
 
 /**
@@ -469,8 +494,10 @@ export interface DiceRow {
 export function diceRow(match: GameView, holder: string | null): DiceRow | null {
   const mine = dicePlay(match.boss, holder);
   if (!mine || mine.gone) return null;
-  // (The refilling test switch, Eric's preview: live again once the last roll has landed.)
-  if (mine.roll && !(match.settings?.towerUnlimitedTest && mine.roll.done)) return { state: "used", note: "Dice Block. Used on this floor." };
+  // (The refilling test switch, Eric's preview: live again once the last roll has landed, on your next turn (chess diceRefusal).)
+  if (mine.roll && match.settings?.towerUnlimitedTest) {
+    if (!mine.roll.done || mine.roll.at >= (match.boss?.crowdMoves ?? 0)) return { state: "used", note: "Dice Block. Roll again next turn." };
+  } else if (mine.roll) return { state: "used", note: "Dice Block. Used on this floor." };
   if (match.phase.kind !== "play") return { state: "turn", note: "Dice Block. Wait for your turn." };
   if (inCheck(match.phase.board.fen)) return { state: "check", note: "Dice Block. Not while you're in check." };
   if (mine.nothing) return { state: "nothing", note: "Dice Block. Nothing can land now." };

@@ -350,7 +350,7 @@ describe("the Dice Block in the match (the runner's step, the boss kit's checks 
     expect(c.diceRefusal("you")).toBe("check");
   });
 
-  it("the refilling test switch (Eric's preview, Dec 9: settings.towerUnlimitedTest): Roll live again once the roll has landed, never while it's weighed; each roll drawn afresh", async () => {
+  it("the refilling test switch (Eric's preview, Dec 9: settings.towerUnlimitedTest): once a turn of yours (Eric, Dec 9: three on one turn \"bugged the game\"), Roll live again on your next turn once the roll has landed, never while it's weighed; each roll drawn afresh", async () => {
     const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 30 }, { towerFloor: 4, towerItems: [{ item: "dice-block", holder: "you", seed: 9 }], towerUnlimitedTest: true });
     const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
     const first = r.rollDice("you");
@@ -358,10 +358,43 @@ describe("the Dice Block in the match (the runner's step, the boss kit's checks 
     expect(r.diceRefusal("you")).toBe("used");
     await r.playStep([fakeEngine()]);
     expect(r.state.towerItems?.[0]?.roll?.done).toBeTruthy();
-    expect(r.diceRefusal("you")).toBeNull();
-    const second = r.rollDice("you");
-    expect(second?.n).toBe(1);
-    expect(r.state.towerItems?.[0]?.roll?.done).toBeUndefined();
+    // (Landed, but on this same turn: not again until your next.)
+    expect(r.diceRefusal("you")).toBe("used");
+    expect(r.rollDice("you")).toBeNull();
+    // (Through a battle: one roll on each turn of yours, each the next count.)
+    const rolls: { at: number; n: number; again: string | null }[] = [];
+    const k: KitBattle = {
+      ...floor("pawn", "gingerbread", 9, -1, { towerUnlimitedTest: true }),
+      maxMoves: 8,
+      crowdTurn: (x) => {
+        const roll = x.diceRefusal("you") ? null : x.rollDice("you");
+        if (roll) rolls.push({ at: roll.at, n: roll.n ?? 0, again: x.diceRefusal("you") });
+      },
+    };
+    const run = await runBattle(k, null);
+    expect(run.failures).toEqual([]);
+    expect(rolls.length).toBeGreaterThanOrEqual(3);
+    rolls.forEach((x, i) => expect(x).toEqual({ at: i, n: i, again: "used" }));
+  }, 120_000);
+
+  it("a roll's ask is its own (the cause of Eric's three rolls, Dec 9): a second roll at the same place on an unchanged board (a hold moves nothing) never lands as the first", async () => {
+    const settings = kitSettings({ boss: "gingerbread", test: "", maxMoves: 30 }, { towerFloor: 4, towerItems: [{ item: "dice-block", holder: "you", seed: 9 }], towerDiceTest: "moonbeam" });
+    const r = new MatchRunner({ settings, rng: mulberry32(4), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    expect(r.rollDice("you")?.move).toBe("moonbeam");
+    expect((r.stepAsk() as { move?: string; hold?: true }).hold).toBe(true);
+    await r.playStep([fakeEngine()]);
+    const fen = r.boards.get(r.state.boards[0]!)!.fen;
+    // (Another roll at the same place, as the switch's next one on this board: Tusks.)
+    const kept = [...r.state.towerItems!];
+    kept[0] = { ...kept[0]!, roll: { at: kept[0]!.roll!.at, can: { faces: ["boss"], moves: ["tusks"] }, face: "boss", move: "tusks", n: 1 } };
+    r.state = { ...r.state, towerItems: kept };
+    const ask = r.stepAsk() as { move?: string; hold?: true; candidates: string[] };
+    expect(ask.move).toBe("tusks");
+    expect(ask.hold).toBeUndefined();
+    await r.playStep([fakeEngine()]);
+    const done = r.state.towerItems![0]!.roll!.done!;
+    expect(done.square).toBeTruthy();
+    expect(r.boards.get(r.state.boards[0]!)!.fen).not.toBe(fen);
   });
 
   it("online: the host's answer must be one of the server's candidates (anything else lands the first); answerStep routes it by kind", async () => {

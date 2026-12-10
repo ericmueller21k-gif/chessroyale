@@ -1595,3 +1595,11 @@ so the hovering cube and a Roadblock's barrier had never shown there either. Eve
 move cast with its own boss's effects (DiceCast.tsx), the items' layer drawn once from the view's top level (`ItemBoard`), and the Dice
 Block test's Freeze moved to a floor of two. docs/decisions/2026-12-09-dice-cast-on-board.md.
 
+## Three Dice Blocks on one turn (Dec 10, 2026)
+
+On his preview Eric rolled the refilling test switch's Dice Block three times on one turn, and "it definitely bugged the shit out of the
+game". Reproduced (a bishop, Moonbeam, then Tusks): "Something went wrong". The Dice Block's step kept its ask by the board, your moves
+made and the roll's place in the floor's list. Moonbeam is a hold, which moves nothing, so the third roll found the same key and Tusks
+landed as Moonbeam's hold; the screen then drew Tusks' two pawns back on the held knight's square on the back rank, a position chess.js
+refuses. Every test rolled once a place, as the game allows, so the key never met a second roll. **The fix:** the key names the roll, and
+the switch refills once a turn. docs/decisions/2026-12-10-dice-one-held.md.

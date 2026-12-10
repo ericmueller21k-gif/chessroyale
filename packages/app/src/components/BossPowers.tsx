@@ -197,10 +197,17 @@ export function momentsOf(boss: BossView, until: number): Moment[] {
   // (A moment this app doesn't know, from a newer server, is passed over rather than read: Oct 17, Alfil's.)
   const list = p.events.filter((e) => MOMENT_UI()[e.kind] && (only ? e.kind === only : !MOMENT_UI()[e.kind].own)).sort((a, b) => MOMENT_UI()[a.kind].order - MOMENT_UI()[b.kind].order);
   let t = until - powerMomentMs(list);
+  // (A Dice Block's landing met again on this turn gets its count in its key, so each one's sounds and line play: a party's members can
+  // each roll theirs on one turn (Dec 10). The events are the same on every screen, so each screen counts the same. Only the dice's: a
+  // boss's repeats keep their one key, as they always have.)
+  const seen = new Map<string, number>();
   return list.map((e) => {
     // (Chub & Chirp's carrots: one pulled by each side in one turn, two moments.)
     const lead = bannerLeadMs(e.kind);
-    const m: Moment = { kind: e.kind, key: momentKey(e.boss ?? boss.id, e), at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.dice ? { dice: e.dice } : {}), ...(e.boss ? { boss: e.boss } : {}) };
+    const base = momentKey(e.boss ?? boss.id, e);
+    const n = e.kind === "dice" || e.kind === "diceCast" ? (seen.get(base) ?? 0) : 0;
+    seen.set(base, n + 1);
+    const m: Moment = { kind: e.kind, key: n ? `${base}#${n}` : base, at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.dice ? { dice: e.dice } : {}), ...(e.boss ? { boss: e.boss } : {}) };
     t += lead + m.ms;
     return m;
   });

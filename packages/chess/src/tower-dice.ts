@@ -481,9 +481,10 @@ export function diceRefusal(b: Battle, holder: string): DiceRefusal | null {
   if (i < 0) return "none";
   const kept = b.state.towerItems?.[i];
   if (kept?.gone) return "none";
-  // (The refilling test switch: Roll live again once the last roll has landed.)
-  if (kept?.roll && !(b.settings.towerUnlimitedTest && kept.roll.done)) return "used";
   const boss = b.state.boss;
+  // (The refilling test switch: Roll live again once the last roll has landed, on a later turn of yours (Eric, Dec 9: three rolls on one
+  // turn "bugged the game"; docs/decisions/2026-12-10-dice-one-held.md).)
+  if (kept?.roll && !(b.settings.towerUnlimitedTest && kept.roll.done && kept.roll.at < (boss?.crowdMoves ?? 0))) return "used";
   if (!boss?.powers || boss.result || b.finalGameOver() || b.bossToMove()) return "turn";
   const fen = boardOf(b).fen;
   if (sideToMove(fen) !== boss.crowdSide) return "turn";
@@ -559,10 +560,12 @@ function dueDice(b: Battle, env: DiceEnv): DiceAsk | null {
   const index = kept.findIndex((k, i) => !!k?.roll && !k.roll.done && !k.gone && b.settings.towerItems?.[i]?.item === DICE_ITEM);
   if (index < 0) return null;
   const fen = boardOf(b).fen;
-  const key = `${fen}|${boss.crowdMoves}|${index}|${marksKey(env, b, fen)}`;
+  const r = kept[index]!.roll!;
+  // (The roll itself is in the key: a hold leaves the board as it was, so under the refilling test switch the next roll at the same place
+  // read the last one's ask, and a Tusks landed as the Moonbeam before it (docs/decisions/2026-12-10-dice-one-held.md).)
+  const key = `${fen}|${boss.crowdMoves}|${index}|${r.at}:${r.n ?? 0}:${r.face}:${r.move ?? ""}|${marksKey(env, b, fen)}`;
   const memo = b.memo.get(DICE_STEP) as { key: string; ask: DiceAsk | null } | undefined;
   if (memo?.key === key) return memo.ask;
-  const r = kept[index]!.roll!;
   const seed = b.settings.towerItems![index]!.seed ?? boss.powers.seed;
   const face = isDiceFace(r.face) ? r.face : "pawn";
   const move = face === "boss" && isDiceMove(r.move) ? r.move : undefined;

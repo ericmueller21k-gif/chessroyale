@@ -239,7 +239,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   page sends `party: true` on all three, since the server can't see a party between floors; a forged flag only buys at the counter's
   price or sells at half, as any buy or sale did before, so it's checked before the buy or sale, not in its statement.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
-  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1),
+  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's, Queen's Return's and, since Dec 10, the Dice Block's 1),
   `perClimb` (Extra Life's 1) and `chance` (the Dice Block's 1/3: below). Built now: every item but Spyglass, Cleanse and Second Stand.
 - **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
   items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
@@ -283,7 +283,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   `holdMax`), the roll, the draw and the shelf (`tower_shop.shelf` unchanged: no other buy since) in the buy's own statement, and deals its
   spot a new item (above); a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
   a refusal says why from the card as it is then: "The shop has new items" when the counter moved or the item is off the shelf (bought
-  from another tab), else the item's own note).
+  from another tab), one held at its `holdMax` "You can only carry one Dice Block at a time." (`TOWER_SHOP_LINES.holdOne`, Dec 10), else
+  the item's own note).
   `GET /api/tower/shop` answers the card (his page reads it through `POST /api/tower/shop/visit` since Dec 8: the start tickets first), with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
   "Shop resting" and the paused line ("The shop is resting for a bit. Back soon.") takes the page's foot (step 2; the review of #1276, m4).
 - **The shop page** (`town/TowerShop.tsx`, ShopRoom's `asideCard`, given what closes it; Eric's pick B of three mockups, Dec 6:
@@ -495,7 +496,10 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
   in the seal's shop (`TOWER_SHOP.items` has its price and unlock floor; since Dec 8 its own `chance`, a third of visits, never its weight:
-  "The seal's counter" above), carried as any item. You roll it once a floor from the God King's menu on your turn, never
+  "The seal's counter" above), carried as any item, and held one at a time (Eric, Dec 9: "Only allow 1 dice block in your inventory at a
+  time"; `holdMax` 1, so the counter greys it "You have one" and the server refuses a second:
+  [2026-12-10-dice-one-held.md](../decisions/2026-12-10-dice-one-held.md); a floor carries one of each item, so one roll a floor was
+  already the most for each player, one per member on a party floor). You roll it once a floor from the God King's menu on your turn, never
   in check; the roll doesn't use your move. Six faces: pawn 45%, boss move 33%, knight and bishop 7%, rook 5%, queen 3%; a face that can't
   land now is greyed on the cube and left out (with all 8 pawns only the boss move can land). A boss move by tier (Weak 55, Decent 30,
   Strong 12, Ultimate 3 of a boss-move roll), then one of that tier's moves; nine in the pool now (holds: Freeze, Moonbeam, Rapid Fire,
@@ -527,7 +531,13 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   piece's drop, or the reel and the move on the board). Its own voice (sound.ts `diceSpin`, `diceLand`, Eric's "muted" pick, Dec 9): C6
   and G5 in turn every `TOWER_SHOP.dice.sound.stepMs` (50; 40 or 60) while it tumbles and while the reel spins, three G5s as it lands and
   as the reel stops, then the piece's thump. Test switch `?unlimited=1` (only where the server has TEST_SWITCHES on, never production): the
-  Dice Block is carried in on every solo floor, held or not, and refills ([2026-12-09-tower-menu-layout-and-unlimited.md](../decisions/2026-12-09-tower-menu-layout-and-unlimited.md)).
+  Dice Block is carried in on every solo floor, held or not, and refills once a turn of yours: rolled this turn, Roll greys "Dice Block.
+  Roll again next turn." ([2026-12-09-tower-menu-layout-and-unlimited.md](../decisions/2026-12-09-tower-menu-layout-and-unlimited.md); once a
+  turn since Dec 10: three on one turn showed "Something went wrong", the step's memo reading the last roll's ask, its key now naming the
+  roll: [2026-12-10-dice-one-held.md](../decisions/2026-12-10-dice-one-held.md)). A party's members each rolling on one turn: each landing's
+  moment has a key of its own (`momentsOf`), so each one's sounds and line play.
+  It spins fast and evenly, about a quarter turn a note of its spin (9 and 6 whole turns at `stepMs` 50: DiceBlock.tsx `SPIN`), then slows
+  smoothly for 1 s (Eric, Dec 9: "spin faster, like way faster ... like 1 second quick slowdown to stop"), in the tumble's same 2.5 s.
   It tilts toward you in the air and lands flat, the face drawn square to you
   (Eric, Dec 9: [2026-12-09-dice-lands-flat.md](../decisions/2026-12-09-dice-lands-flat.md)). A boss move plays on the board as its boss
   plays it, from the reel's end, in the cast's 1.4 s (`DiceCast.tsx`, Eric, Dec 9: [2026-12-09-dice-cast-on-board.md](../decisions/2026-12-09-dice-cast-on-board.md)):
@@ -541,9 +551,12 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 - **The seal's hint:** after the first Dice Block bought in a run, "Tap your king in a match to use it." in his bubble, once a run (server
   `tower-shop.ts` `sealHint`, `tower_shop.hinted_run`).
 - Checks: core and chess `tower-dice.test.ts` (chess: the sweep against every tower boss with his powers live and floors of three, the kit's
-  checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's), server `tower-dice.test.ts` (M1's free leave,
-  m2's seed, the hint's mark over a sign-in), app `dice-words.test.ts` (the words at 1 to 5 pieces, the menu's greyed row),
-  `e2e/battle-tower.spec.ts` ("the Dice Block": the landing flat, and since Dec 9 its Freeze on a floor of two, Ginger's bolt and ice; and
+  checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's; the switch once a turn, and a roll's ask its own,
+  Dec 10), server `tower-dice.test.ts` (M1's free leave, m2's seed, the hint's mark over a sign-in), `tower-shop.test.ts` ("an item's own
+  limit": a second Dice Block greyed and refused with the seal's line), app `dice-words.test.ts` (the words at 1 to 5 pieces, the menu's
+  greyed row, the switch's "Roll again next turn."), `tower-item.test.ts` (a party's two rolls on one turn, each moment its own key),
+  `e2e/battle-tower.spec.ts` ("the Dice Block": the landing flat after 8 whole turns or more, and since Dec 9 its Freeze on a floor of two,
+  Ginger's bolt and ice; "v2's items": the clock's "+10" not drawn while the God King's menu is open; and
   its `@perf` roll on a slowed phone).
 
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)
