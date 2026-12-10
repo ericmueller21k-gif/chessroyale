@@ -535,6 +535,39 @@ describe("his other ultimate, Gravity Well (Eric, Dec 10; docs/decisions/2026-12
     expect(await wellFrom([tilted(() => MID, 0.4)], MID, list)).toBeNull();
   });
 
+  it("the second pass: when the proper look finds none of the first wellConfirm inside the band, the next wellConfirm are looked at too", async () => {
+    const list = wellCandidates(MID, "w", 2, 8).map((c) => c.fen);
+    expect(list.length).toBeGreaterThan(2 * S.wellConfirm);
+    // An engine whose glance likes every candidate (0.68 for him, in the band); its proper look finds them all too strong for him
+    // (0.95, past the band's top) but `ok`.
+    const looks: string[] = [];
+    const engine = (ok: (fen: string) => boolean): EngineLike => ({
+      ...fakeEngine(),
+      topMovesAt: async (fen, _n, nodes) => {
+        if (nodes === BOSS_POWERS.bounceNodes && fen !== MID) looks.push(fen);
+        return [{ move: [...legalMoves(fen)].sort()[0]!, expected: fen === MID ? 0.5 : nodes === BOSS_POWERS.bounceNodes && !ok(fen) ? 0.95 : 0.68 }];
+      },
+    });
+    // The first pass's order: the same engine with every proper look fine tells which candidates it confirms first.
+    await wellFrom([engine(() => true)], MID, list);
+    const first = [...looks];
+    expect(first.length).toBe(S.wellConfirm);
+    // None of those is fine now, one of the rest is: the second pass finds it.
+    looks.length = 0;
+    const later = list.filter((c) => !first.includes(c));
+    const good = new Set<string>();
+    const run = await wellFrom([engine((fen) => good.has(fen) || (!first.includes(fen) && good.size === 0 && !!good.add(fen)))], MID, list);
+    expect(looks.length).toBe(2 * S.wellConfirm);
+    expect(looks.slice(0, S.wellConfirm)).toEqual(first);
+    expect(later).toContain(run!.fen);
+    expect([...good]).toEqual([run!.fen]);
+    expect(run!.loss).toBeGreaterThanOrEqual(S.wellLoss[0]);
+    // None fine anywhere: two passes, then nothing moves.
+    looks.length = 0;
+    expect(await wellFrom([engine(() => false)], MID, list)).toBeNull();
+    expect(looks.length).toBe(2 * S.wellConfirm);
+  });
+
   /** Plays a `?power=gravity` battle to the well's step: his turn after the crowd's 2nd move. */
   async function toWell(seed: number, base: { fen: string }, patch: Partial<Settings> = {}, test = "gravity") {
     const settings = kitSettings({ boss: "stranger", test, maxMoves: 60 }, patch);

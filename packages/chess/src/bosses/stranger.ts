@@ -630,8 +630,8 @@ export function wellCandidates(fen: string, crowd: Side, seed: number, at: numbe
     if (seen.has(key) || gridHanging(c.grid, crowd) > hanging) continue;
     seen.add(key);
     try {
-      const his = legalMoves(c.fen);
-      if (!his.length || his.some((m) => m.length === 5 && !promos.has(m)) || stockfishRefuses(c.fen)) continue;
+      const replies = legalMoves(c.fen);
+      if (!replies.length || replies.some((m) => m.length === 5 && !promos.has(m)) || stockfishRefuses(c.fen)) continue;
     } catch {
       continue;
     }
@@ -682,7 +682,8 @@ export function pickWell(before: number, scored: readonly WellScore[], s: Pick<S
 /**
  * Gravity Well on this device's engines (the host's online, solo's and the sims' own), the Big Bounce's path and budgets: a glance at
  * every candidate (bounceScreenNodes), then a proper look (bounceNodes) at the position before and the `wellConfirm` best of the
- * glance (inside the band first, then the most pieces pulled, then nearest the target), then pickWell on those. Null (nothing moves):
+ * glance (inside the band first, then the most pieces pulled, then nearest the target), then pickWell on those; none of them inside
+ * the band at the proper look: the next `wellConfirm` get the same look, and pickWell is made over them all. Null (nothing moves):
  * none under the cap, or no engine. About one of his moves' worth of searching, on a device: never the server's.
  */
 export async function wellFrom(engines: readonly EngineLike[], fen: string, candidates: readonly string[], s: StrangerSettings = BOSS_POWERS.stranger): Promise<{ fen: string; loss: number } | null> {
@@ -692,23 +693,36 @@ export async function wellFrom(engines: readonly EngineLike[], fen: string, cand
   const b0 = crowdOf(glance[0]);
   if (b0 === null) return null;
   const [lo, hi] = s.wellLoss;
-  const near = candidates
+  const ranked = candidates
     .map((c, i) => ({ c, m: glance[i + 1] }))
     .filter((x) => x.m && x.m.mate === undefined)
     .map((x) => ({ c: x.c, moved: wellMoved(fen, x.c), loss: wellPawns(b0, crowdOf(x.m)!) }))
     .map((x) => ({ ...x, out: x.loss < lo ? lo - x.loss : x.loss > hi ? x.loss - hi : 0 }))
     .sort((a, b) => a.out - b.out || b.moved - a.moved || Math.abs(a.loss - s.wellTarget) - Math.abs(b.loss - s.wellTarget) || (a.c < b.c ? -1 : 1))
-    .slice(0, Math.max(1, Math.round(s.wellConfirm)))
     .map((x) => x.c);
-  if (!near.length) return null;
-  const look = await topEach(engines, [fen, ...near], BOSS_POWERS.bounceNodes);
-  const before = crowdOf(look[0]);
-  if (before === null) return null;
-  const scored: WellScore[] = near.flatMap((c, i) => {
-    const m = look[i + 1];
-    return m ? [{ fen: c, crowd: 1 - m.expected, moved: wellMoved(fen, c), ...(m.mate !== undefined ? { mate: true } : {}) }] : [];
-  });
-  return pickWell(before, scored, s);
+  if (!ranked.length) return null;
+  const n = Math.max(1, Math.round(s.wellConfirm));
+  const scored: WellScore[] = [];
+  let before: number | null = null;
+  // (The second pass, round 2: when the proper look finds none of the first `wellConfirm` inside the band, the next `wellConfirm`
+  // get it too, and the pick is made over them all.)
+  for (let pass = 0; pass < 2; pass++) {
+    const near = ranked.slice(pass * n, (pass + 1) * n);
+    if (!near.length) break;
+    const look = await topEach(engines, pass ? near : [fen, ...near], BOSS_POWERS.bounceNodes);
+    if (!pass) {
+      before = crowdOf(look[0]);
+      if (before === null) return null;
+    }
+    const scores = pass ? look : look.slice(1);
+    near.forEach((c, i) => {
+      const m = scores[i];
+      if (m) scored.push({ fen: c, crowd: 1 - m.expected, moved: wellMoved(fen, c), ...(m.mate !== undefined ? { mate: true } : {}) });
+    });
+    const pick = pickWell(before!, scored, s);
+    if (pick && pick.loss >= lo - 1e-9) return pick;
+  }
+  return before === null ? null : pickWell(before, scored, s);
 }
 
 /** This battle's ultimate is Gravity Well (a Battle Tower floor of his that brings it, or the test switch): his storm never comes. */

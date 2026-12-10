@@ -2816,6 +2816,8 @@ export const BOSS_POWERS = {
    * least `wellMin`) from the board's two outer rings up to `wellReach` squares toward the middle onto empty squares; of the
    * `wellConfirm` best at a glance, the pick costs you inside `wellLoss` pawns, the one that moves the most pieces first, then
    * nearest `wellTarget`. None inside: the nearest below (never one better for you); none: nothing moves.
+   * (48 candidates and 6 confirmed since round 2, 16 and 4 before: measured on 14 mid-game positions with real engines, the pick
+   * landed inside `wellLoss` in 10 of the 11 not already decided, up from 8, for about half again the searching.)
    */
   stranger: {
     strikeFrom: 3,
@@ -2838,8 +2840,8 @@ export const BOSS_POWERS = {
     wellPieces: [6, 10] as readonly [number, number],
     wellMin: 3,
     wellReach: 2,
-    wellCandidates: 16,
-    wellConfirm: 4,
+    wellCandidates: 48,
+    wellConfirm: 6,
     wellLoss: [0.3, 1.5] as readonly [number, number],
     wellTarget: 0.8,
   },
