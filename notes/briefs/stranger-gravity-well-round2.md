@@ -47,3 +47,15 @@ He stays where he stands (phone: the boss bar; computer: his spot left of the bo
   `docs/areas/bosses.md`. Don't open a PR.
 - When done, send the director (session_01JuCWRuPpvjpkJLcU3sM3cR) a short report with send_message: what you built, the calls you made,
   the tests and results, the stills' paths, anything unfinished. Then end.
+
+## Eric's review of the work in progress (Dec 10, after a recording at a3a26e70f), verbatim
+"I really have nothing to change other than maybe the pulses that go out to the board. Right now they're more of like a solid color. We
+could kind of make them look more, true to how the actual dome looks, with like how it's a bit more, not like a scratched look, but like,
+yeah, just not like a solid purple when they pulse out. Maybe they could have a little like character or texture to them, if that makes
+sense. But other than that, it's actually perfect. And then I'll work on like a sound for that, unless you're going to be putting one in
+that you have, but it should probably just be like honestly, the sound should just kind of follow with the ult, like when the things pulse,
+when it when it comes in, when it starts pulling on the, which doesn't give you a lot of direction, but just like we do like use our normal
+library of chiptune kind of synth. This one could probably be, I don't even know if it's probably not even a synth though. I don't know. It
+should probably be like it needs to have like a pulse, sort of the sound properties of like something that more falls in line with like I
+think for the gator he used like one of his guns uses some sort of pulse sound. We could probably pull from that for inspiration."
+Sent to the helper: only the pulses change (the dome's texture, not flat purple); sounds on the beats, in the style of the Gator's gun pulse.
