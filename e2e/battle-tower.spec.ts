@@ -215,7 +215,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await heartsAre(page.locator(".tw-match-lives").first(), 2);
   await submitMove(page, "h5f7");
   // The end screen (Nov 20): "Victory!", the floor in its line, the floor's boss facing your pawn, the rewards to their end (a skip
-  // tap on the headline: a test floor earns no XP), the next floor's line and one button back.
+  // tap on the headline: a test floor earns no XP) and one button back: no next floor's line (Eric, Dec 10).
   const won = page.locator('[data-tower-result="won"]');
   await expect(page.getByTestId("es-line")).toHaveText("Floor 1 cleared!", { timeout: 120_000 });
   await expect(page.getByTestId("es-title")).toHaveText("Victory!");
@@ -224,9 +224,9 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await page.getByTestId("es-title").click();
   await expect(page.getByTestId("es-rewards")).toHaveAttribute("data-es", "done", { timeout: 10_000 });
   await expect(page.locator(".es-quests-none")).toHaveText("Quests No quests this game.");
-  await expect(won).toContainText("Next: floor 2");
   const back = won.getByRole("button", { name: "Back to the Battle Tower" });
   await expect(back).toBeEnabled({ timeout: 20_000 });
+  await expect(won).not.toContainText("Next:");
   await still(page, "result-won");
   // (Dec 9, Eric: "quietly load the Battle Tower floor room AND the tower's main lobby room ... while the result screen shows", then
   // "Back to town" opens it with no loading bar: town/tower-ahead.ts.) Loaded as the result showed; back, the room from black once its
