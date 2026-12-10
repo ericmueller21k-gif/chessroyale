@@ -607,7 +607,7 @@ describe("his other ultimate, Gravity Well (Eric, Dec 10; docs/decisions/2026-12
     await solo.r.playStep([solo.engine], "hisTurn");
     // Online: the server works out the candidates (the ask), the host's engines answer with one, the server checks it against its list.
     const due = online.r.nextStep("hisTurn")!;
-    const ask = due.step.ask!(online.r.battle, due.kind) as { candidates: string[] };
+    const ask = online.r.stepAsk("hisTurn") as { candidates: string[] };
     expect(ask.candidates).toEqual(wellCandidates(b.fen, "w", online.r.boss!.powers!.seed, 2).map((x) => x.fen));
     const answer = await due.step.answer!([online.engine], b.fen, ask, due.kind);
     expect(ask.candidates).toContain(answer);

@@ -601,3 +601,67 @@ test("his finisher: your bishop takes his knight (he blocks), he takes your bish
   expect(off.map((f) => f.fig)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("his Gravity Well (?power=gravity): warned by its name; at the start of his turn its banner, the board held on the position before it, then the pieces on their new squares; he stays where he stands, and the battle goes on", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // (Every frame from the start, recorded in the page: the warning's words, the well's own screen and the squares the board's pieces stand on.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__well = { warn: "", banner: "", stay: true, boards: [] as string[] };
+    const look = () => {
+      const warn = document.querySelector(".pm-warn")?.textContent ?? "";
+      if (warn) w.__well.warn = warn;
+      const pm = document.querySelector(".pm-gravity");
+      if (pm) {
+        if (/GRAVITY/.test(pm.textContent ?? "")) w.__well.banner = pm.textContent;
+        if (!pm.classList.contains("pm-stay")) w.__well.stay = false;
+        const on = [...document.querySelectorAll(".hb-board piece[data-square]:not(.fading)")]
+          .map((e) => e.getAttribute("data-square"))
+          .sort()
+          .join(" ");
+        if (w.__well.boards.at(-1) !== on) w.__well.boards.push(on);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=stranger&wip=1&power=gravity`);
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
+  // Two moves of yours: the warning as your 2nd turn begins, the well at the start of his turn after it.
+  for (let k = 0; k < 2; k++) {
+    const t = await turnIn(page);
+    await submitMove(page, moveBut(t, null)!, t.fen);
+  }
+  const wellOf = () => page.evaluate(() => (window as any).match?.boss?.powers?.stranger?.well ?? null);
+  await expect.poll(async () => !!(await wellOf()), { timeout: 60_000 }).toBe(true);
+  const well: { at: number; before: string; moves: { from: string; to: string }[] } = await wellOf();
+  expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.ult)).toBe("gravity");
+  expect(well.at).toBe(2);
+  expect(well.moves.length).toBeGreaterThanOrEqual(3);
+  // Your next turn comes (his move after the well), and nothing of his storm ever did.
+  const next = await turnIn(page);
+  expect(next.turn).toBe(3);
+  const seen: { warn: string; banner: string; stay: boolean; boards: string[] } = await page.evaluate(() => (window as any).__well);
+  expect(seen.warn).toMatch(/Gravity Well/);
+  expect(seen.warn).not.toMatch(/Storm/);
+  expect(seen.banner).toMatch(/GRAVITY\s*WELL!/);
+  expect(seen.stay).toBe(true);
+  // The board under its screen: first the position before it (through its banner), last the pulled pieces on their new squares.
+  const squares = (fen: string) =>
+    new Chess(fen)
+      .board()
+      .flat()
+      .filter((x) => x)
+      .map((x) => x!.square as string)
+      .sort();
+  const before = squares(well.before);
+  const after = [...before.filter((sq) => !well.moves.some((m) => m.from === sq)), ...well.moves.map((m) => m.to)].sort();
+  expect(seen.boards[0]).toBe(before.join(" "));
+  expect(seen.boards.at(-1)).toBe(after.join(" "));
+  expect(await page.locator(".pm-storm, .sg-storm").count()).toBe(0);
+  expect(errors).toEqual([]);
+});

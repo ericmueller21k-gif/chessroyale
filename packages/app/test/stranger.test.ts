@@ -5,7 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ART_KITS, BOSS_KITS, STRANGER_FLOURISH_EVERY, STRANGER_SLASHES, strangerAnim } from "../src/characters/kits.ts";
-import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE } from "@chessroyale/chess";
+import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE, WELL_SCENE } from "@chessroyale/chess";
+import { wellBoard, wellNow } from "../src/components/Stranger.tsx";
 import { animLength } from "../src/characters/power-art.ts";
 import { FINISHER_MARGIN_MS, RING_BUILD, STORM_ART, STRANGER_UI, THROW, UP, arc, buildStep, cornerOf, finishTimeline, finisherStand, fly, frostfireBurnt, hopHeight, nudged, ringArrivals, sceneOf, stormLevel, thrownAt } from "../src/components/Stranger.tsx";
 import { fireBurnItems } from "../src/components/Grex.tsx";
@@ -325,5 +326,35 @@ describe("his storm's polish (Eric, Nov 27 and 28; docs/decisions/2026-11-27-str
     // (He leaps away, they fly home: from his leap, done before the scene ends.)
     expect(S.healAt).toBeGreaterThanOrEqual(S.leapAt);
     expect(S.healAt + S.healMs).toBeLessThanOrEqual(S.homeAt + 400);
+  });
+});
+
+describe("his Gravity Well on screen (Eric, Dec 10; the stand-in until its art)", () => {
+  const well = { at: 2, before: "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2", moves: [{ from: "a1", to: "b3", piece: "r", side: "w" as const }], loss: 0.6 };
+  const moment = [{ kind: "gravity" as const, at: 10_000 }];
+
+  it("the board holds the position before it, still, through its banner and until its pieces land; then the board as it is", () => {
+    expect(wellBoard(well, moment, 8_000)).toEqual({ fen: well.before, still: true, evalFen: well.before });
+    expect(wellBoard(well, moment, 10_000 + WELL_SCENE.squeezeAt - 1)).toEqual({ fen: well.before, still: true, evalFen: well.before });
+    expect(wellBoard(well, moment, 10_000 + WELL_SCENE.squeezeAt)).toBeNull();
+    // Nothing moved (no engine anywhere), no well, or another moment: the board as it is.
+    expect(wellBoard({ ...well, moves: [] }, moment, 10_000)).toBeNull();
+    expect(wellBoard(null, moment, 10_000)).toBeNull();
+    expect(wellBoard(well, [{ kind: "storm", at: 10_000 }], 10_000)).toBeNull();
+    // Its pieces land inside its moment, with time left for the slide.
+    expect(WELL_SCENE.squeezeAt + 600).toBeLessThanOrEqual(WELL_SCENE.ms);
+  });
+
+  it("its own screen on the turn it came, he stays where he stands, and the rage warning names this battle's ultimate", () => {
+    const boss = (stranger: object, crowdMoves = 2) => ({ crowdMoves, powers: { stranger, events: [{ kind: "gravity", turn: 3 }] } }) as never;
+    expect(wellNow(boss({ well }))).toBe(true);
+    expect(wellNow(boss({ well }, 3))).toBe(false);
+    expect(wellNow(boss({}))).toBe(false);
+    expect(STRANGER_UI.moments.gravity.own(boss({ well }))).toBe(true);
+    expect(STRANGER_UI.ultimate.in(boss({ ult: "gravity" }))).toEqual({ name: "Gravity Well", when: "After your move" });
+    expect(STRANGER_UI.ultimate.in(boss({}))).toBeNull();
+    expect(STRANGER_UI.ultimate.name).toBe("the Storm of Two Worlds");
+    // (The dock's words: no longer than his storm's, whole on a 360 px phone.)
+    expect(STRANGER_UI.moments.gravity.dock().length).toBeLessThanOrEqual(18);
   });
 });
