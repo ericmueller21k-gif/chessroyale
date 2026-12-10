@@ -3406,3 +3406,9 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Nov 27 02:50: #996 Dash nits MERGED a90f3cc3. #1000 Stranger rules review: should-fix 1 Boss alone menu empty for an unlocked Stranger (menuBosses has no unlock bosses; Home.tsx:180,:97; e2e should tap it) MUST fix before the art PR lands; should-fix 2 unlock = tower_best >= 10 counts floor-10 wins that never met him (ask Eric: accept, or key to a win vs him = stored data, full lane); nits 3-5 (test-server towerPool parity; stranger.test.ts early returns, names). Fix round next session (one Opus).
 - Nov 27 02:50: Eric revised the hair (crop of v1: this length, nothing behind). Hair helper restarted (session_01JuCWRtYNrvnYiiF6ZcR8tE) from 69043c9e (review fixes kept); it is the keeper after the 02:56 shut-off.
 - Nov 27 02:52: Eric: the "twigs" were the hair (not the hilts); "Everything is good now" (the crop direction stands; hilts stay).
+
+## Dec 10, late
+- #1349 (tower work, HOLD for Eric's "ship it"): CI red on c4c4b4df6 fixed: the won floor's "Next:" check (f6e677706); the quests
+  card's ribbon pushed the buttons 9 px below 360 x 640, smaller ribbon/rows on short windows + xp.spec height (464c8f10). CI running.
+- #1350 (new, draft): tower two bosses -100, three -200 (`bossesBonus: [100, -100, -200]`; Eric: "clamped down a little bit for 2 and
+  ... a little more for 3"). Light lane, no sims. Merge on green unless Eric objects (his direction was enough).
