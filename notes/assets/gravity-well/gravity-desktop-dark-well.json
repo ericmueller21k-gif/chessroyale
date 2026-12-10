@@ -1,0 +1,49 @@
+{
+ "at": 2,
+ "before": "r1bqkbnr/pppppppp/2n5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+ "moves": [
+  {
+   "from": "f8",
+   "to": "f6",
+   "piece": "b",
+   "side": "b"
+  },
+  {
+   "from": "c1",
+   "to": "c3",
+   "piece": "b",
+   "side": "w"
+  },
+  {
+   "from": "h7",
+   "to": "g5",
+   "piece": "p",
+   "side": "b"
+  },
+  {
+   "from": "g8",
+   "to": "g6",
+   "piece": "n",
+   "side": "b"
+  },
+  {
+   "from": "g1",
+   "to": "g3",
+   "piece": "n",
+   "side": "w"
+  },
+  {
+   "from": "f7",
+   "to": "d6",
+   "piece": "p",
+   "side": "b"
+  },
+  {
+   "from": "e7",
+   "to": "e6",
+   "piece": "p",
+   "side": "b"
+  }
+ ],
+ "loss": 0.44
+}
