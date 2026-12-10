@@ -250,8 +250,12 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // then "START!".
   const history = boss.board.history;
   // (Hollow claims the dark side after the card, when the crowd would have been Black; Big Boy eats his snack then.)
-  const claimed = !!intro && !!boss.powers?.claimed;
-  const snack = intro && boss.powers?.snack ? boss.powers.snack : null;
+  // (A floor of several: each his own, from his own part, whoever moves first: Big Boy's snack played only when he was dealt first, the
+  // pawn gone without it otherwise. Eric, Dec 10: every boss's powers as in his own fight.)
+  const claimer = partOf(boss, "hollow");
+  const snacker = partOf(boss, "bigboy");
+  const claimed = !!intro && !!claimer.powers?.claimed;
+  const snack = intro && snacker.powers?.snack ? snacker.powers.snack : null;
   const tl = useMemo(() => bossIntroTimeline(history.length, claimed, !!snack), [history.length, claimed, !!snack]);
   // (Solo, the loading step before the intro, while the boss's brain loads: the intro's first frame, held, under its
   // own card. The intro then starts afresh: App mounts it anew.)
@@ -437,9 +441,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const still = useStillKey(match, now);
   // (A floor of several: whose moment plays now, so his own figure, and only his, steps out of his part or his place beside the board
   // while the moment draws him elsewhere, as a lone boss's does: TowerBar.tsx, tower.css `.tw-casting`. Eric, Nov 21.)
-  // (A moment drawn outside the moments' list (Hollow's Lights out, Big Boy's snack) is the boss to move's: his turn brought it.)
+  // (A moment drawn outside the moments' list is its own boss's: Hollow's Lights out, Big Boy's snack; else the boss to move's.)
   const side = sideOf(boss);
-  const caster = !side ? null : moment ? casterOf(boss, moment).id : (side.bosses[side.toMove]?.id ?? null);
+  const caster = !side ? null : moment ? casterOf(boss, moment).id : lights ? claimer.id : snack ? snacker.id : (side.bosses[side.toMove]?.id ?? null);
   const hud = useMemo(() => <Hud match={match} caster={caster} />, [match, still, caster]);
   const bossSide = useMemo(() => <SideFigures match={match} caster={caster} />, [match, still, caster]);
   // (Smudgy's reveal under the paint: the newest move isn't named yet, in the dock or the move list.)
@@ -577,15 +581,15 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {!intro && <ItemBoard boss={boss} orientation={orientation} moments={moments} now={now} />}
             {rush && <RushLayer boss={boss} view={rush} now={now} orientation={orientation} onPlace={(from, to) => match.rushPlace(from, to)} />}
             {dodge && <DodgeLayer boss={boss} run={dodge} now={now} onPick={(sq) => match.dodgeVote(sq)} />}
-            {lights && <LightsOutLayer boss={boss} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
+            {lights && <LightsOutLayer boss={claimer} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
             {wipPower() && <WipPreview fen={fenShown} orientation={orientation} crowd={boss.crowdSide} />}
             <PowerMoment boss={boss} moment={moment} now={now} orientation={orientation} side={boss.crowdSide} />
             {/* (Dash's "Hang on" on the board's middle, his whole routine there: a portal on the page's top layer.) */}
             {gagAt !== undefined && <DashHangOn key={gagAt} at={gagAt} />}
             {mateKing && <KingAttack boss={mover} square={mateKing} orientation={orientation} startAt={attackAt} now={now} seed={`mate:${boss.board.fen}`} king={boss.crowdSide} />}
             <FireBurn burnt={burnt} since={burnAt} now={now} orientation={orientation} />
-            {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={boss} since={mountedAt + tl.claimAt} now={now} />}
-            {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={boss} since={snackAt} now={now} orientation={orientation} />}
+            {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={claimer} since={mountedAt + tl.claimAt} now={now} />}
+            {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={snacker} since={snackAt} now={now} orientation={orientation} />}
             {intro && t >= tl.bannerAt && <FightBanner text="START!" sound="bannerStart" ms={tl.total - tl.bannerAt} />}
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}
