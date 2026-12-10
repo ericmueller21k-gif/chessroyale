@@ -152,7 +152,7 @@ export interface BossUi {
   id: string;
   moments: Partial<Record<PowerEventKind, MomentUi>>;
   /** Its ultimate, as the rage warning names it, and when the warning says it comes ("Next turn" unless given). */
-  ultimate: { name: string; when?: string };
+  ultimate: { name: string; when?: string; in?: (boss: BossView) => { name: string; when?: string } | null };
   /**
    * Its passive's own bar, in the boss bar's row under the rage meter (Hollow's bulbs, Puddles' Seeds); `moments`: the boss
    * screen's moments now. Nothing: no such row. (The rows sit under the name and its level, left aligned with them.)

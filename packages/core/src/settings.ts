@@ -1543,7 +1543,14 @@ export const BATTLE_TOWER = {
    * deck. Beating him on one of them unlocks him in the Boss Battle picker (core tower.ts, floorUnlocks). His floors deal as any
    * other while he isn't ready to meet (unlockReady: no art yet, or in the game for admins first and the climb not an admin's) or rests.
    */
-  bossFloors: { 10: "stranger", 30: "stranger", 50: "stranger" } as Readonly<Record<number, string>>,
+  bossFloors: { 10: "stranger", 20: "stranger", 30: "stranger", 40: "stranger", 50: "stranger", 60: "stranger", 70: "stranger", 80: "stranger", 90: "stranger" } as Readonly<Record<number, string>>,
+  /**
+   * Which ultimate a boss of his own floors brings on each of them (Eric, Dec 10: "every 10 levels he'll be back, but he'll have like
+   * some new moves ... he uses this ult instead of his other like fire and ice one"): his floors in order take these by turns (the
+   * Stranger: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80), until more are made. Outside the tower he keeps
+   * his roster ultimate (the storm). core tower.ts floorUltimate; docs/decisions/2026-12-10-stranger-gravity-well.md.
+   */
+  bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
   /**
    * Bosses whose ultimate never comes on a tower floor of several (2 or 3 bosses; solo and party alike; the runner sets it up as the
    * floor starts, so solo and online agree). Eric, Nov 20: "Disable wrangler ult plz in battle tower", then "if wrangler is solo in battle
@@ -2801,6 +2808,14 @@ export const BOSS_POWERS = {
    *   worse than the position's own second best by more than `fairPawns`). Up to `stormTries` picks; none passes: a milder one (Ice: the
    *   pieces of your top three moves free; Fire: one mark fewer, none where your top three moves land). No answer: that turn is calm.
    * - The host gets `stormTimeMs` more for the request that asks for it. His Frostfire waits from the warning to `stormRest` turns after.
+   * His other ultimate, Gravity Well (Eric, Dec 10: "it starts pulling pieces into the center of it ... pieces on the outside, on both
+   * sides of the board, get kind of dragged in a little bit ... it gives him basically a move or two advantage"; BATTLE_TOWER.
+   * bossFloorUltimates says where; docs/decisions/2026-12-10-stranger-gravity-well.md): the rage meter's, `wellMax` a battle, at the
+   * start of his turn (after your move, before his), picked and checked as Big Boy's Big Bounce is (its engine budgets and
+   * bouncePawnLogit). Each of `wellCandidates` positions from the seed pulls `wellPieces` pieces of both sides (never a king; at
+   * least `wellMin`) from the board's two outer rings up to `wellReach` squares toward the middle onto empty squares; of the
+   * `wellConfirm` best at a glance, the pick costs you inside `wellLoss` pawns, the one that moves the most pieces first, then
+   * nearest `wellTarget`. None inside: the nearest below (never one better for you); none: nothing moves.
    */
   stranger: {
     strikeFrom: 3,
@@ -2819,6 +2834,14 @@ export const BOSS_POWERS = {
     stormTries: 8,
     stormTimeMs: 4_000,
     stormRest: 2,
+    wellMax: 1,
+    wellPieces: [6, 10] as readonly [number, number],
+    wellMin: 3,
+    wellReach: 2,
+    wellCandidates: 16,
+    wellConfirm: 4,
+    wellLoss: [0.3, 1.5] as readonly [number, number],
+    wellTarget: 0.8,
   },
 } as const;
 

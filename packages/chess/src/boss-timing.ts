@@ -174,6 +174,8 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   // covered the board's middle, where he lands: its window in the moment's own clock is its first millisecond, as its view draws it.
   // His storm's turns and its burn have none: the dock says them.)
   storm: [[0, 1]],
+  // (His GRAVITY WELL!, Dec 10: the whole banner before its scene, as his storm's.)
+  gravity: [[0, 1]],
 };
 
 /** How long a moment's own clock holds at its start while its banner shows longer (ms; 0 without one from its start). */

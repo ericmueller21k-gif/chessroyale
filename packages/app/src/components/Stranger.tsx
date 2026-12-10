@@ -1,4 +1,4 @@
-import { STORM_SCENE, STRANGER_FX, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
+import { STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
 import { STRANGER, STRANGER_HOP } from "../characters/stranger.ts";
@@ -994,9 +994,32 @@ export const sceneOf = (moments: readonly Pick<Moment, "kind" | "at" | "ms" | "l
   return { at: now >= from && now < m.at + m.ms ? m.at : null, ahead: now < from };
 };
 
+// ---------------- His other ultimate: Gravity Well (Eric, Dec 10) ----------------
+
+/** Gravity Well came at the start of this turn of his (its moment plays on its own screen). */
+export const wellNow = (boss: Pick<BossView, "crowdMoves" | "powers">): boolean =>
+  !!boss.powers?.stranger?.well && boss.powers.stranger.well.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "gravity");
+
+/**
+ * The board while Gravity Well plays: the position before it, held still, until its pieces land (WELL_SCENE.squeezeAt); from then the
+ * board as it is, so the pieces slide to their new squares with the board's own move animation. Null: no well playing, or nothing moved.
+ * (A stand-in for his art: the scene will draw the pulled pieces itself, budging toward the middle, and hand them back here.)
+ */
+export function wellBoard(well: { before: string; moves: readonly unknown[] } | null | undefined, moments: readonly Pick<Moment, "kind" | "at">[], now: number): { fen: string; still: boolean; evalFen: string } | null {
+  const m = moments.find((x) => x.kind === "gravity");
+  if (!well?.moves.length || !m || now >= m.at + WELL_SCENE.squeezeAt) return null;
+  return { fen: well.before, still: true, evalFen: well.before };
+}
+
+/** Gravity Well's moment: its banner (up through the moment's lead, as his storm's), then the pieces slide (wellBoard). */
+function wellView(p: MomentProps) {
+  return <div class="power-moment pm-gravity">{p.banner("GRAVITY WELL!", undefined, "storm", 1)}</div>;
+}
+
 export const STRANGER_UI = {
   id: "stranger",
-  ultimate: { name: "the Storm of Two Worlds" },
+  // (In a battle that brings Gravity Well instead, at the start of his turn: its name and when it comes.)
+  ultimate: { name: "the Storm of Two Worlds", in: (boss) => (boss.powers?.stranger?.ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : null) },
   moments: {
     frostfire: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + FREEZE.iceAt : undefined), view: strikeMoment },
     frostfireBurn: { order: 0, kit: "power", dock: (m) => (m.fizzled?.length ? "The fire spared the piece there." : m.shape ? "The square burnt." : "The square burnt empty."), view: burnMoment },
@@ -1009,6 +1032,8 @@ export const STRANGER_UI = {
     stormIce: { order: 2, appearAt: iceFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.ice : "The storm swirls."), view: stormIceMoment },
     stormFire: { order: 2, appearAt: fireFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.fire : "The storm swirls."), view: stormFireMoment },
     stormBurn: { order: 0, dock: (m) => (m.fizzled?.length ? "A piece was spared." : "The marks burnt."), view: stormBurnMoment },
+    // Gravity Well, at the start of his turn before his move: its own screen (as the Big Bounce's).
+    gravity: { order: 3, kit: "ultimate", dock: () => "Pieces were pulled toward the center.", own: (boss) => wellNow(boss), view: wellView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {
@@ -1062,6 +1087,9 @@ export const STRANGER_UI = {
   // (His finisher, while he thinks: his move on the board from the moment it kills your piece, until his move shows; his storm's scene:
   // the pieces it nudges aside off the board. Under everyone's board.)
   shownBoard: ({ boss, moments, now, fen, orientation }) => {
+    // (Gravity Well: the position before it until its pieces land.)
+    const well = wellBoard(boss.powers?.stranger?.well, moments, now);
+    if (well) return well;
     const shown = strangerBoard(boss, moments, now, fen, orientation);
     return shown ? { ...shown, under: true } : null;
   },

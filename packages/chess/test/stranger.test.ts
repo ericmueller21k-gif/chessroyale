@@ -3,6 +3,9 @@ import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, adminFirst, adminFirstBosses, b
 import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnAll, burnJudged, burnLoss, burnSquares, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
+import { WELL_SCENE, pickWell, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
+import { kingAttacked } from "../src/rules.ts";
+import { floorUltimate, type Settings } from "@chessroyale/core";
 
 /**
  * The Stranger's rules (docs/decisions/2026-11-27-stranger-rules.md; bosses/stranger.ts): his Frostfire strike (its pick, the freeze for
@@ -453,8 +456,198 @@ describe("his ultimate, the Storm of Two Worlds (Eric, Nov 27; docs/decisions/20
   });
 });
 
+describe("his other ultimate, Gravity Well (Eric, Dec 10; docs/decisions/2026-12-10-stranger-gravity-well.md)", () => {
+  const S = BOSS_POWERS.stranger;
+  const ring = (sq: string) => Math.max(Math.abs("abcdefgh".indexOf(sq[0]!) - 3.5), Math.abs(Number(sq[1]) - 1 - 3.5));
+  const axis = (sq: string) => [Math.abs("abcdefgh".indexOf(sq[0]!) - 3.5), Math.abs(Number(sq[1]) - 1 - 3.5)] as const;
+  const letters = (fen: string) => [...fen.split(" ")[0]!.replace(/[\d/]/g, "")].sort().join("");
+  // A middlegame with him (Black) to move: pieces of both sides on the outer rings, castling rights on both sides.
+  const MID = "r1bqk2r/pp2bppp/2n1pn2/3p4/3P4/2N1PN2/PP2BPPP/R1BQK2R b KQkq - 4 8";
+  /** An engine that finds every position that isn't `base()` better for the side to move by `gain` (his, after the well). */
+  const tilted = (base: () => string, gain = 0.68): EngineLike => ({ ...fakeEngine(), topMovesAt: async (fen) => [{ move: [...legalMoves(fen)].sort()[0]!, expected: fen === base() ? 0.5 : gain }] });
+
+  it("every candidate is a legal position: pieces of both sides pulled 1 or 2 squares from the outer rings toward the middle onto empty squares, never a king", () => {
+    const sides = new Set<string>();
+    for (const seed of [1, 2, 3]) {
+      const list = wellCandidates(MID, "w", seed, 8);
+      expect(list.length, `seed ${seed}`).toBeGreaterThan(4);
+      expect(wellCandidates(MID, "w", seed, 8)).toEqual(list);
+      for (const c of list) {
+        const why = `seed ${seed}: ${c.fen}`;
+        expect(c.moves.length, why).toBeGreaterThanOrEqual(S.wellMin);
+        expect(c.moves.length, why).toBeLessThanOrEqual(S.wellPieces[1]);
+        expect(wellMoved(MID, c.fen), why).toBe(c.moves.length);
+        // The same pieces, the same side to move, no en passant, and a position chess.js and the engine take.
+        expect(letters(c.fen), why).toBe(letters(MID));
+        expect(c.fen.split(" ")[1], why).toBe("b");
+        expect(c.fen.split(" ")[3], why).toBe("-");
+        expect(legalMoves(c.fen).length, why).toBeGreaterThan(0);
+        expect(kingAttacked(c.fen, "w") || kingAttacked(c.fen, "b"), why).toBe(false);
+        expect(/[pP]/.test(c.fen.split(" ")[0]!.split("/")[0]! + c.fen.split(" ")[0]!.split("/")[7]!), why).toBe(false);
+        const tos = new Set<string>();
+        for (const m of c.moves) {
+          sides.add(m.side);
+          expect(m.piece, why).not.toBe("k");
+          expect(pieceAt(MID, m.from), why).toMatchObject({ type: m.piece, color: m.side });
+          expect(pieceAt(c.fen, m.to), why).toMatchObject({ type: m.piece, color: m.side });
+          // From an outer ring, a ring further in, neither its file nor its rank further out, at most wellReach squares away.
+          expect(ring(m.from), why).toBeGreaterThanOrEqual(2.5);
+          expect(ring(m.to), why).toBeLessThan(ring(m.from));
+          expect(axis(m.to)[0], why).toBeLessThanOrEqual(axis(m.from)[0]);
+          expect(axis(m.to)[1], why).toBeLessThanOrEqual(axis(m.from)[1]);
+          expect(Math.max(Math.abs(m.to.charCodeAt(0) - m.from.charCodeAt(0)), Math.abs(Number(m.to[1]) - Number(m.from[1]))), why).toBeLessThanOrEqual(S.wellReach);
+          expect(tos.has(m.to), why).toBe(false);
+          tos.add(m.to);
+        }
+        // Castling rights go with a rook pulled off its corner, and only then.
+        const rights = c.fen.split(" ")[2]!;
+        for (const [corner, right] of [["a1", "Q"], ["h1", "K"], ["a8", "q"], ["h8", "k"]] as const) expect(rights.includes(right), `${why} ${corner}`).toBe(!c.moves.some((m) => m.from === corner));
+      }
+    }
+    expect([...sides].sort()).toEqual(["b", "w"]);
+  });
+
+  it("a bare board has nothing to pull: no candidates, and the kings never move", () => {
+    expect(wellCandidates("4k3/8/8/8/8/8/8/4K3 b - - 0 1", "w", 1, 5)).toEqual([]);
+  });
+
+  it("the pick favors him inside the band, the most pieces pulled first; never one better for you, never past the cap, never a forced mate", () => {
+    const at = (loss: number) => 1 / (1 + Math.exp(loss * BOSS_POWERS.bouncePawnLogit));
+    // Inside the band (0.3 to 1.5 pawns): the one that pulled more pieces, even further from the target.
+    expect(pickWell(0.5, [{ fen: "a", crowd: at(0.8), moved: 6 }, { fen: "b", crowd: at(1.3), moved: 9 }])?.fen).toBe("b");
+    // The same count: nearest the target.
+    expect(pickWell(0.5, [{ fen: "a", crowd: at(0.7), moved: 8 }, { fen: "b", crowd: at(1.4), moved: 8 }])?.fen).toBe("a");
+    // Past the cap, better for you, or a forced mate: never.
+    expect(pickWell(0.5, [{ fen: "a", crowd: at(2.2), moved: 10 }, { fen: "b", crowd: at(-0.4), moved: 10 }, { fen: "c", crowd: at(0.8), moved: 10, mate: true }])).toBeNull();
+    // None inside: the nearest below it.
+    expect(pickWell(0.5, [{ fen: "a", crowd: at(0.05), moved: 10 }, { fen: "b", crowd: at(0.2), moved: 6 }])).toEqual({ fen: "b", loss: 0.2 });
+  });
+
+  it("the engine's pick is one of the candidates, in his favor; with no engine nothing moves", async () => {
+    const list = wellCandidates(MID, "w", 2, 8).map((c) => c.fen);
+    const pick = await wellFrom([tilted(() => MID)], MID, list);
+    expect(list).toContain(pick!.fen);
+    expect(pick!.loss).toBeGreaterThanOrEqual(S.wellLoss[0]);
+    expect(pick!.loss).toBeLessThanOrEqual(S.wellLoss[1]);
+    expect(wellMoved(MID, pick!.fen)).toBe(Math.max(...list.map((c) => wellMoved(MID, c))));
+    expect(await wellFrom([], MID, list)).toBeNull();
+    // An engine that finds every candidate better for you: nothing moves.
+    expect(await wellFrom([tilted(() => MID, 0.4)], MID, list)).toBeNull();
+  });
+
+  /** Plays a `?power=gravity` battle to the well's step: his turn after the crowd's 2nd move. */
+  async function toWell(seed: number, base: { fen: string }, patch: Partial<Settings> = {}, test = "gravity") {
+    const settings = kitSettings({ boss: "stranger", test, maxMoves: 60 }, patch);
+    const engine = tilted(() => base.fen);
+    const r = new MatchRunner({ settings: { ...settings, bossUnfinished: true }, rng: mulberry32(seed), engines: [engine], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    for (let i = 0; i < 20 && !r.nextStep("hisTurn"); i++) {
+      if (r.bossToMove()) await r.playBoss();
+      else {
+        // (Without the test switch: the admins' trigger, once his Frostfire can't be under way.)
+        if (!test && r.boss!.crowdMoves === 1) expect(r.triggerUltimate()).toBe(true);
+        await crowdMove(r);
+      }
+    }
+    base.fen = fenOf(r);
+    return { r, engine };
+  }
+
+  it("from the test switch: warned on your 2nd turn, it comes at the start of his turn after your move, once a battle; his storm never comes; his Frostfire waits", async () => {
+    const base = { fen: "" };
+    const { r, engine } = await toWell(3, base);
+    expect(strangerOf(r)!.ult).toBe("gravity");
+    expect(r.boss!.crowdMoves).toBe(2);
+    expect(r.boss!.powers!.warnAt).toBe(2);
+    expect(r.nextStep("hisTurn")!.kind).toBe("gravity");
+    const done = await r.playStep([engine], "hisTurn");
+    const well = strangerOf(r)!.well!;
+    expect(done!.result).toEqual(well);
+    expect(well.before).toBe(base.fen);
+    expect(well.at).toBe(2);
+    expect(well.moves.length).toBeGreaterThanOrEqual(S.wellMin);
+    // The board is the picked position (a base at this ply), still his move; the meter is spent.
+    const board = r.boards.get(r.state.boards[0]!)!;
+    expect(board.fen).not.toBe(base.fen);
+    expect(board.bases?.at(-1)).toEqual({ ply: board.history.length, fen: board.fen });
+    expect(r.bossToMove()).toBe(true);
+    expect(r.boss!.powers!.events.map((e) => e.kind)).toContain("gravity");
+    expect(r.boss!.powers!.ults).toBe(1);
+    expect(r.nextStep("hisTurn")).toBeNull();
+    // The rest of the battle: no second well, no storm, the trigger refuses; his Frostfire waits stormRest turns after it.
+    const kinds = new Set<string>();
+    for (let i = 0; i < 40 && !r.stageComplete() && r.boss!.crowdMoves < 12; i++) {
+      if (r.bossToMove()) {
+        expect(r.nextStep("hisTurn")).toBeNull();
+        await r.playBoss();
+        continue;
+      }
+      r.deal();
+      const turn = r.boss!.crowdMoves + 1;
+      for (const e of r.boss!.powers!.events.filter((x) => x.turn === turn)) {
+        kinds.add(e.kind);
+        if (e.kind === "frostfire") expect(turn).toBeGreaterThan(well.at + S.stormRest);
+      }
+      expect(r.triggerUltimate()).toBe(false);
+      await crowdMove(r);
+    }
+    expect(kinds.has("frostfire")).toBe(true);
+    for (const k of ["storm", "stormIce", "stormFire", "gravity", "warn"]) expect(kinds.has(k), k).toBe(false);
+    expect(STRANGER_FX.gravity).toBe(WELL_SCENE.ms);
+    expect(POWER_FX.gravity).toBe(WELL_SCENE.ms);
+  });
+
+  it("solo and online agree: the host's answer to the server's ask lands the position solo's own engines pick; anything else moves nothing", async () => {
+    const a = { fen: "" };
+    const b = { fen: "" };
+    const c = { fen: "" };
+    const solo = await toWell(5, a);
+    const online = await toWell(5, b);
+    const bad = await toWell(5, c);
+    expect(b.fen).toBe(a.fen);
+    await solo.r.playStep([solo.engine], "hisTurn");
+    // Online: the server works out the candidates (the ask), the host's engines answer with one, the server checks it against its list.
+    const due = online.r.nextStep("hisTurn")!;
+    const ask = due.step.ask!(online.r.battle, due.kind) as { candidates: string[] };
+    expect(ask.candidates).toEqual(wellCandidates(b.fen, "w", online.r.boss!.powers!.seed, 2).map((x) => x.fen));
+    const answer = await due.step.answer!([online.engine], b.fen, ask, due.kind);
+    expect(ask.candidates).toContain(answer);
+    online.r.applyStep(answer, "gravity", "hisTurn");
+    expect(fenOf(online.r)).toBe(fenOf(solo.r));
+    expect(strangerOf(online.r)!.well!.moves).toEqual(strangerOf(solo.r)!.well!.moves);
+    // A position that isn't one of the candidates (an old tab, a cheat): the well comes, nothing moves.
+    bad.r.applyStep(a.fen.replace("b KQkq", "b -").replace("RNBQKBNR", "RNBQKBRN"), "gravity", "hisTurn");
+    expect(fenOf(bad.r)).toBe(c.fen);
+    expect(strangerOf(bad.r)!.well).toMatchObject({ moves: [], loss: null });
+    expect(bad.r.boss!.powers!.ults).toBe(1);
+  });
+
+  it("which ultimate on which floor: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80; outside the tower the storm", async () => {
+    expect(Object.keys(BATTLE_TOWER.bossFloors).map(Number)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
+    for (const f of [10, 30, 50, 70, 90]) expect(floorUltimate(f, "stranger"), `floor ${f}`).toBeNull();
+    for (const f of [20, 40, 60, 80]) expect(floorUltimate(f, "stranger"), `floor ${f}`).toBe("gravity");
+    for (const f of [0, 5, 21, 100]) expect(floorUltimate(f, "stranger")).toBeNull();
+    expect(floorUltimate(20, "gingerbread")).toBeNull();
+    expect(floorUltimate(undefined, "stranger")).toBeNull();
+    const ultOn = (patch: Partial<Settings>, test = "") => {
+      const r = new MatchRunner({ settings: { ...kitSettings({ boss: "stranger", test, maxMoves: 60 }, patch), bossUnfinished: true }, rng: mulberry32(9), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+      return strangerOf(r)?.ult ?? "storm";
+    };
+    expect(ultOn({ towerFloor: 20 })).toBe("gravity");
+    expect(ultOn({ towerFloor: 40 })).toBe("gravity");
+    expect(ultOn({ towerFloor: 10 })).toBe("storm");
+    expect(ultOn({ towerFloor: 30 })).toBe("storm");
+    expect(ultOn({})).toBe("storm");
+    expect(ultOn({}, "gravity")).toBe("gravity");
+    // On floor 20 the trigger brings the well (no test switch): his storm never comes.
+    const base = { fen: "" };
+    const { r } = await toWell(11, base, { towerFloor: 20 }, "");
+    expect(r.nextStep("hisTurn")!.kind).toBe("gravity");
+    expect(r.boss!.powers!.events.some((e) => e.kind === "storm")).toBe(false);
+  });
+});
+
 describe("his Battle Tower floors and unlock", () => {
-  it("never at random, never in a deck; on floors 10, 30 and 50 alone for every climb (live since his storm, Nov 27)", () => {
+  it("never at random, never in a deck; on every tenth floor alone for every climb (live since his storm, Nov 27; every tenth since Dec 10)", () => {
     const def = bossDef("stranger")!;
     expect(def.kit).toBe("Stranger");
     expect(isPlayable(def)).toBe(false);

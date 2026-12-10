@@ -22,13 +22,14 @@
  * His ultimate (Eric, Nov 27): the Storm of Two Worlds, `strangerult`: three of your turns of ice and fire, below (`stormPick`,
  * `stormCheck`); its numbers in settings.ts.
  */
-import { BOSS_POWERS, mulberry32, type BalloonShape, type BossPowerSettings, type BossPowerState, type BossState, type PowerEvent, type StormKind, type StrangerState } from "@chessroyale/core";
+import { BOSS_POWERS, floorUltimate, mulberry32, type BalloonShape, type BossPowerSettings, type BossPowerState, type BossState, type PowerEvent, type StormKind, type StrangerState, type WellResult } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard, type BoardState } from "../boards.ts";
-import { heldIn, movePaths } from "../board-layer.ts";
+import { heldIn, heldNow, movePaths } from "../board-layer.ts";
+import { gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
 import { applyMove, fenAtPly, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece, type Base } from "../rules.ts";
 import type { EngineLike } from "../runner-tools.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
-import { VALUE, from, heldBy, logit, materialOf, meterFull, other, powerRoll, testSwitch, turnOf, ultCapped, type Battle, type BossRules, type JudgedEvaluation, type Side } from "./base.ts";
+import { VALUE, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
 import { capturedSquare } from "./chandy.ts";
 
 type StrangerSettings = BossPowerSettings["stranger"];
@@ -49,11 +50,19 @@ type StrangerSettings = BossPowerSettings["stranger"];
 export const STORM_SCENE = { upAt: 90, landAt: 480, nudgeAt: 400, nudgeMs: 240, drawnAt: 1240, fireAt: 1650, iceAt: 2450, gripAt: 4750, fullAt: 7350, pullAt: 7850, leapAt: 8690, homeAt: 9170, healAt: 8780, healMs: 700, ms: 10000 } as const;
 
 /**
+ * Gravity Well's scene (Eric, Dec 10: "it starts pulling pieces into the center of it"), ms from its start (the moment's own clock,
+ * after its banner's lead): the pieces land on their new squares at `squeezeAt` (the board shows the position before it until then,
+ * then slides them with its own move animation); the end, `ms`. A stand-in until his art is in: the orb, the ripples, the beams, the
+ * dome and his pushes hang on these beats (docs/ideas/stranger-gravity-well-next.md), and the server and solo wait `ms` either way.
+ */
+export const WELL_SCENE = { squeezeAt: 500, ms: 1900 } as const;
+
+/**
  * How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): the strike (his banner, the swords' tips together,
  * the bolt onto the piece and its ice) as the crowd's turn after his move begins; the burn at the start of his turn. His art plays
  * within them (the characters lane's).
  */
-export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500 } as const;
+export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms } as const;
 
 /**
  * His finishers (Eric, Nov 27: "a flame strike ... or a literal strike with a sword ... one of them could be he cuts the piece in half
@@ -480,7 +489,7 @@ export function stormCheck(fen: string, kind: StormKind, code: string | null | u
  */
 export function stormWanted(boss: BossState, s: StrangerSettings = BOSS_POWERS.stranger): StormAsk | null {
   const p = boss.powers;
-  if (boss.id !== "stranger" || !p || boss.result) return null;
+  if (boss.id !== "stranger" || !p || boss.result || wellBattle(p)) return null;
   const st = strangerOf(p);
   const turn = turnOf(boss);
   const order = (ults: number) => Math.floor(powerRoll(p.seed, "storm", ults, turn) * 2 ** 32);
@@ -508,6 +517,204 @@ export function stormMarks(boss: Pick<BossState, "id" | "powers"> | null | undef
   const pick = st && stormOn(st, turn) ? pickFor(st, turn) : null;
   return pick && pick.kind === "fire" ? pick.squares : [];
 }
+
+// ---------------- His other ultimate: Gravity Well ----------------
+
+/** One of Gravity Well's candidate positions (him to move) and the pieces it pulled, each from and to. */
+export interface WellCandidate {
+  fen: string;
+  moves: WellResult["moves"];
+}
+
+/**
+ * Where Gravity Well may pull a piece: an empty square up to `reach` away, nearer the board's middle (a ring further in), with
+ * neither its file nor its rank further from it. A pawn never lands on the first or last rank (it can't: those are never nearer); a
+ * bishop stays on its color (a position that could come up in a game, as the Big Bounce keeps it).
+ */
+function wellLandings(sq: string, type: string, g: Grid, reach: number): string[] {
+  const f0 = FILES.indexOf(sq[0]!);
+  const r0 = Number(sq[1]) - 1;
+  const out: string[] = [];
+  for (let df = -reach; df <= reach; df++)
+    for (let dr = -reach; dr <= reach; dr++) {
+      const f = f0 + df;
+      const r = r0 + dr;
+      if ((!df && !dr) || f < 0 || f > 7 || r < 0 || r > 7) continue;
+      if (Math.abs(f - 3.5) > Math.abs(f0 - 3.5) || Math.abs(r - 3.5) > Math.abs(r0 - 3.5)) continue;
+      const t = `${FILES[f]}${r + 1}`;
+      if (offCenter(t) >= offCenter(sq) || g.has(t)) continue;
+      if (type === "p" && (r === 0 || r === 7)) continue;
+      if (type === "b" && isLight(t) !== isLight(sq)) continue;
+      out.push(t);
+    }
+  return out;
+}
+
+const CORNERS: Readonly<Record<string, string>> = { a1: "Q", h1: "K", a8: "q", h8: "k" };
+
+/** One seeded try at a pulled position, or null when it doesn't hold together. */
+function wellTry(fen: string, crowd: Side, rnd: () => number, held: readonly string[], s: Pick<StrangerSettings, "wellPieces" | "wellMin" | "wellReach">): (WellCandidate & { grid: Grid }) | null {
+  const [lo, hi] = s.wellPieces;
+  const want = lo + Math.floor(rnd() * (hi - lo + 1));
+  const g = gridOf(fen);
+  // (The two outer rings, both sides; never a king, nor a piece the held pieces' rule keeps on its square.)
+  const pieces = [...g]
+    .filter(([sq, c]) => c.toLowerCase() !== "k" && offCenter(sq) >= 2.5 && !held.includes(sq))
+    .map(([sq]) => sq)
+    .sort();
+  for (let i = pieces.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [pieces[i], pieces[j]] = [pieces[j]!, pieces[i]!];
+  }
+  const moves: WellCandidate["moves"] = [];
+  const landed = new Set<string>();
+  const left = new Set<string>();
+  for (const sq of pieces) {
+    if (moves.length >= want) break;
+    const c = g.get(sq);
+    if (!c || landed.has(sq)) continue;
+    // (Never onto a square another piece was just pulled off: every piece slides onto a square that was empty before the well.)
+    const options = wellLandings(sq, c.toLowerCase(), g, s.wellReach).filter((t) => !left.has(t));
+    if (!options.length) continue;
+    const t = options[Math.floor(rnd() * options.length)]!;
+    left.add(sq);
+    g.delete(sq);
+    g.set(t, c);
+    landed.add(t);
+    moves.push({ from: sq, to: t, piece: c.toLowerCase(), side: sideOf(c) });
+  }
+  if (moves.length < Math.max(1, s.wellMin)) return null;
+  const parts = fen.split(" ");
+  parts[0] = placementOf(g);
+  // Castling rights go with a rook pulled off its corner (the kings never move); en passant is cleared.
+  let castling = parts[2] ?? "-";
+  for (const m of moves) if (m.piece === "r" && CORNERS[m.from]) castling = castling.replace(CORNERS[m.from]!, "");
+  parts[2] = castling.replace(/-/g, "") || "-";
+  parts[3] = "-";
+  // It's his move next: the crowd's king can't be in check; and the well never leaves him in check (the Big Bounce's rule).
+  if (gridKingAttacked(g, crowd) || gridKingAttacked(g, other(crowd))) return null;
+  return { fen: parts.join(" "), moves, grid: g };
+}
+
+/**
+ * Gravity Well's candidates, from the seed: up to `wellCandidates` positions with him to move (`fen`, after the crowd's move), each
+ * pulling `wellPieces` pieces of both sides (at least `wellMin`; never a king, nor a piece on `held`) from the two outer rings up to
+ * `wellReach` squares toward the middle onto empty squares: no captures, no pawn on the first or last rank, neither king in check,
+ * castling rights gone with a pulled rook, en passant cleared. A try that leaves more of the crowd's material hanging than before
+ * is dropped (he'd simply take it: far past the band), and so is one that leaves him no move, hands him a promotion he didn't have,
+ * or that the engine would refuse. Pure: the server, the host and solo work out the same list.
+ */
+export function wellCandidates(fen: string, crowd: Side, seed: number, at: number, held: readonly string[] = [], s: Pick<StrangerSettings, "wellPieces" | "wellMin" | "wellReach" | "wellCandidates"> = BOSS_POWERS.stranger): WellCandidate[] {
+  const out: WellCandidate[] = [];
+  const seen = new Set<string>();
+  const hanging = gridHanging(gridOf(fen), crowd);
+  let promos = new Set<string>();
+  try {
+    promos = new Set(legalMoves(fen).filter((m) => m.length === 5));
+  } catch {
+    promos = new Set();
+  }
+  for (let a = 0; out.length < s.wellCandidates && a < s.wellCandidates * 30; a++) {
+    const c = wellTry(fen, crowd, mulberry32(Math.floor(powerRoll(seed, "gravity", at, a) * 2 ** 32)), held, s);
+    if (!c) continue;
+    const key = c.fen.split(" ")[0]!;
+    if (seen.has(key) || gridHanging(c.grid, crowd) > hanging) continue;
+    seen.add(key);
+    try {
+      const his = legalMoves(c.fen);
+      if (!his.length || his.some((m) => m.length === 5 && !promos.has(m)) || stockfishRefuses(c.fen)) continue;
+    } catch {
+      continue;
+    }
+    out.push({ fen: c.fen, moves: c.moves });
+  }
+  return out;
+}
+
+/** How many pieces a candidate pulled, read off the two positions (the host has only the positions): half the squares that changed. */
+export const wellMoved = (before: string, after: string): number => {
+  const a = gridOf(before);
+  const b = gridOf(after);
+  let n = 0;
+  for (const sq of FILE_SQ) if (a.get(sq) !== b.get(sq)) n++;
+  return Math.ceil(n / 2);
+};
+
+/** How many pawns worse a position is for the crowd (its expected score `before`, then `after`), the Big Bounce's measure. */
+const wellPawns = (before: number, after: number): number => (logit(before) - logit(after)) / BOSS_POWERS.bouncePawnLogit;
+
+/** A candidate as the engine scored it: the crowd's expected score in it (him to move), how many pieces it pulled, a forced mate in its line. */
+export interface WellScore {
+  fen: string;
+  crowd: number;
+  moved: number;
+  mate?: boolean;
+}
+
+/**
+ * Gravity Well's pick (Eric: "it gives him basically a move or two advantage ... the more pieces we can pull away from the outside
+ * of the board in a bit, the cooler effect"), from the crowd's expected score before it (`before`, him to move) and each candidate's:
+ * inside `wellLoss` pawns, the one that pulled the most pieces, then nearest `wellTarget`; none inside, the nearest below the band
+ * (never a position better for the crowd); never past the band's top, never a line with a forced mate either way. Null: nothing moves.
+ */
+export function pickWell(before: number, scored: readonly WellScore[], s: Pick<StrangerSettings, "wellLoss" | "wellTarget"> = BOSS_POWERS.stranger): { fen: string; loss: number } | null {
+  const [lo, hi] = s.wellLoss;
+  const ok = scored
+    .filter((c) => !c.mate)
+    .map((c) => ({ fen: c.fen, moved: c.moved, loss: wellPawns(before, c.crowd) }))
+    .filter((c) => c.loss >= 0 && c.loss <= hi + 1e-9);
+  const inBand = ok.filter((c) => c.loss >= lo - 1e-9);
+  const pick = inBand.length
+    ? [...inBand].sort((a, b) => b.moved - a.moved || Math.abs(a.loss - s.wellTarget) - Math.abs(b.loss - s.wellTarget) || (a.fen < b.fen ? -1 : 1))[0]
+    : [...ok].sort((a, b) => b.loss - a.loss || b.moved - a.moved || (a.fen < b.fen ? -1 : 1))[0];
+  return pick ? { fen: pick.fen, loss: Math.round(pick.loss * 100) / 100 } : null;
+}
+
+/**
+ * Gravity Well on this device's engines (the host's online, solo's and the sims' own), the Big Bounce's path and budgets: a glance at
+ * every candidate (bounceScreenNodes), then a proper look (bounceNodes) at the position before and the `wellConfirm` best of the
+ * glance (inside the band first, then the most pieces pulled, then nearest the target), then pickWell on those. Null (nothing moves):
+ * none under the cap, or no engine. About one of his moves' worth of searching, on a device: never the server's.
+ */
+export async function wellFrom(engines: readonly EngineLike[], fen: string, candidates: readonly string[], s: StrangerSettings = BOSS_POWERS.stranger): Promise<{ fen: string; loss: number } | null> {
+  if (!candidates.length || !engines.length) return null;
+  const crowdOf = (m: MoveScore | undefined) => (m ? 1 - m.expected : null);
+  const glance = await topEach(engines, [fen, ...candidates], BOSS_POWERS.bounceScreenNodes);
+  const b0 = crowdOf(glance[0]);
+  if (b0 === null) return null;
+  const [lo, hi] = s.wellLoss;
+  const near = candidates
+    .map((c, i) => ({ c, m: glance[i + 1] }))
+    .filter((x) => x.m && x.m.mate === undefined)
+    .map((x) => ({ c: x.c, moved: wellMoved(fen, x.c), loss: wellPawns(b0, crowdOf(x.m)!) }))
+    .map((x) => ({ ...x, out: x.loss < lo ? lo - x.loss : x.loss > hi ? x.loss - hi : 0 }))
+    .sort((a, b) => a.out - b.out || b.moved - a.moved || Math.abs(a.loss - s.wellTarget) - Math.abs(b.loss - s.wellTarget) || (a.c < b.c ? -1 : 1))
+    .slice(0, Math.max(1, Math.round(s.wellConfirm)))
+    .map((x) => x.c);
+  if (!near.length) return null;
+  const look = await topEach(engines, [fen, ...near], BOSS_POWERS.bounceNodes);
+  const before = crowdOf(look[0]);
+  if (before === null) return null;
+  const scored: WellScore[] = near.flatMap((c, i) => {
+    const m = look[i + 1];
+    return m ? [{ fen: c, crowd: 1 - m.expected, moved: wellMoved(fen, c), ...(m.mate !== undefined ? { mate: true } : {}) }] : [];
+  });
+  return pickWell(before, scored, s);
+}
+
+/** This battle's ultimate is Gravity Well (a Battle Tower floor of his that brings it, or the test switch): his storm never comes. */
+export const wellBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.ult === "gravity";
+
+/**
+ * Gravity Well is due: the start of his turn (the crowd has just moved) from the turn the rage meter warned, or after the test
+ * trigger; not come yet (`wellMax` a battle), and never while his Frostfire's strike is under way (it waits for its burn).
+ */
+export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSettings, "wellMax"> = BOSS_POWERS.stranger): boolean => {
+  const p = boss?.powers;
+  if (!boss || !p || boss.id !== "stranger" || boss.result || !wellBattle(p)) return false;
+  if (p.ultAt !== undefined || (p.ults ?? 0) >= Math.round(s.wellMax) || p.stranger?.strike) return false;
+  return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
+};
 
 // ---------------- His state ----------------
 
@@ -545,6 +752,10 @@ export interface StrangerView {
   pick?: { turn: number; kind: StormKind; squares: string[]; free?: string[]; mild?: true; calm?: true } | null;
   /** A fire turn's burn (after crowd move `at`): each mark's outcome. */
   scorch?: { at: number; burnt: BurnResult[] } | null;
+  /** This battle's ultimate when it isn't his storm: "gravity", Gravity Well. */
+  ult?: "gravity";
+  /** His Gravity Well, once it has come: after crowd move `at`, the position before it and the pieces it pulled. */
+  well?: WellResult | null;
 }
 
 const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
@@ -553,6 +764,8 @@ const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
 const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSettings }): boolean => {
   const st = next.stranger;
   const s = t.s.stranger;
+  // (Gravity Well: from its warning until it comes, then `stormRest` turns after it. Its `ultAt` and warning are never cleared.)
+  if (st?.ult === "gravity") return st.well ? t.turn <= st.well.at + Math.round(s.stormRest) : next.warnAt !== undefined;
   return next.warnAt !== undefined || (!!st?.storm && t.turn >= st.storm.at && t.turn < st.storm.at + Math.round(s.stormTurns) + Math.round(s.stormRest));
 };
 
@@ -562,6 +775,20 @@ const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSetting
  */
 export const STRANGER: BossRules = {
   id: "stranger",
+  // (Gravity Well, at the start of his turn in a battle that brings it: the host's engines pick among the candidates; no answer,
+  // nothing moves. The Big Bounce's kind of step.)
+  steps: [
+    {
+      kind: "gravity",
+      when: "hisTurn",
+      due: (b) => strangerBattle.wellDue(b),
+      ask: (b): StepPick => ({ candidates: strangerBattle.wellCandidates(b) }),
+      answer: async (engines, fen, ask: StepPick) => (await wellFrom(engines, fen, ask.candidates))?.fen ?? "",
+      play: (b, engines) => strangerBattle.playWell(b, engines),
+      apply: (b, answer) => strangerBattle.applyWell(b, pickOf(answer)),
+      moment: () => "gravity",
+    },
+  ],
   // (What plays while he thinks, his thinking waiting for it: his block, his finisher. BossRules.turnHoldMs.)
   turnHoldMs: (view) => strangerTurnMs(view),
   // (The trigger waits for his move: each storm turn's pick comes with it.)
@@ -584,6 +811,16 @@ export const STRANGER: BossRules = {
   ultimate(next, t) {
     const st = strangerOf(next);
     const busy = !!st.strike && st.strike.burnAt >= t.turn;
+    // Gravity Well (this battle's ultimate instead): the meter full (or the test switch `gravity`), its warning this turn; it comes at
+    // the start of his turn, after the crowd's move (wellDue, his sheet's step). The trigger (`ultNext`, kept): his next turn's start.
+    if (st.ult === "gravity") {
+      const test = t.test === "gravity" && t.turn >= 2 && !next.ults;
+      if (next.warnAt === undefined && !t.ultNext && !busy && (next.ults ?? 0) < Math.round(t.s.stranger.wellMax) && (meterFull(next, t) || test)) {
+        next.warnAt = t.turn;
+        t.events.push({ kind: "warn", turn: t.turn });
+      }
+      return false;
+    }
     const ready = pickFor(st, t.turn);
     const land = (): boolean => {
       next.ultAt = t.turn;
@@ -603,7 +840,8 @@ export const STRANGER: BossRules = {
     return t.turn > next.warnAt && ready && !busy ? land() : false;
   },
   // While its turns run, the meter stays empty; after his last, for the rest of the battle (none come).
-  ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= Math.round(s.stranger.stormMax) || stormOn(p.stranger, turn, s.stranger),
+  // (Gravity Well: after it, the same: `wellMax` a battle.)
+  ultimateRunning: (p, turn, s) => (wellBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.wellMax) : (p.ults ?? 0) >= Math.round(s.stranger.stormMax) || stormOn(p.stranger, turn, s.stranger)),
   // Each storm turn as it begins: its pick (made with his move before it; none, or the wrong kind: calm), its frozen pieces still there.
   everyTurn(next, t) {
     const st = next.stranger;
@@ -684,7 +922,10 @@ export const STRANGER: BossRules = {
   // (The test switch ?power=finisher: the battle starts on FINISHER_TEST, your move first.)
   opening: {
     setUp(b, at) {
-      if (!finisherTest(b.settings.bossPowerTest).on) return {};
+      // (Which ultimate this battle brings: Gravity Well on the Battle Tower floors of his that take it, floorUltimate, or by the test
+      // switch `?power=gravity`; kept in his state from the start, so solo, the server and a restored battle agree.)
+      const well = b.settings.bossPowerTest === "gravity" || floorUltimate(b.settings.towerFloor, "stranger") === "gravity";
+      if (!finisherTest(b.settings.bossPowerTest).on) return well ? { stranger: { ...fresh(), ult: "gravity" as const } } : {};
       const fen = FINISHER_TEST[at.crowdSide];
       const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);
       b.boards.set(at.boardId, { ...board, fen, bases: [{ ply: 0, fen }] });
@@ -701,12 +942,28 @@ export const STRANGER: BossRules = {
         // (Only the turn's own pick: the next one, made with his move, shows as its turn begins.)
         pick: st.pick && st.pick.turn === p.turn ? { ...st.pick, squares: [...st.pick.squares] } : null,
         scorch: st.scorch ? { at: st.scorch.at, burnt: st.scorch.burnt.map((x) => ({ ...x })) } : null,
+        ...(st.ult ? { ult: st.ult } : {}),
+        ...(st.well ? { well: { ...st.well, moves: st.well.moves.map((m) => ({ ...m })) } } : {}),
       },
     };
   },
 };
 
 // ---------------- His part in the match runner ----------------
+
+/** Gravity Well's candidates, worked out once per position (the pick is checked against the same list). */
+function wellList(b: Battle): WellCandidate[] {
+  const boss = b.state.boss!;
+  const fen = boardOf(b).fen;
+  // (The held pieces' rule's squares (BossState.heldSafe): those pieces are never pulled.)
+  const held = heldNow(boss, fen);
+  const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}|${held.join(",")}`;
+  const memo = b.memo.get("gravity") as { key: string; list: WellCandidate[] } | undefined;
+  if (memo?.key === key) return memo.list;
+  const list = wellCandidates(fen, boss.crowdSide, boss.powers!.seed, boss.crowdMoves, held);
+  b.memo.set("gravity", { key, list });
+  return list;
+}
 
 export const strangerBattle = {
   /** The test switch's move (`?power=finisher`, solo): a capture of your most valuable piece that isn't a pawn (nor the king); else null. */
@@ -782,6 +1039,44 @@ export const strangerBattle = {
     b.state = { ...b.state, boss: { ...boss, powers: { ...p, stranger: { ...st, strike: null, burn }, events: [...p.events, ...events] } } };
   },
 
+  /** Gravity Well is due: the start of his turn (the crowd has moved), from the warning or the test trigger. */
+  wellDue(b: Battle): boolean {
+    return wellDue(b.state.boss, (b.rageRates?.() ?? BOSS_POWERS).stranger) && b.bossToMove() && !b.finalGameOver();
+  },
+
+  /** Gravity Well's candidate positions (him to move), from the seed and the position now: the same list on the server, the host and in solo. */
+  wellCandidates(b: Battle): string[] {
+    return wellList(b).map((c) => c.fen);
+  },
+
+  /** Gravity Well, from this device's engines (wellFrom: the candidates scored, the pick within the band). */
+  async playWell(b: Battle, engines: readonly EngineLike[]): Promise<WellResult> {
+    const pick = await wellFrom(engines, boardOf(b).fen, strangerBattle.wellCandidates(b));
+    return strangerBattle.applyWell(b, pick?.fen ?? null, pick?.loss ?? null);
+  },
+
+  /**
+   * Gravity Well lands (from the host's engine online): the pieces where the picked candidate has them (a base on the board: the
+   * position changes between moves), or, with no pick (none within the cap, no engine anywhere, or anything that isn't one of the
+   * candidates), nothing moves; its scene plays either way. It isn't a move: nothing is scored, fair play never sees it, and he plays
+   * his move after it. The meter is spent, for the rest of the battle (`wellMax`).
+   */
+  applyWell(b: Battle, pick: string | null, loss: number | null = null): WellResult {
+    const boss = b.state.boss!;
+    const { ultNext: _trigger, ...p } = boss.powers!;
+    const board = boardOf(b);
+    const picked = (pick && wellList(b).find((c) => c.fen === pick)) || null;
+    const result: WellResult = { at: boss.crowdMoves, before: board.fen, moves: picked?.moves ?? [], loss: picked ? loss : null };
+    if (picked) {
+      const ply = board.history.length;
+      // (The side to move's expected score: his, better by the loss (in pawns) when it's known.)
+      const expected = loss === null ? board.expected : 1 / (1 + Math.exp(-(logit(Math.min(0.999, Math.max(0.001, board.expected))) + loss * BOSS_POWERS.bouncePawnLogit)));
+      b.boards.set(board.id, { ...board, fen: picked.fen, expected, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: picked.fen }] });
+    }
+    b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, ultAt: boss.crowdMoves, stranger: { ...strangerOf(p), well: result }, events: [...p.events, { kind: "gravity", turn: p.turn }] }) } };
+    return result;
+  },
+
   /** The storm's ask with his move now (the boss request's `storm`; solo's own), or null: none wanted (stormWanted). */
   stormAsk(b: Battle): StormAsk | null {
     const boss = b.state.boss;
@@ -833,4 +1128,4 @@ export const strangerBattle = {
 };
 
 /** His events for a turn (the sims and tests read them). */
-export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn"].includes(e.kind));
+export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn", "gravity"].includes(e.kind));
