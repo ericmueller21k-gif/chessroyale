@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor } from "./helpers.ts";
 import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
@@ -1019,6 +1019,66 @@ test("a floor of three (Eric, Nov 22: \"they only ult once each at most\"): Big 
   await expect(meter).toBeVisible();
   await page.waitForTimeout(400);
   await still(page, "floor-of-three-one-ult");
+});
+
+test("a floor of Alfil and Big Boy (Eric, Dec 10: \"elephant ulted and didnt even do the animation\"): the Mammoth Slam plays its own screen as in his own fight (the banner, the shake, the pieces flying); a computer's two stand front right and back left, trading places each turn", async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  const desk = test.info().project.name === "desktop";
+  // (?power=slam: Alfil's meter full from turn 2; the Slam at the start of his own turn, Big Boy's tower step in the same turn change.)
+  await intoTower(page, "&power=slam");
+  const made = await page.evaluate(async () => {
+    const run = await fetch("/api/tower/run", { method: "POST", body: "{}", credentials: "same-origin", headers: { "content-type": "application/json" } });
+    const me = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+    return { ok: run.ok, user: me.user.id as string };
+  });
+  expect(made.ok).toBe(true);
+  await localSql(page, "UPDATE tower_runs SET floor = 3, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["grex", "hollow"], ["bigboy", "alfil"]], deck: [], decks: 1 }), made.user);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: "Continue: floor 3" }).click();
+  await floorThenMatch(page, 3, 2);
+  const seen = await watchFor(page, {
+    banner: { selector: ".fight-banner", text: /MAMMOTH SLAM!/ },
+    shake: { selector: ".board-area.pw-crash" },
+    fly: { selector: '.al-layer[data-slam="fly"] piece.al-piece' },
+  });
+  const alfil = () => page.evaluate(() => (window as any).match.boss.side.bosses.find((b: any) => b.id === "alfil").powers);
+  // (A computer's: each figure's feet (his slot) and his body's right edge against the board's left edge, as your turn shows them.)
+  const places = () =>
+    page.evaluate(() => {
+      const board = document.querySelector(".board-row .board-wrap")!.getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>(".tw-side .tw-side-fig")].map((e) => ({
+        id: e.dataset.boss!,
+        front: e.classList.contains("tw-to-move"),
+        x: Math.round(e.getBoundingClientRect().left),
+        scale: parseFloat(e.style.getPropertyValue("--tt-scale")),
+        over: Math.round(e.querySelector(".tw-side-body")!.getBoundingClientRect().right - board.left),
+      }));
+    });
+  const fronts: string[] = [];
+  let spots: number[] | null = null;
+  for (let n = 1; n <= 8 && !(await alfil()).ults; n++) {
+    await playQuiet(page, A_MOVE);
+    await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+    if (!desk) continue;
+    // Two (Eric, Dec 10): the boss to move front and on the right, full size; the other behind him on the left, smaller; the same two
+    // places every turn, the two trading them; the front one's body no further over the board than a lone boss's `over` (0.05 of it).
+    await page.waitForTimeout(800);
+    const p = await places();
+    const front = p.find((x) => x.front)!;
+    const back = p.find((x) => !x.front)!;
+    expect(front.x, "the front boss right of the back one").toBeGreaterThan(back.x);
+    expect(front.scale).toBeCloseTo(1, 2);
+    expect(back.scale).toBeLessThan(0.7);
+    expect(front.over, "the front boss's body hardly over the board").toBeLessThanOrEqual(Math.ceil(0.05 * (await page.locator(".board-row .board-wrap").boundingBox())!.width));
+    spots ??= [front.x, back.x];
+    expect([front.x, back.x]).toEqual(spots);
+    fronts.push(front.id);
+  }
+  expect((await alfil()).ults, "the Slam came").toBe(1);
+  // The Slam's own screen played: his banner, the board's shake as he crashes, your pieces flying up.
+  expect(await seen.seen()).toEqual({ banner: true, shake: true, fly: true });
+  if (desk) expect(new Set(fronts.slice(0, 2)).size, `the two took turns in front: ${fronts.join(", ")}`).toBe(2);
+  await still(page, "two-bosses-slam");
 });
 
 test("a shared floor of Puddles and Babur (Eric, Nov 20: one boss adds pieces, the first in turn order): Babur's pump stays in his part, greyed and tagged OFF, never a balloon; Puddles, first, keeps his; every part's words inside its outline", async ({ page }) => {

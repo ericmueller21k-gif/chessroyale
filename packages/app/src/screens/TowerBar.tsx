@@ -302,6 +302,21 @@ export function ttPlace(deg: number, rf: number, ry: number): { x: number; up: n
   const depth = (1 + Math.sin(t)) / 2;
   return { x: Math.round(rf * Math.cos(t)), up: Math.round(ry * (1 - Math.sin(t))), depth, scale: TT_BACK + (1 - TT_BACK) * depth, light: 0.82 + 0.18 * depth };
 }
+/** Two bosses: how far the one coming forward bows out to the right, and the one going back to the left, so they pass each other (a share of the places' gap). */
+const TT_BOW = 0.25;
+
+/**
+ * Two bosses (Eric, Dec 10: "the rotation with 2 bosses should keep the back left front right … a back and forth rotation with 2 bosses
+ * not like a circle like with 3"): where one stands `p` of the way from the front place (0: front, on the right, by the board) to the back
+ * place (1: behind, on the left, `dx` px left of it and `up` px higher): his feet's offset from the front place, his size and light.
+ * `back`: he is on his way back, bowing out to the left; else on his way forward, bowing out to the right but never past the front place.
+ */
+export function ttPairPlace(p: number, back: boolean, dx: number, up: number): { x: number; up: number; depth: number; scale: number; light: number } {
+  const behind = (1 - Math.cos(Math.PI * p)) / 2;
+  const bow = (back ? -1 : 1) * TT_BOW * dx * Math.sin(Math.PI * p);
+  return { x: Math.min(0, Math.round(-dx * behind + bow)), up: Math.round(up * behind), depth: 1 - behind, scale: 1 - (1 - TT_BACK) * behind, light: 1 - 0.18 * behind };
+}
+
 /** The ring's angle that brings boss `i` to the front (each boss TT_STEP further round), and the shortest way there from `from`. */
 export function ttAngle(i: number, from?: number): number {
   const to = 90 - i * TT_STEP;
@@ -310,6 +325,8 @@ export function ttAngle(i: number, from?: number): number {
   return from + d;
 }
 
+/** The turntable's room: the front place (`cx`, from the box's left; `floor`, its height), the ring's width and depth (`rf`, `ry`; with
+ * two bosses, the back place's offset left and up), the figures' size. */
 type TtGeo = { cx: number; floor: number; rf: number; ry: number; s: number };
 
 /**
@@ -317,7 +334,9 @@ type TtGeo = { cx: number; floor: number; rf: number; ry: number; s: number };
  * in a little 3D circle sort of thing. And whosever turn it is, they get rotated to the front"; Dec 8: no disc drawn, "They just should
  * be standing on nothing"). An unseen ring in the space left of the board, the bosses on it, TT_STEP apart; the boss to move front and center at the one size a lone boss has on this window (fitSides: the same
  * whoever stands there), the others behind, smaller by depth and a little dimmer, drawn behind him so they never cover his face. On a turn
- * the ring turns the shortest way (TT_TURN_MS, eased; with two bosses it swings back and forth); reduced motion: a short fade. Transforms on
+ * the ring turns the shortest way (TT_TURN_MS, eased). Two bosses stand on no ring (Eric, Dec 10): the one to move front and on the right,
+ * where a lone boss stands, the other behind him on the left; on a turn they trade places (ttPairPlace) and trade back on the next.
+ * Reduced motion: a short fade. Transforms on
  * the figures already drawn (TowerBar's Figure). Each boss's words stand at his own head (speech-place.ts).
  */
 export function TowerSide({ boss, match, caster = null }: { boss: BossView; match: GameView; caster?: string | null }) {
@@ -334,7 +353,10 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
   const [geo, setGeo] = useState<TtGeo | null>(null);
   const geoRef = useRef<TtGeo | null>(null);
   geoRef.current = geo;
-  const phi = useRef(ttAngle(side.toMove));
+  // (The ring's angle; with two bosses, how far the first stands from the front place, 0 to 1: they trade places and back.)
+  const pair = n === 2;
+  const phi = useRef(pair ? side.toMove : ttAngle(side.toMove));
+  const backward = useRef(false);
   // (Every figure's place, size and light at ring angle `a`: written straight on the figures, so a turn draws nothing else again.)
   const draw = (a: number) => {
     const g = geoRef.current;
@@ -342,9 +364,12 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
     side.bosses.forEach((_, i) => {
       const e = slots.current[i];
       if (!e) return;
-      const p = ttPlace(a + i * TT_STEP, g.rf, g.ry);
+      // (Two: the first `a` of the way back, the second as far forward; the one going back bows left, the other right, and he is drawn
+      // over at the crossing.)
+      const back = i === 0 ? backward.current : !backward.current;
+      const p = pair ? ttPairPlace(i === 0 ? a : 1 - a, back, g.rf, g.ry) : ttPlace(a + i * TT_STEP, g.rf, g.ry);
       e.style.translate = `${p.x}px ${-p.up}px`;
-      e.style.zIndex = String(1 + Math.round(p.depth * 10));
+      e.style.zIndex = String(pair ? 1 + Math.round(p.depth * 20) + (back ? 0 : 1) : 1 + Math.round(p.depth * 10));
       e.style.setProperty("--tt-scale", p.scale.toFixed(3));
       e.style.setProperty("--tt-light", p.light.toFixed(3));
     });
@@ -368,8 +393,23 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       const lo = Math.max(space?.width ? space.left : screen.getBoundingClientRect().left, menu && menu.width && menu.right < innerWidth / 2 ? menu.right : 0) + SIDE_FEEL.margin;
       const hi = wrap.left + (wide ? wrap.width * SIDE_FEEL.over : 0);
       const half = Math.max(0, (hi - lo) / 2);
+      const widest = Math.max(...side.bosses.map((b) => figureWidth(b.name) / 2)) * s;
       // (The back places reach as far as the widest boss behind still stands inside the room.)
-      const backHalf = Math.max(...side.bosses.map((b) => figureWidth(b.name) / 2)) * s * TT_BACK;
+      const backHalf = widest * TT_BACK;
+      if (pair) {
+        // Two (Eric, Dec 10): the front place where a lone boss stands, his drawing a gap off the board (`SIDE_FEEL.gap`; the eval bar's
+        // edge where it shows), over it only where the room is short, and never further than a lone boss's `over`; the back place left of
+        // him, behind his shoulder, inside the room. Fixed for the floor, whoever stands where (the widest boss's half), so a turn moves
+        // nobody but the two trading places.
+        const edge = screen.querySelector(".board-row > .eval-bar")?.getBoundingClientRect().left || wrap.left;
+        const near = Math.min(Math.max(edge - SIDE_FEEL.gap - widest, lo + widest), edge + (wide ? wrap.width * SIDE_FEEL.over : 0) - widest);
+        const far = Math.min(near, Math.max(lo + backHalf, near - 0.85 * (widest + backHalf)));
+        const dx = near - far;
+        const next = { cx: Math.round(near - r.left), floor: Math.round(r.bottom - wrap.bottom), rf: Math.round(dx), ry: Math.round(dx * TT_FLAT), s };
+        const g = geoRef.current;
+        if (!g || Object.entries(next).some(([k, v]) => Math.abs(v - g[k as keyof TtGeo]) > 0.5)) setGeo(next);
+        return;
+      }
       // (The back places as far out as the widest boss behind stays in the room (a little over its edges at most: his drawing's sides
       // are its widest frame's), so the back bosses use the room's width, behind the front one's shoulders.)
       const rf = Math.max(0, Math.min((half - backHalf * 0.85) / Math.sin((TT_STEP * Math.PI) / 180), half * 0.85));
@@ -383,9 +423,10 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
   // A turn: the ring turns the boss to move to the front.
   useEffect(() => {
     const from = phi.current;
-    const to = ttAngle(side.toMove, from);
+    const to = pair ? side.toMove : ttAngle(side.toMove, from);
     if (to === from) return;
     phi.current = to;
+    backward.current = to > from;
     if (still) {
       draw(to);
       el.current?.classList.remove("tw-tt-fade");
