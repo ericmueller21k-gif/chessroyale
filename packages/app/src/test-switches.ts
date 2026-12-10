@@ -74,9 +74,20 @@ export const UNLIMITED_TEST_KEY = "hunchess.test.unlimited";
  * admin's account included (unlike the other switches). Remembered on the device, so a reload or a walk through the town keeps it;
  * `?unlimited=0` turns it off.
  */
+/**
+ * `?unlimited=` as the page opened, read as `pool` is (Eric, Dec 9: "the moment I hit to go to Chesstown, it changes the URL to /town. So it
+ * doesn't fucking work"): the switch is first asked for as a floor starts, long after the tap on Chess Town replaced the address.
+ */
+const UNLIMITED_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("unlimited");
+  } catch {
+    return null;
+  }
+})();
 export function unlimitedSwitch(): boolean {
   if (!(import.meta.env.DEV || !!account().config?.testSwitches) || typeof location === "undefined") return false;
-  const v = new URLSearchParams(location.search).get("unlimited");
+  const v = new URLSearchParams(location.search).get("unlimited") ?? UNLIMITED_ASKED;
   try {
     if (v !== null) localStorage.setItem(UNLIMITED_TEST_KEY, v === "0" ? "0" : "1");
     return localStorage.getItem(UNLIMITED_TEST_KEY) === "1";
