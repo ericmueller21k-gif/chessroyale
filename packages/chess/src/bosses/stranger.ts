@@ -50,12 +50,21 @@ type StrangerSettings = BossPowerSettings["stranger"];
 export const STORM_SCENE = { upAt: 90, landAt: 480, nudgeAt: 400, nudgeMs: 240, drawnAt: 1240, fireAt: 1650, iceAt: 2450, gripAt: 4750, fullAt: 7350, pullAt: 7850, leapAt: 8690, homeAt: 9170, healAt: 8780, healMs: 700, ms: 10000 } as const;
 
 /**
- * Gravity Well's scene (Eric, Dec 10: "it starts pulling pieces into the center of it"), ms from its start (the moment's own clock,
- * after its banner's lead): the pieces land on their new squares at `squeezeAt` (the board shows the position before it until then,
- * then slides them with its own move animation); the end, `ms`. A stand-in until his art is in: the orb, the ripples, the beams, the
- * dome and his pushes hang on these beats (docs/ideas/stranger-gravity-well-next.md), and the server and solo wait `ms` either way.
+ * Gravity Well's scene (Eric, Dec 10: "he takes a tiny little glowing purple orb, and he lobs it ... into the center of the board ...
+ * it forces its way inside of the board, and then it shoots a rippling effect ... these purple things are shooting out from different
+ * directions, and then it starts forming this bubble ... he holds his hands outward ... brings them each in a little ... the pieces
+ * start shifting in tempo ... the final squeeze ... it starts dissipating from the base of the board ... up until it reaches just the
+ * tip"), ms from its start (the moment's own clock, after its banner's lead; he stays where he stands throughout): the orb leaves his
+ * hand at `tossAt` and reaches the board's center at `sinkAt`, forcing its way in for `sinkMs`; a ripple out from there at each of
+ * `ripples` (one, another, then a few building); the beams shoot up out of the board from `beamsAt` and the dome is whole over the
+ * board at `domeAt`; his hands out wide at `handsAt`; he pushes them in at each of `pulses`, the dome's color pulsing and the pulled
+ * pieces budging toward their new squares each time; the final squeeze at `squeezeAt`, the pieces on their new squares `landMs` later
+ * (the board shows the position before the well until the first pulse, the scene draws the pulled pieces from then, and the board as
+ * it is takes them back as they land); the dome fades from the board up to its tip from `fadeAt` for `fadeMs`; the end, `ms`. The
+ * dome's drawing is played back from its sheet (components/Stranger.tsx WELL_ART): `domeAt - beamsAt` is its opening's length and
+ * `fadeAt - domeAt` a whole number of its loops (a unit test keeps both). The server and solo wait `ms`, the clock too.
  */
-export const WELL_SCENE = { squeezeAt: 500, ms: 1900 } as const;
+export const WELL_SCENE = { tossAt: 450, sinkAt: 1050, sinkMs: 500, ripples: [1500, 2000, 2400, 2650, 2850], beamsAt: 3000, domeAt: 4167, handsAt: 4250, pulses: [4900, 5650, 6400], squeezeAt: 7150, landMs: 400, fadeAt: 8167, fadeMs: 833, ms: 9300 } as const;
 
 /**
  * How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): the strike (his banner, the swords' tips together,

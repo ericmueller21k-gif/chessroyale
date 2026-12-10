@@ -26,7 +26,7 @@ const launch = chromium.launch.bind(chromium);
 if (chrome) chromium.launch = (o = {}) => launch({ ...o, executablePath: chrome });
 // (Its banner's hold, the whole banner (BOSS_BANNER.ms), then WELL_SCENE's beats: packages/chess/src/bosses/stranger.ts.)
 const LEAD = 2250;
-const SCENE = { squeezeAt: 500, ms: 1900 };
+const SCENE = { tossAt: 450, sinkAt: 1050, beamsAt: 3000, domeAt: 4167, pulses: [4900, 5650, 6400], squeezeAt: 7150, landMs: 400, fadeAt: 8167, ms: 9300 };
 const MIDDLE = ["e2e4", "d2d4", "g1f3", "b1c3", "c1f4", "f1d3", "c1e3", "f1c4", "e7e5", "d7d5", "g8f6", "b8c6", "c8f5", "f8d6"];
 const phase = (p) => p.evaluate(() => window.match?.phase.kind ?? null);
 
@@ -62,7 +62,7 @@ async function wellUp(p) {
 }
 
 if (which === "sheet") {
-  // Every key size: the pieces mid-pull, just after its squeeze.
+  // Every key size: the dome whole over the board, the pieces mid-pull (after his second push).
   const file = join(outDir, `gravity-key-sizes${scheme === "dark" ? "-dark" : ""}.png`);
   await sizesSheet(file, async (p, size) => {
     await p.emulateMedia({ colorScheme: scheme });
@@ -70,7 +70,7 @@ if (which === "sheet") {
     await move(p, size.mobile);
     await move(p, size.mobile);
     const seen = await wellUp(p);
-    await p.waitForTimeout(Math.max(0, seen + LEAD + SCENE.squeezeAt + 90 - Date.now()));
+    await p.waitForTimeout(Math.max(0, seen + LEAD + SCENE.pulses[1] + 300 - Date.now()));
   });
   console.log(file);
   await server.close();
@@ -104,14 +104,20 @@ const at = async (ms, name) => {
   await shot(name);
 };
 await at(700, "2-banner");
-await at(LEAD + SCENE.squeezeAt - 150, "3-before-pull");
-await at(LEAD + SCENE.squeezeAt + 90, "4-pull");
-await at(LEAD + SCENE.ms - 200, "5-landed");
+await at(LEAD + SCENE.tossAt + 350, "3-lob");
+await at(LEAD + SCENE.sinkAt + 250, "4-sink");
+await at(LEAD + SCENE.beamsAt - 350, "5-ripples");
+await at(LEAD + SCENE.beamsAt + 600, "6-beams");
+await at(LEAD + SCENE.domeAt + 300, "7-dome");
+await at(LEAD + SCENE.pulses[1] + 120, "8-pull");
+await at(LEAD + SCENE.squeezeAt + 200, "9-squeeze");
+await at(LEAD + SCENE.fadeAt + 380, "10-fade");
+await at(LEAD + SCENE.ms - 150, "11-landed");
 const w = await p.evaluate(() => window.match?.boss?.powers?.stranger?.well ?? null);
 console.log(tag, "the well:", JSON.stringify(w));
 for (let i = 0; i < 900 && (await phase(p)) !== "play"; i++) await p.waitForTimeout(100);
 await p.waitForTimeout(600);
-await shot("6-your-turn");
+await shot("12-your-turn");
 const to = Date.now();
 await cdp.send("Page.stopScreencast");
 writeFileSync(join(outDir, `${tag}-well.json`), JSON.stringify(w, null, 1));

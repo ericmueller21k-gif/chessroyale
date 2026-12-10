@@ -85,9 +85,9 @@ def shell(t, scale=1.0, cut=None, strength=1.0):
     mer = np.exp(-((d / 0.03) ** 2))
     lat = sum(np.exp(-(((PH - c) / w) ** 2)) * g for c, w, g in ((0.015, 0.03, 1.6), (0.42, 0.022, 1.0), (0.82, 0.024, 1.0), (1.16, 0.03, 1.0)))
     wis = unit(samp(VOL_A, TH / (2 * math.pi) * 2 - t, PH / (math.pi / 2) * 5.0, t), 1.3)
-    wis = smooth(0.72, 0.95, wis)
+    wis = smooth(0.76, 0.96, wis)
     haze = unit(samp(VOL_B, TH / (2 * math.pi) * 2 + t, PH / (math.pi / 2) * 0.8, t))
-    v = 0.035 + 0.05 * haze + 1.0 * mer + 0.55 * lat + 0.8 * wis
+    v = 0.03 + 0.04 * haze + 1.0 * mer + 0.55 * lat + 0.6 * wis
     # Sparks: bright beads climbing the meridians.
     for m, off, speed in SPARKS:
         dth = np.abs(((TH - spin - m * step + math.pi) % (2 * math.pi)) - math.pi)
