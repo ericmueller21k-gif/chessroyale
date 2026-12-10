@@ -85,7 +85,7 @@ test("Hollow's dark, Boss alone: his first cover, a dark square selected, his te
   // Always Black, from the starting position.
   expect(boss.crowdSide).toBe("w");
   expect(boss.board.history).toEqual([]);
-  await expect(page.locator(".boss-intro")).toContainText("starting position");
+  await expect(page.locator(".boss-intro-name")).toHaveText("Hollow");
 
   // Move 1; he replies and covers the square of the piece he moved (DARKNESS!), his bulbs relit.
   const seen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /DARKNESS!/ } });
