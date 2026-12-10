@@ -308,8 +308,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
   piece, the Dice Block too), in the God King's menu rows and in the dice line. Its own sheet's sizes weigh nothing (`:where`), so the
   menu's and the dice line's 15 px win in any load order (Eric's phone, Dec 9: [2026-12-09-tower-menu-icons.md](../decisions/2026-12-09-tower-menu-icons.md)). His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
-  as stray lines. A buy the server takes plays **`ticketBuy`** (`tickets-sounds.ts`: a papery swipe and a two-note register chime, at
-  the coins' clink's loudness). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
+  as stray lines. A buy the server takes plays auto chess's reroll sound (**`acReroll`**), and a sale auto chess's sell sound (**`sell`**) (Eric, Dec 9:
+  [2026-12-09-seal-shop-sounds.md](../decisions/2026-12-09-seal-shop-sounds.md); the buy's own `ticketBuy` before). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
   every icon, `?stack=30` the result's ticket piles).
   **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): every ticket earned (drawn in code;
   Dec 7: a floor pays 30, all 30 fly) shoots out a few ways and falls onto a pile, `TICKET_STACK.pile` (10) to a pile, the piles side by

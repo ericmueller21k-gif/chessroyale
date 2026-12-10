@@ -61,7 +61,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   useEffect(() => {
     // (The page covers the room: the town and the room draw no frames under it, as under a crate opening.)
     const release = holdOpening();
-    warmSounds(["ticketBuy"]);
+    warmSounds(["acReroll", "sell"]);
     void towerApi.visit().then((a) => {
       if (!alive.current) return;
       const stocked = says.length ? pickLine(says, null) : "";
@@ -107,16 +107,19 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     setMsg(said.message ?? (a.ok ? null : TOWER_WORDS.offline));
     return a.ok;
   };
-  // (A buy the server took: its "bought it" sound, Dec 7.)
+  // (A buy the server took: auto chess's reroll sound, and a sale: auto chess's sell sound (Eric, Dec 9: "change it to the exact sound that
+  // we currently have set for re-rolling in auto chess. And then the sell back sound should be the sound when you sell a piece in auto chess").)
   const buy = (item: ShopItemView) =>
     void ask(
       () => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty),
       shop!.items.findIndex((i) => i.id === item.id),
-    ).then((ok) => ok && play("ticketBuy"));
+    ).then((ok) => ok && play("acReroll"));
   const sell = (id: TowerItemId) =>
     void ask(() => towerApi.sell(id, newRequestId(), inParty)).then((ok) => {
       // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)
-      if (ok) setPick({ mine: false, k: 0 });
+      if (!ok) return;
+      play("sell");
+      setPick({ mine: false, k: 0 });
     });
   const refresh = () => void ask(() => towerApi.refresh(shop!.roll, inParty));
   // (No climb of yours open and no party: he says to come back, and nothing else shows.)
