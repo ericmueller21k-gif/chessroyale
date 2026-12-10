@@ -325,8 +325,9 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   EARNED" box, drawn over it (`EndRewards` `xpOver`, absolute, on that box's own three rows), so nothing on the screen moves at any step:
   "TICKETS EARNED" in its label's place, "+110" and "Win +50" fade, a small ticket with your tickets before this floor ("×0") shows where
   "Win +50" was, and every ticket earned (Dec 7: a floor pays 30, all 30 fly) shoots out and falls onto a pile where "+110" was,
-  `TICKET_STACK.pile` (10) to a pile, side by side in a room kept for the most a floor pays (`PILES_MAX`), a papery riffle a pile
-  (`ticketRiffle`), `gapMs` (35) apart, each flight `tossMs` (700); "+30" lands beside them (`es-land`). After `holdMs` (450) they go into
+  `TICKET_STACK.pile` (10) to a pile, side by side, the piles this floor fills centered under the heading from the first frame (their count
+  is known before the first lands, so nothing re-centers), a papery riffle a pile (`ticketRiffle`), `gapMs` (35) apart, each flight
+  `tossMs` (700); "+30" lands hanging at their right, out of the row's flow (`es-land`). After `holdMs` (450) they go into
   the small ticket one by one, top first, `inGapMs` (50) apart, each moving and shrinking for `inMs` (420; `tk-in`, its end measured as they
   go): the ticket bounces (`bounceMs`) and your total counts up by one with a tick (`questTick`) as each lands, to your tickets now, and
   stays. The count's width is its final digits' from the first frame, so the ticket never moves. A tap skips to the end; reduced motion

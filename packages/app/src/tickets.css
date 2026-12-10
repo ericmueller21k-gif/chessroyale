@@ -69,8 +69,10 @@
 .tk-spacer {
   visibility: hidden;
 }
-/* The piles and their count, where the XP's number was. */
+/* The piles, centered where the XP's number was, and their count hanging at their right (`left` set by TicketsEarned). */
 .tk-row {
+  position: relative;
+  align-self: stretch;
   height: 44px;
   display: flex;
   align-items: center;
@@ -175,6 +177,9 @@
 }
 /* Its count, once the last has landed: the end screen's own land (es-land); gone as they go into the ticket. */
 .tk-count {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
   font:
     900 20px/1 Archivo,
     system-ui,

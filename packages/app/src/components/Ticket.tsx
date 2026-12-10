@@ -38,9 +38,8 @@ const LAND_AT = 0.88;
 const PILE_W = 32;
 const PILE_GAP = 4;
 const RISE = 2.4;
-/** The most a floor pays (its tickets and its best moves'): the piles' room, kept from the start so nothing moves when they come. */
+/** The most piles a floor fills (its tickets and its best moves'): the last one takes any more. */
 export const PILES_MAX = Math.ceil((floorTickets(BATTLE_TOWER.floors) + TOWER_SHOP.bestMove.perFloor) / TICKET_STACK.pile);
-const PILES_W = PILES_MAX * PILE_W + (PILES_MAX - 1) * PILE_GAP;
 /** A ticket's middle, down from the top of the piles' 42 px box: its 1 px foot and half its height (30 × 5/8) up from the bottom. */
 const MID_Y = 42 - 1 - (30 * 5) / 16;
 
@@ -63,7 +62,9 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
   const piles = Math.min(PILES_MAX, Math.ceil(n / TICKET_STACK.pile));
   // (Each ticket's pile: the first PILES_MAX - 1 piles hold `pile` each, the last any more there are.)
   const pileOf = (i: number) => Math.min(piles - 1, Math.floor(i / TICKET_STACK.pile));
-  const left0 = (PILES_W - (piles * PILE_W + (piles - 1) * PILE_GAP)) / 2;
+  // (The piles' box is as wide as the piles this floor fills, known before the first ticket lands, so it's centered under the heading
+  // from the first frame and never re-centered as a pile appears; "+30" hangs beside it, out of the row's flow.)
+  const pilesW = Math.max(PILE_W, piles * PILE_W + (piles - 1) * PILE_GAP);
   const landed = Math.max(0, n - 1) * TOSS_GAP_MS + TOSS_MS;
   const [phase, setPhase] = useState<"stack" | "in" | "done">(() => (n && !reduced() ? "stack" : "done"));
   const pile = useRef<HTMLDivElement>(null);
@@ -139,11 +140,11 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
         TICKETS EARNED
       </span>
       <div class="tk-row" aria-hidden="true">
-        <div class="tk-pile" ref={pile} style={{ width: `${PILES_W}px` }} onAnimationEnd={landIn}>
+        <div class="tk-pile" ref={pile} style={{ width: `${pilesW}px` }} onAnimationEnd={landIn}>
           {Array.from({ length: n }, (_, i) => {
             const j = pileOf(i);
             const k = i - j * TICKET_STACK.pile;
-            const x = left0 + j * (PILE_W + PILE_GAP);
+            const x = j * (PILE_W + PILE_GAP);
             const toss = SPRAY[i % SPRAY.length]!;
             return (
               <span
@@ -151,7 +152,7 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
                 class="tk-fly"
                 style={{
                   left: `${x + 1}px`,
-                  "--ox": `${PILES_W / 2 - (x + PILE_W / 2)}px`,
+                  "--ox": `${pilesW / 2 - (x + PILE_W / 2)}px`,
                   "--dx": `${toss.dx}px`,
                   "--dy": `${toss.dy}px`,
                   "--r": `${toss.r}deg`,
@@ -169,12 +170,13 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
             );
           })}
         </div>
-        <span class="tk-count" style={{ "--d": `${landed}ms` }}>
+        <span class="tk-count" style={{ "--d": `${landed}ms`, left: `calc(50% + ${pilesW / 2 + 10}px)` }}>
           +{earned}
         </span>
       </div>
       {/* (Your tickets: before this floor until they come in, then counting up by one to your total.) */}
-      <p class="tk-have" data-testid="ticket-total">
+      {/* (The ticket and its count centered as a pair at the total's width: the type's blank column after its last digit made up on the left.) */}
+      <p class="tk-have" data-testid="ticket-total" style={{ paddingLeft: "0.125em" }}>
         <span class="tk-have-icon" ref={icon}>
           <TicketIcon w={22} />
         </span>
