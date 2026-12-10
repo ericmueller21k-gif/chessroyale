@@ -1058,9 +1058,13 @@
     padding: 5px 12px 4px;
     row-gap: 4px;
   }
+  /* (The quests card with its ribbon, Dec 10, is 16 px taller: here a smaller ribbon and rows win it back, the rows still clear of the
+     card's 6 px frame, so the buttons stay inside a 640 px window.) */
   .es-quests {
-    grid-auto-rows: 38px;
-    row-gap: 3px;
+    --qr-h: 18px;
+    padding: calc(var(--qr-h) + 3px) 9px 8px;
+    grid-auto-rows: 36px;
+    row-gap: 2px;
   }
   /* (A really small phone, Eric, Dec 6: "just do what's the easiest fix"; docs/decisions/2026-12-06-small-phones.md. A plain boss battle's
      result, two stacked buttons under the boss row, ran 82 px below: the pair is drawn smaller here. His scale is capped so his body and

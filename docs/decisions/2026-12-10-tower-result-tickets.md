@@ -18,3 +18,7 @@ Calls made:
   floor's tickets from 0.
 - **A won floor the server couldn't save** shows why in the XP's place, under the label, so nothing moves for it either.
 - **A tick a ticket** (the quests' `questTick`) as each lands in your total; no new sound.
+
+**Short phones (Dec 10, CI).** The quests card's ribbon made it 16 px taller on every end screen, and at 360 × 640 the last button
+ended 9 px below the window. On a window 650 px tall or less the ribbon is 18 px and the rows 36 px with 2 px between them, so the card
+gets about 12 px back and the rows stay clear of its frame. Taller screens are unchanged.
