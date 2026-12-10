@@ -1179,17 +1179,19 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   `bosses/stranger.ts`, 9.3 s after its whole banner, the clock waiting): `components/Stranger.tsx` `wellView`. He stays where he
   stands: the moment's own figure exactly over his (`homeOf`, as his storm's hop begins), playing `wellToss`, `wellWide`, `wellPush1`
   to `3` and `wellSqueeze` (`characters/stranger.ts`, by beat: `wellAnim`). The orb (`WellOrb`) is lobbed from his hand (`WELL_HAND`) to
-  the board's exact center and forces its way in; ripples out from there (`WellRipples`, the storm's big ripples in purple, and one
-  drawn in with each push); the beams and the dome (`WellDome`, the board layer's `over`, one 250 x 266 canvas: the board, 12% past its
+  the board's exact center and forces its way in; ripples out from there, and one drawn in with each push (`WellRipples`, one canvas
+  the board's size, `wellRipplesAt`: a ring in the dome's own texture, 12 frames from `stranger-well-ripple.webp`, 21 KB); the beams and the dome (`WellDome`, the board layer's `over`, one 250 x 266 canvas: the board, 12% past its
   left, right and bottom and 20% above) play from `stranger-well.webp` (`WELL_ART`: 14 opening frames, a 12 frame loop, 10 fade frames
   at 12 a second; `wellFrame`), its color pulse the same frame added over itself (`wellGlow`); the pulled pieces are off the board's
   own drawing from his first push until they land (`wellBoard`) and drawn under the dome on their way (`WellPulled`, `wellPullAt`: a
   lurch and a slip back with each push, all the way at the squeeze). The page's shade is the storm's, off as the fade begins. The art
   is drawn offline in the storm's pixel size and style: `python3 scripts/well-art/render.py <dir> pack packages/app/src/characters`
   (`stranger-well.webp` 279 KB, fetched as a battle that brings the well shows, let go with his other sheets; `stranger-well-orb.webp`
-  1 KB). His line for it: `STRANGER_WELL_LINES`, as his hands go out. Sounds: his own, by his frames' cues and two `SoundAt`s. Frames:
+  1 KB). His line for it: `STRANGER_WELL_LINES`, as his hands go out. Sounds: seven pulses of its own in `stranger-sounds.ts` (`wellOrb`,
+  `wellSink`, `wellRipple`, `wellBeams`, `wellPulse`, `wellSqueeze`, `wellFade`; Eric, Dec 10, after the Gator's rifle), by his
+  frames' cues and the scene's `SoundAt`s. Frames:
   `node scripts/frames-stranger-gravity.mjs <dir> phone|desktop [dark]`, `... sheet [dark]` (every key size), `... perf` (frame times on
-  a slowed phone beside the storm's scene: 95th 16.8 ms against the storm's 33.3 ms at 4x, Dec 10).
+  a slowed phone beside the storm's scene: 95th 16.8 ms at 4x, none over 50 ms, the storm's 16.8 to 33.3 ms, Dec 10).
 
 - **Chandy** (Nov 16; art docs/decisions/2026-11-16-chandy-art.md, rules 2026-11-16-chandy-rules.md): rules `bosses/chandy.ts`
   (and `chandyBattle`: the meter, the queen lock's shot, Dodge's rounds), server `server/src/bosses/chandy.ts` (Dodge's timer and
