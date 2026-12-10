@@ -12,5 +12,7 @@ back and forth rotation with 2 bosses not like a circle like with 3".
   that happened to hold; they now go the same way.
 - **Two bosses:** no ring. Front on the right where a lone boss stands, back on the left behind his shoulder; a turn trades them along two
   short bows (the one going back passes on the left, the one coming forward on the right, never past the front place), the next trades
-  them back. Three or more keep the ring. Call made: the places are fixed for the floor from the widest boss on it, so nobody shifts
-  when a narrower boss comes to the front.
+  them back. Three or more keep the ring. Calls made: the places are fixed for the floor from the widest and tallest boss on it, so
+  nobody shifts when a smaller boss comes to the front; and the back place is raised by half the tallest boss's height, because the room
+  left of the board is about one figure wide at every window (the side menu takes the rest), and side by side the back boss was hidden
+  but for Big Boy's lollipop.

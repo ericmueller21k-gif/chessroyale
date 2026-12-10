@@ -150,7 +150,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   **Two bosses stand on no ring** (Eric, Dec 10: "keep the back left front right … a back and forth rotation with 2 bosses not like a
   circle like with 3"; [2026-12-10-two-bosses-slam.md](../decisions/2026-12-10-two-bosses-slam.md)): the one to move front and on the right,
   where a lone boss stands (his drawing `SIDE_FEEL.gap` off the board, over it only where the room is short and never past a lone boss's
-  `over`), the other behind his shoulder on the left at `TT_BACK`; two fixed places for the floor (the widest boss's half). A turn trades
+  `over`), the other behind his shoulder on the left at `TT_BACK`, raised by half the tallest boss's height (`TT_PAIR_UP`: the room is
+  about one figure wide at every window, so he shows above the front one's shoulder); two fixed places for the floor. A turn trades
   them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
   Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
   two places), `test/tower-side.test.ts` (the turntable, the pair's places).
