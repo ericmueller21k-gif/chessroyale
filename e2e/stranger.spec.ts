@@ -613,7 +613,7 @@ test("his Gravity Well (?power=gravity): warned by its name; at the start of his
   // dome's frames as its canvas drew them, the pulled pieces and the squares the board's pieces stand on, the dock's words.)
   await page.addInitScript(() => {
     const w = window as any;
-    w.__well = { warn: "", banner: "", stay: true, home: [] as number[], figs: [] as string[], stages: [] as string[], frames: [] as number[], glow: 0, pulled: 0, moved: 0, wide: [] as number[], docks: [] as string[], boards: [] as string[] };
+    w.__well = { warn: "", banner: "", stay: true, home: [] as number[], figs: [] as string[], stages: [] as string[], frames: [] as number[], glow: 0, ripples: 0, flat: 0, pulled: 0, moved: 0, wide: [] as number[], docks: [] as string[], boards: [] as string[] };
     const look = () => {
       const warn = document.querySelector(".pm-warn")?.textContent ?? "";
       if (warn) w.__well.warn = warn;
@@ -633,7 +633,10 @@ test("his Gravity Well (?power=gravity): warned by its name; at the start of his
           if (stage === "banner" && own?.width) w.__well.home.push(Math.abs(fig.width - own.width), Math.abs(fig.left - own.left), Math.abs(fig.top - own.top));
         }
         // (The dome as its canvas last drew it: its sheet's frame, its color pulse. Past the screen's edge it's cut, never scrolled to.)
-        const art = w.__wellArt as { frame: number; glow: number } | undefined;
+        const art = w.__wellArt as { frame: number; glow: number; ripples: number } | undefined;
+        // (Its ripples from their sheet, in the dome's texture: how many at once at most; never the first cut's plain rings.)
+        w.__well.ripples = Math.max(w.__well.ripples, document.querySelector(".sg-well-ripples") ? (art?.ripples ?? 0) : 0);
+        w.__well.flat += pm.querySelectorAll("circle.sg-ripple").length;
         if (document.querySelector(".sg-well") && art && art.frame >= 0) {
           if (!w.__well.frames.includes(art.frame)) w.__well.frames.push(art.frame);
           w.__well.glow = Math.max(w.__well.glow, art.glow);
@@ -684,7 +687,7 @@ test("his Gravity Well (?power=gravity): warned by its name; at the start of his
   // Your next turn comes (his move after the well), and nothing of his storm ever did.
   const next = await turnIn(page);
   expect(next.turn).toBe(3);
-  const seen: { warn: string; banner: string; stay: boolean; home: number[]; figs: string[]; stages: string[]; frames: number[]; glow: number; pulled: number; moved: number; wide: number[]; docks: string[]; boards: string[] } = await page.evaluate(() => (window as any).__well);
+  const seen: { warn: string; banner: string; stay: boolean; home: number[]; figs: string[]; stages: string[]; frames: number[]; glow: number; ripples: number; flat: number; pulled: number; moved: number; wide: number[]; docks: string[]; boards: string[] } = await page.evaluate(() => (window as any).__well);
   expect(seen.warn).toMatch(/Gravity Well/);
   expect(seen.warn).not.toMatch(/Storm/);
   expect(seen.banner).toMatch(/GRAVITY\s*WELL!/);
@@ -700,6 +703,8 @@ test("his Gravity Well (?power=gravity): warned by its name; at the start of his
   expect(seen.frames.some((f) => f >= WELL_ART.open && f < WELL_ART.open + WELL_ART.loop)).toBe(true);
   expect(seen.frames.some((f) => f >= WELL_ART.open + WELL_ART.loop)).toBe(true);
   expect(seen.glow).toBeGreaterThan(0);
+  expect(seen.ripples).toBeGreaterThanOrEqual(2);
+  expect(seen.flat).toBe(0);
   expect(seen.wide).toEqual([]);
   // Every pulled piece drawn on its way, budging from its square; the dock's words whole.
   expect(seen.pulled).toBe(well.moves.length);

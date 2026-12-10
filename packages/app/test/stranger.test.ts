@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ART_KITS, BOSS_KITS, STRANGER_FLOURISH_EVERY, STRANGER_SLASHES, strangerAnim } from "../src/characters/kits.ts";
 import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE, WELL_SCENE } from "@chessroyale/chess";
-import { WELL_ART, WELL_PULL, wellAnim, wellBoard, wellFrame, wellGlow, wellNow, wellPullAt } from "../src/components/Stranger.tsx";
+import { WELL_ART, WELL_PULL, wellAnim, wellBoard, wellFrame, wellGlow, wellNow, wellPullAt, wellRipplesAt } from "../src/components/Stranger.tsx";
 import { animLength, cueAt } from "../src/characters/power-art.ts";
 import { FINISHER_MARGIN_MS, RING_BUILD, STORM_ART, STRANGER_UI, THROW, UP, arc, buildStep, cornerOf, finishTimeline, finisherStand, fly, frostfireBurnt, hopHeight, nudged, ringArrivals, sceneOf, stormLevel, thrownAt } from "../src/components/Stranger.tsx";
 import { fireBurnItems } from "../src/components/Grex.tsx";
@@ -364,7 +364,7 @@ describe("his Gravity Well on screen (Eric, Dec 10)", () => {
     expect(S.fadeAt - (S.squeezeAt + S.landMs)).toBeGreaterThanOrEqual(500);
     expect(S.ms - S.fadeAt).toBeGreaterThanOrEqual(400 + STORM_ART.dimOut - 100);
     // (His toss's release is the orb's start, and every animation of the scene is his.)
-    expect(cueAt(STRANGER.anims.wellToss!, "cast")).toBe(S.tossAt);
+    expect(cueAt(STRANGER.anims.wellToss!, "wellOrb")).toBe(S.tossAt);
     for (const t of [0, S.handsAt, ...S.pulses, S.squeezeAt]) expect(STRANGER.anims[wellAnim(t).anim]).toBeTruthy();
     expect([0, S.handsAt, S.pulses[0], S.pulses[2], S.squeezeAt, S.ms].map((t) => wellAnim(t).anim)).toEqual(["wellToss", "wellWide", "wellPush1", "wellPush3", "wellSqueeze", "wellSqueeze"]);
     expect(wellAnim(S.pulses[1] + 50).since).toBe(S.pulses[1]);
@@ -391,6 +391,21 @@ describe("his Gravity Well on screen (Eric, Dec 10)", () => {
     for (const at of S.pulses) expect(wellGlow(at)).toBe(1);
     expect(wellGlow(S.squeezeAt)).toBe(2);
     expect(wellGlow(S.pulses[0] + WELL_PULL.glowMs)).toBe(0);
+  });
+
+  it("its ripples play from their sheet: one out at each of its beats, one drawn in with each push and two at the squeeze, every frame in the sheet", () => {
+    const R = WELL_ART.ripple;
+    expect(wellRipplesAt(S.ripples[0] - 1)).toEqual([]);
+    expect(wellRipplesAt(S.ripples[0])).toEqual([0]);
+    expect(wellRipplesAt(S.ripples[0] + THROW.rippleMs - 1)).toContain(R.frames - 1);
+    // (A few building: more than one on the board at once before the beams.)
+    expect(Math.max(...Array.from({ length: 200 }, (_, i) => wellRipplesAt(S.ripples[0] + i * 10).length))).toBeGreaterThanOrEqual(3);
+    // (Drawn in: the same frames backward, from the board's edge to its center.)
+    expect(wellRipplesAt(S.pulses[0])).toEqual([R.frames - 1]);
+    expect(wellRipplesAt(S.pulses[0] + R.inMs - 1)).toEqual([0]);
+    expect(wellRipplesAt(S.squeezeAt + THROW.rippleGap + 10).length).toBe(2);
+    for (let t = 0; t < S.ms; t += 9) for (const f of wellRipplesAt(t)) expect(f >= 0 && f < R.frames).toBe(true);
+    expect(wellRipplesAt(S.fadeAt)).toEqual([]);
   });
 
   it("the pull: nothing until his first push, a lurch and a slip back with each, further each time, then all the way at the squeeze", () => {

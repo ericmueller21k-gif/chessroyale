@@ -1,11 +1,12 @@
 import { STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
-import { STRANGER, STRANGER_HOP, WELL_HAND } from "../characters/stranger.ts";
+import { STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND } from "../characters/stranger.ts";
 import { STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
 import riftUrl from "../characters/stranger-rift.webp?url";
 import stormUrl from "../characters/stranger-storm.webp?url";
 import wellOrbUrl from "../characters/stranger-well-orb.webp?url";
+import wellRippleUrl from "../characters/stranger-well-ripple.webp?url";
 import wellUrl from "../characters/stranger-well.webp?url";
 import type { BossView } from "../game.ts";
 import { figureRestBox } from "./BossCharacter.tsx";
@@ -383,9 +384,9 @@ export const RIFT_ART = { px: 202, cols: 8, stages: 3, loop: 4, loopFps: 6, open
 
 /** A sheet, fetched and decoded ahead as his battle shows (prewarmStranger): `src` once it can be drawn; `dead` once released. */
 type Sheet = { src: CanvasImageSource | null; dead?: boolean };
-const sheets: { storm?: Sheet; rift?: Sheet; well?: Sheet } = {};
-const SHEET_URLS = { storm: stormUrl, rift: riftUrl, well: wellUrl } as const;
-function sheetOf(which: "storm" | "rift" | "well"): Sheet {
+const sheets: { storm?: Sheet; rift?: Sheet; well?: Sheet; ripple?: Sheet } = {};
+const SHEET_URLS = { storm: stormUrl, rift: riftUrl, well: wellUrl, ripple: wellRippleUrl } as const;
+function sheetOf(which: "storm" | "rift" | "well" | "ripple"): Sheet {
   const had = sheets[which];
   if (had) return had;
   const sheet: Sheet = { src: null };
@@ -422,7 +423,7 @@ export function releaseStranger(now = false): void {
   clearTimeout(letGo);
   const go = () => {
     dropShade(true);
-    for (const k of ["storm", "rift", "well"] as const) {
+    for (const k of ["storm", "rift", "well", "ripple"] as const) {
       const s = sheets[k];
       if (!s) continue;
       s.dead = true;
@@ -1015,8 +1016,12 @@ export const wellNow = (boss: Pick<BossView, "crowdMoves" | "powers">): boolean 
  * CSS's 12% and 20%); `see`: its opacity over what it covers (the CSS's). The orb's sheet (`stranger-well-orb.webp`, one row of
  * `orb.px` cells): `orb.loop` frames of it in the air (at `orb.fps`), then `orb.sink` frames of it forcing its way into the board
  * (over WELL_SCENE.sinkMs), the last one the lit pit it leaves until the dome's light covers it (`orb.pitMs` after the beams begin).
+ * The ripple's sheet (`stranger-well-ripple.webp`, `ripple.cols` frames a row, each `ripple.px` square, the board's size): `ripple.frames`
+ * frames of one ring running out from the board's center to its corners, in the dome's own texture (Eric, Dec 10, on the first cut's
+ * plain rings: "not like a solid purple when they pulse out ... a little character or texture"); `ripple.inMs`: how long a ring drawn
+ * in to the center with a push of his hands takes (the same frames, backward).
  */
-export const WELL_ART = { w: 250, h: 266, cols: 6, fps: 12, open: 14, loop: 12, fade: 10, margin: 0.12, top: 0.2, see: 0.9, orb: { px: 48, loop: 4, sink: 8, fps: 12, pitMs: 500 } } as const;
+export const WELL_ART = { w: 250, h: 266, cols: 6, fps: 12, open: 14, loop: 12, fade: 10, margin: 0.12, top: 0.2, see: 0.9, orb: { px: 48, loop: 4, sink: 8, fps: 12, pitMs: 500 }, ripple: { px: 202, cols: 6, frames: 12, inMs: 520 } } as const;
 
 /**
  * The dome's frame in its sheet at `t` ms into the scene, or -1 (nothing): the opening from the beams' start, then its loop (from the
@@ -1083,8 +1088,8 @@ export function wellBoard(well: { before: string; moves: readonly { from: string
   return { fen: withoutSquares(well.before, well.moves.map((x) => x.from)), still: true, evalFen: well.before };
 }
 
-/** What the dome's canvas last drew (the tests' read: its sheet frame, -1 nothing; its color pulse). */
-const wellDrawn = { frame: -1, glow: 0, by: null as object | null };
+/** What the well's canvases last drew (the tests' read: the dome's sheet frame, -1 nothing; its color pulse; how many ripples). */
+const wellDrawn = { frame: -1, glow: 0, ripples: 0, by: null as object | null, rippleBy: null as object | null };
 if (typeof window !== "undefined") (window as unknown as { __wellArt?: typeof wellDrawn }).__wellArt = wellDrawn;
 
 /**
@@ -1144,33 +1149,62 @@ function WellDome({ at }: { at: number }) {
   return <canvas ref={cv} class="sg-well" width={WELL_ART.w} height={WELL_ART.h} aria-hidden="true" />;
 }
 
-/** The well's ripples in the board (one SVG in % of the board, the storm's big ripples in its color): out from the board's center at each of WELL_SCENE.ripples, and one drawn in to it with each push of his hands (two at the squeeze). */
-function WellRipples({ t }: { t: number }) {
+/**
+ * The ripples' frames at `t` ms into the scene, each its sheet's frame: one ring out from the board's center at each of
+ * WELL_SCENE.ripples (over THROW.rippleMs, the storm's), and one drawn in to it with each push of his hands (two at the squeeze, a beat
+ * apart), the same frames backward. Pure.
+ */
+export function wellRipplesAt(t: number): number[] {
   const S = WELL_SCENE;
-  const reach = Math.hypot(50, 50);
-  const ring = (key: string, u: number, r: number, width: number) => <circle key={key} class="sg-ripple sg-big sg-purple" cx={50} cy={50} r={r2(r)} style={{ opacity: String(r2((1 - u) * 0.9)), strokeWidth: String(r2(width)) }} />;
-  const out = S.ripples.flatMap((at, k) => {
+  const R = WELL_ART.ripple;
+  const out = S.ripples.flatMap((at) => {
     const u = (t - at) / THROW.rippleMs;
-    return u < 0 || u >= 1 ? [] : [ring(`out${k}`, u, 3 + ease(u) * (reach - 3), 2.2 - 1.4 * u)];
+    return u < 0 || u >= 1 ? [] : [Math.floor(u * R.frames)];
   });
-  const pulls = [...S.pulses.map((at) => ({ at, n: 1 })), { at: S.squeezeAt, n: 2 }].flatMap(({ at, n }, k) =>
+  const pulls = [...S.pulses.map((at) => ({ at, n: 1 })), { at: S.squeezeAt, n: 2 }].flatMap(({ at, n }) =>
     Array.from({ length: n }, (_, i) => i).flatMap((i) => {
-      const u = (t - at - i * THROW.rippleGap) / 520;
-      return u < 0 || u >= 1 ? [] : [ring(`in${k}-${i}`, 1 - u, reach - u * u * (reach - 4), 0.8 + 1.2 * u)];
+      const u = (t - at - i * THROW.rippleGap) / R.inMs;
+      return u < 0 || u >= 1 ? [] : [R.frames - 1 - Math.floor(u * R.frames)];
     }),
   );
-  if (!out.length && !pulls.length) return null;
-  return (
-    <svg class="sg-cracks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <clipPath id="sg-well-clip">
-        <rect x="0" y="0" width="100" height="100" />
-      </clipPath>
-      <g clip-path="url(#sg-well-clip)">
-        {out}
-        {pulls}
-      </g>
-    </svg>
-  );
+  return [...out, ...pulls];
+}
+
+/**
+ * The well's ripples in the board: one small canvas the board's size, scaled up as pixels, each ring a frame of its sheet, drawn again
+ * only as a frame changes. Cut by the board's edge, as the storm's big ripples are.
+ */
+function WellRipples({ at }: { at: number }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const since = useRef(at);
+  since.current = at;
+  useLayoutEffect(() => {
+    const g = cv.current?.getContext("2d");
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    const R = WELL_ART.ripple;
+    let last = "";
+    const me = {};
+    const draw = () => {
+      const sheet = sheetOf("ripple");
+      if (!sheet.src) return;
+      const frames = wellRipplesAt(Date.now() - since.current);
+      const key = frames.join(",");
+      if (key === last) return;
+      last = key;
+      wellDrawn.rippleBy = me;
+      wellDrawn.ripples = frames.length;
+      g.clearRect(0, 0, R.px, R.px);
+      for (const f of frames) g.drawImage(sheet.src, (f % R.cols) * R.px, Math.floor(f / R.cols) * R.px, R.px, R.px, 0, 0, R.px, R.px);
+    };
+    draw();
+    const stop = onEachFrame(draw);
+    return () => {
+      stop();
+      if (wellDrawn.rippleBy === me) wellDrawn.ripples = 0;
+    };
+  }, []);
+  return <canvas ref={cv} class="sg-well-ripples" width={WELL_ART.ripple.px} height={WELL_ART.ripple.px} aria-hidden="true" />;
 }
 
 /** The orb's cell of its sheet at a place on the board (% of it), its box the storm's pixel size. */
@@ -1267,10 +1301,14 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   return (
     <div class="power-moment pm-gravity" data-stage={stage}>
       {banner("GRAVITY WELL!", "Pieces are pulled toward the middle", "storm", 1)}
-      {!waiting && <SoundAt id={`${moment.key}:sink`} at={moment.at + S.sinkAt} now={now} sound="strangerKneel" />}
-      {!waiting && <SoundAt id={`${moment.key}:beams`} at={moment.at + S.beamsAt} now={now} sound="strangerCast" />}
+      {/* (Its sounds off his own frames: the orb through the board, each ripple, the beams' rise into the dome, the fade. His frames' cues
+          play the rest: the orb's toss, each push, the squeeze.) */}
+      {!waiting && <SoundAt id={`${moment.key}:sink`} at={moment.at + S.sinkAt} now={now} sound={STRANGER_SOUNDS.wellSink!} />}
+      {!waiting && S.ripples.map((at, k) => <SoundAt key={k} id={`${moment.key}:ripple${k}`} at={moment.at + at} now={now} sound={STRANGER_SOUNDS.wellRipple!} />)}
+      {!waiting && <SoundAt id={`${moment.key}:beams`} at={moment.at + S.beamsAt} now={now} sound={STRANGER_SOUNDS.wellBeams!} />}
+      {!waiting && <SoundAt id={`${moment.key}:fade`} at={moment.at + S.fadeAt} now={now} sound={STRANGER_SOUNDS.wellFade!} />}
       <div class="hb-pieces pg-layer" aria-hidden="true">
-        {!waiting && <WellRipples t={t} />}
+        {!waiting && t >= S.ripples[0] && t < S.squeezeAt + 1000 && <WellRipples at={moment.at} />}
         {!waiting && <WellOrb t={t} hand={hand} computer={computer} />}
         <span class="pg-pig sg-fig sg-well-fig" style={figBox(home)} data-anim={anim.anim}>
           <BossMoment key={`${moment.key}:${anim.anim}:${anim.since}`} boss={boss.name} anim={anim.anim} since={waiting ? 0 : moment.at + anim.since} then={waiting || anim.anim !== "wellToss" ? (anim.anim === "wellSqueeze" ? "idle" : undefined) : "think"} />
@@ -1316,7 +1354,10 @@ export const STRANGER_UI = {
     // turn's marked squares ablaze.)
     const { at: scene, ahead } = sceneOf(moments, now);
     // (Gravity Well's dome, from its beams to the end of its fade; its sheet fetched as a battle that brings it shows.)
-    if (p.stranger?.ult === "gravity" && !p.stranger.well) sheetOf("well");
+    if (p.stranger?.ult === "gravity" && !p.stranger.well) {
+      sheetOf("well");
+      sheetOf("ripple");
+    }
     const wellAt = moments.find((x) => x.kind === "gravity")?.at;
     const pulling = wellAt !== undefined && !!p.stranger?.well?.moves.length && now >= wellAt + WELL_SCENE.pulses[0] && now < wellAt + WELL_SCENE.squeezeAt + WELL_SCENE.landMs;
     const dome = wellAt !== undefined && !boss.result && now >= wellAt + WELL_SCENE.beamsAt && now < wellAt + WELL_SCENE.fadeAt + WELL_SCENE.fadeMs;

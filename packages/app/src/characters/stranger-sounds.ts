@@ -5,13 +5,18 @@
  * fire under a rising shimmer of ice. Hurt, a low thump; beaten, a sword's clatter and his knee on the ground. His voice for his lines
  * is a low, calm "hm" (`voice`), his entrance a longer hum (`hum`), his block a clang of steel (`clang`). The board art's: a crackle of
  * ice forming (`freeze`), a burst of flame (`burn`) and the ice finisher's block shattering (`shatter`).
+ * Gravity Well's (Eric, Dec 10: "the sound should just kind of follow with the ult, like when the things pulse, when it comes in, when
+ * it starts pulling ... it needs to have like a pulse ... the gator ... one of his guns uses some sort of pulse sound. We could probably
+ * pull from that for inspiration"): the Gator's idea, a tone whose level throbs, made his own and low: the orb thrown (`wellOrb`), forced
+ * into the board (`wellSink`), each ripple (`wellRipple`), the beams rising into the dome (`wellBeams`), each push of his hands
+ * (`wellPulse`), the squeeze (`wellSqueeze`) and the dome going (`wellFade`).
  *
  * Each is a pure function of the sample rate (its noise is seeded), so a test can measure it: every one stays quieter than a piece's
  * move (peak and loudness). Which cue plays which: STRANGER_SOUNDS (stranger-lines.ts's kit wiring, kits.ts ART_KITS).
  */
 import { bandpass, lowpass, noise, osc, render, rng, sine, soft, soundCache } from "./synth.ts";
 
-export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter";
+export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter" | "wellOrb" | "wellSink" | "wellRipple" | "wellBeams" | "wellPulse" | "wellSqueeze" | "wellFade";
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * clamp01(u);
@@ -80,6 +85,22 @@ function hm(rate: number, d: number, p0: number, p1: number): Float32Array {
   return render(rate, d, (t) => Math.min(1, t / 0.03) * Math.min(1, (d - t) / 0.08) * f(t));
 }
 
+/**
+ * The well's pulse: a rounded pulse wave gliding from `f0` to `f1` Hz over `d` seconds with a sine an octave under it (`sub`), its
+ * level throbbing `r0` times a second at its start and `r1` at its end (rounded, never a click), under `shape` (its loudness along
+ * its length, 0 to 1).
+ */
+function pulse(rate: number, d: number, f0: number, f1: number, r0: number, r1: number, shape: (k: number) => number, sub = 0.6, cut = 1500): Float32Array {
+  const glide = (t: number) => f0 * (f1 / f0) ** clamp01(t / d);
+  const body = lowpass(rate, cut, lowpass(rate, cut * 1.5, osc(rate, glide, (ph) => (ph < 0.5 ? 1 : -1))));
+  const low = osc(rate, (t) => glide(t) / 2, sine);
+  return render(rate, d, (t) => {
+    // (The throb's rate changes along it: its phase is the integral.)
+    const throb = 1 - 0.8 * (0.5 - 0.5 * Math.tanh(3 * Math.sin(2 * Math.PI * (r0 * t + ((r1 - r0) * t * t) / (2 * d)))));
+    return Math.min(1, t / 0.015) * Math.min(1, (d - t) / 0.04) * shape(t / d) * throb * (body(t) + sub * low(t));
+  });
+}
+
 const SOUNDS: Record<StrangerSound, (rate: number) => Float32Array> = {
   // Both swords out: a slide off his back, then two rings, warm and cold.
   draw: (rate) => unit(mix(rate, 0.7, [[0, whoosh(rate, 1800, 5200, 0.16, 11), 0.8], [0.1, ring(rate, 1180, 0.55)], [0.13, ring(rate, 1560, 0.55), 0.8]])),
@@ -112,6 +133,20 @@ const SOUNDS: Record<StrangerSound, (rate: number) => Float32Array> = {
   clang: (rate) => unit(mix(rate, 0.6, [[0, ring(rate, 1320, 0.5)], [0, ring(rate, 1710, 0.45), 0.8], [0, thump(rate, 180, 0.12), 0.9], [0.01, whoosh(rate, 5200, 2600, 0.06, 26), 0.6]])),
   // The ice finisher's block shattering: a crack, then a burst of glassy shards scattering.
   shatter: (rate) => unit(mix(rate, 0.6, [[0, thump(rate, 260, 0.06), 0.7], [0, whoosh(rate, 7000, 3000, 0.12, 27), 0.6], [0.02, tinkle(rate, 0.45, 9, 28, false), 0.9]])),
+  // Gravity Well. The orb thrown: a quick pulse rising as it leaves his hand.
+  wellOrb: (rate) => unit(pulse(rate, 0.34, 360, 760, 26, 26, (k) => 0.5 + 0.5 * k, 0.3)),
+  // Forced into the board: a thump, and a pulse falling and slowing as it goes under.
+  wellSink: (rate) => unit(mix(rate, 0.5, [[0, thump(rate, 90, 0.25)], [0.01, pulse(rate, 0.46, 700, 120, 34, 10, (k) => (1 - k) ** 1.2), 0.9]])),
+  // A ripple: one soft pulse, falling a little.
+  wellRipple: (rate) => unit(pulse(rate, 0.3, 430, 300, 20, 14, (k) => 1 - k, 0.4)),
+  // The beams out of the board and the dome swelling: a pulse winding up, its pitch and its throb both climbing, air rushing over it.
+  wellBeams: (rate) => unit(mix(rate, 1.2, [[0, pulse(rate, 1.17, 130, 520, 6, 28, (k) => 0.35 + 0.65 * k)], [0.1, whoosh(rate, 800, 4200, 1.0, 31), 0.35]])),
+  // A push of his hands: a low, heavy double throb.
+  wellPulse: (rate) => unit(mix(rate, 0.5, [[0, pulse(rate, 0.48, 150, 104, 11, 7, (k) => (1 - k) ** 0.8, 1, 900)], [0, thump(rate, 80, 0.2), 0.6]])),
+  // The squeeze: a deep thump, a pulse falling a long way as its throb winds down, a rush of air cut short.
+  wellSqueeze: (rate) => unit(mix(rate, 0.95, [[0, thump(rate, 62, 0.4)], [0, pulse(rate, 0.9, 520, 80, 36, 6, (k) => (1 - k) ** 0.9, 0.9)], [0, whoosh(rate, 3000, 400, 0.3, 32), 0.4]])),
+  // The dome going, from the board up: a soft pulse falling away, slower and slower.
+  wellFade: (rate) => unit(pulse(rate, 0.85, 520, 240, 16, 4, (k) => (1 - k) ** 1.4, 0.3)),
 };
 
 /** Each sound's level: every one under a move's loudness; a soft ceiling keeps the peaks well under. */
@@ -130,6 +165,13 @@ const LEVEL: Record<StrangerSound, number> = {
   burn: 0.045,
   clang: 0.045,
   shatter: 0.04,
+  wellOrb: 0.04,
+  wellSink: 0.05,
+  wellRipple: 0.035,
+  wellBeams: 0.045,
+  wellPulse: 0.05,
+  wellSqueeze: 0.05,
+  wellFade: 0.04,
 };
 
 const cache = soundCache("stranger");

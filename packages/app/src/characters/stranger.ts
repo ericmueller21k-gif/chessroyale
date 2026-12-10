@@ -1324,21 +1324,21 @@ const stormPlantFrames = (): Frame[] => {
 const SHAKES: readonly (readonly [number, number])[] = [[1, 0], [-1, 1], [1, -1], [-1, 0]];
 /**
  * Gravity Well's scene where he stands, by its beats (WELL_SCENE, ms from its start; components/Stranger.tsx plays each from its beat):
- * `wellToss`: the orb lit in his hand (`tips`), the underhand swing, its release at tossAt (`cast`), then he watches; `wellWide` from
- * handsAt: his hands out wide (`hum`); `wellPush1` to `3` at each pulse: both pushed in a step (`hum`), held; `wellSqueeze` at squeezeAt:
- * pushed together (`slam`), held while the pieces land, then lowered.
+ * `wellToss`: the orb lit in his hand (`tips`), the underhand swing, its release at tossAt (`wellOrb`), then he watches; `wellWide`
+ * from handsAt: his hands out wide (`hum`); `wellPush1` to `3` at each pulse: both pushed in a step (`wellPulse`), held; `wellSqueeze` at
+ * squeezeAt: pushed together (`wellSqueeze`), held while the pieces land, then lowered.
  */
 const WELL_TOSS_MS = [160, 150, 140] as const; // (Their sum: WELL_SCENE.tossAt.)
 const wellTossFrames = (): Frame[] => [
   F("wellHold", 0, { ms: WELL_TOSS_MS[0], cue: "tips", aura: 2, over: over(wellOrbPart([80, 72], 0)) }),
   F("wellHold", 1, { ms: WELL_TOSS_MS[1], aura: 2, over: over(wellOrbPart([80, 72], 1)) }),
   F("wellWind", 2, { ms: WELL_TOSS_MS[2], aura: 2, over: over(wellOrbPart([89, 79], 1)) }),
-  F("wellRelease", 3, { ms: 220, cue: "cast", aura: 2 }),
+  F("wellRelease", 3, { ms: 220, cue: "wellOrb", aura: 2 }),
   F("wellAfter", 0, { ms: 240, aura: 1 }),
 ];
 const wellHeld = (pose: PoseName, first: FrameOpts): Frame[] => [F(pose, 0, first), ...[1, 2, 3, 0, 1, 2, 3, 0].map((i) => F({ ...POSES[pose], bob: i % 2 }, i, { ms: 260, aura: 2 }))];
 const wellSqueezeFrames = (): Frame[] => [
-  F("wellTogether", 0, { ms: 110, cue: "slam", aura: 2, shake: [0, 1] }),
+  F("wellTogether", 0, { ms: 110, cue: "wellSqueeze", aura: 2, shake: [0, 1] }),
   ...[1, 2, 3, 0, 1, 2].map((i) => F("wellTogether", i, { ms: 150, aura: 2, shake: SHAKES[i]! })),
   F("wellPush3", 3, { ms: 160, aura: 2 }),
   F("wellRaise", 0, { ms: 160, aura: 1 }),
@@ -1386,9 +1386,9 @@ export const STRANGER_ANIMS: Record<string, Anim> = {
   // Gravity Well's scene where he stands (by its beats: wellTossFrames).
   wellToss: lazyAnim(() => ({ loop: false, frames: wellTossFrames() })),
   wellWide: lazyAnim(() => ({ loop: false, frames: [F("wellRaise", 0, { ms: 110, aura: 2 }), ...wellHeld("wellWide", { ms: 200, cue: "hum", aura: 2 })] })),
-  wellPush1: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush1", { ms: 140, cue: "hum", aura: 2, shake: [1, 0] }) })),
-  wellPush2: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush2", { ms: 140, cue: "hum", aura: 2, shake: [-1, 0] }) })),
-  wellPush3: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush3", { ms: 140, cue: "hum", aura: 2, shake: [1, 0] }) })),
+  wellPush1: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush1", { ms: 140, cue: "wellPulse", aura: 2, shake: [1, 0] }) })),
+  wellPush2: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush2", { ms: 140, cue: "wellPulse", aura: 2, shake: [-1, 0] }) })),
+  wellPush3: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush3", { ms: 140, cue: "wellPulse", aura: 2, shake: [1, 0] }) })),
   wellSqueeze: lazyAnim(() => ({ loop: false, frames: wellSqueezeFrames() })),
   // From his rest: draw, the twin-tip cast, sheathe (his power's wind-up, wired by his rules).
   castFull: lazyAnim(() => ({ loop: false, frames: [...drawFrames(), ...castFrames(), ...sheatheFrames()] })),
@@ -1468,4 +1468,13 @@ export const STRANGER_SOUNDS: Record<string, SoundName> = {
   shatter: "strangerShatter",
   // (His swords slammed into the board, the storm's opening: his own landing's thud.)
   slam: "strangerKneel",
+  // (Gravity Well's, Dec 10: pulses, after the Gator's rifle. His frames' cues play the orb's toss, each push and the squeeze; its scene
+  // plays the rest by name: components/Stranger.tsx.)
+  wellOrb: "strangerWellOrb",
+  wellSink: "strangerWellSink",
+  wellRipple: "strangerWellRipple",
+  wellBeams: "strangerWellBeams",
+  wellPulse: "strangerWellPulse",
+  wellSqueeze: "strangerWellSqueeze",
+  wellFade: "strangerWellFade",
 };

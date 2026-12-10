@@ -31818,8 +31818,14 @@ piece.bd-smashed {
   pointer-events: none;
   z-index: 3;
 }
-.sg-ripple.sg-purple {
-  stroke: #b060ff;
+/* Its ripples: one small canvas the board's size in the moment's layer, scaled up as pixels, under his figure. */
+.pg-layer > .sg-well-ripples {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  z-index: 2;
 }
 /* The storm's shade (STORM_ART.dim, dimIn, dimOut; Eric, Nov 27: "everything should get a little dulled, so it's more of a focus on the
    board during those 3 turns"): one see-through layer over the whole page, added to the page itself by Stranger.tsx (keepShade), so

@@ -14,6 +14,8 @@ The dome's sheet (`stranger-well.webp`, COLS frames a row of W x H): OPEN frames
 another, the bubble swells out from the middle to the whole board), LOOP frames (it spins: one meridian's step a loop, so it loops),
 FADE frames (it goes from the board up to its tip). All at FPS. The orb's sheet (`stranger-well-orb.webp`, cells of ORB px in one row):
 ORB_LOOP frames of the orb in the air, then ORB_SINK frames of it forcing its way into the board, the last one the lit pit it leaves.
+The ripple's sheet (`stranger-well-ripple.webp`, COLS frames a row, each the board's size): RIP frames of one ring running out from
+the board's center, in the dome's own texture.
 
 Units: the board is 1 wide, centered on (0, 0), y down. The frame is the board, MARGIN past it left, right and below, and TOP above
 (the dome's tip rises over the board's far edge). Needs numpy and Pillow.
@@ -48,6 +50,12 @@ STOPS = [(i / (len(PAL) - 1), c) for i, c in enumerate(PAL)]
 
 ORB = 48
 ORB_LOOP, ORB_SINK = 4, 8
+# The ripple (Eric, Dec 10, on the first cut's plain purple rings: "true to how the actual dome looks ... not like a solid purple when
+# they pulse out ... a little character or texture"): RIP frames of one ring running out from the board's center to its corners, in a
+# cell the board's size, made of the dome's own skin: its wisps as streaks along the ring, a bead where each meridian crosses it, a
+# thin dithered wake behind it.
+RIP = 12
+RIP_PX = int(round(PXB))
 
 NTH, NPH = 2600, 640
 _th = (np.arange(NTH, dtype=np.float32) + 0.5) / NTH * 2 * math.pi
@@ -278,6 +286,33 @@ def orb_sink(j):
     return orb_cell(paint)
 
 
+def ripple_frame(j):
+    s = SS
+    n = RIP_PX * s
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float32)
+    x = (xs + 0.5) / n - 0.5
+    y = (ys + 0.5) / n - 0.5
+    r = np.hypot(x, y)
+    th = np.arctan2(y, x)
+    u = (j + 0.5) / RIP
+    at = 0.03 + (1 - (1 - u) ** 1.5) * (math.hypot(0.5, 0.5) - 0.03)
+    t = j / RIP
+    width = 0.022 * (1 - 0.45 * u) + 0.004
+    # (Its streaks: the dome's wisps, laid along the ring and drifting round it as it runs out.)
+    wis = smooth(0.35, 0.8, unit(samp(VOL_A, th / (2 * math.pi) * 2 - t * 0.5, r * 2.5, t), 1.3))
+    haze = unit(samp(VOL_B, th / (2 * math.pi) * 3 + t * 0.5, r * 1.5, t))
+    step = 2 * math.pi / MERIDIANS
+    d = np.abs(((th + step / 2) % step) - step / 2) * r
+    bead = np.exp(-((d / 0.012) ** 2))
+    ring = np.exp(-(((r - at) / width) ** 2))
+    wake = np.exp(-np.clip(at - r, 0, None) / 0.05) * (r < at) * (r > at - 0.16)
+    acc = ring * (0.25 + 1.5 * wis + 1.9 * bead) + wake * (0.1 * haze + 0.3 * wis * haze + 0.25 * bead)
+    acc = acc * (1 - u) ** 0.6 * 1.5
+    v = 1 - np.exp(-acc)
+    img = Image.fromarray(np.dstack([ramp(np.clip(v * 1.05, 0, 1)), np.clip(v * 1.5, 0, 1)[..., None] * 255]).astype(np.uint8), "RGBA")
+    return pixel(img.filter(ImageFilter.GaussianBlur(0.8)).resize((RIP_PX, RIP_PX), Image.BOX), PAL, 0)
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
@@ -287,6 +322,9 @@ def main():
     orbs = [orb_loop(i) for i in range(ORB_LOOP)] + [orb_sink(j) for j in range(ORB_SINK)]
     for i, f in enumerate(orbs):
         f.save(os.path.join(out, f"orb-{i:02d}.png"))
+    rips = [ripple_frame(j) for j in range(RIP)]
+    for i, f in enumerate(rips):
+        f.save(os.path.join(out, f"ripple-{i:02d}.png"))
     # A contact sheet over the board's colors, to look at.
     bx, by, bs = int(MARGIN * PXB), int(TOP * PXB), PXB / 8
     back = Image.new("RGBA", (W, H), (36, 32, 48, 255))
@@ -294,7 +332,7 @@ def main():
         for c in range(8):
             col = (240, 217, 181, 255) if (r + c) % 2 == 0 else (181, 136, 99, 255)
             back.paste(col, (int(bx + c * bs), int(by + r * bs), int(bx + (c + 1) * bs), int(by + (r + 1) * bs)))
-    sheet = Image.new("RGBA", (COLS * W, ((len(frames) + COLS - 1) // COLS) * H + ORB * 2), (36, 32, 48, 255))
+    sheet = Image.new("RGBA", (COLS * W, ((len(frames) + COLS - 1) // COLS) * H + ORB * 2 + 2 * H), (36, 32, 48, 255))
     for i, f in enumerate(frames):
         cell = back.copy()
         cell.alpha_composite(f)
@@ -303,6 +341,10 @@ def main():
         cell = Image.new("RGBA", (ORB * 2, ORB * 2), (210, 176, 140, 255))
         cell.alpha_composite(f.resize((ORB * 2, ORB * 2), Image.NEAREST))
         sheet.paste(cell, (i * ORB * 2, sheet.height - ORB * 2))
+    for i, f in enumerate(rips):
+        cell = back.copy()
+        cell.alpha_composite(f, (bx, by))
+        sheet.paste(cell, ((i % COLS) * W, ((len(frames) + COLS - 1) // COLS + i // COLS) * H))
     sheet.save(os.path.join(out, "contact.png"))
     if len(sys.argv) > 3 and sys.argv[2] == "pack":
         dest = sys.argv[3]
@@ -313,10 +355,13 @@ def main():
         strip = Image.new("RGBA", (len(orbs) * ORB, ORB), (0, 0, 0, 0))
         for i, f in enumerate(orbs):
             strip.paste(f, (i * ORB, 0))
-        for name, im in (("stranger-well.webp", dome), ("stranger-well-orb.webp", strip)):
+        rip = Image.new("RGBA", (COLS * RIP_PX, ((RIP + COLS - 1) // COLS) * RIP_PX), (0, 0, 0, 0))
+        for i, f in enumerate(rips):
+            rip.paste(f, ((i % COLS) * RIP_PX, (i // COLS) * RIP_PX))
+        for name, im in (("stranger-well.webp", dome), ("stranger-well-orb.webp", strip), ("stranger-well-ripple.webp", rip)):
             im.save(os.path.join(dest, name), "WEBP", lossless=True, quality=100, method=6)
             print(name, im.size, os.path.getsize(os.path.join(dest, name)) // 1024, "KB")
-    print(f"dome: {W} x {H}, open {OPEN}, loop {LOOP}, fade {FADE} at {FPS} a second; orb: {ORB} px, loop {ORB_LOOP}, sink {ORB_SINK}")
+    print(f"dome: {W} x {H}, open {OPEN}, loop {LOOP}, fade {FADE} at {FPS} a second; orb: {ORB} px, loop {ORB_LOOP}, sink {ORB_SINK}; ripple: {RIP_PX} px, {RIP} frames")
 
 
 if __name__ == "__main__":
