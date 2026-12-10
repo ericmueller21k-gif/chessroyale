@@ -302,6 +302,8 @@ export function ttPlace(deg: number, rf: number, ry: number): { x: number; up: n
   const depth = (1 + Math.sin(t)) / 2;
   return { x: Math.round(rf * Math.cos(t)), up: Math.round(ry * (1 - Math.sin(t))), depth, scale: TT_BACK + (1 - TT_BACK) * depth, light: 0.82 + 0.18 * depth };
 }
+/** Two bosses: how high the back place stands at least, a share of the tallest boss's drawn height (the room is narrow: TowerSide). */
+const TT_PAIR_UP = 0.5;
 /** Two bosses: how far the one coming forward bows out to the right, and the one going back to the left, so they pass each other (a share of the places' gap). */
 const TT_BOW = 0.25;
 
@@ -405,7 +407,10 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
         const near = Math.min(Math.max(edge - SIDE_FEEL.gap - widest, lo + widest), edge + (wide ? wrap.width * SIDE_FEEL.over : 0) - widest);
         const far = Math.min(near, Math.max(lo + backHalf, near - 0.85 * (widest + backHalf)));
         const dx = near - far;
-        const next = { cx: Math.round(near - r.left), floor: Math.round(r.bottom - wrap.bottom), rf: Math.round(dx), ry: Math.round(dx * TT_FLAT), s };
+        // (The room beside the board is narrow at every window (the side menu takes the rest), so the back place is raised by a share of
+        // the tallest boss's height as well, as the ring's back places are: the one behind stands above the front one's shoulder.)
+        const up = Math.max(dx * TT_FLAT, TT_PAIR_UP * Math.max(...side.bosses.map((b) => figureHeight(b.name))) * s);
+        const next = { cx: Math.round(near - r.left), floor: Math.round(r.bottom - wrap.bottom), rf: Math.round(dx), ry: Math.round(up), s };
         const g = geoRef.current;
         if (!g || Object.entries(next).some(([k, v]) => Math.abs(v - g[k as keyof TtGeo]) > 0.5)) setGeo(next);
         return;
@@ -474,6 +479,13 @@ function figureWidth(name: string): number {
   if (!kit) return 40;
   const b = drawnBox(name, artOf(kit), kit.anims.idle ?? "idle");
   return b.right - b.left;
+}
+/** A boss's drawn height in his idle (sprite px; drawnBox), for how high the back place of two stands. */
+function figureHeight(name: string): number {
+  const kit = bossKit(name);
+  if (!kit) return 40;
+  const b = drawnBox(name, artOf(kit), kit.anims.idle ?? "idle");
+  return b.bottom - b.top;
 }
 
 /**
