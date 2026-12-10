@@ -527,7 +527,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   piece's drop, or the reel and the move on the board). Its own voice (sound.ts `diceSpin`, `diceLand`, Eric's "muted" pick, Dec 9): C6
   and G5 in turn every `TOWER_SHOP.dice.sound.stepMs` (50; 40 or 60) while it tumbles and while the reel spins, three G5s as it lands and
   as the reel stops, then the piece's thump. Test switch `?unlimited=1` (only where the server has TEST_SWITCHES on, never production): the
-  Dice Block refills on a solo floor ([2026-12-09-tower-menu-layout-and-unlimited.md](../decisions/2026-12-09-tower-menu-layout-and-unlimited.md)).
+  Dice Block is carried in on every solo floor, held or not, and refills ([2026-12-09-tower-menu-layout-and-unlimited.md](../decisions/2026-12-09-tower-menu-layout-and-unlimited.md)).
   It tilts toward you in the air and lands flat, the face drawn square to you
   (Eric, Dec 9: [2026-12-09-dice-lands-flat.md](../decisions/2026-12-09-dice-lands-flat.md)). A boss move plays on the board as its boss
   plays it, from the reel's end, in the cast's 1.4 s (`DiceCast.tsx`, Eric, Dec 9: [2026-12-09-dice-cast-on-board.md](../decisions/2026-12-09-dice-cast-on-board.md)):

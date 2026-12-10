@@ -10,4 +10,6 @@ during the game". Mockup: director-notes `notes/assets/tower-menu-dec9/menu-mock
 - **The switch** (`?unlimited=1`, remembered on the device; `?unlimited=0` off): only where the server has TEST_SWITCHES on (the preview,
   local, e2e), never an admin's on production, unlike the other switches. Our calls: the Dice Block only; solo only; once a roll lands Roll
   is live again and the next roll replaces it (its hold ends early); each roll is drawn afresh (DiceRoll's `n`); the device doesn't report
-  its use, so the server keeps it for the next floor. No server or ledger change.
+  its use, so the server keeps it for the next floor. No server or ledger change. Carrying none (a new guest; it unlocks after floor 5),
+  the device adds one to the floor's carried items from floor 1 (App.tsx `withTestDice`, last in the list so a reload deals it in the same
+  place): Roll is in his menu from the first move, and nothing is written anywhere (the director's ask, Dec 9).
