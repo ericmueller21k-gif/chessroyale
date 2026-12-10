@@ -3419,3 +3419,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   cap $60). Ideas set aside: one more tower boss; the penguin clerk as the strongest challenger.
 - Gravity Well API run: launcher chat session_01JuCWRuhstL5gLsCtywVSFk (Haiku; runs api-helper.sh on Fable, $60 cap; Eric approves
   its command there). It reports to the director by send_message. Eric: match the storm's art quality, not the rough first pass.
+- 16:30: Eric: "$15 cap, Fable on Medium. That's the rule." The first start ($60, high) was stopped after ~1 min (17 turns, reading).
+  Restarted in the same launcher chat as round 1 (rules only, $15, Fable medium, fixed in api-helper.sh). Round 2: the art.
