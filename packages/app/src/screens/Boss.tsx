@@ -604,15 +604,6 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 <span class="boss-strike-text">A boss appears</span>
                 <strong class="boss-intro-name">{boss.name}</strong>
                 {boss.raid && boss.openingName && <OpeningRoulette name={boss.openingName} />}
-                <span class="boss-intro-note">
-                  {boss.raid && !boss.openingName
-                    ? `A fresh game from the starting position. You play ${boss.crowdSide === "w" ? "White" : "Black"}.`
-                    : boss.raid
-                    ? `It challenges you from this opening, ${boss.startMove - 1} moves in. You play ${boss.crowdSide === "w" ? "White" : "Black"}.`
-                    : boss.startMove > 1
-                    ? `It takes over your game from move ${boss.startMove}, where it was roughly even. The crowd plays White.`
-                    : "A fresh game. The crowd plays White."}
-                </span>
               </div>
             )}
             {victim && (

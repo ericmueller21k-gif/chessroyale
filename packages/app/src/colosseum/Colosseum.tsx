@@ -458,7 +458,6 @@ export function ColosseumScreen({ onExit }: { onExit: () => void }) {
           }}
           extra={
             <CycleRow
-              icon="♟"
               label="Pieces"
               value={PIECE_STYLE_NAME[pieces]}
               lit

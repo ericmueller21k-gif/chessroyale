@@ -91,8 +91,8 @@ test("boss raid (solo): you against a boss from the starting position (Eric, Oct
   // Boss Battle's tile for the boss, then START: the battle at once (Oct 29; the tiles' own checks are boss-select.spec.ts).
   await bossAloneFromHome(page, "Boingo the Clown");
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
-  // No opening to name: the intro says it's a fresh game.
-  await expect(page.locator(".boss-intro-note")).toHaveText("A fresh game from the starting position. You play White.");
+  // No opening to name, and no line under the name (Eric, Dec 10: "delete the line that says like \"a fresh game\"").
+  await expect(page.locator(".boss-intro")).not.toContainText("fresh game");
   await expect(page.locator(".opening-roulette")).toHaveCount(0);
   const boss = await page.evaluate(() => (window as any).match.boss);
   expect(boss.raid).toBe(true);
