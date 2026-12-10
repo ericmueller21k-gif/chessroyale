@@ -87,13 +87,13 @@ dome grows over it, and the outside pieces on both sides are dragged toward the 
   the board's own move animation. He stays where he stands, and the clock waits.
 - The decisions: `docs/decisions/2026-12-10-stranger-gravity-well.md`.
 
-## What a player sees
+### What a player sees
 
 On floor 20 (and 40, 60, 80) the Stranger's warning reads "After your move: Gravity Well". After your next move a "GRAVITY WELL!" banner
 plays and pieces on the outside of the board, yours and his, slide a square or two toward the center. Then he moves. The dock says
 "Pieces pulled in." The orb, ripples, beams, dome and his poses are not in yet.
 
-## Checks changed (old → new)
+### Checks changed (old → new)
 
 - `packages/chess/test/stranger.test.ts`: the tower test's title "on floors 10, 30 and 50 alone" → "on every tenth floor alone" (its
   body reads `BATTLE_TOWER.bossFloors`, unchanged). New block, 7 checks: every candidate is a legal position with pieces pulled inward
@@ -108,7 +108,7 @@ plays and pieces on the outside of the board, yours and his, slide a square or t
   Written but **not run locally** (this box has no browser where the e2e config looks for one): CI's run is its first.
 - No guard test in `docs/rules/eric.md` was edited.
 
-## Tests run
+### Tests run
 
 - `npm run typecheck`: clean.
 - Unit: the core, chess, app and server suites all pass (`npx vitest run packages/core`, then `packages/chess packages/app
@@ -116,13 +116,13 @@ plays and pieces on the outside of the board, yours and his, slide a square or t
 - The boss kit (`packages/chess/test/boss-kit.test.ts`): passes with the new Gravity Well battle.
 - Frame by frame with real taps: `node scripts/frames-stranger-gravity.mjs <dir> phone|desktop|sheet` (new).
 
-## Stills (branch `claude/director-notes`, `notes/assets/gravity-well/`)
+### Stills (branch `claude/director-notes`, `notes/assets/gravity-well/`)
 
 - `gravity-phone.gif`, `gravity-desktop-dark.gif`: the whole thing at real speed.
 - `gravity-phone-*.png`, `gravity-desktop-dark-*.png`: the warning, the banner, before the pull, mid-pull, landed, your turn.
 - `gravity-key-sizes.png`: every key size, mid-pull.
 
-## Not in this PR
+### Not in round 1 (done in round 2 unless listed above)
 
 - The look (round 2), his line and sounds for it, and his poses.
 - His card's power words and the players' Handbook still name only the storm.
