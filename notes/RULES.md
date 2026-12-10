@@ -333,3 +333,9 @@ Paste into every helper brief, under "Before you start":
 - **Fable for the rooms-on-the-engine job (Eric, Dec 9: "you just use Fable for this").** Model id claude-fable-5-2. Other jobs keep CLAUDE.md's Opus/Haiku split unless Eric says otherwise.
 
 - **Buildings, one way (Eric, Dec 9):** one code path for every building; the tower differs only as a return point (you come back into it); other buildings return you outside their door (the street loads). Inside a room nothing from outside loads or runs. A loading card beats any dropped frame: load in the background or at a clever moment (a result screen), else show a card. A new room should be a definition and its art, no more.
+
+- **API runs: $15 cap, Fable on medium (Eric, Dec 10: "No, it's a $15 cap, and it's Fable on Medium. That's the rule here.").**
+  Every run on the API credits: `--max-budget-usd 15`, `--model claude-fable-5-2`, `--effort medium`. `notes/tools/api-helper.sh`
+  fixes all three (usage: `sh api-helper.sh <prompt file> <log file>`). The launcher chat's Bash runs without a prompt to Eric (the
+  environment allows it), so the cap in the script is the guard: never pass another. A job too big for $15 is split into rounds, each its
+  own run, each pushing its work.
