@@ -3424,3 +3424,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 17:08: Gravity Well round 1 done on the API ($11.16 of $15; commits to 7279adde6). PR open blocked by GitHub 500s (retry loop
   b7sfc7dx7). Round 2 (the look) started on the weekly usage, Fable medium (Eric: "We don't have the money for it"):
   session_01JuCWRvh9kf7pmDuYnXVDKS, brief notes/briefs/stranger-gravity-well-round2.md. Reports by send_message.
+- 17:47: Thursday bloat sweep fired; held until the weekly usage resets (~03:00 UTC Dec 11). One-shot check-in trig_019gSxKw1fvVxGtKsvKc3PwA
+  at 03:30 UTC runs it then (or skips if usage is still at the warning). #1351 unit red on 4ad5a111e (Stranger bar-fit numbers, the
+  well's board check): sent to round 2's helper to fix in its next push.
