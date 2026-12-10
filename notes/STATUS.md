@@ -3414,3 +3414,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   ... a little more for 3"). Light lane, no sims. Merge on green unless Eric objects (his direction was enough).
 - 08:22: #1350 merged (16a9744eb); main's full run watched. #1349 green at 464c8f10, mergeable clean after #1350; preview redeployed
   at 464c8f10. Still HOLD for Eric's "ship it".
+- Dec 10 late: Eric asked for API credits again ("We could use the API instead of our weekly usage for this"): API run allowed for the
+  Stranger's Gravity Well (brief notes/briefs/stranger-gravity-well.md, prompt ...-prompt.txt, branch claude/stranger-gravity-well,
+  cap $60). Ideas set aside: one more tower boss; the penguin clerk as the strongest challenger.
