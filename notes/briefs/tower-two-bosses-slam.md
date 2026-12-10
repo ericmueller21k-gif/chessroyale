@@ -35,3 +35,12 @@ never the PR branch). Decision note short; area pages updated.
 Deliver: push to claude/fix-tower-menu-dice at each real step; then send_message the director (@parent): the cause found for 1, what
 changed, the head, stills' paths, the PR body's additions (what changed, player-visible, changed checks old -> new). Don't open a PR.
 Commits end only with the Claude-Session line (no Co-Authored-By). American English.
+
+## Update (Dec 10, later)
+Eric, verbatim: "the banner came up, but when it did the piueces were already gone, it was all fucked up" and "well he didnt do the slam
+is what im saying too, so check every bosses ultimate in normal 1v1 mode vs in groups of 3, when other things are on the board like
+blocks, all should function the same".
+- Helper 1 (session_01JuCWRv2Q72P7bk9XU1eWAU): item 1 plus a sweep of every boss's ultimate alone, on a floor of 2 and of 3, with other
+  things on the board (Dice Block, items, other bosses' marks); each plays as in his own fight; fix at the shared cause.
+- Helper 2: item 2 only (two bosses: back left, front right, back-and-forth swap; standing clear of the board). TowerBar.tsx SideFigures.
+Both push to claude/fix-tower-menu-dice; `git pull --no-rebase` before each push.
