@@ -3,7 +3,7 @@ Title: No stock emoji on screen: our own pixel pictures everywhere (Glyph)
 Eric, Dec 4: "I just want to make sure it wasn't like a stock fire emoji you used, because that'd be shit."
 
 **What changed for players**
-- Every emoji the app showed is now our own drawing, through one component (`components/Glyph.tsx`): 27 new 12 × 12 pixel drawings in the
+- Every emoji the app showed is now our own drawing, through one component (`components/Glyph.tsx`): 31 new 12 × 12 pixel drawings in the
   chat emoji's style (`glyph-art.ts`), the chat's crown/trophy/clock/knight/rook/happy pawn reused, and the game's own bolt, flame and Dice Block.
 - Where: the God King's lines, charges and Last Stand card; power-up marks (dock, move list, scoreboard, Top 3 hint); the move clock; the
   augment vote; Final's "out"; boss lines (beat him, struck down, burn); admin tools (bolt, fish, trophy, brain); Squads' bot seat; the report
