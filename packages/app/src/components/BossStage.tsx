@@ -1,7 +1,8 @@
 import { artOf, bossKit, placeFacing } from "../characters/kits.ts";
 import { placeOnStage } from "../characters/stand.ts";
 import { SpriteAnim, prewarmAnims } from "./BossEffect.tsx";
-import { bossAnims } from "./BossCharacter.tsx";
+import { bossAnims, bossSounds } from "./BossCharacter.tsx";
+import { warmSounds } from "../sound.ts";
 
 /**
  * The boss select's stage figure (BossSelect.tsx): the picked boss in his idle, from his kit. In the match's chunk with his code (Nov 16,
@@ -22,5 +23,13 @@ export function BossStageFigure({ name, since, still, rise }: { name: string; si
   );
 }
 
-/** The picked boss's moves made ahead in quiet slices (sprite.ts lazyAnim; BossEffect.tsx prewarmAnims), on the Boss raid screen. */
-export const prewarmBoss = (name: string | undefined): (() => void) => prewarmAnims(bossAnims(name));
+/**
+ * The picked boss's moves made ahead in quiet slices (sprite.ts lazyAnim; BossEffect.tsx prewarmAnims), on the Boss raid screen, and his
+ * sounds in the sound worker (warmSounds; a no-op before the page's first tap): asked for in the battle's first moment, the first one
+ * he plays came before the worker's answer and was made on the page (Ginger's, 64 ms on a slowed phone. Dec 11).
+ */
+export const prewarmBoss = (name: string | undefined): (() => void) => {
+  const kit = bossKit(name);
+  if (kit) warmSounds(bossSounds(kit));
+  return prewarmAnims(bossAnims(name));
+};
