@@ -1965,6 +1965,9 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
       for (const m of (document.body.innerText ?? "").matchAll(/(Their \w+ is frozen[ !.a-z]*|Nooo, not my \w+!|My \w+! It's frozen solid\.|Thaw out, you useless \w+!)/g)) if (!w.__said.includes(m[1])) w.__said.push(m[1]);
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
+  // (Main red, Dec 11: his opening line is critical and runs up to 7.5 s; a Freeze landing behind a long one waited more than SPEECH.waitMs
+  // and was dropped as stale, never said. The longest of them up as Freeze is used: its line still comes, every time.)
+  await page.evaluate(() => (window as any).sayKing("Another tyrant on a borrowed throne. Let's take it back."));
   await king.click();
   await expect(row("extra-time")).toBeDisabled();
   await expect(row("extra-time")).toContainText("Used on this floor.");

@@ -11,7 +11,8 @@
  *   words, and then even… sit out a little bit longer."
  * - **Taking turns.** Each speaker (the boss, the God King) has one Voice, and says one line at a time. A line said
  *   while another is up waits its turn, highest priority first, unless it's critical and the one up isn't: then it
- *   cuts in. A line that can't start within `waitMs` of being said is dropped (it would be stale). Chatter (the
+ *   cuts in. A line that can't start within `waitMs` of being said is dropped (it would be stale), but for one that stays
+ *   true until it's said (`sayKept`: a Freeze item's line, the ice still on; Dec 11). Chatter (the
  *   lowest, the Hidden Boss's muttering in phase 2) is said only when nothing else is (its caller checks), and any
  *   other line cuts in on it.
  * - **Never taken off unread.** Once a line has started, nothing takes it off before it has typed out and been fully
@@ -87,6 +88,8 @@ interface Waiting {
   /** Stays this long after it has typed out (then fades), instead of its usual time (`holdMs`). */
   hold?: number;
   paced?: PacedLine;
+  /** Never dropped as stale (`sayKept`): it waits its turn however long that is. */
+  kept?: boolean;
 }
 
 /**
@@ -116,14 +119,28 @@ export class Voice {
    * busy frame never eats into it). Returns whether it was taken (shown now, or waiting its turn).
    */
   say(text: string | null | undefined, key: string, priority: Priority = NORMAL, at = Date.now(), hold?: number, paced?: PacedLine): boolean {
-    if (!text || this.said.has(key) || at < this.hushedUntil) return false;
+    return !!text && this.take({ text, key, priority, saidAt: at, hold, paced });
+  }
+
+  /**
+   * A line that stays true until it's said (a Freeze item's: the ice stays on while it holds): as `say`, but never dropped as stale; it
+   * waits its turn however long that is. (Main red, Dec 11: behind the God King's opening line, critical and up to 7.5 s, it waited past
+   * `waitMs` and was never said.)
+   */
+  sayKept(text: string, key: string, priority: Priority = NORMAL, at = Date.now()): boolean {
+    return this.take({ text, key, priority, saidAt: at, kept: true });
+  }
+
+  private take(w: Waiting): boolean {
+    const { key, priority, saidAt: at } = w;
+    if (this.said.has(key) || at < this.hushedUntil) return false;
     this.said.add(key);
     if (this.said.size > 400) this.said.delete(this.said.values().next().value!);
     this.advance(at);
     const cur = this.now;
-    if (!cur || at >= cur.until || (cutsIn(priority, cur) && (at >= cur.firm || priority === INTERRUPT))) this.start({ text, key, priority, saidAt: at, hold, paced }, at);
+    if (!cur || at >= cur.until || (cutsIn(priority, cur) && (at >= cur.firm || priority === INTERRUPT))) this.start(w, at);
     else {
-      this.queue.push({ text, key, priority, saidAt: at, hold, paced });
+      this.queue.push(w);
       // Highest priority first; in the order said within one.
       this.queue.sort((a, b) => b.priority - a.priority || a.saidAt - b.saidAt);
     }
@@ -208,7 +225,7 @@ export class Voice {
   private advance(now: number) {
     if (this.now && now >= this.now.until) this.now = null;
     // (Stale ones are dropped.)
-    if (this.queue.length) this.queue = this.queue.filter((w) => now - w.saidAt <= SPEECH.waitMs);
+    if (this.queue.length) this.queue = this.queue.filter((w) => w.kept || now - w.saidAt <= SPEECH.waitMs);
     const w = this.queue[0];
     if (!w || (this.now && !(cutsIn(w.priority, this.now) && (now >= this.now.firm || w.priority === INTERRUPT)))) return;
     this.queue.shift();

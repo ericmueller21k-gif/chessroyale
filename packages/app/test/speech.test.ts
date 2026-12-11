@@ -86,6 +86,29 @@ describe("speech: every line's time, and lines taking turns (Eric, Oct 10: Ginge
     expect(v.line(t + holdMs(long))).toBeNull();
   });
 
+  it("a kept line (a Freeze item's, main red Dec 11) waits behind a long critical line however long, where a plain one is dropped", () => {
+    // (The God King's longest opening line, critical, 7.5 s; the Freeze lands 2 s in: a plain line would wait 5.5 s, past waitMs.)
+    const intro = "Another tyrant on a borrowed throne. Let's take it back.";
+    const t = 1_000_000;
+    const end = t + holdMs(intro);
+    expect(end - (t + 2000)).toBeGreaterThan(SPEECH.waitMs);
+    const plain = new Voice();
+    plain.say(intro, "intro", CRITICAL, t);
+    plain.say("Their pawn is frozen!", "freeze", CRITICAL, t + 2000);
+    expect(plain.line(end)).toBeNull();
+    const v = new Voice();
+    v.say(intro, "intro", CRITICAL, t);
+    expect(v.sayKept("Their pawn is frozen!", "freeze", CRITICAL, t + 2000)).toBe(true);
+    expect(v.line(end - 1)?.text).toBe(intro);
+    expect(v.line(end)).toMatchObject({ text: "Their pawn is frozen!", at: end });
+    // (Critical: behind a remark it cuts in once that's read, as any critical line; said once, as any line.)
+    const r = new Voice();
+    r.say("A fine move.", "remark", NORMAL, t);
+    r.sayKept("Their pawn is frozen!", "freeze", CRITICAL, t + 100);
+    expect(r.sayKept("Their pawn is frozen!", "freeze", CRITICAL, t + 200)).toBe(false);
+    expect(r.line(t + typeMs("A fine move.") + SPEECH.minReadMs)?.text).toBe("Their pawn is frozen!");
+  });
+
   it("says a moment once, however many screens say it, and starts afresh for a new battle", () => {
     const v = new Voice();
     const t = 1_000_000;

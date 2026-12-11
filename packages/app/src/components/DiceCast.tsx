@@ -12,7 +12,7 @@ import { Flight, PIECE_WORD, SoundAt, onSquare, type Moment } from "./PowerParts
 import { useFrameNow } from "./Countdown.tsx";
 import { freezeLine } from "./dice-lines.ts";
 import { kingVoice } from "../godKing.ts";
-import { NORMAL, bossVoice } from "../speech.tsx";
+import { CRITICAL, bossVoice } from "../speech.tsx";
 
 /**
  * A boss move the Dice Block cast for you, played on the board as its boss plays it (Eric, Dec 9: "it rolled a boss move, the cow ray,
@@ -217,9 +217,11 @@ export function DiceHolds({ boss, moments, now: given, orientation }: { boss: Bo
   useLayoutEffect(() => {
     if (!fresh) return;
     const line = freezeLine(fresh.key, fresh.piece);
-    // (The God King's in his own bubble; the boss's in the boss in focus's, keyed by his id as his power lines are: useMomentSpeech.)
-    if (line.by === "king") kingVoice.say(line.text, `freeze-item:${fresh.key}`, NORMAL);
-    else bossVoice.say(line.text, `${boss.id}:${boss.startMove}:freeze-item:${fresh.key}`, NORMAL);
+    // (The God King's in his own bubble; the boss's in the boss in focus's, keyed by his id as his power lines are: useMomentSpeech.
+    // Critical, so it cuts in on a remark once that's read; kept, so behind a critical line (his opening line, up to 7.5 s) it waits
+    // its turn instead of being dropped as stale: always said while the ice is on (main red, Dec 11).)
+    if (line.by === "king") kingVoice.sayKept(line.text, `freeze-item:${fresh.key}`, CRITICAL);
+    else bossVoice.sayKept(line.text, `${boss.id}:${boss.startMove}:freeze-item:${fresh.key}`, CRITICAL);
   }, [fresh?.key]);
   if (!boss.towerItems?.some((i) => i.roll?.done || i.hold)) return null;
   const held = diceHeldSquares(boss.towerItems, boss.crowdMoves, boss.board.fen, boss.board.history, hiddenOf(boss));
