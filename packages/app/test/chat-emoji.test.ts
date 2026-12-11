@@ -29,7 +29,8 @@ describe("the chat's own pixel emoji (Nov 7)", () => {
  * never the phone's emoji. This reads the app's code (src/, but the dev-only previews in src/dev/), comments left out, and fails on any
  * emoji character, so new code that reaches for one is caught here. A stored emoji that's only a key (an old account's icon) is written
  * as its code (`"\u265F"`). Kept as text, because each reads as type in the text's own font: ▶ (a play triangle), ↩ (the undo
- * arrow), ♥ (a heart in the town's canvas text) and ™ (the name's trademark). A brilliant move is "!!", as chess writes it (‼ can show as a red emoji). docs/decisions/2026-12-11-stock-emoji-out.md.
+ * arrow), ♥ (a heart in the town's canvas text) and ™ (the name's trademark). A brilliant move is "!!", as chess writes it
+ * (‼ can show as a red emoji). docs/decisions/2026-12-11-stock-emoji-out.md.
  */
 describe("our own pictures, no stock emoji (Dec 11)", () => {
   const KEPT_AS_TEXT = new Set(["▶", "↩", "♥", "™"]);
