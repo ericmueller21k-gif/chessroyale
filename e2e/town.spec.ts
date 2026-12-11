@@ -1739,24 +1739,28 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   await page.keyboard.press("Shift");
   await ride([24, 25]);
   // (The first walk may come before the loop is decoded: from here, a walk with it ready.)
+  await expect.poll(async () => (await rideNow(page)).you.sound.decoded, { message: "the dozer's loop decoded", timeout: 5_000 }).toContain("sawyer-dozer");
   await expect.poll(async () => (await rideNow(page)).you.sound.live, { message: "the first walk's loop let go", timeout: 5_000 }).toBe(0);
   await page.evaluate(() => ((window as unknown as { __rideLog: unknown[] }).__rideLog.length = 0));
-  // Moving: one source, looping 0.1 to 1.1 s (read as it moves, every 15 ms rather than per frame, so a slow CI frame
-  // rate (software WebGL: about 4 frames in the walk) still gives enough reads: walking 4 squares takes 360 ms).
+  // Moving: one source, looping 0.1 to 1.1 s. Read each frame, just after the town's own frame (which steps you and starts the loop), until
+  // it has seen you move and stand. (A 15 ms timer poll missed the whole walk on a slow CI runner: the browser ran its frames back to back,
+  // the walk's 360 ms inside two of them, with no timer between, so the poll never saw you move and waited out the test's 300 s (main
+  // 8c636e3d, run 48752321158). The frame a step begins on always shows you moving. Capped at 10 s, so a miss fails here instead.)
   const heard = page.evaluate(
     () =>
       new Promise<unknown[]>((done) => {
         const w = window as unknown as { __townRide: () => { you: { sound: unknown } }; __townYou: () => { moving: boolean } };
         const all: unknown[] = [];
+        const t0 = performance.now();
         let went = false;
         const look = () => {
           const m = w.__townYou().moving;
           if (m) all.push(w.__townRide().you.sound);
           went ||= m;
-          if (went && !m) return done(all);
-          setTimeout(look, 15);
+          if ((went && !m) || performance.now() - t0 > 10_000) return done(all);
+          requestAnimationFrame(look);
         };
-        setTimeout(look, 15);
+        requestAnimationFrame(look);
       }),
   );
   await ride([24, 29]);
@@ -1805,7 +1809,7 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
   expect((await rideNow(page)).you.ride).toBe("birdie-train");
   await expect.poll(async () => (await rideNow(page)).you.sound.decoded, { message: "the train's loop made as the town shows", timeout: 5_000 }).toContain("birdie-train");
   await page.keyboard.press("Shift");
-  // (Read every 15 ms from before the walk until it plays: a step is over in about 90 ms, the loop in RIDE_SOUND.holdMs after.)
+  // (Read each frame, just after the town's, from before the walk until it plays: the frame your first step begins on starts the loop.)
   const trainHeard = page.evaluate(
     () =>
       new Promise<unknown>((done) => {
@@ -1814,7 +1818,7 @@ test("rides (Oct 31; Nov 1, every boss's): your pawn sits on its ride, the ride'
         const look = () => {
           const s = w.__townRide().you.sound;
           if ((s.ride === "birdie-train" && s.live === 1) || performance.now() - t0 > 10_000) return done(s);
-          setTimeout(look, 15);
+          requestAnimationFrame(look);
         };
         look();
       }),
