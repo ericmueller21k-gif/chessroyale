@@ -1691,6 +1691,16 @@
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 
+## Dec 11, 10:55 UTC (director, session_01JuCWRsjucXVmvWfxQAC7Dn)
+- Main green: c9519182 1407/0/0; efbaea56 (#1360) live. e3091feb (#1358) run in flight (watcher bs1jf7yuq).
+- PR #1361 (claude/tower-shop-more-items, light lane): Freeze and Roadblock unlockAfter 3 -> 0 (Eric's Dec 10 "same 3 every single
+  time"; the old director's offer went unanswered, so the call is made: docs/decisions/2026-12-11-tower-shop-wider-start.md).
+- Helper started: match-chunk (session_01JuCWRrWhMCiuzVcqPbzRfs, Opus xhigh, alone; branch claude/match-chunk-per-boss; .done watcher
+  b5hdzs6ww; check-in 11:33 UTC).
+- Queue after it: screen wake lock while queued or in a match (Eric, Dec 4; told "queued" then, never built: no wakeLock in app/src);
+  then the Dec 4 container audit at every key size; tower result "Victory" off-center (Dec 10); stock emoji left in solo.ts,
+  SquadsParts.tsx, Problems.tsx (Dec 4).
+
 ## Nov 21 ~05:25 UTC
 - MERGED: #866 pixel hearts (78afefe), #865 XP king turns (c0fcadd; full lane done: review + late-call fix 6364887 + delta OK). Watcher on c0fcadd deploy + main run.
 - RUNNING: Smudgy mask (xhigh, session_01JuCWRscjWXj2uB8v7c2C1K, claude/smudgy-shared-mask), watcher btfyheg6o.
