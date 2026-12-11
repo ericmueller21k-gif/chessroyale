@@ -5,6 +5,7 @@ import { Chevrons } from "./HistoryNav.tsx";
 import type { MoveRecord, SimulBoardView } from "../game.ts";
 import { ordinal } from "../screens/StageBreak.tsx";
 import { boardSteps } from "../recluse-phase2.ts";
+import { Glyph } from "./Glyph.tsx";
 
 const fmt = (x: number, dp = 1) => (x >= 0 ? "+" : "") + x.toFixed(dp);
 const moveNo = (fen: string) => Number(fen.split(" ")[5] ?? 1);
@@ -84,7 +85,7 @@ export function Breakdown({
       )}
       {brilliant.length > 0 && (
         <p class="brilliant-line you">
-          <span class="brilliant-mark" aria-hidden="true">‼</span> {brilliant.length === 1 ? "One brilliant move" : `${brilliant.length} brilliant moves`}:{" "}
+          <span class="brilliant-mark" aria-hidden="true">!!</span> {brilliant.length === 1 ? "One brilliant move" : `${brilliant.length} brilliant moves`}:{" "}
           {brilliant.map((m) => `${moveNo(m.fen)}. ${m.san}`).join(", ")}
         </p>
       )}
@@ -124,8 +125,8 @@ function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen
         <span class="bm-no">{moveNo(m.fen)}.</span>
         <span class="bm-you">
           {m.move ? m.san : "no move"}
-          {m.brilliant ? " ‼" : ""}
-          {m.usedPowerUp ? " ⚡" : ""}
+          {m.brilliant ? " !!" : ""}
+          {m.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />}
         </span>
         <span class="bm-best">{same ? "best move" : `best ${best}`}</span>
         <span class="bm-found">
@@ -178,7 +179,7 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
       </div>
       {brilliant.length > 0 && (
         <p class="brilliant-line you">
-          <span class="brilliant-mark" aria-hidden="true">‼</span> {brilliant.length === 1 ? "One brilliant move" : `${brilliant.length} brilliant moves`}:{" "}
+          <span class="brilliant-mark" aria-hidden="true">!!</span> {brilliant.length === 1 ? "One brilliant move" : `${brilliant.length} brilliant moves`}:{" "}
           {brilliant.map((b) => `${moveNo(b.fen)}. ${b.san}`).join(", ")}
         </p>
       )}
@@ -189,8 +190,8 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
         <div class="nav-middle bm-step-mid">
           <span class="bm-step-text">
             Move {at + 1} of {played.length} · {m.move ? m.san : "no move"}
-            {m.brilliant ? " ‼" : ""}
-            {m.usedPowerUp ? " ⚡" : ""} · {same ? "best move" : `best ${best}`}
+            {m.brilliant ? " !!" : ""}
+            {m.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />} · {same ? "best move" : `best ${best}`}
             {solo ? "" : ` · ${m.found ?? 0}/${m.pickers ?? 0} found`} ·{" "}
             <span class={`bm-score ${m.roundScore >= 0 ? "good" : "bad"}`}>{fmt(m.roundScore, dp)}</span>
           </span>

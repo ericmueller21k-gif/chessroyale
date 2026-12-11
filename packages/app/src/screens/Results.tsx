@@ -20,6 +20,7 @@ import { NO_RESULT_LINE } from "./Recluse2.tsx";
 import { CrowdPodium } from "../components/Podium.tsx";
 import { phase2Headline } from "../recluse-phase2.ts";
 import { TowerResult, TowerTickets, useTowerEnd } from "./TowerResult.tsx";
+import { Glyph } from "../components/Glyph.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
 export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
@@ -170,7 +171,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
       <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} rank={rank} />
     ) : (
       <div class={`trophy${resigned ? " resigned" : ""}`} aria-hidden="true">
-        {resigned ? <FlagIcon size={56} /> : placement === 1 ? "🏆" : placement <= 4 ? "🥈" : "♟️"}
+        {resigned ? <FlagIcon size={56} /> : <Glyph id={placement === 1 ? "trophy" : placement <= 4 ? "medal" : "pawn"} />}
       </div>
     );
   // (A boss battle's review beside the result on a computer, when there's a move of yours to show; without one the result's column is

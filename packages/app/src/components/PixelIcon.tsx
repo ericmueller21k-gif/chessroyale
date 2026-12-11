@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ICON_SIZE, type Pixels, floodFill, remember, toHex, toRgba } from "../icon-pixels.ts";
+import { legacyIconGlyph } from "../glyph-art.ts";
+import { Glyph, type GlyphId } from "./Glyph.tsx";
 
 export { ICON_SIZE };
 
-/** A player's icon: their pixel drawing, or (older accounts) the emoji they picked. */
+/** A player's icon: their pixel drawing, or (the default, or an older account's pick from the emoji set) our own drawing of it (Glyph). */
 export function UserIcon({ icon, class: cls = "" }: { icon: string; class?: string }) {
   if (icon.startsWith("data:image/png")) return <img class={`user-icon pixel ${cls}`} src={icon} alt="" width={ICON_SIZE} height={ICON_SIZE} draggable={false} />;
-  return <span class={`user-icon ${cls}`}>{icon || "♟"}</span>;
+  return (
+    <span class={`user-icon ${cls}`}>
+      <Glyph id={legacyIconGlyph(icon)} />
+    </span>
+  );
 }
 
 type Tool = "pencil" | "eraser" | "fill" | "picker";
@@ -135,11 +141,11 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
       setSaving(false);
     }
   };
-  const tools: [Tool, string, string][] = [
-    ["pencil", "✏️", "Pencil"],
-    ["eraser", "🧽", "Eraser"],
-    ["fill", "🪣", "Fill"],
-    ["picker", "💧", "Pick a color from the drawing"],
+  const tools: [Tool, GlyphId, string][] = [
+    ["pencil", "pencil", "Pencil"],
+    ["eraser", "eraser", "Eraser"],
+    ["fill", "bucket", "Fill"],
+    ["picker", "drop", "Pick a color from the drawing"],
   ];
   return (
     <div class="icon-editor">
@@ -159,7 +165,7 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
       <div class="icon-tools" role="toolbar" aria-label="Drawing tools">
         {tools.map(([t, glyph, label]) => (
           <button type="button" key={t} class={tool === t ? "on" : ""} aria-label={label} aria-pressed={tool === t} title={label} onClick={() => setTool(t)}>
-            {glyph}
+            <Glyph id={glyph} />
           </button>
         ))}
         <span class="icon-tools-sep" />
@@ -173,7 +179,7 @@ export function IconEditor({ initial, onSave, onCancel }: { initial: string; onS
           ↶
         </button>
         <button type="button" aria-label="Clear" title="Clear" onClick={clear}>
-          🗑️
+          <Glyph id="trash" />
         </button>
       </div>
       <div class="icon-palette" role="radiogroup" aria-label="Color">

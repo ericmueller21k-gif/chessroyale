@@ -471,3 +471,35 @@ export const GLYPH_ART = {
 } as const satisfies Record<string, readonly string[]>;
 
 export type GlyphArtId = keyof typeof GLYPH_ART;
+
+/**
+ * A player's icon from before the icon builder: an emoji they picked (the server's ICONS), drawn as ours (components/Glyph.tsx). Each
+ * stored emoji is only a key here, written as its code so it's never shown; one this table doesn't know (none should reach it) shows
+ * the pawn, the default.
+ */
+const LEGACY_ICONS = {
+  "\u265F": "pawn",
+  "\u265E": "knight",
+  "\u265D": "bishop",
+  "\u265C": "rook",
+  "\u265B": "queen",
+  "\u265A": "king",
+  "\u{1F981}": "lion",
+  "\u{1F98A}": "fox",
+  "\u{1F43A}": "wolf",
+  "\u{1F985}": "eagle",
+  "\u{1F409}": "dragon",
+  "\u{1F525}": "fire",
+  "\u26A1": "bolt",
+  "\u{1F451}": "crown",
+  "\u{1F3AF}": "target",
+  "\u{1F9E0}": "brain",
+} as const satisfies Record<string, string>;
+export type LegacyIconGlyph = (typeof LEGACY_ICONS)[keyof typeof LEGACY_ICONS];
+
+/** The default icon as the server stores it (accounts.ts, `icon TEXT NOT NULL DEFAULT`): the pawn. */
+export const DEFAULT_ICON = "\u265F";
+
+/** The drawing for a stored icon that isn't a drawing of the player's own. */
+export const legacyIconGlyph = (icon: string | undefined): LegacyIconGlyph =>
+  (LEGACY_ICONS as Record<string, LegacyIconGlyph>)[(icon ?? "").replace(/\uFE0F/g, "")] ?? "pawn";

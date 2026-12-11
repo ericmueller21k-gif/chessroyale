@@ -37,6 +37,7 @@ import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { useReplay } from "../hooks.ts";
 import { REFUSED_MS, refusedLine, stormLine, swapLine, throughLine, trainLine } from "../refused.ts";
 import { Hud } from "./Hud.tsx";
+import { Glyph } from "../components/Glyph.tsx";
 
 const HINT_BRUSHES = ["green", "blue", "yellow"] as const;
 const DARK_COST = BOSS_POWERS.darkTryCost;
@@ -68,7 +69,7 @@ export function ClockNote({ match, seconds }: { match: GameView; seconds: number
   });
   return (
     <span class={`clock-note${up ? " up" : ""}`} title={up ? `More time now: ${seconds} s a move` : `${seconds} s a move`}>
-      ⏱ {seconds} s{up ? " ▲" : ""}
+      <Glyph id="clock" /> {seconds} s{up ? " ▲" : ""}
     </span>
   );
 }
@@ -376,7 +377,9 @@ export function PlayScreen({
           status={
             striking ? (
               <span>
-                <strong>👑 He strikes the boss!</strong> <span class="muted">Clock stopped.</span>
+                <strong>
+                  <Glyph id="crown" /> He strikes the boss!
+                </strong> <span class="muted">Clock stopped.</span>
               </span>
             ) : stalling ? (
               // (Dash's stall skit: the clock stands still for it; DashStall.tsx.)
@@ -447,7 +450,9 @@ export function PlayScreen({
                 ) : note?.pending ? (
                   <span class="muted">Into the dark…</span>
                 ) : hint !== null ? (
-                  <span class="muted">{hint.length ? "⚡ Top 3" : "⚡ Asking the engine…"}</span>
+                  <span class="muted">
+                    <Glyph id="bolt" /> {hint.length ? "Top 3" : "Asking the engine…"}
+                  </span>
                 ) : barred ? (
                   <span class="muted barred-note">✕ {seenSan(board.fen, barred)}</span>
                 ) : bulletOn(match.boss) ? (

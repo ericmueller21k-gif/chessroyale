@@ -12,7 +12,7 @@ import { TowerItemIcon } from "./TowerItemIcon.tsx";
  * one of the chat's own emoji, or an icon the game already draws for that thing (the power-up's bolt, the streak's flame, the
  * gear, the Dice Block). It takes the box an emoji had: about a letter square, on the text's line (`.glyph`), so nothing
  * moves. With `label` it's a named picture (`role="img"`); without, it's hidden from a screen reader (the words beside it say it).
- * test/no-stock-emoji.test.ts keeps stock emoji out of the app's code. docs/decisions/2026-12-11-stock-emoji-out.md.
+ * test/chat-emoji.test.ts keeps stock emoji out of the app's code. docs/decisions/2026-12-11-stock-emoji-out.md.
  */
 const CHAT = { crown: "crown", trophy: "trophy", clock: "clock", knight: "knight", rook: "rook", wave: "happypawn" } as const;
 
@@ -57,28 +57,13 @@ export function Glyph({ id, label, title, class: cls = "" }: { id: GlyphId; labe
   );
 }
 
-/**
- * A player's icon from before the icon builder: an emoji they picked (the server's ICONS), drawn as ours. Each stored emoji is a key
- * here and never shown; one this table doesn't know (none should reach it) shows the pawn, the default.
- */
-const LEGACY_ICONS: Readonly<Record<string, GlyphId>> = {
-  "♟": "pawn",
-  "♞": "knight",
-  "♝": "bishop",
-  "♜": "rook",
-  "♛": "queen",
-  "♚": "king",
-  "\u{1F981}": "lion",
-  "\u{1F98A}": "fox",
-  "\u{1F43A}": "wolf",
-  "\u{1F985}": "eagle",
-  "\u{1F409}": "dragon",
-  "\u{1F525}": "fire",
-  "⚡": "bolt",
-  "\u{1F451}": "crown",
-  "\u{1F3AF}": "target",
-  "\u{1F9E0}": "brain",
-};
-/** The default icon as the server stores it (accounts.ts, `icon TEXT NOT NULL DEFAULT`): the pawn. */
-export const DEFAULT_ICON = "♟";
-export const legacyIconGlyph = (icon: string | undefined): GlyphId => LEGACY_ICONS[(icon ?? "").replace(/️/g, "")] ?? "pawn";
+/** A boss's threat: a skull each (bossThreat), side by side, read once as "Threat 3". */
+export function Skulls({ n }: { n: number }) {
+  return (
+    <span class="glyph-row" role="img" aria-label={`Threat ${n}`}>
+      {Array.from({ length: n }, (_, i) => (
+        <Glyph key={i} id="skull" />
+      ))}
+    </span>
+  );
+}

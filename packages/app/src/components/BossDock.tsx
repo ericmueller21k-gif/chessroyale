@@ -24,6 +24,7 @@ import { RaceBadge } from "./Hopper.tsx";
 import { diceRow } from "./DiceBlock.tsx";
 import { itemRows, type ItemRow } from "./TowerItemChip.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
+import { Glyph, type GlyphId } from "./Glyph.tsx";
 
 /**
  * Boss battle: everything below the board, the same on every screen (your move,
@@ -596,7 +597,7 @@ export function UltimateTest({ match, icon = false }: { match: GameView; icon?: 
     if (!simul.playing || simul.decided) return null;
     const mine = simul.boards.find((b) => b.you);
     const can = !!mine && !mine.result && mine.toMove === "crowd" && mine.turnAt !== null && simul.paused == null;
-    return <TestButton cls="ult-test" icon={icon} glyph="⚡" label="Lose a heart (testing)" disabled={!can} onClick={() => match.triggerUltimate()} />;
+    return <TestButton cls="ult-test" icon={icon} glyph="bolt" label="Lose a heart (testing)" disabled={!can} onClick={() => match.triggerUltimate()} />;
   }
   if (!BOSS_POWERS.ultimateTestButton || !account().profile?.admin || !boss || !p || boss.result || match.bossNote != null || (bossRules(boss)?.ultimateOnce && p.ults) || (p.ults ?? 0) >= Math.min(bossRules(boss)?.ultimateMax ?? Infinity, p.ultMax ?? Infinity)) return null;
   // (Hollow's Lights out: the full meter has it on its way until the test has begun.)
@@ -607,7 +608,7 @@ export function UltimateTest({ match, icon = false }: { match: GameView; icon?: 
     <TestButton
       cls="ult-test"
       icon={icon}
-      glyph="⚡"
+      glyph="bolt"
       label={underWay ? "Ultimate under way (testing)" : coming ? "Ultimate next turn (testing)" : "Trigger ultimate (testing)"}
       disabled={underWay || coming}
       onClick={() => {
@@ -622,10 +623,10 @@ export function UltimateTest({ match, icon = false }: { match: GameView; icon?: 
  * One of the admins' testing buttons: its words (a computer's title line), or on a phone a tiny icon beside the God King
  * (styles.css, .gk-tool), named by the same words: its accessible name and its title.
  */
-function TestButton({ cls, icon, glyph, label, title, disabled, onClick }: { cls: string; icon: boolean; glyph: string; label: string; title?: string; disabled: boolean; onClick: () => void }) {
+function TestButton({ cls, icon, glyph, label, title, disabled, onClick }: { cls: string; icon: boolean; glyph: GlyphId; label: string; title?: string; disabled: boolean; onClick: () => void }) {
   return icon ? (
     <button type="button" class={`${cls} gk-tool`} aria-label={label} title={title ?? label} disabled={disabled} onClick={onClick}>
-      {glyph}
+      <Glyph id={glyph} />
     </button>
   ) : (
     <button type="button" class={cls} disabled={disabled} onClick={onClick}>
@@ -663,7 +664,7 @@ export function EngineMove({ match, icon = false }: { match: GameView; icon?: bo
     <TestButton
       cls="engine-move"
       icon={icon}
-      glyph="🐟"
+      glyph="fish"
       label="Engine move"
       title={engineMoveTitle(line)}
       disabled={!ready || !!match.engineThinking}
@@ -685,7 +686,7 @@ export function WinForm({ match, icon = false }: { match: GameView; icon?: boole
   const simul = match.simul;
   const p = match.phase.kind;
   const open = simul ? simul.playing && !simul.decided : p !== "phaseChange" && !match.boss?.result;
-  return <TestButton cls="win-form" icon={icon} glyph="🏆" label={winFormLabel(!!simul || match.boss?.id === "recluse", !!match.winFormArmed)} disabled={!open || !!match.winFormArmed} onClick={() => match.winForm?.()} />;
+  return <TestButton cls="win-form" icon={icon} glyph="trophy" label={winFormLabel(!!simul || match.boss?.id === "recluse", !!match.winFormArmed)} disabled={!open || !!match.winFormArmed} onClick={() => match.winForm?.()} />;
 }
 
 /** The 🏆's words: the Hidden Boss's per form (`form`), every other boss's the match. */
@@ -705,9 +706,14 @@ export function BrainDebug({ match, hidden = false }: { match: GameView; hidden?
   if (!line || !account().profile?.admin) return null;
   return (
     <div class="brain-debug" hidden={hidden} aria-label="Boss brain (testing)" title={line}>
-      🧠 {line}
+      <Glyph id="brain" /> {line}
     </div>
   );
+}
+
+/** His charges at his feet: a crown each (a space when none, so the row keeps its height). */
+function Crowns({ n }: { n: number }) {
+  return n > 0 ? <>{Array.from({ length: n }, (_, i) => <Glyph key={i} id="crown" />)}</> : <>{"\u00a0"}</>;
 }
 
 /** The God King's place in the dock shown another way (BossDock's `king`): greyed, never to be called (the Hidden Boss's phase change and phase 2). */
@@ -800,7 +806,7 @@ const GodKingUnit = memo(function GodKingUnit({
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
         <span class="gk-unit-charges" aria-hidden="true">
-          {charges > 0 ? "👑".repeat(charges) : "\u00a0"}
+          <Crowns n={charges} />
         </span>
       </div>
     );
@@ -828,7 +834,7 @@ const GodKingUnit = memo(function GodKingUnit({
         />
       </button>
       <span class="gk-unit-charges" aria-label={`${charges} charges left`}>
-        {charges > 0 ? "👑".repeat(charges) : "\u00a0"}
+        <Crowns n={charges} />
       </span>
     </div>
   );

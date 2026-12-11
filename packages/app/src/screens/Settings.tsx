@@ -25,6 +25,7 @@ import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
 import { BATTLE_TOWER, COUNTRY_CODES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
+import { Glyph } from "../components/Glyph.tsx";
 
 /** A setting you switch on or off: a title, what it does, and the switch. */
 function Toggle({ title, checked, disabled, onChange, children }: { title: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children?: ComponentChildren }) {
@@ -455,10 +456,10 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
         <section class="fd-section">
           <h2 class="fd-label">HOW TO PLAY</h2>
           <button type="button" class="fd-row-link" onClick={onHandbook}>
-            📖 HunChess Handbook ›
+            <Glyph id="book" /> HunChess Handbook ›
           </button>
           <button type="button" class="fd-row-link" onClick={() => { replayWalkthrough(); onBack(); }}>
-            👋 Show the walkthrough again ›
+            <Glyph id="wave" /> Show the walkthrough again ›
           </button>
         </section>
       )}
@@ -466,7 +467,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
       <section class="fd-section">
         <h2 class="fd-label">HELP</h2>
         <button type="button" class="fd-row-link" onClick={() => openReport("feedback")}>
-          💬 Feedback ›
+          <Glyph id="speech" /> Feedback ›
         </button>
       </section>
 
@@ -549,7 +550,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           <h2 class="fd-label">TESTING</h2>
           <p class="fd-note">For testers (admins). Players never see these: for them practice mode is off, and the eval bar is off for everyone.</p>
           <Toggle title="Practice mode" checked={practiceOn()} onChange={setPracticeOn}>
-            Unlimited power-ups (the engine's top 3 moves, any time). You're marked 💡 on the leaderboard.
+            Unlimited power-ups (the engine's top 3 moves, any time). You're marked <Glyph id="bulb" label="with a light bulb" /> on the leaderboard.
           </Toggle>
           {/* (Off for everyone since Nov 1: shown, switched off and not tappable; the stored choice is ignored.) */}
           <Toggle title="Eval bar" checked={false} disabled onChange={() => undefined}>

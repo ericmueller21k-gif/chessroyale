@@ -15,6 +15,7 @@ import { TowerFit } from "./MiniTower.tsx";
 import { RaceTower } from "./RaceTower.tsx";
 import { ChatPanel, chatOf, matchPeople, useMedia } from "./QuickChat.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
+import { Glyph } from "./Glyph.tsx";
 
 /**
  * The boss battle's move list and the panel it shares with the scoreboard (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md):
@@ -109,7 +110,7 @@ function Who({ mover, boss: inView, by, alone, face: live }: { mover: Mover; bos
   }
   if (mover === "king") {
     const url = godKingPortraitUrl(inView.crowdSide);
-    return <span class="mv-who">{url ? <img src={url} alt="" /> : "👑"}</span>;
+    return <span class="mv-who">{url ? <img src={url} alt="" /> : <Glyph id="crown" />}</span>;
   }
   if (mover === "crowd" && alone) {
     return (

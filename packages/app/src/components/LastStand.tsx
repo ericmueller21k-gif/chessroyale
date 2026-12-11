@@ -13,6 +13,7 @@ import { MiniBoard } from "./MiniBoard.tsx";
 import { KingAttack } from "./KingAttack.tsx";
 import { bossKit } from "../characters/kits.ts";
 import type { BossView } from "../game.ts";
+import { Glyph } from "./Glyph.tsx";
 
 const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" } as const;
 const pct = (v: number) => `${v / 8}%`;
@@ -300,7 +301,9 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
   return (
     <section class={`ls-card${open ? " open" : ""}`} aria-label="The God King's Last Stand">
       <button type="button" class="ls-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class="ls-card-title">👑 The God King's Last Stand</span>
+        <span class="ls-card-title">
+          <Glyph id="crown" /> The God King's Last Stand
+        </span>
         <span class="ls-card-line">
           <span class="ls-card-move">{blunderLabel(fen, stand.move)}</span> · {blunderWords(fen, stand)}
         </span>

@@ -33,6 +33,7 @@ import { BrainLoading } from "../components/BrainLoading.tsx";
 import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
+import { Glyph } from "../components/Glyph.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
 const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -495,7 +496,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
               ) : fall ? (
                 // (Beaten, the Hidden Boss collapses and mumbles before the result.)
                 <>
-                  🏆 <strong>You beat him!</strong>
+                  <Glyph id="trophy" /> <strong>You beat him!</strong>
                 </>
               ) : funMove?.move ? (
                 // (Short enough for a phone's dock with the move in it: his icon says who.)
@@ -514,11 +515,11 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : victim ? (
                 <strong class="bad">
-                  💀 Struck down: {name(victim)}
+                  <Glyph id="skull" /> Struck down: {name(victim)}
                 </strong>
               ) : burnLine ? (
                 <>
-                  🔥 <strong>{burnLine}</strong>
+                  <Glyph id="fire" /> <strong>{burnLine}</strong>
                 </>
               ) : thinking ? (
                 <>
@@ -610,7 +611,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {victim && (
               <div class="boss-strike" role="alert">
                 <span class="boss-strike-skull" aria-hidden="true">
-                  💀
+                  <Glyph id="skull" />
                 </span>
                 <span class="boss-strike-text">
                   <BossTag boss={boss} /> struck down

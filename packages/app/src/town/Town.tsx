@@ -39,6 +39,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
+import { DEFAULT_ICON } from "../glyph-art.ts";
 import { openProfile } from "../profile-nav.ts";
 import { account, askForfeitFirst, myPawnColor, onAccountChange, playerName } from "../account.ts";
 import { PREVIEW, TOWN_ASKED, testParams, testSwitchesAllowed, townRideAsked } from "../test-switches.ts";
@@ -1560,7 +1561,7 @@ export function TownScreen({
               <>
                 {person.uid ? (
                   <button type="button" class="town-pic player" aria-label={`View ${person.name}'s profile`} onClick={() => openProfile({ uid: person.uid, name: person.name, you: person.uid === account().profile?.user.id })}>
-                    <UserIcon icon={person.icon ?? "♟"} />
+                    <UserIcon icon={person.icon ?? DEFAULT_ICON} />
                   </button>
                 ) : (
                   <div class={bot?.boss ? "town-pic sidekick" : "town-pic pawn"} aria-hidden="true">

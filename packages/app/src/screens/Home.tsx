@@ -23,6 +23,8 @@ import { BossPortrait } from "../components/BossPortrait.tsx";
 import { BossMark } from "../components/BossMark.tsx";
 import { game } from "../lazy-game.ts";
 import { UserIcon } from "../components/PixelIcon.tsx";
+import { DEFAULT_ICON } from "../glyph-art.ts";
+import { Glyph, Skulls } from "../components/Glyph.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { LiveWindow } from "../components/LiveWindow.tsx";
 import { Walkthrough, walkthroughDue } from "../components/Walkthrough.tsx";
@@ -239,7 +241,7 @@ export function BossMenu({
           {(only === undefined || only === "") && (
             <button type="button" class={`boss-row match${value === "" ? " on" : ""}`} ref={value === "" ? picked : undefined} onClick={() => onPick("")}>
               <span class="br-icon" aria-hidden="true">
-                🎲
+                <Glyph id="dice" />
               </span>
               <span class="br-main">
                 <strong>Random boss</strong>
@@ -270,7 +272,9 @@ export function BossMenu({
                 <span class="br-main">
                   <strong>{b.name.replace(/^The /, "")}</strong>
                   <span class="br-sub">
-                    <span class="br-skulls">{"💀".repeat(bossThreat(elo))}</span>
+                    <span class="br-skulls">
+                      <Skulls n={bossThreat(elo)} />
+                    </span>
                     <span class="br-powers">{powersLine(b)}</span>
                   </span>
                 </span>
@@ -564,7 +568,7 @@ function RaidOption({ label, sub, disabled, locked, onClick }: { label: string; 
         {label}
         {locked && (
           <span class="rd-lock" aria-label="locked">
-            🔒
+            <Glyph id="lock" />
           </span>
         )}
       </strong>
@@ -1026,7 +1030,7 @@ export function HomeScreen({
       <div class="fd-hero-id">
         <span class="fd-hero-icon">
           <button type="button" class="fd-hero-iconbtn" aria-label="Edit icon" onClick={onIcon}>
-            <UserIcon icon={profile?.user.icon ?? "♟"} />
+            <UserIcon icon={profile?.user.icon ?? DEFAULT_ICON} />
           </button>
           {/* (Your level, Nov 9: a ring round the icon and "LVL 7" above it, from your XP, wherever you can earn XP: signed in, or
               anyone where sign-in isn't set up.) */}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { youngGuest } from "../account.ts";
 import { captureError, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
+import { Glyph, type GlyphId } from "./Glyph.tsx";
 
 /**
  * The app's one error boundary, at its root (main.tsx): a render error is reported, and instead of a blank page the
@@ -39,10 +40,10 @@ export class ErrorBoundary extends Component<{ children: ComponentChildren }, { 
 }
 
 /** The feedback sheet's kinds, as its choice shows them; a bug comes with this device's diagnostics. */
-const KINDS: { id: ReportKind; emoji: string; label: string; placeholder: string; hint: string; thanks?: string }[] = [
-  { id: "bug", emoji: "🐞", label: "Report a bug", placeholder: "What happened? (optional)", hint: "Sent with details of this screen and device, to help us fix it." },
-  { id: "feedback", emoji: "💬", label: "Feedback", placeholder: "What do you think?", hint: "Only your note is sent.", thanks: "Thanks for your feedback!" },
-  { id: "idea", emoji: "💡", label: "Suggest an idea", placeholder: "What's your idea?", hint: "Only your note is sent.", thanks: "Thanks for the idea!" },
+const KINDS: { id: ReportKind; glyph: GlyphId; label: string; placeholder: string; hint: string; thanks?: string }[] = [
+  { id: "bug", glyph: "bug", label: "Report a bug", placeholder: "What happened? (optional)", hint: "Sent with details of this screen and device, to help us fix it." },
+  { id: "feedback", glyph: "speech", label: "Feedback", placeholder: "What do you think?", hint: "Only your note is sent.", thanks: "Thanks for your feedback!" },
+  { id: "idea", glyph: "bulb", label: "Suggest an idea", placeholder: "What's your idea?", hint: "Only your note is sent.", thanks: "Thanks for the idea!" },
 ];
 
 /** The feedback sheet: closed, or open on a kind; kept here so anything can open it (the match menu, Settings). */
@@ -117,7 +118,9 @@ export function ReportSheet() {
                         setOpen(k.id);
                       }}
                     >
-                      <b aria-hidden="true">{k.emoji}</b>
+                      <b aria-hidden="true">
+                        <Glyph id={k.glyph} />
+                      </b>
                       {k.label}
                     </button>
                   ))}

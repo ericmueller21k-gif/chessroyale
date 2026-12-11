@@ -12,6 +12,7 @@ import { ChatText, EmojiPicker, sayLabel } from "../chat-emoji.tsx";
 import { TYPE_LOCK_TEXT, chatOn, setChatOn } from "../chat-on.ts";
 import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
+import { DEFAULT_ICON } from "../glyph-art.ts";
 import { media } from "../media";
 
 /**
@@ -77,7 +78,7 @@ const sideName = (t: "w" | "b") => (t === "w" ? "White" : "Black");
 
 /** A sender's icon: their pixel drawing (sent with their first line), else a pawn. */
 function ChatIcon({ chat, id }: { chat: MatchChat; id: string }) {
-  return <UserIcon icon={chat.icons.get(id) ?? "♟"} class="qicon" />;
+  return <UserIcon icon={chat.icons.get(id) ?? DEFAULT_ICON} class="qicon" />;
 }
 
 /** One line in the feed: icon, name (tap for the menu) and what they said. */

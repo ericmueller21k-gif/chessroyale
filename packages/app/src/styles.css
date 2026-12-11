@@ -1641,8 +1641,8 @@ p {
 .t-elo.top {
   color: #ff8a3d;
 }
-.t-elo.top::before {
-  content: "🔥";
+/* (The top rating's flame: our own, Glyph, in the box its emoji had.) */
+.t-elo .glyph-fire {
   font-size: 9px;
   margin-right: 1px;
 }
@@ -3392,7 +3392,7 @@ button.history-label {
   .screen.game.crowd-50 .poll-bar {
     height: 8px;
   }
-  /* The brilliant find: a small mark on its bar ("‼ +1", "‼ +1 each"), not a line of its own. */
+  /* The brilliant find: a small mark on its bar ("!! +1", "!! +1 each"), not a line of its own. */
   .screen.game.crowd-50 .poll-mark .brilliant-line {
     gap: 2px;
     height: 13px;
@@ -18446,6 +18446,18 @@ img.qicon {
 }
 .glyph-fire .sf-core {
   fill: #ffd34d;
+}
+/* After a word or a number, as the emoji's space before it was. */
+.glyph-after {
+  margin-left: 0.25em;
+}
+/* Several in a row (the God King's charges, a boss's skulls): close together, as the emoji were. */
+.gk-unit-charges .glyph + .glyph {
+  margin-left: -2px;
+}
+.br-skulls .glyph + .glyph,
+.fd-livewin-mode .glyph + .glyph {
+  margin-left: -1px;
 }
 /* Our pixel emoji (chat-emoji.tsx): the size of a line of text, crisp. */
 .chat-emo {

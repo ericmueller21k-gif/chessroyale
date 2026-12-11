@@ -7,6 +7,7 @@ import type { FinalView, GameView } from "../game.ts";
 import { seenKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
+import { Glyph } from "../components/Glyph.tsx";
 
 /** A finalist's name ("You" for you): a tap opens their profile. */
 function Name({ match, id }: { match: GameView; id: string }) {
@@ -82,7 +83,7 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
       <div class="final-panel">
         {justOut.length > 0 && (
           <div class="final-cut" role="alert">
-            ❌ <strong>{justOut.map((id) => (match.isYou(id) ? "You" : match.nameOf(id))).join(" and ")}</strong>{" "}
+            <Glyph id="cross" /> <strong>{justOut.map((id) => (match.isYou(id) ? "You" : match.nameOf(id))).join(" and ")}</strong>{" "}
             {justOut.length === 1 && !match.isYou(justOut[0]!) ? "is" : "are"} out: the weakest on {justOut.length === 1 ? "their" : "each"} side over the match.
           </div>
         )}
@@ -128,7 +129,7 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
                   <span class="final-name">
                     {leader === id && (
                       <span class="final-crown" title="Lowest average loss so far">
-                        👑
+                        <Glyph id="crown" />
                       </span>
                     )}
                     <Name match={match} id={id} />
