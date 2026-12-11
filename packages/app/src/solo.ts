@@ -1755,7 +1755,10 @@ export class SoloMatch implements GameView {
     // mumbling goes on until his chant cuts in.)
     if (!fromFall) bossVoice.reset();
     resetKingSpeech();
-    const at = Date.now();
+    // (After his fall, at its planned moment, his cutscene's end, however late its timer fired: his music's switch was scheduled
+    // ahead from it (music.ts, `then`), so the split and the drop keep one clock, as online's `at`. Dec 11.)
+    const now = Date.now();
+    const at = fromFall && this.cutsceneAt ? Math.min(now, this.cutsceneAt.until) : now;
     const seed = this.runner.state.boss?.powers?.seed ?? Math.floor(this.rng() * 2 ** 32);
     this.phase2From = this.runner.boards.get(this.runner.state.boards[0]!)!.fen;
     const bots = phase2Mates(mates, RECLUSE_PHASE2.boards, (n) => botRoster(this.rng, n, this.settings));
@@ -1782,7 +1785,7 @@ export class SoloMatch implements GameView {
     setSuitAt(at + PHASE_CHANGE.whiteFull);
     // (The board cracks into four at `splitAt`: his music's drop is put there, music.ts.)
     this.set({ kind: "phaseChange", at, splitAt: at + PHASE_CHANGE.crackAt });
-    this.timer = setTimeout(() => this.startSimul(), PHASE_CHANGE.total);
+    this.timer = setTimeout(() => this.startSimul(), at + PHASE_CHANGE.total - now);
   }
   private phase2Names = new Map<string, string>();
   /** His fall, phase 2 to follow: who takes his boards (the scoreboard's, until the boards are set up: `standings`). */

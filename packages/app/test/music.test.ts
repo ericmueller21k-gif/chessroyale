@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MUSIC, MUSIC_SWITCH, RECLUSE_MUSIC, TOWN_MUSIC } from "@chessroyale/core";
+import { MUSIC, MUSIC_SWITCH, RECLUSE_MUSIC, RECLUSE_PHASE2, TOWN_MUSIC } from "@chessroyale/core";
 import type { Phase } from "../src/game.ts";
 
 // The audio graph, faked: what was started where, and every move of the music's gain.
@@ -661,6 +661,9 @@ describe("the Hidden Boss: a theme for each point of his fight, switched mid-fig
     expect(recluseMusic({ kind: "play" } as never, false, false)).toEqual({ theme: H.adult });
     // (The transformation's decoded now, ready before the phase change.)
     expect(recluseMusic(boss({ fall: true, toPhase2: true }), true, false)).toEqual({ theme: H.beaten, next: H.transform });
+    // (His phase change's start known (his cutscene's end, Dec 11): the transformation's switch scheduled ahead, its drop on the split.)
+    const { musicAtMs, introMs } = RECLUSE_PHASE2.change.transform;
+    expect(recluseMusic(boss({ fall: true, toPhase2: true }), true, false, false, 50_000)).toEqual({ theme: H.beaten, next: H.transform, then: { theme: H.transform, dropAt: 50_000 + musicAtMs + introMs } });
     // (Beaten where no phase 2 follows (online, a Solo raid), or he won: the result, as for any boss.)
     expect(recluseMusic(boss({ fall: true }), true, false)).toBeNull();
     expect(recluseMusic(boss(), true, false)).toBeNull();
@@ -818,6 +821,56 @@ describe("the Hidden Boss: a theme for each point of his fight, switched mid-fig
       expect(recluseMusic({ kind: "simul", at: split + 9_120 }, true, true)).toBeNull();
       bossMusic(null);
       expect(musicTheme()).toBeNull();
+    });
+
+    it("Dec 11 (e2e/recluse.spec.ts flaked :late): from his fall, the transformation is scheduled MUSIC.switchAheadMs before its intro, nothing heard moved: the beaten theme on until the intro, the drop on the split", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+      try {
+        const split = Date.now() + 30_000;
+        const then = { theme: H.transform, dropAt: split };
+        fight(H.beaten, { next: H.transform, then });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(musicTheme()).toBe(H.beaten);
+        // (The intro starts 30 − 19.29325 s from now; the switch is due switchAheadMs before that.)
+        const due = 30_000 - 19_293.25 - MUSIC.switchAheadMs;
+        await vi.advanceTimersByTimeAsync(due - 10);
+        fight(H.beaten, { next: H.transform, then });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(musicTheme(), "not yet").toBe(H.beaten);
+        await vi.advanceTimersByTimeAsync(20);
+        expect(musicTheme()).toBe(H.transform);
+        const [ti, tl] = ctx.sources.slice(2);
+        const now = 10 + MUSIC.startDelayS;
+        // (Switched as it was due (the audio clock held at 10 here): its intro switchAheadMs on, its loop its length after.)
+        const t0 = ti!.started![0]!;
+        expect(t0).toBeCloseTo(10 + MUSIC.switchAheadMs / 1000, 2);
+        expect(ti!.started![1], "its intro from its top").toBeUndefined();
+        expect(t0 - now, "scheduled with room to spare").toBeGreaterThan(MUSIC.switchAheadMs / 1000 - 0.1);
+        expect(tl!.started![0]).toBeCloseTo(t0 + 19.29325, 6);
+        // (The beaten theme held at its level until the intro starts, then its 0.5 s fade.)
+        const beaten = ctx.gains[0]!.gain;
+        expect(beaten.calls).toContainEqual(["set", MUSIC.volume, t0]);
+        expect(beaten.lastRamp![1]).toBeCloseTo(t0 + 0.5, 6);
+        // (The phase change shows: the same theme and drop, nothing restarts.)
+        fight(H.transform, { dropAt: split });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ctx.sources).toHaveLength(4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("its switch already due as his beaten theme starts (a device joining in his cutscene): the beaten theme first, then the transformation at once", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+      try {
+        fight(H.beaten, { next: H.transform, then: { theme: H.transform, dropAt: Date.now() + 20_000 } });
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(musicTheme()).toBe(H.transform);
+        expect(ctx.sources.map((x) => (x.buffer as { url: string }).url)).toEqual(["/music/recluse-beaten-intro.mp3", "/music/recluse-house-loop.mp3", "/music/recluse-phase3-intro.mp3", "/music/recluse-phase3-loop.mp3"]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("a device late for the transformation's intro (#707's review, m2): it hears the intro from where it is now, the loop still on the split", async () => {

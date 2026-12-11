@@ -27,7 +27,7 @@
  * the audio clock. A room's theme, a challenge's splash or a battle takes over; leaving a room hands back to the theme, from its top.
  * In memory: the theme while the town is open, and at most one solo, decoded as its turn nears and let go once it has rung out.
  */
-import { MUSIC, MUSIC_SWITCH, RECLUSE_MUSIC, TOWN_MUSIC } from "@chessroyale/core";
+import { MUSIC, MUSIC_SWITCH, RECLUSE_MUSIC, RECLUSE_PHASE2, TOWN_MUSIC } from "@chessroyale/core";
 import type { Phase } from "./game.ts";
 import { forgetAudioFile, isMuted, isPageHidden, loadAudioFile, musicBus, onAudioRebuilt, onMuteChange } from "./sound.ts";
 
@@ -427,7 +427,9 @@ async function loadTheme(boss: string): Promise<Theme | null> {
  * The battle the app is in: `key` names it (its match), `live` once it has started (past its intro). `theme`: the theme it wants
  * now (a key in themes.json; its boss's if none), switched to by MUSIC_SWITCH's fades as it changes; `dropAt` (Date.now()'s clock,
  * ms): that theme's loop starts exactly then (`switchPlan`). `ahead`: themes it may switch to, fetched (not decoded) as it begins;
- * `next`: the one due next, decoded now so it's ready.
+ * `next`: the one due next, decoded now so it's ready. `then`: the theme it switches to at a moment already known (its loop's drop,
+ * `dropAt`), taken over MUSIC.switchAheadMs before its intro starts once its own theme has started (`wantNow`): scheduled ahead on
+ * the audio clock, so a busy moment as it's due never starts it late (Dec 11).
  */
 export interface MusicBattle {
   key: unknown;
@@ -437,6 +439,7 @@ export interface MusicBattle {
   dropAt?: number;
   ahead?: readonly string[];
   next?: string;
+  then?: { theme: string; dropAt: number };
 }
 const themeOf = (b: MusicBattle) => b.theme ?? b.boss;
 /**
@@ -459,6 +462,38 @@ let leaving: Playing[] = [];
 let nextLoaded: string | undefined;
 /** The battle and theme whose start is waiting for it to load. */
 let starting: { b: MusicBattle; theme: string } | null = null;
+/** When a battle's `then` is due to take over (Date.now()'s clock), and the timer that looks then (`wantNow`). */
+let thenDue: number | null = null;
+let thenTimer: ReturnType<typeof setTimeout> | null = null;
+function clearThen() {
+  if (thenTimer) clearTimeout(thenTimer);
+  thenTimer = null;
+  thenDue = null;
+}
+
+/**
+ * The theme a battle wants now, and its drop: its own; or its `then`, once its own has started (or `then` has) and `then`'s intro
+ * starts within MUSIC.switchAheadMs (its intro's length before its drop, themes.json's introSeconds). Until then a timer looks again
+ * when it's due.
+ */
+function wantNow(b: MusicBattle): { theme: string; dropAt?: number } {
+  const own = { theme: themeOf(b), dropAt: b.dropAt };
+  const t = b.then;
+  const th = t && themesNow?.themes[t.theme];
+  if (!t || !th || t.theme === own.theme || (playing?.theme !== own.theme && playing?.theme !== t.theme)) return own;
+  const due = t.dropAt - Math.max(0, th.introSeconds || 0) * 1000 - MUSIC.switchAheadMs;
+  if (Date.now() >= due) return t;
+  if (thenDue !== due) {
+    clearThen();
+    thenDue = due;
+    thenTimer = setTimeout(() => {
+      thenTimer = null;
+      thenDue = null;
+      maybeStart();
+    }, due - Date.now());
+  }
+  return own;
+}
 
 const wanted = () => on && !isMuted();
 /** Music is wanted (its switch and Sound's on): `preloadMusic` fetches then. */
@@ -491,6 +526,10 @@ export function bossMusic(b: MusicBattle | null) {
     battle.theme = b.theme;
     battle.dropAt = b.dropAt;
   }
+  if (b.then?.theme !== battle.then?.theme || b.then?.dropAt !== battle.then?.dropAt) {
+    battle.then = b.then;
+    clearThen();
+  }
   if (b.live && !battle.live) battle.live = true;
   if (b.next !== nextLoaded) {
     const was = nextLoaded;
@@ -508,17 +547,29 @@ export function bossMusic(b: MusicBattle | null) {
  * fight's start until the new match against his adult form, then his adult form's; beaten with his phase change to follow (`toPhase2`:
  * solo), his beaten theme at once, through his talk and the absorption; from the phase change, the transformation's, its loop
  * starting exactly as the board cracks into four (`dropAt`: the phase's `splitAt`; its intro starts that intro's length before,
- * `switchPlan`), on through phase 2 until every board is decided. Null: the music ends (the result, or phase 1 won where no phase 2
- * follows: as for any boss).
+ * `switchPlan`), on through phase 2 until every board is decided. `changeAt`: when his phase change starts, known from his fall on
+ * (his cutscene's end, Date.now()'s clock): the transformation's switch is then scheduled ahead (`then`, its drop the split's
+ * moment: PHASE_CHANGE.crackAt), never only as the phase change shows (Dec 11: about 180 ms before its intro was due). Null: the
+ * music ends (the result, or phase 1 won where no phase 2 follows: as for any boss).
  */
-export function recluseMusic(phase: Phase, result: boolean, simulDecided: boolean, child = false): { theme: string; dropAt?: number; next?: string } | null {
+export function recluseMusic(
+  phase: Phase,
+  result: boolean,
+  simulDecided: boolean,
+  child = false,
+  changeAt?: number,
+): { theme: string; dropAt?: number; next?: string; then?: { theme: string; dropAt: number } } | null {
   // (His child form: his room's theme, through his fall as he grows up; the new match against his adult form switches to its theme
   // with MUSIC_SWITCH's fade, the adult's decoded meanwhile.)
   if (child && phase.kind !== "results") return { theme: RECLUSE_MUSIC.child, next: RECLUSE_MUSIC.adult };
   if (phase.kind === "phaseChange") return { theme: RECLUSE_MUSIC.transform, dropAt: phase.splitAt };
   if (phase.kind === "simul") return simulDecided ? null : { theme: RECLUSE_MUSIC.transform };
   if (phase.kind === "results") return null;
-  if (phase.kind === "boss" && phase.fall && phase.toPhase2) return { theme: RECLUSE_MUSIC.beaten, next: RECLUSE_MUSIC.transform };
+  if (phase.kind === "boss" && phase.fall && phase.toPhase2) {
+    const { musicAtMs, introMs } = RECLUSE_PHASE2.change.transform;
+    const then = changeAt === undefined ? {} : { then: { theme: RECLUSE_MUSIC.transform, dropAt: changeAt + musicAtMs + introMs } };
+    return { theme: RECLUSE_MUSIC.beaten, next: RECLUSE_MUSIC.transform, ...then };
+  }
   return result ? null : { theme: RECLUSE_MUSIC.adult };
 }
 
@@ -535,19 +586,20 @@ async function fetchAhead(keys: readonly string[]) {
 function maybeStart() {
   const b = battle;
   if (!b || !b.live || !wanted()) return;
-  const theme = themeOf(b);
+  const { theme } = wantNow(b);
   if (playing?.theme === theme || (starting?.b === b && starting.theme === theme)) return;
   const tok = (starting = { b, theme });
   void loadTheme(theme).then((got) => {
     if (starting === tok) starting = null;
-    if (!got || battle !== b || themeOf(b) !== theme || playing?.theme === theme || !wanted()) return;
+    const want = battle === b ? wantNow(b) : null;
+    if (!got || !want || want.theme !== theme || playing?.theme === theme || !wanted()) return;
     const bus = musicBus();
     if (!bus) return;
     const nowMs = Date.now();
     const heard = heardNow(bus.ctx, performance.now());
     const now = bus.ctx.currentTime + MUSIC.startDelayS;
     // (A moment on screen, Date.now()'s clock, onto the audio clock: when it's heard.)
-    const dropAt = b.dropAt === undefined ? null : heard + (b.dropAt - nowMs) / 1000;
+    const dropAt = want.dropAt === undefined ? null : heard + (want.dropAt - nowMs) / 1000;
     const from = playing;
     const sw = switchPlan(got.themes, theme, now, !!from, dropAt, !got.intro);
     if (!sw) return;
@@ -561,6 +613,8 @@ function maybeStart() {
       // Ignore audio errors: the battle goes on in silence.
       return;
     }
+    // (A `then` to come: due now (its own theme just started late), switched to; else its timer set.)
+    if (b.then) maybeStart();
     if (!from) return;
     log(`music:out:${from.theme}`);
     // (On its own context's clock: one a new context is taking over, `handOver`, may still be on the old one.)
@@ -585,6 +639,7 @@ function endBattle() {
   const next = nextLoaded;
   battle = null;
   nextLoaded = undefined;
+  clearThen();
   if (next && next !== was) setTimeout(() => forgetTheme(next), MUSIC.endFadeMs + 250);
   starting = null;
   const p = playing;
