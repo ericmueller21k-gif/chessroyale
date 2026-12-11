@@ -10,7 +10,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   preloaded when play is near; the match's (`lazy-game.ts`, with every boss's drawings, effects and powers since Nov 16's
   [bundle split](../decisions/2026-11-16-bundle-split.md)) also 1.5 s after home shows, and at once when play is next: the Bot level box,
   the queue, Play with friends, the Boss Battle screen (Nov 17, [decision](../decisions/2026-11-17-match-chunk-on-intent.md)); making a
-  lobby keeps home, loading, until it's in. Once in, `<html data-match-chunk>`: the e2e helpers' `matchScreens` waits for it. Home's boss faces and the select's tiles are
+  lobby keeps home, loading, until it's in. It loads in pieces (`match-load.ts`, Dec 11, [decision](../decisions/2026-12-11-match-chunk-pieces.md)): the bosses' art
+  that paints as it loads first, each file its own chunk and task, then the screens; solo's code waits for the art too. Once in, `<html data-match-chunk>`: the e2e helpers' `matchScreens` waits for it. Home's boss faces and the select's tiles are
   prerendered portraits (`components/BossPortrait.tsx`). Pictures are cached on first show, not precached; the demo video is MP4 only. `scripts/measure-load.mjs`.
   Past `FRONT_DOOR.loadBarAfterMs` (2 s) the shell shows a thin bar and what's loading (under the splash's logo, centered; the shell is always the splash since Eric's Nov 10 call, never home's outline),
   moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload).
