@@ -351,9 +351,10 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
     await page.setViewportSize({ width: w, height: h });
     // (A frame or two for what lays itself out on a resize; once, at 320, the page was 19 px wide just after it.)
     await page.waitForTimeout(400);
+    // (A pawn is its svg, or for an undressed white pawn its <piece>: since Dec 11 an empty item layer isn't drawn, #1367.)
     const pod = await page.evaluate(() => {
       const r = (el: Element | null) => (el ? el.getBoundingClientRect() : null);
-      const steps = [...document.querySelectorAll(".pod-steps .pod-step")].map((s) => ({ cls: s.className, x: r(s)!.x, block: r(s.querySelector(".pod-block"))!.height, pawn: !!s.querySelector(".pod-pawn svg"), name: (s.querySelector(".pod-name") as HTMLElement).innerText, pts: (s.querySelector(".pod-pts") as HTMLElement).innerText, nameClip: s.querySelector(".pod-name")!.scrollWidth > s.querySelector(".pod-name")!.clientWidth + 1 }));
+      const steps = [...document.querySelectorAll(".pod-steps .pod-step")].map((s) => ({ cls: s.className, x: r(s)!.x, block: r(s.querySelector(".pod-block"))!.height, pawn: !!s.querySelector(".pod-pawn svg, .pod-pawn piece"), name: (s.querySelector(".pod-name") as HTMLElement).innerText, pts: (s.querySelector(".pod-pts") as HTMLElement).innerText, nameClip: s.querySelector(".pod-name")!.scrollWidth > s.querySelector(".pod-name")!.clientWidth + 1 }));
       const chart = r(document.querySelector(".pod-chart"))!;
       const you = r(document.querySelector(".pod-chart .pod-row.you"))!;
       const best = document.querySelector(".pod-best") as HTMLElement;
