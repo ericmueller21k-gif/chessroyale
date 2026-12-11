@@ -1575,3 +1575,11 @@ card waits for those riders, so nobody saw the cost; straight into the tower not
 on Eric's PC, all of it outside the code the report measures. Headless runs had no crowd (it's the preview's), so they ran at 60 fps.
 **The fix:** whatever the street's card waits for waits for the street (`dressLater`); a busy-town check (`?crowdRides=`) opens straight in
 and counts ride frames made after the card. docs/decisions/2026-12-09-figures-sharp.md.
+
+## Words placed against one frame of his breath (Dec 11, 2026)
+
+The Dec 8 fix placed a line again as the boss lands from his entrance, on whichever idle frame the 100 ms check met. Moo's idle bobs 2 px
+(6.4 at his size on a computer); placed on its low frame, the line kept that place at its high one, the bubble's bottom 8.1 px over his
+head and its tail (10.5 px long) in his ears, because `stillFits` kept only the box 8 px off his head, never the tail. Main's run caught it
+once in about 16 (`e2e/boss-side.spec.ts`, 8.09 against 10). **The fix:** a kept line is placed again once his head comes nearer its edge
+than its tail's tip (`TAIL_TIP`), so it settles at his breath's highest frame. docs/decisions/2026-12-11-main-red-flakes.md.
