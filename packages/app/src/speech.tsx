@@ -423,9 +423,12 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       const entering = cv.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
       const cur = placedRef.current;
       if (cur?.place && cur.w === w && cur.h === h && (entering || !cur.entering)) {
-        // (Where it stands now, its own box as drawn: its entrance's small lift aside.)
+        // (Where it stands now, its own box: its pop-in's dip (gk-bubble-in's translate, BUBBLE_DIP lower) aside, as it was placed.)
         const r = e.getBoundingClientRect();
-        if (stillFits(e, { left: r.left, top: r.top, right: r.left + e.offsetWidth, bottom: r.top + e.offsetHeight }, head, cur.place.tail, !!away)) return wait(false);
+        const m = new DOMMatrixReadOnly(getComputedStyle(e).transform);
+        const top = r.top - m.m42;
+        const left = r.left - m.m41;
+        if (stillFits(e, { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }, head, cur.place.tail, !!away)) return wait(false);
       }
       const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;

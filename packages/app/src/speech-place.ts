@@ -214,6 +214,13 @@ export function bubbleBounds(e: Element, margin = 4): Box {
 
 /** How much further than BUBBLE_GAP a kept bubble may end up from his head (he crouched, knelt) before it's placed again by it. */
 export const TAIL_REACH = 40;
+/**
+ * How near his head a kept bubble's edge may come (px) before it's placed again: its tail's tip hangs about 10.5 px out from it (a 12 px
+ * square turned, styles.css `.bc-bubble::after`), so nearer than this the tail is in his head. Dec 11: a line placed on his breath's low
+ * frame (the 100 ms check lands on any frame) sat 7.6 px over Moo's head at its high one (his idle's 2 px bob, 6.4 px at his size), its
+ * tail in his ears, kept because only its box was kept 8 px off his head. Placed again then, by that higher frame: once, as he breathes.
+ */
+export const TAIL_TIP = 10;
 
 /**
  * Whether a bubble `e` standing at `box` (page px), its tail pointing `tail`, still fits by a speaker whose head is `head`: its tail still
@@ -230,10 +237,12 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   // (Above him means above his head: a line placed while his head was low (his entrance drawing him in from the feet up, a crouch)
   // stood at his feet once he'd risen, kept there because "how far above" was never asked to be above at all. Eric, Dec 7: Smudgy's
   // words at his feet on floor 13. docs/decisions/2026-12-08-tower-side-panel.md.)
+  // (Its tail's tip clear of his head (TAIL_TIP): his head come up into it, his breath's high frame over a place taken on its low one.)
+  const off = tail === "down" ? head.top - box.bottom : tail === "left" ? box.left - head.right : head.left - box.right;
   const reaches =
     tail === "down"
-      ? box.left < head.right && box.right > head.left && head.top - box.bottom <= far && box.bottom <= head.top + 1
-      : box.top < head.bottom && box.bottom > head.top && (past || (tail === "left" ? box.left - head.right : head.left - box.right) <= far);
+      ? box.left < head.right && box.right > head.left && off <= far && off >= TAIL_TIP
+      : box.top < head.bottom && box.bottom > head.top && (past || (off <= far && off >= TAIL_TIP));
   if (!reaches) return false;
   const b = bubbleBounds(e);
   const reach = 8;
