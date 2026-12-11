@@ -1611,3 +1611,11 @@ The Dec 8 fix placed a line again as the boss lands from his entrance, on whiche
 head and its tail (10.5 px long) in his ears, because `stillFits` kept only the box 8 px off his head, never the tail. Main's run caught it
 once in about 16 (`e2e/boss-side.spec.ts`, 8.09 against 10). **The fix:** a kept line is placed again once his head comes nearer its edge
 than its tail's tip (`TAIL_TIP`), so it settles at his breath's highest frame. docs/decisions/2026-12-11-main-red-flakes.md.
+
+## A replayed ply never drawn (Dec 11, 2026)
+
+Main's run caught the Random opening's replay with its fifth ply never on screen (`e2e/opening-animations.spec.ts`, desktop, Animations
+off; it passed on the retry). `useReplay` stepped through the dealt plies on timers 90 ms or more apart, and a match starting keeps the
+page busy: frames came 90 to 163 ms apart in a quiet local run. A step whose frame never came was replaced before it was drawn, on the
+player's screen as well as the test's. Holding frames back in the test (150 ms in every 250) reproduced it in 5 of 6 runs. **The fix:**
+each step's wait starts in the frame that draws the step before (`afterDrawn`). docs/decisions/2026-12-11-opening-ply-drawn.md.
