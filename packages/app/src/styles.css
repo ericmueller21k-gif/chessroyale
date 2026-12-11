@@ -16263,6 +16263,10 @@ img.qicon {
 .screen.game.crowd-50 .mini-tower-head .mini-chat-tab {
   margin-left: 10px;
 }
+/* The fold arrow at the header's right end, so Chat's unread count never pushes it along (Dec 11, nothing shifts). */
+.screen.game.crowd-50 .mini-tower-head > .mini-chat-tab ~ .qhead-btn.fold {
+  margin-left: auto;
+}
 /* "Black" in line with "POS" under it (Eric, Nov 1): both start 3 px in, at the rank squares' left edge (a row's 3 px
    edge). The tab keeps its full height and stays wider than 24 px; the other labels are as they were. */
 @media (max-width: 899px) and (min-height: 520px) {
@@ -20508,6 +20512,23 @@ button.sq-tiny {
 .sq-status-row > .sq-status {
   flex: 0 1 auto;
   min-width: 0;
+}
+/* With the board's number (Dec 11, nothing shifts): the number at the row's left edge, the words centered, the watchers at the right,
+   so the number stays put as the words change ("Pick with …", "Moved · Board 2", a block's line). */
+.sq-status-row:has(> .sq-board-no) {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+.sq-status-row > .sq-board-no {
+  grid-column: 1;
+  justify-self: start;
+}
+.sq-status-row:has(> .sq-board-no) > .sq-status {
+  grid-column: 2;
+}
+.sq-status-row:has(> .sq-board-no) > .sq-watchers {
+  grid-column: 3;
+  justify-self: end;
 }
 .sq-watchers {
   flex: none;

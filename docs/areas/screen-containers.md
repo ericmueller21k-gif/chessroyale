@@ -1,0 +1,78 @@
+# Screen containers: what each screen holds, and where (Dec 11, 2026)
+
+Eric (Dec 4): the containers on a screen "should not be moving just because the game progresses, or because we press" something; the
+exceptions are things the player expands. Standing rule: `docs/rules/eric.md`, "Nothing hidden, nothing shifts". This page is the map:
+each screen's containers per size class, measured at the key sizes (`scripts/key-sizes.mjs`). Phone is 360 to 430 px wide, tablet
+768 × 1024 (touch), computer 900 px and wider (with a mouse from 1100 px: the framed layout with the side menu). Boxes are x, y, w × h
+in CSS px at 390 × 844 (phone), 768 × 1024 (tablet) and 1366 × 768 (laptop).
+
+## Home and the queue
+
+| Container | Phone | Tablet | Computer |
+| --- | --- | --- | --- |
+| Hero (your pawn, name, Profile) | top, full width (18, 90, 354 × 239) | top, centered column (537 wide) | left column (256, 24, 462 × 716) |
+| Ranked row (50 v 50 · 1 v 1 · Squads) | under the hero | under the hero | right column, under the live window |
+| Mode panel (greyed until a mode is picked) | under the row, 54 tall | same | same, 320 wide |
+| PLAY and its hint | 118 tall | 121 tall | 95 tall |
+| Chess Town card, the three small cards | the rest, to the foot | same | same |
+| Queue: header, count ("N / 100"), bar, seats, Exit row, chat | one column, top to bottom | one 537 px column | seats and count in the middle, the chat in a left column |
+
+## 50 v 50 (Crowd), alone with bots or online
+
+| Container | Phone and tablet | Computer |
+| --- | --- | --- |
+| Top line (title, gear) | 36 tall | the right column's top |
+| Opening name line and the board (its clock pill at the top right) | under the top line, full width | the middle column |
+| Vote cards (before the game), then the status box (`.play-footer`: waiting banner, your poll) | under the board | right column, under the status |
+| Scoreboard and chat in one box (`.under-board`: Black · White · All · Chat, the fold arrow at the right) | the rest of the screen | the scoreboard is the left column; chat in the right column |
+
+## Boss alone, a boss raid, and a Battle Tower floor
+
+| Container | Phone and tablet | Computer |
+| --- | --- | --- |
+| Top line | 36 tall | the gear and tools to the right of the boss bar |
+| Boss bar (figure, name, level, meters; a floor of several: the split bar) | 99 tall, under the top line | over the board (61 tall alone, 89 in the tower) |
+| Board | under the bar | the middle |
+| Boss dock (the God King, your pawn, the status line, the move arrows) | under the board, to the foot | a 34 px line under the board |
+| Move list and players (`.mv-side`) | inside the dock | right column |
+
+## Squads
+
+| Container | Phone and tablet | Computer |
+| --- | --- | --- |
+| Top line, the squads strip (each squad's chip and clock), the mini boards | stacked at the top (36, 29, 54 tall) | the right column's top |
+| Status row (the board's number at the left, the words centered, the watchers at the right) | over the board, 20 tall | over the board, 40 tall |
+| Board, then the clock line (move arrows, both squads' clocks, the free pill) | the middle | the middle |
+| Panel (your duty card, the rules line, the turn order in Relay) | under the clock line | right column |
+
+## 1 v 1 (Duel), and watching one
+
+| Container | Phone and tablet | Computer with a mouse |
+| --- | --- | --- |
+| Top line ("1 v 1", the time control, the gear) | 36 tall | none: the mode in the top strip |
+| Their strip, the board, your strip | the middle | the left; the board between the strips |
+| Footer (the status line; Offer a draw greyed until play, or the offer's answer) | 65 tall from the vote to the end | in the side panel, under the chat |
+| Chat | the rest, to the foot | the side panel |
+
+Watching a match (out of a 50 v 50, Squads' other boards, a town 1 v 1) uses the same screen with your parts greyed or gone; the
+sweep covered it through the 50 v 50's watching phase and Squads' "Watching Board N".
+
+## The audit (Dec 11): what moves on its own
+
+Every screen above was played a few moves on at every key size, each box sampled every 100 ms (a throwaway sweep; #1240's way of
+measuring). Lists that fill (the move list, a chat feed, the scoreboard's rows sliding as ranks change), words changing inside a box
+that keeps its size, and anything the player opens are not findings.
+
+Fixed in this PR: the 1 v 1 phone footer (its status line went blank under the Timer and Offer a draw came only at play, so the chat
+jumped 46 px); the queue's "/ 100" sliding as the count grew; the 50 v 50 standings' ✓ pushing a finished player's name 15 px right;
+the Squads board number moving with the status words beside it (up to 89 px); Chat's unread count pushing the fold arrow 20 px.
+
+Open (each its own brief):
+1. Squads at 900 to 1099 px (a small window, a tablet across): the panel swaps the rules line and the duty card each half (48 to
+   147 px), and the squads strip under it jumps 94 px. The framed computer keeps the place with a gray "Waiting…" (`SlotIdle`).
+2. 50 v 50, every size: the other team's clock pill over the board grows 32 px leftward when its turn seconds show.
+3. 1 v 1 on a computer and a tablet across: the "Your move" chip by your clock changes width with its words (88 to 172 px), and
+   the mode line in the top strip narrows 30 px once the time control is decided; both are anchored at the right.
+4. Squads on a computer: each squad's clock in the left column widens 11 px with its drain arrows (#1240 kept the line under the
+   board still, not these rows).
+5. Smaller: the boss dock's status line grows 3 px when it wraps an icon; on a 360 px phone a tower boss's prop room moves 5 px.

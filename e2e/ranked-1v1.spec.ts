@@ -286,12 +286,27 @@ test("resigning, then a flag: Play again queues both again; each game counts", {
   const pool = poolName();
   // (A test's clock: 6 s each side, no increment.)
   await meet(a, b, pool, "&clock=6");
+  // (Nothing shifts, Dec 11: a phone's footer (its status line, Offer a draw greyed until play) and the chat under it keep their box from
+  // the vote through the Timer line into play; sampled every 40 ms until the first two moves are made.)
+  await a.evaluate(() => {
+    const seen: number[][] = [];
+    (window as any).__footer = seen;
+    const t = setInterval(() => {
+      const els = [".play-footer.dv-panel", ".dv-chat"].map((q) => document.querySelector(q));
+      if (els.every(Boolean)) seen.push(els.flatMap((e) => { const r = e!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+    }, 40);
+    (window as any).__stopFooter = () => clearInterval(t);
+  });
   await waitForPlay(a, b);
   let { white, black } = await bySide(a, b);
   await tapMove(white, "e2e4");
   await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
   await tapMove(black, "e7e5");
   await expect(white.locator(".dv-status")).toHaveText("Your move", { timeout: 10_000 });
+  await a.evaluate(() => (window as any).__stopFooter());
+  const footer = (await a.evaluate(() => (window as any).__footer)) as number[][];
+  expect(footer.length, "the footer sampled from the vote to play").toBeGreaterThan(20);
+  for (const f of footer) f.forEach((v, i) => expect(Math.abs(v - footer[0]![i]!), "the footer and the chat keep their box").toBeLessThanOrEqual(1));
   // Before your 3rd move it's a leave (L1); in placements there are no rank points to take, so it goes on the record.
   await resign(white, "Resign", "It counts as a loss, and resigning this early goes on your record.");
   await expect(black.getByTestId("es-title")).toHaveText("Victory!");
