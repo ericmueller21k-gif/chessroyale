@@ -150,7 +150,7 @@ export function chunkFailed(error: unknown, build: () => Promise<"another" | "sa
  * never settles, so nothing goes on to use it (Nov 15: "reading 'loadIntro'" of undefined) or backs out as from a failure; otherwise
  * the load's own error, as if nothing had taken it over.
  */
-export function chunk<M>(load: Promise<M>): Promise<M> {
+export function chunk<M>(load: Promise<M | undefined>): Promise<M> {
   return load.then((m) =>
     m !== undefined
       ? m
