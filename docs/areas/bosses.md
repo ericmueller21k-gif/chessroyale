@@ -127,7 +127,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   from the `/bosses` picker (his tile on the select screen is dark and locked for everyone).
 - **The Boss raid screen's character select** (Eric, Oct 16; now the Boss Battle screen's, Oct 26; Oct 29: your stage and a party's two invite circles, VS, a smaller "?" box, the five-level difficulty and START, docs/decisions/2026-10-29-boss-battle-look.md; docs/decisions/2026-10-16-boss-character-select.md;
   `components/BossSelect.tsx`, `characters/boss-select.ts`): a tile per boss you can meet, the picked one on a stage in
-  its idle (one sprite animating, on the shared loop; reduced motion: a still, no drop). **The grid** (Eric, Oct 21 to 23; from a Street Fighter 6 select;
+  its idle (one sprite animating, on the shared loop; reduced motion: a still, no drop), his moves and his sounds made ahead there
+  (`prewarmBoss`: the sounds in the sound worker, so the battle's first one isn't made on the page; Dec 11). **The grid** (Eric, Oct 21 to 23; from a Street Fighter 6 select;
   docs/decisions/2026-10-23-boss-select-sf.md): sixteen tiles since Folio (nineteen for an admin, a fourth row of one), all the very same square slanted tile (Nov 12, Eric: `TILE_RATIO` 1; visible
   width 0.8 of its height, a slant of a fifth of its width), a 4 px gap between neighbors and rows (`TILE_GAP`), six to a row on a phone
   (6, 6, 4; 6, 6, 6, 1 for an admin: `rowSizes` in `characters/boss-select.ts` fills full rows of six and puts the rest on the

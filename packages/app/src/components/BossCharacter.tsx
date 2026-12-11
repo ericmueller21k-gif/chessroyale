@@ -10,7 +10,7 @@ import { stanceAt } from "../characters/stance.ts";
 import { type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import type { Facing } from "../characters/sprite-kit.ts";
 import type { BossView, GameView, Phase } from "../game.ts";
-import { play, warmSounds } from "../sound.ts";
+import { play, warmSounds, type SoundName } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 import { EFFECTS, POWER_MOMENTS } from "../characters/power-art.ts";
 // (Each frame's pixels from BossEffect's one cache, so what's drawn ahead there (prewarmSprite) is what's drawn here: Nov 14 review.)
@@ -337,12 +337,12 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     keepStranger();
     return () => releaseStranger();
   }, [kit?.ch.id]);
-  // His sounds and his powers' made ahead, in idle moments, so a first play never stalls a slow phone.
+  // His sounds and his powers' made ahead, in idle moments, so a first play never stalls a slow phone. (The Boss Battle screen asks
+  // first, for the boss picked there: prewarmBoss. Here they're only those not asked yet, a raid's or a random pick's.)
   useEffect(() => {
     if (!kit) return;
-    const m = POWER_MOMENTS[kit.ch.name];
-    const fx = m ? [m.power, m.ultimate, m.powerHit, m.ultimateHit, ...Object.values(m.more ?? {})].flatMap((x) => x?.effects ?? []) : [];
-    warmSounds([...Object.values(kit.sounds), ...fx.flatMap((e) => Object.values(EFFECTS[e].sounds))]);
+    const fx = powerEffects(kit);
+    warmSounds(bossSounds(kit));
     // His moves and his powers' effects are made when first read (sprite.ts lazyAnim), their parts painted when first drawn
     // (lazyParts): both done here first, in quiet slices, so what follows draws ahead from them without building a boss in one stall.
     const chs = [kit.ch, ...(full && full.ch !== kit.ch ? [full.ch] : []), ...new Set(fx.map((e) => EFFECTS[e].ch))];
@@ -635,6 +635,13 @@ export function BossFace({ boss, class: cls = "", label, live = false }: { boss:
  * whole figure and his phone's bar.
  */
 export const portraitAnims = (): Anim[] => Object.values(BOSS_KITS).flatMap((k) => artOf(k).anims[k.portrait.anim] ?? []);
+/** A boss's powers' effects (POWER_MOMENTS): their drawings and sounds, made ahead with his. */
+const powerEffects = (kit: BossKit) => {
+  const m = POWER_MOMENTS[kit.ch.name];
+  return m ? [m.power, m.ultimate, m.powerHit, m.ultimateHit, ...Object.values(m.more ?? {})].flatMap((x) => x?.effects ?? []) : [];
+};
+/** His sounds and his powers' (synthesized ones are made ahead in the sound worker: warmSounds). */
+export const bossSounds = (kit: BossKit): SoundName[] => [...Object.values(kit.sounds), ...powerEffects(kit).flatMap((e) => Object.values(EFFECTS[e].sounds))];
 export const bossAnims = (name: string | undefined): (() => void)[] => {
   const kit = bossKit(name);
   return kit ? artSteps([kit.ch, ...(kit.bar ? [kit.bar] : [])]) : [];
@@ -725,11 +732,13 @@ export function watchSides(el: HTMLElement | null, fit: () => void): () => void 
  * Worked out from his drawing, no number per boss. Elsewhere none.
  */
 function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
+  // (The window first: on a phone, reading his box forced the new screen's whole layout inside the render's own task. Dec 11.)
+  if (!matchMedia(media(COMPUTER_LAYOUT)).matches) return void at.removeProperty("--bs-head");
   const kit = bossKit(name);
   const box = side.querySelector(".boss-char")?.getBoundingClientRect();
   const sprite = side.querySelector(".boss-char-sprite");
   const drawn = kit ? SIDE_REACH[kit.ch.id] : undefined;
-  if (!matchMedia(media(COMPUTER_LAYOUT)).matches || !kit || !box?.width || !sprite || !drawn) return void at.removeProperty("--bs-head");
+  if (!kit || !box?.width || !sprite || !drawn) return void at.removeProperty("--bs-head");
   const mirror = placeFacing(kit, kit.ch, "side").mirror;
   const cv = figureRestBox(sprite, kit.ch, mirror);
   const sx = cv.width / kit.ch.w;

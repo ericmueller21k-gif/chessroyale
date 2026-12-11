@@ -316,7 +316,7 @@ test("sounds: ticks in the last free seconds, a sting at sudden death, quieter t
   expect(await page.evaluate(() => (window as any).__soundLog.every((l: string) => l.endsWith(":muted")))).toBe(true);
 });
 
-test("the clock line never moves (Dec 4): both squads' boxes keep their edges while the free pill shows a number, then runs out, and the drain arrows come and go", { tag: "@phone-only" }, async ({ page }) => {
+test("the clock line never moves (Dec 4): both squads' boxes (and the board's number, Dec 11) keep their edges while the free pill shows a number, then runs out, and the drain arrows come and go", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   await testLobby(page, "pairs");
   await nextDuty(page, null);
@@ -325,9 +325,10 @@ test("the clock line never moves (Dec 4): both squads' boxes keep their edges wh
     const seen: { xs: number[]; pill: string }[] = [];
     (window as any).__clockLine = seen;
     const t = setInterval(() => {
-      const sides = [...document.querySelectorAll<HTMLElement>(".sq-clockline > .sq-clockline-side")];
+      // (And the board's number over the board (Dec 11): its edges stay put as the status words beside it change.)
+      const sides = [...document.querySelectorAll<HTMLElement>(".sq-clockline > .sq-clockline-side, .sq-status-row > .sq-board-no")];
       const pill = document.querySelector(".sq-clockline .sq-free")?.textContent ?? "";
-      if (sides.length === 2) seen.push({ xs: sides.flatMap((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]), pill });
+      if (sides.length === 3) seen.push({ xs: sides.flatMap((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]), pill });
     }, 40);
     (window as any).__stopClockLine = () => clearInterval(t);
   });
