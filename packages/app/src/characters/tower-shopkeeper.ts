@@ -12,7 +12,7 @@
  * the two hind flippers are painted once; the fore-flippers are painted from points (shoulder, elbow, tip) per pose.
  */
 import { canvas, ellipse, poly, toGrid, type Canvas } from "./paint.ts";
-import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const SHOPKEEPER_PALETTE = {
   k: "#0e1014", // outline
@@ -43,7 +43,7 @@ const OY = 4;
 const H = 64 + OY;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -173,7 +173,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "glance", "open", "happy", "talk1", "talk2", "talk3", "talk2b", "sniff", "pleased"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** The gold pillbox cap: the clerk's, pixel for pixel. */
 PARTS["cap"] = {
@@ -215,7 +215,7 @@ function bodyPart(): Painted {
   dots(cv, [[29, 38], [26, 47], [27, 47], [31, 52]], "C");
   return crop(cv);
 }
-const BODY = painted("body", bodyPart);
+const BODY = () => painted("body", bodyPart);
 
 /** The hind flippers, one fishtail spread flat on the floor, fanned at both tips, dark lines between the digits. */
 function tail(): Painted {
@@ -243,7 +243,7 @@ function tail(): Painted {
   dots(cv, [[20, 56], [21, 57], [22, 58], [46, 56], [45, 57], [44, 58]], "p");
   return crop(cv);
 }
-const TAIL = painted("tail", tail);
+const TAIL = () => painted("tail", tail);
 
 // ---- Fore-flippers: a short paddle stroked from the shoulder, fattest in the middle, a dark tip.
 
@@ -324,8 +324,8 @@ function build(p: Pose): Layer[] {
 
   put("shadow", 17, GROUND - 2);
   add(flipper(mv(FAR[p.far ?? "side"]), true));
-  add(BODY, 0, uy);
-  add(TAIL);
+  add(BODY(), 0, uy);
+  add(TAIL());
   const hx = HX0 + (p.hx ?? 0);
   const hy = HY0 + (p.hy ?? 0) + uy;
   put(`head:${p.mood ?? "calm"}`, hx, hy);
@@ -350,7 +350,7 @@ function f(ms: number, p: Pose, extra: Partial<Frame> = {}): Frame {
  * Idle (3 s): a slow 1 px breath; a slow blink; a sly side-glance with the brow up; a pleased
  * little nose wiggle; another blink.
  */
-const idle: Anim = {
+const idle: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 30 }, (_, i) => {
     const bob = i % 15 >= 8 ? 1 : 0;
@@ -361,10 +361,10 @@ const idle: Anim = {
     else if (i === 21 || i === 23 || i === 25) mood = "pleased";
     return f(100, { bob, mood, hx: i >= 15 && i <= 17 ? 1 : 0 });
   }),
-};
+}));
 
 /** Talk (1.2 s): chatting with a customer: the muzzle opens and shuts, the near flipper gestures, a brow lifts. */
-const talk: Anim = {
+const talk: Anim = lazyAnim(() => ({
   loop: true,
   frames: [
     f(150, { mood: "talk1", near: "side" }),
@@ -376,10 +376,10 @@ const talk: Anim = {
     f(150, { mood: "talk3", near: "side", bob: 1 }),
     f(150, { mood: "calm", near: "side" }),
   ],
-};
+}));
 
 /** Wave (1.2 s, once): a friendly wave with the front flipper, eyes happy, then back to his idle pose. */
-const wave: Anim = {
+const wave: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(100, { mood: "open", near: "lift" }),
@@ -392,10 +392,10 @@ const wave: Anim = {
     f(120, { mood: "pleased", near: "lift" }),
     f(260, { mood: "calm" }),
   ],
-};
+}));
 
 /** He never leaves his shop: walk and sit are his idle's first frame. */
-const still: Anim = { loop: true, frames: [f(300, {})] };
+const still: Anim = lazyAnim(() => ({ loop: true, frames: [f(300, {})] }));
 
 export const SIDEKICK_TOWER_SHOPKEEPER: Character = {
   id: "sidekick-tower-shopkeeper",

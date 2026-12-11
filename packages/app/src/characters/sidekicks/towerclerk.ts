@@ -11,7 +11,7 @@
  * flippers are painted from points (shoulder, elbow, tip) per pose, so a new pose is a handful of numbers.
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
-import { lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
+import { lazyAnim, lazyParts, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 export const CLERK_PALETTE = {
   k: "#0e1014", // outline
@@ -51,7 +51,7 @@ const OY = 4;
 const H = 64 + OY;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -171,7 +171,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "open", "happy", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "gasp"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** The gold pillbox cap: a lit top, a gold band, a darker trim at the bottom. */
 PARTS["cap"] = {
@@ -256,7 +256,7 @@ function bodyPart(): Painted {
   dots(cv, [[39, 34], [39, 37]], "G");
   return crop(cv);
 }
-const BODY = painted("body", bodyPart);
+const BODY = () => painted("body", bodyPart);
 
 // ---- Flippers: a tapering stroke from the shoulder: slate sleeve, gold cuff, black flipper.
 
@@ -368,7 +368,7 @@ function build(p: Pose): Layer[] {
   else put("foot:far", 33 + dx + (fl.x ?? 0), 57 - air - (fl.lift ?? 0));
   add(flipper(mv(FAR[p.far ?? "side"]), true));
   if (!p.noTail) put("tail", 14 + ux, 52 + uy);
-  add(BODY, ux, uy);
+  add(BODY(), ux, uy);
   if (sit) put("foot", 34 + dx, 53);
   else put("foot", 26 + dx + (nl.x ?? 0), 57 - air - (nl.lift ?? 0));
   const hx = HX0 + (p.hx ?? 0) + ux;
@@ -419,7 +419,7 @@ function f(ms: number, p: Pose, extra: Partial<Frame> = {}): Frame {
 // ---- Animations.
 
 /** Idle (3 s): breathes, a slow blink, straightens his bow tie with a flipper, a small polite nod. */
-const idle: Anim = {
+const idle: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 30 }, (_, i) => {
     const bob = i % 15 >= 8 ? 1 : 0;
@@ -436,10 +436,10 @@ const idle: Anim = {
       tie: i >= 10 && i <= 13 ? "tilt" : "ok",
     });
   }),
-};
+}));
 
 /** Walk (0.6 s): a dignified waddle, rocking side to side, flippers out for balance, cap steady. */
-const walk: Anim = {
+const walk: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 6 }, (_, i) => {
     const lean = [-1, -1, 0, 1, 1, 0][i]!;
@@ -452,20 +452,20 @@ const walk: Anim = {
       feet: { n: { lift: [2, 1, 0, 0, 0, 0][i]!, x: [1, 1, 0, 0, 0, 0][i]! }, f: { lift: [0, 0, 0, 2, 1, 0][i]!, x: [0, 0, 0, 1, 1, 0][i]! } },
     }, i === 2 || i === 5 ? { cue: "step" } : {});
   }),
-};
+}));
 
 /** Sit (loops): on a stool facing the board, flippers folded, a slow blink, leaning in to think now and then. */
-const sit: Anim = {
+const sit: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 16 }, (_, i) => {
     const lean = i >= 6 && i <= 11;
     const blink = i === 3 || i === 4 || i === 13;
     return f(200, { sit: true, near: "fold", mood: blink ? (lean ? "thinkBlink" : "blink") : lean ? "think" : "calm", bob: i % 8 >= 4 ? 1 : 0, hx: lean ? 1 : 0, hy: lean ? 1 : 0 });
   }),
-};
+}));
 
 /** Wave (once, 1.2 s): raises a flipper in a courteous wave, a small bow, then back to his idle pose. */
-const wave: Anim = {
+const wave: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(100, { mood: "open", far: "out" }),
@@ -480,10 +480,10 @@ const wave: Anim = {
     f(100, { mood: "blink", near: "fold", bob: 1, hy: 1, hx: 1 }),
     f(150, { mood: "calm" }),
   ],
-};
+}));
 
 /** Entrance: waddles in from the left, stops, a small bow. */
-const entrance: Anim = {
+const entrance: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     ...[-10, -8, -6, -4, -3, -1].map((dx, i) =>
@@ -503,18 +503,18 @@ const entrance: Anim = {
     f(100, { mood: "happy", near: "fold", hy: 1 }),
     f(300, { mood: "calm" }),
   ],
-};
+}));
 
 /** Thinking (loops): a flipper to his chin, eyes up, a foot tapping, thought puffs rising. */
-const thinking: Anim = {
+const thinking: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 12 }, (_, i) =>
     f(150, { mood: i === 8 ? "thinkBlink" : "think", near: "chin", hx: 1, hy: -1, bob: i % 6 >= 3 ? 1 : 0, feet: { f: i % 4 === 1 ? { lift: 1 } : {} } }, { specks: thoughts(i % 6 < 1 ? 0 : i % 6 < 3 ? 1 : i % 6 < 5 ? 2 : 3) }),
   ),
-};
+}));
 
 /** His move: an "after you" sweep of the flipper toward the board. */
-const move: Anim = {
+const move: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(90, { mood: "calm", bob: 1, far: "out" }),
@@ -524,10 +524,10 @@ const move: Anim = {
     f(110, { mood: "calm", far: "out", near: "fold" }),
     f(150, { mood: "calm" }),
   ],
-};
+}));
 
 /** A capture: a tidy little hop of delight, a flipper up, gold twinkles; then a satisfied smirk. */
-const capture: Anim = {
+const capture: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(80, { mood: "open", bob: 2, far: "out" }),
@@ -538,10 +538,10 @@ const capture: Anim = {
     f(120, { mood: "happy", near: "tie", tie: "ok" }, { specks: twinkles(4, 2) }),
     f(250, { mood: "smug", near: "fold", hy: -1 }),
   ],
-};
+}));
 
 /** Hurt: a jolt that pops his cap up and knocks his tie askew; he winces, then puts himself back in order. */
-const hurt: Anim = {
+const hurt: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(70, { mood: "hurt", bob: 2, capY: 4, capTilt: true, tie: "tilt", near: "out", far: "out" }, { cue: "poof", pal: FLASH, shake: [1, 0] }),
@@ -553,10 +553,10 @@ const hurt: Anim = {
     f(120, { mood: "calm", near: "tie" }),
     f(160, { mood: "calm" }),
   ],
-};
+}));
 
 /** Check: a raised flipper and a bright look, a little gold "!" - he announces it politely, twice. */
-const check: Anim = {
+const check: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(100, { mood: "open", far: "out", bob: 1 }),
@@ -566,21 +566,21 @@ const check: Anim = {
     f(150, { mood: "smug", far: "point", near: "fold" }),
     f(160, { mood: "calm", near: "fold" }),
   ],
-};
+}));
 
 /** Smug: chin up, eyes half shut, a smirk, a flipper folded, a slow nod. */
-const smug: Anim = {
+const smug: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 8 }, (_, i) => f(150, { mood: i === 5 ? "blink" : "smug", near: "fold", hy: i < 3 || i > 5 ? -1 : 0, bob: i % 4 === 2 ? 1 : 0 })),
-};
+}));
 
 /** Rattled: pinprick eyes, a wobbly beak, trembling, cap and tie askew, sweat flying. */
-const rattled: Anim = {
+const rattled: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 8 }, (_, i) =>
     f(80, { mood: "rattled", near: "out", far: "out", dx: i % 2 ? 1 : 0, bob: i % 4 === 2 ? 1 : 0, capTilt: true, capX: i % 2 ? 0 : 1, tie: "tilt" }, { specks: sweat(i) }),
   ),
-};
+}));
 
 /** Defeat: a jolt, the cap flies off, he wobbles and topples onto his back; the cap lands on his tummy. */
 const LIE_CX = 38;
@@ -590,7 +590,7 @@ function lying(cap: Pt | null, extra: Speck[] = []): Frame["layers"] {
   void extra;
   return [{ part: "shadow", x: 18, y: GROUND - 2 }, ...body, ...(cap ? [{ part: "cap:tilt", x: cap[0], y: cap[1] }] : [])];
 }
-const defeat: Anim = {
+const defeat: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(80, { mood: "hurt", bob: 2, capY: 5, capTilt: true, tie: "tilt", near: "out", far: "out" }, { cue: "poof", pal: FLASH, shake: [1, 0] }),
@@ -601,10 +601,10 @@ const defeat: Anim = {
     low({ ms: 160, layers: lying([38, 26]), specks: [...star(14, 30), ...star(24, 26, "x")] }),
     low({ ms: 1000, layers: lying([37, 29]), specks: [...star(16, 28, "x"), ...star(26, 25)] }),
   ],
-};
+}));
 
 /** Victory: happy hops, waving, gold twinkles all round. Then again. */
-const victory: Anim = {
+const victory: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 12 }, (_, i) => {
     const air = [0, 2, 4, 4, 2, 0, 0, 2, 4, 4, 2, 0][i]!;
@@ -619,7 +619,7 @@ const victory: Anim = {
       hy: air > 2 ? -1 : 0,
     }, { specks: twinkles(i, 3), cue: i === 2 || i === 8 ? "ding" : undefined });
   }),
-};
+}));
 
 export const SIDEKICK_TOWER_CLERK: Character = {
   id: "sidekick-tower-clerk",

@@ -15,7 +15,7 @@
  * hand; the scoop is painted per angle and fill, its grip in the wing's hand. A pose is a handful of numbers.
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
-import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
+import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 const PALETTE = {
   k: "#0e1014", // outline
@@ -116,7 +116,7 @@ function stamp(cv: Canvas, rows: readonly string[], x0: number, y0: number): voi
 
 // ---- The body: a round grey pigeon, the neck sheen, the red vest with its V and buttons, the white apron.
 
-const BODY = reg("body", () => {
+const BODY = (): Painted => reg("body", () => {
   const cv = canvas(W, H);
   const low = ell(24, 45, 12.5, 11.5);
   const up = ell(26, 34, 10.5, 10.5);
@@ -147,7 +147,7 @@ const BODY = reg("body", () => {
   return crop(cv);
 });
 
-const TAIL = reg("tail", () => {
+const TAIL = (): Painted => reg("tail", () => {
   const cv = canvas(W, H);
   const t = inPoly([[16, 42], [3.5, 47.5], [4.5, 52.5], [16, 51]]);
   fill(cv, t, (x, y) => (x <= 6 ? "A" : y <= 47 ? "C" : "B"));
@@ -349,9 +349,9 @@ function build(p: Pose): { layers: Layer[]; mouth?: Pt } {
   const add = (l: Painted, ox = 0, oy = 0) => put(l.name, l.at[0] + ox, l.at[1] + oy);
   const up = (q: Pt): Pt => [q[0] + dx, q[1] + bob];
   if (p.far) add(wingPart([up(FSH), up(p.far[0]), up(p.far[1])], true));
-  add(TAIL, dx);
+  add(TAIL(), dx);
   put("foot:far", 16 + dx, 55);
-  add(BODY, dx);
+  add(BODY(), dx);
   put("foot:near", 24 + dx, 55);
   put("bowtie", 28 + dx, 23 + Math.min(bob, 1));
   add(headPart(p.mood ?? "calm", p.tilt ?? 1), (p.hx ?? 0) + dx, (p.hy ?? 0) + bob);
@@ -434,7 +434,7 @@ function f(ms: number, p: Pose, extra: Partial<Frame> & { pour?: readonly number
  * and reaches back for more.
  */
 const POUR_M = mouthOf(WG.tip[1], 42);
-const idle: Anim = {
+const idle: Anim = lazyAnim(() => ({
   loop: true,
   frames: [
     f(300, { wing: "dip", scoop: [95, 0], tilt: 2, hx: -1 }),
@@ -457,11 +457,11 @@ const idle: Anim = {
     f(600, { wing: "hold", tilt: 1 }),
     f(260, { wing: "ret", scoop: [160, 0], tilt: 1 }),
   ],
-};
+}));
 
 /** Wave (once, 1.2 s): sets the scoop down on the counter, waves hello with his wing, picks the scoop back up. */
 const DOWN: readonly [Pt, number] = [[38, 25], 0];
-const wave: Anim = {
+const wave: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(120, { wing: "rest", scoop: [0, 0], tilt: 2 }),
@@ -475,10 +475,10 @@ const wave: Anim = {
     f(110, { wing: "rest", scoop: [0, 0], tilt: 1 }),
     f(120, { wing: "hold", tilt: 1 }),
   ],
-};
+}));
 
 /** Entrance: comes up from a bartender's bow, scoop raised in greeting, a sparkle. */
-const entrance: Anim = {
+const entrance: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(140, { wing: "hold", bob: 2, hy: 3, tilt: 4, mood: "blink" }),
@@ -489,18 +489,18 @@ const entrance: Anim = {
     f(140, { wing: "level", scoop: [-5, 2], tilt: 1, mood: "happy" }),
     f(300, { wing: "hold", tilt: 1 }),
   ],
-};
+}));
 
 /** Thinking (loops): head up, eye rolled up, the scoop's handle tapping under his beak, thought puffs rising. */
-const thinking: Anim = {
+const thinking: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 12 }, (_, i) =>
     f(160, { wing: "chin", scoop: [15, 0], bob: i % 4 === 1 ? 1 : 0, tilt: -1, hx: i >= 6 ? 1 : 0, mood: i === 9 ? "blink" : "think" }, { specks: thoughts(i % 6 < 1 ? 0 : i % 6 < 3 ? 1 : i % 6 < 5 ? 2 : 3) }),
   ),
-};
+}));
 
 /** His move: a scoop of seed held out and a quick pinch poured, as if serving the move. */
-const move: Anim = {
+const move: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(90, { wing: "level", scoop: [-5, 2], tilt: 1, mood: "bold" }),
@@ -509,10 +509,10 @@ const move: Anim = {
     f(110, { wing: "back", scoop: [5, 0], tilt: 2, hx: 1, mood: "happy" }),
     f(150, { wing: "hold", tilt: 1 }),
   ],
-};
+}));
 
 /** A capture: scoop thrown up high in triumph, both wings up, seed sparkles. */
-const capture: Anim = {
+const capture: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(80, { wing: "hold", bob: 2, mood: "bold", tilt: 2 }),
@@ -523,10 +523,10 @@ const capture: Anim = {
     f(120, { wing: "level", scoop: [-5, 2], mood: "smug", tilt: 1 }),
     f(160, { wing: "hold", mood: "calm", tilt: 1 }),
   ],
-};
+}));
 
 /** Hurt: a flash, a shudder, a puff of feathers, eyes squeezed; then he shakes it off. */
-const hurt: Anim = {
+const hurt: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(70, { wing: "droop", scoop: [15, 0], mood: "hurt", tilt: -1, hx: -2, bob: 1 }, { cue: "poof", pal: FLASH, shake: [1, 0], specks: feathers(0) }),
@@ -536,10 +536,10 @@ const hurt: Anim = {
     f(120, { wing: "hold", mood: "blink", tilt: 1 }),
     f(160, { wing: "hold", mood: "calm", tilt: 1 }),
   ],
-};
+}));
 
 /** Check: two sharp jabs of the scoop at the board, a determined eye. */
-const check: Anim = {
+const check: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(100, { wing: "level", scoop: [-5, 0], mood: "bold", tilt: 1 }),
@@ -549,23 +549,23 @@ const check: Anim = {
     f(150, { wing: "jab", scoop: [-5, 0], mood: "smug", tilt: 1, hx: 1 }),
     f(160, { wing: "hold", mood: "smug", tilt: 1 }),
   ],
-};
+}));
 
 /** Smug (loops): chin up, eyelids low, the scoop propped at his shoulder, a slow pleased nod. */
-const smug: Anim = {
+const smug: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 8 }, (_, i) => f(170, { wing: i >= 3 && i <= 5 ? "back" : "hold", scoop: [-10, 0], mood: "smug", tilt: i >= 3 && i <= 5 ? 0 : -1, hy: i === 4 ? 1 : 0 })),
-};
+}));
 
 /** Rattled (loops): wide eyes, worried brows, beak open, the scoop clutched to his chest, trembling, sweat flying. */
-const rattled: Anim = {
+const rattled: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 8 }, (_, i) => f(80, { wing: "clutch", scoop: [-25, 0], mood: "rattled", tilt: 0, dx: i % 2 ? 1 : -1, bob: i % 4 === 2 ? 1 : 0 }, { specks: sweat(i) })),
-};
+}));
 
 /** Defeat: a flash, dizzy eyes, the scoop drops onto the counter, he slumps with his head hung, stars circling. */
 const SLUMP: Pose = { wing: "droop", down: [[41, 27], 0], mood: "out", tilt: 4, bob: 3, hy: 2 };
-const defeat: Anim = {
+const defeat: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     f(80, { wing: "droop", scoop: [15, 0], mood: "hurt", tilt: -1, hx: -1 }, { cue: "poof", pal: FLASH, shake: [1, 0], specks: feathers(0) }),
@@ -575,10 +575,10 @@ const defeat: Anim = {
     f(160, SLUMP, { specks: dizzy(4.5) }),
     f(1000, SLUMP, { specks: dizzy(6) }),
   ],
-};
+}));
 
 /** Victory (loops): bouncing with both wings up, the scoop held high, seed confetti and sparkles. */
-const victory: Anim = {
+const victory: Anim = lazyAnim(() => ({
   loop: true,
   frames: Array.from({ length: 12 }, (_, i) => {
     const upb = i % 4 < 2;
@@ -587,7 +587,7 @@ const victory: Anim = {
       specks: [...confetti(i), ...(i % 3 === 0 ? star(8 + (i % 4) * 2, 8) : []), ...(i % 4 === 1 ? heart(44, 4) : [])],
     });
   }),
-};
+}));
 
 export const SIDEKICK_BIRDIE_BARTENDER: Character = {
   id: "sidekick-birdie-bartender",
@@ -600,5 +600,5 @@ export const SIDEKICK_BIRDIE_BARTENDER: Character = {
   parts: PARTS,
   // (In the game, Nov 23: the town's bake wants a walk and a sit (scripts/bake-sidekicks.ts); he never walks or sits (he keeps the bar,
   // not a town bot), so both are his idle's first frame, held.)
-  anims: { idle, walk: { loop: true, frames: [idle.frames[0]!] }, sit: { loop: true, frames: [idle.frames[0]!] }, wave, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory },
+  anims: { idle, walk: lazyAnim(() => ({ loop: true, frames: [idle.frames[0]!] })), sit: lazyAnim(() => ({ loop: true, frames: [idle.frames[0]!] })), wave, entrance, thinking, move, capture, hurt, check, smug, rattled, defeat, victory },
 };
