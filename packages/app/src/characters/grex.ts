@@ -19,7 +19,7 @@ import { canvas, ellipse, flame as flameGrid, inEllipse, inPoly, roundLight, sha
 import type { Beat } from "./boss-beats.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { moved } from "./attack-frame.ts";
-import { lazyAnim, lazyParts, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, lieDown, onUse, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const GREX_PALETTE = {
   k: "#1e0e05", // outline
@@ -223,20 +223,20 @@ function head(mood: Mood): Part {
 // ---- Torso: upright, a cream belly on the near side, spots.
 
 const TORSO_AT: Pt = [19, 22];
-const torso: Part = (() => {
+const torso = onUse((): Part => {
   const cv = canvas(20, 22);
   const shape: Pt[] = [[5, 0.5], [14, 0.5], [18, 5], [19.5, 13], [17, 20], [10, 21.5], [3, 20], [0.5, 12], [1.5, 5]];
   shade(cv, inPoly(shape), "dcCh", (x, y) => 0.98 - 0.035 * x - 0.02 * y);
   spots(cv, 9, 6, 1.9);
   shade(cv, (x, y) => inPoly(shape)(x, y) && inEllipse(13.5, 13.5, 4.6, 7.6)(x, y), "Uuu", (x, y) => 1.05 - 0.05 * x - 0.01 * y);
   return { grid: toGrid(cv) };
-})();
+});
 
-const shadow: Part = (() => {
+const shadow = onUse((): Part => {
   const cv = canvas(46, 3);
   ellipse(cv, 23, 1.5, 23, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 /** A hoof seen from the side, toe forward (`dir` 1 to our right). */
 function hoof(dir: 1 | -1): Part {
@@ -368,7 +368,7 @@ function mane(seed: number, big = false): Part {
 
 // (Made the first time a frame draws them: sprite.ts lazyParts.)
 const { parts: PARTS, add } = lazyParts();
-add("shadow", () => shadow);
+add("shadow", shadow);
 add("hoofL", () => hoof(-1));
 add("hoofR", () => hoof(1));
 
@@ -384,7 +384,7 @@ function bodyPart(nx: number, ny: number): { name: string; at: Pt } {
     const neck = paintLimb([[27, 27], [25, 18], [22, 8], [NECK_TOP[0] + nx, NECK_TOP[1] + ny]], 3.6, { spotEvery: 5, spotFrom: 1.5 });
     const x0 = Math.min(neck.at[0], TORSO_AT[0]);
     const y0 = Math.min(neck.at[1], TORSO_AT[1]);
-    const tg = torso.grid;
+    const tg = torso().grid;
     const w = Math.max(neck.at[0] + neck.part.grid[0]!.length, TORSO_AT[0] + tg[0]!.length) - x0;
     const h = Math.max(neck.at[1] + neck.part.grid.length, TORSO_AT[1] + tg.length) - y0;
     const cv = canvas(w, h);

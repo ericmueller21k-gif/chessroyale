@@ -18,7 +18,7 @@
  */
 import { canvas, inEllipse, inPoly, roundLight, toGrid, type Canvas } from "./paint.ts";
 import { RECLUSE, RECLUSE_BUST, RECLUSE_PALETTE, recluseLayers, type Brows, type Eyes, type Mouth, type ReclusePose } from "./recluse.ts";
-import { frameKeys, joinParts, lazyAnim, lazyParts, mapFrames, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { frameKeys, joinParts, lazyAnim, lazyParts, mapFrames, onUse, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 type Pt = readonly [number, number];
 export type Age = "child" | "teen" | "young";
@@ -633,7 +633,7 @@ const frame = (age: Age, ms: number, p: AgePose, extra: Partial<Frame> = {}): Fr
  * The child (4.6 s): he can't keep still. A breath; he looks up at us, then off to our left and our right (taking
  * everything in); he swings his arms a little, rocks up on his toes and back; scuffs a sneaker; a blink; a quick smile.
  */
-const CHILD_IDLE: { ms: number; p: AgePose }[] = Array.from({ length: 38 }, (_, i) => {
+const CHILD_IDLE = onUse((): { ms: number; p: AgePose }[] => Array.from({ length: 38 }, (_, i) => {
   const eyes: Eyes = i === 3 || i === 27 ? "shut" : i >= 8 && i < 12 ? "readL" : i >= 12 && i < 16 ? "readR" : i >= 30 && i < 33 ? "down" : "ahead";
   const swing = [0, 1, 2, 1, 0, -1, -2, -1][i % 8]!;
   const swinging = i >= 16 && i < 26;
@@ -652,12 +652,12 @@ const CHILD_IDLE: { ms: number; p: AgePose }[] = Array.from({ length: 38 }, (_, 
       headDx: i >= 9 && i < 11 ? -1 : i >= 13 && i < 15 ? 1 : 0,
     },
   };
-});
+}));
 /**
  * At 13 (4.8 s): hands in his pockets, weight on one hip then the other; a sideways glance, a brow up, his head
  * tipped; a blink; he scuffs a loafer and looks back up at us with the stare.
  */
-const TEEN_IDLE: { ms: number; p: AgePose }[] = Array.from({ length: 40 }, (_, i) => {
+const TEEN_IDLE = onUse((): { ms: number; p: AgePose }[] => Array.from({ length: 40 }, (_, i) => {
   const eyes: Eyes = i === 5 || i === 33 ? "shut" : i >= 10 && i < 17 ? "readR" : i >= 22 && i < 28 ? "down" : "ahead";
   return {
     ms: 120,
@@ -670,12 +670,12 @@ const TEEN_IDLE: { ms: number; p: AgePose }[] = Array.from({ length: 40 }, (_, i
       toe: i >= 23 && i < 27 && i % 2 ? "l" : undefined,
     },
   };
-});
+}));
 /**
  * At 20 (4.8 s), close to today's: standing still, a slow breath; the stare at us, his eyes drop (to a board) and back;
  * his fingers curl in twice; a blink; once a brow twitches.
  */
-const YOUNG_IDLE: { ms: number; p: AgePose }[] = Array.from({ length: 40 }, (_, i) => {
+const YOUNG_IDLE = onUse((): { ms: number; p: AgePose }[] => Array.from({ length: 40 }, (_, i) => {
   const eyes: Eyes = i === 5 || i === 34 ? "shut" : i >= 12 && i < 26 ? "down" : "ahead";
   return {
     ms: 120,
@@ -686,9 +686,9 @@ const YOUNG_IDLE: { ms: number; p: AgePose }[] = Array.from({ length: 40 }, (_, 
       tie: i >= 8 && i < 12 ? 1 : 0,
     },
   };
-});
-const IDLES: Record<Age, { ms: number; p: AgePose }[]> = { child: CHILD_IDLE, teen: TEEN_IDLE, young: YOUNG_IDLE };
-const idleFrames = (a: Age): Frame[] => IDLES[a].map((s) => frame(a, s.ms, s.p));
+}));
+const IDLES: Record<Age, () => { ms: number; p: AgePose }[]> = { child: CHILD_IDLE, teen: TEEN_IDLE, young: YOUNG_IDLE };
+const idleFrames = (a: Age): Frame[] => IDLES[a]().map((s) => frame(a, s.ms, s.p));
 
 // ---- The growing step: a shimmer, a flash, the two silhouettes flickering, the older one in color.
 
@@ -922,8 +922,8 @@ const SCENE_W = W + GHOST_DX;
 const { parts: GHOST_PARTS, add: addGhost } = lazyParts();
 const GHOSTS = new Map<string, { part: Part; at: Pt }>();
 const ghostLayer = (i: number, bob: number, look: Eyes): Layer => {
-  const s = CHILD_IDLE[i % CHILD_IDLE.length]!;
-  const name = `ghost:${i % CHILD_IDLE.length}:${look}`;
+  const s = CHILD_IDLE()[i % CHILD_IDLE().length]!;
+  const name = `ghost:${i % CHILD_IDLE().length}:${look}`;
   let g = GHOSTS.get(name);
   if (!g) {
     g = ghostPart(RECLUSE_CHILD, frame("child", 0, { ...s.p, face: { ...s.p.face, eyes: s.p.face?.eyes === "shut" ? "shut" : look, mouth: "stern" }, toe: undefined, rise: 0 }));
@@ -1594,7 +1594,7 @@ const CUT_LAND = (): Frame[] => {
 };
 /** The child's pose in the conversation: his idle (CHILD_IDLE), his eyes on the man except his blinks, his mouth `mouth`. */
 const kidTalkPose = (i: number, mouth?: KidFace["mouth"]): AgePose => {
-  const s = CHILD_IDLE[i % CHILD_IDLE.length]!.p;
+  const s = CHILD_IDLE()[i % CHILD_IDLE().length]!.p;
   return { ...s, toe: undefined, face: { ...s.face, eyes: s.face?.eyes === "shut" ? "shut" : "readL", mouth: mouth ?? s.face?.mouth ?? "stern" } };
 };
 /** The man's eyes in the conversation: on the child, dropping to the floor now and then. */

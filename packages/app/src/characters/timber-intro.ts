@@ -8,7 +8,7 @@
  */
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
 import { BOSS_BEAVER, OY, PALETTE, PARTS, W, f, feetDust, puff, px, type Arm, type Pose, type Pt } from "./timber.ts";
-import { joinParts, lazyAnim } from "./sprite.ts";
+import { joinParts, lazyAnim, lazyParts, onUse } from "./sprite.ts";
 
 // ---- His battle intro (BOSS_BEAVER_INTRO, id `timber-intro`): he works on the left of the board, so he FACES OUR RIGHT
 // (his own frames mirrored). He walks to the giant log, heaves it up, carries it to the middle, stands it on end in
@@ -101,30 +101,29 @@ const shadowGrid = (cx: number, cy: number, rx: number, ry: number) => {
     } as Part,
   };
 };
-const LOG_PARTS: Record<string, Part> = {
-  "log:lying": { grid: gridOf(LOG_W, LOG_H, lyingKey) },
-  "log:standing": { grid: gridOf(LOG_W, LOG_H, standKey) },
-};
-const LY_SHADOW = shadowGrid(41, 63, 33, 5);
-const ST_SHADOW = shadowGrid(42, 62, 21, 6);
-LOG_PARTS["log:lyShadow"] = LY_SHADOW.part;
-LOG_PARTS["log:stShadow"] = ST_SHADOW.part;
+// (Each painted the first time a frame draws it.)
+const { parts: LOG_PARTS, add: addLog } = lazyParts();
+addLog("log:lying", () => ({ grid: gridOf(LOG_W, LOG_H, lyingKey) }));
+addLog("log:standing", () => ({ grid: gridOf(LOG_W, LOG_H, standKey) }));
+const LY_SHADOW = onUse(() => shadowGrid(41, 63, 33, 5));
+const ST_SHADOW = onUse(() => shadowGrid(42, 62, 21, 6));
+addLog("log:lyShadow", () => LY_SHADOW().part);
+addLog("log:stShadow", () => ST_SHADOW().part);
 /** The lying log turned `deg` degrees clockwise about its middle (it swings its right end down to stand on it). */
 const TILT_BOX = 96;
 function tiltLog(deg: number): string {
   const name = `log:tilt${deg}`;
-  if (!LOG_PARTS[name]) {
+  return addLog(name, () => {
     const a = (deg * Math.PI) / 180;
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    LOG_PARTS[name] = {
+    return {
       grid: gridOf(TILT_BOX, TILT_BOX, (x, y) => {
         const du = x + 0.5 - TILT_BOX / 2;
         const dv = y + 0.5 - TILT_BOX / 2;
         return lyingKey(Math.floor(40 + du * c + dv * s), Math.floor(49 - du * s + dv * c));
       }),
     };
-  }
-  return name;
+  });
 }
 
 // ---- His frames, mirrored into the intro's frame.
@@ -192,7 +191,7 @@ function intro(ms: number, p: Pose, x: IX = {}): Frame {
     const i = layers.findIndex((l) => l.part.startsWith("arm"));
     layers.splice(i < 0 ? layers.length : i, 0, logL);
     if (lg.kind !== "tilt" && lg.shadow) {
-      const sh = lg.kind === "lying" ? LY_SHADOW : ST_SHADOW;
+      const sh = lg.kind === "lying" ? LY_SHADOW() : ST_SHADOW();
       layers.splice(1, 0, { part: `log:${lg.kind === "lying" ? "lyShadow" : "stShadow"}`, x: lg.foot[0] - LOG_FOOT[0] + sh.at[0], y: lg.foot[1] - LOG_FOOT[1] + sh.at[1] });
     }
   }
