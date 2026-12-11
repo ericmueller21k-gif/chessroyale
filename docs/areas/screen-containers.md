@@ -40,7 +40,7 @@ in CSS px at 390 × 844 (phone), 768 × 1024 (tablet) and 1366 × 768 (laptop).
 
 | Container | Phone and tablet | Computer |
 | --- | --- | --- |
-| Top line, the squads strip (each squad's chip and clock), the mini boards | stacked at the top (36, 29, 54 tall) | the right column's top |
+| Top line, the squads strip (each squad's chip and clock), the mini boards | stacked at the top (36, 29, 54 tall) | the right column's top; at 900 to 1099 px the strip over the panel (from 1100 the standings' column) |
 | Status row (the board's number at the left, the words centered, the watchers at the right) | over the board, 20 tall | over the board, 40 tall |
 | Board, then the clock line (move arrows, both squads' clocks, the free pill) | the middle | the middle |
 | Panel (your duty card, the rules line, the turn order in Relay) | under the clock line | right column |
@@ -63,16 +63,11 @@ Every screen above was played a few moves on at every key size, each box sampled
 measuring). Lists that fill (the move list, a chat feed, the scoreboard's rows sliding as ranks change), words changing inside a box
 that keeps its size, and anything the player opens are not findings.
 
-Fixed in this PR: the 1 v 1 phone footer (its status line went blank under the Timer and Offer a draw came only at play, so the chat
+Fixed in #1366: the 1 v 1 phone footer (its status line went blank under the Timer and Offer a draw came only at play, so the chat
 jumped 46 px); the queue's "/ 100" sliding as the count grew; the 50 v 50 standings' ✓ pushing a finished player's name 15 px right;
 the Squads board number moving with the status words beside it (up to 89 px); Chat's unread count pushing the fold arrow 20 px.
 
-Open (each its own brief):
-1. Squads at 900 to 1099 px (a small window, a tablet across): the panel swaps the rules line and the duty card each half (48 to
-   147 px), and the squads strip under it jumps 94 px. The framed computer keeps the place with a gray "Waiting…" (`SlotIdle`).
-2. 50 v 50, every size: the other team's clock pill over the board grows 32 px leftward when its turn seconds show.
-3. 1 v 1 on a computer and a tablet across: the "Your move" chip by your clock changes width with its words (88 to 172 px), and
-   the mode line in the top strip narrows 30 px once the time control is decided; both are anchored at the right.
-4. Squads on a computer: each squad's clock in the left column widens 11 px with its drain arrows (#1240 kept the line under the
-   board still, not these rows).
-5. Smaller: the boss dock's status line grows 3 px when it wraps an icon; on a 360 px phone a tower boss's prop room moves 5 px.
+Fixed after (Dec 11, `docs/decisions/2026-12-11-shift-audit-2.md`): Squads' strip at 900 to 1099 px now sits over the panel (it jumped
+94 px); the 50 v 50 clock pill keeps the seconds' place with a "–" (it grew 32 px); the 1 v 1 chip is one width and the mode line
+at least "1 v 1 · Classic chess"; Squads' row clocks keep the ▼▼ room (11 px); the dock's boss face and the level arrow ↑↓ no
+longer change the line (3 px) or the name column (5 px). Nothing from the audit is open.
