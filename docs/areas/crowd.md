@@ -204,9 +204,10 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   second longer"; was 3.2). `?speed=bullet|blitz|rapid` skips the vote for tests (old ids map over: normal → rapid, variable →
   blitz; an unknown id gets Blitz).
 - **Between the votes nobody walks back** (Eric, Nov 28; [2026-11-28-vote-reset-pop.md](../decisions/2026-11-28-vote-reset-pop.md)): the pawns
-  stay in their zones through the result; as the next vote opens each is drawn anew on its side and fades in (`.vote-pawn.fresh`,
-  `vote-fade-in`), yours first, all in by `VOTE_RESET.spreadMs` (1.5 s). Reduced motion: all there at once. Squads' votes too.
-  Guard: `e2e/votes.spec.ts`, "the vote board…" (a per-frame record: no pawn moves but into a zone; all 100 in by 1.5 s).
+  stay in their zones through the result; as the next vote opens each is on its side at once and fades in (`.vote-pawn.fresh`,
+  `vote-fade-in`, every other vote its twin `fresh-b`), yours first, all in by `VOTE_RESET.spreadMs` (1.5 s). Reduced motion: all there at
+  once. Squads' votes too. Each other pawn is drawn once for all the votes (keyed by the player, Dec 11): a glide only with `.in`.
+  Guard: `e2e/votes.spec.ts`, "the vote board…" (a per-frame record, new with each vote shown: no pawn moves but into a zone; all 100 in by 1.5 s).
 - **The vote cards fill upward** (Eric, Nov 26; [2026-11-26-vote-card-fill.md](../decisions/2026-11-26-vote-card-fill.md)): no bar;
   each card's fill rises from its foot to its share of all the votes (`.vote-card-fill`, a `translateY` transition), the count at its foot, the box
   unchanged; phone and computer. Guard: `e2e/vote-hint.spec.ts`, "50 v 50's vote (Eric, Nov 26)…".
