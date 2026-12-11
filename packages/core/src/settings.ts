@@ -3088,7 +3088,7 @@ export function recluseFormsAt(raid: boolean, boss: { id?: string; form?: Reclus
 /**
  * The Hidden Boss's cutscene between his adult form and the cyborg (Nov 12; `components/RecluseCutscene.tsx`): after his fall,
  * before his phase change, solo and online (Nov 13). Eric: everything dims and a soft-edged spotlight shines on the board's middle; his ghost as a
- * child poofs into being above the board, drops and lands; then the 17 lines, each its own text box by its speaker,
+ * child poofs into being above the board, drops and lands; then Eric's 12 lines (his rewrite, Dec 11), each its own text box by its speaker,
  * typed out, a line of two sentences typing the first, holding about a second, then the second; each box up long enough
  * to read ("err on the slow side"); after the last, the child fades. Times in ms.
  */
@@ -3125,7 +3125,7 @@ export const RECLUSE_CUTSCENE = {
    * starts (`recluseCutscene`), then his phase change starts for everyone at once. The scene's whole length (the app's
    * `recluseCutsceneTimeline().endAt`: a unit test keeps the two equal; change it with the lines or the times above).
    */
-  holdMs: 107_480,
+  holdMs: 60_175,
 } as const;
 
 /**
