@@ -218,6 +218,8 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   game's move number (and the opening allowance) starts at 5, and a phone new to the board replays them from the start,
   whether it first watches or plays (`WatchScreen` replays through `useReplay` too, Oct 25; the Animations setting doesn't
   change it: docs/decisions/2026-10-25-opening-with-animations-off.md).
+  Each replayed ply's wait starts in the frame that draws it (`afterDrawn`, `hooks.ts`), so a busy page with late frames
+  never skips one (docs/decisions/2026-12-11-opening-ply-drawn.md).
   **Freestyle** (FIDE's name for Chess960; the only name players see): a Chess960 start drawn from the match's own random
   source, never the usual one (`freestyleStart`), in a base at ply 0 (`freestyleBoard`, opening `FREESTYLE_OPENING`), so
   every replay, the history and a restored lobby start there; the rules, the judge (Stockfish's `UCI_Chess960`, from the

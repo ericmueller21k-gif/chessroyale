@@ -660,3 +660,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A path that skips a load's card skips what the card waited for, too** (Dec 9, [story](../docs/history/lessons.md#work-a-card-waited-for-left-running-where-the-card-was-skipped-dec-9-2026)):
   work a loading card hides (riders' frames, pictures, uploads) must not start on a path that never shows that card; hold it until the card's
   load, or do it under the card that does show. Measure such a path with the preview's busy town (`?crowd=25&crowdRides=12`), not an empty one.
+- **A sequence a player must see step by step steps on drawn frames, never on timers alone** (Dec 11, [story](../docs/history/lessons.md#a-replayed-ply-never-drawn-dec-11-2026)):
+  a busy page can go 100 ms or more without a frame while its timers still run, so a step on a timer can come and go unseen. Start
+  each step's wait in the frame that draws the one before (`afterDrawn`, `hooks.ts`).

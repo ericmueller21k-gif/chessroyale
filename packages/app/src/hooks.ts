@@ -74,13 +74,64 @@ export function useReplay(
   const stepMs = Math.max(moves > MAX_REPLAY ? 90 : 350, Math.min(800, (withinMs - 1000) / moves));
   useEffect(() => {
     if (step >= frames.length - 1) return;
-    const t = setTimeout(() => setStep((s) => s + 1), step === 0 ? 400 : stepMs);
-    return () => clearTimeout(t);
+    return afterDrawn(step === 0 ? 400 : stepMs, () => setStep((s) => s + 1));
   }, [step, frames.length]);
   // A replay from move 0 starts at the initial position.
   const fromStart = frames[0]?.fen === baseAt(0, board.bases).fen && frames.length > 1;
   if (!frames.length || step >= frames.length - 1) return { fen: board.fen, lastMove: board.lastMove, replaying: false, fromStart };
   return { ...frames[step]!, replaying: true, fromStart };
+}
+
+/** What `afterDrawn` waits on: the page's frames, its timers and whether it's hidden (stand-ins in the unit tests). */
+export type FrameClock = {
+  frame: (fn: () => void) => () => void;
+  timer: (fn: () => void, ms: number) => () => void;
+  hidden: () => boolean;
+  onHidden: (fn: () => void) => () => void;
+};
+
+const PAGE: FrameClock = {
+  frame: (fn) => {
+    const id = requestAnimationFrame(() => fn());
+    return () => cancelAnimationFrame(id);
+  },
+  timer: (fn, ms) => {
+    const id = setTimeout(fn, ms);
+    return () => clearTimeout(id);
+  },
+  hidden: () => document.hidden,
+  onHidden: (fn) => {
+    const on = () => document.hidden && fn();
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  },
+};
+
+/**
+ * Runs `fn` `ms` after the next frame the page draws, so what's on screen now is seen before `fn` changes it (each step of a
+ * replay). A timer alone could run two steps between frames, so a ply never showed: a busy or loaded page draws no frame for
+ * 100 ms or more as a match starts (main run 48786116042, Dec 11). A hidden page draws nothing, so there the wait is the clock's
+ * alone. Returns a cancel.
+ */
+export function afterDrawn(ms: number, fn: () => void, clock: FrameClock = PAGE): () => void {
+  let stopFrame = () => {};
+  let stopHidden = () => {};
+  let stopTimer = () => {};
+  const wait = () => {
+    stopFrame();
+    stopHidden();
+    stopTimer = clock.timer(fn, ms);
+  };
+  if (clock.hidden()) wait();
+  else {
+    stopFrame = clock.frame(wait);
+    stopHidden = clock.onHidden(wait);
+  }
+  return () => {
+    stopFrame();
+    stopHidden();
+    stopTimer();
+  };
 }
 
 /** Settings → Board, "Animations" (picks as ghost pieces), kept in sync if it changes. */
