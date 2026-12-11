@@ -110,9 +110,11 @@ const popStyle = (delay: number | null) => (delay === null ? {} : { animationDel
  */
 const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted, popAt, twin }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean; popAt: number | null; twin: boolean }) {
   const delay = usePopDelay(popAt);
+  // (Its art as one element, the same from render to render: Preact skips it, so a pawn that only moves isn't gone over again.)
+  const art = useMemo(() => <Avatar look={look} side={side} />, [look, side]);
   return (
     <span class={`vote-pawn${voted ? " in" : ""}${popClass(delay, twin)}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)), ...popStyle(delay) }}>
-      <Avatar look={look} side={side} />
+      {art}
     </span>
   );
 });
