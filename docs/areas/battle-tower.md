@@ -450,7 +450,7 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   Rush; M1). Hush waits while an ultimate runs, unless it's his last for good (`ultimateSpent`, `ultCapped`); **Extra Strike** is his Strike
   with no charge (`callStrike`'s `free`; the move goes on); **Freeze** and **Roadblock** pick the bosses' best move as their step
   (`USE_STEP`, the host's engines online) and hold its piece (the Dice Block's Freeze: its look, length and shield; as it lands, Ginger's bolt
-  and crackle and his ice forming, and the God King's line or the boss's naming the piece, Eric, Dec 9:
+  and crackle and his ice forming, and the God King's line or the boss's naming the piece (critical and kept: never dropped behind his opening line), Eric, Dec 9:
   [2026-12-09-freeze-line-and-dice-sound.md](../decisions/2026-12-09-freeze-line-and-dice-sound.md)) or bar its square for
   their next move (a square mark binding the bosses, drawn `.tw-roadblock`), both read through `diceMarks`, and never used with nothing to
   hold (useRefusal's `full`; the view's `nothing`). A use is a power turn for fair play (`usedOn`). The menu's rows: live with what each

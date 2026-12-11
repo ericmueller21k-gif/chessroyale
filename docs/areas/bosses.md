@@ -785,7 +785,8 @@ below):
   line at a time: only a critical line (an ultimate's, Hollow's first cover of the dark, his claim, the battle's end)
   cuts in on another, and **never before the one up has typed out and been readable for 1.5 s** (`SPEECH.minReadMs`,
   Oct 24: Babur's thinking line, which had waited behind his balloon's cheer, was up a quarter of a second when his
-  hoops' line cut in); the rest wait their turn, highest first, and lapse after 5 s of waiting.
+  hoops' line cut in); the rest wait their turn, highest first, and lapse after 5 s of waiting,
+  but for a line kept until it's said (`sayKept`: a Freeze item's line, critical, while the ice is on; Dec 11).
   A move that brings a power's moment says nothing of its own (the moment's line is the boss's word that turn). Lights
   out's round prompt keeps its own box above the board for the whole round (and the dock). Each speaker's box keeps
   itself current (`VoiceBubble`: it listens to its voice and draws every frame while a line types and fades), so
