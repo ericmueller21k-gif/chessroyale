@@ -410,6 +410,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - The tests' own requests (`page.request`, `request`, a route's `route.fetch()`) are Node's, not the browser's: a kept-alive connection
     the local server closed at 5 s idle came back ECONNRESET or "socket hang up" where a browser would send the request again. Since
     Dec 11 none reuses a connection (`playwright.config.ts` `noIdleReuse`), so no test retries one; a retry for it hid the cause.
+  - Once the service worker has a page, `page.route` misses what the worker answers from its cache, and the app's `keepalive` saves
+    (the locker's, the results') unless the route was on before the worker took the page (Dec 11, shop.spec's locker tap). A test that
+    routes either blocks the worker (`test.use({ serviceWorkers: "block" })`) or adds its route before the page loads and keeps it.
 
 - **The flaky causes of Nov 14** (`docs/decisions/2026-11-14-flaky-round3.md`):
   - A gesture is judged on the input's own times (`e.timeStamp`), at every step: a frame's check on `performance.now()` can run before

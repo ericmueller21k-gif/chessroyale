@@ -22,10 +22,37 @@ with `apiRequestContext.post: socket hang up` on `POST /api/e2e/sql` (`localSql`
 - `e2e/live-window.spec.ts:114`: its retry for the same cause is removed. Docs: `docs/areas/ops.md` (CI e2e), `.claude/LESSONS.md` (the
   Nov 13 entry, rewritten in place) and `docs/decisions/2026-12-11-e2e-no-idle-reuse.md`.
 
+## shop.spec:2385 (the locker tap), red on this PR's first run
+It failed 4 of 4 in shard 3 (run 48731173969) and passed on main. Its last step routes the locker's save to a 500, and the save reached
+the server unrouted. [Decision](../decisions/2026-12-11-shop-keepalive-route.md).
+- **Cause, in Chromium:** the app sends the save with `keepalive` (`saveLook`, Dec 5). Once the service worker has the page, Chromium
+  lets DevTools see a keepalive request only if interception was on before the worker took the page. Turned on later, the request is
+  never paused (`Fetch.requestPaused` never comes, only `Network.requestWillBeSent`), so Playwright makes no route call, no request event and
+  no trace entry. Other requests are paused either way.
+- **The race in the test:** stage 2 ends with `unroute` (interception off), then a reload; the last step's `page.route` turns it on
+  again. In CI the worker took the reloaded page about 2.1 to 2.3 s after the first load. Its trace shows the sounds and engine files
+  after the second reload served from the worker's cache (0 bytes); after the first reload they came from the network.
+- **Why only on this PR:** each of the test's own requests now opens a connection, and in CI's container that costs 300 ms. The trace
+  shows `connect` 301 ms on every one: Playwright's happy eyeballs tries `::1` first and waits 300 ms before 127.0.0.1. Main reuses a
+  connection (`connect` -1). The test's two requests after its first load moved its last route about 0.6 s later, past the worker. On
+  main it came about 0.2 s before.
+- **Proof (local, CI's Chromium 141.0.7390.37, the `crNetworkManager` events logged):**
+  - With the route on since before the load, a keepalive save was routed with the page not yet under the worker, after the worker took
+    it, and after a reload under it. With the route added after the worker took the page (or after `unrouteAll`), it went unrouted.
+    The same fetch without `keepalive` was routed every time.
+  - The test with a 3 s pause before its last route (the worker first, as in CI): 0 of 2 passed, with CI's exact error. With the fix and
+    the same pause: 3 of 3 passed, and the page was never under the worker.
+  - Without the pause the test passes here (the worker comes later): it never reproduced on its own, as the brief found.
+- **Fix:** this test runs with `serviceWorkers: "block"`, the way the routing tests in town, profile and town-street-load do. The other
+  keepalive routes (`/api/results`: xp-rewards, `showSoloCoins`) are added before the page loads and kept, so they're seen. The rule is
+  in `.claude/LESSONS.md` (the Nov 13 entry).
+
 ## Changed checks (old → new)
 - None. `e2e/fairplay.spec.ts` (a guard, `docs/rules/eric.md`) is untouched.
 - `e2e/live-window.spec.ts:114`: `route.fetch(...).catch(() => route.fetch(...))` → `route.fetch(...)`. This removes a transport retry;
   every check in the test stays as it was.
+- `e2e/shop.spec.ts` (the locker tap): every check unchanged. It now sits in a `test.describe` with `serviceWorkers: "block"` (not a
+  guard test).
 
 ## Proof (local, this container)
 - Connections for 20 requests, gaps from 20 ms to 1 s: without the fix, 1 connection made and 19 requests on a reused one. With it,
