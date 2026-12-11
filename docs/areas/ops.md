@@ -120,7 +120,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     (`playwright.config.ts`; first `e2e/dev-proxy-retry.mjs`, so wrangler's dev proxy sends a request again after a dropped
     connection to the Worker whatever its method, not GET and HEAD only: Nov 14, the town beat's stray 500s). The tests' own requests
     (`page.request`, `request`, `route.fetch()`: Node's) never reuse a connection (`noIdleReuse`): the local server closes one idle for 5 s,
-    and Node, unlike a browser, doesn't send again a request that met the close (Dec 11, [decision](../decisions/2026-12-11-e2e-no-idle-reuse.md)). Chromium starts through
+    and Node, unlike a browser, doesn't send again a request that met the close. Each one to `localhost` connects straight to 127.0.0.1: CI's
+    container lists `localhost` as ::1 first, and Playwright's agent waited 300 ms on each new connection before trying 127.0.0.1 (Dec 11, [decision](../decisions/2026-12-11-e2e-no-idle-reuse.md)). Chromium starts through
     `e2e/browser-nice.sh`, a step below the server (nice +10 and its autogroup +10; no privilege needed): two browsers drawing the town
     held the server off the CPU for seconds (Dec 2, [decision](../decisions/2026-12-02-e2e-server-autogroup.md)). A test tagged `@phone-only` (logic, server and flow; Nov 6) skips the desktop project (one way to run a test once: the tag, or a skip off the desktop, never both: ten online specs carried both and never ran, Nov 6-29);
     layout, the board, home, desktop input (mouse drags, the wheel, arrow keys) and every guard test of `docs/rules/eric.md` run

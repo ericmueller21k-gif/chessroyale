@@ -91,6 +91,14 @@ function noIdleReuse() {
   if (!(agent instanceof Agent)) throw new Error(`playwright.config.ts: Playwright's request agent is no longer ${file}'s httpHappyEyeballsAgent; update noIdleReuse for this Playwright.`);
   // (Node reads it at each request: off, a request asks the server to close its connection, and the agent never pools one.)
   (agent as Agent & { keepAlive: boolean }).keepAlive = false;
+  // (And each connection to `localhost` goes straight to 127.0.0.1, where the local server listens. CI's container lists `localhost` as
+  // ::1 first, and this agent waits a fixed 300 ms before it tries the next address, however soon the first fails: with a connection per
+  // request, every request paid 300 ms there (#1357's run: `connect` 301 ms on each), which moved the tests' timing. The request still
+  // says `Host: localhost`.)
+  type Connect = (options: { host?: string; hostname?: string }, done: unknown) => unknown;
+  const pool = agent as unknown as { createConnection: Connect };
+  const connect = pool.createConnection.bind(agent);
+  pool.createConnection = (o, done) => connect(o.hostname === "localhost" || o.host === "localhost" ? { ...o, host: "127.0.0.1", hostname: "127.0.0.1" } : o, done);
 }
 noIdleReuse();
 

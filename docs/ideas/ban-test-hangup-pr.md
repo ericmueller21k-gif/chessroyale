@@ -19,6 +19,10 @@ with `apiRequestContext.post: socket hang up` on `POST /api/e2e/sql` (`localSql`
 - `playwright.config.ts` `noIdleReuse()`: turns keep-alive off on that agent in every process that loads the config (the runner and each
   worker). Each Node-side request now opens its own connection, which closes after its answer, so no idle connection is ever reused. If a
   future Playwright moves the agent, the run stops with a message instead of silently losing the fix.
+- The same function sends each of those connections to `localhost` straight to 127.0.0.1, where the local server listens. In CI a new
+  connection cost 300 ms: the container lists `localhost` as ::1 first, and the agent waits a fixed 300 ms before it tries the next
+  address. This PR's first run paid that on every Node-side request (`connect` 301 ms on each), which moved the tests' timing (see
+  shop.spec:2385 below). The request still says `Host: localhost`.
 - `e2e/live-window.spec.ts:114`: its retry for the same cause is removed. Docs: `docs/areas/ops.md` (CI e2e), `.claude/LESSONS.md` (the
   Nov 13 entry, rewritten in place) and `docs/decisions/2026-12-11-e2e-no-idle-reuse.md`.
 
@@ -58,6 +62,9 @@ the server unrouted. [Decision](../decisions/2026-12-11-shop-keepalive-route.md)
 - Connections for 20 requests, gaps from 20 ms to 1 s: without the fix, 1 connection made and 19 requests on a reused one. With it,
   20 made, 0 reused, none left idle.
 - Gap sweep with the fix, 4,985–5,005 ms, three passes: 0 of 63 hung up (1 of 31 without it).
+- The connection cost, with CI's answer for `localhost` (::1 first) fed through the agent's own lookup hook, 10 requests each: keep-alive
+  off alone, 301–311 ms per request (CI's figure); with the 127.0.0.1 step, 0–2 ms. Still 20 connections for 20 requests, and the server
+  still sees `Host: localhost:<port>`.
 - `fairplay.spec.ts:74` on both projects and `live-window.spec.ts:114` (computer): passed. e2e typecheck: passed.
 
 Lane: targeted (test setup only; no change to the ban gate, sign-in or the server). The config is a shared foundation: every e2e spec runs.
