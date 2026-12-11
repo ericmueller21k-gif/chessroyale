@@ -6,9 +6,9 @@
 # URL: https://chessroyale-preview.eric-mueller21k.workers.dev   Tear down: npx wrangler delete --name chessroyale-preview --force; npx wrangler d1 delete hunchess-preview -y
 set -euo pipefail
 B=${1:?branch}
-S=${S:-/tmp/claude-0/s/240819860559/scratchpad}
+. "$(dirname "$0")/env.sh"
 W=$S/pv
-cd /home/user/chessroyale
+cd "$REPO"
 timeout 120 git fetch -q origin "$B"
 SHA=$(git rev-parse FETCH_HEAD)
 if [ -d "$W" ]; then (cd "$W" && git checkout -q --detach "$SHA"); else git worktree add -q --detach "$W" "$SHA"; fi
