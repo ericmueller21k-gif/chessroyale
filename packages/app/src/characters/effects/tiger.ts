@@ -142,9 +142,9 @@ const sprite = (id: string, anims: Record<string, Anim>): Character => ({
 });
 
 /** A finished balloon in flight (`fly<Piece>`). */
-export const BALLOON_FLY = sprite("balloonFly", Object.fromEntries(BALLOON_PIECES.map((p) => [`fly${cap(p)}`, flyAnim(p)])));
+export const BALLOON_FLY = sprite("balloonFly", Object.fromEntries(BALLOON_PIECES.map((p) => [`fly${cap(p)}`, lazyAnim(() => flyAnim(p))])));
 /** A balloon landing on its square and turning into his piece (`land<Piece>`). */
-export const BALLOON_LAND = sprite("balloonLand", Object.fromEntries(BALLOON_PIECES.map((p) => [`land${cap(p)}`, landAnim(p)])));
+export const BALLOON_LAND = sprite("balloonLand", Object.fromEntries(BALLOON_PIECES.map((p) => [`land${cap(p)}`, lazyAnim(() => landAnim(p))])));
 
 // ---- His burning hoops (the ultimate): a hoop flies in from his paw and lands flat round a 2 x 2 block of squares, a ring of fire
 // that burns for two of the crowd's turns (the second lower, embers) and goes out in a puff of smoke. The flames lick outward and up,

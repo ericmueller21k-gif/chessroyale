@@ -584,15 +584,17 @@ function pumpBody(): Part {
 }
 
 /** The plunger: the T-handle and the rod into the barrel, `down` pixels into its stroke (0 up, 3 home). */
+/** Where the plunger `down` pixels sits on the frame (its part's top left). */
+const plungerXY = (down: number): readonly [number, number] => [22, 17 + down];
 function plunger(down: number): { part: Part; at: readonly [number, number] } {
   const cv = canvas(8, 4);
-  const y0 = 17 + down;
+  const y0 = plungerXY(down)[1];
   rect(cv, 22, y0, 29, y0, "L", 22, y0);
   rect(cv, 22, y0, 22, y0, "M", 22, y0);
   rect(cv, 28, y0, 29, y0, "K", 22, y0);
   rect(cv, 25, y0 + 1, 26, y0 + 3, "g", 22, y0);
   rect(cv, 25, y0 + 1, 25, y0 + 3, "h", 22, y0);
-  return { part: { grid: toGrid(cv) }, at: [22, y0] };
+  return { part: { grid: toGrid(cv) }, at: plungerXY(down) };
 }
 
 /** A balloon's string, `len` pixels down from its knot, swaying `sway` pixels at its end (outline-free). */
@@ -627,12 +629,7 @@ function flash(r: number): Part {
 
 const { parts: PUMP_PARTS, add } = lazyParts();
 add("pump", pumpBody);
-const plungerAt = new Map<number, readonly [number, number]>();
-for (const d of [0, 1, 2, 3]) {
-  const p = plunger(d);
-  add(`plunger:${d}`, () => p.part);
-  plungerAt.set(d, p.at);
-}
+for (const d of [0, 1, 2, 3]) add(`plunger:${d}`, () => plunger(d).part);
 add("flash:3", () => flash(3));
 add("flash:5", () => flash(5));
 add("scrap:a", () => ({ grid: ["22"] }));
@@ -649,7 +646,7 @@ function balloonLayer(b: BalloonLook, lift = 0): Layer {
 
 /** The pump with its plunger `down` pixels, then whatever is on the nozzle. */
 const pumpLayers = (down: number, ...on: Layer[]): Layer[] => [
-  { part: `plunger:${down}`, x: plungerAt.get(down)![0], y: plungerAt.get(down)![1] },
+  { part: `plunger:${down}`, x: plungerXY(down)[0], y: plungerXY(down)[1] },
   { part: "pump", x: BODY_AT[0], y: BODY_AT[1] },
   ...on,
 ];
@@ -663,14 +660,14 @@ export const RELEASE_KNOT: readonly [number, number] = [KNOT[0], KNOT[1] - 5];
 function pieceAnims(piece: BalloonPiece): Record<string, Anim> {
   const at = (stage: Stage, more: Partial<BalloonLook> = {}, lift = 0) => balloonLayer({ piece, stage, ...more }, lift);
   const out: Record<string, Anim> = {};
-  out[pumpAnim("put", piece)] = {
+  out[pumpAnim("put", piece)] = lazyAnim(() => ({
     loop: false,
     frames: [fr(90, pumpLayers(0, at(1, {}, 3))), fr(70, pumpLayers(0, at(1, { squash: -1 })), { cue: "squeak" }), fr(1000, pumpLayers(0, at(1)))],
-  };
+  }));
   for (const s of [2, 3, 4] as const) {
-    out[pumpAnim("stage", piece, s)] = { loop: true, frames: [fr(1000, pumpLayers(0, at(s)))] };
+    out[pumpAnim("stage", piece, s)] = lazyAnim(() => ({ loop: true, frames: [fr(1000, pumpLayers(0, at(s)))] }));
     const prev = (s - 1) as Stage;
-    out[pumpAnim("grow", piece, s)] = {
+    out[pumpAnim("grow", piece, s)] = lazyAnim(() => ({
       loop: false,
       frames: [
         fr(70, pumpLayers(1, at(prev)), { cue: "pump" }),
@@ -679,41 +676,43 @@ function pieceAnims(piece: BalloonPiece): Record<string, Anim> {
         fr(80, pumpLayers(2, at(s, { squash: 1 }))),
         fr(100, pumpLayers(0, at(s))),
       ],
-    };
+    }));
     // Too big: it swells, strains, wobbles and bursts; the scraps fall and are gone.
-    const { sil } = balloonDrawing({ piece, stage: s, swell: 2 });
-    const cy = KNOT[1] - Math.round(sil.length / 2);
-    const cx = KNOT[0];
-    const scraps = (spread: number, drop: number): Layer[] => [
-      { part: "scrap:a", x: cx - 3 - spread, y: cy - 2 + drop },
-      { part: "scrap:b", x: cx + 3 + spread, y: cy - 3 + drop },
-      { part: "scrap:c", x: cx - 2 - spread, y: cy + 3 + drop },
-      { part: "scrap:a", x: cx + 2 + spread, y: cy + 2 + drop },
-      { part: "scrap:b", x: cx - 1, y: cy - 5 - spread + drop },
-    ];
-    const bits = (spread: number, drop: number): Speck[] => [
-      [cx - 4 - spread, cy + drop, "1"],
-      [cx + 4 + spread, cy - 1 + drop, "1"],
-      [cx - 3 - spread, cy + 5 + drop, "1"],
-      [cx + 3 + spread, cy + 4 + drop, "1"],
-    ];
-    out[pumpAnim("pop", piece, s)] = {
-      loop: false,
-      frames: [
-        fr(60, pumpLayers(0, at(s, { swell: 1 })), { cue: "squeak" }),
-        fr(60, pumpLayers(0, at(s, { swell: 2 }))),
-        fr(45, pumpLayers(0, at(s, { swell: 2, squash: -1 }))),
-        fr(45, pumpLayers(0, at(s, { swell: 2, squash: 1 }))),
-        fr(50, pumpLayers(0, { part: s === 4 ? "flash:5" : "flash:3", x: cx - (s === 4 ? 5 : 3), y: cy - (s === 4 ? 5 : 3) }), { cue: "pop" }),
-        fr(50, pumpLayers(0, ...scraps(1, 0))),
-        fr(50, pumpLayers(0, ...scraps(2, 3))),
-        fr(40, pumpLayers(0), { specks: bits(2, 6) }),
-        fr(1000, pumpLayers(0)),
-      ],
-    };
+    out[pumpAnim("pop", piece, s)] = lazyAnim(() => {
+      const { sil } = balloonDrawing({ piece, stage: s, swell: 2 });
+      const cy = KNOT[1] - Math.round(sil.length / 2);
+      const cx = KNOT[0];
+      const scraps = (spread: number, drop: number): Layer[] => [
+        { part: "scrap:a", x: cx - 3 - spread, y: cy - 2 + drop },
+        { part: "scrap:b", x: cx + 3 + spread, y: cy - 3 + drop },
+        { part: "scrap:c", x: cx - 2 - spread, y: cy + 3 + drop },
+        { part: "scrap:a", x: cx + 2 + spread, y: cy + 2 + drop },
+        { part: "scrap:b", x: cx - 1, y: cy - 5 - spread + drop },
+      ];
+      const bits = (spread: number, drop: number): Speck[] => [
+        [cx - 4 - spread, cy + drop, "1"],
+        [cx + 4 + spread, cy - 1 + drop, "1"],
+        [cx - 3 - spread, cy + 5 + drop, "1"],
+        [cx + 3 + spread, cy + 4 + drop, "1"],
+      ];
+      return {
+        loop: false,
+        frames: [
+          fr(60, pumpLayers(0, at(s, { swell: 1 })), { cue: "squeak" }),
+          fr(60, pumpLayers(0, at(s, { swell: 2 }))),
+          fr(45, pumpLayers(0, at(s, { swell: 2, squash: -1 }))),
+          fr(45, pumpLayers(0, at(s, { swell: 2, squash: 1 }))),
+          fr(50, pumpLayers(0, { part: s === 4 ? "flash:5" : "flash:3", x: cx - (s === 4 ? 5 : 3), y: cy - (s === 4 ? 5 : 3) }), { cue: "pop" }),
+          fr(50, pumpLayers(0, ...scraps(1, 0))),
+          fr(50, pumpLayers(0, ...scraps(2, 3))),
+          fr(40, pumpLayers(0), { specks: bits(2, 6) }),
+          fr(1000, pumpLayers(0)),
+        ],
+      };
+    });
   }
   // Ready (the wiring's, Oct 24): the finished balloon bobs gently on the nozzle, a pixel's stretch and back (the knot stays on).
-  out[pumpAnim("ready", piece)] = { loop: true, frames: [fr(650, pumpLayers(0, at(4))), fr(650, pumpLayers(0, at(4, { squash: 1 })))] };
+  out[pumpAnim("ready", piece)] = lazyAnim(() => ({ loop: true, frames: [fr(650, pumpLayers(0, at(4))), fr(650, pumpLayers(0, at(4, { squash: 1 })))] }));
   // The release: a finished balloon lifts off the nozzle on its string; then the flight takes over and the nozzle is bare.
   const lifted = (lift: number): Layer[] => {
     const s = stringPart(lift + 1, lift > 3 ? 1 : 0, lift);
@@ -721,10 +720,10 @@ function pieceAnims(piece: BalloonPiece): Record<string, Anim> {
     add(name, () => s.part);
     return [{ part: name, x: KNOT[0] + s.dx, y: KNOT[1] - lift + 1 }, at(4, {}, lift)];
   };
-  out[pumpAnim("release", piece)] = {
+  out[pumpAnim("release", piece)] = lazyAnim(() => ({
     loop: false,
     frames: [fr(70, pumpLayers(0, ...lifted(1)), { cue: "whoosh" }), fr(80, pumpLayers(0, ...lifted(3))), fr(80, pumpLayers(0, ...lifted(5))), fr(100, pumpLayers(0))],
-  };
+  }));
   return out;
 }
 

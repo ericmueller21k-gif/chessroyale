@@ -216,9 +216,9 @@ function creaseEdge(side: CreaseSide, t: number): Speck[] {
 }
 const creaseAnims: Record<string, Anim> = {};
 for (const side of ["E", "W", "N", "S"] as const) {
-  creaseAnims[`in${side}`] = { loop: false, frames: [still(80, creaseEdge(side, 0.3), "crease"), still(80, creaseEdge(side, 0.65)), still(100, creaseEdge(side, 1))] };
-  creaseAnims[`held${side}`] = { loop: true, frames: [still(1000, creaseEdge(side, 1))] };
-  creaseAnims[`out${side}`] = { loop: false, frames: [still(110, creaseEdge(side, 0.65), "unfold"), still(110, creaseEdge(side, 0.35)), still(110, creaseEdge(side, 0.1)), empty(40)] };
+  creaseAnims[`in${side}`] = lazyAnim(() => ({ loop: false, frames: [still(80, creaseEdge(side, 0.3), "crease"), still(80, creaseEdge(side, 0.65)), still(100, creaseEdge(side, 1))] }));
+  creaseAnims[`held${side}`] = lazyAnim(() => ({ loop: true, frames: [still(1000, creaseEdge(side, 1))] }));
+  creaseAnims[`out${side}`] = lazyAnim(() => ({ loop: false, frames: [still(110, creaseEdge(side, 0.65), "unfold"), still(110, creaseEdge(side, 0.35)), still(110, creaseEdge(side, 0.1)), empty(40)] }));
 }
 export const CREASE_EDGE = char("folio-crease", "The board creased along a line", creaseAnims);
 /** How long the crease takes to press in, and to unfold (ms). */
