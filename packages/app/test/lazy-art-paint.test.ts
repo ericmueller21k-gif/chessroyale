@@ -1,6 +1,6 @@
 // Importing an art module paints nothing (Nov 10's rule, docs/decisions/2026-11-10-lazy-boss-art.md): its parts are made when first
 // drawn (lazyParts), its frames when first read (lazyAnim). lazy-boss-art.test.ts counts animations made; this counts the code each
-// module runs as it loads, so a part, a frame list or a pixel buffer made at import fails too (Dec 11: about 40 files painted at
+// module runs as it loads, so a part, a frame list or a pixel buffer made at import fails too (Dec 11: 52 files painted at
 // import and slipped past the animation count; docs/decisions/2026-12-11-eager-art.md). Nothing may be imported above this test:
 // V8 counts only code first run after counting starts.
 import { readFileSync, readdirSync } from "node:fs";

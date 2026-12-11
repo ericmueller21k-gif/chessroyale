@@ -1404,17 +1404,19 @@ body is named in his kit (`barProps`), so it doesn't size his phone bar. Three t
 - his passive's event in `PASSIVE_EVENTS` (`e2e/boss-smoke.spec.ts`): the smoke test fails with what to add.
 
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in
-`lazyAnim(() => ...)` and paint parts through `lazyParts` (`sprite.ts`); read timings from his animations inside functions or a `lazyTable`,
-never at import (`test/lazy-boss-art.test.ts` fails otherwise). Frames sharing a rounded-pose cache or a counter: `lazyAnimsTogether()`.
-The battle warms his moves and effects in slices (`prewarmAnims`, `BossEffect.tsx`) before his own prewarm; home warms the tiles' portraits, never while a game starts (the Bot level box, the queue).
+`lazyAnim(() => ...)` and paint parts through `lazyParts` or `partsOnUse` (`sprite.ts`); a canvas or point that painting works out in
+`onUse`; read timings from his animations inside functions or a `lazyTable`, never at import (`test/lazy-boss-art.test.ts` counts
+animations made; `test/lazy-art-paint.test.ts` counts the code each art module runs as it loads: over 2,000 steps fails, Dec 11,
+[2026-12-11-eager-art.md](../decisions/2026-12-11-eager-art.md)). Frames sharing a rounded-pose cache or a counter: `lazyAnimsTogether()`.
+The battle warms his moves and effects in slices (`prewarmAnims` with `artSteps`, `BossEffect.tsx`: each animation made and the parts it
+draws painted) before his own prewarm; home warms the tiles' portraits, never while a game starts (the Bot level box, the queue).
 
 **His portrait for the first load** (Nov 16; [2026-11-16-bundle-split.md](../decisions/2026-11-16-bundle-split.md)): home, the boss select's
 tiles, the menus, quests and profiles draw his portrait from `characters/portraits.gen.ts`, not his kit. After adding a kit or changing his
 drawing or `portrait`, run `npx tsx packages/app/scripts/portraits.ts` (`test/portraits.test.ts` fails until then). His drawings, effects and
 powers' screens load with the match's screens (`lazy-game.ts`); nothing on the first load (`main.tsx`'s imports: Home, net, sound, speech)
-imports his drawing's file: a name it needs goes in a small file of its own (as `moo-icons.ts`, `tiger-names.ts`). Art that paints as it
-loads (a part made at import: the lazy-art test counts animations only) costs its file's task: his `characters/effects/` file is its own
-chunk, loaded first (`match-load.ts`, Dec 11); a figure that paints over about 10 ms at 4x CPU joins its `FIGURES` list.
+imports his drawing's file: a name it needs goes in a small file of its own (as `moo-icons.ts`, `tiger-names.ts`). His `characters/effects/`
+file is its own chunk, loaded first (`match-load.ts`, Dec 11); his figure loads with the screens (no art paints as it loads, Dec 11).
 
 **Admins first** (Nov 1, Timber): a new boss can go in for admins before players. His id in `BOSS_ADMIN_FIRST` (settings.ts)
 keeps him out of `isPlayable` (no random pick, no player's select or menu, no raid lobby's pick) while `adminFirst`/`menuBosses`

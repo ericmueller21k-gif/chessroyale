@@ -1619,3 +1619,11 @@ off; it passed on the retry). `useReplay` stepped through the dealt plies on tim
 page busy: frames came 90 to 163 ms apart in a quiet local run. A step whose frame never came was replaced before it was drawn, on the
 player's screen as well as the test's. Holding frames back in the test (150 ms in every 250) reproduced it in 5 of 6 runs. **The fix:**
 each step's wait starts in the frame that draws the step before (`afterDrawn`). docs/decisions/2026-12-11-opening-ply-drawn.md.
+
+## Art painted at import past the lazy-art test (Dec 11, 2026)
+
+Nov 10's rule was "his art is made on first use", and its test counted only `lazyAnim` builds. About 50 files still painted parts, masks
+and frame lists as they loaded (a `(() => { ...paint... })()` part, a `for` loop filling a parts record, a pose's point read by painting),
+and nothing failed: the match's code took 0.85-1.1 s to evaluate on a phone at 4x CPU, most of it art no battle used. #1362 hid the cost
+in separate tasks. **The fix:** the test counts the code each art module runs as it loads (`test/lazy-art-paint.test.ts`), so any eager
+paint fails, whatever its form. docs/decisions/2026-12-11-eager-art.md.

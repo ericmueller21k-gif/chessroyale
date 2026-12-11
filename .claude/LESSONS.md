@@ -663,3 +663,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A sequence a player must see step by step steps on drawn frames, never on timers alone** (Dec 11, [story](../docs/history/lessons.md#a-replayed-ply-never-drawn-dec-11-2026)):
   a busy page can go 100 ms or more without a frame while its timers still run, so a step on a timer can come and go unseen. Start
   each step's wait in the frame that draws the one before (`afterDrawn`, `hooks.ts`).
+- **A rule's test checks the rule, not one way of breaking it** (Dec 11, [story](../docs/history/lessons.md#art-painted-at-import-past-the-lazy-art-test-dec-11-2026)):
+  "art is made on first use" was tested by counting `lazyAnim` builds, so parts painted at import slipped past for a month. Measure what
+  the rule is about (here, the code a module runs as it loads: `test/lazy-art-paint.test.ts`).
