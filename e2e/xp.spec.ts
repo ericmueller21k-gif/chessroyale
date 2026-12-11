@@ -179,8 +179,8 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   // (Before it: the same but the quests' height and the buttons' place.)
   const still = (x: Sample) => shape(x).filter((_, i) => i !== 7 && i !== 8);
   for (const x of all) expectSameBoxes(still(x), still(all[0]!), "the rest in its place and size from the first frame");
-  // (Exactly the rows it moved: the heading and one row, no empty row kept.)
-  expect(await page.getByTestId("es-quests").evaluate((e) => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1)), "one row, no empty one").toBeCloseTo(16 + 4 + 42, 0);
+  // (Exactly the rows it moved: one row, no empty row kept. The card since Dec 10: its 22 px ribbon and 5 px under it, the row, 9 px below.)
+  expect(await page.getByTestId("es-quests").evaluate((e) => e.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.querySelector(".results-top") ?? document.body).zoom) || 1)), "one row, no empty one").toBeCloseTo(22 + 5 + 42 + 9, 0);
   expect(all[0]!.box[3]! / (await colZoom(page)), "the bar's fixed height").toBeCloseTo(BOX_H, 0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/xp-counted-${testInfo.project.name}.png` });
   // Home: the real level and its ring (Level 2, 32% of the way round). (Level 2's reward card first: it waits for OK since Nov 22.)

@@ -88,6 +88,11 @@ export const TOWER_SHOP_LINES = {
   bought: (name: string) => `You're carrying ${name} into your next floor.`,
   /** An Extra Life bought (v2): a life for your climb now. */
   boughtLife: "You have one more life for this climb.",
+  /**
+   * A buy of an item you hold its `holdMax` of already (the card greys it "You have one"; only a stale page or a second tab sends one): the
+   * Dice Block (Eric, Dec 9: "Only allow 1 dice block in your inventory at a time"), the Crystal Ball and Queen's Return.
+   */
+  holdOne: (name: string) => `You can only carry one ${name} at a time.`,
   /** A buy while a floor you're playing has used its item (a free leave would give it back: usedMidFloor). */
   midFloor: "Finish the floor you're playing before you buy another item.",
   /** A sale that went through (the seal pays half: core sellPrice). */
@@ -612,7 +617,8 @@ export async function refreshTowerShop(sql: Sql, userId: string, now: number, bo
  * ledger's guard checks it all again in the same statement as the buy: the tickets there, room to hold it (TOWER_SHOP.carry, its
  * `holdMax`), the counter still the one read (`roll`, `draw`, and no other buy since: shelfIs). Refused (409) with the card as it is now and
  * why (refusedWhy): the counter changed (`gone`: a floor ended, the refresh used, or the item bought from another tab), or the item greyed
- * (its note: "Your hands are full", "Not enough tickets", ...), or no climb of yours open and the
+ * (its note: "Your hands are full", "Not enough tickets", ...; one held at its `holdMax`, the Dice Block's 1 since Dec 10: "You can only
+ * carry one Dice Block at a time."), or no climb of yours open and the
  * request not from a tower party (`party: true`; Dec 8, round 2: "Start a climb to shop."). The shop paused (PAUSE_SHOP): 503,
  * after a buy already made has been answered as it was. `best`: your best floor (towerShopState); `items`: the item defs (a test stands
  * in ready ones). (A card from before the refresh sends no `draw`: 0.)
@@ -717,6 +723,8 @@ export async function buyTowerItem(
 function refusedWhy(shop: TowerShopState, id: TowerItemId, roll: number, draw: 0 | 1): string {
   const on = shop.items.find((i) => i.id === id);
   if (!on || shop.roll !== roll || shop.draw !== draw) return TOWER_SHOP_LINES.gone;
+  // (You hold its limit already: the seal says so in a whole sentence, the card's "You have one" being the slot's few words.)
+  if (on.state === "have") return TOWER_SHOP_LINES.holdOne(on.name);
   return itemNote(on) ?? TOWER_SHOP_LINES.again;
 }
 

@@ -1,12 +1,16 @@
-/* Every Battle Tower item's icon (components/TowerItemIcon.tsx): on its tint's glow in the shop's slots, or bare and small in a line. */
-.tws-icon {
+/* Every Battle Tower item's icon (components/TowerItemIcon.tsx): on its tint's glow in the shop's slots, or bare and small in a line.
+   (Its own look carries no weight, `:where`: a place that sizes it with a class of its own (the God King's menu, the dock's dice line:
+   `.gk-item-icon`) always wins, whichever stylesheet the browser loaded last. This file is in a chunk shared by the town and the match,
+   so on a phone that opened a match's chunk from home first it loaded after dice.css, and its 100% beat the menu's 15 px at the same
+   weight: Eric's menu, Dec 9, docs/decisions/2026-12-09-tower-menu-icons.md.) */
+:where(.tws-icon) {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   padding: 18%;
   background: radial-gradient(circle at 50% 40%, var(--tint, #45475a), #191a21 75%);
 }
-.tws-icon.tws-bare {
+:where(.tws-icon.tws-bare) {
   padding: 0;
   background: none;
 }

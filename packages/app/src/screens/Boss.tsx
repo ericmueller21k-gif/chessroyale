@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
 import { KING_ATTACK, MOO_BEATS, SNACK, bossIntroTimeline, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
-import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
+import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
 import { CHANDY_FIRE_AT, DashHangOn, DodgeLayer, LightsDock, LightsOutLayer, RushLayer, SHOWDOWN_KING_AT, SnackTime, ZEBRA_BEATS, dodgeDock, dodgeFen, fireLine, hangOnAt, kingBlocked, lightsStatus, noteMooMoments, rushBoard, rushDock, snackPawnShown, zebraGold } from "../components/BossPowers.tsx";
 import { BossMoment } from "../components/BossEffect.tsx";
 import { pickLine } from "../characters/boss-beats.ts";
@@ -250,8 +250,12 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // then "START!".
   const history = boss.board.history;
   // (Hollow claims the dark side after the card, when the crowd would have been Black; Big Boy eats his snack then.)
-  const claimed = !!intro && !!boss.powers?.claimed;
-  const snack = intro && boss.powers?.snack ? boss.powers.snack : null;
+  // (A floor of several: each his own, from his own part, whoever moves first: Big Boy's snack played only when he was dealt first, the
+  // pawn gone without it otherwise. Eric, Dec 10: every boss's powers as in his own fight.)
+  const claimer = partOf(boss, "hollow");
+  const snacker = partOf(boss, "bigboy");
+  const claimed = !!intro && !!claimer.powers?.claimed;
+  const snack = intro && snacker.powers?.snack ? snacker.powers.snack : null;
   const tl = useMemo(() => bossIntroTimeline(history.length, claimed, !!snack), [history.length, claimed, !!snack]);
   // (Solo, the loading step before the intro, while the boss's brain loads: the intro's first frame, held, under its
   // own card. The intro then starts afresh: App mounts it anew.)
@@ -438,9 +442,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const still = useStillKey(match, now);
   // (A floor of several: whose moment plays now, so his own figure, and only his, steps out of his part or his place beside the board
   // while the moment draws him elsewhere, as a lone boss's does: TowerBar.tsx, tower.css `.tw-casting`. Eric, Nov 21.)
-  // (A moment drawn outside the moments' list (Hollow's Lights out, Big Boy's snack) is the boss to move's: his turn brought it.)
+  // (A moment drawn outside the moments' list is its own boss's: Hollow's Lights out, Big Boy's snack; else the boss to move's.)
   const side = sideOf(boss);
-  const caster = !side ? null : moment ? casterOf(boss, moment).id : (side.bosses[side.toMove]?.id ?? null);
+  const caster = !side ? null : moment ? casterOf(boss, moment).id : lights ? claimer.id : snack ? snacker.id : (side.bosses[side.toMove]?.id ?? null);
   const hud = useMemo(() => <Hud match={match} caster={caster} />, [match, still, caster]);
   const bossSide = useMemo(() => <SideFigures match={match} caster={caster} />, [match, still, caster]);
   // (Smudgy's reveal under the paint: the newest move isn't named yet, in the dock or the move list.)
@@ -575,17 +579,18 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
           <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
             {/* (A floor of several: every boss's marks, each from his own part of the view with his own moments: audit 2, finding 1.) */}
             {!intro && partsOf(boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} moments={sideOf(boss) ? moments.filter((m) => !m.boss || m.boss === b.id) : moments} now={now} fen={boardFen} />)}
+            {!intro && <ItemBoard boss={boss} orientation={orientation} moments={moments} now={now} />}
             {rush && <RushLayer boss={boss} view={rush} now={now} orientation={orientation} onPlace={(from, to) => match.rushPlace(from, to)} />}
             {dodge && <DodgeLayer boss={boss} run={dodge} now={now} onPick={(sq) => match.dodgeVote(sq)} />}
-            {lights && <LightsOutLayer boss={boss} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
+            {lights && <LightsOutLayer boss={claimer} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
             {wipPower() && <WipPreview fen={fenShown} orientation={orientation} crowd={boss.crowdSide} />}
             <PowerMoment boss={boss} moment={moment} now={now} orientation={orientation} side={boss.crowdSide} />
             {/* (Dash's "Hang on" on the board's middle, his whole routine there: a portal on the page's top layer.) */}
             {gagAt !== undefined && <DashHangOn key={gagAt} at={gagAt} />}
             {mateKing && <KingAttack boss={mover} square={mateKing} orientation={orientation} startAt={attackAt} now={now} seed={`mate:${boss.board.fen}`} king={boss.crowdSide} />}
             <FireBurn burnt={burnt} since={burnAt} now={now} orientation={orientation} />
-            {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={boss} since={mountedAt + tl.claimAt} now={now} />}
-            {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={boss} since={snackAt} now={now} orientation={orientation} />}
+            {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={claimer} since={mountedAt + tl.claimAt} now={now} />}
+            {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={snacker} since={snackAt} now={now} orientation={orientation} />}
             {intro && t >= tl.bannerAt && <FightBanner text="START!" sound="bannerStart" ms={tl.total - tl.bannerAt} />}
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}
@@ -600,15 +605,6 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 <span class="boss-strike-text">A boss appears</span>
                 <strong class="boss-intro-name">{boss.name}</strong>
                 {boss.raid && boss.openingName && <OpeningRoulette name={boss.openingName} />}
-                <span class="boss-intro-note">
-                  {boss.raid && !boss.openingName
-                    ? `A fresh game from the starting position. You play ${boss.crowdSide === "w" ? "White" : "Black"}.`
-                    : boss.raid
-                    ? `It challenges you from this opening, ${boss.startMove - 1} moves in. You play ${boss.crowdSide === "w" ? "White" : "Black"}.`
-                    : boss.startMove > 1
-                    ? `It takes over your game from move ${boss.startMove}, where it was roughly even. The crowd plays White.`
-                    : "A fresh game. The crowd plays White."}
-                </span>
               </div>
             )}
             {victim && (

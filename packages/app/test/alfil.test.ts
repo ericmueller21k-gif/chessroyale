@@ -139,6 +139,20 @@ describe("his moments, timed by his animations' cues", () => {
       10_000,
     );
     expect(slam.map((m) => m.kind)).toEqual(["slam"]);
+    // (A floor of two (Eric, Dec 10): the view lists every boss's events, Big Boy's tower step after Alfil's Slam; the Slam's screen is
+    // still its own, named his, and every boss's check reads only his own events: Big Boy's stack is old news there, as it is alone.)
+    const events: PowerEvent[] = [
+      { kind: "warn", turn: 4, boss: "alfil" },
+      { kind: "slam", turn: 4, squares: ["a2"], boss: "alfil" },
+      { kind: "stack", turn: 4, square: "d5", height: 2, boss: "bigboy" },
+    ];
+    const alfil = view(events, { slam: { at: 4, pieces: [], lands: 8, loss: null } });
+    const big = { ...view(events, { tower: { square: "d5", height: 2, at: 3 } }), id: "bigboy", name: "Big Boy" } as BossView;
+    const pair = { ...alfil, side: { bosses: [alfil, big], toMove: 0, moved: 1 } } as unknown as BossView;
+    expect(momentsOf(pair, 10_000).map((m) => [m.kind, m.boss])).toEqual([["slam", "alfil"]]);
+    // (Big Boy in focus at the top of the view: the same.)
+    const bigFirst = { ...big, side: { bosses: [big, alfil], toMove: 0, moved: 1 } } as unknown as BossView;
+    expect(momentsOf(bigFirst, 10_000).map((m) => [m.kind, m.boss])).toEqual([["slam", "alfil"]]);
     const fuse = momentsOf(view([{ kind: "warn", turn: 5 }, { kind: "fuse", turn: 5, squares: ["a7", "b7"], square: "b7" }], { fusion: { at: 4, from: ["a7", "b7"], to: "b7" } }), 10_000);
     expect(fuse.map((m) => [m.kind, m.ms])).toEqual([["fuse", POWER_FX.fuse], ["warn", POWER_FX.warn]]);
     const land = momentsOf(view([{ kind: "warn", turn: 5 }, { kind: "land", turn: 5, squares: ["a2"] }]), 10_000);

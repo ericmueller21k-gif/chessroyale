@@ -64,6 +64,8 @@ describe("the catalog (docs/ideas/tower-shop-v2.md, \"The items\")", () => {
     expect(Math.max(...TOWER_ITEM_IDS.map((id) => towerItem(id).weight))).toBe(towerItem("cleanse").weight);
     expect(towerItem("queens-return")).toMatchObject({ tier: "very-rare", weight: 1, price: 60 });
     expect(towerItem("crystal-ball").holdMax).toBe(1);
+    // (The Dice Block too, Eric, Dec 9: "Only allow 1 dice block in your inventory at a time".)
+    expect(towerItem("dice-block").holdMax).toBe(1);
   });
   it("the seal pays back half the price, rounded down", () => {
     expect([4, 6, 8, 15, 45, 60].map((price) => sellPrice({ price }))).toEqual([2, 3, 4, 7, 22, 30]);

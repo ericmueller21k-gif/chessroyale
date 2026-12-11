@@ -19,7 +19,7 @@ import { partsOf } from "../boss-side.ts";
 import { NO_RESULT_LINE } from "./Recluse2.tsx";
 import { CrowdPodium } from "../components/Podium.tsx";
 import { phase2Headline } from "../recluse-phase2.ts";
-import { TowerResult, useTowerEnd } from "./TowerResult.tsx";
+import { TowerResult, TowerTickets, useTowerEnd } from "./TowerResult.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
 export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
@@ -221,7 +221,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           )
         )}
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
-        <EndRewards xp={xp} middle={middle} onDone={() => setRewarded(true)} />
+        <EndRewards xp={xp} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
@@ -322,7 +322,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </>
         )}
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
-        {tower ? <TowerResult end={tower} go={rewarded} onBack={onHome} /> : <div class="actions">
+        {tower ? <TowerResult end={tower} onBack={onHome} /> : <div class="actions">
           {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
           <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
             {homeText}

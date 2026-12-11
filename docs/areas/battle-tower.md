@@ -147,8 +147,15 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   "The move list should be behind the pawn and the king"; [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
   shadows: Eric, Dec 8, "They just should be standing on nothing"), the boss to move front and center at the size a lone boss has on that
   window (`fitSides` in turntable mode, which sizes your pawn and the God King as on any floor), the others on it 120° round, smaller
-  (`TT_BACK`) and a touch darker, drawn behind him; a turn turns the ring the shortest way in 0.6 s (two bosses swing back and forth), reduced motion a short fade. Each boss's words stand at his own head (speech-place.ts).
-  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts), `test/tower-side.test.ts` (the turntable).
+  (`TT_BACK`) and a touch darker, drawn behind him; a turn turns the ring the shortest way in 0.6 s, reduced motion a short fade. Each boss's words stand at his own head (speech-place.ts).
+  **Two bosses stand on no ring** (Eric, Dec 10: "keep the back left front right … a back and forth rotation with 2 bosses not like a
+  circle like with 3"; [2026-12-10-two-bosses-slam.md](../decisions/2026-12-10-two-bosses-slam.md)): the one to move front and on the right,
+  where a lone boss stands (his drawing `SIDE_FEEL.gap` off the board, over it only where the room is short and never past a lone boss's
+  `over`), the other behind his shoulder on the left at `TT_BACK`, raised by half the tallest boss's height (`TT_PAIR_UP`: the room is
+  about one figure wide at every window, so he shows above the front one's shoulder); two fixed places for the floor. A turn trades
+  them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
+  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
+  two places), `test/tower-side.test.ts` (the turntable, the pair's places).
 - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:
@@ -240,7 +247,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   page sends `party: true` on all three, since the server can't see a party between floors; a forged flag only buys at the counter's
   price or sells at half, as any buy or sale did before, so it's checked before the buy or sale, not in its statement.
 - **The catalog** (`TOWER_SHOP.items`, 20 rows): each item's name, card line (70 characters or fewer), price, tier and weight, unlock floor,
-  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's and Queen's Return's 1),
+  `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's, Queen's Return's and, since Dec 10, the Dice Block's 1),
   `perClimb` (Extra Life's 1) and `chance` (the Dice Block's 1/3: below). Built now: every item but Spyglass, Cleanse and Second Stand.
 - **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
   items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
@@ -284,7 +291,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   `holdMax`), the roll, the draw and the shelf (`tower_shop.shelf` unchanged: no other buy since) in the buy's own statement, and deals its
   spot a new item (above); a tap's retry buys once and is answered as bought even while PAUSE_SHOP rests the shop, which otherwise refuses;
   a refusal says why from the card as it is then: "The shop has new items" when the counter moved or the item is off the shelf (bought
-  from another tab), else the item's own note).
+  from another tab), one held at its `holdMax` "You can only carry one Dice Block at a time." (`TOWER_SHOP_LINES.holdOne`, Dec 10), else
+  the item's own note).
   `GET /api/tower/shop` answers the card (his page reads it through `POST /api/tower/shop/visit` since Dec 8: the start tickets first), with `paused` while PAUSE_SHOP rests the shop: the Buy then greys, the chosen item's why reads
   "Shop resting" and the paused line ("The shop is resting for a bit. Back soon.") takes the page's foot (step 2; the review of #1276, m4).
 - **The shop page** (`town/TowerShop.tsx`, ShopRoom's `asideCard`, given what closes it; Eric's pick B of three mockups, Dec 6:
@@ -307,21 +315,29 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   **Every item drawn (Dec 7):** `components/TowerItemIcon.tsx` `TOWER_ICONS`, a `Record<TowerItemId, …>` (every item, the ones not built
   too, so an item without an icon doesn't compile), 32 x 32 each, a cream figure with a dark outline (`tws-ink`) or the item's own
   colors, its tint glowing behind it on the shop's slots; the same icons, bare, in the match's top bar chip (every item that isn't a
-  piece, the Dice Block too), in the God King's menu rows and in the dice line. His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
-  as stray lines. A buy the server takes plays **`ticketBuy`** (`tickets-sounds.ts`: a papery swipe and a two-note register chime, at
-  the coins' clink's loudness). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
-  every icon, `?stack=30` the result's ticket piles).
-  **The result screen** after a won floor (`components/Ticket.tsx` `TicketStack`, `tickets.css`): every ticket earned (drawn in code;
-  Dec 7: a floor pays 30, all 30 fly) shoots out a few ways and falls onto a pile, `TICKET_STACK.pile` (10) to a pile, the piles side by
-  side in a room kept for the most a floor pays (40: `PILES_MAX`), each settling with a papery riffle (`ticketRiffle`, one a pile, on
-  timers; CSS does the flight, one animation a ticket), `TICKET_STACK.gapMs` (35) apart, each flight `tossMs` (700): 30 land in about
-  1.7 s. They fly once the end screen's rewards sequence has ended (`EndRewards` `onDone`, so after the XP bar has filled; at most
-  `waitMs` later), never with it. Then "+30" lands (the end screen's `es-land`) with "You have 26 tickets." beside it, and the
-  result's line ("Next: floor 2 …") under them, beside the stack too (`TicketStack` `under`): no row of its own, about 42 px, kept from the
-  match's win, so nothing moves when the server answers. Measured at 360 x 640 after a real signed-in win (the review of #1276, m1), the
-  button ends at 588 with no quest rows and 630 with one, and at 676 with two: the shared rewards block then leaves 61 px, and the tower's
-  line was already 12 px over before tickets. Where the count shows: the card and the result screen (the lobby and the
-  match's top bar wait for Eric).
+  piece, the Dice Block too), in the God King's menu rows and in the dice line. Its own sheet's sizes weigh nothing (`:where`), so the
+  menu's and the dice line's 15 px win in any load order (Eric's phone, Dec 9: [2026-12-09-tower-menu-icons.md](../decisions/2026-12-09-tower-menu-icons.md)). His lines are a stocked shop's (`SHOPS.tower.aside.says`: the counter is never empty while you climb), his start tickets' and, outside a climb, "Come back once you've started a climb." (`town/seal-lines.ts`). His chin strap and whiskers went (Dec 7): drawn large on the page they read
+  as stray lines. A buy the server takes plays auto chess's reroll sound (**`acReroll`**), and a sale auto chess's sell sound (**`sell`**) (Eric, Dec 9:
+  [2026-12-09-seal-shop-sounds.md](../decisions/2026-12-09-seal-shop-sounds.md); the buy's own `ticketBuy` before). The page alone, its server faked: `packages/app/tower-shop-preview.html` on `npm run dev` (`?icons=1`
+  every icon, `?stack=30&tickets=30` the result's tickets in the XP's box).
+  **The result screen** after a won floor (Eric, Dec 10, mockup G: [2026-12-10-tower-result-tickets.md](../decisions/2026-12-10-tower-result-tickets.md);
+  `components/Ticket.tsx` `TicketsEarned`, `screens/TowerResult.tsx` `TowerTickets`, `tickets.css`): once the end screen's rewards
+  sequence has ended (`EndRewards` `onDone`: after the XP bar, the coins and the quests; at most `waitMs` later), the tickets take the "XP
+  EARNED" box, drawn over it (`EndRewards` `xpOver`, absolute, on that box's own three rows), so nothing on the screen moves at any step:
+  "TICKETS EARNED" in its label's place, "+110" and "Win +50" fade, a small ticket with your tickets before this floor ("×0") shows where
+  "Win +50" was, and every ticket earned (Dec 7: a floor pays 30, all 30 fly) shoots out and falls onto a pile where "+110" was,
+  `TICKET_STACK.pile` (10) to a pile, side by side, the piles this floor fills centered under the heading from the first frame (their count
+  is known before the first lands, so nothing re-centers), a papery riffle a pile (`ticketRiffle`), `gapMs` (35) apart, each flight
+  `tossMs` (700); "+30" lands hanging at their right, out of the row's flow (`es-land`). After `holdMs` (450) they go into
+  the small ticket one by one, top first, `inGapMs` (50) apart, each moving and shrinking for `inMs` (420; `tk-in`, its end measured as they
+  go): the ticket bounces (`bounceMs`) and your total counts up by one with a tick (`questTick`) as each lands, to your tickets now, and
+  stays. The count's width is its final digits' from the first frame, so the ticket never moves. A tap skips to the end; reduced motion
+  shows the end at once. A party floor's total is read from the seal's card once (`towerApi.shop`; no answer: it counts this floor's); a
+  won floor the server couldn't save shows why in the XP's place. A won floor has no line above its button (the old "+30 You have N
+  tickets." row, its best-move line and "Next: floor 2 …" went); a floor not won keeps its line. The button on every floor is the gold
+  arcade "◀ BACK TO THE TOWER" (`tw-back`; its name stays "Back to the Battle Tower", Nov 22), a little further from the quests than the
+  cards are from each other. Your pawn stands on the bosses' feet line (`--feet: 0` in `.es-pawn`). Where the count shows: the card and
+  the result screen (the lobby and the match's top bar wait for Eric).
 - Calls made: [2026-12-05-tower-tickets.md](../decisions/2026-12-05-tower-tickets.md), [v2's](../decisions/2026-12-07-tower-shop-v2-rules.md).
   Checks: server `tower-shop.test.ts` "tickets last for one climb" (each end path takes them once: started over, out by a loss and by a
   counted leave, a party's room for each member, a party's new run ending a copy and carrying none of its items in, a host's guest keeping
@@ -339,7 +355,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
   its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box and a shop item tapped back to
   Buy there; "the seal outside a climb, and a climb's start tickets": his line alone and no shelf, then +100 on the first visit, never again; "an admin's Win this match":
-  the stack).
+  the tickets in the XP's box after the sequence, every card's and the button's box the same every frame through them, the total counting
+  up by one to the total).
 
 ## The piece items (built, Dec 5: step 2 of the tower shop)
 
@@ -379,7 +396,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   widest words, "Reinforcement Bishop · Wait: 2 pawns down", fit a 360 px phone's line, the chip about 225 px of its 242 (Dec 6: "Waiting:" became "Wait:" after CI's Chromium cut the longer words by 2 px; the e2e
   measures every item's words there, and anything longer needs shorter words). v2 (Dec 7): with several items, one small icon each, lit as
   it lands (the Dice Block as it's rolled), and only the next one's waiting words, no name (`.ti-many`), so it stays one line. The God
-  King's menu lists every item you carried in under "Your items" (`itemRows`): the Dice Block's Roll live on your turn, a piece item
+  King's menu lists every item you carried in under "Items" (`itemRows`; "Your items" until Dec 9): the Dice Block's Roll live on your turn, a piece item
   greyed with its waiting words ("Wait: move 11.") or "Landed."; with any, his menu opens with no charges left too.
 - **Carried and used (server):** a solo floor's start reads what you hold (`tower-shop.ts` `carriedItemsOf`: one of each item, `n > 0`, up
   to 3, cheapest first) into its fight (`Fight.items`; a fight from before v2 kept `item`, read as one) and settings (`towerItems`, holder
@@ -432,7 +449,9 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   turn change skips only the ultimate's step and the passive: `everyTurn` still shows what his move did (`TurnContext.quiet` holds Dash's
   Rush; M1). Hush waits while an ultimate runs, unless it's his last for good (`ultimateSpent`, `ultCapped`); **Extra Strike** is his Strike
   with no charge (`callStrike`'s `free`; the move goes on); **Freeze** and **Roadblock** pick the bosses' best move as their step
-  (`USE_STEP`, the host's engines online) and hold its piece (the Dice Block's Freeze: its look, length and shield) or bar its square for
+  (`USE_STEP`, the host's engines online) and hold its piece (the Dice Block's Freeze: its look, length and shield; as it lands, Ginger's bolt
+  and crackle and his ice forming, and the God King's line or the boss's naming the piece, Eric, Dec 9:
+  [2026-12-09-freeze-line-and-dice-sound.md](../decisions/2026-12-09-freeze-line-and-dice-sound.md)) or bar its square for
   their next move (a square mark binding the bosses, drawn `.tw-roadblock`), both read through `diceMarks`, and never used with nothing to
   hold (useRefusal's `full`; the view's `nothing`). A use is a power turn for fair play (`usedOn`). The menu's rows: live with what each
   does, else "Used on this floor.", "Wait for your turn.", "Already struck this move.", "Their meters are empty.", "No piece of theirs to
@@ -482,8 +501,8 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   (Folio's Revision; `countBestMoves`, `MatchState.bestMoves`, the view's `bestMoves`; the review of #1319, m1): each person's own, at
   most 3, never on a power turn, the God King's move, a flag, a Last Stand or a helped turn. Solo's result sends the count (`bestMoves`, the device's word);
   a party's won ends carry each member's (`PartyFloorEnd.best`). Paid in the floor's ticket op (`ticketsOp`), so once and only on a win.
-- **The result screen** (`TicketStack`'s `bestMoves`): on a floor with best moves, under the count, "2 of the 7 you won came from best moves." Its
-  line is there from the start (the match's own count), filled as the count lands; a floor with none has no line.
+- **The result screen:** a floor's best-move tickets are in its "+N" beside the piles; since Dec 10 there is no line for them (the row it
+  sat in went: [2026-12-10-tower-result-tickets.md](../decisions/2026-12-10-tower-result-tickets.md)).
 - Checks: chess `tower-best.test.ts` (the rules; the bank at the design's gap: 120 of 960; the runner's count, none before move 9, at most
   3, never a helped turn, for any member; never a move Revision crossed out; the cap with five balls listed), server `tower-crystal.test.ts` (the ask and 50 more, the boss record's
   items and helps, best moves paid once and capped, a party's ball told to its user alone, once, a refusal too, and each member's best moves paid), app
@@ -493,7 +512,10 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
 
 - **The item** (Eric, Dec 6; numbers `TOWER_SHOP.dice`; calls: [2026-12-06-dice-block.md](../decisions/2026-12-06-dice-block.md)): `dice-block`
   in the seal's shop (`TOWER_SHOP.items` has its price and unlock floor; since Dec 8 its own `chance`, a third of visits, never its weight:
-  "The seal's counter" above), carried as any item. You roll it once a floor from the God King's menu on your turn, never
+  "The seal's counter" above), carried as any item, and held one at a time (Eric, Dec 9: "Only allow 1 dice block in your inventory at a
+  time"; `holdMax` 1, so the counter greys it "You have one" and the server refuses a second:
+  [2026-12-10-dice-one-held.md](../decisions/2026-12-10-dice-one-held.md); a floor carries one of each item, so one roll a floor was
+  already the most for each player, one per member on a party floor). You roll it once a floor from the God King's menu on your turn, never
   in check; the roll doesn't use your move. Six faces: pawn 45%, boss move 33%, knight and bishop 7%, rook 5%, queen 3%; a face that can't
   land now is greyed on the cube and left out (with all 8 pawns only the boss move can land). A boss move by tier (Weak 55, Decent 30,
   Strong 12, Ultimate 3 of a boss-move roll), then one of that tier's moves; nine in the pool now (holds: Freeze, Moonbeam, Rapid Fire,
@@ -518,21 +540,40 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   (`aloft`: Alfil's Slam) count in the engine's guard, so nothing put down makes a ninth pawn once they land. The runner follows the board
   after the dice step on a floor of several. [The review's fixes](../decisions/2026-12-06-dice-block-review-fixes.md).
 - **On screen** (app `components/DiceBlock.tsx`, `dice.css`, `dice-lines.ts`): the God King's menu (BossDock `CommandMenu`): his commands, a
-  gold line, "Your items", Roll ("Dice Block. Doesn't use your turn."), greyed with why ("Used on this floor.", "Not while you're in
+  gold line, "Items", Roll ("Dice Block. Doesn't use your turn."), greyed with why ("Used on this floor.", "Not while you're in
   check.", "Nothing can land now.": the view's `nothing`, the runner's `diceRollable` through `diceAny`); with a Dice Block his menu opens
   with no charges left too. The cube over the board's middle, 1.7 squares wide, half a square up
   (`DiceHover` while the roll is weighed; the moments `dice` and `diceCast`, each on a screen of its own: tumble, land, ribbon, then the
-  piece's drop, or the reel and the move on the board); his held pieces' ice, moonlight or dizzy ring (`diceDecor`, in `battleDecor`; never
-  on a square a boss hides now); the dock's words ("Rolling the Dice Block…", then the result in 25 characters or fewer, a hold's with the
+  piece's drop, or the reel and the move on the board). Its own voice (sound.ts `diceSpin`, `diceLand`, Eric's "muted" pick, Dec 9): C6
+  and G5 in turn every `TOWER_SHOP.dice.sound.stepMs` (50; 40 or 60) while it tumbles and while the reel spins, three G5s as it lands and
+  as the reel stops, then the piece's thump. Test switch `?unlimited=1` (only where the server has TEST_SWITCHES on, never production): the
+  Dice Block is carried in on every solo floor, held or not, and refills once a turn of yours: rolled this turn, Roll greys "Dice Block.
+  Roll again next turn." ([2026-12-09-tower-menu-layout-and-unlimited.md](../decisions/2026-12-09-tower-menu-layout-and-unlimited.md); once a
+  turn since Dec 10: three on one turn showed "Something went wrong", the step's memo reading the last roll's ask, its key now naming the
+  roll: [2026-12-10-dice-one-held.md](../decisions/2026-12-10-dice-one-held.md)). A party's members each rolling on one turn: each landing's
+  moment has a key of its own (`momentsOf`), so each one's sounds and line play.
+  It spins fast and evenly, about a quarter turn a note of its spin (9 and 6 whole turns at `stepMs` 50: DiceBlock.tsx `SPIN`), then slows
+  smoothly for 1 s (Eric, Dec 9: "spin faster, like way faster ... like 1 second quick slowdown to stop"), in the tumble's same 2.5 s.
+  It tilts toward you in the air and lands flat, the face drawn square to you
+  (Eric, Dec 9: [2026-12-09-dice-lands-flat.md](../decisions/2026-12-09-dice-lands-flat.md)). A boss move plays on the board as its boss
+  plays it, from the reel's end, in the cast's 1.4 s (`DiceCast.tsx`, Eric, Dec 9: [2026-12-09-dice-cast-on-board.md](../decisions/2026-12-09-dice-cast-on-board.md)):
+  Ginger's bolt and ice, Moo's beam and crescent, Chandy's rounds and dizzy stars, the hop's arc, Wrangler's tug, Alfil's fusion, Timber's
+  teeth; a hold's mark (his ice, beam or stars) stays on each piece it holds (`DiceHolds`; `db-held db-<kind>` on the piece marks which;
+  never on a square a boss hides now). The cube, the holds and Roadblock's barrier are drawn once, from the view's top level (`ItemBoard`,
+  BossPowers.tsx): a floor of several's boss parts carry no items; the dock's words ("Rolling the Dice Block…", then the result in 25 characters or fewer, a hold's with the
   count it caught); the boss's line from the shared reaction lines (none of them another speaker's); the
   top line's chip ("Dice Block · Roll from the God King", lit "Rolled"). Test switch `?dice=FACE|MOVE` (TEST_SWITCHES): that face or move
   whenever it can land.
 - **The seal's hint:** after the first Dice Block bought in a run, "Tap your king in a match to use it." in his bubble, once a run (server
   `tower-shop.ts` `sealHint`, `tower_shop.hinted_run`).
 - Checks: core and chess `tower-dice.test.ts` (chess: the sweep against every tower boss with his powers live and floors of three, the kit's
-  checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's), server `tower-dice.test.ts` (M1's free leave,
-  m2's seed, the hint's mark over a sign-in), app `dice-words.test.ts` (the words at 1 to 5 pieces, the menu's greyed row),
-  `e2e/battle-tower.spec.ts` ("the Dice Block", and its `@perf` roll on a slowed phone).
+  checks on every position and nothing hidden or tracked touched; B1's case, M2's and m1's; the switch once a turn, and a roll's ask its own,
+  Dec 10), server `tower-dice.test.ts` (M1's free leave, m2's seed, the hint's mark over a sign-in), `tower-shop.test.ts` ("an item's own
+  limit": a second Dice Block greyed and refused with the seal's line), app `dice-words.test.ts` (the words at 1 to 5 pieces, the menu's
+  greyed row, the switch's "Roll again next turn."), `tower-item.test.ts` (a party's two rolls on one turn, each moment its own key),
+  `e2e/battle-tower.spec.ts` ("the Dice Block": the landing flat after 8 whole turns or more, and since Dec 9 its Freeze on a floor of two,
+  Ginger's bolt and ice; "v2's items": the clock's "+10" not drawn while the God King's menu is open; and
+  its `@perf` roll on a slowed phone).
 
 ## The solo flow (built, PR 10's battle; PR 11b's flow, Eric, Nov 19)
 
@@ -604,6 +645,19 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   bar's row beside it (two rows, 52 px, under the bar's 89), the bar 28 px taller than a boss battle's, in the board's room (`board-size.css`,
   `--bd-room` 151 px), so the board is main's size and place and nothing scrolls at any window. Checks: `e2e/battle-tower.spec.ts` ("a shared
   floor's moments"), `test/tower-side.test.ts` (every boss's box). Left: a computer's cast animation in place on the side figure.
+- **A boss's own-screen moment on a floor of several (Eric, Dec 10: "elephant ulted and didnt even do the animation"):** a moment that
+  plays on a screen of its own (`MomentUi.own`: Alfil's Tusks and Slam, Big Boy's Bounce, Boingo's funhouse, Hollow's and Dash's extra
+  move, the Dice Block's landings) is judged on each boss's own part with only his own events (`momentsOf`'s `ownAsks`), never on the side's
+  merged list, whose last event is often another boss's (Big Boy's tower step every turn hid Alfil's Slam; any boss's step after the focus
+  hid a Dice Block's landing). And a boss's cast on a computer plays on his own figure beside the board, as a lone boss's does: the tower draws
+  its figures itself (TowerBar.tsx `Figure`), which looped the idle only, so no cast in place (`playInPlace`, PowerParts.tsx `Cast` on a
+  computer) ever played on a shared floor ("he didnt do the slam"); a run names its boss (`who`) and his figure alone plays it, its cues'
+  sounds too (`inPlaceRun`). **Every tower boss, every step (Dec 10):** app `tower-boss-screens.test.ts` runs each boss of `towerPool()`'s
+  ultimate battle on floors of two (beside Big Boy, either order) and three (a Dice Block rolled every turn it may be), and at every step
+  checks the screens against each boss alone: the moments and own screens, the caster, his board through each moment (and that nobody's
+  answer takes it from him), the jolt. Checks: app `alfil.test.ts` ("which moment plays where": a floor of two), `tower-boss-screens.test.ts`,
+  `e2e/battle-tower.spec.ts` ("a floor of Alfil and Big Boy": the banner, the shake, the pieces on their squares as the banner shows, the
+  pieces flying, a computer's figure casting).
 - **The split bar as an accordion (Eric, Nov 21:** "maybe it's like 75% for the one that's active ... if you want to see what that boss
   is ... you just tap on theirs and then it expands their container"): `TowerBar.tsx`, `tower.css`. Each boss's card is the lone bar's own
   markup (figure or portrait, his figure drawn from his live look as the lone bar's is: Moo's Full Moon gold, Nov 22, name, LVL, meters, the status, his bar prop: Grex's candles, Hollow's bulbs, Timber's workshop, Dash's

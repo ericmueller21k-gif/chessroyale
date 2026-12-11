@@ -844,7 +844,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
   const items: { key: string; label: string; note: string; off: boolean; pick: MenuPick | null; dice?: true; item?: string; icon?: string }[] = [
     { key: "move", label: "Play move", note: kingOff ? "No charges left." : "Full strength. Uses your turn.", off: kingOff, pick: false },
     { key: "strike", label: "Strike", note: kingOff ? "No charges left." : struck ? "Already struck." : strike?.mine ? `Called ${strike.calls}/${strike.needed}.` : "Weakens its next move.", off: kingOff || strikeOff, pick: true },
-    // (Your items under them (v2): the Dice Block's Roll, live on your turn; every other item greyed with its state.)
+    // (Your items under them, headed "Items" (v2; Eric, Dec 9): the Dice Block's Roll, live on your turn; every other item greyed with its state.)
     ...yours.map((r) => ({ key: `item:${r.id}`, label: r.label, note: r.note, off: r.off, pick: r.dice ? ("dice" as const) : r.use ? { item: r.id } : null, icon: r.id, ...(r.dice ? { dice: true as const } : { item: r.id }) })),
   ];
   // (The cursor starts on the first command that can be picked.)
@@ -858,7 +858,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
           {i === 2 && (
             <>
               <span class="gk-command-sep" aria-hidden="true" />
-              <span class="gk-command-head">Your items</span>
+              <span class="gk-command-head">Items</span>
             </>
           )}
           <button
@@ -872,10 +872,11 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             onFocus={() => setAt(i)}
             onClick={() => it.pick !== null && onPick(it.pick)}
           >
+            {/* (Eric's layout, Dec 9: the icon and the name side by side, centered as one, the note centered under them.) */}
             <span class="gk-command-label">
               {/* (Each item's own icon, the shop's (Dec 7).) */}
               {it.icon && isTowerItem(it.icon) && <TowerItemIcon id={it.icon} glow={false} class="gk-item-icon" />}
-              {it.label}
+              <span class="gk-command-name">{it.label}</span>
             </span>
             <span class="gk-command-note">{it.note}</span>
           </button>

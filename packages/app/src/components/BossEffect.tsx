@@ -178,8 +178,11 @@ export interface SpriteAnimProps {
   onFrame?: (frame: Frame) => void;
   /** Drawn once, at its first frame, and never again (reduced motion: a still). */
   still?: boolean;
-  /** The animation to show, read as each frame is drawn, else `anim` (a Battle Tower card's figure: Moo's powered idle from his Full Moon's `swap`). */
-  pick?: (now: number) => string;
+  /**
+   * The animation to show, read as each frame is drawn, else `anim` (a Battle Tower card's figure: Moo's powered idle from his Full Moon's
+   * `swap`); or a run of its own: its animation from its own start, with its cues' sounds (a Battle Tower figure's cast in place).
+   */
+  pick?: (now: number) => string | { anim: string; since: number; sounds?: Record<string, SoundName> };
 }
 
 /** A frame of a sprite's animation as shown (spriteFrameAt): which animation, which frame, and its run's tag. */
@@ -229,8 +232,12 @@ export function SpriteAnim({ ch, anim, since, then, sounds = {}, id = "", class:
     let prev: Shown | null = null;
     const draw = () => {
       const now = Date.now();
-      const a = pickRef.current?.(now) ?? anim;
-      const s = spriteFrameAt(ch, a, then, now, since);
+      const picked = pickRef.current?.(now) ?? anim;
+      const run = typeof picked === "string" ? null : picked;
+      const a = run ? run.anim : (picked as string);
+      const from = run ? run.since : since;
+      const cues = run?.sounds ?? sounds;
+      const s = spriteFrameAt(ch, a, run ? undefined : then, now, from);
       const shown = `${s.anim}:${s.frame}`;
       // (Drawn again for a new battle's lights too.)
       const key = `${shown}:${ch.swap?.()?.id ?? ""}`;
@@ -241,9 +248,9 @@ export function SpriteAnim({ ch, anim, since, then, sounds = {}, id = "", class:
         g.putImageData(frameImage(ch, frame, look), 0, 0);
         onFrame?.(frame);
         cv.current?.setAttribute("data-frame", shown);
-        for (const f of framesSince(ch, a, prev, s, prev ? undefined : { now, since })) {
+        for (const f of framesSince(ch, a, prev, s, prev ? undefined : { now, since: from })) {
           const fr = ch.anims[f.anim]!.frames[f.frame]!;
-          const sound = fr.cue ? sounds[fr.cue] : undefined;
+          const sound = fr.cue ? cues[fr.cue] : undefined;
           const tag = `${ch.id}:${id}:${f.tag}:${f.frame}`;
           if (sound && !played.has(tag)) {
             played.add(tag);

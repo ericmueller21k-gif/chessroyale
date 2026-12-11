@@ -854,7 +854,7 @@ function useJumpNext(): boolean {
  */
 function QuickJumpRow() {
   const on = useJumpNext();
-  return <SwitchRow icon="⤳" label={JUMP_NEXT_LABEL} on={on} onClick={() => setSquadsJumpNext(!on)} />;
+  return <SwitchRow label={JUMP_NEXT_LABEL} on={on} onClick={() => setSquadsJumpNext(!on)} />;
 }
 
 /** A test switch for the stills: `?coachat=N` starts the coach marks at the Nth (from 1). */

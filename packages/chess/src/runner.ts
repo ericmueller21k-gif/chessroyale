@@ -2663,7 +2663,7 @@ export class MatchRunner {
     // out once a view; the review of #1305, m4). The same for a Freeze or Roadblock not used with nothing of theirs to hold (useRefusal's
     // full check; the review of #1318, a nit).)
     const nothing = (p: TowerItemPlay) =>
-      p.gone ? false : p.item === DICE_ITEM ? !p.roll && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" : (p.item === "freeze" || p.item === "roadblock") && !p.used && this.useRefusal(p.holder, p.item, true) === "nothing";
+      p.gone ? false : p.item === DICE_ITEM ? (!p.roll || (!!this.settings.towerUnlimitedTest && !!p.roll.done)) && diceRollable(this.battle, p.holder, towerSteps(this).env) === "nothing" : (p.item === "freeze" || p.item === "roadblock") && !p.used && this.useRefusal(p.holder, p.item, true) === "nothing";
     const items = this.settings.towerItems?.length ? itemsOf(this.battle).map((p) => (nothing(p) ? { ...p, nothing: true as const } : p)) : null;
     // (A tower floor's best moves so far: a party's result screen says each member's own.)
     const best = this.state.bestMoves;

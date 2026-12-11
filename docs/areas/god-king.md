@@ -14,7 +14,8 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   see [bosses.md](bosses.md), "The dock under the board"), talks now and then, and can be called to act. He is
   secondary to the chess: big moments are rare and short, and there is no instruction text on screen.
 - **Charges.** He has up to `kingChargesMax` (3) charges. Power-ups convert to charges (`kingPowerUpsPerCharge`).
-  Tapping him opens his command menu (beside the board, twice its old size where it fits, else the largest step down that is whole in the screen, off the
+  Tapping him opens his command menu (150 px wide at its own size, each row as Eric drew it on Dec 9: the icon and the bold name centered as
+  one, the note centered under them, his commands without an icon; beside the board, twice its own size where it fits, else the largest step down that is whole in the screen, off the
   board on a computer and above his drawing, its tail over his head: `fitCommandMenu` in BossDock.tsx, `--gkm`; under the board, a phone's or an upright tablet's, its old size, as it opens over the board; no ring or box round him
   while it's open or he has the focus; Eric, Dec 8, [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)): **play this move** (he plays the best move for the crowd, with his bolt) or
   **strike the boss** (three bolts and slashes on the boss's king: the boss's next move is weakened by
@@ -22,7 +23,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   `rageSpeed`: Eric, Oct 11, "like a video game"; nothing while an ultimate's effect runs; `strikeRage` in
   `boss-powers.ts`, from `callStrike` in the runner). Bots in the crowd follow him (`kingBotLoss`, `kingBotFollow`).
   **Your items under his commands** (a Battle Tower floor, Dec 6; Eric: "everything comes from the menu item, which is like when you tap on
-  the king"): a gold line, "Your items", then every item you carried into the floor (v2, Dec 7: `itemRows`): the Dice Block's **Roll**
+  the king"): a gold line, "Items" (Eric, Dec 9), then every item you carried into the floor (v2, Dec 7: `itemRows`): the Dice Block's **Roll**
   (live on your turn, greyed with why), and each other item greyed with its state ("Wait: move 11.", "Landed."). With an item his menu
   opens with no charges left too, Play move and Strike greyed "No charges left." ([battle-tower.md](battle-tower.md), "The Dice Block",
   "The piece items").

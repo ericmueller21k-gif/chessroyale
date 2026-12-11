@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -68,7 +68,7 @@ import { measureSound } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
-import { debugSwitch, queuePool, spareSwitch, testParams } from "./test-switches.ts";
+import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
 import { noteFloorGame, noteSoloGame, postingSoloResult, resumeSoloGame, settleSoloXp, soloGameId, soloTestGame, type SoloGameWatch } from "./xp.ts";
@@ -225,6 +225,12 @@ function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, at = Date.now()
   });
 }
 
+/** A floor's carried items with a Dice Block of yours added when you carry none (the refilling test switch only: unlimitedSwitch). */
+function withTestDice(items: Settings["towerItems"]): NonNullable<Settings["towerItems"]> {
+  const list = items ?? [];
+  return list.some((i) => i.item === DICE_ITEM && i.holder === "you") ? list : [...list, { item: DICE_ITEM, holder: "you" }];
+}
+
 /**
  * A match's settings: the mode and the choices made on the home screen, plus playtest overrides from the URL, e.g.
  * ?rounds=4&clock=15&draw=weighted (test switches: only for those allowed them, test-switches.ts; else ignored).
@@ -315,6 +321,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     ...(q.get("item") === "1" ? { towerItemTest: true } : {}),
     // (The Dice Block's test switch, Dec 6: ?dice=FACE or ?dice=MOVE comes up whenever it can land.)
     ...(q.get("dice") ? { towerDiceTest: q.get("dice")! } : {}),
+    // (The Dice Block refilling, Eric's preview only: test-switches.ts unlimitedSwitch.)
+    ...(unlimitedSwitch() ? { towerUnlimitedTest: true } : {}),
     // Testing, solo: ?cutscene=SECONDS (1 to 120), the Hidden Boss's cutscene in that long, sped up to fit (fitCutscene).
     ...(n("cutscene") !== undefined && n("cutscene")! >= 1 && n("cutscene")! <= 120 ? { cutsceneHoldMs: Math.round(n("cutscene")! * 1000) } : {}),
     // Testing, solo: ?carrots=N (0 to 5, with ?boss=hopper&power=carrotpatch), N of Chub & Chirp's carrots a step from
@@ -1926,9 +1934,14 @@ export function App() {
     setLoading(false);
     if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
     // (The floor's own strength: no difficulty, no Maia of your pick, no boss avoided or resting: the server dealt them.)
-    const settings: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl("raid"), bossDifficulty: 0, bossAloneMaia: 0, bossHidden: false, bossUnfinished: false, bossesOff: undefined, ...e.start.settings };
+    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl("raid"), bossDifficulty: 0, bossAloneMaia: 0, bossHidden: false, bossUnfinished: false, bossesOff: undefined, ...e.start.settings };
+    // (The refilling test switch, Eric's preview: a Dice Block carried in from floor 1 when you hold none, added on this device only, last in
+    // the floor's list so a reload deals it the same place; no ledger, nothing on the server (its use is never reported: FloorPlay.keep).)
+    const towerItems = base.towerUnlimitedTest ? withTestDice(base.towerItems) : base.towerItems;
+    const settings: Settings = towerItems ? { ...base, towerItems } : base;
     const m = new soloCode.SoloMatch(engines, playerName(), settings, false, false);
-    m.tower = new FloorPlay(e.kept, e.best);
+    // (The switch kept with the floor, and its list with the Dice Block, so its rolls are never reported, after a reload too.)
+    m.tower = new FloorPlay(settings.towerUnlimitedTest ? { ...e.kept, settings: { ...e.kept.settings, towerUnlimitedTest: true, ...(towerItems ? { towerItems } : {}) } } : e.kept, e.best);
     // (Kept at once: a reload before its first step still knows this device holds the floor.)
     m.tower.begin();
     // (XP: every floor is a counted solo game, timed by the server; a rejoin goes on with the floor's own: xp.ts noteFloorGame.)

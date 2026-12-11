@@ -107,7 +107,7 @@ function figureShowing(ch: Character, now: number): { anim: string; frame: numbe
  * figure stays where it is.
  */
 export type FigureMove = (t: number) => { x: number; y: number; face: Facing };
-const inPlace: { run: { key: string; since: number; anims: readonly string[]; move?: FigureMove } | null } = { run: null };
+const inPlace: { run: { key: string; since: number; anims: readonly string[]; move?: FigureMove; who?: string } | null } = { run: null };
 /** Whether a boss figure's canvas is drawn mirrored now (its place's turn or a run's: styles.css `.bc-mirror`, `.bc-flip`). */
 export const drawnMirrored = (cv: Element): boolean => new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0;
 
@@ -140,8 +140,26 @@ export function figureRestBox(cv: Element, ch: Character, mirrored: boolean): { 
   return { left, top: r.top, right: left + r.width, bottom: r.bottom, width: r.width, height: r.height };
 }
 
-export function playInPlace(key: string, anims: readonly string[], since = Date.now(), move?: FigureMove) {
-  if (inPlace.run?.key !== key) inPlace.run = { key, since, anims, move };
+/** `who`: the boss whose run it is (a cast's), so on a floor of several only his figure plays it (inPlaceRun); unnamed, any figure with its animations. */
+export function playInPlace(key: string, anims: readonly string[], since = Date.now(), move?: FigureMove, who?: string) {
+  if (inPlace.run?.key !== key) inPlace.run = { key, since, anims, move, ...(who ? { who } : {}) };
+}
+/**
+ * The run in place a Battle Tower figure plays now (TowerBar.tsx Figure: a floor of several draws its own figures, not this file's), if it
+ * is boss `name`'s: the animation and when it began, else null. A cast on a computer plays where the boss stands (PowerParts.tsx Cast), so
+ * without this no boss's cast played on a shared floor's figures (Eric, Dec 10: Alfil's Slam "he didnt do the slam").
+ */
+export function inPlaceRun(ch: Character, name: string, now: number): { anim: string; since: number } | null {
+  const run = inPlace.run;
+  if (!run || now < run.since || (run.who && run.who !== name)) return null;
+  let t = run.since;
+  for (const a of run.anims) {
+    const an = ch.anims[a];
+    if (!an) continue;
+    if (now < t + length(an)) return { anim: a, since: t };
+    t += length(an);
+  }
+  return null;
 }
 /** Ends a run in place started with a key beginning `prefix`, if it's the one on (Dash's stall slam, cut short as your move goes in). */
 export function stopInPlace(prefix: string) {

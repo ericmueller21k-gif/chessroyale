@@ -127,14 +127,11 @@ function ConfirmReport({ onCancel, onReport }: { onCancel: () => void; onReport:
   return <Confirm heading="Report a bug?" note="The report form covers the game. Your match keeps going." go="Report" onCancel={onCancel} onGo={onReport} />;
 }
 
-/** One row of the list (48 px, a divider above it): an icon slot, the label, and its control on the right. */
-function ListRow(props: { icon?: ComponentChildren; label: string; control?: ComponentChildren; className?: string; role?: "switch"; "aria-checked"?: boolean; disabled?: boolean; onClick: () => void }) {
-  const { icon, label, control, className, ...rest } = props;
+/** One row of the list (48 px, a divider above it): the label on the left, its control on the right. (No icons: Eric, Dec 10.) */
+function ListRow(props: { label: string; control?: ComponentChildren; className?: string; role?: "switch"; "aria-checked"?: boolean; disabled?: boolean; onClick: () => void }) {
+  const { label, control, className, ...rest } = props;
   return (
     <button type="button" class={`mm-item${className ? ` ${className}` : ""}`} {...rest}>
-      <span class="mm-item-icon" aria-hidden="true">
-        {icon}
-      </span>
       <span class="mm-item-label">{label}</span>
       {control}
     </button>
@@ -142,10 +139,9 @@ function ListRow(props: { icon?: ComponentChildren; label: string; control?: Com
 }
 
 /** An on/off row (the same switch as Settings): the state shows as On or Off on the right. (A screen's own rows: `extra`.) */
-export function SwitchRow({ icon, label, on, disabled, onClick }: { icon?: ComponentChildren; label: string; on: boolean; disabled?: boolean; onClick: () => void }) {
+export function SwitchRow({ label, on, disabled, onClick }: { label: string; on: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <ListRow
-      icon={icon}
       label={label}
       role="switch"
       aria-checked={on}
@@ -164,10 +160,9 @@ export function SwitchRow({ icon, label, on, disabled, onClick }: { icon?: Compo
  * A row with a few settings a tap steps through, the gear's own pill showing the one chosen (lit unless it's the last,
  * "Off"): a three-way choice in the space of an on/off row, so the list keeps its size. (A screen's own rows: `extra`.)
  */
-export function CycleRow({ icon, label, value, lit, onClick }: { icon?: ComponentChildren; label: string; value: string; lit: boolean; onClick: () => void }) {
+export function CycleRow({ label, value, lit, onClick }: { label: string; value: string; lit: boolean; onClick: () => void }) {
   return (
     <ListRow
-      icon={icon}
       label={label}
       onClick={onClick}
       control={<span class={`mm-switch${lit ? " on" : ""}`}>{value}</span>}
@@ -181,7 +176,6 @@ function SoundRow() {
   useEffect(() => onMuteChange(() => setM(isMuted())), []);
   return (
     <SwitchRow
-      icon={m ? "🔇" : "🔊"}
       label="Sound"
       on={!m}
       onClick={() => {
@@ -198,7 +192,7 @@ function MusicRow() {
   useEffect(() => onMuteChange(() => rerender((n) => n + 1)), []);
   useEffect(() => onMusicChange(() => rerender((n) => n + 1)), []);
   const m = isMuted();
-  return <SwitchRow icon="🎵" label="Music" on={!m && musicOn()} disabled={m} onClick={() => setMusicOn(!musicOn())} />;
+  return <SwitchRow label="Music" on={!m && musicOn()} disabled={m} onClick={() => setMusicOn(!musicOn())} />;
 }
 
 /**
@@ -226,7 +220,7 @@ function AnimationRows({ crowd, own }: { crowd: boolean; own?: OwnAnimations }) 
 function ThemeRow() {
   const { theme } = useTheme();
   const light = theme === "light";
-  return <CycleRow icon={light ? "☀️" : "🌙"} label="Light / Dark" value={light ? "Light" : "Dark"} lit onClick={() => setThemePref(light ? "dark" : "light")} />;
+  return <CycleRow label="Light / Dark" value={light ? "Light" : "Dark"} lit onClick={() => setThemePref(light ? "dark" : "light")} />;
 }
 
 /**
@@ -316,8 +310,8 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
                 <AnimationRows crowd={crowd} own={animations} />
                 <ThemeRow />
                 {extra}
-                {exit && <ListRow className="mm-exit" icon={<FlagIcon />} label={rowLabel(exit)} onClick={() => setOpen("confirm")} />}
-                <ListRow icon="🐞" label="Report a bug" onClick={() => setOpen("report")} />
+                {exit && <ListRow className="mm-exit" label={rowLabel(exit)} onClick={() => setOpen("confirm")} />}
+                <ListRow label="Report a bug" onClick={() => setOpen("report")} />
               </div>
             </div>
           ) : open === "confirm" ? (

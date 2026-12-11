@@ -2338,14 +2338,6 @@ p {
   opacity: 0.45;
   cursor: default;
 }
-.mm-item-icon {
-  flex: none;
-  width: 20px;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-  line-height: 1;
-}
 .mm-item-label {
   flex: 1;
   min-width: 0;
@@ -5495,11 +5487,6 @@ button.history-label {
 .boss-intro-name {
   font-size: 26px;
 }
-.boss-intro-note {
-  font-size: 13px;
-  opacity: 0.9;
-  max-width: 280px;
-}
 
 /* ---- The King ---- */
 .king-call {
@@ -5900,6 +5887,11 @@ button.history-label {
    of #744, m4; Eric's "above everything" was about the status box clipping it. (The rotate lock is always in the page, shown only on a
    phone held sideways.) Hidden, not removed, so its rise runs on unseen and never starts again. */
 body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
+  visibility: hidden;
+}
+/* Nor over the God King's menu while it's open (Eric's phone, Dec 9: the "+10" drew over its bottom edge, which reaches the clock's row on a
+   phone): the menu covers it, as it covers the board. */
+body:has(.gk-command) > .dk-plus {
   visibility: hidden;
 }
 .dk-clock.plus > .dk-time {
@@ -6587,17 +6579,19 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 /* His commands: a little Final Fantasy-style window above his head. Twice its old size where it fits (Eric, Dec 8: "this move thing should
    be like bigger ... like twice as big"): every length here times `--gkm`, which BossDock.tsx (fitCommandMenu) sets as it opens: beside the
    board 2, else the largest step down that is whole in the screen, off the board and above his drawing; under the board (a phone, a
-   tablet upright, where it opens over the board) 1. */
+   tablet upright, where it opens over the board) 1. Each row as Eric drew it (Dec 9: "icon on left, name on right, center center bold,
+   description under, then stacked like this for all 3 items and way smaller"; docs/decisions/2026-12-09-tower-menu-icons.md): the icon
+   and the bold name centered as one, the note centered under them; his commands the same without an icon. */
 .gk-command {
   --gkm: 1;
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px + var(--gk-lift, 0px));
   z-index: 12;
-  width: calc(176px * var(--gkm));
+  width: calc(150px * var(--gkm));
   display: grid;
   gap: 0;
-  padding: calc(5px * var(--gkm)) calc(4px * var(--gkm));
+  padding: calc(4px * var(--gkm));
   font-family: "Press Start 2P", ui-monospace, monospace;
   color: #fff;
   background: linear-gradient(180deg, #2a3cbd 0%, #13207a 55%, #0a1150 100%);
@@ -6628,30 +6622,63 @@ body:has([aria-modal="true"]:not(#rotate-lock), .mm-scrim) > .dk-plus {
 .gk-command-item {
   position: relative;
   display: grid;
-  gap: calc(5px * var(--gkm));
-  padding: calc(6px * var(--gkm)) calc(4px * var(--gkm)) calc(6px * var(--gkm)) calc(20px * var(--gkm));
+  justify-items: center;
+  gap: calc(3px * var(--gkm));
+  padding: calc(5px * var(--gkm)) calc(4px * var(--gkm));
   border: none;
   background: none;
   color: #fff;
   font: inherit;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 }
+/* The icon and the name, side by side, centered as one; the name bold (a pixel's shadow beside it). */
 .gk-command-label {
-  font-size: calc(10px * var(--gkm));
-  text-shadow: calc(2px * var(--gkm)) calc(2px * var(--gkm)) 0 #0b0b1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5px * var(--gkm));
+  font-size: calc(8px * var(--gkm));
+  line-height: calc(16px * var(--gkm));
+  text-shadow:
+    calc(1px * var(--gkm)) 0 0 #fff,
+    calc(2px * var(--gkm)) calc(2px * var(--gkm)) 0 #0b0b1a;
+}
+/* (Its icon's own size here, above the icon's own sheet and the dock line's 15 px: two classes.) */
+.gk-command .gk-item-icon {
+  flex: none;
+  width: calc(16px * var(--gkm));
+  height: calc(16px * var(--gkm));
+  margin: 0;
+  vertical-align: baseline;
 }
 .gk-command-note {
-  font-size: calc(7px * var(--gkm));
-  line-height: 1.6;
+  font-size: calc(6px * var(--gkm));
+  line-height: 1.5;
   color: #c9d1ff;
+}
+/* The gold line and "Items" over your items (BossDock.tsx CommandMenu). */
+.gk-command-sep {
+  display: block;
+  height: calc(2px * var(--gkm));
+  margin: calc(3px * var(--gkm)) calc(6px * var(--gkm)) calc(2px * var(--gkm));
+  background: rgba(232, 184, 74, 0.7);
+}
+.gk-command-head {
+  display: block;
+  margin: calc(3px * var(--gkm)) 0 calc(1px * var(--gkm));
+  font-size: calc(6px * var(--gkm));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e8b84a;
+  text-align: center;
 }
 .gk-command-item.at::before {
   content: "▶";
   position: absolute;
-  left: calc(4px * var(--gkm));
-  top: calc(6px * var(--gkm));
-  font-size: calc(10px * var(--gkm));
+  left: calc(2px * var(--gkm));
+  top: calc(9px * var(--gkm));
+  font-size: calc(7px * var(--gkm));
   color: #fff;
   animation: gk-cursor 0.5s steps(2, end) infinite;
 }

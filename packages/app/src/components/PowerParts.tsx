@@ -238,8 +238,8 @@ export interface ShownBoard {
  * A run of the boss's own animations where it stands (playInPlace), started once per moment (`runKey`) from `since`: for a
  * moment marked `pm-stay`, whose boss doesn't step up to the board's corner.
  */
-export function InPlace({ runKey, anims, since }: { runKey: string; anims: readonly string[]; since: number }) {
-  useLayoutEffect(() => playInPlace(runKey, anims, since), [runKey]);
+export function InPlace({ runKey, anims, since, boss }: { runKey: string; anims: readonly string[]; since: number; /** Whose run (his name): on a floor of several only his figure plays it. */ boss?: string }) {
+  useLayoutEffect(() => playInPlace(runKey, anims, since, undefined, boss), [runKey]);
   return null;
 }
 
@@ -268,7 +268,7 @@ export function casterSide(squares: readonly string[], orientation: "white" | "b
  * the board's top on the side away from what it acts on (`toward`, casterSide), facing it: never squeezed into a box of another shape.
  */
 export function Cast({ boss, anim, since, now, then = "idle", runKey, class: cls = "", style, toward = [], orientation = "white" }: { boss: string; anim: string; since: number; now: number; then?: string; runKey: string; class?: string; style?: Record<string, string>; toward?: readonly string[]; orientation?: "white" | "black" }) {
-  if (onComputer()) return <InPlace runKey={runKey} anims={[anim]} since={since} />;
+  if (onComputer()) return <InPlace runKey={runKey} anims={[anim]} since={since} boss={boss} />;
   if (now < since) return null;
   const kit = bossKit(boss);
   if (kit?.castFit) {

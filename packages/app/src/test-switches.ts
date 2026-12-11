@@ -66,6 +66,36 @@ export function debugSwitch(): boolean {
   return testSwitchesAllowed() && (testParams().has("debug") || DEBUG_ASKED);
 }
 
+/** Where `?unlimited=1` was asked for: remembered on this device until `?unlimited=0`. */
+export const UNLIMITED_TEST_KEY = "hunchess.test.unlimited";
+/**
+ * `?unlimited=1` (a test switch, Eric's preview, Dec 9: "give me infinite dice blocks in my inventory to test with"): a solo floor's Dice
+ * Block refills (settings.towerUnlimitedTest). Only where the server has TEST_SWITCHES on, or the local dev server: never production, an
+ * admin's account included (unlike the other switches). Remembered on the device, so a reload or a walk through the town keeps it;
+ * `?unlimited=0` turns it off.
+ */
+/**
+ * `?unlimited=` as the page opened, read as `pool` is (Eric, Dec 9: "the moment I hit to go to Chesstown, it changes the URL to /town. So it
+ * doesn't fucking work"): the switch is first asked for as a floor starts, long after the tap on Chess Town replaced the address.
+ */
+const UNLIMITED_ASKED = (() => {
+  try {
+    return new URLSearchParams(globalThis.location?.search ?? "").get("unlimited");
+  } catch {
+    return null;
+  }
+})();
+export function unlimitedSwitch(): boolean {
+  if (!(import.meta.env.DEV || !!account().config?.testSwitches) || typeof location === "undefined") return false;
+  const v = new URLSearchParams(location.search).get("unlimited") ?? UNLIMITED_ASKED;
+  try {
+    if (v !== null) localStorage.setItem(UNLIMITED_TEST_KEY, v === "0" ? "0" : "1");
+    return localStorage.getItem(UNLIMITED_TEST_KEY) === "1";
+  } catch {
+    return v !== null && v !== "0";
+  }
+}
+
 /** Set by the e2e harness in every context it makes (e2e/helpers.ts, `bossesSpare`): `?spare`'s default there. */
 export const SPARE_TEST_KEY = "hunchess.test.spare";
 /**

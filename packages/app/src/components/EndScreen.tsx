@@ -14,6 +14,7 @@ import { CoinStrip, type CoinStripApi } from "./CoinStrip.tsx";
 import { QuestPicture } from "./QuestsOverlay.tsx";
 import { RankEmblem } from "./RankEmblem.tsx";
 import { RewardBox } from "./RewardBox.tsx";
+import { pixelCentered } from "../pixel-type.ts";
 import { play, questSound, warmSounds, xpPing } from "../sound.ts";
 import "../end-screen.css";
 
@@ -56,7 +57,7 @@ export function EndHeadline({ title, line, tone, plain = false }: { title: Compo
       {/* (Its letter count, so a title fits clear of the match's gear: end-screen.css, `.results-top > .es-head > .es-title`.) */}
       <h1
         class={`boss-title es-title${typeof title === "string" && title.length > 12 ? " es-title-long" : ""}`}
-        style={typeof title === "string" ? { "--es-n": String(title.length) } : undefined}
+        style={typeof title === "string" ? { "--es-n": String(title.length), ...pixelCentered(title) } : undefined}
         data-testid="es-title"
       >
         {title}
@@ -64,7 +65,7 @@ export function EndHeadline({ title, line, tone, plain = false }: { title: Compo
       {/* (The match's line when it has one. A screen whose headline has none (you resigned, out in the crowd) never gets one later, so
           no blank line is kept: it was a gap three times the one under the title, Nov 25.) */}
       {line && (
-        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line">
+        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : pixelCentered(line)}>
           {line}
         </p>
       )}
@@ -148,12 +149,20 @@ export function EndPawn({ hopAt, side = "w" }: { hopAt: number; side?: "w" | "b"
 /**
  * "XP EARNED" (or "RP EARNED" / "RP LOST") and its number, in a box of fixed height: the number counts up here, then lobs into its
  * bar. `why`: in place of the number, why there's none ("No XP: test game."). `parts`: what made it, small, under it ("Win +50").
+ * `over`: drawn over the whole box, the box keeping its size (a won tower floor's tickets in the XP's place, Eric, Dec 10).
  */
-function EarnedSlot({ kind, slot, down, why, parts, games = false }: { kind: "xp" | "rp"; slot: RefObject<HTMLSpanElement>; down: boolean; why: string | null; parts: string; games?: boolean }) {
+function EarnedSlot({ kind, slot, down, why, parts, games = false, over }: { kind: "xp" | "rp"; slot: RefObject<HTMLSpanElement>; down: boolean; why: string | null; parts: string; games?: boolean; over?: ComponentChildren }) {
   return (
     <div class={`es-earned es-earned-${kind}${down ? " es-down" : ""}${why ? " es-why" : ""}`} data-testid={`es-earned-${kind}`}>
       {/* (Placement games earn no RP, Eric, Nov 25: their slot says what they are.) */}
-      <span class="es-earned-label">{kind === "xp" ? "XP EARNED" : games ? "PLACEMENT" : down ? "RP LOST" : "RP EARNED"}</span>
+      {(() => {
+        const label = kind === "xp" ? "XP EARNED" : games ? "PLACEMENT" : down ? "RP LOST" : "RP EARNED";
+        return (
+          <span class="es-earned-label" style={pixelCentered(label, 1)}>
+            {label}
+          </span>
+        );
+      })()}
       {/* (Keyed: a skip tap before the XP came writes the number's text by hand; the line that comes after must be a new element, or it
           kept that "+0", Nov 25.) */}
       {why ? (
@@ -167,6 +176,8 @@ function EarnedSlot({ kind, slot, down, why, parts, games = false }: { kind: "xp
       )}
       {/* (What made it, when there's something to say: no blank line kept, Nov 25: one gap between containers.) */}
       {parts && <span class="es-parts">{parts}</span>}
+      {/* (Drawn over the box once its number has gone into the bar: a won tower floor's tickets, Dec 10, components/Ticket.tsx.) */}
+      {over}
     </div>
   );
 }
@@ -267,10 +278,10 @@ function QuestRows({ moves, box, line, day = false }: { moves: readonly (QuestMo
           as there are, no empty ones kept.) */}
       {!moves || moves.length === 0 ? (
         <p class="es-quests-none">
-          <strong class="es-quests-head">{day ? "Your quests" : "Quests"}</strong> {line}
+          <strong class="es-quests-head" style={pixelCentered(day ? "YOUR QUESTS" : "QUESTS")}>{day ? "Your quests" : "Quests"}</strong> {line}
         </p>
       ) : (
-        <span class="es-quests-head">{day ? "Your quests" : "Quests"}</span>
+        <span class="es-quests-head" style={pixelCentered(day ? "YOUR QUESTS" : "QUESTS")}>{day ? "Your quests" : "Quests"}</span>
       )}
       {!moves || moves.length === 0 ? null : (
         moves.slice(0, day ? DAY_ROWS : FX.questRows).map((m) => {
@@ -651,7 +662,7 @@ export interface EndRp {
  * time a level was reached: the pawn's hop), the XP bar, the coin strip (the game's coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false, onDone }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void }) {
+export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -735,7 +746,7 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
           <Track plan={rpP} refs={rpRefs} emblem={emblem} />
         </>
       )}
-      <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} />
+      <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />
       {middle?.(hopAt)}
       <Track plan={xpP} refs={xpRefs} />
       <CoinStrip xp={xp} none={none} api={coins} />

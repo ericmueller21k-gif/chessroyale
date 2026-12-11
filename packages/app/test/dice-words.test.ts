@@ -39,4 +39,15 @@ describe("the God King's menu's Dice Block row (the review of #1305, m4)", () =>
     expect(diceRow(view({ nothing: true }), "you")).toEqual({ state: "nothing", note: "Dice Block. Nothing can land now." });
     expect(diceRow(view({ nothing: true, roll: { at: 1, can: { faces: [], moves: [] }, face: "pawn" } }), "you")?.state).toBe("used");
   });
+  it("the refilling test switch (Eric, Dec 9): rolled on this turn, it says when it's back; landed on an earlier turn, live again", () => {
+    const at = (crowdMoves: number, done: boolean) =>
+      ({
+        settings: { towerUnlimitedTest: true },
+        phase: { kind: "play", board: { fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1" } },
+        boss: { crowdMoves, towerItems: [{ item: "dice-block", holder: "you", roll: { at: 2, can: { faces: [], moves: [] }, face: "pawn", ...(done ? { done: { square: "e3" } } : {}) } }] },
+      }) as unknown as Parameters<typeof diceRow>[0];
+    expect(diceRow(at(2, true), "you")).toEqual({ state: "used", note: "Dice Block. Roll again next turn." });
+    expect(diceRow(at(3, false), "you")?.state).toBe("used");
+    expect(diceRow(at(3, true), "you")).toEqual({ state: "roll", note: "Dice Block. Doesn't use your turn." });
+  });
 });

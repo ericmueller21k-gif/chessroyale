@@ -94,6 +94,15 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   masked copy of a drawing in front of a figure to hide part of it: every edge of the copy lands on the figure as a line. Draw the thing
   once, behind, and clip the figure by a shape whose edge is a line that drawing already has (a ride's `pose.hide`). When a fix moves a
   seam and Eric sees another, change the structure, not the mask. Check his own look, zoomed 4×, every frame and view.
+- **A shared component's sheet weighs nothing; a place sizes it with its own class** (Dec 9, [story](../docs/history/lessons.md#the-god-kings-menu-icons-drawn-huge-on-a-phone-dec-9-2026)):
+  the app's sheets load in chunks, and their order changes with the path a player took (home loads the match's chunk first; the tests
+  went straight to the town). Two rules of the same weight in different chunks then win by load order. A component used in more than one
+  chunk writes its own defaults inside `:where()`, so a consumer's class wins in any order; check a fix on the path a player takes.
+- **Something cast for you plays as its owner plays it, and a per-boss layer can't draw what only the side has** (Dec 9, [story](../docs/history/lessons.md#a-rolled-boss-move-that-showed-nothing-dec-9-2026)):
+  an item that casts a boss's power reuses that boss's own effects (his sprites, his flights, his marks), never a stand-in ring or glow
+  of its own. And a screen draws `PowerBoard` once a boss from each boss's part of the view, which carries none of the side's things (the
+  tower's items are on the view's top level): whatever reads them is drawn once, from the top level (`ItemBoard`). Check an item on a
+  floor of several, not only floor 1.
 - **A card hung off to the left** (Nov 20, [story](../docs/history/lessons.md#a-card-hung-off-to-the-left-nov-20-2026)):
   - One rule for every card and panel: the card stands centered, and its title, labels and short lines are centered. Long body
     text and true lists of rows may stay left inside it. Never a left label under a centered title. `docs/decisions/2026-11-20-ui-centered.md`.
@@ -261,6 +270,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     mark, the pieces they hide or track, and the pieces in the air (`ItemMarks`, from the runner). It never reads only the board as it stands.
   - Its runner test runs against every boss with his powers live (passive on, trigger live, floors of several), timed for when something
     is hidden, tracked or in the air, with the kit's checks on every position. A test with the powers off only shows the change works alone.
+- **Three Dice Blocks on one turn** (Dec 10, [story](../docs/history/lessons.md#three-dice-blocks-on-one-turn-dec-10-2026)):
+  - A memo's key names everything its answer is worked out from. A step's ask kept by the board and the turn alone read the last roll's
+    ask once a roll (a hold) left the board as it was. When a test switch can repeat what the game allows once, check what it repeats.
 - **A queen banner that came back after the ult** (Oct 16, [story](../docs/history/lessons.md#a-queen-banner-that-came-back-after-the-ult-oct-16-2026)):
   - A banner for something that happened (a capture, a power) is keyed to that event happening, never to a state that
     stays true afterwards: a power that pauses the turn shows the same state again (`queenSlain`, not "the last move

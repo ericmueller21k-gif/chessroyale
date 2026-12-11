@@ -34,37 +34,90 @@
   fill: var(--tk-mark);
 }
 
-/* ---- A won floor's stack (TicketStack): one box of one size, the tickets shot out from its middle and fallen into piles of ten side by side
-   (Dec 7), the piles' room the most a floor pays (its width set by the component), so nothing moves when they come. Beside it, its
-   count with your tickets on one line and the result's line under them (the review of #1276, m1: no row of its own, so the result screen's
-   button stays on a 360 x 640 screen). ---- */
-.tk-stack {
+/* ---- A won floor's tickets (TicketsEarned; Eric, Dec 10): drawn over the end screen's "XP EARNED" box once its number has flown into the
+   bar, three rows on that box's own three (its label, its number's 44 px, its parts' 15 px), so nothing on the screen moves at any step.
+   The XP's own rows fade as they come. ---- */
+.es-earned {
+  position: relative;
+}
+.es-earned:has(> .tk-over) > :is(.es-earned-num, .es-earned-why, .es-parts),
+.es-earned:has(> .tk-over > .tk-label) > .es-earned-label {
+  animation: tk-gone 240ms ease-out both;
+}
+@keyframes tk-gone {
+  to {
+    opacity: 0;
+  }
+}
+.tk-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--es-gap-in, 6px);
+  pointer-events: none;
+}
+/* (The box is as wide as the XP's own lines, often narrower than these: each row keeps to one line, centered over it.) */
+.tk-over > * {
+  flex: none;
+  white-space: nowrap;
+}
+.tk-label {
+  animation: es-land 380ms ease-out both;
+}
+.tk-spacer {
+  visibility: hidden;
+}
+/* The piles, centered where the XP's number was, and their count hanging at their right (`left` set by TicketsEarned). */
+.tk-row {
+  position: relative;
+  align-self: stretch;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 42px;
-  max-width: 100%;
 }
 .tk-pile {
   position: relative;
   flex: none;
   height: 42px;
 }
-.tk-words {
+/* Your tickets, where "Win +50" was: the small ticket and its count, in the headline's pixel type. */
+.tk-have {
+  margin: 0;
+  height: 15px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 12px/15px "Press Start 2P", ui-monospace, monospace;
+  color: var(--tk-text);
+  animation: es-land 380ms ease-out both;
+}
+.tk-have-n {
   text-align: left;
 }
-.tk-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+.tk-have-icon {
+  display: inline-flex;
+  line-height: 0;
+}
+/* (No tickets to show, the floor not saved: why, in the number's and the parts' room.) */
+.tk-over > .tk-note {
+  white-space: normal;
+}
+.tk-note {
   margin: 0;
-  min-height: 20px;
+  height: calc(44px + var(--es-gap-in, 6px) + 15px);
+  max-width: min(var(--es-col, 340px), 100%);
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--muted);
+  animation: es-land 380ms ease-out both;
 }
 .tk-fly {
   position: absolute;
@@ -97,8 +150,36 @@
     transform: translate(0, var(--sy)) scale(1) rotate(var(--rs));
   }
 }
-/* Its count, once the last has landed: the end screen's own land (es-land). */
+/* Then into the small ticket, top first (`--di`), moving and shrinking onto its middle (`--tx`, `--ty`: measured as they go). After
+   tk-toss in the list, so it's the one drawn once it starts. (TICKET_STACK.inMs.) */
+.tk-over[data-tix="in"] .tk-fly {
+  animation:
+    tk-toss 700ms var(--d, 0ms) both,
+    tk-in 420ms var(--di, 0ms) both;
+}
+@keyframes tk-in {
+  0% {
+    opacity: 1;
+    transform: translate(0, var(--sy)) scale(1) rotate(var(--rs));
+    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.6);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--tx) - var(--cx)), calc(var(--ty) - var(--cy))) scale(0.4) rotate(0deg);
+  }
+}
+.tk-over[data-tix="done"] .tk-pile,
+.tk-over[data-tix="done"] .tk-count {
+  visibility: hidden;
+}
+/* Its count, once the last has landed: the end screen's own land (es-land); gone as they go into the ticket. */
 .tk-count {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
   font:
     900 20px/1 Archivo,
     system-ui,
@@ -106,23 +187,20 @@
   color: var(--tk-text);
   animation: es-land 380ms ease-out var(--d, 0ms) both;
 }
-/* (A floor's best moves' line under it, the same look: v2, Dec 7, phase C.) */
-.tk-total,
-.tk-why {
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--muted);
-  animation: tk-show 300ms ease-out var(--d, 0ms) both;
-}
-@keyframes tk-show {
-  from {
-    opacity: 0;
-  }
+.tk-over[data-tix="in"] .tk-count {
+  animation: tk-gone 200ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
   .tk-fly,
   .tk-count,
-  .tk-total {
+  .tk-label,
+  .tk-have,
+  .tk-note,
+  .es-earned:has(> .tk-over) > * {
     animation: none;
+  }
+  .es-earned:has(> .tk-over) > :is(.es-earned-num, .es-earned-why, .es-parts),
+  .es-earned:has(> .tk-over > .tk-label) > .es-earned-label {
+    opacity: 0;
   }
 }

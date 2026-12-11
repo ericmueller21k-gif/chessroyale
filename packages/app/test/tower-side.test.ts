@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 import { REFUSED, REFUSED_OTHER, refusedLine } from "../src/refused.ts";
 import { moverOf, onSide, partOf, partsOf, plyMoverOf, sideOf } from "../src/boss-side.ts";
-import { TT_BACK, drawnBox, speakerOf, ttAngle, ttPlace } from "../src/screens/TowerBar.tsx";
+import { TT_BACK, drawnBox, speakerOf, ttAngle, ttPairPlace, ttPlace } from "../src/screens/TowerBar.tsx";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { artOf, bossKit } from "../src/characters/kits.ts";
 import { renderFrame, standing } from "../src/characters/sprite.ts";
@@ -133,5 +133,18 @@ describe("the turntable (Eric, Dec 8): the boss to move front and center at full
     const two = ttAngle(1, ttAngle(0));
     expect(two - ttAngle(0)).toBe(-120);
     expect(ttAngle(0, two) - two).toBe(120);
+  });
+
+  it("two bosses (Eric, Dec 10): front on the right at full size, back on the left behind him; they trade places, passing each other, and back", () => {
+    const front = ttPairPlace(0, false, 160, 64);
+    const back = ttPairPlace(1, true, 160, 64);
+    expect(front).toMatchObject({ x: 0, up: 0, scale: 1, light: 1 });
+    expect(back).toMatchObject({ x: -160, up: 64, scale: TT_BACK });
+    // (Halfway, the one going back bows left and the one coming forward right: apart, at one size; neither ever right of the front place.)
+    const goes = ttPairPlace(0.5, true, 160, 64);
+    const comes = ttPairPlace(0.5, false, 160, 64);
+    expect(comes.x - goes.x).toBe(80);
+    expect(comes.scale).toBeCloseTo(goes.scale, 5);
+    for (let p = 0; p <= 1; p += 0.05) expect(Math.max(ttPairPlace(p, false, 160, 64).x, ttPairPlace(p, true, 160, 64).x)).toBeLessThanOrEqual(0);
   });
 });

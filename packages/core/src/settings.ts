@@ -132,6 +132,13 @@ export interface Settings {
    */
   towerDiceTest?: string;
   /**
+   * Test switch, a solo floor on a server with TEST_SWITCHES on (Eric's preview; never production, an admin's included: ?unlimited=1,
+   * app test-switches.ts unlimitedSwitch): the Dice Block refills. Once a roll has landed, Roll is live again (the next roll replaces it,
+   * its hold ending), each drawn afresh (DiceRoll's `n`), and the device never reports its use, so the server keeps it for the next floor.
+   * Eric, Dec 9: "give me infinite dice blocks in my inventory to test with, if I use one it just refreshes in my item menu during the game".
+   */
+  towerUnlimitedTest?: boolean;
+  /**
    * The draw rule "party"'s tie (partyMove): with no majority, another tied move within this many centipawns of the engine's best
    * may be played instead, one of them at random. Unset: BOSS_PARTY.closeCp (30). The Battle Tower's party sets 0 (TOWER_PARTY):
    * Eric's "followed by best engine move if draws", always the best.
@@ -1616,12 +1623,15 @@ export const BATTLE_TOWER = {
  * never shows), and `holdMax`, `perClimb` and `chance` where it has one. Prices, weights and unlock floors are first guesses: Eric tunes them from play.
  */
 /**
- * A won floor's tickets on the result screen (components/Ticket.tsx TicketStack; Eric, Dec 7: a floor pays 30, "it should just do more
+ * A won floor's tickets on the result screen (components/Ticket.tsx TicketsEarned; Eric, Dec 7: a floor pays 30, "it should just do more
  * stack, and then it can do multiple piles of stacking"): every ticket earned flies out and lands, `pile` to a pile, the piles side by
  * side; each `gapMs` after the one before, each flight `tossMs`. 30 land in about 1.7 s (the coins' 10 take about 1.4 s). A pile's riffle
- * (tickets-sounds.ts) plays its landings: one flick every `gapMs`. They wait for the end screen's XP to fill, at most `waitMs`.
+ * (tickets-sounds.ts) plays its landings: one flick every `gapMs`. They wait for the end screen's XP to fill, at most `waitMs`. Then
+ * (Eric, Dec 10: components/Ticket.tsx TicketsEarned) the piles rest `holdMs` and go into the small ticket under them one by one, top
+ * first, one every `inGapMs`, each flight `inMs` (tickets.css `tk-in`), the ticket bouncing `bounceMs` as each lands and your total
+ * counting up by one: 30 go in about 1.9 s.
  */
-export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000 } as const;
+export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000, holdMs: 450, inGapMs: 50, inMs: 420, bounceMs: 150 } as const;
 
 export const TOWER_SHOP = {
   tickets: { base: 30, every: 20, step: 0 },
@@ -1646,7 +1656,8 @@ export const TOWER_SHOP = {
     "second-stand": { name: "Second Stand", line: "The God King's Last Stand can save you twice this floor.", price: 15, tier: "uncommon", weight: 5, unlockAfter: 8, use: "lands", ready: false },
     "reinforcement-bishop": { name: "Reinforcement Bishop", line: "A bishop joins your back rank when you're 2 pawns down after move 10.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 5, use: "lands", ready: true },
     "comeback-knight": { name: "Comeback Knight", line: "A knight joins your side when you're 2 pawns down after move 12.", price: 22, tier: "uncommon", weight: 5, unlockAfter: 10, use: "lands", ready: true },
-    "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, chance: 1 / 3, unlockAfter: 5, use: "king", ready: true },
+    // (Held one at a time, Eric, Dec 9: "Only allow 1 dice block in your inventory at a time": docs/decisions/2026-12-10-dice-one-held.md.)
+    "dice-block": { name: "Dice Block", line: "Roll it for a piece or a boss's power on your side.", price: 28, tier: "rare", weight: 4, chance: 1 / 3, unlockAfter: 5, use: "king", ready: true, holdMax: 1 },
     "crystal-ball": { name: "Crystal Ball", line: "Shows the 3 best moves right now.", price: 10, tier: "rare", weight: 3, unlockAfter: 10, use: "king", ready: true, holdMax: 1 },
     "reserve-rook": { name: "Reserve Rook", line: "A rook joins your back rank when you're 4 pawns down after move 15.", price: 35, tier: "rare", weight: 3, unlockAfter: 10, use: "lands", ready: true },
     "extra-life": { name: "Extra Life", line: "You get one more life for this climb.", price: 45, tier: "rare", weight: 2, unlockAfter: 10, use: "bought", ready: true, perClimb: 1 },
@@ -1744,6 +1755,13 @@ export const TOWER_SHOP = {
     },
     looks: 8,
     beats: { popMs: 300, tumbleMs: 2500, landMs: 900, reelMs: 2600 },
+    /**
+     * The dice's own sound (Eric, Dec 9: "the muted one", "an alternating, like infinitely playing sound"; app sound.ts `diceSpin`,
+     * `diceLand`). `stepMs`: one note of its spin every this many ms, while the cube tumbles and the boss move's reel spins. 40, 50 and 60
+     * are the three Eric heard; he picks by how fast the cube looks on his phone (Eric: "Let's go right in the middle at 50"). A tunable,
+     * never a player's setting. `level`: its notes' loudness, matched to the reveal's steel pan by their peaks (measured: 0.57).
+     */
+    sound: { stepMs: 50 as 40 | 50 | 60, level: 0.57 },
   },
 } as const;
 

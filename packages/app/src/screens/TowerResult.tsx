@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { BATTLE_TOWER, TICKET_STACK, bestMoveTickets, floorBossCount, floorTickets, floorUnlocks } from "@chessroyale/core";
-import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, type FloorOutcome, type TicketsPaid, type TowerEnd } from "../tower.ts";
-import { TicketStack } from "../components/Ticket.tsx";
+import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, towerApi, type FloorOutcome, type TicketsPaid, type TowerEnd } from "../tower.ts";
+import { TicketsEarned } from "../components/Ticket.tsx";
+import { pixelCentered } from "../pixel-type.ts";
 import type { GameView } from "../game.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { loadTowerAhead } from "../town/tower-ahead.ts";
@@ -18,25 +19,21 @@ export interface TowerEndView {
   /** The headline's line: "Floor 3 cleared!", "Floor 4 lost · 1 life left" (never the tower's floor count). */
   line: string;
   tone: "win" | "loss" | "draw";
-  /** Under it, by the button: "Next: floor 4 · 3 bosses · rating 660", the recap, or "Saving your run…". */
+  /** Under it, by the button: "Next: floor 4 · 3 bosses · rating 660", the recap, or "Saving your run…" (a won floor's: none, Dec 10). */
   sub: string;
+  /** The server couldn't take the result: why (a won floor shows it in the tickets' place). */
+  error?: string;
   /** The result's state, for its box's `data-tower-result`. */
   state: string;
   party: boolean;
   /** The button waits for the server's word (a solo floor's). */
   waiting: boolean;
   /**
-   * The floor's tickets (Dec 5): `stack`, the match was won here, so the stack's box is kept from the start (nothing moves when they
-   * come); `tickets`, what the floor paid, once known (a solo floor's: the server's answer, `total` your tickets now; a party floor's:
+   * The floor's tickets (Dec 5; Dec 10, in the XP's box: TowerTickets): `stack`, the match was won here, so they come; `tickets`, what the floor paid, once known (a solo floor's: the server's answer, `total` your tickets now; a party floor's:
    * the floor's own count, its match room paying it, `total` null).
    */
   stack: boolean;
   tickets?: { earned: number; total: number | null; best?: number };
-  /**
-   * The best moves this floor pays for (v2, Dec 7, phase C; at most TOWER_SHOP.bestMove.perFloor): the match's own count, known as it
-   * ends, so the stack's line for them is there from the start (nothing moves when the server answers). 0: none, no line.
-   */
-  bestMoves: number;
 }
 
 /** The best moves you found on this floor, as the match counted them (the boss view's `bestMoves`, yours by your seat's id). */
@@ -118,8 +115,8 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
     party: false,
     waiting: !end,
     stack: !left && played === "won",
+    ...(end?.error ? { error: end.error } : {}),
     ...(paid ? { tickets: paid } : {}),
-    bestMoves: !left && played === "won" ? bestFound(match) : 0,
   };
 }
 
@@ -162,12 +159,16 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
     // for someone helping in another's climb (`mine` "none": no climb of theirs moved, as no crate or best).)
     stack: won && tp.mine !== "none",
     ...(won && tp.mine !== "none" ? { tickets: { earned: floorTickets(floor) + bestFound(match), total: null, best: bestFound(match) } } : {}),
-    bestMoves: won && tp.mine !== "none" ? bestFound(match) : 0,
   };
 }
 
-/** The floor's line under the rewards and its one button (live as soon as the server has the result: Eric, "buttons work at all times"). */
-export function TowerResult({ end, go = true, onBack }: { end: TowerEndView; /** The end screen's XP has filled: the tickets can fly (Dec 7). */ go?: boolean; onBack: () => void }) {
+/**
+ * A won floor's tickets, in the end screen's "XP EARNED" box (Eric, Dec 10: components/Ticket.tsx TicketsEarned), once the XP's sequence has
+ * run (`go`; Eric, Dec 7: the tickets come after the bar, never with it) and the floor has paid them. A party floor's room pays each
+ * member's own, so your total is asked once (the room has written it by the time the XP has run; no answer: it counts this floor's). The
+ * floor not saved: why, in the XP's place. A guest the server didn't pay: nothing, the XP stays.
+ */
+export function TowerTickets({ end, go }: { end: TowerEndView; go: boolean }) {
   // (Never held back for good: a rewards sequence that hasn't ended by now (its XP never came) lets the tickets go anyway.)
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -175,26 +176,39 @@ export function TowerResult({ end, go = true, onBack }: { end: TowerEndView; /**
     const t = setTimeout(() => setLate(true), TICKET_STACK.waitMs);
     return () => clearTimeout(t);
   }, [go]);
-  const fly = go || late;
+  const paid = !!end.tickets;
+  const [have, setHave] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (!end.party || !paid) return;
+    let on = true;
+    void towerApi.shop().then((a) => on && setHave(a.ok && typeof a.body.tickets === "number" ? a.body.tickets : null));
+    return () => {
+      on = false;
+    };
+  }, [end.party, paid]);
+  if (!(go || late) || !end.stack) return null;
+  if (end.tickets) {
+    const total = end.party ? have : end.tickets.total;
+    return total === undefined ? null : <TicketsEarned earned={end.tickets.earned} total={total} />;
+  }
+  return end.error ? <TicketsEarned earned={0} total={null} note={end.error} /> : null;
+}
+
+/**
+ * The floor's line under the rewards and its one button (live as soon as the server has the result: Eric, "buttons work at all times").
+ * A won floor has no line (Dec 10: its tickets are shown in the XP's box, what's next in the floor room); the button is the gold arcade
+ * one (mockup D), its words "Back to the tower" on screen and its name "Back to the Battle Tower" (Nov 22: never read as leaving it).
+ */
+export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => void }) {
   return (
     <div class="tw-result" data-tower-result={end.state} data-tower-party={end.party ? "" : undefined}>
-      {/* (A won floor's tickets, shot out and settled into one stack: Eric, Dec 5. Its box from the start; drawn again once paid. The floor's
-          line goes beside the stack, under its count, so the stack adds no row: the review of #1276, m1.) */}
-      {end.stack ? (
-        <TicketStack
-          key={end.tickets && fly ? "paid" : "wait"}
-          go={fly}
-          earned={end.tickets?.earned ?? 0}
-          total={end.tickets?.total ?? null}
-          bestMoves={end.bestMoves ? (end.tickets?.best ?? end.bestMoves) : 0}
-          under={<p class="tw-result-sub">{end.sub}</p>}
-        />
-      ) : (
-        <p class="tw-result-sub">{end.sub}</p>
-      )}
+      {!end.stack && <p class="tw-result-sub">{end.sub}</p>}
       <div class="actions">
-        <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} disabled={end.waiting} onClick={onBack}>
-          Back to the Battle Tower
+        <button type="button" class="btn tw-back" aria-label="Back to the Battle Tower" disabled={end.waiting} onClick={onBack}>
+          <span class="tw-back-arrow" aria-hidden="true" />
+          <span class="tw-back-words" style={pixelCentered("BACK TO THE TOWER")}>
+            Back to the tower
+          </span>
         </button>
       </div>
     </div>

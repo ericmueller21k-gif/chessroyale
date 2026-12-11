@@ -1576,6 +1576,34 @@ on Eric's PC, all of it outside the code the report measures. Headless runs had 
 **The fix:** whatever the street's card waits for waits for the street (`dressLater`); a busy-town check (`?crowdRides=`) opens straight in
 and counts ride frames made after the card. docs/decisions/2026-12-09-figures-sharp.md.
 
+## The God King's menu icons drawn huge on a phone (Dec 9, 2026)
+
+Eric opened the God King's menu on a tower floor with three items: each item's icon was as wide as the menu, each label sat on its note,
+and Play move and Strike were off the top of the screen. The menu sized its icons with `.gk-item-icon` (15 px, `dice.css`, the match's
+chunk); the icon's own sheet gave every `.tws-icon` 100% (the shop's slots), in a chunk the town and the match share. Same weight, so the
+sheet loaded last won. Home loads the match's chunk a moment after it shows, putting `dice.css` first and the shared sheet after it; every
+test went straight to the town, which loads the shared sheet first. **The fix:** the icon's own look in `:where()`, so any place's class
+wins; the items test now comes in from home and measures the icons. docs/decisions/2026-12-09-tower-menu-icons.md.
+
+## A rolled boss move that showed nothing (Dec 9, 2026)
+
+Eric rolled the Dice Block on a floor of Babur and Chub & Chirp; it came up Moonbeam, "no animation nothing happened". The power had
+run: the server used the roll and the bosses never moved the held pawn. But the Dice Block (Dec 6) cast its moves with stand-ins: after
+the reel a hold drew nothing and its piece got a faint ring; an edit's board just changed. And on a floor of several even the ring's
+layer-mates never drew: the screens draw `PowerBoard` once a boss from each boss's part of the view, and the parts carry no tower items,
+so the hovering cube and a Roadblock's barrier had never shown there either. Every test rolled on floor 1, a lone boss. **The fix:** each
+move cast with its own boss's effects (DiceCast.tsx), the items' layer drawn once from the view's top level (`ItemBoard`), and the Dice
+Block test's Freeze moved to a floor of two. docs/decisions/2026-12-09-dice-cast-on-board.md.
+
+## Three Dice Blocks on one turn (Dec 10, 2026)
+
+On his preview Eric rolled the refilling test switch's Dice Block three times on one turn, and "it definitely bugged the shit out of the
+game". Reproduced (a bishop, Moonbeam, then Tusks): "Something went wrong". The Dice Block's step kept its ask by the board, your moves
+made and the roll's place in the floor's list. Moonbeam is a hold, which moves nothing, so the third roll found the same key and Tusks
+landed as Moonbeam's hold; the screen then drew Tusks' two pawns back on the held knight's square on the back rank, a position chess.js
+refuses. Every test rolled once a place, as the game allows, so the key never met a second roll. **The fix:** the key names the roll, and
+the switch refills once a turn. docs/decisions/2026-12-10-dice-one-held.md.
+
 ## Words placed against one frame of his breath (Dec 11, 2026)
 
 The Dec 8 fix placed a line again as the boss lands from his entrance, on whichever idle frame the 100 ms check met. Moo's idle bobs 2 px

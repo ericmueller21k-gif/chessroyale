@@ -2,8 +2,9 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor, BOARD_SEL } from "./helpers.ts";
 import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
+import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -35,9 +36,17 @@ async function still(page: Page, name: string) {
 
 /** playQuiet's options for a move of yours here: the first of these quiet openers the bosses' powers allow (runner), else a quiet one. */
 const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3", "b1c3", "e2e3", "d2d3", "c2c3", "h2h3", "a2a3"], timeout: false } as const;
-/** Into the tower's lobby from the street (its card's Go in). */
-async function intoTower(page: Page, query = "") {
-  await page.goto(`/town?debug&pace=quick&sky=day${query}`);
+/**
+ * Into the tower's lobby from the street (its card's Go in). `fromHome`: from home, as a player comes (Eric's phone, Dec 9): home loads
+ * the match's chunk a moment after it shows, so its stylesheets go in before the town's (the order the menu's icons broke in); then Chess
+ * Town.
+ */
+async function intoTower(page: Page, query = "", fromHome = false) {
+  if (fromHome) {
+    await page.goto(`/?debug&pace=quick&sky=day${query}`);
+    await expect.poll(() => page.evaluate(() => !!document.querySelector('link[rel="stylesheet"][href*="BossCharacter"]')), { timeout: 30_000, message: "the match's chunk loaded from home" }).toBe(true);
+    await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
+  } else await page.goto(`/town?debug&pace=quick&sky=day${query}`);
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
   await card.getByRole("button", { name: "Go in" }).click();
@@ -206,7 +215,7 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await heartsAre(page.locator(".tw-match-lives").first(), 2);
   await submitMove(page, "h5f7");
   // The end screen (Nov 20): "Victory!", the floor in its line, the floor's boss facing your pawn, the rewards to their end (a skip
-  // tap on the headline: a test floor earns no XP), the next floor's line and one button back.
+  // tap on the headline: a test floor earns no XP) and one button back: no next floor's line (Eric, Dec 10).
   const won = page.locator('[data-tower-result="won"]');
   await expect(page.getByTestId("es-line")).toHaveText("Floor 1 cleared!", { timeout: 120_000 });
   await expect(page.getByTestId("es-title")).toHaveText("Victory!");
@@ -215,9 +224,9 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await page.getByTestId("es-title").click();
   await expect(page.getByTestId("es-rewards")).toHaveAttribute("data-es", "done", { timeout: 10_000 });
   await expect(page.locator(".es-quests-none")).toHaveText("Quests No quests this game.");
-  await expect(won).toContainText("Next: floor 2");
   const back = won.getByRole("button", { name: "Back to the Battle Tower" });
   await expect(back).toBeEnabled({ timeout: 20_000 });
+  await expect(won).not.toContainText("Next:");
   await still(page, "result-won");
   // (Dec 9, Eric: "quietly load the Battle Tower floor room AND the tower's main lobby room ... while the result screen shows", then
   // "Back to town" opens it with no loading bar: town/tower-ahead.ts.) Loaded as the result showed; back, the room from black once its
@@ -679,12 +688,32 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   if (STILLS) await expect(page.locator(".gk-bubble:visible")).toHaveCount(0, { timeout: 30_000 });
   await still(page, "win-match");
   // (The tickets fly once the XP bar has filled, never with it (Eric, Dec 7): the end screen's sequence, read as the first ticket is drawn.)
+  // (And nothing moves through the tickets (Dec 10, Eric: "nothing on the page shifts, period"): from the XP sequence's end, before any of
+  // them is drawn, until they're in your total, every frame, the cards' and the button's boxes against the first.)
   await page.evaluate(() => {
     const w = window as any;
     w.__tkAt = null;
+    w.__shifts = null;
+    const boxes = () =>
+      ["[data-testid=es-track-xp]", "[data-testid=es-coin-strip]", "[data-testid=es-quests]", ".tw-back"].map((q) => {
+        const b = document.querySelector(q)!.getBoundingClientRect();
+        return `${q} ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
+      });
+    const watch = () => {
+      const first = boxes();
+      w.__shifts = { frames: 0, moved: [] as string[] };
+      const f = () => {
+        w.__shifts.frames++;
+        const now = boxes();
+        now.forEach((b, i) => b !== first[i] && w.__shifts.moved.length < 5 && w.__shifts.moved.push(`${first[i]} -> ${b}`));
+        if (!document.querySelector("[data-tix=done]")) requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    };
     new MutationObserver(() => {
+      if (w.__shifts === null && document.querySelector("[data-es=done]") && document.querySelector(".tw-back")) watch();
       if (w.__tkAt === null && document.querySelector(".tk-fly")) w.__tkAt = document.querySelector("[data-testid=es-rewards]")?.getAttribute("data-es") ?? "none";
-    }).observe(document.body, { childList: true, subtree: true });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-es"] });
   });
   await win.click();
   await expect(page.getByRole("button", { name: "Your next move wins this match (testing)" })).toBeDisabled();
@@ -695,16 +724,39 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   await expect.poll(() => finishes.length, { timeout: 20_000 }).toBe(1);
   expect(finishes[0]).toMatchObject({ outcome: "won", moves: 1 });
   // (Its tickets, Dec 5 (Eric: "they just kind of shoot out in different directions and then... land... a single stack"): floor 1's,
-  // as the server paid them, one ticket drawn each, settled into one stack with its count, and your tickets now.)
-  const stack = won.getByTestId("ticket-stack");
+  // as the server paid them, one ticket drawn each. Since Dec 10 (Eric: "nothing on the page shifts, period"), in the XP's own box once
+  // its number has gone into the bar: "TICKETS EARNED", the piles where the number was, your total where "Win +50" was.)
+  const stack = page.getByTestId("ticket-stack");
   await expect(stack).toHaveAttribute("data-earned", String(floorTickets(1)));
   // (Every ticket earned flies (Eric, Dec 7: "it should just do more stack, and then it can do multiple piles of stacking"): all 30, in
   // piles of TICKET_STACK.pile side by side, after the XP bar has filled.)
   await expect(stack.locator(".tk-fly")).toHaveCount(floorTickets(1), { timeout: 30_000 });
   await expect(stack).toHaveAttribute("data-piles", String(Math.ceil(floorTickets(1) / TICKET_STACK.pile)));
   expect(await page.evaluate(() => (window as any).__tkAt), "the XP's sequence had ended as the first ticket flew").toBe("done");
+  await expect(stack.locator(".tk-label")).toHaveText("TICKETS EARNED");
   await expect(stack.locator(".tk-count")).toHaveText(`+${floorTickets(1)}`);
-  await expect(stack.locator(".tk-total")).toHaveText(/^You have \d+ tickets\.$/);
+  // (Nothing moves at any step (Dec 10): the cards and the button where they were as the XP ended, through the piles, their going into
+  // the small ticket and the end. Your total counts up one at a time from before this floor to now, and stays.)
+  const total = Number(await stack.getAttribute("data-total"));
+  await expect(stack.getByTestId("ticket-total")).toHaveText(`×${total - floorTickets(1)}`);
+  const counted = page.evaluate(
+    () =>
+      new Promise<string[]>((done) => {
+        const el = document.querySelector("[data-testid=ticket-total]")!;
+        const seen = [el.textContent ?? ""];
+        new MutationObserver(() => {
+          if (seen.at(-1) !== el.textContent) seen.push(el.textContent ?? "");
+          if (document.querySelector("[data-tix=done]")) done(seen);
+        }).observe(el, { subtree: true, characterData: true, childList: true });
+      }),
+  );
+  await expect(stack).toHaveAttribute("data-tix", "done", { timeout: 10_000 });
+  const shifts = await page.evaluate(() => (window as any).__shifts);
+  expect(shifts.frames, "watched through the tickets").toBeGreaterThan(30);
+  expect(shifts.moved, "no card or button moved through the tickets").toEqual([]);
+  const seen = await counted;
+  expect(seen, "your total counted up by one to the total").toEqual(Array.from({ length: floorTickets(1) + 1 }, (_, i) => `×${total - floorTickets(1) + i}`));
+  await expect(stack.getByTestId("ticket-total")).toHaveText(`×${total}`);
   await still(page, "back-to-the-battle-tower");
   // (Back in the town from a floor (Eric, Nov 22): its beats say so until one is answered, so the town's chat never says "entered the
   // town" for it (server town-here.ts `beat`, its unit test).)
@@ -1010,6 +1062,86 @@ test("a floor of three (Eric, Nov 22: \"they only ult once each at most\"): Big 
   await expect(meter).toBeVisible();
   await page.waitForTimeout(400);
   await still(page, "floor-of-three-one-ult");
+});
+
+test("a floor of Alfil and Big Boy (Eric, Dec 10: \"elephant ulted and didnt even do the animation\"): the Mammoth Slam plays its own screen as in his own fight (the banner, the shake, the pieces flying); a computer's two stand front right and back left, trading places each turn", async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  const desk = test.info().project.name === "desktop";
+  // (?power=slam: Alfil's meter full from turn 2; the Slam at the start of his own turn, Big Boy's tower step in the same turn change.)
+  await intoTower(page, "&power=slam");
+  const made = await page.evaluate(async () => {
+    const run = await fetch("/api/tower/run", { method: "POST", body: "{}", credentials: "same-origin", headers: { "content-type": "application/json" } });
+    const me = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+    return { ok: run.ok, user: me.user.id as string };
+  });
+  expect(made.ok).toBe(true);
+  await localSql(page, "UPDATE tower_runs SET floor = 3, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["grex", "hollow"], ["bigboy", "alfil"]], deck: [], decks: 1 }), made.user);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  await clerk.getByRole("button", { name: "Continue: floor 3" }).click();
+  await floorThenMatch(page, 3, 2);
+  const seen = await watchFor(page, {
+    banner: { selector: ".fight-banner", text: /MAMMOTH SLAM!/ },
+    shake: { selector: ".board-area.pw-crash" },
+    fly: { selector: '.al-layer[data-slam="fly"] piece.al-piece' },
+    // (A computer's: his own figure beside the board plays his Slam in place, as a lone boss's does: "he didnt do the slam".)
+    ...(desk ? { cast: { selector: '.tw-side-fig[data-boss="alfil"] canvas[data-frame^="mammothSlam:"]' } } : {}),
+  });
+  // (As the banner first shows: the pieces your side has drawn on the board, and the position with the lifted ones gone. Eric: "when it
+  // did the pieces were already gone": they stand on their squares until they fly.)
+  await page.evaluate((sel) => {
+    const w = window as any;
+    const obs = new MutationObserver(() => {
+      if (w.__atBanner || ![...document.querySelectorAll(".fight-banner")].some((e) => /MAMMOTH SLAM!/.test(e.textContent ?? ""))) return;
+      const b = w.match.boss;
+      const color = b.crowdSide === "w" ? "white" : "black";
+      const part = b.side.bosses.find((x: any) => x.id === "alfil");
+      w.__atBanner = { drawn: document.querySelectorAll(`${sel}.${color}:not(.ghost):not(.fading)`).length, fen: b.board.fen, crowd: b.crowdSide, lifted: part.powers.slam?.pieces.length ?? -1 };
+      obs.disconnect();
+    });
+    obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, BOARD_SEL.piece);
+  const alfil = () => page.evaluate(() => (window as any).match.boss.side.bosses.find((b: any) => b.id === "alfil").powers);
+  // (A computer's: each figure's feet (his slot) and his body's right edge against the board's left edge, as your turn shows them.)
+  const places = () =>
+    page.evaluate(() => {
+      const board = document.querySelector(".board-row .board-wrap")!.getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>(".tw-side .tw-side-fig")].map((e) => ({
+        id: e.dataset.boss!,
+        front: e.classList.contains("tw-to-move"),
+        x: Math.round(e.getBoundingClientRect().left),
+        scale: parseFloat(e.style.getPropertyValue("--tt-scale")),
+        over: Math.round(e.querySelector(".tw-side-body")!.getBoundingClientRect().right - board.left),
+      }));
+    });
+  const fronts: string[] = [];
+  let spots: number[] | null = null;
+  for (let n = 1; n <= 8 && !(await alfil()).ults; n++) {
+    await playQuiet(page, A_MOVE);
+    await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === n, { timeout: 90_000 }).toBe(true);
+    if (!desk) continue;
+    // Two (Eric, Dec 10): the boss to move front and on the right, full size; the other behind him on the left, smaller; the same two
+    // places every turn, the two trading them; the front one's body no further over the board than a lone boss's `over` (0.05 of it).
+    await page.waitForTimeout(800);
+    const p = await places();
+    const front = p.find((x) => x.front)!;
+    const back = p.find((x) => !x.front)!;
+    expect(front.x, "the front boss right of the back one").toBeGreaterThan(back.x);
+    expect(front.scale).toBeCloseTo(1, 2);
+    expect(back.scale).toBeLessThan(0.7);
+    expect(front.over, "the front boss's body hardly over the board").toBeLessThanOrEqual(Math.ceil(0.05 * (await page.locator(".board-row .board-wrap").boundingBox())!.width));
+    spots ??= [front.x, back.x];
+    expect([front.x, back.x]).toEqual(spots);
+    fronts.push(front.id);
+  }
+  expect((await alfil()).ults, "the Slam came").toBe(1);
+  // The Slam's own screen played: his banner, the board's shake as he crashes, your pieces flying up.
+  expect(await seen.seen()).toEqual({ banner: true, shake: true, fly: true, ...(desk ? { cast: true } : {}) });
+  const at = await page.evaluate(() => (window as any).__atBanner);
+  const yours = (fen: string, c: string) => [...fen.split(" ")[0]!].filter((ch) => /[a-z]/i.test(ch) && (c === "w" ? ch === ch.toUpperCase() : ch === ch.toLowerCase())).length;
+  expect(at.lifted).toBeGreaterThan(0);
+  expect(at.drawn, "the lifted pieces still on their squares as the banner shows").toBe(yours(at.fen, at.crowd) + at.lifted);
+  if (desk) expect(new Set(fronts.slice(0, 2)).size, `the two took turns in front: ${fronts.join(", ")}`).toBe(2);
+  await still(page, "two-bosses-slam");
 });
 
 test("a shared floor of Puddles and Babur (Eric, Nov 20: one boss adds pieces, the first in turn order): Babur's pump stays in his part, greyed and tagged OFF, never a balloon; Puddles, first, keeps his; every part's words inside its outline", async ({ page }) => {
@@ -1612,7 +1744,7 @@ test("the piece items (Dec 5, the seal's shop, step 2): the item you carry goes 
   }
 });
 
-test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's menu (his commands, then Your items: Roll); a piece face tumbles, lands and drops its piece, and your turn begins again with the roll used once on the server and Roll greyed; a boss move's reel stops on it, and his frozen piece neither moves nor is taken while it's held", { tag: "@phone-only" }, async ({ page }) => {
+test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's menu (his commands, then Items: Roll); a piece face tumbles, lands flat, the face square to you (Eric, Dec 9), and drops its piece, and your turn begins again with the roll used once on the server and Roll greyed; a boss move's reel stops on it and, on a floor of two (Eric's, Dec 9), the move plays on the board as its boss plays it (Ginger's bolt and ice), and his frozen piece neither moves nor is taken while it's held", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   // (?item=1: the floor starts a pawn down (1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.Nf3 Nf6), so every face can land; ?dice=pawn comes up a pawn.)
   await intoTower(page, "&item=1&dice=pawn");
@@ -1627,11 +1759,17 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   const watch = () =>
     page.evaluate(() => {
       const w = window as any;
-      w.__dice = { hover: false, ribbon: "", drop: false, reel: "", dock: [] as string[] };
+      w.__dice = { hover: false, ribbon: "", drop: false, reel: "", dock: [] as string[], rest: [] as string[], bolt: false };
+      w.__soundLog = [];
       const look = () => {
         if (document.querySelector(".db-stage.bobbing")) w.__dice.hover = true;
         const r = document.querySelector(".db-ribbon")?.textContent ?? "";
         if (r) w.__dice.ribbon = r;
+        // (Landed: its tilt and its turn while the ribbon shows, the face flat to you: Eric, Dec 9, "should be one side flat face up".)
+        const tilt = (document.querySelector(".db-tilt") as HTMLElement | null)?.style.transform;
+        const cube = (document.querySelector(".db-cube") as HTMLElement | null)?.style.transform;
+        if (r && tilt && cube && w.__dice.rest.at(-1) !== `${tilt}|${cube}`) w.__dice.rest.push(`${tilt}|${cube}`);
+        if (document.querySelector(".pw-flight.iceBolt")) w.__dice.bolt = true;
         if (document.querySelector(".pm-dice [data-item-drop]")) w.__dice.drop = true;
         const reel = document.querySelector(".db-reel")?.getAttribute("data-reel") ?? "";
         if (reel && reel !== "spin") w.__dice.reel = reel;
@@ -1657,7 +1795,7 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   const before = (await fen(page))!;
   await king.click();
   await expect(menu).toBeVisible();
-  await expect(menu).toContainText("Your items");
+  await expect(menu.locator(".gk-command-head")).toHaveText("Items");
   await expect(menu.locator('[data-command="move"]')).toBeEnabled();
   await expect(roll).toBeEnabled();
   await expect(roll).toContainText("Doesn't use your turn.");
@@ -1680,8 +1818,22 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   expect(Number(sq[1])).toBeLessThanOrEqual(4);
   const seen = await page.evaluate(() => (window as any).__dice);
   expect(seen.ribbon).toBe("Pawn!");
+  // (At rest the cube has no tilt, and its turn is whole quarter turns: the face drawn square to you, every face as SHOW turns it.)
+  expect(seen.rest.length).toBeGreaterThan(0);
+  for (const at of seen.rest as string[]) {
+    const [tilt, cube] = at.split("|");
+    expect(tilt).toBe("rotateX(0deg) rotateY(0deg)");
+    expect([...cube!.matchAll(/(-?[\d.]+)deg/g)].every((m) => Number(m[1]) % 90 === 0), cube).toBe(true);
+    // (Eric, Dec 9: "spin faster, like way faster": at least 8 whole turns in the same tumble's time (3 before), about a quarter turn a note.)
+    expect(Math.abs(Number(/rotateY\((-?[\d.]+)deg\)/.exec(cube!)![1])) / 360, cube).toBeGreaterThanOrEqual(8);
+  }
   expect(seen.drop).toBe(true);
   expect(seen.dock).toContain("Rolling the Dice Block…");
+  // (The dice's own voice, Eric's pick, Dec 9: its spin's steady notes while it tumbles, its three as it lands; no hopper sounds.)
+  const heard = ((await page.evaluate(() => (window as any).__soundLog)) as string[]).map((x) => x.split(":")[0]);
+  expect(heard.filter((x) => x === "diceSpin").length).toBeGreaterThan(20);
+  expect(heard).toContain("diceLand");
+  expect(heard.filter((x) => x === "hopperTick" || x === "hopperStop")).toEqual([]);
   expect(seen.dock).toContain("A pawn joins your side.");
   await expect(chip).toHaveAttribute("data-landed", "1");
   await expect(chip).toHaveAttribute("aria-label", "Dice Block: Rolled");
@@ -1702,15 +1854,16 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   await page.waitForTimeout(1500);
   expect(await held()).toBe(0);
 
-  // ---- A boss move: Freeze ----
+  // ---- A boss move: Freeze, on a floor of two (Eric's, Dec 9: Babur and Chub & Chirp) ----
   await page.goto("/town?debug&pace=quick&sky=day&item=1&dice=freeze");
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
   await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
   await carry();
+  await localSql(page, "UPDATE tower_runs SET floor = 2, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["tiger", "hopper"]], deck: [], decks: 1 }), uid);
   await watch();
   const clerk2 = await tapRoom(page, "keeper", "Clerk");
-  await clerk2.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
-  await floorThenMatch(page, 1, 1);
+  await clerk2.getByRole("button", { name: "Continue: floor 2" }).click();
+  await floorThenMatch(page, 2, 2);
   await king.click();
   await roll.click();
   await expect.poll(async () => (await rolled())?.done?.squares?.length ?? 0, { timeout: 30_000 }).toBe(1);
@@ -1722,7 +1875,12 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   const seen2 = await page.evaluate(() => (window as any).__dice);
   expect(seen2.ribbon).toBe("Boss move!");
   expect(seen2.reel).toBe("freeze");
-  // (His piece wears its ice on your turn.)
+  // (The floor's items drawn on a floor of two (their layer once, from the view's top level): the cube hovering while it's weighed; the
+  // move cast as Ginger casts it, his ice bolt, then his ice on the piece, held on your turn.)
+  expect(seen2.hover).toBe(true);
+  expect(seen2.bolt).toBe(true);
+  const ice = page.locator(`.db-holds .pw-ice[data-square="${frozen}"]`);
+  await expect(ice).toHaveCount(1);
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
   await still(page, "dice-frozen");
   // (Your move, then his: the frozen piece stays where it is; and on your next turn it can't be taken.)
@@ -1732,11 +1890,12 @@ test("the Dice Block (Dec 6): carried into a floor, rolled from the God King's m
   expect(String(last).slice(0, 2)).not.toBe(frozen);
   // (Still held through his next move: the ice stays on your turn between.)
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
+  await expect(ice).toHaveCount(1);
 });
 
-test("v2's items (Dec 7, phase B): three carried in, each a token in the top line; the God King's menu lists them (Extra Time and Freeze live, Sleepy Bosses on this floor); each used once on the server; Freeze's ice on the piece they'd move, which then stays put", { tag: "@phone-only" }, async ({ page }) => {
+test("v2's items (Dec 7, phase B): three carried in, each a token in the top line; the God King's menu lists them (Extra Time and Freeze live, Sleepy Bosses on this floor), each row its small icon before its name and its note under it, every row in view (Eric's phone, Dec 9: come from home); each used once on the server; Freeze's ice on the piece they'd move, which then stays put", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(6 * 60_000);
-  await intoTower(page);
+  await intoTower(page, "", true);
   const uid = await pageAccountId(page);
   const items = ["extra-time", "freeze", "sleepy-bosses"];
   await localSql(page, "UPDATE tower_items SET n = 0 WHERE user_id = ?", uid);
@@ -1756,20 +1915,56 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   const menu = page.getByRole("menu", { name: "God King commands" });
   const row = (item: string) => menu.locator(`[data-item="${item}"]`);
   await king.click();
-  await expect(menu).toContainText("Your items");
+  await expect(menu.locator(".gk-command-head")).toHaveText("Items");
   await expect(row("extra-time")).toBeEnabled();
   await expect(row("extra-time")).toContainText("Adds 5 minutes to your clock.");
   await expect(row("freeze")).toBeEnabled();
   await expect(row("sleepy-bosses")).toBeDisabled();
   await expect(row("sleepy-bosses")).toContainText("On this floor.");
+  // (Eric's phone, Dec 9: each icon 16 px whatever stylesheet loaded last (his layout: the icon beside the name, the note under them),
+  // the menu whole on the screen.)
+  const look = await menu.evaluate((m) => ({
+    icons: [...m.querySelectorAll(".gk-item-icon")].map((e) => Math.round(e.getBoundingClientRect().width)),
+    rows: [...m.querySelectorAll(".gk-command-item")].map((b) => {
+      const l = b.querySelector(".gk-command-label")!.getBoundingClientRect();
+      const n = b.querySelector(".gk-command-note")!.getBoundingClientRect();
+      return { top: Math.round(b.getBoundingClientRect().top), under: n.top >= l.bottom - 0.5 };
+    }),
+    box: m.getBoundingClientRect().toJSON(),
+  }));
+  expect(look.icons).toEqual([16, 16, 16]);
+  expect(look.rows.every((r) => r.under && r.top >= 0)).toBe(true);
+  expect(look.box.top).toBeGreaterThanOrEqual(0);
+  expect(look.box.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
+  // (Eric's phone, Dec 9: the clock's green "+10" (BossDock ClockPlus, in the page's body) drew over the menu's bottom edge. It isn't drawn
+  // while the menu is open, and is again once it's closed.)
+  const plusDrawn = () =>
+    page.evaluate(() => {
+      const s = document.createElement("span");
+      s.className = "dk-plus";
+      s.textContent = "+10";
+      document.body.append(s);
+      const v = getComputedStyle(s).visibility;
+      s.remove();
+      return v;
+    });
+  expect(await plusDrawn()).toBe("hidden");
   await still(page, "items-menu");
   // (Extra Time: used, the turn dealt again, the server's count down once.)
   await row("extra-time").click();
   await expect(menu).toHaveCount(0);
+  expect(await plusDrawn()).toBe("visible");
   await expect.poll(async () => (await play("extra-time"))?.used?.at ?? null, { timeout: 20_000 }).toBe(0);
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   await expect.poll(() => held("extra-time"), { timeout: 20_000 }).toBe(0);
-  // (Freeze: its hold lands as the turn begins again, his piece in ice.)
+  // (Freeze: its hold lands as the turn begins again, his piece in ice. Every line said from now, as it shows: a line stays only its read time.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__said = [] as string[];
+    new MutationObserver(() => {
+      for (const m of (document.body.innerText ?? "").matchAll(/(Their \w+ is frozen[ !.a-z]*|Nooo, not my \w+!|My \w+! It's frozen solid\.|Thaw out, you useless \w+!)/g)) if (!w.__said.includes(m[1])) w.__said.push(m[1]);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await king.click();
   await expect(row("extra-time")).toBeDisabled();
   await expect(row("extra-time")).toContainText("Used on this floor.");
@@ -1779,6 +1974,14 @@ test("v2's items (Dec 7, phase B): three carried in, each a token in the top lin
   await expect.poll(() => held("freeze"), { timeout: 20_000 }).toBe(0);
   const frozen = (await play("freeze")).hold.squares[0] as string;
   await expect(page.locator(".db-held.db-frozen")).toHaveCount(1);
+  // (Eric, Dec 9: "it should have made the freeze noise and your king says something like their bishop is frozen! Or the enemy says
+  // "Nooo not my bishop"": Ginger's ice on it, and the line his landing's key picks, the God King's or the boss's, naming the piece.)
+  await expect(page.locator(`.db-holds .pw-ice[data-square="${frozen}"]`)).toHaveCount(1);
+  const fz = await play("freeze");
+  const startMove = await page.evaluate(() => (window as any).match?.boss?.startMove);
+  const word = ({ p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" } as Record<string, string>)[String(fz.hold.pieces?.[0] ?? "").slice(1)] ?? "piece";
+  const line = freezeLine(`${startMove}:${fz.hold.ply}:${frozen}`, word).text;
+  await expect.poll(() => page.evaluate(() => (window as any).__said as string[]), { timeout: 10_000 }).toContain(line);
   await still(page, "items-frozen");
   // (Your move, then theirs: the frozen piece stays where it is.)
   await playQuiet(page, A_MOVE);

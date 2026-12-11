@@ -30,6 +30,7 @@ import { BIRDIE_UI, birdieDecor } from "./Birdie.tsx";
 import { STRANGER_UI } from "./Stranger.tsx";
 import { ITEM_MOMENT, itemShownBoard } from "./TowerItem.tsx";
 import { DICE_CAST_MOMENT, DICE_MOMENT, DiceHover, diceDecor, diceShownBoard } from "./DiceBlock.tsx";
+import { DiceHolds } from "./DiceCast.tsx";
 import { onSquare, Cast, PowerBanner, kitLine, momentKey, rageWarn, ragePct, type BossUi, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 import { CRITICAL, NORMAL, bossVoice, type Priority } from "../speech.tsx";
 import { useFrameNow } from "./Countdown.tsx";
@@ -180,6 +181,9 @@ const MOMENT_UI = (): Record<PowerEventKind, MomentUi> => (momentUis ??= {
   diceCast: DICE_CAST_MOMENT,
 });
 
+/** Whether moments of this kind play on a screen of their own when theirs is the last thing that happened (MomentUi.own). */
+export const ownKind = (kind: PowerEventKind): boolean => !!MOMENT_UI()[kind]?.own;
+
 /** The moments that play on a screen of their own, in the order they're looked for. */
 let ownKinds: PowerEventKind[] | null = null;
 const OWN = (): PowerEventKind[] => (ownKinds ??= (Object.keys(MOMENT_UI()) as PowerEventKind[]).filter((k) => MOMENT_UI()[k].own));
@@ -194,17 +198,36 @@ const OWN = (): PowerEventKind[] => (ownKinds ??= (Object.keys(MOMENT_UI()) as P
 export function momentsOf(boss: BossView, until: number): Moment[] {
   const p = boss.powers;
   if (!p || !until || !p.events.length) return [];
-  const only = OWN().find((k) => MOMENT_UI()[k].own!(boss)) ?? null;
+  const asks = ownAsks(boss);
+  const only = OWN().find((k) => asks.some((b) => MOMENT_UI()[k].own!(b))) ?? null;
   // (A moment this app doesn't know, from a newer server, is passed over rather than read: Oct 17, Alfil's.)
   const list = p.events.filter((e) => MOMENT_UI()[e.kind] && (only ? e.kind === only : !MOMENT_UI()[e.kind].own)).sort((a, b) => MOMENT_UI()[a.kind].order - MOMENT_UI()[b.kind].order);
   let t = until - powerMomentMs(list);
+  // (A Dice Block's landing met again on this turn gets its count in its key, so each one's sounds and line play: a party's members can
+  // each roll theirs on one turn (Dec 10). The events are the same on every screen, so each screen counts the same. Only the dice's: a
+  // boss's repeats keep their one key, as they always have.)
+  const seen = new Map<string, number>();
   return list.map((e) => {
     // (Chub & Chirp's carrots: one pulled by each side in one turn, two moments.)
     const lead = bannerLeadMs(e.kind);
-    const m: Moment = { kind: e.kind, key: momentKey(e.boss ?? boss.id, e), at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.dice ? { dice: e.dice } : {}), ...(e.boss ? { boss: e.boss } : {}) };
+    const base = momentKey(e.boss ?? boss.id, e);
+    const n = e.kind === "dice" || e.kind === "diceCast" ? (seen.get(base) ?? 0) : 0;
+    seen.set(base, n + 1);
+    const m: Moment = { kind: e.kind, key: n ? `${base}#${n}` : base, at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.fizzled ? { fizzled: e.fizzled } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.first ? { first: true as const } : {}), ...(e.size ? { size: e.size } : {}), ...(e.height ? { height: e.height } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.ult ? { ult: true as const } : {}), ...(e.by ? { by: e.by } : {}), ...(e.tier !== undefined ? { tier: e.tier } : {}), ...(e.prize ? { prize: e.prize } : {}), ...(e.growth ? { growth: e.growth } : {}), ...((e.kind === "clockFit" || e.kind === "flag") && e.count ? { count: e.count } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.opening ? { opening: e.opening } : {}), ...(e.stage !== undefined ? { stage: e.stage } : {}), ...(e.unlock ? { unlock: e.unlock } : {}), ...(e.item ? { item: e.item } : {}), ...(e.dice ? { dice: e.dice } : {}), ...(e.boss ? { boss: e.boss } : {}) };
     t += lead + m.ms;
     return m;
   });
+}
+
+/**
+ * Each boss as a moment's own-screen check reads him (MomentUi.own: "the last thing that happened is mine"). Alone: the boss. On a floor
+ * of several: each boss's own part with only his own events, over the view's shared fields (the tower's items). The view lists every
+ * boss's events, the one in focus first, so the side's last event is often another boss's. Big Boy's tower step every turn hid Alfil's
+ * Mammoth Slam that way (Eric, Dec 10: "elephant ulted and didnt even do the animation").
+ */
+function ownAsks(boss: BossView): BossView[] {
+  if (!sideOf(boss)) return [boss];
+  return partsOf(boss).map((b) => ({ ...boss, ...b, powers: b.powers && { ...b.powers, events: b.powers.events.filter((e) => e.boss === b.id) } }) as BossView);
 }
 
 /**
@@ -254,8 +277,23 @@ export function PowerBoard({ boss, orientation, moments = [], now = Date.now(), 
       <div class="power-board" aria-hidden="true">
         {layer?.over}
       </div>
-      {/* (The Dice Block's cube while its roll is weighed: DiceBlock.tsx.) */}
+    </>
+  );
+}
+
+/**
+ * The Battle Tower's items over the board: the Dice Block's cube while its roll is weighed (DiceBlock.tsx), a hold's marks on his pieces,
+ * each its own boss's (DiceCast.tsx), and Roadblock's barrier. Drawn once, from the view's top level, where the floor's items are: a
+ * screen draws PowerBoard once a boss, and on a floor of several each boss's part carries none (Eric's floor, Dec 9: Babur and Chub &
+ * Chirp, nothing of the Dice Block drawn on the board; docs/decisions/2026-12-09-dice-cast-on-board.md).
+ */
+export function ItemBoard({ boss, orientation, moments = [], now = Date.now() }: { boss: BossView; orientation: "white" | "black"; moments?: readonly Moment[]; now?: number }) {
+  const turn = useContext(BoardTurn);
+  if (!boss.towerItems?.length) return null;
+  return (
+    <>
       <DiceHover boss={boss} moments={moments} />
+      <DiceHolds boss={boss} moments={moments} now={now} orientation={orientation} />
       <RoadblockMark boss={boss} orientation={orientation} turn={turn} />
     </>
   );
