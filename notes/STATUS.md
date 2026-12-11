@@ -1,3 +1,4 @@
+- Dec 11 19:40Z: main GREEN on 5e59a414 (#1371, 1408/0/0, live). #1369 run on 6098a0b9 in progress; check-in trig_01N94z8uywMjrUnUpaLcYw2W 20:13Z.
 - Dec 11 19:15Z: MERGED #1371 Recluse music margin (5e59a414; its run 573/0/0); main run watched. Merged main into #1369 (6098a0b9, clean; app typecheck OK): its fresh run decides; merge on 0 flaky.
 - Dec 11 18:50Z: music margin DONE + archived: PR #1371 (draft, targeted; transformation theme switch scheduled 2 s ahead from the cutscene's end (MUSIC.switchAheadMs), solo phase change starts at its planned moment; slack 161-184 -> ~1910 ms). Merge on own green, then merge main into #1369 for its clean run.
 - Dec 11 18:40Z: main GREEN on 4a8cdd85 (#1368, 1408/0/0, live). Recluse music margin helper session_01JuCWRvJ7Rde98TJoE4agUX (watcher b89vzyexl); #1369 waits for it. Check-in trig_01Ac8M79iBgQP3AhpBFziecb 19:22Z.
