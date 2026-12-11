@@ -491,10 +491,10 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     </div>
   );
   if (wide) {
-    // (The vote's line in your strip is short; the zones on the board say the rest.)
-    const chip = status && (
+    // (The vote's line in your strip is short; the zones on the board say the rest. Kept, empty, through the overlay: one size all game.)
+    const chip = !over && (
       <span class={`dv-status dv-chip${myTurn ? " mine" : ""}`} role="status">
-        {snap.phase === "vote" ? "Drag your pawn to vote" : status}
+        {snap.phase === "vote" ? "Drag your pawn to vote" : (status ?? "")}
       </span>
     );
     // One row under the chat: Offer a draw and Resign (greyed until they apply); a draw offer's Accept and Decline take the row. Once it's

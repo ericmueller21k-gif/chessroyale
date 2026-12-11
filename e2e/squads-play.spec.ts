@@ -352,6 +352,27 @@ test("the clock line never moves (Dec 4): both squads' boxes (and the board's nu
   for (const s of seen) s.xs.forEach((x, i) => expect(Math.abs(x - first[i]!)).toBeLessThanOrEqual(1));
 });
 
+test("a small window (900 px): the squads strip keeps its place from the bracket to your duty, as the panel changes (the shift audit, Dec 11: it jumped 94 px)", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  // (A small computer window, the sweep's: no touch.)
+  const page = await (await browser.newContext({ viewport: { width: 900, height: 700 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 })).newPage();
+  await testLobby(page, "pairs");
+  await page.evaluate(() => {
+    const tops: number[] = [];
+    (window as any).__stripTops = tops;
+    (window as any).__stopStrip = clearInterval.bind(null, setInterval(() => {
+      const el = document.querySelector(".sq-strip");
+      if (el && el.getBoundingClientRect().height > 0) tops.push(el.getBoundingClientRect().top);
+    }, 50) as never);
+  });
+  await expect(page.locator(".sq-strip")).toBeVisible({ timeout: 60_000 });
+  await nextDuty(page, null);
+  await page.waitForTimeout(3000);
+  const tops = (await page.evaluate(() => ((window as any).__stopStrip(), (window as any).__stripTops))) as number[];
+  expect(tops.length).toBeGreaterThan(20);
+  expect(Math.max(...tops) - Math.min(...tops), tops.join()).toBeLessThanOrEqual(1);
+});
+
 /** A second player's browser, the same kind of device as the project's. */
 async function newPlayer(browser: Browser, project: string) {
   const { devices } = await import("@playwright/test");
