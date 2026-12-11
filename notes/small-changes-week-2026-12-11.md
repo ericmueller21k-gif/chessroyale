@@ -29,3 +29,10 @@
   grid, so strokes blur or double; a fractional scale or transform on the menu; the shadow offset not on whole pixels; font smoothing).
   Then fix that cause so the titles are crisp in the same pixel style (the descriptions under them read cleanly, the model to match).
   Check: every mode the God King's menu shows in x every key size (his figure rule), and on a 1x and a 2x screen.
+
+- [ ] **"QUESTS" isn't centered in its tab (Dec 11; Eric's screenshot: a tower floor's end screen on a computer, the Quests box
+  above "Back to the tower").** "The quests here is not centered in that little box that it's in." The pixel word sits low/left in
+  the small gold tab on the box's top edge.
+  Do: center the word in its tab, both ways (measure the glyphs' ink, not the text box: the pixel font's line box isn't its ink,
+  cf. #1349's `pixelCentered`). Check every end screen that has the Quests box (tower floor, and every mode's results that show
+  quests) x every key size.
