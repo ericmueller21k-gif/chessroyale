@@ -1,3 +1,4 @@
+- Dec 11 17:58Z: main GREEN on 8eb30609 (#1370, 1408/0/0, live). Main open. #1368 green, waits only for Eric's OK. #1369 fix round in progress.
 - Dec 11 17:31Z: MERGED #1370 main-red fix (8eb30609; its run 45/0/0). Main run watched; once green, main is open again.
 - Dec 11 17:27Z: #1368 CI green on 1d3c941d (389/0/0). Still waits for Eric's OK (guard edit) and main green (#1370). Fix-round helper session_01JuCWRvirCcS1hsEHgv9r2d on #1369 (watcher ber7quuo4).
 - Dec 11 17:27Z: eager-art review done + archived (findings notes/review-eager-art.md: artSteps paints a whole anim in one step, folio.entrance 246 ms fast core ~1 s at 4x; test limit loose, SMOCK still eager; dashRun/KING_TIP/Tick/foreman unwarmed). Fix-round helper started (brief notes/briefs/eager-art-fix.md). #1369 does NOT merge before it.
