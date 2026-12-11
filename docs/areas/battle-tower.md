@@ -250,8 +250,8 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   `use` (`start`, `lands`, `king`, `bought`), `ready` and, where it has one, `holdMax` (the Crystal Ball's, Queen's Return's and, since Dec 10, the Dice Block's 1),
   `perClimb` (Extra Life's 1) and `chance` (the Dice Block's 1/3: below). Built now: every item but Spyglass, Cleanse and Second Stand.
 - **The seal's counter:** `TOWER_SHOP.show` (3) items drawn by core `shopStock(ledger id, roll, draw, {best, floor})` from `shopPool`, the
-  items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (a new player's
-  counter holds the Extra Pawn alone until phase B; the slots left over show empty). **An item with a `chance` of its own** (the Dice
+  items that are built and unlocked by your best floor (solo or squad), so a locked or unbuilt item never takes a slot (since Dec 11 a new player's pool is seven: the five
+  commons plus Freeze and Roadblock, so a visit and its refresh don't keep showing the same few; the slots left over show empty). **An item with a `chance` of its own** (the Dice
   Block's third, Eric, Dec 8: "They weren't showing up that much for me ... About half is a lot. Maybe like ... a third of the shops show a
   dice block") is on a visit's counter by its own roll (`tower-shop:<seed>:<roll>:chance`), whatever the floor, and the free refresh never
   brings one that roll left off, so a third of visits show it from its unlock on (by weight it was on about 1 counter in 7 from floor 5 and
