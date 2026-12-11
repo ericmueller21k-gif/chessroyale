@@ -445,7 +445,22 @@ export class WalkOut {
         carried.push({ item: r.item, c: o.c, r: o.r, flip: o.dc <= 0, a });
       }
     }
-    void this.t0;
+  }
+  /**
+   * (Tests) Each figure's lowest part-solid alpha (between 0 and 1) over the whole walk-out, its figs read every `stepMs` from its start:
+   * who fades through the door, as the walk-out decides it, whatever the frame rate. (A fade lasts about 140 ms, and CI's software-GPU
+   * phone draws a frame every 0.4 to 0.8 s, so the frames drawn can step over it: Dec 11.) A figure that vanishes without fading is absent.
+   */
+  fades(stepMs = 10): Record<string, number> {
+    const seen: Record<string, number> = {};
+    const figs: SceneFig[] = [];
+    const carried: CarriedNow[] = [];
+    const end = Math.max(this.goonsGone(), this.donGone()) + stepMs;
+    for (let t = this.t0; t <= end; t += stepMs) {
+      this.figs(t, figs, carried);
+      for (const f of figs) if (f.a !== undefined && f.a > 0 && f.a < 1) seen[f.name] = Math.min(seen[f.name] ?? 1, f.a);
+    }
+    return seen;
   }
 }
 

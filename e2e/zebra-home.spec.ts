@@ -326,7 +326,7 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   // (Every frame from here, in the page: the back room's walk-out (the set kept, what's carried, who fades through the door), the
   // front room's goons (where each carrier is first drawn), Beanie's line, and which wipe covers the screen.)
   await page.evaluate(() => {
-    type Z = { part: string; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[] } | null; alpha: Record<string, number> };
+    type Z = { part: string; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[]; fades: Record<string, number> } | null };
     const w = window as unknown as {
       __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: string[]; lines: string[] };
       __shopIntro?: () => { crewLine?: boolean } | null;
@@ -343,7 +343,9 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
         b.outOn = true;
         if (b.kept[b.kept.length - 1] !== z.out.kept.length) b.kept.push(z.out.kept.length);
         for (const q of z.out.carried) if (!b.carried.includes(q.item)) b.carried.push(q.item);
-        for (const [n, a] of Object.entries(z.alpha)) if (a < 1 && !b.faded.includes(n)) b.faded.push(n);
+        // (Who fades through the door, as the walk-out decides it: a fade lasts about 140 ms, and CI's phone can draw a frame every 0.4 to
+        // 0.8 s, so the frames drawn can step over one; Dec 11.)
+        b.faded = Object.keys(z.out.fades);
       }
       if (z?.part === "front") {
         for (const f of z.figs) if (f.anim === "carry" && !(f.name in b.frontFirst)) b.frontFirst[f.name] = f.at[1];
