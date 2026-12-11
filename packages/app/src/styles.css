@@ -14172,6 +14172,12 @@ a.fd-row-link {
   font-size: 34px;
   line-height: 1.2;
 }
+/* (Its min-width, the total's digits, is set inline: Queue.tsx.) */
+.fd-count-n {
+  display: inline-block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .fd-count-of {
   color: var(--fd-dim);
 }

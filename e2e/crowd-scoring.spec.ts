@@ -168,8 +168,23 @@ test("a rare brilliant find: the shoutout names you, its bonus is in your score,
   const before = await boardBox(page);
   // (Nov 1: the brilliant find is a mark on its bar, "‼ +1": its text is that, and the .you class says it names you.)
   const seen = await watchFor(page, { shout: { selector: ".brilliant-line.shoutout.you", text: /‼\s*\+1/ } });
+  // (Nothing shifts, Dec 11: a finished player's ✓ goes after the name, so every name keeps one left edge as the round's players finish;
+  // sampled every 40 ms until the reveal.)
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__names = { checks: 0, spread: 0 };
+    const t = setInterval(() => {
+      if (w.match?.phase.kind !== "play") return clearInterval(t);
+      const ls = [...document.querySelectorAll(".tower-row:not(.out) .t-name-text")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => r.left);
+      if (document.querySelector(".tower-row .t-check")) w.__names.checks++;
+      if (ls.length) w.__names.spread = Math.max(w.__names.spread, Math.max(...ls) - Math.min(...ls));
+    }, 40);
+  });
   await submitMove(page, legalMoves(fen)[0], fen);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("reveal");
+  const names = await page.evaluate(() => (window as any).__names);
+  expect(names.checks, "a ✓ showed while the round was live").toBeGreaterThan(0);
+  expect(names.spread, "every name in the standings on one left edge, ✓ or not").toBeLessThanOrEqual(1);
   await expect.poll(async () => (await seen.seen()).shout, { timeout: 20_000 }).toBe(true);
   const you = await page.evaluate(() => {
     const m = (window as any).match;
