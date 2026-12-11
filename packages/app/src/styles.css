@@ -2915,6 +2915,12 @@ button.history-label {
   color: var(--muted);
 }
 .bc-bank {
+  /* (Wide enough for "10:00", so the pill keeps its width as the bank goes under ten minutes.) */
+  min-width: 2.9em;
+  text-align: right;
+  color: var(--muted);
+}
+.bc-turn.idle {
   color: var(--muted);
 }
 .bc-turn + .bc-bank {
@@ -20132,21 +20138,26 @@ img.qicon {
 .sq-clock.low {
   color: var(--danger);
 }
-/* On the team clock line, the drain arrow keeps its box whether it shows ▼, ▼▼ or nothing (Dec 4): the arrows sit in a
-   second column over a hidden "▼▼", so the box is as wide as two arrows in whatever font the phone draws them with. */
-.sq-clockline .sq-clock:not(.sd) {
+/* On the team clock line and the squads' rows (Dec 11: a computer's left column widened 11 px), the drain arrow keeps its box
+   whether it shows ▼, ▼▼ or nothing (Dec 4): the arrows sit in a second column over a hidden "▼▼", so the box is as wide as two
+   arrows in whatever font the phone draws them with. */
+.sq-clockline .sq-clock:not(.sd),
+.sq-row .sq-clock:not(.sd) {
   display: inline-grid;
   grid-template-columns: auto auto;
   align-items: baseline;
 }
 .sq-clockline .sq-clock:not(.sd) b,
-.sq-clockline .sq-clock:not(.sd)::after {
+.sq-clockline .sq-clock:not(.sd)::after,
+.sq-row .sq-clock:not(.sd) b,
+.sq-row .sq-clock:not(.sd)::after {
   grid-area: 1 / 2;
   justify-self: start;
   white-space: nowrap;
   font-weight: 900;
 }
-.sq-clockline .sq-clock:not(.sd)::after {
+.sq-clockline .sq-clock:not(.sd)::after,
+.sq-row .sq-clock:not(.sd)::after {
   content: "▼▼";
   visibility: hidden;
   margin-left: 2px;
@@ -21692,22 +21703,30 @@ button.sq-tiny {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+  /* (The strip over the panel, Dec 11: under it, it jumped 94 px each half as the panel swapped the rules line for your duty card.
+     From 1100 px the strip gives way to the standings' column; the panel stays the column's top there.) */
   .screen.game.sq-game .sq-strip {
-    grid-column: 2;
-    grid-row: 4;
-    align-self: start;
-  }
-  .screen.game.sq-game .sq-panel {
     grid-column: 2;
     grid-row: 3;
     align-self: start;
     margin-top: 24px;
+  }
+  .screen.game.sq-game .sq-panel {
+    grid-column: 2;
+    grid-row: 4;
+    align-self: start;
   }
   .screen.game.sq-game .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 230px));
   }
   .screen.game.sq-game.sq-relay .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 250px));
+  }
+}
+@media (min-width: 1100px) and (min-height: 600px) {
+  .screen.game.sq-game .sq-panel {
+    grid-row: 3;
+    margin-top: 24px;
   }
 }
 
@@ -23919,6 +23938,8 @@ button.sq-tiny {
   }
   .dv-mode {
     flex: none;
+    /* (The width of "1 v 1 · Classic chess", so it keeps its size once the time control is decided: Eric's "nothing shifts".) */
+    min-width: 126px;
     display: flex;
     align-items: baseline;
     gap: 5px;
@@ -23936,9 +23957,12 @@ button.sq-tiny {
   }
   /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
      flag; the name area shrinks only once the chip has no more to give.) */
+  /* (One width whatever it says, Dec 11: it was 88 px for "Your move" and 172 for "<name> is thinking", so your name's room changed each move.) */
   .dv-status.dv-chip {
-    flex: 0 1000 auto;
+    flex: 0 1000 180px;
     min-width: 0;
+    height: 26px;
+    text-align: center;
     padding: 4px 10px;
     border-radius: 999px;
     font-size: 13px;

@@ -29,7 +29,7 @@ export interface ExtraClock {
 /**
  * The small clock at the board's top right, in the line above the board (never over the squares): the seconds left on
  * this move and your bank, your time left in the game (the leaderboard's BANK). The seconds turn red under 5 s on your
- * own move; the bank under a minute. With no move clock running (the reveal), only the bank shows, in the same place.
+ * own move; the bank under a minute. With no move clock running (the reveal), a dash keeps the seconds' place.
  * No labels (they didn't fit beside the line above the board): "12s" and "9:50" read apart by their formats, and the
  * bank is the same number as the leaderboard's BANK column. The full words are its title and label.
  */
@@ -66,10 +66,15 @@ export function BoardClock({ match, you, turn, extra }: { match: GameView; you: 
     .join(", ");
   return (
     <div class={`board-clock${urgent ? " urgent" : ""}${onExtra ? " extra" : ""}${turn && !runs ? " theirs" : ""}${turn?.done ? " done" : ""}`} title={label} aria-label={label}>
-      {secs !== null && (
+      {/* (Its place kept with a dash when no move clock runs (the reveal), so the pill keeps its width: Eric's "nothing shifts".) */}
+      {secs !== null ? (
         <span class="bc-turn">
           {secs}
           <small>s</small>
+        </span>
+      ) : (
+        <span class="bc-turn idle" aria-hidden="true">
+          –
         </span>
       )}
       {bank !== null && (

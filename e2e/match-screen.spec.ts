@@ -85,9 +85,14 @@ test("the bars and the board's clock stay off the squares, and the clock stays t
   for (const width of phone ? [361, 425] : [1396, 1300]) {
     await page.setViewportSize({ width, height: phone ? Math.round(width * 2.16) : 733 });
     await page.waitForTimeout(400);
-    // The clock stays through the reveal (your bank alone: no move clock runs).
-    await expect(page.locator(".board-clock")).toHaveText(/^\d+:\d\d$/);
+    // The clock stays through the reveal (no move clock runs: a dash in the seconds' place, then your bank).
+    await expect(page.locator(".board-clock")).toHaveText(/^–\s*\d+:\d\d$/);
   }
+  // The pill keeps its width from your move to the reveal (the shift audit, Dec 11: it was 32 px narrower without the seconds).
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1396, height: 733 });
+  await page.waitForTimeout(400);
+  const revealW = (await furniture(page)).clock!.width;
+  expect(Math.abs(revealW - f.clock!.width), `play ${f.clock!.width}, reveal ${revealW}`).toBeLessThanOrEqual(1);
 });
 
 test("on a computer, chat under the vote results stays put from your move to the reveal", async ({ browser }, info) => {
