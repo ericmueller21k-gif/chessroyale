@@ -3437,3 +3437,9 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   #1349 still HOLD (no "ship it" for it). Recluse/kid lines: waiting on Eric's rewrite.
 - Dec 11 03:30 UTC: weekly usage reset (allowed). Deferred bloat sweep started: auditor session_01JuCWRumEJBp8E9ZhU6uj9H (Opus medium, read-only) -> notes/pipeline-audit-2026-12-10.md. #1351 merged (2d43e70ba); main's run watched (b63oqfo3v).
 - Dec 11 03:34 UTC: main RED on 2d43e70ba only by two retries (stranger.spec:270 farewell fade a=0.22<0.2; boss-side.spec:420 moo words 8<10, twin of Dec 8 smudgy flake). Deploy fine. Fix helper session_01JuCWRufu4kZ754ZJx1ARFp (Opus high, brief main-red-2026-12-11-flakes.md, branch claude/main-red-flakes-1211). Running Opus: auditor (medium) + this (high). Only red fixes merge until green.
+- Dec 11 03:50 UTC: BLOAT SWEEP report notes/pipeline-audit-2026-12-10.md. Grew: town specs +46-69% same tests (rooms on the world
+  engine, three.js per room; H1), area pages (town-square.md 2,451 lines, 54k words; N2), JS +693 kB all lazy (two town renderers; N5,
+  carried). Fell: notes ~17k -> 2.9k words/day, long PR bodies 52/115 -> 12/35. Done by me: prep-pr.sh strips notes/ (cause of Q1);
+  caps.sh refuses an area page gaining >30 lines without LONG=1 (N2's cause); #1352 takes notes/ off main (files kept here), merge after
+  main green. Needs Eric: delete claude/geometry-tolerances (auto-mode blocked it Nov 30). QUEUED: H1 town specs' slowdown (Opus high,
+  read-only first, 45 min); H2 split town-square.md -> world-engine.md (Opus medium, docs, light). Start when an Opus slot frees.
