@@ -1,6 +1,6 @@
 # Director handoff (start here)
 
-**Rewritten Dec 11, 2026, about 08:40 UTC (2:40 a.m. Central)** for a fresh director chat. The previous version of this file
+**Rewritten Dec 11, 2026, about 08:40 UTC (2:40 a.m. Central)** for a fresh director chat; checked and corrected by the old director at ~08:55 UTC (the log gap filled, the helper cap, #1357's new finding, Eric's names rule). The previous version of this file
 described Nov 8 and was never updated after that; everything in its "Live now / In flight" lists has long since merged.
 The previous director chat ("HunChess director handoff", session_01JuCWRuPpvjpkJLcU3sM3cR, running since Nov 8) had
 degraded after many compactions, which is why Eric is starting a new one.
@@ -33,21 +33,23 @@ There is one director at a time. Any other chat works only in its own lane (CLAU
    - `notes/ASKS.md` and `notes/SMALL.md` (section 10 explains their state).
    - On main: `CLAUDE.md` (loaded automatically), `buildspec.md`, `.claude/LESSONS.md`, `docs/rules/eric.md`,
      `docs/rules/writing.md`, `docs/areas/README.md`.
-3. **Take over the running helper.** One helper is working right now on PR #1357 (section 8). It was started by the old
-   director and reports to it by `send_message`. Send it one message naming your session so its report reaches you, and
-   arm a watcher on `origin/claude/ban-test-hangup` (new pushes and a `.done` file).
-4. **Move the scheduled bloat sweeps to your session.** Two routines are bound to the OLD director session:
+3. **Take over the running helper.** One helper is working right now on PR #1357 (section 8):
+   session_01JuCWRrPuK1an8jhabaXpg1. It was started by the old director and reports to it by `send_message`; the old director
+   told it (08:50 UTC) that its report goes to whichever director messaged it last. Send it one message naming your session,
+   and arm a watcher on `origin/claude/ban-test-hangup` for new pushes.
+4. **Move the scheduled bloat sweeps to your session** (the old director's one-shot check-ins have all fired; the enabled
+   "bc-kb auditor" routine is a different project of Eric's: leave it alone). Two routines are bound to the OLD director session:
    `trig_01RWBevNVB1yk5BTGv5FuMrH` (Mon 05:47 UTC) and `trig_017RWMXXFGjhaAWjaVR1UhmY` (Thu 17:47 UTC). Recreate both bound
    to your own session (same crons, same prompt: run a read-only auditor per `notes/briefs/brief-pipeline-audit.md`, write
    `notes/pipeline-audit-<date>.md` with a Trend table against the previous one, fix the quick wins, queue the rest, send
    Eric a short summary), then disable the old two so a second director never wakes. Next fire: Mon Dec 14 05:47 UTC.
 5. **Re-arm the conversation log.** The private repo `ericmueller21k-gif/hunchessclaudetext` keeps Eric's messages and the
-   director's replies word for word (`log/<date>.md`). **Its last push was Dec 8 16:43 UTC**, so Dec 8 evening through
-   Dec 11 is not in it. Before the old chat is archived, someone should have it run
-   `python3 tools/export.py --new <its transcript>` and push (its transcript lives only on its container). In your own
-   container: `add_repo` it (push), clone it, re-add the UserPromptSubmit hook
-   (`nohup sh <clone>/tools/save.sh >/dev/null 2>&1 &`) and run `tools/export.py --new` on your transcript. See RULES.md,
-   "Remembering what Eric said".
+   director's replies word for word (`log/<date>.md`). The old director filled the gap on its way out (commit 0d479c0, Dec 11
+   ~08:45 UTC): `log/` now runs to Eric's "take a look at the handoff file" message. **Read `log/2026-12-08.md` (after 16:43)
+   through `log/2026-12-11.md` once**: they hold Eric's exact words for the Gravity Well sounds, the tower fixes and the
+   Hidden Boss conversation. In your own container: `add_repo` it (push), clone it, re-add the UserPromptSubmit hook
+   (`nohup sh <clone>/tools/save.sh >/dev/null 2>&1 &`) and run `tools/export.py --new` on your own transcript (never the
+   full mode on an old day: it rewrites the day file). See RULES.md, "Remembering what Eric said".
 6. **Fix the paths in the notes tools.** Several scripts in `notes/tools/` hardcode the old container's paths
    (`/home/user/chessroyale`, `/tmp/claude-0/.../scratchpad`): `prep-pr.sh`, `preview.sh` and others. Copy them to your
    scratchpad and set the repo and scratch paths before the first use.
@@ -206,9 +208,9 @@ npm run frames:boss         # frame-by-frame stills of a boss move (any board/mo
 - **Model by complexity (CLAUDE.md):** Opus for logic, engine, server, stored data, rules, and all drawing, rendering and
   animation. Haiku for UI/copy/docs jobs with plain step-by-step directions. Never Sonnet. Fable only when Eric asks.
 - **Effort:** medium / high / xhigh by the CLAUDE.md tiers; never max.
-- **How many at once:** the rules moved several times. Dec 4: one Opus-or-Fable in total. Dec 6: "we have to stick to 2 Opus
-  ... for another day". On Dec 11 STATUS shows two Opus running at once. *(Inferred: the working cap is 2 Opus; if in doubt,
-  ask Eric in one line.)* CI and batch runs don't count.
+- **How many at once:** CLAUDE.md and RULES.md (Eric, Nov 9): **one Opus helper if its job is `xhigh`; up to two if both are
+  `medium` or `high`**; Haiku beside them for simple jobs. Eric changed it for a night several times (Nov 13 one, Nov 27 three,
+  Dec 6 "stick to 2 Opus ... for another day"); none of those stand now. CI and batch runs don't count.
 - **API credits (BOSS_LINES_API_KEY):** only when Eric asks. Every run is **Fable on medium with a $15 cap** (Eric, Dec 10),
   through `notes/tools/api-helper.sh`. State the cap and the running total before any paid run. On Dec 6 a run drained his
   balance; don't start API helpers unasked.
@@ -232,7 +234,7 @@ npm run frames:boss         # frame-by-frame stills of a boss move (any board/mo
 **Main is GREEN at 54b4bedd** (#1356; `check` and `e2e` both passed). *(Inferred: it is deployed, since main auto-deploys;
 not checked with wait-version.sh for this handoff.)*
 
-**One open PR: #1357** (draft), `claude/ban-test-hangup`: "e2e: the tests' own requests never reuse an idle connection".
+**One open PR: #1357** (draft, subscribed by the old director only; subscribe from your session), `claude/ban-test-hangup`: "e2e: the tests' own requests never reuse an idle connection".
 - Why: main went red on Dec 11 by one retry of `fairplay.spec.ts:74` (the ban test): "socket hang up". Cause found: workerd
   closes idle keep-alive connections, and Playwright's Node-side agent reuses them. The PR sets `noIdleReuse()` in
   `playwright.config.ts` and removes a transport retry in `live-window.spec.ts:114`. Config is a shared foundation, so the
@@ -244,6 +246,13 @@ not checked with wait-version.sh for this handoff.)*
 - **Helper running:** session_01JuCWRrPuK1an8jhabaXpg1 (Opus xhigh), brief `notes/briefs/1357-shop-keepalive.md`: prove why,
   fix the cause, never skip or quarantine, push to the same branch, update `docs/ideas/ban-test-hangup-pr.md`. It reports
   to the old director: redirect it to you (section 2, step 3).
+- **Its first push (ce593626, 08:27 UTC):** the cause it found is the app's **service worker**: once the worker controls the
+  page, Chromium shows a keepalive request to `page.route` only if routing was on before the worker took the page. In CI the
+  worker now won that race because **every Node-side request costs about 300 ms since `noIdleReuse`**. Its fix runs that one
+  shop test without the service worker. **Don't merge on that alone:** 300 ms per request slows every spec and is itself a
+  cause (likely Happy Eyeballs trying `::1` before `127.0.0.1`, or slow connection setup). The old director asked the helper
+  (08:50 UTC) to find where the 300 ms goes and fix it (`127.0.0.1` directly, or keep-alive on with a short idle limit under
+  workerd's 5 s), then say whether the shop change is still needed. Check the PR's e2e times against main's before merging.
 - Merge only on a fresh green with 0 flaky.
 
 **Merged in the last few days (newest first):** #1356 town lost-context test · #1355 town-square.md split, world-engine.md
@@ -271,7 +280,8 @@ From STATUS.md and the Dec 10 bloat sweep. Weigh each against usage; Eric's own 
    boss's code) is one 0.3-0.5 s main-thread task (longer on CI). It caused flakes and is a phone hitch. Candidate: split or
    defer that evaluation.
 4. **An 18 s main-thread stall on a town page on CI's phone project**, twice at the same step. Cause unknown.
-5. **Town loading curtain levers** (H1 of the Dec 10 sweep, carried): town specs got +46-69% slower because the world
+5. **Town loading curtain levers** (H1 of the Dec 10 sweep, carried; Eric asked "splitting the shader?" on Dec 11 and was
+   told to hold it unless the town feels slow on his phone: do it only if he says it does): town specs got +46-69% slower because the world
    engine's loading curtain adds ~1.5 s per entry (GPU upload, one shader compiled synchronously, first frames). Levers:
    split the shader, a smaller first upload, fewer warm frames.
 6. **Rooms step 7:** delete the old 2D room code (after the one-path work, #1344/#1347).
@@ -345,6 +355,12 @@ The full list of standing rules is RULES.md; the ones with guard tests are in `d
 
 ## 13. How Eric likes to work (the short version)
 
+- **Use the names Eric uses, never our code's.** On Dec 11 Eric asked "wtf is the recluse? ive never used that word": in chat
+  it's **the Hidden Boss**, never "Recluse"; the same goes for any internal id (`stranger`, `recluse`, branch names). Explain
+  in plain words what a PR or a check does for him; he doesn't read the code.
+- **Before asking him to approve anything, say what it is in one plain line.** ("Ship it for what?" Dec 11: he couldn't tell
+  which PR a "ship it" referred to.)
+
 - **Quiet by default.** Write only when he asked something, a decision is his, or a batch he's waiting on is done. Short.
   Times in Central. American English. A question about anything on screen goes with its picture.
 - **Write down what he says the same turn** (RULES.md): his accounts and paperwork in ERIC-SETUP.md, asks in ASKS.md, small
@@ -362,8 +378,6 @@ The full list of standing rules is RULES.md; the ones with guard tests are in `d
 
 ## 14. What this handoff could not confirm
 
-- Eric's messages from Dec 8 16:43 UTC to now exist only in the old director's transcript (the text log stopped). STATUS.md
-  records what the director wrote down from them, not his exact words.
 - Whether the deploy of 54b4bedd is live (not checked here).
 - The exact current helper cap (section 7).
 - Which of ASKS.md's November "waiting on Eric" items are still open (section 10).
