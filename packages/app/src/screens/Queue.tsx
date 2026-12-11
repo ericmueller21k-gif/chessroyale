@@ -357,7 +357,11 @@ export function QueueScreen({
       </header>
       <div class="fd-queue-info">
         <div class="fd-queue-count" aria-live="polite">
-          <span class="fd-count-n">{idle || party?.asking ? members : seats.length}</span> <span class="fd-count-of">/ {idle || party?.asking ? CROWD_PARTY_MAX : size}</span>
+          {/* (The count's room is the total's digits, so "/ 100" never slides as the seats fill: nothing shifts, Dec 11.) */}
+          <span class="fd-count-n" style={{ minWidth: `${String(idle || party?.asking ? CROWD_PARTY_MAX : size).length}ch` }}>
+            {idle || party?.asking ? members : seats.length}
+          </span>{" "}
+          <span class="fd-count-of">/ {idle || party?.asking ? CROWD_PARTY_MAX : size}</span>
         </div>
         <div class="fd-queue-line">{line}</div>
         {unranked && <div class="fd-queue-rank">{unranked}</div>}

@@ -1515,8 +1515,10 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.t-check {
-  margin-right: 4px;
+/* A finished player's ✓ goes after the name, so the name never jumps right as the round's players finish (Dec 11, nothing shifts). */
+.t-name > .t-check {
+  order: 1;
+  margin-left: 4px;
 }
 .t-practice {
   margin-left: 4px;
@@ -14170,6 +14172,12 @@ a.fd-row-link {
   font-size: 34px;
   line-height: 1.2;
 }
+/* (Its min-width, the total's digits, is set inline: Queue.tsx.) */
+.fd-count-n {
+  display: inline-block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .fd-count-of {
   color: var(--fd-dim);
 }
@@ -16254,6 +16262,10 @@ img.qicon {
 }
 .screen.game.crowd-50 .mini-tower-head .mini-chat-tab {
   margin-left: 10px;
+}
+/* The fold arrow at the header's right end, so Chat's unread count never pushes it along (Dec 11, nothing shifts). */
+.screen.game.crowd-50 .mini-tower-head > .mini-chat-tab ~ .qhead-btn.fold {
+  margin-left: auto;
 }
 /* "Black" in line with "POS" under it (Eric, Nov 1): both start 3 px in, at the rank squares' left edge (a row's 3 px
    edge). The tab keeps its full height and stays wider than 24 px; the other labels are as they were. */
@@ -20539,6 +20551,23 @@ button.sq-tiny {
   flex: 0 1 auto;
   min-width: 0;
 }
+/* With the board's number (Dec 11, nothing shifts): the number at the row's left edge, the words centered, the watchers at the right,
+   so the number stays put as the words change ("Pick with …", "Moved · Board 2", a block's line). */
+.sq-status-row:has(> .sq-board-no) {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+.sq-status-row > .sq-board-no {
+  grid-column: 1;
+  justify-self: start;
+}
+.sq-status-row:has(> .sq-board-no) > .sq-status {
+  grid-column: 2;
+}
+.sq-status-row:has(> .sq-board-no) > .sq-watchers {
+  grid-column: 3;
+  justify-self: end;
+}
 .sq-watchers {
   flex: none;
   display: inline-flex;
@@ -23670,6 +23699,13 @@ button.sq-tiny {
 }
 .dv-draw-sent {
   margin: 0;
+}
+/* The phone's draw row (Offer a draw, Draw offered, or Accept and Decline): one button's height whatever it holds (Dec 11). */
+.dv-draw-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
 }
 .dv-result {
   display: flex;

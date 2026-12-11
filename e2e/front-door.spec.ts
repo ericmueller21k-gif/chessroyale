@@ -175,8 +175,12 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   await leaveQueue(bo);
   await expect(bo.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(ann.locator(".fd-count-n")).toHaveText("1");
+  const ofAt1 = (await ann.locator(".fd-count-of").boundingBox())!;
   // Time's up (8 s locally): bots pop into the empty seats, then the match begins.
   await expect(ann.locator(".fd-count-n")).toHaveText("100", { timeout: 20_000 });
+  // (Nothing shifts, Dec 11: the count keeps the total's digits of room, so "/ 100" stays put from 1 to 100.)
+  const ofAt100 = (await ann.locator(".fd-count-of").boundingBox())!;
+  expect(Math.abs(ofAt100.x - ofAt1.x), "\"/ 100\" stays put as the count grows").toBeLessThanOrEqual(1);
   await expect(ann.locator(".fd-queue-line")).toContainText("Bots fill the rest");
   await expect(ann.locator(".fd-seat.bot")).toHaveCount(99);
   await expect.poll(() => ann.evaluate(() => (window as any).match?.phase.kind), { timeout: 20_000 }).toBe("vote");
