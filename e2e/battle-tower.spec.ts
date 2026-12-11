@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
 import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor, BOARD_SEL } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor, BOARD_SEL, matchScreens } from "./helpers.ts";
 import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
@@ -39,12 +39,13 @@ const A_MOVE = { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4",
 /**
  * Into the tower's lobby from the street (its card's Go in). `fromHome`: from home, as a player comes (Eric's phone, Dec 9): home loads
  * the match's chunk a moment after it shows, so its stylesheets go in before the town's (the order the menu's icons broke in); then Chess
- * Town.
+ * Town. (Its code in, `<html data-match-chunk>`, its stylesheets with it: not a file's name, which the build picks. Dec 11: the same
+ * stylesheet's file was named after another module once the match's code came in pieces.)
  */
 async function intoTower(page: Page, query = "", fromHome = false) {
   if (fromHome) {
     await page.goto(`/?debug&pace=quick&sky=day${query}`);
-    await expect.poll(() => page.evaluate(() => !!document.querySelector('link[rel="stylesheet"][href*="BossCharacter"]')), { timeout: 30_000, message: "the match's chunk loaded from home" }).toBe(true);
+    await matchScreens(page);
     await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).click();
   } else await page.goto(`/town?debug&pace=quick&sky=day${query}`);
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });

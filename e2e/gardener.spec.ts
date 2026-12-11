@@ -4,7 +4,7 @@ import { BOSS_POWERS } from "@chessroyale/core";
 import { rollSeed } from "@chessroyale/chess";
 import { GARDENER_LINES } from "../packages/app/src/characters/gardener-lines.ts";
 import { frontMs } from "../packages/app/src/garden-sweep.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes, matchScreens } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -508,6 +508,8 @@ test("online: the meter counts by the server's clock, and a reload mid-battle ke
   await page.reload();
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   await record(page);
+  // (Then the match's screens in, as a player's board comes back: their code loads after the page does, and the phase above comes first.)
+  await matchScreens(page);
   await page.waitForTimeout(2500);
   const rec = await recorded(page);
   expect(rec.every((r) => r.sweep === null), "no watering played again").toBe(true);

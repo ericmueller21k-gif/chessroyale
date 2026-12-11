@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes, matchScreens } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -453,6 +453,8 @@ test("Babur online: a reload mid-hoops draws the rings as they are, without the 
   await page.reload();
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   await record(page);
+  // (Then the match's screens in, as a player's board comes back: their code loads after the page does, and the phase above comes first.)
+  await matchScreens(page);
   await page.waitForTimeout(2000);
   const rec = await recorded(page);
   expect(rec.every((r) => !r.cast && r.hoops === 0), "no cast again").toBe(true);

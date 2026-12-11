@@ -1412,7 +1412,9 @@ The battle warms his moves and effects in slices (`prewarmAnims`, `BossEffect.ts
 tiles, the menus, quests and profiles draw his portrait from `characters/portraits.gen.ts`, not his kit. After adding a kit or changing his
 drawing or `portrait`, run `npx tsx packages/app/scripts/portraits.ts` (`test/portraits.test.ts` fails until then). His drawings, effects and
 powers' screens load with the match's screens (`lazy-game.ts`); nothing on the first load (`main.tsx`'s imports: Home, net, sound, speech)
-imports his drawing's file: a name it needs goes in a small file of its own (as `moo-icons.ts`, `tiger-names.ts`).
+imports his drawing's file: a name it needs goes in a small file of its own (as `moo-icons.ts`, `tiger-names.ts`). Art that paints as it
+loads (a part made at import: the lazy-art test counts animations only) costs its file's task: his `characters/effects/` file is its own
+chunk, loaded first (`match-load.ts`, Dec 11); a figure that paints over about 10 ms at 4x CPU joins its `FIGURES` list.
 
 **Admins first** (Nov 1, Timber): a new boss can go in for admins before players. His id in `BOSS_ADMIN_FIRST` (settings.ts)
 keeps him out of `isPlayable` (no random pick, no player's select or menu, no raid lobby's pick) while `adminFirst`/`menuBosses`

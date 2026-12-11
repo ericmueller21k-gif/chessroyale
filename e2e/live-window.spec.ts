@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { BOARD_SEL, named, test, pickMode } from "./helpers.ts";
+import { BOARD_SEL, matchScreens, named, test, pickMode } from "./helpers.ts";
 
 /**
  * The computer's live window at the top of the home's play column (DECISIONS.md, "The live window"): a bot match
@@ -96,6 +96,9 @@ test("computer: a bot match plays in the live window above the buttons, labeled 
       animations: document.getAnimations().length,
       fen: (document.querySelector(`.fd-livewin ${squares}`)?.innerHTML.length ?? 0) > 0,
     }), BOARD_SEL.squares);
+  // (Counted once the match's code is in, as home loads it a moment after it shows: its pieces add their own preload tags to the head,
+  // Dec 11, match-load.ts, which isn't the live window piling up.)
+  await matchScreens(page);
   const first = await look();
   const line0 = await win.locator(".fd-livewin-line").textContent();
   const meta0 = await win.locator(".fd-livewin-meta").textContent();
