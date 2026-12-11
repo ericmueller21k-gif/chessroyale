@@ -110,6 +110,8 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
    * and you following (you're walked: no taps, no keys, no cards); once you're through, the front room (`onWalkedOut`).
    */
   let walkOut: WalkOut | null = null;
+  /** (Tests) Who fades through the door on the walk-out (WalkOut `fades`), worked out once. */
+  let outFades: Record<string, number> | null = null;
   let youOut = false;
   let youWay: Sq[] | null = null;
   let walkedOut = false;
@@ -287,8 +289,8 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
       beat,
       chatter: backScene?.where() ?? null,
       you: [pose.x, pose.y],
-      // (The walk-out: whether it's on, the set's things still kept, and what's carried where, how solid.)
-      out: walkOut ? { kept: keptNow.slice(), carried: carriedNow.map((q) => ({ item: q.item, at: [q.c, q.r], a: q.a ?? 1 })) } : null,
+      // (The walk-out: whether it's on, the set's things still kept, what's carried where, how solid, and who fades through the door.)
+      out: walkOut ? { kept: keptNow.slice(), carried: carriedNow.map((q) => ({ item: q.item, at: [q.c, q.r], a: q.a ?? 1 })), fades: (outFades ??= walkOut.fades()) } : null,
       alpha: Object.fromEntries(sceneFigs.map((p) => [p.name, p.a ?? 1])),
       // (Don's part drawn over his table, seated: its rows from his frame's top, and where in them his drawing starts (its first row with
       // a pixel), so a test reads how much of him shows over the table. RoomArt `overTable`.)

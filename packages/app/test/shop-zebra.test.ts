@@ -274,6 +274,35 @@ describe("the walk-out (Eric, Nov 11: \"watch all of them walk out, like pick up
     expect(doorAlpha(9.5)).toBe(1);
     expect(doorAlpha(11)).toBe(0);
   });
+  it("every goon and Don fade through the door (fades: whatever the frame rate); frames 0.4 to 0.8 s apart can step over a fade", () => {
+    const W = new WalkOut(clips, 1000);
+    const all = ["crew-c", "crew-d", "crew-e", "don", "guard-a"];
+    expect(Object.keys(W.fades()).sort()).toEqual(all);
+    // (A fade lasts 0.7 of a square at a goon's 200 ms a square: 140 ms, shorter than CI's software-GPU phone's frame. Sampled only at
+    // such frames, some run misses one: the Dec 11 flake of zebra-home.spec.)
+    const figs: SceneFig[] = [];
+    const carried: CarriedNow[] = [];
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    let missed = 0;
+    for (let run = 0; run < 20; run++) {
+      const seen = new Set<string>();
+      for (let t = 1000 + rnd() * 400; t <= Math.max(W.goonsGone(), W.donGone()) + 800; t += 400 + rnd() * 400) {
+        W.figs(t, figs, carried);
+        for (const f of figs) if ((f.a ?? 1) < 1 && (f.a ?? 1) > 0) seen.add(f.name);
+      }
+      if (seen.size < all.length) missed++;
+    }
+    expect(missed).toBeGreaterThan(0);
+    // (A goon who vanishes at the door without fading isn't among them.)
+    const pop = new WalkOut(clips, 1000);
+    const real = pop.figs.bind(pop);
+    pop.figs = (t, out, c) => {
+      real(t, out, c);
+      for (let i = out.length - 1; i >= 0; i--) if (out[i]!.name === "crew-d" && (out[i]!.a ?? 1) < 1) out.splice(i, 1);
+    };
+    expect(Object.keys(pop.fades()).sort()).toEqual(all.filter((n) => n !== "crew-d"));
+  });
 });
 
 describe("his challenge, in the front room (Eric, Nov 11: \"The main room is still where you fight\")", () => {
