@@ -3,7 +3,7 @@
  * King's Last Stand, the crowd's king at its mate). His other powers' ropes are drawn by the board itself
  * (components/Pig.tsx). See ../effects.ts.
  */
-import type { Anim, Character, Speck } from "../sprite.ts";
+import { lazyAnim, type Anim, type Character, type Speck } from "../sprite.ts";
 import { SQUARE } from "./common.ts";
 
 const CRACK_PALETTE: Record<string, string> = {
@@ -42,7 +42,7 @@ const crackAnims: Record<string, Anim> = {};
 for (const [kind, y] of [["H", 10], ["L", 17]] as const)
   for (const side of ["L", "R"] as const) {
     const sp = (step: 0 | 1 | 2): Speck[] => crackSpecks(18, y, step).map(([x, yy, k]): Speck => [side === "L" ? x : SQUARE - 1 - x, yy, k]);
-    crackAnims[`hit${kind}${side}`] = {
+    crackAnims[`hit${kind}${side}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 50, layers: [], specks: sp(0) },
@@ -50,7 +50,7 @@ for (const [kind, y] of [["H", 10], ["L", 17]] as const)
         { ms: 60, layers: [], specks: sp(2) },
         { ms: 20, layers: [] },
       ],
-    };
+    }));
   }
 
 /**

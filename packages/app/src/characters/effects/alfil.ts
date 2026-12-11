@@ -4,7 +4,7 @@
  * pieces (the glow, the fusion's flash, the flying pieces), or reused as is (the Slam's shadows: Grex's
  * `fireShadow`).
  */
-import type { Anim, Character, Speck } from "../sprite.ts";
+import { lazyAnim, type Anim, type Character, type Speck } from "../sprite.ts";
 import { SQUARE, sparkle, type Pt } from "./common.ts";
 
 const ANKUS_PALETTE: Record<string, string> = {
@@ -54,7 +54,7 @@ const jabAnims: Record<string, Anim> = {};
 for (const kind of ["H", "L"] as const)
   for (const side of ["L", "R"] as const) {
     const sp = (step: 0 | 1 | 2) => (side === "L" ? jabFrame(kind, step) : flipSpecks(jabFrame(kind, step)));
-    jabAnims[`hit${kind}${side}`] = {
+    jabAnims[`hit${kind}${side}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 50, layers: [], specks: sp(0) },
@@ -62,7 +62,7 @@ for (const kind of ["H", "L"] as const)
         { ms: 60, layers: [], specks: sp(2) },
         { ms: 20, layers: [] },
       ],
-    };
+    }));
   }
 
 /**

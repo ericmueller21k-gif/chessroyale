@@ -304,7 +304,7 @@ const sawHitAnims: Record<string, Anim> = {};
 for (const [kind, y, seed] of [["A", 11, 3], ["B", 13, 5]] as const)
   for (const side of ["L", "R"] as const) {
     const sp = (step: 0 | 1 | 2): Speck[] => biteSpecks(y, step, seed).map(([x, yy, k]): Speck => [side === "L" ? x : SQUARE - 1 - x, yy, k]);
-    sawHitAnims[`hit${kind}${side}`] = {
+    sawHitAnims[`hit${kind}${side}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 50, layers: [], specks: sp(0) },
@@ -312,7 +312,7 @@ for (const [kind, y, seed] of [["A", 11, 3], ["B", 13, 5]] as const)
         { ms: 60, layers: [], specks: sp(2) },
         { ms: 20, layers: [] },
       ],
-    };
+    }));
   }
 
 /**

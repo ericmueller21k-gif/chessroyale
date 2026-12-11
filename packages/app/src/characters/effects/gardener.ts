@@ -608,12 +608,14 @@ function seedShape(cv: Canvas, cx: number, cy: number, ang: number, len = 6.4, w
 }
 
 const SEED_FLY: Character = (() => {
-  const seeds: Record<string, Part> = {};
+  const { parts: seeds, add: addSeed } = lazyParts();
   const angles = [0, 45, 90, 135];
   const frames = angles.map((a, i): Frame => {
-    const cv = canvas(SQUARE, SQUARE);
-    seedShape(cv, 15.5, 15.5, a);
-    seeds[`s${i}`] = asPart(cv);
+    addSeed(`s${i}`, () => {
+      const cv = canvas(SQUARE, SQUARE);
+      seedShape(cv, 15.5, 15.5, a);
+      return asPart(cv);
+    });
     return { ms: 55, layers: [L0(`s${i}`)] };
   });
   return { id: "seed-fly", name: "A seed tumbling", w: SQUARE, h: SQUARE, foot: [16, 16], palette: GARDEN_PALETTE, parts: seeds, anims: { fly: { loop: true, frames } } };
@@ -628,11 +630,13 @@ function dimple(cv: Canvas, r: number, strong: boolean): void {
 }
 
 const SEED_PLOP: Character = (() => {
-  const ps: Record<string, Part> = {};
+  const { parts: ps, add: addPlop } = lazyParts();
   const mk = (name: string, f: (cv: Canvas) => void): Layer => {
-    const cv = canvas(SQUARE, SQUARE);
-    f(cv);
-    ps[name] = asPart(cv);
+    addPlop(name, () => {
+      const cv = canvas(SQUARE, SQUARE);
+      f(cv);
+      return asPart(cv);
+    });
     return L0(name);
   };
   const frames: Frame[] = [

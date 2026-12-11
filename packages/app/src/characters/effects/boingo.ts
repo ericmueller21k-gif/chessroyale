@@ -2,7 +2,7 @@
 import { canvas, ellipse, inEllipse, roundLight, shade, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { SQUARE, type Pt } from "./common.ts";
-import { lazyAnim, lazyParts } from "../sprite.ts";
+import { partsOnUse, lazyAnim, lazyParts } from "../sprite.ts";
 
 // ---- The pie (Boingo's passive): flying, splatting on a square, staying, fading.
 
@@ -76,7 +76,7 @@ export const PIE_SPLAT: Character = {
   h: SQUARE,
   foot: [16, 31],
   palette: PIE_PALETTE,
-  parts: { top10: pieTop(10), top16: pieTop(16), splatBig: splatPart(true), splat: splatPart(false) },
+  parts: partsOnUse({ top10: () => pieTop(10), top16: () => pieTop(16), splatBig: () => splatPart(true), splat: () => splatPart(false) }),
   anims: {
     /** The pie lands: it comes down (seen from above, growing), then SPLAT, cream flying, and it settles. */
     splat: lazyAnim(() => ({
@@ -161,7 +161,7 @@ const pieHitAnims: Record<string, Anim> = {};
 for (const [kind, y] of [["H", 8], ["L", 13]] as const)
   for (const side of ["L", "R"] as const) {
     const sp = (step: 0 | 1 | 2): Speck[] => pieHitSpecks(18, y, step).map(([x, yy, k]): Speck => [side === "L" ? x : SQUARE - 1 - x, yy, k]);
-    pieHitAnims[`hit${kind}${side}`] = {
+    pieHitAnims[`hit${kind}${side}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 50, layers: [], specks: sp(0) },
@@ -169,7 +169,7 @@ for (const [kind, y] of [["H", 8], ["L", 13]] as const)
         { ms: 60, layers: [], specks: sp(2) },
         { ms: 20, layers: [] },
       ],
-    };
+    }));
   }
 
 /**
@@ -197,7 +197,7 @@ export const PIE_FACE: Character = {
   id: "pie-face",
   name: "A pie in a piece's face",
   anims: Object.fromEntries(
-    Object.entries(pieHitAnims).map(([k, a]) => [k, { ...a, frames: a.frames.map((f, i) => (i === 0 ? { ...f, cue: "splat" } : f)) }]),
+    Object.entries(pieHitAnims).map(([k, a]) => [k, lazyAnim(() => ({ loop: a.loop, frames: a.frames.map((f, i) => (i === 0 ? { ...f, cue: "splat" } : f)) }))]),
   ),
 };
 
