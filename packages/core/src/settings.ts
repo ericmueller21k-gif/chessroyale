@@ -7405,6 +7405,9 @@ export const CRATES_TAB: { readonly background: "purple" | "blue" } = { backgrou
  *   the music over seamlessly (Eric, Nov 14: "it froze, stopped for a second... restarted at a different part"): it starts on the new
  *   one at the place the old one is heard at, once the new one's clock runs (waiting at most `handoffWaitMs`), and the old one fades
  *   out over `handoffMs` from there.
+ * - `switchAheadMs`: a theme due at a moment known ahead (the Hidden Boss's transformation, its drop on the split: MusicBattle.then)
+ *   is scheduled on the audio clock this long before its intro starts, so a busy moment then never starts it late (Dec 11: it was
+ *   scheduled about 180 ms ahead, as the phase change showed). Nothing heard moves: the theme playing fades from the intro's start.
  */
 /**
  * A building's own music (Eric, Nov 23: "walking into a building no longer triggers the boss's music. I want that to stop."). false:
@@ -7424,7 +7427,7 @@ export const ROOM_OWN_MUSIC: readonly string[] = ["tower", "recluse"];
  * Music's timings and level. `towerRecent`: a Battle Tower floor's battle plays one of its bosses' themes, avoiding the themes of this
  * many floors before it on this device (Eric, Nov 19: "it doesn't reuse the same one for, 5 or 6 rounds"; app tower.ts pickFloorTheme).
  */
-export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000 } as const;
+export const MUSIC = { towerRecent: 5, volume: 0.4, fadeMs: 300, endFadeMs: 1500, startDelayS: 0.05, splashHoldMs: 2000, townPreloadAfterMs: 2000, handoffMs: 300, handoffWaitMs: 1000, switchAheadMs: 2000 } as const;
 
 /**
  * Chess Town's own music (Eric, Nov 14-15: "a song where people literally are like, I want to turn this song on while I'm in the chess
