@@ -11,7 +11,7 @@ import { BOSS_POWERS, CROWD_MISSES, timeoutRandom } from "@chessroyale/core";
 import { ownPowers, type BossView } from "../game.ts";
 import { InPlace, rageWarn, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
 import { figurePoint } from "./BossCharacter.tsx";
-import { DASH_FIGURE as DASH, DASH_HANG, HANG_SECTION } from "../characters/dash-figure.ts";
+import { DASH_FIGURE as DASH, DASH_HANG, HANG_SECTION, dashRun } from "../characters/dash-figure.ts";
 import { bossKit } from "../characters/kits.ts";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
 import { SpriteAnim } from "./BossEffect.tsx";
@@ -393,18 +393,19 @@ export function ScrambleCount({ boss, startsAt, deadline }: { boss: BossView | n
 
 // ---------------- Tick, in the boss bar ----------------
 
-/** Tick's still (his idle's first frame), drawn once a page. */
+/** Tick's still (his idle's first frame), drawn once a page: made ahead with Dash (DASH_UI.warm). */
 let tickImage: ImageData | null = null;
+const tickStill = (): ImageData => {
+  if (!tickImage) {
+    const r = renderFrame(sidekickBlitz, sidekickBlitz.anims.idle!.frames[0]!);
+    tickImage = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
+  }
+  return tickImage;
+};
 function TickStill({ mood }: { mood: string }) {
   const cv = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
-    const g = cv.current?.getContext("2d");
-    if (!g) return;
-    if (!tickImage) {
-      const r = renderFrame(sidekickBlitz, sidekickBlitz.anims.idle!.frames[0]!);
-      tickImage = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
-    }
-    g.putImageData(tickImage, 0, 0);
+    cv.current?.getContext("2d")?.putImageData(tickStill(), 0, 0);
   }, []);
   return <canvas ref={cv} class={`tk-still${mood ? ` tk-${mood.split(":")[0]}` : ""}`} width={sidekickBlitz.w} height={sidekickBlitz.h} />;
 }
@@ -442,6 +443,8 @@ export const DASH_UI = {
   moments: MOMENTS,
   // Tick and the time Dash has stolen, in the boss bar's free room right of his bars.
   barProp: ({ boss, moments }) => <TickTally boss={boss} moments={moments} />,
+  // (Tick's still in his bar, and his Scramble Rush's running pose: Dec 11 review.)
+  warm: () => [() => void tickStill(), () => void dashRun()],
   turnMoments: (b) => popOffMoments(b),
   // ("Hang on" while he thinks: your move taken back on screen, then played again; the game's board never changes.)
   shownBoard: ({ boss, moments, now }) => hangOnFen(boss, moments, now),
