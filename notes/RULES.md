@@ -319,7 +319,7 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 
 - A helper that holds a sealing key (real-games data) is not archived until every keyed read its PR may need is done, or the key is handed on. Dec 3: archiving the scale helper lost the scale run's key, and rule 4 of #1198 stayed unread for good.
 
-- **Helpers at once (Eric, Dec 4 00:31; replaces the per-effort counts):** from the wind-down at 02:55 UTC Dec 4 on, at most ONE
+- **(Superseded: HANDOFF.md, Dec 11, says none of the one-night changes stand; Nov 9's rule applies: one Opus at xhigh, two at medium/high.)** **Helpers at once (Eric, Dec 4 00:31; replaces the per-effort counts):** from the wind-down at 02:55 UTC Dec 4 on, at most ONE
   Opus-or-Fable helper runs at a time: one in total across both models. Haiku helpers may run beside it when needed. CI runs and
   batch jobs (up to 40) don't count, because they don't use the weekly usage. Before the wind-down (the last hours of a week), more
   may run when Eric asks to use up the week.

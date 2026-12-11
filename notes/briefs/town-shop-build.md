@@ -1,3 +1,17 @@
+> **Refreshed Dec 11 by the director (read this first; it overrides the old lines below where they differ).**
+> - The town went 3D (#1333), and the shop front already exists on main: "Town shop, step 1" (1ebb91f8: a storefront between the
+>   Battle Tower and Boingo's Funhouse) and "step 2" (d4f3cb33: a tap walks you to its door; Go in opens Shop & crates). So build the
+>   board keeper's room behind that door, in the way the other rooms are built on main today (`packages/app/src/town/shops/ShopRoom.tsx`
+>   and its siblings). Don't build a second storefront. If the Nov 28 spot (South Street) differs from where the door is now, keep main's.
+> - Every Nov 28 pick about the keeper, the list, the preview, the boards (colors only), prices, Settings, stored data, purchases and
+>   guests still stands (Eric: "there's no questions").
+> - No board skins exist anywhere on main yet (checked Dec 11).
+> - Every screen size: the PR carries the key-sizes sheet for the room, the list and Settings (`node scripts/key-sizes.mjs`), each cell
+>   looked at. Normal CPU speed only (Eric, Dec 11: skip slow phones). Load first, then show (RULES.md).
+> - Reporting (replaces the last line): branch `claude/town-shop` from `origin/main`; PR body (at most 40 lines) to
+>   `notes/pr-body-town-shop.md` on claude/director-notes, then report to the director by send_message. Commit messages end only with
+>   your Claude-Session line. American English. `node scripts/impact.mjs` before starting and `--diff` before pushing.
+
 # Build: the town shop, part 1 (the building, the room, the board keeper, buying and putting on boards). Opus, xhigh (coins). Full lane.
 
 Eric, Nov 28 (to the mockup, `stills/town-shop-mockup`, its `NOTE.md`): "there's no questions": every pick below stands. Read
@@ -23,4 +37,4 @@ Branch `claude/town-shop` from `origin/main`. Push at each real step.
 - Guests: the room is open, the list shows, buying is greyed with "Make a free account to buy".
 - Area pages and a decision note (five lines: Eric's words, the picks). Unit tests for the purchase (server), an e2e for walk in → buy →
   put on → board shows in a match, and one still per platform for the director. Lane: full (stored data, coins).
-Commit AND push `.pr-body.md` and `.done` (`git add -f`), check `git ls-remote`, then stop. No PRs, no comments.
+(Old reporting line replaced: see the box at the top.)
