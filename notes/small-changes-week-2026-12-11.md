@@ -36,3 +36,13 @@
   Do: center the word in its tab, both ways (measure the glyphs' ink, not the text box: the pixel font's line box isn't its ink,
   cf. #1349's `pixelCentered`). Check every end screen that has the Quests box (tower floor, and every mode's results that show
   quests) x every key size.
+
+- [ ] **Tower shop: Pawn Pair's price, and the sell line (Dec 11; Eric's screenshot: the tower shop on a computer, Pawn Pair selected in
+  the inventory, "Sell for 7").** "This pawn pair should probably cost about 25, not 14. And I don't know why it says the seal pays half
+  what you paid for. That just looks like a bug ... it's confusing. We don't need that line there. It should just maintain the same
+  line. Like if it says rare, then just have it stay rare or whatever."
+  Do: (a) Pawn Pair's price 14 -> 25 (`packages/core/src/settings.ts`, `"pawn-pair"` price; it sells for half, so 12 or 13: say which
+  rounding the code uses). Check whether a test or the Handbook pins 14. (b) The detail panel for an item you own keeps its usual
+  line (the tier, e.g. "Uncommon", as when it's for sale) instead of "The seal pays half what you paid." (`SELL_WORDS.why` in
+  `packages/app/src/town/TowerShop.tsx`); "Sell for N" on the button already says what you get. Keep `SELL_WORDS.busy` if it's
+  still used for a real reason. Check: the tower shop, buying and selling, every key size.
