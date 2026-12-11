@@ -19,4 +19,4 @@ reload, then "The town didn't load. Please retry." (`gl-fail.ts`). [2026-12-08-w
 - "The key is we can build on what we're building here, the future may be full size maps, dungeons."
 
 The old renderer had no depth buffer and worked every wall out on the CPU each frame. A depth buffer and geometry built once remove
-that cause. How it works, the look pass and every measurement: `docs/areas/town-square.md`, "The world engine".
+that cause. How it works, the look pass and every measurement: `docs/areas/world-engine.md` (its history: `docs/history/town-square.md`).

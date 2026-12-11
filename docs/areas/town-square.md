@@ -1320,89 +1320,23 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
 ## The street town (Nov 5, round 2: admins only; everyone's since Nov 13)
 
 The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it became everyone's town on Nov 13. Eric approved its art and plan Nov 5 (`claude/boss-art` 11a4d903).
-- **From the plan:** `town/street-plan.json` (the art's `town-plan-nov5.json`, as made) read by `town/street.ts`; `world.ts` builds
-  the ground (the streets are the board, their sidewalks paving, the park's walks and lawns, back gardens, lots, the Colosseum), the
-  props (trees, benches, lamps, the twelve tables, the fountain, hedges, bushes, beds, sheds, and every everyday building's front),
-  the start (22, 11) and the homes on their lots from it. Still 46 × 46 and wrapping.
-- **The art:** `town/town-kit.ts`, `buildings.ts`, `home-boxes.ts`, `dressing.ts` (copied in, imports moved). This round draws fronts
-  only (`building(...).front`, the homes' own pictures), each on its lot's front line; Seam Avenue's stand in facing the camera.
-- **Walking:** the streets, sidewalks and park, round everything standing there. A tap on a home (or its plot) walks you to its door
-  square (`Home.door`) and opens its card; an arrow into its lot opens it too. A boss walks its own wander box (`Home.wander`) out
-  from its rest square (`Home.rest`) and back, passing a lamp, stopping only there. The bots walk the streets, sidewalks and park
-  off every boss's box; a sidekick goes home through its boss's door (`Home.entry`).
-- **The camera:** faced north everywhere in round 2 (round 3 turns it on Seam Avenue: below), and opens zoomed in (`streetStartZoomedOut`). Fronts nearer the camera than
-  its focus less `streetNearCut` aren't drawn, trees there fade (`streetTreeFade`), and a figure fades before the box's foot or side
-  would cut it (Eric, Nov 4).
-- Tests: `packages/app/test/town-street.test.ts`, `e2e/town-street.spec.ts`. Decision:
-  [2026-11-05-street-town-layout.md](../decisions/2026-11-05-street-town-layout.md). Stills: `docs/street-town/`.
-- **Round 3 (Nov 5): boxes and the turning camera.** Every building is a box as the art drew it (`town/boxes.ts`: where each stands,
-  the sides a neighbour at least as tall covers (skipped), the roof faces' geometry and light, each frame's plan; `town/box-draw.ts`:
-  each roof face painted once (once a camera quarter until Nov 28, phase 3: below, "One roof painting a building"); `render.ts`: a front, each side, the back and the roof sorted by their own depths among everything
-  else, the roof's faces far to near). The camera faces north everywhere and east on Seam Avenue outside its four crossings
-  (`town/turn.ts` `camAt`, the square you're on), easing over `streetTurnMs`; `camera.ts` turns every world point through the view's
-  heading (`setHeading`, `toCam`, `rel`; `forEachSquare` lays the ground from a turned grid). Taps, the arrow keys (`screenStep`: up is
-  up the screen) and the drag go through it; the clouds slide, the sun stays; the far Colosseum shows within 45 degrees of north. Seam
-  Avenue's fronts face west. A home's floating name sits over its own roof, dropping toward its eave off the buildings behind. Both
-  WebGL draws it (Nov 6: no 2D fallback, so its walls take fine strips and its domes every face). Nov 6: the box path goes through the 3D art kit (`town/kit/`: prims, bake, draw; models as data): roofs and walls lit as palette
-  ramp steps with a 1-texel ink edge, every pixel a palette color ([2026-11-06-3d-kit.md](../decisions/2026-11-06-3d-kit.md);
-  `packages/app/test/town-kit.test.ts`). Numbers in `feel.ts` (`streetTurnMs`, `streetTurnClouds`, `box*`, `nameOverRoof`, `nameDropStep`). Test hooks: `__townCam()`'s
-  `heading`, `figures`, `boxes`; `__townHeading(deg | null)` holds the heading (the turn's stills). Tests: `packages/app/test/town-boxes.test.ts`,
-  `e2e/town-street.spec.ts` ("the boxes and the turn"; a lost context). Decision:
-  [2026-11-05-street-town-boxes.md](../decisions/2026-11-05-street-town-boxes.md). Stills: `docs/street-town-boxes/`.
-- **Round 4 (Nov 5): joined rows, the chase camera, the town wrapping east-west only.**
-  - **The plan** (`street-plan.json`, from the art's by `scripts/street-plan-north.py`): its `wrap` switch, `{ ew: true, ns: false }`
-    (`camera.ts WRAP`, `wrapFX`/`wrapFY`, `colI`/`rowI`: -1 off the world). The Colosseum at the north edge in its plaza; South Street
-    (the art's Seam Street) the bottom street, a closing row south of it; Seam Avenue ending at Upper Street. The start is (22, 17).
-  - **The rows** (`town/rows.ts`: each side as data; `lookalike.ts`: the look-alike fronts and the skyline's towers; `street.ts`
-    `withRows`, `homesOn`):
-    - every street's built sides are continuous rows; the homes keep their lots (sliding along a row to fit its end);
-    - look-alikes of 1 to 3 squares and slim fillers fill the rest, each butted 1 px under its neighbours;
-    - corners turn onto the cross street; flat fronts away from corners; rear walls seen from behind;
-    - the tall lots are towers over the rows.
-  - **The camera:**
-    - the chase camera (`turn.ts chaseTarget`; down steps back without turning, left and right turn you);
-    - five zoom steps (`feel.ts streetZoomSteps`; `zoom-steps.ts StreetZoom`): in, the mockup's, out, the overview and, since Nov 13, the old town's zoomed-out camera, the farthest ([decision](../decisions/2026-11-13-town-farthest-zoom.md));
-    - the park's step out (`parkZoomOut`).
-  - **Drawing only what the rows let you see:** `seen.ts`, at the in and default steps (`streetCull`); each square's view a window of the reach round it (`Seen`, `seenSquare`).
-  - **Smaller fixes:** a home's name only with its home; slanted sign lettering snapped.
-  - **Test hooks:** `__townCam()`'s `zoom` (the step), `parkBefore`, `horizon`.
-  - **Tests:** `packages/app/test/town-rows.test.ts`, `e2e/town-rows.spec.ts`, and round 3's moved to the plan
-    (`town-boxes.test.ts`, `town-street.test.ts`, `e2e/town-street.spec.ts`).
-  - Decision: [2026-11-05-street-rows.md](../decisions/2026-11-05-street-rows.md). Stills: `docs/street-town-rows/`.
-- **Round 5 (Nov 5): one fixed view, a look round, the Colosseum against the back wall.** Round 4's chase camera is gone.
-  - **The view:** the camera faces north whatever you press. On a boss home's front strip (`town/strips.ts`: the sidewalk squares
-    before its front) it faces that home's front, easing over `streetTurnMs`; every shipped home faces south, so that's north too.
-  - **The arrows** are screen directions (through the strip's view on one).
-  - **A drag looks round** about your pawn (`turn.ts LookAround`: `streetLookPerWidth`, `streetLookBackMs`): letting go keeps it, and
-    your first step eases it back. The arrows stay the normal view's.
-  - **The plan** (`scripts/street-plan-north.py`, its round 5 section):
-    - a grove beside the Colosseum and along the back two rows, not walked on;
-    - a wall with a closed gate either side of it on its front line, and the back wall on the north edge (`town/wall.ts`, lots of kind
-      `wall`);
-    - the back rows' four skyline towers gone.
-  - **The Colosseum's street picture** (`houses/coliseum.ts HOUSE_COLISEUM_STREET`) leaves out its two floating back pawns.
-  - **Test hooks:** `__townCam()`'s `headingBase`, `look`, `strip`, and each box's `x` and `y`; `__townYou()`'s `way`;
-    `__townAt("tap-square", …)`.
-  - **Tests:** `packages/app/test/town-fixed.test.ts`, `e2e/town-fixed.spec.ts`.
-  - Decision: [2026-11-05-street-fixed-view.md](../decisions/2026-11-05-street-fixed-view.md). Stills: `docs/street-town-fixed/`.
-- **The north edge (Nov 5–6): one back line, Meadow Street, the Colosseum as a solid, the centerpiece of the back wall.**
-  - **The plan** (`scripts/street-plan-north.py`, its north edge section): 54 × 54. A back wall on the line y = 43.5 the whole way round,
-    meeting the Colosseum's flanks, a gate either side of it (columns 13–16 and 29–32: an open arch with the crown's crest, not walked
-    through); nothing walks or stands north of it but the ring and the trees behind the gates (the meadow, ground only). Upper Street is
-    gone: its four homes stand on **Meadow Street** (rows 4–6, three wide so South Street keeps its south sidewalk), new south of South
-    Street.
-  - **The plaza** (rows 40–43, columns 13–32) is open to Colosseum Row; its statues and chess pieces stand on it as figures (props
-    `statue`, `piece`), fading out when nearer the camera than you.
-  - **Boss homes are never neighbors:** a whole look-alike between any two, none narrower than `rows.ts ROW_MIN_W` (1 square).
-  - **The Colosseum** (`houses/coliseum-shape.ts`, `houses/coliseum-ring.ts`): 18 ring boxes (kind `ring`) round its oval and a portal
-    (kind `portal`, the Colosseum's place's picture), drawn 1.2x (`COL_SCALE`) from any heading; never cut by `streetNearCut`; its bowl
-    left out below its rim; no line of sight.
-  - **Moo's and Ginger's homes** 1.3x (`TOWN_FEEL.streetHomeScale`, `rows.ts homePx`).
-  - **Test hook:** each box in `__townCam().boxes` has its front's drawn foot (`foot`: its ends on screen and the world points they stand
-    for).
-  - **Tests:** `packages/app/test/town-north-edge.test.ts`; `e2e/town-fixed.spec.ts` (the plaza's look round, the Colosseum staying put
-    as the view turns), `e2e/town-street.spec.ts` (Meadow Street's cards).
-  - Decision: [2026-11-05-street-north-edge.md](../decisions/2026-11-05-street-north-edge.md). Stills: `docs/street-north-edge/`.
+- **Today, in short** (the rounds that built it, Nov 5 to 6, word for word: [docs/history/town-square.md](../history/town-square.md),
+  "The street town's rounds"):
+  - **The plan:** `town/street-plan.json` (from the art's by `scripts/street-plan-north.py`), read by `town/street.ts`; `world.ts`
+    builds the ground, the props, the start and the homes on their lots from it. 54 × 54, wrapping east-west only (`camera.ts WRAP`).
+    The Colosseum is the centerpiece of the back wall (y = 43.5, a gate either side of it), its plaza (rows 40–43) open to Colosseum
+    Row; Meadow Street (rows 4–6) south of South Street.
+  - **The rows** (`town/rows.ts`, `lookalike.ts`, `street.ts withRows`, `homesOn`): every street's built sides are continuous rows of
+    look-alike fronts; the homes keep their lots and are never neighbors (a whole look-alike between any two, `ROW_MIN_W`).
+  - **Boxes** (`town/boxes.ts`, `box-draw.ts`, the 3D art kit `town/kit/`): every building is a box as the art drew it. The Colosseum is
+    18 ring boxes and a portal (`houses/coliseum-shape.ts`, `coliseum-ring.ts`), drawn 1.2x; Moo's and Ginger's homes 1.3x.
+  - **Walking:** a tap on a home (or its plot) walks you to its door square (`Home.door`) and opens its card. A boss walks its own wander
+    box (`Home.wander`); a sidekick goes home through its boss's door (`Home.entry`).
+  - **The view** (`turn.ts`): north, or the base heading ("Controls and the minimap", below); on a boss home's front strip
+    (`town/strips.ts`) it faces that home's front. A drag looks round (`LookAround`); five zoom steps (`streetZoomSteps`). A figure fades
+    before the box's foot or side would cut it (Eric, Nov 4).
+  - **Tests:** `packages/app/test/town-street.test.ts`, `town-boxes.test.ts`, `town-rows.test.ts`, `town-fixed.test.ts`,
+    `town-north-edge.test.ts`; `e2e/town-street.spec.ts`, `e2e/town-rows.spec.ts`, `e2e/town-fixed.spec.ts`.
 - **Controls and the minimap (Nov 5, after round 5).** Still the admins' street town only.
   - **Three gestures** (`town/press.ts`), told apart by the drag threshold (`dragPx`) and a hold time (`feel.ts streetHoldMs`, 180 ms;
     timed from the pointer's own event time): a quick tap walks; a press that moves past the threshold first looks round; a press held
@@ -1441,8 +1375,9 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
 
 ## The world engine
 
-How `/town` is drawn (Three.js, the lens, the lightmap, the look pass, the lights, rooms on the engine, the frame report, the load
-and the bake, the town doubled, the render pass): [world-engine.md](world-engine.md). How it got here (Eric's tries, the look pass's
+How `/town` is drawn (Three.js, the lens, the lightmap, the look pass, "The lights", "Rooms on the engine", "Frame-rate pill",
+"Frame report", "The loading screen", "By district", "The picture service", "The town doubled", "Render pass (Dec 6)"):
+[world-engine.md](world-engine.md), under those same names. How it got here (Eric's tries, the look pass's
 calls, the local runs): [docs/history/town-square.md](../history/town-square.md).
 
 ## Music
