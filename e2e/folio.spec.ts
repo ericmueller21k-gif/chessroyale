@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess, type Move, type Square } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { creaseMarks, marksStop } from "@chessroyale/chess";
-import { test, bossAloneFromHome, createLobbyFromHome, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, matchScreens } from "./helpers.ts";
 import { chooseMove, engineMove, phase, quiet, submit, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 import { FOLIO_LINES } from "../packages/app/src/characters/folio-lines.ts";
@@ -323,6 +323,8 @@ test("Folio online: a reload mid-crease draws the crease as it stands, without i
   await page.reload();
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   await watch(page);
+  // (Then the match's screens in, as a player's board comes back: their code loads after the page does, and the phase above comes first.)
+  await matchScreens(page);
   await page.waitForTimeout(2000);
   const r = await seen(page);
   expect(r.banners, "no CREASE! again").not.toContain("CREASE!");
