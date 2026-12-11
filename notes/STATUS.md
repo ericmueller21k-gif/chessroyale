@@ -3435,3 +3435,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   (stranger-sounds.ts; the sketch is scripts/well-sound/sketch.py; the dome's held pad is left out by the 1.3 s cap). Eric: "Let's
   push that ... I'm ready for you to deploy this". Next: #1351 green, then ready_for_review, merge (merge commit), watch main.
   #1349 still HOLD (no "ship it" for it). Recluse/kid lines: waiting on Eric's rewrite.
+- Dec 11 03:30 UTC: weekly usage reset (allowed). Deferred bloat sweep started: auditor session_01JuCWRumEJBp8E9ZhU6uj9H (Opus medium, read-only) -> notes/pipeline-audit-2026-12-10.md. #1351 merged (2d43e70ba); main's run watched (b63oqfo3v).
