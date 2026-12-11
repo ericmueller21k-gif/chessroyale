@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+const load = (f) => JSON.parse(readFileSync(f, "utf8"));
+const a = load(process.argv[2]), b = load(process.argv[3]);
+const mainOf = (cm) => Object.entries(cm).find(([, c]) => c.isEntry && Object.keys(c.modules).some((m) => m.includes("src/main.tsx")));
+const [ka, ca] = mainOf(a), [kb, cb] = mainOf(b);
+console.log(`main: ${ka} ${ca.size} -> ${kb} ${cb.size} (${cb.size - ca.size >= 0 ? "+" : ""}${cb.size - ca.size} bytes); modules ${Object.keys(ca.modules).length} -> ${Object.keys(cb.modules).length}`);
+const onlyA = Object.keys(ca.modules).filter((m) => !(m in cb.modules)), onlyB = Object.keys(cb.modules).filter((m) => !(m in ca.modules));
+console.log("modules left main:", onlyA.join(" ") || "none", "| joined main:", onlyB.join(" ") || "none");
+const total = (cm) => Object.values(cm).reduce((s, c) => s + c.size, 0);
+console.log(`chunks ${Object.keys(a).length} -> ${Object.keys(b).length}; all js ${total(a)} -> ${total(b)}`);
