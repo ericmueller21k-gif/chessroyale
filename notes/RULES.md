@@ -224,6 +224,12 @@ asked plainly, and his silence is not a yes. Nov 26: Eric asked for Birdie's ult
 boss in #968 and merged it; Eric asked three times where he had said every boss (he hadn't). Reverted in #970. When Eric asks "did I
 say X?", answer yes or no in the first line, before anything else.
 
+## Every screen size, every change (Eric, Dec 11, restating Dec 4)
+"Everything we do, we have to check all the different screen sizes." Every brief asks for the key-sizes sheet
+(`node scripts/key-sizes.mjs <out.png> <path>`: three phones, the upright tablet, the sideways tablet, three computer windows), and the
+director looks at every cell before merging. A sideways tablet shows the laptop's layout scaled to fit (#1332, Dec 8); no separate
+tablet-landscape design.
+
 ## Follow real finds without asking (Eric, Dec 11)
 
 Eric, asked whether to check with him before starting jobs that come only from measurements: "if you're finding bugs, if you're
@@ -267,6 +273,13 @@ battle, a boss's entrance) stays behind its loading screen until everything it d
 of frames under the curtain is smooth. Never a time cap that lifts it while still loading; never "a little lag for a few seconds". A longer
 load is fine; lag after it shows is not. Every brief touching loading says this.
 
+- **Slow phones: skip (Eric, Dec 11; goes further than Nov 28 below).** "we don't care about slow phones ... If you're testing things and
+  they're only showing up bad on slow phones, we just skip it ... people don't have slow phones anymore ... We're spending too much time
+  fixing things". Judge lag, freezes and first renders at normal CPU speed (no CPU throttle) on the phone emulation. A find that is bad
+  only at 4x CPU is not a job: don't brief it, don't fix it, don't gate a PR on it. Briefs and checks never set a 4x target again.
+  (Dec 11: the vote first-render job, all its numbers at 4x, was stopped; the 4x-only levers were dropped: first layout 100-150 ms,
+  Boss alone START 400-590 ms.)
+
 - **Old phones aren't the target (Eric, Nov 28).** "It doesn't matter about testing on old phones... the town is separate from the core
   game... we're not trying to fit everyone here... that represents such a tiny amount of people." Eric tests on an iPhone 15 and an
   iPhone 13 mini: those are the floor. Don't spend work making the town (or other extras) run on older or weaker phones; the slowed
@@ -299,7 +312,7 @@ load is fine; lag after it shows is not. Every brief touching loading says this.
 - **Phones are portrait only (Eric, Nov 11; restated Dec 2 after the director listed "phone landscape" as a test screen):** a phone held sideways shows the rotate screen (`#rotate-lock`). Never test or design for phone landscape. The five screens: small phone 360 × 740, phone 390 × 844, big phone 430 × 932, laptop 1366 × 768, wide desktop 2048 × 1152.
 - **Fit the window where it makes sense (Eric, Dec 2 evening).** Screens with a board or real content (endgame/results screens, 1 v 1
   ranked, Squads, battles) size to the space they have; never a fixed px cap left over from an older layout. Screens with little to show
-  (the main menu) stay centered with empty room around them on a big desktop: that's fine. Upright tablets work like phones, bigger. When
+  (the main menu) stay centered with empty room around them on a big desktop: that's fine. Upright tablets work like phones, bigger (main today; Eric, Dec 11, remembers tablets both ways taking the computer layout: asked him, see STATUS). When
   unsure which a screen is, show Eric the stills and ask. Periodic layout sweep: `npm run stills:layout` at the six sizes.
 
 - **Conflict scripts start with `set -e` (Dec 3).** A Python resolve that failed on its own check was followed by `git add/commit/push` on the next line, which pushed conflict markers to claude/ranked-audit-fixes (fixed by 40897eb6). Run a resolve and its commit in one `set -e` script, and check with `git grep -nE "^(<<<<<<< |>>>>>>> )"` before pushing (plain `<<<<<<<` matches a real handbook test).
