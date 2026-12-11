@@ -1,7 +1,6 @@
 # Big Boy says his lines once he's back in his spot (tower asks: 1 fixed, 2 already fixed)
 
 Three of Eric's small tower asks, each checked on main first. Stills are on branch `stills/tower-small-asks`.
-
 **1. Big Boy's line after his toss (Nov 27): still wrong on main, fixed.** On main the block's line ("My toy!") came during
 the TOY BLOCK! banner, before he threw. On a phone it showed while his place in the bar was empty. On a computer the Big Bounce's
 line followed him around the board as he bounced (`1-bigboy-*-main-*.png`).
@@ -9,7 +8,7 @@ line followed him around the board as he bounced (`1-bigboy-*-main-*.png`).
   spot from that point (the moment `pm-stay`, no caster at the corner), so the box shows by his own figure and stays there.
 - The Big Bounce has a new last beat, `BOUNCE.homeAt` (6.2 s). He's back in his spot by then and says his line there. The bounce is
   now 6.7 s, half a second longer (`BOUNCE.total`, the same on the server and in solo) (`1-bigboy-*-after-*.png`).
-- Watched frame by frame on a tower floor (floor 9, Big Boy alone, phone and computer, every frame's bubble place), plus `frames:boss`.
+- Watched frame by frame on floor 9 (Big Boy alone; phone and computer; the bubble's place every frame), plus `frames:boss`.
 
 **2. "Victory!" / "Floor cleared" off-center (Dec 10): already fixed on main.** #1349 added `pixelCentered`. Measured on the floor's
 result in all 8 key sizes, both lines sit within 1.3 px of their column's middle, and that 1.3 px is the gold shadow.
@@ -28,8 +27,7 @@ Changed checks (old → new):
 - Added: `bigboy.test.ts` "his lines after his toss and his bounce" (`TOSS` matches the frames; each line comes once he's back, 150 ms or
   more before its moment ends). `e2e/bigboy.spec.ts` first test: the block's line first shows after the flight and the corner caster end.
 
-Tests: typecheck clean. Unit (app bigboy and banners, chess bigboy, boss kit and boss-kit-side) pass. Locally on a phone, the e2e
-`bigboy.spec.ts` snack/tower test and its Big Bounce test pass.
+Tests: typecheck, unit (app bigboy/banners, chess bigboy, boss kit) and, on a phone, `bigboy.spec.ts`'s tower and Big Bounce tests pass.
 Lane: boss (targeted plus the boss kit). Decision note: `docs/decisions/2026-12-11-tower-small-asks.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
