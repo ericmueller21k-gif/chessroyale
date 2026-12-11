@@ -230,6 +230,15 @@ say X?", answer yes or no in the first line, before anything else.
 director looks at every cell before merging. A sideways tablet shows the laptop's layout scaled to fit (#1332, Dec 8); no separate
 tablet-landscape design.
 
+## A figure's change is checked everywhere it appears (Eric, Dec 11: "I don't want to have to repeat this ... always try to remember this")
+A change to a figure or anything drawn with it (e.g. the God King's crowns under him) is checked in EVERY mode where that figure
+appears and at EVERY key size: find the modes in code, don't guess; list them in the brief and the PR; stills for each mode x size,
+each cell looked at. Example that set it: the God King's crowns spacing (notes/small-changes-week-2026-12-11.md).
+
+## Small changes come in batches (Eric, Dec 11)
+Eric's quick voice notes go into the week's list (`notes/small-changes-week-<date>.md`), not one job each: one helper builds the whole
+batch on one branch, one PR, one test run. Don't start them until Eric says go.
+
 ## Follow real finds without asking (Eric, Dec 11)
 
 Eric, asked whether to check with him before starting jobs that come only from measurements: "if you're finding bugs, if you're

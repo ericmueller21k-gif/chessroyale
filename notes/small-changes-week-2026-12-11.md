@@ -1,0 +1,21 @@
+# This week's small changes (Eric, Dec 11: "I'm going to be just sending voice notes like this for the next 24 hours, and we can
+# throw all the changes in at once so we can run the tests at the same time.")
+# Don't build them one by one. Collect every voice note here with Eric's words and the date; when Eric says go (or the 24 hours are
+# up and he hasn't said otherwise, ask once), one helper builds them all on one branch and one PR runs the tests once.
+# Each item names where it must be checked. Every item a player sees: every key size (scripts/key-sizes.mjs) in every mode it shows in.
+
+- [ ] **Big Boy's block pop gets too loud (Dec 11).** "His blocks build up to 10, and then when they fall, that's all fine. But then when
+  they splatter the next turn and kind of pop, it looks like with 10, it gets quite loud because of the way the sound stacks. So we just
+  want to have a top level sort of maximum sound that it can hit ... or just make it all like the same, whether it's 10 or 1, it
+  should probably just sound like whatever when like 1 pops."
+  Do: the pop's loudness doesn't grow with the stack: 10 blocks popping sound as loud as 1. Check: solo, a raid and his tower floor
+  (every place Big Boy plays), with 1 and with 10 blocks.
+
+- [ ] **The God King's crowns under him are too close (Dec 11; Eric's screenshot: a desktop 1 v 1-style board, the dock under the
+  move list, his figure beside another player's pawn).** "his crowns at the bottom, they're too close to each other. Not only are they
+  too close to him like vertically, but when they're horizontal, so they need a little more padding between the left and right of them."
+  Do: more room between the crown row and his figure (vertical), and more room between the crowns (horizontal).
+  Check (Eric: "this would be an example of a change that has to be checked on every mode where the king is present, and then every
+  different screen size"): every mode the God King appears in (find them all in code: e.g. 1 v 1, 50 v 50, Squads, raids, solo,
+  tower, the town if he's there) x every key size, the stills in the PR, each cell looked at. His size against the other figures
+  stays as it is.
