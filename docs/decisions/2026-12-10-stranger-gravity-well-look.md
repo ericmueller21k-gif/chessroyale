@@ -34,6 +34,14 @@ What was built is in `docs/areas/bosses.md` ("Gravity Well's scene"). The helper
   fade. The orb lighting in his hand keeps his blades' ping and his hands going out his hum. Eric said he may make a sound himself:
   these are in until he does, and `notes/assets/gravity-well/round2/gravity-well-sounds.wav` plays them at the scene's beats. Nobody
   has listened to them yet: they were checked by their numbers only (length, peak and loudness under a move's).
+- **The sounds, redone (Eric, Dec 10, after hearing them: "The graphic is sick. The sound is terrible ... too goofy").** He heard two
+  new sets, lightning and dark synth, then asked for a mix: the lightning set's surges on the ripples and the synth for the rest. Then
+  "the first two sounds ... when he throws it, when it lands ... way too goofy", with the fade kept on the synth and tapering out. Of
+  two new tosses and landings he picked the synth one ("1 is good. Let's push that"). Now: the toss is one dark synth note swelling;
+  the landing is a deep boom and a low chord hit; each ripple is an electric surge (a bass hit, a crack, crackle, thunder); the beams
+  are his chord opening up as the crackle thins; each push is a deep "wub"; the squeeze is a heavy hit and a chord stab; and the fade
+  is the chord tapering away. The sketch he heard also held a pad under the dome. His sounds stay under 1.3 s each, so the game leaves
+  that pad out: the call made here, because it's the smallest change. `scripts/well-sound/sketch.py` is the sketch.
 - **Words.** The banner's second line is "Pieces are pulled toward the middle". The players' Handbook gets one sentence on his line.
   His card still reads "Storm of Two Worlds": the card is the Boss Battle picker's, where he always brings the storm, and the tower's
   floor screens don't name an ultimate.

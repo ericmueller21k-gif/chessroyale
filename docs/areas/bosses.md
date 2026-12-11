@@ -1187,8 +1187,8 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   lurch and a slip back with each push, all the way at the squeeze). The page's shade is the storm's, off as the fade begins. The art
   is drawn offline in the storm's pixel size and style: `python3 scripts/well-art/render.py <dir> pack packages/app/src/characters`
   (`stranger-well.webp` 279 KB, fetched as a battle that brings the well shows, let go with his other sheets; `stranger-well-orb.webp`
-  1 KB). His line for it: `STRANGER_WELL_LINES`, as his hands go out. Sounds: seven pulses of its own in `stranger-sounds.ts` (`wellOrb`,
-  `wellSink`, `wellRipple`, `wellBeams`, `wellPulse`, `wellSqueeze`, `wellFade`; Eric, Dec 10, after the Gator's rifle), by his
+  1 KB). His line for it: `STRANGER_WELL_LINES`, as his hands go out. Sounds: seven of its own in `stranger-sounds.ts` (`wellOrb`,
+  `wellSink`, `wellRipple`, `wellBeams`, `wellPulse`, `wellSqueeze`, `wellFade`; Eric, Dec 10: a synth toss and landing, electric surges on the ripples, his chord and deep "wub"s after), by his
   frames' cues and the scene's `SoundAt`s. Frames:
   `node scripts/frames-stranger-gravity.mjs <dir> phone|desktop [dark]`, `... sheet [dark]` (every key size), `... perf` (frame times on
   a slowed phone beside the storm's scene: 95th 16.8 ms at 4x, none over 50 ms, the storm's 16.8 to 33.3 ms, Dec 10).
