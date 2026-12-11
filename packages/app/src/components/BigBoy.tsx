@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "preact/hooks";
 import { BLOCK, BOUNCE, POWER_FX, SNACK, STACK, TOPPLE, pieceAt, withPiece, withoutPiece } from "@chessroyale/chess";
 import type { BounceResult } from "@chessroyale/core";
-import { bounceShape } from "../characters/bigboy.ts";
+import { bounceShape, TOSS } from "../characters/bigboy.ts";
 import { bossKit } from "../characters/kits.ts";
 import { pickLine } from "../characters/boss-beats.ts";
 import { animLength, blockItem, EFFECTS } from "../characters/power-art.ts";
@@ -94,8 +94,8 @@ function bouncePath(t: number, spots: readonly string[], o: Orientation): { at: 
     return { at: mid, scale: 1.4 - 0.4 * ease(u), shadow: { at: mid, size: 1.4 - 0.4 * ease(u) }, shown: true };
   }
   // And off, back to his corner.
-  const u = clamp01((t - back0) / (BOUNCE.total - 120 - back0));
-  return { at: arc(mid, CORNER, 30, u), scale: 1 - 0.25 * u, shadow: u < 0.6 ? { at: mid, size: 1 - u * 1.4 } : null, shown: t < BOUNCE.total - 60 };
+  const u = clamp01((t - back0) / (BOUNCE.homeAt - 120 - back0));
+  return { at: arc(mid, CORNER, 30, u), scale: 1 - 0.25 * u, shadow: u < 0.6 ? { at: mid, size: 1 - u * 1.4 } : null, shown: t < BOUNCE.homeAt - 60 };
 }
 
 /** One piece knocked up by a bounce: where it starts, where it lands, when it goes up and comes down. */
@@ -456,11 +456,19 @@ export function yourTopple(boss: BossView, now = Date.now()): Moment[] {
     });
 }
 
+/**
+ * When his toss, cast so the block leaves his hand at `hitAt` (ms into its moment), is over: its last frame, his rest pose, begins. He's
+ * back in his own spot from then (the moment `pm-stay`, no caster), and he says his line there, so his text box never moves while it
+ * shows (Eric, Nov 27: "wait to have him say something until after he throws it").
+ */
+export const tossDone = (hitAt: number): number => hitAt - TOSS.cueAt + TOSS.restAt;
+
 function blockMoment({ moment, t, orientation, banner, cast }: MomentProps) {
+  const home = t >= tossDone(BLOCK.flyAt);
   return (
-    <div class="power-moment pm-block">
+    <div class={`power-moment pm-block${home ? " pm-stay" : ""}`}>
       {banner("TOY BLOCK!", moment.square ? `Blocked: ${moment.square}` : undefined, "toy", BLOCK.flyAt)}
-      {cast("toss", BLOCK.flyAt)}
+      {!home && cast("toss", BLOCK.flyAt)}
       {/* (The toss carries it to its square; as the tower's add1 starts its drop from above, ADD_FALL before it lands, the flight
           ends: never both at once.) */}
       {moment.square && t >= BLOCK.flyAt && t < BLOCK.landAt - ADD_FALL && (
@@ -471,8 +479,9 @@ function blockMoment({ moment, t, orientation, banner, cast }: MomentProps) {
 }
 
 /** One more block on his tower: his toss from the corner (the block drops onto the top as it lands: the board layer's add<N>). */
-function stackMoment({ cast }: MomentProps) {
-  return <div class="power-moment pm-stack">{cast("toss", STACK.flyAt)}</div>;
+function stackMoment({ t, cast }: MomentProps) {
+  const home = t >= tossDone(STACK.flyAt);
+  return <div class={`power-moment pm-stack${home ? " pm-stay" : ""}`}>{!home && cast("toss", STACK.flyAt)}</div>;
 }
 
 /** His tower toppling: the tower goes over and its blocks fly out (the board layer and ToppleFlights). */
@@ -484,9 +493,10 @@ function toppleMomentView({ moment, now, orientation }: MomentProps) {
   );
 }
 
-function bounceMoment({ boss, moment, now, orientation, banner }: MomentProps) {
+function bounceMoment({ boss, moment, now, t, orientation, banner }: MomentProps) {
+  // (Back in his spot from BOUNCE.homeAt: his line there, BOUNCE's last beat.)
   return (
-    <div class="power-moment pm-bounce">
+    <div class={`power-moment pm-bounce${t >= BOUNCE.homeAt ? " pm-stay" : ""}`}>
       {banner("BIG BOUNCE!", undefined, "toy", BOUNCE.leapAt)}
       <BigBounce boss={boss} moment={moment} now={now} orientation={orientation} />
     </div>
@@ -509,8 +519,9 @@ export const BIGBOY_UI = {
   // (His Big Bounce comes at the start of his turn, after your move.)
   ultimate: { name: "the Big Bounce", when: "After your move" },
   moments: {
-    block: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + BLOCK.landAt : undefined), view: blockMoment },
-    stack: { order: 0, kit: "power", line: (kit, m) => (kit && m.height && STACK_BEATS[m.height] ? pickLine(kit, STACK_BEATS[m.height]!, m.key) : null), view: stackMoment },
+    // (Each line once he's back in his spot: after his toss (tossDone), after his Big Bounce (BOUNCE.homeAt). Eric, Nov 27.)
+    block: { order: 0, kit: "power", lineAt: tossDone(BLOCK.flyAt), appearAt: (m, square) => (m.square === square ? m.at + BLOCK.landAt : undefined), view: blockMoment },
+    stack: { order: 0, kit: "power", lineAt: tossDone(STACK.flyAt), line: (kit, m) => (kit && m.height && STACK_BEATS[m.height] ? pickLine(kit, STACK_BEATS[m.height]!, m.key) : null), view: stackMoment },
     topple: {
       order: 0,
       line: (kit, m) => (kit ? pickLine(kit, m.by === "crowd" ? "toppleYours" : "toppleHis", m.key) : null),
@@ -523,7 +534,7 @@ export const BIGBOY_UI = {
     },
     // The Big Bounce, at the start of his turn before his move: its own screen.
     // (Its banner is its name alone: what it does to you, in the dock.)
-    bounce: { order: 3, kit: "ultimate", dock: () => "Your pieces land on new squares.", own: (boss) => !!boss.powers?.bounce && boss.powers.bounce.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "bounce"), view: bounceMoment },
+    bounce: { order: 3, kit: "ultimate", lineAt: BOUNCE.homeAt, dock: () => "Your pieces land on new squares.", own: (boss) => !!boss.powers?.bounce && boss.powers.bounce.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "bounce"), view: bounceMoment },
   },
   // His tower under the pieces (it rises over the squares behind it; the pieces stay in view), his scattered blocks over the board
   // (on empty squares), landing as their flights land, puffing away as they go.

@@ -37,7 +37,9 @@ export const SNACK_MS = SNACK.ms;
  *   jumpAt    the last spring, high up and out of sight, his shadow growing over the four center squares.
  *   crashAt   the giant fall on the center: a crash, a shockwave across the board, dust, the board jolts (`jolt` ms).
  *   settleAt  every piece comes down into the new position, settled by `settledAt`.
- *   backAt    he bounces back to his corner (gone from the board by `total`); then he plays his move.
+ *   backAt    he bounces back to his corner (gone from the board by `homeAt`), back in his own spot.
+ *   homeAt    his line, in his spot (Eric, Nov 27: "wait to have him say something until after", so his text box never travels with him);
+ *             held to `total`, then he plays his move.
  */
 export const BOUNCE = {
   leapAt: 1300,
@@ -48,7 +50,8 @@ export const BOUNCE = {
   settleAt: 4500,
   settledAt: 5200,
   backAt: 5350,
-  total: 6200,
+  homeAt: 6200,
+  total: 6700,
 } as const;
 
 /** Big Boy's toy block (a new tower's first): the banner, then his toss from the board's corner, the block's flight, and it lands. */

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_ROSTER, isPlayable } from "@chessroyale/core";
-import { BOUNCE, SNACK, START_FEN, applyMove, bounceCandidates, bounceResult, pieceAt, withoutPiece } from "@chessroyale/chess";
-import { BIGBOY, bounceShape } from "../src/characters/bigboy.ts";
+import { BLOCK, BOUNCE, POWER_FX, SNACK, STACK, START_FEN, applyMove, bounceCandidates, bounceResult, pieceAt, withoutPiece } from "@chessroyale/chess";
+import { BIGBOY, TOSS, bounceShape } from "../src/characters/bigboy.ts";
 import { BIGBOY_SOUNDS, bigBoySound } from "../src/characters/bigboy-sounds.ts";
 import { BOSS_KITS } from "../src/characters/kits.ts";
 import { EFFECTS, POWER_MOMENTS, animLength, blockItem, cueAt } from "../src/characters/power-art.ts";
 import { TOWER_BLOCKS, TOWER_TOPS } from "../src/characters/effects/bigboy-tower.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
-import { bounceFen, bounceFlyers, spotSquares } from "../src/components/BigBoy.tsx";
+import { BIGBOY_UI, bounceFen, bounceFlyers, spotSquares, tossDone } from "../src/components/BigBoy.tsx";
 
 const RAINBOW = ["1", "2", "3", "4", "5", "6"];
 const top = (keys: (string | null)[][]) => keys.findIndex((r) => r.some(Boolean));
@@ -81,8 +81,8 @@ describe("his snack", () => {
 
 describe("his Big Bounce", () => {
   const a = BIGBOY.anims.bigBounce!;
-  it("plays from the leap to the end of the moment, a boing on each landing, the crash on the crash, a giggle as they settle", () => {
-    expect(animLength(a)).toBe(BOUNCE.total - BOUNCE.leapAt);
+  it("plays from the leap until he's back in his spot (homeAt), a boing on each landing, the crash on the crash, a giggle as they settle", () => {
+    expect(animLength(a)).toBe(BOUNCE.homeAt - BOUNCE.leapAt);
     let t = 0;
     const cues: [string, number][] = [];
     for (const f of a.frames) {
@@ -140,6 +140,30 @@ describe("his Big Bounce", () => {
       const late = bounceFen(b, m, 1000 + BOUNCE.settledAt - 1, after)!;
       expect(late.split(" ")[0]).toBe(after.split(" ")[0]);
     }
+  });
+});
+
+describe("his lines after his toss and his bounce (Eric, Nov 27: \"wait to have him say something until after he throws it\")", () => {
+  it("TOSS is his toss's own beats: the block leaves his hand at cueAt, his rest pose (its last frame) begins at restAt", () => {
+    const toss = BIGBOY.anims.toss!;
+    expect(cueAt(toss, "toss")).toBe(TOSS.cueAt);
+    expect(animLength(toss) - toss.frames.at(-1)!.ms).toBe(TOSS.restAt);
+  });
+  it("says each line once he's back in his spot, a few frames before its moment ends (so every screen says it)", () => {
+    const m = BIGBOY_UI.moments;
+    const cases = [
+      ["block", m.block.lineAt, tossDone(BLOCK.flyAt), POWER_FX.block],
+      ["stack", m.stack.lineAt, tossDone(STACK.flyAt), POWER_FX.stack],
+      ["bounce", m.bounce.lineAt, BOUNCE.homeAt, POWER_FX.bounce],
+    ] as const;
+    for (const [kind, lineAt, back, ms] of cases) {
+      expect(lineAt, kind).toBe(back);
+      expect(lineAt, kind).toBeGreaterThan(0);
+      expect(lineAt! + 150, kind).toBeLessThanOrEqual(ms);
+    }
+    // (The toss's block has left his hand and landed before he says it.)
+    expect(m.block.lineAt).toBeGreaterThanOrEqual(BLOCK.landAt);
+    expect(m.stack.lineAt).toBeGreaterThanOrEqual(STACK.landAt);
   });
 });
 

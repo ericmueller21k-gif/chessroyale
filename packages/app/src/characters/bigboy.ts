@@ -725,6 +725,11 @@ const snackFrames = (): Frame[] => {
 };
 const snack: Anim = lazyAnim(() => ({ loop: false, frames: snackFrames() }));
 
+/**
+ * His toss's beats (ms from its start; a check keeps them its frames'): the block leaves his hand at `cueAt` (its `toss` cue), and its
+ * last frame, his rest pose, begins at `restAt`: the toss is over then, and he's back in his own spot to say his line (Eric, Nov 27).
+ */
+export const TOSS = { cueAt: 310, restAt: 710 } as const;
 /** Toy block toss (his passive): he pulls out a block, winds up behind his head and throws it (`toss`: it leaves his hand). */
 const toss: Anim = lazyAnim(() => ({
   loop: false,
@@ -798,7 +803,7 @@ function bounceFrames(): Frame[] {
   const lands = BOUNCE.lands.map((x) => x - L);
   const crash = BOUNCE.crashAt - L;
   const back = BOUNCE.backAt - L;
-  const end = BOUNCE.total - L;
+  const end = BOUNCE.homeAt - L;
   const out: Frame[] = [];
   let t = 0;
   const to = (until: number, p: BigBoyPose, extra: Partial<Frame> = {}) => {
