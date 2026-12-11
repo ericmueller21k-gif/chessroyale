@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { Agent } from "node:http";
+import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import { defineConfig, devices } from "@playwright/test";
 
@@ -72,6 +73,34 @@ function niceChromium(): string | undefined {
   }
 }
 const BROWSER_NICE = niceChromium();
+
+/**
+ * The tests' own requests never reuse an idle connection (Dec 11, docs/decisions/2026-12-11-e2e-no-idle-reuse.md). `page.request`, the
+ * `request` fixture and `route.fetch()` are Node's, not the browser's: in each worker they share one kept-alive pool (Playwright's
+ * `httpHappyEyeballsAgent`, with no idle limit of its own), and the local server (workerd) closes a connection idle for 5 s, with no
+ * header that says so. A request sent on one just as it closed got no answer: "socket hang up" (fairplay:74's localSql 5.07 s after its
+ * last request, main run 48720161792) or ECONNRESET (live-window's route, Nov 14). A browser sends such a request again on a new
+ * connection; Node doesn't. So each of these requests opens its own connection, closed after its answer: none is left idle. A
+ * Playwright whose agent moved stops the run here, so an upgrade can't drop this unseen. (Set in each process that loads this file:
+ * the runner and every worker.)
+ */
+function noIdleReuse() {
+  const require = createRequire(import.meta.url);
+  const file = join(dirname(require.resolve("playwright-core/package.json")), "lib", "server", "utils", "happyEyeballs.js");
+  const agent: unknown = existsSync(file) ? require(file).httpHappyEyeballsAgent : undefined;
+  if (!(agent instanceof Agent)) throw new Error(`playwright.config.ts: Playwright's request agent is no longer ${file}'s httpHappyEyeballsAgent; update noIdleReuse for this Playwright.`);
+  // (Node reads it at each request: off, a request asks the server to close its connection, and the agent never pools one.)
+  (agent as Agent & { keepAlive: boolean }).keepAlive = false;
+  // (And each connection to `localhost` goes straight to 127.0.0.1, where the local server listens. CI's container lists `localhost` as
+  // ::1 first, and this agent waits a fixed 300 ms before it tries the next address, however soon the first fails: with a connection per
+  // request, every request paid 300 ms there (#1357's run: `connect` 301 ms on each), which moved the tests' timing. The request still
+  // says `Host: localhost`.)
+  type Connect = (options: { host?: string; hostname?: string }, done: unknown) => unknown;
+  const pool = agent as unknown as { createConnection: Connect };
+  const connect = pool.createConnection.bind(agent);
+  pool.createConnection = (o, done) => connect(o.hostname === "localhost" || o.host === "localhost" ? { ...o, host: "127.0.0.1", hostname: "127.0.0.1" } : o, done);
+}
+noIdleReuse();
 
 export default defineConfig({
   testDir: "e2e",

@@ -132,9 +132,9 @@ test("computer: a real match running shows in the live window as Live (no Bot ma
   await page.route((u) => u.pathname === "/api/live", async (route) => {
     const url = new URL(route.request().url());
     url.searchParams.set("watch", lobby);
-    // (The route's fetch is Node's, not the browser's: a kept-alive connection the local server had closed came back ECONNRESET, where
-    // the browser would have sent the request again on a new one, as it does for the app. So does this, once. Main run 43478703204.)
-    const res = await route.fetch({ url: url.href }).catch(() => route.fetch({ url: url.href }));
+    // (The route's fetch is Node's, on a connection of its own: never a kept-alive one the local server is closing, which came back
+    // ECONNRESET on main run 43478703204. playwright.config.ts, noIdleReuse.)
+    const res = await route.fetch({ url: url.href });
     const body = await res.json();
     await route.fulfill({ response: res, json: hide ? { ...body, featured: null } : body });
   });
