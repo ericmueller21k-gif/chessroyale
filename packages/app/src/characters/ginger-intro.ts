@@ -22,7 +22,7 @@
  */
 import { caneTip, GINGERBREAD, gingerLayers, type GingerPose } from "./gingerbread.ts";
 import type { Anim, Character, Frame, Speck } from "./sprite.ts";
-import { lazyAnim } from "./sprite.ts";
+import { lazyTable, lazyAnim } from "./sprite.ts";
 
 type Pt = readonly [number, number];
 const OX = 14; // his drawing space on his frame (gingerbread.ts)
@@ -109,7 +109,7 @@ const blast: Anim = lazyAnim(() => ({
   ],
 }));
 const CAST: GingerPose = { crouch: 2, feet: "wide", cane: "thrust", free: "up", glow: true, mood: "shout" };
-const castTip = caneTip(CAST);
+const castTip = lazyTable(() => caneTip(CAST));
 /** The cast's white light leaving the cane's tip toward the board (to our right): a white mote and its sparkle trail. */
 const mote = (t: number): Speck[] => {
   const x = castTip[0] + 3 + t * 6;

@@ -519,6 +519,26 @@ export function lazyParts(): { parts: Record<string, Part>; add: (name: string, 
   };
 }
 
+/** A value made the first time it's asked for (a canvas, a part or a point that painting works out): `const x = onUse(() => ...)`, read as `x()`. */
+export function onUse<T>(make: () => T): () => T {
+  let made = false;
+  let v: T;
+  return () => {
+    if (!made) {
+      v = make();
+      made = true;
+    }
+    return v;
+  };
+}
+
+/** A parts record from makers, each part made the first time it's drawn: `partsOnUse({ name: () => part })` (lazyParts). */
+export function partsOnUse(makers: Readonly<Record<string, () => Part>>): Record<string, Part> {
+  const { parts, add } = lazyParts();
+  for (const [name, make] of Object.entries(makers)) add(name, make);
+  return parts;
+}
+
 /** An animation's length in ms. */
 export const animLength = (a: Anim) => a.frames.reduce((s, f) => s + f.ms, 0);
 

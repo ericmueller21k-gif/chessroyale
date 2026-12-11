@@ -10,7 +10,7 @@
  *   is that move's smack; his rest loops (idle, thinking, rattled) never touch the clock;
  * - his clock smacks: the multi-hit (`fit5`, every 4 or 5 of his moves), the pop-off's two beats (`fit3`, then `fit10`), and the
  *   Scramble Rush's countdown (`fit3`, `fit4`);
- * - his Scramble Rush's running copy (DASH_RUN: his zip-in's pose, drawn leaning by the screen);
+ * - his Scramble Rush's running copy (dashRun(): his zip-in's pose, drawn leaning by the screen);
  * - his attack on a king (DASH_ATTACK: a dash in with his trail, ten claw swipes, a dash off).
  */
 import { BOSS_POWERS, DASH_HANG_ON } from "@chessroyale/core";
@@ -174,7 +174,7 @@ const hangSorry: Anim = lazyAnim(() => {
   const s = DASH_HANG_ON;
   const press = { ...A.move!.frames[4]!, ms: 140 };
   // (Then his zip back to his spot, returnMs: on his toes, ears back, tail out, its zip.)
-  return { loop: false, frames: [press, F(s.sorryMs - press.ms, { at: [36, 40], gesture: "open", eyes2: "us", mouth: "grin", brow: 1, tail: 1 }), { ...DASH_RUN, ms: s.returnMs, cue: "zip" }] };
+  return { loop: false, frames: [press, F(s.sorryMs - press.ms, { at: [36, 40], gesture: "open", eyes2: "us", mouth: "grin", brow: 1, tail: 1 }), { ...dashRun(), ms: s.returnMs, cue: "zip" }] };
 });
 
 /** His jump onto the board's middle, jumpMs (the screen moves him: DashHangOn): a crouch, then up on his toes, airborne, its whoosh; the clock with him. */
@@ -228,8 +228,9 @@ export const DASH_FIGURE: Character = {
  */
 export const DASH_HANG: Character = { ...DASH_FIGURE, id: "dash-hang", anims: { hangOn, hangJump, hangSlow, hangFast, hangWind, hangSorry } };
 
-/** The Scramble Rush's running copy: his zip-in's pose (on his toes, ears back, tail out), facing our left; the screen leans it. */
-export const DASH_RUN: Frame = F(100, { lift: 2, tail: 4, ears: 2, eyes: "wide", head: [1, 0], hand: "up", mouth: "grin" });
+/** The Scramble Rush's running copy: his zip-in's pose (on his toes, ears back, tail out), facing our left; the screen leans it. Made on first use. */
+let run: Frame | undefined;
+export const dashRun = (): Frame => (run ??= F(100, { lift: 2, tail: 4, ears: 2, eyes: "wide", head: [1, 0], hand: "up", mouth: "grin" }));
 
 // ---------------- His attack on a king ----------------
 

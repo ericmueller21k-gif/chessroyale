@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { boardPieces, rushFen, rushJudge, rushMovesLeft, rushRuns, rushSquares, rushTimeline, withPieces, type DashView, type RushRun } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { hash } from "../characters/boss-beats.ts";
-import { DASH_FIGURE, DASH_RUN } from "../characters/dash-figure.ts";
+import { DASH_FIGURE, dashRun } from "../characters/dash-figure.ts";
 import { DASH_RUSH_LINES } from "../characters/dash-lines.ts";
 import { renderFrame } from "../characters/sprite.ts";
 import { kingSay } from "../godKing.ts";
@@ -85,7 +85,7 @@ export function rushDock(boss: BossView, view: RushView, now: number): { line: s
 let runImage: string | null = null;
 function runUrl(): string | null {
   if (runImage || typeof document === "undefined") return runImage;
-  const r = renderFrame(DASH_FIGURE, DASH_RUN);
+  const r = renderFrame(DASH_FIGURE, dashRun());
   const c = document.createElement("canvas");
   c.width = r.w;
   c.height = r.h;
