@@ -234,7 +234,7 @@ npm run frames:boss         # frame-by-frame stills of a boss move (any board/mo
 **Main is GREEN at 54b4bedd** (#1356; `check` and `e2e` both passed). *(Inferred: it is deployed, since main auto-deploys;
 not checked with wait-version.sh for this handoff.)*
 
-**One open PR: #1357** (draft, subscribed by the old director only; subscribe from your session), `claude/ban-test-hangup`: "e2e: the tests' own requests never reuse an idle connection".
+**One open PR: #1357** (draft; the old director's subscription dies with it: subscribe from your session), `claude/ban-test-hangup`: "e2e: the tests' own requests never reuse an idle connection".
 - Why: main went red on Dec 11 by one retry of `fairplay.spec.ts:74` (the ban test): "socket hang up". Cause found: workerd
   closes idle keep-alive connections, and Playwright's Node-side agent reuses them. The PR sets `noIdleReuse()` in
   `playwright.config.ts` and removes a transport retry in `live-window.spec.ts:114`. Config is a shared foundation, so the
@@ -246,13 +246,15 @@ not checked with wait-version.sh for this handoff.)*
 - **Helper running:** session_01JuCWRrPuK1an8jhabaXpg1 (Opus xhigh), brief `notes/briefs/1357-shop-keepalive.md`: prove why,
   fix the cause, never skip or quarantine, push to the same branch, update `docs/ideas/ban-test-hangup-pr.md`. It reports
   to the old director: redirect it to you (section 2, step 3).
-- **Its first push (ce593626, 08:27 UTC):** the cause it found is the app's **service worker**: once the worker controls the
-  page, Chromium shows a keepalive request to `page.route` only if routing was on before the worker took the page. In CI the
-  worker now won that race because **every Node-side request costs about 300 ms since `noIdleReuse`**. Its fix runs that one
-  shop test without the service worker. **Don't merge on that alone:** 300 ms per request slows every spec and is itself a
-  cause (likely Happy Eyeballs trying `::1` before `127.0.0.1`, or slow connection setup). The old director asked the helper
-  (08:50 UTC) to find where the 300 ms goes and fix it (`127.0.0.1` directly, or keep-alive on with a short idle limit under
-  workerd's 5 s), then say whether the shop change is still needed. Check the PR's e2e times against main's before merging.
+- **Helper DONE (08:46 UTC), head 9327516fd, archived.** Cause proven: the app's service worker. Once it controls the page,
+  Chromium shows a `keepalive` request to `page.route` only if routing was on before the worker took the page; the test turned
+  routing off and on around a reload, and in CI the worker won that race because every Node-side connection cost 300 ms
+  (localhost resolves to `::1` first; Playwright waits 300 ms before trying 127.0.0.1). Fixes: (1) ce593626 the locker tap test
+  runs with `serviceWorkers: "block"` (checks unchanged); (2) 9327516fd `noIdleReuse` connects localhost straight to
+  127.0.0.1 (0-2 ms per request). Proof and docs in `docs/ideas/ban-test-hangup-pr.md`. No checks changed.
+- **Your call, from the helper:** this is the 6th time the service worker has slipped past `page.route` (Nov 1 ×2, Nov 2,
+  Nov 20, Nov 28, Dec 11), each fixed one spec at a time. Blocking the worker by default in the e2e config would end the
+  class ("fix the cause"), but stale-case tests are meant to run with the worker in charge (they'd opt in). Decide.
 - Merge only on a fresh green with 0 flaky.
 
 **Merged in the last few days (newest first):** #1356 town lost-context test · #1355 town-square.md split, world-engine.md
