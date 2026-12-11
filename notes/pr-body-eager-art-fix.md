@@ -32,5 +32,15 @@ expected.
 
 **Checks:** pixel-identical (art-hash, c11b13e5 against now, forward and reverse: 2,270 animations unchanged; the only changed key is
 the renamed `paintAnim` export, now `partSteps`). Typecheck; the 20 boss, lazy, Dash and Timber unit files (319 tests), dash-wired, the
-boss kit, sprite-cues. CI on 78d7656d: `check` and the e2e run (all 15 shards) green, no flaky test. `frames:boss` Folio: the same six-frame timeline as the author's, no page errors. Changed checks:
+boss kit, sprite-cues. CI on 78d7656d: `check` green; the e2e run 1407/0/1 with one flaky test (below; I misread the result job, whose flaky list is in its step summary, not its annotations). `frames:boss` Folio: the same six-frame timeline as the author's, no page errors. Changed checks:
 `lazy-art-paint.test.ts`, under 2,000 steps → also no paint.ts canvas and no loop over 200 turns at import. Lane: boss.
+
+**The flaky test, e2e/recluse.spec.ts:442 (`music:start:recluse-phase3:late`): measured, and this PR doesn't change its timing.** Local,
+phone, the test as is plus a temporary probe (not committed), 6 runs per tree: the transformation theme's slack (how long before its intro
+must start when the music code gets to start it) is 172-196 ms on this branch and 177-194 ms on main (8eb30609). The theme was decoded
+ahead in both (4-9 ms to load), and no long task over 50 ms ran near it in either. Recluse's own prewarm chain (cutscene, change, final
+form) finishes about 3 s into the page in both, long before the phase change. At the phase change the battle's warm-up runs again and
+finishes about 60 ms after the theme is asked, in both. Local runs: 14 of 14 passed (8 on this branch, 6 on main). So the margin is about
+180 ms by design (the intro starts that soon after the phase change begins), and a CI stall of that length at the phase change starts it
+late, with or without this PR. Nothing changed in the PR for it. A real fix is at the cause: start the transformation theme sooner after
+the phase change begins (or schedule its intro from when the phase began), a music job of its own.
