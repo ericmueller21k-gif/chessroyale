@@ -66,3 +66,5 @@ them). Check with `git ls-remote` that both pushes landed before you stop.
 **Load first, then show (Eric, Nov 27-28, many times):** a screen that draws a world (the town, a battle, an entrance) stays behind its
 loading screen until everything it draws at the start is loaded, uploaded to the GPU and warmed, and frames under the curtain run smooth.
 No time cap that lifts it early, no "a little lag for a few seconds": a longer load is fine, lag after it shows is not.
+
+- **Slow phones: skip (Eric, Dec 11).** Judge lag and first renders at normal CPU speed. Something that is bad only with the CPU slowed (4x) is not a finding: leave it out of your work and your report. **Every screen size (Eric, Dec 4 and Dec 11):** every change a player sees gets the key-sizes sheet in its PR, and you look at each cell.
