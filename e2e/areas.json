@@ -67,6 +67,7 @@
     "packages/app/src/media.ts",
     "packages/app/src/tablet-across.ts",
     "packages/app/src/lazy-game.ts",
+    "packages/app/src/match-load.ts",
     "packages/app/src/shell.ts",
     "packages/app/src/loadbar.ts",
     "packages/app/src/screens/game-screens.ts",

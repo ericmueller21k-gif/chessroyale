@@ -9,7 +9,7 @@ import { reloadOnTap } from "./stale.ts";
  * (a chunk that won't load: stale.ts took it over, and loads the page again only for a deploy) or a failed load: asked again next time,
  * and a screen waiting for it says it didn't load, with Try again (Dec 3, the app audit: an empty screen, or the page reloaded to home).
  */
-export function lazyGroup<M>(load: () => Promise<M>) {
+export function lazyGroup<M>(load: () => Promise<M | undefined>) {
   let mod: M | null = null;
   let loading: Promise<M | null> | null = null;
   const preload = (): Promise<M | null> =>
