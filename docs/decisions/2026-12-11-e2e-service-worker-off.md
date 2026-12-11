@@ -5,4 +5,4 @@ being the locker tap's keepalive save (`2026-12-11-shop-keepalive-route.md`). Ea
 `serviceWorkers: "block"`. Now `playwright.config.ts` blocks it for every test, and only a test of the worker itself opts back in with
 `test.use({ serviceWorkers: "allow" })`: the stale tab after a deploy and the dead connection (town.spec, install.spec, already), Maia's
 loading step (maia.spec) and the town's baked pictures (town-street-load.spec). The per-test "block" lines stay as they are (harmless).
-No check changed. Contexts a test opens itself with `browser.newContext` keep their own options.
+No check changed. Contexts a test opens with `browser.newContext` inherit the block too (Playwright's default context options).
