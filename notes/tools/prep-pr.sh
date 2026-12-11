@@ -8,6 +8,8 @@ sh "$S/dn/wt/notes/tools/caps.sh" "$S/body-$(echo $b | tr / -).md" || { cd /home
 # (Every handoff marker at the root, by pattern, not a list: .done-mock, .done-r2 and .mock-ready slipped past the old list, Nov 26.)
 # (Stills never reach main: rules-common says a stills/ branch; Nov 26 the director's briefs said review/ and 9 images merged.)
 git cat-file -e HEAD:review 2>/dev/null && git rm -r -q review
+# (Nor the director's notes: Dec 6-7, 22 files under notes/ reached main, 1.4 MB of stills; sweep Dec 10, Q1.)
+git cat-file -e HEAD:notes 2>/dev/null && git rm -r -q notes
 for f in $(git ls-tree --name-only HEAD | grep -E '^\.(pr-body\.md|review-fixes\.md|done.*|go|mock.*|question.*|ready.*)$'); do git rm -q "$f"; done
 git commit -qm "Drop the PR body file
 
