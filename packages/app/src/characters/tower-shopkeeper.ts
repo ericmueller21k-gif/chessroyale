@@ -189,11 +189,11 @@ PARTS["cap"] = {
 PARTS["tie"] = { grid: ["yy...gG", "yggDggG", "gG...GD"] };
 // (No whiskers since Dec 7: drawn large on his shop's page, the pale strokes off his muzzle read as stray white dashes by his mouth. The
 // whisker spots on the muzzle stay.)
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(32, 3);
   ellipse(cv, 16, 1.5, 16, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 // ---- The body: a smooth bean tapering to the tail, the cream belly in front, a few fixed spots.
 

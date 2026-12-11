@@ -267,11 +267,11 @@ const boltPart: Part = {
     "..........iii.....",
   ],
 };
-const boltGlow: Part = (() => {
+const boltGlow = (): Part => {
   const cv = canvas(26, 13);
   ellipse(cv, 15, 6.5, 11, 6.5, "g");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 const trail = (i: number): Speck[] =>
   [0, 1, 2, 3].flatMap((n): Speck[] => {
     const x = 6 - n * 2 - ((i + n) % 2);
@@ -285,7 +285,7 @@ export const ICE_BOLT: Character = {
   h: SQUARE,
   foot: [16, 31],
   palette: BOLT_PALETTE,
-  parts: { bolt: boltPart, glow: boltGlow },
+  parts: partsOnUse({ bolt: () => boltPart, glow: boltGlow }),
   anims: {
     /** In flight: shimmering, sparkles trailing. Loops while it flies. */
     fly: lazyAnim(() => ({

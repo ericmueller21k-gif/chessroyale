@@ -6,7 +6,7 @@
  * Dabble's rig, as drawn (its parts, its poses: idle, walk, sit, wave), recolored, with the smock over its body and the glasses over
  * its snout on every frame (where Dabble's head is that frame). Nothing here changes Dabble.
  */
-import { lazyAnim, type Character, type Frame, type Layer, type Part } from "../sprite.ts";
+import { lazyAnim, onUse, type Character, type Frame, type Layer, type Part } from "../sprite.ts";
 import { DABBLE_GROUND, DABBLE_PARTS, SIDEKICK_PALETTE, dabblePartAt, sidekickSmudgy } from "./smudgy.ts";
 
 const PALETTE: Record<string, string> = {
@@ -26,8 +26,8 @@ const PALETTE: Record<string, string> = {
   "7": "#f3efe2",
 };
 
-/** The smock: a round apron over the body, to the knees, a pocket, a fleck or two of paint. */
-const SMOCK: Part = (() => {
+/** The smock: a round apron over the body, to the knees, a pocket, a fleck or two of paint (painted the first time it's drawn). */
+const SMOCK = onUse((): Part => {
   const w = 19;
   const h = 15;
   const rows: string[] = [];
@@ -43,7 +43,7 @@ const SMOCK: Part = (() => {
     rows.push(r);
   }
   return { grid: rows };
-})();
+});
 /** Small half-moon glasses, perched on the snout: two rims and a bridge, the lenses' upper halves catching the light. */
 const GLASSES: Part = { grid: ["6666.6666", "6776.6776", "6..666..6", ".66...66."], outline: false };
 
@@ -52,7 +52,7 @@ const GLASSES_AT = [30, 29] as const;
 const SMOCK_AT = [1, 3] as const;
 
 const parts = new Proxy({} as Record<string, Part>, {
-  get: (_, k) => (k === "smock" ? SMOCK : k === "glasses" ? GLASSES : typeof k === "string" ? DABBLE_PARTS[k] : undefined),
+  get: (_, k) => (k === "smock" ? SMOCK() : k === "glasses" ? GLASSES : typeof k === "string" ? DABBLE_PARTS[k] : undefined),
   has: (_, k) => k === "smock" || k === "glasses" || (typeof k === "string" && k in DABBLE_PARTS),
 });
 

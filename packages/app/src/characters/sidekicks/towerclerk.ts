@@ -201,11 +201,11 @@ PARTS["tie:tilt"] = { grid: [".....gG", "yy..ggG", "yggDGD.", "gG....."] };
 PARTS["foot"] = { grid: ["..pp...", ".pooooo", "ooooooO", "OOOOOO."] };
 PARTS["foot:far"] = { grid: ["..oo...", ".oOOOOO", "OOOOOO."] };
 PARTS["tail"] = { grid: ["...bb", "..bbb", ".bbb.", "bbb.."] };
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(30, 3);
   ellipse(cv, 15, 1.5, 15, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 PARTS["stool"] = {
   grid: [
     "rrrrrrrrrrrrrrrrrrrrrr",
