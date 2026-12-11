@@ -18423,14 +18423,16 @@ img.qicon {
   font-size: 18px;
   line-height: 1.2;
 }
-/* Our own small pictures where a stock emoji was (components/Glyph.tsx, Dec 11): an emoji's box, about a letter square on the text's
-   line, so a line, a button or a badge keeps its size and place. */
+/* Our own small pictures where a stock emoji was (components/Glyph.tsx, Dec 11): an emoji's size, about a letter square on the text's
+   line. Its margins take 0.15 em off its box top and bottom, so even a line at line-height 1 keeps its height: a line, a button or a
+   badge keeps its size and place. */
 .glyph {
   display: inline-block;
   flex: none;
   width: 1.15em;
   height: 1.15em;
-  vertical-align: -0.2em;
+  margin: -0.15em 0;
+  vertical-align: -0.05em;
   line-height: 0;
 }
 .glyph > svg {
