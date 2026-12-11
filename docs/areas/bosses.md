@@ -1367,6 +1367,9 @@ no dough drops, `zebra.ts`; no split, `sawyer.ts` `firstMoveDue`; Puddles' Water
 added to the list needs his own gate and a reading in `several-bosses.test.ts` (`addedBy`).
 
 A boss's screen file fills in a `BossUi` (`components/PowerParts.tsx`): its moments by event kind (`order`, `kit` moment, `dock` words where no banner says what it means, `appearAt`, `own` screen, `line`, `lineAt`, `priority`, `view`), its ultimate's name for the warning, an optional `bar` piece (its passive's bar, the row under the rage meter: Hollow's bulbs, Puddles' Seeds), `ultBar` (beside the rage meter: Moo's moon), `barProp` (its prop in the boss bar's free room at the right, under the status: none yet) and its `board` layer; since Nov 29 (phase 0, [2026-11-29-boss-phase0-hooks.md](../decisions/2026-11-29-boss-phase0-hooks.md)) `turnMoments` (his moments while he thinks), `shownBoard` (the board while his moment plays: `shownBoardOf` asks the side's bosses in `BOSS_UI`'s order and shows the first answer; `under` answers, Chandy's and the Stranger's, go beneath), `jolt`, `prewarm` and `reset`. A moment's line is said for it (its kit's line for the moment, as the moment begins, an ultimate's critical): a view never draws a boss's words itself. While a moment plays the boss's figure leaves its spot (it steps up to cast), unless the view's root has `pm-stay` (a moment it doesn't cast in: Ginger's thaw).
+A line for a moment that takes him away (a toss at the board's corner, a leap onto the board) is said once he's back in his spot: `lineAt` at
+that beat, the view `pm-stay` from then, so his text box never travels with him (Big Boy's toss `tossDone`, his Big Bounce `BOUNCE.homeAt`;
+Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-12-11-tower-small-asks.md](../decisions/2026-12-11-tower-small-asks.md)).
 
 ### Adding a boss
 

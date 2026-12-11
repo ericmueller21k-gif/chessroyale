@@ -55,7 +55,13 @@ test("Big Boy's snack before move 1, your move's knock, and his tower's first bl
   await page.evaluate(() => ((window as any).__soundLog = []));
   const banner = await watchFor(page, { block: { selector: ".fight-banner.power-cut", text: /TOY BLOCK!/ } });
   // (Its banner off the board before he throws it: Eric, Oct 16, "he threw it and we couldn't even see".)
-  const order = await watchSpans(page, { banner: { selector: ".fight-banner.power-cut", text: /TOY BLOCK!/ }, flight: { selector: ".pw-flight.blockFly" } });
+  // (His line, Eric, Nov 27: "wait to have him say something until after he throws it": once his toss at the board's corner is over.)
+  const order = await watchSpans(page, {
+    banner: { selector: ".fight-banner.power-cut", text: /TOY BLOCK!/ },
+    flight: { selector: ".pw-flight.blockFly" },
+    caster: { selector: ".pm-block .pm-caster" },
+    line: { selector: ".bc-bubble", text: /^(Catch!|Blocky!|My toy!|Stack it!)$/ },
+  });
   await play(page, await quietMove(page, offTower(["g1f3", "b1c3"])), { timeout: 60_000 });
   await expect.poll(async () => (await soundsHeard(page)).map((s) => s.split(":")[0]), { timeout: 10_000 }).toContain("move");
   expect((await soundsHeard(page))[0]!.split(":")[0]).toBe("move");
@@ -66,6 +72,11 @@ test("Big Boy's snack before move 1, your move's knock, and his tower's first bl
   const thrown = await order.spans();
   expect(thrown.flight).not.toBeNull();
   expect(thrown.banner!.last).toBeLessThan(thrown.flight!.first);
+  // (Said once he's back in his spot: after the block has flown and his figure at the corner has gone, so his text box never moves.)
+  expect(thrown.caster).not.toBeNull();
+  expect(thrown.line).not.toBeNull();
+  expect(thrown.line!.first).toBeGreaterThan(thrown.flight!.last);
+  expect(thrown.line!.first).toBeGreaterThan(thrown.caster!.last);
   const p2 = await powers(page);
   const sq: string = p2.tower.square;
   expect(p2.tower.height).toBe(1);
