@@ -17085,12 +17085,11 @@ img.qicon {
   height: auto;
   margin-right: 0.25em;
 }
-/* (In the boss dock's one line, Dec 11: its margins take 0.3 em off the picture's box top and bottom, as a Glyph's, so the line keeps its
-   18 px and its place when a boss's name comes in; it grew 3 px. The picture sits where it did.) */
+/* (In the boss dock's one line, Dec 11: a tall face is fitted inside the line's height, so the line keeps its 18 px and its place when a
+   boss's name comes in; it grew 3 to 4 px. A face as tall as the 48 × 36 portraits is drawn as before.) */
 .dk-text .boss-tag-face {
-  margin-top: -0.3em;
-  margin-bottom: -0.3em;
-  vertical-align: 0;
+  max-height: 1.3em;
+  object-fit: contain;
 }
 .boss-icon .boss-portrait {
   width: 48px;
