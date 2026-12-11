@@ -218,9 +218,10 @@ npm run frames:boss         # frame-by-frame stills of a boss move (any board/mo
 - **Every brief:** quotes Eric's own words (not a retelling); names `notes/briefs/rules-common.md` as required reading; says
   "PR body at most 40 lines"; carries the impact-map paragraph (RULES.md, "Every brief carries the impact map"); gives the
   exact branch command `git fetch origin main && git checkout -B <branch> origin/main`; says stills go to `stills/<name>`;
-  says commit and push `.pr-body.md` and `.done`.
+  says: write the PR body to `notes/pr-body-<job>.md` on claude/director-notes and report by send_message, never `.pr-body.md` or
+  `.done` on the work branch (rules-common's Dec 3 hand-off; corrected Dec 11 after two briefs asked for both).
 - **Helpers push and report; they don't open PRs or merge.** You open the PR, watch CI, merge.
-- **Watching:** for every helper, at start: a background watcher on `origin/<branch>:.done` (named branch, never FETCH_HEAD)
+- **Watching:** for every helper, at start: a background watcher on `notes/pr-body-<job>.md` appearing on claude/director-notes (their report also arrives by send_message)
   and a check-in in ~40 min. Before telling Eric a helper is still working, check its branch and session. A `.done` can be
   empty: check it exists. Before merging, read `git diff --stat origin/main...origin/<branch>`.
 - Helpers never list processes, read the environment or auth files, print secrets, or call session tools (RULES.md,
