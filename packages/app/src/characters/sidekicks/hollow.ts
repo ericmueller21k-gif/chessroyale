@@ -13,7 +13,7 @@
  * behind everything; a frame's palette pulses it (`lamp`).
  */
 import { canvas, ellipse, line, poly, toGrid, type Canvas } from "../paint.ts";
-import { lazyAnim, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 export const SIDEKICK_HOLLOW_PALETTE = {
   k: "#08070c", // outline
@@ -61,7 +61,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -313,7 +313,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold", "sleepy", "wow"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 // ---- Small fixed parts.
 
@@ -323,11 +323,11 @@ PARTS["ear:down"] = { grid: [".cCCc.", "cCVuCc", "cCVVcc", ".cccc."] };
 PARTS["tail"] = { grid: [".Cc..", "CChc.", "cCCcd", ".cccd", "..dd."] };
 PARTS["foot"] = { grid: [".cCcd.", ".cCcd.", "cCCccd", "ccccdd", "cdcdcd", "nnnnnn"] };
 PARTS["bulb"] = { grid: [".wWw.", ".wWw.", "RPRRr", "RPRRr", "RRRRr", ".RRr.", "..r.."] };
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(34, 3);
   ellipse(cv, 17, 1.5, 17, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 PARTS["stool"] = {
   grid: [
     "llllllllllllllllllllllllll",
@@ -343,7 +343,7 @@ PARTS["stool"] = {
 };
 /** The bulb's glow: see-through rings round the glass, in three sizes. */
 const GLOWS: readonly (readonly [number, number])[] = [[3.4, 5.2], [4.3, 6.8], [5.3, 8.6]];
-GLOWS.forEach(([r1, r2], i) => {
+GLOWS.forEach(([r1, r2], i) => addPart(`glow:${i}`, () => {
   const c = Math.ceil(r2);
   const n = c * 2 + 1;
   const cv = canvas(n, n);
@@ -354,8 +354,8 @@ GLOWS.forEach(([r1, r2], i) => {
       else if (d <= r1) cv[y]![x] = "g";
       else if (d <= r2 && (x + y) % 2 === 0) cv[y]![x] = "G";
     }
-  PARTS[`glow:${i}`] = { grid: toGrid(cv), outline: false };
-});
+  return { grid: toGrid(cv), outline: false };
+}));
 const GLOW_C = GLOWS.map(([, r2]) => Math.ceil(r2));
 
 // ---- Body: a round fuzzy ball with a lighter tummy.
@@ -380,7 +380,7 @@ function bodyPart(): Painted {
   dots(cv, [[15, 13], [16, 14], [17, 13]], "C");
   return crop(cv);
 }
-const BODY = painted("body", bodyPart);
+const BODY = onUse(() => painted("body", bodyPart));
 
 // ---- Arms: a round fuzzy stroke through a few points, a paw ball at the end.
 
@@ -524,7 +524,7 @@ function build(p: Pose): { layers: Layer[]; bulbC: Pt | null } {
   }
   const free = FREE[p.free ?? "hang"];
   if (!free.front) add(arm(shift(free.pts)));
-  put(BODY.name, 15 + BODY.at[0] + ux, 39 + BODY.at[1] + uy);
+  put(BODY().name, 15 + BODY().at[0] + ux, 39 + BODY().at[1] + uy);
   if (sit) {
     const sw = p.swingFeet ?? 0;
     put("foot", 28 + dx, 52 + sw);

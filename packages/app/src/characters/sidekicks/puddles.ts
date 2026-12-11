@@ -13,7 +13,7 @@
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#1d1019", // outline
@@ -65,7 +65,7 @@ const GROUND = 61;
 /** Everything is drawn in a layout 3 pixels to the right of where it ends up (room for the can and its drops on the right). */
 const SHIFT = -3;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -232,7 +232,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** An ear: round and small, pink inside. `kind` is how it sits (perked up, level, flopped back). */
 function earPart(kind: "mid" | "up" | "down", far: boolean): Part {
@@ -245,8 +245,8 @@ function earPart(kind: "mid" | "up" | "down", far: boolean): Part {
   return crop(cv).part;
 }
 for (const kind of ["mid", "up", "down"] as const) {
-  PARTS[`ear:${kind}`] = earPart(kind, false);
-  PARTS[`earF:${kind}`] = earPart(kind, true);
+  addPart(`ear:${kind}`, () => earPart(kind, false));
+  addPart(`earF:${kind}`, () => earPart(kind, true));
 }
 
 /** The sprout stuck behind the ear: a stalk, two leaves; leaning, drooping, or in flower. */
@@ -279,15 +279,15 @@ function sproutPart(kind: Sprout): Part {
   }
   return crop(cv).part;
 }
-for (const s of ["mid", "l", "r", "bud", "bloom", "wilt"] as const) PARTS[`sprout:${s}`] = sproutPart(s);
+for (const s of ["mid", "l", "r", "bud", "bloom", "wilt"] as const) addPart(`sprout:${s}`, () => sproutPart(s));
 /** Where each sprout's top-left sits relative to the "mid" one (so the stalk's foot stays put). */
 const SPROUT_AT: Record<Sprout, Pt> = { mid: [0, 0], l: [-1, 0], r: [-1, 0], bud: [0, 1], bloom: [0, -2], wilt: [-1, 0] };
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(32, 3);
   ellipse(cv, 16, 1.5, 16, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 PARTS["stool"] = {
   grid: [
@@ -319,7 +319,7 @@ function bodyPart(): Painted {
   dots(cv, [[28, 50]], "f");
   return crop(cv);
 }
-const BODY_PART = painted("body", bodyPart);
+const BODY_PART = onUse(() => painted("body", bodyPart));
 
 // ---- Limbs: round strokes in skin.
 
@@ -504,7 +504,7 @@ function build(p: Pose): Built {
     add(legPart([19 + dx, 52 + uy], 18 + (p.near?.x ?? 0) + dx, legY - nl, false));
   }
 
-  add(BODY_PART, ux, uy);
+  add(BODY_PART(), ux, uy);
   if (sit) add(legPart([25 + dx, 52 + uy], 31 + (p.near?.x ?? 0) + dx, 58 - (p.near?.lift ?? 0), false));
 
   // The head: far ear behind it, sprout and near ear in front.

@@ -15,7 +15,7 @@
  */
 import { canvas, ellipse, inEllipse, line, poly, roundLight, shade, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#2b1411", // outline
@@ -70,7 +70,7 @@ const GROUND = 54;
 const SY = 6;
 const CX = 25;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   /** Top-left of the part, relative to the point it is placed at (the frame's origin for most; a center for the hat, the coil, a loop). */
@@ -199,7 +199,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 // ---- Ears: little pointy ones that poke up beside the hat's crown (the far one a shade darker), three ways.
 
@@ -217,11 +217,11 @@ for (const e of ["mid", "up", "down"] as const) {
 
 // ---- Small typed parts.
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(28, 3);
   ellipse(cv, 14, 1.5, 14, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 PARTS["stool"] = {
   grid: [
@@ -444,7 +444,7 @@ function bodyPart(): Painted {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y) && belly(x, y)) cv[y]![x] = clampKey("cde", 0.45 + (cv[y]![x] === "d" ? 0.3 : 0));
   return crop(cv);
 }
-const BODY_PART = painted("body", bodyPart);
+const BODY_PART = onUse(() => painted("body", bodyPart));
 
 // ---- Poses.
 
@@ -542,7 +542,7 @@ function build(p: Pose): Layer[] {
     }
   }
 
-  add(BODY_PART, ux, uy);
+  add(BODY_PART(), ux, uy);
   if (p.slump) {
     add(limb([[22 + dx, 50], [30 + dx, 51], [37 + dx, 51]], 2.4, { hoofEnd: 2 }));
   } else if (sit) {

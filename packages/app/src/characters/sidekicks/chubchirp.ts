@@ -11,7 +11,7 @@
  * pixels (specks). A new pose is a handful of numbers.
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
-import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#1b150e", // outline
@@ -59,7 +59,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -203,7 +203,7 @@ function head(mood: Mood, nose: number): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "sleepy", "rattled", "hurt", "out", "bold"];
-for (const m of MOODS) for (const n of [0, 1]) PARTS[`head:${m}:${n}`] = head(m, n);
+for (const m of MOODS) for (const n of [0, 1]) addPart(`head:${m}:${n}`, () => head(m, n));
 
 // ---- Strokes: ears and arms, painted along a few points and shaded like a cylinder.
 
@@ -282,7 +282,7 @@ function armPart(pts: readonly Pt[]) {
 
 // ---- The body, haunch, feet, cotton tail, scarf, stool and shadow.
 
-const BODY_STAND = painted("body:stand", () => {
+const BODY_STAND = onUse(() => painted("body:stand", () => {
   const cv = canvas(W, H);
   const lower = ell(26, 48, 11.5, 9);
   const upper = ell(29, 42, 8, 6);
@@ -292,8 +292,8 @@ const BODY_STAND = painted("body:stand", () => {
   const chest = ell(33.5, 48, 4.8, 7.5);
   fill(cv, (x, y) => inside(x, y) && chest(x, y), (x, y) => cream(0.62 - 0.05 * (x - 33) - 0.03 * (y - 48)));
   return crop(cv);
-});
-const BODY_SIT = painted("body:sit", () => {
+}));
+const BODY_SIT = onUse(() => painted("body:sit", () => {
   const cv = canvas(W, H);
   const lower = ell(26, 47, 11.5, 6.5);
   const upper = ell(29, 43, 8, 5.5);
@@ -303,14 +303,14 @@ const BODY_SIT = painted("body:sit", () => {
   const chest = ell(33.5, 47, 4.8, 5.5);
   fill(cv, (x, y) => inside(x, y) && chest(x, y), (x, y) => cream(0.62 - 0.05 * (x - 33) - 0.03 * (y - 47)));
   return crop(cv);
-});
-const BODY_LIE = painted("body:lie", () => {
+}));
+const BODY_LIE = onUse(() => painted("body:lie", () => {
   const cv = canvas(W, H);
   const body = ell(23, 54, 13.5, 5.8);
   const L = roundL(23, 52, 15, 8, 0.08);
   fill(cv, body, (x, y) => fur(L(x, y)));
   return crop(cv);
-});
+}));
 
 /** A rounded blob as a grid of its own (w x h), lit from the top left. */
 function blob(w: number, h: number, color: (x: number, y: number, l: number) => string, rx = w / 2, ry = h / 2): Part {
@@ -322,28 +322,28 @@ function blob(w: number, h: number, color: (x: number, y: number, l: number) => 
   fill(cv, e, (x, y) => color(x, y, L(x, y)));
   return { grid: toGrid(cv) };
 }
-PARTS["haunch"] = blob(15, 13, (_x, _y, l) => fur(l + 0.04));
-PARTS["haunch:sit"] = blob(19, 10, (_x, _y, l) => fur(l + 0.04));
-PARTS["foot:near"] = blob(16, 6, (x, y, l) => (x >= 12 ? (x === 14 && (y === 2 || y === 3) ? "C" : cream(l - 0.05)) : fur(l + 0.06)));
-PARTS["foot:far"] = blob(13, 5, (x, _y, l) => (x >= 9 ? cream(l - 0.25) : fur(l - 0.18)));
-PARTS["foot:dangle"] = (() => {
+addPart("haunch", () => blob(15, 13, (_x, _y, l) => fur(l + 0.04)));
+addPart("haunch:sit", () => blob(19, 10, (_x, _y, l) => fur(l + 0.04)));
+addPart("foot:near", () => blob(16, 6, (x, y, l) => (x >= 12 ? (x === 14 && (y === 2 || y === 3) ? "C" : cream(l - 0.05)) : fur(l + 0.06))));
+addPart("foot:far", () => blob(13, 5, (x, _y, l) => (x >= 9 ? cream(l - 0.25) : fur(l - 0.18))));
+addPart("foot:dangle", () => {
   const cv = canvas(6, 10);
   const e = ell(2.5, 4.5, 3, 5);
   const L = roundL(2.5, 4.5, 3, 5, 0.1);
   fill(cv, e, (x, y) => (y >= 6 ? cream(L(x, y) - 0.05) : fur(L(x, y) + 0.06)));
   return { grid: toGrid(cv) };
-})();
-PARTS["foot:dangleFar"] = (() => {
+});
+addPart("foot:dangleFar", () => {
   const cv = canvas(5, 9);
   const e = ell(2, 4, 2.5, 4.6);
   const L = roundL(2, 4, 2.5, 4.6, 0.1);
   fill(cv, e, (x, y) => (y >= 5 ? cream(L(x, y) - 0.25) : fur(L(x, y) - 0.18)));
   return { grid: toGrid(cv) };
-})();
-PARTS["tail"] = blob(7, 7, (_x, _y, l) => cream(l + 0.1));
+});
+addPart("tail", () => blob(7, 7, (_x, _y, l) => cream(l + 0.1)));
 
 /** The scarf: a chunky band round the neck (under the head), a knot at the back, a gold clasp at the front. */
-const BAND = painted("band", () => {
+const BAND = onUse(() => painted("band", () => {
   const cv = canvas(W, H);
   const band = ell(30, 41.5, 10.5, 2.8);
   const knot = ell(21, 42, 2.6, 2.6);
@@ -352,7 +352,7 @@ const BAND = painted("band", () => {
   fill(cv, (x, y) => band(x, y) || knot(x, y), (x, y) => col(L(x, y)));
   stamp(cv, ["yY", "YO"], 35, 42);
   return crop(cv);
-});
+}));
 /** The scarf's tail: hangs from the knot, rippling; turned, it streams back. */
 PARTS["scarf"] = { grid: ["VUUTS", "VUUTS", "UUUTS", "UUUTS", "UUUTS", "VVVVT", "UUUTS", "UUTTS", "UUTTS", "UU.TS"] };
 
@@ -375,9 +375,9 @@ const shadowPart = (w: number): Part => {
   fill(cv, e, () => "z");
   return { grid: toGrid(cv), outline: false };
 };
-PARTS["shadow"] = shadowPart(34);
-PARTS["shadow:s"] = shadowPart(26);
-PARTS["shadow:l"] = shadowPart(50);
+addPart("shadow", () => shadowPart(34));
+addPart("shadow:s", () => shadowPart(26));
+addPart("shadow:l", () => shadowPart(50));
 
 // ---- The grasshopper, on its head: a tiny green body, a big black eye, a hind knee up, antennae.
 
@@ -479,26 +479,26 @@ function build(p: Pose): Built {
     hy0 = 40 + (p.hy ?? 0);
     put("tail", 8 + dx + tl, 50);
     put("foot:far", 5 + dx, 54, { flipX: true });
-    add(BODY_LIE, 2 + dx, 1);
+    add(BODY_LIE(), 2 + dx, 1);
     put("foot:near", 3 + dx, 55, { flipX: true });
-    add(BAND, 8 + dx, 12);
+    add(BAND(), 8 + dx, 12);
   } else if (sit) {
     put("stool", 10 + dx, 52);
     put("tail", 8 + dx + tl, 46);
     const sw = p.swing ?? 0;
     put("foot:dangleFar", 35 + dx + (sw > 0 ? 1 : 0), 51 + (sw > 0 ? -1 : 0));
-    add(BODY_SIT, dx, 0);
+    add(BODY_SIT(), dx, 0);
     put("haunch:sit", 14 + dx, 44);
     put("foot:dangle", 31 + dx + (sw < 0 ? -1 : 0), 51 + (sw < 0 ? -1 : 0));
-    add(BAND, ux, uy);
+    add(BAND(), ux, uy);
     scarfTail(16 + dx, 43 + (p.bob ?? 0) + 3 - 3);
   } else {
     put("tail", 9 + dx + tl, 48 + ly);
     put("foot:far", 29 + fx, 54 + fy - (p.tap ?? 0));
-    add(BODY_STAND, dx, ly);
+    add(BODY_STAND(), dx, ly);
     put("haunch", 14 + dx, 44 + ly);
     put("foot:near", 21 + fx, 55 + fy);
-    add(BAND, dx, uy);
+    add(BAND(), dx, uy);
     scarfTail(16 + dx, 43 + uy);
   }
 

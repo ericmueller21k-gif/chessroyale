@@ -14,7 +14,7 @@
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_MOO_PALETTE = {
   k: "#25140d", // outline
@@ -60,7 +60,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -259,7 +259,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold", "sleepy"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 // ---- Ears: a floppy leaf of brown with a pink inside, from the head out to its side.
 
@@ -305,7 +305,7 @@ function bodyPart(): Painted {
     }
   return crop(cv);
 }
-const BODY_PART = painted("body", bodyPart);
+const BODY_PART = onUse(() => painted("body", bodyPart));
 
 /** A leg: a stubby tube from the hip through the knee to the ankle, cream, shaded from the top left; far legs a tone darker. */
 function legPart(hip: Pt, knee: Pt, ankle: Pt, near: boolean): Painted & { name: string } {
@@ -349,11 +349,11 @@ PARTS["star"] = { grid: STAR_GRID };
 /** The same, set down: just the star. */
 PARTS["starLying"] = { grid: STAR_GRID.slice(7) };
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(40, 3);
   ellipse(cv, 20, 1.5, 20, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 PARTS["stool"] = {
   grid: [
     "1111111111111111111111",
@@ -426,7 +426,7 @@ function sitTorso(): Painted {
     }
   return crop(cv);
 }
-const SIT_TORSO = painted("sitTorso", sitTorso);
+const SIT_TORSO = onUse(() => painted("sitTorso", sitTorso));
 
 /** A hanging limb painted through points, with its hoof drawn at the last one. */
 function limb(pts: readonly Pt[], r: readonly number[], near: boolean): Painted & { name: string } {
@@ -455,7 +455,7 @@ function buildSit(p: Pose): { layers: Layer[]; star: Pt } {
   // Far legs, behind the body.
   hang([18, 42], [26, 45], [29 + fx("fh"), 52 - fl("fh")], false, 2.5);
   hang([33, 38], [34, 43], [35 + fx("ff"), 49 - fl("ff")], false, 2.0);
-  add(SIT_TORSO, dx, bob);
+  add(SIT_TORSO(), dx, bob);
   // Near legs in front.
   hang([15, 42.5], [24, 45.5], [25.5 + fx("nh"), 54 - fl("nh")], true, 3.3);
   hang([36, 39], [37, 43.5], [38 + fx("nf"), 50 - fl("nf")], true, 2.0);
@@ -516,7 +516,7 @@ function buildStand(p: Pose): { layers: Layer[]; star: Pt } {
     leg("nf", true);
   }
 
-  add(BODY_PART, dx, uy);
+  add(BODY_PART(), dx, uy);
 
   // The star on its ribbon, hanging from the chest.
   const sw = p.star ?? 0;

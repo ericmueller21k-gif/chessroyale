@@ -16,7 +16,7 @@
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#1a1210", // outline
@@ -65,7 +65,7 @@ const W = 70;
 const H = 52;
 const GROUND = 49;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 const AT = new Map<string, Pt>();
 /** A part painted on a frame-sized canvas (rest coordinates), cropped, made once by name. */
 function painted(name: string, paint: (cv: Canvas) => void, outline = true): { name: string; at: Pt } {
@@ -189,21 +189,21 @@ function shell(cv: Canvas): void {
   stamp(cv, ["DC", "BA"], 14, 30);
   stamp(cv, ["DC", "BA"], 35, 30);
 }
-const SHELL_PART = painted("shell", shell);
+const SHELL_PART = onUse(() => painted("shell", shell));
 
 PARTS["tail"] = { grid: [".WW", "Www", "wv."] };
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(40, 3);
   fill(cv, ell(19.5, 1, 20, 1.6), () => "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 // ---- The chess clock: Blitz's own, two faces with ticks, two buttons and the red flag.
 
 const FACE_A = ["..222..", ".2O1O2.", "2OO1OO2", "21O1O12", "2OOOOO2", ".2O1O2.", "..222.."];
 const FACE_B = ["..222..", ".2O1O2.", "2OOOOO2", "21O1112", "2OOOOO2", ".2O1O2.", "..222.."];
-PARTS["clock"] = (() => {
+addPart("clock", () => {
   const cv = canvas(19, 10);
   fill(cv, () => true, (x, y) => (y === 0 ? (x === 18 ? "M" : "O") : x === 18 || y === 9 ? "L" : x === 17 || y === 8 ? "M" : "N"));
   stamp(cv, FACE_A, 1, 1);
@@ -211,7 +211,7 @@ PARTS["clock"] = (() => {
   dot(cv, 9, 2, "M");
   dot(cv, 9, 6, "M");
   return { grid: toGrid(cv) };
-})();
+});
 PARTS["button"] = { grid: ["2221", "1111"] };
 PARTS["flag:0"] = { grid: ["SS", "SR", "1.", "1."] };
 PARTS["flag:1"] = { grid: [".SS", "1SR", "1.."] };
@@ -297,7 +297,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["sleepy", "droop", "doze", "awake", "blink", "up", "smile", "happy", "smug", "wide", "hurt", "o", "chew"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 /** The head's top-left at rest. */
 const HEAD: Pt = [44, 19];
 
@@ -411,7 +411,7 @@ function build(p: Pose): Layer[] {
   const headLayer = `head:${p.mood ?? "sleepy"}`;
   if (p.hide) put(headLayer, hx, hy);
 
-  add(SHELL_PART, dx, by);
+  add(SHELL_PART(), dx, by);
 
   // The clock rides on the shell (or sits on the table, in front).
   const clockAt: Pt = p.sit ? [45 + dx, 39] : [CLOCK[0] + dx + (p.cx ?? 0), CLOCK[1] + by + (p.cy ?? 0)];

@@ -12,7 +12,7 @@
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_SAWYER_PALETTE = {
   k: "#1c1413", // outline
@@ -67,7 +67,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -228,7 +228,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** The near ear, out to our left under the hat's brim (a 10 x 10 canvas, placed at the head's (-4, 1)): three ways. */
 function ear(kind: "mid" | "up" | "down"): Part {
@@ -239,7 +239,7 @@ function ear(kind: "mid" | "up" | "down"): Part {
   for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) if (inner(x, y) && cv[y]![x] !== ".") cv[y]![x] = "q";
   return { grid: toGrid(cv) };
 }
-for (const k of ["mid", "up", "down"] as const) PARTS[`ear:${k}`] = ear(k);
+for (const k of ["mid", "up", "down"] as const) addPart(`ear:${k}`, () => ear(k));
 
 /**
  * The hard hat, Sawyer's yellow, much too big: a tall dome with a ridge, a wide brim. Painted on a 31 x 19 canvas whose
@@ -276,13 +276,13 @@ function hat(tilt: number): Part {
   return { grid: toGrid(cv) };
 }
 const TILTS = [-2, -1, 0, 1, 2] as const;
-for (const t of TILTS) PARTS[`hat:${t}`] = hat(t);
+for (const t of TILTS) addPart(`hat:${t}`, () => hat(t));
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(30, 3);
   ellipse(cv, 15, 1.5, 15, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 PARTS["paw"] = { grid: ["..ccbb...", ".bcccbbb.", "bbbbbbbbb"] };
 PARTS["stool"] = {
@@ -312,7 +312,7 @@ function bodyPart(): Painted {
   fill(cv, (x, y) => body(x, y) && belly(x, y), (x, y) => bl(x, y) + 0.1, cream);
   return crop(cv);
 }
-const BODY_PART = painted("body", bodyPart);
+const BODY_PART = onUse(() => painted("body", bodyPart));
 
 // ---- Limbs, the tail and the toy saw: painted from points.
 
@@ -531,7 +531,7 @@ function build(p: Pose): Layer[] {
     stand("n");
   }
 
-  add(BODY_PART, ux, uy);
+  add(BODY_PART(), ux, uy);
   if (slump) {
     leg([[28 + dx, 56], [32 + dx, 58], [36 + dx, 58]], true, 2.8);
     put("paw", 35 + dx, 58);

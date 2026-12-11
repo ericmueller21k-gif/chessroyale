@@ -12,7 +12,7 @@
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_BIGBOY_PALETTE = {
   k: "#2a1712", // outline (Big Boy's)
@@ -63,7 +63,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -209,7 +209,7 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold", "sleepy"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** Round ears, with a pink inside; the far one a little smaller and darker. */
 function ear(far: boolean): Part {
@@ -219,8 +219,8 @@ function ear(far: boolean): Part {
   for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (inner(x, y) && cv[y]![x] !== ".") cv[y]![x] = x + y < 6 ? "Q" : "q";
   return { grid: toGrid(cv) };
 }
-PARTS["ear:n"] = ear(false);
-PARTS["ear:f"] = ear(true);
+addPart("ear:n", () => ear(false));
+addPart("ear:f", () => ear(true));
 
 /** The bow tie: Big Boy's teal with his light blue in the dots. */
 PARTS["bow"] = { grid: ["Yy......ye", "YyyyTTyyye", "ypyyTTyype", "yyyyTTyyee", "ye......ee"] };
@@ -241,11 +241,11 @@ PARTS["block"] = {
   ],
 };
 PARTS["tail"] = { grid: [".Cc.", "CCcc", "Ccdd", ".cd."] };
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(28, 3);
   ellipse(cv, 14, 1.5, 14, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 PARTS["stool"] = {
   grid: [
     "aaaaaaaaaaaaaaaaaa",
@@ -345,7 +345,7 @@ function bodyPart(): Painted {
     for (let x = 0; x < W; x++) if (body(x, y) && belly(x, y)) cv[y]![x] = (x - 33) / 5.6 + (y - 47.5) / 4.9 > 0.55 ? "U" : "u";
   return crop(cv);
 }
-const BODY_PART = painted("body", bodyPart);
+const BODY_PART = onUse(() => painted("body", bodyPart));
 
 // ---- Arms and the block they hold.
 
@@ -452,7 +452,7 @@ function build(p: Pose): Layer[] {
     add(legPart(true, f.f?.lift ?? 0), dx + (f.f?.x ?? 0), -air);
     add(legPart(false, f.n?.lift ?? 0), dx + (f.n?.x ?? 0), -air);
   }
-  add(BODY_PART, ux, uy);
+  add(BODY_PART(), ux, uy);
   if (sit) add(sitLegPart(false, swing), dx);
   if (p.loose) L.push({ part: "block", x: p.loose.x + dx, y: p.loose.y, rot: p.loose.rot });
 
