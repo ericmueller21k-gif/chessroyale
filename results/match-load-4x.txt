@@ -1,0 +1,16 @@
+main-a-home-4x.json: on the way in, longest 181 ms (evaluateModule boss-blitz-Cbb050ta.js), 106 ms (compileModule chandy-BMTesdYU.js), 101 ms (evaluateModule folio-BUdy0epd.js); tasks over 50 ms: 10, over 200 ms: 0
+main-a-home-4x.json: modules evaluated 1047 ms in all (37); largest: boss-blitz 178, index 155, folio 100, tiger 56, smudgy 55
+main-a-partyreload-4x.json: on the way in, longest 163 ms (evaluateModule game-screens-DHr4g2xq.js), 128 ms (evaluateModule boss-blitz-Cbb050ta.js), 81 ms (produceModuleCache ); tasks over 50 ms: 12, over 200 ms: 0
+main-a-partyreload-4x.json: modules evaluated 1098 ms in all (37); largest: index 144, boss-blitz 126, game-screens 94, folio 70, ginger 60
+branch-a-home-4x.json: on the way in, longest 81 ms (evaluateModule game-screens-DCdmyhvh.js), 67 ms (compileModule chandy-BV7ijQGX.js), 57 ms (compileModule ChandyDodge-aTcrRpnR.js); tasks over 50 ms: 3, over 200 ms: 0
+branch-a-home-4x.json: modules evaluated 267 ms in all (37); largest: index 179, game-screens 38, hollow 10, hollow 8, recluse-ages 6
+branch-a-partyreload-4x.json: on the way in, longest 110 ms (compileModule chandy-BV7ijQGX.js), 98 ms (evaluateModule game-screens-DCdmyhvh.js), 80 ms (compileModule ChandyDodge-aTcrRpnR.js); tasks over 50 ms: 5, over 200 ms: 0
+branch-a-partyreload-4x.json: modules evaluated 337 ms in all (37); largest: index 185, game-screens 50, hollow 42, hollow 13, sawyer 8
+main-b-home-4x.json: on the way in, longest 108 ms (evaluateModule boss-blitz-Cbb050ta.js), 80 ms (evaluateModule game-screens-DHr4g2xq.js), 66 ms (compileModule chandy-BMTesdYU.js); tasks over 50 ms: 5, over 200 ms: 0
+main-b-home-4x.json: modules evaluated 847 ms in all (37); largest: index 157, boss-blitz 106, folio 58, ginger 49, hopper 48
+main-b-partyreload-4x.json: on the way in, longest 149 ms (evaluateModule boss-blitz-Cbb050ta.js), 130 ms (evaluateModule game-screens-DHr4g2xq.js), 89 ms (compileModule chandy-BMTesdYU.js); tasks over 50 ms: 10, over 200 ms: 0
+main-b-partyreload-4x.json: modules evaluated 1099 ms in all (37); largest: index 190, boss-blitz 146, folio 84, game-screens 78, hopper 58
+branch-b-home-4x.json: on the way in, longest 130 ms (evaluateModule game-screens-DCdmyhvh.js), 86 ms (compileModule chandy-BV7ijQGX.js), 82 ms (compileModule ChandyDodge-aTcrRpnR.js); tasks over 50 ms: 4, over 200 ms: 0
+branch-b-home-4x.json: modules evaluated 251 ms in all (37); largest: index 120, game-screens 62, hollow 10, hollow 10, recluse-ages 8
+branch-b-partyreload-4x.json: on the way in, longest 88 ms (evaluateModule game-screens-DCdmyhvh.js), 69 ms (compileModule chandy-BV7ijQGX.js), 65 ms (compileModule ChandyDodge-aTcrRpnR.js); tasks over 50 ms: 4, over 200 ms: 0
+branch-b-partyreload-4x.json: modules evaluated 315 ms in all (37); largest: index 210, game-screens 44, ginger 20, recluse-ages 7, hollow 6

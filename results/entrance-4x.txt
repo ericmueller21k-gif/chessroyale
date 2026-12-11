@@ -1,0 +1,8 @@
+branch Ginger: loading: gaps 450 417 250 167, tasks 427 384 213 | in play (4 s, 242 frames): gaps 100 17 17 17, over 50 ms 1, tasks 100 ms
+branch Folio: loading: gaps 533 283 267 250, tasks 508 260 246 | in play (4 s, 242 frames): gaps 183 50 17 17, over 50 ms 1, tasks 181 ms
+main Ginger: loading: gaps 383 267 167 133, tasks 353 233 141 | in play (4 s, 244 frames): gaps 117 33 17 17, over 50 ms 1, tasks 100 ms
+main Folio: loading: gaps 867 800 317 300, tasks 783 645 304 | in play (4 s, 242 frames): gaps 100 33 17 17, over 50 ms 1, tasks 109 ms
+branch Ginger: loading: gaps 350 350 217 133, tasks 336 326 186 | in play (4 s, 247 frames): gaps 100 33 17 17, over 50 ms 1, tasks 101 ms
+branch Folio: loading: gaps 533 333 250 200, tasks 461 302 226 | in play (4 s, 243 frames): gaps 83 33 17 17, over 50 ms 1, tasks 92 ms
+main Ginger: loading: gaps 383 267 150 150, tasks 372 226 102 | in play (4 s, 251 frames): gaps 83 17 17 17, over 50 ms 1, tasks 83 ms
+main Folio: loading: gaps 1100 800 583 333, tasks 776 590 502 | in play (4 s, 245 frames): gaps 100 33 17 17, over 50 ms 1, tasks 106 ms
