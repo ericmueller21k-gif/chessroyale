@@ -3430,3 +3430,8 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 19:15: Gravity Well round 2 done (954d7a70b, Fable medium, weekly usage): textured pulses + 7 pulse sounds (unheard) per Eric's review.
   #1351 green, clean. Video, WAV and side-by-side sent to Eric. Open: his line is a placeholder; no raid sim; e2e can meet a well that
   moves nothing (no seed switch). Waiting on Eric: listen to the sounds; merge or preview first.
+- Dec 10–11: Gravity Well sound redone with Eric by ear. Two sets (lightning, dark synth), then his mix (A's surges on the ripples,
+  B's synth after), then a new toss/landing: he picked "1" (a synth note, a boom and a chord hit). In the game at 040d7d209
+  (stranger-sounds.ts; the sketch is scripts/well-sound/sketch.py; the dome's held pad is left out by the 1.3 s cap). Eric: "Let's
+  push that ... I'm ready for you to deploy this". Next: #1351 green, then ready_for_review, merge (merge commit), watch main.
+  #1349 still HOLD (no "ship it" for it). Recluse/kid lines: waiting on Eric's rewrite.
