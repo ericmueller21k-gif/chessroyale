@@ -8,7 +8,7 @@ import type { BossView } from "../game.ts";
 import type { PieceDecor } from "../board/types.ts";
 import type { Character } from "../characters/sprite.ts";
 import { BossFace, drawnX, playInPlace } from "./BossCharacter.tsx";
-import { BossEffect, BossMoment, frameImage, type BoardItem } from "./BossEffect.tsx";
+import { BossEffect, BossMoment, frameImage, type BoardItem, type WarmStep } from "./BossEffect.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { squareXY } from "./GodKing.tsx";
@@ -203,6 +203,11 @@ export interface BossUi {
   jolt?: (p: { moments: readonly Moment[]; moment: Moment | null; now: number }) => "bump" | "crash" | null;
   /** His drawings made ahead, in idle slices, once his figure is up (`ch`: the figure drawn there; a phone's bar may have its own). */
   prewarm?: (ch: Character, boss: BossView) => void;
+  /**
+   * What his battle draws that isn't his figure's or his powers' animations, made ahead with them (BossEffect.tsx prewarmAnims, each
+   * step a small one): on the Boss raid screen once he's picked, and as his battle starts. Tick's still in Dash's bar, the foreman's in Timber's.
+   */
+  warm?: () => WarmStep[];
   /** A new battle: his screen's own state forgotten (what he has shown, where his moments were). */
   reset?: () => void;
 }

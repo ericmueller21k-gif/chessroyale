@@ -92,18 +92,19 @@ function TimberLayer({ moments, now, orientation }: BoardLayerProps) {
 
 // ---------------- The workshop strip ----------------
 
-/** The woodpecker foreman's still (his idle's first frame), drawn once a page. */
+/** The woodpecker foreman's still (his idle's first frame), drawn once a page: made ahead with Timber (TIMBER_UI.warm). */
 let foremanImage: ImageData | null = null;
+const foremanStill = (): ImageData => {
+  if (!foremanImage) {
+    const r = renderFrame(sidekickBeaver, sidekickBeaver.anims.idle!.frames[0]!);
+    foremanImage = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
+  }
+  return foremanImage;
+};
 function Foreman({ peck }: { peck: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
-    const g = cv.current?.getContext("2d");
-    if (!g) return;
-    if (!foremanImage) {
-      const r = renderFrame(sidekickBeaver, sidekickBeaver.anims.idle!.frames[0]!);
-      foremanImage = new ImageData(new Uint8ClampedArray(r.data), r.w, r.h);
-    }
-    g.putImageData(foremanImage, 0, 0);
+    cv.current?.getContext("2d")?.putImageData(foremanStill(), 0, 0);
   }, []);
   // (Each scrap that lands, a peck: the class's animation plays again on a new key.)
   return (
@@ -237,6 +238,8 @@ export const TIMBER_UI = {
   moments: MOMENTS,
   // His workshop, in the boss bar's free room right of his bars.
   barProp: ({ boss }) => <WorkshopStrip boss={boss} />,
+  // (The foreman's still in his bar: Dec 11 review.)
+  warm: () => [() => void foremanStill()],
   board: (p) => ({ over: <TimberLayer {...p} /> }),
   // (A piece he dropped off its square until his plank lands; a pawn he gnaws on its square until his last chomp.)
   shownBoard: ({ boss, moments, now, fen }) => timberFen(boss, moments, now, fen),

@@ -4,7 +4,7 @@
  */
 import { canvas, ellipse, inEllipse, inPoly, line, roundLight, shade, toGrid } from "./paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
-import { lazyAnim } from "./sprite.ts";
+import { lazyAnim, partsOnUse } from "./sprite.ts";
 
 const PALETTE = {
   k: "#0e0e12", // outline
@@ -48,7 +48,7 @@ function cylinder(w: number, ry: number, height: number): string[][] {
   return cv;
 }
 
-const head: Part = (() => {
+const head = (): Part => {
   const cv = canvas(21, 21);
   shade(cv, inEllipse(10.5, 10.5, 10.5, 10.5), STONE, roundLight(10.5, 10.5, 10.5, 10.5, 0.05));
   cv[4]![6] = "f";
@@ -69,38 +69,38 @@ const head: Part = (() => {
   for (const [x, y, k] of [[15, 1, "x"], [15, 2, "h"], [14, 3, "x"], [14, 4, "h"], [15, 5, "x"], [16, 6, "h"], [16, 7, "x"], [15, 8, "x"]] as const) cv[y]![x] = k;
   for (const [x, y, k] of [[5, 1, "n"], [6, 1, "n"], [7, 1, "m"], [4, 2, "n"], [5, 2, "m"], [8, 1, "n"], [9, 0, "n"]] as const) if (cv[y]![x] !== ".") cv[y]![x] = k;
   return { grid: toGrid(cv) };
-})();
+};
 
-const collar: Part = (() => {
+const collar = (): Part => {
   const cv = canvas(33, 8);
   shade(cv, inEllipse(16.5, 3, 16.5, 3), "bcde", (x, y) => 0.75 - 0.35 * ((x + 0.5 - 16.5) / 16.5) - 0.25 * ((y + 0.5 - 3) / 3));
   shade(cv, (x, y) => y >= 3 && inEllipse(16.5, 4.5, 16.5, 3.5)(x, y) && !inEllipse(16.5, 3, 16.5, 3)(x, y), "abc", (x) => 0.55 - 0.5 * ((x + 0.5 - 16.5) / 16.5));
   return { grid: toGrid(cv) };
-})();
+};
 
 /** The trunk, curving out to the base, with a rune carved in the chest. */
 const RUNE = ["..g..", ".g.g.", "..g..", ".ggg.", "g.g.g", "..g..", ".g.g."];
-const body: Part = (() => {
+const body = (): Part => {
   const cv = canvas(30, 21);
   const pts = [[4, 0], [26, 0], [24, 5], [24, 11], [27, 16], [30, 21], [0, 21], [3, 16], [6, 11], [6, 5]] as const;
   shade(cv, inPoly(pts), STONE, (x, y) => 0.62 - 0.5 * ((x + 0.5 - 15) / (9 + y * 0.3)) - 0.15 * (y / 21));
   RUNE.forEach((row, y) => [...row].forEach((k, x) => k !== "." && (cv[5 + y]![11 + x] = k)));
   for (const [x, y, k] of [[7, 17, "x"], [7, 16, "h"], [8, 15, "x"], [8, 14, "h"], [9, 13, "x"], [9, 12, "x"], [8, 11, "h"], [8, 10, "x"]] as const) cv[y]![x] = k;
   return { grid: toGrid(cv) };
-})();
+};
 
-const base1: Part = { grid: toGrid(cylinder(37, 2.5, 3)) };
-const base2: Part = (() => {
+const base1 = (): Part => ({ grid: toGrid(cylinder(37, 2.5, 3)) });
+const base2 = (): Part => {
   const cv = cylinder(47, 3, 5);
   // Chips and moss along the bottom tier.
   line(cv, 33, 6, 35, 9, "x");
   line(cv, 12, 7, 11, 9, "x");
   for (const [x, y, k] of [[3, 8, "m"], [4, 9, "n"], [5, 9, "m"], [40, 9, "m"], [41, 9, "n"], [42, 8, "m"], [20, 10, "m"], [21, 10, "n"]] as const) if (cv[y]?.[x] && cv[y]![x] !== ".") cv[y]![x] = k;
   return { grid: toGrid(cv) };
-})();
+};
 
 /** A boulder fist: knuckles at the bottom, a rune on its back. */
-const fist: Part = (() => {
+const fist = (): Part => {
   const cv = canvas(13, 12);
   shade(cv, inPoly([[2, 0], [10, 0], [13, 3], [13, 9], [11, 12], [2, 12], [0, 9], [0, 3]]), STONE, roundLight(6, 4, 8, 9));
   for (const x of [3, 6, 9]) line(cv, x, 8, x, 11, "x");
@@ -108,23 +108,25 @@ const fist: Part = (() => {
   cv[4]![6] = "g";
   cv[3]![7] = "g";
   return { grid: toGrid(cv) };
-})();
+};
 
-const shoulder: Part = (() => {
+const shoulder = (): Part => {
   const cv = canvas(10, 8);
   shade(cv, inPoly([[2, 0], [8, 0], [10, 3], [9, 8], [1, 8], [0, 3]]), STONE, roundLight(4, 2, 6, 6));
   return { grid: toGrid(cv) };
-})();
+};
 
 const pebble: Part = { grid: ["dc", "cb"] };
 
-const shadow: Part = (() => {
+const shadow = (): Part => {
   const cv = canvas(56, 5);
   ellipse(cv, 28, 2.5, 28, 2.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 
-const PARTS = { head, collar, body, base1, base2, fist, shoulder, pebble, shadow };
+/** Its parts, each painted the first time a frame draws it. */
+const PART_MAKERS = { head, collar, body, base1, base2, fist, shoulder, pebble: () => pebble, shadow };
+const PARTS = partsOnUse(PART_MAKERS);
 
 /** Where the golem's own drawing space (64 x 60, the base's bottom at y 59) sits on the frame. */
 const OX = 28;
@@ -141,7 +143,7 @@ interface Pose {
   pebbles?: readonly (readonly [number, number])[];
 }
 
-const L = (part: keyof typeof PARTS, [x, y]: readonly [number, number], extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
+const L = (part: keyof typeof PART_MAKERS, [x, y]: readonly [number, number], extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
 
 function pose(p: Pose): Layer[] {
   const h = p.head ?? 0;

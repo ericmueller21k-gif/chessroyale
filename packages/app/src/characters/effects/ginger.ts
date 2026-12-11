@@ -2,7 +2,7 @@
 import { canvas, ellipse, inEllipse, line, roundLight, shade, toGrid } from "../paint.ts";
 import type { Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { BOARD, hitAnims, sparkle, SQUARE, type Pt } from "./common.ts";
-import { lazyParts, lazyAnim } from "../sprite.ts";
+import { lazyParts, lazyAnim, partsOnUse } from "../sprite.ts";
 
 // ---- The ice over a frozen piece.
 
@@ -267,11 +267,11 @@ const boltPart: Part = {
     "..........iii.....",
   ],
 };
-const boltGlow: Part = (() => {
+const boltGlow = (): Part => {
   const cv = canvas(26, 13);
   ellipse(cv, 15, 6.5, 11, 6.5, "g");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 const trail = (i: number): Speck[] =>
   [0, 1, 2, 3].flatMap((n): Speck[] => {
     const x = 6 - n * 2 - ((i + n) % 2);
@@ -285,7 +285,7 @@ export const ICE_BOLT: Character = {
   h: SQUARE,
   foot: [16, 31],
   palette: BOLT_PALETTE,
-  parts: { bolt: boltPart, glow: boltGlow },
+  parts: partsOnUse({ bolt: () => boltPart, glow: boltGlow }),
   anims: {
     /** In flight: shimmering, sparkles trailing. Loops while it flies. */
     fly: lazyAnim(() => ({
@@ -322,7 +322,7 @@ const SNOW_PALETTE = {
  * The front: a wall of puffs taller than the board, in three ragged columns, drawn back to front (left to right) so
  * each puff's shaded lower right shows against the next.
  */
-const cloudBank: Part = (() => {
+const cloudBank = (): Part => {
   const W = 76;
   const H = BOARD + 24;
   const cv = canvas(W, H);
@@ -336,13 +336,13 @@ const cloudBank: Part = (() => {
   puffs.sort((a, b) => a.x - b.x);
   for (const p of puffs) shade(cv, inEllipse(p.x, p.y, p.r, p.r * 0.85), "DCccc", roundLight(p.x - 2, p.y - 2, p.r, p.r * 0.85, 0.12));
   return { grid: toGrid(cv) };
-})();
+};
 /** The haze behind it, thinning out in three steps. */
-const haze: Part = (() => {
+const haze = (): Part => {
   const cv = canvas(90, BOARD + 24);
   cv.forEach((row) => row.forEach((_, x) => (row[x] = x >= 66 ? "h" : x >= 36 ? "H" : "G")));
   return { grid: toGrid(cv), outline: false };
-})();
+};
 
 /** Driven snow, blowing right and a little down: streaks near the front, flakes in the haze behind it. */
 const drift = (i: number, bx: number, n = 170): Speck[] =>
@@ -366,7 +366,7 @@ export const BLIZZARD_SWEEP: Character = {
   h: BOARD,
   foot: [BOARD / 2, BOARD - 1],
   palette: SNOW_PALETTE,
-  parts: { cloudBank, haze },
+  parts: partsOnUse({ cloudBank, haze }),
   anims: {
     /** The storm crosses the board, left to right, in about 1.3 s: snow ahead, the cloud front, haze behind. The last frame is empty. */
     sweep: lazyAnim(() => ({

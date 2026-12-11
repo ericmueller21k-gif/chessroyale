@@ -18,7 +18,7 @@
 import { canvas, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { SQUARE, type Pt } from "./common.ts";
-import { lazyParts, lazyAnim } from "../sprite.ts";
+import { lazyParts, lazyAnim, partsOnUse } from "../sprite.ts";
 
 const CARROT_PALETTE: Record<string, string> = {
   k: "#21160c", // outline
@@ -205,7 +205,7 @@ for (const side of ["W", "B"] as const) {
    * Pulled by a piece of that side (`side`): the carrot pops up out of the soil (`pop`), crumbs flying, wobbles at the
    * top and is gone in a sparkle; the dug soil and the side's token stay (claimed<side>).
    */
-  anims[`pull${side}`] = {
+  anims[`pull${side}`] = lazyAnim(() => ({
     loop: false,
     frames: [
       { ms: 60, cue: "pop", layers: [L(pulledName(3, 0)), L("mound")], specks: crumbs(0, 7) },
@@ -216,7 +216,7 @@ for (const side of ["W", "B"] as const) {
       { ms: 60, layers: [...DUG, L(`token${side}`)], specks: [[16, 11, "y"], [22, 6, "Y"], [10, 5, "Y"]] },
       { ms: 40, layers: [...DUG, L(`token${side}`)] },
     ],
-  };
+  }));
   anims[`claimed${side}`] = { loop: true, frames: [{ ms: 1000, layers: [...DUG, L(`token${side}`)] }] };
 }
 
@@ -240,7 +240,7 @@ export const CARROT_FLY: Character = {
   h: SQUARE,
   foot: [16, 16],
   palette: CARROT_PALETTE,
-  parts: { fly: part(SQUARE, SQUARE, (cv) => paintCarrot(cv, [19, 12], 45, 10, 5, 6)) },
+  parts: partsOnUse({ fly: () => part(SQUARE, SQUARE, (cv) => paintCarrot(cv, [19, 12], 45, 10, 5, 6)) }),
   anims: { fly: lazyAnim(() => ({ loop: true, frames: ([0, 1, 2, 3] as const).map((rot): Frame => ({ ms: 70, layers: [{ part: "fly", x: 0, y: 0, rot }] })) })) },
 };
 
@@ -272,7 +272,7 @@ for (const [kind, y] of [["H", 9], ["L", 13]] as const)
     const ml = (l: Layer): Layer => (from === "L" ? l : { ...l, flipX: true });
     const sp = (s: Speck[]): Speck[] => s.map(([x, yy, k]): Speck => [m(x), yy, k]);
     const at = (deg: number, cx: number, cy: number): Layer => ml({ part: bonkCarrot(deg), x: from === "L" ? cx - 16 : 16 - cx, y: cy - 16 });
-    hitAnims[`hit${kind}${from}`] = {
+    hitAnims[`hit${kind}${from}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 50, layers: [at(80, 10, y)], specks: sp(star([15, y], 0)) },
@@ -280,7 +280,7 @@ for (const [kind, y] of [["H", 9], ["L", 13]] as const)
         { ms: 60, layers: [at(200, 4, y - 7)], specks: sp(star([15, y], 2)) },
         { ms: 20, layers: [] },
       ],
-    };
+    }));
   }
 
 /** A carrot bonking a king (Chub's attack on a king): `hit<H|L><L|R>`, about 200 ms, ends empty. Over the piece. */
@@ -294,7 +294,7 @@ export const CARROT_HIT: Character = {
   parts: BONK_PARTS,
   anims: hitAnims,
 };
-// (Its parts are made as its frames are built, above.)
+// (Its parts are made as its frames are built, on first use.)
 
 // ---- The dock's icon for the race's count.
 
@@ -306,10 +306,10 @@ export const CARROT_ICON: Character = {
   h: ICON,
   foot: [7, 13],
   palette: CARROT_PALETTE,
-  parts: {
-    icon: part(ICON, ICON, (cv) => paintCarrot(cv, [8.6, 5.4], 45, 8.5, 4.6, 4.6)),
-    slot: part(ICON, ICON, (cv) => paintCarrot(cv, [8.6, 5.4], 45, 8.5, 4.6, 4.6, 0, true), false),
-  },
+  parts: partsOnUse({
+    icon: () => part(ICON, ICON, (cv) => paintCarrot(cv, [8.6, 5.4], 45, 8.5, 4.6, 4.6)),
+    slot: () => part(ICON, ICON, (cv) => paintCarrot(cv, [8.6, 5.4], 45, 8.5, 4.6, 4.6, 0, true), false),
+  }),
   anims: {
     icon: lazyAnim(() => ({ loop: true, frames: [{ ms: 1000, layers: [L("icon")] }] })),
     slot: lazyAnim(() => ({ loop: true, frames: [{ ms: 1000, layers: [L("slot")] }] })),

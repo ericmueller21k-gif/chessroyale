@@ -13,7 +13,7 @@
  * Pearlescent and Transcendent are d1 and more, each a 2 s loop: the emblem still, its light moving.
  */
 import { canvas, edge, inPoly, poly, toGrid } from "./paint.ts";
-import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, onUse, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 type Pt = readonly [number, number];
 
@@ -330,7 +330,7 @@ const KNIGHT = [
   ...sym([[16, "M"], [16, "X"], [18, "X"], [18, "X"], [16, "X"]]),
 ];
 
-const BISHOP = (() => {
+const BISHOP = () => {
   const m = sym([
     [2, "M"], [4, "M"], [4, "M"], [2, "M"],
     [6, "X"], [8, "X"], [10, "X"], [12, "X"], [12, "X"], [12, "X"], [12, "X"], [12, "X"], [10, "X"], [8, "X"],
@@ -340,10 +340,10 @@ const BISHOP = (() => {
   ]).map((r) => [...r]);
   for (const [x, y] of [[13, 6], [12, 7], [11, 8], [10, 9]] as const) m[y]![x] = "k";
   return m.map((r) => r.join(""));
-})();
+};
 const BISHOP_BALLS: Ball[] = [{ cx: 10, cy: 2, rx: 2.2, ry: 2.2 }, { cx: 10, cy: 9, rx: 6, ry: 5.6 }];
 
-const ROOK = (() => {
+const ROOK = () => {
   const m = sym([
     "..XXXX..XXXX..XXXX..", "..XXXX..XXXX..XXXX..",
     [16, "X"], [16, "X"], [16, "X"], [14, "M"],
@@ -352,7 +352,7 @@ const ROOK = (() => {
     [16, "M"], [16, "X"], [18, "X"], [18, "X"], [16, "X"],
   ]).map((r) => [...r]);
   return m.map((r) => r.join(""));
-})();
+};
 
 const QUEEN_RUNS: readonly (readonly [number, number][])[] = [
   [[9, 10]], [[8, 11]], [[8, 11]],
@@ -366,7 +366,7 @@ const QUEEN_RUNS: readonly (readonly [number, number][])[] = [
   [[6, 13]], [[6, 13]],
   [[7, 12]], [[6, 13]], [[6, 13]], [[5, 14]], [[5, 14]], [[4, 15]],
 ];
-const QUEEN = (() => {
+const QUEEN = () => {
   const gold = (x: number, y: number): boolean => {
     if (y <= 3) return true;
     if (y === 4) return x <= 6 || x >= 13;
@@ -379,7 +379,7 @@ const QUEEN = (() => {
     return s;
   });
   return [...rows, ...sym([[16, "M"], [16, "X"], [18, "X"], [18, "X"], [16, "X"]])];
-})();
+};
 const QUEEN_BALLS: Ball[] = [{ cx: 10, cy: 1.5, rx: 2.2, ry: 2 }];
 
 const KING = sym([
@@ -402,7 +402,7 @@ const STUDS: readonly Pt[] = [
 ];
 
 /** Division 1's crown: three points, a band, and a gem in the tier's piece color. */
-const CROWN: Part = (() => {
+const CROWN = (): Part => {
   const cv = canvas(18, 11);
   poly(cv, [[1, 10], [1, 3], [5, 6.5], [9, 0.5], [13, 6.5], [17, 3], [17, 10]], "1");
   poly(cv, [[1, 10], [1, 8], [17, 8], [17, 10]], "3");
@@ -410,7 +410,7 @@ const CROWN: Part = (() => {
   poly(cv, [[9, 4], [11, 6], [9, 8], [7, 6]], "b");
   poly(cv, [[9, 4], [9, 6], [7, 6]], "a");
   return { grid: toGrid(cv) };
-})();
+};
 
 const CREST: Part = {
   grid: [
@@ -454,7 +454,8 @@ const FEATHERS: readonly (readonly [number, number, number, number, number])[] =
   [10, 26, 5.5, 11.5, 2.8],
 ];
 
-const PARTS: Record<string, Part> = {};
+// (Each part is painted the first time a frame draws it.)
+const { parts: PARTS, add: addPart } = lazyParts();
 function wings(name: string, keys: string): Layer[] {
   const out: Layer[] = [];
   FEATHERS.forEach((f, i) => {
@@ -468,28 +469,26 @@ function wings(name: string, keys: string): Layer[] {
   return out;
 }
 /** Wings in the badge's metal; the same fan in the piece's own material (Wood's carved leaves, starlight, pearl). */
-const WINGS_METAL = wings("wing", "231");
-const WINGS_PIECE = wings("swing", "cdb");
+const WINGS_METAL = onUse(() => wings("wing", "231"));
+const WINGS_PIECE = onUse(() => wings("swing", "cdb"));
 
-Object.assign(PARTS, {
-  badge: makeBadge(),
-  badgeWood: makeBadge({ grain: true }),
-  badgeSun: makeBadge({ sun: true }),
-  badgeFacets: makeBadge({ bezel: [..."ABCDEFGH"], field: [..."IJKLMNOP"] }),
-  glow: makeGlow(2),
-  glowWide: makeGlow(3),
-  rays: makeRays(),
-  stud: STUD,
-  crest: CREST,
-  crown: CROWN,
-  pawn: shadePiece(PAWN, PAWN_BALL),
-  pawnWood: shadePiece(PAWN, PAWN_BALL, true),
-  knight: shadePiece(KNIGHT, [{ cx: 9, cy: 6.5, rx: 10, ry: 7 }]),
-  bishop: shadePiece(BISHOP, BISHOP_BALLS),
-  rook: shadePiece(ROOK),
-  queen: shadePiece(QUEEN, QUEEN_BALLS),
-  king: shadePiece(KING),
-});
+addPart("badge", () => makeBadge());
+addPart("badgeWood", () => makeBadge({ grain: true }));
+addPart("badgeSun", () => makeBadge({ sun: true }));
+addPart("badgeFacets", () => makeBadge({ bezel: [..."ABCDEFGH"], field: [..."IJKLMNOP"] }));
+addPart("glow", () => makeGlow(2));
+addPart("glowWide", () => makeGlow(3));
+addPart("rays", () => makeRays());
+addPart("stud", () => STUD);
+addPart("crest", () => CREST);
+addPart("crown", CROWN);
+addPart("pawn", () => shadePiece(PAWN, PAWN_BALL));
+addPart("pawnWood", () => shadePiece(PAWN, PAWN_BALL, true));
+addPart("knight", () => shadePiece(KNIGHT, [{ cx: 9, cy: 6.5, rx: 10, ry: 7 }]));
+addPart("bishop", () => shadePiece(BISHOP(), BISHOP_BALLS));
+addPart("rook", () => shadePiece(ROOK()));
+addPart("queen", () => shadePiece(QUEEN(), QUEEN_BALLS));
+addPart("king", () => shadePiece(KING));
 
 const pieceAt = (piece: string): Layer => ({ part: piece, x: CX - PW / 2, y: 39 - PARTS[piece]!.grid.length });
 
@@ -537,7 +536,7 @@ function emblem(t: Tier, d: number): Frame {
   const layers: Layer[] = [];
   if (d <= 1) layers.push({ part: "glowWide", x: BX - 4, y: BY - 4 });
   if (t.rays) layers.push({ part: "rays", x: 0, y: 0 });
-  if (d <= 3) layers.push(...(t.leaves ? WINGS_PIECE : WINGS_METAL));
+  if (d <= 3) layers.push(...(t.leaves ? WINGS_PIECE() : WINGS_METAL()));
   layers.push({ part: t.badge, x: BX, y: BY });
   if (d <= 4) for (const [x, y] of STUDS) layers.push({ part: "stud", x, y });
   if (d === 2) layers.push({ part: "crest", x: CX - 6, y: 2 });
@@ -608,7 +607,7 @@ function pearlFrame(i: number): Frame {
   p.Z = mix(sheen(-i / 8 + 0.5), "#ffffff", 0.3) + Math.round(80 + 50 * glowT).toString(16);
   const layers: Layer[] = [
     { part: "glowWide", x: BX - 4, y: BY - 4 },
-    ...WINGS_PIECE,
+    ...WINGS_PIECE(),
     { part: "badgeFacets", x: BX, y: BY },
     ...STUDS.map(([x, y]): Layer => ({ part: "stud", x, y })),
     { part: "crest", x: CX - 6, y: 2 },
@@ -659,10 +658,10 @@ function haloRing(step: number): Part {
     }
   return { grid: toGrid(cv), outline: false };
 }
-for (let i = 0; i < N; i++) PARTS[`ring${i}`] = haloRing(i);
+for (let i = 0; i < N; i++) addPart(`ring${i}`, () => haloRing(i));
 
 /** The soft light round the halo, on the table only. */
-PARTS.haloGlow = (() => {
+addPart("haloGlow", () => {
   const S = 28;
   const cv = canvas(S, S);
   const inTable = inPoly(oct(5).map(([x, y]) => [x + BX - (HX - S / 2), y + BY - (HY - S / 2)] as const));
@@ -675,7 +674,7 @@ PARTS.haloGlow = (() => {
       else if (r >= 11.6 && r < 13.2) cv[y]![x] = "i";
     }
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 const TRANS_STARS: readonly (readonly [number, number, number, boolean])[] = [
   [5, 7, 0, true], [42, 6, 3, true], [4, 43, 5, true], [43, 42, 1, true],
@@ -699,7 +698,7 @@ function transFrame(i: number): Frame {
   p["2"] = mix("#ffd85a", "#ffeb9a", pulse);
   const layers: Layer[] = [
     { part: "glowWide", x: BX - 4, y: BY - 4 },
-    ...WINGS_PIECE,
+    ...WINGS_PIECE(),
     { part: "badgeFacets", x: BX, y: BY },
     ...STUDS.map(([x, y]): Layer => ({ part: "stud", x, y })),
     { part: "crest", x: CX - 6, y: 2 },
@@ -729,11 +728,9 @@ const drop = (f: Frame): Frame => ({
   specks: f.specks?.map(([x, y, k]): Speck => [x, y + 1, k]),
 });
 const anims: Record<string, Anim> = {};
-for (const t of TIERS) for (const d of [5, 4, 3, 2, 1]) anims[`${t.id}-d${d}`] = { loop: false, frames: [emblem(t, d)] };
-anims.pearlescent = { loop: true, frames: Array.from({ length: N }, (_, i) => pearlFrame(i)) };
-anims.transcendent = { loop: true, frames: Array.from({ length: N }, (_, i) => transFrame(i)) };
-
-for (const [name, a] of Object.entries(anims)) anims[name] = { ...a, frames: a.frames.map(drop) };
+for (const t of TIERS) for (const d of [5, 4, 3, 2, 1]) anims[`${t.id}-d${d}`] = lazyAnim(() => ({ loop: false, frames: [emblem(t, d)].map(drop) }));
+anims.pearlescent = lazyAnim(() => ({ loop: true, frames: Array.from({ length: N }, (_, i) => pearlFrame(i)).map(drop) }));
+anims.transcendent = lazyAnim(() => ({ loop: true, frames: Array.from({ length: N }, (_, i) => transFrame(i)).map(drop) }));
 
 const BASE: Record<string, string> = { ...pal(GOLDT), w: "#ffffff", h: "#fff8e0", o: "#ffb43a", O: "#e2661c", i: "#2a1a70", j: "#5a3cc4" };
 for (let j = 0; j < 8; j++) {

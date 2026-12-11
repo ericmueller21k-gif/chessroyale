@@ -19,7 +19,7 @@ import { canvas, ellipse, flame as flameGrid, inEllipse, inPoly, roundLight, sha
 import type { Beat } from "./boss-beats.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { moved } from "./attack-frame.ts";
-import { lazyAnim, lazyParts, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, lieDown, onUse, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const GREX_PALETTE = {
   k: "#1e0e05", // outline
@@ -223,20 +223,20 @@ function head(mood: Mood): Part {
 // ---- Torso: upright, a cream belly on the near side, spots.
 
 const TORSO_AT: Pt = [19, 22];
-const torso: Part = (() => {
+const torso = onUse((): Part => {
   const cv = canvas(20, 22);
   const shape: Pt[] = [[5, 0.5], [14, 0.5], [18, 5], [19.5, 13], [17, 20], [10, 21.5], [3, 20], [0.5, 12], [1.5, 5]];
   shade(cv, inPoly(shape), "dcCh", (x, y) => 0.98 - 0.035 * x - 0.02 * y);
   spots(cv, 9, 6, 1.9);
   shade(cv, (x, y) => inPoly(shape)(x, y) && inEllipse(13.5, 13.5, 4.6, 7.6)(x, y), "Uuu", (x, y) => 1.05 - 0.05 * x - 0.01 * y);
   return { grid: toGrid(cv) };
-})();
+});
 
-const shadow: Part = (() => {
+const shadow = onUse((): Part => {
   const cv = canvas(46, 3);
   ellipse(cv, 23, 1.5, 23, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 /** A hoof seen from the side, toe forward (`dir` 1 to our right). */
 function hoof(dir: 1 | -1): Part {
@@ -368,7 +368,7 @@ function mane(seed: number, big = false): Part {
 
 // (Made the first time a frame draws them: sprite.ts lazyParts.)
 const { parts: PARTS, add } = lazyParts();
-add("shadow", () => shadow);
+add("shadow", shadow);
 add("hoofL", () => hoof(-1));
 add("hoofR", () => hoof(1));
 
@@ -384,7 +384,7 @@ function bodyPart(nx: number, ny: number): { name: string; at: Pt } {
     const neck = paintLimb([[27, 27], [25, 18], [22, 8], [NECK_TOP[0] + nx, NECK_TOP[1] + ny]], 3.6, { spotEvery: 5, spotFrom: 1.5 });
     const x0 = Math.min(neck.at[0], TORSO_AT[0]);
     const y0 = Math.min(neck.at[1], TORSO_AT[1]);
-    const tg = torso.grid;
+    const tg = torso().grid;
     const w = Math.max(neck.at[0] + neck.part.grid[0]!.length, TORSO_AT[0] + tg[0]!.length) - x0;
     const h = Math.max(neck.at[1] + neck.part.grid.length, TORSO_AT[1] + tg.length) - y0;
     const cv = canvas(w, h);
@@ -428,9 +428,8 @@ export const CANDLE_LEN = 48;
 const CANDLE_W = 10;
 /** The tilts it's drawn at (one part each). */
 export const CANDLE_TILTS = [-26, -20, -13, -7, 0, 7, 13, 20, 26] as const;
-/** Where the middle of its foot is in each tilt's part. */
-const TUBE_PIVOT = new Map<number, Pt>();
-function tubePart(deg: number): Part {
+/** A tilt's frame: its axes (along it, across it) and its part's box round the middle of its foot. */
+function tubeBox(deg: number) {
   const a = (deg * Math.PI) / 180;
   const [ux, uy] = [Math.sin(a), -Math.cos(a)]; // along it, foot to muzzle
   const [vx, vy] = [Math.cos(a), Math.sin(a)]; // across it, left to right
@@ -444,6 +443,15 @@ function tubePart(deg: number): Part {
   const y0 = Math.floor(Math.min(...corners.map((c) => c[1]))) - 1;
   const x1 = Math.ceil(Math.max(...corners.map((c) => c[0]))) + 1;
   const y1 = Math.ceil(Math.max(...corners.map((c) => c[1]))) + 1;
+  return { ux, uy, vx, vy, x0, y0, x1, y1 };
+}
+/** Where the middle of its foot is in a tilt's part. */
+const tubePivot = (deg: number): Pt => {
+  const { x0, y0 } = tubeBox(deg);
+  return [-x0, -y0];
+};
+function tubePart(deg: number): Part {
+  const { ux, uy, vx, vy, x0, y0, x1, y1 } = tubeBox(deg);
   const cv = canvas(x1 - x0, y1 - y0);
   const bands = [CANDLE_LEN * 0.2, CANDLE_LEN * 0.68];
   for (let y = 0; y < y1 - y0; y++)
@@ -459,11 +467,9 @@ function tubePart(deg: number): Part {
       else if (bands.some((b) => u >= b && u < b + 2.6)) cv[y]![x] = lit ? "v" : "V";
       else cv[y]![x] = (((u - v * 0.9) % 7) + 7) % 7 < 3.5 ? (lit ? "q" : "m") : lit ? "t" : "U";
     }
-  TUBE_PIVOT.set(deg, [-x0, -y0]);
   return { grid: toGrid(cv) };
 }
-// (Painted now: painting a tube also records its pivot, which the poses read.)
-for (const deg of CANDLE_TILTS) PARTS[`tube:${deg}`] = tubePart(deg);
+for (const deg of CANDLE_TILTS) add(`tube:${deg}`, () => tubePart(deg));
 /** The nearest tilt it's drawn at. */
 const tiltOf = (deg: number) => CANDLE_TILTS.reduce((a, b) => (Math.abs(b - deg) < Math.abs(a - deg) ? b : a));
 /** A point `d` pixels up the candle from the middle of its foot (`base`), tilted `deg`. */
@@ -673,9 +679,9 @@ export function grexBuild(p: GrexPose): Built {
   const [tw, th] = partSize(PARTS[tailPart]!);
   const wireL = (a: typeof A) => (a.w ? [L(a.w)] : []);
   const candle = tube
-    ? [at(`tube:${tube.deg}`, tube.base[0] - TUBE_PIVOT.get(tube.deg)![0], tube.base[1] - TUBE_PIVOT.get(tube.deg)![1])]
+    ? [at(`tube:${tube.deg}`, tube.base[0] - tubePivot(tube.deg)[0], tube.base[1] - tubePivot(tube.deg)[1])]
     : p.candle === "show"
-      ? [at("tube:0", ARM_B.show.pts[2][0] - TUBE_PIVOT.get(0)![0], ARM_B.show.pts[2][1] + SHOW_GRIP + body - TUBE_PIVOT.get(0)![1])]
+      ? [at("tube:0", ARM_B.show.pts[2][0] - tubePivot(0)[0], ARM_B.show.pts[2][1] + SHOW_GRIP + body - tubePivot(0)[1])]
       : [];
   return {
     layers: [

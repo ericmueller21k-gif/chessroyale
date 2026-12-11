@@ -4,7 +4,7 @@
  */
 import { canvas, edge, ellipse, line, poly, tint, toGrid } from "./paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
-import { lazyAnim } from "./sprite.ts";
+import { lazyAnim, partsOnUse } from "./sprite.ts";
 
 const PALETTE = {
   k: "#0b0b0f", // outline, seams
@@ -84,7 +84,7 @@ const helmet: Part = {
 };
 
 /** The plume, painted: a tuft from the crown that curls forward, then streams back and down to frayed tips. */
-const plume: Part = (() => {
+const plume = (): Part => {
   const cv = canvas(27, 19);
   poly(cv, [[5, 10], [3, 6], [1, 5], [0, 3], [2, 1], [6, 0], [11, 0], [16, 2], [20, 5], [23, 9], [26, 14], [22, 12], [23, 18], [19, 12], [16, 8], [12, 6], [8, 6], [8, 10]], "n");
   line(cv, 3, 2, 10, 2, "o");
@@ -95,10 +95,10 @@ const plume: Part = (() => {
   edge(cv, 0, 1, "n", "m");
   edge(cv, 0, 1, "o", "m");
   return { grid: toGrid(cv) };
-})();
+};
 
 /** The cape, painted: it hangs from the far shoulder and streams out to the right, ragged at the hem. */
-const cape: Part = (() => {
+const cape = (): Part => {
   const cv = canvas(39, 37);
   poly(cv, [[8, 3], [22, 2], [30, 2], [34, 3], [35, 5], [34, 8], [30, 10], [27, 14], [24, 20], [23, 26], [24, 31], [23, 35], [21, 32], [19, 36], [17, 32], [15, 35], [13, 31], [11, 34], [9, 30], [7, 26], [6, 10]], "n");
   // Mostly flat and dark, like the reference: a lit band along the top, one soft fold, a lit outer edge.
@@ -112,7 +112,7 @@ const cape: Part = (() => {
   edge(cv, 1, 0, "n", "o");
   edge(cv, 0, 1, "*", "m");
   return { grid: toGrid(cv) };
-})();
+};
 
 const torso: Part = {
   grid: [
@@ -254,13 +254,14 @@ const legR: Part = {
   ],
 };
 
-const shadow: Part = (() => {
+const shadow = (): Part => {
   const cv = canvas(38, 5);
   ellipse(cv, 19, 2.5, 19, 2.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 
-const PARTS = { spear, helmet, plume, cape, torso, pauldronL, pauldronR, armL, forearm, fist, armR, hips, legL, legR, shadow };
+// (The painted ones are made the first time a frame draws them.)
+const PARTS = partsOnUse({ spear: () => spear, helmet: () => helmet, plume, cape, torso: () => torso, pauldronL: () => pauldronL, pauldronR: () => pauldronR, armL: () => armL, forearm: () => forearm, fist: () => fist, armR: () => armR, hips: () => hips, legL: () => legL, legR: () => legR, shadow });
 
 /** Where the knight's own drawing space (64 x 62, spear tip at the top left) sits on the frame. */
 const OX = 54;
@@ -279,7 +280,7 @@ interface Pose {
   plumePhase: number;
 }
 
-const L = (part: keyof typeof PARTS, x: number, y: number, extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
+const L = (part: string, x: number, y: number, extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
 
 /** A level spear's fist and tip (frame pixels), for sparks and speed lines. */
 function levelSpear(dx: number, bob: number, reach: number) {

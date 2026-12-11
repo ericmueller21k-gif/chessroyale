@@ -12,7 +12,7 @@
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const CUB_PALETTE = {
   k: "#1f1210", // outline
@@ -67,7 +67,7 @@ const GROUND = 61;
 const ORANGE = "abcde";
 const CREAM = "fgh";
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   name: string;
   at: Pt;
@@ -150,7 +150,7 @@ const lengthOf = (pts: readonly Pt[]) => pts.slice(1).reduce((n, q, i) => n + Ma
 
 // ---- The body: a round little pear, orange with soft stripes down its back, a cream tummy.
 
-const BODY = part("body", (cv) => {
+const BODY = onUse(() => part("body", (cv) => {
   const e = ell(23, 46, 9.5, 11);
   const L = roundL(22, 44, 9.5, 11, 0.12);
   const belly = ell(30, 50, 6, 8.5);
@@ -160,7 +160,7 @@ const BODY = part("body", (cv) => {
     bar([[13.6, 45.6], [17, 46], [19, 47.4]], [1, 0.8, 0.3]),
   ];
   each(cv, e, (x, y) => (belly(x, y) ? ramp(CREAM, L(x, y) + 0.25) : bars.some((b) => b(x, y)) ? "s" : ramp(ORANGE, L(x, y))));
-});
+}));
 
 // ---- The head: big and round, a cream muzzle and cheek fluff, soft stripes on the brow and the side, big amber eyes.
 
@@ -254,18 +254,18 @@ function headPart(mood: Mood): Painted {
 }
 
 /** The ears, round, behind the head: orange with a pink and cream inside. */
-const EAR_N = part("earN", (cv) => {
+const EAR_N = onUse(() => part("earN", (cv) => {
   const e = ell(15, 15.5, 4.2, 4);
   const L = roundL(15, 15.5, 4.2, 4, 0.1);
   const inner = ell(15.8, 16.2, 2.1, 2.1);
   each(cv, e, (x, y) => (inner(x, y) ? (y <= 15 ? "g" : "q") : ramp(ORANGE, L(x, y))));
-});
-const EAR_F = part("earF", (cv) => {
+}));
+const EAR_F = onUse(() => part("earF", (cv) => {
   const e = ell(32, 14.5, 3.6, 3.6);
   const L = roundL(32, 14.5, 3.6, 3.6, -0.05);
   const inner = ell(31.6, 15.2, 1.7, 1.8);
   each(cv, e, (x, y) => (inner(x, y) ? (y <= 14 ? "g" : "n") : ramp(ORANGE, L(x, y))));
-});
+}));
 
 // ---- The balloon: big, plain, round and shiny, one soft highlight, a little knot. `s` squeezes it: pinched in at the
 // arms (WY), bulging out above and below; a negative `s` is its spring back (a touch fat at the waist).
@@ -348,11 +348,11 @@ function nearArm(sh: Pt, el: Pt, paw: Pt, palm: boolean): Painted {
 
 /** The far paw, peeking round the balloon's far side (drawn behind it). */
 const FAR_PAW_AT: Pt = [56, 43];
-const FAR_PAW = part("pawF", (cv) => {
+const FAR_PAW = onUse(() => part("pawF", (cv) => {
   const P = ell(FAR_PAW_AT[0], FAR_PAW_AT[1], 3.3, 3);
   each(cv, P, (x, y) => ramp(ORANGE, 0.55 - 0.2 * (x - FAR_PAW_AT[0]) / 3 - 0.3 * (y - FAR_PAW_AT[1]) / 3));
   dots(cv, [[FAR_PAW_AT[0] + 1, FAR_PAW_AT[1] - 1], [FAR_PAW_AT[0] + 1, FAR_PAW_AT[1] + 1]], "b");
-});
+}));
 
 /** A hind leg: a round haunch, a short shin, a big soft foot (cream, two toe creases). */
 function leg(pts: readonly Pt[], foot: Pt, far: boolean, sole = false): Painted {
@@ -406,15 +406,15 @@ function tail(sw: number): Painted {
   });
 }
 
-const SHADOW = part(
+const SHADOW = onUse(() => part(
   "shadow",
   (cv) => {
     each(cv, ell(30, GROUND - 1, 16, 1.6), () => "z");
   },
   false,
-);
+));
 
-const STOOL = part("stool", (cv) => {
+const STOOL = onUse(() => part("stool", (cv) => {
   stamp(
     cv,
     [
@@ -433,7 +433,7 @@ const STOOL = part("stool", (cv) => {
     9,
     49,
   );
-});
+}));
 
 // ---- Poses.
 
@@ -471,8 +471,8 @@ function build(p: Pose): Layer[] {
   const layers: Layer[] = [];
   const put = (pp: Painted, ox: number, oy: number) => layers.push({ part: pp.name, x: pp.at[0] + ox, y: pp.at[1] + oy });
 
-  if (!p.noShadow) put(SHADOW, dx, 0);
-  if (p.sit === "stool") put(STOOL, dx, 0);
+  if (!p.noShadow) put(SHADOW(), dx, 0);
+  if (p.sit === "stool") put(STOOL(), dx, 0);
   put(tail(p.tail ?? 0), dx, uy);
 
   // The legs: standing on its hind legs, dangling off a stool, or sat on the ground with its feet out front.
@@ -506,10 +506,10 @@ function build(p: Pose): Layer[] {
     put(a, bxo, byo);
   } else {
     // The far paw round the balloon's side.
-    put(FAR_PAW, bxo + pawX - FAR_PAW_AT[0], byo);
+    put(FAR_PAW(), bxo + pawX - FAR_PAW_AT[0], byo);
   }
 
-  put(BODY, dx, uy);
+  put(BODY(), dx, uy);
   if (p.sit !== "ground") put(nearLeg, dx, 0);
   put(balloon(s), bxo, byo);
   put(balloonString(s, p.sway ?? 0, 59 - byo), bxo, byo);
@@ -519,8 +519,8 @@ function build(p: Pose): Layer[] {
   const ex = p.ears === "down" ? [-2, 2, 2, 2] : p.ears === "perk" ? [0, -1, 0, -1] : [0, 0, 0, 0];
   const hx = dx + (p.hx ?? 0);
   const hy = uy + (p.hy ?? 0);
-  put(EAR_N, hx + ex[0]!, hy + ex[1]!);
-  put(EAR_F, hx + ex[2]!, hy + ex[3]!);
+  put(EAR_N(), hx + ex[0]!, hy + ex[1]!);
+  put(EAR_F(), hx + ex[2]!, hy + ex[3]!);
   put(headPart(p.mood ?? "calm"), hx, hy);
 
   // The near arm: hugging across the balloon's front (tighter in a squeeze), tapping it, or up in a wave.

@@ -519,6 +519,43 @@ export function lazyParts(): { parts: Record<string, Part>; add: (name: string, 
   };
 }
 
+/**
+ * An animation made (reading its frames), and one step for each part its frames draw that `seen` hasn't had yet, which paints it
+ * (a part through lazyParts paints the first time it's read). A battle's warm-up runs them in quiet slices, so his art is painted
+ * while it loads, never the first time a pose shows. A part each, never an animation's at once: one of Folio's wings takes about
+ * 35 ms on a fast core, his whole entrance 250 ms (Dec 11 review).
+ */
+export function partSteps(ch: Character, a: Anim, seen = new Set<string>()): (() => void)[] {
+  const steps: (() => void)[] = [];
+  for (const f of a.frames)
+    for (const { part } of f.layers)
+      if (!seen.has(part)) {
+        seen.add(part);
+        steps.push(() => void ch.parts[part]);
+      }
+  return steps;
+}
+
+/** A value made the first time it's asked for (a canvas, a part or a point that painting works out): `const x = onUse(() => ...)`, read as `x()`. */
+export function onUse<T>(make: () => T): () => T {
+  let made = false;
+  let v: T;
+  return () => {
+    if (!made) {
+      v = make();
+      made = true;
+    }
+    return v;
+  };
+}
+
+/** A parts record from makers, each part made the first time it's drawn: `partsOnUse({ name: () => part })` (lazyParts). */
+export function partsOnUse(makers: Readonly<Record<string, () => Part>>): Record<string, Part> {
+  const { parts, add } = lazyParts();
+  for (const [name, make] of Object.entries(makers)) add(name, make);
+  return parts;
+}
+
 /** An animation's length in ms. */
 export const animLength = (a: Anim) => a.frames.reduce((s, f) => s + f.ms, 0);
 

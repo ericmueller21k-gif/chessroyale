@@ -293,7 +293,7 @@ function headPart(mood: Mood): Painted {
     stamp(cv, m.rows, m.at[0], m.at[1]);
   });
 }
-for (const m of MOODS) headPart(m);
+// (Each head is painted the first time a frame draws it.)
 
 /** An ear behind the head, sticking out to our left: round and soft, pink inside. */
 function earPart(kind: "mid" | "up" | "down"): Painted {

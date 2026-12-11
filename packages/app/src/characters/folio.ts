@@ -660,7 +660,7 @@ const sparkle = (x: number, y: number, big = true): Speck[] =>
  * Idle (loop, 4.8 s): two slow breaths, the wings rising and settling, the crane lifting a pixel with them; the head
  * dips once; a line of writing fades in on the near wing and out again, then another.
  */
-const IDLE: Frame[] = Array.from({ length: 24 }, (_, i) => {
+const IDLE = (): Frame[] => Array.from({ length: 24 }, (_, i) => {
   const ph = (i / 24) * Math.PI * 4;
   const lift = Math.round(1.5 - 1.5 * Math.cos(ph));
   const dip = i >= 9 && i <= 12;
@@ -681,7 +681,7 @@ const IDLE: Frame[] = Array.from({ length: 24 }, (_, i) => {
  * (cue `fold` at each step) into a creased square, the bird base, the petal fold (wings up, neck and tail hanging),
  * the neck and tail swing up, the head folds down, the wings open; a glint runs up the wing edge, and it breathes.
  */
-const ENTRANCE: Frame[] = [
+const ENTRANCE = (): Frame[] => [
   pageFrame(170, page(5, 16), 38, 11, 3, { cue: "rustle" }),
   pageFrame(170, page(-3, 9), 52, 22, 4),
   pageFrame(170, page(-6, 24), 40, 34, 6, { cue: "rustle" }),
@@ -704,7 +704,7 @@ const ENTRANCE: Frame[] = [
  * Thinking (loop, 3.2 s): it cocks its head up and back; a line of ink-blue writing appears on the near wing, then the
  * next, then the next, and they fade together as the head comes down.
  */
-const THINKING: Frame[] = Array.from({ length: 16 }, (_, i) => {
+const THINKING = (): Frame[] => Array.from({ length: 16 }, (_, i) => {
   const l1 = [1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 1, 0, 0][i]!;
   const l2 = [0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 2, 1, 0, 0][i]!;
   const l3 = [0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 2, 1, 0, 0][i]!;
@@ -719,7 +719,7 @@ const THINKING: Frame[] = Array.from({ length: 16 }, (_, i) => {
 });
 
 /** Move: the near wing sweeps forward toward the board (cue `sweep`), points, and sweeps back with a rustle. */
-const MOVE: Frame[] = [
+const MOVE = (): Frame[] => [
   F(90, { wingN: [0, -2] }),
   F(70, { wingN: [-6, -5], wingF: [0, -1] }, { cue: "sweep" }),
   F(70, { wingN: [-26, -3], wingF: [0, -2], neck: [0, -1] }),
@@ -736,7 +736,7 @@ const MOVE: Frame[] = [
  * Capture: it dips its beak to the board side and comes up with the piece it took, folded now into a tiny paper pawn
  * (cue `pick`); lifts the near wing, slips the pawn under it (cue `tuck`) and settles the wing over it.
  */
-const CAPTURE: Frame[] = [
+const CAPTURE = (): Frame[] => [
   F(100, {}),
   F(110, { neck: [-2, 7], head: "dip" }),
   F(130, { neck: [-3, 13], head: "dip", wingN: [0, -1] }),
@@ -751,7 +751,7 @@ const CAPTURE: Frame[] = [
 ];
 
 /** Hurt: a crease bends into the near wing (cue `crumple`), its tip folds over, the crane shudders; then it smooths out. */
-const HURT: Frame[] = [
+const HURT = (): Frame[] => [
   F(70, { dent: 1, wingN: [2, 3], wingF: [1, 2], neck: [2, 1], head: "dip", eye: "wide" }, { cue: "crumple", shake: [-1, 0] }),
   F(80, { dent: 2, wingN: [2, 3], wingF: [1, 2], neck: [3, 2], head: "dip", eye: "wide" }, { shake: [1, 0] }),
   F(90, { dent: 2, wingN: [1, 2], wingF: [1, 1], neck: [3, 2], head: "dip", eye: "wide" }, { shake: [-1, 0] }),
@@ -765,7 +765,7 @@ const HURT: Frame[] = [
 const lineUnder = (n: number): Speck[] =>
   Array.from({ length: n }, (_, i): Speck => [8 + i, 90 - (i % 11 === 5 || i % 11 === 6 ? 1 : 0), i > n - 3 ? "u" : "U"]);
 const POINT: Pt = [-63, 35];
-const CHECK: Frame[] = [
+const CHECK = (): Frame[] => [
   F(90, { neck: [-1, -4], head: "up", wingN: [-6, -5] }, { cue: "stretch" }),
   F(90, { neck: [-2, -8], head: "up", wingN: [-26, -3], dy: -1 }),
   F(100, { neck: [-2, -10], head: "rest", wingN: [-44, 22], wingF: [2, -2], dy: -1 }),
@@ -779,7 +779,7 @@ const CHECK: Frame[] = [
 
 /** Pleased (`smug`): a small polite bow of the head, and a soft gold glint runs up the near wing's edge (cue `glint`). */
 const BOW = { neck: [3, 6] as Pt, head: "dip" as Head };
-const SMUG: Frame[] = [
+const SMUG = (): Frame[] => [
   F(110, { neck: [1, 2] }),
   F(150, { ...BOW, wingN: [0, 1], wingF: [0, 1], eye: "happy" }),
   F(110, { ...BOW, wingN: [0, 1], wingF: [0, 1], eye: "happy" }, { cue: "glint", specks: edgeGlint(0.12, [0, 1]) }),
@@ -791,7 +791,7 @@ const SMUG: Frame[] = [
 ];
 
 /** Rattled: its wing edges curl and flutter (cue `flutter`), the ink runs a little, it shivers, then steadies itself. */
-const RATTLED: Frame[] = [
+const RATTLED = (): Frame[] => [
   F(80, { curl: 1, phase: 0, wingN: [1, 1], neck: [1, 1], smear: true, eye: "wide" }, { cue: "flutter", shake: [1, 0] }),
   F(80, { curl: 2, phase: 1.6, wingN: [0, -1], wingF: [0, 1], neck: [2, 1], head: "up", smear: true, eye: "wide" }, { shake: [-1, 0] }),
   F(80, { curl: 2, phase: 3.2, wingN: [1, 0], wingF: [0, -1], neck: [1, 0], head: "up", smear: true, eye: "wide" }, { shake: [1, 0] }),
@@ -808,7 +808,7 @@ const RATTLED: Frame[] = [
  * `unfold`), the bird base, the creased square, the flat page; the page tips back and drifts down, and settles on the
  * ground (cue `settle`).
  */
-const DEFEAT: Frame[] = [
+const DEFEAT = (): Frame[] => [
   F(260, { neck: [1, 3], head: "dip", wingN: [0, 2], wingF: [0, 2], eye: "narrow" }),
   F(240, { wingN: [-10, 3], wingF: [10, 2], neck: [1, 3], head: "dip", eye: "narrow" }, { cue: "unfold" }),
   F(240, { wingN: [-20, 4], wingF: [19, 2], head: "none" }),
@@ -829,7 +829,7 @@ const DEFEAT: Frame[] = [
 
 /** Victory: from a corner of its page it folds a tiny crane at its beak (cue `fold`), a square, a kite, a crane; sends it up and away (cue `launch`) and watches it go, pleased. */
 const mini = (k: string, x: number, y: number): Layer => ({ part: `mini:${k}`, x, y });
-const VICTORY: Frame[] = [
+const VICTORY = (): Frame[] => [
   F(100, {}),
   F(160, { neck: [1, 4], head: "dip", wingN: [0, 1] }, { specks: sparkle(REST.wingN[0] - 1, REST.wingN[1] + 2) }),
   F(170, { neck: [1, 4], head: "dip", extra: [mini("square", 0, 38)] }, { cue: "fold", specks: sparkle(3, 36) }),
@@ -857,17 +857,17 @@ const shifted = (frames: readonly Frame[]): Frame[] =>
   }));
 
 const anims: Record<string, Anim> = {
-  idle: lazyAnim(() => ({ loop: true, frames: shifted(IDLE) })),
-  entrance: lazyAnim(() => ({ loop: false, frames: shifted(ENTRANCE) })),
-  thinking: lazyAnim(() => ({ loop: true, frames: shifted(THINKING) })),
-  move: lazyAnim(() => ({ loop: false, frames: shifted(MOVE) })),
-  capture: lazyAnim(() => ({ loop: false, frames: shifted(CAPTURE) })),
-  hurt: lazyAnim(() => ({ loop: false, frames: shifted(HURT) })),
-  check: lazyAnim(() => ({ loop: false, frames: shifted(CHECK) })),
-  smug: lazyAnim(() => ({ loop: false, frames: shifted(SMUG) })),
-  rattled: lazyAnim(() => ({ loop: false, frames: shifted(RATTLED) })),
-  defeat: lazyAnim(() => ({ loop: false, frames: shifted(DEFEAT) })),
-  victory: lazyAnim(() => ({ loop: false, frames: shifted(VICTORY) })),
+  idle: lazyAnim(() => ({ loop: true, frames: shifted(IDLE()) })),
+  entrance: lazyAnim(() => ({ loop: false, frames: shifted(ENTRANCE()) })),
+  thinking: lazyAnim(() => ({ loop: true, frames: shifted(THINKING()) })),
+  move: lazyAnim(() => ({ loop: false, frames: shifted(MOVE()) })),
+  capture: lazyAnim(() => ({ loop: false, frames: shifted(CAPTURE()) })),
+  hurt: lazyAnim(() => ({ loop: false, frames: shifted(HURT()) })),
+  check: lazyAnim(() => ({ loop: false, frames: shifted(CHECK()) })),
+  smug: lazyAnim(() => ({ loop: false, frames: shifted(SMUG()) })),
+  rattled: lazyAnim(() => ({ loop: false, frames: shifted(RATTLED()) })),
+  defeat: lazyAnim(() => ({ loop: false, frames: shifted(DEFEAT()) })),
+  victory: lazyAnim(() => ({ loop: false, frames: shifted(VICTORY()) })),
 };
 
 export const FOLIO: Character = {

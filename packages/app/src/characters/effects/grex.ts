@@ -2,7 +2,7 @@
 import { canvas, ellipse, flame, line, poly, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { hitAnims, SQUARE, type Pt } from "./common.ts";
-import { lazyAnim } from "../sprite.ts";
+import { joinParts, lazyAnim, lazyParts, onUse, partsOnUse } from "../sprite.ts";
 
 // ---- Grex's fire: a tile that burns up in three stages, a piece burnt to ash, his thrown sparkler, the Roman
 // candle's rockets, the fireballs that fall from them, and the count of shots still up there.
@@ -118,15 +118,16 @@ const tileEmbers = (stage: number, t: number): Speck[] =>
     return [x, Math.max(1, y), i % 3 === 0 ? "Y" : "e"];
   });
 
-const FIRE_PARTS: Record<string, Part> = {};
+// (Each painted the first time a frame draws it.)
+const { parts: FIRE_PARTS, add: addFire } = lazyParts();
 for (const st of [1, 2, 3] as const) {
-  FIRE_PARTS[`scorch${st}`] = scorch(STAGE[st].scorch);
-  for (let i = 0; i < 4; i++) FIRE_PARTS[`flames${st}:${i}`] = tileFlames(st, i);
-  FIRE_PARTS[`flare${st}`] = tileFlames(st, 0, 1);
+  addFire(`scorch${st}`, () => scorch(STAGE[st].scorch));
+  for (let i = 0; i < 4; i++) addFire(`flames${st}:${i}`, () => tileFlames(st, i));
+  addFire(`flare${st}`, () => tileFlames(st, 0, 1));
 }
-FIRE_PARTS.heata = heat("a");
-FIRE_PARTS.heatA = heat("A");
-FIRE_PARTS.heatH = heat("H");
+addFire("heata", () => heat("a"));
+addFire("heatA", () => heat("A"));
+addFire("heatH", () => heat("H"));
 
 /** A burning tile at a stage, flicker `i`. */
 const tileLayers = (st: Stage, i: number): Layer[] => [
@@ -299,25 +300,27 @@ const ashFall = (t: number, edge: number): Speck[] =>
     return [x, Math.max(1, Math.min(30, y)), up ? (i % 2 ? "Y" : "e") : i % 2 ? "S" : "T"];
   });
 /** The heap of ash left behind, with embers in it. */
-const ASH_HEAP: Part = (() => {
+const ASH_HEAP = (): Part => {
   const cv = canvas(16, 5);
   ellipse(cv, 8, 4.5, 8, 4, "S");
   ellipse(cv, 7, 4, 4.5, 2.4, "T");
   for (const [x, y] of [[4, 3], [10, 2], [12, 3]] as const) cv[y]![x] = "e";
   return { grid: toGrid(cv) };
-})();
+};
 
 const PIECES = ["p", "n", "b", "r", "q"] as const;
-const BURN_PARTS: Record<string, Part> = { ash: ASH_HEAP, heatH: FIRE_PARTS.heatH!, flare3: FIRE_PARTS.flare3!, "flames3:0": FIRE_PARTS["flames3:0"]!, "flames2:1": FIRE_PARTS["flames2:1"]! };
+const { parts: BURN_PARTS, add: addBurn } = lazyParts();
+addBurn("ash", ASH_HEAP);
+for (const name of ["heatH", "flare3", "flames3:0", "flames2:1"]) addBurn(name, () => FIRE_PARTS[name]!);
 /** Engulfing flames: tall tongues right across the square. */
 const engulf = (i: number): Part => {
   const cv = canvas(SQUARE, SQUARE);
   for (let t = 0; t < 6; t++) putFlame(cv, 4 + t * 5, SQUARE - 1, 7, 18 + ((t * 5 + i * 3) % 9), i * 2 + t * 1.9, ((t % 3) - 1) * 2);
   return { grid: toGrid(cv), outline: false };
 };
-BURN_PARTS.engulf0 = engulf(0);
-BURN_PARTS.engulf1 = engulf(1);
-for (const pc of PIECES) for (const g of [0, 4, 8, 12, 16, 20]) BURN_PARTS[`char:${pc}:${g}`] = charred(pc, g);
+addBurn("engulf0", () => engulf(0));
+addBurn("engulf1", () => engulf(1));
+for (const pc of PIECES) for (const g of [0, 4, 8, 12, 16, 20]) addBurn(`char:${pc}:${g}`, () => charred(pc, g));
 
 /**
  * A piece burning up, played over it: flames engulf it (the real piece still under them), a white flash (the frame with
@@ -353,7 +356,7 @@ export const PIECE_BURN: Character = {
   foot: [16, 31],
   palette: FIRE_PALETTE,
   parts: BURN_PARTS,
-  anims: { burn: lazyAnim(() => burnUp()), ...Object.fromEntries(PIECES.map((pc) => [pc, burnUp(pc)])) },
+  anims: { burn: lazyAnim(() => burnUp()), ...Object.fromEntries(PIECES.map((pc) => [pc, lazyAnim(() => burnUp(pc))])) },
 };
 
 // ---- Grex's sparkler, thrown, tumbling end over end to its square.
@@ -386,7 +389,7 @@ export const SPARK_FLY: Character = {
   h: SQUARE,
   foot: [16, 31],
   palette: FIRE_PALETTE,
-  parts: Object.fromEntries(SPARK_DIRS.map((d, i) => [`s${i}`, sparklerPart(d)])),
+  parts: partsOnUse(Object.fromEntries(SPARK_DIRS.map((d, i) => [`s${i}`, () => sparklerPart(d)]))),
   anims: {
     /** In flight, tumbling end over end (an eighth of a turn a frame), its head fizzing. Loops while it flies; move it, no need to turn it. */
     fly: lazyAnim(() => ({
@@ -437,7 +440,7 @@ export const CANDLE_SHOT: Character = {
 
 // ---- A fireball falling onto a square (the Roman candle's shots coming down), becoming a stage-1 fire tile.
 
-const FIREBALL: Part = (() => {
+const FIREBALL = onUse((): Part => {
   const cv = canvas(13, 22);
   // The trail above (flames streaming up), then the ball at the bottom.
   for (let t = 0; t < 4; t++) putFlame(cv, 6 + ((t % 3) - 1) * 2, 14, 5, 12 - t * 2, t * 1.7, 0);
@@ -447,8 +450,8 @@ const FIREBALL: Part = (() => {
       if (d <= 5.6) cv[y]![x] = d < 2 ? "x" : d < 3.4 ? "y" : d < 4.6 ? "Y" : "f";
     }
   return { grid: toGrid(cv), outline: false };
-})();
-const FALL_PARTS: Record<string, Part> = { ...FIRE_PARTS, fireball: FIREBALL, fireballF: { grid: FIREBALL.grid.map((r) => [...r].reverse().join("")), outline: false } };
+});
+const FALL_PARTS = joinParts(partsOnUse({ fireball: FIREBALL, fireballF: () => ({ grid: FIREBALL().grid.map((r) => [...r].reverse().join("")), outline: false }) }), FIRE_PARTS);
 export const FIREBALL_FALL: Character = {
   id: "fireball-fall",
   name: "Fireball falling",
@@ -495,7 +498,7 @@ export const CANDLE_SHOTS: Character = {
   anims: Object.fromEntries(
     Array.from({ length: SHOTS + 1 }, (_, left): [string, Anim] => [
       `left${left}`,
-      {
+      lazyAnim(() => ({
         loop: true,
         frames: [0, 1, 2, 3].map((i): Frame => ({
           ms: 140,
@@ -504,7 +507,7 @@ export const CANDLE_SHOTS: Character = {
           // Each lit one's little flame flickers above it, out of step with its neighbors.
           specks: Array.from({ length: left }, (_, n): Speck => [3 + n * PIP_W, 1 - ((n + i) % 2), (n + i) % 3 ? "f" : "Y"]),
         })),
-      },
+      })),
     ]),
   ),
 };

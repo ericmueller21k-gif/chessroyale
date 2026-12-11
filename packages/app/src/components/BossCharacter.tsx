@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { BOSS_ROSTER } from "@chessroyale/core";
 import { bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
 import { growingRun } from "./RecluseChild.ts";
@@ -14,14 +15,14 @@ import { play, warmSounds, type SoundName } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 import { EFFECTS, POWER_MOMENTS } from "../characters/power-art.ts";
 // (Each frame's pixels from BossEffect's one cache, so what's drawn ahead there (prewarmSprite) is what's drawn here: Nov 14 review.)
-import { LATE_CUE_MS, frameImage, prewarmAnims } from "./BossEffect.tsx";
+import { LATE_CUE_MS, artSteps, frameImage, prewarmAnims, type WarmStep } from "./BossEffect.tsx";
 import { coated } from "../characters/recluse.ts";
 import { CRITICAL, LOW, NORMAL, VoiceBubble, bossVoice, holdMs, type Priority } from "../speech.tsx";
 import { mateAttack, prewarmKingAttack } from "./KingAttack.tsx";
 import { lightsId, syncLights } from "../characters/lights.ts";
 import { seenFen } from "../camo.ts";
 import { KING_REACH, SIDE_FEEL, SIDE_REACH, SIDE_SWING, sideSizes } from "../characters/side-size.ts";
-import { GOD_KING } from "../characters/god-king.ts";
+import { GOD_KING, KING_TIP } from "../characters/god-king.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
@@ -343,10 +344,11 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     if (!kit) return;
     const fx = powerEffects(kit);
     warmSounds(bossSounds(kit));
-    // His moves and his powers' effects are made when first read (sprite.ts lazyAnim): made here first, in quiet slices, so
-    // what follows draws ahead from them without building a boss in one stall.
+    // His moves and his powers' effects are made when first read (sprite.ts lazyAnim), their parts painted when first drawn
+    // (lazyParts): both done here first, in quiet slices, so what follows draws ahead from them without building a boss in one stall.
+    // Then what else his battle draws (BossUi.warm), and the God King as he's summoned (his figure, his sword's tip): Dec 11 review.
     const chs = [kit.ch, ...(full && full.ch !== kit.ch ? [full.ch] : []), ...new Set(fx.map((e) => EFFECTS[e].ch))];
-    return prewarmAnims(chs.flatMap((ch) => Object.values(ch.anims)), () => {
+    return prewarmAnims([...artSteps(chs), ...(bossUi(boss)?.warm?.() ?? []), ...artSteps([GOD_KING]), () => void KING_TIP.point], () => {
       // (His powers' own drawings too, his BossUi.prewarm: Big Boy's bounce, Sawyer's split, Birdie's train...)
       bossUi(boss)?.prewarm?.(kit.ch, boss);
       // (Its attack on a king too: the God King's Last Stand, or its mate.)
@@ -642,9 +644,9 @@ const powerEffects = (kit: BossKit) => {
 };
 /** His sounds and his powers' (synthesized ones are made ahead in the sound worker: warmSounds). */
 export const bossSounds = (kit: BossKit): SoundName[] => [...Object.values(kit.sounds), ...powerEffects(kit).flatMap((e) => Object.values(EFFECTS[e].sounds))];
-export const bossAnims = (name: string | undefined): Anim[] => {
+export const bossAnims = (name: string | undefined): WarmStep[] => {
   const kit = bossKit(name);
-  return kit ? [kit.ch, ...(kit.bar ? [kit.bar] : [])].flatMap((ch) => Object.values(ch.anims)) : [];
+  return kit ? [...artSteps([kit.ch, ...(kit.bar ? [kit.bar] : [])]), ...(bossUi(BOSS_ROSTER.find((b) => b.name === name))?.warm?.() ?? [])] : [];
 };
 
 /** A boss's portrait as an image address, made once per boss (the move list's rows: one small image each, not a canvas each). */

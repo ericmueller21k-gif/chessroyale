@@ -1,6 +1,7 @@
 // The bosses' art is made the first time it's read, not when the app loads (Nov 10: every boss's poses cost about 1.4 s of
 // a fast core on every page load; docs/decisions/2026-11-10-lazy-boss-art.md). Importing every character module and the
 // screens that read their timings makes no animation; reading one makes that one (a grouped boss: those before it, in order).
+// That importing an art module paints nothing (parts, frames, any pixels) is checked in lazy-art-paint.test.ts.
 import { describe, expect, it } from "vitest";
 import { BOSS_KITS } from "../src/characters/kits.ts";
 import { CHARACTERS, EFFECT_SPRITES } from "../src/characters/index.ts";

@@ -12,7 +12,7 @@
  * numbers. The tails ripple (a cols wave pinned at the knot).
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
-import { lazyAnim, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
+import { lazyParts, lazyAnim, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "../sprite.ts";
 
 export const SIDEKICK_GINGER_PALETTE = {
   k: "#1c0d07", // outline
@@ -56,7 +56,7 @@ const H = 52;
 const GROUND = 49;
 const CX = 27;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -205,16 +205,16 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold", "wow"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** A dollop of icing on top of its head, leaning a little. */
 PARTS["dollop"] = { grid: [".www.", "wwwwW", "wwWWW"] };
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(24, 3);
   ellipse(cv, 12, 1.5, 12, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 PARTS["stool"] = {
   grid: [
@@ -233,7 +233,7 @@ PARTS["stool"] = {
 
 // ---- Body: a round little cookie with a gumdrop button and an icing hem.
 
-PARTS["body"] = (() => {
+addPart("body", () => {
   const cv = canvas(15, 12);
   const inside = sup(7, 5.5, 7.7, 6.3, 2.3);
   fill(cv, inside, roundL(7, 5.5, 8, 6.6, 0.1));
@@ -245,14 +245,14 @@ PARTS["body"] = (() => {
   }
   stamp(cv, [".rr.", "rErR", "RRRR"], 8, 4);
   return { grid: toGrid(cv) };
-})();
+});
 
 // ---- The scarf: a striped band round the neck, a short end hanging down the chest, and two ends flying behind.
 
 const STRIPE = (x: number, y: number, ph = 0) => ((x + y + ph) & 3) < 2;
 const scarfKey = (red: boolean, lit: boolean) => (red ? (lit ? "s" : "S") : lit ? "v" : "V");
 
-PARTS["band"] = (() => {
+addPart("band", () => {
   const w = 16;
   const cv = canvas(w, 5);
   for (let x = 0; x < w; x++) {
@@ -260,13 +260,13 @@ PARTS["band"] = (() => {
     for (let y = 0; y < 4; y++) cv[y + off]![x] = scarfKey(STRIPE(x, y), y < 2);
   }
   return { grid: toGrid(cv) };
-})();
+});
 
-PARTS["hang"] = (() => {
+addPart("hang", () => {
   const cv = canvas(4, 8);
   for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) if (!(y === 7 && (x & 1))) cv[y]![x] = scarfKey(STRIPE(x, y, 1), x < 2);
   return { grid: toGrid(cv) };
-})();
+});
 
 /** How a tail slopes toward its free end (rising pixels per pixel of length): droop, flat, up, up high. */
 type Slope = "d" | "f" | "u" | "U";

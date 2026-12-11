@@ -19,7 +19,7 @@
  */
 import { caneTip, GINGERBREAD, gingerLayers, type GingerPose } from "./gingerbread.ts";
 import { BOSS_GINGER_INTRO } from "./ginger-intro.ts";
-import { lazyAnim, type Anim, type Character, type Frame, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyTable, type Anim, type Character, type Frame, type Speck } from "./sprite.ts";
 
 type Pt = readonly [number, number];
 const OX = 14; // his drawing space on his frame (gingerbread.ts)
@@ -126,7 +126,7 @@ const superCharge: Anim = lazyAnim(() => ({ loop: true, frames: Array.from({ len
 // ---- superBlast.
 
 const CAST: GingerPose = { crouch: 2, feet: "wide", cane: "thrust", free: "up", glow: true, mood: "shout" };
-const castTip = caneTip(CAST);
+const castTip = lazyTable(() => caneTip(CAST));
 /** The cane's slope pointing at the board: right, a little down. */
 const SLOPE = 0.28;
 /** His ice bolt, slanted down along the cane: a bright shard, tip at (x, y), a trail of frost behind. */
@@ -155,7 +155,7 @@ const shard = (x: number, y: number, trail = 3): Speck[] => {
   return out;
 };
 /** Where the bolt's tip is in the cue frame, frame px: the game's bolt flies on from here. */
-export const SUPER_BLAST_FROM: [number, number] = [castTip[0] + 19, castTip[1] + 5];
+export const SUPER_BLAST_FROM: [number, number] = lazyTable(() => [castTip[0] + 19, castTip[1] + 5]);
 /** After the cue the game's bolt flies on: here only its wake, frost puffs along its path from the cane, fading. */
 const wake = (t: number): Speck[] =>
   [3, 7, 11, 15, 19].flatMap((s, i): Speck[] => {
@@ -165,7 +165,7 @@ const wake = (t: number): Speck[] =>
     return t === 0 && i === 4 ? sparkle(x, y) : [[x, y, i % 2 ? "i" : "F"], [x + 1, y, t ? "f" : "I"]];
   });
 
-const SWING_TIP = ((t) => [t[0] + 1, t[1]] as Pt)(caneTip({ crouch: 3, feet: "wide", cane: "aim" }));
+const SWING_TIP = lazyTable(() => ((t) => [t[0] + 1, t[1]] as Pt)(caneTip({ crouch: 3, feet: "wide", cane: "aim" })));
 /** The swing's swoosh: a band of ice light along a curve from a to b (through c), brightest at its head (b). */
 const swoosh = (a: Pt, c: Pt, b: Pt): Speck[] => {
   const out: Speck[] = [];

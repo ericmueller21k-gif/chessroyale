@@ -14,7 +14,7 @@
  */
 import { canvas, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 const PALETTE: Record<string, string> = {
   k: "#140d0b", // outline
@@ -63,7 +63,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -253,7 +253,7 @@ function hatPart(tilt: number): Painted & { name: string } {
 
 // ---- The body: black back, cream belly, an orange safety sash with a reflective stripe.
 
-const BODY_PART = painted("body", () => {
+const BODY_PART = onUse(() => painted("body", () => {
   const cv = canvas(W, H);
   const body = ell(27.5, 46, 11.5, 9.6);
   const L = roundL(27.5, 46, 11.5, 9.6);
@@ -268,7 +268,7 @@ const BODY_PART = painted("body", () => {
     return Math.abs(off) < 0.5 ? (L(x, y) < 0.25 ? "S" : "s") : orangeT(L(x, y) + 0.15);
   });
   return crop(cv);
-});
+}));
 
 // ---- Wings, tail, legs: painted from points.
 
@@ -332,11 +332,11 @@ PARTS["foot"] = { grid: ["Gggggg"] };
 PARTS["footF"] = { grid: ["GGGGGG"] };
 PARTS["toes"] = { grid: ["g.g", "g.g", "ggG"] };
 PARTS["toesF"] = { grid: ["G.G", "G.G", "GGG", "GGG"] };
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(30, 3);
   paint(cv, ell(14.5, 1, 15, 1.6), () => "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 /** The plank it taps on: standing on end, lit from the left, a few grain lines and peck marks near the top. */
 const PLANK_H = 34;
@@ -463,7 +463,7 @@ function build(p: Pose): Layer[] {
     put("footF", a[0] - 1, a[1] + 1);
   }
 
-  add(BODY_PART, dx, by);
+  add(BODY_PART(), dx, by);
 
   if (sit) {
     const sb = p.bob ?? 0;

@@ -10,7 +10,7 @@ import { canvas, ellipse, inEllipse, inPoly, roundLight, shade, toGrid, type Can
 import type { Anim, Character, Frame, Layer, Part, Speck } from "./sprite.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
-import { lazyAnim } from "./sprite.ts";
+import { lazyAnim, partsOnUse } from "./sprite.ts";
 
 export const CLOWN_PALETTE = {
   k: "#150c11", // outline, seams
@@ -117,16 +117,16 @@ function head(mood: Mood): Part {
 
 // ---- The rest of him.
 
-const hair: Part = (() => {
+const hair = (): Part => {
   const cv = canvas(46, 17);
   const left = [[13, 3], [8, 1], [9, 3], [3, 2], [6, 5], [0, 6], [5, 8], [1, 11], [6, 11], [4, 15], [10, 13], [13, 15]] as const;
   const right = left.map(([x, y]) => [45 - x, y] as const);
   shade(cv, inPoly(left), "qRr", (x, y) => 1.05 - 0.03 * (13 - x) - 0.04 * y);
   shade(cv, inPoly(right), "qRr", (x, y) => 0.9 - 0.04 * (x - 32) - 0.04 * y);
   return { grid: toGrid(cv) };
-})();
+};
 
-const hat: Part = (() => {
+const hat = (): Part => {
   const cv = canvas(17, 13);
   const cone = inPoly([[1, 12], [16, 12], [13, 7], [11, 3], [9, 3], [5, 7]]);
   shade(cv, cone, "12", (x, y) => 0.75 - 0.04 * x + 0.01 * y);
@@ -139,17 +139,17 @@ const hat: Part = (() => {
   cv[1]![9] = "E";
   cv[3]![11] = "Y";
   return { grid: toGrid(cv) };
-})();
+};
 
-const ruff: Part = (() => {
+const ruff = (): Part => {
   const cv = canvas(25, 7);
   shade(cv, inEllipse(12.5, 3.5, 12.5, 3.5), "XWw", (x, y) => 0.8 - 0.25 * ((x - 12.5) / 12.5) - 0.2 * ((y - 3.5) / 3.5));
   // Frills: a dark pleat every other pixel below the top edge.
   cv.forEach((row, y) => row.forEach((k, x) => k !== "." && y >= 2 && x % 2 === 0 && (cv[y]![x] = y >= 5 ? "k" : "X")));
   return { grid: toGrid(cv) };
-})();
+};
 
-const body: Part = (() => {
+const body = (): Part => {
   const cv = canvas(20, 14);
   suit(cv, inPoly([[2, 0], [18, 0], [20, 6], [19, 14], [1, 14], [0, 6]]), (x, y) => 0.8 - 0.035 * x - 0.01 * y);
   for (const y of [4, 8]) {
@@ -159,44 +159,44 @@ const body: Part = (() => {
     cv[y + 1]![10] = "Y";
   }
   return { grid: toGrid(cv) };
-})();
+};
 
-const sleeve: Part = (() => {
+const sleeve = (): Part => {
   const cv = canvas(7, 8);
   suit(cv, inEllipse(3.5, 4, 3.5, 4), (x, y) => 0.85 - 0.06 * x - 0.03 * y, 3);
   return { grid: toGrid(cv) };
-})();
+};
 
-const glove: Part = (() => {
+const glove = (): Part => {
   const cv = canvas(6, 5);
   shade(cv, inEllipse(3, 2.5, 3, 2.5), "XWw", roundLight(3, 2.5, 3, 2.5, 0.15));
   cv[3]![1] = "W";
   cv[3]![3] = "W";
   return { grid: toGrid(cv) };
-})();
+};
 
-const hips: Part = (() => {
+const hips = (): Part => {
   const cv = canvas(26, 10);
   const inside = (x: number, y: number) => inEllipse(5.5, 5.5, 5.8, 4.5)(x, y) || inEllipse(20.5, 5.5, 5.8, 4.5)(x, y) || (x >= 6 && x < 20 && y < 3);
   suit(cv, inside, (x, y) => 0.8 - 0.03 * x - 0.03 * y, 4, 1);
   return { grid: toGrid(cv) };
-})();
+};
 
-const shins: Part = (() => {
+const shins = (): Part => {
   const cv = canvas(18, 9);
   suit(cv, (x) => (x >= 1 && x <= 5) || (x >= 12 && x <= 16), (x) => 0.7 - 0.03 * x, 3);
   return { grid: toGrid(cv) };
-})();
+};
 
-const shoe: Part = (() => {
+const shoe = (): Part => {
   const cv = canvas(10, 4);
   shade(cv, inEllipse(5, 2.2, 5, 2.2), "Oo", roundLight(5, 2, 5, 2.2, 0.15));
   cv[1]![2] = "E";
   return { grid: toGrid(cv) };
-})();
+};
 
 /** The pogo's rigid top: handlebar, shaft (into the spring tube) and foot bar. */
-const pogoTop: Part = (() => {
+const pogoTop = (): Part => {
   const cv = canvas(20, 22);
   for (let x = 0; x < 20; x++) {
     cv[0]![x] = "s";
@@ -207,7 +207,7 @@ const pogoTop: Part = (() => {
     cv[y]![10] = "S";
   }
   return { grid: toGrid(cv) };
-})();
+};
 
 /** The foot bar, under the shoes. */
 const footBar: Part = { grid: ["rrrrrrrrrrrrrrrrrrrr", "RRRRRRRRRRRRRRRRRRRR"] };
@@ -215,25 +215,26 @@ const footBar: Part = { grid: ["rrrrrrrrrrrrrrrrrrrr", "RRRRRRRRRRRRRRRRRRRR"] }
 /** The spring tube and the rubber tip. */
 const pogoBottom: Part = { grid: [".tSSt.", ".tSSt.", ".tttt.", ".tSSt.", ".tSSt.", ".tttt.", ".tSSt.", "rrrrrr", "rrrrRR", ".RRRR."] };
 
-const shadow: Part = (() => {
+const shadow = (): Part => {
   const cv = canvas(22, 3);
   ellipse(cv, 11, 1.5, 11, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 
 /** A cream pie (his passive power), side on: a cherry, the cream, the crust and the tin. */
 const pie: Part = { grid: ["....rr....", "..wwEwww..", ".wwwwwwWW.", "oooooooooo", ".OSSSSSSO."] };
 
-const PARTS = {
-  pie,
-  head: head("grin"),
-  headLaugh: head("laugh"),
-  headHurt: head("hurt"),
-  headSmug: head("smug"),
-  headRattled: head("rattled"),
-  headThink: head("think"),
-  headHonk: head("honk"),
-  headOut: head("out"),
+/** His parts, each painted the first time a frame draws it. */
+const PART_MAKERS = {
+  pie: () => pie,
+  head: () => head("grin"),
+  headLaugh: () => head("laugh"),
+  headHurt: () => head("hurt"),
+  headSmug: () => head("smug"),
+  headRattled: () => head("rattled"),
+  headThink: () => head("think"),
+  headHonk: () => head("honk"),
+  headOut: () => head("out"),
   hair,
   hat,
   ruff,
@@ -244,11 +245,12 @@ const PARTS = {
   shins,
   shoe,
   pogoTop,
-  footBar,
-  pogoBottom,
+  footBar: () => footBar,
+  pogoBottom: () => pogoBottom,
   shadow,
 };
-const HEADS: Record<Mood, keyof typeof PARTS> = {
+const PARTS = partsOnUse(PART_MAKERS);
+const HEADS: Record<Mood, keyof typeof PART_MAKERS> = {
   grin: "head",
   laugh: "headLaugh",
   hurt: "headHurt",
@@ -290,7 +292,7 @@ export interface ClownPose {
   fallen?: boolean;
 }
 
-const at = (part: keyof typeof PARTS, x: number, y: number, extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
+const at = (part: keyof typeof PART_MAKERS, x: number, y: number, extra: Partial<Layer> = {}): Layer => ({ part, x: OX + x, y: OY + y, ...extra });
 
 export function clownLayers(p: ClownPose): Layer[] {
   if (p.fallen) return fallenLayers(p);
@@ -303,7 +305,7 @@ export function clownLayers(p: ClownPose): Layer[] {
   const hx = p.headDx ?? 0;
   const hy = b + (p.headDy ?? 0);
   const m = (x: number, w: number) => (p.flip ? 48 - x - w : x) + dx;
-  const L = (part: keyof typeof PARTS, x: number, w: number, y: number, extra: Partial<Layer> = {}) => at(part, m(x, w), y, { flipX: p.flip, ...extra });
+  const L = (part: keyof typeof PART_MAKERS, x: number, w: number, y: number, extra: Partial<Layer> = {}) => at(part, m(x, w), y, { flipX: p.flip, ...extra });
   const right = p.right ?? "bar";
   const left = p.left ?? "bar";
   const gloveR: Record<string, [number, number]> = { bar: [30, 30 + top], chin: [26, 20 + b], nose: [24, 13 + hy], point: [39, 23 + b], up: [36, 8 + b], back: [40, 6 + b] };
@@ -336,7 +338,7 @@ function fallenLayers(p: ClownPose): Layer[] {
   const dx = p.dx ?? 0;
   const b = 13; // the body sunk to the ground
   const hy = b + 1 + (p.headDy ?? 0);
-  const L = (part: keyof typeof PARTS, x: number, y: number, extra: Partial<Layer> = {}) => at(part, x + dx, y, extra);
+  const L = (part: keyof typeof PART_MAKERS, x: number, y: number, extra: Partial<Layer> = {}) => at(part, x + dx, y, extra);
   return [
     at("shadow", 11 + dx, GROUND - 1),
     L("pogoTop", 26, GROUND - 21, { rot: 1 }),

@@ -9,7 +9,7 @@
  * handful of numbers. The cane hand (his right, on our left) always grips the cane; the other arm is free.
  */
 import { canvas, ellipse, inEllipse, roundLight, shade, toGrid, type Canvas } from "./paint.ts";
-import { lazyAnim, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, lazyTable, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { KING_ATTACK } from "@chessroyale/chess";
 import { groundShadow, moved } from "./attack-frame.ts";
 
@@ -139,7 +139,7 @@ function head(mood: Mood, cracks = 0): Part {
 
 // ---- Torso, bow tie.
 
-const torso: Part = (() => {
+const torso = (): Part => {
   const cv = canvas(22, 19);
   const inside = (x: number, y: number) => {
     const cx = Math.max(3, Math.min(18, x + 0.5));
@@ -153,7 +153,7 @@ const torso: Part = (() => {
   // The icing belt.
   icingLine(cv, 2, 19, () => 15);
   return { grid: toGrid(cv) };
-})();
+};
 
 const bowTie: Part = {
   grid: [
@@ -165,11 +165,11 @@ const bowTie: Part = {
   ],
 };
 
-const shadow: Part = (() => {
+const shadow = (): Part => {
   const cv = canvas(32, 3);
   ellipse(cv, 16, 1.5, 16, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 
 // ---- Limbs: a thick round stroke along a few points, cylinder-shaded, with an icing cuff near the end.
 
@@ -294,9 +294,13 @@ function paintCane(grip: Pt, dir: Pt, up: number, down: number, curl: 1 | -1 = 1
 
 // ---- Parts and poses.
 
-const PARTS: Record<string, Part> = { torso, bowTie, shadow };
+// (Each painted the first time a frame draws it.)
+const { parts: PARTS, add: addPart } = lazyParts();
+addPart("torso", torso);
+addPart("bowTie", () => bowTie);
+addPart("shadow", shadow);
 const MOODS: readonly Mood[] = ["angry", "laugh", "shout", "hurt", "smug", "rattled", "think", "out", "jab"];
-for (const m of MOODS) for (const c of [0, 1, 2]) PARTS[`head:${m}:${c}`] = head(m, c);
+for (const m of MOODS) for (const c of [0, 1, 2]) addPart(`head:${m}:${c}`, () => head(m, c));
 
 const LIMBS = new Map<string, Painted>();
 function limb(kind: "arm" | "leg", pts: readonly Pt[]): { name: string; at: Pt } {
@@ -704,7 +708,7 @@ const entrance: Anim = lazyAnim(() => ({
  */
 const RAISE: GingerPose = { crouch: 1, cane: "raise", glow: true, mood: "shout" };
 const CAST: GingerPose = { crouch: 2, feet: "wide", cane: "thrust", free: "up", glow: true, mood: "shout" };
-const castTip = caneTip(CAST);
+const castTip = lazyTable(() => caneTip(CAST));
 /** Frost gathering round the cane's hook as he charges it. */
 const gather = (n: number): Speck[] => {
   const [hx, hy] = [OX + 12, OY + 4];

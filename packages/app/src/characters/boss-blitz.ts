@@ -1043,7 +1043,7 @@ const JOLT: Pt = [-4, -4];
 const SLAM_AT = (c: Pt): Pt => [25.5 + c[0], 54 + c[1]];
 const smear = (pts: readonly Pt[]): Speck[] => pts.map(([x, y], i) => sp(x, y, ["N", "N", "M", "M", "J", "J"][i] ?? "J"));
 const ANGRY: Pose = { angry: true, ears: 3, eyes: "half" };
-const slam: Anim = {
+const slam: Anim = lazyAnim(() => ({
   loop: true,
   frames: [
     F(140, { ...ANGRY, clock: HOLD, at: [60, 21], gesture: "open", lift: 2, head: [1, -1], mouth: "grimace", tail: 3 }),
@@ -1069,12 +1069,12 @@ const slam: Anim = {
     }),
     F(110, { ...ANGRY, clock: HOLD, at: [57, 27], gesture: "open", lift: 1, head: [1, 0], mouth: "grimace", flag: -1, tail: 2 }),
   ],
-};
+}));
 
 /** FakeSmug (loop, 1290 ms): "I'm going again": leaning back, chin up, sly at us, buffing his claws on his jacket, then a
  * slow finger gun at the board (his second move) and back; the tail flicking. */
 const SMUG: Pose = { head: [2, -1], eyes2: "sly", mouth: "grin", brow: 1 };
-const fakeSmug: Anim = {
+const fakeSmug: Anim = lazyAnim(() => ({
   loop: true,
   frames: [
     F(150, { ...SMUG, at: [39, 51], tail: 0 }),
@@ -1085,7 +1085,7 @@ const fakeSmug: Anim = {
     F(420, { ...SMUG, at: POINT, gesture: "point", head: [1, -1], brow: 2, tail: -2 }, { specks: star(POINT[0] - 10, POINT[1] - 1) }),
     F(140, { ...SMUG, at: [34, 50], tail: -1 }),
   ],
-};
+}));
 
 /** JkLaugh (once, 1390 ms): "Nahh, jk bro": he bursts out laughing, head thrown back, eyes shut, slapping his knee twice,
  * shoulders bouncing; straightens up with a wink and a finger gun; ends on his idle's first pose. */
@@ -1096,7 +1096,7 @@ const haha = (x: number, y: number): Speck[] => [
   sp(x - 1, y, "O"), sp(x - 2, y, "N"), sp(x - 3, y, "M"),
   sp(x, y + 5, "O"), sp(x - 1, y + 6, "N"), sp(x - 2, y + 7, "M"),
 ];
-const jkLaugh: Anim = {
+const jkLaugh: Anim = lazyAnim(() => ({
   loop: false,
   frames: [
     F(120, { head: [3, -2], eyes2: "joy", mouth: "wide", brow: 2, ears: 1, at: [53, 38], gesture: "open", lift: 2, tail: 3 }, { cue: "laugh", specks: haha(17, 34) }),
@@ -1110,7 +1110,7 @@ const jkLaugh: Anim = {
     F(380, { at: [24, 47], gesture: "point", eyes2: "wink", mouth: "grin", brow: 2, tail: 1 }, { specks: star(12, 44, true) }),
     F(180, {}),
   ],
-};
+}));
 
 export const BOSS_BLITZ: Character = {
   id: "dash",

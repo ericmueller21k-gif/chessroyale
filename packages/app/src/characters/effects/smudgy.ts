@@ -22,7 +22,7 @@
 import { canvas, edge, ellipse, inEllipse, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
 import { SQUARE, hitAnims, type Pt } from "./common.ts";
-import { lazyParts, lazyAnim } from "../sprite.ts";
+import { partsOnUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const PAINT_PALETTE: Record<string, string> = {
   k: "#2a1c06", // outline: a dark brown that reads on every square
@@ -103,7 +103,7 @@ const { parts: splashParts, add: addSplashParts } = lazyParts();
 const splashAnims: Record<string, Anim> = {};
 for (const [v, name] of ["A", "B", "C"].entries()) {
   for (const [s, id] of [[0.4, "s0"], [0.75, "s1"], [1.12, "s2"], [1, "hold"], [1, "hold2"]] as const) addSplashParts(`${name}${id}`, () => splashPart(v, s, id === "hold2" ? 3 : 0));
-  splashAnims[`land${name}`] = {
+  splashAnims[`land${name}`] = lazyAnim(() => ({
     loop: false,
     frames: [
       frame(50, [L(`${name}s0`)], { cue: "splat" }),
@@ -111,9 +111,9 @@ for (const [v, name] of ["A", "B", "C"].entries()) {
       frame(70, [L(`${name}s2`)], { specks: droplets(1) }),
       frame(40, [L(`${name}hold`)], { specks: droplets(2) }),
     ],
-  };
+  }));
   splashAnims[`hold${name}`] = { loop: true, frames: [frame(500, [L(`${name}hold`)]), frame(400, [L(`${name}hold2`)])] };
-  splashAnims[`fade${name}`] = {
+  splashAnims[`fade${name}`] = lazyAnim(() => ({
     loop: false,
     frames: [
       frame(80, [L(`${name}hold`)], { pal: faded("d8") }),
@@ -121,7 +121,7 @@ for (const [v, name] of ["A", "B", "C"].entries()) {
       frame(80, [L(`${name}hold`)], { pal: faded("50") }),
       frame(20),
     ],
-  };
+  }));
 }
 export const PAINT_SPLASH: Character = {
   id: "paint-splash",
@@ -170,7 +170,7 @@ export const PAINT_DRIP: Character = {
   h: SQUARE,
   foot: [16, 31],
   palette: PAINT_PALETTE,
-  parts: { d1: dripPart(0.2), d2: dripPart(0.45), d3: dripPart(0.7), d4: dripPart(1), d5: dripPart(1, true) },
+  parts: partsOnUse({ d1: () => dripPart(0.2), d2: () => dripPart(0.45), d3: () => dripPart(0.7), d4: () => dripPart(1), d5: () => dripPart(1, true) }),
   anims: {
     drip: lazyAnim(() => ({
       loop: false,
@@ -236,7 +236,7 @@ const { parts: strokeParts, add: addStrokeParts } = lazyParts();
 const strokeAnims: Record<string, Anim> = {};
 for (const [tint, ramp] of [["C", "cCx"], ["N", "nNM"]] as const) {
   for (const [reach, id] of [[0.4, "a"], [0.78, "b"], [1, "c"]] as const) addStrokeParts(`${tint}${id}`, () => strokePart(reach, ramp));
-  strokeAnims[`stroke${tint}`] = {
+  strokeAnims[`stroke${tint}`] = lazyAnim(() => ({
     loop: false,
     frames: [
       frame(40, [L(`${tint}a`)], { cue: "swoosh" }),
@@ -246,7 +246,7 @@ for (const [tint, ramp] of [["C", "cCx"], ["N", "nNM"]] as const) {
       frame(60, [L(`${tint}c`)], { pal: faded("58") }),
       frame(20),
     ],
-  };
+  }));
 }
 export const BRUSH_STROKE: Character = {
   id: "brush-stroke",
@@ -268,8 +268,8 @@ export const PAINT_FLY: Character = {
   h: SQUARE,
   foot: [16, 16],
   palette: PAINT_PALETTE,
-  parts: {
-    a: part((cv) => {
+  parts: partsOnUse({
+    a: () => part((cv) => {
       ellipse(cv, 17, 15, 5.5, 5, "R");
       ellipse(cv, 12, 18, 2.4, 2.2, "R");
       ellipse(cv, 21, 11, 2.4, 2.2, "R");
@@ -279,7 +279,7 @@ export const PAINT_FLY: Character = {
       edge(cv, 0, -1, "R", "K");
       cv[12]![15] = "w";
     }),
-    b: part((cv) => {
+    b: () => part((cv) => {
       ellipse(cv, 17, 15, 5, 5.5, "R");
       ellipse(cv, 11, 17, 2.2, 2.4, "R");
       ellipse(cv, 22, 12, 2.2, 2.4, "R");
@@ -290,7 +290,7 @@ export const PAINT_FLY: Character = {
       edge(cv, 0, -1, "R", "K");
       cv[12]![15] = "w";
     }),
-  },
+  }),
   anims: { fly: lazyAnim(() => ({ loop: true, frames: [frame(70, [L("a")]), frame(70, [L("b")])] })) },
 };
 

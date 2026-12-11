@@ -240,20 +240,22 @@ export const LIFE_H = 15;
 /** The bulbs' x (their middle) along the strand. */
 const LIFE_X = Array.from({ length: 10 }, (_, i) => 7 + 9 * i);
 const lifeWireY = (x: number) => Math.round(2 + 2.2 * Math.sin((Math.PI * (x - 1)) / (LIFE_W - 3)) + 0.7 * Math.sin((Math.PI * 4 * (x - 1)) / (LIFE_W - 3)));
-const LIFE_PARTS: Record<string, Part> = {
-  wire: (() => {
-    const cv = canvas(LIFE_W, LIFE_H);
-    for (let x = 1; x < LIFE_W - 1; x++) cv[lifeWireY(x)]![x] = "w";
-    return { grid: toGrid(cv) };
-  })(),
-};
+// (Each painted the first time a frame draws it.)
+const { parts: LIFE_PARTS, add: addLife } = lazyParts();
+addLife("wire", () => {
+  const cv = canvas(LIFE_W, LIFE_H);
+  for (let x = 1; x < LIFE_W - 1; x++) cv[lifeWireY(x)]![x] = "w";
+  return { grid: toGrid(cv) };
+});
 for (let b = 0; b < 10; b++) {
   const [M, S, G, L] = LIFE_KEYS[b]!;
-  LIFE_PARTS[`on${b}`] = { grid: [".WW..", ".ww..", `${G}${M}${M}${M}${S}`, `${M}${M}${M}${M}${S}`, `${M}${M}${M}${S}${S}`, `.${M}${S}${S}.`, `..${S}..`] };
-  LIFE_PARTS[`off${b}`] = { grid: [".WW..", ".ww..", "gooOO", "ooooO", "oooOO", ".oOO.", "..O.."] };
-  const glow = canvas(9, 11);
-  ellipse(glow, 4.5, 6.5, 4.5, 4.5, L);
-  LIFE_PARTS[`glow${b}`] = { grid: toGrid(glow), outline: false };
+  addLife(`on${b}`, () => ({ grid: [".WW..", ".ww..", `${G}${M}${M}${M}${S}`, `${M}${M}${M}${M}${S}`, `${M}${M}${M}${S}${S}`, `.${M}${S}${S}.`, `..${S}..`] }));
+  addLife(`off${b}`, () => ({ grid: [".WW..", ".ww..", "gooOO", "ooooO", "oooOO", ".oOO.", "..O.."] }));
+  addLife(`glow${b}`, () => {
+    const glow = canvas(9, 11);
+    ellipse(glow, 4.5, 6.5, 4.5, 4.5, L);
+    return { grid: toGrid(glow), outline: false };
+  });
 }
 /** The strand with `lit` bulbs on (the first ones), bulb `flick` drawn the other way (flickering), a glint on frame `g`. */
 function life(lit: number, ms: number, o: { flick?: number; g?: number; cue?: string; spark?: number } = {}): Frame {
@@ -284,13 +286,13 @@ export const LIFE_STRAND: Character = {
   swap: lightsSwap(LIFE_KEYS),
   parts: LIFE_PARTS,
   anims: {
-    ...Object.fromEntries(Array.from({ length: 11 }, (_, n) => [`lit${n}`, { loop: true, frames: n ? [0, 1, 2, 3].map((i) => life(n, i === 0 ? 400 : 260, { g: i })) : [life(0, 600)] } satisfies Anim])),
+    ...Object.fromEntries(Array.from({ length: 11 }, (_, n) => [`lit${n}`, lazyAnim(() => ({ loop: true, frames: n ? [0, 1, 2, 3].map((i) => life(n, i === 0 ? 400 : 260, { g: i })) : [life(0, 600)] }))])),
     // A bulb going out (a wrong move into the dark): it flickers, fizzes, sparks and dies, ending with one fewer lit.
     ...Object.fromEntries(
       Array.from({ length: 10 }, (_, i) => {
         const from = i + 1;
         const b = from - 1;
-        return [`out${from}`, { loop: false, frames: [life(from, 70, { flick: b, cue: "fizz" }), life(from, 60), life(from, 50, { flick: b }), life(from, 60), life(from, 40, { flick: b }), life(from - 1, 90, { spark: b }), life(from - 1, 220)] } satisfies Anim];
+        return [`out${from}`, lazyAnim(() => ({ loop: false, frames: [life(from, 70, { flick: b, cue: "fizz" }), life(from, 60), life(from, 50, { flick: b }), life(from, 60), life(from, 40, { flick: b }), life(from - 1, 90, { spark: b }), life(from - 1, 220)] }))];
       }),
     ),
   },
@@ -321,20 +323,21 @@ function sixStrip(w: number) {
     const sag = Math.min(1.8, (b - a) / 9) * (i === 0 || i === anchors.length - 2 ? 0.6 : 1);
     return Math.round(1 + 0.9 * Math.sin((Math.PI * (x - 1)) / (w - 3)) + sag * Math.sin((Math.PI * (x - a)) / (b - a)));
   };
-  const parts: Record<string, Part> = {
-    wire: (() => {
-      const cv = canvas(w, STRIP_H);
-      for (let x = 1; x < w - 1; x++) cv[wireY(x)]![x] = "w";
-      return { grid: toGrid(cv) };
-    })(),
-  };
+  const { parts, add } = lazyParts();
+  add("wire", () => {
+    const cv = canvas(w, STRIP_H);
+    for (let x = 1; x < w - 1; x++) cv[wireY(x)]![x] = "w";
+    return { grid: toGrid(cv) };
+  });
   for (let b = 0; b < STRIP_BULBS; b++) {
     const [M, S, G, L] = STRIP_KEYS[b]!;
-    parts[`on${b}`] = { grid: [".WW..", ".ww..", `${G}${M}${M}${M}${S}`, `${M}${M}${M}${M}${S}`, `${M}${M}${M}${S}${S}`, `.${M}${S}${S}.`, `..${S}..`] };
-    parts[`off${b}`] = { grid: [".WW..", ".ww..", "gooOO", "ooooO", "oooOO", ".oOO.", "..O.."] };
-    const glow = canvas(9, 11);
-    ellipse(glow, 4.5, 6.5, 4.5, 4.5, L);
-    parts[`glow${b}`] = { grid: toGrid(glow), outline: false };
+    add(`on${b}`, () => ({ grid: [".WW..", ".ww..", `${G}${M}${M}${M}${S}`, `${M}${M}${M}${M}${S}`, `${M}${M}${M}${S}${S}`, `.${M}${S}${S}.`, `..${S}..`] }));
+    add(`off${b}`, () => ({ grid: [".WW..", ".ww..", "gooOO", "ooooO", "oooOO", ".oOO.", "..O.."] }));
+    add(`glow${b}`, () => {
+      const glow = canvas(9, 11);
+      ellipse(glow, 4.5, 6.5, 4.5, 4.5, L);
+      return { grid: toGrid(glow), outline: false };
+    });
   }
   /** The strip with `lit` bulbs on (the first ones), bulb `flick` drawn the other way (flickering), a glint on frame `g`. */
   const frame = (lit: number, ms: number, o: { flick?: number; g?: number; cue?: string; spark?: number } = {}): Frame => {
@@ -372,7 +375,7 @@ function sixStrand(id: string, w: number): Character {
     swap: lightsSwap(STRIP_KEYS),
     parts: s.parts,
     anims: {
-      ...Object.fromEntries(Array.from({ length: STRIP_BULBS + 1 }, (_, n) => [`lit${n}`, { loop: true, frames: n ? [0, 1, 2, 3].map((i) => f(n, i === 0 ? 400 : 260, { g: i })) : [f(0, 600)] } satisfies Anim])),
+      ...Object.fromEntries(Array.from({ length: STRIP_BULBS + 1 }, (_, n) => [`lit${n}`, lazyAnim(() => ({ loop: true, frames: n ? [0, 1, 2, 3].map((i) => f(n, i === 0 ? 400 : 260, { g: i })) : [f(0, 600)] }))])),
       // A bulb going out (a move made): it flickers, sparks and dies, ending with one fewer lit.
       ...Object.fromEntries(
         Array.from({ length: STRIP_BULBS }, (_, i) => {
@@ -486,9 +489,9 @@ for (let tile = 0; tile < NIGHT_TILES; tile++)
   for (const light of [false, true]) {
     const sfx = `${tile}${light ? "L" : "D"}`;
     /** Night, while it lasts: deep dark, the squares' edges faint violet, smoke drifting across. */
-    nightAnims[`night${sfx}`] = { loop: true, frames: Array.from({ length: 8 }, (_, f): Frame => ({ ms: 220, layers: [tileLayer(nightPart(tile, f, light))] })) };
+    nightAnims[`night${sfx}`] = lazyAnim(() => ({ loop: true, frames: Array.from({ length: 8 }, (_, f): Frame => ({ ms: 220, layers: [tileLayer(nightPart(tile, f, light))] })) }));
     /** The last smash: the lights flicker out and it's night (ends on the night's first look). */
-    nightAnims[`dim3${sfx}`] = {
+    nightAnims[`dim3${sfx}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 60, layers: [tileLayer(nightPart(tile, 0, light))] },
@@ -497,9 +500,9 @@ for (let tile = 0; tile < NIGHT_TILES; tile++)
         { ms: 50, layers: [tileLayer("dim2s")] },
         { ms: 200, layers: [tileLayer(nightPart(tile, 0, light))] },
       ],
-    };
+    }));
     /** The smoke closing back over a square that showed its piece (ends on the night's first look). */
-    nightAnims[`close${sfx}`] = {
+    nightAnims[`close${sfx}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 70, layers: [tileLayer("blown14")] },
@@ -507,9 +510,9 @@ for (let tile = 0; tile < NIGHT_TILES; tile++)
         { ms: 70, layers: [tileLayer("blown4")] },
         { ms: 120, layers: [tileLayer(nightPart(tile, 0, light))] },
       ],
-    };
+    }));
     /** The lights coming back: the night lifts in steps, a glint as it goes. Ends empty. */
-    nightAnims[`dawn${sfx}`] = {
+    nightAnims[`dawn${sfx}`] = lazyAnim(() => ({
       loop: false,
       frames: [
         { ms: 80, layers: [tileLayer(nightPart(tile, 2, light))], specks: nightGlint(16, 16) },
@@ -518,7 +521,7 @@ for (let tile = 0; tile < NIGHT_TILES; tile++)
         { ms: 100, layers: [tileLayer("dim1")] },
         { ms: 60, layers: [] },
       ],
-    };
+    }));
   }
 /** A found piece flashes back into view: a violet flash, the smoke blown out to the edges, a violet rim while it shows. */
 nightAnims.found = {
@@ -662,7 +665,7 @@ for (const kind of ["F", "B"] as const)
   for (const side of ["L", "R"] as const)
     for (let c = 0; c < 3; c++) {
       const sp = (step: 0 | 1 | 2) => (side === "L" ? lashFrame(kind, c, step) : flipSpecks(lashFrame(kind, c, step)));
-      lashAnims[`hit${kind}${side}${c}`] = {
+      lashAnims[`hit${kind}${side}${c}`] = lazyAnim(() => ({
         loop: false,
         frames: [
           { ms: 50, layers: [], specks: sp(0) },
@@ -670,7 +673,7 @@ for (const kind of ["F", "B"] as const)
           { ms: 60, layers: [], specks: sp(2) },
           { ms: 20, layers: [] },
         ],
-      };
+      }));
     }
 /**
  * A lash landing on a king's square: `hit<F|B><L|R><c>`: a forehand (straight, high) or backhand (rising, low), coming

@@ -8,7 +8,7 @@
  * see-through body so the pieces under it read.
  */
 import { canvas, line, toGrid, type Canvas } from "../paint.ts";
-import { lazyAnim, lazyParts, type Character, type Frame, type Part, type Speck } from "../sprite.ts";
+import { lazyAnim, lazyParts, onUse, type Character, type Frame, type Part, type Speck } from "../sprite.ts";
 
 const SQUARE = 32;
 const W = 3 * SQUARE;
@@ -84,34 +84,34 @@ const BRANCHES: readonly (readonly Pt[])[] = [
   [[13, 92], [15, 88], [19, 87]],
   [[92, 47], [88, 46], [86, 43]],
 ];
-const CRACKS: Canvas = (() => {
+const cracks = onUse((): Canvas => {
   const cv = canvas(W, W);
   const draw = (pts: readonly Pt[], k: string) => pts.forEach((p, n) => n > 0 && line(cv, pts[n - 1]![0], pts[n - 1]![1], p[0], p[1], k));
   BRANCHES.forEach((b) => draw(b, "c"));
   TRUNKS.forEach((t) => draw(t, "C"));
   return cv;
-})();
+});
 /** The cracks and a few facet edges (tone changes only, not drawn): the facets' walls. */
-const WALLS: Canvas = (() => {
-  const cv = CRACKS.map((r) => [...r]);
+const walls = onUse((): Canvas => {
+  const cv = cracks().map((r) => [...r]);
   const edges: readonly (readonly [number, number, number, number])[] = [
     [36, 37, 3, 50], [55, 41, 92, 52], [59, 59, 46, 92], [52, 45, 45, 3],
     [79, 31, 92, 10], [16, 68, 22, 92], [73, 28, 58, 3], [10, 32, 3, 8], [79, 68, 92, 88], [41, 56, 3, 80],
   ];
   for (const [x0, y0, x1, y1] of edges) line(cv, x0, y0, x1, y1, "w");
   return cv;
-})();
+});
 
 /**
  * Facets: the shards between the cracks, each its own tint (lighter toward the top left). A label per pixel of the
  * whole block, from a flood between the cracks.
  */
-const FACET: string[][] = (() => {
+const facet = onUse((): string[][] => {
   const label: number[][] = Array.from({ length: W }, () => Array<number>(W).fill(-1));
   const regions: { n: number; sx: number; sy: number }[] = [];
   for (let y = 0; y < W; y++)
     for (let x = 0; x < W; x++) {
-      if (label[y]![x] !== -1 || !BIG(x, y) || WALLS[y]![x] !== ".") continue;
+      if (label[y]![x] !== -1 || !BIG(x, y) || walls()[y]![x] !== ".") continue;
       const id = regions.length;
       const reg = { n: 0, sx: 0, sy: 0 };
       regions.push(reg);
@@ -125,7 +125,7 @@ const FACET: string[][] = (() => {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           const qx = px + dx;
           const qy = py + dy;
-          if (qx < 0 || qy < 0 || qx >= W || qy >= W || label[qy]![qx] !== -1 || !BIG(qx, qy) || WALLS[qy]![qx] !== ".") continue;
+          if (qx < 0 || qy < 0 || qx >= W || qy >= W || label[qy]![qx] !== -1 || !BIG(qx, qy) || walls()[qy]![qx] !== ".") continue;
           label[qy]![qx] = id;
           stack.push([qx, qy]);
         }
@@ -139,7 +139,7 @@ const FACET: string[][] = (() => {
   });
   // (The walls between facets that aren't cracks take the tone of the facet to their left or above.)
   return label.map((row, y) => row.map((id, x) => (id >= 0 ? tone[id]! : tone[label[y]![x - 1] ?? -1] ?? tone[label[y - 1]?.[x] ?? -1] ?? "a")));
-})();
+});
 
 /** Where a piece stands: the middle of a square (kept thin: no highlights, no frost). */
 const inPieceZone = (x: number, y: number) => {
@@ -271,7 +271,7 @@ function paintIce(o: IceOpts): Part {
         else if (tl2) k = "q";
         else {
           // Facets: wedges around the blast, lighter toward the top left.
-          k = o.cracks ? FACET[y]![x]! : x + y < 92 ? "a" : "A";
+          k = o.cracks ? facet()[y]![x]! : x + y < 92 ? "a" : "A";
         }
         cv[y]![x] = k;
       } else if (isFrost(x, y)) {
@@ -310,12 +310,12 @@ function paintIce(o: IceOpts): Part {
   if (o.cracks)
     for (let y = 0; y < W; y++)
       for (let x = 0; x < W; x++) {
-        const k = CRACKS[y]![x]!;
+        const k = cracks()[y]![x]!;
         if (k === "." || !isIce(x, y) || Math.hypot(x - 48, y - 48) > o.cracks) continue;
         if (o.apart && !N4.every(([dx, dy]) => isIce(x + dx, y + dy))) continue;
         cv[y]![x] = k === "C" && inPieceZone(x, y) ? "c" : k;
         // A chipped, lit edge beside the deep cracks.
-        if (k === "C" && !inPieceZone(x, y) && body(x + 1, y) && CRACKS[y]![x + 1] === ".") cv[y]![x + 1] = "i";
+        if (k === "C" && !inPieceZone(x, y) && body(x + 1, y) && cracks()[y]![x + 1] === ".") cv[y]![x + 1] = "i";
       }
 
   // Frost crystals in the block's four corners, opaque.
@@ -349,7 +349,7 @@ const crackGlint = (r0: number, r1: number): Speck[] => {
   const out: Speck[] = [];
   for (let y = 4; y < W - 4; y++)
     for (let x = 4; x < W - 4; x++) {
-      if (CRACKS[y]![x] === ".") continue;
+      if (cracks()[y]![x] === ".") continue;
       const d = Math.hypot(x - 48, y - 48);
       if (d >= r0 && d <= r1) out.push([x, y, d - r0 < 2 ? "i" : "I"]);
     }

@@ -13,7 +13,7 @@
  */
 import { canvas, ellipse, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { onUse, lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#1e0e05", // outline
@@ -59,7 +59,7 @@ const W = 64;
 const H = 64;
 const GROUND = 61;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 interface Painted {
   part: Part;
   at: Pt;
@@ -229,18 +229,18 @@ function head(mood: Mood): Part {
   return { grid: toGrid(cv) };
 }
 const MOODS: readonly Mood[] = ["calm", "blink", "happy", "cheer", "think", "thinkBlink", "smug", "rattled", "hurt", "out", "bold"];
-for (const m of MOODS) PARTS[`head:${m}`] = head(m);
+for (const m of MOODS) addPart(`head:${m}`, () => head(m));
 
 /** The near ear: out to our left behind the head, three ways. */
 PARTS["ear:mid"] = { grid: ["..ddcc..", ".dqqqCc.", "dqqqCCcc", ".dqqCccc", "..ddcc.."] };
 PARTS["ear:up"] = { grid: ["dd......", "dqdcc...", ".dqqCc..", "..dqCCcc", "...dcccc"] };
 PARTS["ear:down"] = { grid: ["........", "...ddcc.", ".ddqqCcc", "dqqqCccc", ".dqqCcc.", "..dd...."] };
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(34, 3);
   ellipse(cv, 17, 1.5, 17, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 PARTS["hoof"] = { grid: ["bNb..", "bbbbb", "BBBBB"] };
 PARTS["tuft"] = { grid: [".Nb.", "NbbB", "bbBb", ".bB."] };
@@ -308,7 +308,7 @@ function bodyPart(): Painted {
   }
   return crop(cv);
 }
-const BODY_PART = painted("body", bodyPart);
+const BODY_PART = onUse(() => painted("body", bodyPart));
 
 // ---- Limbs: a round stroke through a few points, three bands of light, a knobbly knee, a hoof or a ball at the end.
 
@@ -484,7 +484,7 @@ function build(p: Pose): { layers: Layer[]; tip: Pt | null } {
     if (arm === null) stand("nf", true);
   }
 
-  add(BODY_PART, ux, uy);
+  add(BODY_PART(), ux, uy);
   if (lie) {
     add(legPart([27 + dx, 54], [34 + dx, 57], [39 + dx, 58], true));
     put("hoof", 38 + dx, 58);

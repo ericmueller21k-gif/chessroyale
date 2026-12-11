@@ -24,7 +24,7 @@ import { KING_ATTACK } from "@chessroyale/chess";
 import type { Beat } from "./boss-beats.ts";
 import { DEFAULT_LIGHTS, LIGHT_BULBS, bulbColour, lightsSwap } from "./lights.ts";
 import { canvas, ellipse, line, poly, toGrid, type Canvas } from "./paint.ts";
-import { lazyAnim, lazyParts, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, lieDown, onUse, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 /**
  * Each bulb's keys, by its number on the strand: [main, shade, glint, glow] (letters of their own, past the ASCII ones
@@ -189,7 +189,7 @@ const HEAD_SPIKES: readonly (readonly [Pt, Pt, Pt])[] = [
 ];
 const mirrorX = ([x, y]: Pt): Pt => [36 - x, y];
 /** Inside the head's shaggy outline: a round face, the spikes, little tufts all round. */
-const inHead = (() => {
+const headMask = onUse(() => {
   const cv = canvas(HEAD_W, HEAD_H);
   for (let y = 0; y < HEAD_H; y++)
     for (let x = 0; x < HEAD_W; x++) {
@@ -202,8 +202,9 @@ const inHead = (() => {
     poly(cv, t, "#");
     if (i < 3) poly(cv, t.map(mirrorX), "#");
   });
-  return (x: number, y: number) => cv[y]?.[x] === "#";
-})();
+  return cv;
+});
+const inHead = (x: number, y: number) => headMask()[y]?.[x] === "#";
 
 function head(mood: Mood): Part {
   const cv = canvas(HEAD_W, HEAD_H);

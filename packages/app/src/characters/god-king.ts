@@ -14,7 +14,7 @@
 import { LAST_STAND, lastStandAttackHits } from "@chessroyale/chess";
 import { bannerPlusMs } from "@chessroyale/core";
 import { canvas, edge, ellipse, inEllipse, line, poly, roundLight, shade, tint, toGrid } from "./paint.ts";
-import { lazyAnim, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyTable, lieDown, partSize, partsOnUse, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 export const GOD_KING_PALETTE = {
   k: "#16121b", // outline
@@ -125,10 +125,8 @@ function paintPauldron(left: boolean): Part {
   for (const [x, y, k] of [[gx, 6, "y"], [gx - 1, 7, "g"], [gx, 7, "u"], [gx + 1, 7, "G"], [gx, 8, "G"]] as const) cv[y]![x] = k;
   return { grid: toGrid(cv) };
 }
-const pauldronL = paintPauldron(true);
-const pauldronR = paintPauldron(false);
 
-const torso: Part = (() => {
+const torso = (): Part => {
   const cv = canvas(18, 17);
   shade(cv, (x, y) => (y >= 1 && y <= 8 && (x >= 1 - (y > 2 ? 1 : 0) && x <= 16 + (y > 2 ? 1 : 0))) || (y > 8 && x >= Math.round((y - 8) * 0.4) && x <= 17 - Math.round((y - 8) * 0.4)), "dcba", roundLight(7, 5, 10, 10, 0.12));
   // Gold edging round the breastplate.
@@ -175,9 +173,9 @@ const torso: Part = (() => {
     cv[16]![x] = x === 8 || x === 9 ? "g" : "G";
   }
   return { grid: toGrid(cv) };
-})();
+};
 
-const hips: Part = (() => {
+const hips = (): Part => {
   const cv = canvas(22, 7);
   shade(cv, (x, y) => (y < 3 && x >= 1 && x <= 20) || (y >= 3 && x >= 0 && x <= 21 && !(y === 6 && (x === 0 || x === 21))), "dcba", (x, y) => 0.9 - 0.035 * x - 0.04 * (y % 3));
   for (let x = 0; x < 22; x++) {
@@ -185,10 +183,10 @@ const hips: Part = (() => {
     if (cv[6]![x] !== ".") cv[6]![x] = x < 9 ? "g" : x < 17 ? "G" : "h";
   }
   return { grid: toGrid(cv) };
-})();
+};
 
 /** The blue tabard hanging in front, a gold border and cross, its hem torn into points. */
-const tabard: Part = (() => {
+const tabard = (): Part => {
   const cv = canvas(8, 17);
   poly(cv, [[0, 0], [8, 0], [8, 14], [7, 17], [5.5, 14.5], [4, 17], [2.5, 14.5], [1, 17], [0, 14]], "U");
   for (let y = 0; y < 17; y++) {
@@ -202,7 +200,7 @@ const tabard: Part = (() => {
   edge(cv, 0, 1, "U", "v");
   edge(cv, 0, 1, "u", "v");
   return { grid: toGrid(cv) };
-})();
+};
 
 function paintLeg(left: boolean): Part {
   const cv = canvas(10, 18);
@@ -225,8 +223,6 @@ function paintLeg(left: boolean): Part {
   cv[9]![sx] = "G";
   return { grid: toGrid(cv) };
 }
-const legL = paintLeg(true);
-const legR = paintLeg(false);
 
 function paintBoot(left: boolean): Part {
   const cv = canvas(11, 5);
@@ -239,11 +235,9 @@ function paintBoot(left: boolean): Part {
   cv[3]![left ? 0 : 10] = "y";
   return { grid: toGrid(cv) };
 }
-const bootL = paintBoot(true);
-const bootR = paintBoot(false);
 
 /** The cape: from behind his shoulders it streams out to the right and down, white with a gold edge, torn at the hem. */
-const cape: Part = (() => {
+const cape = (): Part => {
   const cv = canvas(48, 38);
   poly(
     cv,
@@ -266,15 +260,15 @@ const cape: Part = (() => {
   edge(cv, 0, 1, "*", "g", 2);
   edge(cv, 0, 1, "*", "G");
   return { grid: toGrid(cv) };
-})();
+};
 
 const fist: Part = { grid: [".bbc.", "abbcd", "abccd", "bcccd", ".cdd."] };
 
-const shadow: Part = (() => {
+const shadow = (): Part => {
   const cv = canvas(34, 3);
   ellipse(cv, 17, 1.5, 17, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+};
 
 // ---- Arms: two shaded segments (upper arm, forearm with a gold cuff) from the pose's shoulder, elbow and fist.
 
@@ -444,23 +438,24 @@ const CRACKS: readonly (readonly Pt[])[] = [
 
 const ARM_CACHE = new Map<string, Limb>();
 const SWORD_CACHE = new Map<string, Blade>();
-const PARTS: Record<string, Part> = {
-  helm,
-  crown,
-  wingHelm,
-  pauldronL,
-  pauldronR,
+// (His parts, each painted the first time a frame draws it.)
+const PARTS = partsOnUse({
+  helm: () => helm,
+  crown: () => crown,
+  wingHelm: () => wingHelm,
+  pauldronL: () => paintPauldron(true),
+  pauldronR: () => paintPauldron(false),
   torso,
   hips,
   tabard,
-  legL,
-  legR,
-  bootL,
-  bootR,
+  legL: () => paintLeg(true),
+  legR: () => paintLeg(false),
+  bootL: () => paintBoot(true),
+  bootR: () => paintBoot(false),
   cape,
-  fist,
+  fist: () => fist,
   shadow,
-};
+});
 function armPart(name: string, s: Pt, e: Pt, f: Pt): Limb {
   let limb = ARM_CACHE.get(name);
   if (!limb) {
@@ -923,4 +918,4 @@ export function commandMoment(times: CommandTimes, t: number): { anim: GodKingAn
  * top-left of his square, in squares.
  */
 const inSquares = ([x, y]: Pt): Pt => [x / SIZE, y / SIZE];
-export const KING_TIP = { point: inSquares(swordTip("point", "flare")), raised: inSquares(swordTip("raise", "flare")) };
+export const KING_TIP: { point: Pt; raised: Pt } = lazyTable(() => ({ point: inSquares(swordTip("point", "flare")), raised: inSquares(swordTip("raise", "flare")) }));

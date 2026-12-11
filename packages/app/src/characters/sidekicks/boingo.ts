@@ -14,7 +14,7 @@
  */
 import { canvas, ellipse, inEllipse, roundLight, shade, toGrid, type Canvas } from "../paint.ts";
 import type { Anim, Character, Frame, Layer, Part, Speck } from "../sprite.ts";
-import { lazyAnim } from "../sprite.ts";
+import { lazyParts, lazyAnim } from "../sprite.ts";
 
 export const SIDEKICK_PALETTE = {
   k: "#150c11", // outline (Boingo's)
@@ -64,7 +64,7 @@ const G = 52;
 /** The torso's left edge at rest. */
 const TX = 13;
 
-const PARTS: Record<string, Part> = {};
+const { parts: PARTS, add: addPart } = lazyParts();
 
 // ---- Faces.
 
@@ -151,15 +151,15 @@ function head(mood: Mood): Part {
   stamp(cv, m.rows, m.x, m.y);
   return { grid: toGrid(cv) };
 }
-for (const m of Object.keys(FACES) as Mood[]) PARTS[`head:${m}`] = head(m);
+for (const m of Object.keys(FACES) as Mood[]) addPart(`head:${m}`, () => head(m));
 
 /** The red ball nose: a part of its own, so it sticks out past the cheek and gets its own outline. */
-PARTS["nose"] = (() => {
+addPart("nose", () => {
   const cv = canvas(5, 5);
   shade(cv, inEllipse(2.5, 2.5, 2.6, 2.6), "RRrrt", roundLight(2.5, 2.5, 2.5, 2.5, 0.1));
   dots(cv, [[1, 1], [2, 1]], "E");
   return { grid: toGrid(cv) };
-})();
+});
 
 // ---- Hat, pompom, hair tufts.
 
@@ -177,26 +177,26 @@ PARTS["hat"] = {
 PARTS["pom"] = { grid: [".HH.", "HyyY", "yyyY", ".YY."] };
 
 /** The big curly tuft behind the head on our left. */
-PARTS["hairL"] = (() => {
+addPart("hairL", () => {
   const cv = canvas(8, 10);
   const inside = (x: number, y: number) => inEllipse(4, 3, 3.1, 2.9)(x, y) || inEllipse(2.8, 6.6, 2.8, 2.7)(x, y) || inEllipse(5.2, 5.4, 2.8, 2.8)(x, y);
   shade(cv, inside, "qRrrt", roundLight(4, 5.5, 4, 5.5, 0.08));
   dots(cv, [[3, 2], [4, 2], [5, 3], [4, 4], [1, 6], [2, 7], [3, 7], [2, 5]], "R");
   return { grid: toGrid(cv) };
-})();
+});
 /** The far tuft, peeking out behind the top of the head on the right. */
-PARTS["hairR"] = (() => {
+addPart("hairR", () => {
   const cv = canvas(6, 6);
   shade(cv, (x, y) => inEllipse(3, 3, 2.9, 2.9)(x, y), "qRrrt", roundLight(3, 3, 2.9, 2.9, 0.06));
   dots(cv, [[2, 2], [3, 3], [2, 4], [1, 3]], "R");
   return { grid: toGrid(cv) };
-})();
+});
 
 // ---- Body.
 
 PARTS["ruff"] = { grid: [".wwwwwwwwwww.", "wwWwwWwwWwwWw", "WW.WW.WW.WW.W"] };
 
-PARTS["torso"] = (() => {
+addPart("torso", () => {
   const cv = canvas(13, 7);
   shade(cv, (x, y) => inEllipse(6.5, 3.4, 6.6, 3.8)(x, y) || (y < 2 && x >= 2 && x <= 10), "PPpppv", roundLight(6.5, 3.5, 6.5, 3.5, 0.08));
   for (const [x, y] of [[1, 2], [2, 5], [10, 4]] as const) {
@@ -207,13 +207,13 @@ PARTS["torso"] = (() => {
   stamp(cv, ["Hy", "yY"], 6, 1);
   stamp(cv, ["Hy", "yY"], 6, 4);
   return { grid: toGrid(cv) };
-})();
+});
 
-PARTS["hips"] = (() => {
+addPart("hips", () => {
   const cv = canvas(14, 3);
   shade(cv, (x, y) => inEllipse(7, 1.5, 7.1, 1.6)(x, y), "RRrrt", roundLight(7, 1.5, 7, 1.5, 0.1));
   return { grid: toGrid(cv) };
-})();
+});
 
 PARTS["cuff"] = { grid: ["wwwwww", "WwWwWw"] };
 PARTS["cuffV"] = { grid: ["wW", "Ww", "wW", "Ww"] };
@@ -224,14 +224,14 @@ function shoe(near: boolean): Part {
   for (let x = 1; x < 10; x++) if (cv[3]![x] !== ".") cv[3]![x] = "O";
   return { grid: toGrid(cv) };
 }
-PARTS["shoeN"] = shoe(true);
-PARTS["shoeF"] = shoe(false);
+addPart("shoeN", () => shoe(true));
+addPart("shoeF", () => shoe(false));
 
-PARTS["glove"] = (() => {
+addPart("glove", () => {
   const cv = canvas(4, 4);
   shade(cv, inEllipse(2, 2, 2.1, 2.1), "XWwww", roundLight(2, 2, 2, 2, 0.12));
   return { grid: toGrid(cv) };
-})();
+});
 
 /** The squirting flower in its hand: gold petals round a red heart; it can squirt (a blue heart) or wilt. */
 function flower(kind: "n" | "spray" | "wilt"): Part {
@@ -264,20 +264,20 @@ function flower(kind: "n" | "spray" | "wilt"): Part {
 }
 /** A short green stem into the fist. */
 PARTS["stem"] = { grid: ["gG.", "gGg", "gG.", "gG."] };
-PARTS["flower"] = flower("n");
-PARTS["flowerSpray"] = flower("spray");
-PARTS["flowerWilt"] = flower("wilt");
+addPart("flower", () => flower("n"));
+addPart("flowerSpray", () => flower("spray"));
+addPart("flowerWilt", () => flower("wilt"));
 
-PARTS["shadow"] = (() => {
+addPart("shadow", () => {
   const cv = canvas(26, 3);
   ellipse(cv, 13, 1.5, 13, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
-PARTS["shadowS"] = (() => {
+});
+addPart("shadowS", () => {
   const cv = canvas(18, 3);
   ellipse(cv, 9, 1.5, 9, 1.5, "z");
   return { grid: toGrid(cv), outline: false };
-})();
+});
 
 PARTS["stool"] = {
   grid: [

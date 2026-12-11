@@ -1051,7 +1051,7 @@ const lift = (ph: Ph): Partial<Hold> => (ph === 1 ? { at: [38, 60], elbowR: [31,
  * his free hand's fingers curl in a little twice; a blink, and once a brow twitches. Phase 1: 4.8 s, the book
  * clutched at his side.
  */
-const IDLE: Spec[] = Array.from({ length: 40 }, (_, i) => {
+const IDLE = (): Spec[] => Array.from({ length: 40 }, (_, i) => {
   const breath = i >= 8 && i < 28 ? 1 : 0;
   const eyes: Eyes = i === 5 || i === 34 ? "shut" : i >= 12 && i < 26 ? "down" : "ahead";
   const brows: Brows = i === 30 || i === 31 ? "twitch" : "stern";
@@ -1097,7 +1097,7 @@ const CONSULT = (ph: Ph): Spec[] => [
  * The stare (his entrance): his eyes drop, his head dips (cue `dip`), then his eyes roll up to us from under his brows
  * and hold, dead still (cue `stare`); then he lifts his head again. The book stays where it is.
  */
-const STARE: Spec[] = [
+const STARE = (): Spec[] => [
   { ms: 140, p: {} },
   { ms: 110, p: { face: { eyes: "down", mouth: "tight" } } },
   { ms: 110, p: { dip: 1, face: { eyes: "down", mouth: "tight" } }, extra: { cue: "dip" } },
@@ -1115,7 +1115,7 @@ const fwd = (ms: number, shake: number, mouth: Mouth = "grin"): Spec => ({ ms, p
  * The laugh (one-shot): short and a little unhinged. His head goes back (cue `laugh`), shoulders shaking, then forward
  * with a wild-eyed grin (cue `cackle`), still shaking; a beat of that wild look, and he's stern again.
  */
-const LAUGH: Spec[] = [
+const LAUGH = (): Spec[] => [
   { ms: 120, p: { face: { eyes: "ahead", brows: "stern", mouth: "tight" } } },
   { ms: 80, p: { headDy: -1, face: { eyes: "squeeze", brows: "up", mouth: "grin" } }, extra: { cue: "laugh" } },
   back(90, 0),
@@ -1161,7 +1161,7 @@ const SPELLBOOK = (ph: Ph): Spec[] => [
   { ms: 90, p: { breath: 1, wind: 2, face: wild("grin"), hold: spellHold("flutter3") }, extra: { specks: glow(SPELL_AT, 7), pal: LIT(7) } },
 ];
 /** The spell held (loop, 0.8 s): the book open and glowing, its pages turning over, his hair streaming, his wild grin. */
-const SPELL_LOOP: Spec[] = Array.from({ length: 8 }, (_, i) => ({
+const SPELL_LOOP = (): Spec[] => Array.from({ length: 8 }, (_, i) => ({
   ms: 100,
   p: { breath: 1, wind: ((i % 3) + 1) as Wind, face: wild(i === 2 || i === 6 ? "laugh" : "grin"), hold: spellHold(FLUTTER[i % 4]!), tie: i % 2 ? 1 : 0 },
   extra: { specks: glow(SPELL_AT, i), pal: LIT(i) },
@@ -1204,7 +1204,7 @@ const SLUMP: Partial<Hold> = { book: "flat", at: ON_GROUND, loose: true, clutche
  * the book slips from under his arm (cue `drop`), he drops to his knees (cue `thud`), the book lands flat beside him
  * (cue `book`) and he slumps forward.
  */
-const COLLAPSE: Spec[] = [
+const COLLAPSE = (): Spec[] => [
   { ms: 140, p: { face: { eyes: "wild", brows: "up", mouth: "tight" } }, extra: { cue: "reel" } },
   { ms: 110, p: { shake: -1, dip: 1, face: { eyes: "wild", brows: "up", mouth: "mumble2" } } },
   { ms: 80, p: { stance: "rise", shake: -1, dip: 2, face: { eyes: "down", brows: "up", mouth: "mumble2" }, hold: { at: [33, 53], elbowR: [32, 60], wristR: [38, 66] } } },
@@ -1216,7 +1216,7 @@ const COLLAPSE: Spec[] = [
   { ms: 300, p: { stance: "kneel", dip: 6, face: { eyes: "down", brows: "up", mouth: "mumble3" }, hold: SLUMP }, extra: { specks: puff(ON_GROUND, 2, 18) } },
 ];
 /** Slumped on his knees (loop, 1.4 s): rocking a little, his lips moving fast, mumbling to himself; a twitch, a blink. */
-const COLLAPSE_LOOP: Spec[] = Array.from({ length: 16 }, (_, i) => {
+const COLLAPSE_LOOP = (): Spec[] => Array.from({ length: 16 }, (_, i) => {
   const rock = [0, 0, 1, 1, 1, 0, 0, -1, -1, -1, 0, 0, 1, 1, 0, 0][i]!;
   const mouth = (["mumble1", "mumble3", "mumble2", "mumble3", "mumble1", "mumble2", "tight", "mumble1", "mumble3", "mumble2", "mumble1", "tight", "mumble2", "mumble3", "mumble1", "tight"] as const)[i]!;
   return { ms: 90, p: { stance: "kneel", dip: 6 + (i % 4 === 2 ? 1 : 0), headDx: rock, face: { eyes: i === 9 ? "shut" : "down", brows: i === 5 ? "twitch" : "up", mouth }, hold: SLUMP } };
@@ -1227,7 +1227,7 @@ const COLLAPSE_LOOP: Spec[] = Array.from({ length: 16 }, (_, i) => {
  * breaths (his shoulders sinking and rising), a blink, a long look up at where the child stood, then down again. His place through
  * the phase change's first seconds, until he seizes the God King's power (`phaseChangeRun`'s `before`).
  */
-const KNEEL: Spec[] = Array.from({ length: 16 }, (_, i) => {
+const KNEEL = (): Spec[] => Array.from({ length: 16 }, (_, i) => {
   const up = i >= 9 && i < 13;
   return { ms: 240, p: { stance: "kneel", dip: up ? 4 : i >= 3 && i < 8 ? 5 : 6, face: { eyes: i === 5 ? "shut" : up ? "readR" : "down", brows: "up", mouth: "tight" }, hold: SLUMP } };
 });
@@ -1239,7 +1239,7 @@ const flyBack = (spin: BookState, at: Pt): Partial<Hold> => ({ book: spin, at, l
  * `snap`): his hair lifts and starts to stream, his eyes narrow, a glint in them, and the book flies up off the ground
  * spinning into his hand (cue `catch`). It ends in phase 2's rest.
  */
-const REVIVE: Spec[] = [
+const REVIVE = (): Spec[] => [
   { ms: 220, p: { stance: "kneel", dip: 6, face: { eyes: "shut", brows: "up", mouth: "tight" }, hold: SLUMP } },
   { ms: 220, p: { stance: "kneel", dip: 4, face: { eyes: "down", brows: "stern", mouth: "tight" }, hold: SLUMP }, extra: { cue: "rise" } },
   { ms: 200, p: { stance: "low", dip: 4, face: { eyes: "down", brows: "stern", mouth: "tight" }, hold: { ...SLUMP, elbowR: [32, 58], wristR: [35, 77], elbowL: [61, 58], wristL: [57, 78] } } },
@@ -1269,19 +1269,19 @@ const REACH: Partial<Hold> = { ...SLUMP, elbowL: [63, 39], wristL: [65, 29] };
  * down and his head snaps up glaring at us (cue `rise`), and still on his knees he raises his free hand, open, towards
  * the God King (cue `reach`). Then `seizeLoop` while the power streams into it, and `seized` as it lands.
  */
-const SEIZE: Spec[] = [
+const SEIZE = (): Spec[] => [
   { ms: 160, p: { stance: "kneel", dip: 6, face: { eyes: "down", brows: "hard", mouth: "tight" }, hold: SLUMP } },
   { ms: 180, p: { stance: "kneel", dip: 3, shake: 1, face: ANGRY, hold: SLUMP }, extra: { cue: "rise" } },
   { ms: 100, p: { stance: "kneel", dip: 3, shake: -1, face: ANGRY, reach: true, hold: { ...SLUMP, elbowL: [62, 47], wristL: [64, 41] } } },
   { ms: 140, p: { stance: "kneel", dip: 2, face: { ...ANGRY, mouth: "grit" }, reach: true, hold: REACH }, extra: { cue: "reach" } },
 ];
 /** The power streaming into his raised hand (loop, 0.48 s): his arm trembling, his teeth gritted, glaring. */
-const SEIZE_LOOP: Spec[] = Array.from({ length: 4 }, (_, i) => ({
+const SEIZE_LOOP = (): Spec[] => Array.from({ length: 4 }, (_, i) => ({
   ms: 120,
   p: { stance: "kneel", dip: 2, shake: i % 2 ? -1 : 1, face: { ...ANGRY, mouth: i === 2 ? "shout" : "grit" }, reach: true, hold: { ...REACH, wristL: [65 + (i % 2 ? 0.5 : -0.5), 29 - (i === 1 ? 1 : 0)] } },
 }));
 /** The power lands (one-shot): his raised hand clenches into a fist (cue `grab`), and he holds it there, trembling. */
-const SEIZED: Spec[] = [
+const SEIZED = (): Spec[] => [
   { ms: 110, p: { stance: "kneel", dip: 2, headDy: -1, face: { ...ANGRY, mouth: "shout" }, fist: true, hold: { ...REACH, wristL: [64, 31] } }, extra: { cue: "grab", shake: [0, 1] } },
   { ms: 160, p: { stance: "kneel", dip: 2, shake: 1, face: ANGRY, fist: true, hold: { ...REACH, wristL: [64, 31] } } },
   { ms: 160, p: { stance: "kneel", dip: 2, shake: -1, face: ANGRY, fist: true, hold: { ...REACH, wristL: [64, 31] } } },
@@ -1292,7 +1292,7 @@ const SEIZED: Spec[] = [
  * the ground (cue `snatch`) into his hand, clutched at his side again (cue `catch`); he stands trembling, his free hand
  * a fist.
  */
-const RAGE: Spec[] = [
+const RAGE = (): Spec[] => [
   { ms: 110, p: { stance: "low", dip: 2, face: ANGRY, hold: { ...SLUMP, elbowR: [32, 58], wristR: [35, 77], elbowL: [61, 58], wristL: [57, 78] } } },
   { ms: 80, p: { stance: "bend", dip: 1, face: ANGRY, hold: flyBack("spin45", [38, 112]) }, extra: { cue: "snatch" } },
   { ms: 70, p: { stance: "rise", face: ANGRY, hold: flyBack("spin135", [31, 96]) } },
@@ -1334,7 +1334,7 @@ const AT_HIS_FEET: Partial<Hold> = { book: "read", at: OPEN_ON_GROUND, loose: tr
  * head, shaking, shouting at us; then swings it down at his feet (cue `throw`), where it lands open (cue `thud`) in a
  * puff of dust, and he glares down at it.
  */
-const DROP: Spec[] = [
+const DROP = (): Spec[] => [
   { ms: 100, p: { face: ANGRY, fist: true, hold: { at: [40, 54], elbowR: [31, 58], wristR: [37, 61] } }, extra: { cue: "raise" } },
   { ms: 80, p: { face: ANGRY, fist: true, breath: 1, hold: { ...BRANDISH, at: [30, 32], elbowR: [26, 44], wristR: [30, 43] } } },
   { ms: 240, p: { face: ANGRY, fist: true, breath: 1, shake: 1, hold: BRANDISH } },
@@ -1372,12 +1372,12 @@ const overBook = (elbowR: Pt, wristR: Pt, elbowL: Pt, wristL: Pt): Partial<Hold>
  * The chant begins (one-shot, phase 2's face from here: the light is his power coming back): the pages light up (cue
  * `light`), his hair lifts, his eyes go wild, his arms rise.
  */
-const CHANT_RAISE: Spec[] = [
+const CHANT_RAISE = (): Spec[] => [
   { ms: 110, p: { wind: 1, fist: true, face: { eyes: "wild", brows: "up", mouth: "tight" }, hold: { ...AT_HIS_FEET, elbowR: [29, 56], wristR: [27, 70], elbowL: [63, 56], wristL: [65, 70] } }, extra: { cue: "light", specks: rising(OPEN_ON_GROUND, 0), pal: LIT(0) } },
   { ms: 110, p: { wind: 2, palms: true, face: { eyes: "wild", brows: "up", mouth: "laugh" }, hold: overBook([25, 44], [22, 30], [67, 44], [70, 30]) }, extra: { specks: rising(OPEN_ON_GROUND, 1), pal: LIT(1) } },
 ];
 /** The chant (loop, 0.8 s): his arms raised over the book, swaying, his mouth working, his hair streaming in the light. */
-const CHANT: Spec[] = Array.from({ length: 8 }, (_, i) => {
+const CHANT = (): Spec[] => Array.from({ length: 8 }, (_, i) => {
   const sway = [0, 1, 2, 1, 0, -1, -2, -1][i]!;
   return {
     ms: 100,
@@ -1389,7 +1389,7 @@ const CHANT: Spec[] = Array.from({ length: 8 }, (_, i) => {
  * The book back in his hands (one-shot, phase 2): his arms come down as the light dies, and the book snaps shut and
  * flies up spinning into his hands (his revive's own frames: cues `snap`, `catch`), held ready in front of him.
  */
-const PICKUP: Spec[] = [{ ms: 120, p: { wind: 3, face: { eyes: "narrow", brows: "hard", mouth: "tight" }, hold: { ...AT_HIS_FEET, elbowR: [31, 58], wristR: [33, 78], elbowL: [61, 58], wristL: [59, 78] } }, extra: { pal: LIT(0) } }, ...REVIVE.slice(6)];
+const PICKUP = (): Spec[] => [{ ms: 120, p: { wind: 3, face: { eyes: "narrow", brows: "hard", mouth: "tight" }, hold: { ...AT_HIS_FEET, elbowR: [31, 58], wristR: [33, 78], elbowL: [61, 58], wristL: [59, 78] } }, extra: { pal: LIT(0) } }, ...REVIVE().slice(6)];
 
 /** His leaps' beats (ms into `leap`, `leap2`): off the ground (the crouch's end) and landing (cue `land`). */
 export const RECLUSE_JUMP = (() => {
@@ -1399,40 +1399,40 @@ export const RECLUSE_JUMP = (() => {
 })();
 
 const anims = (bust: boolean): Record<string, Anim> => ({
-  idle: lazyAnim(() => ({ loop: true, frames: build(IDLE, bust) })),
+  idle: lazyAnim(() => ({ loop: true, frames: build(IDLE(), bust) })),
   consult: lazyAnim(() => ({ loop: false, frames: build(CONSULT(1), bust) })),
-  stare: lazyAnim(() => ({ loop: false, frames: build(STARE, bust) })),
-  laugh: lazyAnim(() => ({ loop: false, frames: build(LAUGH, bust) })),
+  stare: lazyAnim(() => ({ loop: false, frames: build(STARE(), bust) })),
+  laugh: lazyAnim(() => ({ loop: false, frames: build(LAUGH(), bust) })),
   spellbook: lazyAnim(() => ({ loop: false, frames: build(SPELLBOOK(1), bust) })),
-  spellLoop: lazyAnim(() => ({ loop: true, frames: build(SPELL_LOOP, bust) })),
+  spellLoop: lazyAnim(() => ({ loop: true, frames: build(SPELL_LOOP(), bust) })),
   spellClose: lazyAnim(() => ({ loop: false, frames: build(SPELL_CLOSE(1), bust) })),
   slam: lazyAnim(() => ({ loop: false, frames: build(SLAM(1), bust) })),
-  collapse: lazyAnim(() => ({ loop: false, frames: build(COLLAPSE, bust) })),
-  collapseLoop: lazyAnim(() => ({ loop: true, frames: build(COLLAPSE_LOOP, bust) })),
-  kneel: lazyAnim(() => ({ loop: true, frames: build(KNEEL, bust) })),
-  revive: lazyAnim(() => ({ loop: false, frames: build(REVIVE, bust) })),
+  collapse: lazyAnim(() => ({ loop: false, frames: build(COLLAPSE(), bust) })),
+  collapseLoop: lazyAnim(() => ({ loop: true, frames: build(COLLAPSE_LOOP(), bust) })),
+  kneel: lazyAnim(() => ({ loop: true, frames: build(KNEEL(), bust) })),
+  revive: lazyAnim(() => ({ loop: false, frames: build(REVIVE(), bust) })),
   idle2: lazyAnim(() => ({ loop: true, frames: build(IDLE2, bust, 2) })),
   consult2: lazyAnim(() => ({ loop: false, frames: build(CONSULT(2), bust, 2) })),
-  stare2: lazyAnim(() => ({ loop: false, frames: build(STARE, bust, 2) })),
-  laugh2: lazyAnim(() => ({ loop: false, frames: build(LAUGH, bust, 2) })),
+  stare2: lazyAnim(() => ({ loop: false, frames: build(STARE(), bust, 2) })),
+  laugh2: lazyAnim(() => ({ loop: false, frames: build(LAUGH(), bust, 2) })),
   spellbook2: lazyAnim(() => ({ loop: false, frames: build(SPELLBOOK(2), bust, 2) })),
-  spellLoop2: lazyAnim(() => ({ loop: true, frames: build(SPELL_LOOP, bust, 2) })),
+  spellLoop2: lazyAnim(() => ({ loop: true, frames: build(SPELL_LOOP(), bust, 2) })),
   spellClose2: lazyAnim(() => ({ loop: false, frames: build(SPELL_CLOSE(2), bust, 2) })),
   slam2: lazyAnim(() => ({ loop: false, frames: build(SLAM(2), bust, 2) })),
   // The phase change: he seizes the God King's power and gets up in a rage where he stands; the rest only on the board,
   // as the whole figure.
-  seize: lazyAnim(() => ({ loop: false, frames: build(SEIZE, bust) })),
-  seizeLoop: lazyAnim(() => ({ loop: true, frames: build(SEIZE_LOOP, bust) })),
-  seized: lazyAnim(() => ({ loop: false, frames: build(SEIZED, bust) })),
-  rage: lazyAnim(() => ({ loop: false, frames: build(RAGE, bust) })),
+  seize: lazyAnim(() => ({ loop: false, frames: build(SEIZE(), bust) })),
+  seizeLoop: lazyAnim(() => ({ loop: true, frames: build(SEIZE_LOOP(), bust) })),
+  seized: lazyAnim(() => ({ loop: false, frames: build(SEIZED(), bust) })),
+  rage: lazyAnim(() => ({ loop: false, frames: build(RAGE(), bust) })),
   ...(bust
     ? {}
     : {
         leap: lazyAnim(() => ({ loop: false, frames: build(LEAP(1), bust) })),
-        drop: lazyAnim(() => ({ loop: false, frames: build(DROP, bust) })),
-        chantRaise: lazyAnim(() => ({ loop: false, frames: build(CHANT_RAISE, bust, 2) })),
-        chant: lazyAnim(() => ({ loop: true, frames: build(CHANT, bust, 2) })),
-        pickup: lazyAnim(() => ({ loop: false, frames: build(PICKUP, bust, 2) })),
+        drop: lazyAnim(() => ({ loop: false, frames: build(DROP(), bust) })),
+        chantRaise: lazyAnim(() => ({ loop: false, frames: build(CHANT_RAISE(), bust, 2) })),
+        chant: lazyAnim(() => ({ loop: true, frames: build(CHANT(), bust, 2) })),
+        pickup: lazyAnim(() => ({ loop: false, frames: build(PICKUP(), bust, 2) })),
         leap2: lazyAnim(() => ({ loop: false, frames: build(LEAP(2).slice(0, 3), bust, 2) })),
       }),
 });

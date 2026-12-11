@@ -30,7 +30,7 @@
  * `bulbs0`) as the drain reaches him (see the notes, intro-hollow-nov3.md).
  */
 import { HOLLOW, HOLLOW_LOOKS, hollowBuild, type HollowPose } from "./hollow.ts";
-import { lazyAnim, lazyParts, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyParts, lazyTable, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 
 type Pt = readonly [number, number];
 
@@ -291,20 +291,20 @@ export const BOSS_HOLLOW_INTRO: Character = {
  * The ball's middle on each frame of each move (frame pixels): where the light's motes fly to. (Standing it is HOLLOW_HEART,
  * [50, 65]; each pixel of crouch or bob lowers it one.)
  */
-export const HOLLOW_INTRO_HEART: Readonly<Record<string, readonly Pt[]>> = {
+export const HOLLOW_INTRO_HEART: Readonly<Record<string, readonly Pt[]>> = lazyTable(() => ({
   charge: Array.from({ length: 8 }, (_, i) => heartOf(CHARGE_P(i))),
   swell: [2, 2, 1, 1].map((c) => heartOf({ crouch: c })),
   drink: Array.from({ length: 8 }, (_, i) => heartOf(DRINK_P(i))),
   full: Array.from({ length: 8 }, (_, i) => heartOf(FULL_P(i))),
   settle: [1, 1, 0, 0, 0, 0].map((c) => heartOf({ crouch: c })),
   idle: [heartOf({})],
-};
+}));
 /** The ball's radius on each frame of each move (0: his own void, radius 5.5): how far out the motes vanish into it. */
-export const HOLLOW_INTRO_BALL_R: Readonly<Record<string, readonly number[]>> = {
+export const HOLLOW_INTRO_BALL_R: Readonly<Record<string, readonly number[]>> = lazyTable(() => ({
   charge: Array.from({ length: 8 }, (_, i) => CHARGE_P(i).ball!.R),
   swell: [8, 9, 10, 10],
   drink: Array.from({ length: 8 }, (_, i) => DRINK_P(i).ball!.R),
   full: Array.from({ length: 8 }, (_, i) => FULL_P(i).ball!.R),
   settle: [9.5, 7.5, 6, 0, 0, 0],
   idle: [0],
-};
+}));
