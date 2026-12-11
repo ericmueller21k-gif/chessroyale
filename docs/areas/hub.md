@@ -230,6 +230,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     a page without a board, from 1800 px. Eric's laptop, 1536 × 730: labels on every game screen. The chat beside the board keeps its emoji
     in one row at any width (`game-frame.css`), so the narrower column costs it no row. Elsewhere icons only (labels as tooltips). An item leaves the match through the gear's own Resign or Leave confirm,
     then goes to its page. A phone and a touch tablet have none.
+- **The screen stays awake** (Eric, Dec 4; [decision](../decisions/2026-12-11-screen-wake-lock.md)) in any queue (its screen or stepped
+  out of it), a lobby waiting to start, and any match or game played or watched, its result too until you leave it; it sleeps as usual
+  everywhere else. One check in App.tsx (`useWakeLock`, `wake-lock.ts`); no Wake Lock API or a refused request: nothing happens.
     wait above PLAY. The shop, your profile and Play with friends are in a phone's top bar and a computer's side menu,
     not on home's column (Eric, Oct 18; [docs/decisions/2026-10-18-play-at-the-bottom.md](../decisions/2026-10-18-play-at-the-bottom.md)).
   - **Play with friends** (the friends page's **Private lobby**, a computer's side menu): **Get friend code** makes a
@@ -511,6 +514,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
 | Names and icons everywhere | `components/PlayerName.tsx`, `PixelIcon.tsx` (`UserIcon`), `profile-nav.ts` |
 | The public profile's words and numbers, shared pieces | `packages/app/src/public-profile.ts` (+ `test/public-profile.test.ts`), `components/ProfileParts.tsx` (what they wear, recent matches, the report sheet), `public-profile.css` |
 | The live line, app side | `packages/app/src/live.ts` |
+| Keeping the screen awake in queues and matches | `packages/app/src/wake-lock.ts` (+ `test/wake-lock.test.ts`); decided in App.tsx (`useWakeLock`) |
 | The Handbook (its words and numbers; the format; the addresses; the screen; the legal text) | `packages/app/src/handbook/content.ts`, `handbook/markdown.ts`, `handbook/route.ts`, `screens/Handbook.tsx`, `screens/Legal.tsx` |
 | Light and dark (Settings → Theme; the gear's Light / Dark row, Nov 1) | `packages/app/src/theme.ts`; `components/MatchMenu.tsx` (`ThemeRow`) |
 | Piece sounds (the pickers' options, storage) | `packages/app/src/piece-sounds.ts`; played by `sound.ts`; files in `public/sounds/` (the classics) and `public/sounds/pieces/` (from `scripts/piece-sounds.py`); sources in `public/sounds/SOURCES.md` |

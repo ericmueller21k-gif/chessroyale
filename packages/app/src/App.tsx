@@ -68,6 +68,7 @@ import { measureSound } from "./sound.ts";
 import { bossMusic, recluseMusic, themeKnown, type MusicBattle } from "./music.ts";
 import { birdieMusic } from "./birdie-music.ts";
 import { breadcrumbs, noteWhere } from "./problems.ts";
+import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, unlimitedSwitch } from "./test-switches.ts";
 import { evalBarOn, practiceOn } from "./prefs.ts";
 import { noteSoloBattle, resumeSoloBattle, soloBattleId } from "./boss-tokens.ts";
@@ -2227,6 +2228,18 @@ export function App() {
       boss: match?.boss?.id ?? null,
       code: match instanceof NetMatch ? match.code : (squads?.code ?? party?.code ?? null),
     }),
+  );
+  // The screen stays awake (Dec 4, wake-lock.ts) in any queue (on its screen or stepped out of it), a lobby waiting to start, and any
+  // match or game you play or watch, its result too until you leave it; it sleeps as usual everywhere else.
+  useWakeLock(
+    !!match ||
+      !!inLine ||
+      !!awayMatch ||
+      !!awaySquads ||
+      (!!squads && !squads.error) ||
+      !!duel ||
+      !!watching ||
+      duelQueue?.state.kind === "searching",
   );
 
   const leave = () => {
