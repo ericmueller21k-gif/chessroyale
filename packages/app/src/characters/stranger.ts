@@ -87,6 +87,10 @@ export const STRANGER_PALETTE: Record<string, string> = {
   "8": "#3fc0ff50", // ice, outer and inner
   "9": "#8fe6ff99",
   z: "#0c0d12", // ground shadow
+  f: "#6814c8", // Gravity Well's orb in his hand: black-light violet, deep to hot, and its see-through glow
+  F: "#a848ff",
+  U: "#e6c0ff",
+  Y: "#a848ff66",
 };
 
 export const STRANGER_W = 128;
@@ -1042,6 +1046,20 @@ export const POSES = {
     swordI: held([90, 82], 150),
     mouth: "smirk",
   },
+  // Gravity Well (Eric, Dec 10: "he takes a tiny little glowing purple orb, and he lobs it, just kind of tosses it underhand ... holds
+  // his hands outward, a bit wide, and then brings them each in a little ... the final squeeze, he pushes his hands together"): the orb
+  // held up in his left hand (our right), the underhand swing, the release; then his swords stay on his back and his hands do the rest.
+  wellHold: { ...REST, armI: [[85, 70], [80, 78]], eyes: "narrow", mouth: "smirk" },
+  wellWind: { ...REST, armI: [[86, 72], [89, 85]], eyes: "narrow", bob: 1, head: [0, 1] },
+  wellRelease: { ...REST, armI: [[90, 63], [98, 54]], eyes: "narrow", mouth: "smirk", sway: 1 },
+  wellAfter: { ...REST, armI: [[88, 68], [94, 70]], eyes: "narrow" },
+  wellRaise: { ...REST, armF: [[41, 66], [35, 66]], armI: [[87, 66], [93, 66]], eyes: "narrow" },
+  // (His hands at their widest are as far out as a phone's bar has room for at rest: boss-bar-same.test.ts.)
+  wellWide: { ...REST, armF: [[39, 58], [29, 54]], armI: [[89, 58], [99, 54]], eyes: "narrow", mouth: "grit" },
+  wellPush1: { ...REST, armF: [[39, 61], [32, 57]], armI: [[89, 61], [96, 57]], eyes: "narrow", mouth: "grit" },
+  wellPush2: { ...REST, armF: [[39, 64], [35, 60]], armI: [[89, 64], [93, 60]], eyes: "narrow", mouth: "grit" },
+  wellPush3: { ...REST, armF: [[40, 67], [41, 63]], armI: [[88, 67], [87, 63]], eyes: "narrow", mouth: "grit", head: [0, 1] },
+  wellTogether: { ...REST, armF: [[43, 70], [60, 67]], armI: [[85, 70], [68, 67]], eyes: "wide", mouth: "open", head: [0, 1] },
 } satisfies Record<string, StrangerPose>;
 
 export type PoseName = keyof typeof POSES;
@@ -1110,6 +1128,28 @@ function orbPart(step: number): { name: string; at: Pt } | null {
     false,
   );
 }
+
+/** Gravity Well's orb over his hand at `at` (the scene's own orb takes over as it leaves his hand): a hot bead and its glow, by its step (0, 1). */
+function wellOrbPart(at: Pt, step: number): { name: string; at: Pt } | null {
+  return part(
+    `wellOrb:${at[0]}:${at[1]}:${step}`,
+    (c) => {
+      const [cx, cy] = at;
+      const R = 4.5 + step;
+      for (let y = Math.floor(cy - R - 1); y <= cy + R + 1; y++)
+        for (let x = Math.floor(cx - R - 1); x <= cx + R + 1; x++) {
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+          if (d > R) continue;
+          // (The glow: a see-through ring, every other pixel at its rim.)
+          if (d > 3 && d > R - 1.2 && (x + y) % 2) continue;
+          put(c, x, y, d < 1.2 ? "W" : d < 2 ? "U" : d < 3 ? "F" : d < 3.6 ? "f" : "Y");
+        }
+    },
+    false,
+  );
+}
+/** Where the orb leaves his hand (frame px): the scene's orb starts its flight here (components/Stranger.tsx). */
+export const WELL_HAND: Pt = [98, 49];
 
 const over = (p: { name: string; at: Pt } | null): Layer[] => (p ? [{ part: p.name, x: p.at[0], y: p.at[1] }] : []);
 
@@ -1282,6 +1322,29 @@ const stormPlantFrames = (): Frame[] => {
   ];
 };
 const SHAKES: readonly (readonly [number, number])[] = [[1, 0], [-1, 1], [1, -1], [-1, 0]];
+/**
+ * Gravity Well's scene where he stands, by its beats (WELL_SCENE, ms from its start; components/Stranger.tsx plays each from its beat):
+ * `wellToss`: the orb lit in his hand (`tips`), the underhand swing, its release at tossAt (`wellOrb`), then he watches; `wellWide`
+ * from handsAt: his hands out wide (`hum`); `wellPush1` to `3` at each pulse: both pushed in a step (`wellPulse`), held; `wellSqueeze` at
+ * squeezeAt: pushed together (`wellSqueeze`), held while the pieces land, then lowered.
+ */
+const WELL_TOSS_MS = [160, 150, 140] as const; // (Their sum: WELL_SCENE.tossAt.)
+const wellTossFrames = (): Frame[] => [
+  F("wellHold", 0, { ms: WELL_TOSS_MS[0], cue: "tips", aura: 2, over: over(wellOrbPart([80, 72], 0)) }),
+  F("wellHold", 1, { ms: WELL_TOSS_MS[1], aura: 2, over: over(wellOrbPart([80, 72], 1)) }),
+  F("wellWind", 2, { ms: WELL_TOSS_MS[2], aura: 2, over: over(wellOrbPart([89, 79], 1)) }),
+  F("wellRelease", 3, { ms: 220, cue: "wellOrb", aura: 2 }),
+  F("wellAfter", 0, { ms: 240, aura: 1 }),
+];
+const wellHeld = (pose: PoseName, first: FrameOpts): Frame[] => [F(pose, 0, first), ...[1, 2, 3, 0, 1, 2, 3, 0].map((i) => F({ ...POSES[pose], bob: i % 2 }, i, { ms: 260, aura: 2 }))];
+const wellSqueezeFrames = (): Frame[] => [
+  F("wellTogether", 0, { ms: 110, cue: "wellSqueeze", aura: 2, shake: [0, 1] }),
+  ...[1, 2, 3, 0, 1, 2].map((i) => F("wellTogether", i, { ms: 150, aura: 2, shake: SHAKES[i]! })),
+  F("wellPush3", 3, { ms: 160, aura: 2 }),
+  F("wellRaise", 0, { ms: 160, aura: 1 }),
+  F("rest", 1, { ms: 200 }),
+];
+
 const stormChargeLoop = (): Anim => ({ loop: true, frames: [0, 1, 2, 3].map((i) => F({ ...POSES.grip, bob: i % 2 }, i, { ms: 110, aura: 2, shake: SHAKES[i]! })) });
 const stormPullFrames = (): Frame[] => [F("pull", 0, { ms: 160, cue: "draw", aura: 2 }), F("ready", 1, { ms: 200, aura: 2 }), ...sheatheFrames()];
 
@@ -1320,6 +1383,13 @@ export const STRANGER_ANIMS: Record<string, Anim> = {
   stormPlant: lazyAnim(() => ({ loop: false, frames: stormPlantFrames() })),
   stormCharge: lazyAnim(stormChargeLoop),
   stormPull: lazyAnim(() => ({ loop: false, frames: stormPullFrames() })),
+  // Gravity Well's scene where he stands (by its beats: wellTossFrames).
+  wellToss: lazyAnim(() => ({ loop: false, frames: wellTossFrames() })),
+  wellWide: lazyAnim(() => ({ loop: false, frames: [F("wellRaise", 0, { ms: 110, aura: 2 }), ...wellHeld("wellWide", { ms: 200, cue: "hum", aura: 2 })] })),
+  wellPush1: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush1", { ms: 140, cue: "wellPulse", aura: 2, shake: [1, 0] }) })),
+  wellPush2: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush2", { ms: 140, cue: "wellPulse", aura: 2, shake: [-1, 0] }) })),
+  wellPush3: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush3", { ms: 140, cue: "wellPulse", aura: 2, shake: [1, 0] }) })),
+  wellSqueeze: lazyAnim(() => ({ loop: false, frames: wellSqueezeFrames() })),
   // From his rest: draw, the twin-tip cast, sheathe (his power's wind-up, wired by his rules).
   castFull: lazyAnim(() => ({ loop: false, frames: [...drawFrames(), ...castFrames(), ...sheatheFrames()] })),
   hit: lazyAnim(() => ({
@@ -1398,4 +1468,13 @@ export const STRANGER_SOUNDS: Record<string, SoundName> = {
   shatter: "strangerShatter",
   // (His swords slammed into the board, the storm's opening: his own landing's thud.)
   slam: "strangerKneel",
+  // (Gravity Well's, Dec 10: pulses, after the Gator's rifle. His frames' cues play the orb's toss, each push and the squeeze; its scene
+  // plays the rest by name: components/Stranger.tsx.)
+  wellOrb: "strangerWellOrb",
+  wellSink: "strangerWellSink",
+  wellRipple: "strangerWellRipple",
+  wellBeams: "strangerWellBeams",
+  wellPulse: "strangerWellPulse",
+  wellSqueeze: "strangerWellSqueeze",
+  wellFade: "strangerWellFade",
 };

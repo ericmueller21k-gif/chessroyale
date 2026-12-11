@@ -14,9 +14,10 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - A climb of up to 99 floors (a skyscraper), alone or as a party of up to 4, opened from the town's clerk only (Eric, Nov 19: no home card). Each floor is
   one game from the starting position against 1, 2 or 3 bosses at once on one board (the pattern 1, 2, 2, 3 looping), taking turns
   to move, each with its own powers and meter, stronger every floor: Maia from 600, +20 a floor to floor 5, +30 to 10, +40 to 30,
-  then +4 a floor (held about 1630 to 1710 to floor 50; a lone boss +100); from floor 51 Stockfish from 1750, +31 a floor, its best
+  then +4 a floor (held about 1630 to 1710 to floor 50); a lone boss +100, two bosses -100, three -200 (Eric, Dec 10: more bosses
+  play weaker; never under Maia's 600); from floor 51 Stockfish from 1750, +31 a floor, its best
   on floor 99 (Eric, Nov 20).
-- **A boss's own floors** (`BATTLE_TOWER.bossFloors`, Nov 27): floors 10, 30 and 50 are the Stranger's alone (a lone boss's strength), never dealt from a deck; his floors deal as any other while he isn't ready (admins first: any climb but an admin's solo one; a test server's deals him to all) or rests. Beating him on one of them unlocks him in the Boss Battle picker: the win writes `boss_unlocks` (core `floorUnlocks`; a life spent on his floor never does), which `GET /api/tower` (`unlocked`) and the raid's and party's pick checks (`towerUnlocks`) read.
+- **A boss's own floors** (`BATTLE_TOWER.bossFloors`, Nov 27): every tenth floor, 10 to 90, is the Stranger's alone (Eric, Dec 10: "every 10 levels he'll be back"; 10, 30 and 50 until then; a lone boss's strength), never dealt from a deck. On his 2nd, 4th, 6th and 8th (20, 40, 60, 80) his ultimate is Gravity Well instead of his storm (`BATTLE_TOWER.bossFloorUltimates`, core `floorUltimate`: his floors take the list by turns; the runner hands the floor to his set-up through `settings.towerFloor`, the same solo and online; docs/decisions/2026-12-10-stranger-gravity-well.md); his floors deal as any other while he isn't ready (admins first: any climb but an admin's solo one; a test server's deals him to all) or rests. Beating him on one of them unlocks him in the Boss Battle picker: the win writes `boss_unlocks` (core `floorUnlocks`; a life spent on his floor never does), which `GET /api/tower` (`unlocked`) and the raid's and party's pick checks (`towerUnlocks`) read.
 - Every boss's moves are in, a few with a one-line rule; Hollow and Smudgy never share a floor, and for now neither do Smudgy + Alfil, Alfil + Grex and Dash + Smudgy (Nov 19); the Hidden Boss isn't in the tower.
 - You play White (random sides later). Two lives (Nov 20, below): a floor lost, drawn or left counts and costs one, the climb going on; the
   third loss ends the run. Every floor is one snug room in HunChess's colors (the town's
@@ -73,7 +74,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 ## The climb (built, PR 8)
 
 - **Core `tower.ts`**, plain data and pure functions for the server to save (PR 9): `floorBossCount` (`BATTLE_TOWER.pattern` looping),
-  `floorStrength(floor, bosses)` (Maia `maiaStart`, then each floor its `maiaSteps` row's step, `maiaFloorRating`, held at Maia's top; a lone boss `soloBonus` more, within
+  `floorStrength(floor, bosses)` (Maia `maiaStart`, then each floor its `maiaSteps` row's step, `maiaFloorRating`, held at Maia's top; `bossesBonus` by its boss count (+100, -100, -200; never under Maia's lowest), within
   the caps; Stockfish from `stockfishFrom` at `stockfishStart` + `stockfishStep`, held at `ENGINE_MAX_ELO` on floor 98, its best on
   99), `towerPool(off)` (every playable boss: never the hidden one or one in the game for admins first; minus the kill switches).
 - **A run** (`TowerRun`: `seed`, `floors` dealt so far, the last the floor to fight, `deck`, `decks`, `status` open, top or out):

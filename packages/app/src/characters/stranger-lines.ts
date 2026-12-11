@@ -28,6 +28,12 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
 };
 
 /**
+ * His line for Gravity Well, as his hands go out over the board (Eric, Dec 10; components/Stranger.tsx): his world's pull, in his voice.
+ * Placeholders for Eric, as his others began.
+ */
+export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you."] as const;
+
+/**
  * His entrance on a Battle Tower floor of his own (Eric, Nov 27: "he walks out and the first thing he says is like 'you must be pretty
  * strong to have gotten this far' or something. And then he says something cool, and then the fight starts"): out of the elevator, the
  * first, then the second, then his blades (town/shops/tower-floor.ts STRANGER_ENTRANCE). The floor room's alone, never a battle's beat.

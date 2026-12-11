@@ -1477,8 +1477,8 @@ export const BATTLE_TOWER = {
    * (held at Maia's top, 2500). Eric, Nov 20 (the climb sim: +100 a floor ended every run by floor 8): "for the first 10 levels, it
    * should probably just climb like 20 per ... go up like 20 points for the first 5 levels, and then go up like 30 points, and then like
    * maybe 40 points ... players feel pretty comfortable getting, you know, 10 levels in ... Getting to 20 levels should be doable ...
-   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Two-boss floors: 600, 680 (floor 5), 830 (10),
-   * 1630 (30), 1710 (50); a lone boss soloBonus more. The sims' tries: reports/tower-sim.md.
+   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Before bossesBonus: 600, 680 (floor 5), 830 (10),
+   * 1630 (30), 1710 (50); bossesBonus moves it by the floor's boss count. The sims' tries: reports/tower-sim.md.
    */
   maiaStart: 600,
   maiaSteps: [
@@ -1488,11 +1488,14 @@ export const BATTLE_TOWER = {
     [31, 4],
   ] as readonly (readonly [number, number])[],
   /**
-   * A one-boss floor plays this much stronger, within the same caps (Eric: "solo bosses get a little bit extra strength"). The director's
-   * guess: +200 with +100 a floor; +100 since the gentler climb of Nov 20 (+200 made floor 1 stronger than floors 2 to 8, and the
-   * lone floors of the 30s and 40s 1900, well over Eric's "15 to 1700").
+   * A floor's rating moved by how many bosses it has: [one, two, three] (a floor with more uses the last), within the same caps and never
+   * under Maia's lowest (BOSS_BRAIN.maiaRatingMin). A lone boss +100 (Eric: "solo bosses get a little bit extra strength"; +200 until the
+   * gentler climb of Nov 20). Dec 10, Eric: "the bosses are obviously much more difficult when there's 2 or 3 of them ... make it so they
+   * get clamped down a little bit for 2 and then clamped down a little more for 3 ... 2 bosses should not be [much harder]"; the
+   * director's call: two -100 and three -200, so floors 30 to 50 read about 1730 to 1810 alone, 1530 to 1610 with two, 1430 to 1500
+   * with three. (Until Dec 10 two and three bosses were both +0.) docs/decisions/2026-12-10-tower-more-bosses-weaker.md.
    */
-  soloBonus: 100,
+  bossesBonus: [100, -100, -200] as readonly number[],
   /**
    * The first floors play like bad players (Eric, Nov 26: "everybody should be getting through the first like 6, 7, 8 without like any
    * issue, unless you're like a terrible, terrible chess player ... I want these guys to play like bad players for the first 8 to 10
@@ -1547,7 +1550,14 @@ export const BATTLE_TOWER = {
    * deck. Beating him on one of them unlocks him in the Boss Battle picker (core tower.ts, floorUnlocks). His floors deal as any
    * other while he isn't ready to meet (unlockReady: no art yet, or in the game for admins first and the climb not an admin's) or rests.
    */
-  bossFloors: { 10: "stranger", 30: "stranger", 50: "stranger" } as Readonly<Record<number, string>>,
+  bossFloors: { 10: "stranger", 20: "stranger", 30: "stranger", 40: "stranger", 50: "stranger", 60: "stranger", 70: "stranger", 80: "stranger", 90: "stranger" } as Readonly<Record<number, string>>,
+  /**
+   * Which ultimate a boss of his own floors brings on each of them (Eric, Dec 10: "every 10 levels he'll be back, but he'll have like
+   * some new moves ... he uses this ult instead of his other like fire and ice one"): his floors in order take these by turns (the
+   * Stranger: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80), until more are made. Outside the tower he keeps
+   * his roster ultimate (the storm). core tower.ts floorUltimate; docs/decisions/2026-12-10-stranger-gravity-well.md.
+   */
+  bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
   /**
    * Bosses whose ultimate never comes on a tower floor of several (2 or 3 bosses; solo and party alike; the runner sets it up as the
    * floor starts, so solo and online agree). Eric, Nov 20: "Disable wrangler ult plz in battle tower", then "if wrangler is solo in battle
@@ -2816,6 +2826,17 @@ export const BOSS_POWERS = {
    *   worse than the position's own second best by more than `fairPawns`). Up to `stormTries` picks; none passes: a milder one (Ice: the
    *   pieces of your top three moves free; Fire: one mark fewer, none where your top three moves land). No answer: that turn is calm.
    * - The host gets `stormTimeMs` more for the request that asks for it. His Frostfire waits from the warning to `stormRest` turns after.
+   * His other ultimate, Gravity Well (Eric, Dec 10: "it starts pulling pieces into the center of it ... pieces on the outside, on both
+   * sides of the board, get kind of dragged in a little bit ... it gives him basically a move or two advantage"; BATTLE_TOWER.
+   * bossFloorUltimates says where; docs/decisions/2026-12-10-stranger-gravity-well.md): the rage meter's, `wellMax` a battle, at the
+   * start of his turn (after your move, before his), picked and checked as Big Boy's Big Bounce is (its engine budgets and
+   * bouncePawnLogit). Each of `wellCandidates` positions from the seed pulls `wellPieces` pieces of both sides (never a king; at
+   * least `wellMin`) from the board's two outer rings up to `wellReach` squares toward the middle onto empty squares; of the
+   * `wellConfirm` best at a glance, the pick costs you inside `wellLoss` pawns, the one that moves the most pieces first, then
+   * nearest `wellTarget`. None inside: the nearest below (never one better for you); none: nothing moves.
+   * (48 candidates and 6 confirmed since round 2, 16 and 4 before, and a second pass: none of the first `wellConfirm` inside the
+   * band at the proper look, the next `wellConfirm` get it too. Measured on 24 mid-game positions with real engines: the pick inside
+   * `wellLoss` 22 times, 15 before, for about half again the searching. docs/decisions/2026-12-10-stranger-gravity-well-look.md.)
    */
   stranger: {
     strikeFrom: 3,
@@ -2834,6 +2855,14 @@ export const BOSS_POWERS = {
     stormTries: 8,
     stormTimeMs: 4_000,
     stormRest: 2,
+    wellMax: 1,
+    wellPieces: [6, 10] as readonly [number, number],
+    wellMin: 3,
+    wellReach: 2,
+    wellCandidates: 48,
+    wellConfirm: 6,
+    wellLoss: [0.3, 1.5] as readonly [number, number],
+    wellTarget: 0.8,
   },
 } as const;
 

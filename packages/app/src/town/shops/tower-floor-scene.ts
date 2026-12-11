@@ -58,9 +58,10 @@ export interface FloorScript {
   /**
    * His farewell (the Stranger's, the first time he's beaten: tower-floor.ts STRANGER_FAREWELL), while the server has it pending: its own
    * clock (`t0`, from the room's first frame; null until then: he stands on his mark), its beats, and him as drawn last (the scene writes
-   * it, the tests read it): his line up, where he stands (squares), how much shows, his drawing's box on the room's canvas.
+   * it, the tests read it): his line up, where he stands (squares), how much shows, his drawing's box on the room's canvas, and `at`, his
+   * clock then (ms into it), so a test checks him against the clock he was drawn by, at any frame spacing.
    */
-  farewell?: { t0: number | null; times: FarewellTimes; drawn?: { line: string | null; c: number; r: number; a: number; face: number; walking: boolean; x: number; y: number; w: number; h: number } };
+  farewell?: { t0: number | null; times: FarewellTimes; drawn?: { line: string | null; c: number; r: number; a: number; at: number; face: number; walking: boolean; x: number; y: number; w: number; h: number } };
 }
 
 /**
@@ -286,8 +287,9 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       const f = figOf("stranger");
       if (!f || !s.farewell) return;
       const b = byeAt(now);
-      const drawn = (s.farewell.drawn ??= { line: null, c: 0, r: 0, a: 0, face: 1, walking: false, x: 0, y: 0, w: 0, h: 0 });
+      const drawn = (s.farewell.drawn ??= { line: null, c: 0, r: 0, a: 0, at: 0, face: 1, walking: false, x: 0, y: 0, w: 0, h: 0 });
       drawn.a = b.a;
+      drawn.at = s.farewell.t0 === null ? 0 : now - s.farewell.t0;
       if (b.a <= 0 || !at(d, b.c, b.r)) return void (drawn.line = null);
       const u = now % f.loop;
       let j = 0;

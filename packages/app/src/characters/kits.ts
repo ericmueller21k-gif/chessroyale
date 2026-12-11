@@ -41,7 +41,7 @@ import { ZEBRA_ATTACK } from "./zebra-figure.ts";
 import { CHANDY, CHANDY_BAR, CHANDY_PORTRAIT, CHANDY_SOUNDS, CHANDY_SPRITE } from "./chandy.ts";
 import { CHANDY_LINES } from "./chandy-lines.ts";
 import { STRANGER, STRANGER_PORTRAIT, STRANGER_SOUNDS } from "./stranger.ts";
-import { STRANGER_LINES } from "./stranger-lines.ts";
+import { STRANGER_LINES, STRANGER_WELL_LINES } from "./stranger-lines.ts";
 import { BIRDIE_FIGURE } from "./birdie-figure.ts";
 import { BIRDIE_LINES } from "./birdie-lines.ts";
 import { birdieArmoredNow } from "./birdie-state.ts";
@@ -1455,6 +1455,7 @@ for (const k of [...Object.values(BOSS_KITS), ...Object.values(ART_KITS), RECLUS
 for (const lines of Object.values(FOLIO_LINES)) for (const line of lines ?? []) lineSounds.set(line, "folioVoice");
 // The Stranger's voice (Nov 27): a low, calm "hm" as each of his lines starts.
 for (const lines of Object.values(STRANGER_LINES)) for (const line of lines ?? []) lineSounds.set(line, "strangerVoice");
+for (const line of STRANGER_WELL_LINES) lineSounds.set(line, "strangerVoice");
 
 /** Every moment a kit may name an animation for (and so every `anims` key a powered twin may replace). */
 const BEAT_NAMES = ["entrance", "idle", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "strike", "power", "powerHit", "ultimateWarn", "ultimate", "ultimateHit", "wax", "flurry", "dazed", "plantMany", "plant", "cheer", "bigCheer", "shrug", "place", "wince", "fold", "revision", "gnawNone", "kingAttack"] as const satisfies readonly Beat[];

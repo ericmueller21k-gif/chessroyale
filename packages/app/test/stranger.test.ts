@@ -5,14 +5,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ART_KITS, BOSS_KITS, STRANGER_FLOURISH_EVERY, STRANGER_SLASHES, strangerAnim } from "../src/characters/kits.ts";
-import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE } from "@chessroyale/chess";
-import { animLength } from "../src/characters/power-art.ts";
+import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE, WELL_SCENE } from "@chessroyale/chess";
+import { WELL_ART, WELL_PULL, wellAnim, wellBoard, wellFrame, wellGlow, wellNow, wellPullAt, wellRipplesAt } from "../src/components/Stranger.tsx";
+import { animLength, cueAt } from "../src/characters/power-art.ts";
 import { FINISHER_MARGIN_MS, RING_BUILD, STORM_ART, STRANGER_UI, THROW, UP, arc, buildStep, cornerOf, finishTimeline, finisherStand, fly, frostfireBurnt, hopHeight, nudged, ringArrivals, sceneOf, stormLevel, thrownAt } from "../src/components/Stranger.tsx";
 import { fireBurnItems } from "../src/components/Grex.tsx";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { POSES, STRANGER, STRANGER_FOOT, STRANGER_HOP, STRANGER_PORTRAIT, STRANGER_SOUNDS, TIPS_AT } from "../src/characters/stranger.ts";
 import { STRANGER_SQUARE } from "../src/characters/effects/stranger.ts";
-import { STRANGER_LINES } from "../src/characters/stranger-lines.ts";
+import { STRANGER_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
+import { lineSounds } from "../src/speech.tsx";
 import { STRANGER_SOUND_NAMES, strangerSound } from "../src/characters/stranger-sounds.ts";
 import { frameKeys, renderFrame, type Character } from "../src/characters/sprite.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
@@ -325,5 +327,126 @@ describe("his storm's polish (Eric, Nov 27 and 28; docs/decisions/2026-11-27-str
     // (He leaps away, they fly home: from his leap, done before the scene ends.)
     expect(S.healAt).toBeGreaterThanOrEqual(S.leapAt);
     expect(S.healAt + S.healMs).toBeLessThanOrEqual(S.homeAt + 400);
+  });
+});
+
+describe("his Gravity Well on screen (Eric, Dec 10)", () => {
+  const well = { at: 2, before: "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2", moves: [{ from: "a1", to: "b3", piece: "r", side: "w" as const }], loss: 0.6 };
+  const moment = [{ kind: "gravity" as const, at: 10_000 }];
+  const S = WELL_SCENE;
+
+  it("the board holds the position before it, still, through its banner and until his first push; then the same without the pulled pieces until they land; then the board as it is", () => {
+    const before = { fen: well.before, still: true, evalFen: well.before };
+    expect(wellBoard(well, moment, 8_000)).toEqual(before);
+    expect(wellBoard(well, moment, 10_000 + S.pulses[0] - 1)).toEqual(before);
+    // (The scene draws the pulled pieces from here: the rook off a1 in the board's own drawing, the eval bar still on the position before.)
+    const pulled = { fen: "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/1NBQKBNR b KQkq - 0 2", still: true, evalFen: well.before };
+    expect(wellBoard(well, moment, 10_000 + S.pulses[0])).toEqual(pulled);
+    expect(wellBoard(well, moment, 10_000 + S.squeezeAt + S.landMs - 1)).toEqual(pulled);
+    expect(wellBoard(well, moment, 10_000 + S.squeezeAt + S.landMs)).toBeNull();
+    // Nothing moved (no engine anywhere), no well, or another moment: the board as it is.
+    expect(wellBoard({ ...well, moves: [] }, moment, 10_000)).toBeNull();
+    expect(wellBoard(null, moment, 10_000)).toBeNull();
+    expect(wellBoard(well, [{ kind: "storm", at: 10_000 }], 10_000)).toBeNull();
+  });
+
+  it("its beats in Eric's order, inside its moment: the lob, into the board, the ripples, the beams, the dome, his pushes, the squeeze, the fade", () => {
+    const beats = [0, S.tossAt, S.sinkAt, ...S.ripples, S.beamsAt, S.domeAt, S.handsAt, ...S.pulses, S.squeezeAt, S.squeezeAt + S.landMs, S.fadeAt, S.fadeAt + S.fadeMs, S.ms];
+    expect([...beats].sort((a, b) => a - b)).toEqual(beats);
+    // (The first ripple as the orb breaks through the board.)
+    expect(S.ripples[0]).toBeGreaterThan(S.sinkAt);
+    expect(S.ripples[0]).toBeLessThanOrEqual(S.sinkAt + S.sinkMs);
+    // (One ripple, another, then a few building: each gap no longer than the one before.)
+    const gaps = S.ripples.slice(1).map((at, i) => at - S.ripples[i]!);
+    expect(S.ripples.length).toBeGreaterThanOrEqual(4);
+    expect([...gaps].sort((a, b) => b - a)).toEqual(gaps);
+    // (The pieces land with time left to see them there before the dome goes; the shade, off from the fade, is gone by the end.)
+    expect(S.fadeAt - (S.squeezeAt + S.landMs)).toBeGreaterThanOrEqual(500);
+    expect(S.ms - S.fadeAt).toBeGreaterThanOrEqual(400 + STORM_ART.dimOut - 100);
+    // (His toss's release is the orb's start, and every animation of the scene is his.)
+    expect(cueAt(STRANGER.anims.wellToss!, "wellOrb")).toBe(S.tossAt);
+    for (const t of [0, S.handsAt, ...S.pulses, S.squeezeAt]) expect(STRANGER.anims[wellAnim(t).anim]).toBeTruthy();
+    expect([0, S.handsAt, S.pulses[0], S.pulses[2], S.squeezeAt, S.ms].map((t) => wellAnim(t).anim)).toEqual(["wellToss", "wellWide", "wellPush1", "wellPush3", "wellSqueeze", "wellSqueeze"]);
+    expect(wellAnim(S.pulses[1] + 50).since).toBe(S.pulses[1]);
+  });
+
+  it("the dome plays from its sheet: its opening from the beams, its loop, its fade from a loop's end, nothing before or after", () => {
+    const A = WELL_ART;
+    // (The scene's beats are the sheet's: the opening's length, then whole loops until the fade.)
+    expect(Math.abs(S.domeAt - S.beamsAt - (A.open * 1000) / A.fps)).toBeLessThan(1);
+    expect(Math.abs((((S.fadeAt - S.domeAt) * A.fps) / 1000 / A.loop) % 1)).toBeLessThan(0.01);
+    expect(Math.abs(S.fadeMs - (A.fade * 1000) / A.fps)).toBeLessThan(1);
+    expect(wellFrame(S.beamsAt - 1)).toBe(-1);
+    expect(wellFrame(S.beamsAt)).toBe(0);
+    expect(wellFrame(S.domeAt - 5)).toBe(A.open - 1);
+    expect(wellFrame(S.domeAt + 5)).toBe(A.open);
+    expect(wellFrame(S.fadeAt - 5)).toBe(A.open + A.loop - 1);
+    expect(wellFrame(S.fadeAt)).toBe(A.open + A.loop);
+    expect(wellFrame(S.fadeAt + S.fadeMs - 5)).toBe(A.open + A.loop + A.fade - 1);
+    expect(wellFrame(S.fadeAt + S.fadeMs + 5)).toBe(-1);
+    // (Every frame it asks for is in the sheet.)
+    for (let t = S.beamsAt; t < S.ms; t += 7) expect(wellFrame(t)).toBeLessThan(A.open + A.loop + A.fade);
+    // (Its color pulses with each push and hardest at the squeeze, and is still between them.)
+    expect(wellGlow(S.pulses[0] - 1)).toBe(0);
+    for (const at of S.pulses) expect(wellGlow(at)).toBe(1);
+    expect(wellGlow(S.squeezeAt)).toBe(2);
+    expect(wellGlow(S.pulses[0] + WELL_PULL.glowMs)).toBe(0);
+  });
+
+  it("its ripples play from their sheet: one out at each of its beats, one drawn in with each push and two at the squeeze, every frame in the sheet", () => {
+    const R = WELL_ART.ripple;
+    expect(wellRipplesAt(S.ripples[0] - 1)).toEqual([]);
+    expect(wellRipplesAt(S.ripples[0])).toEqual([0]);
+    expect(wellRipplesAt(S.ripples[0] + THROW.rippleMs - 1)).toContain(R.frames - 1);
+    // (A few building: more than one on the board at once before the beams.)
+    expect(Math.max(...Array.from({ length: 200 }, (_, i) => wellRipplesAt(S.ripples[0] + i * 10).length))).toBeGreaterThanOrEqual(3);
+    // (Drawn in: the same frames backward, from the board's edge to its center.)
+    expect(wellRipplesAt(S.pulses[0])).toEqual([R.frames - 1]);
+    expect(wellRipplesAt(S.pulses[0] + R.inMs - 1)).toEqual([0]);
+    expect(wellRipplesAt(S.squeezeAt + THROW.rippleGap + 10).length).toBe(2);
+    for (let t = 0; t < S.ms; t += 9) for (const f of wellRipplesAt(t)) expect(f >= 0 && f < R.frames).toBe(true);
+    expect(wellRipplesAt(S.fadeAt)).toEqual([]);
+  });
+
+  it("the pull: nothing until his first push, a lurch and a slip back with each, further each time, then all the way at the squeeze", () => {
+    expect(wellPullAt(S.pulses[0] - 1)).toEqual({ u: 0, moving: false, held: false });
+    const held = S.pulses.map((at, k) => wellPullAt((S.pulses[k + 1] ?? S.squeezeAt) - 1).u);
+    S.pulses.forEach((at, k) => {
+      // (Past its mark as his hands push, then dragged back short of it: the resisting.)
+      const peak = Math.max(...Array.from({ length: 40 }, (_, i) => wellPullAt(at + (i * WELL_PULL.pulseMs) / 40).u));
+      expect(peak).toBeGreaterThan(WELL_PULL.steps[k]!);
+      expect(held[k]!).toBeLessThan(WELL_PULL.steps[k]!);
+      expect(wellPullAt(at + 30).moving).toBe(true);
+    });
+    expect([...held].sort((a, b) => a - b)).toEqual(held);
+    expect(held[2]!).toBeLessThan(0.5);
+    // (Never a jump: a frame's step is small until the squeeze, and it never passes its square.)
+    let last = 0;
+    for (let t = S.pulses[0]; t <= S.squeezeAt + S.landMs + 50; t += 8) {
+      const u = wellPullAt(t).u;
+      expect(u).toBeGreaterThanOrEqual(0);
+      expect(u).toBeLessThanOrEqual(1);
+      expect(Math.abs(u - last)).toBeLessThan(0.06);
+      last = u;
+    }
+    expect(wellPullAt(S.squeezeAt + S.landMs)).toEqual({ u: 1, moving: false, held: false });
+  });
+
+  it("its own screen on the turn it came, he stays where he stands, and the rage warning names this battle's ultimate", () => {
+    const boss = (stranger: object, crowdMoves = 2) => ({ crowdMoves, powers: { stranger, events: [{ kind: "gravity", turn: 3 }] } }) as never;
+    expect(wellNow(boss({ well }))).toBe(true);
+    expect(wellNow(boss({ well }, 3))).toBe(false);
+    expect(wellNow(boss({}))).toBe(false);
+    expect(STRANGER_UI.moments.gravity.own(boss({ well }))).toBe(true);
+    expect(STRANGER_UI.ultimate.in(boss({ ult: "gravity" }))).toEqual({ name: "Gravity Well", when: "After your move" });
+    expect(STRANGER_UI.ultimate.in(boss({}))).toBeNull();
+    expect(STRANGER_UI.ultimate.name).toBe("the Storm of Two Worlds");
+    // (The dock's words: no longer than his storm's, whole on a 360 px phone.)
+    expect(STRANGER_UI.moments.gravity.dock().length).toBeLessThanOrEqual(18);
+    // (His line for it: his own, as his hands go out, with his voice.)
+    const said = STRANGER_UI.moments.gravity.line(null, { key: "k1" } as never);
+    expect(STRANGER_WELL_LINES).toContain(said);
+    expect(STRANGER_UI.moments.gravity.lineAt).toBe(WELL_SCENE.handsAt);
+    for (const line of STRANGER_WELL_LINES) expect(lineSounds.get(line)).toBe("strangerVoice");
   });
 });

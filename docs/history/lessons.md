@@ -1603,3 +1603,11 @@ made and the roll's place in the floor's list. Moonbeam is a hold, which moves n
 landed as Moonbeam's hold; the screen then drew Tusks' two pawns back on the held knight's square on the back rank, a position chess.js
 refuses. Every test rolled once a place, as the game allows, so the key never met a second roll. **The fix:** the key names the roll, and
 the switch refills once a turn. docs/decisions/2026-12-10-dice-one-held.md.
+
+## Words placed against one frame of his breath (Dec 11, 2026)
+
+The Dec 8 fix placed a line again as the boss lands from his entrance, on whichever idle frame the 100 ms check met. Moo's idle bobs 2 px
+(6.4 at his size on a computer); placed on its low frame, the line kept that place at its high one, the bubble's bottom 8.1 px over his
+head and its tail (10.5 px long) in his ears, because `stillFits` kept only the box 8 px off his head, never the tail. Main's run caught it
+once in about 16 (`e2e/boss-side.spec.ts`, 8.09 against 10). **The fix:** a kept line is placed again once his head comes nearer its edge
+than its tail's tip (`TAIL_TIP`), so it settles at his breath's highest frame. docs/decisions/2026-12-11-main-red-flakes.md.

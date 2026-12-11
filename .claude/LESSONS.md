@@ -642,6 +642,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A figure's entrance is no pose he keeps** (Dec 8, [story](../docs/history/lessons.md#words-placed-against-a-frame-of-his-entrance-dec-8-2026);
   twice in two days on Smudgy's words): anything measured from his drawing while it plays his entrance (a bubble's place, a size, a reach)
   is measured again once he stands, or taken from his rest pose. A check on it says its line during the entrance and measures it at rest.
+  Nor is one frame of his breath (Dec 11, Moo): a place kept through his idle holds at its highest frame, not only the one it was taken on.
 - **A fix is checked against the screenshot it answers** (Dec 8, [story](../docs/history/lessons.md#a-fix-checked-against-the-window-not-the-screenshot-dec-8-2026);
   Eric asked twice): lay the fix's still beside Eric's, at his window, and say for each of his points what changed in it. "Inside the window" is
   not "whole": a figure is measured against every box that clips it (an `overflow` other than visible), which may end well inside the window.
