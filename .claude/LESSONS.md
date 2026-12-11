@@ -543,6 +543,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     second, reads 100 ms apart see a gliding camera as at rest.
   - A tap point that's null for a whole wait is a placement question before it's a timing one: under the chase camera, a figure behind
     you sits at the box's foot and fades out, and you stand in front of a door you just walked to.
+  - A test that acts at a step of the app (loses the context "while Loading", reads a fade) is triggered by that step itself: a
+    MutationObserver on the card's line, a hook, or the state's own clock. Never "the first sampled frame where…": frames on CI are about
+    100 ms apart and a cached step can begin and end between two (Dec 11, `e2e/town-street-render.spec.ts`, the context lost while loading).
 
 - **Hollow's dark at Babur's mate** (Nov 11, [story](../docs/history/lessons.md#hollows-dark-at-baburs-mate-nov-11-2026)):
   - Code shared by every boss draws nothing of one boss's (his effect, his color): a boss's own look goes in its kit,
