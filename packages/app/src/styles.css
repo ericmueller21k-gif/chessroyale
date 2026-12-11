@@ -5196,7 +5196,11 @@ button.history-label {
   color: #ff6b6b;
   animation: lv-flash 480ms steps(1, end);
 }
+/* (Out of the line, just right of the number, Dec 11: in it, the arrow widened the name column and the boss's own room beside it moved 5 px.) */
 .boss-level .lv-mark {
+  position: absolute;
+  left: 100%;
+  margin-left: 2px;
   font-style: normal;
 }
 .boss-level.lv-up .lv-mark::before {
@@ -17080,6 +17084,13 @@ img.qicon {
   width: 1.6em;
   height: auto;
   margin-right: 0.25em;
+}
+/* (In the boss dock's one line, Dec 11: its margins take 0.3 em off the picture's box top and bottom, as a Glyph's, so the line keeps its
+   18 px and its place when a boss's name comes in; it grew 3 px. The picture sits where it did.) */
+.dk-text .boss-tag-face {
+  margin-top: -0.3em;
+  margin-bottom: -0.3em;
+  vertical-align: 0;
 }
 .boss-icon .boss-portrait {
   width: 48px;
