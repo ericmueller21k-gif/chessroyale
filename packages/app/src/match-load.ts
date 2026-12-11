@@ -1,12 +1,12 @@
 /**
  * The match's code, loaded in order (Dec 11, docs/decisions/2026-12-11-match-chunk-pieces.md): first the bosses' art that paints its
- * pixels as it loads, each file its own small chunk, then the match's screens (`loadGame`, lazy-game.ts), then solo's code (`loadSolo`,
+ * pixels as it loads, each file its own small chunk, then the match's screens (`loadGame`, lazy-game.ts) or solo's code (`loadSolo`,
  * App.tsx). In one chunk all of it ran as one main-thread task: 0.18 s after home showed (0.55 s at 4x CPU) and 0.3 s on a reload into a
  * party's queue (1.6 s at 4x), a frozen tap on a phone and the Nov 17 and Dec 9 flakes. Each piece is now its own short task, so the page
  * draws and answers taps between them. Everything is still in before a match shows.
  *
- * Every step resolves to nothing when a file didn't load (stale.ts: Vite's import then gives nothing), and the steps after it don't
- * start: the caller's load failed once, as a failed chunk's does (lazy.tsx).
+ * A step resolves to nothing when a file didn't load (stale.ts: Vite's import then gives nothing), and what waits for it doesn't start:
+ * the caller's load failed once, as a failed chunk's does (lazy.tsx).
  */
 
 /**
@@ -28,11 +28,14 @@ const FIGURES = [
   () => import("./characters/sidekicks/timber.ts"),
 ];
 
-/** Whether every piece of art is in. (The shared helpers first: a piece then waits for no file another piece waits for, so each is its own task.) */
+/**
+ * Whether every piece of art is in. (The shared helpers first: a piece then waits for no file another piece waits for, so each is its own
+ * task. The screens and solo ask together: the browser loads and runs each file once.)
+ */
 async function loadArt(): Promise<boolean> {
   if (!(await import("./characters/effects/common.ts"))) return false;
-  const art = await Promise.all([...Object.values(EFFECTS), ...FIGURES].map((load) => load()));
-  return !art.includes(undefined);
+  const pieces = await Promise.all([...Object.values(EFFECTS), ...FIGURES].map((load) => load()));
+  return !pieces.includes(undefined);
 }
 
 /** The match's screens (screens/game-screens.ts), once the art is in. */
@@ -40,7 +43,7 @@ export async function loadGame() {
   return (await loadArt()) ? import("./screens/game-screens.ts") : undefined;
 }
 
-/** Solo's code (solo.ts), once the screens are in: it shares their figures and kits, which then are, so its own work is short. */
+/** Solo's code (solo.ts), once the art is in. (Not after the screens: one that won't load says so in the match, lazy.tsx.) */
 export async function loadSolo() {
-  return (await loadGame()) ? import("./solo.ts") : undefined;
+  return (await loadArt()) ? import("./solo.ts") : undefined;
 }

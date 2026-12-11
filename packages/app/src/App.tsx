@@ -104,7 +104,7 @@ const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
 /**
  * Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. After the
- * match's screens and the bosses' art it shares with them, so neither is one long task (match-load.ts).
+ * bosses' art it shares with the match's screens, so it isn't one long task (match-load.ts).
  */
 const solo = lazyGroup(() => import("./match-load.ts").then((load) => load?.loadSolo()));
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx")).screen("HandbookScreen");
