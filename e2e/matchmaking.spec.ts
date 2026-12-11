@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { MATCHMAKING, MODE_RANKS } from "@chessroyale/core";
-import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql } from "./helpers.ts";
+import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql, soloFromHome } from "./helpers.ts";
 
 /**
  * Matchmaking types (DECISIONS.md, "Matchmaking types"): Default (bots after the fill time; 8 s locally), Bots off
@@ -144,6 +144,52 @@ test("Bots off: people only, it waits; one tap switches to Default, keeping your
   // The other one is still waiting, people only, in their lobby.
   await expect(other.locator(".fd-count-n")).toHaveText("1");
   expect(await phase(other)).toBe("lobby");
+});
+
+test("the screen stays awake in a queue and in a match, and sleeps as usual on home (Dec 4, wake-lock.ts)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await named(page, "Awake");
+  // A stand-in Wake Lock API that counts the locks held.
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__wake = { held: 0, requests: 0 };
+    const request = async () => {
+      w.__wake.requests++;
+      w.__wake.held++;
+      let released = false;
+      return {
+        get released() {
+          return released;
+        },
+        release: async () => {
+          if (!released) w.__wake.held--;
+          released = true;
+        },
+      };
+    };
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+  });
+  await page.addInitScript(() => localStorage.setItem("brc.matchmaking", "botsoff"));
+  const held = () => page.evaluate(() => (window as any).__wake.held as number);
+  await page.goto(`/?debug&pool=${pool("mm-wake")}`);
+  await pickMode(page);
+  expect(await held(), "home: asleep as usual").toBe(0);
+  // The queue (Bots off: it keeps waiting): held.
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50 · Bots off");
+  await expect.poll(held, { message: "the queue: awake" }).toBe(1);
+  await leaveQueue(page);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect.poll(held, { message: "home again: released" }).toBe(0);
+  // A match (with bots, its votes): held; leaving it for home: released.
+  await soloFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("vote");
+  expect(await held(), "a match: awake").toBe(1);
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Leave the match$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await expect.poll(held, { message: "left the match: released" }).toBe(0);
 });
 
 test("Boss raid: its screen has the three types too (and Boss alone); a Solo raid is you and 49 bots against a boss, and its results say nothing of ranking", async ({ page }) => {
