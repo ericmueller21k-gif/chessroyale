@@ -106,7 +106,10 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 300_000,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", ...(BROWSER_NICE ? { launchOptions: { executablePath: BROWSER_NICE } } : {}) },
+  // (The app's service worker is off in every test (Dec 11): once it controls a page, Chromium shows Playwright a keepalive request only
+  // if routing was on before the worker took the page, and it answers from its cache past page.route. Six slips by Dec 11. A test of the
+  // worker itself opts back in with test.use({ serviceWorkers: "allow" }).)
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", serviceWorkers: "block", ...(BROWSER_NICE ? { launchOptions: { executablePath: BROWSER_NICE } } : {}) },
   webServer: {
     // The real Worker and Durable Objects, run locally by wrangler, serving the built app.
     // (Without the engine server container, so the phones' own re-checks are what's tested; see DEPLOY.md.)

@@ -407,54 +407,57 @@ test("the town doubled (Nov 29, phase 4, job D): twice the boxes and things, yet
   expect(errors).toEqual([]);
 });
 
-test("home fetches Chess Town's baked pictures when idle and the service worker keeps them (Nov 28): none while its queue shows; then every file of a player's town in the worker's cache before the town opens; then the town loads them", { tag: "@phone-only" }, async ({ page }) => {
-  const errors = watchErrors(page);
-  const pngs: string[] = [];
-  page.on("request", (r) => void (/\/town-pictures\/[^/]+\.png$/.test(r.url()) && pngs.push(r.url())));
-  // Home with its queue showing (50 v 50's lobby, people only so it waits; a boss battle's lobby, a match loading and a 1 v 1's search
-  // are the same: home's frame with the queue in it): the network is the match's, and none is fetched ahead however long it shows (the
-  // review of phase 1b, S1). The worker is answering the page by then (a first visit: after its own files are in), which is what the
-  // fetch waits for, never a time (S4).
-  await page.addInitScript(() => localStorage.setItem("brc.matchmaking", "botsoff"));
-  await page.goto(`/?nolanding&pool=bk${Math.random().toString(36).slice(2, 9)}`);
-  await pickMode(page, "50 v 50");
-  await page.getByRole("button", { name: "PLAY", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Keep me in the queue" }).waitFor();
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
-  // (The moment home's own effects take to stop, then everything from here on.)
-  await page.waitForTimeout(500);
-  pngs.length = 0;
-  await page.waitForTimeout(TOWN_PICTURES.homeFetchAfterMs + 3000);
-  expect(pngs, "fetched ahead while the queue showed").toEqual([]);
-  await leaveQueue(page);
-  await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first().waitFor({ timeout: 60_000 });
-  // The files this town draws from (the manifest, by the name order.json gives; its sidekicks' frames among them since phase 1c).
-  // Its pages, not their half-size far copies (phase 4, job B: baked, and fetched by nothing until the app loads by district).
-  const kept = () =>
-    page.evaluate(async () => {
-      const order = (await (await fetch("/town-pictures/order.json")).json()) as { manifest: string };
-      const m = (await (await fetch(`/town-pictures/${order.manifest}`)).json()) as { files: { name: string; towns: string[]; far?: true }[] };
-      const want = [order.manifest, ...m.files.filter((f) => f.towns.includes("player") && !f.far).map((f) => f.name)];
-      let n = 0;
-      for (const name of want) if (await caches.match(`/town-pictures/${name}`)) n++;
-      const inCache = async (files: typeof m.files) => (await Promise.all(files.map((f) => caches.match(`/town-pictures/${f.name}`)))).filter(Boolean).length;
-      return { want: want.length, kept: n, admins: await inCache(m.files.filter((f) => !f.towns.includes("player"))), far: await inCache(m.files.filter((f) => f.far)), fars: m.files.filter((f) => f.far).length };
-    });
-  // (Home's fetch starts TOWN_PICTURES.homeFetchAfterMs after it shows, a file at a time, each through the worker: all of them kept.)
-  await expect.poll(async () => ((k) => k.want - k.kept)(await kept()), { message: "files of a player's town, and the manifest, not in the worker's cache yet", timeout: 60_000, intervals: [1000] }).toBe(0);
-  const all = await kept();
-  // (The manifest and 36 files since Nov 29, a full page a district; 48 files until then, a page a group.)
-  expect(all.want).toBeGreaterThan(30);
-  expect(all.admins, "none of an admin's town's own files").toBe(0);
-  expect([all.fars >= 12, all.far], "far copies baked (one a district at least), none fetched").toEqual([true, 0]);
-  // (Each once at most: home never asks again for a file this page has read.)
-  expect(new Set(pngs).size, "each page fetched ahead once").toBe(pngs.length);
-  await page.goto("/town?sky=day");
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
-  const pictures = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number } } }).__townPaint().pictures);
-  expect(pictures, "the town loaded them").toMatchObject({ baked: true, files: all.want - 1 });
-  expect((await kept()).far, "far copies the town fetched").toBe(0);
-  expect(errors).toEqual([]);
+test.describe(() => {
+  test.use({ serviceWorkers: "allow" }); // (the service worker keeps the town's pictures: the test is about it)
+  test("home fetches Chess Town's baked pictures when idle and the service worker keeps them (Nov 28): none while its queue shows; then every file of a player's town in the worker's cache before the town opens; then the town loads them", { tag: "@phone-only" }, async ({ page }) => {
+    const errors = watchErrors(page);
+    const pngs: string[] = [];
+    page.on("request", (r) => void (/\/town-pictures\/[^/]+\.png$/.test(r.url()) && pngs.push(r.url())));
+    // Home with its queue showing (50 v 50's lobby, people only so it waits; a boss battle's lobby, a match loading and a 1 v 1's search
+    // are the same: home's frame with the queue in it): the network is the match's, and none is fetched ahead however long it shows (the
+    // review of phase 1b, S1). The worker is answering the page by then (a first visit: after its own files are in), which is what the
+    // fetch waits for, never a time (S4).
+    await page.addInitScript(() => localStorage.setItem("brc.matchmaking", "botsoff"));
+    await page.goto(`/?nolanding&pool=bk${Math.random().toString(36).slice(2, 9)}`);
+    await pickMode(page, "50 v 50");
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Keep me in the queue" }).waitFor();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
+    // (The moment home's own effects take to stop, then everything from here on.)
+    await page.waitForTimeout(500);
+    pngs.length = 0;
+    await page.waitForTimeout(TOWN_PICTURES.homeFetchAfterMs + 3000);
+    expect(pngs, "fetched ahead while the queue showed").toEqual([]);
+    await leaveQueue(page);
+    await page.getByRole("main").getByRole("button", { name: "Chess Town", exact: true }).first().waitFor({ timeout: 60_000 });
+    // The files this town draws from (the manifest, by the name order.json gives; its sidekicks' frames among them since phase 1c).
+    // Its pages, not their half-size far copies (phase 4, job B: baked, and fetched by nothing until the app loads by district).
+    const kept = () =>
+      page.evaluate(async () => {
+        const order = (await (await fetch("/town-pictures/order.json")).json()) as { manifest: string };
+        const m = (await (await fetch(`/town-pictures/${order.manifest}`)).json()) as { files: { name: string; towns: string[]; far?: true }[] };
+        const want = [order.manifest, ...m.files.filter((f) => f.towns.includes("player") && !f.far).map((f) => f.name)];
+        let n = 0;
+        for (const name of want) if (await caches.match(`/town-pictures/${name}`)) n++;
+        const inCache = async (files: typeof m.files) => (await Promise.all(files.map((f) => caches.match(`/town-pictures/${f.name}`)))).filter(Boolean).length;
+        return { want: want.length, kept: n, admins: await inCache(m.files.filter((f) => !f.towns.includes("player"))), far: await inCache(m.files.filter((f) => f.far)), fars: m.files.filter((f) => f.far).length };
+      });
+    // (Home's fetch starts TOWN_PICTURES.homeFetchAfterMs after it shows, a file at a time, each through the worker: all of them kept.)
+    await expect.poll(async () => ((k) => k.want - k.kept)(await kept()), { message: "files of a player's town, and the manifest, not in the worker's cache yet", timeout: 60_000, intervals: [1000] }).toBe(0);
+    const all = await kept();
+    // (The manifest and 36 files since Nov 29, a full page a district; 48 files until then, a page a group.)
+    expect(all.want).toBeGreaterThan(30);
+    expect(all.admins, "none of an admin's town's own files").toBe(0);
+    expect([all.fars >= 12, all.far], "far copies baked (one a district at least), none fetched").toEqual([true, 0]);
+    // (Each once at most: home never asks again for a file this page has read.)
+    expect(new Set(pngs).size, "each page fetched ahead once").toBe(pngs.length);
+    await page.goto("/town?sky=day");
+    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    const pictures = await page.evaluate(() => (window as unknown as { __townPaint: () => { pictures: { baked: boolean; files: number } } }).__townPaint().pictures);
+    expect(pictures, "the town loaded them").toMatchObject({ baked: true, files: all.want - 1 });
+    expect((await kept()).far, "far copies the town fetched").toBe(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 // (Its own service worker blocked: page.route sees only what the page fetches itself, never what a worker answers.)
