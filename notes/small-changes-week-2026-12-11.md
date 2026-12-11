@@ -46,3 +46,23 @@
   line (the tier, e.g. "Uncommon", as when it's for sale) instead of "The seal pays half what you paid." (`SELL_WORDS.why` in
   `packages/app/src/town/TowerShop.tsx`); "Sell for N" on the button already says what you get. Keep `SELL_WORDS.busy` if it's
   still used for a real reason. Check: the tower shop, buying and selling, every key size.
+
+- [ ] **The tower shopkeeper says something when you buy or sell (Dec 11).** "every time you buy something, you should have a different
+  line, probably like 10 different lines, just being like, thanks for your purchase, or, a great pickup. It could even be relative. If
+  it's like a pawn piece, he could say, enjoy your extra pawn, or, hope that helps you. So kind of a combination of things relative to
+  the item or just kind of generic. And then same when you sell an item, things like happy to take that back from you, or, was there
+  something wrong with this item? Something kind of funny like that."
+  Do: about 10 buy lines and 10 sell lines, a mix of general ones and ones about the item (Pawn Pair: your extra pawn, etc.), in the
+  penguin keeper's voice (`packages/app/src/characters/tower-shopkeeper.ts`, the shop `packages/app/src/town/TowerShop.tsx`), shown
+  where his other speech shows; don't repeat the last line. Lines in settings or a data file so they're easy to edit. Write them by
+  `docs/rules/writing.md` (whole, plain sentences; funny is fine). Check: buy and sell, every key size.
+
+- [ ] **The Clerk's front desk sign is blank (Dec 11; Eric's screenshot: the Battle Tower lobby, the penguin Clerk behind the counter,
+  a plain gold plate on its front).** "it looks like he has a little sign that's supposed to be sitting there in front of his shop, and
+  there's just nothing showing. So I think we should just hard code on it. We don't want to do actual, just draw it so it doesn't
+  look weird every time, the screen might move ... it should say, just like how shop is written there, same text or whatever style
+  ... maybe front desk or something, if we can fit it in like left to right or top and bottom. We may need to actually make the sign
+  a bit more vertical to do that, but that would be fine."
+  Do: paint "FRONT DESK" into the plate's art (`packages/app/src/town/shops/tower-scene.ts` and its art), in the same pixel lettering
+  as the shop signs, never floating text. One line if it fits; else two lines (FRONT / DESK) with the plate made taller. Check: the
+  lobby near and far, phone and computer, every key size; the word keeps its size against the counter.
