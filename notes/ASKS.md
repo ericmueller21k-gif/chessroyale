@@ -5,6 +5,11 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 
 ## Open
 
+- Dec 11 · Sharpen the core modes first (50 v 50, Squads, 1 v 1: "we're like 90% of the way there ... some polish"). START: the 50 v 50 knock-out's visuals ("just like a cheap little like knocking sound with like a gavel"); logic stays, only the look of eliminations changes. Director sends Eric a video of today's cut, then Eric directs · in progress
+- Dec 11 · Ranked 1 v 1 test ladder: on Eric's own account only (not every admin), queue 1 v 1 against the server's bots and a "Win" button, so he can climb and feel matchmaking, the end screen and the rank display; the backend marks these as tests so fair play never flags them · queued (full lane: accounts, ranked, fair play; xhigh)
+- Dec 11 · Rank-up moment on the end screen (League-style): after XP and coins, the rest dims, your rank emblem transitions to the new one on promotion (e.g. Gold 3 -> Gold 2), each rank's emblem its own animation; also testable at any rank (ties to the test ladder) · queued; check what exists first
+- Dec 11 · The Stranger: a third move (he appears at tower levels 10 and 20 and gets a new move at 20) · queued, not now ("I don't feel like doing that right now")
+- Dec 11 · Upright tablet keeps the phone layout, bigger; sideways tablet the laptop's (Eric confirmed: no action) · closed
 - Nov 10 · Auto chess against people (unranked, in match history) and a landing page for it · waiting on Eric: still wanted? Never built
 - Nov 11 · Landing page sound toggle · waiting on Eric: still wanted? Unverified: the reel it was for was replaced by gameplay clips (#1225)
 - Nov 26 · Beta bots: "HunBot" tag, join after 15 s (50 v 50, Squads) / 30 s (ranked 1 v 1), disclosed beta banner · waiting on Eric: the 6 calls sent Nov 26 (band words, ~$7/mo Maia server, landing band, no opt-out, post-season HunBots, fair-play skip). Not built: no "HunBot" in the code · design `beta-bots-design.md`
