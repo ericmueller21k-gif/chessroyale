@@ -224,6 +224,19 @@ asked plainly, and his silence is not a yes. Nov 26: Eric asked for Birdie's ult
 boss in #968 and merged it; Eric asked three times where he had said every boss (he hadn't). Reverted in #970. When Eric asks "did I
 say X?", answer yes or no in the first line, before anything else.
 
+## Follow real finds without asking (Eric, Dec 11)
+
+Eric, asked whether to check with him before starting jobs that come only from measurements: "if you're finding bugs, if you're
+finding things that are bringing us toward production or actually like releasing the game and they're, you know, real bugs being
+caught, I mean, yeah, just like keep going. We just don't want to get stuck in a loop of fixing things that are like non-issues."
+And: "things can't get moved around ... text boxes being glitched around or pixels being off on things. Like that's really what we want
+to also keep finding."
+- Start a job a measurement or a review turned up without asking, when it's a real problem a player would hit: lag on arrival, a
+  stall in play, something that moves or shifts, a broken test's real cause.
+- Drop it, and say so in STATUS, when it's a non-issue: a number that's fine on a phone, noise within run-to-run variance, a fix
+  that only moves the cost somewhere else.
+- Keep looking for shifting containers, text boxes that jump, and pixels that are off. That's a standing hunt, not a one-off audit.
+
 ## Every boss ults every game (Eric, Nov 26, standing rule)
 "every boss has to ult in every game, no matter what. So if there was a games where they weren't ulting, then we have to. But ... we
 don't want bosses to ... ult twice." Tool: BOSS_POWERS.dangerBosses (in danger before his first ultimate, meter full; never after the
