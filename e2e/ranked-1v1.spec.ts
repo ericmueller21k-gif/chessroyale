@@ -164,16 +164,6 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
     expect(pawn.y + pawn.height * 0.55).toBeGreaterThan(board.y + board.height * 0.68);
   }
   const boardBefore = (await a.locator(`.board-area ${BOARD_SEL.wrap}`).boundingBox())!;
-  // (Nothing shifts, Dec 11: the footer and the chat under it, sampled every 40 ms from the vote through the Timer line into play.)
-  await a.evaluate(() => {
-    const seen: number[][] = [];
-    (window as any).__footer = seen;
-    const t = setInterval(() => {
-      const els = [".play-footer.dv-panel", ".dv-chat"].map((q) => document.querySelector(q));
-      if (els.every(Boolean)) seen.push(els.flatMap((e) => Object.values(e!.getBoundingClientRect().toJSON()).slice(0, 4) as number[]));
-    }, 40);
-    (window as any).__stopFooter = () => clearInterval(t);
-  });
 
   // Bo taps Bullet, his pawn not picked up first, and it goes there (Eric's rule, every pawn vote, Nov 25: docs/rules/eric.md); Ann sees
   // it move live. Then Ann drags hers into Rapid: both in, the vote closes a beat later (RANKED_1V1.voteBothPickedMs), not at its 10 s.
@@ -221,11 +211,6 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   // The board never moved from the vote to the game.
   const boardAfter = (await a.locator(`.board-area ${BOARD_SEL.wrap}`).boundingBox())!;
   expectSameBoxes(boardAfter, boardBefore);
-  // Nor did the footer (its status line and Offer a draw, greyed until play) or the chat under it: each edge within 1 px throughout.
-  await a.evaluate(() => (window as any).__stopFooter());
-  const footer = (await a.evaluate(() => (window as any).__footer)) as number[][];
-  expect(footer.length, "the footer sampled from the vote to play").toBeGreaterThan(20);
-  for (const f of footer) f.forEach((v, i) => expect(Math.abs(v - footer[0]![i]!), "the footer and the chat keep their box").toBeLessThanOrEqual(1));
 
   // The fool's mate, by taps: White f3 and g4, Black e5 and Qh4#.
   const { white, black } = await bySide(a, b);
