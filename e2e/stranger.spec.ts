@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
+import { STRANGER_FAREWELL } from "../packages/app/src/town/shops/tower-floor.ts";
 import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
@@ -373,7 +374,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   // His farewell (Eric, Nov 27: "when you go back, he's standing there ... says something like 'I hope you don't think that was my real
   // strength', and then pauses for a second, and then as he turns and walks out ... he goes down the other way, the way we exit, and right
   // before he disappears at the door, he says 'I'm looking forward to our next battle.'"): back in floor 10's room, he's on his mark.
-  type Bye = { floor: number; mode: string; t: number; walkIn: number | null; line: string | null; c: number; r: number; a: number; face: number; walking: boolean; box: number[] | null; notice: boolean };
+  type Bye = { floor: number; mode: string; t: number; at: number; end: number; walkIn: number | null; line: string | null; c: number; r: number; a: number; face: number; walking: boolean; box: number[] | null; notice: boolean };
   const watchFarewell = () =>
     page.evaluate(() => {
       const w = window as any;
@@ -383,7 +384,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
         const b = f?.farewell;
         const cv = document.querySelector("canvas.town-shop-canvas")?.getBoundingClientRect();
         if (b && b.t !== null && b.c !== undefined)
-          w.__bye.push({ floor: f.floor, mode: f.mode, t: b.t, walkIn: f.t, line: b.line ?? null, c: b.c, r: b.r, a: b.a, face: b.face, walking: b.walking, box: cv ? [b.x, b.y, b.x + b.w, b.y + b.h, cv.width, cv.height] : null, notice: !!document.querySelector(".unlock-notice") });
+          w.__bye.push({ floor: f.floor, mode: f.mode, t: b.t, at: b.at, end: b.end, walkIn: f.t, line: b.line ?? null, c: b.c, r: b.r, a: b.a, face: b.face, walking: b.walking, box: cv ? [b.x, b.y, b.x + b.w, b.y + b.h, cv.width, cv.height] : null, notice: !!document.querySelector(".unlock-notice") });
         if (w.__bye.length < 6000) requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -474,7 +475,12 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect(out.filter((f) => f.walking).every((f) => f.face === -1)).toBe(true);
   const lastSeen = out.at(-1)!;
   expect([lastSeen.r > 7.9, lastSeen.c < 5.3], "out toward the way down").toEqual([true, true]);
-  expect(lastSeen.a).toBeLessThan(0.2);
+  // (Fading out at the door over its last outMs and gone at its end, checked by the clock each frame was drawn at (`at`): full until the
+  // fade, then (end - at) / outMs, and never drawn at or past the end. Until Dec 11 this asked the last frame seen for under 0.2, which
+  // holds only when frames come often: on CI's software GPU they are about 100 ms apart and can stall, so the last one drawn before the
+  // end came 155 ms before it (0.22) and the room's timer ended the farewell before the next. A frame's fade by its clock holds at any spacing.)
+  const fade = (f: Bye) => (f.at >= f.end ? 0 : Math.min(1, (f.end - f.at) / STRANGER_FAREWELL.outMs));
+  expect(out.filter((f) => f.at >= f.end || Math.abs(f.a - fade(f)) > 0.001).map((f) => [Math.round(f.at), f.end, f.a]), "his fade by its clock").toEqual([]);
   expect(out.filter((f) => f.line === said[1]).every((f) => f.r > 6.5), "his second line by the door").toBe(true);
   expect(seenBye.at(-1)!.t - out[0]!.t, "about 10 s").toBeLessThan(10_500);
   // (His figure whole in the room's view whenever he's drawn (Eric, Nov 4: sprites always on screen); nothing of the floor's walk-in and no notice under him.)
