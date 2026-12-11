@@ -30,12 +30,13 @@ const FIGURES = [
 
 /**
  * Whether every piece of art is in. (The shared helpers first: a piece then waits for no file another piece waits for, so each is its own
- * task. The screens and solo ask together: the browser loads and runs each file once.)
+ * task. Then the rest of the bosses' kits (characters/kits.ts, outside the screens' import cycle), so the screens' own work is short too.
+ * The screens and solo ask together: the browser loads and runs each file once.)
  */
 async function loadArt(): Promise<boolean> {
   if (!(await import("./characters/effects/common.ts"))) return false;
   const pieces = await Promise.all([...Object.values(EFFECTS), ...FIGURES].map((load) => load()));
-  return !pieces.includes(undefined);
+  return !pieces.includes(undefined) && !!(await import("./characters/kits.ts"));
 }
 
 /** The match's screens (screens/game-screens.ts), once the art is in. */
