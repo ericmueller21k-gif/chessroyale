@@ -68,6 +68,7 @@ async function resultOf(page: Page, project: string, name: string) {
   await expect(results.locator(".trophy")).toHaveCount(0);
   await expect(results).not.toContainText("💀");
   await expect(results).not.toContainText("🏆");
+  await expect(results.locator('[data-glyph="skull"], [data-glyph="trophy"]')).toHaveCount(0);
   // No record line, win or loss counted, in any words.
   await expect(results).not.toContainText(/on your record|counts as a (win|loss)|a win on|a loss on/i);
   // The boss's line in its bubble, typed out in full (its rest, not yet typed, is empty), inside the screen with a 16 px gutter

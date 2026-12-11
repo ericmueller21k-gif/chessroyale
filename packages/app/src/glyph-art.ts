@@ -453,6 +453,21 @@ export const GLYPH_ART = {
     ".kGGGGGGGGk.",
     "..kkkkkkkk..",
   ],
+  /** The match's options: a gear. */
+  gear: [
+    ".....kk.....",
+    "..k.kllk.k..",
+    ".klkllllklk.",
+    "..kllkklLk..",
+    ".kllk..kllk.",
+    "kllk....kllk",
+    "kllk....kLLk",
+    ".kllk..kLlk.",
+    "..kllkkLlk..",
+    ".klkLLLlklk.",
+    "..k.kllk.k..",
+    ".....kk.....",
+  ],
   /** A shiny item: a sparkle. */
   sparkle: [
     ".....k......",

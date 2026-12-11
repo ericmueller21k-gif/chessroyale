@@ -35,7 +35,7 @@ const measure = (page: Page) =>
     return {
       text: bar.textContent ?? "",
       label: bar.getAttribute("aria-label"),
-      skulls: document.querySelectorAll(".boss-bar .boss-threat, .boss-bar i.on").length,
+      skulls: document.querySelectorAll('.boss-bar .boss-threat, .boss-bar i.on, .boss-bar [data-glyph="skull"]').length,
       bar: box(".boss-bar")!,
       name: box(".boss-name strong")!,
       nameWhole: (() => {

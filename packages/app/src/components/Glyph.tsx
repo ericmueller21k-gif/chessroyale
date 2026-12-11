@@ -3,23 +3,21 @@ import { chatEmoji, pixelPaths } from "../chat-emoji.tsx";
 import { GLYPH_ART, GLYPH_INK, type GlyphArtId } from "../glyph-art.ts";
 import { Bolt } from "./PowerUpButton.tsx";
 import { Flame } from "./StreakFire.tsx";
-import { GearIcon } from "./MatchMenu.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
 
 /**
  * The one way the app draws a small picture in a line, a button or a badge, where a stock emoji used to be (Eric, Dec 4: "I just
  * want to make sure it wasn't like a stock fire emoji you used, because that'd be shit"). A pixel drawing of ours (glyph-art.ts),
  * one of the chat's own emoji, or an icon the game already draws for that thing (the power-up's bolt, the streak's flame, the
- * gear, the Dice Block). It takes the box an emoji had: about a letter square, on the text's line (`.glyph`), so nothing
+ * Dice Block). It takes the box an emoji had: about a letter square, on the text's line (`.glyph`), so nothing
  * moves. With `label` it's a named picture (`role="img"`); without, it's hidden from a screen reader (the words beside it say it).
  * test/chat-emoji.test.ts keeps stock emoji out of the app's code. docs/decisions/2026-12-11-stock-emoji-out.md.
  */
 const CHAT = { crown: "crown", trophy: "trophy", clock: "clock", knight: "knight", rook: "rook", wave: "happypawn" } as const;
 
-const DRAWN: Record<"bolt" | "fire" | "gear" | "dice", () => JSX.Element> = {
+const DRAWN: Record<"bolt" | "fire" | "dice", () => JSX.Element> = {
   bolt: () => <Bolt />,
   fire: () => <Flame width={12} height={16} />,
-  gear: () => <GearIcon />,
   dice: () => <TowerItemIcon id="dice-block" glow={false} />,
 };
 
