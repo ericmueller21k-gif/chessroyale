@@ -3436,3 +3436,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   push that ... I'm ready for you to deploy this". Next: #1351 green, then ready_for_review, merge (merge commit), watch main.
   #1349 still HOLD (no "ship it" for it). Recluse/kid lines: waiting on Eric's rewrite.
 - Dec 11 03:30 UTC: weekly usage reset (allowed). Deferred bloat sweep started: auditor session_01JuCWRumEJBp8E9ZhU6uj9H (Opus medium, read-only) -> notes/pipeline-audit-2026-12-10.md. #1351 merged (2d43e70ba); main's run watched (b63oqfo3v).
+- Dec 11 03:34 UTC: main RED on 2d43e70ba only by two retries (stranger.spec:270 farewell fade a=0.22<0.2; boss-side.spec:420 moo words 8<10, twin of Dec 8 smudgy flake). Deploy fine. Fix helper session_01JuCWRufu4kZ754ZJx1ARFp (Opus high, brief main-red-2026-12-11-flakes.md, branch claude/main-red-flakes-1211). Running Opus: auditor (medium) + this (high). Only red fixes merge until green.
