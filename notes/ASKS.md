@@ -1,58 +1,165 @@
 # Eric's asks: every one until it's live (RULES.md, Nov 26). Newest last. States: queued / building / waiting on Eric / merged / live.
 
-- Nov 22 · Chub & Chirp Turf (his prints on his squares, your logo on yours, the count, holds Legs/Fuse/Hop, Chirp's hop-around) · LIVE #1024 eb9893a; holds lowered to 32/36/40 in #1025 (Eric)
-- Nov 26 · Chandy: Dodge also on checkmate + its art · MERGED #973 #982
-- Nov 26 · Birdie room: longer crossing arms; ~50 birds at the bar · MERGED #974
-- Nov 26 · Chub & Chirp + Puddles: ult waits at most 3 times after its warning · MERGED #972
-- Nov 26 · Puddles: watering regrows the piece he'd lose by passing · LIVE (#983 0e3b5804, main green at 5134b2e7)
-- Nov 26 · Dash: Time Scramble 5 s x3 then 3 s x3; "Hang on" replaces his 2nd pop-off · LIVE #975; round 2 below
-- Nov 27 · Dash Hang on round 2: he visibly presses; cheetah speed the fastest ever, a few seconds; head up, leaning back, mouth to the sky; jumps to the board center; a few seconds longer · LIVE #986 6532b216 (main green; Eric to play it)
-- Nov 26 · Audit: every ask of the last ~2 weeks checked against what's live · queued (next free slot)
-- Nov 26 · Beta bots (HunBot, waits 15/30 s, no online count, ⚠ popover) · design, 5 decisions waiting on Eric
-- Nov 26 · Payments PR 7 (coin screen), 8 (Stripe), 9 (refunds), 10 (admin) · queued
-- Nov 26 · Dash lying-down clock tap: bigger, redrawn · MERGED #980
-- Nov 26 · Dash Hang on follow-up: the review's 3 display nits (premoves over the slid-back board; move list row; late join) · queued
+Rebuilt Dec 11 from Eric's own messages (Nov 28 to Dec 11), the Nov 28 list, STATUS.md and the merges on main. Main auto-deploys, so
+merged on main = live. "Unverified" means no merged PR or record was found; it says what was checked. Small changes stay in SMALL.md.
 
-## From the Nov 26 audit (notes/asks-audit-2026-11-26.md): never built / partly done
-- Nov 9-25 · 50 v 50 and Squads get their own ranks (RP from placement + engine score vs the lobby; ladder for all rank modes; a ranked leaver's seat filled by a bot at their level) · PR 1 of 5 #993 HELD: review (claude/mode-ranks-review) found a blocker (Squads strength averaged over bots moves a person's rating) + 3 should-fix (join-snapshot CAS loses matches; catch-up makes last place lose more; perMove over different moves, last place can gain: ask Eric); fix round next; PRs 2-5 after (sim; 50v50 recorded, full lane; Squads recorded, full lane; screens)
-- Nov 9-10 · Riders in the regular crates (5 non-boss riders, crate exclusives; the shopping cart) · PR #997 HELD for Eric: players earn Winter Crates, Beta only via the bonus roll (~1 in 18,200 openings gives a rider); Tommy Gun / Parrot 0.2% -> 0.057%. Review blocker fixed (add6239c). Ask: Winter too, or make Beta earnable?
-- Nov 10 · Auto chess: play against people (unranked, in match history) + a landing page (queue with a bot or search) · NEVER BUILT · ask Eric if still wanted (was parked "only on Eric's word")
-- Nov 12 · Rare items: a gold/diamond tier frame + tap to preview on a pawn (with the rider) · MERGED #995 7c813c68 (deploying)
-- Nov 13 · Hidden Boss in match history: his three forms, the beaten ones greyed · LIVE #990 b6206491 (main green)
-- Nov 25 · 1 v 1: rank emblem by every name in game + tap a rank for the ranks pop-up · LIVE #988 d699d71c (main green)
-- Nov 11 · Landing page: sound toggle · WAITING ON ERIC: the reel files have no audio; pick chiptune or orchestra (both sent Nov 26 23:40, from stills/reel-music; audio on design/trailer-music reel-music/), then mux + toggle
-- Nov 10 · Banana Suit as the secret crate's prize (nothing rolls it) · PR #998 (Mythic Crate rolls it at 2%; full lane review running)
-## Waiting on Eric (re-ask in the next message)
-- Turf mockup (Nov 22) · beta bots 6 decisions (+ "expect more bots" note) · burst cheat detection build y/n (Nov 11) · Boss Battle select 2x vs bigger (Nov 12) · Boingo room revisions (Nov 12) · trailer v2 edits + Song C (Nov 11) · Settings cleanup look (Nov 25) · lossless music masters location (Nov 16) · Discord webhook (Nov 10) · payments: Access bypass, Stripe Tax, LLC details
-- Nov 26 · OK to merge #978 (ranked flake fix edits the vote-zone guard test; the guarded check unchanged)? · WAITING ON ERIC
-- Nov 26 · Battle Tower: bad players on floors 1-8/10 (a 1000 player breezes 1-6), no queen gifts but missed threats OK, then a felt climb, not too slow by 30 · PR #991 (boss-lane review session_01JuCWRt3BSThe4a2DyAezB4; CI)
-- Nov 27 · Ranks pop-up: a rough Elo range next to each rank ("Elo approximation") · LIVE #988 d699d71c (main green)
-- Nov 27 · New boss "___ Stranger" (working id stranger): human, anime/JRPG swordsman (generic), long white hair, trench coat, fire sword + ice sword (X on his back, drawn before moves), a better Fire & Ice crown, aura; unlock after 10 tower floors (in the picker, locked until then); shows up in the tower a few times at different strengths; no town building; a fire+ice move (freeze then burn) · building: art (claude/stranger-art, Opus high), rules (claude/stranger-rules, Opus xhigh). Eric: freeze 1 turn then flee; ult "I'll provide an ult shortly"; unlock "Beat him in the tower" (floor 10); director: floors 10/30/50 lone, target most valuable non-king, kings never burn
-- Nov 27 · Stranger hair: REVISED by Eric with a crop of the first version: "this is basically the length", nothing behind him, framing the face to the collar; thin strands, no twigs sideways · building (claude/stranger-art, the shut-off keeper)
+## Open
 
-- Nov 27 03:30 Stranger: lines theme (stranger far from home, hunting the strongest, senses the hidden one; chess the same everywhere) [#992]; unlock = beat him [#1000 fix]; banners guard OK [#1000]; swords: draw every few moves, slash variants on capture, block/hit when a non-pawn is taken; his strikes play Eric's recorded shouts at random [swords round]; ult: capture shown as a leap-down strike (flame/ice/cut/combo, ~5 s) [ult PR].
+- Nov 10 · Auto chess against people (unranked, in match history) and a landing page for it · waiting on Eric: still wanted? Never built
+- Nov 11 · Landing page sound toggle · waiting on Eric: still wanted? Unverified: the reel it was for was replaced by gameplay clips (#1225)
+- Nov 26 · Beta bots: "HunBot" tag, join after 15 s (50 v 50, Squads) / 30 s (ranked 1 v 1), disclosed beta banner · waiting on Eric: the 6 calls sent Nov 26 (band words, ~$7/mo Maia server, landing band, no opt-out, post-season HunBots, fair-play skip). Not built: no "HunBot" in the code · design `beta-bots-design.md`
+- Nov 26 · Payments go live (Stripe) · waiting on Eric: his setup list (ERIC-SETUP.md "Still his"). Code side merged: #1136 coin screen, #1142 refunds/chargebacks, #1151 admin tab, #1153 public pages, #1160 coin pop-up; `PAYMENTS.live` still off
+- Nov 27 · Big Boy says his line only after the block toss ("wait to have him say something until after he throws it") · unverified: queued in brief `tower-entrances-bigboy-line.md` (the Stranger's half shipped in #1029); no PR found for Big Boy's half
+- Nov 27 · Items that move in Chess Town, next batch: crown flames, parrot, tommy gun, confetti · unverified: first batch live (#1022); no PR found for the next
+- Nov 28 · Town shop inside: a board keeper selling board skins (one per rank, Gold and up, "just the color", plus a few basic), a scrollable list with a preview playing an opening, loaded only when you enter; Apple-style display tables; more keepers later (God King items, seasonal) · queued · the building is live (#1165); brief `town-shop-build.md`
+- Nov 28 · Nameplates in your rank's colors in a game ("I don't even see my name") · idea, later (Eric: usage). Mockup first
+- Nov 28 · God King chromas, one per rank, more later · idea, later
+- Nov 28 · Boss dungeons (win against minions, then the boss) · idea, "way down the road"; no work
+- Nov 28 · Star Rider with some weapons: they sink into the star · noted only (Eric: "You don't need to do anything with it now")
+- Nov 28 · "the interaction chat between the bosses" (did it get more lines?) · unverified: only the power tips exchange (#917) found
+- Dec 2 · Languages ("we haven't added languages yet ... start with the few main languages") · never briefed; nothing in the code
+- Dec 3 · Chat reports judged by a model: a cheap model flags lines, a stronger one decides, mutes by count (1 day, 30, 90, 180, indefinite), Discord + admin log · waiting on Eric: the API key as a Worker secret ("I'll make it later"). The report itself is live (#1220)
+- Dec 3 · Battle Tower and the Hidden Boss's games played and recorded on the server, with better pay · queued, parked by Eric Dec 10: "for now until we have real players and a proven game, keep it on the device"
+- Dec 3 · Tower prizes · waiting on Eric: "5 tower prizes I'll need another look"
+- Dec 4 · Swap every stock emoji for our own ("We don't use any default emojis in our actual game") · queued: inventory started Dec 4; stock emoji still in the code (e.g. 🏆 solo.ts, 🤖 SquadsParts.tsx, 🐞💡💬 Problems.tsx). Chat and the tower menu done (#1228, #1349)
+- Dec 4 · Phone dims while waiting for bots (keep the screen awake in queues and matches) · queued Dec 4 (screen wake lock); not built
+- Dec 4 · Audit: per screen, its containers listed, and none moves as the game goes on, at every key size ("things should not be shifting around") · queued Dec 4; no report found. The Squads clock line fix itself is live (#1240)
+- Dec 6 · The Battle Tower's sign changes text size as you walk; draw it on the banner so it scales with the building · unverified: noted Dec 6 as a follow-up; the 3D town (#1333) may have fixed it
+- Dec 10 · Tower shop "clearly not random": the same 3 items after selling and buying back 8 times · unverified: no record or fix found
+- Dec 10 · Tower result: "Victory" and "Floor cleared" look off-center · unverified: #1349 reworked the tickets part only
+- Dec 10 · Another tower boss; the penguin clerk as the strongest challenger · ideas, set aside by Eric
+- Dec 10 · The Stranger's Gravity Well line · waiting on Eric: the line in the game is a placeholder (#1351)
+- Dec 10 · Tower floors with several bosses · waiting on Eric: should their figures react to every move, capture and check like a lone boss, or idle between casts? Unlock more tower items early?
+- Dec 11 · Delete branch `claude/geometry-tolerances` · waiting on Eric (GitHub's Branches page; our session can't)
 
-- Nov 27 05:50 Stranger ult: Storm of Two Worlds (fire/ice ring; up to 2/game, ~70% see 2; 3 turns, random first; ice: all but 2 frozen, best move free; fire: 3-4 marks, <=1 on a non-pawn; engine fairness: best play loses nothing, decent loses <= ~1 pawn) [ult PR]
+## Waiting on Eric
 
-- Nov 27 09:10 crates: staff barber-pole twist; Welcome Crate on first visit, open at level 5 (view before); opening: still strip -> rubber-band pull-back -> spin [crates-nov27]
-- Nov 27 · Chub & Chirp: 5-carrot line "Chub & Chirp wins" (was "they win") · PR #1021
-- Nov 27 · Animated items in Chess Town (tube, candy cane first) · LIVE #1022 5645e3a. Next: crown flames, parrot, tommy gun, confetti (a table line each)
-- Nov 27 · Stranger storm redrawn (GBA ring, rift, opening crack animation) · LIVE #1023 7811257
-- Nov 27 · Don Dough: back room (his head covered by the table), timer bottom-left of the board on a computer + bigger, counts down 1 every turn (not 2 on his), tick 30% quieter; no destination ring on a ride · MERGED #1026 1e1fe3a
-- Nov 27 · Town tables: Ranked live (1v1 search overlay; seated during the match with the opponent's pawn; others spectate from the town; back to town after); Casual stays Coming soon · PR #1027 (full-e2e; review queued)
-- Nov 27 · Stranger: an elevator entrance on his tower floors (~10 s, 2 lines, a fire/ice touch, blades drawn as it starts); Big Boy: his line after the block toss (box not moving) · entrance moved into stranger-polish.md; Big Boy part QUEUED
-- Nov 27 · Tower: Back to town loaded the town twice and dropped him in the plaza; land in the tower at the clerk; remember the last town spot (account) · LIVE #1028 5a3d65a (memory: 780 MB -> 40 MB; tower its own load; last building kept on the device). Account-saved spot: full-lane follow-up
-- Nov 27 · Stranger polish: ult frame by frame (no ring before the leap, the ring builds), size on hop-down, dim everything but the board, rift 50%, blue 'now available' pop-up, elevator entrance · BUILDING (stranger-polish.md, Fable)
-- Nov 27 · Stranger farewell in the tower lobby after the first win (stays until it plays, even across reloads; 'not my real strength', walks out the exit door, 'look forward to our next battle'; then the blue pop-up) · QUEUED (stranger-farewell.md), after town-return + stranger-polish merge
-- Nov 28 · Town shop building (a facade near the center gets a door): board keeper (board skins: one per rank Gold+, a few basic; list + preview with an opening; lazy loaded), Apple-store display tables, more keepers later (God King, seasonal) · OK'D Nov 28 03:10 ("there's no questions": my picks stand) · QUEUED: brief town-shop-build.md (xhigh, full lane), after town phase 1 (built the new way)
-- Nov 28 · Admin: set the Battle Tower floor from Settings (a number box) · PR #1030 (CI)
-- Nov 28 · Tower: bots in a party (admin playtests), friends can join a solo climb up to floor 10 (locked solo after), profile best solo + best squad · QUEUED (tower-party-bots-solo.md, xhigh, full lane)
-- Nov 28 · Shop: rank piece sets (K+Q or full set; white/black clear: gradient piece vs gradient border, solid border to compare); setting 'Always default board and pieces' (main + in-game) · DROPPED Nov 28 03:25 (Eric: no artwork for now, usage); was B gradient rim
-- Nov 28 · Rank nameplates instead of piece sets: your name in a game in your rank's colors (Eric: "give the names when you're in a game… nameplates"; he can't see his own name in a boss battle today). IDEA, LATER (usage): first find where names show in each mode; mockup before any build.
-- Nov 28 · God King chromas: one per rank (Gold+), plus other chromas later. IDEA, LATER.
-- Nov 28 · Town load stutter ("I don't want it to lag at all when the town loads") · IN PROGRESS (town-load-smooth.md)
-- Nov 28 · Menu sounds (item tap, magnifier) half as loud · PR #1034
-- Nov 28 · Town structure overhaul for loading + drawing (Eric: "permanent change… might make the town bigger… ask Fable") · DESIGN DONE Nov 28 05:30; Eric 05:40: do ALL phases, no questions · IN PROGRESS: town-phases.md (0 → 1a/1b/1c → 2 → 3 → 4), Fable each
-- Nov 28 · Stranger crash on 2nd ult · LIVE Nov 28 10:44 (#1044)
-- Nov 28 · Power banner looks inconsistent (sizes, fonts, name) · PR #1047, still sent · WAITING ON ERIC: OK the look + the guard test edit (banners.test.ts, inside the Nov 5 describe)
-- Nov 28 · Ledger check: 4 accounts disagree (found in ops:report) · FOUND: pre-ledger rows, backfill never run; PR #1046 surfaces failed jobs · WAITING ON ERIC: OK to run the ledger backfill (184 legs, no balance change)
+- Gravity Well line (Dec 10): the Stranger's words when he casts it.
+- Tower, several bosses (Dec 10): figures react to every move or idle between casts; unlock more items early or not.
+- Tower prizes (Dec 3): he said he'd take another look.
+- Chat moderation key (Dec 3): the API key as a Worker secret, so reports can be judged without a person.
+- Payments and his setup (since Nov 26; list as of Dec 4): Stripe for the LLC (details, payout bank, descriptor, Stripe Tax), a live
+  $1.99 buy and refund on his phone, the Cloudflare Access bypass for /terms /privacy /refunds /prices /contact and the Stripe webhook,
+  the business bank account, the support@ mailbox, the Cloudflare billing alert, PO box and Google Voice then the DMCA agent update.
+- Branch delete (Dec 11): `claude/geometry-tolerances`.
+- Beta bots (Nov 26): the 6 calls above. Unverified since Nov 26; re-check the design before asking.
+- Still wanted? (asked Nov 26, no answer found): auto chess against people; the landing sound toggle.
+- Older, unverified since mid-November (re-check against main before asking; most look overtaken): boss select size on a computer
+  (Nov 12; boss select redone in #1239), Boingo room revisions (Nov 12), the Settings look (Nov 25; much moved to the Handbook in #1118),
+  where the lossless music masters live (Nov 16; a music archive went to him Dec 1), burst cheat detection (Nov 11; likely covered by
+  HunChess AntiCheat #1139, #1190).
+
+## Live since Nov 22 (for reference)
+
+- Nov 22 · Chub & Chirp Turf, holds 32/36/40 · #1024, #1025
+- Nov 26 · Chandy Dodge on checkmate + art · #973, #982; Dodge +0.5 s to react (Dec 3) · #1201
+- Nov 26 · Birdie room: longer arms, ~50 birds · #974
+- Nov 26 · Chub & Chirp + Puddles ult waits at most 3 times · #972
+- Nov 26 · Puddles' watering regrows the piece · #983, #999
+- Nov 26-27 · Dash Time Scramble + "Hang on" rounds 1-2, its nits · #975, #986, #996; lying-down clock tap · #980
+- Nov 26 · Audit of two weeks of asks · done (notes/asks-audit-2026-11-26.md)
+- Nov 9-29 · 50 v 50 and Squads ranks (last place never gains) · #993, #1102, #1111, #1116, #1252 (on), screens #1258, #1263, #1274
+- Nov 9-Dec 5 · Riders: only from boss crates, 2% rider tile, tease, the boss ride's own colors (all five) · #1277 (#997 closed as replaced); epic landing · #1285
+- Nov 12 · Rare items: gold/diamond frames, tap to preview · #995
+- Nov 13 · Hidden Boss's three forms in match history · #990
+- Nov 25-27 · 1 v 1 rank emblems, Ranks pop-up with rough Elo · #988
+- Nov 26 · Battle Tower: easy first floors · #991
+- Nov 10 · Banana Suit as the Mythic Crate's prize · #998
+- Nov 26 · OK to merge #978 · merged
+- Nov 27 · The Stranger: art, rules, swords, ult, storm, polish (knock-back, elevator entrance), choir theme · #992, #1000, #1002, #1006, #1009, #1023, #1029, #1031
+- Nov 27 · Stranger's farewell in the tower · #1079; never beside another floor's bosses · #1112
+- Nov 27 · Crates: barber-pole twist, Welcome Crate, smoother opening · #1012, #1014
+- Nov 27 · "Chub & Chirp wins" · #1021
+- Nov 27 · Moving items in town (tube, candy cane) · #1022
+- Nov 27 · Don Dough fixes · #1026; empty timer slots no outline (the "rectangular placeholders", Nov 28) · #1033
+- Nov 27 · Ranked at the town tables · #1027
+- Nov 27 · Back to the tower lands at the clerk; the tower its own load · #1028; return point kept for the tower only · #1344
+- Nov 28 · Admin: jump to any tower floor in Settings · #1030
+- Nov 28 · Tower parties: bots, friends up to floor 10, squad climbs after, heads-up, best solo/squad on the profile · #1242
+- Nov 28 · Menu sounds half as loud · #1034; then our own menu sounds · #1149
+- Nov 28 · Town load without lag; the town rebuilt in phases · #1036, #1038-#1075; then the 3D world engine and every room on it (Dec 7-9) · #1333, #1342, #1344, #1347 (incl. load bar, statue close-up, camera, 25-bot preview, lights)
+- Nov 28 · Stranger crash on his 2nd ult · #1044
+- Nov 28 · Power banners: one look, then the old look back with centered fit, every device, lines said once · #1047, #1076, #1257
+- Nov 28 · Ledger check failing unseen; backfill run with Eric's OK · #1046
+- Nov 28 · Stranger ult: pieces knocked back, then blasted, more ripples · #1029
+- Nov 28 · Vote rounds: pawns pop up on their side · #1054; straight lines in every mode · #1062; mid-game votes · #1186
+- Nov 28 · Hollow's ride: dark smoke instead of the bulb · #1055
+- Nov 28 · Every boss: strike, defeat collapse, nervous look · #1057
+- Nov 28 · Battle Tower plays its own music · #1052; the Hidden Boss's childhood room its own song (Dec 6) · #1308
+- Nov 28 · Boss result fills a tall computer window · #1056
+- Nov 28 · "X games played today", online count hidden, gold and bold; home centered on a computer · #1064, #1070
+- Nov 29 · Every player count hidden; "Expanding search" · #1071
+- Nov 29 · Stranger's burns spare his own pieces · #1084
+- Nov 29 · Music: a boss's theme loads on challenge; the town fetches its own · #1082
+- Nov 29 · Maia raid checker; boss and tower results guard · #1087, #1088; tablets check like computers (Nov 30) · #1092
+- Nov 29 · Discord alerts · ALERT_WEBHOOK set Nov 30
+- Nov 30 · Town snow, heavier · #1089, #1098
+- Nov 30 · Inventory tap instant · #1113
+- Nov 30 · Legal and privacy pages (standard choices, HunChess LLC) · #1114, #1115
+- Dec 1 · The HunChess Handbook (FAQ + legal, Chess first, ™), plain copy, Back to top (fixed on iPhone Dec 5) · #1118, #1123, #1125, #1128, #1265
+- Dec 1 · Our own chess pieces (sheet 5) · #1119
+- Dec 1-3 · Every sound ours, no Colosseum cheer, the credit line on the landing, the Stranger's theme with our voices, choir +5 dB · #1122, #1229, #1236
+- Dec 1 · MIDI for every theme (proof the music is ours) · on branch claude/trailer-v2 (fb9cbfb27), music tooling, not game code
+- Dec 1-2 · HunChess AntiCheat: 1 v 1 detection, top players, opening theory, every PvP mode, silent pool, real-scale sims · #1120, #1126, #1127, #1131, #1137, #1139, #1157, #1190, #1200
+- Dec 2 · Rank Protection: points back after a ban, new accounts move your rank less · #1143
+- Dec 2 · Guests limited; email choices at sign-up · #1130; landing guest way quiet and counted · #1225
+- Dec 2 · Moo's moon and land on the same frame · #1132
+- Dec 2 · Boss crate opens like the others; still beat before the slingshot · #1133, #1150
+- Dec 2 · Show unowned hides crates · #1144; crate room page · #1148; crates tab on purple · #1299; same background on a crate's page · #1314
+- Dec 2 · Mercenary hidden · #1141
+- Dec 2 · Coin shop: big pop-up, Best value, one bottom line; serious moments plain · #1136, #1160, #1180; keys for coins · #1218
+- Dec 2 · Refunds, item returns, chargebacks by email · #1142
+- Dec 2 · Closed accounts (Eric OK'd the simple solution) · #1154, #1159; no Canada/Quebec extras · #1159
+- Dec 2 · No image menu on right-click · #1161
+- Dec 2 · Draw offered to a bot gets an answer · #1166
+- Dec 2 · Ride sounds (eight, then the last five incl. the grasshopper) · #1164, #1280; God King Last Stand warning W4 · #1163
+- Dec 2 · Shop building on Colosseum Row (street lamp moved) · #1165
+- Dec 2 · Layout: six sizes, board sizing rule, tablets, results board, splash logo half the window, key sizes rule · #1170, #1172, #1174, #1176, #1167, #1179, #1237; tablet sideways = laptop layout (Dec 8) · #1332
+- Dec 2 · Timed-out move: safe, never a top engine move · #1183
+- Dec 3 · Weekly Cup (Events, pop-up, countdown to the second) · #1187, #1202, #1217, #1328
+- Dec 3 · Streamer mode · #1205
+- Dec 3 · Battle and town speed (move clock, vote screen, town) · #1212, #1213, #1214, #1291, #1296 (static-dot minimap)
+- Dec 3 · Name and chat filter, report what they typed · #1211, #1222, #1220
+- Dec 3 · Landing overhaul (clips, logo bigger, one way in) · #1225
+- Dec 3 · App icon two-tone, 20% bigger · #1227, #1230
+- Dec 3 · Boss select: green ribbon, difficulty centered; bosses centered, no shadows · #1233, #1239
+- Dec 3 · Guests read the real chat; our own emoji in chat · #1228
+- Dec 3 · Day streak on home (key, day-7 crate) · #1221
+- Dec 4 · Stranger never freezes then takes your piece (pawns OK) · #1241
+- Dec 4 · Squads clock line holds still · #1240
+- Dec 4 · Neon audit findings (tower party pay, accounts, server reads, engine) · #1243-#1247
+- Dec 5 · Pawn at 3/4 of each boss's head-to-feet; every boss fits every key size · #1262; result and small-phone fixes · #1272, #1304, #1306
+- Dec 5 · Offline games: up to 30 coins a day with an (i) · #1255
+- Dec 5 · Chandy stops locking on once whole, no jump · #1253
+- Dec 5 · Merge on the PR's own green · #1264
+- Dec 5 · Purity looks (sparkle 80-89.9%, blemish under 25%, switch) · #1269
+- Dec 5 · Auto chess: pawn sells for 0, piece counter, bench numbers, smaller PLANNING; damage particles · #1266, #1270
+- Dec 5 · Alfil fuses once a battle; two Slams and two Tusks then grayed (Dec 8) · #1268, #1338
+- Dec 5-8 · Tower shop with the seal: tickets (30-40 a floor, 100 to start, wiped each climb), items, sell for half, Crystal Ball 10, Extra Time 5 min, sounds, ticket piles, layout · #1271, #1276, #1282, #1283, #1316, #1318, #1319, #1320, #1327, #1330, #1335
+- Dec 5 · Country flag after your name in 1 v 1 · #1290
+- Dec 6 · Dice Block (God King's menu, rook face, boss moves, shared reaction lines, "tap your king"); lands flat, casts as the boss does, Freeze sound and line, one held, faster spin, its sound · #1305, #1309, #1349
+- Dec 6 · Each boss's own crate everywhere; "Open this crate?" restyled; Mythic second strip fixed · #1297, #1298
+- Dec 6 · Profile Back is a real back step · #1293, #1216
+- Dec 6 · Exclamation in the coins pill · #1310
+- Dec 6 · Signed-in /town link works · #1289
+- Dec 6 · Hidden Boss: bigger board on a phone, half the lines, players box, slow moves fixed, strength ~2,650 · #1313, #1312, #1324, #1322; his talk with his kid self in Eric's words (Dec 10) · #1354
+- Dec 6 · No line under the God King · #1308
+- Dec 7 · Second Stand off in the tower · #1326
+- Dec 7-8 · Tower beside the board: turntable, no disc, title and hearts, God King whole, Moves box 2x · #1329, #1337
+- Dec 8 · Tower counters open on a tap; staff walls · #1341
+- Dec 8 · Walkthrough before Daily Quests · #1340
+- Dec 9 · Challenge loading card · #1343
+- Dec 10 · Every boss's powers on a shared tower floor as in his own fight; tickets result layout; quests card; menu without icons; no card line · #1349
+- Dec 10 · Two and three bosses play weaker · #1350
+- Dec 10 · The Stranger every tenth floor + Gravity Well, Eric's sounds · #1351
+
+## Dropped by Eric
+
+- Nov 26 · Trailer v2 edits: "the trailer's out of date anyway. As long as we keep the songs"
+- Nov 28 · Rank piece sets: "we don't need to do the artwork for now. Our usage is ridiculous already"
+- Nov 28 · A border on board skins: "That border isn't really working well, so we can do away with that"
+- Dec 1 · The long copyright/likeness page: "we can just remove that for now" (one line and an email instead)
+- Dec 2 · Phone sideways mode: "the phone doesn't get turned on its side for now"
+- Dec 2 · A 14-day restore for closed accounts: "We don't need to do the 14-day thing right now"
+- Dec 2 · Canada/Quebec contact extras before launch: "they can send a request for us to do that after the game's live"
+- Dec 6 · Guard and Calm tower items: "nah. Let's pass on those"
