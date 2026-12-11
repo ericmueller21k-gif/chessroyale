@@ -6,4 +6,4 @@ Eric: "town feel shorrible again"; "imagine 50+ users on"; "shut the town off in
   emptying), and worked out buildings' tops as they showed; newcomers' tags were painted in frames. Fixed at those causes.
 - **Report:** "Outside our code" was mostly idle waiting for the refresh: split into waiting and stalls, plus the browser's long frames.
 - **Calls (mine):** pause only on a mouse device, box under 0.45 (phones 0.49+). Headless, the drawing held down to 0.27; the gray wall
-  is the Colosseum's back wall at every width. More: `docs/areas/town-square.md`, "Frame report".
+  is the Colosseum's back wall at every width. More: `docs/areas/world-engine.md`, "Frame report".

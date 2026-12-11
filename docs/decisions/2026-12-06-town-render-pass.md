@@ -2,7 +2,7 @@
 
 Eric, Dec 6 (20:35): every one of neon's 11 findings (`notes/town-render-neon.md` on `claude/director-notes`, a review read from the code
 at d80a2b7b, never measured) looked at and fixed where real, now, with no pixel changes for players; the pixel changes only as switches
-for him to try. Brief: `notes/briefs/town-render-pass.md`. Area page: [town-square.md](../areas/town-square.md), "Render pass (Dec 6)".
+for him to try. Brief: `notes/briefs/town-render-pass.md`. Area page: [world-engine.md](../areas/world-engine.md), "Render pass (Dec 6)".
 
 ## How it was measured
 

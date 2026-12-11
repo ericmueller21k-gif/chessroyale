@@ -253,6 +253,7 @@ export function readPages(root = ROOT) {
  */
 export const FALLBACK = [
   [/^e2e\/ci-|^\.github\/|^scripts\/(?:impact|key-sizes|batch)|^wrangler\.jsonc$|^playwright\.config\.ts$/, "docs/areas/ops.md", "CI, deploys and the tools around them"],
+  [/^packages\/app\/src\/world\//, "docs/areas/world-engine.md", "the world engine's folder"],
   [/^packages\/app\/src\/town\//, "docs/areas/town-square.md", "the town's folder"],
   [/^packages\/app\/src\/colosseum\//, "docs/areas/colosseum.md", "the Colosseum's folder"],
   [/^packages\/app\/src\/autochess\//, "docs/areas/autochess.md", "auto chess's folder"],
@@ -515,6 +516,7 @@ export const RULE_SECTIONS = {
   "docs/areas/ranked.md": ["A match"],
   "docs/areas/battle-tower.md": ["A match"],
   "docs/areas/town-square.md": ["The town square", "Banners, boss lines and town cards (Eric, Nov 5)"],
+  "docs/areas/world-engine.md": ["The town square"],
   "docs/areas/colosseum.md": ["The town square"],
   "docs/areas/accounts.md": ["Accounts and fair play"],
   "docs/areas/fairplay.md": ["Accounts and fair play"],
@@ -545,6 +547,7 @@ export const AREA_WORDS = {
   "docs/areas/shop.md": /\b(?:shop|crates?|locker|items?|rides?)\b/i,
   "docs/areas/squads.md": /\bsquads?\b/i,
   "docs/areas/town-square.md": /\b(?:(?:chess |street )?town|shop rooms?|homes?)\b/i,
+  "docs/areas/world-engine.md": /\b(?:world engine|three\.js|lightmap|the pen|old renderer)\b/i,
 };
 /** What a player sees: the app's screens and styles (its tests and dev pages aside). */
 export const PLAYER_SEES = /^packages\/app\/(?:src\/(?!dev\/).*\.(?:tsx|css)|index\.html|public\/)/;
