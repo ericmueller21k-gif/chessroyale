@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { CROWD_FRAME } from "./components/MatchMenu.tsx";
+import { media } from "./media.ts";
 
 /**
  * A computer's one bottom line (Eric, Nov 25: "the board and the two boxes should all be the same lower band"): the scoreboard on the
@@ -18,15 +20,18 @@ const BOSS_WORDS = 100;
 const SQUARES = ":scope > .screen.game .board-area .board-row > .board-wrap > .board > .hb-container";
 
 export function measureBoardFoot(arena: HTMLElement) {
+  // (Only where board-size.css reads them, a computer's frame: on a phone, reading the boxes here forced the new screen's whole layout
+  // inside the render's own task, three times over. Dec 11, docs/decisions/2026-12-11-solo-first-render.md.)
+  if (!matchMedia(media(CROWD_FRAME)).matches) return;
   const box = arena.querySelector<HTMLElement>(SQUARES);
   const wrap = box?.closest<HTMLElement>(".board-wrap");
   if (!box || !wrap) return;
   // (The squares' box, as drawn: OwnBoard sets its size after the window's, so this is read when it changes, never before.)
   const b = box.getBoundingClientRect();
   const foot = b.top + b.height + (parseFloat(getComputedStyle(wrap).getPropertyValue("--timer-bar-h")) || 0);
-  const put = (name: string, v: string) => {
-    if (arena.style.getPropertyValue(name) !== v) (v ? arena.style.setProperty(name, v) : arena.style.removeProperty(name));
-  };
+  // (Written once everything is read: a write between two reads made the next read lay the whole screen out again.)
+  const out: [string, string][] = [];
+  const put = (name: string, v: string) => void out.push([name, v]);
   const to = (el: Element | null) => (el ? `${Math.round(foot - el.getBoundingClientRect().top)}px` : "");
   // (Eric, Nov 25: the scoreboard "literally the same height as the chessboard": its table's top on the squares' top too. The column's own
   // top never moves (sticky at the screen's top), so its padding is the table's offset from there: what it is now plus the gap left.)
@@ -56,6 +61,7 @@ export function measureBoardFoot(arena: HTMLElement) {
   } else put("--side-foot", to(side ?? null));
   // (The column's last box: the 50 v 50's chat; Squads' panel, or its votes' list in the vote: Nov 26.)
   put("--chat-foot", to(arena.querySelector(":scope > .screen.game > :is(.under-board.side, .sq-panel, .sq-votes)")));
+  for (const [name, v] of out) if (arena.style.getPropertyValue(name) !== v) (v ? arena.style.setProperty(name, v) : arena.style.removeProperty(name));
 }
 
 /**

@@ -725,11 +725,13 @@ export function watchSides(el: HTMLElement | null, fit: () => void): () => void 
  * Worked out from his drawing, no number per boss. Elsewhere none.
  */
 function sideHead(side: HTMLElement, name: string, at: CSSStyleDeclaration) {
+  // (The window first: on a phone, reading his box forced the new screen's whole layout inside the render's own task. Dec 11.)
+  if (!matchMedia(media(COMPUTER_LAYOUT)).matches) return void at.removeProperty("--bs-head");
   const kit = bossKit(name);
   const box = side.querySelector(".boss-char")?.getBoundingClientRect();
   const sprite = side.querySelector(".boss-char-sprite");
   const drawn = kit ? SIDE_REACH[kit.ch.id] : undefined;
-  if (!matchMedia(media(COMPUTER_LAYOUT)).matches || !kit || !box?.width || !sprite || !drawn) return void at.removeProperty("--bs-head");
+  if (!kit || !box?.width || !sprite || !drawn) return void at.removeProperty("--bs-head");
   const mirror = placeFacing(kit, kit.ch, "side").mirror;
   const cv = figureRestBox(sprite, kit.ch, mirror);
   const sx = cv.width / kit.ch.w;
