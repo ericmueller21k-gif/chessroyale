@@ -3443,3 +3443,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   caps.sh refuses an area page gaining >30 lines without LONG=1 (N2's cause); #1352 takes notes/ off main (files kept here), merge after
   main green. Needs Eric: delete claude/geometry-tolerances (auto-mode blocked it Nov 30). QUEUED: H1 town specs' slowdown (Opus high,
   read-only first, 45 min); H2 split town-square.md -> world-engine.md (Opus medium, docs, light). Start when an Opus slot frees.
+- Dec 11 04:12 UTC: #1353 opened (main-red fix: Moo's bubble TAIL_TIP game fix + Stranger fade by clock; 40/40 local), draft, CI running; merge first. #1352 green, merge after main green. Auditor + red-fix helpers archived. Started H1 town specs' slowdown session_01JuCWRvTdemJQgezr9QM9xP (Opus high) and H2 town-square page split session_01JuCWRs8X8NSstLwEaiYizn (Opus medium). Check-in trig_01FoTXXbtPYYi3nHKVG3q1fP 04:31.
