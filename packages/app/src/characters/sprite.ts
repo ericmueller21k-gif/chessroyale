@@ -519,6 +519,14 @@ export function lazyParts(): { parts: Record<string, Part>; add: (name: string, 
   };
 }
 
+/**
+ * An animation made and every part its frames draw painted (a part through lazyParts paints the first time it's read): one step
+ * of a battle's warm-up, so his art is painted while it loads, never the first time a pose shows.
+ */
+export function paintAnim(ch: Character, a: Anim): void {
+  for (const f of a.frames) for (const l of f.layers) void ch.parts[l.part];
+}
+
 /** A value made the first time it's asked for (a canvas, a part or a point that painting works out): `const x = onUse(() => ...)`, read as `x()`. */
 export function onUse<T>(make: () => T): () => T {
   let made = false;

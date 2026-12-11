@@ -14,7 +14,7 @@ import { play, warmSounds } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 import { EFFECTS, POWER_MOMENTS } from "../characters/power-art.ts";
 // (Each frame's pixels from BossEffect's one cache, so what's drawn ahead there (prewarmSprite) is what's drawn here: Nov 14 review.)
-import { LATE_CUE_MS, frameImage, prewarmAnims } from "./BossEffect.tsx";
+import { LATE_CUE_MS, artSteps, frameImage, prewarmAnims } from "./BossEffect.tsx";
 import { coated } from "../characters/recluse.ts";
 import { CRITICAL, LOW, NORMAL, VoiceBubble, bossVoice, holdMs, type Priority } from "../speech.tsx";
 import { mateAttack, prewarmKingAttack } from "./KingAttack.tsx";
@@ -343,10 +343,10 @@ function Character({ boss, stage, place, muteFall, yourTurn = false, children }:
     const m = POWER_MOMENTS[kit.ch.name];
     const fx = m ? [m.power, m.ultimate, m.powerHit, m.ultimateHit, ...Object.values(m.more ?? {})].flatMap((x) => x?.effects ?? []) : [];
     warmSounds([...Object.values(kit.sounds), ...fx.flatMap((e) => Object.values(EFFECTS[e].sounds))]);
-    // His moves and his powers' effects are made when first read (sprite.ts lazyAnim): made here first, in quiet slices, so
-    // what follows draws ahead from them without building a boss in one stall.
+    // His moves and his powers' effects are made when first read (sprite.ts lazyAnim), their parts painted when first drawn
+    // (lazyParts): both done here first, in quiet slices, so what follows draws ahead from them without building a boss in one stall.
     const chs = [kit.ch, ...(full && full.ch !== kit.ch ? [full.ch] : []), ...new Set(fx.map((e) => EFFECTS[e].ch))];
-    return prewarmAnims(chs.flatMap((ch) => Object.values(ch.anims)), () => {
+    return prewarmAnims(artSteps(chs), () => {
       // (His powers' own drawings too, his BossUi.prewarm: Big Boy's bounce, Sawyer's split, Birdie's train...)
       bossUi(boss)?.prewarm?.(kit.ch, boss);
       // (Its attack on a king too: the God King's Last Stand, or its mate.)
@@ -635,9 +635,9 @@ export function BossFace({ boss, class: cls = "", label, live = false }: { boss:
  * whole figure and his phone's bar.
  */
 export const portraitAnims = (): Anim[] => Object.values(BOSS_KITS).flatMap((k) => artOf(k).anims[k.portrait.anim] ?? []);
-export const bossAnims = (name: string | undefined): Anim[] => {
+export const bossAnims = (name: string | undefined): (() => void)[] => {
   const kit = bossKit(name);
-  return kit ? [kit.ch, ...(kit.bar ? [kit.bar] : [])].flatMap((ch) => Object.values(ch.anims)) : [];
+  return kit ? artSteps([kit.ch, ...(kit.bar ? [kit.bar] : [])]) : [];
 };
 
 /** A boss's portrait as an image address, made once per boss (the move list's rows: one small image each, not a canvas each). */

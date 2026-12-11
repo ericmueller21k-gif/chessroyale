@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { bossKit } from "../characters/kits.ts";
 import { SQUARE } from "../characters/effects.ts";
 import { EFFECTS, animLength, type EffectName } from "../characters/power-art.ts";
-import { isOnPage, renderFrame, standing, type Anim, type Character, type Frame } from "../characters/sprite.ts";
+import { isOnPage, paintAnim, renderFrame, standing, type Anim, type Character, type Frame } from "../characters/sprite.ts";
 import { play, type SoundName } from "../sound.ts";
 import { cueHaptic } from "../haptics.ts";
 
@@ -117,23 +117,30 @@ export function prewarm(name: EffectName, frames: readonly (readonly [string, nu
 }
 
 /**
- * Characters' animations made ahead (their frames' poses, made the first time they're read: sprite.ts lazyAnim): about 4 ms
- * of work at a time with a pause between (one big move can take longer: frames still draw between them), then `done`. So a
- * boss's battle builds his moves while it loads, not in one stall the first time one shows. Returns a cancel.
+ * Characters' animations made ahead (their frames' poses, made the first time they're read: sprite.ts lazyAnim), or other steps
+ * (`artSteps`: an animation and the parts it draws): about 4 ms of work at a time with a pause between (one big move can take
+ * longer: frames still draw between them), then `done`. So a boss's battle builds his moves while it loads, not in one stall the
+ * first time one shows. Returns a cancel.
  */
-export function prewarmAnims(anims: readonly Anim[], done?: () => void): () => void {
+export function prewarmAnims(anims: readonly (Anim | (() => void))[], done?: () => void): () => void {
   let i = 0;
   let timer = 0;
   const slice = () => {
     const t0 = performance.now();
-    do void anims[i++]?.frames;
-    while (i < anims.length && performance.now() - t0 < 4);
+    do {
+      const a = anims[i++];
+      if (typeof a === "function") a();
+      else void a?.frames;
+    } while (i < anims.length && performance.now() - t0 < 4);
     if (i < anims.length) timer = window.setTimeout(slice, 50);
     else done?.();
   };
   timer = window.setTimeout(slice, 50);
   return () => clearTimeout(timer);
 }
+
+/** Each of these characters' animations, as warm-up steps: made, and the parts its frames draw painted (sprite.ts paintAnim). */
+export const artSteps = (chs: readonly Character[]): (() => void)[] => chs.flatMap((ch) => Object.values(ch.anims).map((a) => () => paintAnim(ch, a)));
 
 /**
  * A character's frames drawn ahead the same way (a boss's power moment played away from his spot, which SpriteAnim
