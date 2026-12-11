@@ -1515,8 +1515,10 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.t-check {
-  margin-right: 4px;
+/* A finished player's ✓ goes after the name, so the name never jumps right as the round's players finish (Dec 11, nothing shifts). */
+.t-name > .t-check {
+  order: 1;
+  margin-left: 4px;
 }
 .t-practice {
   margin-left: 4px;
@@ -23632,6 +23634,13 @@ button.sq-tiny {
 }
 .dv-draw-sent {
   margin: 0;
+}
+/* The phone's draw row (Offer a draw, Draw offered, or Accept and Decline): one button's height whatever it holds (Dec 11). */
+.dv-draw-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
 }
 .dv-result {
   display: flex;
