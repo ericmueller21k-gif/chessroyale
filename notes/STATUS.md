@@ -1,3 +1,4 @@
+- Dec 11 11:55Z: MERGED #1361 (02532551, live; main run 1407/0/0; e3091feb also 1407/0/0: main green). #1361: Freeze and Roadblock unlockAfter 3 -> 0 (Eric's Dec 10 "same 3 every single time"; docs/decisions/2026-12-11-tower-shop-wider-start.md). Helper: match-chunk session_01JuCWRrWhMCiuzVcqPbzRfs (Opus xhigh, alone; claude/match-chunk-per-boss, not pushed yet; measuring: pixel art ~75% of the chunk's cost); .done watcher b59ard8w3; check-in 12:19Z. QUEUE after it: screen wake lock in queue/match (Eric Dec 4, told 'queued', never built); container audit at every key size (Dec 4); tower result 'Victory' off-center (Dec 10); stock emoji in solo.ts, SquadsParts.tsx, Problems.tsx (Dec 4). Eric sent the waiting-on-him list in chat 10:55Z.
 - Dec 11 10:35Z: MERGED #1359 (c9519182; main run on it GREEN 1407/0/0 -> main green), #1360 Freeze line (efbaea56; main run watched, deploy watched), #1358 SW off in tests (e3091feb; main run watched). Open PRs: none. Helpers: none. Next queue: HANDOFF section 9 (frames:tower, match-chunk main-thread task, ...); rebuild ASKS.md (Nov 28 -> Dec 11).
 - Dec 11 10:05Z: #1358 GREEN on 67ac55a2 (1407/0/0). HELD: main red; merge after #1359 + #1360 land and main is green.
 - Dec 11 10:05Z: both main-red helpers done + archived ($3.36 rides, $4.07 freeze). #1359 rides test reads the walk per frame (test only; 15 ms timer missed a 360 ms walk in two back-to-back frames). #1360 Freeze line REAL GAME BUG: queued NORMAL behind the God King's critical opening line (4.7-7.5 s) and dropped past SPEECH.waitMs 5 s; fix Voice.sayKept + CRITICAL, unit test, e2e step forcing the long line. Both draft, subscribed, CI running. Merge each on own green 0 flaky (they ARE the red fixes); then #1358 after main is green.
@@ -1690,17 +1691,6 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
-
-## Dec 11, 10:55 UTC (director, session_01JuCWRsjucXVmvWfxQAC7Dn)
-- Main green: e3091feb and 02532551 (#1361, live) both 1407/0/0.
-- PR #1361 (claude/tower-shop-more-items, light lane): Freeze and Roadblock unlockAfter 3 -> 0 (Eric's Dec 10 "same 3 every single
-  time"; the old director's offer went unanswered, so the call is made: docs/decisions/2026-12-11-tower-shop-wider-start.md).
-- Helper started: match-chunk (session_01JuCWRrWhMCiuzVcqPbzRfs, Opus xhigh, alone; branch claude/match-chunk-per-boss; .done watcher
-  b59ard8w3; next check-in 12:19 UTC).
-- Queue after it: screen wake lock while queued or in a match (Eric, Dec 4; told "queued" then, never built: no wakeLock in app/src);
-  then the Dec 4 container audit at every key size; tower result "Victory" off-center (Dec 10); stock emoji left in solo.ts,
-  SquadsParts.tsx, Problems.tsx (Dec 4).
-
 ## Nov 21 ~05:25 UTC
 - MERGED: #866 pixel hearts (78afefe), #865 XP king turns (c0fcadd; full lane done: review + late-call fix 6364887 + delta OK). Watcher on c0fcadd deploy + main run.
 - RUNNING: Smudgy mask (xhigh, session_01JuCWRscjWXj2uB8v7c2C1K, claude/smudgy-shared-mask), watcher btfyheg6o.
