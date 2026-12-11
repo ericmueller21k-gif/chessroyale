@@ -2019,7 +2019,7 @@ test("the Crystal Ball (Dec 7, phase C): carried in, used from the God King's me
   expect(spent).toHaveLength(1);
   expect(spent[0]!.source_id).toMatch(/^tower:[0-9a-f]{18}@[01]$/);
   await expect.poll(() => hints(), { timeout: 30_000 }).toBe(3);
-  await expect(page.getByText("⚡ Top 3")).toBeVisible();
+  await expect(page.getByText("Top 3", { exact: true })).toBeVisible();
   await still(page, "crystal-ball");
   await king.click();
   await expect(row).toBeDisabled();

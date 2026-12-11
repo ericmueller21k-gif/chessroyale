@@ -6,6 +6,7 @@ import { loadReplays, replayAt, replayView, type ReplayFile } from "../bot-repla
 import { Board } from "./Board.tsx";
 import { WEEKLY_CUP, type CupFeatured } from "@chessroyale/core";
 import { currentEvent, eventsQuiet, fetchFeatured, scoreText, useEvents } from "../events.ts";
+import { Skulls } from "./Glyph.tsx";
 
 /** The Weekly Cup's board 1 while an event runs (asked every WEEKLY_CUP.pollLiveMs; null otherwise). */
 function useCupBoard(): CupFeatured | null {
@@ -114,7 +115,7 @@ export function LiveWindow() {
  * changes what's in it and never rebuilds the window or its board's box (Nov 18: the box was gone for a moment as it swapped,
  * read as null by home-ranked.spec on main).
  */
-function LiveFrame({ real, label, tag, mode, meta, boardKey, fen, lastMove, line }: { real: boolean; label: string; tag: ComponentChildren; mode: string; meta: string; boardKey?: string; fen: string; lastMove?: string | null; line: ComponentChildren }) {
+function LiveFrame({ real, label, tag, mode, meta, boardKey, fen, lastMove, line }: { real: boolean; label: string; tag: ComponentChildren; mode: ComponentChildren; meta: string; boardKey?: string; fen: string; lastMove?: string | null; line: ComponentChildren }) {
   return (
     <section class={`fd-livewin${real ? " real" : ""}`} aria-label={label}>
       <header class="fd-livewin-head">
@@ -137,7 +138,19 @@ function realFrame(match: NonNullable<LiveCounts["featured"]>): Parameters<typeo
   const b = match.board;
   // (The side that just moved: the one not to move now.)
   const moved = b.fen.split(" ")[1] === "w" ? "Black" : "White";
-  const mode = match.mode === "boss" ? `Boss Battle${match.bossElo ? ` · ${"💀".repeat(bossThreat(match.bossElo))}` : ""}` : "Crowd · 50 v 50";
+  const mode = match.mode === "boss" ? (
+    <>
+      Boss Battle
+      {match.bossElo ? (
+        <>
+          {" · "}
+          <Skulls n={bossThreat(match.bossElo)} />
+        </>
+      ) : null}
+    </>
+  ) : (
+    "Crowd · 50 v 50"
+  );
   const meta = [b.ply ? `Move ${Math.ceil(b.ply / 2)}` : "Starting", match.alive !== null ? `${match.alive} left` : null].filter(Boolean).join(" · ");
   const line =
     b.votes.length === 1 && b.votes[0]![1] === 1 ? (

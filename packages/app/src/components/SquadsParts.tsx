@@ -26,6 +26,7 @@ import {
   type LocalMatch,
   type SquadClock,
 } from "../squads-view.ts";
+import { Glyph } from "./Glyph.tsx";
 
 /**
  * Squads' shared pieces (docs/areas/squads.md, "The screens"): a squad's name chip, its team clock (counting down live,
@@ -160,7 +161,15 @@ export function Member({ client, id }: { client: SquadsClient; id: string }) {
       <PlayerName name={p.name} uid={p.uid} you={you} bot={p.isBot}>
         {you ? "You" : p.name}
       </PlayerName>
-      {p.isBot ? <small aria-label="bot">🤖</small> : p.botPlays ? <small title="A bot plays this seat">🤖</small> : null}
+      {p.isBot ? (
+        <small aria-label="bot">
+          <Glyph id="robot" />
+        </small>
+      ) : p.botPlays ? (
+        <small title="A bot plays this seat">
+          <Glyph id="robot" />
+        </small>
+      ) : null}
     </span>
   );
 }

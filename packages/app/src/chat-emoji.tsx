@@ -7,7 +7,7 @@ import type { ComponentChildren } from "preact";
  */
 
 /** The palette: one letter per color ("." is nothing). */
-const INK: Record<string, string> = {
+export const INK: Readonly<Record<string, string>> = {
   k: "#23252b",
   w: "#f7f3ea",
   s: "#d9d2c3",
@@ -181,21 +181,24 @@ export const CHAT_EMOJI: readonly ChatEmojiDef[] = [
 const BY_NAME = new Map(CHAT_EMOJI.map((e) => [e.name, e]));
 export const chatEmoji = (name: string): ChatEmojiDef | undefined => BY_NAME.get(name);
 
-/** One path per color, each pixel a 1 × 1 square: made once per emoji. */
+/**
+ * One path per color, each pixel a 1 × 1 square, made once per drawing (by `key`): the chat's emoji and the app's glyphs
+ * (components/Glyph.tsx) draw the same way.
+ */
 const paths = new Map<string, [string, string][]>();
-function pathsOf(e: ChatEmojiDef): [string, string][] {
-  let out = paths.get(e.name);
+export function pixelPaths(key: string, rows: readonly string[], ink: Readonly<Record<string, string>> = INK): [string, string][] {
+  let out = paths.get(key);
   if (!out) {
     const by = new Map<string, string>();
-    e.rows.forEach((row, y) => {
+    rows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         const c = row[x]!;
-        if (c === "." || !INK[c]) continue;
+        if (c === "." || !ink[c]) continue;
         by.set(c, `${by.get(c) ?? ""}M${x} ${y}h1v1h-1z`);
       }
     });
-    out = [...by].map(([c, d]) => [INK[c]!, d]);
-    paths.set(e.name, out);
+    out = [...by].map(([c, d]) => [ink[c]!, d]);
+    paths.set(key, out);
   }
   return out;
 }
@@ -205,7 +208,7 @@ export function ChatEmoji({ e, size }: { e: ChatEmojiDef; size?: number }) {
   return (
     <svg class="chat-emo" viewBox="0 0 12 12" width={size} height={size} shape-rendering="crispEdges" role="img" aria-label={`:${e.name}:`} data-emoji={e.name}>
       <title>{e.label}</title>
-      {pathsOf(e).map(([fill, d]) => (
+      {pixelPaths(`chat:${e.name}`, e.rows).map(([fill, d]) => (
         <path key={fill} fill={fill} d={d} />
       ))}
     </svg>

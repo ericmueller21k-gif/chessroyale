@@ -384,11 +384,11 @@ test("a time control (Bullet 3+2): a 3:00 bank, +2 s each move kept when the mov
   await soloFromHome(page);
   await waitForYourMove(page);
   const first = await yourMove(page);
-  const note = await page.locator(".clock-note").textContent();
+  const note = (await page.locator(".clock-note").textContent())?.trim();
   await page.evaluate((uci) => (window as any).match.submit(uci), anyMove(first.fen));
   // A fresh 3:00 bank leaves the whole 10 s cap, and the board's clock runs the bank down from 3:02 (the bank and this
   // move's 2 s) as you think.
-  expect([first.bank, first.allowed, first.increment, note]).toEqual([180_000, 10_000, 2, "⏱ 10 s"]);
+  expect([first.bank, first.allowed, first.increment, note]).toEqual([180_000, 10_000, 2, "10 s"]);
   expect([clockText(182_000 - first.inMove), clockText(182_000 - first.inMove + 200)]).toContain(first.shown);
   // The move took well under 2 s: what it didn't use of the 2 s is in the bank now.
   await expect.poll(() => page.evaluate(() => (window as any).match.runner.player("you").movesTimed), { timeout: 30_000 }).toBe(1);

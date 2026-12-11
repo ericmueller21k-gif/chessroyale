@@ -19,6 +19,7 @@ import {
 } from "@chessroyale/core";
 import { account, onAccountChange, saveChatPicks } from "../account.ts";
 import { play } from "../sound.ts";
+import { Glyph } from "./Glyph.tsx";
 
 /**
  * Your profile's "Quick chat and emoji" (the social lane's section of the profile; DECISIONS.md, "Quick chat in
@@ -276,7 +277,17 @@ function PickMenu({
           <div key={pack.id} class={`qp-pack${own ? "" : " locked"}`} role="group" aria-label={pack.name}>
             <div class="qp-pack-head">
               <strong>{pack.name}</strong>
-              <span>{pack.free ? "Free" : own ? "Yours" : "🔒 In the shop"}</span>
+              <span>
+                {pack.free ? (
+                  "Free"
+                ) : own ? (
+                  "Yours"
+                ) : (
+                  <>
+                    <Glyph id="lock" /> In the shop
+                  </>
+                )}
+              </span>
             </div>
             <div class={kind === "emoji" ? "qp-opts emoji" : "qp-opts"}>
               {says.map((s) => {
@@ -292,7 +303,7 @@ function PickMenu({
                       onClick={() => onShop?.()}
                     >
                       <span class="qp-mark" aria-hidden="true">
-                        🔒
+                        <Glyph id="lock" />
                       </span>
                       <span class="qp-opt-text">
                         <ChatText text={s.text} />

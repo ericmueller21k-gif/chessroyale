@@ -65,6 +65,7 @@ import {
   type LocalBoard,
   type LocalMatch,
 } from "../squads-view.ts";
+import { Glyph } from "../components/Glyph.tsx";
 
 /**
  * A Squads match on screen (docs/areas/squads.md, "The screens"), in its round's format:
@@ -976,7 +977,7 @@ function TurnOrderBox({ client, m, board, computer, onRow, shownPly }: { client:
                 {/* (The badge, as on profiles: the 1 v 1 tier's emblem and the rating; a bot's 🤖, as in the squads' lists.) */}
                 {bot ? (
                   <small class="sq-to-badge bot" aria-hidden="true">
-                    🤖
+                    <Glyph id="robot" />
                   </small>
                 ) : badge ? (
                   <span class="sq-to-badge" aria-hidden="true">

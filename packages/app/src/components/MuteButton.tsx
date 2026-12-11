@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { isMuted, onMuteChange, setMuted, unlockAudio } from "../sound.ts";
+import { Glyph } from "./Glyph.tsx";
 
 /** Sound on/off, remembered on this device. */
 export function MuteButton() {
@@ -16,7 +17,7 @@ export function MuteButton() {
         setMuted(!m);
       }}
     >
-      {m ? "🔇" : "🔊"}
+      <Glyph id={m ? "soundOff" : "soundOn"} />
     </button>
   );
 }

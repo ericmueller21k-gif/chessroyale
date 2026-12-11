@@ -29,7 +29,7 @@ export function BossPortrait({ boss, class: cls = "", label }: { boss: Pick<Boss
 /**
  * A boss's whole figure for a select tile (docs/decisions/2026-10-23-boss-select-sf.md): its portrait's frame, full size, on a
  * canvas of its own. The stylesheet (`.bs-art`) scales it and puts its neck where `SELECT_FRAMING` says; the tile's slanted
- * shape cuts off what doesn't fit. A boss without a character keeps its emoji.
+ * shape cuts off what doesn't fit. A boss without a character shows nothing.
  */
 export function BossArt({ boss, class: cls = "" }: { boss: { id: string; name: string; icon: string }; class?: string }) {
   const name = portraitName({ name: boss.name });
@@ -40,7 +40,8 @@ export function BossArt({ boss, class: cls = "" }: { boss: { id: string; name: s
     const img = name && portraitImage(name);
     if (img && cv.current) cv.current.getContext("2d")?.putImageData(img, 0, 0);
   }, [name]);
-  if (!p || !fit) return <>{boss.icon}</>;
+  // (No drawing or framing yet: nothing, as BossPortrait; no emoji stands in for a boss, Eric, Nov 5.)
+  if (!p || !fit) return null;
   const style = { "--ax": fit.neck[0], "--ay": fit.neck[1], "--aw": p.w, "--ah": p.h, "--span": fit.span, "--at": fit.at };
   return <canvas ref={cv} class={`bs-art ${cls}`} width={p.w} height={p.h} aria-hidden="true" style={style} />;
 }

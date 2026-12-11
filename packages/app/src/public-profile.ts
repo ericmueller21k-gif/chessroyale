@@ -1,3 +1,4 @@
+import { DEFAULT_ICON } from "./glyph-art.ts";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type ItemSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
 import type { PublicProfile } from "./account.ts";
 
@@ -70,7 +71,7 @@ export const towerBestsParts = (bests: TowerBests | null | undefined): { solo: s
 type TowerBests = { solo: number | null; squad: number | null };
 
 /** An icon of their own (a drawing, or an older account's emoji), as opposed to the default pawn: it goes behind their pawn; the default gets the theme's light yellow. */
-export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon && icon !== "♟";
+export const hasOwnIcon = (icon: string | undefined): icon is string => !!icon && icon !== DEFAULT_ICON;
 
 // ---------------- Ranked Standing ----------------
 
@@ -201,7 +202,7 @@ function resultRow(r: PublicProfile["recent"][number], i: number, now: number): 
     return {
       ...base,
       ...(forms !== null ? { forms } : {}),
-      face: { kind: "boss", id: def?.id ?? null, name: info?.name ?? "Boss", icon: info?.icon ?? "👑" },
+      face: { kind: "boss", id: def?.id ?? null, name: info?.name ?? "Boss", icon: info?.icon ?? "" },
       pill: r.won === true ? RESULT_PILL.win : RESULT_PILL.loss,
       // (His row: his name alone, so his three forms fit whole beside it at every width, a 1280 laptop's narrow card too.)
       title: info ? (forms !== null ? info.name : `vs. ${info.name}`) : "Boss Battle",

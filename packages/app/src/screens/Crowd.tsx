@@ -28,6 +28,7 @@ import { Avatar } from "../components/Items.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { Breakdown } from "../components/Breakdown.tsx";
 import { pawnLook } from "../looks.ts";
+import { Glyph } from "../components/Glyph.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
 export { SlotIdle } from "../components/SlotIdle.tsx";
 import { seenKey, useBoardAnimations, useMotionTrail, useReplay, useStillKey } from "../hooks.ts";
@@ -482,13 +483,15 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
               ) : (
                 <>
                   <span class="dock-line">
-                    <strong class="gold">{blow ? "👑 He takes the blow!" : "👑 The God King has fallen"}</strong>
+                    <strong class="gold">
+                      <Glyph id="crown" /> {blow ? "He takes the blow!" : "The God King has fallen"}
+                    </strong>
                   </span>
                   <span class="dock-line muted">
                     {blow
                       ? `${seenSan(fen, stand.move)} is taken back`
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
-                        ? `He leaves you ⚡×${(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}`
+                        ? <>He leaves you <Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}</>
                         : alone
                           ? "Pick again"
                           : "The crowd picks again"}
@@ -504,7 +507,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 <span class="dock-line">
                   {!landed ? (
                     mine.king ? (
-                      <strong>👑 The God King answers the call…</strong>
+                      <strong>
+                        <Glyph id="crown" /> The God King answers the call…
+                      </strong>
                     ) : (
                       <>
                         <Dots /> <strong>Counting the votes…</strong>
@@ -513,7 +518,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                     )
                   ) : mine.king ? (
                     <>
-                      <strong class="gold">👑 God King plays {seenSan(fen, mine.result.playedMove)}</strong>
+                      <strong class="gold">
+                        <Glyph id="crown" /> God King plays {seenSan(fen, mine.result.playedMove)}
+                      </strong>
                     </>
                   ) : (
                     <>
@@ -565,7 +572,11 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                         // docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md.)
                         <>
                           <span class="dk-verdict">{me.move === mine.bestMove ? "Best move" : `Best was ${seenSan(fen, mine.bestMove)}`}</span>
-                          {` · You: ${seenSan(fen, me.move)}${me.usedPowerUp ? " ⚡" : ""} (${fmt(me.roundScore, dp)})`}
+                          <span class="dk-rest">
+                            {` · You: ${seenSan(fen, me.move)}`}
+                            {me.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />}
+                            {` (${fmt(me.roundScore, dp)})`}
+                          </span>
                         </>
                       )}
                 </span>
@@ -622,7 +633,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 {marked && (
                   <span class={`brilliant-line shoutout${youFound ? " you" : ""}`} role="img" aria-label={`Brilliant find! ${namesLine(mark!.players, match)} found it · +${shoutBonus}${mark!.players.length > 1 ? " each" : ""}`}>
                     <span class="brilliant-mark" aria-hidden="true">
-                      ‼
+                      !!
                     </span>
                     <span aria-hidden="true">
                       +{shoutBonus}
@@ -640,7 +651,9 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         {isCrowdFifty(match) && <SkeletonRows count={slots - bars.length - (mine.king !== undefined && (mine.kingCalls ?? 0) > 0 ? 1 : 0)} />}
         {mine.king !== undefined && (mine.kingCalls ?? 0) > 0 && (
           <div class={`poll-row king-row${landed && mine.king ? " win" : ""}`}>
-            <span class="poll-move">👑 King</span>
+            <span class="poll-move">
+              <Glyph id="crown" /> King
+            </span>
             <span class="poll-bar">
               <i style={{ width: `${Math.min(100, (100 * (mine.kingCalls ?? 0) * grow) / Math.max(1, voters))}%` }} />
             </span>
@@ -649,7 +662,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         )}
         {landed && bril && (
           <div class={`brilliant-line${youBrilliant ? " you" : ""}`} role="status">
-            <span class="brilliant-mark" aria-hidden="true">‼</span>
+            <span class="brilliant-mark" aria-hidden="true">!!</span>
             <span>
               <strong>{youBrilliant ? "Brilliant! " : "Brilliant move: "}</strong>
               {bril.moves.map((m) => seenSan(fen, m)).join(" / ")} · only {bril.found} of {bril.total} found it
@@ -970,7 +983,7 @@ export function CrowdCut({
                 }}
               >
                 <span class="augment-icon" aria-hidden="true">
-                  {a.step > 0 ? "⏳" : a.step < 0 ? "⚡" : "＝"}
+                  {a.step > 0 ? <Glyph id="hourglass" /> : a.step < 0 ? <Glyph id="bolt" /> : "＝"}
                 </span>
                 <strong>{a.title}</strong>
                 <span class="augment-secs">{at(a.step)} s</span>
@@ -1082,7 +1095,7 @@ function CutOut({
             <span class="co-btn-sub">your place stands</span>
           </button>
         </div>
-        <p class="co-note muted small">You're watching the live board, who's left and the scores. Leave any time from ⚙.</p>
+        <p class="co-note muted small">You're watching the live board, who's left and the scores. Leave any time from <Glyph id="gear" label="the gear" />.</p>
       </div>
     </div>
   );

@@ -59,6 +59,7 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await expect(page.locator(".bs-name")).toHaveText("Boingo the Clown");
   await expect(page.locator(".bs-level")).toHaveText("Medium");
   await expect(page.locator(".bs-level")).not.toContainText(/Rating|💀|\d/u);
+  await expect(page.locator(".bs-level [data-glyph]")).toHaveCount(0);
   await expect(bubble(page)).toBeVisible();
   // (Nothing shifts, Eric's rule: the "Join a raid" button keeps its box whichever boss is picked, checked below.)
   const joinBox = async (): Promise<Box> => (await page.getByRole("main").getByRole("button", { name: /^Join a Boss Battle/ }).boundingBox())!;

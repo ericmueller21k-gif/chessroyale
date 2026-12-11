@@ -33,6 +33,8 @@ import {
   type RecentRow,
 } from "../public-profile.ts";
 import { Flame } from "../components/StreakFire.tsx";
+import { Glyph } from "../components/Glyph.tsx";
+import { legacyIconGlyph } from "../glyph-art.ts";
 import "../public-profile.css";
 
 /**
@@ -121,7 +123,7 @@ const ModeIcon = ({ mode }: { mode: "crowd" | "squads" | "classic" }) =>
     </Svg>
   ) : (
     <span class="pp-glyph" aria-hidden="true">
-      ♟
+      <Glyph id="pawn" />
     </span>
   );
 
@@ -211,7 +213,7 @@ function Picture({ p, loading }: { p: PublicProfile | null; loading: boolean }) 
             <img class="pp-backdrop" src={icon} alt="" draggable={false} />
           ) : (
             <span class="pp-backdrop pp-backdrop-emoji" aria-hidden="true">
-              {icon}
+              <Glyph id={legacyIconGlyph(icon)} />
             </span>
           ))}
         {!loading && <DressedPawn size="avatar" ride look={p?.look} side={sideOfPawn(pawnColorOf(p?.pawn))} own={own} />}
@@ -365,7 +367,7 @@ function Face({ face }: { face: RecentRow["face"] }) {
   if (face.kind === "boss") {
     return (
       <span class="pp-face pp-face-boss" style={{ "--bs-tint": SELECT_TINT[face.id ?? ""] ?? "#8a8f9a" }}>
-        {face.id ? <BossArt boss={{ id: face.id, name: face.name, icon: face.icon }} /> : <span aria-hidden="true">{face.icon}</span>}
+        {face.id ? <BossArt boss={{ id: face.id, name: face.name, icon: face.icon }} /> : <Glyph id="crown" />}
       </span>
     );
   }

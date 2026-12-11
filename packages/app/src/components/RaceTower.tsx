@@ -6,6 +6,7 @@ import { PlayerName } from "./PlayerName.tsx";
 import { LiveNumber } from "./LiveNumber.tsx";
 import { clockShown } from "../clock-text.ts";
 import { StreakFire } from "./StreakFire.tsx";
+import { Glyph } from "./Glyph.tsx";
 
 /** Points with their sign, to `dp` decimals (Crowd 50 v 50's are kept to 2: scoreDp). */
 const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + x.toFixed(dp);
@@ -155,7 +156,7 @@ export function RaceTower({
         {mini ? <span class="t-name-text">{r.name}</span> : <PlayerName class="t-name-text" name={r.name} uid={r.uid} you={r.isYou} bot={r.isBot} />}
         {r.practice && (
           <span class="t-practice" title="Practice mode (unlimited power-ups)">
-            💡
+            <Glyph id="bulb" />
           </span>
         )}
         {/* (The Hidden Boss's phase 2: their board's result once it ends, after the name; the name gives way, never this.) */}
@@ -167,7 +168,10 @@ export function RaceTower({
       </span>
       <span class="t-pts">{r.out ? "out" : <LiveNumber value={r.points} format={pts} />}</span>
       <span class="t-avg">{r.out ? "" : pts(r.avg)}</span>
-      <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>{r.rating ?? "—"}</span>
+      <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>
+        {r.rating !== null && r.rating === topRating && <Glyph id="fire" />}
+        {r.rating ?? "—"}
+      </span>
       <span class="t-bank">{r.out ? "" : clockShown(r.bankMs)}</span>
       <span class="t-pu">{r.out ? "" : r.practice ? "∞" : r.powerUps}</span>
     </>
@@ -187,7 +191,9 @@ export function RaceTower({
         <span title="Average score per move this stage">Avg</span>
         <span title="Engine rating estimate from every move so far">Elo</span>
         <span title="Time bank">Bank</span>
-        <span title="Unused power-ups">⚡</span>
+        <span title="Unused power-ups">
+          <Glyph id="bolt" label="Unused power-ups" />
+        </span>
       </div>
       {pin && (
         <div class={`tower-row tower-pin${mine ? " you" : " empty"}${mine?.out ? " out" : ""}`}>

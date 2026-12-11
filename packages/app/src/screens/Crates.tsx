@@ -97,6 +97,7 @@ import { welcomeResumeRow, welcomeRows, welcomeRowsShown, type WelcomeRowView } 
 import { bossCratesShown, readShowUnowned, saveShowUnowned } from "../boss-crate-rows.ts";
 import { BoostCrateDialog, BoostCrateRow } from "../components/BoostCrate.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "../components/BoostArt.tsx";
+import { Glyph } from "../components/Glyph.tsx";
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)
@@ -946,7 +947,7 @@ const CrateOdds = memo(
             ›
           </span>
         </summary>
-        <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny ✨ (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
+        <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny <Glyph id="sparkle" /> (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
         {isBossCrate(crate) && <p class="small odds-exclusive">{exclusiveColorsLine(crate)}</p>}
         <div class="color-odds">
           {ITEM_COLORS.map((c) => (
@@ -959,7 +960,9 @@ const CrateOdds = memo(
         <div class="color-odds">
           {PURITY_BANDS.map((b) => (
             <span key={b.low} class="color-chip">
-              {`Purity ${b.low === b.high ? b.low : `${b.low}-${b.high}`}%${b.low >= 90 ? " ✨" : ""}: ${purityOddsText(b.weight)}`}
+              {`Purity ${b.low === b.high ? b.low : `${b.low}-${b.high}`}%`}
+              {b.low >= 90 && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
+              {`: ${purityOddsText(b.weight)}`}
             </span>
           ))}
         </div>
@@ -1597,7 +1600,7 @@ function RevealDetails({ item, again, quiet, onAgain, onClose, onWear }: { item:
       <strong class="reveal-name">{itemName(item)}</strong>
       <span class="reveal-finish">
         {finishLine(item)}
-        {shiny ? " ✨" : ""}
+        {shiny && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
       </span>
       {shiny && <span class="reveal-shiny">Shiny!</span>}
       {hc && <NotTradeable />}
@@ -1764,7 +1767,7 @@ export function LockerPanel({ onShop }: { onShop?: () => void }) {
                     <>
                       <span class="small">{colorName(it)}</span>
                       <span class="small muted">
-                        {purity(it.blemish).toFixed(1)}%{isShiny(it.blemish) ? " ✨" : ""}
+                        {purity(it.blemish).toFixed(1)}%{isShiny(it.blemish) && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
                       </span>
                     </>
                   )}

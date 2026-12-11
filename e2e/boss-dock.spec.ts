@@ -379,8 +379,8 @@ test("the admins' ⚡ and 🐟: on a phone, tiny icons beside the God King's hea
   if (!phone) {
     // A computer (Eric, Oct 25: as on a phone): the same tiny ⚡ and 🐟, in the title line; the brain's line hidden, its words
     // the 🐟's title.
-    await expect(page.locator(".match-tools > .ult-test.gk-tool")).toHaveText("⚡");
-    await expect(page.locator(".match-tools > .engine-move.gk-tool")).toHaveText("🐟");
+    await expect(page.locator(".match-tools > .ult-test.gk-tool [data-glyph=bolt]")).toBeVisible();
+    await expect(page.locator(".match-tools > .engine-move.gk-tool [data-glyph=fish]")).toBeVisible();
     await expect(page.locator(".match-tools .brain-debug")).toBeHidden();
     await expect(fish).toHaveAttribute("title", /^Engine move \(Stockfish\) · Boss: .*Maia/, { timeout: 30_000 });
     await expect(page.locator(".boss-dock .gk-tool")).toHaveCount(0);
