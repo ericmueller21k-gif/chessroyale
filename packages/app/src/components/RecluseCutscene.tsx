@@ -6,7 +6,7 @@
  *    a radial gradient: no filter, no canvas).
  * 2. Today's sprite kneels in the light. The ghost of him as a child poofs into being above the board, drops, lands, his
  *    knees buckle, and he straightens (`RECLUSE_CUTSCENE` in characters/recluse-ages.ts: one drawing for both).
- * 3. The 17 lines, each its own text box by its speaker (the game's speech box, `SpeechBox`), typed out; a line of two
+ * 3. Eric's 12 lines, each its own text box by its speaker (the game's speech box, `SpeechBox`), typed out; a line of two
  *    sentences types the first, pauses, then the second. Times: RECLUSE_CUTSCENE in settings.ts.
  * 4. After the last line his phase change carries on from it with no break (Eric, Nov 14): the man and the child still in the
  *    light, the book at his feet opens and his transformation begins (RecluseTransform.tsx).

@@ -875,7 +875,7 @@ test("the board keeps its size from the mate until the split (Eric, Oct 18: it s
 
 test("the admins' Win this form (Nov 13, Eric's timing test): pressed, your next move beats his adult form, then his cutscene (the light, the child, the first line to the last), then his phase change; pressed in phase 2, your next move wins all four boards", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  // (?cutscene=30: his cutscene, about 104 s, sped up into 30 s: every line still shown.)
+  // (?cutscene=30: his cutscene, about 60 s, sped up into 30 s: every line still shown.)
   await meetHim(page, "laststand=0&clock=60&cutscene=30");
   const win = page.getByRole("button", { name: /Win this form|Your next move wins this form/ });
   const mv = await quiet(page);
@@ -883,14 +883,14 @@ test("the admins' Win this form (Nov 13, Eric's timing test): pressed, your next
   await expect(win).toBeDisabled();
   await expect(win).toHaveAccessibleName(/Your next move wins this form/);
   expect((await bossNow(page)).result, "nothing ends before your move").toBeFalsy();
-  // His cutscene (Eric, Nov 12): over his fall's screen, the light on the board, the child's arrival, Eric's 17 lines in their own
+  // His cutscene (Eric, Nov 12): over his fall's screen, the light on the board, the child's arrival, Eric's 12 lines (Dec 11) in their own
   // boxes (the first and the last watched, typed out in full), his figure in its place hidden meanwhile; then gone.
   const scene = await watchFor(page, {
     light: { selector: ".cs-layer .cs-dim" },
     kid: { selector: '.cs-fig .sprite-anim, .cs-fig canvas' },
     hidden: { selector: "body.cs-on" },
     first: { selector: '.cs-say[data-line="1"]', text: /^Why are you on the floor\?$/ },
-    last: { selector: '.cs-say[data-line="18"]', text: /^Why don't you show us\?$/ },
+    last: { selector: '.cs-say[data-line="12"]', text: /^Then let's find out\.$/ },
   });
   // (Every frame: the tail over the speaker goes in and out with its box, never shown without it (Nov 14's visual check, #2).)
   await page.evaluate(() => {

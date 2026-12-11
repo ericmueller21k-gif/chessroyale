@@ -5,7 +5,7 @@ import { CUTSCENE_SPOTS, RECLUSE_CUTSCENE } from "../src/characters/recluse-ages
 import { renderFrame } from "../src/characters/sprite.ts";
 import { boxAt, cutBox, cutReadMs, cutTyped, cutsceneTimeline, fitCutscene, sceneStandAt } from "../src/recluse-cutscene.ts";
 
-// The Hidden Boss's cutscene (Nov 12; in his fight since Nov 13): Eric's 17 lines, typed a sentence at a time, each box up long
+// The Hidden Boss's cutscene (Nov 12; in his fight since Nov 13; Eric's rewrite, Dec 11): his 12 lines, typed a sentence at a time, each box up long
 // enough to read.
 describe("the Hidden Boss's cutscene", () => {
   const ms = (a: string) => RECLUSE_CUTSCENE.anims[a]!.frames.reduce((s, f) => s + f.ms, 0);
@@ -23,9 +23,9 @@ describe("the Hidden Boss's cutscene", () => {
       const say = RECLUSE_CUTSCENE_LINES[i]!.say;
       expect(b.typed - b.at).toBe(say.reduce((n, x) => n + x.length * C.typeMs, 0) + (say.length - 1) * C.sentencePauseMs);
     });
-    // (About 104 s, as Eric's lines need at their slow pace.)
-    expect(C.holdMs).toBeGreaterThan(90_000);
-    expect(C.holdMs).toBeLessThan(120_000);
+    // (About 60 s, as Eric's 12 lines of Dec 11 need at their slow pace.)
+    expect(C.holdMs).toBeGreaterThan(50_000);
+    expect(C.holdMs).toBeLessThan(70_000);
   });
 
   it("plays unchanged in its own hold (or a longer one, or a second shorter: two devices' clocks), and sped up to fit a test's shorter one", () => {
@@ -37,7 +37,7 @@ describe("the Hidden Boss's cutscene", () => {
       expect(f.timeline.endAt).toBeLessThanOrEqual(hold);
       expect(f.timeline.endAt).toBeGreaterThan(hold * 0.9);
       // (Every line still shown, in order, the child's frames as they are.)
-      expect(f.timeline.boxes).toHaveLength(18);
+      expect(f.timeline.boxes).toHaveLength(12);
       expect(f.timeline.standAt - f.timeline.poofAt).toBe(arrival.poofMs + arrival.dropMs + arrival.landMs);
       expect(f.c.typeMs).toBeLessThan(C.typeMs);
     }
@@ -58,17 +58,17 @@ describe("the Hidden Boss's cutscene", () => {
     expect(sceneStandAt(L, arrival, { at: 1000, until: 7000 }, 60_000)).toBe(tl.standAt - tl.endAt);
   });
 
-  it("has Eric's 18 lines (Nov 14: the kid's two points, then \"Why don't you show us?\"), line 15 two sentences, and never names him", () => {
-    expect(RECLUSE_CUTSCENE_LINES).toHaveLength(18);
-    expect(RECLUSE_CUTSCENE_LINES[14]).toEqual({ who: "kid", say: ["Everyone has the same computers.", "So the only thing that separates anyone is creativity."] });
-    expect(RECLUSE_CUTSCENE_LINES[15]).toEqual({ who: "kid", say: ["They just made the game deeper.", "The computers never changed who the best player was."] });
-    expect(RECLUSE_CUTSCENE_LINES.map((l) => l.who).join(" ")).toBe("kid man kid man kid man kid man kid man kid man kid man kid kid man kid");
+  it("has Eric's 12 lines (Dec 11: the kid talks him into the machine, then \"Then let's find out.\"), line 11 two sentences, and never names him", () => {
+    expect(RECLUSE_CUTSCENE_LINES).toHaveLength(12);
+    expect(RECLUSE_CUTSCENE_LINES[10]).toEqual({ who: "kid", say: ["A machine with our mind?", "We'd be unstoppable."] });
+    expect(RECLUSE_CUTSCENE_LINES[11]).toEqual({ who: "man", say: ["Then let's find out."] });
+    expect(RECLUSE_CUTSCENE_LINES.map((l) => l.who).join(" ")).toBe("kid man kid man kid man kid man kid man kid man");
     // (A line of two sentences is two entries; one sentence, however long, is one: it types all at once.)
     for (const l of RECLUSE_CUTSCENE_LINES) for (const s of l.say) expect(s.slice(0, -1)).not.toMatch(/[.?!] /);
   });
 
   it("types the first sentence, pauses, then types the second", () => {
-    const line = RECLUSE_CUTSCENE_LINES[14]!;
+    const line = RECLUSE_CUTSCENE_LINES[10]!;
     const b = cutBox(line, 1000);
     const first = line.say[0]!.length;
     expect(cutTyped(line, b, 999)).toBe(0);
@@ -80,11 +80,11 @@ describe("the Hidden Boss's cutscene", () => {
     expect(b.starts[1]).toBe(firstDone + C.sentencePauseMs);
     expect(cutTyped(line, b, b.starts[1]!)).toBe(first + 2);
     expect(cutTyped(line, b, b.typed)).toBe(b.text.length);
-    expect(b.text).toBe("Everyone has the same computers. So the only thing that separates anyone is creativity.");
+    expect(b.text).toBe("A machine with our mind? We'd be unstoppable.");
   });
 
   it("shows one box at a time, in order, each fully readable for its time once typed", () => {
-    expect(tl.boxes).toHaveLength(18);
+    expect(tl.boxes).toHaveLength(12);
     tl.boxes.forEach((b, i) => {
       expect(b.until - C.boxFadeMs - b.typed).toBe(cutReadMs(b.text));
       expect(cutReadMs(b.text)).toBeGreaterThanOrEqual(C.readMs);
