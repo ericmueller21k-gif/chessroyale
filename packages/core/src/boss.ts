@@ -111,7 +111,7 @@ export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funh
  * "Hang on" on his second turn (`hangon`: no pop-off before it; Nov 26). Chub & Chirp's Turf (`turf`, Nov 27): the hop-around on his
  * first turn (then every turfHopEvery), and he starts with the two ranks in front of his own too (32 squares: Long legs from his first turn).
  */
-export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf"];
+export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity"];
 
 /**
  * A raid boss: the base template every boss fills in. Its powers' rules (which moves are allowed, what happens after
@@ -297,7 +297,7 @@ export const BOSS_ROSTER: readonly BossDef[] = [
   // Frostfire strike every few of his turns (the crowd's most valuable piece but the king frozen for your next turn, thawed the turn
   // after, your one chance to move it off; then the tile burns your piece on it, never his nor a king); his ultimate, the Storm of Two Worlds
   // (Eric, Nov 27; `storm`, up to twice a battle): three of your turns, Ice and Fire by turns, the engine leaving you a good move each.
-  // Unlocked by beating him on a Battle Tower floor (`unlock`: BATTLE_TOWER.bossFloors, 10, 30 and 50, his alone); no building in town.
+  // Unlocked by beating him on a Battle Tower floor (`unlock`: BATTLE_TOWER.bossFloors, every tenth floor, his alone); no building in town.
   { id: "stranger", name: "The Stranger", icon: "⚔️", kit: "Stranger", offset: -250, powers: { passive: "frostfire", ultimate: "storm" }, unlock: "tower" },
   { id: "recluse", name: "Hidden Boss", icon: "📕", kit: "Hidden Boss", offset: 0, powers: { passive: "nohelp", ultimate: "bullet" }, adminOnly: true, crowdFinal: true, the: true, levelUnknown: true },
   { id: "golem", name: "The Pawn Golem", icon: "🗿", kit: null, offset: 0, powers: null },
@@ -966,6 +966,25 @@ export interface StrangerState {
   pick?: { turn: number; kind: StormKind; squares: string[]; free?: string[]; mild?: true; calm?: true } | null;
   /** A fire turn's burn, after crowd move `at`: each marked square's outcome (`piece`, `side` burnt; `spared`; neither: empty). */
   scorch?: { at: number; burnt: { square: string; piece?: string; side?: "w" | "b"; spared?: true }[] } | null;
+  /**
+   * Which ultimate he brings this battle when it isn't his storm: "gravity", Gravity Well (a Battle Tower floor of his that
+   * BATTLE_TOWER.bossFloorUltimates gives it, or the test switch `?power=gravity`). Set as the battle starts; left out: the storm.
+   */
+  ult?: "gravity";
+  /** His Gravity Well, once it has come (at the start of his turn, after crowd move `at`): the position before it and what it pulled. */
+  well?: WellResult | null;
+}
+
+/**
+ * What the Stranger's Gravity Well did: after crowd move `at` (the start of his turn), the position `before` it, each piece it pulled
+ * toward the middle (`from`, `to`, `piece` its kind, `side` whose; none: nothing moved), and the crowd's loss the engine put on it (in
+ * pawns; null when nothing moved, or not known here: online the host's engine picked it).
+ */
+export interface WellResult {
+  at: number;
+  before: string;
+  moves: { from: string; to: string; piece: string; side: "w" | "b" }[];
+  loss: number | null;
 }
 
 /** A turn of the Stranger's storm: Fire (marked squares burn after your move) or Ice (all your pieces but the king and two frozen). */
@@ -1999,6 +2018,8 @@ export type PowerEventKind =
   | "stormIce"
   | "stormFire"
   | "stormBurn"
+  // His Gravity Well (Dec 10): at the start of his turn, after the crowd's move, before his (the pieces it pulled: `stranger.well`).
+  | "gravity"
   // His finisher (Nov 27, Eric: "he jumps down and does either like a flame strike ... or a literal strike with a sword"): as his move
   // that takes a piece of yours that isn't a pawn is about to show (`square` the piece, `shape` its kind, `pick` which finisher, from
   // the seed, `move` the held move itself: his piece takes the square as the finisher kills it; Eric, Nov 27), while he still thinks; the

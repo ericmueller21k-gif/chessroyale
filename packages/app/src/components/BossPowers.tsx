@@ -141,7 +141,9 @@ export const WARN: MomentUi = {
     const pw = p.boss.powers;
     const now = !!pw && pw.ultAt !== null && pw.ultAt === pw.turn;
     // (A boss whose moments all play where it stands, Dash: its warning too, never at the board's corner.)
-    return rageWarn(p, ui?.ultimate.name ?? "its ultimate", now ? "Now" : ui?.ultimate.when, !!ui?.inPlace);
+    // (A boss whose ultimate changes by the battle, the Stranger's Gravity Well: this battle's.)
+    const ult = ui?.ultimate.in?.(p.boss) ?? ui?.ultimate;
+    return rageWarn(p, ult?.name ?? "its ultimate", now ? "Now" : ult?.when, !!ui?.inPlace);
   },
 };
 

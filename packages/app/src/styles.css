@@ -31788,6 +31788,45 @@ piece.bd-smashed {
   z-index: 3;
   opacity: 0.88;
 }
+/* Gravity Well's dome (components/Stranger.tsx WellDome, WELL_ART): the storm's kind of canvas, the board and 12% past its left, right
+   and bottom, 20% above it (the dome's tip rises over the board's far edge), over the pieces, never taking a tap. See-through
+   (WELL_ART.see). Cut only by the screen's own edges, as the storm's ring. */
+.gm-main:has(.sg-well) {
+  overflow-x: clip;
+}
+.power-board .sg-well {
+  position: absolute;
+  left: calc(var(--board-size, 100%) * -0.12);
+  top: calc(var(--board-size, 100%) * -0.2);
+  width: calc(var(--board-size, 100%) * 1.24);
+  height: calc(var(--board-size, 100%) * 1.32);
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.9;
+}
+/* The pieces it pulls, on their way: the board layer's, under the dome as the board's own pieces are. */
+.pg-layer.sg-under-dome {
+  z-index: 2;
+}
+/* Its orb: a cell of its small sheet (WELL_ART.orb), scaled up as pixels, placed by the scene. */
+.sg-orb {
+  position: absolute;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+}
+/* Its ripples: one small canvas the board's size in the moment's layer, scaled up as pixels, under his figure. */
+.pg-layer > .sg-well-ripples {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  z-index: 2;
+}
 /* The storm's shade (STORM_ART.dim, dimIn, dimOut; Eric, Nov 27: "everything should get a little dulled, so it's more of a focus on the
    board during those 3 turns"): one see-through layer over the whole page, added to the page itself by Stranger.tsx (keepShade), so
    it neither blinks nor fades in again as the match's screens are drawn again. Everything on the page is under it (the boss strip, the

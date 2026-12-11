@@ -26,6 +26,8 @@ export interface TowerRules {
   maxBosses: number;
   /** Floors that are one boss's alone (BATTLE_TOWER.bossFloors: the Stranger's), by floor. Left out: none. */
   bossFloors?: Readonly<Record<number, string>>;
+  /** Which ultimate a boss of his own floors brings on each, by turns (BATTLE_TOWER.bossFloorUltimates). Left out: his roster one. */
+  bossFloorUltimates?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** How many bosses floor `floor` has: the pattern looping (1, 2, 2, 3: floors 1, 5, 9 … one; 4, 8 … three). */
@@ -115,6 +117,22 @@ export const floorBoss = (floor: number, pool: readonly string[], s: Pick<TowerR
   return id && pool.includes(id) ? id : null;
 };
 
+/**
+ * The ultimate the boss of floor `floor` brings there when it isn't his roster one (BATTLE_TOWER.bossFloorUltimates: his own floors in
+ * order take the list by turns; the Stranger's Gravity Well, "gravity", on 20, 40, 60 and 80), or null: his usual one, a floor that
+ * isn't `id`'s own, or no floor.
+ */
+export function floorUltimate(floor: number | null | undefined, id: string, s: Pick<TowerRules, "bossFloors" | "bossFloorUltimates"> = BATTLE_TOWER): string | null {
+  const list = s.bossFloorUltimates?.[id];
+  if (!floor || !list?.length || s.bossFloors?.[floor] !== id) return null;
+  const floors = Object.entries(s.bossFloors ?? {})
+    .filter(([, b]) => b === id)
+    .map(([f]) => Number(f))
+    .sort((a, b) => a - b);
+  const pick = list[floors.indexOf(floor) % list.length]!;
+  return pick === list[0] ? null : pick;
+}
+
 /** Whether `id` is a boss of his own floors (BATTLE_TOWER.bossFloors): never dealt from a deck. */
 const ownFloors = (id: string, s: Pick<TowerRules, "bossFloors">) => Object.values(s.bossFloors ?? {}).includes(id);
 
@@ -126,7 +144,7 @@ export function unlockFloor(id: string, s: Pick<TowerRules, "bossFloors"> = BATT
 
 /**
  * The bosses a floor WON unlocks (Eric, Nov 27: "you have to beat him to unlock him"): on a floor of a boss's own (BATTLE_TOWER.bossFloors:
- * the Stranger's 10, 30, 50), him, only when he was on it (`bosses`, the floor as dealt: while he isn't ready or rests, his floor deals
+ * the Stranger's, every tenth), him, only when he was on it (`bosses`, the floor as dealt: while he isn't ready or rests, his floor deals
  * others, and beating them is not beating him). Never a floor lost with a life spent, nor one climbed past: the server writes what this
  * names as a won floor's result is taken (server tower.ts, `boss_unlocks`; docs/decisions/2026-11-27-stranger-unlock-win.md).
  */

@@ -1,17 +1,22 @@
-import { STORM_SCENE, STRANGER_FX, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
+import { STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
-import { STRANGER, STRANGER_HOP } from "../characters/stranger.ts";
+import { STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND } from "../characters/stranger.ts";
+import { STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
 import riftUrl from "../characters/stranger-rift.webp?url";
 import stormUrl from "../characters/stranger-storm.webp?url";
+import wellOrbUrl from "../characters/stranger-well-orb.webp?url";
+import wellRippleUrl from "../characters/stranger-well-ripple.webp?url";
+import wellUrl from "../characters/stranger-well.webp?url";
 import type { BossView } from "../game.ts";
 import { figureRestBox } from "./BossCharacter.tsx";
 import { BoardEffects, BossMoment, SpriteAnim, onEachFrame, prewarm, type BoardItem } from "./BossEffect.tsx";
 import { FREEZE } from "./Ginger.tsx";
 import { BURN, FireBurn } from "./Grex.tsx";
 import { squareXY } from "./GodKing.tsx";
-import { Flight, PIECE_WORD, onComputer, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { Flight, PIECE_WORD, SoundAt, hash, onComputer, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { STORM_SHORT } from "../refused.ts";
+import { CRITICAL } from "../speech.tsx";
 
 /**
  * The Stranger's powers on screen (his rules: packages/chess/src/bosses/stranger.ts). Reused, not new (Eric, Oct 14: simple beats
@@ -379,8 +384,9 @@ export const RIFT_ART = { px: 202, cols: 8, stages: 3, loop: 4, loopFps: 6, open
 
 /** A sheet, fetched and decoded ahead as his battle shows (prewarmStranger): `src` once it can be drawn; `dead` once released. */
 type Sheet = { src: CanvasImageSource | null; dead?: boolean };
-const sheets: { storm?: Sheet; rift?: Sheet } = {};
-function sheetOf(which: "storm" | "rift"): Sheet {
+const sheets: { storm?: Sheet; rift?: Sheet; well?: Sheet; ripple?: Sheet } = {};
+const SHEET_URLS = { storm: stormUrl, rift: riftUrl, well: wellUrl, ripple: wellRippleUrl } as const;
+function sheetOf(which: "storm" | "rift" | "well" | "ripple"): Sheet {
   const had = sheets[which];
   if (had) return had;
   const sheet: Sheet = { src: null };
@@ -398,7 +404,7 @@ function sheetOf(which: "storm" | "rift"): Sheet {
       );
   };
   img.onload = ready;
-  img.src = which === "storm" ? stormUrl : riftUrl;
+  img.src = SHEET_URLS[which];
   return sheet;
 }
 
@@ -417,7 +423,7 @@ export function releaseStranger(now = false): void {
   clearTimeout(letGo);
   const go = () => {
     dropShade(true);
-    for (const k of ["storm", "rift"] as const) {
+    for (const k of ["storm", "rift", "well", "ripple"] as const) {
       const s = sheets[k];
       if (!s) continue;
       s.dead = true;
@@ -994,9 +1000,331 @@ export const sceneOf = (moments: readonly Pick<Moment, "kind" | "at" | "ms" | "l
   return { at: now >= from && now < m.at + m.ms ? m.at : null, ahead: now < from };
 };
 
+// ---------------- His other ultimate: Gravity Well (Eric, Dec 10) ----------------
+
+/** Gravity Well came at the start of this turn of his (its moment plays on its own screen). */
+export const wellNow = (boss: Pick<BossView, "crowdMoves" | "powers">): boolean =>
+  !!boss.powers?.stranger?.well && boss.powers.stranger.well.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "gravity");
+
+/**
+ * The well's art (Eric, Dec 10: "matching the same sort of ... graphical quality of where his other ult is"): drawn once, offline
+ * (scripts/well-art/render.py), in the storm's pixel size, palette style and dithering, and only played back here.
+ *
+ * The dome's sheet (`stranger-well.webp`, `cols` frames a row of `w` x `h`): `open` frames (the beams shoot up out of the board one
+ * after another and the bubble swells from the middle to the whole board), `loop` frames (it spins), `fade` frames (it goes from the
+ * board up to its tip), all at `fps`. Its frame is the board, `margin` of it past the left, right and bottom, and `top` above (the
+ * CSS's 12% and 20%); `see`: its opacity over what it covers (the CSS's). The orb's sheet (`stranger-well-orb.webp`, one row of
+ * `orb.px` cells): `orb.loop` frames of it in the air (at `orb.fps`), then `orb.sink` frames of it forcing its way into the board
+ * (over WELL_SCENE.sinkMs), the last one the lit pit it leaves until the dome's light covers it (`orb.pitMs` after the beams begin).
+ * The ripple's sheet (`stranger-well-ripple.webp`, `ripple.cols` frames a row, each `ripple.px` square, the board's size): `ripple.frames`
+ * frames of one ring running out from the board's center to its corners, in the dome's own texture (Eric, Dec 10, on the first cut's
+ * plain rings: "not like a solid purple when they pulse out ... a little character or texture"); `ripple.inMs`: how long a ring drawn
+ * in to the center with a push of his hands takes (the same frames, backward).
+ */
+export const WELL_ART = { w: 250, h: 266, cols: 6, fps: 12, open: 14, loop: 12, fade: 10, margin: 0.12, top: 0.2, see: 0.9, orb: { px: 48, loop: 4, sink: 8, fps: 12, pitMs: 500 }, ripple: { px: 202, cols: 6, frames: 12, inMs: 520 } } as const;
+
+/**
+ * The dome's frame in its sheet at `t` ms into the scene, or -1 (nothing): the opening from the beams' start, then its loop (from the
+ * scene's clock, so the fade's first frame follows a loop's last), then the fade.
+ */
+export function wellFrame(t: number): number {
+  const A = WELL_ART;
+  const S = WELL_SCENE;
+  if (t < S.beamsAt) return -1;
+  if (t >= S.fadeAt) {
+    const g = Math.floor(((t - S.fadeAt) * A.fps) / 1000);
+    return g < A.fade ? A.open + A.loop + g : -1;
+  }
+  const f = Math.floor(((t - S.beamsAt) * A.fps) / 1000);
+  return f < A.open ? f : A.open + ((f - A.open) % A.loop);
+}
+
+/**
+ * The pull (Eric, Dec 10: "you can see the pieces starting to budge a little bit, and then they get pulled in harder"): each push of
+ * his hands lurches the pieces to its share of the way (`steps`, a little past it by `lurch`, over `pulseMs`), and they slip back
+ * `slip` before the next; the final squeeze takes them the rest of the way in WELL_SCENE.landMs. `tremble`: how far they shiver while
+ * held (% of the board); `glowMs`, `squeezeGlowMs`: how long the dome's color pulse lasts after a push and after the squeeze;
+ * `trailMs`: a pulled piece's two ghosts while it moves, as the storm's thrown pieces'.
+ */
+export const WELL_PULL = { steps: [0.1, 0.24, 0.42], lurch: 0.06, pulseMs: 380, slip: 0.03, tremble: 0.35, glowMs: 450, squeezeGlowMs: 800, trailMs: 45 } as const;
+/** How far along its way a pulled piece is at `t` ms into the scene (0 its old square, 1 its new), and whether it's on the move. Pure. */
+export function wellPullAt(t: number): { u: number; moving: boolean; held: boolean } {
+  const S = WELL_SCENE;
+  const P = WELL_PULL;
+  if (t < S.pulses[0]) return { u: 0, moving: false, held: false };
+  const rest = (k: number) => P.steps[k]! - P.slip;
+  if (t >= S.squeezeAt) {
+    const x = clamp01((t - S.squeezeAt) / S.landMs);
+    const from = rest(P.steps.length - 1);
+    // (Slow off the mark, then hard: dragged, then let go of.)
+    return { u: from + (1 - from) * x ** 2.4, moving: x < 1, held: false };
+  }
+  let k = 0;
+  while (k + 1 < S.pulses.length && t >= S.pulses[k + 1]!) k++;
+  const from = k ? rest(k - 1) : 0;
+  const to = P.steps[k]!;
+  const x = (t - S.pulses[k]!) / P.pulseMs;
+  if (x < 0.55) return { u: from + (to + P.lurch - from) * ease(x / 0.55), moving: true, held: true };
+  if (x < 1) return { u: to + P.lurch * (1 - ease((x - 0.55) / 0.45)), moving: true, held: true };
+  const next = S.pulses[k + 1] ?? S.squeezeAt;
+  return { u: to - P.slip * clamp01((t - S.pulses[k]! - P.pulseMs) / (next - S.pulses[k]! - P.pulseMs)), moving: false, held: true };
+}
+/** The dome's color pulse at `t` (0 none; 1 a push's; up to 2 at the squeeze): bright as his hands push, then easing off. */
+export function wellGlow(t: number): number {
+  const S = WELL_SCENE;
+  const after = (at: number, ms: number, top: number) => (t >= at && t < at + ms ? top * (1 - (t - at) / ms) ** 1.5 : 0);
+  return Math.max(after(S.squeezeAt, WELL_PULL.squeezeGlowMs, 2), ...S.pulses.map((at) => after(at, WELL_PULL.glowMs, 1)));
+}
+
+/**
+ * The board while Gravity Well plays: the position before it, held still, until his first push; from then to the pieces' landing the
+ * same without the pulled pieces, which the scene draws on their way (wellView); then the board as it is, with them on their new
+ * squares. Null: no well playing, nothing moved, or they've landed.
+ */
+export function wellBoard(well: { before: string; moves: readonly { from: string }[] } | null | undefined, moments: readonly Pick<Moment, "kind" | "at">[], now: number): { fen: string; still: boolean; evalFen: string } | null {
+  const m = moments.find((x) => x.kind === "gravity");
+  if (!well?.moves.length || !m || now >= m.at + WELL_SCENE.squeezeAt + WELL_SCENE.landMs) return null;
+  if (now < m.at + WELL_SCENE.pulses[0]) return { fen: well.before, still: true, evalFen: well.before };
+  return { fen: withoutSquares(well.before, well.moves.map((x) => x.from)), still: true, evalFen: well.before };
+}
+
+/** What the well's canvases last drew (the tests' read: the dome's sheet frame, -1 nothing; its color pulse; how many ripples). */
+const wellDrawn = { frame: -1, glow: 0, ripples: 0, by: null as object | null, rippleBy: null as object | null };
+if (typeof window !== "undefined") (window as unknown as { __wellArt?: typeof wellDrawn }).__wellArt = wellDrawn;
+
+/**
+ * The dome over the board (Eric, Dec 10: "these purple things are shooting out from different directions, and then it starts forming
+ * this bubble ... you could see inside of this bubble a bit ... a spherical spinning"): one small canvas, scaled up as pixels, a frame
+ * of its sheet blitted from the scene's clock on the shared frame loop, drawn again only as its frame or its pulse changes. Its color
+ * pulse with each push of his hands is the same frame added over itself (no new art). The page's shade is the storm's, on while the
+ * dome is whole and off as its fade begins, so it's gone before his own figure stands in his place again.
+ */
+function WellDome({ at }: { at: number }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const since = useRef(at);
+  since.current = at;
+  useLayoutEffect(() => {
+    const g = cv.current?.getContext("2d");
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    const A = WELL_ART;
+    let last = "";
+    const me = {};
+    const draw = () => {
+      const now = Date.now();
+      const t = now - since.current;
+      if (t >= WELL_SCENE.beamsAt && t < WELL_SCENE.fadeAt) keepShade(now);
+      const sheet = sheetOf("well");
+      if (!sheet.src) return;
+      const f = wellFrame(t);
+      const glow = f < 0 ? 0 : Math.round(wellGlow(t) * 8) / 8;
+      const key = `${f}:${glow}`;
+      if (key === last) return;
+      last = key;
+      wellDrawn.by = me;
+      wellDrawn.frame = f;
+      wellDrawn.glow = glow;
+      g.clearRect(0, 0, A.w, A.h);
+      if (f < 0) return;
+      const blit = (alpha: number, mode: GlobalCompositeOperation) => {
+        g.globalAlpha = Math.min(1, alpha);
+        g.globalCompositeOperation = mode;
+        g.drawImage(sheet.src!, (f % A.cols) * A.w, Math.floor(f / A.cols) * A.h, A.w, A.h, 0, 0, A.w, A.h);
+      };
+      blit(1, "source-over");
+      if (glow > 0) blit(glow * 0.7, "lighter");
+      if (glow > 1) blit((glow - 1) * 0.7, "lighter");
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+    };
+    draw();
+    const stop = onEachFrame(draw);
+    return () => {
+      stop();
+      if (wellDrawn.by !== me) return;
+      wellDrawn.frame = -1;
+      wellDrawn.glow = 0;
+    };
+  }, []);
+  return <canvas ref={cv} class="sg-well" width={WELL_ART.w} height={WELL_ART.h} aria-hidden="true" />;
+}
+
+/**
+ * The ripples' frames at `t` ms into the scene, each its sheet's frame: one ring out from the board's center at each of
+ * WELL_SCENE.ripples (over THROW.rippleMs, the storm's), and one drawn in to it with each push of his hands (two at the squeeze, a beat
+ * apart), the same frames backward. Pure.
+ */
+export function wellRipplesAt(t: number): number[] {
+  const S = WELL_SCENE;
+  const R = WELL_ART.ripple;
+  const out = S.ripples.flatMap((at) => {
+    const u = (t - at) / THROW.rippleMs;
+    return u < 0 || u >= 1 ? [] : [Math.floor(u * R.frames)];
+  });
+  const pulls = [...S.pulses.map((at) => ({ at, n: 1 })), { at: S.squeezeAt, n: 2 }].flatMap(({ at, n }) =>
+    Array.from({ length: n }, (_, i) => i).flatMap((i) => {
+      const u = (t - at - i * THROW.rippleGap) / R.inMs;
+      return u < 0 || u >= 1 ? [] : [R.frames - 1 - Math.floor(u * R.frames)];
+    }),
+  );
+  return [...out, ...pulls];
+}
+
+/**
+ * The well's ripples in the board: one small canvas the board's size, scaled up as pixels, each ring a frame of its sheet, drawn again
+ * only as a frame changes. Cut by the board's edge, as the storm's big ripples are.
+ */
+function WellRipples({ at }: { at: number }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const since = useRef(at);
+  since.current = at;
+  useLayoutEffect(() => {
+    const g = cv.current?.getContext("2d");
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    const R = WELL_ART.ripple;
+    let last = "";
+    const me = {};
+    const draw = () => {
+      const sheet = sheetOf("ripple");
+      if (!sheet.src) return;
+      const frames = wellRipplesAt(Date.now() - since.current);
+      const key = frames.join(",");
+      if (key === last) return;
+      last = key;
+      wellDrawn.rippleBy = me;
+      wellDrawn.ripples = frames.length;
+      g.clearRect(0, 0, R.px, R.px);
+      for (const f of frames) g.drawImage(sheet.src, (f % R.cols) * R.px, Math.floor(f / R.cols) * R.px, R.px, R.px, 0, 0, R.px, R.px);
+    };
+    draw();
+    const stop = onEachFrame(draw);
+    return () => {
+      stop();
+      if (wellDrawn.rippleBy === me) wellDrawn.ripples = 0;
+    };
+  }, []);
+  return <canvas ref={cv} class="sg-well-ripples" width={WELL_ART.ripple.px} height={WELL_ART.ripple.px} aria-hidden="true" />;
+}
+
+/** The orb's cell of its sheet at a place on the board (% of it), its box the storm's pixel size. */
+const ORB_W = (WELL_ART.orb.px / WELL_ART.w) * (1 + 2 * WELL_ART.margin) * 100;
+const ORB_CELLS = WELL_ART.orb.loop + WELL_ART.orb.sink;
+const orbStyle = (at: Pt, cell: number, opacity = 1) => ({
+  left: `${r2(at.x - ORB_W / 2)}%`,
+  top: `${r2(at.y - ORB_W / 2)}%`,
+  width: `${r2(ORB_W)}%`,
+  backgroundImage: `url(${wellOrbUrl})`,
+  backgroundSize: `${ORB_CELLS * 100}% 100%`,
+  backgroundPosition: `${r2((cell / (ORB_CELLS - 1)) * 100)}% 0`,
+  ...(opacity < 1 ? { opacity: String(opacity) } : {}),
+});
+/** How high the orb's lob rises over its straight way (% of the board): lower on a phone, where he stands above the board. */
+const lobHeight = (computer: boolean) => (computer ? 16 : 7);
+/**
+ * The orb (Eric, Dec 10: "a tiny little glowing purple orb, and he lobs it ... underhand, and it goes into the center of the board ...
+ * it forces its way inside of the board"): from his hand (`hand`, % of the board) along a lob to the board's exact center, two fainter
+ * copies behind it; there its sinking frames; then the lit pit, until the dome's light is over it.
+ */
+function WellOrb({ t, hand, computer }: { t: number; hand: Pt; computer: boolean }) {
+  const S = WELL_SCENE;
+  const O = WELL_ART.orb;
+  if (t < S.tossAt || t >= S.beamsAt + O.pitMs) return null;
+  if (t >= S.sinkAt) {
+    const cell = O.loop + Math.min(O.sink - 1, Math.floor(((t - S.sinkAt) / S.sinkMs) * O.sink));
+    return <span class="sg-orb" data-orb="sink" style={orbStyle({ x: 50, y: 50 }, cell)} />;
+  }
+  const at = (ms: number) => arc(hand, { x: 50, y: 50 }, lobHeight(computer), clamp01((ms - S.tossAt) / (S.sinkAt - S.tossAt)));
+  const cell = Math.floor((t * O.fps) / 1000) % O.loop;
+  return (
+    <>
+      {[2, 1].map((k) => (t - k * 50 > S.tossAt ? <span key={k} class="sg-orb" style={orbStyle(at(t - k * 50), cell, 0.18 * (3 - k))} /> : null))}
+      <span class="sg-orb" data-orb="fly" style={orbStyle(at(t), cell)} />
+    </>
+  );
+}
+
+/** A pulled piece's place at `t`: along its way from its old square to its new, shivering while the well holds it. */
+const pulledStyle = (m: { from: string; to: string }, i: number, o: Orientation, t: number) => {
+  const a = centreOf(m.from, o);
+  const b = centreOf(m.to, o);
+  const at = wellPullAt(t);
+  const shiver = at.held && !at.moving ? WELL_PULL.tremble * Math.sin(t / 23 + i * 1.9) : 0;
+  return { left: `${r2(a.x + (b.x - a.x) * at.u - 6.25 + shiver)}%`, top: `${r2(a.y + (b.y - a.y) * at.u - 6.25)}%` };
+};
+
+/**
+ * The pulled pieces on their way, off the board's own drawing from his first push until they land (wellBoard), under the dome as the
+ * board's own pieces are (the board layer's, so they don't change shade as they land). Each one's trail while it moves: two fainter
+ * copies, where it was a moment ago.
+ */
+function WellPulled({ moves, t, orientation }: { moves: readonly { from: string; to: string; piece: string; side: "w" | "b" }[]; t: number; orientation: Orientation }) {
+  const moving = wellPullAt(t).moving;
+  return (
+    <div class="hb-pieces pg-layer sg-under-dome" aria-hidden="true">
+      {moves.flatMap((m, i) => {
+        const code = `${COLOR[m.side]} ${PIECE_WORD[m.piece] ?? "pawn"}`;
+        return [
+          ...(moving ? [2, 1].map((n) => <piece key={`${m.from}-trail${n}`} class={`pg-piece sg-nudge sg-trail ${code}`} style={{ ...pulledStyle(m, i, orientation, t - n * WELL_PULL.trailMs), opacity: String(0.14 * (3 - n)) }} />) : []),
+          <piece key={m.from} class={`pg-piece sg-nudge sg-pulled ${code}`} data-from={m.from} data-to={m.to} style={pulledStyle(m, i, orientation, t)} />,
+        ];
+      })}
+    </div>
+  );
+}
+
+/** His animation at `t` ms into the well's scene (characters/stranger.ts, by WELL_SCENE's beats), and when it began. */
+export function wellAnim(t: number): { anim: string; since: number } {
+  const S = WELL_SCENE;
+  if (t >= S.squeezeAt) return { anim: "wellSqueeze", since: S.squeezeAt };
+  for (let k = S.pulses.length - 1; k >= 0; k--) if (t >= S.pulses[k]!) return { anim: `wellPush${k + 1}`, since: S.pulses[k]! };
+  return t >= S.handsAt ? { anim: "wellWide", since: S.handsAt } : { anim: "wellToss", since: 0 };
+}
+
+/**
+ * Gravity Well's scene (WELL_SCENE): its banner (up through the moment's lead, as his storm's), then, where he stands (Eric, Dec 10:
+ * "he doesn't need to move from his starting position": the boss bar on a phone, his place left of the board on a computer; the
+ * moment's own figure exactly over his, at his size there: homeOf), the orb lit in his hand and lobbed underhand to the board's
+ * center, forcing its way in; the ripples; the beams and the dome (the board layer's: WellDome); his hands out wide, pushed in with
+ * each pulse as the pulled pieces budge, then together as they land; the dome's fade.
+ */
+function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
+  const S = WELL_SCENE;
+  const computer = onComputer();
+  const home = homeOf(computer, moment.key);
+  const k = home.w / STRANGER.w;
+  const hand: Pt = { x: home.x + (WELL_HAND[0] - STRANGER.foot[0]) * k, y: home.y + (WELL_HAND[1] - STRANGER.foot[1]) * k };
+  // (Through its banner, before its own clock: he stands in his place, breathing.)
+  const waiting = Date.now() < moment.at;
+  const anim = waiting ? { anim: "idle", since: 0 } : wellAnim(t);
+  const stage = waiting ? "banner" : t < S.sinkAt ? "lob" : t < S.beamsAt ? "ripples" : t < S.domeAt ? "beams" : t < S.pulses[0] ? "dome" : t < S.squeezeAt ? "pull" : t < S.fadeAt ? "squeeze" : t < S.fadeAt + S.fadeMs ? "fade" : "done";
+  return (
+    <div class="power-moment pm-gravity" data-stage={stage}>
+      {banner("GRAVITY WELL!", "Pieces are pulled toward the middle", "storm", 1)}
+      {/* (Its sounds off his own frames: the orb through the board, each ripple, the beams' rise into the dome, the fade. His frames' cues
+          play the rest: the orb's toss, each push, the squeeze.) */}
+      {!waiting && <SoundAt id={`${moment.key}:sink`} at={moment.at + S.sinkAt} now={now} sound={STRANGER_SOUNDS.wellSink!} />}
+      {!waiting && S.ripples.map((at, k) => <SoundAt key={k} id={`${moment.key}:ripple${k}`} at={moment.at + at} now={now} sound={STRANGER_SOUNDS.wellRipple!} />)}
+      {!waiting && <SoundAt id={`${moment.key}:beams`} at={moment.at + S.beamsAt} now={now} sound={STRANGER_SOUNDS.wellBeams!} />}
+      {!waiting && <SoundAt id={`${moment.key}:fade`} at={moment.at + S.fadeAt} now={now} sound={STRANGER_SOUNDS.wellFade!} />}
+      <div class="hb-pieces pg-layer" aria-hidden="true">
+        {!waiting && t >= S.ripples[0] && t < S.squeezeAt + 1000 && <WellRipples at={moment.at} />}
+        {!waiting && <WellOrb t={t} hand={hand} computer={computer} />}
+        <span class="pg-pig sg-fig sg-well-fig" style={figBox(home)} data-anim={anim.anim}>
+          <BossMoment key={`${moment.key}:${anim.anim}:${anim.since}`} boss={boss.name} anim={anim.anim} since={waiting ? 0 : moment.at + anim.since} then={waiting || anim.anim !== "wellToss" ? (anim.anim === "wellSqueeze" ? "idle" : undefined) : "think"} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** His line as his hands go out (his own, for this move; `STRANGER_WELL_LINES`), picked by the moment's key, the same everywhere. */
+const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WELL_LINES[hash(m.key) % STRANGER_WELL_LINES.length]!;
+
 export const STRANGER_UI = {
   id: "stranger",
-  ultimate: { name: "the Storm of Two Worlds" },
+  // (In a battle that brings Gravity Well instead, at the start of his turn: its name and when it comes.)
+  ultimate: { name: "the Storm of Two Worlds", in: (boss) => (boss.powers?.stranger?.ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : null) },
   moments: {
     frostfire: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + FREEZE.iceAt : undefined), view: strikeMoment },
     frostfireBurn: { order: 0, kit: "power", dock: (m) => (m.fizzled?.length ? "The fire spared the piece there." : m.shape ? "The square burnt." : "The square burnt empty."), view: burnMoment },
@@ -1009,6 +1337,11 @@ export const STRANGER_UI = {
     stormIce: { order: 2, appearAt: iceFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.ice : "The storm swirls."), view: stormIceMoment },
     stormFire: { order: 2, appearAt: fireFrom, dock: (m) => (m.squares?.length ? STORM_SHORT.fire : "The storm swirls."), view: stormFireMoment },
     stormBurn: { order: 0, dock: (m) => (m.fizzled?.length ? "A piece was spared." : "The marks burnt."), view: stormBurnMoment },
+    // Gravity Well, at the start of his turn before his move: its own screen (as the Big Bounce's).
+    // (No `kit`: his ultimate's animation is his storm's leap off his place; here he stays where he stands (Eric: "he doesn't need to
+    // move from his starting position") and its scene plays his own poses (wellAnim). His line as his hands go out; an ultimate's,
+    // so it cuts in. The dock's words whole on a 360 px phone, as STORM_SHORT's.)
+    gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {
@@ -1020,6 +1353,14 @@ export const STRANGER_UI = {
     // (His storm: its ring and its rift while its turns run (and through its opening scene), a soft dim round the board, and a fire
     // turn's marked squares ablaze.)
     const { at: scene, ahead } = sceneOf(moments, now);
+    // (Gravity Well's dome, from its beams to the end of its fade; its sheet fetched as a battle that brings it shows.)
+    if (p.stranger?.ult === "gravity" && !p.stranger.well) {
+      sheetOf("well");
+      sheetOf("ripple");
+    }
+    const wellAt = moments.find((x) => x.kind === "gravity")?.at;
+    const pulling = wellAt !== undefined && !!p.stranger?.well?.moves.length && now >= wellAt + WELL_SCENE.pulses[0] && now < wellAt + WELL_SCENE.squeezeAt + WELL_SCENE.landMs;
+    const dome = wellAt !== undefined && !boss.result && now >= wellAt + WELL_SCENE.beamsAt && now < wellAt + WELL_SCENE.fadeAt + WELL_SCENE.fadeMs;
     const storm = !ahead && !boss.result && (scene !== null || (!!p.stranger?.storm && stormOn(p.stranger, p.turn)));
     const pick = p.stranger?.pick;
     const lead = scene === null && pick?.turn === p.turn ? pick.kind : null;
@@ -1033,6 +1374,8 @@ export const STRANGER_UI = {
       over: (
         <>
           {storm && <StormRing scene={scene} lead={lead} />}
+          {pulling && <WellPulled moves={p.stranger!.well!.moves} t={now - wellAt} orientation={orientation} />}
+          {dome && <WellDome at={wellAt} />}
           {marks.length > 0 && <BoardEffects items={marks.map((square) => ({ square, name: "fireTile" as const, anim: "stage3", since: 0 }))} orientation={orientation} class="pw-fire-board" />}
           {marks.map((sq) => (
             <span key={`storm-${sq}`} class="pw-fire stage-3 pw-storm-fire" style={onSquare(sq, orientation)} data-square={sq} data-stage={3}>
@@ -1062,6 +1405,9 @@ export const STRANGER_UI = {
   // (His finisher, while he thinks: his move on the board from the moment it kills your piece, until his move shows; his storm's scene:
   // the pieces it nudges aside off the board. Under everyone's board.)
   shownBoard: ({ boss, moments, now, fen, orientation }) => {
+    // (Gravity Well: the position before it until its pieces land.)
+    const well = wellBoard(boss.powers?.stranger?.well, moments, now);
+    if (well) return well;
     const shown = strangerBoard(boss, moments, now, fen, orientation);
     return shown ? { ...shown, under: true } : null;
   },

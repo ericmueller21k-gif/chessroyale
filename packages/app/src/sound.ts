@@ -1105,6 +1105,13 @@ export type SoundName =
   | "strangerBurn"
   | "strangerClang"
   | "strangerShatter"
+  | "strangerWellOrb"
+  | "strangerWellSink"
+  | "strangerWellRipple"
+  | "strangerWellBeams"
+  | "strangerWellPulse"
+  | "strangerWellSqueeze"
+  | "strangerWellFade"
   // Birdie, Eric's young mourning dove on his toy diesel (a raid boss): synthesized, see characters/birdie-sounds.ts.
   | "birdieHello"
   | "birdieTsip"
@@ -1582,6 +1589,13 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   strangerBurn: strangerBoss("burn"),
   strangerClang: strangerBoss("clang"),
   strangerShatter: strangerBoss("shatter"),
+  strangerWellOrb: strangerBoss("wellOrb"),
+  strangerWellSink: strangerBoss("wellSink"),
+  strangerWellRipple: strangerBoss("wellRipple"),
+  strangerWellBeams: strangerBoss("wellBeams"),
+  strangerWellPulse: strangerBoss("wellPulse"),
+  strangerWellSqueeze: strangerBoss("wellSqueeze"),
+  strangerWellFade: strangerBoss("wellFade"),
   birdieHello: birdieBoss("hello"),
   birdieTsip: birdieBoss("tsip"),
   birdieTeeoo: birdieBoss("teeoo"),
@@ -1973,6 +1987,13 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   strangerBurn: [["stranger", "burn"]],
   strangerClang: [["stranger", "clang"]],
   strangerShatter: [["stranger", "shatter"]],
+  strangerWellOrb: [["stranger", "wellOrb"]],
+  strangerWellSink: [["stranger", "wellSink"]],
+  strangerWellRipple: [["stranger", "wellRipple"]],
+  strangerWellBeams: [["stranger", "wellBeams"]],
+  strangerWellPulse: [["stranger", "wellPulse"]],
+  strangerWellSqueeze: [["stranger", "wellSqueeze"]],
+  strangerWellFade: [["stranger", "wellFade"]],
   birdieHello: [["birdie", "hello"]],
   birdieTsip: [["birdie", "tsip"]],
   birdieTeeoo: [["birdie", "teeoo"]],

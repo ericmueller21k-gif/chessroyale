@@ -198,7 +198,7 @@ export interface KitBattle {
  * A boss's powers beyond its passive and ultimate, by their test switches (?power=): each gets a battle of its own in the kit, switched
  * on early, the trigger pulled from the middle (Ginger's Super Freeze, his second meter: Nov 18).
  */
-export const KIT_EXTRA_TESTS: Readonly<Record<string, readonly string[]>> = { gingerbread: ["superfreeze"], sawyer: ["sawswap"], hopper: ["pawnbounce"] };
+export const KIT_EXTRA_TESTS: Readonly<Record<string, readonly string[]>> = { gingerbread: ["superfreeze"], sawyer: ["sawswap"], hopper: ["pawnbounce"], stranger: ["gravity"] };
 
 /**
  * A test switch whose power waits on one move of the crowd's (Sawyer's Saw Swap, Nov 20: the check its position is set up for): the

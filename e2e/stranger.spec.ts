@@ -4,6 +4,9 @@ import { STORM_SCENE } from "@chessroyale/chess";
 import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
+// (The dome's sheet: its opening's frames, then its loop's, then its fade's; components/Stranger.tsx WELL_ART.)
+const WELL_ART = { open: 14, loop: 12 };
+
 /**
  * The Stranger (Eric, Nov 27; docs/decisions/2026-11-27-stranger-rules.md), on a phone: his Frostfire strike (your piece frozen for your
  * next turn, thawed the turn after, then its square burns your piece left on it, never his), his locked card in the Boss Battle picker (a tap shows him
@@ -599,5 +602,131 @@ test("his finisher: your bishop takes his knight (he blocks), he takes your bish
   // His figure on the board whole on the screen, every frame (Eric's rule).
   const off = fin.filter((f) => f.fig && (f.fig[0]! < 0 || f.fig[1]! < 0 || f.fig[2]! > f.vw || f.fig[3]! > f.vh));
   expect(off.map((f) => f.fig)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("his Gravity Well (?power=gravity): warned by its name; at the start of his turn its banner, then its scene where he stands (the lob, the ripples, the beams and the dome from its sheet, the pieces pulled with his pushes); the board first the position before it, last the pieces on their new squares; and the battle goes on", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // (Every frame from the start, recorded in the page: the warning's words, the well's own screen, its stages, his figure's box, the
+  // dome's frames as its canvas drew them, the pulled pieces and the squares the board's pieces stand on, the dock's words.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__well = { warn: "", banner: "", stay: true, home: [] as number[], figs: [] as string[], stages: [] as string[], frames: [] as number[], glow: 0, ripples: 0, flat: 0, pulled: 0, moved: 0, wide: [] as number[], docks: [] as string[], boards: [] as string[] };
+    const look = () => {
+      const warn = document.querySelector(".pm-warn")?.textContent ?? "";
+      if (warn) w.__well.warn = warn;
+      const pm = document.querySelector(".pm-gravity");
+      if (pm) {
+        if (/GRAVITY/.test(pm.textContent ?? "")) w.__well.banner = pm.textContent;
+        const stage = pm.getAttribute("data-stage") ?? "";
+        if (w.__well.stages.at(-1) !== stage) w.__well.stages.push(stage);
+        // (He stays where he stands, Eric, Dec 10: the scene's figure is over his own, at his size there, and never moves.)
+        const fig = pm.querySelector(".sg-fig")?.getBoundingClientRect();
+        // (His own figure: the one this layout shows, in a phone's bar or beside a computer's board.)
+        const own = [...document.querySelectorAll(".boss-char.ch-stranger .boss-char-sprite")].map((el) => el.getBoundingClientRect()).find((r) => r.width > 0);
+        if (!fig) w.__well.stay = false;
+        else {
+          const at = `${Math.round(fig.left)},${Math.round(fig.top)},${Math.round(fig.width)}`;
+          if (!w.__well.figs.includes(at)) w.__well.figs.push(at);
+          if (stage === "banner" && own?.width) w.__well.home.push(Math.abs(fig.width - own.width), Math.abs(fig.left - own.left), Math.abs(fig.top - own.top));
+        }
+        // (The dome as its canvas last drew it: its sheet's frame, its color pulse. Past the screen's edge it's cut, never scrolled to.)
+        const art = w.__wellArt as { frame: number; glow: number; ripples: number } | undefined;
+        // (Its ripples from their sheet, in the dome's texture: how many at once at most; never the first cut's plain rings.)
+        w.__well.ripples = Math.max(w.__well.ripples, document.querySelector(".sg-well-ripples") ? (art?.ripples ?? 0) : 0);
+        w.__well.flat += pm.querySelectorAll("circle.sg-ripple").length;
+        if (document.querySelector(".sg-well") && art && art.frame >= 0) {
+          if (!w.__well.frames.includes(art.frame)) w.__well.frames.push(art.frame);
+          w.__well.glow = Math.max(w.__well.glow, art.glow);
+          const sw = document.documentElement.scrollWidth;
+          if (sw > innerWidth && !w.__well.wide.includes(sw)) w.__well.wide.push(sw);
+        }
+        // (The pulled pieces on their way, drawn by the scene: how many, and how far the first has gone from where it began.)
+        const pulled = [...document.querySelectorAll<HTMLElement>(".sg-pulled")];
+        w.__well.pulled = Math.max(w.__well.pulled, pulled.length);
+        if (pulled[0]) {
+          const x = pulled[0].getBoundingClientRect();
+          w.__well.first ??= { x: x.left, y: x.top };
+          w.__well.moved = Math.max(w.__well.moved, Math.hypot(x.left - w.__well.first.x, x.top - w.__well.first.y) / x.width);
+        }
+        for (const el of document.querySelectorAll<HTMLElement>(".boss-dock .dock-line, .boss-dock .through-note")) {
+          const dock = `${el.textContent?.trim() ?? ""}${el.scrollWidth > el.clientWidth + 1 ? ` [cut] ${el.scrollWidth}/${el.clientWidth}` : ""}`;
+          if (/pulled/.test(dock) && !w.__well.docks.includes(dock)) w.__well.docks.push(dock);
+        }
+        const on = [...document.querySelectorAll(".hb-board piece[data-square]:not(.fading)")]
+          .map((e) => e.getAttribute("data-square"))
+          .sort()
+          .join(" ");
+        if (w.__well.boards.at(-1) !== on) w.__well.boards.push(on);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  // (A narrow phone, 360 px: the dock's words measured at their tightest.)
+  if ((page.viewportSize()?.width ?? 0) < 600) await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=stranger&wip=1&power=gravity`);
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
+  // Two moves of yours: the warning as your 2nd turn begins, the well at the start of his turn after it.
+  for (let k = 0; k < 2; k++) {
+    const t = await turnIn(page);
+    await submitMove(page, moveBut(t, null)!, t.fen);
+  }
+  const wellOf = () => page.evaluate(() => (window as any).match?.boss?.powers?.stranger?.well ?? null);
+  await expect.poll(async () => !!(await wellOf()), { timeout: 60_000 }).toBe(true);
+  const well: { at: number; before: string; moves: { from: string; to: string }[] } = await wellOf();
+  expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.ult)).toBe("gravity");
+  expect(well.at).toBe(2);
+  // (A pull moves at least 3 pieces. Now and then the engine finds no position in his favor inside its range, and then the well comes
+  // and nothing moves: its scene still plays, and the checks of the pulled pieces below have nothing to look at.)
+  if (well.moves.length) expect(well.moves.length).toBeGreaterThanOrEqual(3);
+  // Your next turn comes (his move after the well), and nothing of his storm ever did.
+  const next = await turnIn(page);
+  expect(next.turn).toBe(3);
+  const seen: { warn: string; banner: string; stay: boolean; home: number[]; figs: string[]; stages: string[]; frames: number[]; glow: number; ripples: number; flat: number; pulled: number; moved: number; wide: number[]; docks: string[]; boards: string[] } = await page.evaluate(() => (window as any).__well);
+  expect(seen.warn).toMatch(/Gravity Well/);
+  expect(seen.warn).not.toMatch(/Storm/);
+  expect(seen.banner).toMatch(/GRAVITY\s*WELL!/);
+  // He stays where he stands: the scene's figure over his own to a pixel through its banner, and in one place from start to end.
+  expect(seen.stay).toBe(true);
+  expect(seen.home.length).toBeGreaterThan(0);
+  expect(Math.max(...seen.home)).toBeLessThanOrEqual(1.5);
+  expect(seen.figs.length).toBe(1);
+  // Its scene in Eric's order; the dome's opening, loop and fade all drawn from its sheet, its color pulsing with his pushes.
+  expect(seen.stages).toEqual(["banner", "lob", "ripples", "beams", "dome", "pull", "squeeze", "fade", "done"].filter((x) => seen.stages.includes(x)));
+  for (const stage of ["banner", "lob", "beams", "dome", "pull", "squeeze", "fade"]) expect(seen.stages).toContain(stage);
+  expect(seen.frames.some((f) => f < WELL_ART.open)).toBe(true);
+  expect(seen.frames.some((f) => f >= WELL_ART.open && f < WELL_ART.open + WELL_ART.loop)).toBe(true);
+  expect(seen.frames.some((f) => f >= WELL_ART.open + WELL_ART.loop)).toBe(true);
+  expect(seen.glow).toBeGreaterThan(0);
+  expect(seen.ripples).toBeGreaterThanOrEqual(2);
+  expect(seen.flat).toBe(0);
+  expect(seen.wide).toEqual([]);
+  // Every pulled piece drawn on its way, budging from its square; the dock's words whole.
+  expect(seen.pulled).toBe(well.moves.length);
+  if (well.moves.length) expect(seen.moved).toBeGreaterThan(0.3);
+  expect(seen.docks.length).toBeGreaterThan(0);
+  expect(seen.docks.filter((d) => d.includes("[cut]"))).toEqual([]);
+  // The board under its screen: first the position before it (through its banner), last the pulled pieces on their new squares.
+  const squares = (fen: string) =>
+    new Chess(fen)
+      .board()
+      .flat()
+      .filter((x) => x)
+      .map((x) => x!.square as string)
+      .sort();
+  const before = squares(well.before);
+  const after = [...before.filter((sq) => !well.moves.some((m) => m.from === sq)), ...well.moves.map((m) => m.to)].sort();
+  expect(seen.boards[0]).toBe(before.join(" "));
+  expect(seen.boards.at(-1)).toBe(after.join(" "));
+  // (Between them, only the same without the pulled pieces, which the scene draws: nothing slides twice.)
+  expect(seen.boards.slice(1, -1)).toEqual(well.moves.length ? [before.filter((sq) => !well.moves.some((m) => m.from === sq)).join(" ")] : []);
+  expect(await page.locator(".pm-storm, .sg-storm").count()).toBe(0);
+  // Nothing of it left once your turn is back: no dome, no shade.
+  await expect(page.locator(".sg-well, .sg-shade.on")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

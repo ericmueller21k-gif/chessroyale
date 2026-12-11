@@ -5,13 +5,19 @@
  * fire under a rising shimmer of ice. Hurt, a low thump; beaten, a sword's clatter and his knee on the ground. His voice for his lines
  * is a low, calm "hm" (`voice`), his entrance a longer hum (`hum`), his block a clang of steel (`clang`). The board art's: a crackle of
  * ice forming (`freeze`), a burst of flame (`burn`) and the ice finisher's block shattering (`shatter`).
+ * Gravity Well's (Eric, Dec 10, after hearing three tries: "The sound is terrible ... too goofy"; he picked a mix of two new sets): the
+ * orb thrown (`wellOrb`), one dark synth note swelling up; forced into the board (`wellSink`), a deep boom and a low chord hit closing
+ * down; each ripple (`wellRipple`), an electric surge (a bass hit through a closing filter, a crack, crackle and a roll of thunder); the
+ * beams rising into the dome (`wellBeams`), a synth chord opening up as the last crackle thins out; each push of his hands
+ * (`wellPulse`), a deep "wub"; the squeeze (`wellSqueeze`), a heavy hit, a chord stab and the bass falling away; and the dome going
+ * (`wellFade`), the same chord darkening and tapering away. Its sketch: scripts/well-sound/sketch.py.
  *
  * Each is a pure function of the sample rate (its noise is seeded), so a test can measure it: every one stays quieter than a piece's
  * move (peak and loudness). Which cue plays which: STRANGER_SOUNDS (stranger-lines.ts's kit wiring, kits.ts ART_KITS).
  */
-import { bandpass, lowpass, noise, osc, render, rng, sine, soft, soundCache } from "./synth.ts";
+import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, soundCache, type Voice } from "./synth.ts";
 
-export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter";
+export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter" | "wellOrb" | "wellSink" | "wellRipple" | "wellBeams" | "wellPulse" | "wellSqueeze" | "wellFade";
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * clamp01(u);
@@ -80,6 +86,41 @@ function hm(rate: number, d: number, p0: number, p1: number): Float32Array {
   return render(rate, d, (t) => Math.min(1, t / 0.03) * Math.min(1, (d - t) / 0.08) * f(t));
 }
 
+/** A one-pole low-pass whose cutoff follows `cut(t)` Hz, run twice for a steeper slope. */
+function sweep(rate: number, cut: (t: number) => number, v: Voice): Voice {
+  let y1 = 0;
+  let y2 = 0;
+  return (t) => {
+    const a = 1 - Math.exp((-2 * Math.PI * Math.max(30, cut(t))) / rate);
+    y1 += a * (v(t) - y1);
+    return (y2 += a * (y1 - y2));
+  };
+}
+
+/** A big synth chord: `voices` saws a note, spread a little apart in pitch, from seeded phases. */
+function supersaw(rate: number, notes: readonly number[], seed: number, voices = 7, spread = 0.012): Voice {
+  const r = rng(seed);
+  const saws = notes.flatMap((f) =>
+    Array.from({ length: voices }, (_, v) => {
+      const off = r();
+      return osc(rate, () => f * (1 + (spread * (v - (voices - 1) / 2)) / ((voices - 1) / 2)), (p) => 2 * ((p + off) % 1) - 1);
+    }),
+  );
+  const scale = 2.2 / saws.length;
+  return () => saws.reduce((s, o) => s + o(0), 0) * scale;
+}
+
+/** Glides exponentially from `a` to `b` over `d` seconds. */
+const expGlide = (a: number, b: number, d: number) => (t: number) => a * (b / a) ** clamp01(t / d);
+
+const A2 = 110;
+const C3 = 130.81;
+const E3 = 164.81;
+const A3 = 220;
+const C4 = 261.63;
+/** His chord (A minor): the beams rising, the squeeze's stab and the dome going. */
+const CHORD = [A2, E3, A3, C4] as const;
+
 const SOUNDS: Record<StrangerSound, (rate: number) => Float32Array> = {
   // Both swords out: a slide off his back, then two rings, warm and cold.
   draw: (rate) => unit(mix(rate, 0.7, [[0, whoosh(rate, 1800, 5200, 0.16, 11), 0.8], [0.1, ring(rate, 1180, 0.55)], [0.13, ring(rate, 1560, 0.55), 0.8]])),
@@ -112,6 +153,69 @@ const SOUNDS: Record<StrangerSound, (rate: number) => Float32Array> = {
   clang: (rate) => unit(mix(rate, 0.6, [[0, ring(rate, 1320, 0.5)], [0, ring(rate, 1710, 0.45), 0.8], [0, thump(rate, 180, 0.12), 0.9], [0.01, whoosh(rate, 5200, 2600, 0.06, 26), 0.6]])),
   // The ice finisher's block shattering: a crack, then a burst of glassy shards scattering.
   shatter: (rate) => unit(mix(rate, 0.6, [[0, thump(rate, 260, 0.06), 0.7], [0, whoosh(rate, 7000, 3000, 0.12, 27), 0.6], [0.02, tinkle(rate, 0.45, 9, 28, false), 0.9]])),
+  // Gravity Well. The orb thrown: one dark synth note swelling up as it leaves his hand.
+  wellOrb: (rate) => {
+    const d = 0.55;
+    const note = sweep(rate, expGlide(300, 1600, d), supersaw(rate, [A3, A2], 41, 5, 0.01));
+    const air = bandpass(rate, () => 1200, 0.8, noise(42));
+    return unit(render(rate, d, (t) => clamp01(t / d) ** 1.5 * clamp01((d - t) / 0.12) * (note(t) + 0.35 * clamp01(t / d) * air(t))));
+  },
+  // Forced into the board: a deep boom and a low chord hit closing down.
+  wellSink: (rate) => {
+    const d = 0.6;
+    const hit = sweep(rate, expGlide(1400, 120, d), supersaw(rate, [A2 / 2, A2, E3], 43));
+    return unit(mix(rate, 0.75, [[0, thump(rate, 65, 0.7)], [0, render(rate, d, (t) => Math.exp((-3 * t) / d) * hit(t)), 0.45]]));
+  },
+  // A ripple: an electric surge, a bass hit through a closing filter, a crack, crackle and a roll of thunder.
+  wellRipple: (rate) => {
+    const d = 0.55;
+    const bass = sweep(rate, expGlide(1800, 120, d), osc(rate, expGlide(48, 40, d), saw));
+    const crack = bandpass(rate, () => 3000, 0.7, noise(44));
+    const thunder = lowpass(rate, 180, lowpass(rate, 180, noise(45)));
+    const surge = render(rate, d, (t) => 0.6 * Math.exp((-3 * t) / d) * bass(t) + 0.55 * Math.exp(-t / 0.006) * crack(t) + 6 * Math.min(1, t / 0.05) * Math.exp((-3 * t) / d) * thunder(t));
+    return unit(mix(rate, d, [[0, surge], [0, crackle(rate, 0.35, 16, 46, 0), 0.6]]));
+  },
+  // The beams out of the board and the dome swelling: his chord opening up, air rising, the last crackle thinning out.
+  wellBeams: (rate) => {
+    const d = 1.25;
+    const chord = sweep(rate, expGlide(180, 3800, d), supersaw(rate, CHORD, 47));
+    const air = bandpass(rate, expGlide(2000, 6000, d), 0.7, noise(48));
+    const rise = render(rate, d, (t) => clamp01(t / d) ** 1.4 * chord(t) + 0.12 * clamp01(t / d) ** 2.5 * air(t));
+    const sparks = crackle(rate, 1.2, 24, 49, 0).map((v, i) => v * Math.exp((-3 * i) / rate));
+    return unit(mix(rate, d, [[0, rise], [0, sparks, 0.5]]));
+  },
+  // A push of his hands: a deep "wub", a bass whose filter opens and shuts, over a soft kick.
+  wellPulse: (rate) => {
+    const d = 0.62;
+    const f = expGlide(A2 / 2, (A2 / 2) * 0.94, d);
+    const sub = osc(rate, f, sine);
+    const buzz = osc(rate, f, saw);
+    const src: Voice = (t) => sub(t) + 0.6 * buzz(t);
+    const wub = sweep(rate, (t) => 120 + 1050 * Math.sin(Math.PI * clamp01(t / d)) ** 1.5, src);
+    const w = render(rate, d, (t) => Math.min(1, t / 0.01) * Math.exp((-2.2 * t) / d) * wub(t));
+    return unit(mix(rate, d, [[0, w], [0, thump(rate, 110, 0.25), 0.6]]));
+  },
+  // The squeeze: a heavy hit, a chord stab snapping shut and the bass falling away.
+  wellSqueeze: (rate) => {
+    const d = 1.2;
+    const dust = lowpass(rate, 2500, noise(50));
+    const stab = sweep(rate, expGlide(5000, 200, 0.7), supersaw(rate, [A2, C3, E3, A3], 51));
+    const drop = osc(rate, expGlide(70, 28, d), sine);
+    return unit(
+      mix(rate, d, [
+        [0, thump(rate, 120, 0.35), 1.1],
+        [0, render(rate, 0.25, (t) => Math.exp(-t / 0.05) * dust(t)), 0.6],
+        [0, render(rate, 0.7, (t) => Math.exp(-t / 0.23) * stab(t)), 0.75],
+        [0, render(rate, d, (t) => Math.min(1, t / 0.005) * Math.exp((-2.5 * t) / d) * drop(t)), 0.9],
+      ]),
+    );
+  },
+  // The dome going: his chord darkening and tapering away.
+  wellFade: (rate) => {
+    const d = 1.25;
+    const chord = sweep(rate, expGlide(900, 150, d), supersaw(rate, CHORD, 52));
+    return unit(render(rate, d, (t) => Math.min(1, t / 0.05) * Math.exp((-2.5 * t) / d) * chord(t)));
+  },
 };
 
 /** Each sound's level: every one under a move's loudness; a soft ceiling keeps the peaks well under. */
@@ -130,6 +234,13 @@ const LEVEL: Record<StrangerSound, number> = {
   burn: 0.045,
   clang: 0.045,
   shatter: 0.04,
+  wellOrb: 0.04,
+  wellSink: 0.05,
+  wellRipple: 0.035,
+  wellBeams: 0.045,
+  wellPulse: 0.05,
+  wellSqueeze: 0.05,
+  wellFade: 0.04,
 };
 
 const cache = soundCache("stranger");
