@@ -68,12 +68,12 @@ function zoneOnScreen(zone: number, orientation: Orientation) {
 }
 
 /**
- * A pawn's pop as a vote after the first opens (VOTE_RESET), as its CSS animation delay, taken once from when it's drawn: a pawn
- * drawn again later picks up where its pop is (a negative delay; LESSONS, Nov 12), and one drawn after its pop is simply there.
- * `popAt` null: no pop.
+ * A pawn's pop as a vote after the first opens (VOTE_RESET), as its CSS animation delay, taken once per pop (its own `popAt`) from when
+ * it's drawn: a pawn drawn again later picks up where its pop is (a negative delay; LESSONS, Nov 12), and one drawn after its pop is
+ * simply there. `popAt` null: no pop.
  */
 function usePopDelay(popAt: number | null) {
-  const [delay] = useState(() => (popAt === null ? null : popAt - Date.now()));
+  const delay = useMemo(() => (popAt === null ? null : popAt - Date.now()), [popAt]);
   return delay === null || delay <= -VOTE_RESET.popMs ? null : delay;
 }
 /**
@@ -95,18 +95,23 @@ export function voteMoments(vote: VoteView, animate: boolean): number[] {
   return out.filter(Number.isFinite);
 }
 
-/** The class and style a popping pawn adds. */
-const popClass = (delay: number | null) => (delay === null ? "" : " fresh");
+/**
+ * The class and style a popping pawn adds. Every other vote's pop is a twin animation (`fresh-b`, the same fade under another name):
+ * a pawn drawn once for every vote (VotePawn) starts its pop again only when the animation's name changes.
+ */
+const popClass = (delay: number | null, twin = false) => (delay === null ? "" : twin ? " fresh fresh-b" : " fresh");
 const popStyle = (delay: number | null) => (delay === null ? {} : { animationDelay: `${delay}ms`, animationDuration: `${VOTE_RESET.popMs}ms` });
 
 /**
  * Someone else's pawn: faint (a "ghost"), dressed as they are. It glides into a zone when it votes (CSS), and pawns
- * lower on the screen stand in front. Each vote draws it anew on its side (keyed by the vote): nobody walks back.
+ * lower on the screen stand in front. Nobody walks back: as the next vote opens it's on its side at once, popping up (a glide only
+ * with `.in`, styles.css). Drawn once for all the votes (keyed by the player, Dec 11): a hundred dressed pawns built anew at every
+ * vote took a slowed phone about half a second; now a vote only moves them and starts their pops again (`twin`: the vote's parity).
  */
-const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted, popAt }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean; popAt: number | null }) {
+const VotePawn = memo(function VotePawn({ id, left, top, look, side, voted, popAt, twin }: { id: string; left: number; top: number; look?: ItemLook; side: "w" | "b"; voted: boolean; popAt: number | null; twin: boolean }) {
   const delay = usePopDelay(popAt);
   return (
-    <span class={`vote-pawn${voted ? " in" : ""}${popClass(delay)}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)), ...popStyle(delay) }}>
+    <span class={`vote-pawn${voted ? " in" : ""}${popClass(delay, twin)}`} data-id={id} style={{ left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)), ...popStyle(delay) }}>
       <Avatar look={look} side={side} />
     </span>
   );
@@ -256,7 +261,22 @@ export function VoteScreen({
   const players = useMemo(() => match.standings().filter((p) => !mid || !p.out), [vote.key]);
   const me = players.find((p) => p.isYou) ?? null;
   const spots = useMemo(() => voteHomeSpots(players.map((p) => ({ id: p.id, side: p.team === "b" ? "b" : "w" }))), [players]);
-  const looks = useMemo(() => new Map(players.map((p) => [p.id, pawnLook(p)])), [players]);
+  // (Each look kept from vote to vote while it's the same: a pawn drawn once isn't gone over again for a look that's new only on paper.)
+  const kept = useRef(new Map<string, { key: string; look: ReturnType<typeof pawnLook> }>());
+  const looks = useMemo(
+    () =>
+      new Map(
+        players.map((p) => {
+          const look = pawnLook(p);
+          const key = JSON.stringify(look.look ?? null);
+          const had = kept.current.get(p.id);
+          if (had?.key === key) return [p.id, had.look];
+          kept.current.set(p.id, { key, look });
+          return [p.id, look];
+        }),
+      ),
+    [players],
+  );
 
   const visible = vote.votes.filter((v) => v.at <= now || match.isYou(v.playerId));
   const votedIds = new Set(visible.map((v) => v.playerId));
@@ -441,7 +461,7 @@ export function VoteScreen({
                   const { left, top } = onScreen(spot, orientation);
                   const look = looks.get(p.id)!;
                   const popAt = popFrom === null ? null : popFrom + ((VOTE_RESET.spreadMs - VOTE_RESET.popMs) * (i + 1)) / players.length;
-                  return <VotePawn key={`${vote.key}:${p.id}`} id={p.id} left={left} top={top} look={look.look} side={pawnSide} voted={voted} popAt={popAt} />;
+                  return <VotePawn key={p.id} id={p.id} left={left} top={top} look={look.look} side={pawnSide} voted={voted} popAt={popAt} twin={vote.index % 2 === 0} />;
                 })}
               </div>
               {/* Each zone's count, on its far half (the other team's): your team's votes and your pawn land on the near
