@@ -1407,10 +1407,12 @@ body is named in his kit (`barProps`), so it doesn't size his phone bar. Three t
 **His art is made on first use** (Nov 10; [2026-11-10-lazy-boss-art.md](../decisions/2026-11-10-lazy-boss-art.md)): wrap each animation in
 `lazyAnim(() => ...)` and paint parts through `lazyParts` or `partsOnUse` (`sprite.ts`); a canvas or point that painting works out in
 `onUse`; read timings from his animations inside functions or a `lazyTable`, never at import (`test/lazy-boss-art.test.ts` counts
-animations made; `test/lazy-art-paint.test.ts` counts the code each art module runs as it loads: over 2,000 steps fails, Dec 11,
-[2026-12-11-eager-art.md](../decisions/2026-12-11-eager-art.md)). Frames sharing a rounded-pose cache or a counter: `lazyAnimsTogether()`.
-The battle warms his moves and effects in slices (`prewarmAnims` with `artSteps`, `BossEffect.tsx`: each animation made and the parts it
-draws painted) before his own prewarm; home warms the tiles' portraits, never while a game starts (the Bot level box, the queue).
+animations made; `test/lazy-art-paint.test.ts` watches the code each art module runs as it loads: no `paint.ts` canvas, no loop over 200
+turns in one call, under 2,000 steps, Dec 11, [2026-12-11-eager-art.md](../decisions/2026-12-11-eager-art.md)). Frames sharing a
+rounded-pose cache or a counter: `lazyAnimsTogether()`. The battle warms his moves and effects in slices (`prewarmAnims` with `artSteps`,
+`BossEffect.tsx`: each animation made, then one step per part it draws, so no step paints more than a part), then what else his battle
+draws (`BossUi.warm`: Tick's still, the foreman's) and the God King, before his own prewarm; the Boss raid screen warms the picked boss
+the same way. Home warms the tiles' portraits, never while a game starts (the Bot level box, the queue).
 
 **His portrait for the first load** (Nov 16; [2026-11-16-bundle-split.md](../decisions/2026-11-16-bundle-split.md)): home, the boss select's
 tiles, the menus, quests and profiles draw his portrait from `characters/portraits.gen.ts`, not his kit. After adding a kit or changing his
