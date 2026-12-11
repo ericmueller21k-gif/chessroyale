@@ -19,3 +19,13 @@
   different screen size"): every mode the God King appears in (find them all in code: e.g. 1 v 1, 50 v 50, Squads, raids, solo,
   tower, the town if he's there) x every key size, the stills in the PR, each cell looked at. His size against the other figures
   stays as it is.
+
+- [ ] **The God King's menu titles look rough: "Play move", "Strike" (Dec 11; Eric's screenshot: the blue pixel menu over the board
+  on a computer, white titles with a black drop shadow over pale blue descriptions).** "it never used to look this like hard to read. So
+  we need to see why it looks like that and then kind of fix that ... I just changed my monitor over and it still looks like crummy ...
+  we could probably get away with just making it the same style text below it or something ... make it look a little bit more polished
+  ... we want it to stay in the style that it already is."
+  Do: find WHY first (likely suspects to check, not conclusions: the pixel font drawn at a size that isn't a whole multiple of its
+  grid, so strokes blur or double; a fractional scale or transform on the menu; the shadow offset not on whole pixels; font smoothing).
+  Then fix that cause so the titles are crisp in the same pixel style (the descriptions under them read cleanly, the model to match).
+  Check: every mode the God King's menu shows in x every key size (his figure rule), and on a 1x and a 2x screen.
