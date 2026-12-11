@@ -393,24 +393,26 @@ test("the street town's WebGL context lost: nothing drawn until it's back, then 
 test("the WebGL context lost while the town loads, at either step of its loading screen: the load goes on once it's back, and everything it keeps is on the GPU as on an undisturbed load (Nov 28)", { tag: "@phone-only" }, async ({ page }) => {
   type W = { __townPaint: () => { lost: boolean; pictures: { baked: boolean; open: boolean }; atlas: { pages: number; unkept: number; groups: { pictures: number }[] }; service: { stuck: number } }; __townPictureSum: (each: boolean) => { each: number[] }; __lostAt?: string };
   const errors = watchErrors(page);
-  // (Loses the context the first frame the loading card names step `__loseAt`, its bar past 15% for the first; back 400 ms later.)
+  // (Loses the context as the loading card first names step `loseAt`, its bar past 15% for "Loading"; back 400 ms later. Dec 11: checked
+  // on every write of the card's line and bar (a MutationObserver), no longer once a frame: with the files cached and CI's frames about
+  // 100 ms apart, "Loading" could start and end between two frames and the load finish undisturbed. The loader waits on the fonts with
+  // "Loading the fonts…" up and the bar at 31%, so "Loading" is always seen; "Building" lasts its uploads, a slice a frame.)
   await page.addInitScript(() => {
+    const want = sessionStorage.getItem("loseAt");
+    if (!want) return;
     const w = window as unknown as W;
-    const f = () => {
+    const card = new MutationObserver(() => {
       const note = document.querySelector(".town-loading .boss-loading-note")?.textContent ?? "";
       const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas");
       const share = Number(document.querySelector(".town-loading [role=progressbar]")?.getAttribute("aria-valuenow") ?? 0);
-      const want = sessionStorage.getItem("loseAt");
-      if (want && cv && note.startsWith(want) && (want === "Building" || share > 15)) {
-        const ext = (cv.getContext("webgl2") as WebGL2RenderingContext | null)?.getExtension("WEBGL_lose_context");
-        w.__lostAt = note;
-        ext?.loseContext();
-        setTimeout(() => ext?.restoreContext(), 400);
-        return;
-      }
-      requestAnimationFrame(f);
-    };
-    requestAnimationFrame(f);
+      if (!cv || !note.startsWith(want) || (want === "Loading" && share <= 15)) return;
+      card.disconnect();
+      const ext = (cv.getContext("webgl2") as WebGL2RenderingContext | null)?.getExtension("WEBGL_lose_context");
+      w.__lostAt = note;
+      ext?.loseContext();
+      setTimeout(() => ext?.restoreContext(), 400);
+    });
+    card.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-valuenow"] });
   });
   const load = async (loseAt: string | null) => {
     await page.goto("/version.json");
