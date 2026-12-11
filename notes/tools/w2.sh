@@ -1,6 +1,6 @@
 # (Dec 8: a cancelled run, e.g. replaced by the full-e2e label's run, no longer counts as done.)
 # usage: w2.sh <label> <sha>: waits until check and e2e on sha have both completed, then sums the e2e summaries (retrying 503s)
-L=$1; sha=$2; S=${S:-/tmp/claude-0/s/240819860559/scratchpad}
+L=$1; sha=$2; . "$(dirname "$0")/env.sh"
 for i in $(seq 1 115); do
   n=$(gh api "repos/ericmueller21k-gif/chessroyale/actions/runs?head_sha=$sha" --jq '[.workflow_runs[]|select((.name=="e2e" or .name=="check") and .status=="completed" and .conclusion!="cancelled")]|length' 2>/dev/null)
   m=$(gh api "repos/ericmueller21k-gif/chessroyale/actions/runs?head_sha=$sha" --jq '[.workflow_runs[]|select((.name=="e2e" or .name=="check") and .status!="completed")]|length' 2>/dev/null)

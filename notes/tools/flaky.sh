@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: flaky.sh <sha>: sums the e2e run's shard summaries (e2e-summary-N artifacts) on that sha: flaky and failed lists, then the counts.
-sha=$1; S=${S:-/tmp/claude-0/s/240819860559/scratchpad}
+sha=$1; . "$(dirname "$0")/env.sh"
 r=$(gh api "repos/ericmueller21k-gif/chessroyale/actions/runs?head_sha=$sha" --jq '[.workflow_runs[]|select(.name=="e2e" and .conclusion!="cancelled")][0].id')
 echo "run $r"
 d=$S/flk-$sha; mkdir -p "$d"

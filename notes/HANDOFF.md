@@ -50,9 +50,10 @@ There is one director at a time. Any other chat works only in its own lane (CLAU
    Hidden Boss conversation. In your own container: `add_repo` it (push), clone it, re-add the UserPromptSubmit hook
    (`nohup sh <clone>/tools/save.sh >/dev/null 2>&1 &`) and run `tools/export.py --new` on your own transcript (never the
    full mode on an old day: it rewrites the day file). See RULES.md, "Remembering what Eric said".
-6. **Fix the paths in the notes tools.** Several scripts in `notes/tools/` hardcode the old container's paths
-   (`/home/user/chessroyale`, `/tmp/claude-0/.../scratchpad`): `prep-pr.sh`, `preview.sh` and others. Copy them to your
-   scratchpad and set the repo and scratch paths before the first use.
+6. **Set your session in the notes tools.** Every script in `notes/tools/` reads its paths and the director's session from
+   one file, `notes/tools/env.sh` (Dec 11: the scripts used to hardcode the old container's scratchpad). Edit
+   `DIRECTOR_SESSION` there to your own session id, commit and push; `REPO` and the scratch dir (`/tmp/claude-0/director`)
+   work in any container.
 7. **Check main and open PRs** (`gh api`, section 6) before starting anything, and read the newest main run's result.
 8. **Say hello to Eric only if he is waiting on something.** Quiet by default (RULES.md, "Talking to Eric").
 
@@ -133,7 +134,7 @@ What a player finds (each has a page in `docs/areas/`, which is the truth for ho
 | `notes/CHANGELOG.md` | **Stale since Nov 2.** |
 | `notes/briefs/*.md` | Every helper brief. `rules-common.md` is required reading in every brief. `brief-pipeline-audit.md` is the bloat sweep's brief. |
 | `notes/pipeline-audit-*.md` | Twice-weekly bloat sweeps; the newest is `pipeline-audit-2026-12-10.md`. |
-| `notes/tools/` | `wait-ci.sh <full sha>`, `wait-version.sh <sha prefix>`, `ci-fail.sh <sha>`, `wait-any.sh`, `wait-pr.sh`, `wait-prs.sh`, `wait-main.sh`, `wait-review.sh`, `prep-pr.sh`, `caps.sh`, `preview.sh <branch>`, `api-helper.sh`, `recall.sh`, `flaky.sh`, `e2e-quick.sh`. Fix their paths first (section 2). |
+| `notes/tools/` | `env.sh` (paths and the director's session, read by the rest), `wait-ci.sh <full sha>`, `wait-version.sh <sha prefix>`, `ci-fail.sh <sha>`, `wait-any.sh`, `wait-pr.sh`, `wait-prs.sh`, `wait-main.sh`, `wait-review.sh`, `prep-pr.sh`, `caps.sh`, `preview.sh <branch>`, `api-helper.sh`, `recall.sh`, `flaky.sh`, `e2e-quick.sh`. Set your session in `env.sh` first (section 2). |
 | `notes/assets/<job>/` | Stills and GIFs for Eric (never on main, never under docs/). |
 | `notes/hidden-boss-today.md`, `launch-roadmap.md`, `launch-audit.md`, `town-engine-plan.md` | Overviews, useful context. |
 

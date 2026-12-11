@@ -1,7 +1,7 @@
 #!/bin/sh
 # Usage: wait-prs.sh <pr>... : every 60 s, reads each open PR's head; exits as soon as one head's CI has all completed (not seen before),
 # printing the PR, head and any check not success/skipped. Seen heads: $S/seen-ci.txt. Also takes main:<sha>.
-S=/tmp/claude-0/-home-user-chessroyale/37426f64-a77b-5541-afaa-1847c6a1f530/scratchpad
+. "$(dirname "$0")/env.sh"
 touch $S/seen-ci.txt
 for i in $(seq 1 110); do
   for p in "$@"; do
