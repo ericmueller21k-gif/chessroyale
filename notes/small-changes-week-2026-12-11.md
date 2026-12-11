@@ -66,3 +66,14 @@
   Do: paint "FRONT DESK" into the plate's art (`packages/app/src/town/shops/tower-scene.ts` and its art), in the same pixel lettering
   as the shop signs, never floating text. One line if it fits; else two lines (FRONT / DESK) with the plate made taller. Check: the
   lobby near and far, phone and computer, every key size; the word keeps its size against the counter.
+
+- [ ] **"Start over" at the Clerk should only end your run (Dec 11).** "when you forfeit a run, you click on them and you hit start over.
+  We don't want it to actually like start a run for you. We just want it to end your current run. But like right now, if you hit
+  start over from the clerk, it actually like forces you to go up the elevator ... It just kind of like ends your current run. And then
+  if you want to start another one, you click back on the clerk's menu to start."
+  Today: `packages/app/src/town/TowerDesk.tsx`, the "Start over" button -> Confirm "Start over from floor 1?" -> `start(true)`, which
+  starts a fresh run and sends you up. Do: the button ends the run and nothing more (you stay in the lobby; the card then shows Start).
+  Name it for what it does now, e.g. "End run", with a confirm like "End your run on floor N?" and what you lose (TOWER_WORDS.replace's
+  note, reworded). Server: check there's a way to end a solo run without starting one (Eric, Dec 8: tickets belong to the run and go to
+  0 when it ends); if one has to be added, it's server code, so the batch's lane goes up to targeted with that part reviewed.
+  Check: solo with a run, with an extra run, in a party (the button stays greyed as today), every key size.
