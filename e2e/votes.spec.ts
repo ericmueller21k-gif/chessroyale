@@ -128,9 +128,17 @@ test("the vote board: your pawn is solid, drag it into a zone, the count goes up
   await page.evaluate(() => {
     const w = window as any;
     const rec = (w.__voteReset = { on: true, frames: [] as any[], moved: [] as string[] });
-    const last = new WeakMap<Element, { x: number; y: number }>();
+    // (Each vote's pawns as new ones: a pawn is drawn once for every vote since Dec 11, and as the next vote opens it's on its side at
+    // once, in the frame that shows the vote. Before, each vote drew new pawns.)
+    let last = new WeakMap<Element, { x: number; y: number }>();
+    let shown = "";
     const tick = () => {
       const v = w.match?.phase?.kind === "vote" ? w.match.phase.vote : null;
+      const step = document.querySelector(".vote-step")?.textContent ?? "";
+      if (step !== shown) {
+        shown = step;
+        last = new WeakMap();
+      }
       const els = document.querySelectorAll<HTMLElement>(".vote-pawn");
       let hidden = 0;
       for (const e of els) {

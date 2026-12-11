@@ -4779,8 +4779,13 @@ button.history-label {
   opacity: 0.55;
 }
 /* Gliding into a zone: a straight line to its spot, a soft landing (Eric, Nov 28: "a straight line to some spot in the square that
-   they vote in ... better than these random curves"). Across and up on the same easing, so the path never bends. */
+   they vote in ... better than these random curves"). Across and up on the same easing, so the path never bends. Only into a zone
+   (`.in`): leaving one as the next vote opens, a pawn is on its side at once (no walk back: Eric, Nov 28; the pawn is drawn once for
+   every vote, Vote.tsx). */
 .vote-layer.animate .vote-pawn {
+  transition: opacity 300ms;
+}
+.vote-layer.animate .vote-pawn.in {
   transition:
     left 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
     top 700ms cubic-bezier(0.3, 0.7, 0.25, 1),
@@ -4788,9 +4793,18 @@ button.history-label {
 }
 
 /* A vote after the first opens: each pawn is gone from its zone and fades in on its side, one after another (no walk back:
-   Eric, Nov 28; VOTE_RESET sets the delay and length). Opacity only, on the compositor: a hundred at once stay smooth. */
+   Eric, Nov 28; VOTE_RESET sets the delay and length). Opacity only, on the compositor: a hundred at once stay smooth. Every other
+   vote's pop is its twin under another name (`fresh-b`): a pawn drawn once starts its pop again only when the name changes. */
 .vote-layer.animate .vote-pawn.fresh {
   animation: vote-fade-in 300ms ease-out backwards;
+}
+.vote-layer.animate .vote-pawn.fresh-b {
+  animation-name: vote-fade-in-b;
+}
+@keyframes vote-fade-in-b {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Yours: the same pawn, a little bigger and fully solid (no ring, tag or glow: Eric), on top of everyone else's,
@@ -4991,10 +5005,12 @@ button.history-label {
 }
 @media (prefers-reduced-motion: reduce) {
   .vote-layer.animate .vote-pawn,
+  .vote-layer.animate .vote-pawn.in,
   .vote-layer.animate .vote-pawn.vote-me {
     transition: opacity 280ms ease-in;
   }
-  .vote-layer.animate .vote-pawn.fresh {
+  .vote-layer.animate .vote-pawn.fresh,
+  .vote-layer.animate .vote-pawn.fresh-b {
     animation: none;
   }
   .vote-board-row.dropping .hb-board piece {
