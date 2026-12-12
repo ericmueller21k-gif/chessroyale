@@ -404,6 +404,22 @@ describe("the Matchmaker's 1 v 1 queue", () => {
     expect(store.get("playing:bob")).toMatchObject({ code: game });
   });
 
+  it("the test ladder's game (test-ladder.ts) is one game at a time too: kept as the account's latest, in storage, until it's over", async () => {
+    const D = duels();
+    const store = new Map<string, unknown>();
+    const mm = matchmaker(D.ns, undefined, store);
+    expect(await mm.duelOpenGame("ann")).toBeNull();
+    D.made.set("TLGAM", {} as never);
+    await mm.duelSeated("ann", "TLGAM");
+    expect(store.get("playing:ann")).toMatchObject({ code: "TLGAM" });
+    expect(await mm.duelOpenGame("ann")).toBe("TLGAM");
+    // (A real search meanwhile is refused as well.)
+    expect(await mm.duelNext(null, info("ann", 1500))).toEqual({ playing: "TLGAM" });
+    D.over.add("TLGAM");
+    expect(await mm.duelOpenGame("ann")).toBeNull();
+    expect(store.has("playing:ann")).toBe(false);
+  });
+
   it("one game at a time holds in every phase before the end: waiting, versus, the vote, the overlay (S1: `!== \"over\"` had no test)", async () => {
     for (const phase of ["waiting", "versus", "vote", "overlay"]) {
       const D = duels();

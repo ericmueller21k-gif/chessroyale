@@ -129,7 +129,8 @@ export class Matchmaker extends DurableObject<Env> {
     // second tab or device) is answered `playing`, its code, and never put in line. The game says whether it's over; one that can't be
     // asked counts as over (the game's own writes stay safe).
     const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
-    const open = uid ? await this.duelOpenGame(uid) : null;
+    // (Asked only when there's a game to ask about: no wait at all otherwise, so asks keep their order.)
+    const open = uid && this.q.playingOf(uid) ? await this.duelOpenGame(uid) : null;
     if (open) return { playing: open };
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
   }
