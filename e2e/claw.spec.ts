@@ -135,8 +135,8 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
   await token.click();
   await expect(machine).toHaveAttribute("data-stage", "roam", { timeout: 10_000 });
   const roamed = Date.now();
-  // (The locker as the claw roams, read beside it: awaited only after STOP. Dec 12: on main's first try one read took 6 s on a busy
-  // runner, the roam's own CLAW.roamSeconds (8 s) ran out, the claw dropped by itself and STOP was greyed when the test tapped it.)
+  // (The locker as the claw roams, read beside it and awaited once the play is watched. Dec 12: on main's first try one read took 6 s
+  // on a busy runner, the roam's own CLAW.roamSeconds (8 s) ran out, the claw dropped by itself and STOP was greyed at the test's tap.)
   const lockerInRoam = locker(page);
   await expect.poll(async () => (await cam(page))?.clawPlay?.stage).toBe("roam");
   // (The frames of a play for its GIF, as fast as screenshots come, for `ms`.)
@@ -145,8 +145,6 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
     for (let i = 0, t0 = Date.now(); Date.now() - t0 < ms; i++) await page.screenshot({ path: `${SHOTS}/frames/${tag}-${name}-${String(i).padStart(3, "0")}.png` });
   };
   await stopAfter(page, roamed, 1200);
-  const inRoam = await lockerInRoam;
-  expect([inRoam.tokens.folio, inRoam.bossCrates[folio.id]]).toEqual([2, 1]);
   let held = false;
   const watchWin = page.evaluate(
     () =>
@@ -165,6 +163,9 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
   await frames("win", 4200);
   held = await watchWin;
   expect(held, "the claw held the crate").toBe(true);
+  // (Only now, after the play is watched from its STOP: the read can be slow.)
+  const inRoam = await lockerInRoam;
+  expect([inRoam.tokens.folio, inRoam.bossCrates[folio.id]]).toEqual([2, 1]);
   await expect.poll(async () => (await cam(page))?.clawPlay?.inTray, { timeout: 10_000 }).toBe(true);
   await expect(machine).toHaveAttribute("data-stage", "won");
   await expect(machine.locator(".claw-screen")).toHaveText("You won Folio's Boss Crate!");
