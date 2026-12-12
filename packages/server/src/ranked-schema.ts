@@ -3,7 +3,7 @@
  * nothing from the server's own files at run time, so accounts.ts can include it without a cycle (ranked.ts has the
  * rest).
  */
-import { LEAVES, RANKED_1V1, leaveStanding, mayBeTop, rankView, type LeaveMark, type LeaveMode, type RankView, type RankedLeaves, type RankedRecentGame, type RankedSummary } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, TEST_LADDER, leaveStanding, mayBeTop, rankView, type LeaveMark, type LeaveMode, type RankView, type RankedLeaves, type RankedRecentGame, type RankedSummary } from "@chessroyale/core";
 import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 
 /** A deleted account in its games (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
@@ -131,12 +131,16 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   // moved nothing of either rank (null otherwise). Rank Protection, the pool's undo, the profile's recent games and the pair's own count
   // leave it out.
   { table: "ranked_1v1_games", column: "unrated", type: "INTEGER" },
+  // A test-ladder game (Dec 12; test-ladder.ts): 1, an admin's game against the server's bot (TEST_LADDER.botId in its other seat), which
+  // moved only the admin's rank. Written with no `pre` and settled (`fair_at`), so no fair-play check reads it. NULL otherwise.
+  { table: "ranked_1v1_games", column: "test_ladder", type: "INTEGER" },
 ];
 
 /**
  * SQL: the accounts no ranking shows (a list of ids): banned players, players under fair-play review (fairplay.ts's eligibleForRanked:
  * "not while they're in review or banned"; the director's call, Nov 25), fair play's engine pool (NOT_POOLED), test accounts
- * (test-accounts.ts) and closed accounts (payments PR 9; seen as deleted ones, Dec 2: docs/decisions/2026-12-02-closed-accounts.md).
+ * (test-accounts.ts), closed accounts (payments PR 9; seen as deleted ones, Dec 2: docs/decisions/2026-12-02-closed-accounts.md) and an
+ * admin's account while its test ladder is on (Dec 12, test-ladder.ts: a climb against the server's bot).
  * Read from their own few rows (fairplay_cases' status, users_test, users_closed), never a scan. The season ladder (ladder.ts) and
  * the top tiers' place (topPlace) both leave out exactly these, so a place on the ladder and the tier it gives always agree. A left-out
  * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). Residents (programs on accounts, residents.ts) are on
@@ -145,7 +149,7 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
  * players we run, which appear on the ladder. The cost: a program can hold a person's place (docs/decisions/2026-12-03-residents-on-ladder.md).
  */
 // (Never a NULL in it: a TEXT primary key may hold one in SQLite, and one NULL would make every `NOT IN` unknown, the ladder empty.)
-export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL UNION ALL SELECT id FROM users WHERE closed_at IS NOT NULL AND id IS NOT NULL)`;
+export const LEFT_OUT = `(SELECT user_id FROM fairplay_cases WHERE status IN ('banned', 'review', 'pool') AND user_id IS NOT NULL UNION ALL SELECT id FROM users WHERE test = 1 AND id IS NOT NULL UNION ALL SELECT id FROM users WHERE closed_at IS NOT NULL AND id IS NOT NULL UNION ALL SELECT id FROM users WHERE test_ladder = 1 AND id IS NOT NULL)`;
 
 /** SQL: how many shown ladders there are (no bound values): every ladder (placements done), less the few left out (LEFT_OUT's). */
 export const SHOWN_ALL_SQL = `SELECT (SELECT COUNT(*) FROM ranked_1v1 WHERE ladder IS NOT NULL)
@@ -226,12 +230,14 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
       RECENT_GAMES,
     ),
   ]);
-  // (An opponent since deleted, or closed (seen as a deleted one, Dec 2: the read finds no name for it), is the shared deleted account.)
-  const opponentOf = (g: (typeof games)[number]) => (g.name === null ? DELETED : g.white_id === userId ? g.black_id : g.white_id);
+  // (An opponent since deleted, or closed (seen as a deleted one, Dec 2: the read finds no name for it), is the shared deleted account. The
+  // test ladder's bot (Dec 12, test-ladder.ts) has no account: its own id, named TEST_LADDER.recentName, with no look.)
+  const bot = (g: (typeof games)[number]) => g.white_id === TEST_LADDER.botId || g.black_id === TEST_LADDER.botId;
+  const opponentOf = (g: (typeof games)[number]) => (bot(g) ? TEST_LADDER.botId : g.name === null ? DELETED : g.white_id === userId ? g.black_id : g.white_id);
   const adminIds = new Set(games.filter((g) => admins(g)).map(opponentOf));
   const peak = row && row.games >= RANKED_1V1.placements.games ? (row.peak ?? row.ladder) : null;
   const [looks, rank, peakRank] = await Promise.all([
-    looksOf(sql, [...new Set(games.map(opponentOf).filter((id) => id !== DELETED))], adminIds),
+    looksOf(sql, [...new Set(games.map(opponentOf).filter((id) => id !== DELETED && id !== TEST_LADDER.botId))], adminIds),
     rankOf(sql, row),
     peak === null ? null : rankOf(sql, { games: row!.games, ladder: peak }),
   ]);
@@ -239,7 +245,8 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
     const white = g.white_id === userId;
     const id = opponentOf(g);
     const result: RankedRecentGame["result"] = g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === white ? "win" : "loss";
-    return { at: g.ended_at, opponent: { id, name: g.name ?? "Deleted account", look: looks.get(id) ?? (g.name === null ? null : {}) }, result, points: white ? g.white_points : g.black_points };
+    const name = bot(g) ? TEST_LADDER.recentName : (g.name ?? "Deleted account");
+    return { at: g.ended_at, opponent: { id, name, look: looks.get(id) ?? (g.name === null ? null : {}) }, result, points: white ? g.white_points : g.black_points };
   });
   return {
     rank,

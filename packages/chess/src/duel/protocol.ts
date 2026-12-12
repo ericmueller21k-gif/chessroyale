@@ -62,6 +62,11 @@ export interface DuelView {
    * one charged reads their own line, the other "No rank change."). Missing: not ended, or an older server.
    */
   left?: DuelConduct;
+  /**
+   * A test-ladder game (Dec 12; server test-ladder.ts): the tester's side. The other side is the server's own bot, and the tester's match
+   * menu has Win and Lose (`testWin`, `testLose`). Missing in every other game.
+   */
+  testLadder?: Color;
 }
 
 /** What a finished game did for you: your rank's change and your coins (none for an aborted game). */
@@ -104,6 +109,9 @@ export type DuelClientMessage =
   /** Offer a draw, or accept the other side's offer. */
   | { t: "draw" }
   | { t: "drawNo" }
+  /** The test ladder's Win and Lose (its tester only, once both first moves are made): the bot resigns, or the tester does, with no leave mark. */
+  | { t: "testWin" }
+  | { t: "testLose" }
   | { t: "chat"; say: string; text?: string }
   | { t: "chatPrefs"; off?: boolean; muted?: string[]; typed?: boolean }
   | { t: "sync" };

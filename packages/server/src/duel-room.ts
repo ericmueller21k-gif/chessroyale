@@ -1,5 +1,5 @@
 import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, typedUnseen, type TypedHeld, type TypedSeats } from "./typed-chat.ts";
-import { LEAVES, QUICK_CHAT, RANKED_1V1, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
+import { LEAVES, QUICK_CHAT, RANKED_1V1, TEST_LADDER, WEEKLY_CUP, canSay, chatCheck, chatSay, chatSent, noChatSent, ownedChatPacks, type ChatSent } from "@chessroyale/core";
 import { START_FEN, type ChatBlock, type ChatRefusal, type NetChatLine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -17,6 +17,7 @@ import {
   other,
   pick,
   resign,
+  sideToMoveOf,
   tick,
   type Color,
   type DuelClientMessage,
@@ -30,6 +31,7 @@ import {
   type DuelView,
 } from "@chessroyale/chess/duel";
 import type { FinishedDuel } from "./ranked.ts";
+import { between, botChance, testBotMove, type TestLadderMark } from "./test-ladder.ts";
 
 /**
  * One ranked 1 v 1 game's room, as pure logic (duel-do.ts is its Durable Object; docs/areas/ranked.md): the two seats,
@@ -122,6 +124,12 @@ export interface DuelRecord {
   event?: { id: string; round: number; rounds: number | null; board: number; startsAt?: number };
   eventTold?: true;
   /**
+   * A test-ladder game (Dec 12; test-ladder.ts): the tester's side and the bot's rating. The other seat is the server's own bot, which this
+   * room plays (`botActs`: its vote and its moves, on the room's alarm) and counts as always here; the tester may end the game with Win or
+   * Lose (`testWin`, `testLose`) once both first moves are made.
+   */
+  testLadder?: TestLadderMark;
+  /**
    * Since when each side has had no socket (cleared as it connects): a side counts as gone for who left only once this is
    * LEAVES.goneGraceMs old. One whose close the room never heard (a deploy) is counted from when the room noticed.
    */
@@ -138,10 +146,11 @@ export function newDuelRecord(
   code: string,
   now: number,
   players: Record<Color, DuelPlayerView>,
-  opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"] } = {},
+  opts: { testSeconds?: number | null; town?: boolean; event?: DuelRecord["event"]; testLadder?: TestLadderMark } = {},
 ): DuelRecord {
   return {
     ...(opts.town ? { town: true as const } : {}),
+    ...(opts.testLadder ? { testLadder: opts.testLadder } : {}),
     ...(opts.event ? { event: opts.event } : {}),
     code,
     id: `${code}-${now.toString(36)}`,
@@ -212,11 +221,22 @@ export class DuelCore {
       firstMoveBy: g ? firstMoveBy(g) : null,
       drawOffer: g?.drawOffer ?? null,
       canOffer: { w: !!g && canOfferDraw(g, "w"), b: !!g && canOfferDraw(g, "b") },
-      connected: { w: this.io.connected("w"), b: this.io.connected("b") },
+      connected: { w: this.here("w"), b: this.here("b") },
       end: this.end,
       ...(this.end && this.r.conduct && !r.event ? { left: this.r.conduct } : {}),
+      ...(r.testLadder ? { testLadder: r.testLadder.tester } : {}),
       ...(r.event ? { event: { id: r.event.id, name: WEEKLY_CUP.name, round: r.event.round, rounds: r.event.rounds, board: r.event.board } } : {}),
     };
+  }
+
+  /** A side is here: a socket of it open, or the test ladder's bot (the room plays it, so it's always here). */
+  private here(c: Color): boolean {
+    return this.io.connected(c) || this.botSide() === c;
+  }
+
+  /** The test ladder's bot's side (null: not a test-ladder game). */
+  private botSide(): Color | null {
+    return this.r.testLadder ? other(this.r.testLadder.tester) : null;
   }
 
   private both(msg: DuelOutgoing) {
@@ -245,14 +265,14 @@ export class DuelCore {
     this.io.send(c, { t: "welcome", you: c, game: this.view(), v: DUEL_PROTOCOL });
     if (outcome) this.io.send(c, { t: "outcome", outcome });
     this.sendChatLog(c);
-    this.both({ t: "presence", connected: { w: this.io.connected("w"), b: this.io.connected("b") } });
+    this.both({ t: "presence", connected: { w: this.here("w"), b: this.here("b") } });
     this.startIfBoth();
   }
 
   /** A player's last socket closed: the other sees them gone (their clock keeps running; they can come back). */
   disconnect(c: Color) {
-    if (!this.io.connected(c)) this.r.goneAt = { ...this.r.goneAt, [c]: this.io.now() };
-    const presence: DuelOutgoing = { t: "presence", connected: { w: this.io.connected("w"), b: this.io.connected("b") } };
+    if (!this.here(c)) this.r.goneAt = { ...this.r.goneAt, [c]: this.io.now() };
+    const presence: DuelOutgoing = { t: "presence", connected: { w: this.here("w"), b: this.here("b") } };
     this.io.send(other(c), presence);
     this.io.watch?.(presence);
   }
@@ -287,7 +307,7 @@ export class DuelCore {
   /** Both here, in time: the versus moment, then the vote. */
   private startIfBoth() {
     const now = this.io.now();
-    if (this.r.game || this.r.noShow || !this.io.connected("w") || !this.io.connected("b")) return;
+    if (this.r.game || this.r.noShow || !this.here("w") || !this.here("b")) return;
     this.r.versusAt = now;
     this.r.game = newDuel(now + RANKED_1V1.versusMs, { testSeconds: this.r.testSeconds });
     this.broadcastGame();
@@ -304,14 +324,16 @@ export class DuelCore {
     const before = `${this.phase(now)}:${!!this.end}`;
     const noShowAt = this.noShowAt();
     if (!this.r.game && !this.r.noShow && now >= noShowAt) {
-      const here = (["w", "b"] as const).filter((c) => this.io.connected(c));
+      const here = (["w", "b"] as const).filter((c) => this.here(c));
       // (The one who didn't turn up, when one did: never seen, or gone past the grace by now.)
       const absent = here.length === 1 ? other(here[0]!) : null;
       this.r.noShow = { result: "aborted", reason: "no_show", by: absent && this.away(absent, noShowAt) ? absent : null, at: noShowAt };
     }
     if (this.r.game) this.r.game = tick(this.r.game, now);
+    // (The test ladder's bot: its pick or its move, when it's due.)
+    this.botActs(now);
     // (A side seen before with no socket now whose close the room never heard, a deploy's: gone from now.)
-    for (const c of ["w", "b"] as const) if (this.r.seen?.[c] && !this.io.connected(c) && this.r.goneAt?.[c] === undefined) this.r.goneAt = { ...this.r.goneAt, [c]: now };
+    for (const c of ["w", "b"] as const) if (this.r.seen?.[c] && !this.here(c) && this.r.goneAt?.[c] === undefined) this.r.goneAt = { ...this.r.goneAt, [c]: now };
     this.ended();
     if (`${this.phase(now)}:${!!this.end}` !== before) this.broadcastGame();
   }
@@ -329,6 +351,8 @@ export class DuelCore {
       const d = nextDeadline(r.game);
       if (d !== null) times.push(d);
       // (The vote opens after the versus moment: no event of its own.)
+      const bot = this.botAt();
+      if (bot !== null) times.push(bot);
     }
     const recordAt = this.toRecord() ? r.recordAt : null;
     if (recordAt !== null) times.push(recordAt);
@@ -357,7 +381,7 @@ export class DuelCore {
    */
   private noShowAt(): number {
     const r = this.r;
-    const here = (["w", "b"] as const).filter((c) => this.io.connected(c));
+    const here = (["w", "b"] as const).filter((c) => this.here(c));
     // (Both here: the game starts, startIfBoth, whatever the clock says.)
     if (here.length === 2) return Infinity;
     if (here.length !== 1) return r.joinBy;
@@ -372,12 +396,90 @@ export class DuelCore {
   private away(c: Color, at: number): boolean {
     const since = this.r.goneAt?.[c];
     if (since !== undefined) return at - since >= LEAVES.goneGraceMs;
-    return !this.io.connected(c) && !this.r.seen?.[c];
+    return !this.here(c) && !this.r.seen?.[c];
   }
 
   /** A dodge to record: an aborted game (or a no-show) that someone left early. */
   private dodged(): boolean {
     return Object.values(this.r.conduct ?? {}).includes("dodge");
+  }
+
+  // ---------------- The test ladder's bot (test-ladder.ts) ----------------
+
+  /**
+   * When the bot acts next (null: nothing for it to do): its pick, TEST_LADDER.pickMs into the vote; its move, TEST_LADDER.moveMs after its
+   * turn began (never more than TEST_LADDER.clockShare of its clock left, so it doesn't flag). Each wait comes from the game's id and the
+   * ply, so a retry or a wake waits the same.
+   */
+  private botAt(): number | null {
+    const bot = this.botSide();
+    const g = this.r.game;
+    if (!bot || !g || g.end) return null;
+    const id = this.r.id;
+    if (g.phase === "vote") return g.picks[bot] === null ? g.voteAt + between(TEST_LADDER.pickMs, botChance(id, "pick")) : null;
+    if (g.phase !== "play" || sideToMoveOf(g) !== bot) return null;
+    const think = between(TEST_LADDER.moveMs, botChance(id, `move:${g.moves.length}`));
+    const cap = clocksRun(g) ? Math.max(200, g.clocks[bot] * TEST_LADDER.clockShare) : think;
+    return g.turnAt + Math.min(think, cap);
+  }
+
+  /** The bot's pick or move, if it's due (from advance, so on the room's alarm or any message). */
+  private botActs(now: number) {
+    const bot = this.botSide();
+    const g = this.r.game;
+    const at = this.botAt();
+    if (!bot || !g || at === null || now < at) return;
+    if (g.phase === "vote") {
+      const zones = ["bullet", "blitz", "rapid"] as const;
+      const r = pick(g, bot, zones[Math.floor(botChance(this.r.id, "zone") * zones.length)]!, now);
+      if (!r.ok) return;
+      this.r.game = r.state;
+      if (r.state.voteEndsAt !== g.voteEndsAt) this.broadcastGame();
+      else this.both({ t: "picks", picks: r.state.picks });
+      return;
+    }
+    const uci = testBotMove(g.fen, botChance(this.r.id, `pick:${g.moves.length}`));
+    if (!uci) return;
+    const r = move(g, bot, uci, now);
+    this.r.game = r.state;
+    if (r.ok) this.played(uci, r.san!);
+  }
+
+  /** A move made (a player's, or the bot's): both hear it; a move that ended the game, the game in full. */
+  private played(uci: string, san: string) {
+    const s = this.r.game!;
+    this.both({
+      t: "move",
+      uci,
+      san,
+      ply: s.moves.length - 1,
+      fen: s.fen,
+      clocks: s.clocks,
+      turnAt: s.turnAt,
+      running: clocksRun(s),
+      firstMoveBy: firstMoveBy(s),
+      drawOffer: s.drawOffer,
+      canOffer: { w: canOfferDraw(s, "w"), b: canOfferDraw(s, "b") },
+    });
+    this.ended();
+    if (s.end) this.broadcastGame();
+  }
+
+  /**
+   * The test ladder's Win or Lose (its tester only, once both first moves are made, while the game is on): the bot resigns (`win`), or the
+   * tester does, as a real resignation ends a game. Nobody left early: the room's conduct is decided here as none, so a quick Lose costs no
+   * leave fee. Anything else (another player's, too early, a game that isn't a test's): nothing.
+   */
+  private testEnd(c: Color, win: boolean) {
+    const tl = this.r.testLadder;
+    const g = this.r.game;
+    if (!tl || c !== tl.tester || !g || g.phase !== "play" || g.moves.length < 2) return;
+    const r = resign(g, win ? other(c) : c, this.io.now());
+    if (!r.ok) return;
+    this.r.game = r.state;
+    this.r.conduct = {};
+    this.ended();
+    this.broadcastGame();
   }
 
   // ---------------- Recording ----------------
@@ -436,6 +538,7 @@ export class DuelCore {
       testSeconds: r.testSeconds,
       conduct: r.conduct ?? {},
       ...(r.event ? { event: r.event, seen: { w: !!r.seen?.w, b: !!r.seen?.b } } : {}),
+      ...(r.testLadder ? { testLadder: r.testLadder } : {}),
     };
   }
 
@@ -509,24 +612,12 @@ export class DuelCore {
           this.io.send(c, { t: "moveNo", ply: msg.ply, reason: r.reason, game: this.view() });
           return;
         }
-        const s = r.state;
-        this.both({
-          t: "move",
-          uci: msg.uci,
-          san: r.san!,
-          ply: s.moves.length - 1,
-          fen: s.fen,
-          clocks: s.clocks,
-          turnAt: s.turnAt,
-          running: clocksRun(s),
-          firstMoveBy: firstMoveBy(s),
-          drawOffer: s.drawOffer,
-          canOffer: { w: canOfferDraw(s, "w"), b: canOfferDraw(s, "b") },
-        });
-        this.ended();
-        if (s.end) this.broadcastGame();
+        this.played(msg.uci, r.san!);
         return;
       }
+      case "testWin":
+      case "testLose":
+        return this.testEnd(c, msg.t === "testWin");
       case "resign": {
         // (Before both first moves, an abort: the vote and the versus moment included.)
         if (!g) {

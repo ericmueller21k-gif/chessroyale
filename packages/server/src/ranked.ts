@@ -12,6 +12,7 @@ import { lockerState } from "./locker.ts";
 import { marksOf, rankOf } from "./ranked-schema.ts";
 export { marksOf, rankedLeaves } from "./ranked-schema.ts";
 import { seatName } from "./text-filter.ts";
+import type { TestLadderMark } from "./test-ladder.ts";
 
 export interface RankedRow {
   rating: number;
@@ -108,6 +109,8 @@ export interface FinishedDuel {
   /** A Weekly Cup game: its event, round and board, and whether each side came (duel-room.ts). */
   event?: { id: string; round: number; rounds: number | null; board: number };
   seen?: Record<Color, boolean>;
+  /** A test-ladder game (test-ladder.ts): the tester's side and the bot's rating. Recorded by recordTestLadder, never recordDuel. */
+  testLadder?: TestLadderMark;
 }
 
 /**
@@ -376,7 +379,7 @@ export async function recordDuel(sql: Sql, g: FinishedDuel, now = g.endedAt, { p
 // ---------------- Leaving early (ranked's leave rules, L1; docs/areas/ranked.md "Leaving") ----------------
 
 /** A player's mark for one game (its kind and the rank points it cost), or null. */
-async function markOf(sql: Sql, userId: string, matchId: string): Promise<{ kind: "dodge" | "leave"; rp: number } | null> {
+export async function markOf(sql: Sql, userId: string, matchId: string): Promise<{ kind: "dodge" | "leave"; rp: number } | null> {
   const row = await sql.first<{ kind: string; rp: number }>("SELECT kind, rp FROM ranked_conduct WHERE user_id = ? AND match_id = ?", userId, matchId);
   return row ? { kind: row.kind === "leave" ? "leave" : "dodge", rp: row.rp } : null;
 }
@@ -388,7 +391,7 @@ async function markOf(sql: Sql, userId: string, matchId: string): Promise<{ kind
  * (its nonce), so a retry, or a second recording of the same game, takes nothing more. No hidden-rating change: a game that
  * never happened says nothing about skill. The lockout it brings is read from the marks (leaveStanding), never stored.
  */
-async function recordDodges(sql: Sql, g: FinishedDuel): Promise<Record<Color, DuelOutcome>> {
+export async function recordDodges(sql: Sql, g: FinishedDuel): Promise<Record<Color, DuelOutcome>> {
   const out: Record<Color, DuelOutcome> = { w: { change: null, coins: 0 }, b: { change: null, coins: 0 } };
   for (const c of ["w", "b"] as const) {
     if (g.conduct?.[c] !== "dodge") continue;
