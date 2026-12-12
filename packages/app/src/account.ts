@@ -742,6 +742,31 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
   return shop.chat;
 }
 
+/**
+ * The board keeper's boards (the town shop, Dec 12). Buys one (its price the server's own; short of coins, a 402 with its line), puts a
+ * board you own on your boards, or takes it off (null: back to your device's free colors). Each answers the shop as it now is.
+ */
+export async function buyBoard(item: string): Promise<void> {
+  if (!state.profile) throw new Error("Make a free account to buy.");
+  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
+  set({ profile: { ...state.profile, shop } });
+}
+export async function putOnBoard(item: string | null): Promise<void> {
+  if (!state.profile) return;
+  const shop = item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item }) }) : await api<ShopState>("/api/shop/board-off", { method: "POST" });
+  set({ profile: { ...state.profile, shop } });
+}
+/** The board keeper's board on your boards now (its item id, while you own it), or null: your device's free colors. */
+export const boardOn = (): string | null => {
+  const s = state.profile?.shop;
+  return s?.board && s.owned.includes(s.board) ? s.board : null;
+};
+/** The tier of your best rank ever in ranked 1 v 1 ("Sublime"; your profile's peak), or null: never ranked. */
+export const peakTierOf = (): string | null => {
+  const peak = state.profile?.ranked1v1?.peak;
+  return peak && !peak.placement ? peak.tier : null;
+};
+
 /** Equips a shop item you own (a God King effect). */
 export async function equipShopItem(item: string): Promise<void> {
   if (!state.profile) return;

@@ -50,8 +50,11 @@ export interface RoomHost {
 
 /** A room's own cards, each in place of the room's usual one (ShopRoom.tsx's props of the same names), and what it shows over the room. */
 export interface RoomCards {
-  /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk: Start, or Continue and Start over). */
-  talk?: (host: RoomHost) => ComponentChildren;
+  /**
+   * The keeper's card's own buttons in place of Talk (the Battle Tower's clerk: Start, or Continue and Start over; the town shop's board
+   * keeper: his list), given what closes the card.
+   */
+  talk?: (host: RoomHost, close: () => void) => ComponentChildren;
   /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop). */
   aside?: (host: RoomHost, room: LoadedRoom, close: () => void) => ComponentChildren;
   /** A door's card's own buttons, by the room it leads to, in place of its one button; null: as usual. */

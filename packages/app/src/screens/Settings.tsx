@@ -8,13 +8,13 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
+import { account, boardOn, limitedGuest, putOnBoard, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
-import { BOARD_COLORS, boardColors, boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardColors, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn, type BoardColors } from "../prefs.ts";
+import { BOARD_COLORS, boardColorsShown, boardMarksOn, setAccountBoard, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardColors, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn, type BoardColors } from "../prefs.ts";
 import { JUMP_NEXT_INFO, JUMP_NEXT_LABEL } from "../squads-view.ts";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
@@ -23,7 +23,7 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER, COUNTRY_CODES, cleanCountry, flagEmoji } from "@chessroyale/core";
+import { BATTLE_TOWER, BOARD_SKINS, COUNTRY_CODES, boardItemId, boardOfItem, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 import { Glyph } from "../components/Glyph.tsx";
 
@@ -116,39 +116,61 @@ function ThemeChoice() {
 }
 
 /** The board colors, as the choice names them (Eric, Oct 18): the dark squares; Classic is the board as it always was. */
-const BOARD_COLOR_LABELS: Record<BoardColors, string> = { classic: "Classic", green: "Green", gold: "Gold" };
+/** The free three's names (Dec 12: "Gold" became "Classic Gold", beside the board keeper's Gold Board). */
+const BOARD_COLOR_LABELS: Record<BoardColors, string> = { classic: "Classic", green: "Green", gold: "Classic Gold" };
 
 /** A square of a preview's four by four, by column and row from its top left. */
 const at = (col: number, row: number) => ({ transform: `translate(${col * 100}%, ${row * 100}%)` });
 
 /**
- * Board colors: three small boards side by side, each a few squares in its own colors (the stylesheet colors them from
+ * Board colors: small boards side by side, each a few squares in its own colors (the stylesheet colors them from
  * `data-board-colors`, as it does the real boards) with the last move, a piece, a move dot and a capture ring on them,
- * so you see how it will look. Tap one and every board on this device changes at once. Only this device: other
- * players see their own.
+ * so you see how it will look. The free three, then every board you have bought from the board keeper in the town shop (Dec 12), in
+ * his list's order. Tap one and every board changes at once. A free one is this device's; a bought one is saved on your account (and
+ * a free one tapped takes it off). Only you see your choice.
  */
 function BoardColorsChoice() {
-  const [chosen, setChosen] = useState(boardColors);
+  const owned = account().profile?.shop?.owned ?? [];
+  const skins = BOARD_SKINS.filter((b) => owned.includes(boardItemId(b.id)));
+  const chosen = boardColorsShown();
+  const choices: { id: string; label: string; pick: () => void }[] = [
+    ...BOARD_COLORS.map((id) => ({
+      id: id as string,
+      label: BOARD_COLOR_LABELS[id],
+      pick: () => {
+        setBoardColors(id);
+        if (boardOn()) {
+          setAccountBoard(null);
+          void putOnBoard(null).catch(() => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null));
+        }
+      },
+    })),
+    ...skins.map((b) => ({
+      id: b.id,
+      label: b.name.replace(/ Board$/, ""),
+      pick: () => {
+        setAccountBoard(b.id);
+        void putOnBoard(boardItemId(b.id)).catch(() => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null));
+      },
+    })),
+  ];
   return (
     <div class="ps-picker">
       <span class="fd-toggle-text">
         <strong>Board colors</strong>
-        <span>The color of the dark squares on every board. Only you see your choice.</span>
+        <span>The colors of every board you play on. Only you see your choice.</span>
       </span>
       <div class="bcol-list" role="radiogroup" aria-label="Board colors">
-        {BOARD_COLORS.map((id) => (
+        {choices.map((c) => (
           <button
-            key={id}
+            key={c.id}
             type="button"
             role="radio"
-            aria-checked={chosen === id}
-            aria-label={BOARD_COLOR_LABELS[id]}
-            data-board-colors={id}
-            class={`bcol-opt${chosen === id ? " on" : ""}`}
-            onClick={() => {
-              setChosen(id);
-              setBoardColors(id);
-            }}
+            aria-checked={chosen === c.id}
+            aria-label={c.label}
+            data-board-colors={c.id}
+            class={`bcol-opt${chosen === c.id ? " on" : ""}`}
+            onClick={c.pick}
           >
             <span class="bcol-preview hb-pieces" aria-hidden="true">
               <i class="bcol-sq bcol-last" style={at(2, 3)} />
@@ -162,7 +184,7 @@ function BoardColorsChoice() {
               <piece class="pawn white" style={at(2, 2)} />
               <piece class="knight white" style={at(1, 2)} />
             </span>
-            <strong>{BOARD_COLOR_LABELS[id]}</strong>
+            <strong>{c.label}</strong>
           </button>
         ))}
       </div>

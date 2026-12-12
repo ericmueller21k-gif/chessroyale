@@ -1395,7 +1395,7 @@ export function TownScreen({
             pen={() => ctl.current?.roomPen() ?? null}
             onPenDone={() => ctl.current?.roomDone()}
             /* (The room's own cards, as its ShopDef names them: shops/extras.ts.) */
-            talkCard={inside.cards?.talk?.(host) ?? null}
+            talkCard={inside.cards?.talk?.(host, () => shopCtl.current?.close?.()) ?? null}
             {...(inside.cards?.aside ? { asideCard: (close: () => void) => inside.cards!.aside!(host, inside.room, close) } : {})}
             passCard={inside.cards?.pass ? (to: RoomPart) => inside.cards!.pass!(host, to) : undefined}
             onPass={(to) => askIfWaiting(() => void goThrough(to))}

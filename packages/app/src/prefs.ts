@@ -1,4 +1,4 @@
-import { DEFAULT_PAWN_COLOR, SQUADS_LOBBY, pawnColorOf, type PawnColor } from "@chessroyale/core";
+import { BOARD_SKINS, DEFAULT_PAWN_COLOR, SQUADS_LOBBY, boardVars, pawnColorOf, type PawnColor } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
 /** Small per-device preferences. */
@@ -113,10 +113,37 @@ export function boardColors(): BoardColors {
   }
 }
 
+/**
+ * The board keeper's board on your account (the town shop, Dec 12: a skin's id, "walnut"), or null: this device's free pick. Set from the
+ * account as it loads and changes (main.tsx); it wins over the device's pick while it's on.
+ */
+let accountBoard: string | null = null;
+/** The board colors every board draws now: the account's board keeper's board, or this device's free pick. */
+export const boardColorsShown = (): string => accountBoard ?? boardColors();
+export function setAccountBoard(skin: string | null) {
+  if (skin === accountBoard) return;
+  accountBoard = skin;
+  applyBoardColors();
+  listeners.forEach((l) => l());
+}
+
+/**
+ * The board keeper's boards' colors (core's BOARD_SKINS, boardVars) as the stylesheet's rules, one `[data-board-colors="<id>"]` each, put
+ * on the page once: every board, and every preview that carries the attribute, colors itself from them as from the free three.
+ */
+function installBoardSkins() {
+  if (typeof document === "undefined" || !document.head || document.getElementById("board-skins")) return;
+  const style = document.createElement("style");
+  style.id = "board-skins";
+  style.textContent = BOARD_SKINS.map((b) => `[data-board-colors="${b.id}"]{${Object.entries(boardVars(b)).map(([k, v]) => `${k}:${v}`).join(";")}}`).join("\n");
+  document.head.append(style);
+}
+
 /** Puts the pick on the page (`<html data-board-colors>`). Called once at start-up (main.tsx) and by every pick. */
 export function applyBoardColors() {
   if (typeof document === "undefined") return;
-  const c = boardColors();
+  installBoardSkins();
+  const c = boardColorsShown();
   if (document.documentElement.getAttribute("data-board-colors") !== c) document.documentElement.setAttribute("data-board-colors", c);
 }
 

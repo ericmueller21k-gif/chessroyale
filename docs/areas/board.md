@@ -66,8 +66,9 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     before ([fairplay.md](fairplay.md)). 1 v 1 sends
     nothing new: no timing signal there, and its clock charges each move what the server measures (a premove: a round trip).
 - **Board colors** (Settings → Board, Oct 18; docs/decisions/2026-10-18-board-colors.md): Classic (the board as it always
-  was), Green or Gold for the dark squares, picked per device (`brc.boardColors`; `boardColors()` in `prefs.ts`, never
-  sent anywhere, other players see their own). `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
+  was), Green or Classic Gold (its name since Dec 12) for the dark squares, picked per device (`brc.boardColors`; `boardColors()` in `prefs.ts`, never
+  sent anywhere, other players see their own). A board keeper's board you bought and put on (the town shop, Dec 12: [shop.md](shop.md)) is
+  saved on your account and wins over it (`setAccountBoard`; its `[data-board-colors="<id>"]` rules made from core's `boardVars`). `<html data-board-colors>` carries it (set at start-up, `main.tsx`, and by
   every pick), and `styles.css`, "Board colors", turns it into `--sq-*` variables: the squares (`--sq-dark` is the
   `.hb-board`'s ground, `--sq-light` its `::before` layer, masked to the 32 light squares: both plain CSS colors, so a
   pick shows at once on every board with nothing redrawn), the last move, the picked square, the move dots and capture
