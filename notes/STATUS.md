@@ -1759,6 +1759,12 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 12, 05:10Z
+- PR #1379 (town shop: polar bear, 12 boards, buy, put on, preview, Settings) opened, draft, full-e2e label; subscribed. Shop helper archived.
+- Reviewer session_01JuCWRsbfmcnCkKgXSZ4jBW (Opus xhigh, read-only; brief review-town-shop.md) running; findings to notes/review-town-shop.md.
+- MISSING from #1379: Eric's Dec 12 soft gradient border (thin, between each board's own two colors, no pattern). The helper kept Nov 28's "no frame". Put it in the fix round (fresh helper) with the review's findings. Also the stray "Tap here to type" over the room's wall (reviewer item 6).
+- Buying stills sent to Eric (list, ask, yours, preview).
+
 ## Dec 12, 04:35Z
 - #1377 (town-chat flake) main run 1410/0/0. #1378 (cut names) main run 1410/0/0, live on hunchess.com.
 - Keeper still (polar bear, stills/town-shop 1-keeper-sheet.png) sent to Eric. Asked the shop helper about a stray "Tap here to type" over the room's top-left wall (fix if its change, else note).
