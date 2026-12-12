@@ -220,7 +220,9 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   - *A building:* a `Block` (a footprint, a height, a `WallArt` a side, roof faces) in `WorldData.blocks`. Free: merged into its chunk's
     mesh, culled by chunk, closed from outside, left out on the near side whole, faded at the rim, lit by the hour, the pools and the sun's
     side, snow on its roof, freed with the world. Taps and what hides what: `world/index.ts` (`WorldIndex`, built from `WorldData`:
-    `at` a ground point, `pick` a screen point on the drawn outline, `hides` a point behind it; `solid` and `top` from the world).
+    `at` a ground point, `pick` a screen point on the drawn outline, `hides` a point behind it; `solid` and `top` from the world). Where
+    the ground wraps, `pick` projects a block whole in the copy nearest its middle (Dec 12, #1381: corner by corner, one standing across
+    the line opposite the focus took every tap on the screen).
   - *A light:* a `Glow` on a wall or a sprite (`light: true` for a lamp, a lantern, a flame; none for a window, and leave out a window
     that's dark). Free: its picture, its pool on the ground (baked once, stopped by buildings), its glow in the air, its flicker
     (`flicker`), chunked and culled, off by day.
