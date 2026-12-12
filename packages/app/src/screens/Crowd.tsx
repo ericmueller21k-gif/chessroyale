@@ -4,7 +4,8 @@ import { partsOf } from "../boss-side.ts";
 import { applyMove, inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import { seenFen, seenSan } from "../camo.ts";
 import { blunderWords, capitalised, crowdMoveCues, type KingCue } from "../godKing.ts";
-import { CROWD_PICK, brilliance, crowdPickOdds, crowdTopOdds, majorityOf, type Augment } from "@chessroyale/core";
+import { CROWD_PICK, CUT_NAMES, brilliance, crowdPickOdds, crowdTopOdds, cutTimeline, majorityOf, type Augment } from "@chessroyale/core";
+import type { ComponentChildren } from "preact";
 import { Board } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
@@ -25,7 +26,6 @@ import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { Avatar } from "../components/Items.tsx";
-import { PlayerName } from "../components/PlayerName.tsx";
 import { Breakdown } from "../components/Breakdown.tsx";
 import { pawnLook } from "../looks.ts";
 import { Glyph } from "../components/Glyph.tsx";
@@ -758,42 +758,102 @@ const AUGMENTS: { choice: Augment; title: string; step: number }[] = [
   { choice: "less", title: "Less time", step: -1 },
 ];
 
-/** The judge strikes this long after the screen opens. */
-const GAVEL_AT = 1500;
-/** The cut screen names at most this many of the players who went out (then "+N"). */
-const CUT_NAMES_MAX = 12;
+/** The judge strikes this long after the screen opens (the cut's names: CUT_NAMES in settings.ts). */
+const GAVEL_AT = CUT_NAMES.gavelAt;
+
+/** A name's slab on the cut's pile: its height, and the gap between two in a row. */
+const SLAB_H = 21;
+const SLAB_GAP = 4;
 
 /**
- * Who went out, struck through (you first): as many names as fit the list's rows, never a row cut in half, and "+N"
- * for the rest. Measured before the paint, so a narrow phone or long names just show fewer names.
+ * Where each name lies on the cut's pile, in a box w × h: rows from the bottom, laid like bricks (a full row, then one less, set half
+ * a slab in), the last row centered; slabs as wide as fits (84 to 112 px) at as few a row as the box allows, down to 60 px (about 9
+ * letters on a phone) before rows overlap. Only a box too short for the names even then overlaps the rows (each covers the top edge
+ * of the one below: a pile seen from the front).
  */
-function CutNames({ knockedOut }: { knockedOut: Standing[] }) {
-  const [shown, setShown] = useState(CUT_NAMES_MAX);
-  const [width, setWidth] = useState(() => innerWidth);
+function pileLayout(n: number, boxW: number, boxH: number) {
+  const w = Math.min(boxW, 520);
+  const width = (cols: number) => Math.min(112, (w - SLAB_GAP * (cols - 1)) / cols);
+  const rowsFor = (cols: number) => {
+    let rows = 0;
+    for (let left = n; left > 0; rows++) left -= rows % 2 ? cols - 1 : cols;
+    return rows;
+  };
+  const rise = SLAB_H + 2;
+  const fits = (cols: number) => (rowsFor(cols) - 1) * rise + SLAB_H <= boxH;
+  let cols = 2;
+  while (width(cols + 1) >= 84) cols++;
+  while (!fits(cols) && width(cols + 1) >= 60) cols++;
+  const rows = rowsFor(cols);
+  const step = fits(cols) ? rise : Math.max(10, (boxH - SLAB_H) / Math.max(1, rows - 1));
+  const tw = width(cols);
+  const spots: { x: number; y: number; rot: number }[] = [];
+  let i = 0;
+  for (let row = 0; i < n; row++) {
+    const inRow = Math.min(row % 2 ? cols - 1 : cols, n - i);
+    for (let k = 0; k < inRow; k++, i++) {
+      // A little untidiness: up to 1.5° and 2 px, the same every time.
+      const h = (i * 2654435761) >>> 0;
+      spots.push({ x: boxW / 2 + (k - (inRow - 1) / 2) * (tw + SLAB_GAP) - tw / 2 + ((h % 5) - 2), y: boxH - SLAB_H - row * step, rot: (((h >>> 4) % 7) - 3) * 0.5 });
+    }
+  }
+  // The cut's angle: each slab is cut from 85% down its left edge to 15% down its right.
+  const angle = (-Math.atan2(0.7 * SLAB_H, tw) * 180) / Math.PI;
+  // The one big stroke: corner to corner across the pile (at least as steep as the slabs' cut), a little past each end.
+  const x0 = Math.min(...spots.map((s) => s.x));
+  const x1 = Math.max(...spots.map((s) => s.x)) + tw;
+  const y0 = Math.min(...spots.map((s) => s.y));
+  const y1 = Math.max(...spots.map((s) => s.y)) + SLAB_H;
+  const streak = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, len: Math.hypot(x1 - x0, y1 - y0) * 1.08, angle: Math.min(angle, (-Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI) };
+  return { tw, spots, angle, streak };
+}
+
+/**
+ * Who went out, as a pile (Eric, Dec 12): as each one's pawn fades, their name drops onto it in a small slab (yours gold), and once
+ * all are down one slash cuts every name at once: the text turns red, the halves fall away to either side and fade. The box's size
+ * is fixed by the screen from the first frame, so nothing around it moves. The timing is CSS's, from the screen's first frame
+ * (CUT_NAMES); every name stays in the page for screen readers.
+ */
+function CutPile({ names, tl, tied }: { names: Standing[]; tl: ReturnType<typeof cutTimeline>; tied: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const names = useMemo(() => [...knockedOut].sort((a, b) => Number(!!b.isYou) - Number(!!a.isYou)), [knockedOut]);
-  const more = names.length - Math.min(shown, names.length);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
-    const el = box.current;
-    if (el && shown > 0 && el.scrollHeight > el.clientHeight + 1) setShown(shown - 1);
-  }, [shown, names, width]);
-  useEffect(() => {
-    // A new width (a turned phone, a resized window): fit the names again.
-    const again = () => {
-      setWidth(innerWidth);
-      setShown(CUT_NAMES_MAX);
-    };
-    addEventListener("resize", again);
-    return () => removeEventListener("resize", again);
+    const el = box.current!;
+    const measure = () => setSize((was) => (was && was.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
+  const p = size && names.length ? pileLayout(names.length, size.w, size.h) : null;
   return (
-    <div class="cut-out" ref={box} aria-label="Knocked out">
-      {names.slice(0, shown).map((k) => (
-        <PlayerName key={k.id} class={`cut-name${k.isYou ? " you" : ""}`} name={k.name} uid={k.uid} you={k.isYou} bot={k.isBot}>
-          {k.isYou ? "You" : k.name}
-        </PlayerName>
-      ))}
-      {more > 0 && <span class="cut-name more">+{more}</span>}
+    <div class={`cut-pile${names.length ? " has-names" : ""}`} ref={box} role="list" aria-label="Knocked out">
+      {/* (Real numbers: ties at the line go through, so a cut can take nobody.) */}
+      {!names.length && tied && <p class="muted small cut-tied">Everyone at the cut line was tied, and ties go through.</p>}
+      {p &&
+        names.map((k, i) => {
+          const s = p.spots[i]!;
+          const name = k.isYou ? "You" : k.name;
+          const face = (cls: string) => (
+            <span class={`cut-tile ${cls}`} aria-hidden={cls !== "whole"}>
+              <i class={`cut-dot ${k.team === "b" ? "b" : "w"}`} />
+              <span>{name}</span>
+            </span>
+          );
+          return (
+            <div
+              key={k.id}
+              role="listitem"
+              class={`cut-slab${k.isYou ? " you" : ""}`}
+              style={`left:${s.x}px;top:${s.y}px;width:${p.tw}px;rotate:${s.rot}deg;--drop:${tl.drop(i)}ms;--cut:${p.angle}deg;z-index:${i + 1}`}
+            >
+              {face("whole")}
+              {face("half a")}
+              {face("half b")}
+            </div>
+          );
+        })}
+      {p && <div class="cut-streak" style={`left:${p.streak.cx - p.streak.len / 2}px;top:${p.streak.cy}px;width:${p.streak.len}px;rotate:${p.streak.angle}deg`} />}
     </div>
   );
 }
@@ -826,14 +886,23 @@ export function CrowdCut({
   nextBoards?: BoardView[];
 }) {
   const now = useFrameNow();
-  const [start] = useState(Date.now());
   const [why, setWhy] = useState(false);
-  const t = now - start;
-  const slammed = t >= GAVEL_AT;
-  useEffect(() => {
-    const timer = setTimeout(() => play("gavel"), GAVEL_AT - 120);
-    return () => clearTimeout(timer);
+  // The screen's clock is its CSS animations' (Dec 12: they start a frame or more after the first render): every animation made at
+  // the first frame shares that start, and the gavel's taps, the drops, the slash and their sounds all count from it.
+  const root = useRef<HTMLDivElement>(null);
+  const [origin, setOrigin] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const first = root.current?.getAnimations?.({ subtree: true })[0];
+    if (!first) return setOrigin(performance.now());
+    let live = true;
+    first.ready.then(
+      (a) => live && setOrigin(typeof a.startTime === "number" ? a.startTime : performance.now()),
+      () => live && setOrigin(performance.now()),
+    );
+    return () => void (live = false);
   }, []);
+  const t = origin === null ? 0 : performance.now() - origin;
+  const slammed = t >= GAVEL_AT;
   const left = until ? Math.max(0, Math.ceil((until - now) / 1000)) : null;
   const aliveAfter = standings.filter((s) => !s.out).length - knockedOut.length;
   // The last cut: what comes next (team final, boss final or duel).
@@ -843,6 +912,7 @@ export function CrowdCut({
   const clock = moveClock ?? s.moveClockSeconds;
   const at = (step: number) => Math.max(s.clockRange[0], Math.min(s.clockRange[1], clock + step * s.clockStepSeconds));
   const cutNow = new Set(knockedOut.map((k) => k.id));
+  const tl = useMemo(() => cutTimeline(knockedOut.length), [stage]);
   // Fixed seats: by team (White left, Black right), then by id.
   const seats = useMemo(() => {
     const byId = (a: Standing, b: Standing) => (a.id < b.id ? -1 : 1);
@@ -855,6 +925,30 @@ export function CrowdCut({
     for (let r = 0; r < Math.ceil(Math.max(w.length, b.length) / 5); r++) out.push(...w.slice(r * 5, r * 5 + 5), ...b.slice(r * 5, r * 5 + 5));
     return out;
   }, [stage]);
+  // The names in the order they drop (each as its pawn fades): a side each in turn, in seat order.
+  const pile = useMemo(() => {
+    const going = seats.filter((p) => cutNow.has(p.id));
+    const w = going.filter((p) => p.team !== "b");
+    const b = going.filter((p) => p.team === "b");
+    const out: Standing[] = [];
+    for (let i = 0; i < Math.max(w.length, b.length); i++) out.push(...[w[i], b[i]].filter((p): p is Standing => !!p));
+    return out;
+  }, [stage]);
+  const dropOf = useMemo(() => new Map(pile.map((p, i) => [p.id, tl.drop(i)])), [stage]);
+  // The sounds, on the animations' clock: the gavel, a click as each name lands, the gavel again and the slash.
+  useEffect(() => {
+    if (origin === null) return;
+    const c = CUT_NAMES;
+    const at = (ms: number, sound: Parameters<typeof play>[0]) => setTimeout(() => play(sound), Math.max(0, origin + ms - performance.now()));
+    const timers = [at(GAVEL_AT - c.gavelLead, "gavel")];
+    if (pile.length) {
+      pile.forEach((_, i) => timers.push(at(tl.drop(i) + c.dropMs * c.landAt, "move")));
+      timers.push(at(tl.tap2 - c.gavelLead, "gavel"), at(tl.slash - c.slashLead, "gkSlash"));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [origin]);
+  // The second tap: the gavel lifts again (260 ms) and strikes on tap2.
+  const retap = pile.length > 0 && t >= tl.tap2 - 260;
   // Your score and the line (the last player through) when you go out, for the breakdown.
   const me = standings.find((p) => p.isYou);
   // Online, once you're out you stay on this screen and see the later cuts too.
@@ -876,7 +970,12 @@ export function CrowdCut({
   const nextMove = Number(nextFen?.[5]) || null;
   const cutMove = nextMove ? (nextFen?.[1] === "b" ? nextMove : nextMove - 1) : null;
   return (
-    <div class={`screen crowd-cut judge${slammed ? " slammed" : ""}${outView ? " out" : ""}`} onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}>
+    <div
+      ref={root}
+      class={`screen crowd-cut judge${slammed ? " slammed" : ""}${retap ? " retap" : ""}${outView ? " out" : ""}`}
+      style={`--slash:${tl.slash}ms`}
+      onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
+    >
       <div class="cut-head">
         <span class="cut-badge">CUT</span>
         <span>
@@ -892,19 +991,23 @@ export function CrowdCut({
         {seats.map((p) => {
           const side = p.team === "b" ? "b" : "w";
           const { look } = pawnLook(p);
-          const state = cutNow.has(p.id) ? (slammed ? " cut-now" : " doomed") : p.out ? " gone" : "";
+          // (Going out: it glows until its turn, then fades as its name drops: --d, on the screen's clock.)
+          const state = cutNow.has(p.id) ? (slammed ? " going cut-now" : " going doomed") : p.out ? " gone" : "";
           return (
-            <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : ""}`} title={p.isYou ? "You" : p.name}>
+            <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : ""}`} style={cutNow.has(p.id) ? `--d:${dropOf.get(p.id)}ms` : undefined} title={p.isYou ? "You" : p.name}>
               <Avatar look={look} side={side} />
             </span>
           );
         })}
       </div>
       {outView ? (
-        <CutOut match={match} slammed={slammed} youOut={youOut} standings={standings} cutNow={cutNow} me={me} line={line} stage={stage} cutMove={cutMove} nextMove={nextMove} onWhy={() => setWhy(true)} />
-      ) : slammed && (
+        <CutOut match={match} slammed={slammed} youOut={youOut} standings={standings} cutNow={cutNow} me={me} line={line} stage={stage} cutMove={cutMove} nextMove={nextMove} onWhy={() => setWhy(true)}>
+          <CutPile names={pile} tl={tl} tied={slammed} />
+        </CutOut>
+      ) : (
         <>
-          <p class={youOut || outBefore ? "out-msg" : "safe-msg"}>
+          {/* (The verdict's line is there from the first frame, empty until the gavel lands: nothing under it moves.) */}
+          <p class={`cut-verdict ${youOut || outBefore ? "out-msg" : "safe-msg"}`} style={slammed ? undefined : "visibility:hidden"}>
             {youOut
               ? `You're out, in ${match.placement}${ordinal(match.placement ?? 0)} place.`
               : outBefore
@@ -919,7 +1022,7 @@ export function CrowdCut({
                   ? `You're through to the ${versus(keep)}.`
                   : "You're through."}
           </p>
-          {youOut && (
+          {youOut && slammed && (
             <button
               type="button"
               class="btn btn-primary why-btn"
@@ -931,11 +1034,11 @@ export function CrowdCut({
               Why was I cut?
             </button>
           )}
-          {knockedOut.length ? <CutNames knockedOut={knockedOut} /> : <p class="muted small">Everyone at the cut line was tied, and ties go through.</p>}
+          <CutPile names={pile} tl={tl} tied={slammed} />
           {/* Out, you stay here until the results: quick chat with your team (online). */}
-          {(youOut || me?.out) && <ChatSection match={match} />}
+          {slammed && (youOut || me?.out) && <ChatSection match={match} />}
           {/* Or go: your place stands (online, home; solo, your result now). */}
-          {(youOut || me?.out) && match.exit === "leave" && (
+          {slammed && (youOut || me?.out) && match.exit === "leave" && (
             <button
               type="button"
               class="btn btn-secondary leave-match"
@@ -993,6 +1096,8 @@ export function CrowdCut({
         </>
       )}
       {left !== null && !outView && <p class="muted small cut-timer">Next round in {left}…</p>}
+      {/* The slash's damage pulse: once, red from the screen's edges. */}
+      {pile.length > 0 && <div class="cut-pulse" aria-hidden="true" />}
     </div>
   );
 }
@@ -1019,6 +1124,7 @@ function CutOut({
   cutMove,
   nextMove,
   onWhy,
+  children,
 }: {
   match: GameView;
   slammed: boolean;
@@ -1031,6 +1137,8 @@ function CutOut({
   cutMove: number | null;
   nextMove: number | null;
   onWhy: () => void;
+  /** The cut's pile of names (CutPile), under your place. */
+  children?: ComponentChildren;
 }) {
   const s = match.settings;
   const dp = scoreDp(s);
@@ -1058,6 +1166,7 @@ function CutOut({
           ? `Cut at move ${cutMove ?? "?"} · ${gap.toFixed(dp)} behind the last one through`
           : `You went out earlier · ${size ? `${size} a side still in` : "watching to the end"}`}
       </p>
+      {children}
       <button type="button" class="co-why" disabled={!canWhy} onClick={stop(onWhy)}>
         <strong>Why was I cut?</strong>
         <span class="muted">Breakdown ›</span>

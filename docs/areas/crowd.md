@@ -148,7 +148,11 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   `cutoff()` (how many would go through now) and each standing's `cut` flag (a team's line in 50 v 50, `towerView`).
   The cut is a judgment: every player's pawn in a 10 × 10 grid, the gavel, the verdict ("N out · M left", or "Nobody
   out, ties go through"), "Why was I cut?" (the elimination breakdown: "level with the last player through" only at the
-  last cut, with why). `stageBreakSeconds` 10.
+  last cut, with why). `stageBreakSeconds` 10. The names (Dec 12, `CutPile`; timing `CUT_NAMES` / `cutTimeline` in settings.ts): each
+  pawn going out fades in turn as its name drops onto a pile of slabs (yours gold), the gavel taps again, one slash cuts every name
+  and the halves fall away (32 out: gone by about 6.1 s). It runs on the CSS animations' own clock (sounds too). The verdict's line
+  and the pile's room are fixed from the first frame; on a short screen the pawn grid gives the pile its nine rows. Out, the pile
+  sits under your place (seven rows of five). Reduced motion: each step's end state at its moment.
 - **The AFK rule (50 v 50; Eric, Nov 4; `CROWD_MISSES`, docs/decisions/2026-11-04-crowd-votes-afk.md).** A miss gets a
   pick made for it, the timeout move (below) drawn by the position and the player (`hashPick`:
   nothing drawn from the match's random source), kept in `defaultMove` with `move` still null, so it never counts in the

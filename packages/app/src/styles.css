@@ -3933,30 +3933,6 @@ button.history-label {
   font-weight: 900;
   letter-spacing: 0.14em;
 }
-.cut-out {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  max-height: 120px;
-  overflow: hidden;
-}
-/* (Under .cut-out, so the chip outranks .player-name's plain-text look: the names are tappable.) */
-.cut-out .cut-name {
-  max-width: 100%;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-  text-decoration: line-through;
-}
-.cut-out .cut-name.you {
-  color: #ff4d4d;
-  text-decoration: none;
-  font-weight: 800;
-}
 .cut-vote-title {
   font-size: 16px;
   margin: 6px 0 0;
@@ -7937,31 +7913,327 @@ body:has(.gk-command) > .dk-plus {
   opacity: 0.14;
   filter: grayscale(1);
 }
-.grid-pawn.doomed {
-  animation: doomed 0.5s ease-in-out infinite alternate;
+/* A pawn going out (.doomed, then .cut-now once the gavel lands): it glows red until its turn (--d, on the screen's clock), then
+   fades as its name drops onto the pile. (One animation list from the first frame, so the gavel's tap doesn't restart it.) */
+.grid-pawn.going {
+  animation:
+    doomed 0.5s ease-in-out infinite alternate,
+    cut-pawn-out 420ms ease-out var(--d) forwards;
 }
 @keyframes doomed {
   to {
     filter: drop-shadow(0 0 3px #ef4444);
   }
 }
-.grid-pawn.cut-now {
-  opacity: 0.18;
-  filter: grayscale(1);
-  transform: translateY(3px) scale(0.92);
-  animation: cut-flash 600ms ease-out;
-}
-@keyframes cut-flash {
+@keyframes cut-pawn-out {
   0% {
     opacity: 1;
-    filter: drop-shadow(0 0 6px #ef4444) brightness(1.2);
-    transform: none;
+    filter: drop-shadow(0 0 6px #ef4444) brightness(1.3);
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0.18;
+    filter: grayscale(1);
+    transform: translateY(3px) scale(0.92);
   }
 }
 .grid-pawn.you {
   border-radius: 6px;
   box-shadow: 0 0 0 2px var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+/* The cut's screen is the window's height (nothing scrolls); the pile takes what's left under the verdict. On a short screen the pawn
+   grid gives up room so a 32-name pile keeps its rows apart (Dec 12): the grid is at most the height less everything else and
+   --pile-room (nine rows of four names, the biggest cut on a phone). */
+.crowd-cut.judge:not(.out) {
+  height: var(--app-h);
+}
+.crowd-cut.judge:not(.out) .pawn-grid {
+  flex: none;
+  /* (222 px: the screen's padding, the head, the gavel, the verdict, the timer and their gaps; 208 px: the pile's nine rows.) */
+  width: min(100%, 420px, calc(var(--app-h) - 222px - 208px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+/* Out (Dec 12): the pile under your place, seven rows of five (the biggest cut); the grid gives up what the screen lacks for it, down to
+   140 px (698 px: everything else on the out view, its foot included). A screen shorter than that scrolls, as before. */
+.crowd-cut.judge.out .pawn-grid {
+  width: min(100%, 300px, max(140px, calc(var(--app-h) - 698px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));
+}
+.cut-outview .cut-pile {
+  flex: none;
+  height: 160px;
+}
+.cut-verdict,
+.crowd-cut .cut-timer {
+  flex: none;
+  margin: 0;
+}
+/* (The names aren't buttons: their halves fall over what's below, so they never take a tap.) */
+.cut-pile {
+  position: relative;
+  pointer-events: none;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 220px;
+  width: 100%;
+}
+.cut-pile.has-names {
+  animation: judge-shake 260ms ease-out var(--slash);
+}
+.cut-tied {
+  margin: 0;
+}
+/* A name's slab: a small block in the game's own surfaces, a lit top edge and a darker foot for its depth, a dot for its side.
+   It drops onto the pile at --drop. */
+.cut-slab {
+  position: absolute;
+  height: 21px;
+  opacity: 0;
+  animation: cut-drop 320ms var(--drop) both;
+}
+@keyframes cut-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.06);
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(1.03, 0.94);
+  }
+  85% {
+    transform: translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cut-tile {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+  border-bottom: 3px solid color-mix(in srgb, var(--surface) 45%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 88%, #fff), var(--surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-align: left;
+}
+.cut-tile span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cut-slab.you .cut-tile.whole {
+  border-color: var(--accent);
+  border-bottom-color: color-mix(in srgb, var(--accent) 55%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 34%, var(--surface-2)), color-mix(in srgb, var(--accent) 16%, var(--surface)));
+  font-weight: 900;
+}
+.cut-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.cut-dot.w {
+  background: #f4f4f4;
+  box-shadow: 0 0 0 1px #000;
+}
+.cut-dot.b {
+  background: #15161a;
+  box-shadow: 0 0 0 1px #9aa2b1;
+}
+/* The slash (--slash): the whole slab goes, its two halves (cut along --cut) show, red, and fall away to either side. */
+.cut-tile.whole {
+  animation: cut-gone 1ms var(--slash) forwards;
+}
+@keyframes cut-gone {
+  to {
+    visibility: hidden;
+  }
+}
+.cut-tile.half {
+  visibility: hidden;
+  color: #ff4d4d;
+  border-color: rgba(255, 77, 77, 0.75);
+  border-bottom-color: #5a1216;
+  background: linear-gradient(180deg, color-mix(in srgb, #ff4d4d 26%, var(--surface-2)), color-mix(in srgb, #ff4d4d 12%, var(--surface)));
+}
+.cut-tile.half .cut-dot {
+  box-shadow: 0 0 0 1px #ff4d4d;
+}
+.cut-tile.a {
+  clip-path: polygon(0 0, 100% 0, 100% 15%, 0 85%);
+  animation: cut-fall-a 900ms var(--slash) forwards;
+}
+.cut-tile.b {
+  clip-path: polygon(0 85%, 100% 15%, 100% 100%, 0 100%);
+  animation: cut-fall-b 900ms var(--slash) forwards;
+}
+@keyframes cut-fall-a {
+  0% {
+    visibility: visible;
+    transform: none;
+    filter: brightness(2.2);
+  }
+  14% {
+    transform: translate(-5px, -3px) rotate(-3deg);
+    filter: none;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.5);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    visibility: visible;
+    opacity: 0;
+    transform: translate(-48px, 70px) rotate(-26deg);
+  }
+}
+@keyframes cut-fall-b {
+  0% {
+    visibility: visible;
+    transform: none;
+    filter: brightness(2.2);
+  }
+  14% {
+    transform: translate(5px, 3px) rotate(3deg);
+    filter: none;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.5);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    visibility: visible;
+    opacity: 0;
+    transform: translate(48px, 80px) rotate(22deg);
+  }
+}
+/* The cut's line on each slab, a flash along it as the slash passes. */
+.cut-slab::after {
+  content: "";
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  rotate: var(--cut);
+  background: #fff;
+  box-shadow: 0 0 6px 1px #ff3b3b;
+  opacity: 0;
+  animation: cut-line 260ms ease-out calc(var(--slash) - 40ms) forwards;
+}
+@keyframes cut-line {
+  0% {
+    opacity: 1;
+    clip-path: inset(0 100% 0 0);
+  }
+  40% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* The one big stroke across the whole pile (the boss level's lv-slash, larger). */
+.cut-streak {
+  position: absolute;
+  height: 4px;
+  margin-top: -2px;
+  z-index: 200;
+  pointer-events: none;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #fff 18%, #fff 82%, transparent);
+  box-shadow:
+    0 0 12px 3px rgba(255, 45, 45, 0.85),
+    0 0 3px #fff;
+  opacity: 0;
+  animation: cut-streak 300ms ease-out calc(var(--slash) - 80ms) forwards;
+}
+@keyframes cut-streak {
+  0% {
+    opacity: 1;
+    clip-path: inset(0 100% 0 0);
+  }
+  45% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+  }
+}
+/* The damage pulse: once, red from the screen's edges. */
+.cut-pulse {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 64px 6px rgba(255, 30, 30, 0.55);
+  animation: cut-pulse 560ms ease-out var(--slash) forwards;
+}
+@keyframes cut-pulse {
+  16% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* The gavel's second tap, once every name is down: it lifts again, then strikes as the first did (gavel-slam's curve). */
+.crowd-cut.judge.retap .gavel-piece.slam .gavel-swing {
+  animation: cut-retap 640ms both;
+}
+@keyframes cut-retap {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+  40% {
+    transform: rotate(-38deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 1);
+  }
+  73% {
+    transform: rotate(14deg);
+  }
+  85% {
+    transform: rotate(8deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+/* Reduced motion: each step's end state at its moment, nothing moving or flashing. */
+@media (prefers-reduced-motion: reduce) {
+  .cut-slab,
+  .cut-slab::after,
+  .cut-tile.whole,
+  .cut-tile.a,
+  .cut-tile.b,
+  .cut-pile.has-names,
+  .cut-streak,
+  .cut-pulse {
+    animation-duration: 1ms !important;
+  }
+  .grid-pawn.going {
+    animation: cut-pawn-out 1ms var(--d) forwards !important;
+  }
 }
 .crowd-cut .why-btn {
   flex: none;
@@ -7978,9 +8250,6 @@ body:has(.gk-command) > .dk-plus {
 }
 .crowd-cut.judge.out .gavel-piece {
   width: 52px;
-}
-.crowd-cut.judge.out .pawn-grid {
-  width: min(100%, 300px);
 }
 .cut-outview {
   /* (A computer's window is wide: the column a phone has, centered.) */
@@ -8108,11 +8377,6 @@ body:has(.gk-command) > .dk-plus {
 .co-note {
   margin: 6px 0 0;
   text-align: center;
-}
-.cut-out .cut-name.more {
-  text-decoration: none;
-  background: var(--accent);
-  color: var(--accent-text);
 }
 
 /* ---- Crate items ---- */
