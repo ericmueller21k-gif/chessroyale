@@ -7,6 +7,7 @@ const { N, wrapI } = await import("../src/town/camera.ts");
 const PLAN = (await import("../src/town/street-plan.json")).default;
 const { ROW_GROUND, STREET_BUILDINGS, STREET_LOTS } = await import("../src/town/street.ts");
 const { ROW_SIDES } = await import("../src/town/rows.ts");
+const { TOWN_FEEL } = await import("../src/town/feel.ts");
 const { ALL_HOMES, APRON, ARENA, BOARD_GROUND, WALL, COLISEUM, GARDEN, GRASS, HOMES, LAMPS, LOT, PARK, PAVING, PROPS, START, STATUES, TABLES, TOWN_BOTS, bossWalks, createTown, destFor, groundAt, homeDoor, inSquare, inWander, plotAt, stepsFrom, tick, walkable } =
   await import("../src/town/world.ts");
 const { hasTownBoss } = await import("../src/town/world.ts");
@@ -81,7 +82,9 @@ describe("the street town's layout is the plan's (Nov 5)", () => {
       }
       expect(b.look && b.at, b.name).toBeTruthy();
       if (b.kind === "tall") continue;
-      const side = ROW_SIDES.find((s) => s.street === b.street && s.facing === b.facing && Math.abs((b.facing === "S" || b.facing === "N" ? b.at!.y : b.at!.x) - (b.facing === "S" || b.facing === "W" ? s.d0 - 0.5 + s.inset : s.d0 + 0.5 - s.inset)) < 1e-9);
+      // (The town's shop stands TOWN_FEEL.shopStep forward of its row's line, as a shop front would: Dec 12, Eric.)
+      const inset = (s: { inset: number }) => s.inset - (b.look!.store ? TOWN_FEEL.shopStep : 0);
+      const side = ROW_SIDES.find((s) => s.street === b.street && s.facing === b.facing && Math.abs((b.facing === "S" || b.facing === "N" ? b.at!.y : b.at!.x) - (b.facing === "S" || b.facing === "W" ? s.d0 - 0.5 + inset(s) : s.d0 + 0.5 - inset(s))) < 1e-9);
       expect(side, b.name).toBeTruthy();
     }
     for (const p of fronts) {
