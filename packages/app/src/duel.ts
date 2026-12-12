@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, RESIDENTS, WATCH_REFUSED, botLook, cleanCountry, rankView, votedControl, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
+import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, cleanCountry, rankView, votedControl, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -98,6 +98,8 @@ export interface DuelSnapshot {
   town?: boolean;
   /** A Weekly Cup game (docs/areas/events.md): its event, round and board (null or missing: a ranked or bot game). */
   event?: { id: string; name: string; round: number; rounds: number | null; board: number } | null;
+  /** A test-ladder game (an admin's, server test-ladder.ts): the tester's side; their match menu has Win and Lose. Missing otherwise. */
+  testLadder?: Color;
 }
 
 /** A side's time left at `now` (only the side to move's runs, and only once the clocks run). */
@@ -117,6 +119,8 @@ export interface DuelSession {
   /** Offer a draw, or accept the other side's offer. */
   draw(): void;
   drawNo(): void;
+  /** The test ladder's Win and Lose (its tester's online game only: the server refuses anyone else's). */
+  testEnd?(win: boolean): void;
   /** Quick chat (none in the bot game). */
   readonly chat: MatchChat | null;
   dispose(): void;
@@ -405,7 +409,8 @@ export class NetDuel implements DuelSession {
       bot: false,
       you,
       phase,
-      players: v ? { w: { ...v.players.w }, b: { ...v.players.b } } : { w: you === "w" ? yourSide() : fallback, b: you === "b" ? yourSide() : fallback },
+      // (The test ladder's bot has no account: no profile to open from its name.)
+      players: v ? { w: seatOf(v.players.w), b: seatOf(v.players.b) } : { w: you === "w" ? yourSide() : fallback, b: you === "b" ? yourSide() : fallback },
       versusAt: v?.versusAt ?? null,
       voteAt: v?.voteAt ?? null,
       voteEndsAt: v?.voteEndsAt ?? null,
@@ -427,6 +432,7 @@ export class NetDuel implements DuelSession {
       end: v?.end ?? null,
       ...(v?.left ? { left: v.left } : {}),
       ...(v?.event ? { event: v.event } : {}),
+      ...(v?.testLadder ? { testLadder: v.testLadder } : {}),
       outcome: this.outcome,
       gone: this.gone,
     };
@@ -487,7 +493,14 @@ export class NetDuel implements DuelSession {
   drawNo() {
     this.send({ t: "drawNo" });
   }
+
+  testEnd(win: boolean) {
+    this.send({ t: win ? "testWin" : "testLose" });
+  }
 }
+
+/** A seat as the screens show it: the test ladder's bot (TEST_LADDER.botId, no account) with no profile behind its name. */
+const seatOf = (p: DuelSide): DuelSide => (p.uid === TEST_LADDER.botId ? { ...p, uid: null } : { ...p });
 
 /** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
 const OFFSET_KEEP_MS = 5 * 60_000;

@@ -8,7 +8,7 @@ import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
-import { account, limitedGuest, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
+import { account, limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
@@ -240,6 +240,55 @@ function TowerFloorJump() {
         </button>
       </div>
       <p class="fd-note tower-jump-line" role="status">
+        {line}
+      </p>
+    </div>
+  );
+}
+
+/** The test ladder's switch on the server (an admin's own account; server test-ladder.ts): its state, or null when it can't be read. */
+async function testLadderAsk(path: string, body?: unknown): Promise<{ on?: boolean; message?: string } | null> {
+  try {
+    const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const b = (await res.json().catch(() => ({}))) as { on?: boolean; message?: string };
+    return res.ok ? b : { message: b.message ?? "That didn't work. Try again." };
+  } catch {
+    return { message: "That didn't work. Try again." };
+  }
+}
+
+/**
+ * Ranked 1 v 1's test ladder (admins; Eric, Dec 11: "I want to like climb the ladder, see how everything feels"; server test-ladder.ts):
+ * on, ranked 1 v 1 seats you against the server's bot and the match menu has Win and Lose; off puts your 1 v 1 rank back to the start.
+ * Reset does that while it stays on. Greyed until the server has said where it stands; its line keeps its space.
+ */
+function TestLadder() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [line, setLine] = useState("");
+  useEffect(() => {
+    void testLadderAsk("/api/admin/test-ladder").then((a) => setOn(a?.on ?? null));
+  }, []);
+  const act = async (path: string, body: unknown, done: (on: boolean) => string) => {
+    setBusy(true);
+    setLine("");
+    const a = await testLadderAsk(path, body);
+    setBusy(false);
+    if (typeof a?.on === "boolean") {
+      setOn(a.on);
+      setLine(done(a.on));
+      void refreshProfile();
+    } else setLine(a?.message ?? "That didn't work. Try again.");
+  };
+  return (
+    <div class="test-ladder">
+      <Toggle title="1 v 1 test ladder" checked={!!on} disabled={on === null || busy} onChange={(v) => void act("/api/admin/test-ladder", { on: v }, (now) => (now ? "On. Your next ranked 1 v 1 is against a bot." : "Off. Your 1 v 1 rank is back to the start."))}>
+        Ranked 1 v 1 seats you against a bot, and the match menu has Win and Lose. Only your rank moves, and players never see it. Turning it off puts your 1 v 1 rank back to the start.
+      </Toggle>
+      <button type="button" class="fd-btn small" disabled={!on || busy} onClick={() => void act("/api/admin/test-ladder/reset", {}, () => "Your 1 v 1 rank is back to the start.")}>
+        Reset my 1 v 1 rank
+      </button>
+      <p class="fd-note test-ladder-line" role="status">
         {line}
       </p>
     </div>
@@ -557,6 +606,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             Off for now: the engine's winning chances in a bar beside the board, shown on no screen.
           </Toggle>
           <TowerFloorJump />
+          <TestLadder />
           <SoundReport />
           {/* (Auto chess, the demo, shelved: Eric, Oct 19. Testers only; its screen is /autochess.) */}
           {onAutoChess && (

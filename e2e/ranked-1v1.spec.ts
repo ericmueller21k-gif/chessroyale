@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { RANKED_1V1, rankView } from "@chessroyale/core";
-import { BOARD_SEL, REAL_SCREENS, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -233,6 +233,53 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   for (const p of [white, black]) await expect(p.locator(".es-earned-xp .es-earned-why")).toHaveText("No XP: the game ended before move 10.");
   expect(await record(black)).toMatchObject({ games: 1, wins: 1, losses: 0, rank: { label: "Placement 1/5" } });
   expect(await record(white)).toMatchObject({ games: 1, wins: 0, losses: 1 });
+});
+
+test("the test ladder (Eric, Dec 11: \"bots sit and join ... a button that just says like win\"): an admin's own switch in Settings; the bot sits down; Win ends it, the rank moves on the end page, the game kept as a test", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const page = await player(browser, "Tess Ladder");
+  const uid = await asServerAdmin(page);
+  // Past the placements, 10 RP short of the next division (Wood V – 70).
+  await localSql(page, `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES ('${uid}', 1000, 60, 10, 5, 5, 0, 70, ${Date.now()})`);
+  await page.goto("/settings?nolanding");
+  const toggle = page.locator(".test-ladder .fd-toggle");
+  await expect(toggle.getByRole("switch")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Reset my 1 v 1 rank" })).toBeDisabled();
+  await toggle.click();
+  await expect(page.locator(".test-ladder-line")).toHaveText("On. Your next ranked 1 v 1 is against a bot.");
+  await expect(page.getByRole("button", { name: "Reset my 1 v 1 rank" })).toBeEnabled();
+  // One tap to queue: the bot sits down after a short wait, and the game is a ranked 1 v 1's.
+  await page.goto("/1v1?nolanding&debug");
+  await inGame([page], 40_000);
+  const snap = () => page.evaluate(() => (window as unknown as { duel?: { snapshot(): { moves: string[]; testLadder?: string; you: string } } }).duel!.snapshot());
+  expect((await snap()).testLadder).toBe(await sideOf(page));
+  // Win is greyed until both first moves are made.
+  await page.getByRole("button", { name: "Match options" }).click();
+  await expect(page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Win this game (test ladder)" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await waitForPlay(page);
+  if ((await sideOf(page)) === "w") await tapMove(page, "e2e4");
+  else {
+    await expect.poll(async () => (await snap()).moves.length, { timeout: 15_000 }).toBe(1);
+    await tapMove(page, "e7e5");
+  }
+  await expect.poll(async () => (await snap()).moves.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Win this game (test ladder)" }).click();
+  await expect(page.getByTestId("es-title")).toHaveText("Victory!");
+  // The end page shows the rank change as a real win's: RP earned, and the division crossed (Wood V – 70 → Wood IV).
+  await expect(page.getByTestId("es-earned-rp")).toContainText("RP EARNED");
+  await expect(page.getByTestId("es-who-rp")).toHaveText("Wood IV", { timeout: 15_000 });
+  expect(await record(page)).toMatchObject({ games: 11, wins: 6, rank: { label: expect.stringMatching(/^Wood IV – /) } });
+  // Kept marked as a test, with nothing fair play reads; the bot has no rank.
+  expect(await localSql(page, `SELECT test_ladder, pre FROM ranked_1v1_games WHERE white_id = '${uid}' OR black_id = '${uid}'`)).toEqual([{ test_ladder: 1, pre: null }]);
+  expect(await localSql(page, "SELECT user_id FROM ranked_1v1 WHERE user_id = 'test-bot'")).toEqual([]);
+  // Off: the rank back to the start, so the climb never meets a real player.
+  await page.goto("/settings?nolanding");
+  await expect(toggle.getByRole("switch")).toBeChecked();
+  await toggle.click();
+  await expect(page.locator(".test-ladder-line")).toHaveText("Off. Your 1 v 1 rank is back to the start.");
+  expect(await record(page)).toMatchObject({ games: 0, rank: { label: "Placement 0/5" } });
 });
 
 test("typed chat in a 1 v 1 (Eric, Nov 25: \"i said hello, it never appeared, twice\"): your own line shows; told when the other doesn't see typed messages; they turn it on mid-game, read it and answer", { tag: "@phone-only" }, async ({ browser }) => {
