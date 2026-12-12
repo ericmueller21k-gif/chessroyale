@@ -254,10 +254,19 @@ export function layRow(side: RowSide, homes: readonly RowHome[]): Placed[] {
   // Depth: a corner's look-alike a deep box, the rest flat fronts.
   for (const p of out) if (p.kind === "look") p.look = { ...p.look!, depth: p.look!.corner ? side.cornerDepth : side.flat, flat: !p.look!.corner };
   // The town's shop (Dec 2): laid after every front is picked, in one look-alike's place at its exact span, so the row's other fronts
-  // stay as they were.
+  // stay as they were. Since Dec 12 (Eric: "there's a perfect spot where that yellow house is ... make it the size of both of them
+  // combined") it takes the look-alike on its left too: one front over both their spans.
   const k = side.shop ? out.findIndex((p) => p.kind === "home" && p.home === side.shop!.before) : -1;
-  const slot = k >= 0 ? out[k - side.shop!.back] : undefined;
-  if (slot?.kind === "look") slot.look = { ...slot.look!, store: true };
+  const si = k - (side.shop?.back ?? 0);
+  const slot = k >= 0 ? out[si] : undefined;
+  if (slot?.kind === "look") {
+    const left = out[si - 1];
+    if (left?.kind === "look" && !left.look!.corner) {
+      slot.s0 = left.s0;
+      out.splice(si - 1, 1);
+    }
+    slot.look = { ...slot.look!, w: Math.round((slot.s1 - slot.s0) * SQ) + 2 * ROW_OVERLAP_PX, store: true };
+  }
   return out;
 }
 

@@ -228,6 +228,8 @@ export const TOWN_FEEL = {
    * A home this makes too wide for its row's end slides inward along it, as any does (rows.ts).
    */
   streetHomeScale: { moo: 1.3, gingerbread: 1.3 } as Readonly<Record<string, number>>,
+  /** (Dec 12) How far (squares) the town's shop front stands forward of its row's building line (street.ts withRows): it juts out. */
+  shopStep: 0.15,
   /** While it turns, the clouds slide this many box widths a quarter turn (the sun stays put). */
   streetTurnClouds: 1.3,
   /**

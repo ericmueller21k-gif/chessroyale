@@ -16,6 +16,7 @@ import type { Design } from "./buildings.ts";
 import type { LookSpec } from "./lookalike.ts";
 import type { WallSpec } from "./wall.ts";
 import { layRow, ROW_PX, ROW_SIDES, type Facing, type RowHome, type RowSide } from "./rows.ts";
+import { TOWN_FEEL } from "./feel.ts";
 import type { HomeId } from "./home-boxes.ts";
 import { CAVEA, PORTAL_DEPTH, RING } from "./houses/coliseum-shape.ts";
 
@@ -141,7 +142,9 @@ function withRows(lots: StreetLot[]): StreetLot[] {
       }
       // (Its middle in the world: a row over the wrap brought back into [0, TOWN_W).)
       const mid = (((p.s0 + p.s1) / 2) % TOWN_W + TOWN_W) % TOWN_W;
-      const line = side.facing === "S" || side.facing === "W" ? side.d0 - 0.5 + side.inset : side.d0 + 0.5 - side.inset;
+      // (The town's shop steps forward of its row's line a little, as a shop front would: Dec 12, Eric: "it's not jetting out properly".)
+      const inset = side.inset - (p.look!.store ? TOWN_FEEL.shopStep : 0);
+      const line = side.facing === "S" || side.facing === "W" ? side.d0 - 0.5 + inset : side.d0 + 0.5 - inset;
       const a0 = Math.floor(mid - (p.s1 - p.s0) / 2 + 0.5);
       const w = Math.max(1, Math.round(p.s1 - p.s0));
       const d0 = Math.min(side.d0, side.d1);
