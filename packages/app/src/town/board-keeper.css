@@ -73,8 +73,11 @@
   width: 40px;
   height: 40px;
   border-radius: 6px;
-  border: 1.5px solid #12131a;
-  background: repeating-conic-gradient(var(--d) 0 25%, var(--l) 0 50%) 0 0 / 20px 20px;
+  /* (Its edge: the board's own soft gradient, as on the board, styles.css .hb-board::after.) */
+  border: 1.5px solid transparent;
+  background:
+    repeating-conic-gradient(var(--d) 0 25%, var(--l) 0 50%) 0 0 / 20px 20px padding-box,
+    linear-gradient(135deg, var(--l), var(--d)) border-box;
 }
 .bk-text {
   min-width: 0;
@@ -205,7 +208,7 @@
 .bk-pop .bk-swatch {
   width: 64px;
   height: 64px;
-  background-size: 32px 32px;
+  background-size: 32px 32px, auto;
 }
 .bk-pop-text {
   margin: 0;

@@ -19,6 +19,9 @@ const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ??
 const squareColors = (board: Locator) =>
   board.evaluate((el) => ({ dark: getComputedStyle(el).backgroundColor, light: getComputedStyle(el, "::before").backgroundColor }));
 
+/** The board's edge (.hb-board::after): its gradient, or "none". */
+const edge = (board: Locator) => board.evaluate((el) => getComputedStyle(el, "::after").borderImageSource);
+
 /** What's painted at the middle of an empty dark square (column 0, row 3 from the top, either way up) and an empty light one (column 1, row 3). */
 async function painted(page: Page, board: Locator): Promise<{ dark: string; light: string }> {
   const png = (await board.screenshot()).toString("base64");
@@ -90,6 +93,18 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   board = await matchBoard(page);
   expect(await squareColors(board)).toEqual(CLASSIC);
   await expect.poll(() => painted(page, board)).toEqual(CLASSIC);
+  // (The free three draw no edge; a bought board's is its own soft gradient, below.)
+  expect(await edge(board)).toBe("none");
+  // The marks main deepened on Gold and Green: the board keeper's Gold and Paragon Boards take them too.
+  const marks = (skin: string) =>
+    page.evaluate((s) => {
+      document.documentElement.setAttribute("data-board-colors", s);
+      const v = getComputedStyle(document.documentElement);
+      return [v.getPropertyValue("--ua-orange"), v.getPropertyValue("--ua-green")].map((x) => x.trim());
+    }, skin);
+  expect(await marks("gold-board")).toEqual(await marks("gold"));
+  expect(await marks("paragon-board")).toEqual(await marks("green"));
+  expect(await marks("gold-board")).not.toEqual(await marks("classic"));
 
   // Only this device: nothing about it was sent to the server.
   expect(requests.filter((r) => /boardColors|board-colors|brc\.board/i.test(r))).toEqual([]);
@@ -167,6 +182,8 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   const board = await matchBoard(page);
   expect(await squareColors(board)).toEqual(WALNUT);
   await expect.poll(() => painted(page, board)).toEqual(WALNUT);
+  // Its edge: a soft gradient from its light color to its dark (Eric, Dec 12), on the squares' rim (the board keeps its size).
+  expect(await edge(board)).toBe(`linear-gradient(135deg, ${WALNUT.light}, ${WALNUT.dark})`);
   // Settings: Walnut beside the free three, marked; Classic takes it off (the account keeps the board).
   await page.goto("/settings?debug");
   await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Classic Gold", "Walnut"]);

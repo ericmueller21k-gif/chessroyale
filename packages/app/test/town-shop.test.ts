@@ -71,10 +71,12 @@ describe("the board keeper's list", () => {
     expect(guest.every((r) => r.state === "guest" && r.line === "Make a free account to buy")).toBe(true);
   });
 
-  it("each board's colors are its stylesheet colors: its two squares, its own last move, its ink at 0.5 for the dots", () => {
+  it("each board's colors are its stylesheet colors: its two squares, its own last move, its ink at 0.5 for the dots, its edge a gradient of its two colors", () => {
     for (const b of BOARD_SKINS) {
       const v = boardVars(b);
       expect([v["--sq-light"], v["--sq-dark"], v["--sq-last"], v["--sq-dot"]]).toEqual([b.light, b.dark, b.last, `rgba(${b.ink}, 0.5)`]);
+      // Its edge: a soft gradient between its own two colors (Eric, Dec 12).
+      expect(v["--sq-edge"]).toBe(`linear-gradient(135deg, ${b.light}, ${b.dark})`);
     }
   });
 });

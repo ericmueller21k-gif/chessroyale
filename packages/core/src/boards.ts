@@ -1,6 +1,6 @@
 /**
  * The board keeper's boards (the town shop, Dec 12; Eric, Nov 28: "keep it just the color"): each a board's two square colors, its own
- * last-move color and its dots' color, nothing else (no frame, no motif). Seven rank boards (Gold … Transcendent: bought for coins once
+ * last-move color and its dots' color, and a thin soft edge from its own two colors (Eric, Dec 12; boardVars), no motif. Seven rank boards (Gold … Transcendent: bought for coins once
  * you have ever reached that rank) and five basics. Shared by the app (the keeper's list, Settings' Board colors, the stylesheet's
  * colors, the room's swatches) and the server (selling them: accounts.ts `buyItem`). Each is a shop item in the "board" slot
  * (shop.ts `SHOP_ITEMS`, id `board-<id>`): owned in the inventory, the one on your board in `equipped`. Hex values: the mockup's
@@ -86,5 +86,7 @@ export function boardVars(b: BoardSkin): Readonly<Record<string, string>> {
     "--sq-hover": `rgba(${b.ink}, 0.3)`,
     "--sq-coord-on-dark": white ? "rgba(255, 255, 255, 0.92)" : `rgba(${b.ink}, 0.9)`,
     "--sq-coord-on-light": `rgba(${b.ink}, 0.8)`,
+    /* Its edge (styles.css .hb-board::after): a soft gradient from its light color to its dark (Eric, Dec 12). */
+    "--sq-edge": `linear-gradient(135deg, ${b.light}, ${b.dark})`,
   };
 }
