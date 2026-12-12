@@ -1759,6 +1759,11 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 12, 04:35Z
+- #1377 (town-chat flake) main run 1410/0/0. #1378 (cut names) main run 1410/0/0, live on hunchess.com.
+- Keeper still (polar bear, stills/town-shop 1-keeper-sheet.png) sent to Eric. Asked the shop helper about a stray "Tap here to type" over the room's top-left wall (fix if its change, else note).
+- Watching for notes/pr-body-town-shop.md (bpuye56f6). Shop helper session_01JuCWRvzeyPvxhX5mzC8KS4 running alone (xhigh, full lane).
+
 ## Nov 21 ~05:25 UTC
 - MERGED: #866 pixel hearts (78afefe), #865 XP king turns (c0fcadd; full lane done: review + late-call fix 6364887 + delta OK). Watcher on c0fcadd deploy + main run.
 - RUNNING: Smudgy mask (xhigh, session_01JuCWRscjWXj2uB8v7c2C1K, claude/smudgy-shared-mask), watcher btfyheg6o.
