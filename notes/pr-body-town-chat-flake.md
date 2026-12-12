@@ -11,7 +11,7 @@ Title: town-chat: the scroll-back test holds the page's clock and reads each scr
 
 Guard note: impact.mjs flags town-chat.spec.ts as the guard of eric.md:183 (typing). That rule's checks are untouched.
 
-**Runs.** After the fix, under the same load: 20 phone + 20 desktop, 40 of 40 passed (with `--retries 0`). Over 50 more phone runs, there was one miss at the earlier "a touch on the stream's empty part" check: `elementFromPoint` hit a DIV. I couldn't get it again in 30 runs with logging, and that check is unchanged. Lane: light (a test-only change).
+**Runs.** After the fix, under the same load: 20 phone + 20 desktop, 40 of 40 passed (with `--retries 0`). Over 50 more phone runs, there was one miss at the earlier "a touch on the stream's empty part" check: `elementFromPoint` hit a DIV. I couldn't get it again in 30 runs with logging, and that check is unchanged. Lane: targeted (the brief's).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
