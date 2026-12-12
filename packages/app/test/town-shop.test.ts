@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD_SKINS, SHOP, boardItemId, boardVars } from "@chessroyale/core";
+import { BOARD_SKINS, SHOP, boardFrame, boardItemId, boardVars } from "@chessroyale/core";
 import { SHOP_PAWNSHOP_LAYOUT, SHOP_PAWNSHOP_N, SHOP_PAWNSHOP_SHOPPERS } from "../src/town/shops/pawnshop-art.ts";
 import { findPath, inTalkRange, makeRoom, stepsFrom, tapTarget, walkable } from "../src/town/shops/room.ts";
 import { TOWN_SHOP, roomDef } from "../src/town/shops/shops.ts";
@@ -71,12 +71,14 @@ describe("the board keeper's list", () => {
     expect(guest.every((r) => r.state === "guest" && r.line === "Make a free account to buy")).toBe(true);
   });
 
-  it("each board's colors are its stylesheet colors: its two squares, its own last move, its ink at 0.5 for the dots, its edge a gradient of its two colors", () => {
+  it("each board's colors are its stylesheet colors: its two squares, its own last move, its ink at 0.5 for the dots, its frame a blend of its two colors", () => {
     for (const b of BOARD_SKINS) {
       const v = boardVars(b);
       expect([v["--sq-light"], v["--sq-dark"], v["--sq-last"], v["--sq-dot"]]).toEqual([b.light, b.dark, b.last, `rgba(${b.ink}, 0.5)`]);
-      // Its edge: a soft gradient between its own two colors (Eric, Dec 12).
-      expect(v["--sq-edge"]).toBe(`linear-gradient(135deg, ${b.light}, ${b.dark})`);
+      // Its frame: a soft blend of its own two colors going around it (Eric, Dec 12): dark at the corners, mostly light between.
+      expect(v["--sq-edge"]).toMatch(new RegExp(`^conic-gradient\\(from 45deg, ${b.dark}, (#[0-9a-f]{6}), ${b.dark}, \\1, ${b.dark}\\)$`));
     }
+    // (Walnut's: its dark at the corners, 70% its light and 30% its dark between.)
+    expect(boardFrame(BOARD_SKINS.find((b) => b.id === "walnut")!)).toBe("conic-gradient(from 45deg, #b58863, #dec19c, #b58863, #dec19c, #b58863)");
   });
 });

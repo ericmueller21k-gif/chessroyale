@@ -19,7 +19,7 @@ const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ??
 const squareColors = (board: Locator) =>
   board.evaluate((el) => ({ dark: getComputedStyle(el).backgroundColor, light: getComputedStyle(el, "::before").backgroundColor }));
 
-/** The board's edge (.hb-board::after): its gradient, or "none". */
+/** The board's frame (.hb-board::after): its gradient, or "none". */
 const edge = (board: Locator) => board.evaluate((el) => getComputedStyle(el, "::after").borderImageSource);
 
 /** What's painted at the middle of an empty dark square (column 0, row 3 from the top, either way up) and an empty light one (column 1, row 3). */
@@ -93,7 +93,7 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   board = await matchBoard(page);
   expect(await squareColors(board)).toEqual(CLASSIC);
   await expect.poll(() => painted(page, board)).toEqual(CLASSIC);
-  // (The free three draw no edge; a bought board's is its own soft gradient, below.)
+  // (The free three draw no frame; a bought board's is a soft blend of its own two colors, below.)
   expect(await edge(board)).toBe("none");
   // The marks main deepened on Gold and Green: the board keeper's Gold and Paragon Boards take them too.
   const marks = (skin: string) =>
@@ -182,8 +182,9 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   const board = await matchBoard(page);
   expect(await squareColors(board)).toEqual(WALNUT);
   await expect.poll(() => painted(page, board)).toEqual(WALNUT);
-  // Its edge: a soft gradient from its light color to its dark (Eric, Dec 12), on the squares' rim (the board keeps its size).
-  expect(await edge(board)).toBe(`linear-gradient(135deg, ${WALNUT.light}, ${WALNUT.dark})`);
+  // Its frame (Eric, Dec 12): a soft blend of its two colors going around it, just outside the squares (the board keeps its size).
+  expect(await edge(board)).toBe("conic-gradient(from 45deg, rgb(181, 136, 99), rgb(222, 193, 156), rgb(181, 136, 99), rgb(222, 193, 156), rgb(181, 136, 99))");
+  expect(await board.evaluate((el) => parseFloat(getComputedStyle(el, "::after").borderImageOutset))).toBeGreaterThanOrEqual(3);
   // Settings: Walnut beside the free three, marked; Classic takes it off (the account keeps the board).
   await page.goto("/settings?debug");
   await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Classic Gold", "Walnut"]);

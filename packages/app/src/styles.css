@@ -499,7 +499,7 @@ p {
   --sq-hover: rgba(20, 85, 30, 0.3);
   --sq-coord-on-dark: rgba(255, 255, 255, 0.92);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
-  /* The board's edge (.hb-board::after): none on the free three; a bought board's is its own soft gradient (core boards.ts boardVars). */
+  /* The board's frame (.hb-board::after): none on the free three; a bought board's is a soft blend of its own two colors (core boardFrame). */
   --sq-edge: none;
   /* The 32 light squares (a8 first), as a mask for the board's light layer. */
   --sq-light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
@@ -551,16 +551,23 @@ p {
   -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
 }
-/* The board's edge (Eric, Dec 12: the bought boards' edges "look just like dashed lines"; "a fairly soft gradient" of their own two
-   colors, "it doesn't look like there's much of a border even is fine, but there's still kind of one"): a thin ring over the outer
-   squares' rim, so the board keeps its size and place, under the pieces. --sq-edge is none on the free three, so nothing shows there. */
+/* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
+   going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
+   of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its
+   size and place. About 7 px on a phone's board, up to 10 on a computer's. z-index -2: at the back of the board's row (a layer of its
+   own, .board-row), under the timer bars and the eval bar (-1) and everything else there; only the squares sit over it. --sq-edge is
+   none on the free three, so nothing shows there. */
 .hb-board::after {
+  --edge-w: clamp(3px, 2cqw, 10px);
   content: "";
   position: absolute;
   inset: 0;
+  z-index: -2;
   pointer-events: none;
-  border: clamp(1.5px, 0.5cqw, 3px) solid transparent;
-  border-image: var(--sq-edge) 1;
+  /* (Drawn outward from the squares' edge, its width and its outset alike: a border's width would be rounded down to whole pixels and
+     leave a hairline gap.) */
+  border: 0 solid transparent;
+  border-image: var(--sq-edge) 1 / var(--edge-w) / var(--edge-w);
 }
 .hb-manipulable .hb-board {
   cursor: pointer;

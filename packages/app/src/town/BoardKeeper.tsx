@@ -11,7 +11,7 @@
  * loads). The server checks everything again: its price, the rank, the coins (accounts.ts buyItem).
  */
 import { useEffect, useState } from "preact/hooks";
-import { BOARD_SKINS, boardItemId, boardPrice, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
+import { BOARD_SKINS, boardFrame, boardItemId, boardPrice, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
 import { account, boardOn, buyBoard, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
 import { Coin } from "../components/Coin.tsx";
 import { chunk } from "../stale.ts";
@@ -44,9 +44,9 @@ export function boardRows(a: { coins: number; owned: readonly string[]; worn: st
   });
 }
 
-/** A board's colors: four by four of its squares. */
+/** A board's colors: four by four of its squares, in its frame (core boardFrame, as on the board). */
 export function Swatch({ board }: { board: BoardSkin }) {
-  return <span class="bk-swatch" aria-hidden="true" style={{ "--l": board.light, "--d": board.dark }} />;
+  return <span class="bk-swatch" aria-hidden="true" style={{ "--l": board.light, "--d": board.dark, "--e": boardFrame(board) }} />;
 }
 
 type Preview = typeof import("./BoardPreview.tsx");

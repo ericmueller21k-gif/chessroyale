@@ -1,6 +1,6 @@
 /**
  * The board keeper's boards (the town shop, Dec 12; Eric, Nov 28: "keep it just the color"): each a board's two square colors, its own
- * last-move color and its dots' color, and a thin soft edge from its own two colors (Eric, Dec 12; boardVars), no motif. Seven rank boards (Gold … Transcendent: bought for coins once
+ * last-move color and its dots' color, and a frame just outside the squares, a soft blend of its own two colors (Eric, Dec 12; boardFrame), no motif. Seven rank boards (Gold … Transcendent: bought for coins once
  * you have ever reached that rank) and five basics. Shared by the app (the keeper's list, Settings' Board colors, the stylesheet's
  * colors, the room's swatches) and the server (selling them: accounts.ts `buyItem`). Each is a shop item in the "board" slot
  * (shop.ts `SHOP_ITEMS`, id `board-<id>`): owned in the inventory, the one on your board in `equipped`. Hex values: the mockup's
@@ -70,6 +70,22 @@ function luminance(hex: string): number {
   };
   return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
 }
+/** "#rrggbb" a share `t` of the way from `a` to `b`. */
+function mix(a: string, b: string, t: number): string {
+  const [x, y] = [parseInt(a.slice(1), 16), parseInt(b.slice(1), 16)];
+  const ch = (s: number) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0")}`;
+}
+/**
+ * A board's frame (Eric, Dec 12, his option C): a soft blend of its two colors going around it, its dark color at the corners and a
+ * mix of 70% light, 30% dark at the middle of each side. Drawn just outside the squares (styles.css .hb-board::after) and round the
+ * keeper's list's swatches.
+ */
+export const boardFrame = (b: BoardSkin): string => {
+  const m = mix(b.light, b.dark, 0.3);
+  return `conic-gradient(from 45deg, ${b.dark}, ${m}, ${b.dark}, ${m}, ${b.dark})`;
+};
+
 /**
  * The stylesheet's variables for a board (styles.css "Board colors": what every board colors itself from). The coordinates on a dark
  * square are white where white reads on it (2:1 or more), its ink where it doesn't (a pale dark square: Gold, Pearlescent, Blossom).
@@ -86,7 +102,6 @@ export function boardVars(b: BoardSkin): Readonly<Record<string, string>> {
     "--sq-hover": `rgba(${b.ink}, 0.3)`,
     "--sq-coord-on-dark": white ? "rgba(255, 255, 255, 0.92)" : `rgba(${b.ink}, 0.9)`,
     "--sq-coord-on-light": `rgba(${b.ink}, 0.8)`,
-    /* Its edge (styles.css .hb-board::after): a soft gradient from its light color to its dark (Eric, Dec 12). */
-    "--sq-edge": `linear-gradient(135deg, ${b.light}, ${b.dark})`,
+    "--sq-edge": boardFrame(b),
   };
 }
