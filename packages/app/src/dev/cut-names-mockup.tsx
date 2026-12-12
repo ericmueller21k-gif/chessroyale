@@ -165,7 +165,18 @@ function pile(n: number, boxW: number, boxH: number) {
   }
   // The cut's angle: each slab is cut from 85% down its left edge to 15% down its right.
   const angle = (-Math.atan2(0.7 * TILE_H, tw) * 180) / Math.PI;
-  return { tw, spots, angle, overlap: step < rise };
+  // The big stroke: corner to corner across the pile itself (at least as steep as the slabs' cut), a little past each end.
+  const x0 = Math.min(...spots.map((s) => s.x));
+  const x1 = Math.max(...spots.map((s) => s.x)) + tw;
+  const y0 = Math.min(...spots.map((s) => s.y));
+  const y1 = Math.max(...spots.map((s) => s.y)) + TILE_H;
+  const streak = {
+    cx: (x0 + x1) / 2,
+    cy: (y0 + y1) / 2,
+    len: Math.hypot(x1 - x0, y1 - y0) * 1.08,
+    angle: Math.min(angle, (-Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI),
+  };
+  return { tw, spots, angle, streak, overlap: step < rise };
 }
 
 function Stack({ cut, tl }: { cut: P[]; tl: ReturnType<typeof cutTimeline> }) {
@@ -203,7 +214,7 @@ function Stack({ cut, tl }: { cut: P[]; tl: ReturnType<typeof cutTimeline> }) {
             </div>
           );
         })}
-      <div class="cn-streak" style={p ? `rotate:${p.angle * 1.6}deg` : ""} />
+      {p && <div class="cn-streak" style={`left:${p.streak.cx - p.streak.len / 2}px;top:${p.streak.cy}px;width:${p.streak.len}px;rotate:${p.streak.angle}deg`} />}
     </div>
   );
 }
@@ -211,7 +222,11 @@ function Stack({ cut, tl }: { cut: P[]; tl: ReturnType<typeof cutTimeline> }) {
 function Cut({ n, at, onDone }: { n: number; at: number | null; onDone?: () => void }) {
   const data = useMemo(() => players(n), [n]);
   const tl = useMemo(() => cutTimeline(n), [n]);
-  const [start] = useState(() => performance.now());
+  const [start] = useState(() => {
+    // (When the cut screen opened, on the wall clock: the videos line their sound up by it.)
+    (window as unknown as { __cutStart: number }).__cutStart = Date.now();
+    return performance.now();
+  });
   const [now, setNow] = useState(() => performance.now());
   const t = at ?? now - start;
   useEffect(() => {
@@ -305,7 +320,7 @@ function App() {
 }
 
 // For the videos: the game's sound bus, to record what the page plays (scripts' cut-names-video.mjs).
-(window as unknown as { __gameBus: typeof gameBus }).__gameBus = gameBus;
+(window as unknown as { __cnAudio: unknown }).__cnAudio = { gameBus, unlockAudio };
 
 const style = document.createElement("style");
 style.textContent = `
@@ -340,11 +355,13 @@ style.textContent = `
   100% { transform: rotate(0deg); }
 }
 
-/* The pile's room: whatever the screen has left, fixed from the first frame; the names never push anything. */
+/* The pile's room: what the screen has left, up to 220 px (on a tall screen the pile stays under the verdict), fixed from the first
+   frame; the names never push anything. */
 .cn-stack {
   position: relative;
   flex: 1 1 0;
-  min-height: 80px;
+  min-height: 0;
+  max-height: 220px;
   width: 100%;
   animation: judge-shake 260ms ease-out calc(var(--slash) - var(--at));
 }
@@ -438,9 +455,6 @@ style.textContent = `
 /* The one big stroke across the whole pile (the boss level's lv-slash, larger). */
 .cn-streak {
   position: absolute;
-  left: -8%;
-  width: 116%;
-  top: 55%;
   height: 4px;
   margin-top: -2px;
   z-index: 200;
@@ -463,8 +477,7 @@ style.textContent = `
   z-index: 300;
   pointer-events: none;
   opacity: 0;
-  box-shadow: inset 0 0 90px 18px rgba(255, 30, 30, 0.5);
-  background: radial-gradient(ellipse at center, transparent 60%, rgba(255, 20, 20, 0.16));
+  box-shadow: inset 0 0 64px 6px rgba(255, 30, 30, 0.55);
   animation: cn-pulse 560ms ease-out calc(var(--slash) - var(--at)) forwards;
 }
 @keyframes cn-pulse {
