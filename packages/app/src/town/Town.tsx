@@ -53,7 +53,7 @@ import { SELECT_SOUND, TOWN_SOUNDS, townSound } from "../characters/boss-select.
 import { TOWN_W, colI, newPt, newXY, proj, rel, rowI, wrapFX, wrapFY, wrapI } from "./camera.ts";
 import { HIDDEN_ROOM_FEEL, SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { ZEBRA_OUTSIDE_LINES, pickLine } from "./shops/zebra-lines.ts";
-import { canChallengeInside, homeTheme, isReturnPoint, roomDef, roomMusicFor, roomMusicOn, shopOf } from "./shops/shops.ts";
+import { canChallengeInside, homeTheme, isReturnPoint, roomDef, roomMusicFor, roomMusicOn, shopOf, type RoomId } from "./shops/shops.ts";
 import { loadExtras, type RoomCards, type RoomHost } from "./shops/extras.ts";
 import type { RoomPart } from "./shops/room.ts";
 import type { LoadedRoom, RoomIntro, ShopCtl, ShopRoom } from "./shops/ShopRoom.tsx";
@@ -161,7 +161,7 @@ type Ctl = ReturnType<typeof startTown>;
 /** Where you were in the town as the page had to load again (stale.ts, a deploy's missing files), and the room or challenge opening. */
 interface TownPlace {
   stand: Stand;
-  open: { home: HomeId; challenge: boolean } | null;
+  open: { home: RoomId; challenge: boolean } | null;
 }
 /** That place, the first time the town opens after that reload (null any other time, or for anything that doesn't read as one). */
 function townPlaceBack(): TownPlace | null {
@@ -406,7 +406,7 @@ export function TownScreen({
    * The home a door is opening now (its "Go in", a boss's challenge, the door between two rooms), kept with where you stand should the
    * page have to load again for it (stale.ts: a deploy took its files): it comes back with that room or challenge opening.
    */
-  const opening = useRef<{ home: HomeId; challenge: boolean } | null>(null);
+  const opening = useRef<{ home: RoomId; challenge: boolean } | null>(null);
   /** The back button (or Go out) tapped while the room was still fading in: out as soon as it has (Nov 12: the tap was lost). */
   const outNext = useRef(false);
   /**
@@ -514,7 +514,7 @@ export function TownScreen({
    * only as you walk out to it, `goOut`). It didn't load: back where you were (the street as it was, the room you were in, or, opened
    * straight in, the street after all). True once the room is shown; `shopReady` lifts the black.
    */
-  const enterRoom = async (home: HomeId, part: RoomPart, how: Way): Promise<boolean> => {
+  const enterRoom = async (home: RoomId, part: RoomPart, how: Way): Promise<boolean> => {
     const F = SHOP_FEEL;
     const was = insideNow.current;
     const def = roomDef(home, part);
@@ -541,7 +541,9 @@ export function TownScreen({
       .then(async (m) => ({ room: await (floor === undefined ? m.loadRoom(home, part) : m.loadTowerFloor(floor)), View: m.ShopRoom }))
       .catch(() => null);
     const more = def ? loadExtras(def, host).catch(() => null) : Promise.resolve(null);
-    const intro = fights ? chunk(import("./shops/intro.ts")).then(async (m) => ({ m, intro: await m.loadIntro(home) })).catch(() => null) : null;
+    // (The town shop has no boss: nothing to fight there.)
+    const boss = home === "shop" ? null : home;
+    const intro = fights && boss ? chunk(import("./shops/intro.ts")).then(async (m) => ({ m, intro: await m.loadIntro(boss) })).catch(() => null) : null;
     const cv = townCanvas();
     if (door) {
       // (The town zooms in on the door, `x`, `y` in the box, and fades to black.)
@@ -601,7 +603,7 @@ export function TownScreen({
       View: got.View,
       fx: extras.fx,
       cards: extras.cards,
-      intro: fight && fightIntro ? { intro: fightIntro, onMarks: () => step("onMarks"), onDone: () => void stormIn(home, fight.m, fightIntro) } : null,
+      intro: fight && fightIntro ? { intro: fightIntro, onMarks: () => step("onMarks"), onDone: () => void (boss && stormIn(boss, fight.m, fightIntro)) } : null,
       // (The room's mount: a new one each time through a door.)
       n: (was?.n ?? 0) + 1,
       ...(arrived !== undefined ? { arrived } : {}),
@@ -618,7 +620,7 @@ export function TownScreen({
    * A boss's challenge (`challenge`) goes in the same way, the boss beside you, with its intro's art loading too; the room plays it.
    * `clerk`: this walk in was the town chat's "Go to the tower" (you land by its keeper; his card opens from a tap on him: Dec 9).
    */
-  const goIn = async (id: HomeId, x: number, y: number, challenge = false, clerk = false) => {
+  const goIn = async (id: RoomId, x: number, y: number, challenge = false, clerk = false) => {
     if (doorBusy.current) return;
     outNext.current = false;
     passNext.current = null;
@@ -1009,7 +1011,7 @@ export function TownScreen({
     if (byDoor.current && at) {
       byDoor.current = false;
       roomMusic(roomMusicFor(at.room.def));
-      setBanner({ ...areaBannerOf(at.room.def, HOMES.find((h) => h.id === at.room.def.home)?.name ?? ""), n: ++bannerN.current });
+      setBanner({ ...areaBannerOf(at.room.def, HOMES.find((h) => h.id === at.room.def.home)?.name ?? at.room.def.title ?? ""), n: ++bannerN.current });
     }
     fadeTo(0, bar ? 0 : SHOP_FEEL.fadeMs);
     setTimeout(() => {
@@ -1340,7 +1342,7 @@ export function TownScreen({
       {framed ? (
         <>
           {/* (The page's title stays for screen readers.) */}
-          <h1 class="town-sr-title">{inside ? (HOMES.find((h) => h.id === inside.room.def.home)?.name ?? "Town square") : "Town square"}</h1>
+          <h1 class="town-sr-title">{inside ? (HOMES.find((h) => h.id === inside.room.def.home)?.name ?? inside.room.def.title ?? "Town square") : "Town square"}</h1>
           {slot && createPortal(<TownChatTools map mapDisabled={!!inside} />, slot)}
         </>
       ) : (
@@ -1356,7 +1358,7 @@ export function TownScreen({
             </svg>
           </button>
           {/* (Inside a shop, the shop's name: "Babur's Circus"; Nov 2.) */}
-          <h1 class="town-sr-title">{inside ? (HOMES.find((h) => h.id === inside.room.def.home)?.name ?? "Town square") : "Town square"}</h1>
+          <h1 class="town-sr-title">{inside ? (HOMES.find((h) => h.id === inside.room.def.home)?.name ?? inside.room.def.title ?? "Town square") : "Town square"}</h1>
           <TownChatTools map mapDisabled={!!inside} pages={pages} />
         </header>
       )}
@@ -1519,11 +1521,11 @@ export function TownScreen({
               </>
             )}
             {/* The town's shop (Dec 2, shop-front.ts): "Shop" and "Go in", centered as a home's with its inside built; you walk to its door
-                and Shop & crates opens over the town, as the bar's button opens it. */}
+                and go in to the board keeper's room (Dec 12). Shop & crates stays the bar's button. */}
             {card?.kind === "shop" && (
               <>
                 <h2>Shop</h2>
-                <button type="button" class="town-btn primary" onClick={() => ctl.current?.goShop(() => pages?.shop())}>
+                <button type="button" class="town-btn primary" onClick={() => ctl.current?.goShop((x, y) => void goIn("shop", x, y))}>
                   Go in
                 </button>
               </>
@@ -2331,7 +2333,7 @@ function startTown(
   /** That walk is the town chat's "Go to the tower" (set with `goingIn`, so a walk elsewhere calls it off with it). */
   let goingClerk = false;
   /** The shop's "Go in" sent you to its door (Dec 2): what opens Shop & crates once you stand there (null: none). */
-  let goingShop: (() => void) | null = null;
+  let goingShop: ((x: number, y: number) => void) | null = null;
   /**
    * A boss's challenge (shops/challenge.ts): the boss walking to its door with you (its index in the bosses; -1: none), and where you
    * stood as you challenged it (the battle's "Back to town" brings you back there).
@@ -2595,11 +2597,13 @@ function startTown(
         onPlay(s, r.spriteFace(town.meet.bot));
       }
     }
-    // At the shop's door after its "Go in" (Dec 2): Shop & crates opens over the town.
-    if (goingShop && !town.you.walker.moving()) {
+    // At the shop's door after its "Go in" (Dec 2): the town zooms in on its door and you go in to the board keeper's room (Dec 12).
+    if (goingShop && !town.you.walker.moving() && SHOP_PLACE) {
       const open = goingShop;
       goingShop = null;
-      open();
+      const at = { x: r.W / 2, y: r.H / 2 };
+      (eng ?? r).squareAt(SHOP_PLACE.door.c, SHOP_PLACE.door.r, at);
+      open(at.x, at.y);
     }
     // At a shop's door after its "Go in": the town zooms in on the door and you go in (TownScreen's goIn).
     if (goingIn >= 0 && !town.you.walker.moving()) {
@@ -4243,7 +4247,7 @@ function startTown(
       glide = null;
     },
     /** The shop's "Go in" (Dec 2): you walk to its door (or stand there already), and `open` (Shop & crates) runs once you're there. */
-    goShop: (open: () => void) => {
+    goShop: (open: (x: number, y: number) => void) => {
       if (!SHOP_PLACE) return;
       setCard(null);
       leaveClose();

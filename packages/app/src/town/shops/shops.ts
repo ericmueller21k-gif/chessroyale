@@ -18,9 +18,17 @@ import type { RoomScene } from "./room-kit.ts";
 import type { RoomCards, RoomHost } from "./extras.ts";
 import { ZEBRA_BACK_LINES } from "./zebra-lines.ts";
 
+/**
+ * What a room belongs to: a home, or the town shop (Dec 12: its board keeper's room behind the shop's door on Colosseum Row, shop-front.ts;
+ * no home of a boss, so not a HomeId).
+ */
+export type RoomId = HomeId | "shop";
+
 export interface ShopDef {
-  /** Its home. */
-  home: HomeId;
+  /** Its home (or the town shop). */
+  home: RoomId;
+  /** Its name in the page's header and its banner where no home names it (the town shop's "Shop"). */
+  title?: string;
   /** The boss whose shop it is, as the town names it ("Babur"). */
   boss: string;
   /** Its crate's name, word for word ("Babur's Boss Crate"); null: none yet (Rolling Dough, Nov 11: its Shopkeeper's chat only). */
@@ -86,7 +94,7 @@ export interface ShopDef {
    */
   talkAt?: readonly Sq[];
   /** The Shopkeeper: the boss's kid (its sheet's name in town/sidekicks/), drawn at `at` (a square, fractions allowed). */
-  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender";
+  kid: "babur" | "puddles" | "alfil" | "bigboy" | "timber" | "blitz" | "hollowdog" | "rooster" | "dealer" | "elf" | "folioturtle" | "smudgykeeper" | "funkeeper" | "zebrakeeper" | "swampkeeper" | "towerclerk" | "birdiebartender" | "pawnkeeper";
   at: readonly [number, number];
   /**
    * Drawn at the art's own size, this many of the room's pixels (37 a square) from its feet to the top of its idle, rather than the
@@ -348,7 +356,7 @@ export const RECLUSE_ROOMS: Readonly<Record<"front" | "landing" | "top", ShopDef
  * Challenge stays greyed, "Coming soon", and the talk beat still plays. (The Hidden Boss's room has its own card since Nov 13: the
  * room's challenge of four, HiddenRoom.tsx, never this path.)
  */
-export const canChallengeInside = (id: HomeId): boolean => id !== "recluse" && BOSS_ROSTER.some((b) => b.id === id && adminPlayable(b));
+export const canChallengeInside = (id: RoomId): boolean => id !== "recluse" && id !== "shop" && BOSS_ROSTER.some((b) => b.id === id && adminPlayable(b));
 /** A home's room: its front (the shop, from the town), its back room, or a floor of the walk-up. */
 /**
  * The Battle Tower's floor room (PR 11b, Nov 19), up the lobby's elevator: the same room every floor (its number on its walls), nobody's
@@ -377,8 +385,34 @@ export const TOWER_FLOOR: ShopDef = {
   cards: () => chunk(import("../tower-cards.tsx")).then((m) => m.TOWER_FLOOR_CARDS),
 };
 
-export const roomDef = (id: HomeId, part: RoomPart = "front"): ShopDef | null =>
-  (id === "recluse" && part !== "back" ? RECLUSE_ROOMS[part] : id === "tower" && part === "top" ? TOWER_FLOOR : part === "back" ? BACK_ROOMS[id] : part === "front" ? SHOPS[id] : null) ?? null;
+/**
+ * The town shop's room (Dec 12; the mockup Eric approved Nov 28, "there's no questions"): through the shop's door on Colosseum Row, the
+ * board keeper, a little fuzzy polar bear (Eric, Dec 12), behind his counter at the back, drawn at his art's size (his face, eyeshade
+ * and apron's bib clear the 32 px counter). His tag and card say "Boards"; his card is his list of boards (town/BoardKeeper.tsx), opened
+ * as you come up to his counter, as every shop's. No crate, no boss: the town's own music plays on inside. A bright shop: the day tone.
+ */
+export const TOWN_SHOP: ShopDef = {
+  home: "shop",
+  title: "Shop",
+  boss: "the town",
+  name: "Boards",
+  crate: null,
+  music: null,
+  kid: "pawnkeeper",
+  at: [4.5, 2.5],
+  tall: 46,
+  keeper: [{ c: 4, r: 2 }, { c: 5, r: 2 }],
+  talkAt: [{ c: 3, r: 4 }, { c: 4, r: 4 }, { c: 5, r: 4 }, { c: 6, r: 4 }],
+  prizes: [],
+  roof: "store",
+  chatTone: "day",
+  // (Its side walls, the two shoppers and the items on the plinths and tables: pawnshop-scene.ts. Its card: the keeper's list.)
+  scene: () => chunk(import("./pawnshop-scene.ts")).then((m) => m.pawnShopFx()),
+  cards: () => chunk(import("../board-cards.tsx")).then((m) => m.BOARD_SHOP_CARDS),
+};
+
+export const roomDef = (id: RoomId, part: RoomPart = "front"): ShopDef | null =>
+  (id === "shop" ? (part === "front" ? TOWN_SHOP : null) : id === "recluse" && part !== "back" ? RECLUSE_ROOMS[part] : id === "tower" && part === "top" ? TOWER_FLOOR : part === "back" ? BACK_ROOMS[id] : part === "front" ? SHOPS[id] : null) ?? null;
 
 /** The theme a room plays as it shows (themes.json): its own (`music`), or its home's; null: none. */
 export const roomTheme = (def: ShopDef): string | null => (def.music === undefined ? def.home : def.music);
@@ -386,11 +420,11 @@ export const roomTheme = (def: ShopDef): string | null => (def.music === undefin
  * Whether a home's rooms play their own theme as you walk in: every home with ROOM_BOSS_MUSIC on; with it off (Eric, Nov 23: "walking
  * into a building no longer triggers the boss's music") only ROOM_OWN_MUSIC's (the Battle Tower, Eric, Nov 28).
  */
-export const roomMusicOn = (id: HomeId): boolean => ROOM_BOSS_MUSIC || ROOM_OWN_MUSIC.includes(id);
+export const roomMusicOn = (id: RoomId): boolean => id !== "shop" && (ROOM_BOSS_MUSIC || ROOM_OWN_MUSIC.includes(id));
 /** The theme a room plays as it shows (Town.tsx): its own (roomTheme) where roomMusicOn; otherwise none, so the town's carries on inside. */
 export const roomMusicFor = (def: ShopDef): string | null => (roomMusicOn(def.home) ? roomTheme(def) : null);
 /** The theme to load as you go in at a home's door (its rooms' theme: the walk-up's is its top floor's, his room's). */
-export const homeTheme = (id: HomeId): string => (id === "recluse" ? RECLUSE_ROOMS.top.music! : id);
+export const homeTheme = (id: RoomId): string => (id === "recluse" ? RECLUSE_ROOMS.top.music! : id);
 /** The shop inside a home, or null: every other home has no "Go in" yet. */
 export const shopOf = (id: HomeId): ShopDef | null => roomDef(id);
 /** Whether a building is the town's return point (`ShopDef.returnPoint`): the only kind the town opens straight into (town/spot.ts). */
@@ -428,7 +462,7 @@ export const prizeRows = (s: ShopDef): { id: string; name: string; kind: string;
 export const POOL_LINE = `+ ${BOSS_CRATE_POOL.length} Beta Crate items, Common to Epic`;
 
 /** What you hold of a boss's tokens and of crate keys: your locker's, as the server last said. */
-export const bossHoldings = (boss: HomeId): Holdings => tokenCount(boss);
+export const bossHoldings = (boss: RoomId): Holdings => tokenCount(boss);
 
 /** You hold enough to buy the crate that way (its button is greyed otherwise; the server checks again). */
 export const canAfford = (h: Holdings, way: CrateWay): boolean => {
@@ -450,8 +484,8 @@ export const gotLine = (crate: string) => `You got ${crate}!`;
  * Buys a boss's crate one of its two ways. Every buy button goes through here, and only here: the server takes the price (the
  * tokens, and the key) and puts the crate in your inventory, unopened, in one transaction (server/boss-tokens.ts), or says why not.
  */
-export async function buyBossCrate(boss: HomeId, way: CrateWay): Promise<BuyResult> {
-  const crate = bossCrateOf(boss);
+export async function buyBossCrate(boss: RoomId, way: CrateWay): Promise<BuyResult> {
+  const crate = boss === "shop" ? null : bossCrateOf(boss);
   if (!crate) return { ok: false, message: "This crate isn't sold yet." };
   try {
     await buyBossCrateOnServer(crate.id, way);

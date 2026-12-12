@@ -14,6 +14,7 @@ export * from "./tower-shop.ts";
 export * from "./tower-dice.ts";
 export { RATING_CURVE } from "./rating-curve.ts";
 export * from "./shop.ts";
+export * from "./boards.ts";
 export * from "./payments.ts";
 export * from "./chat.ts";
 export * from "./crates.ts";

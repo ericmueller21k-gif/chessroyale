@@ -117,7 +117,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
             {/* (A paid chat pack retired from chat, Dec 3, shows greyed until it's redrawn: nothing hidden. The free Basics left for good.) */}
             {SHOP_ITEMS.filter((i) => shown && i.slot === slot && (i.slot !== "chat" || shopOffersPack(i.look.pack ?? "") || !!chatPack(i.look.pack ?? "")?.retired && !chatPack(i.look.pack ?? "")?.free)).map((item) => {
               const owned = shop.owned.includes(item.id);
-              const equipped = item.slot !== "chat" && shop.equipped[item.slot] === item.id;
+              const equipped = item.slot !== "chat" && item.slot !== "board" && shop.equipped[item.slot] === item.id;
               // Chat packs: their lines are the preview, and owning one is all it takes (nothing to equip).
               const pack = item.slot === "chat" ? chatPack(item.look.pack ?? "") : undefined;
               if (pack?.retired) {

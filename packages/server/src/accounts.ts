@@ -1916,11 +1916,14 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   const copies = admin ? adminShopCopies(all) : [];
   const owned = [...all, ...copies];
   const equipped = Object.fromEntries(SHOP_CATEGORIES.filter((c) => !c.ownOnly).map((c) => [c.slot, starterItem(c.slot).id])) as Record<EquipSlot, string>;
+  // (The board keeper's board on your boards, Dec 12: its `equipped` row, slot "board", while you own it; none: the free colors.)
+  let board: string | null = null;
   for (const r of rows) {
     const item = shopItem(r.item_id);
-    if (item && item.slot !== "chat" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
+    if (item?.slot === "board" && r.slot === "board" && owned.includes(item.id)) board = item.id;
+    else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
-  return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), ...(copies.length ? { admin: copies } : {}) };
+  return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), board, ...(copies.length ? { admin: copies } : {}) };
 }
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */
