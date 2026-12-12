@@ -1121,6 +1121,43 @@ export const CROWD_CUTS: readonly CrowdCut[] = [
   { after: 42, keep: 1 },
 ];
 
+/**
+ * The cut screen's names (Eric, Dec 12: "The cut is slick yea, good to go"; docs/areas/crowd.md, "The cut"), in ms from the screen's
+ * first frame. The gavel taps; the pawns going out fade one by one, each name dropping onto a pile as its pawn fades; the gavel
+ * taps again; one slash cuts every name at once and the halves fall away. The biggest cut (32) is gone by about 6.1 s, inside
+ * the 10 s break (stageBreakSeconds).
+ */
+export const CUT_NAMES = {
+  /** The gavel's first tap (the judgment). */
+  gavelAt: 1500,
+  /** The first name drops this long after the screen opens. */
+  dropsFrom: 1800,
+  /** The step between two names, at most; a big cut shares `dropsWithin` between its names (32 names: 77 ms apart). */
+  stepMax: 180,
+  dropsWithin: 2400,
+  /** One name's drop onto the pile, and the share of it at which the name lands (its click). */
+  dropMs: 320,
+  landAt: 0.7,
+  /** The second tap, after the last name lands; the slash, after that tap. */
+  retapAfter: 350,
+  slashAfter: 300,
+  /** The halves falling away. */
+  fallMs: 900,
+  /** The gavel's sound leads its strike by this much; the slash's sound, by this much. */
+  gavelLead: 120,
+  slashLead: 60,
+} as const;
+
+/** When each step of the cut's names happens, for `n` names (CUT_NAMES): name i drops at drop(i), the second tap, the slash. */
+export function cutTimeline(n: number) {
+  const c = CUT_NAMES;
+  const step = n > 1 ? Math.min(c.stepMax, c.dropsWithin / (n - 1)) : 0;
+  const drop = (i: number) => Math.round(c.dropsFrom + i * step);
+  const tap2 = drop(Math.max(0, n - 1)) + c.dropMs + c.retapAfter;
+  const slash = tap2 + c.slashAfter;
+  return { step, drop, tap2, slash, end: slash + c.fallMs };
+}
+
 /** A Crowd 50 v 50's lobby: 100 players, 50 a side (CROWD_SETTINGS.lobbySize). */
 export const CROWD_LOBBY_SIZE = 100;
 
