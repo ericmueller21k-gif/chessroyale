@@ -7945,23 +7945,32 @@ body:has(.gk-command) > .dk-plus {
 /* The cut's screen is the window's height (nothing scrolls); the pile takes what's left under the verdict. On a short screen the pawn
    grid gives up room so a 32-name pile keeps its rows apart (Dec 12): the grid is at most the height less everything else and
    --pile-room (nine rows of four names, the biggest cut on a phone). */
-.crowd-cut.judge {
-  --pile-room: 206px;
-}
 .crowd-cut.judge:not(.out) {
   height: var(--app-h);
 }
 .crowd-cut.judge:not(.out) .pawn-grid {
   flex: none;
-  width: min(100%, 420px, calc(var(--app-h) - 425px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  /* (222 px: the screen's padding, the head, the gavel, the verdict, the timer and their gaps; 208 px: the pile's nine rows.) */
+  width: min(100%, 420px, calc(var(--app-h) - 222px - 208px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+/* Out (Dec 12): the pile under your place, seven rows of five (the biggest cut); the grid gives up what the screen lacks for it, down to
+   140 px (698 px: everything else on the out view, its foot included). A screen shorter than that scrolls, as before. */
+.crowd-cut.judge.out .pawn-grid {
+  width: min(100%, 300px, max(140px, calc(var(--app-h) - 698px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));
+}
+.cut-outview .cut-pile {
+  flex: none;
+  height: 160px;
 }
 .cut-verdict,
 .crowd-cut .cut-timer {
   flex: none;
   margin: 0;
 }
+/* (The names aren't buttons: their halves fall over what's below, so they never take a tap.) */
 .cut-pile {
   position: relative;
+  pointer-events: none;
   flex: 1 1 0;
   min-height: 0;
   max-height: 220px;
@@ -8241,9 +8250,6 @@ body:has(.gk-command) > .dk-plus {
 }
 .crowd-cut.judge.out .gavel-piece {
   width: 52px;
-}
-.crowd-cut.judge.out .pawn-grid {
-  width: min(100%, 300px);
 }
 .cut-outview {
   /* (A computer's window is wide: the column a phone has, centered.) */

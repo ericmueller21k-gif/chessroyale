@@ -1137,7 +1137,7 @@ function CutOut({
   cutMove: number | null;
   nextMove: number | null;
   onWhy: () => void;
-  /** The cut's pile of names (CutPile), under the still-in box. */
+  /** The cut's pile of names (CutPile), under your place. */
   children?: ComponentChildren;
 }) {
   const s = match.settings;
@@ -1166,6 +1166,7 @@ function CutOut({
           ? `Cut at move ${cutMove ?? "?"} · ${gap.toFixed(dp)} behind the last one through`
           : `You went out earlier · ${size ? `${size} a side still in` : "watching to the end"}`}
       </p>
+      {children}
       <button type="button" class="co-why" disabled={!canWhy} onClick={stop(onWhy)}>
         <strong>Why was I cut?</strong>
         <span class="muted">Breakdown ›</span>
@@ -1191,7 +1192,6 @@ function CutOut({
           ))}
         </div>
       </div>
-      {children}
       {/* (Chat with your team is a tab of the scoreboard while you spectate.) */}
       <div class="co-foot">
         <div class="co-buttons">

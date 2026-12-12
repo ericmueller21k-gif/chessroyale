@@ -4,7 +4,7 @@ import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
 const phase = (p: any) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
 
-test("narrow phones: the top bar's numbers stay clear of the options button, and the cut lists whole rows of names", async ({ browser }) => {
+test("narrow phones: the top bar's numbers stay clear of the options button, and the cut piles every name out in whole rows, then slashes them, moving nothing", async ({ browser }) => {
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");
   // 360 px and 375 px wide (the layout is the same in both schemes; one of each).
@@ -69,21 +69,48 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
     expect(await phase(page)).toBe("stageBreak");
     await page.evaluate(() => clearTimeout((window as any).match.timer));
     expect(await page.evaluate(() => (window as any).match.phase.youOut), `${device}: you went through`).toBe(false);
-    const names = page.locator(".crowd-cut .cut-out");
-    await expect(names).toBeVisible({ timeout: 5000 });
-    const list = await names.evaluate((box) => {
-      const b = box.getBoundingClientRect();
-      const chips = [...box.children].map((c) => ({ bottom: c.getBoundingClientRect().bottom, text: (c as HTMLElement).innerText, struck: getComputedStyle(c).textDecorationLine }));
-      return { bottom: b.bottom, chips };
+    // The cut's names as a pile (Dec 12, Eric: "The cut is slick yea, good to go"): the verdict's line, the pawn grid and the pile's
+    // box keep their places from the screen's first moment through the slash, so nothing moves.
+    const pile = page.locator(".crowd-cut .cut-pile");
+    await expect(pile).toBeVisible({ timeout: 5000 });
+    const boxes = () =>
+      page.evaluate(() =>
+        // (Layout boxes: the gavel's shake and the slash's are transforms on top, on purpose.)
+        [".crowd-cut .pawn-grid", ".crowd-cut .cut-verdict", ".crowd-cut .cut-pile"].map((sel) => {
+          const b = document.querySelector<HTMLElement>(sel)!;
+          return [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight].join(",");
+        }),
+      );
+    const first = await boxes();
+    // Every name out is on the pile (one slab each, the names as the cut has them), each whole inside the pile's box, and the
+    // rows clear of each other, so every name reads (a 32-name pile on a 360 px phone: nine rows of four).
+    const out: string[] = await page.evaluate(() => (window as any).match.phase.knockedOut.map((k: any) => (k.isYou ? "You" : k.name)));
+    await expect(page.locator(".crowd-cut .cut-head")).toContainText(`${out.length} out`);
+    await expect(pile.locator(".cut-slab")).toHaveCount(out.length);
+    const laid = await pile.evaluate((box) => {
+      const slabs = [...box.querySelectorAll<HTMLElement>(".cut-slab")];
+      return {
+        w: box.clientWidth,
+        h: box.clientHeight,
+        names: slabs.map((s) => s.querySelector(".cut-tile.whole")!.textContent),
+        // (Layout boxes: the drop and the slight tilt are transforms on top.)
+        slabs: slabs.map((s) => ({ x: s.offsetLeft, y: s.offsetTop, w: s.offsetWidth, h: s.offsetHeight })),
+      };
     });
-    // Every name shown is whole (no row cut in half), struck through, and "+N" counts the rest of those out.
-    const out: number = await page.evaluate(() => (window as any).match.phase.knockedOut.length);
-    await expect(page.locator(".crowd-cut .cut-head")).toContainText(`${out} out`);
-    for (const c of list.chips) expect(c.bottom, `${device}: "${c.text}" is cut off`).toBeLessThanOrEqual(list.bottom + 0.5);
-    const more = list.chips.at(-1)!;
-    expect(more.text).toBe(`+${out - (list.chips.length - 1)}`);
-    for (const c of list.chips.slice(0, -1)) expect(c.struck).toBe("line-through");
-    expect(list.chips.length).toBeGreaterThanOrEqual(5);
+    expect([...laid.names].sort(), device).toEqual([...out].sort());
+    for (const s of laid.slabs) {
+      expect(s.x, `${device}: a slab off the pile's left`).toBeGreaterThanOrEqual(-2);
+      expect(s.x + s.w, `${device}: a slab off the pile's right`).toBeLessThanOrEqual(laid.w + 2);
+      expect(s.y, `${device}: a slab above the pile's box`).toBeGreaterThanOrEqual(0);
+      expect(s.y + s.h, `${device}: a slab below the pile's box`).toBeLessThanOrEqual(laid.h);
+      expect(s.w, `${device}: a slab too narrow to read`).toBeGreaterThanOrEqual(60);
+    }
+    const rows = [...new Set(laid.slabs.map((s) => s.y))].sort((a, b) => a - b);
+    for (let i = 1; i < rows.length; i++) expect(rows[i]! - rows[i - 1]!, `${device}: two rows of names overlap`).toBeGreaterThanOrEqual(laid.slabs[0]!.h);
+    // Then the slash (about 6 s in, for the biggest cut): every name is cut and gone, and nothing has moved.
+    await expect(pile.locator(".cut-tile.whole").first()).toBeHidden({ timeout: 10_000 });
+    await expect.poll(() => pile.locator(".cut-tile.whole").evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== "hidden").length), { timeout: 10_000 }).toBe(0);
+    expect(await boxes(), `${device}: the cut screen moved`).toEqual(first);
   }
 });
 
