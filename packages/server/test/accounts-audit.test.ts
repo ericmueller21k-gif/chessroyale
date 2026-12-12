@@ -495,6 +495,7 @@ describe("one Origin check for every request that changes something (Dec 3)", ()
     ["DELETE", "/api/admin/test-accounts"],
     ["POST", "/api/admin/residents"],
     ["POST", "/api/admin/friend-bots"],
+    ["POST", "/api/admin/test-ladder"],
     ["POST", "/api/admin/payments/refund"],
     ["POST", "/admin/fairplay/case/someone"],
     ["POST", "/admin/payments/account/someone"],
@@ -761,6 +762,8 @@ describe("every admin page and admin API refuses an admin's session older than A
     ["GET", "/api/admin/residents/deep", "none"],
     ["GET", "/api/admin/residents/replay", "none"],
     ["GET", "/api/admin/friend-bots", "none"],
+    ["GET", "/api/admin/test-ladder", "none"],
+    ["GET", "/api/admin/test-ladder/reset", "none"],
   ];
   const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
 
