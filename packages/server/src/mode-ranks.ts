@@ -48,12 +48,13 @@ export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: 
  * A player's record in a mode, read for the lobby as they take their seat and again, fresh, as their result is written: their stored
  * row, or a new one seeded from their ranked records elsewhere (core seedModeRating: 50 v 50 from the 1 v 1 rating; Squads from the
  * 50 v 50 rating, else the 1 v 1 rating; else the start). Never from the account's Rating, which casual play moves (the audit's pass 3,
- * #2). One read. Null: no such account.
+ * #2), nor from an admin's 1 v 1 rating while their test ladder is on (a climb against the server's bot, test-ladder.ts; the review's 3).
+ * One read. Null: no such account.
  */
 export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Promise<{ record: ModeRecord; stored: boolean } | null> {
   const row = await sql.first<{ duel: number | null; crowd: number | null } & { [K in keyof ModeRow]: ModeRow[K] | null }>(
     `SELECT d.rating AS duel, c.rating AS crowd, m.rating, m.rd, m.games, m.wins, m.ladder, m.peak, m.last_at, m.last_match
-     FROM users u LEFT JOIN ranked_1v1 d ON d.user_id = u.id LEFT JOIN ranked_modes c ON c.user_id = u.id AND c.mode = 'crowd'
+     FROM users u LEFT JOIN ranked_1v1 d ON d.user_id = u.id AND u.test_ladder IS NULL LEFT JOIN ranked_modes c ON c.user_id = u.id AND c.mode = 'crowd'
        LEFT JOIN ranked_modes m ON m.user_id = u.id AND m.mode = ?
      WHERE u.id = ?`,
     mode,

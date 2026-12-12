@@ -9,7 +9,7 @@ import { Board } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { Avatar } from "../components/Items.tsx";
 import { BrainLoadingCard } from "../components/BrainLoading.tsx";
-import { MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
+import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
@@ -360,7 +360,7 @@ export function DuelFront({
  * is the chat over one row of actions; on the end page it's the result's column (the same frame, the board unchanged). A phone and a touch
  * tablet keep their layouts.
  */
-function DuelWide({ top, bottom, board, panel, exit, class: cls }: { top: VNode; bottom: VNode; board: VNode; panel: ComponentChildren; exit: MatchExit | null; class: string }) {
+function DuelWide({ top, bottom, board, panel, exit, extra, class: cls }: { top: VNode; bottom: VNode; board: VNode; panel: ComponentChildren; exit: MatchExit | null; extra?: ComponentChildren; class: string }) {
   return (
     <div class={`screen game duel-screen dv-frame${cls}`}>
       <div class="board-area">
@@ -372,7 +372,7 @@ function DuelWide({ top, bottom, board, panel, exit, class: cls }: { top: VNode;
         <div class="dv-box">{panel}</div>
         {/* (After the panel in the page, before it on screen: the gear's confirm is the page's last Resign button.) */}
         <div class="dv-gear">
-          <MatchMenu exit={exit} />
+          <MatchMenu exit={exit} extra={extra} />
         </div>
       </div>
     </div>
@@ -431,6 +431,14 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     : abortable
       ? { kind: "leave", note: abortNote(leaves), go: () => session.resign() }
       : { kind: "resign", note: resignNote(leaves, mine, placed), go: () => session.resign() };
+  // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
+  // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
+  const testRows = snap.testLadder === you && session.testEnd && (
+    <>
+      <ActionRow label="Win this game (test ladder)" disabled={over || snap.phase !== "play" || snap.moves.length < 2} onClick={() => session.testEnd?.(true)} />
+      <ActionRow label="Lose this game (test ladder)" disabled={over || snap.phase !== "play" || snap.moves.length < 2} onClick={() => session.testEnd?.(false)} />
+    </>
+  );
   const theirName = snap.players[them].name;
   const people: ChatPeople = {
     nameOf: (id) => (id === "w" || id === "b" ? snap.players[id].name : "?"),
@@ -529,6 +537,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       <DuelWide
         class={over ? " over" : ""}
         exit={exit}
+        extra={testRows}
         top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine, snap)} />}
         board={board}
         bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} lead={chip} />}
@@ -548,7 +557,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
           <h1>{modeName(snap)}</h1>
           <span class="dv-control">{modeSub(snap, clockLine)}</span>
         </div>
-        <MatchMenu exit={exit} />
+        <MatchMenu exit={exit} extra={testRows} />
       </div>
       <div class="board-area">
         <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} />

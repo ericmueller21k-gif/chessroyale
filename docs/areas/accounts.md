@@ -244,6 +244,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   address: 409) and signs a script in as it (not an admin's own browser), GET lists their fair play, DELETE removes them all as any deleted
   account (results re-keyed, ledger kept), fair play's file too. They play as anyone (nothing granted), are left out of the "Top N%" and 1 v
   1's top places, and their reports never count toward a review. `scripts/cheater-demo.ts` plays with them ([fairplay.md](fairplay.md)).
+- **An admin's 1 v 1 test ladder** (Dec 12; `test-ladder.ts`, [ranked.md](ranked.md)): `users.test_ladder` 1 while an admin has it on for their own
+  account (`GET`/`POST /api/admin/test-ladder`, `/reset`: an admin's fresh session, as every admin route); off clears it and their 1 v 1 rank.
 - **Residents** (Nov 25; `residents.ts`, [the decision](../decisions/2026-11-25-residents-server.md)): `/api/admin/residents` (an admin, the e2e's
   key, or Access with `RESIDENTS_CLIENT_ID`'s token, or `TEST_ACCOUNTS_CLIENT_ID`'s until PR 3): POST `{name, look?}` makes `<slug>@resident.hunchess`
   (`users.resident` = 1; new: its look and 0-3 common items, op `resident-seed:<ledger id>`) and signs the program in (its live cookie kept, else a

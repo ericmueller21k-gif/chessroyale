@@ -5355,6 +5355,33 @@ export const FRIENDS = {
 } as const;
 
 /**
+ * Ranked 1 v 1's test ladder (Eric, Dec 11: "I just want to be able to queue 1v1, bots sit and join ... a button that just says like
+ * win ... I want to like climb the ladder, see how everything feels"; server/src/test-ladder.ts, docs/decisions/2026-12-12-test-ladder.md):
+ * an admin who switched it on for their own account (Settings, "Testing") meets the server's own bot in ranked 1 v 1, and may end a game
+ * with Win or Lose. Only that account's rank moves; the game is kept marked as a test, fair play never reads it, and the account is left
+ * out of the public ladder (LEFT_OUT).
+ */
+export const TEST_LADDER = {
+  /** The search before the bot sits down (ms, a random wait in this range): about what a busy queue takes. */
+  waitMs: [2000, 5000] as readonly [number, number],
+  /** The bot's hidden rating: the tester's own, give or take up to this, so each game is about an even match (as the queue pairs). */
+  ratingSpread: 60,
+  /** The bot as an opponent in the rank math: a settled, established player (no Rank Protection halving). */
+  botRd: 60,
+  botGames: 100,
+  /** Its pick in the vote after the vote opens, and each move's think (ms), as a resident's (RESIDENTS.duel.pickMs). */
+  pickMs: [1500, 5000] as readonly [number, number],
+  moveMs: [700, 3000] as readonly [number, number],
+  /** A move never takes more than this share of the bot's clock left, so it doesn't flag in Bullet. */
+  clockShare: 1 / 30,
+  /** The bot's seat id (no account has it: account ids are 16 random characters), and the name a profile's recent games give it. */
+  botId: "test-bot",
+  recentName: "Test bot",
+  /** Its name in the game when no resident is there to lend one (a test server). */
+  fallbackName: "Practice Bot",
+} as const;
+
+/**
  * Friend bots (Eric, Nov 20: "some bots on my friends list that like have random activity showing ... as real as we can get"): test
  * accounts an admin adds to their own friends list from /admin/ops, whose presence is worked out from the time and each bot's id
  * (server/src/friend-bot-schedule.ts): no timers, no writes. docs/decisions/2026-11-20-friend-bots.md.

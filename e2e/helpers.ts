@@ -759,6 +759,17 @@ export async function asAdmin(page: Page) {
       // The page is gone: nothing to answer.
     }
   });
+  // (Settings' Testing reads the test ladder's switch from the server, which answers an admin only the app knows of "Not found", as every
+  // admin route: read as off, as a new admin's, so the browser logs no failed load. A real admin's answer goes through: asServerAdmin.)
+  await page.route("**/api/admin/test-ladder", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    try {
+      const res = await route.fetch();
+      await route.fulfill(res.status() === 404 ? { json: { on: false } } : { response: res });
+    } catch {
+      // The page is gone: nothing to answer.
+    }
+  });
 }
 
 /**

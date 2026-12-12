@@ -28274,6 +28274,19 @@ body.mo-on .mm-scrim {
   min-height: 1.4em;
   margin: 0;
 }
+/* An admin's 1 v 1 test ladder (Settings, testing): its switch, Reset under it, and a line that keeps its height. */
+.test-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.test-ladder > .fd-btn {
+  align-self: flex-start;
+}
+.test-ladder-line {
+  min-height: 1.4em;
+  margin: 0;
+}
 .sound-report-text {
   width: 100%;
   box-sizing: border-box;

@@ -316,7 +316,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   engine's best" and marks a move "≈ engine". Summaries from before are worked out again from their stored deep results by the schedule, once
   each (`recountDeep`, matches played before `RECOUNT_BEFORE` only: remove both after a week of catching up nothing). Its numbers: `reports/fairplay.md`, "Near the engine's best" (`fairplay-maia.ts`: Maia 2200-2600 people).
 - **1 v 1** (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; [ranked.md](ranked.md); settings `FAIRPLAY.duel`; numbers
-  `reports/fairplay-duel.md`): every ranked game is checked automatically. The decisions, in order:
+  `reports/fairplay-duel.md`): every ranked game is checked automatically (but an admin's test-ladder game against the server's bot: kept
+  with `test_ladder` 1, no `pre`, settled at once, no device asked; [ranked.md](ranked.md), "The test ladder"). The decisions, in order:
   [2026-12-01-duel-detection.md](../decisions/2026-12-01-duel-detection.md) (devices first, the fast path),
   [-v2.md](../decisions/2026-12-01-duel-detection-v2.md) (the human-move check, the anchor),
   [-top.md](../decisions/2026-12-01-duel-detection-top.md) (past Maia's range),

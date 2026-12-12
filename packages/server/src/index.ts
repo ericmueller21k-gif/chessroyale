@@ -23,6 +23,7 @@ import { purgeReplays } from "./judge-replays.ts";
 import { eraseOldSales, retryRefunds } from "./purchases.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
+import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
@@ -325,6 +326,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Friend bots on an admin's own friends list (admins, the e2e's key with a session: friend-bots.ts).
     const bots = await handleFriendBots(request, env);
     if (bots) return bots;
+    // Ranked 1 v 1's test ladder, an admin's own switch (test-ladder.ts): on, off, reset.
+    const testLadder = await handleTestLadder(request, env);
+    if (testLadder) return testLadder;
     // Fair play's review page and the automated reviewer's API (admins and the reviewer's token only).
     const review = await handleAdmin(request, env, caseMailer(env), waitUntil, containerSearch(env));
     if (review) return review;
@@ -674,7 +678,20 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       if (await inCupPlay(sql, me.id, now).catch(() => false)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
+      // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
+      // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
+      const testing = await testLadderOn(sql, env, me);
       const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
+      if (testing) {
+        // (One game at a time, as the queue's: the account's open game, a test's or a real one, is in the same queue's memory.)
+        const mm = await queue(false);
+        const seat = await seatTestLadder(sql, { player, rating, colors }, (c, players, opts) => env.DUELS.get(env.DUELS.idFromName(c)).create(c, players, opts), {
+          open: () => mm.duelOpenGame(me.id),
+          seated: (code) => mm.duelSeated(me.id, code),
+        });
+        if (seat && "playing" in seat) return json({ message: ALREADY_PLAYING }, 409);
+        return seat ? json({ code: seat.code, ticket: testLadderTicket(seat.code), botRating: Math.round(rating) }) : json({ message: "Couldn't find a match. Try again." }, 500);
+      }
       const clock = Number(url.searchParams.get("clock"));
       const testSeconds = url.searchParams.has("clock") && Number.isFinite(clock) && clock > 0 && (await testSwitches(request, env, waitUntil)) ? Math.min(3600, Math.round(clock)) : null;
       // (The first answer also carries the hidden rating, rounded: the bot a player may choose meets them there.)
@@ -716,6 +733,13 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   }
   if (url.pathname === "/api/1v1/cancel" && request.method === "POST") {
     if (!ticket) return json({});
+    // (A test-ladder game's ticket names its game: the tester's Cancel ends it for them as the queue's would. test-ladder.ts.)
+    const tl = testLadderCode(ticket);
+    if (tl) {
+      const me = await accountOf(request, env, waitUntil).catch(() => null);
+      if (me) await env.DUELS.get(env.DUELS.idFromName(tl)).abandon(me.id).catch(() => undefined);
+      return json({});
+    }
     // (Both queues, the usual one and the engine pool's: a ticket made before a Release, or before the pool, is in the other one. The #618
     // review, m3.)
     for (const engine of [false, true]) {

@@ -384,6 +384,10 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Residents (Nov 25, 2026; residents.ts): 1 for an account the residents program plays (a dummy email at resident.hunchess). Unlike
   // `test`, it counts on rankings and in name search; fair play records it but never opens a case for it (fairplay.ts). NULL for everyone else.
   { table: "users", column: "resident", type: "INTEGER" },
+  // Ranked 1 v 1's test ladder (Dec 12, 2026; test-ladder.ts): 1 while an admin has it on for their own account (they meet the server's
+  // bot, and only their rank moves); NULL for everyone else, and again once it's switched off (their 1 v 1 rank back to the start). While
+  // it's 1 the account is left out of the public ladder (LEFT_OUT) and its public profile shows no 1 v 1 rank.
+  { table: "users", column: "test_ladder", type: "INTEGER" },
   // The email choices made at sign-up (Dec 2, 2026; docs/decisions/2026-12-02-email-choices.md): 1 yes, 0 no, NULL never made (reads as
   // no: an email goes only on a recorded yes; the #1130 review's 2 and 3). Sign-in codes and security notices go regardless.
   { table: "users", column: "email_updates", type: "INTEGER" },
@@ -437,6 +441,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
+  // (The admins with the test ladder on (a few at most), so LEFT_OUT's clause for them is a search, never a scan: ranked-schema.ts,
+  // test-ladder.ts. Its WHERE is LEFT_OUT's, word for word: SQLite uses a partial index only for a query that says the same.)
+  `CREATE INDEX IF NOT EXISTS users_test_ladder ON users (id) WHERE test_ladder = 1`,
   // (Guests by when they were last seen, for the idle guests' purge: account-data.ts purgeIdleGuests, Dec 3. Its WHERE is IDLE_GUEST's.)
   `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
@@ -1809,9 +1816,9 @@ export function raidStats(rows: ResultRow[]): RaidStats {
  */
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
-  const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null }>(
+  const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null; test_ladder: number | null }>(
     // (A closed account is seen as a deleted one, Dec 2: no profile, as for an id that's gone.)
-    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test FROM users WHERE id = ? AND closed_at IS NULL",
+    "SELECT id, name, icon, email, created_at, last_seen, rating, hide_online, pawn_color, test, test_ladder FROM users WHERE id = ? AND closed_at IS NULL",
     userId,
   );
   if (!u) return null;
@@ -1852,7 +1859,8 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     rating: banned ? null : rating,
     topPercent: banned ? null : top,
     banned,
-    ranked1v1: banned ? null : await rankedSummary(sql, u.id, admins),
+    // (An admin's test ladder, on: their climb against the server's bot is never shown to players. test-ladder.ts.)
+    ranked1v1: banned || u.test_ladder === 1 ? null : await rankedSummary(sql, u.id, admins),
     crowdRank: banned || !shown("crowd") ? null : await modeSummary(sql, u.id, "crowd", now),
     squadsRank: banned || !shown("squads") ? null : await modeSummary(sql, u.id, "squads", now),
     level: levelOf(await xpOf(sql, u.id)),

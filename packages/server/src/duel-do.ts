@@ -8,6 +8,7 @@ import { chatBlock } from "./chat-mod.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
 import type { GameReport } from "./events.ts";
 import { judgeAsks, judgeRequest } from "./fairplay-duel.ts";
+import { recordTestLadder, type TestLadderMark } from "./test-ladder.ts";
 import { grantXp } from "./xp.ts";
 import { isPaused, RESIDENTS_PAUSED, residentsPaused } from "./kill-switches.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
@@ -151,6 +152,10 @@ export class DuelGame extends DurableObject<Env> {
         await this.recordEvent(finished as FinishedDuel & { event: NonNullable<FinishedDuel["event"]> });
         return;
       }
+      if (finished.testLadder && this.env.DB) {
+        await this.recordTestLadder(finished as FinishedDuel & { testLadder: TestLadderMark });
+        return;
+      }
       if (finished.testSeconds && this.env.TEST_SWITCHES !== "1") {
         const unranked: DuelOutcome = { change: null, coins: 0, unranked: true };
         outcomes = { w: unranked, b: unranked };
@@ -234,6 +239,38 @@ export class DuelGame extends DurableObject<Env> {
     await this.persist(core);
   }
 
+  /**
+   * A finished test-ladder game (test-ladder.ts): the tester's rank only (recordTestLadder), then the tester's XP and play coins and the
+   * Welcome Crate's check as any played game; nothing for the bot's seat (no account), and no fair-play judging asked of anyone. The same
+   * retries and kept answer as a ranked game's (recordFinished).
+   */
+  private async recordTestLadder(f: FinishedDuel & { testLadder: TestLadderMark }) {
+    const sql = d1Sql(this.env.DB!);
+    await ensureSchema(sql, this.env.DB!);
+    const t = f.testLadder.tester;
+    const kept = this.record?.ranks ?? null;
+    // (Its dodge or leave stays out of ops' counts, as the game stays out of gamesPlayed: the review's 5.)
+    let outcomes = kept ?? (await recordTestLadder(sql, f, f.endedAt, { penalties: !isPaused(this.env, "leave-penalties") }));
+    const played = f.result !== "aborted";
+    if (outcomes && played) {
+      const ranks = outcomes;
+      try {
+        outcomes = await withXp(sql, f, ranks, signInRequired(await withSecrets(this.env)), isPaused(this.env, "rewards"), [t]);
+      } catch (e) {
+        if (this.record && !this.record.ranks) {
+          this.record.ranks = ranks;
+          await this.ctx.storage.put("game", this.record);
+        }
+        throw e;
+      }
+      await grantWelcomeCrate(sql, f.players[t], Date.now()).catch(() => false);
+    }
+    if (!this.record) return;
+    const core = this.core();
+    core.recorded(outcomes);
+    await this.persist(core);
+  }
+
   private async closeIfDue(): Promise<boolean> {
     const r = this.record;
     if (!r || r.closeAt === null || r.closeAt > Date.now() || this.recording) return false;
@@ -269,7 +306,7 @@ export class DuelGame extends DurableObject<Env> {
    * A new game under this code (false: the code is in use), between these two players (White first). Both must be
    * there: a seat without a player is refused (an error, never a game nobody can open).
    */
-  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; event?: DuelRecord["event"] } = {}): Promise<boolean> {
+  async create(code: string, players: Record<Color, DuelPlayerView>, opts: { testSeconds?: number | null; event?: DuelRecord["event"]; testLadder?: TestLadderMark } = {}): Promise<boolean> {
     if (!validPlayer(players?.w) || !validPlayer(players?.b) || players.w.uid === players.b.uid) throw new Error("DuelGame.create: a seat without its player");
     if (this.record && !(await this.closeIfDue())) return false;
     this.record = newDuelRecord(code, Date.now(), players, opts);
@@ -589,9 +626,10 @@ const XP_TRIES = 3;
  * a grant that fails is tried again at once, XP_TRIES times in all (it's keyed by the game, so it pays once); still failing, this
  * throws, and the room tries the recording again from its kept ranks (recordFinished; the review's M1).
  */
-async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: Record<Color, DuelOutcome>, signedInOnly: boolean, paused = false): Promise<Record<Color, DuelOutcome>> {
+async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: Record<Color, DuelOutcome>, signedInOnly: boolean, paused = false, sides: readonly Color[] = ["w", "b"]): Promise<Record<Color, DuelOutcome>> {
   const out = { ...outcomes };
-  for (const c of ["w", "b"] as const) {
+  // (`sides`: whose XP; a test-ladder game's tester alone, the bot's seat having no account.)
+  for (const c of sides) {
     const won = f.result === (c === "w" ? "1-0" : "0-1");
     const lost = f.result === (c === "w" ? "0-1" : "1-0");
     const grant = () =>

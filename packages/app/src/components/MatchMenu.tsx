@@ -238,6 +238,21 @@ function setOpenNow(o: Open) {
   for (const f of openSeen) f(o);
 }
 
+/** A screen's own action row in the list (`extra`: the 1 v 1 test ladder's Win and Lose). Pressed, the list closes and it acts. */
+export function ActionRow({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <ListRow
+      className="mm-action"
+      label={label}
+      disabled={disabled}
+      onClick={() => {
+        setOpenNow(null);
+        onClick();
+      }}
+    />
+  );
+}
+
 /** Opens the match's Resign or Leave confirm, as its gear's row does (a screen's own Resign button: the 1 v 1's panel on a computer).
  * The gear's control shows it, so a screen calling this has a MatchMenu with the same `exit`. */
 export function openExitConfirm() {
