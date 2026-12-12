@@ -41,6 +41,10 @@ import {
   cleanCode,
   keyPrice,
   shortOfCoins,
+  boardOfItem,
+  boardPrice,
+  canBuyBoard,
+  reachLine,
   type XpGrant,
   cleanCountry,
   shownFlag,
@@ -56,7 +60,7 @@ import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
-import { RANKED_COLUMNS, RANKED_SCHEMA, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
+import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
@@ -1977,15 +1981,19 @@ export const SPEND_RETRY = "That didn't go through. Try again.";
 /** A retired chat pack's refusal (core/chat.ts `retired`). */
 export const RETIRED_PACK_OFF_SALE = "That pack is off sale while it's redrawn.";
 
-export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
+export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: number, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; short?: true; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item) return { ok: false, message: "That item isn't in the shop." };
   const state = await shopState(sql, userId);
   if (state.owned.includes(item.id)) return { ok: true, shop: admin ? await shopState(sql, userId, true) : state };
   // (A chat pack retired from chat, the Unicode emoji, Dec 3: off sale until it's redrawn. Owners keep it.)
   if (item.slot === "chat" && chatPack(item.look.pack ?? "")?.retired) return { ok: false, message: RETIRED_PACK_OFF_SALE };
-  const price = SHOP_FREE ? 0 : item.price;
-  if (price > state.coins) return { ok: false, message: "Not enough coins." };
+  // (The board keeper's boards, Dec 12: a rank board once you have ever reached its rank; a board always costs its coins, SHOP_FREE or not,
+  // as a crate key does. Its price is the server's own: core's boardPrice, never the app's.)
+  const board = item.slot === "board" ? boardOfItem(item.id) : undefined;
+  if (board && !canBuyBoard(board, await peakTier(sql, userId))) return { ok: false, message: `${reachLine(board)}.` };
+  const price = board ? boardPrice(board) : SHOP_FREE ? 0 : item.price;
+  if (price > state.coins) return board ? { ok: false, short: true, message: shortOfCoins(price, state.coins) } : { ok: false, message: "Not enough coins." };
   // One op in the ledger (`shop:<ledger id>:<item>`; ledger.ts), as one transaction (D1's batch: all of it or none), as another buy
   // may have run since the read above (docs/decisions/2026-10-16-atomic-shop-purchase.md): it applies only while the item isn't yours
   // and the coins are there, checked in that same transaction; then the item goes in and the coins come off. Two taps on one item pay
@@ -2006,7 +2014,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
   // Owned: bought now, or by another buy since (this one refused, changing nothing): a no-op success, as above. Not owned: short of
   // coins, or refused twice by changes meanwhile.
   if (done !== "applied" && !(await sql.first("SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?", userId, item.id)))
-    return { ok: false, message: done === "refused" ? SPEND_RETRY : "Not enough coins." };
+    return done === "refused" ? { ok: false, message: SPEND_RETRY } : board ? { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) } : { ok: false, message: "Not enough coins." };
   // A chat pack's lines go into any empty slots of the player's quick chat (the rest they pick in their profile).
   if (item.slot === "chat" && item.look.pack) {
     const { picks, added } = chatPicksAfterGetting(state.chat, item.look.pack);
@@ -2046,7 +2054,15 @@ export async function buyKey(
   return { ok: false, message: SPEND_RETRY };
 }
 
-/** Equips an item you own in its slot. `admin`: as shopState's, so an admin may wear any God King effect. */
+/**
+ * Takes the board keeper's board off your boards (Dec 12): back to the free colors your device picked in Settings. You keep the board.
+ */
+export async function takeOffBoard(sql: Sql, userId: string, admin = false): Promise<ShopState> {
+  await sql.run("DELETE FROM equipped WHERE user_id = ? AND slot = 'board'", userId);
+  return shopState(sql, userId, admin);
+}
+
+/** Equips an item you own in its slot (a board: puts it on your boards). `admin`: as shopState's, so an admin may wear any God King effect. */
 export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin = false): Promise<{ ok: true; shop: ShopState } | { ok: false; message: string }> {
   const item = typeof itemId === "string" ? shopItem(itemId) : undefined;
   if (!item) return { ok: false, message: "That item isn't in the shop." };

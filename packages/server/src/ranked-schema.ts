@@ -205,6 +205,19 @@ export async function rankOf(sql: Sql, row: { games: number; ladder: number | nu
 
 export type { RankedSummary };
 
+/**
+ * The tier of a player's best rank ever in ranked 1 v 1 ("Sublime"), as their profile's peak shows it (its stored peak ladder, placed among
+ * the top ladders as they stand now), or null: never ranked (still in placements, or no games). The board keeper's rank boards ask it
+ * (Dec 12: core's boards.ts `canBuyBoard`).
+ */
+export async function peakTier(sql: Sql, userId: string): Promise<string | null> {
+  const row = await sql.first<{ games: number; ladder: number | null; peak: number | null }>("SELECT games, ladder, peak FROM ranked_1v1 WHERE user_id = ?", userId);
+  const peak = row && row.games >= RANKED_1V1.placements.games ? (row.peak ?? row.ladder) : null;
+  if (peak === null) return null;
+  const view = await rankOf(sql, { games: row!.games, ladder: peak });
+  return view.placement ? null : view.tier;
+}
+
 /** How many recent games a profile shows (RankedSummary.recent). */
 export const RECENT_GAMES = 5;
 
