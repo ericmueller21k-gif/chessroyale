@@ -441,6 +441,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_closed ON users (closed_at, id) WHERE closed_at IS NOT NULL`,
   // (The residents (a few hundred at most), so their report and the purge never scan the table: residents.ts.)
   `CREATE INDEX IF NOT EXISTS users_resident ON users (id) WHERE resident = 1`,
+  // (The admins with the test ladder on (a few at most), so LEFT_OUT's clause for them is a search, never a scan: ranked-schema.ts,
+  // test-ladder.ts. Its WHERE is LEFT_OUT's, word for word: SQLite uses a partial index only for a query that says the same.)
+  `CREATE INDEX IF NOT EXISTS users_test_ladder ON users (id) WHERE test_ladder = 1`,
   // (Guests by when they were last seen, for the idle guests' purge: account-data.ts purgeIdleGuests, Dec 3. Its WHERE is IDLE_GUEST's.)
   `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)

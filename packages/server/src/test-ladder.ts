@@ -39,34 +39,46 @@ export interface TestLadderMark {
 
 // ---------------- The gate ----------------
 
+/** Whether the account's switch is on (`users.test_ladder` = 1), read fresh. */
+async function switchedOn(sql: Sql, userId: string): Promise<boolean> {
+  return (await sql.first<{ test_ladder: number | null }>("SELECT test_ladder FROM users WHERE id = ?", userId))?.test_ladder === 1;
+}
+
 /**
- * Whether this account plays the test ladder: an admin (ADMIN_EMAILS) whose own account has it switched on. Anyone else: false, with no
- * read (the switch is read only for an admin).
+ * Whether this account plays the test ladder: an admin (ADMIN_EMAILS) whose own account has it switched on. Anyone else: false. Asked as
+ * ranked 1 v 1's first ask begins (index.ts duelRoute), before the entrant is read: an account with the switch on that's no longer an
+ * admin (its address left ADMIN_EMAILS) is switched off here, its rank back to the start, so a rank climbed against the bot never meets a
+ * real player (the review's 4).
  */
 export async function testLadderOn(sql: Sql, env: AdminEnv, user: Pick<User, "id" | "email"> | null): Promise<boolean> {
-  if (!user || !isAdmin(env, user)) return false;
-  const row = await sql.first<{ test_ladder: number | null }>("SELECT test_ladder FROM users WHERE id = ?", user.id);
-  return row?.test_ladder === 1;
+  if (!user || !(await switchedOn(sql, user.id))) return false;
+  if (isAdmin(env, user)) return true;
+  await setTestLadder(sql, user.id, false);
+  console.log(`test ladder: off for ${user.id} (no longer an admin)`);
+  return false;
 }
 
 /**
  * The switch: on marks the account (left out of the public ladder from now: LEFT_OUT), its rank kept as it is; off puts its 1 v 1 rank
- * back to the start (`resetTestLadder`) and clears the mark, so a rank climbed against the bot never meets a real player.
+ * back to the start (`resetTestLadder`) and clears the mark, so a rank climbed against the bot never meets a real player. Off on an
+ * account whose switch is already off changes nothing (each reset statement needs the mark), so a real rank is never wiped.
  */
 export async function setTestLadder(sql: Sql, userId: string, on: boolean): Promise<void> {
   if (on) await sql.run("UPDATE users SET test_ladder = 1 WHERE id = ?", userId);
   else await sql.batch([...resetStatements(userId), stmt("UPDATE users SET test_ladder = NULL WHERE id = ?", userId)]);
 }
 
-/** Its 1 v 1 rank back to the start: no rank row (the placements again), no leave marks, none of its test games kept. */
+/** Its 1 v 1 rank back to the start (only while the switch is on): no rank row (the placements again), no leave marks, none of its test games kept. */
 export async function resetTestLadder(sql: Sql, userId: string): Promise<void> {
   await sql.batch(resetStatements(userId));
 }
 
+/** (Each only while the account's switch is on, read in the same batch.) */
+const ON = "EXISTS (SELECT 1 FROM users WHERE id = ?1 AND test_ladder = 1)";
 const resetStatements = (userId: string) => [
-  stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", userId),
-  stmt("DELETE FROM ranked_conduct WHERE user_id = ? AND mode = '1v1'", userId),
-  stmt("DELETE FROM ranked_1v1_games WHERE test_ladder = 1 AND (white_id = ?1 OR black_id = ?1)", userId),
+  stmt(`DELETE FROM ranked_1v1 WHERE user_id = ?1 AND ${ON}`, userId),
+  stmt(`DELETE FROM ranked_conduct WHERE user_id = ?1 AND mode = '1v1' AND ${ON}`, userId),
+  stmt(`DELETE FROM ranked_1v1_games WHERE test_ladder = 1 AND (white_id = ?1 OR black_id = ?1) AND ${ON}`, userId),
 ];
 
 // ---------------- The bot ----------------
@@ -135,25 +147,42 @@ export async function testBotView(sql: Sql, botRating: number): Promise<DuelPlay
 // ---------------- The queue ----------------
 
 /**
- * The tester's search (index.ts duelRoute's first ask, the gate passed): after a short wait (TEST_LADDER.waitMs, as a busy queue takes),
- * a game against the bot at about their level (testBotRating), colors as the queue gives them (core firstGetsWhite from the tester's last
- * games). `create` opens the game under a code (DuelGame.create). Answers the code, or null when no code could be opened.
+ * The ranked queue's one game at a time (matchmaker.ts duelOpenGame and duelSeated, the same memory a paired game is kept in): the
+ * account's game still open there, and the test game just opened for it, kept as its latest.
+ */
+export interface OneGameAtATime {
+  open(): Promise<string | null>;
+  seated(code: string): Promise<unknown>;
+}
+
+/**
+ * The tester's search (index.ts duelRoute's first ask, the gate passed): one game at a time, as the ranked queue's (`games`: an open game,
+ * a test's or a real one, is answered `playing`, its code), then after a short wait (TEST_LADDER.waitMs, as a busy queue takes), a game
+ * against the bot at about their level (testBotRating), colors as the queue gives them (core firstGetsWhite from the tester's last games).
+ * `create` opens the game under a code (DuelGame.create), then the queue keeps it as the account's latest game. Answers the code, or null
+ * when no code could be opened.
  */
 export async function seatTestLadder(
   sql: Sql,
   entrant: { player: DuelPlayerView; rating: number; colors: SeatColor[] },
   create: (code: string, players: Record<Color, DuelPlayerView>, opts: { testLadder: TestLadderMark }) => Promise<boolean>,
+  games: OneGameAtATime,
   rand: () => number = Math.random,
   wait: (ms: number) => Promise<unknown> = (ms) => new Promise((r) => setTimeout(r, ms)),
-): Promise<string | null> {
+): Promise<{ code: string } | { playing: string } | null> {
+  const open = await games.open();
+  if (open) return { playing: open };
   await wait(between(TEST_LADDER.waitMs, rand()));
   const botRating = testBotRating(entrant.rating, rand());
   const bot = await testBotView(sql, botRating);
   const tester: Color = firstGetsWhite(entrant.colors, [], () => rand() < 0.5) ? "w" : "b";
   const players = tester === "w" ? { w: entrant.player, b: bot } : { w: bot, b: entrant.player };
   const code = await openLobbyCode((c) => create(c, players, { testLadder: { tester, botRating } }));
-  if (code) console.log(`test ladder: game ${code} for ${entrant.player.uid}`);
-  return code;
+  if (!code) return null;
+  // (A failed write leaves the game open all the same: the tester plays it, only a second tab isn't refused meanwhile.)
+  await games.seated(code).catch(() => undefined);
+  console.log(`test ladder: game ${code} for ${entrant.player.uid}`);
+  return { code };
 }
 
 /** The queue's ticket for a test-ladder game (its Cancel finds the game by it): `tl-` and the code. */
@@ -165,25 +194,32 @@ export const testLadderCode = (ticket: string | null): string | null => (ticket 
 const scoreFor = (result: DuelResult, c: Color): number => (result === "1/2-1/2" ? 0.5 : (result === "1-0") === (c === "w") ? 1 : 0);
 
 /**
- * A finished test-ladder game, recorded once (the room's retries are safe: a nonce, as recordDuel's), moving only the tester's rank:
+ * A finished test-ladder game, recorded once (the room's retries are safe: a nonce, as recordDuel's), moving only the tester's rank, and
+ * only while the tester's switch is still on (switched off during the game, or the account deleted: nothing at all, no rank, no mark, no
+ * game row; null, never a throw, so the room doesn't try again for hours; the review's 2):
  *   - aborted: the tester's dodge, if it was theirs (ranked's leave rules, as any game: recordDodges); nothing else;
  *   - played: the tester's rank against the bot at its rating (`testBotRecord`; no pair or new-account caps: no other account is in it),
  *     a leave's fee as recordDuel's, and the game's row marked `test_ladder` = 1, with no `pre` and settled (`fair_at`), so no fair-play
  *     check ever reads it. The bot's seat in it is TEST_LADDER.botId; its outcome is no change.
  * The tester's row and the game's go in one batch, the rank only with this recording's game row (its nonce), the game's row only if the
- * tester's record is as read (another of their games ending meanwhile: read again).
+ * tester's record is as read (another of their games ending meanwhile: read again) and the switch is on as it's written.
  */
 export async function recordTestLadder(sql: Sql, g: FinishedDuel & { testLadder: TestLadderMark }, now = g.endedAt, { penalties = true }: { penalties?: boolean } = {}): Promise<Record<Color, DuelOutcome> | null> {
   const t = g.testLadder.tester;
   const uid = g.players[t];
   const none: DuelOutcome = { change: null, coins: 0 };
+  const off = async () => {
+    if (await switchedOn(sql, uid)) return false;
+    console.log(`test ladder: game ${g.id} not recorded for ${uid} (switched off)`);
+    return true;
+  };
+  if (await off()) return null;
   // (The tester's own leave marks only: the bot never leaves.)
   const conduct = g.conduct?.[t] ? { [t]: g.conduct[t] } : {};
   if (g.result === "aborted") return penalties && conduct[t] === "dodge" ? recordDodges(sql, { ...g, conduct }) : null;
-  // (An account deleted during the game: nothing to record.)
-  if (!(await sql.first("SELECT 1 AS x FROM users WHERE id = ?", uid))) return null;
   const white = t === "w";
   for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0 && (await off())) return null;
     const before = await rankedRecordOf(sql, uid);
     const me = before.record;
     const nonce = randomToken(9);
@@ -206,7 +242,8 @@ export async function recordTestLadder(sql: Sql, g: FinishedDuel & { testLadder:
       stmt(
         `INSERT OR IGNORE INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, away, started_at, ended_at, nonce, white_points, black_points, pre, fair_at, test_ladder)
          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 1
-         WHERE COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?), 0) = ? AND (SELECT ladder FROM ranked_1v1 WHERE user_id = ?) IS ?`,
+         WHERE COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?), 0) = ? AND (SELECT ladder FROM ranked_1v1 WHERE user_id = ?) IS ?
+           AND EXISTS (SELECT 1 FROM users WHERE id = ? AND test_ladder = 1)`,
         g.id,
         white ? uid : TEST_LADDER.botId,
         white ? TEST_LADDER.botId : uid,
@@ -226,6 +263,7 @@ export async function recordTestLadder(sql: Sql, g: FinishedDuel & { testLadder:
         me.games,
         uid,
         me.ladder,
+        uid,
       ),
       stmt(
         `INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, peak, streak)
@@ -325,7 +363,7 @@ export async function handleTestLadder(request: Request, env: TestLadderEnv, opt
   const now = opts.now ?? Date.now();
   const me = await asker(request, env, sql, now);
   if (!me) return json({ message: "Not found" }, 404);
-  const on = async () => (await sql.first<{ test_ladder: number | null }>("SELECT test_ladder FROM users WHERE id = ?", me.id))?.test_ladder === 1;
+  const on = () => switchedOn(sql, me.id);
   if (request.method === "GET" && url.pathname === "/api/admin/test-ladder") return json({ on: await on() });
   if (request.method !== "POST") return json({ message: "GET or POST" }, 405);
   if (url.pathname === "/api/admin/test-ladder/reset") {

@@ -141,7 +141,7 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
  * "not while they're in review or banned"; the director's call, Nov 25), fair play's engine pool (NOT_POOLED), test accounts
  * (test-accounts.ts), closed accounts (payments PR 9; seen as deleted ones, Dec 2: docs/decisions/2026-12-02-closed-accounts.md) and an
  * admin's account while its test ladder is on (Dec 12, test-ladder.ts: a climb against the server's bot).
- * Read from their own few rows (fairplay_cases' status, users_test, users_closed), never a scan. The season ladder (ladder.ts) and
+ * Read from their own few rows (fairplay_cases' status, users_test, users_closed, users_test_ladder), never a scan. The season ladder (ladder.ts) and
  * the top tiers' place (topPlace) both leave out exactly these, so a place on the ladder and the tier it gives always agree. A left-out
  * player still sees their own place, and the ladder, as ever (ladder.ts ladderFor). Residents (programs on accounts, residents.ts) are on
  * the ladder and count toward the top tiers' places like anyone (Dec 3, #1195's delta review M1: a resident missing from a board that

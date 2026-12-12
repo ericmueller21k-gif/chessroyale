@@ -270,7 +270,8 @@ export async function register(sql: Sql, user: User | null, id: string, country:
   if (mine) return ev.status === "running" && mine.checked_in_at === null ? lateCheckIn(sql, user!.id, id, now) : { ok: true };
   const why = await refusalFor(sql, user, ev, country, now);
   if (why || !user) return { ok: false, message: why ?? WEEKLY_CUP_TEXT.guest };
-  const { record } = await rankedRecordOf(sql, user.id);
+  // (Seeded from the 1 v 1 rating as others may know it: an admin's test ladder, on, seeds as a new player. test-ladder.ts, the review's 3.)
+  const { record } = await rankedRecordOf(sql, user.id, { shown: true });
   const seed = Math.round(ratingNow(record, now).rating);
   const checkIn = ev.status === "running" || now >= checkInOpensAt(ev.starts_at) ? now : null;
   await sql.run(
@@ -1167,7 +1168,11 @@ export async function playersOf(sql: Sql, entries: readonly Pick<EntryRow, "user
   const [looks, ranks] = await Promise.all([
     looksOf(sql, ids).catch(() => new Map()),
     sql
-      .all<{ user_id: string; games: number; ladder: number | null }>("SELECT user_id, games, ladder FROM ranked_1v1 WHERE user_id IN (SELECT value FROM json_each(?))", JSON.stringify(ids))
+      // (An admin's 1 v 1 rank while their test ladder is on reads as none: a climb against the server's bot. test-ladder.ts, the review's 3.)
+      .all<{ user_id: string; games: number; ladder: number | null }>(
+        "SELECT r.user_id, r.games, r.ladder FROM ranked_1v1 r JOIN users u ON u.id = r.user_id WHERE r.user_id IN (SELECT value FROM json_each(?)) AND u.test_ladder IS NULL",
+        JSON.stringify(ids),
+      )
       .catch(() => []),
   ]);
   const rankRows = new Map(ranks.map((r) => [r.user_id, r]));

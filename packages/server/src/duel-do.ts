@@ -249,9 +249,9 @@ export class DuelGame extends DurableObject<Env> {
     await ensureSchema(sql, this.env.DB!);
     const t = f.testLadder.tester;
     const kept = this.record?.ranks ?? null;
+    // (Its dodge or leave stays out of ops' counts, as the game stays out of gamesPlayed: the review's 5.)
     let outcomes = kept ?? (await recordTestLadder(sql, f, f.endedAt, { penalties: !isPaused(this.env, "leave-penalties") }));
     const played = f.result !== "aborted";
-    if (outcomes && !kept) for (const o of [outcomes.w, outcomes.b]) if (o.conduct) countCall(`ranked.${o.conduct.kind}`);
     if (outcomes && played) {
       const ranks = outcomes;
       try {

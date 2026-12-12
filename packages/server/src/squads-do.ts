@@ -70,13 +70,14 @@ interface Attached {
 
 /**
  * A signed-in person's badge for the turn order (Eric, Nov 7): their 1 v 1 tier's emblem (rankOf, as on profiles) and
- * their rating ("Rating 1612" on profiles). One read as they connect; none for a guest, or without the database.
+ * their rating ("Rating 1612" on profiles). One read as they connect; none for a guest, or without the database. An admin's 1 v 1 rank
+ * while their test ladder is on (a climb against the server's bot, test-ladder.ts) reads as none: the review's 3.
  */
-async function badgeOf(env: Env, userId: string | undefined): Promise<PlayerBadge | undefined> {
+export async function badgeOf(env: Pick<Env, "DB">, userId: string | undefined): Promise<PlayerBadge | undefined> {
   if (!userId || !env.DB) return undefined;
   const sql = d1Sql(env.DB);
   const row = await sql.first<{ rating: number | null; games: number | null; ladder: number | null }>(
-    "SELECT u.rating, r.games, r.ladder FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = ?",
+    "SELECT u.rating, r.games, r.ladder FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id AND u.test_ladder IS NULL WHERE u.id = ?",
     userId,
   );
   if (!row) return undefined;

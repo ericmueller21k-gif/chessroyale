@@ -678,11 +678,19 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       if (await inCupPlay(sql, me.id, now).catch(() => false)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
+      // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
+      // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
+      const testing = await testLadderOn(sql, env, me);
       const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
-      // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.)
-      if (await testLadderOn(sql, env, me)) {
-        const code = await seatTestLadder(sql, { player, rating, colors }, (c, players, opts) => env.DUELS.get(env.DUELS.idFromName(c)).create(c, players, opts));
-        return code ? json({ code, ticket: testLadderTicket(code), botRating: Math.round(rating) }) : json({ message: "Couldn't find a match. Try again." }, 500);
+      if (testing) {
+        // (One game at a time, as the queue's: the account's open game, a test's or a real one, is in the same queue's memory.)
+        const mm = await queue(false);
+        const seat = await seatTestLadder(sql, { player, rating, colors }, (c, players, opts) => env.DUELS.get(env.DUELS.idFromName(c)).create(c, players, opts), {
+          open: () => mm.duelOpenGame(me.id),
+          seated: (code) => mm.duelSeated(me.id, code),
+        });
+        if (seat && "playing" in seat) return json({ message: ALREADY_PLAYING }, 409);
+        return seat ? json({ code: seat.code, ticket: testLadderTicket(seat.code), botRating: Math.round(rating) }) : json({ message: "Couldn't find a match. Try again." }, 500);
       }
       const clock = Number(url.searchParams.get("clock"));
       const testSeconds = url.searchParams.has("clock") && Number.isFinite(clock) && clock > 0 && (await testSwitches(request, env, waitUntil)) ? Math.min(3600, Math.round(clock)) : null;

@@ -38,8 +38,14 @@ const fromRow = (r: RankedRow): RankedRecord => ({ rating: r.rating, rd: r.rd, g
  * `coin_day` and `coin_games`, ranked's own daily coin cap until Nov 25, are no longer read or moved: a ranked game pays PLAY_COINS
  * with its XP, server/xp.ts.)
  */
-export async function rankedRecordOf(sql: Sql, userId: string): Promise<{ record: RankedRecord; stored: boolean; peak: number | null; streak: number }> {
-  const row = await sql.first<RankedRow>("SELECT rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak FROM ranked_1v1 WHERE user_id = ?", userId);
+export async function rankedRecordOf(sql: Sql, userId: string, { shown = false }: { shown?: boolean } = {}): Promise<{ record: RankedRecord; stored: boolean; peak: number | null; streak: number }> {
+  // (`shown`: as other players may know it (the Weekly Cup's seed): none while the account's test ladder is on, test-ladder.ts.)
+  const row = await sql.first<RankedRow>(
+    shown
+      ? "SELECT r.rating, r.rd, r.games, r.wins, r.losses, r.draws, r.ladder, r.last_at, r.peak, r.streak FROM ranked_1v1 r JOIN users u ON u.id = r.user_id WHERE r.user_id = ? AND u.test_ladder IS NULL"
+      : "SELECT rating, rd, games, wins, losses, draws, ladder, last_at, peak, streak FROM ranked_1v1 WHERE user_id = ?",
+    userId,
+  );
   if (row) return { record: fromRow(row), stored: true, peak: row.peak ?? row.ladder, streak: row.streak ?? 0 };
   return { record: newRankedRecord(null), stored: false, peak: null, streak: 0 };
 }

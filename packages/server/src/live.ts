@@ -180,7 +180,8 @@ export async function liveCounts(sql: Sql, now: number): Promise<LiveCounts> {
  *     Battle Tower floor, a solo game left and recorded as a loss) one each; an online match (50 v 50, a raid, Squads, a party's tower
  *     floor, a friends' lobby, a bot-filled queue) once for its lobby, however many of its players have a row;
  *   - `ranked_1v1_games`: each 1 v 1 played (ranked, a town table's, a resign, a flag, a leave), never an admin's test-ladder game;
- *   - `ranked_conduct`'s dodges: a 1 v 1 aborted before both first moves (recorded only as the dodge), once a game.
+ *   - `ranked_conduct`'s dodges: a 1 v 1 aborted before both first moves (recorded only as the dodge), once a game; never a dodge by an
+ *     admin with the test ladder on (theirs are all test games, and the switch's Off deletes them).
  */
 export async function gamesPlayed(sql: Sql, since: number): Promise<number> {
   const row = await sql.first<{ n: number | null }>(
@@ -189,7 +190,8 @@ export async function gamesPlayed(sql: Sql, since: number): Promise<number> {
      + (SELECT COUNT(DISTINCT mode || ':' || lobby) FROM results WHERE played_at > ?1 AND online = 1 AND lobby IS NOT NULL)
      + (SELECT COUNT(*) FROM ranked_1v1_games WHERE ended_at > ?1 AND test_ladder IS NULL)
      + (SELECT COUNT(DISTINCT match_id) FROM ranked_conduct c WHERE c.kind = 'dodge' AND c.at > ?1
-          AND NOT EXISTS (SELECT 1 FROM ranked_1v1_games g WHERE g.id = c.match_id)) AS n`,
+          AND NOT EXISTS (SELECT 1 FROM ranked_1v1_games g WHERE g.id = c.match_id)
+          AND c.user_id NOT IN (SELECT id FROM users WHERE test_ladder = 1 AND id IS NOT NULL)) AS n`,
     since,
   );
   return row?.n ?? 0;

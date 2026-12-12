@@ -129,19 +129,37 @@ export class Matchmaker extends DurableObject<Env> {
     // second tab or device) is answered `playing`, its code, and never put in line. The game says whether it's over; one that can't be
     // asked counts as over (the game's own writes stay safe).
     const uid = !ticketId && typeof info?.uid === "string" ? info.uid : null;
-    const open = uid ? this.q.playingOf(uid) : undefined;
-    if (uid && open) {
-      const status = await this.env.DUELS.get(this.env.DUELS.idFromName(open))
-        .status()
-        .catch(() => null);
-      if (status && status.phase !== "over") return { playing: open };
-      this.forgetPlaying(uid, open);
-      // (Seated in a newer game while the old one was asked, from a ticket still in line on another device: that game, just made, is open.
-      // #1195's delta review, nit 1.)
-      const newer = this.q.playingOf(uid);
-      if (newer) return { playing: newer };
-    }
+    const open = uid ? await this.duelOpenGame(uid) : null;
+    if (open) return { playing: open };
     return this.ask({}, 0, { duel: true }, ticketId, ticketId ? undefined : info);
+  }
+
+  /**
+   * The account's ranked 1 v 1 game here that's still open (its code), or null: duelNext's one game at a time, and the test ladder's
+   * (test-ladder.ts seatTestLadder). The game says whether it's over; one that can't be asked counts as over.
+   */
+  async duelOpenGame(uid: string): Promise<string | null> {
+    const open = this.q.playingOf(uid);
+    if (!open) return null;
+    const status = await this.env.DUELS.get(this.env.DUELS.idFromName(open))
+      .status()
+      .catch(() => null);
+    if (status && status.phase !== "over") return open;
+    this.forgetPlaying(uid, open);
+    // (Seated in a newer game while the old one was asked, from a ticket still in line on another device: that game, just made, is open.
+    // #1195's delta review, nit 1.)
+    return this.q.playingOf(uid) ?? null;
+  }
+
+  /**
+   * A test-ladder game just opened for this account (test-ladder.ts seatTestLadder): kept as its latest game, in memory and in storage, as
+   * a paired game is (seat), so its next first ask, a test's or a real one, is answered `playing` while it's open.
+   */
+  async duelSeated(uid: string, code: string): Promise<void> {
+    for (const u of this.q.takeForgottenPlaying()) if (!this.q.playingOf(u)) await this.ctx.storage.delete(playingKey(u)).catch(() => undefined);
+    const at = Date.now();
+    this.q.rememberPlaying(uid, code, at);
+    await this.ctx.storage.put(playingKey(uid), { code, at }).catch(() => countCall("mm.playingNotStored"));
   }
 
   /**
