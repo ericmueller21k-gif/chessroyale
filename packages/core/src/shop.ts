@@ -7,12 +7,14 @@
  * Every category has a free default that everyone owns.
  */
 
+import { BOARD_SKINS, boardItemId, boardPrice } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
 import { QUICK_CHAT, SHOP } from "./settings.ts";
 
-export type ShopSlot = "king" | "chat";
-/** The slots you equip one item in (chat packs aren't equipped: you use every one you own). */
-export type EquipSlot = Exclude<ShopSlot, "chat">;
+/** "board": the board keeper's boards in the town shop (Dec 12, boards.ts), sold only there; one on your board or none (`ShopState.board`). */
+export type ShopSlot = "king" | "chat" | "board";
+/** The slots you equip one item in, each with a starter (chat packs aren't equipped: you use every one you own; boards: `ShopState.board`). */
+export type EquipSlot = Exclude<ShopSlot, "chat" | "board">;
 
 export interface ShopCategory {
   slot: ShopSlot;
@@ -64,6 +66,15 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     ...(p.free ? { starter: true } : {}),
     look: { pack: p.id },
   })),
+  // The board keeper's boards (Dec 12, boards.ts): their colors only. Not in a Shop tab category: sold in the town shop's room.
+  ...BOARD_SKINS.map((b) => ({
+    id: boardItemId(b.id),
+    slot: "board" as const,
+    name: b.name,
+    description: b.rank ? `${b.rank}'s colors.` : `${b.name} colors.`,
+    price: boardPrice(b),
+    look: { light: b.light, dark: b.dark },
+  })),
 ];
 
 /** While testing: every catalog item above (God King effects, chat packs) costs nothing. Never a crate key (keyPrice). */
@@ -92,6 +103,8 @@ export interface ShopState {
   equipped: Record<EquipSlot, string>;
   /** Quick chat: the lines and emoji they picked to see in their games (the defaults until they choose). */
   chat: ChatPicks;
+  /** The board keeper's board on your boards (its item id, "board-walnut"), or null: the free colors this device picked (Settings). */
+  board: string | null;
   /** An admin's: the items in `owned` that are admin copies (admin-copies.ts; never stored). */
   admin?: string[];
 }

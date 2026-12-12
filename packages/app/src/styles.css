@@ -499,6 +499,8 @@ p {
   --sq-hover: rgba(20, 85, 30, 0.3);
   --sq-coord-on-dark: rgba(255, 255, 255, 0.92);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
+  /* The board's frame (.hb-board::after): none on the free three; a bought board's is a soft blend of its own two colors (core boardFrame). */
+  --sq-edge: none;
   /* The 32 light squares (a8 first), as a mask for the board's light layer. */
   --sq-light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1z'/%3E%3C/svg%3E");
 }
@@ -512,6 +514,7 @@ p {
   --sq-hover: rgba(20, 60, 20, 0.3);
   --sq-coord-on-dark: rgba(28, 48, 18, 0.9);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
+  --sq-edge: none;
 }
 [data-board-colors="gold"] {
   --sq-light: #f0d9b5;
@@ -523,6 +526,7 @@ p {
   --sq-hover: rgba(20, 85, 30, 0.3);
   --sq-coord-on-dark: rgba(72, 58, 40, 0.9);
   --sq-coord-on-light: rgba(72, 58, 40, 0.8);
+  --sq-edge: none;
 }
 .hb-board {
   position: absolute;
@@ -546,6 +550,24 @@ p {
   background-color: var(--sq-light);
   -webkit-mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--sq-light-mask) 0 0 / 100% 100% no-repeat;
+}
+/* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
+   going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
+   of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its
+   size and place. About 7 px on a phone's board, up to 10 on a computer's. z-index -2: at the back of the board's row (a layer of its
+   own, .board-row), under the timer bars and the eval bar (-1) and everything else there; only the squares sit over it. --sq-edge is
+   none on the free three, so nothing shows there. */
+.hb-board::after {
+  --edge-w: clamp(3px, 2cqw, 10px);
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  /* (Drawn outward from the squares' edge, its width and its outset alike: a border's width would be rounded down to whole pixels and
+     leave a hairline gap.) */
+  border: 0 solid transparent;
+  border-image: var(--sq-edge) 1 / var(--edge-w) / var(--edge-w);
 }
 .hb-manipulable .hb-board {
   cursor: pointer;
@@ -671,12 +693,15 @@ p {
   --sq-premove: rgba(244, 42, 50, 0.55);
 }
 /* (Green: Shift's green is deeper, so it reads on the green squares. Gold: Ctrl's yellow square and the plain arrow's
-   yellow-orange are deeper oranges, so they read on the gold squares.) */
-:root[data-board-colors="green"] {
+   yellow-orange are deeper oranges, so they read on the gold squares. The board keeper's Paragon and Gold Boards, green and gold
+   squares too, take the same.) */
+:root[data-board-colors="green"],
+:root[data-board-colors="paragon-board"] {
   --uh-green: rgba(64, 140, 36, 0.8);
   --ua-green: #3f9a22;
 }
-:root[data-board-colors="gold"] {
+:root[data-board-colors="gold"],
+:root[data-board-colors="gold-board"] {
   --uh-yellow: rgba(240, 118, 0, 0.8);
   --ua-orange: #f07a00;
 }
@@ -19788,8 +19813,10 @@ img.qicon {
   box-shadow: inset 0 0 0 max(1.5px, calc(var(--board-size, 100%) / 8 * 0.05)) rgba(242, 193, 78, 0.85);
   pointer-events: none;
 }
-/* On the Gold board (Settings → Board colors) a gold glow would melt into the gold squares: blue, from his caparison. */
-[data-board-colors="gold"] .al-glow {
+/* On the Gold board (Settings → Board colors) and the board keeper's Gold Board a gold glow would melt into the gold squares: blue, from
+   his caparison. */
+[data-board-colors="gold"] .al-glow,
+[data-board-colors="gold-board"] .al-glow {
   background: radial-gradient(circle at 50% 58%, rgba(255, 249, 220, 0.95) 0 16%, rgba(52, 104, 214, 0.75) 34%, rgba(52, 104, 214, 0.35) 52%, rgba(52, 104, 214, 0) 70%);
   box-shadow: inset 0 0 0 max(1.5px, calc(var(--board-size, 100%) / 8 * 0.05)) rgba(31, 79, 163, 0.9);
 }

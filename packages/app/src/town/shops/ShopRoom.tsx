@@ -49,7 +49,7 @@ import { Walker, type HomeId } from "../world.ts";
 import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
 import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inAsideRange, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
-import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, priceLine, prizeRows, roomDef, wayText, type CrateWay, type ShopDef } from "./shops.ts";
+import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, priceLine, prizeRows, roomDef, wayText, type CrateWay, type RoomId, type ShopDef } from "./shops.ts";
 import { roomMusicLoad } from "../../music.ts";
 import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
 import { bossCrateOf, type BossCrateDef } from "@chessroyale/core";
@@ -256,6 +256,27 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
       tableTop: m.SHOP_BIRDIE_TABLE_TOP,
       plays: m.SHOP_BIRDIE_GATE_PLAYS,
     })),
+  // (The town shop, Dec 12: the board keeper's room, a 10 x 10 box room seen whole as the Battle Tower's lobby is; its side walls, shoppers
+  // and display items are its scene's, pawnshop-scene.ts. The game writes on the board wall's head, the counter's plaque and the stalls' cards.)
+  shop: () =>
+    chunk(import("./pawnshop-art.ts")).then((m) => ({
+      n: m.SHOP_PAWNSHOP_N,
+      layout: m.SHOP_PAWNSHOP_LAYOUT,
+      pieces: m.SHOP_PAWNSHOP_PIECES,
+      crateAt: [0, 0] as const,
+      lights: m.SHOP_PAWNSHOP_LIGHTS,
+      pools: m.SHOP_PAWNSHOP_POOLS,
+      outside: "#d9dcdf",
+      fixCam: m.SHOP_PAWNSHOP_CAM,
+      seeThru: ["entrance", "hem"],
+      standing: m.SHOP_PAWNSHOP_SHOPPERS,
+      signs: [
+        { piece: "board-wall", face: m.SHOP_PAWNSHOP_WALL_SIGN, lines: ["BOARD", "SKINS"], ink: "#f2c75a" },
+        { piece: "counter", face: m.SHOP_PAWNSHOP_COUNTER_SIGN, lines: ["BOARDS"], ink: "#173f31" },
+        { piece: "stall-king", face: m.SHOP_PAWNSHOP_STALL_SIGN, lines: ["COMING", "SOON"], ink: "#20232a" },
+        { piece: "stall-season", face: m.SHOP_PAWNSHOP_STALL_SIGN, lines: ["COMING", "SOON"], ink: "#20232a" },
+      ],
+    })),
   // (The Battle Tower's lobby, Nov 19: a 10 x 10 box room seen whole, its side walls one surface each (its scene, shops/tower-scene.ts,
   // the room's `fx`: Town.tsx); the empty "Best floors" board's head written by the game.)
   tower: () =>
@@ -355,7 +376,7 @@ export type PersonFrames = Record<string, { frames: HTMLCanvasElement[]; ms: num
 /** The second keeper's animations the room plays (RoomArt.aside). */
 const ASIDE_ANIMS = ["idle", "wave", "talk"] as const;
 /** A room's key: its home's id, or "<id>-back" for its back room (ART's, the loads'). */
-export const roomKey = (home: HomeId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
+export const roomKey = (home: RoomId, part: RoomPart = "front"): string => (part === "front" ? home : `${home}-${part}`);
 
 export const toCanvas = (ch: Character, i: number, anim = "idle"): HTMLCanvasElement => {
   const { w, h, data } = renderFrame(ch, ch.anims[anim]!.frames[i]!);
@@ -389,7 +410,7 @@ export const picture = (url: string, what: string) =>
   });
 const loading = new Map<string, Promise<LoadedRoom>>();
 /** Loads a home's room (its art's chunk, every piece's frames drawn, the kid's sheet), once: its front, or its back room (`part`). */
-export function loadRoom(home: HomeId, part: RoomPart = "front"): Promise<LoadedRoom> {
+export function loadRoom(home: RoomId, part: RoomPart = "front"): Promise<LoadedRoom> {
   const key = roomKey(home, part);
   // (A room that follows the time of day is kept once for each light it's been seen in.)
   const light = LIT_ROOMS.has(key) ? roomLight(skyNow()) : "day";

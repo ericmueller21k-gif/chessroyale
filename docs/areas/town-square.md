@@ -1061,9 +1061,13 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   brass lamps. The street lamp that stood before it (1, 39) is gone (Eric, Dec 2).
 - **The place** (`world.ts` `SHOP_PLACE`, `onShop`): no boss, no figure, no floating name and no chip. A tap on its front, side or roof
   (`render.ts` pick, `{ kind: "shop" }`), its lot or the sidewalk before it walks you to its door square (0, 39) and opens its card
-  ("Shop", Go in); an arrow held into its lot opens it too. **Go in** walks you to the door if you aren't there and opens Shop & crates over
-  the town (`pages.shop`, the same as the bar's button). The test plan's copy of it is a plain front.
-- Test hooks: `__townAt("shop")`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
+  ("Shop", Go in); an arrow held into its lot opens it too. **Go in** walks you to the door if you aren't there and goes in to its room
+  (Dec 12; Shop & crates stays the bar's button). The test plan's copy of it is a plain front.
+- **The room** (Dec 12, `RoomId` "shop", shops.ts `TOWN_SHOP`; art `shops/pawnshop-art.ts`, 10 x 10 like the tower's lobby; scene `pawnshop-scene.ts`:
+  side walls, two still shoppers and the display items, all painted as it loads): the board keeper, a little fuzzy polar bear (`pawnkeeper`), behind
+  his counter; his card ("Boards", opens at the counter's four squares) is his list (`town/BoardKeeper.tsx`, preview `BoardPreview.tsx`, a chunk of
+  its own); the stalls are "Coming soon", the rest display only. Boards: [shop.md](shop.md). [2026-12-12-town-shop-boards.md](../decisions/2026-12-12-town-shop-boards.md)
+- Test hooks: `__townAt("shop")`, `__shopShop()`. e2e `town-street.spec.ts` ("the shop on Colosseum Row"), `board-colors.spec.ts` ("the town shop's board keeper"). [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
 
 ## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)
 

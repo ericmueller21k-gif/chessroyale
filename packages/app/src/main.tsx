@@ -20,10 +20,10 @@ import { watchErrors } from "./problems.ts";
 import { watchStaleChunks } from "./stale.ts";
 import { prepareAudio, wakeAudio } from "./sound.ts";
 import { watchTheme } from "./theme.ts";
-import { applyBoardColors } from "./prefs.ts";
-import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
+import { applyBoardColors, setAccountBoard } from "./prefs.ts";
+import { boardOfItem, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
-import { account, loadAccount, onAccountChange } from "./account.ts";
+import { account, boardOn, loadAccount, onAccountChange } from "./account.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -74,6 +74,12 @@ try {
 watchTheme();
 // The board colors picked on this device (Settings → Board): on the page before any board is drawn.
 applyBoardColors();
+// The board keeper's board on your account (the town shop, Dec 12): on every board while it's on, as the account loads and changes.
+{
+  const followBoard = () => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null);
+  onAccountChange(followBoard);
+  followBoard();
+}
 // A tester's ?bannerplus= (test-switches.ts): the banners' extra for the games on this device.
 setBannerPlusSource(bannerPlusAsked);
 // Browsers allow sound only after a tap. iPhones don't count every event as one (a pointerdown alone isn't

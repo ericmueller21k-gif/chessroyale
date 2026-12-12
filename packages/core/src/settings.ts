@@ -4934,6 +4934,12 @@ export const SHOP = {
   limited: [] as readonly string[],
   /** The bundle's 3 random crates: each this likely to be a Mythic Crate (a Fischer Random pull: Legendary or Mythic). Wired with purchases. */
   bundleMythicChance: 0.05,
+  /**
+   * The board keeper's boards in the town shop (Dec 12; docs/decisions/2026-12-12-town-shop-boards.md), in coins, placeholders (Nov 28):
+   * a basic board's colors and a rank board's (bought once you have ever reached its rank). `SHOP_FREE` doesn't apply: a board always
+   * costs its coins, as a crate key does (core's boards.ts `boardPrice`).
+   */
+  boards: { basic: 150, rank: 400 },
 };
 
 /**

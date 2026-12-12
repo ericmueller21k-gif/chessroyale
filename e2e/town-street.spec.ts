@@ -416,7 +416,7 @@ test("the Hidden Boss's walk-up: its door, the hall, up two flights to his room,
  * the clerk's card ("Clerk") starts your climb (Start, "Start over" greyed with no run: PR 11b, the tower's flow is battle-tower.spec.ts),
  * and Go out at the glass doors brings you back to the street. `STILLS=<dir>` writes the stills for the PR.
  */
-test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in opens Shop & crates over the town", async ({ page }) => {
+test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in takes you into its room, the board keeper's (Dec 12)", async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await page.goto("/town?sky=day");
@@ -426,8 +426,10 @@ test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its doo
   await expect(card.getByRole("heading")).toHaveText("Shop");
   await expect(card.getByRole("button")).toHaveText(["Go in"]);
   await card.getByRole("button", { name: "Go in" }).click();
-  // (The menu's Shop & crates, its own tab row: the same page the town's bar opens.)
-  await expect(page.getByRole("tab", { name: "Shop", exact: true })).toBeVisible({ timeout: 10_000 });
+  // (Its room, Dec 12: the board keeper's, its header "Shop". Shop & crates stays the bar's button.)
+  const room = page.locator("canvas.town-shop-canvas");
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await expect(room).toHaveAttribute("data-room", "shop");
   await expect(card).toBeHidden();
   expect(errors, "no page or console errors").toEqual([]);
 });

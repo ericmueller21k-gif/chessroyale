@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { BOARD_SEL, named, soloFromHome, test } from "./helpers.ts";
+import { SHOP } from "@chessroyale/core";
+import { BOARD_SEL, asSignedIn, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
 
 /**
- * Settings → Board → Board colors (Eric, Oct 18): Classic, Green or Gold for the dark squares, on this device only.
+ * Settings → Board → Board colors (Eric, Oct 18): Classic, Green or Classic Gold (its name since Dec 12) for the dark squares, on this
+ * device only. And the board keeper's boards (the town shop, Dec 12): bought in his room, put on, on a match's board, and in Settings.
  * Pick Green → a match's board has green dark squares (the computed color, and what's really painted) → a reload keeps it
  * → Classic again gives today's colors back. Nothing about it reaches the server.
  */
@@ -16,6 +18,9 @@ const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ??
 /** The dark squares' ground and the light squares' layer over it, as the stylesheet computes them. */
 const squareColors = (board: Locator) =>
   board.evaluate((el) => ({ dark: getComputedStyle(el).backgroundColor, light: getComputedStyle(el, "::before").backgroundColor }));
+
+/** The board's frame (.hb-board::after): its gradient, or "none". */
+const edge = (board: Locator) => board.evaluate((el) => getComputedStyle(el, "::after").borderImageSource);
 
 /** What's painted at the middle of an empty dark square (column 0, row 3 from the top, either way up) and an empty light one (column 1, row 3). */
 async function painted(page: Page, board: Locator): Promise<{ dark: string; light: string }> {
@@ -33,9 +38,9 @@ async function painted(page: Page, board: Locator): Promise<{ dark: string; ligh
 }
 
 /** Settings: pick `name` and see it marked. */
-async function pick(page: Page, name: "Classic" | "Green" | "Gold") {
+async function pick(page: Page, name: "Classic" | "Green" | "Classic Gold") {
   await page.goto("/settings?debug");
-  await choice(page).getByRole("radio", { name }).click();
+  await choice(page).getByRole("radio", { name, exact: true }).click();
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName(name);
 }
 
@@ -57,7 +62,7 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
 
   // The choice: three boards side by side, Classic marked until someone picks, each preview in its own colors.
   await page.goto("/settings?debug");
-  await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Gold"]);
+  await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Classic Gold"]);
   await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
   const previews = choice(page).locator(".bcol-preview");
   expect(await previews.evaluateAll((els) => els.map((e) => ({ dark: getComputedStyle(e).backgroundColor, light: getComputedStyle(e, "::before").backgroundColor })))).toEqual([CLASSIC, GREEN, GOLD]);
@@ -88,7 +93,103 @@ test("board colors: pick Green and a match's dark squares are green, a reload ke
   board = await matchBoard(page);
   expect(await squareColors(board)).toEqual(CLASSIC);
   await expect.poll(() => painted(page, board)).toEqual(CLASSIC);
+  // (The free three draw no frame; a bought board's is a soft blend of its own two colors, below.)
+  expect(await edge(board)).toBe("none");
+  // The marks main deepened on Gold and Green: the board keeper's Gold and Paragon Boards take them too.
+  const marks = (skin: string) =>
+    page.evaluate((s) => {
+      document.documentElement.setAttribute("data-board-colors", s);
+      const v = getComputedStyle(document.documentElement);
+      return [v.getPropertyValue("--ua-orange"), v.getPropertyValue("--ua-green")].map((x) => x.trim());
+    }, skin);
+  expect(await marks("gold-board")).toEqual(await marks("gold"));
+  expect(await marks("paragon-board")).toEqual(await marks("green"));
+  expect(await marks("gold-board")).not.toEqual(await marks("classic"));
 
   // Only this device: nothing about it was sent to the server.
   expect(requests.filter((r) => /boardColors|board-colors|brc\.board/i.test(r))).toEqual([]);
+});
+
+test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Walnut bought (asked first, then it's yours, the coins gone), put on, a board previewed; a match's board in Walnut, and Walnut in Settings", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const WALNUT = { dark: "rgb(181, 136, 99)", light: "rgb(240, 217, 181)" };
+  await asSignedIn(page, "boards");
+  await page.goto("/town?sky=day");
+  const town = page.locator("canvas.town-canvas");
+  await expect(town).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  await setCoins(page, 500);
+  await page.reload();
+  await expect(town).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+  // In at the shop's door (Colosseum Row): its Go in walks you there and into the board keeper's room.
+  const door = await tapInTown(page, "shop", "shop", page.getByRole("dialog", { name: "Shop", exact: true }), { glide: [0, 39] });
+  await door.getByRole("button", { name: "Go in" }).click();
+  const room = page.locator("canvas.town-shop-canvas");
+  await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(room).toHaveAttribute("data-room", "shop");
+  await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
+  // The keeper: a tap on him walks you to his counter and his card opens, his list of twelve boards and your coins.
+  const keeper = page.getByRole("dialog", { name: "Boards", exact: true });
+  await expect(async () => {
+    if (await keeper.isVisible()) return;
+    const xy = await page.evaluate(() => (window as unknown as { __shopAt?: (k: string) => { x: number; y: number } | null }).__shopAt?.("keeper") ?? null);
+    const cv = xy && (await room.boundingBox());
+    expect(xy && cv, "the keeper on screen").toBeTruthy();
+    await page.mouse.click(cv!.x + xy!.x, cv!.y + xy!.y);
+    await expect(keeper).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 40_000 });
+  const rows = keeper.locator(".bk-row");
+  await expect(rows).toHaveCount(12);
+  await expect(keeper.locator(".bk-coins")).toHaveText("500");
+  const row = (id: string) => keeper.locator(`.bk-row[data-board="${id}"]`);
+  // A rank board not reached: greyed, its line says why. A basic board: its price.
+  await expect(row("gold-board")).toHaveAttribute("data-state", "rank");
+  await expect(row("gold-board").locator(".bk-line")).toHaveText("Reach Gold to buy");
+  await expect(row("gold-board").locator(".bk-act")).toBeDisabled();
+  await expect(row("walnut").locator(".bk-act")).toHaveText(String(SHOP.boards.basic));
+  // The card keeps its size whatever shows in it.
+  const size = async () => (await keeper.boundingBox())!;
+  const was = await size();
+  // Buy Walnut: asked first, then it's yours, the coins gone, Put on.
+  await row("walnut").locator(".bk-act").click();
+  const ask = keeper.getByRole("alertdialog", { name: "Buy" });
+  await expect(ask).toContainText(`Buy the Walnut board for ${SHOP.boards.basic} coins?`);
+  expect(await size()).toEqual(was);
+  await ask.getByRole("button", { name: "Buy", exact: true }).click();
+  const bought = keeper.getByRole("alertdialog", { name: "Bought" });
+  await expect(bought).toContainText("The Walnut board is yours.");
+  await expect(bought).toContainText(`You have ${500 - SHOP.boards.basic} coins left.`);
+  await expect(keeper.locator(".bk-coins")).toHaveText(String(500 - SHOP.boards.basic));
+  expect(await size()).toEqual(was);
+  await bought.getByRole("button", { name: "Put on" }).click();
+  await expect(bought).toBeHidden();
+  await expect(row("walnut")).toHaveAttribute("data-state", "worn");
+  await expect(row("walnut").locator(".bk-act")).toHaveText("✓ On");
+  await expect(row("walnut").locator(".bk-act")).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.getAttribute("data-board-colors"))).toBe("walnut");
+  // A board's preview: the game's board in its colors, playing the Italian on a loop; Back to the list.
+  await row("slate").getByRole("button", { name: "Preview Slate" }).click();
+  const preview = keeper.locator('.bk-preview[data-preview="slate"]');
+  await expect(preview.locator(".bk-board .hb-board")).toBeVisible({ timeout: 15_000 });
+  expect(await preview.locator(".bk-board .hb-board").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(140, 162, 173)");
+  const ply = () => preview.locator(".bk-board").getAttribute("data-ply");
+  const first = await ply();
+  await expect.poll(ply, { timeout: 5_000 }).not.toBe(first);
+  expect(await size()).toEqual(was);
+  await preview.getByRole("button", { name: "Back" }).click();
+  await keeper.getByRole("button", { name: "Close" }).click();
+  await expect(keeper).toBeHidden();
+  // A match: its board in Walnut (what the stylesheet computes, and what's painted).
+  const board = await matchBoard(page);
+  expect(await squareColors(board)).toEqual(WALNUT);
+  await expect.poll(() => painted(page, board)).toEqual(WALNUT);
+  // Its frame (Eric, Dec 12): a soft blend of its two colors going around it, just outside the squares (the board keeps its size).
+  expect(await edge(board)).toBe("conic-gradient(from 45deg, rgb(181, 136, 99), rgb(222, 193, 156), rgb(181, 136, 99), rgb(222, 193, 156), rgb(181, 136, 99))");
+  expect(await board.evaluate((el) => parseFloat(getComputedStyle(el, "::after").borderImageOutset))).toBeGreaterThanOrEqual(3);
+  // Settings: Walnut beside the free three, marked; Classic takes it off (the account keeps the board).
+  await page.goto("/settings?debug");
+  await expect(choice(page).getByRole("radio")).toHaveText(["Classic", "Green", "Classic Gold", "Walnut"]);
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Walnut");
+  await choice(page).getByRole("radio", { name: "Classic", exact: true }).click();
+  await expect(choice(page).getByRole("radio", { checked: true })).toHaveAccessibleName("Classic");
+  await expect.poll(() => page.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s: { board: string | null }) => s.board))).toBeNull();
 });

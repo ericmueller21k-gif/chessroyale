@@ -44,6 +44,7 @@ import {
   endSession,
   ensureSchema,
   equipItem,
+  takeOffBoard,
   markAgeOk,
   answeredSignIn,
   googleLink,
@@ -866,11 +867,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
     return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
   }
+  // (A board, Dec 12: short of coins is a 402 with its line, as a crate key's; a rank board not reached, a 400 with "Reach … to buy.".)
   if ((path === "/api/shop/buy" || path === "/api/shop/equip") && request.method === "POST") {
     const { item } = (await jsonBody(request)) as { item?: unknown };
     const r = path === "/api/shop/buy" ? await buyItem(sql, current.id, item, now, admin) : await equipItem(sql, current.id, item, admin);
-    return r.ok ? json(r.shop) : json({ message: r.message }, 400);
+    return r.ok ? json(r.shop) : json({ message: r.message }, "short" in r && r.short ? 402 : 400);
   }
+  // POST /api/shop/board-off: the board keeper's board off your boards (Dec 12), back to your device's free colors; you keep it.
+  if (path === "/api/shop/board-off" && request.method === "POST") return json(await takeOffBoard(sql, current.id, admin));
   // ---- Who may buy coins (Nov 26, payments PR 6; purchases.ts; docs/areas/payments.md). Nothing is sold yet: PR 7's coin screen renders
   // these, PR 8's checkout refuses by the same rule (recordCheckout). The request's country is Cloudflare's (`request.cf.country`), and
   // PAUSE_PAYMENTS greys every Buy (PAUSE_SHOP doesn't: it rests the coin shop and crates, not buying coins). ----
