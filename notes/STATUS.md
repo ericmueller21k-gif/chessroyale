@@ -1759,6 +1759,9 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 12, 08:20Z
+- Main green again: run on 94773b08 1412/0/0. No helpers running. Queue: the week's small-changes batch (waits for Eric's go); later asks unchanged.
+
 ## Dec 12, 08:10Z
 - #1380 claw flake (test-only: STOP timed from the roam; slow /api/locker read on a busy runner used the 8 s roam) merged 94773b08; own run 40/0/0. Helper archived. Watching main's full run.
 
