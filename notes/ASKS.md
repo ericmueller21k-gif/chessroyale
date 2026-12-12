@@ -168,3 +168,5 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 2 · A 14-day restore for closed accounts: "We don't need to do the 14-day thing right now"
 - Dec 2 · Canada/Quebec contact extras before launch: "they can send a request for us to do that after the game's live"
 - Dec 6 · Guard and Calm tower items: "nah. Let's pass on those"
+
+- Dec 12: an inflatable tube-man rook wobbling by the shop door (Eric: "Not important to do at the moment, but just an idea"). Later.
