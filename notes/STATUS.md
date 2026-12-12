@@ -1759,6 +1759,9 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 12, 06:05Z
+- Eric picked the board border Option C (Dec 12): a soft conic gradient frame of the board's two colors, about 7px, just OUTSIDE the squares, under everything else; board keeps size and place. The 2px inside edge (b32c2471) was invisible at real size. Sent to the fix helper session_01JuCWRvXETgCnRgoSE5a5bY; stills 7-border-*.png next, then show Eric, then merge on green.
+
 ## Dec 12, 05:12Z
 - #1379 review done (notes/review-town-shop.md): no blockers; coins, route, stored data fine. Should-fix: the gradient border (missing) and mark colors on Gold/Paragon boards. "Tap here to type" is main's town chat hint: not a job. Reviewer archived.
 - Fix-round helper session_01JuCWRvXETgCnRgoSE5a5bY (Opus high, brief town-shop-fix.md) on claude/town-shop. Then merge on green (full-e2e label on).
