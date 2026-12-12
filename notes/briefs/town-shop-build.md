@@ -8,6 +8,9 @@
 >   items" below. Show Eric a still of him first (one sheet: phone and computer, near and far) before wiring the rest.
 > - Eric, Dec 12, also wants to see "what it should look like when you actually purchase": the buy moment (coins go, the board shows as
 >   yours, "Put on") gets a short, simple confirmation in the keeper's list, shown in the stills.
+> - **The boards' border (Eric, Dec 12, overrides "no frame"):** the rank frames (dash, dots, checks, rope, rays, pearls, stars) "look
+>   just like dashed lines ... dotted lines". Every board gets a thin border that is a soft gradient between that board's own two colors,
+>   no pattern: "it doesn't look like there's much of a border even is fine, but there's still kind of one."
 > - Every Nov 28 pick about the keeper, the list, the preview, the boards (colors only), prices, Settings, stored data, purchases and
 >   guests still stands (Eric: "there's no questions").
 > - No board skins exist anywhere on main yet (checked Dec 11).
