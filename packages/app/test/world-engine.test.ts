@@ -338,6 +338,18 @@ describe("the world engine: a world's blocks found by where they stand (Dec 8, n
     // (Past the reach, nothing is drawn.)
     expect(ix.pick(wall.x, wall.y, l, near, 1)).toBe(-1);
   });
+  it("where the ground wraps, a block is tapped whole in one copy: one across the line opposite the focus doesn't take the screen's taps; one across the seam is tapped (Dec 12, #1381)", () => {
+    const wrapped = { ...world, ground: { ...world.ground, wrapX: true }, blocks: [box(23.5, 14, 26.5, 15, 3), box(28.5, 13, 31.5, 14, 3)] } as unknown as WorldData;
+    const wx = new WorldIndex(wrapped);
+    // (The focus at x 10 of 30: x 25 is opposite it. Straight ahead, between the far block's rows, there's nothing.)
+    const ahead = at(10, 14.5, 1.5);
+    expect(wx.pick(ahead.x, ahead.y, l, near, 30)).toBe(-1);
+    // (Focused at x 1: the second block, from x 28.5 round the seam to 1.5, stands ahead, its wall tapped at x 0.)
+    const l1 = setLens(newLens(), { ...FLAT, x: 1 });
+    const p = { x: 0, y: 0, depth: 0, k: 0 };
+    project(l1, 0, 13, 1.5, p);
+    expect(wx.pick(p.x, p.y, l1, near, 30)).toBe(1);
+  });
   it("a point behind a building whose top is drawn over it is hidden; one beside it isn't", () => {
     const head = at(10, 16, 1);
     expect(ix.hides(10, 16, head.y, head.depth, l, near)).toBe(true);

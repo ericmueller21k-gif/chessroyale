@@ -123,7 +123,9 @@ export class WorldIndex {
    * its footprint's feet there up to its top over each: the point shows the block when it lies between the highest of those tops and
    * the lowest of those feet. The column crosses the footprint between two of its edges, and the drawing is highest and lowest at
    * those crossings, so a block is tested at its crossings alone, each on its own projection. `reach`: past this many squares from the
-   * focus, nothing is drawn.
+   * focus, nothing is drawn. (A block is projected whole in the copy of the world its middle's nearest copy is in, as the engine draws
+   * it: corner by corner, one standing across the line opposite the focus split into two copies and took every tap on the screen.
+   * Dec 12, #1381: the wider shop on Colosseum Row stood across it when you looked at the bronze statue.)
    */
   pick(sx: number, sy: number, l: Lens, n: Near, reach: number): number {
     const q = this.q;
@@ -137,8 +139,9 @@ export class WorldIndex {
       if (this.out(bi, l, n)) continue;
       const F = this.feet[bi]!;
       const m = F.length / 2;
+      const ox = l.x + this.wrapd(bb[0]! - l.x) - bb[0]!;
       let on = m > 0;
-      for (let k = 0; k < m && on; k++) on = this.proj(l, F[k * 2]!, F[k * 2 + 1]!, 0, S[k]!);
+      for (let k = 0; k < m && on; k++) on = project(l, F[k * 2]! + ox, F[k * 2 + 1]!, 0, S[k]!);
       if (!on) continue;
       const top = this.tops[bi]!;
       let high = Infinity;
@@ -157,7 +160,7 @@ export class WorldIndex {
         let s = (sx - xi) / (xj - xi);
         let seen = false;
         for (let k = 0; k < 3; k++) {
-          seen = this.proj(l, F[i * 2]! + (F[j * 2]! - F[i * 2]!) * s, F[i * 2 + 1]! + (F[j * 2 + 1]! - F[i * 2 + 1]!) * s, 0, q);
+          seen = project(l, F[i * 2]! + (F[j * 2]! - F[i * 2]!) * s + ox, F[i * 2 + 1]! + (F[j * 2 + 1]! - F[i * 2 + 1]!) * s, 0, q);
           if (!seen || k === 2 || Math.abs(q.x - sx) < 0.25) break;
           if ((q.x - sx) * (x0 - sx) > 0) ((s0 = s), (x0 = q.x));
           else ((s1 = s), (x1 = q.x));

@@ -1054,11 +1054,14 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 
 ## The shop (Dec 2; everyone's town)
 
-- **Front** (`shop-front.ts`, 95 x 157): an emerald storefront with a gold "SHOP" sign on a false front, two lit display windows (crates, a
-  boss crate, a pawn in a top hat, coins) and open double doors with an "OPEN" card. It stands on Colosseum Row's north side, the second
-  front west of Boingo's Funhouse. It is that row's look-alike drawn as the shop (`rows.ts` `RowSide.shop`, `LookSpec.store`), at the
-  look-alike's own width and depth, so no other front moves. Its lights are its sign's letters, the shop's back wall, its doorway and two
-  brass lamps. The street lamp that stood before it (1, 39) is gone (Eric, Dec 2).
+- **Front** (`shop-front.ts`; Dec 12, 151 x 172 in a player's town, 132 wide in an admin's): an emerald storefront with a gold "SHOP" sign on a
+  false front, a pilaster at each end, bunting under the cornice (red, gold, white and blue pennants), five windows a floor, two lit display
+  windows (crates, a boss crate, a pawn in a top hat, coins), open double doors with an "OPEN" card and a "NEW" sidewalk sign by them. It
+  stands on Colosseum Row's north side west of Boingo's Funhouse, in the place of two of that row's look-alikes, the shop's own and the
+  one on its left (`rows.ts` `RowSide.shop`, `LookSpec.store`: one front over both spans, so no other front moves), and steps
+  `TOWN_FEEL.shopStep` (0.15) squares forward of the row (`street.ts`). Its lights are its sign's letters, the shop's back wall, its
+  doorway and two brass lamps. The street lamp that stood before it (1, 39) is gone (Eric, Dec 2).
+  [2026-12-12-shop-front-2.md](../decisions/2026-12-12-shop-front-2.md)
 - **The place** (`world.ts` `SHOP_PLACE`, `onShop`): no boss, no figure, no floating name and no chip. A tap on its front, side or roof
   (`render.ts` pick, `{ kind: "shop" }`), its lot or the sidewalk before it walks you to its door square (0, 39) and opens its card
   ("Shop", Go in); an arrow held into its lot opens it too. **Go in** walks you to the door if you aren't there and goes in to its room
