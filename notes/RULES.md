@@ -239,6 +239,11 @@ each cell looked at. Example that set it: the God King's crowns spacing (notes/s
 Eric's quick voice notes go into the week's list (`notes/small-changes-week-<date>.md`), not one job each: one helper builds the whole
 batch on one branch, one PR, one test run. Don't start them until Eric says go.
 
+## Test-only tools get a light touch (Eric, Dec 12)
+"They don't matter, we are deleting this entirely once my testing is done, I only want to find real 1v1 issues." A tool only Eric uses
+for testing (the 1 v 1 test ladder) is fixed only where it could touch real players (e.g. a query every player runs); its own edge cases
+aren't worth a fix round. Mark it temporary and remove it when he's done.
+
 ## Follow real finds without asking (Eric, Dec 11)
 
 Eric, asked whether to check with him before starting jobs that come only from measurements: "if you're finding bugs, if you're
