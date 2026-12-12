@@ -5374,7 +5374,7 @@ export const TEST_LADDER = {
   moveMs: [700, 3000] as readonly [number, number],
   /** A move never takes more than this share of the bot's clock left, so it doesn't flag in Bullet. */
   clockShare: 1 / 30,
-  /** The bot's seat id (no account has it: ids are 12 random characters), and the name a profile's recent games give it. */
+  /** The bot's seat id (no account has it: account ids are 16 random characters), and the name a profile's recent games give it. */
   botId: "test-bot",
   recentName: "Test bot",
   /** Its name in the game when no resident is there to lend one (a test server). */
