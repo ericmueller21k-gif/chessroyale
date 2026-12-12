@@ -44,6 +44,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   once your profile's peak reached it (`peakTier`); short of coins a 402 with its line. The one on your boards is the `equipped` row in slot "board"
   (`ShopState.board`; `POST /api/shop/equip`, `/api/shop/board-off`); it wins over the device's free pick (`prefs.ts setAccountBoard`). Settings lists
   your boards after Classic, Green and Classic Gold. Tests: server `board-buy.test.ts`, app `town-shop.test.ts`, e2e `board-colors.spec.ts`.
+  Each bought board has a thin edge, a soft gradient of its own two colors (`boardVars` `--sq-edge`, styles.css `.hb-board::after`, drawn over the
+  outer squares' rim so the board keeps its size; the list's `.bk-swatch` too). The free three have none. The Gold and Paragon Boards take main's
+  gold and green mark colors (arrows, highlights, the boss glow).
 - **Buying with coins is one transaction** (`buyItem`, one D1 batch: all of it or none): the item goes in only if the
   coins are there (an item owned by then fails the batch), and the coins come off with it, so two taps or two devices
   at once never charge twice or take the coins below zero (`docs/decisions/2026-10-16-atomic-shop-purchase.md`). **Earned coins go first** (Nov 26, payments PR 5; [payments.md](payments.md)): the spend goes through
