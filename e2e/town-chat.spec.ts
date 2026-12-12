@@ -354,13 +354,24 @@ async function scrollFwd(p: Page, phone: boolean, at: { x: number; y: number }, 
   }
 }
 
+/** Holds the page's clock (installed before the page opened) a second from now; on a starved runner that second can pass before the call lands: again. */
+async function holdClock(p: Page) {
+  for (let n = 0; ; n++) {
+    try {
+      return await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000));
+    } catch (e) {
+      if (n >= 4 || !String(e).includes("to the past")) throw e;
+    }
+  }
+}
+
 test("the stream takes touches itself and scrolls back, by finger on a phone and by wheel on a computer, to a line 4 minutes old (5 minutes are kept); the map under the box doesn't pan or zoom; a line is gone for good 5 minutes after it was said", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   // (The page's clock, held from the first line to the last scroll (Dec 12, #1376's flake): the 4 minute line has a minute left, and a
   // starved CI runner spent most of it on the steps before the scroll, so it went mid-test. Held, a line goes only when the test says.)
   await page.clock.install();
   await open(page);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await holdClock(page);
   const start = await you(page);
   // One line said 298 s ago (it has about 2 s left), one 4 minutes ago, then plenty of new ones: more than the box holds.
   await page.evaluate(() => {
