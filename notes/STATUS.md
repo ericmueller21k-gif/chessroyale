@@ -1759,6 +1759,9 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 12, 08:10Z
+- #1380 claw flake (test-only: STOP timed from the roam; slow /api/locker read on a busy runner used the 8 s roam) merged 94773b08; own run 40/0/0. Helper archived. Watching main's full run.
+
 ## Dec 12, 07:00Z
 - #1379 LIVE (9f164192). Main run 1411/0/1: FLAKY claw.spec.ts:86 phone (STOP click timed out at :136; earlier claw flake Nov 19 at :95). Main red: only fixes merge. Flake helper session_01JuCWRvWFR9bCJ7e4qRTc5M (Opus high, brief claw-flake-2.md, branch claude/claw-flake-2).
 
