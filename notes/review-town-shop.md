@@ -1,7 +1,5 @@
 # Review: PR #1379, the town shop's board keeper (head 0986b72f). Read-only, full lane.
-
 **Verdict: no blockers. Coins, the route and the stored data hold. 2 should-fix items (both player-visible, no money) and 3 notes.**
-
 ## Should fix
 1. **Eric's Dec 12 board border is missing (sure).** The build brief says: "Every board gets a thin border that is a soft gradient
    between that board's own two colors" (Eric, Dec 12, overriding "no frame"). Nothing in the diff draws one. `boardVars`
@@ -13,7 +11,6 @@
    "melt into the gold squares", and that Shift's green blends into green squares. The Gold Board's dark square (#dcab45) is close to
    Classic Gold's (#e8b640), and the Paragon Board's (#62ad80) is green. With either board on, those marks fall back to the `:root`
    defaults main moved away from. Fix: give boardVars (or installBoardSkins, prefs.ts:134) the same overrides for those two boards. Check Radiant's (#e58a6a) orange arrow too.
-
 ## Checked and fine
 - **Coins (accounts.ts:1984-2023).** The price is the server's own: boardPrice, even with SHOP_FREE on, and nothing the client sends
   is read but `item`. Two buys at once share one op (`shop:<acct>:<item>`) plus a NOT EXISTS guard, so they charge once; a retry is
@@ -30,7 +27,6 @@
 - **Normal play.** With no board bought, `accountBoard` stays null and `boardColorsShown()` equals main's `boardColors()`. The skin
   rules only match skin ids. Nothing goes into any protocol: the lobby and duel read only `owned`, for chat packs. Apart from "Classic Gold", the
   Settings hint changed for everyone (Settings.tsx:161), and the PR body lists that change.
-
 ## Notes (not blockers)
 - **Rank gate.** `peakTier` (ranked-schema.ts:213) matches the profile's peak. The test ladder (PR #1376) writes `peak`
   (test-ladder.ts:284), so an admin can climb against the bot, buy any rank board and keep it after Off resets the rank. That's
