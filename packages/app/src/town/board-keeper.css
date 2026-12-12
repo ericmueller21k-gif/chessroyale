@@ -73,8 +73,8 @@
   width: 40px;
   height: 40px;
   border-radius: 6px;
-  /* (Its frame: the board's own, as on the board, styles.css .hb-board::after; --e is core boardFrame.) */
-  border: 1.5px solid transparent;
+  /* (Its frame: the board's own, as on the board, styles.css .hb-board::after; --e is core boardFrame. Inside its 40 px.) */
+  border: 3px solid transparent;
   background:
     repeating-conic-gradient(var(--d) 0 25%, var(--l) 0 50%) 0 0 / 20px 20px padding-box,
     var(--e) border-box;
@@ -208,6 +208,7 @@
 .bk-pop .bk-swatch {
   width: 64px;
   height: 64px;
+  border-width: 4px;
   background-size: 32px 32px, auto;
 }
 .bk-pop-text {
