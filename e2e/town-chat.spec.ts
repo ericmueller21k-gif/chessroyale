@@ -2,7 +2,7 @@ import { devices, expect, request as apiRequest, type Browser, type Page, type R
 import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, chatOnFor, test, townLetGo, readsProfile, expectSameBoxes } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, townLetGo, readsProfile, expectSameBoxes, settled } from "./helpers.ts";
 
 /**
  * The town square's chat log (Oct 28; docs/areas/town-square.md, "The chat log"), on a phone and a computer. v2 (Eric, Oct 28): one
@@ -356,7 +356,11 @@ async function scrollFwd(p: Page, phone: boolean, at: { x: number; y: number }, 
 
 test("the stream takes touches itself and scrolls back, by finger on a phone and by wheel on a computer, to a line 4 minutes old (5 minutes are kept); the map under the box doesn't pan or zoom; a line is gone for good 5 minutes after it was said", async ({ page }, info) => {
   const phone = info.project.name === "phone";
+  // (The page's clock, held from the first line to the last scroll (Dec 12, #1376's flake): the 4 minute line has a minute left, and a
+  // starved CI runner spent most of it on the steps before the scroll, so it went mid-test. Held, a line goes only when the test says.)
+  await page.clock.install();
   await open(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const start = await you(page);
   // One line said 298 s ago (it has about 2 s left), one 4 minutes ago, then plenty of new ones: more than the box holds.
   await page.evaluate(() => {
@@ -367,7 +371,8 @@ test("the stream takes touches itself and scrolls back, by finger on a phone and
   });
   const lines = page.locator(".tc-line");
   // A line past its 5 minutes goes for good; the 4 minute one stays (Eric, Oct 28: "keep up to 5 minutes of chat").
-  await expect(page.locator(".tc-line").filter({ hasText: "ALMOST GONE" })).toHaveCount(0, { timeout: 15_000 });
+  await page.clock.fastForward("00:03");
+  await expect(page.locator(".tc-line").filter({ hasText: "ALMOST GONE" })).toHaveCount(0);
   await expect(lines).toHaveCount(25);
   const old = lines.first();
   await expect(old).toContainText("OLD LINE from four minutes ago");
@@ -388,11 +393,19 @@ test("the stream takes touches itself and scrolls back, by finger on a phone and
 
   const b = await logBox(page);
   const at = { x: b.x + 40, y: b.y + b.h / 2 };
+  // (Each scroll read once it has come to rest, its momentum done: on a starved runner a 5 s poll of the line's place ran out while the
+  // page was still answering the reads before it.)
   await scrollBack(page, phone, at);
-  await expect.poll(async () => (await scrollOf(page)).fromFoot, { message: "it scrolled back", timeout: 5000 }).toBeGreaterThan(40);
-  for (let n = 0; n < 4 && !(await inBox(page, old)); n++) await scrollBack(page, phone, at, 1500);
-  await expect.poll(() => inBox(page, old), { message: "the 4 minute old line is in view", timeout: 5000 }).toBe(true);
+  expect((await settled(page, () => scrollOf(page))).fromFoot, "it scrolled back").toBeGreaterThan(40);
+  for (let n = 0; n < 4 && !(await inBox(page, old)); n++) {
+    await scrollBack(page, phone, at, 1500);
+    await settled(page, () => scrollOf(page));
+  }
+  expect(await inBox(page, old), "the 4 minute old line is in view").toBe(true);
   await expect(old).toContainText("OLD LINE from four minutes ago");
+  // (A second of the town's frames, then the clock runs again: a touch the map took would have panned it or set you walking by now.)
+  await page.clock.runFor(1000);
+  await page.clock.resume();
   expectSameBoxes(await rectOf(page, ".town-chat"), b0, "the box itself stayed");
   // The map under the box didn't pan or zoom, you didn't set off walking, and a scroll isn't a tap: typing didn't open.
   expect(await cam(page), "the map stayed").toEqual(cam0);
