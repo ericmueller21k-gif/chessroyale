@@ -71,3 +71,9 @@ Fixed after (Dec 11, `docs/decisions/2026-12-11-shift-audit-2.md`): Squads' stri
 94 px); the 50 v 50 clock pill keeps the seconds' place with a "–" (it grew 32 px); the 1 v 1 chip is one width and the mode line
 at least "1 v 1 · Classic chess"; Squads' row clocks keep the ▼▼ room (11 px); the dock's boss face and the level arrow ↑↓ no
 longer change the line (3 px) or the name column (5 px). Nothing from the audit is open.
+
+## End screens, the tower between floors, the shop, profile, settings and sign-in (audit 3, Dec 12)
+
+End screens (`components/EndScreen.tsx`; every mode's): a phone or tablet stacks the headline, the rank or placement box, XP EARNED (a fixed-height slot), the figures, the level bar, coins, quests and the buttons over the game's review; a computer puts that column beside the board (the 1 v 1's in its side panel). The Battle Tower's clerk card, floor room, keys and lives sit over the 3D. The shop, its Crates and Locker tabs and a crate's opening, Settings, Profile and sign-in (its box as tall as its tallest view) are one column on a phone and centered on a computer.
+
+The sweep of audit 3 (every key size, 100 ms, as each screen did its thing: counters, coins, quests and ranks filling in; tabs; a crate opened; a floor won and back in its room; sign-in's views) found no container moving on its own. Not findings: the XP slot's width following its words in its centered column, the profile's coin line re-centering its number, the tower room's keys sized while the black fade still covers them.
