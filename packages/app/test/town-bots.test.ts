@@ -98,10 +98,11 @@ describe("town square: the bots (Oct 27)", () => {
     // Smudgy's keeper (smudgykeeper.ts) and Boingo's clown attendant (funkeeper.ts), Nov 6: shopkeepers, not town bots. Rolling
     // Dough's counter zebra (zebrakeeper.ts, Nov 11): its Shopkeeper, not a town bot. Chandy's Swamp's bullfrog (swampkeeper.ts, Nov 16):
     // its Shopkeeper, not a town bot. The Battle Tower's clerk (towerclerk.ts, Nov 19): nobody's kid, not a town bot. Birdie's
-    // Station's bartender pigeon (birdiebartender.ts, Nov 23): its Shopkeeper, not a town bot.)
+    // Station's bartender pigeon (birdiebartender.ts, Nov 23): its Shopkeeper, not a town bot. The town shop's polar bear
+    // (pawnkeeper.ts, Dec 12): its board keeper, not a town bot.)
     const files = readdirSync(new URL("../src/characters/sidekicks/", import.meta.url)).filter((f) => f.endsWith(".ts"));
-    expect(files).toHaveLength(27);
-    const artId: Record<string, string> = { timber: "sidekick-beaver", hollowdog: "sidekick-hollow-dog", rooster: "sidekick-pig-rooster", dealer: "sidekick-grex-dealer", elf: "sidekick-ginger-elf", folioturtle: "sidekick-folio-turtle", smudgykeeper: "sidekick-smudgy-keeper", zebrakeeper: "sidekick-zebra-keeper", swampkeeper: "sidekick-swamp-keeper", towerclerk: "sidekick-tower-clerk", birdiebartender: "sidekick-birdie-bartender" };
+    expect(files).toHaveLength(28);
+    const artId: Record<string, string> = { timber: "sidekick-beaver", hollowdog: "sidekick-hollow-dog", rooster: "sidekick-pig-rooster", dealer: "sidekick-grex-dealer", elf: "sidekick-ginger-elf", folioturtle: "sidekick-folio-turtle", smudgykeeper: "sidekick-smudgy-keeper", zebrakeeper: "sidekick-zebra-keeper", swampkeeper: "sidekick-swamp-keeper", towerclerk: "sidekick-tower-clerk", birdiebartender: "sidekick-birdie-bartender", pawnkeeper: "sidekick-pawn-keeper" };
     for (const file of files) {
       const name = file.replace(/\.ts$/, "") as keyof typeof SIDEKICK_SHEETS;
       const mod = (await import(`../src/characters/sidekicks/${file}`)) as Record<string, unknown>;
