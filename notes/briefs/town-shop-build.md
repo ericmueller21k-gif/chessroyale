@@ -3,6 +3,11 @@
 >   Battle Tower and Boingo's Funhouse) and "step 2" (d4f3cb33: a tap walks you to its door; Go in opens Shop & crates). So build the
 >   board keeper's room behind that door, in the way the other rooms are built on main today (`packages/app/src/town/shops/ShopRoom.tsx`
 >   and its siblings). Don't build a second storefront. If the Nov 28 spot (South Street) differs from where the door is now, keep main's.
+> - **The keeper is a little fuzzy polar bear (Eric, Dec 12: "He could be a polar bear. Little fuzzy polar bear would be funny.")**
+>   In the town's pixel style, standing behind his counter; idle animation like the other keepers. Replaces "a pawn dressed in shop
+>   items" below. Show Eric a still of him first (one sheet: phone and computer, near and far) before wiring the rest.
+> - Eric, Dec 12, also wants to see "what it should look like when you actually purchase": the buy moment (coins go, the board shows as
+>   yours, "Put on") gets a short, simple confirmation in the keeper's list, shown in the stills.
 > - Every Nov 28 pick about the keeper, the list, the preview, the boards (colors only), prices, Settings, stored data, purchases and
 >   guests still stands (Eric: "there's no questions").
 > - No board skins exist anywhere on main yet (checked Dec 11).
