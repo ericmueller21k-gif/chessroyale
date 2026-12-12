@@ -4,14 +4,16 @@
  * shoppers (a pawn in a Beanie and Scarf by the God King's stand, one in a Party Hat by the season's stall), the Fire & Ice Crown and the
  * Parrot on the plinths, and three items on each low table by the way in (Pirate Hat, Little Crown, Wizard Hat; Party Hat, Dark Shades,
  * Santa Hat). Every item is the game's own art (components/Items.tsx, through you-look.ts `dressedPawn`), drawn at a pawn's size.
- * Display only: none of it is tapped, nobody walks through the shoppers (the art's `standing`).
+ * Display only: none of it is tapped, nobody walks through the shoppers (the art's `standing`). Drawn by the scene's own figures, smoothed
+ * only when drawn smaller than their pixels (Eric's Dec 9 rule: the room's sheet figures are pixel art, these are the items' own art).
  */
 import { ITEM_COLORS, itemDef, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import { TOWN_FEEL } from "../feel.ts";
 import { PAWN_FOOT, PAWN_PX, pawnImage } from "../render.ts";
 import { dressedPawn } from "../you-look.ts";
-import type { RoomKit } from "./room-kit.ts";
-import type { RoomScene } from "./room-kit.ts";
+import { smoothDown } from "../sharp.ts";
+import type { FxDraw } from "./ShopRoom.tsx";
+import type { RoomKit, RoomScene } from "./room-kit.ts";
 import { sideWalls } from "./side-walls.ts";
 import { SHOP_PAWNSHOP_LOW_TOP, SHOP_PAWNSHOP_N, SHOP_PAWNSHOP_PLINTH_TOP, SHOP_PAWNSHOP_SHOPPERS, SHOP_PAWNSHOP_SIDE_WALL_GRID, SHOP_PAWNSHOP_WALL_H } from "./pawnshop-art.ts";
 
@@ -89,16 +91,25 @@ export async function pawnShopFx(): Promise<RoomScene> {
   const pics = await Promise.all(asked.map((t) => t[3]));
   const things: Thing[] = asked.flatMap(([c, r, up], i) => (pics[i] ? [{ c, r, up, pic: pics[i]! }] : []));
   const walls = { z: 0.01, draw: sideWalls(SHOP_PAWNSHOP_SIDE_WALL_GRID, SHOP_PAWNSHOP_N, SHOP_PAWNSHOP_WALL_H) };
-  return (R: RoomKit) => ({
-    figures: () => [walls],
-    collect: () => {
-      for (const t of things) {
-        const fg = R.fig();
-        if (!fg) return;
-        // (Just south of its piece's row, so it draws over the plinth or table it stands on.)
-        Object.assign(fg, { img: t.pic.img, elf: false, sx: 0, sy: 0, w: t.pic.img.width, h: t.pic.img.height, fx: t.pic.fx, fy: t.pic.fy, k: t.pic.k, c: t.c, r: t.r, z: t.r + (t.up ? 0.02 : 0), flip: false, up: t.up, a: 1 });
-      }
-    },
-    hooks: { __shopShop: () => ({ things: things.map((t) => ({ at: [t.c, t.r], up: t.up })) }) },
-  });
+  return (R: RoomKit) => {
+    /**
+     * A thing at its foot, raised `up` room pixels (on its plinth or table), drawn at a pawn's size: smoothed only when drawn smaller
+     * than its pixels on the screen's own, nearest otherwise (Eric's Dec 9 rule, town/sharp.ts); a shopper's shadows the town's.
+     */
+    const drawThing = (d: FxDraw, t: Thing) => {
+      if (!R.P(t.c, t.r)) return;
+      const pt = R.pt;
+      const s = (pt.k / SQ) * t.pic.k;
+      if (!t.up) R.drawShadows(pt.x, pt.y, t.pic.img.width * s * 0.45);
+      const y = pt.y - t.up * (pt.k / SQ);
+      d.g.imageSmoothingEnabled = smoothDown(s, d.dpr);
+      d.g.drawImage(t.pic.img, pt.x - t.pic.fx * s, y - t.pic.fy * s, t.pic.img.width * s, t.pic.img.height * s);
+    };
+    // (Each just south of its piece's row, so it draws over the plinth or table it stands on; the list made once.)
+    const list = [walls, ...things.map((t) => ({ z: t.r + (t.up ? 0.02 : 0), draw: (d: FxDraw) => drawThing(d, t) }))];
+    return {
+      figures: () => list,
+      hooks: { __shopShop: () => ({ things: things.map((t) => ({ at: [t.c, t.r], up: t.up })) }) },
+    };
+  };
 }

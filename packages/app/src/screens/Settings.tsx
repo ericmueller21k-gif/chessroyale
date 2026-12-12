@@ -147,7 +147,7 @@ function BoardColorsChoice() {
     })),
     ...skins.map((b) => ({
       id: b.id,
-      label: b.name.replace(/ Board$/, ""),
+      label: b.name,
       pick: () => {
         setAccountBoard(b.id);
         void putOnBoard(boardItemId(b.id)).catch(() => setAccountBoard(boardOfItem(boardOn() ?? "")?.id ?? null));
