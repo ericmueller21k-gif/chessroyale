@@ -14,6 +14,8 @@ New player text: "NEW" on the sidewalk sign.
 **Tests:** typecheck; unit `town-rows`, `town-world`, `town-player` (46 passed); e2e `town-street.spec.ts` "the shop on Colosseum Row" on phone and desktop (passed).
 Stills on branch `stills/shop-front-2`: before and after on a phone and a computer, plus the key-sizes sheet (all 8 cells checked: the shop is whole, centered and readable).
 
+**Fix (statue tap):** the wider shop stands across the east-west wrap line. When you looked at the bronze statue it was opposite the camera, and the tap picker (`world/index.ts` `pick`) projected its corners into two copies of the world. Every tap on the plaza then hit the shop. Now a block is projected whole in one copy. There's a new unit check in `world-engine.test.ts`. e2e `town.spec.ts -g statue` and `town-street.spec.ts` "Colosseum Row" pass on phone and desktop.
+
 **Lane:** light/targeted (town art and layout in `rows.ts`, `street.ts`, `shop-front.ts`, `feel.ts`); a decision note and the area page are updated.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
