@@ -71,6 +71,16 @@ async function walkTo(p: Page, sq: readonly [number, number]) {
   await expect(room(p)).toHaveAttribute("data-you", `${sq[0]},${sq[1]}`, { timeout: 20_000 });
 }
 
+/**
+ * STOP once the claw has roamed `ms` since `roamed` (when the test saw the roam), so the claw is out over the pile. The pause counts
+ * from the roam, not from the step before: a slow step in between can't use up the roam's own CLAW.roamSeconds, after which the claw
+ * drops by itself and STOP is greyed (Dec 12, main's first try).
+ */
+async function stopAfter(p: Page, roamed: number, ms: number) {
+  await p.waitForTimeout(Math.max(0, ms - (Date.now() - roamed)));
+  await p.locator(".claw-machine").getByRole("button", { name: "STOP" }).click();
+}
+
 /** Into Boingo's Funhouse from the town: his home's card, Go in. */
 async function intoFunhouse(p: Page) {
   await expect(town(p)).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -124,16 +134,19 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
   // A forced win: the coin, the cabinet's own claw roams (STOP), drops, grabs, lifts and carries the crate to the chute, out into the tray.
   await token.click();
   await expect(machine).toHaveAttribute("data-stage", "roam", { timeout: 10_000 });
-  expect((await locker(page)).tokens.folio).toBe(2);
-  expect((await locker(page)).bossCrates[folio.id]).toBe(1);
+  const roamed = Date.now();
+  // (The locker as the claw roams, read beside it: awaited only after STOP. Dec 12: on main's first try one read took 6 s on a busy
+  // runner, the roam's own CLAW.roamSeconds (8 s) ran out, the claw dropped by itself and STOP was greyed when the test tapped it.)
+  const lockerInRoam = locker(page);
   await expect.poll(async () => (await cam(page))?.clawPlay?.stage).toBe("roam");
   // (The frames of a play for its GIF, as fast as screenshots come, for `ms`.)
   const frames = async (tag: string, ms: number) => {
     if (!SHOTS) return;
     for (let i = 0, t0 = Date.now(); Date.now() - t0 < ms; i++) await page.screenshot({ path: `${SHOTS}/frames/${tag}-${name}-${String(i).padStart(3, "0")}.png` });
   };
-  await page.waitForTimeout(1200);
-  await machine.getByRole("button", { name: "STOP" }).click();
+  await stopAfter(page, roamed, 1200);
+  const inRoam = await lockerInRoam;
+  expect([inRoam.tokens.folio, inRoam.bossCrates[folio.id]]).toEqual([2, 1]);
   let held = false;
   const watchWin = page.evaluate(
     () =>
@@ -176,8 +189,7 @@ test("the claw machine in Boingo's Funhouse: walk up (the camera closes in), the
   await expect(token).toHaveAttribute("data-count", "2");
   await token.click();
   await expect(machine).toHaveAttribute("data-stage", "roam", { timeout: 10_000 });
-  await page.waitForTimeout(800);
-  await machine.getByRole("button", { name: "STOP" }).click();
+  await stopAfter(page, Date.now(), 800);
   const watchLoss = page.evaluate(
     () =>
       new Promise<boolean>((done) => {
