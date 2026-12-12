@@ -77,3 +77,7 @@
   note, reworded). Server: check there's a way to end a solo run without starting one (Eric, Dec 8: tickets belong to the run and go to
   0 when it ends); if one has to be added, it's server code, so the batch's lane goes up to targeted with that part reviewed.
   Check: solo with a run, with an extra run, in a party (the button stays greyed as today), every key size.
+
+- [ ] **(Director's find, Dec 12, shift audit 3) 50 v 50 at 900 x 700: the arena's height changes 700 -> 739 between phases.** 39 px
+  taller than the window, so something moves or the page can scroll. Do: find which phase grows it and keep the arena's box one size
+  (Eric's nothing-shifts rule). Check: 50 v 50 at 900 x 700 and the other key sizes, each phase (vote, play, reveal, cut).
