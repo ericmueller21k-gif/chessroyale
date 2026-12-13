@@ -1070,6 +1070,10 @@
       "paths": ["packages/server/src/payments-admin.ts"],
       "specs": ["e2e/fairplay.spec.ts"]
     },
+    "Stripe (Dec 13, payments PR 8: the checkout, the webhook, the return check, refunds' money; the e2e keeps the stand-in checkout)": {
+      "paths": ["packages/server/src/stripe.ts", "packages/server/src/checkout.ts"],
+      "specs": ["e2e/profile.spec.ts", "e2e/fairplay.spec.ts"]
+    },
     "fair play on the device": {
       "paths": ["packages/app/src/components/FairPlay.tsx", "packages/app/src/lookaway.ts", "packages/app/src/duel-judge.ts"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/multiplayer.spec.ts", "e2e/ranked-1v1.spec.ts"]

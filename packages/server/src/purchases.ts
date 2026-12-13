@@ -1162,7 +1162,10 @@ export async function dashboardRefund(sql: Sql, paymentIntent: string, refund: {
     const p = await sql.first<Own & { user_id: string; refunded_cents: number }>(`SELECT ${OWN_COLS}, user_id, refunded_cents FROM purchases WHERE payment_intent = ?`, paymentIntent);
     if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
     const amount = Math.max(0, Math.round(refund.amount));
-    const cents = Math.min(Math.max(0, p.cents - p.refunded_cents), Math.floor((amount * p.cents) / (p.cents + Math.max(0, p.tax_cents))));
+    // (The price not refunded yet, and its tax: a refund of at least both is the rest in full; else the pre-tax part of its amount.)
+    const owed = Math.max(0, p.cents - p.refunded_cents);
+    const rest = amount >= owed + taxBack(p.tax_cents, owed, p.cents);
+    const cents = rest ? owed : Math.min(owed, Math.round((amount * p.cents) / (p.cents + Math.max(0, p.tax_cents))));
     const full = p.refunded_cents + cents >= p.cents;
     const credited = !!p.ref && (p.status === "paid" || p.status === "part_refunded" || p.status === "refunded");
     const me = credited ? await ledgerAccount(sql, p.user_id) : null;

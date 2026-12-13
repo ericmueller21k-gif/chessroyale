@@ -13,6 +13,7 @@ import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { GamblingWarning } from "../components/GamblingWarning.tsx";
 import { CoinsPopup } from "./Coins.tsx";
+import { checkoutReturn } from "../payments.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -36,7 +37,9 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shop = profile?.shop;
-  const [coins, setCoins] = useState(false);
+  // (Back from Stripe's page, /shop?paid=…: the coin pop-up opens to say how it went. PR 8.)
+  const [returned, setReturned] = useState(checkoutReturn);
+  const [coins, setCoins] = useState(() => returned !== null);
   // (With every tab hidden, nothing of a hidden tab shows: no blurb, no items.)
   const shown = shopCategories.some((c) => c.slot === slot);
   const category = SHOP_CATEGORIES.find((c) => c.slot === slot) ?? SHOP_CATEGORIES[0]!;
@@ -186,7 +189,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
       )}
         </>
       )}
-      {coins && <CoinsPopup onClose={() => setCoins(false)} onHandbook={onHandbook} />}
+      {coins && <CoinsPopup returned={returned} onClose={() => (setCoins(false), setReturned(null))} onHandbook={onHandbook} />}
     </div>
   );
 }

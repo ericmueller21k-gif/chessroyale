@@ -840,7 +840,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { confirm?: unknown };
     if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
     // (Its open checkouts closed at Stripe first (PR 8), so none is paid after it goes; one paid anyway is refunded at once: unclaimed.)
-    const stripe = stripeOf(env);
+    const stripe = stripeOf(env, fetcher);
     if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
     await deleteAccount(sql, current, now);
     forgetUser(current.id);
@@ -941,7 +941,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // `reload` when the price changed); no Stripe here, 503; Stripe not answering, 502. PAUSE_PAYMENTS: refused before Stripe is asked.
   if (path === "/api/buy/checkout" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
-    const stripe = stripeOf(env);
+    const stripe = stripeOf(env, fetcher);
     if (!stripe) return json({ message: BUY_LINES.noCheckout }, 503);
     const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown };
     try {
@@ -960,7 +960,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { session?: unknown };
     try {
-      return json(await returnCheck(sql, stripeOf(env), current.id, b?.session, now));
+      return json(await returnCheck(sql, stripeOf(env, fetcher), current.id, b?.session, now));
     } catch (e) {
       if (!(e instanceof StripeError)) throw e;
       console.error(`return check: ${e.message}`);
@@ -981,7 +981,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { order?: unknown; comment?: unknown; item?: unknown };
     // POST /api/buy/refund {order}: a purchase's unspent coins refunded (coins first, money second). Answers {coins, cents}; refused, 409.
     if (path === "/api/buy/refund") {
-      const r = await refundCoins(sql, current.id, b?.order, now, refundSender(env));
+      const r = await refundCoins(sql, current.id, b?.order, now, refundSender(env, fetcher));
       return r.ok ? json({ coins: r.coins, cents: r.cents }) : json({ message: r.message }, 409);
     }
     // POST /api/buy/refund/comment {order, comment}: the refund message's optional comment, kept with that refund.
