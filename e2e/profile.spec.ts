@@ -840,7 +840,8 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   await page.route("**/api/buy/paid", (route) => route.fulfill({ json: { status: "paid", coins: 6550, first: false } }));
   await page.goto("/shop?paid=cs_test_best");
   await expect(reveal).toHaveAttribute("data-cr", "run");
-  const size = async () => reveal.evaluate((el) => `${el.getBoundingClientRect().width}x${el.getBoundingClientRect().height}`);
+  // (Its laid-out box: the pop-in scale aside.)
+  const size = async () => reveal.evaluate((el: HTMLElement) => `${el.offsetWidth}x${el.offsetHeight}`);
   const first = await size();
   await expect(reveal).toHaveAttribute("data-base", "5024");
   await expect(reveal).toHaveAttribute("data-bonus", "1526");
