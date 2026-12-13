@@ -60,6 +60,13 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   board): docs/decisions/2026-11-19-ultimate-now.md. **Your mate on a floor of several is a mate** (Nov 26): Chandy's Dodge from a
   mate comes only when he fights alone (docs/decisions/2026-11-26-chandy-mate-dodge.md); his meter's Dodge still comes on a floor. A hook reading a meter outside a step reads the floor's rates
   (`Battle.rageRates`: Folio's `creaseDue`).
+- **The quiet around an ultimate on a floor** (Eric, Dec 13: "it should check: is there an ult on the board? If yes, wait"; bosses.md,
+  "The quiet around an ultimate"): with `BOSS_POWERS.ultQuiet.floorWide` (on), while any boss's window holds (the turn his ultimate is due,
+  its turns, the turn after), every boss's powers wait: their passives at the turn change (`prepareSide` works out whether any window holds
+  once every boss's ultimate step has run, on a copy of the state, `sideCalm`, then passes `calm` to each boss's `prepareTurn`), their
+  steps that aren't an ultimate's, and what their turns set off (`Battle.calm`, `sideQuiet` over `sideBosses`). Ultimates themselves keep
+  the floor's own rule (one a turn change). `floorWide: false` gives each boss his own window only, the switch to revert to
+  (docs/decisions/2026-12-13-ult-quiet.md). Checks: boss-powers.test.ts ("a floor of several").
 - **The side's rules:** the dispatcher's `sideCrowdAllowed` (every boss's marks merged, every `crowdFilter`, one lift, the barred
   move), `sideBossAllowed` (every mark binding the bosses, his own `bossStops`, the others' `sideStops`), the judge, fair play, the
   Last Stand, and the moments queue (the view's `events`: every boss's, the one in focus first).

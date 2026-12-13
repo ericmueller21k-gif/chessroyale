@@ -625,9 +625,13 @@ describe("Sawyer's board saw", () => {
     expect(r.boss!.powers!.boardSaw).toEqual({ at: 3, until: 7 });
     for (const m of r.crowdAllowed() ?? []) expect(sawnStops(m, fenOf(r))).toBe(false);
     expect(r.bossView()!.powers!.boardSaw).toEqual({ at: 3, until: 7 });
-    // The cut that was due on turn 3 waits a turn.
-    expect(r.boss!.powers!.cut ?? null).toBeNull();
-    await turn(r);
+    // The cut that was due on turn 3 waits through the board saw (turns 3 to 7) and the turn after it: the quiet around an ultimate
+    // (BOSS_POWERS.ultQuiet, Eric, Dec 13). Then it comes.
+    while (r.boss!.powers!.turn < 9) {
+      expect(r.boss!.powers!.cut ?? null, `turn ${r.boss!.powers!.turn}`).toBeNull();
+      await turn(r);
+    }
+    expect(r.boss!.powers!.turn).toBe(9);
     expect(r.boss!.powers!.cut).toBeTruthy();
 
     const t = raid();

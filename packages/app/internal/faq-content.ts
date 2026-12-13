@@ -1131,7 +1131,13 @@ When it's full: **"RAGE!"** and a warning as the next turn begins, then the ulti
 **Before his first ultimate, a boss losing badly:** ${p.dangerBosses.map((id) => BOSS_ROSTER.find((b) => b.id === id)?.name ?? id).join(", ").replace(/, ([^,]*)$/, " and $1")}: once your chances (the number the end screen shows) reach ${pct(p.dangerAt, 0)} after one of your moves and he hasn't used his ultimate yet this battle, his meter is full as your next turn begins, so it comes within two of his turns. After his first, his meter fills as usual.
 
 Then the meter empties and fills again for the next one. While an ultimate is still under way (the Blizzard's ${n(Math.max(2, Math.round(p.blizzardTurns)), "turn")}, the Roman Candle's fireballs still falling or burning, the board flipped or sawn in two, Lights Out and the extra move after it, Alfil's Slam while your pieces are up) the meter stays empty, dimmed, and nothing adds to it, so two ultimates never overlap. Chub & Chirp's Carrot Patch comes once a battle: after it, their meter is gone.
-${Object.entries(BATTLE_TOWER.ultsOnFloorOf)
+${
+  p.ultQuiet.on
+    ? `
+**The quiet around an ultimate** (Eric, Dec 13): a boss uses none of his other powers ${p.ultQuiet.before > 0 ? "on the turn his ultimate is due (its warning out), " : ""}on every turn it comes and its effect runs${p.ultQuiet.after > 0 ? `, and for ${n(p.ultQuiet.after, "turn")} after it ends` : ""}. That means no passive, no step of his that isn't his ultimate's (a hop, a fusion, the queen lock), and nothing his own turn sets off (a drag, a moonbeam, a balloon, a drop, a finisher, a clock slap). What his turn sets off also waits on his turn just before a warning, when his meter will be full as your next turn begins, so nothing of his shows beside the warning. A power already under way when the quiet starts holds its count (Grex's sparkler stays at its stage, Folio's Draft gives you a turn more for each quiet one, Don Dough's oven timers stop) or simply ends on its own (a freeze, a pie, a saw cut). His passive comes at the first turn after the quiet. Wrangler's Showdown has no warning, so instead it waits a turn after a turn his drag showed on.${p.ultQuiet.floorWide ? " On a Battle Tower floor with several bosses, every boss waits while any one boss's quiet holds." : ""}
+`
+    : ""
+}${Object.entries(BATTLE_TOWER.ultsOnFloorOf)
   .map(([size, most]) => `\nOn a Battle Tower floor of ${countWords(Number(size))} bosses, each boss has at most ${countWords(most)} ${most === 1 ? "ultimate" : "ultimates"} there, whatever he could have elsewhere: after ${most === 1 ? "it" : "his last"}, his meter stays on his bar for the rest of the floor, empty and dimmed.`)
   .join("")}
 

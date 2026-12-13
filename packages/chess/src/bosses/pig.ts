@@ -1044,6 +1044,9 @@ export const showdownDue = (boss: BossState | null | undefined): "try" | "test" 
   // At his cap, never another (a battle saved before once-a-game kept no ultAt after his last: Nov 20).
   if ((p.ults ?? 0) >= BOSS_POWERS.showdownMax) return null;
   if (p.ultNext) return "test";
+  // (The quiet around an ultimate (BOSS_POWERS.ultQuiet; Eric, Dec 13): a showdown has no warning, so the turn before it can't be known
+  // ahead; instead it waits a turn after a turn his drag showed on, so nothing of his shows the turn before it lands.)
+  if (BOSS_POWERS.ultQuiet.on && BOSS_POWERS.ultQuiet.before > 0 && p.drag && !p.drag.ult && p.drag.turn === p.turn) return null;
   return (showdownMeter(p, p.turn) ?? 0) >= 1 ? "try" : null;
 };
 

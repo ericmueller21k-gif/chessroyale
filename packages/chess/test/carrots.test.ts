@@ -3,6 +3,7 @@ import { gridOf } from "../src/bosses/grid.ts";
 import { editedFen } from "../src/bosses/alfil.ts";
 import { nodeTransport } from "../src/node.ts";
 import { BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, FAIRPLAY, RAID_SETTINGS, mulberry32, type CarrotPatch, type CarrotPull, type Settings } from "@chessroyale/core";
+import { withUltQuiet } from "./boss-kit-lib.ts";
 import {
   CARROT_TEST_MOVES,
   DEFAULT_BOSS_GUARD,
@@ -359,7 +360,17 @@ describe("the Carrot Patch: the race", () => {
     expect(carrots(castle).pulls).toEqual([{ square: "f1", by: "crowd", at: 1 }]);
   });
 
-  it("his Leapfrog hop landing on one pulls it for him (its event just before the hop's, so the hop's screen stays its own); the hop counts toward his two as ever", async () => {
+  it("his Leapfrog waits while the race is on (the quiet around his ultimate, BOSS_POWERS.ultQuiet: Eric, Dec 13, \"no moves he does while it's still on the board\")", async () => {
+    const r = racing("4k3/8/8/4p3/4P3/8/8/K7 w - - 0 30", ["e3", "a5", "h5", "c8", "h1"]);
+    await crowd(r, "a1b1");
+    expect(dueKind(r)).toBeNull();
+    expect(r.boss!.powers!.hops ?? 0).toBe(0);
+  });
+
+  it("with the quiet off (BOSS_POWERS.ultQuiet.on false): his Leapfrog hop landing on one pulls it for him (its event just before the hop's, so the hop's screen stays its own); the hop counts toward his two as ever", async () => {
+    await withUltQuiet({ on: false }, hopOnCarrot);
+  });
+  async function hopOnCarrot() {
     const r = racing("4k3/8/8/4p3/4P3/8/8/K7 w - - 0 30", ["e3", "a5", "h5", "c8", "h1"]);
     await crowd(r, "a1b1");
     expect(dueKind(r)).toBe("hop");
@@ -373,7 +384,7 @@ describe("the Carrot Patch: the race", () => {
     expect(carrots(r).bossMoves).toBe(0);
     await r.playBoss();
     expect(carrots(r).bossMoves).toBe(1);
-  });
+  }
 
   it("never a hop that wins the battle by his last carrot, nor one that sets up his move to pull it when it couldn't before (nothing decisive the crowd can't answer)", () => {
     const fen = "4k3/8/8/4p3/4P3/8/8/K7 b - - 0 30";

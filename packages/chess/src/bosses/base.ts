@@ -852,21 +852,19 @@ function ultLast(p: BossPowerState, rules: Pick<BossRules, "ultOwn">): number | 
   return turns.length ? Math.max(...turns) : null;
 }
 
-/** His own meter (Wrangler's, Chandy's, Birdie's: BossRules.meter) is full on crowd turn `turn`, an ultimate free to come. */
-const ownFull = (p: BossPowerState, rules: Pick<BossRules, "meter">, turn: number, s: BossPowerSettings): boolean =>
-  !!rules.meter && !p.noUlt && !ultCapped(p) && (rules.meter(p, turn, s) ?? 0) >= 1;
-
 /**
  * The quiet around an ultimate holds for him on crowd turn `turn` (his powers as set up for it; his turn after the crowd's move
  * belongs to that turn): none of his powers but his ultimate's starts (BOSS_POWERS.ultQuiet; Eric, Dec 13). The window: `before`, the
- * turn it's due (warned and still to come: the meter's `warnAt` or his own warning, BossRules.warned; or his own meter full); every
- * turn it holds (ultHolds; his own beside it, ultOwn, its turn); and `after` turns from the last of those. One boss's: a floor of
- * several asks it of each (the runner's `calm`, BossPowerSettings.ultQuiet.floorWide). Pure: the server, solo and the sims agree.
+ * turn it's due (warned and still to come: the meter's `warnAt` or his own warning, BossRules.warned); every turn it holds (ultHolds;
+ * his own beside it, ultOwn, its turn); and `after` turns from the last of those. An ultimate with no warning (Lights out sets `ultAt`
+ * as its turn begins; Wrangler's showdown waits a turn after his drag instead, pig.ts showdownDue) has no turn before to know. One
+ * boss's: a floor of several asks it of each (the runner's `calm`, BossPowerSettings.ultQuiet.floorWide). Pure: the server, solo and
+ * the sims agree.
  */
 export function quietOf(p: BossPowerState | null | undefined, rules: BossRules | null | undefined, s: BossPowerSettings = BOSS_POWERS, turn = p?.turn ?? 0): boolean {
   const q = s.ultQuiet;
   if (!p || !rules || !q?.on) return false;
-  if (q.before > 0 && p.ultAt === undefined && (p.warnAt !== undefined || !!rules.warned?.(p) || ownFull(p, rules, turn, s))) return true;
+  if (q.before > 0 && p.ultAt === undefined && (p.warnAt !== undefined || !!rules.warned?.(p))) return true;
   if (ultHolds(p, rules, turn, s)) return true;
   const last = ultLast(p, rules);
   return last !== null && turn <= last + Math.max(0, Math.round(q.after));

@@ -57,7 +57,7 @@ import {
   type MoveScore,
   type EngineLike,
 } from "../src/index.ts";
-import { KIT_OPENING, KIT_STRESS, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { KIT_OPENING, KIT_STRESS, crowdPick, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
@@ -659,7 +659,27 @@ describe("the rifle and the move meter", () => {
     expect(cOf(r2).upgrades).toBe(0);
   });
 
-  it("a new unlock fires on his turn after its upgrade window, whatever his meter says; then the meter starts over (fireOnUnlock)", async () => {
+  it("a new unlock fires on his turn after its upgrade window, whatever his meter says; then the meter starts over (fireOnUnlock; the quiet around an ultimate off)", async () => {
+    await withUltQuiet({ on: false }, async () => {
+      const r = await unlockedRapid();
+      await r.playBoss();
+      expect(r.boss!.powers!.events.some((e) => e.kind === "rapidFire")).toBe(true);
+      expect([cOf(r).due ?? null, cOf(r).meter]).toEqual([null, 0]);
+    });
+  });
+
+  it("the fifth upgrade's unlock waits through the quiet around his Dodge (its warning comes the turn after his rifle is whole: BOSS_POWERS.ultQuiet, Eric, Dec 13)", async () => {
+    const r = await unlockedRapid();
+    await r.playBoss();
+    const kinds = r.boss!.powers!.events.map((e) => e.kind);
+    expect(kinds).toContain("warn");
+    expect(kinds).not.toContain("rapidFire");
+    // (Still due: it lands once the quiet is over.)
+    expect(cOf(r).due).toBe("rapidfire");
+  });
+
+  /** Four moves unlocked, the meter empty: taking your locked knight unlocks the fifth, rapid fire; your move after the window. */
+  async function unlockedRapid(): Promise<MatchRunner> {
     const r = battle(3);
     await crowdMove(r);
     // (Four moves unlocked, the meter empty: taking your locked knight unlocks the fifth, rapid fire.)
@@ -669,10 +689,8 @@ describe("the rifle and the move meter", () => {
     // (Your move after the window: his meter full, the unlock picked; it lands as your next turn begins, after his move.)
     await crowdMove(r);
     expect([cOf(r).due, cOf(r).meter]).toEqual(["rapidfire", S.meterEvery]);
-    await r.playBoss();
-    expect(r.boss!.powers!.events.some((e) => e.kind === "rapidFire")).toBe(true);
-    expect([cOf(r).due ?? null, cOf(r).meter]).toEqual([null, 0]);
-  });
+    return r;
+  }
 
   it("a new queen lock that can't come then waits for the meter; fireOnUnlock off, the meter as before", async () => {
     // (No queen of yours: the queen lock can't come; the meter takes its notch and nothing is due.)

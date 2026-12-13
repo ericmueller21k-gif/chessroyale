@@ -275,15 +275,15 @@ describe("Ginger's blizzard: three turns, thawing", () => {
     expect(thaws.size).toBeGreaterThan(10);
   });
 
-  it("the freeze waits until the blizzard is over", () => {
+  it("the freeze waits until the blizzard is over, and the turn after it (the quiet around an ultimate, BOSS_POWERS.ultQuiet)", () => {
     let freezes = 0;
     for (const [i, start] of starts(6, 21).entries()) {
       for (let seed = 1; seed <= 6; seed++) {
         const g = play(start, seed + i * 10, 7);
         if (g.length < 6) continue;
-        // (The freeze was due on turn 2: the blizzard came then.)
-        for (const t of g.slice(1, 4)) expect(kinds(t.b)).not.toContain("freeze");
-        if (kinds(g[4]!.b).includes("freeze")) freezes++;
+        // (The freeze was due on turn 2: the blizzard came then, through turn 4; turn 5 is the quiet's turn after it.)
+        for (const t of g.slice(1, 5)) expect(kinds(t.b)).not.toContain("freeze");
+        if (kinds(g[5]!.b).includes("freeze")) freezes++;
       }
     }
     expect(freezes).toBeGreaterThan(10);

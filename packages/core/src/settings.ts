@@ -1879,7 +1879,7 @@ export const BOSS_POWERS = {
    * and `after` turns once it's over (0: none). `floorWide`: on a floor of several bosses, while any boss is in his window, every
    * boss's powers wait (false: each boss his own). `on` false: no quiet, as before Dec 13. The dispatcher's `ultQuiet` (boss-powers.ts).
    */
-  ultQuiet: { on: true, before: 1, after: 1, floorWide: true },
+  ultQuiet: { on: true, before: 1, after: 1, floorWide: true } as UltQuietSettings,
   rageOverTime: true,
   ragePerMove: 4,
   rageAheadMax: 4,
@@ -3508,6 +3508,14 @@ export const RECLUSE_PHASE2 = {
     fallMs: 1800,
   },
 };
+
+/** BOSS_POWERS.ultQuiet's shape: the quiet around an ultimate (a test, or a tuner, sets its own). */
+export interface UltQuietSettings {
+  on: boolean;
+  before: number;
+  after: number;
+  floorWide: boolean;
+}
 
 /** BOSS_POWERS with room for other numbers (tests, and the switch turned off). */
 export type BossPowerSettings = {

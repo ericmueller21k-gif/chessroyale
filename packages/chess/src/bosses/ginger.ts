@@ -11,7 +11,7 @@
 import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type SuperFreezeState } from "@chessroyale/core";
 import { boardEnd } from "../boards.ts";
 import { legalMoves, pieceAt, sideToMove } from "../rules.ts";
-import { calmNow, heldBy, VALUE, bossPowers, from, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side, type TurnContext } from "./base.ts";
+import { calmNow, heldBy, VALUE, bossPowers, from, powerRoll, quietOf, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side, type TurnContext } from "./base.ts";
 import { heldIn } from "../board-layer.ts";
 
 /**
@@ -302,8 +302,9 @@ export const gingerBattle = {
     if (!boss || !p || !sf || boss.id !== "gingerbread") return;
     if (sf.used >= s.superFreezeMax || boss.crowdMoves - sf.since < sf.need) return;
     if (boss.result || !b.bossToMove() || boss.crowdMoves >= b.settings.bossMaxMoves || blizzardOn(p, boss.crowdMoves + 1, s)) return;
-    // (Nor through the quiet around an ultimate, now or as the crowd's next turn begins (BOSS_POWERS.ultQuiet): full, it waits.)
-    if (calmNow(b, true)) return;
+    // (Nor through the quiet around an ultimate (BOSS_POWERS.ultQuiet): full, it waits. The crowd turn's own window, what its bar knows
+    // as the move is picked (the view's `waiting`); on the turn before a warning his own rule already holds the Blizzard a turn.)
+    if (calmNow(b)) return;
     const board = b.boards.get(b.state.boards[0]!)!;
     if (boardEnd(board) !== null) return;
     const pick = chooseSuperFreeze(board.fen, boss.crowdSide, p.seed, sf.used);
@@ -418,7 +419,9 @@ export const GINGER: BossRules = {
     const sf = p.superFreeze;
     if (!sf) return { thaw: [...(p.blizzard?.next ?? [])] };
     const meter = superMeter(p, p.turn) ?? 0;
-    const waiting = meter >= 1 && sf.used < BOSS_POWERS.superFreezeMax && blizzardOn(p, p.turn + 1, BOSS_POWERS);
+    // (Held back by the Blizzard, or by the quiet around it: BOSS_POWERS.ultQuiet. On a floor of several another boss's quiet holds it
+    // too, which his view alone can't see.)
+    const waiting = meter >= 1 && sf.used < BOSS_POWERS.superFreezeMax && (blizzardOn(p, p.turn + 1, BOSS_POWERS) || quietOf(p, GINGER));
     return {
       thaw: [...(p.blizzard?.next ?? [])],
       superFreeze: { meter, used: sf.used, max: BOSS_POWERS.superFreezeMax, held: superHeldOn(p, p.turn), target: sf.hit?.target ?? null, at: sf.hit?.at ?? null, waiting },

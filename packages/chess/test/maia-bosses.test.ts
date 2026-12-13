@@ -2,6 +2,7 @@ import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { BOSS_BRAIN, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, isPlayable, mulberry32, type Settings } from "@chessroyale/core";
 import { KIT_TURN_STEPS, MatchRunner, legalMoves, pullOptions, sanLineToUci, type BrainNote, type EngineLike, type HumanAnswer, type HumanEngineLike, type Opening } from "../src/index.ts";
+import { withUltQuiet } from "./boss-kit-lib.ts";
 
 /**
  * Every boss on the Maia path (DECISIONS.md, "Every boss on Maia", Oct 12): each playable boss is played through a long
@@ -72,7 +73,12 @@ describe("every boss on the Maia path", () => {
   });
 
   for (const id of [...PLAYABLE, ...UNFINISHED]) {
-    it(`${id}: Maia plays its normal moves within every power's limits; its special moves keep their own picks`, async () => {
+    // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): this battle pulls the trigger every turn, which with the quiet on holds
+    // his passive all battle, so no power would limit his moves.)
+    it(`${id}: Maia plays its normal moves within every power's limits; its special moves keep their own picks`, () => withUltQuiet({ on: false }, () => maiaPath(id)), 60_000);
+  }
+  async function maiaPath(id: string) {
+    {
       const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 1800, bossId: id, bossUnfinished: UNFINISHED.includes(id), lastStandFrom: 999, bossMaxMoves: 60, ...(id === "alfil" ? { bossPowerTest: "tusks" } : id === "hopper" ? { bossPowerTest: "leapfrog" } : {}) } as Settings;
       const engine = fakeEngine();
       const r = new MatchRunner({ settings, rng: mulberry32(11), engines: [engine], library: [opening(RUY)], entrants: [{ id: "h0", name: "H", isBot: false }] });
@@ -186,7 +192,7 @@ describe("every boss on the Maia path", () => {
         const first = maia.asks[0]!;
         expect(first.allowed!.every((m) => new Chess(first.fen).get(m.slice(0, 2) as never)?.type === "p")).toBe(true);
       }
-    }, 60_000);
+    }
   }
 });
 

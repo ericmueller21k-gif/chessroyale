@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossPowerSettings, type BossState, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossPowerSettings, type BossPowerState, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
 import {
   MatchRunner,
   applyMove,
@@ -37,8 +37,11 @@ import {
   bossRules,
   heldBy,
   limitCrowd,
+  quietAhead,
+  quietOf,
 } from "../src/index.ts";
 import { dueKind, playDue } from "./steps-lib.ts";
+import { KIT_OPENING, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -358,9 +361,10 @@ describe("boss powers: as each turn begins", () => {
     expect(b.powers!.warnAt).toBeUndefined();
     b = prepareTurn({ ...b, crowdMoves: 1 }, RUY_FEN, "funhouse");
     expect(b.powers!.warnAt).toBe(2);
-    // (The passive's first turn too: no piece in the Ruy Lopez has both squares behind it empty, so no throw: it tries again next turn.)
+    // (The passive's first turn too, but the warning's: the quiet around the ultimate holds it (BOSS_POWERS.ultQuiet), so it doesn't try;
+    // it comes at the first turn after the quiet.)
     expect(b.powers!.pies ?? []).toEqual([]);
-    expect(b.powers!.nextPassive).toBe(3);
+    expect(b.powers!.nextPassive).toBe(2);
     b = prepareTurn({ ...b, crowdMoves: 2 }, RUY_FEN, "funhouse");
     expect(b.powers!.funhouse!.turn).toBe(3);
     expect(boardAngle(b)).toBe(180);
@@ -638,4 +642,119 @@ describe("Boingo's powers", () => {
     expect(forced.length).toBeGreaterThanOrEqual(2);
   });
 
+});
+
+describe("the quiet around an ultimate (BOSS_POWERS.ultQuiet; Eric, Dec 13: nothing the turn before, during, or the turn after)", () => {
+  /** After 1.e4 e5, White (the crowd) to move: Boingo's pie has a target (your e4 pawn, d3 and f3 empty behind it). */
+  const E4E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+  /** Crowd turns 1 to `n` set up one after another on one position (the same everywhere: pure), the boss's powers patched first. */
+  function turns(id: string, n: number, s: BossPowerSettings, patch: Partial<BossPowerState> = {}, fen = RUY_FEN): BossState[] {
+    let b: BossState = { id, elo: 1500, crowdSide: "w", crowdMoves: 0, sinceKill: 0, kills: [], powers: { ...initPowers(7, fen, "w"), ...patch } };
+    const out: BossState[] = [];
+    for (let t = 1; t <= n; t++) {
+      b = prepareTurn({ ...b, crowdMoves: t - 1 }, fen, "", s);
+      out.push(b);
+    }
+    return out;
+  }
+  const kindsOf = (b: BossState) => b.powers!.events.map((e) => e.kind);
+  const Q = (patch: Partial<UltQuietSettings>): BossPowerSettings => ({ ...S, ultQuiet: { ...S.ultQuiet, ...patch } });
+
+  it("the turn before: his passive due on the warning's turn waits (Ginger's freeze); after the blizzard and the turn after it, it comes. Off: it comes with the warning", () => {
+    // (The meter full as turn 2 begins: the warning then, the blizzard turns 3 to 5, turn 6 the quiet's turn after.)
+    const on = turns("gingerbread", 8, S, { charge: 95 });
+    expect(kindsOf(on[1]!)).toEqual(["warn"]);
+    expect(kindsOf(on[2]!)).toContain("blizzard");
+    for (const b of on.slice(1, 6)) expect(kindsOf(b), `turn ${b.powers!.turn}`).not.toContain("freeze");
+    expect(on[5]!.powers!.ultAt).toBeUndefined();
+    expect(on[5]!.powers!.ultRan).toBe(5);
+    expect(kindsOf(on[6]!)).toContain("freeze");
+    expect(quietOf(on[1]!.powers, bossRules(on[1]!))).toBe(true);
+    expect(quietOf(on[6]!.powers, bossRules(on[6]!))).toBe(false);
+    const off = turns("gingerbread", 3, Q({ on: false }), { charge: 95 });
+    expect(kindsOf(off[1]!)).toEqual(["warn", "freeze"]);
+  });
+
+  it("during and after: no pie from Boingo's warning through his funhouse and the turn after it; then the next comes", () => {
+    const on = turns("clown", 24, S, { charge: 90 }, E4E5);
+    // (A pie on turn 2; the warning on turn 3.)
+    expect(kindsOf(on[1]!)).toContain("pie");
+    expect(kindsOf(on[2]!)).toContain("warn");
+    const end = on.findIndex((b, i) => i > 3 && b.powers!.ultAt === undefined);
+    expect(end).toBeGreaterThan(4);
+    for (const b of on.slice(2, end + 1)) expect(kindsOf(b), `turn ${b.powers!.turn}`).not.toContain("pie");
+    expect(kindsOf(on[end + 1]!)).toContain("pie");
+    // Off: pies on the funhouse's turns as before.
+    const off = turns("clown", 24, Q({ on: false }), { charge: 90 }, E4E5);
+    expect(off.slice(3, end).some((b) => kindsOf(b).includes("pie"))).toBe(true);
+  });
+
+  it("`after` and `before` are turns to tune: after 0 lets the passive come as the effect ends; before 0 lets it come with the warning", () => {
+    const after0 = turns("gingerbread", 8, Q({ after: 0 }), { charge: 95 });
+    expect(kindsOf(after0[5]!)).toContain("freeze");
+    const before0 = turns("gingerbread", 3, Q({ before: 0 }), { charge: 95 });
+    expect(kindsOf(before0[1]!)).toEqual(["warn", "freeze"]);
+  });
+
+  it("a boss whose meter stays spent after his last (ultimateRunning for good) leaves the quiet one turn after its effect (ultEffect)", () => {
+    // (Timber's last Gnaw at crowd move 9: his own turn's end, the meter spent for the rest of the battle.)
+    const p: BossPowerState = { ...initPowers(7, RUY_FEN, "w"), turn: 10, ultAt: 9, ults: 2, warnAt: 8 };
+    const rules = bossRules({ id: "timber" })!;
+    expect(rules.ultimateRunning!(p, 30, S)).toBe(true);
+    expect(quietOf(p, rules, S, 10)).toBe(true);
+    expect(quietOf(p, rules, S, 11)).toBe(false);
+  });
+
+  it("a step that isn't his ultimate waits while the quiet holds (Chub & Chirp's hop, his warning out); his ultimate's own step never does", async () => {
+    // (The test switch's start, 1.e4 e5: his e5 pawn nose to nose with yours.)
+    const make = () => new MatchRunner({ settings: kitSettings({ boss: "hopper", test: "leapfrog", maxMoves: 30 }), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+    const play = async (r: MatchRunner) => {
+      r.deal();
+      await r.score(new Map([["h0", { move: "g1f3", thinkMs: 1000 }]]));
+    };
+    const plain = make();
+    await play(plain);
+    expect(dueKind(plain)).toBe("hop");
+    const warned = make();
+    warned.state = { ...warned.state, boss: { ...warned.boss!, powers: { ...warned.boss!.powers!, warnAt: 1 } } };
+    await play(warned);
+    expect(warned.calm()).toBe(true);
+    // (The Carrot Patch's cast comes instead: his ultimate's own step.)
+    expect(dueKind(warned)).toBe("carrots");
+    expect(bossRules({ id: "hopper" })!.steps!.find((x) => x.kind === "carrots")!.ultimate).toBe(true);
+  });
+
+  it("the look ahead: at his turn, his meter full as the crowd's next turn begins quiets what his turn sets off (it would show beside the warning)", () => {
+    const b: BossState = { id: "moo", elo: 1500, crowdSide: "w", crowdMoves: 1, sinceKill: 0, kills: [], powers: { ...initPowers(7, RUY_FEN, "w"), turn: 1 } };
+    const rules = bossRules(b)!;
+    // (A crowd move's time fills the last of it.)
+    expect(quietAhead({ ...b, powers: { ...b.powers!, charge: BOSS_POWERS.rageFull - 1 } }, RUY_FEN, rules)).toBe(true);
+    expect(quietAhead({ ...b, powers: { ...b.powers!, charge: 0 } }, RUY_FEN, rules)).toBe(false);
+    // (His queen just taken: a queen's worth is half the meter.)
+    const noQueen = "r1b1k2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 6 6";
+    expect(quietAhead({ ...b, powers: { ...b.powers!, charge: BOSS_POWERS.rageFull / 2 } }, noQueen, rules)).toBe(true);
+    expect(quietAhead(b, RUY_FEN, rules, { ...BOSS_POWERS, ultQuiet: { ...BOSS_POWERS.ultQuiet, on: false } })).toBe(false);
+  });
+
+  it("a floor of several: while one boss's window holds, every boss's passive waits (floorWide); with floorWide off, each his own", async () => {
+    const floor = () => new MatchRunner({ settings: kitSettings({ boss: "clown", bosses: ["clown", "gingerbread"], test: "", maxMoves: 30 }), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }] });
+    const clown = (r: MatchRunner) => r.sideBosses().find((x) => x.id === "clown")!;
+    const firstChange = async (r: MatchRunner) => {
+      // (Ginger warned as turn 1 began: her ultimate due.)
+      r.state = { ...r.state, boss: r.state.boss!.id === "gingerbread" ? { ...r.state.boss!, powers: { ...r.state.boss!.powers!, warnAt: 1 } } : r.state.boss, bosses: r.state.bosses!.map((o) => (o.id === "gingerbread" ? { ...o, powers: { ...o.powers!, warnAt: 1 } } : o)) };
+      r.deal();
+      const fen = r.boards.get(0)!.fen;
+      await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
+      await r.playBoss();
+      return clown(r).powers!;
+    };
+    // (Boingo's passive is due as turn 2 begins: run, it moves his next try on; held, it stays.)
+    const wide = await firstChange(floor());
+    expect(wide.turn).toBe(2);
+    expect(wide.nextPassive).toBe(2);
+    expect(wide.events.map((e) => e.kind)).not.toContain("pie");
+    const own = await withUltQuiet({ floorWide: false }, () => firstChange(floor()));
+    expect(own.turn).toBe(2);
+    expect(own.nextPassive).toBeGreaterThan(2);
+  });
 });

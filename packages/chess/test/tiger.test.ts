@@ -97,7 +97,9 @@ function onPosition(r: MatchRunner, fen: string, crowd: "w" | "b", patch: Partia
   const board = r.boards.get(id)!;
   r.boards.set(id, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== board.history.length), { ply: board.history.length, fen }] });
   const boss = r.state.boss!;
-  r.state = { ...r.state, boss: { ...boss, crowdSide: crowd, powers: { ...boss.powers!, ...patch } } };
+  // (His material counted from this position: the swap isn't a loss of his, which would fill his meter and bring the quiet around an
+  // ultimate, BOSS_POWERS.ultQuiet.)
+  r.state = { ...r.state, boss: { ...boss, crowdSide: crowd, powers: { ...boss.powers!, material: materialOf(fen, crowd === "w" ? "b" : "w"), ...patch } } };
 }
 
 /**
@@ -893,26 +895,33 @@ describe("Hoops in a battle", () => {
     expect(b.r.hoopsAsk()).toBeNull();
   });
 
-  it("a ready balloon and the hoops in the same turn: his move, the cast, then the balloon's end, landing outside the hoops (checked with the walls standing); on screen the cast first", async () => {
+  it("a ready balloon and the hoops in the same turn: the cast comes, and the balloon waits through the quiet around it (BOSS_POWERS.ultQuiet, Eric, Dec 13): none goes on his pump, none ends; its end comes after the hoops are gone", async () => {
     const b = battle(31, { test: "hoops", balloon: "pawn", stage: 4 });
     await toCast(b);
     const ply = b.r.boards.get(b.r.state.boards[0]!)!.history.length;
-    expect(b.r.balloonAsk()).not.toBeNull();
+    // (The turn of his ultimate: no balloon is asked for.)
+    expect(b.r.balloonAsk()).toBeNull();
     await b.r.playBoss(fakeEngine());
     const board = b.r.boards.get(b.r.state.boards[0]!)!;
     expect(board.history).toHaveLength(ply + 1);
     const p = powersOf(b.r);
-    const h = p.hoops!;
-    expect(h).toMatchObject({ left: 2 });
-    const last = p.balloon!.last!;
-    expect(last.at).toBe(b.r.boss!.crowdMoves);
-    const kinds = tigerEvents(p.events).map((e) => e.kind);
-    expect(kinds).toEqual(last.outcome === "land" ? ["hoops", "balloonLand", "balloonCheer"] : ["hoops", "pop", "wince"]);
-    if (last.outcome === "land") {
-      for (const c of h.blocks) expect(inHoop(c, last.square!)).toBe(false);
-      expect(pieceAt(board.fen, last.square!)?.type).toBe("p");
-      expect(fenAtPly(board.history, board.history.length, board.bases)).toBe(board.fen);
+    expect(p.hoops).toMatchObject({ left: 2 });
+    // (Nor was one put on his pump: the warning's turn was quiet too.)
+    expect(p.balloon!.last ?? null).toBeNull();
+    expect(p.balloon!.nozzle ?? null).toBeNull();
+    expect(tigerEvents(p.events).map((e) => e.kind)).toEqual(["hoops"]);
+    // Turn by turn: no balloon's end while the hoops stand, nor the turn after they go; then it comes.
+    let gone: number | null = null;
+    for (let k = 0; k < 10 && !powersOf(b.r).balloon!.last && !b.r.isOver(); k++) {
+      await crowdMove(b.r);
+      if (b.r.isOver()) break;
+      if (!powersOf(b.r).hoops && gone === null) gone = b.r.boss!.crowdMoves;
+      await histurn(b.r);
     }
+    const last = powersOf(b.r).balloon!.last!;
+    expect(last).toBeTruthy();
+    expect(gone).not.toBeNull();
+    expect(last.at).toBeGreaterThan(gone!);
   });
 
   it("the walls stand for exactly the crowd's next 2 moves (his move between them too), then go out (`hoopsOut`) as the second lands", async () => {

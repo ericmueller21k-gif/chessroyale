@@ -46,6 +46,7 @@ import {
   CROWD_VOTES,
   DEFAULT_SETTINGS,
   TIMEOUT_MOVE,
+  BOSS_POWERS,
   ITEM_COLORS,
   GUEST,
   LEAVES,
@@ -76,6 +77,7 @@ import {
   type PregameVote,
   type Settings,
   type SquadsSettings,
+  type UltQuietSettings,
 } from "@chessroyale/core";
 import { clockLabel, defaultClock } from "@chessroyale/chess/squads";
 import { anchorsOf, parse, plainText, type Block } from "./markdown.ts";
@@ -127,6 +129,8 @@ export interface HandbookSources {
   shopCrates: { winter: number; beta: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
+  /** The quiet around an ultimate (BOSS_POWERS.ultQuiet): no other power of a boss's the turn before, during, and after it. */
+  ultQuiet: UltQuietSettings;
 }
 
 export const HANDBOOK_DEFAULTS: HandbookSources = {
@@ -140,6 +144,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   modeRanks: MODE_RANKS,
   squads: SQUADS,
   timeout: TIMEOUT_MOVE,
+  ultQuiet: BOSS_POWERS.ultQuiet,
   roster: BOSS_ROSTER,
   bossClock: BOSS_CLOCK,
   bossParty: BOSS_PARTY,
@@ -357,6 +362,14 @@ This section is the ${C.name}'s official rules. Along with everything above:
 }
 
 /** Bosses: Boss Battle, powers and the rage meter, the God King, each boss's powers in the boss menu's own words, Chess Town. */
+/** The quiet around a boss's ultimate, in a player's words (BOSS_POWERS.ultQuiet): a line of the Powers list, or none when it's off. */
+function quietLine(q: UltQuietSettings): string {
+  if (!q.on) return "";
+  const when = [...(q.before > 0 ? ["on the turn it warns you its ultimate is coming"] : []), "while the ultimate lasts", ...(q.after > 0 ? [q.after === 1 ? "on the turn after it ends" : `for ${n(q.after, "turn")} after it ends`] : [])];
+  const list = when.length > 1 ? `${when.slice(0, -1).join(", ")} or ${when.at(-1)}` : when[0]!;
+  return `- A boss uses none of its other powers ${list}.${q.floorWide ? " When several bosses share a Battle Tower floor, the others wait at those times too." : ""}\n`;
+}
+
 function bosses(src: HandbookSources): HandbookSection {
   const meet = src.roster.filter(isPlayable);
   const won = unlockBosses(src.roster);
@@ -370,7 +383,7 @@ function bosses(src: HandbookSources): HandbookSection {
 
 ### Powers {#powers}
 - Each boss uses a passive power every few turns, and its ultimate when its rage meter fills. The meter fills faster when the boss loses pieces.
-- Powers never leave you without a legal move, and the clock stops while they play out.
+${quietLine(src.ultQuiet)}- Powers never leave you without a legal move, and the clock stops while they play out.
 
 ### The God King {#god-king}
 He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax, "charge")}:

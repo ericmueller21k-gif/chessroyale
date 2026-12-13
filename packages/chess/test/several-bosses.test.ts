@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, floorDraw, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
 import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
-import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, type KitBattle } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, withUltQuiet, type KitBattle } from "./boss-kit-lib.ts";
 import { grows } from "../src/bosses/gardener.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
@@ -673,7 +673,10 @@ describe("several bosses: one primary for the powers that add pieces (BATTLE_TOW
     expect(sideBoss(back, "gardener").powers!.noAdd).toBeUndefined();
   });
 
-  it("each listed boss behind another listed one on a tower floor never adds a piece in a played battle (the primary still does); off the tower, the same battle, both do; alone on a floor, his own power is on", async () => {
+  // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): these battles pull the trigger every turn from turn 2, which with the quiet on
+  // holds every power that adds a piece all battle.)
+  it("each listed boss behind another listed one on a tower floor never adds a piece in a played battle (the primary still does); off the tower, the same battle, both do; alone on a floor, his own power is on", () => withUltQuiet({ on: false }, addsPieces), 240_000);
+  async function addsPieces() {
     for (const id of BATTLE_TOWER.addsPieces) {
       // (Babur first, but behind Puddles: Eric's own pair, both ways round.)
       const primary = id === "tiger" ? "gardener" : "tiger";
@@ -700,7 +703,7 @@ describe("several bosses: one primary for the powers that add pieces (BATTLE_TOW
       });
       expect(seen, `${id} alone on a floor`).toBe(true);
     }
-  }, 240_000);
+  }
 });
 
 describe("several bosses: a tower floor of three, one ultimate each (BATTLE_TOWER.ultsOnFloorOf; Eric, Nov 22)", () => {

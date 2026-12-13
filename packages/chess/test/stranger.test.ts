@@ -5,6 +5,7 @@ import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
 import { WELL_SCENE, pickWell, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
+import { materialOf } from "../src/bosses/base.ts";
 import { floorUltimate, type Settings } from "@chessroyale/core";
 
 /**
@@ -763,7 +764,9 @@ describe("his finisher (Eric, Nov 27: a capture of a piece that isn't a pawn sho
     // (The same position before the crowd's last move too: nothing of his just lost, no block to wait for.)
     const ply = board.history.length;
     r.boards.set(id, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply < ply - 1), { ply: ply - 1, fen }, { ply, fen }] });
-    r.state = { ...r.state, boss: { ...r.boss!, crowdSide: crowd } };
+    // (His material counted from this position: the swap isn't a loss of his, which would fill his meter and bring the quiet around an
+    // ultimate, BOSS_POWERS.ultQuiet.)
+    r.state = { ...r.state, boss: { ...r.boss!, crowdSide: crowd, powers: { ...r.boss!.powers!, material: materialOf(fen, crowd === "w" ? "b" : "w") } } };
     return r;
   }
   const finishers = (r: MatchRunner) => r.boss!.powers!.events.filter((e) => e.kind === "finisher");
