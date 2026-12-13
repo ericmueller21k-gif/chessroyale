@@ -82,6 +82,14 @@ export function setThemePref(pref: ThemePref) {
   applyTheme();
 }
 
+/**
+ * Shows a theme for as long as the page is open, nothing remembered on the device: a scene's or a sizes frame's `&theme=` (sizes/scene.ts).
+ */
+export function holdTheme(t: Theme) {
+  memory = t;
+  applyTheme();
+}
+
 let watching = false;
 /** Follows the device while nothing is picked (and keeps `data-theme` right if the script in index.html didn't run). */
 export function watchTheme() {

@@ -533,6 +533,10 @@ describe("his Cyclone on screen (Eric, Dec 13)", () => {
     expect(STRANGER_CYCLONE_LINES).toContain(STRANGER_UI.moments.cyclone.line(null, { key: "k1" } as never));
     expect(STRANGER_UI.moments.cyclone.lineAt).toBe(S.splitAt);
     for (const line of [...STRANGER_CYCLONE_LINES, ...STRANGER_POOF_LINES]) expect(lineSounds.get(line)).toBe("strangerVoice");
+    // (Several lines a moment, Eric, Dec 13: 4 for its announce, 3 for the poof; each fits two rows of his bubble, 48 characters.)
+    expect(STRANGER_CYCLONE_LINES.length).toBeGreaterThanOrEqual(4);
+    expect(STRANGER_POOF_LINES.length).toBeGreaterThanOrEqual(3);
+    for (const line of [...STRANGER_CYCLONE_LINES, ...STRANGER_POOF_LINES]) expect(line.length, line).toBeLessThanOrEqual(48);
     for (const k of ["cyclone", "cyclonePoof", "cycloneGone"] as const) expect(STRANGER_UI.moments[k].dock().length).toBeLessThanOrEqual(24);
     for (const k of ["cycloneSpin", "cycloneCrackle", "cycloneSplit", "cycloneWind", "cyclonePoof"]) expect(STRANGER_SOUNDS[k]).toBeTruthy();
   });

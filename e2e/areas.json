@@ -198,6 +198,10 @@
     "packages/app/src/characters/tower-banter.ts"
   ],
   "areas": {
+    "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
+      "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
+      "specs": ["e2e/sizes.spec.ts"]
+    },
     "XP and levels (Nov 9): the XP box on every result screen, the level on home and the profiles; the server's grant": {
       "paths": ["packages/app/src/pixel-type.ts", "packages/server/src/xp.ts", "packages/chess/src/solo-check.ts", "packages/server/src/play-coins.ts", "packages/server/src/coin-boost.ts", "packages/server/src/rewards.ts", "packages/app/src/xp.ts", "packages/app/src/components/XpResult.tsx", "packages/app/src/components/RewardBox.tsx", "packages/app/src/components/PageLayer.tsx"],
       "specs": ["e2e/xp.spec.ts", "e2e/xp-rewards.spec.ts", "e2e/quests.spec.ts", "e2e/tower-party.spec.ts", "e2e/home-ranked.spec.ts", "e2e/public-profile.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/squads-play.spec.ts"]

@@ -501,6 +501,25 @@ export const musicWanted = () => wanted();
 const level = () => musicLevel(on, isMuted(), isPageHidden());
 
 /**
+ * The music's own gain (`musicOut`, sound.ts) dipped for a moment that needs to be heard over it (Eric, Dec 13: Gravity Well, "we want it
+ * to be heard more"): to `level` times its normal level over `ms`, and back by `undipMusic`. A second dip while dipped keeps it dipped.
+ * `dipBase`: the normal level while dipped (null: not dipped).
+ */
+let dipBase: number | null = null;
+export function dipMusic(level: number, ms = 300) {
+  const bus = musicBus();
+  if (!bus || dipBase !== null) return;
+  dipBase = bus.out.gain.value;
+  fadeTo(bus.out.gain, dipBase * level, bus.ctx.currentTime, ms);
+}
+export function undipMusic(ms = 600) {
+  const base = dipBase;
+  dipBase = null;
+  const bus = musicBus();
+  if (base !== null && bus) fadeTo(bus.out.gain, base, bus.ctx.currentTime, ms);
+}
+
+/**
  * Called by the app on every render with the boss battle it shows (App.tsx): null when there's none, or at its result. A
  * new battle fetches its theme (if music is wanted); `live` starts it; null (or another battle) ends the last one.
  */

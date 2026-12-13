@@ -5,7 +5,7 @@ import { MatchRunner, START_FEN, WIN_TEST_MOVES, bossRules, bulletMeter, kingHel
 
 /**
  * The Hidden Boss's child form (Eric, Nov 12-13; RECLUSE_CHILD): his first form, before today's adult one. No powers, Maia at
- * 1800 rising 100 every 4 moves on the board to Maia's top (his adult form's brain), his drawings growing with it; beaten, a new
+ * 1800 rising 100 every 6 moves on the board to Maia's top (his adult form's brain), his drawings growing with it; beaten, a new
  * match against his adult form.
  */
 
@@ -59,24 +59,24 @@ function fakeMaia(asked: number[]): HumanEngineLike {
   };
 }
 
-describe("his strength in the child form: Maia from 1800, +100 every 4 moves on the board, up to Maia's top", () => {
-  it("the ramp by moves played (both sides'): 1800 for the first 4, then a step every 4, held at the top", () => {
-    expect(RECLUSE_CHILD).toMatchObject({ startRating: 1800, stepRating: 100, everyPlies: 4 });
+describe("his strength in the child form: Maia from 1800, +100 every 6 moves on the board, up to Maia's top", () => {
+  it("the ramp by moves played (both sides'): 1800 for the first 6, then a step every 6, held at the top", () => {
+    expect(RECLUSE_CHILD).toMatchObject({ startRating: 1800, stepRating: 100, everyPlies: 6 });
     const top = maiaTopRating();
     expect(top).toBe(2500);
     expect(BOSS_BRAIN.maiaRating.at(-1)![1]).toBe(top);
-    expect([0, 1, 2, 3].map((n) => childRating(n))).toEqual([1800, 1800, 1800, 1800]);
-    expect([4, 7, 8, 12, 16, 20, 24].map((n) => childRating(n))).toEqual([1900, 1900, 2000, 2100, 2200, 2300, 2400]);
-    expect([27, 28, 29, 40, 200].map((n) => childRating(n))).toEqual([2400, 2500, 2500, 2500, 2500]);
+    expect([0, 1, 4, 5].map((n) => childRating(n))).toEqual([1800, 1800, 1800, 1800]);
+    expect([6, 11, 12, 18, 24, 30, 36].map((n) => childRating(n))).toEqual([1900, 1900, 2000, 2100, 2200, 2300, 2400]);
+    expect([41, 42, 43, 60, 200].map((n) => childRating(n))).toEqual([2400, 2500, 2500, 2500, 2500]);
     expect(childSteps()).toBe(7);
-    expect([0, 3, 4, 27, 28, 400].map((n) => childStep(n))).toEqual([0, 0, 1, 6, 7, 7]);
+    expect([0, 5, 6, 41, 42, 400].map((n) => childStep(n))).toEqual([0, 0, 1, 6, 7, 7]);
   });
 
   it("the cap is Maia's top whatever its settings say (a higher top, more steps; the step never passes it)", () => {
     expect(childRating(100, RECLUSE_CHILD, 2350)).toBe(2350);
     expect(childSteps(RECLUSE_CHILD, 2350)).toBe(6);
-    expect(childRating(20, RECLUSE_CHILD, 2350)).toBe(2300);
-    expect(childRating(24, RECLUSE_CHILD, 2350)).toBe(2350);
+    expect(childRating(30, RECLUSE_CHILD, 2350)).toBe(2300);
+    expect(childRating(36, RECLUSE_CHILD, 2350)).toBe(2350);
   });
 
   it("his drawings grow with it: about 9, 13, 20, then his adult look, the last exactly at the top (the man you meet next)", () => {
@@ -128,15 +128,16 @@ describe("the child form in the match", () => {
     r.humanBrain = { brain: plan.brain, rating: plan.rating!, engine: fakeMaia(asked) };
     const levels: number[] = [];
     const steps: number[] = [];
-    for (let i = 0; i < 36 && !r.stageComplete(); i++) {
+    for (let i = 0; i < 50 && !r.stageComplete(); i++) {
       levels.push(r.bossView()!.level!);
       steps.push(r.bossView()!.formStep!);
       await step(r);
     }
-    // (The crowd is White: he moves at plies 1, 3, 5...: 1800 for his first two, then a step every two of his.)
-    expect(asked.slice(0, 15)).toEqual([1800, 1800, 1900, 1900, 2000, 2000, 2100, 2100, 2200, 2200, 2300, 2300, 2400, 2400, 2500]);
-    expect(asked.slice(15).every((x) => x === 2500)).toBe(true);
-    expect(steps.slice(0, 9)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2]);
+    // (The crowd is White: he moves at plies 1, 3, 5...: 1800 for his first three, then a step every three of his.)
+    expect(asked.slice(0, 22)).toEqual([...[1800, 1900, 2000, 2100, 2200, 2300, 2400].flatMap((x) => [x, x, x]), 2500]);
+    expect(asked.length).toBeGreaterThan(22);
+    expect(asked.slice(22).every((x) => x === 2500)).toBe(true);
+    expect(steps.slice(0, 13)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2]);
     // (The level: known, never "???", rising with each step and never falling.)
     expect(levels.every((l) => typeof l === "number")).toBe(true);
     for (let i = 1; i < levels.length; i++) expect(levels[i]!).toBeGreaterThanOrEqual(levels[i - 1]!);
