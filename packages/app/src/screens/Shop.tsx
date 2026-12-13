@@ -86,6 +86,9 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
           </button>
         ))}
       </div>
+      {/* (The Shop's and the Locker's own backgrounds, the Crates tab's soft fade and checks in their own colors (Eric, Dec 13: mint to
+          peach for the Shop, sunrise gold for the Locker; "we'll give it a whirl"). The Crates tab paints its own.) */}
+      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${area === "shop" ? "mint" : "gold"}`} aria-hidden="true" />}
       {/* (The shop resting, a kill switch: the shop and crates say so; your locker stays.) */}
       {area !== "locker" && isPaused("shop") ? (
         <p class="shop-note">{pausedLine("shop")}</p>
