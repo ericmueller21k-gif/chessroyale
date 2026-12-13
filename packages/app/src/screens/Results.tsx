@@ -1,7 +1,8 @@
 import { applyMove } from "@chessroyale/chess";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { MiniBoard } from "../components/MiniBoard.tsx";
-import { elimination, lossRows, myTeam, scoreDp, type GameView } from "../game.ts";
+import { elimination, isCrowdFifty, lossRows, myTeam, scoreDp, type GameView } from "../game.ts";
+import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { ordinal } from "./StageBreak.tsx";
@@ -40,6 +41,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const xp = useGameXp(match, xpAsk);
   // (A 50 v 50's rank, asked with its XP: R2, Dec 5.)
   const rank = useGameRank(match, xpAsk);
+  // (The 50 v 50's rank row on the end page (Eric, Dec 13: mockup B on every end page): decided as the page first draws, so the plate keeps
+  // its size: an online 50 v 50 that can move your rank, signed in. A match that moved nothing shows your rank still.)
+  const [rankRow] = useState(() => isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd"));
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
   const sidebar = useMedia(MOUSE_LAYOUT);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
@@ -222,7 +226,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           )
         )}
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
-        <EndRewards xp={xp} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
+        <EndRewards xp={xp} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
 import { squadsVotes, type NetSquadsLobby } from "@chessroyale/chess/squads";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
@@ -21,7 +21,7 @@ import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
-import { modeRankLine, squadsOthersReal } from "../ranked.ts";
+import { modeRankChange, modeRankLine, squadsOthersReal, yourModeRank } from "../ranked.ts";
 import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 
@@ -283,9 +283,18 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
  */
 function SquadsXp({ client, middle }: { client: SquadsClient; middle?: () => ComponentChildren }) {
   const test = !!client.lobby?.test;
-  const xp = useGameXp(client.placed ?? client, { code: test ? null : client.code });
+  const ask = { code: test ? null : client.code };
+  const xp = useGameXp(client.placed ?? client, ask);
+  // (Your Squads rank's row (Eric, Dec 13: mockup B on every end page), decided as the card first draws so the plate keeps its size: a real
+  // lobby, signed in. A rank still waiting on the other squads shows still, and stays still when it comes after the bars have run: it never
+  // counts late. SquadsRank's line says what changed.)
+  const rank = useGameRank(client.placed ?? client, ask);
+  const [row] = useState(() => !test && !!yourModeRank("squads"));
+  const waited = useRef(false);
+  if (rank?.waiting) waited.current = true;
+  const rp = row ? { change: waited.current ? null : modeRankChange(rank), now: rank?.rank ?? yourModeRank("squads")?.rank ?? null } : undefined;
   // (The end screen's rewards (Nov 20): the same grant on the knocked-out card and then the results plays once: the second shows its end.)
-  return <EndRewards xp={xp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} />;
+  return <EndRewards xp={xp} rp={rp} none={test ? XP_NONE_LINES.test : undefined} middle={middle} />;
 }
 
 /**
