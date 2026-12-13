@@ -33,6 +33,8 @@ import {
   dollars,
   CLAW,
   keyPrice,
+  offerLine,
+  offerPrice,
   bonusOddsLine,
   fischerOdds,
   itemDef,
@@ -118,6 +120,11 @@ export interface HandbookSources {
   payments: typeof PAYMENTS;
   /** A crate key's price in coins as the shop's card shows it and the server charges it (core's keyPrice; Dec 3, the Crate Key sells for coins). */
   keyPrice: number;
+  /**
+   * The crates and the bundle the Shop sells for coins (Dec 13): their prices as the cards show them and the server charges them (core's
+   * offerPrice), and what the Boss Crate and the bundle give with their odds, in the words their buy pop-ups show (core's offerLine).
+   */
+  shopCrates: { winter: number; beta: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
 }
@@ -153,6 +160,14 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
   leaving: LEAVING,
   payments: PAYMENTS,
   keyPrice: keyPrice(),
+  shopCrates: {
+    winter: offerPrice("gift"),
+    beta: offerPrice("beta"),
+    boss: offerPrice("boss"),
+    bundle: offerPrice("bundle"),
+    bossLine: offerLine("boss"),
+    bundleLine: offerLine("bundle"),
+  },
 };
 
 // ---------------- Numbers as words ----------------
@@ -431,6 +446,9 @@ function crates(src: HandbookSources): HandbookSection {
   const purity = src.purity.map((b) => `| ${b.low === b.high ? `exactly ${num(b.low, 1)}%` : `${num(b.low, 1)}% to ${num(b.high, 1)}%`} | ${purityOddsText(b.weight, pTotal)} |`).join("\n");
   const X = src.xp;
   const bp = src.bossCratePrice;
+  // (The Shop's crates for coins, Dec 13: each price, and the Boss Crate's and the bundle's odds as their pop-ups say them.)
+  const S = src.shopCrates;
+  const series = S.winter === S.beta ? `A Winter Crate or a Beta Crate costs ${n(S.winter, "coin")}` : `A Winter Crate costs ${n(S.winter, "coin")} and a Beta Crate ${n(S.beta, "coin")}`;
   // (The Mythic Crate: each item's share of its one spin, by tier, and its own prize's.)
   const my = src.mythicCrate;
   const myOdds = fischerOdds(my);
@@ -446,7 +464,9 @@ function crates(src: HandbookSources): HandbookSection {
     body: `
 **Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
 
-- **Each crate opens with one key.** You earn both as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells keys for coins.
+- **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells both for coins.
+- **The Shop sells crates for coins.** ${series}, and each opens with a key. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine}
+- **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}
 - **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** ${purityLookWords()} Our server opens every crate.
@@ -519,7 +539,7 @@ ${P.live ? "" : "**Coin packs aren't on sale yet.** These are their prices when 
 ${rows}
 
 - **Prices are in US dollars, before tax.** Sales tax is added at checkout where we collect it. Outside the United States, your bank may charge a fee to pay in US dollars.
-- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crates aren't sold for coins yet. Coin packs are the only thing sold for real money.
+- **A crate key costs ${n(src.keyPrice, "coin")}** in the Shop, about ${dollars(src.keyPrice)}. Crates cost ${count(Math.min(src.shopCrates.winter, src.shopCrates.beta, src.shopCrates.boss))} to ${n(Math.max(src.shopCrates.winter, src.shopCrates.beta, src.shopCrates.boss), "coin")}, and the Crate + Key Bundle ${n(src.shopCrates.bundle, "coin")} (see [Crates and items](#crates)). Coin packs are the only thing sold for real money.
 - **${COIN_WORDS.headsUp}** Please don't spend money you can't afford to lose.
 - **Who can buy coins** is in the [terms](#buying).
 `,

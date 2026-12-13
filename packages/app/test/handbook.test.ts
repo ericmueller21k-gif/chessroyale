@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, zoneControl } from "@chessroyale/core";
+import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -219,6 +219,17 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
     expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
+
+  it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {
+    const t = text("crates");
+    expect(t).toContain("Each crate opens with one key, except a boss's crate, which needs none.");
+    expect(t).toContain(
+      `The Shop sells crates for coins. A Winter Crate or a Beta Crate costs ${offerPrice("gift")} coins, and each opens with a key. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
+    );
+    expect(t).toContain(`The Crate + Key Bundle costs ${offerPrice("bundle")} coins. ${offerLine("bundle")}`);
+    expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each as likely, and opens without a key.`);
+    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate or a Beta Crate, each as likely.");
+  });
 });
 
 /** A legal section's words as a player reads them: its JSX walked (components called), blocks spaced, whitespace folded. */
@@ -241,8 +252,10 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(table?.kind === "table" && table.rows.map((r) => r.map(inlineText))).toEqual(P.packs.map((p) => [count(p.coins), price(p.cents), `about ${gamesOfPlay(p.coins)} games of play`]));
     // (The price the shop's card charges, its discount taken off: the two agree, Dec 3, the money review.)
     expect(text("crates")).toContain(`Boingo's claw machine takes one boss token a play and wins that boss's crate ${Math.round(CLAW.winChance * 100)}% of the time.`);
-    // (A crate key sells for coins since Dec 3, at the price the Shop's card shows and the server charges; crates aren't sold yet.)
-    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crates aren't sold for coins yet.`);
+    // (A crate key sells for coins since Dec 3, and crates and the bundle since Dec 13, at the prices the Shop's cards show and the server
+    // charges: core's keyPrice and offerPrice.)
+    expect(t).toContain(`A crate key costs ${keyPrice()} coins in the Shop, about ${dollars(keyPrice())}. Crates cost ${offerPrice("gift")} to ${offerPrice("boss")} coins, and the Crate + Key Bundle ${offerPrice("bundle")} coins (see Crates and items).`);
+    expect(t).not.toContain("Crates aren't sold for coins yet");
     expect(t).not.toContain("go on sale for coins soon");
     expect(t).not.toContain("Everything in the shop is priced in coins");
     expect(t).toContain(COIN_WORDS.headsUp);
@@ -281,7 +294,8 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("We never contest a chargeback.");
     expect(t).toContain("A second closes the account.");
     // (What's sold for coins today: the review of #1192, S5; the Crate Key since Dec 3.)
-    expect(t).toContain("Everything else is earned by playing or bought with coins. Crate keys are sold for coins in the Shop. Crates aren't on sale yet.");
+    expect(t).toContain("Everything else is earned by playing or bought with coins. Crates and crate keys are sold for coins in the Shop.");
+    expect(t).not.toContain("aren't on sale yet");
     expect(t).not.toContain("Everything else costs coins.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
     expect(t).toContain("it doesn't count against you");
