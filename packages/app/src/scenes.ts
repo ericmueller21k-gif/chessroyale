@@ -1,0 +1,58 @@
+import type { FrontView } from "./front-steps.ts";
+
+/**
+ * The scenes (Eric, Dec 13: "see every different screen size that we're offering for each different possible thing on a moment's notice";
+ * docs/decisions/2026-12-13-sizes-page.md): every screen a helper or Eric checks at the key sizes, opened straight from its address with
+ * `?scene=<id>`, with no game played, nothing written on the server and no real wallet, account or rank touched.
+ *
+ * A scene is one of two kinds:
+ * - `path`: a page the app already opens by its address (home, the shop, your profile, the Handbook). The scene only takes you there, with
+ *   the page's step (`step`, the shop's Locker tab) where its address alone doesn't say it.
+ * - `view`: a screen behind a game (an end page, the 1 v 1's start), drawn by its own components with made-up props: the name of its
+ *   drawing in scene-views.tsx (loaded only when a scene opens). A test switch: an admin's, or where the test switches are on
+ *   (test-switches.ts); for anyone else the address opens the app as if it weren't there.
+ *
+ * The sizes page (/sizes, admins) and scripts/key-sizes.mjs (`--scene <id>`) both read this list. A new scene is one line here (and, for a
+ * `view`, its drawing in scene-views.tsx).
+ */
+export interface Scene {
+  id: string;
+  /** Its name in the sizes page's picker. */
+  name: string;
+  path?: string;
+  step?: FrontView;
+  view?: string;
+}
+
+export const SCENES: readonly Scene[] = [
+  { id: "home", name: "Home", path: "/?nolanding" },
+  { id: "shop", name: "Shop", path: "/shop" },
+  { id: "locker", name: "Locker", path: "/shop", step: { page: "shop", tab: "locker" } },
+  { id: "boss-pick", name: "Boss Battle: pick a boss", path: "/boss" },
+  { id: "profile", name: "Your profile", path: "/profile" },
+  { id: "handbook", name: "Handbook", path: "/handbook" },
+  { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
+  { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
+  { id: "duel-win", name: "1 v 1: end page, a win", view: "duelWin" },
+  { id: "duel-loss", name: "1 v 1: end page, a loss", view: "duelLoss" },
+  { id: "boss-win", name: "Boss Battle: end page, a win", view: "bossWin" },
+  { id: "boss-loss", name: "Boss Battle: end page, a loss", view: "bossLoss" },
+  { id: "raid", name: "Boss raid: end page", view: "raid" },
+  { id: "tower-floor", name: "Battle Tower: a floor won", view: "towerFloor" },
+  { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
+  { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
+  { id: "squads", name: "Squads: end page", view: "squads" },
+];
+
+export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;
+
+/**
+ * A path scene's address: its own path, with the address's other query kept (a frame's `device`, `theme`, `debug`) and `scene` taken
+ * out. ("?nolanding", as it's written, not "?nolanding=".)
+ */
+export function scenePath(s: Scene, search: string): string {
+  const [path, own = ""] = (s.path ?? "/").split("?");
+  const q = new URLSearchParams(own);
+  for (const [k, v] of new URLSearchParams(search)) if (k !== "scene" && !q.has(k)) q.set(k, v);
+  return `${path}${q.size ? `?${q}`.replace(/=(?=&|$)/g, "") : ""}`;
+}

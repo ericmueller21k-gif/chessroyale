@@ -635,6 +635,10 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           <TowerFloorJump />
           <TestLadder />
           <SoundReport />
+          {/* (The sizes page, Dec 13: every screen at every key size, one admin tool among these. sizes/SizesPage.tsx.) */}
+          <a class="fd-row-link" href="/sizes" data-testid="sizes-link">
+            Screen sizes ›
+          </a>
           {/* (Auto chess, the demo, shelved: Eric, Oct 19. Testers only; its screen is /autochess.) */}
           {onAutoChess && (
             <button type="button" class="fd-row-link" onClick={onAutoChess}>
