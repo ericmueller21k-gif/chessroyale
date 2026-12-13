@@ -98,10 +98,14 @@
   folds it. Like the crates' odds dropdowns (Crates.tsx `details.odds-more`). Your own rank's row starts unfolded. Placement stays at the end.
   Check: every key size, a rank folded and unfolded; the pop-up's box keeps its size (the list scrolls inside it).
 
-- [ ] **1 v 1 end screen's right column scrolls (Eric, Dec 13, screenshot of a test-ladder Victory at about 1730 wide: "I actually don't
-  hate this ... the chat ... it's pushing down whatever is there ... it would need to be scrollable").** The computer's end column (result,
-  rewards, quests, Play again, Home, then the chat) runs out of room for the chat. Do: the column scrolls inside its own box when it doesn't
-  fit, the chat keeping its message area; nothing else moves. Check: every key size, light and dark, the win and the loss.
+- [ ] **1 v 1 end screen: the chat opens from a button (Eric, Dec 13, his second thought, replacing "make the column scroll": "I don't
+  like scrolling ... it takes away from a really clean design ... underneath home, the bottom right of the home button, put a little chat
+  icon, or just make it say open chat ... if you click that, it opens up a window of the current game's chat, and then you can just exit
+  out of it with an X").** On the computer's end column (and the sideways tablet, which has the laptop layout): the chat panel under Home
+  goes; at Home's bottom right, a small "Open chat" with the chat icon. Tapped: the game's chat in its own window (the same chat, typing and
+  quick chat as today) with an X to close. Eric's own exception to "nothing hidden" (he asked for it). A new message while it's closed: a dot
+  on the button. Phones keep their column (chat at the end) unless Eric says otherwise. Check: every key size, light and dark, win and loss,
+  the window open and closed; the column no longer runs out of room.
 - [ ] **The end screen's Home button a little darker (Eric, Dec 13: "the home button's a little hard to see ... maybe just a little bit
   darker gray").** Light mode's secondary button under Play again; check dark mode reads as well. Every end screen that has it.
 - [ ] **Download a game's moves as PGN (Eric, Dec 13: "Is there a way for players to export the game log ... either a button for it, or
