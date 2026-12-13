@@ -3673,3 +3673,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 21:41 end-card-width Haiku helper session_01JuCWRrShzHUasbRQNJ9g4E (Last Stand card = the end boxes' width; new eric.md rule + guard).
 - Queue (Opus): after Cyclone → Cyclone review + recluse-heart-drain (high); then Soul Blade (xhigh, alone); then recluse-stats (xhigh, full lane, alone).
 - 21:42 shop-bg-sides Haiku helper session_01JuCWRtoBLk7CFTpjVKo8Fu (#1384's full-window backdrop covers the side menu and chat on a computer).
+- 21:50 MAIN GREEN 7ad74135 (#1397): 1423/0/0, 0 flaky, live. Pig showdown passed first try: the 0446b622 flakes read as one busy shard (perf.spec shares it); watch for a repeat.
