@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
-import { phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
+import { phase, play, playQuiet, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
  * Hollow, the Darkness boss, played alone on a phone and a computer with real taps: his first cover of the dark (the
@@ -478,20 +478,10 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   await yourMove(page, { timeout: 60_000 });
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Hollow");
   await play(page, "e2e4", { timeout: 60_000 });
-  // His first cover, sent to everyone with the battle.
+  // Turn 2 is Lights out's (lightsAt 2): no cover beside it (Eric, Dec 13: nothing the turn before an ultimate, while it lasts or the
+  // turn after). His first cover comes after the quiet, on turn 5.
   await yourMove(page, { timeout: 60_000 });
-  const sq: string = (await powers(page)).dark[0].square;
-  await tap(page, sq);
-  await expect(page.locator(".board-wrap").first()).toHaveAttribute("data-dark-sel", sq);
-  await tap(page, empties(await fenNow(page), ["a3", "h3", "a4", "h4"])[0]!);
-  // The server's answer: wrong, -5, pick again.
-  await expect(page.locator(".pw-cost")).toHaveText("−5");
-  await expect(page.locator(".dark-note")).toContainText("4 tries left");
-  // His taunt in a crowd too; and no bulbs online (a crowd keeps the points: Eric, Nov 5).
-  await expect.poll(() => bubbleLine(page), { timeout: 15_000 }).toMatch(TAUNTS);
-  expect((await powers(page)).strand).toBeUndefined();
-  await expect(page.locator(".life-strip")).toHaveCount(0);
-  expect(await phase(page)).toBe("play");
+  expect((await powers(page)).dark ?? []).toEqual([]);
   await play(page, "d2d4", { timeout: 60_000 });
   // Lights out at the start of his turn (the meter full as this turn began): the server's rounds.
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.lights), { timeout: 60_000 }).toBe(true);
@@ -510,8 +500,8 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   await expect.poll(() => page.evaluate(() => (window as any).match.phase.lights?.rounds[0].answers?.length ?? 0), { timeout: 15_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as any).match.phase.lights.mine[0].found)).toEqual([target]);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  // -5 for the wrong attempt, -50 for the five pieces not found.
-  expect(await myPoints(page)).toBe(-55);
+  // -50 for the five pieces not found.
+  expect(await myPoints(page)).toBe(-50);
   expect((await powers(page)).lightsAt).toBe(2);
   // 1 of 6 is under the line: after his move, the server asked the host's engine for his extra one, before your turn,
   // and played what it answered. With no quiet move within the cap he plays the quiet move closest to no gain, and he
@@ -529,5 +519,31 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
     expect(end.board.history.length).toBe(4);
   }
   expect(new Chess(end.board.fen).turn()).toBe("w");
+  // Turns 3 (Lights out's last) and 4 (the turn after) quiet: no cover.
+  for (let turn = 3; turn <= 4; turn++) {
+    expect((await powers(page)).dark ?? [], `turn ${turn}`).toEqual([]);
+    await playQuiet(page, { timeout: 60_000 });
+    await yourMove(page, { timeout: 60_000 });
+  }
+  // Turn 5: his first cover, sent to everyone with the battle.
+  const sq: string = (await powers(page)).dark[0].square;
+  await tap(page, sq);
+  await expect(page.locator(".board-wrap").first()).toHaveAttribute("data-dark-sel", sq);
+  // (An empty square no move from the dark square reaches: a wrong attempt whatever stands under the cover.)
+  const fen5 = await fenNow(page);
+  const reach = new Chess(fen5).moves({ square: sq as never, verbose: true }).map((m) => m.to);
+  await tap(page, empties(fen5, ["a3", "h3", "a4", "h4", "a5", "h5", "a6", "h6"]).find((s) => !reach.includes(s as never))!);
+  // The server's answer: wrong, -5, pick again.
+  await expect(page.locator(".pw-cost")).toHaveText("−5");
+  await expect(page.locator(".dark-note")).toContainText("4 tries left");
+  // His taunt in a crowd too; and no bulbs online (a crowd keeps the points: Eric, Nov 5).
+  await expect.poll(() => bubbleLine(page), { timeout: 15_000 }).toMatch(TAUNTS);
+  expect((await powers(page)).strand).toBeUndefined();
+  await expect(page.locator(".life-strip")).toHaveCount(0);
+  expect(await phase(page)).toBe("play");
+  // -5 for the wrong attempt, on top of the -50: the standings settle as the turn ends.
+  await playQuiet(page, { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
+  expect(await myPoints(page)).toBe(-55);
   expect(errors).toEqual([]);
 });
