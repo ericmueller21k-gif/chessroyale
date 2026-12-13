@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { DUEL_ZONES, RANKED_1V1, controlLabel, isDuelZone, voteZoneAt, voteZoneBox, voteZoneCentre, voteZoneFor, zoneControl, type BoardSpot, type DuelControl, type DuelZone, type ItemLook } from "@chessroyale/core";
+import { DUEL_ZONES, QUICK_CHAT, RANKED_1V1, controlLabel, isDuelZone, voteZoneAt, voteZoneBox, voteZoneCentre, voteZoneFor, zoneControl, type BoardSpot, type DuelControl, type DuelZone, type ItemLook } from "@chessroyale/core";
 import type { Color } from "@chessroyale/chess/duel";
 import { Avatar } from "./Items.tsx";
 import { TimerBar } from "./Countdown.tsx";
@@ -24,9 +24,9 @@ import type { DuelTalk, PawnLine } from "../duel.ts";
  *   - **the vote's result** (RANKED_1V1.overlayMs): the zone the control belongs to (its name's speed: Bullet 2+1 is Bullet's) flashes
  *     green with the 50 v 50 vote's pick (`.vote-zone.win`, the "select" sound), its label the control; each pawn stays where it voted (a
  *     pawn that didn't goes to where it talks);
- *   - **the countdown** (RANKED_1V1.countdownMs): the zones fade, each pawn glides to the left end of its own third rank (`duelTalkSpot`),
+ *   - **the countdown** (RANKED_1V1.countdownMs): the zones fade, each pawn glides to the left end of its own fourth rank (`duelTalkSpot`),
  *     and 5, 4, 3, 2, 1 pop in the board's middle (Dash's count: `.center-count .cc-num`, smaller, black, white in the dark theme);
- *   - through both, **your lines** (`DuelTalk`): your picked quick lines as buttons along the rest of your third rank, one a square; a
+ *   - through both, **your lines** (`DuelTalk`): your picked quick lines as buttons along your third rank, one a square, a to h; a
  *     tap says it from your pawn in a speech bubble (the town's look), and the other player's lines come from theirs. Chat off: the
  *     buttons gray and no bubbles show. They all go when play starts.
  * A game with no vote (`fixed`: the Weekly Cup's Blitz 3+2) has no zones: the pawns stand where they talk from the start.
@@ -54,10 +54,11 @@ function zoneOnScreen(zone: number, orientation: Orientation) {
 export const duelPawnHome = (c: Color): BoardSpot => ({ x: 4, y: c === "w" ? 2 : 6 });
 
 /**
- * Where a side's pawn stands to talk in the start: the middle of the left end of its own third rank, from its own side (White's a3,
- * Black's h6). Your lines' buttons take the rest of that rank (`DuelLines`), clear of the zones (ranks 4 and 5) and of the countdown.
+ * Where a side's pawn stands to talk in the start: the middle of the left end of its own fourth rank, from its own side (White's a4,
+ * Black's h5; Dec 13, docs/decisions/2026-12-13-eight-lines.md). Your lines' buttons take the whole third rank under it (`DuelLines`, a
+ * to h), and the a-file is outside every zone (files b to g) and clear of the countdown in the board's middle.
  */
-export const duelTalkSpot = (c: Color): BoardSpot => (c === "w" ? { x: 0.5, y: 2.5 } : { x: 7.5, y: 5.5 });
+export const duelTalkSpot = (c: Color): BoardSpot => (c === "w" ? { x: 0.5, y: 3.5 } : { x: 7.5, y: 4.5 });
 
 /** The zone a control belongs to: its name's speed (Bullet 2+1 is Bullet's, Blitz 5+3 is Blitz's). */
 export const duelResultZone = (c: DuelControl): DuelZone | null => {
@@ -281,13 +282,14 @@ function PawnSay({ line, toRight }: { line: PawnLine; toRight: boolean }) {
 }
 
 /**
- * Your lines in the start (Eric, Dec 13: "like 7 things kind of on the lower side of the board, like above where your pawns would sit"):
- * a button a square along your third rank, after your pawn's square (b3 to h3 from your side), each saying its line from your pawn.
+ * Your lines in the start (Eric, Dec 13: "like 7 things kind of on the lower side of the board, like above where your pawns would sit";
+ * then "I like the way you put them inside of the chess pieces [squares], so I guess we need to make it 8"): a button a square along your
+ * third rank, a to h from your side, each saying its line from your pawn (on your fourth rank's a square, over the first button).
  * Grayed (never hidden) while a line can't go: chat off, a ban, or QUICK_CHAT's wait.
  */
 function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
-  // (One a square, b to h: QUICK_CHAT.maxLines is 7 for these seven squares.)
-  const lines = talk.lines().slice(0, 7);
+  // (One a square, a to h: QUICK_CHAT.maxLines, 8, for the rank's eight squares.)
+  const lines = talk.lines().slice(0, QUICK_CHAT.maxLines);
   // (Chat's opt-in off: the buttons show grayed, and a tap asks to turn chat on, as the chat's field does: "Turn on chat".)
   const optIn = talk.lock() === "off";
   const turnOn = useTurnChatOn();
@@ -298,7 +300,7 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
           key={l.id}
           type="button"
           class={`dv-sx-line${optIn ? " dv-sx-line-off" : ""}`}
-          style={{ left: `${(1 + i) * 12.5}%` }}
+          style={{ left: `${i * 12.5}%` }}
           disabled={!optIn && !talk.canSay(l.id, now)}
           onClick={(e) => {
             e.stopPropagation();

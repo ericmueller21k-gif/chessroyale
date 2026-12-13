@@ -24482,7 +24482,7 @@ button.sq-tiny {
  * The start (Eric, Dec 13; components/DuelVote.tsx, docs/decisions/2026-12-13-duel-start.md): the vote's result, then the countdown,
  * with your lines along your third rank and each pawn's line over its head. Everything in eighths of the board (--board-size).
  */
-/* Both pawns solid; each glides to where it talks (the left end of its own third rank) as the countdown begins. */
+/* Both pawns solid; each glides to where it talks (the left end of its own fourth rank) as the countdown begins. */
 .vote-layer.dv-vote.dv-sx .vote-pawn,
 .vote-layer.dv-vote.dv-sx .vote-pawn.in {
   opacity: 1;
@@ -24536,7 +24536,7 @@ button.sq-tiny {
     animation: none;
   }
 }
-/* Your lines: a button a square along your third rank, after your pawn's square (b to h from your side). */
+/* Your lines: a button a square along your third rank, a to h from your side (QUICK_CHAT.maxLines, 8). */
 .dv-sx-lines {
   position: absolute;
   inset: 0;

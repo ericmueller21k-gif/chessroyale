@@ -200,7 +200,7 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
   await expect(lobby(bo).locator(".qtype-note")).toHaveText("No links or contact details in chat.");
   if (TYPED_STILLS) await bo.screenshot({ path: `${TYPED_STILLS}/${test.info().project.name}-lobby-typed.png`, fullPage: true });
-  // The quick chat button (Nov 8): next to the emoji button; it opens the player's lines (QUICK_CHAT.defaultLines, 7 since Dec 13) and a tap sends one.
+  // The quick chat button (Nov 8): next to the emoji button; it opens the player's lines (QUICK_CHAT.defaultLines, 8 since Dec 13) and a tap sends one.
   const quickBtn = lobby(ann).getByRole("button", { name: "Quick chat: your lines" });
   const emojiBtn = lobby(ann).getByRole("button", { name: "Emoji" });
   const [qb, eb] = [(await quickBtn.boundingBox())!, (await emojiBtn.boundingBox())!];
