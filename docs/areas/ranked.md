@@ -158,11 +158,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
       green with the 50 v 50 vote's pick (`.vote-zone.win`, the "select" sound), its label the control, the others faded; the line
       (your strip's chip on a computer) says the control ("Blitz 3+2"). Each pawn stays where it voted; one with no pick goes to where it
       talks. It replaced "Timer: Blitz 3+2" over the board;
-    - **the countdown** (`countdownMs`, 5 s): the zones fade, each pawn glides to the middle of the left end of its own third rank
-      (`duelTalkSpot`: White's a3, Black's h6), and 5, 4, 3, 2, 1 pop in the board's middle (Dash's count, `.cc-num`, smaller; black in
-      the light theme, white in the dark);
-    - **your lines** through both: your picked quick lines (`QUICK_CHAT.maxLines`, 7) as buttons along your third rank, one a square
-      after your pawn's (b to h from your side), clear of the zones and the countdown. A tap says it from your pawn in the town's
+    - **the countdown** (`countdownMs`, 5 s): the zones fade, each pawn glides to the middle of the left end of its own fourth rank
+      (`duelTalkSpot`: White's a4, Black's h5, outside every zone; [2026-12-13-eight-lines.md](../decisions/2026-12-13-eight-lines.md)), and
+      5, 4, 3, 2, 1 pop in the board's middle (Dash's count, `.cc-num`, smaller; black in the light theme, white in the dark);
+    - **your lines** through both: your picked quick lines (`QUICK_CHAT.maxLines`, 8) as buttons along your third rank, one a square,
+      a to h from your side, under your pawn and clear of the zones and the countdown. A tap says it from your pawn in the town's
       bubble (`readMs` long, or until your next line); the other player's lines come from theirs. It's the game's chat (`DuelTalk`:
       the relay, the limits, mutes, a ban, reports; the line is in the chat box too, a typed one comes from the pawn as well). The
       buttons gray while a line can't go (a guest, a device too young, chat's opt-in off: a tap asks to turn it on; chat off on the

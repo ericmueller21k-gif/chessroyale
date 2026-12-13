@@ -129,11 +129,14 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
   const all = CHAT_PACKS.map((p) => p.id);
   const texts = (ids: readonly string[]) => chatSays(ids).map((s) => s.text);
 
-  it("the caps and the defaults are in settings: 7 sensible free lines (Dec 13, was 10) and the 8 free emoji, for everyone who hasn't chosen", () => {
-    expect(QUICK_CHAT.maxLines).toBe(7);
+  it("the caps and the defaults are in settings: 8 sensible free lines (Dec 13: was 10, then 7, then 8 for the 1 v 1's start's eight squares) and the 8 free emoji, for everyone who hasn't chosen", () => {
+    expect(QUICK_CHAT.maxLines).toBe(8);
     expect(QUICK_CHAT.maxEmoji).toBe(8);
     const d = defaultChatPicks();
-    expect(texts(d.lines)).toEqual(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
+    expect(texts(d.lines)).toEqual(["Good luck!", "Have fun!", "Let's go!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
+    // A stored list of 7 (from the cap of 7) stays 7: the player adds the 8th.
+    const seven = QUICK_CHAT.defaultLines.filter((id) => id !== "lets-go");
+    expect(chatPicks({ lines: seven }, []).lines).toEqual(seven);
     expect(d.lines).toEqual(QUICK_CHAT.defaultLines);
     // The free emoji, all of them: nobody's emoji row changes.
     expect(texts(d.emoji).join(" ")).toBe(":happypawn: :crown: :knight: :rook: :trophy: :brilliant: :blunder: :clock:");
@@ -191,8 +194,9 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
   it("getting a pack: its lines fill the empty slots in its order, up to the cap; full picks don't change", () => {
     const some: ChatPicks = { lines: ["gg", "wow", "oops", "thanks", "so-close"], emoji: ["px-brilliant"] };
     const got = chatPicksAfterGetting(some, "godking");
-    expect(texts(got.added)).toEqual(["For the crown!", "Not while I stand!"]);
-    expect(got.picks.lines).toEqual([...some.lines, "gk-crown", "gk-stand"]);
+    // (Five picked, a cap of 8: three slots, so three of its four lines.)
+    expect(texts(got.added)).toEqual(["For the crown!", "Not while I stand!", "Call the King!"]);
+    expect(got.picks.lines).toEqual([...some.lines, "gk-crown", "gk-stand", "gk-call"]);
     expect(got.picks.emoji).toEqual(some.emoji);
     // An emoji pack fills the emoji.
     // A retired pack (the Unicode emoji) adds nothing.

@@ -60,7 +60,7 @@ describe("the global chat's lines (presets only)", () => {
   it("the buttons: the lobby lines, then your picks that suit the home page, then your emoji", () => {
     const b = homeChatButtons(defaultChatPicks());
     expect(b.lobby.map((s) => s.id)).toEqual(HOME_CHAT_PACK.lines.map((l) => l.id));
-    expect(b.lines.map((s) => s.id)).toEqual(["good-luck", "have-fun", "nice-move", "wow", "oops", "gg", "thanks"]);
+    expect(b.lines.map((s) => s.id)).toEqual(["good-luck", "have-fun", "lets-go", "nice-move", "wow", "oops", "gg", "thanks"]);
     expect(b.emoji).toHaveLength(8);
     for (const s of [...b.lobby, ...b.lines, ...b.emoji]) expect(canSayHome(s.id, [])).toBe(true);
     expect(homeChatButtons({ lines: ["gk-crown", "gk-call", "defend-king"], emoji: ["px-crown"] })).toMatchObject({ lines: [{ id: "gk-crown" }], emoji: [{ id: "px-crown" }] });

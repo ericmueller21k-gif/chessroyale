@@ -5166,16 +5166,18 @@ export const QUICK_CHAT = {
   /**
    * The profile's picks (Quick chat and emoji): the lines and emoji a player sees in their games, in their order.
    * At most this many lines, and this many emoji (one row on a phone's full-width chat, no scrolling). Lines were 10 until Dec 13 (Eric:
-   * "I have lines 10 out of 10… 7's fine"): the 1 v 1's start shows them as one row of buttons on your side of the board. A stored
-   * list longer than this is read as its first `maxLines` (cleanChatPickList), so nothing needed moving.
+   * "I have lines 10 out of 10… 7's fine"), then 8 the same day (Eric: "I like the way you put them inside of the chess pieces
+   * [squares], so I guess we need to make it 8"): the 1 v 1's start shows them as buttons along your third rank, one a square, a to h.
+   * A stored list longer than this is read as its first `maxLines` (cleanChatPickList), so nothing needed moving; a stored 7 stays 7.
    */
-  maxLines: 7,
+  maxLines: 8,
   maxEmoji: 8,
   /**
    * Everyone's picks until they choose their own (new and existing players alike): free lines and emoji only. Dec 13: the three crowd
-   * lines ("trust-crowd", "defend-king", "go-mate") left the defaults with the cap of 7; anyone can still pick them.
+   * lines ("trust-crowd", "defend-king", "go-mate") left the defaults with the cap of 7; anyone can still pick them. With the cap of 8
+   * (the same day), "Let's go!" came in: it fits any game, and above all the 1 v 1's start, where these lines are buttons.
    */
-  defaultLines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "gg", "thanks"] as readonly string[],
+  defaultLines: ["good-luck", "have-fun", "lets-go", "nice-move", "wow", "oops", "gg", "thanks"] as readonly string[],
   /** Our pixel emoji (core/chat.ts PIXEL_EMOJI, since Dec 3: no system emoji in chat). */
   defaultEmoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-blunder", "px-clock"] as readonly string[],
   /**

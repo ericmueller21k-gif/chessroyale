@@ -335,15 +335,15 @@ test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines
   await a.getByRole("button", { name: "Pick Bullet 1+1" }).click();
   for (const p of [a, b]) await expect(p.locator(".dv-label.win")).toHaveText("Bullet 2+1");
   await expect(a.locator(".vote-zone.win")).toHaveCount(1);
-  // Ann's 7 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, after her pawn's square, clear of the zones.
+  // Ann's 8 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, a to h, one a square, clear of the zones.
   const lines = a.locator(".dv-sx-line");
-  await expect(lines).toHaveText(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
+  await expect(lines).toHaveText(["Good luck!", "Have fun!", "Let's go!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
   const board = (await a.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
   const sq = board.width / 8;
   const boxes = await lines.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
   boxes.forEach((r, i) => {
-    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual((i + 1) * sq - 1);
-    expect(r.x + r.width - board.x).toBeLessThanOrEqual((i + 2) * sq + 1);
+    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual(i * sq - 1);
+    expect(r.x + r.width - board.x).toBeLessThanOrEqual((i + 1) * sq + 1);
     expect(r.y - board.y, "on the third rank from Ann's side").toBeGreaterThanOrEqual(5 * sq - 1);
     expect(r.y + r.height - board.y).toBeLessThanOrEqual(6 * sq + 1);
   });
@@ -361,10 +361,19 @@ test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines
   expect(bub.x).toBeGreaterThanOrEqual(board.x - 1);
   expect(bub.x + bub.width).toBeLessThanOrEqual(board.x + board.width + 1);
   // Bo's opt-in is off: his buttons show grayed, and a tap asks to turn chat on (Not now leaves it off).
-  await expect(b.locator(".dv-sx-line.dv-sx-line-off")).toHaveCount(7);
+  await expect(b.locator(".dv-sx-line.dv-sx-line-off")).toHaveCount(8);
   await b.locator(".dv-sx-line").first().tap();
   await expect(b.getByRole("dialog", { name: "Turn on chat?" })).toBeVisible();
   await b.getByRole("button", { name: "Not now" }).click();
+  // The countdown: Ann's pawn stands on her fourth rank's a square, over her first button and never on one (Dec 13, eight lines).
+  await expect(a.locator(".dv-sx-timer")).toBeVisible();
+  const mine = a.locator(".vote-me .avatar");
+  await expect.poll(async () => {
+    const p = (await mine.boundingBox())!;
+    return { file: Math.floor((p.x + p.width / 2 - board.x) / sq), row: Math.floor((p.y + p.height / 2 - board.y) / sq) };
+  }).toEqual({ file: 0, row: 4 });
+  const p = (await mine.boundingBox())!;
+  expect(p.y + p.height, "clear of the buttons under it").toBeLessThanOrEqual(boxes[0]!.y + 1);
   // Play starts: the pawns, the buttons and the bubbles are gone; the game is on.
   await waitForPlay(a, b);
   for (const p of [a, b]) await expect(p.locator(".dv-sx-lines, .dv-sx-say, .vote-pawn, .dv-sx-timer")).toHaveCount(0);
