@@ -37,6 +37,13 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 10 · Tower floors with several bosses · waiting on Eric: should their figures react to every move, capture and check like a lone boss, or idle between casts? Unlock more tower items early?
 - Dec 11 · Delete branch `claude/geometry-tolerances` · waiting on Eric (GitHub's Branches page; our session can't)
 
+- Dec 13 · The Hidden Boss's child grows slower: 2 more of his moves per size (everyPlies 4 → 6) · #1398, CI
+- Dec 13 · Every boss moment has several lines (ults and powers 4+, others 3+), a standing rule · #1399, CI; a no-repeat follow-up after
+- Dec 13 · The Hidden Boss phase 2 hearts drain live (top to bottom while it's your move; gone at empty, mid-turn) · queued (brief `recluse-heart-drain.md`, Opus high, after Cyclone)
+- Dec 13 · A measuring stick for the Hidden Boss: a row per fight (challengers' ratings, how far they got, who won), an admin view, to tune his strength · queued (brief `recluse-stats.md`, Opus xhigh, full lane)
+- Dec 13 · The God King's Last Stand card the width of the end screen's other boxes, every size; a standing rule · building (Haiku, `end-card-width.md`)
+- Dec 13 · Shop & crates over the town on a computer hides the side menu and chat (#1384's backdrop) · building (Haiku, `shop-bg-sides.md`)
+- Dec 13 · Weekly Cup page redo for a computer (LATER, Eric: "add this to a small list for later... we just need to note it"): no scroll, use the width; a much bigger STARTS IN countdown; prizes drawn as piles of cash; the rules as a tall column on the right, up against the chat; the rest of the width the cup itself. Check the phone too ("I don't know how it looks"). Mockup first · noted for later
 ## Waiting on Eric
 
 - Gravity Well line (Dec 10): the Stranger's words when he casts it.
