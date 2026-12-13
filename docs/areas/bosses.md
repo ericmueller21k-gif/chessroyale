@@ -280,7 +280,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   RECLUSE_CHILD): his first form wherever he's fought (`RECLUSE_FORMS` starts with it: `recluseChildFirst`; the settings' `recluseChild`
   from it in `hiddenRoomSettings`, `modeSettings("crowd")` and solo; `?form=adult`, solo's and a lobby's test switch, starts at the man). `BossState.form`
   "child": no powers (`bossPowers` none; `RECLUSE_CHILD_RULES`: never strikes, the God King's help works), Maia raw at core
-  `childRating` (1800, +100 every 4 moves on the board, to Maia's top 2500, the man's), Stockfish at `levelForMaia` of it while Maia
+  `childRating` (1800, +100 every 6 moves on the board (4 until Dec 13), to Maia's top 2500, the man's), Stockfish at `levelForMaia` of it while Maia
   loads; his level from that rating (`formStep` in the view), popping at each step (BossLevel). His figure: `RECLUSE_CHILD_KIT`
   (`bossKitOf`) draws `RECLUSE_GROWING` (recluse-ages.ts: each age's idle and the growing steps), stepped by a figure run from
   `formStep` (components/RecluseChild.ts, once each); the kid's lines `RECLUSE_CHILD_LINES`. **His words beside the board stand on the
