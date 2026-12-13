@@ -11,13 +11,18 @@
  * beams rising into the dome (`wellBeams`), a synth chord opening up as the last crackle thins out; each push of his hands
  * (`wellPulse`), a deep "wub"; the squeeze (`wellSqueeze`), a heavy hit, a chord stab and the bass falling away; and the dome going
  * (`wellFade`), the same chord darkening and tapering away. Its sketch: scripts/well-sound/sketch.py.
+ * The Cyclone's (Eric, Dec 13: "a green lightning twister ... a poof sound like it was a fake"): his spin winding up into a twister
+ * (`cycloneSpin`), wind through a band sweeping up, pulsing as it turns; its lightning (`cycloneCrackle`), a buzzing zap and a crackle
+ * of snaps; the three pieces flung out of it (`cycloneSplit`), three quick zaps, each with its own whoosh; the twister winding down
+ * (`cycloneWind`), the wind sweeping down and thinning; and a fake gone (`cyclonePoof`), a soft puff of air under a short, bright
+ * rising sparkle (never a capture's knock).
  *
  * Each is a pure function of the sample rate (its noise is seeded), so a test can measure it: every one stays quieter than a piece's
  * move (peak and loudness). Which cue plays which: STRANGER_SOUNDS (stranger-lines.ts's kit wiring, kits.ts ART_KITS).
  */
 import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, soundCache, type Voice } from "./synth.ts";
 
-export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter" | "wellOrb" | "wellSink" | "wellRipple" | "wellBeams" | "wellPulse" | "wellSqueeze" | "wellFade";
+export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter" | "wellOrb" | "wellSink" | "wellRipple" | "wellBeams" | "wellPulse" | "wellSqueeze" | "wellFade" | "cycloneSpin" | "cycloneCrackle" | "cycloneSplit" | "cycloneWind" | "cyclonePoof";
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * clamp01(u);
@@ -216,6 +221,46 @@ const SOUNDS: Record<StrangerSound, (rate: number) => Float32Array> = {
     const chord = sweep(rate, expGlide(900, 150, d), supersaw(rate, CHORD, 52));
     return unit(render(rate, d, (t) => Math.min(1, t / 0.05) * Math.exp((-2.5 * t) / d) * chord(t)));
   },
+  // The Cyclone. His spin winding up: wind through a band sweeping up, pulsing faster as it turns.
+  cycloneSpin: (rate) => {
+    const d = 0.95;
+    const wind = bandpass(rate, expGlide(300, 2600, d), 1.6, noise(61));
+    const low = lowpass(rate, 220, noise(62));
+    let ph = 0;
+    return unit(
+      render(rate, d, (t) => {
+        ph += lerp(3, 14, t / d) / rate;
+        const pulse = 0.55 + 0.45 * Math.sin(2 * Math.PI * ph);
+        return clamp01(t / 0.25) * clamp01((d - t) / 0.15) * (pulse * wind(t) + 1.5 * clamp01(t / d) * low(t));
+      }),
+    );
+  },
+  // Its lightning: a buzzing zap (a saw falling through a closing filter) and a crackle of snaps.
+  cycloneCrackle: (rate) => {
+    const d = 0.6;
+    const zap = sweep(rate, expGlide(4200, 500, 0.25), osc(rate, expGlide(180, 90, 0.25), saw));
+    return unit(mix(rate, d, [[0, render(rate, 0.25, (t) => Math.exp(-t / 0.06) * zap(t)), 0.7], [0.02, crackle(rate, 0.55, 20, 63, 0.15), 0.9]]));
+  },
+  // The three pieces flung out: three quick zaps, each with its own short whoosh.
+  cycloneSplit: (rate) => {
+    const zap = (seed: number, f: number) => {
+      const z = sweep(rate, expGlide(5000, 900, 0.14), osc(rate, expGlide(f, f * 0.6, 0.14), saw));
+      return mix(rate, 0.24, [[0, render(rate, 0.14, (t) => Math.exp(-t / 0.04) * z(t)), 0.6], [0, whoosh(rate, 900, 3800, 0.22, seed)]]);
+    };
+    return unit(mix(rate, 0.6, [[0, zap(64, 260)], [0.11, zap(65, 300)], [0.22, zap(66, 340)]]));
+  },
+  // The twister winding down: the wind sweeping down and thinning out.
+  cycloneWind: (rate) => {
+    const d = 0.8;
+    const wind = bandpass(rate, expGlide(2200, 260, d), 1.4, noise(67));
+    return unit(render(rate, d, (t) => Math.min(1, t / 0.04) * (1 - clamp01(t / d)) ** 1.6 * wind(t)));
+  },
+  // A fake gone: a soft puff of air under a short, bright rising sparkle.
+  cyclonePoof: (rate) => {
+    const puff = lowpass(rate, 900, noise(68));
+    const air = render(rate, 0.35, (t) => Math.min(1, t / 0.008) * Math.exp(-t / 0.09) * puff(t));
+    return unit(mix(rate, 0.5, [[0, air, 1.4], [0.03, tinkle(rate, 0.3, 4, 69, true), 0.45]]));
+  },
 };
 
 /** Each sound's level: every one under a move's loudness; a soft ceiling keeps the peaks well under. */
@@ -241,6 +286,11 @@ const LEVEL: Record<StrangerSound, number> = {
   wellPulse: 0.05,
   wellSqueeze: 0.05,
   wellFade: 0.04,
+  cycloneSpin: 0.04,
+  cycloneCrackle: 0.04,
+  cycloneSplit: 0.04,
+  cycloneWind: 0.035,
+  cyclonePoof: 0.045,
 };
 
 const cache = soundCache("stranger");

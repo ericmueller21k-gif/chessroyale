@@ -28,6 +28,8 @@ export interface TowerRules {
   bossFloors?: Readonly<Record<number, string>>;
   /** Which ultimate a boss of his own floors brings on each, by turns (BATTLE_TOWER.bossFloorUltimates). Left out: his roster one. */
   bossFloorUltimates?: Readonly<Record<string, readonly string[]>>;
+  /** Which passive a boss of his own floors brings on each, by meeting, the last repeating (BATTLE_TOWER.bossFloorPowers). Left out: his roster one. */
+  bossFloorPowers?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** How many bosses floor `floor` has: the pattern looping (1, 2, 2, 3: floors 1, 5, 9 … one; 4, 8 … three). */
@@ -130,6 +132,22 @@ export function floorUltimate(floor: number | null | undefined, id: string, s: P
     .map(([f]) => Number(f))
     .sort((a, b) => a - b);
   const pick = list[floors.indexOf(floor) % list.length]!;
+  return pick === list[0] ? null : pick;
+}
+
+/**
+ * The passive the boss of floor `floor` brings there when it isn't his roster one (BATTLE_TOWER.bossFloorPowers: his own floors in
+ * order take the list's entries one by one, the last repeating: the Stranger's Cyclone, "cyclone", on 20 to 90), or null: his usual
+ * one (Frostfire on 10), a floor that isn't `id`'s own, or no floor.
+ */
+export function floorPower(floor: number | null | undefined, id: string, s: Pick<TowerRules, "bossFloors" | "bossFloorPowers"> = BATTLE_TOWER): string | null {
+  const list = s.bossFloorPowers?.[id];
+  if (!floor || !list?.length || s.bossFloors?.[floor] !== id) return null;
+  const floors = Object.entries(s.bossFloors ?? {})
+    .filter(([, b]) => b === id)
+    .map(([f]) => Number(f))
+    .sort((a, b) => a - b);
+  const pick = list[Math.min(floors.indexOf(floor), list.length - 1)]!;
   return pick === list[0] ? null : pick;
 }
 
