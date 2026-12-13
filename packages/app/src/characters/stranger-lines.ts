@@ -34,15 +34,38 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
 export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you."] as const;
 
 /**
+ * How many times he has met you by this floor (Eric, Dec 13: "every time you see him, he needs to have new lines ... different things for
+ * the first 5 times you see him"). He meets you on every tenth floor: floor 10 is the 1st meeting, floor 50 the 5th, and from the 6th on
+ * (floors 60 to 90) he uses the 5th set. Returns the index into the sets below (0 to 4).
+ */
+export function strangerMeeting(floor: number): number {
+  return Math.max(0, Math.min(4, Math.floor(floor / 10) - 1));
+}
+
+/**
  * His entrance on a Battle Tower floor of his own (Eric, Nov 27: "he walks out and the first thing he says is like 'you must be pretty
  * strong to have gotten this far' or something. And then he says something cool, and then the fight starts"): out of the elevator, the
  * first, then the second, then his blades (town/shops/tower-floor.ts STRANGER_ENTRANCE). The floor room's alone, never a battle's beat.
+ * One pair per meeting (strangerMeeting); the first pair is the one from Nov 27.
  */
-export const STRANGER_FLOOR_LINES = ["You climbed this far. You must be strong.", "I crossed worlds for a real fight. Be one."] as const;
+export const STRANGER_FLOOR_LINES = [
+  ["You climbed this far. You must be strong.", "I crossed worlds for a real fight. Be one."],
+  ["You again? I was expecting someone else.", "No matter. I learned a new trick since our last fight."],
+  ["I was hoping I'd run into you again.", "Show me how much you've grown."],
+  ["Back again? You don't give up.", "Good. Neither do I."],
+  ["You again. I knew you'd come.", "This time I'm ready for you."],
+] as const;
 
 /**
  * His farewell in the floor room the first time he's beaten (Eric, Nov 27: "he would still be there until he stands there and says
  * something like 'I hope you don't think that was my real strength' ... and right before he disappears at the door, he says 'I'm looking
  * forward to our next battle.'"): the first on his mark, the second at the way down (town/shops/tower-floor.ts STRANGER_FAREWELL).
+ * One pair per meeting (strangerMeeting), as with the greeting.
  */
-export const STRANGER_FAREWELL_LINES = ["Don't think that was my real strength.", "I look forward to our next battle."] as const;
+export const STRANGER_FAREWELL_LINES = [
+  ["Don't think that was my real strength.", "I look forward to our next battle."],
+  ["So the first time wasn't luck.", "Next time I won't hold back."],
+  ["You keep getting stronger, and so do I.", "Keep climbing. I'll be waiting."],
+  ["This is starting to feel personal.", "I'll see you on the next floor."],
+  ["You've earned my respect.", "But I'll be stronger the next time we meet."],
+] as const;

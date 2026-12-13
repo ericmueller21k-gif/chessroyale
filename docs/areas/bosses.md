@@ -1182,6 +1182,11 @@ top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss
   each turn. Ice reuses Ginger's ice (the rules' `iced`), Fire Grex's tile and burn. Dock line through each turn: `refused.ts` `stormLine`.
   Frames: `node scripts/frames-stranger-storm.mjs <dir> phone` (stills, a real-speed GIF from true screenshots, the opening's GIF; `PERF=1`:
   frame times; `NOSTILLS=1 RAW=1`: every frame, for contact sheets; `CROWD=4 MP4=1`: a crowded middle, an MP4). Unlocked by a win, his farewell in the floor room, then his notice, once (battle-tower.md, "His farewell"; `UnlockNotice.tsx`).
+  **Gravity Well's music dip** (Dec 13, Eric: "fade the music to about 50% during it … we want it to be heard more"): while the scene is on, the
+  music's own gain (`musicOut`, sound.ts) drops to `BOSS_POWERS.stranger.wellMusicDip` (0.5) of its level over 300 ms (`dipMusic`, music.ts),
+  and comes back over 600 ms (`undipMusic`) when the moment unmounts (`WellMusic` in `components/Stranger.tsx`, so the music never stays low).
+  A second dip keeps it dipped. docs/decisions/2026-12-13-stranger-meetings.md. Test: `test/music-dip.test.ts`.
+
   **Gravity Well's scene** (Dec 10, round 2; docs/decisions/2026-12-10-stranger-gravity-well-look.md; `WELL_SCENE`'s beats in
   `bosses/stranger.ts`, 9.3 s after its whole banner, the clock waiting): `components/Stranger.tsx` `wellView`. He stays where he
   stands: the moment's own figure exactly over his (`homeOf`, as his storm's hop begins), playing `wellToss`, `wellWide`, `wellPush1`

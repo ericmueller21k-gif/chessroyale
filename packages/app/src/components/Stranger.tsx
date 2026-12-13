@@ -1,4 +1,5 @@
 import { STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
+import { BOSS_POWERS } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
 import { STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND } from "../characters/stranger.ts";
@@ -9,6 +10,7 @@ import wellOrbUrl from "../characters/stranger-well-orb.webp?url";
 import wellRippleUrl from "../characters/stranger-well-ripple.webp?url";
 import wellUrl from "../characters/stranger-well.webp?url";
 import type { BossView } from "../game.ts";
+import { dipMusic, undipMusic } from "../music.ts";
 import { figureRestBox } from "./BossCharacter.tsx";
 import { BoardEffects, BossMoment, SpriteAnim, onEachFrame, prewarm, type BoardItem } from "./BossEffect.tsx";
 import { FREEZE } from "./Ginger.tsx";
@@ -1282,6 +1284,18 @@ export function wellAnim(t: number): { anim: string; since: number } {
 }
 
 /**
+ * Gravity Well's music dip (Eric, Dec 13: "fade the music to about 50% during it"): the music drops while the scene is on, and comes back as
+ * it ends, or at once as the moment unmounts, so the music never stays low (music.ts dipMusic).
+ */
+function WellMusic() {
+  useLayoutEffect(() => {
+    dipMusic(BOSS_POWERS.stranger.wellMusicDip);
+    return () => undipMusic();
+  }, []);
+  return null;
+}
+
+/**
  * Gravity Well's scene (WELL_SCENE): its banner (up through the moment's lead, as his storm's), then, where he stands (Eric, Dec 10:
  * "he doesn't need to move from his starting position": the boss bar on a phone, his place left of the board on a computer; the
  * moment's own figure exactly over his, at his size there: homeOf), the orb lit in his hand and lobbed underhand to the board's
@@ -1300,6 +1314,7 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   const stage = waiting ? "banner" : t < S.sinkAt ? "lob" : t < S.beamsAt ? "ripples" : t < S.domeAt ? "beams" : t < S.pulses[0] ? "dome" : t < S.squeezeAt ? "pull" : t < S.fadeAt ? "squeeze" : t < S.fadeAt + S.fadeMs ? "fade" : "done";
   return (
     <div class="power-moment pm-gravity" data-stage={stage}>
+      <WellMusic />
       {banner("GRAVITY WELL!", "Pieces are pulled toward the middle", "storm", 1)}
       {/* (Its sounds off his own frames: the orb through the board, each ripple, the beams' rise into the dome, the fade. His frames' cues
           play the rest: the orb's toss, each push, the squeeze.) */}

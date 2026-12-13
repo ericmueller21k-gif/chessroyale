@@ -113,9 +113,11 @@ describe("the tower's floor room", () => {
     // (His draw's length is his own animation's.)
     expect(STRANGER.anims.draw!.frames.reduce((ms, f) => ms + f.ms, 0)).toBe(STRANGER_ENTRANCE.drawMs);
     // (His floor lines: his alone, short enough for two rows.)
-    for (const l of STRANGER_FLOOR_LINES) {
-      expect(l.length).toBeLessThan(48);
-      expect(Object.values(STRANGER_LINES).flat()).not.toContain(l);
+    for (const set of STRANGER_FLOOR_LINES) {
+      for (const l of set) {
+        expect(l.length).toBeLessThan(48);
+        expect(Object.values(STRANGER_LINES).flat()).not.toContain(l);
+      }
     }
   });
 
@@ -126,8 +128,10 @@ describe("the tower's floor room", () => {
     expect(T.end).toBeGreaterThan(8000);
     expect(T.end).toBeLessThanOrEqual(10_000);
     // (His lines: Eric's two, short enough for two rows of the bubble at 320 px.)
-    expect(STRANGER_FAREWELL_LINES).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
-    for (const l of STRANGER_FAREWELL_LINES) expect(l.length).toBeLessThan(48);
+    expect(STRANGER_FAREWELL_LINES[0]).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+    for (const set of STRANGER_FAREWELL_LINES) for (const l of set) expect(l.length).toBeLessThan(48);
+    expect(STRANGER_FLOOR_LINES).toHaveLength(5);
+    expect(STRANGER_FAREWELL_LINES).toHaveLength(5);
     // On the boss's mark from the first frame, facing you; his first line, then nothing for about a second, then his turn.
     expect(farewellAt(0, T, b)).toMatchObject({ ...bossMarks(1)[0], a: 1, walking: false, face: 1, line: null });
     expect(farewellAt(E.leadMs + 10, T, b)).toMatchObject({ ...bossMarks(1)[0], line: 0 });
