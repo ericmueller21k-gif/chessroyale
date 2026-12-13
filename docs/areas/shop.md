@@ -53,6 +53,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   `applySpend` (purchases.ts), which takes earned coins and then the oldest bought coins in the same batch, guarded on what it read and
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
   (through Stripe since PR 8, Dec 13: admins' test payments only until `PAYMENTS.live`) are a balance of their own in the ledger, beside the wallet's coins.
+- **The tabs' backgrounds** (Dec 13, [2026-12-13-shop-locker-backgrounds.md](../decisions/2026-12-13-shop-locker-backgrounds.md)): the Crates tab's soft fade and checks in each tab's own colors: Shop mint to peach (`.crates-bg-mint`), Locker sunrise gold (`.crates-bg-gold`), Crates its own; each darker in dark mode. Shop.tsx's empty `.area-backdrop` paints them.
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
   the one card that sells. Its price opens `KeyPop` (Shop.tsx): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
   You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
