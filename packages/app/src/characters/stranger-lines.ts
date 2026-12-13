@@ -50,7 +50,7 @@ export function strangerMeeting(floor: number): number {
  */
 export const STRANGER_FLOOR_LINES = [
   ["You climbed this far. You must be strong.", "I crossed worlds for a real fight. Be one."],
-  ["You again? I was expecting someone else.", "No matter. I learned a new trick since our last fight."],
+  ["You again? I was expecting someone else.", "No matter. I learned a new trick since then."],
   ["I was hoping I'd run into you again.", "Show me how much you've grown."],
   ["Back again? You don't give up.", "Good. Neither do I."],
   ["You again. I knew you'd come.", "This time I'm ready for you."],

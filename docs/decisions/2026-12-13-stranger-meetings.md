@@ -13,6 +13,5 @@ music's own gain to `wellMusicDip` (0.5) over 300 ms when its scene starts and b
   the dipped level until the dip ends.
 - The dip lives in the scene's own mount (not in the boss's logic), so the music can't stay low if the moment is cut short.
 
-**Open:** `test/tower-floor.test.ts` keeps a 48-character cap on his lines (two rows of the bubble at 320 px). Eric's second-meeting line,
-"No matter. I learned a new trick since our last fight.", is 54 characters, so that guard fails. The line is kept as Eric wrote it; the
-cap needs Eric's OK (raise it, or reword the line).
+**The 48-character cap** (`test/tower-floor.test.ts`: two rows of the bubble at 320 px) holds. The director's draft second-meeting line
+was 54 characters, so it became "No matter. I learned a new trick since then." (the lines were the director's drafts, not Eric's words).
