@@ -3,6 +3,7 @@ import { BUY_LINES, PAYMENTS, buyMonthStart, capLine } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
+import { salesFor } from "../src/checkout.ts";
 import {
   answerBand,
   buyStatus,
@@ -563,6 +564,16 @@ describe("PAYMENTS.live is the server's switch (Dec 3, the money review's first 
     expect(salesOpen({ SALES_TEST: "0" })).toBe(false);
     sale.live = true;
     expect(salesOpen({})).toBe(true);
+  });
+
+  it("on with the test key still in: Stripe's test card sells to admins only, never free coins to players (PR 8's review, S2)", () => {
+    const test = { STRIPE_SECRET_KEY: "sk_test_51FakeKeyForTests" };
+    const live = { STRIPE_SECRET_KEY: "sk_live_51RealKey" };
+    for (const on of [true, false]) {
+      sale.live = on;
+      expect([salesFor(test, true), salesFor(test, false)]).toEqual([true, false]);
+      expect([salesFor(live, true), salesFor(live, false)]).toEqual([on, on]);
+    }
   });
 });
 

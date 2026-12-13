@@ -55,14 +55,15 @@ export type CheckoutEnv = StripeEnv & { SALES_TEST?: string; TEST_SWITCHES?: str
 
 /**
  * Coin packs on sale to this account here (Dec 13, Eric: "he wants to do test payments with Stripe";
- * docs/decisions/2026-12-13-stripe-test-mode.md). With a Stripe key: PAYMENTS.live sells to everyone; while it's off, a **test** key
- * (sk_test_) sells to admins only (ADMIN_EMAILS: Eric on the private site), and a live key sells to nobody. With no key: the stand-in's
- * test servers (salesOpen: SALES_TEST) or PAYMENTS.live.
+ * docs/decisions/2026-12-13-stripe-test-mode.md). With a Stripe key: a **test** key (sk_test_) sells to admins only (ADMIN_EMAILS: Eric
+ * on the private site), whatever PAYMENTS.live says, so turning `live` on before the live key is in never sells free coins to players
+ * (the review's S2); a live key sells to everyone while PAYMENTS.live is on, else to nobody. With no key: the stand-in's test servers
+ * (salesOpen: SALES_TEST) or PAYMENTS.live.
  */
 export function salesFor(env: CheckoutEnv, admin: boolean): boolean {
   const key = env.STRIPE_SECRET_KEY;
   if (!isStripeKey(key)) return salesOpen(env);
-  return PAYMENTS.live || (isTestKey(key) && admin);
+  return isTestKey(key) ? admin : PAYMENTS.live;
 }
 
 /** How this server takes payment: Stripe's page (a key is set), the stand-in (TEST_SWITCHES, no key), or not at all. */
