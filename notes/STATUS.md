@@ -3700,3 +3700,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 23:12 Opus high x2 started: session_01JuCWRvmJ3ktw9xk8UuF21v (ult-scene-flakes), stranger-black-shadow (claude/no-boss-black-shadow).
   Next Opus after both: Soul Blade (xhigh, alone), then birdie-train-softer, recluse-stats.
 - 23:25 Main f345b878 (#1399) 1425/0/0, live. All Dec 13 merges live and green. Sent Eric fresh Cyclone GIFs (phone, desktop).
+- 23:40 #1405 e2e-import-lines opened (Haiku helper archived), CI watcher running. Left for later (small Haiku follow-up):
+  move Hollow/Boingo/Grex line lists from .tsx into .ts so e2e can import them; recluse.spec ~560 dockRepeat looks for lines
+  that no longer exist (passes trivially): point it at today's phase-change lines. formats/hollow specs left literal (guard tests).
