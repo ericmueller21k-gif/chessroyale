@@ -135,3 +135,7 @@
 - **Play again: black text in light mode** (like Home); white text stays in dark mode.
 - **The rank bar's fill takes the rank's own color** (one solid color per rank, the builder picks them; today it's gold for every rank).
 - He asked where "the game, move by move" is on a computer: it's the main board with the « Move n of n » stepper under it (answered).
+- [ ] **(Part A, added Dec 13 late) Home's ranked card: the bar, like the end screen's B (Eric, Dec 13, screenshot of "Your rank: Gold II – 19 /
+  Win to climb, lose to drop" above the PLAY button).** "Win to climb, lose to drop" goes. Keep the white card; the emblem on the left,
+  "Gold II" and the rank bar in the rank's color beside it, like mockup B (same component as the end screen's). "If you have a better
+  idea of what could go in that spot… go ahead and run with it." The "4 leaves in your last 20: +2 min queue" line stays for now.
