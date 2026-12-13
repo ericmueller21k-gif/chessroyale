@@ -17,20 +17,20 @@ import type { Beat } from "./boss-beats.ts";
 export const DASH_LINES: Partial<Record<Beat, readonly string[]>> = {
   entrance: ["Yo yo yo! Dash in the building, fam!", "Sup, cuz. Ready to get cooked?", "Bet. Let's run it, broski."],
   move: ["Speed, baby.", "Too easy, bro.", "Ayo, what size? Asking for a friend."],
-  capture: ["That piece? Chopped. Fully chopped.", "Sheesh!"],
-  power: ["Yoink! That time's mine now, cuz.", "Sheesh! Clock slap, baby!", "W in the chat. W on my clock."],
-  hurt: ["Yo, that's lowkey rude.", "Okay, okay. W for you, cuz. Small W."],
-  strike: ["Yoink!", "Too slow, cuz!"],
+  capture: ["That piece? Chopped. Fully chopped.", "Sheesh!", "Bye bye, piece. Lowkey tragic."],
+  power: ["Yoink! That time's mine now, cuz.", "Sheesh! Clock slap, baby!", "W in the chat. W on my clock.", "Clock's mine, fam. Hands off."],
+  hurt: ["Yo, that's lowkey rude.", "Okay, okay. W for you, cuz. Small W.", "Oof, that one hurt my feelings, bro."],
+  strike: ["Yoink!", "Too slow, cuz!", "Quick smack, cuz. Stay mad."],
   thinking: ["Bro, I already know my move. No cap.", "Clock's ticking, broski. Tick tock.", "Yo, where'd you cop those kicks, broski?"],
-  check: ["Check, broski. It's giving… checkmate.", "Check! Bussin. Is that the word?"],
+  check: ["Check, broski. It's giving… checkmate.", "Check! Bussin. Is that the word?", "Check, cuz. Getting you out of here."],
   smug: ["Chopped, bro. Chopped.", "Main character? Kinda, yeah.", "Real quick: you wanna try these on?"],
-  rattled: ["Not sweating. It's just humid.", "Deadass did not see that coming."],
-  ultimateWarn: ["Speed run, broski! Let's gooo!", "Lace up, cuz. This is gonna be quick."],
+  rattled: ["Not sweating. It's just humid.", "Deadass did not see that coming.", "Okay, that's not chill, bro."],
+  ultimateWarn: ["Speed run, broski! Let's gooo!", "Lace up, cuz. This is gonna be quick.", "Clock's about to get real short."],
   // (No seconds named: since Nov 26 the first Time Scramble is 5 s a move, the second 3 s; the banner says which.)
-  ultimate: ["Short clock, cuz. Skrrt!", "Tick tock, my guy. Tick tock."],
+  ultimate: ["Short clock, cuz. Skrrt!", "Tick tock, my guy. Tick tock.", "Skrrt! Clock's ticking, bro.", "Hold up, watch the fast lane!"],
   flag: ["Too slow, cuz! I picked one for you.", "No cap, you need Cheetahs.", "Bro moved like he's in flip-flops."],
   victory: ["Too fast, bro! Built different!", "W! Big W! Hashtag no cap.", "W in the chat. Shoes are 20% off, broski."],
-  defeat: ["GG, cuz. Lowkey you're goated.", "I'm cooked. Bro, I'm so cooked."],
+  defeat: ["GG, cuz. Lowkey you're goated.", "I'm cooked. Bro, I'm so cooked.", "Fam, I'm bronze in this game now."],
   // His attack on a king (the God King's Last Stand after your blunder, and his mate).
   kingAttack: ["Too slow, my guy! Swipe, swipe, swipe!", "Blunder tax, broski. Paid in full.", "Zoom zoom! That one's on you, cuz."],
 };
@@ -77,8 +77,8 @@ export const DASH_LOVE_LINES: readonly string[] = [
 export const DASH_RUSH_LINES = {
   warn: ["Hope you were watching.", "Eyes on the board, bro. Trust me.", "Take a good look, cuz. Real good.", "Memorize it, my guy. No cap."],
   done: ["Hope I wasn't too quick for you.", "Blink and you missed it, broski.", "Too fast? My bad, cuz. Not really."],
-  close: ["Close, but not quite!"],
-  far: ["Not even close."],
+  close: ["Close, but not quite!", "So close, cuz! Almost had you.", "Right there, but not quite, bro."],
+  far: ["Not even close.", "Way off, my guy.", "Not even in the same zip code."],
   fail: ["Guess I'll move again. Clearly you weren't paying attention.", "My turn again, bro. Rules are rules.", "Nah, that's not it. I'll take another one, cuz."],
 } as const;
 
@@ -99,18 +99,18 @@ export const DASH_STALL_LINES = {
  * time back", shortened to fit the two-row bubble: DASH_LINE_MAX).
  */
 export const DASH_HANG_ON_LINES = {
-  start: "Hang on, one second.",
-  cheetah: "Time for cheetah speed!",
-  almost: "Almost done, bro.",
-  sorry: "Sorry about that, bro. Here's your time back.",
+  start: ["Hang on, one second.", "Hold up, bro. Be right back.", "One sec, cuz. Don't move."],
+  cheetah: ["Time for cheetah speed!", "Cheetah mode, activate!", "Watch me go, fam!"],
+  almost: ["Almost done, bro.", "Nearly there, cuz.", "Last few seconds, bro."],
+  sorry: ["Sorry about that, bro. Here's your time back.", "My bad, cuz. Your time's back.", "Ugh, my fault. Clock's yours again."],
 } as const;
 
 /** His lying-down clock tap (Eric, Nov 17): a bored line as he lies down by your clock (placeholders for Eric). */
 export const DASH_TAP_LINES: readonly string[] = ["Take your time. I'll just lie here.", "Wake me up when you move, bro.", "Comfy down here, cuz. No rush. Kinda rush."];
 /** His clock tap, your move in before he was down (Eric, Nov 17: "simply have him say something like 'ayy homie relax it's a just a joke'"; placeholder). */
-export const DASH_TAP_JOKE_LINES: readonly string[] = ["Ayy homie, relax, it's just a joke."];
+export const DASH_TAP_JOKE_LINES: readonly string[] = ["Ayy homie, relax, it's just a joke.", "Ha, relax, cuz. Just messing.", "Ayy homie, chill. Kidding, fam."];
 /** His clock tap, still no move DASH_TAP.boredMs after he lay down (Eric, Nov 17: "bro I'm not moving till you do"; placeholder). */
-export const DASH_TAP_BORED_LINES: readonly string[] = ["Bro, I'm not moving till you do."];
+export const DASH_TAP_BORED_LINES: readonly string[] = ["Bro, I'm not moving till you do.", "Zzz… oh, you're back? Move, bro.", "Still waiting here, cuz. Tick tock."];
 
 /** How often each moment speaks: every boss's beats, his slap, his scramble and your flag always. */
 export const DASH_CHANCE: Partial<Record<Beat, number>> = {

@@ -13,25 +13,25 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
   entrance: ["Strange place. Show me your strongest.", "Someone strong lives here. Is it you?", "Passing through. Make it worth it."],
   move: ["Hm.", "Is that all?", "Go on."],
   capture: ["Taken. Next.", "That's the best this world has?", "You left it open."],
-  hurt: ["Not bad. For this place.", "Hm. A spark of something."],
+  hurt: ["Not bad. For this place.", "Hm. A spark of something.", "A sharper strike than I expected."],
   strike: ["Down.", "Fallen.", "Gone."],
   thinking: ["Even the air is wrong here.", "Something strong hides here.", "My way home is past the best."],
-  check: ["Check. I expected more.", "Check. Is this your best?"],
-  smug: ["Back home, children play better.", "This is the strength of your world?"],
-  rattled: ["Wait. That was real skill.", "So this world has teeth after all."],
-  power: ["Fire, then ice.", "Burn, and freeze."],
-  powerHit: ["Frozen. Then gone.", "Hold still."],
+  check: ["Check. I expected more.", "Check. Is this your best?", "Check. Are you hiding anything?"],
+  smug: ["Back home, children play better.", "This is the strength of your world?", "Smaller than I feared."],
+  rattled: ["Wait. That was real skill.", "So this world has teeth after all.", "My path is blurring. Why?"],
+  power: ["Fire, then ice.", "Burn, and freeze.", "Ice first. The fire follows.", "Fire, then ice, and then nothing."],
+  powerHit: ["Frozen. Then gone.", "Hold still.", "The ring closes around you."],
   ultimateWarn: ["Enough. Let me show you my world.", "You've earned a look at my world.", "Now you'll see where I come from."],
-  ultimate: ["Twin blades. One end.", "Two blades. Stand still.", "This ends it."],
+  ultimate: ["Twin blades. One end.", "Two blades. Stand still.", "This ends it.", "Let my blades carry you home."],
   victory: ["Not you, then. I'll keep looking.", "Still not the one I came for.", "You were only a step toward home."],
-  defeat: ["So the strength I felt was you.", "Hm. This world isn't so small after all."],
+  defeat: ["So the strength I felt was you.", "Hm. This world isn't so small after all.", "Strange. I wasn't meant to lose here."],
 };
 
 /**
  * His line for Gravity Well, as his hands go out over the board (Eric, Dec 10; components/Stranger.tsx): his world's pull, in his voice.
  * Placeholders for Eric, as his others began.
  */
-export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you."] as const;
+export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you.", "The well wants you. Step in."] as const;
 
 /**
  * How many times he has met you by this floor (Eric, Dec 13: "every time you see him, he needs to have new lines ... different things for

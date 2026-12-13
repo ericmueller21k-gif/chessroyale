@@ -59,8 +59,10 @@ describe("Boss alone's ten bulbs on screen", () => {
   });
 
   it("the dark's move and the blackout: his lines, and the blackout long enough to read them", () => {
-    expect(HOLLOW_BULB_LINES.forced).toBe("The dark moves for you.");
-    expect(HOLLOW_BULB_LINES.blackout).toBe("Lights out. Forever.");
+    expect(HOLLOW_BULB_LINES.forced).toContain("The dark moves for you.");
+    expect(HOLLOW_BULB_LINES.forced.length).toBeGreaterThanOrEqual(3);
+    expect(HOLLOW_BULB_LINES.blackout).toContain("Lights out. Forever.");
+    expect(HOLLOW_BULB_LINES.blackout.length).toBeGreaterThanOrEqual(3);
     expect(DARK_FORCED.ms).toBeGreaterThanOrEqual(DARK_FORCED.flashMs);
     expect(BLACKOUT.ms).toBeGreaterThan(BLACKOUT.whyAt + 1500);
     expect(BLACKOUT.lineAt).toBeGreaterThanOrEqual(BLACKOUT.fadeMs);

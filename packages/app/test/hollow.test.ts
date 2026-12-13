@@ -201,8 +201,11 @@ describe("Hollow, the Darkness boss", () => {
       }
     }
     for (const m of ["move", "thinking"] as Beat[]) expect(kit.chance[m]!).toBeLessThanOrEqual(0.15);
-    expect(pickLine(kit, "darkFirst", "dark:1")).toBe("Forget, and it costs you.");
-    expect(pickLine(kit, "ultimate", "ult:9")).toBe("It's time.");
+    // (Eric, Dec 13: several lines a moment; the first cover's line is one of its set, the same for the same moment.)
+    expect(kit.lines.darkFirst).toContain("Forget, and it costs you.");
+    expect(kit.lines.darkFirst!.length).toBeGreaterThanOrEqual(3);
+    expect(kit.lines.ultimate).toContain("It's time.");
+    expect(kit.lines.ultimate).toContain(pickLine(kit, "ultimate", "ult:9"));
     expect(findLine([{ type: "q" }])).toBe("Find my queen.");
     expect(findLine([{ type: "r", several: true }])).toBe("Find one of my rooks.");
     expect(findLine([{ type: "q" }, { type: "n", several: true }])).toBe("Find my queen and one of my knights.");

@@ -32,10 +32,12 @@ describe("boss result lines and town goodbyes (Eric, Nov 7)", () => {
       // The line is always said: its chance is 1 for each result moment.
       expect(b.kit.chance.victory ?? 0, "victory chance").toBe(1);
       if (b.kit.lines.defeat) expect(b.kit.chance.defeat ?? 0, "defeat chance").toBe(1);
-      const bye = GOODBYE_LINES[b.id];
-      expect(bye, "goodbye").toBeTruthy();
-      expect(bye!.length, bye).toBeLessThanOrEqual(MAX_CHARS);
-      expect(EMOJI.test(bye!), `no emoji: ${bye}`).toBe(false);
+      const byes = GOODBYE_LINES[b.id] ?? [];
+      expect(byes.length, "goodbye lines").toBeGreaterThanOrEqual(3);
+      for (const bye of byes) {
+        expect(bye.length, bye).toBeLessThanOrEqual(MAX_CHARS);
+        expect(EMOJI.test(bye), `no emoji: ${bye}`).toBe(false);
+      }
     });
   }
 });

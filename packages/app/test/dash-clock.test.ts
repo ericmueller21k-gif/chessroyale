@@ -77,8 +77,9 @@ describe("Dash's \"Hang on\" on screen (Eric, Nov 26)", () => {
     // (A screen drawn again carries on from the same start.)
     expect(popOffMoments(boss as never, 53_000)[0]!.at).toBe(50_000);
     const lines = ms.map((m) => DASH_UI.moments[m.kind]!.line!(null, m as never));
-    expect(lines).toEqual([DASH_HANG_ON_LINES.start, DASH_HANG_ON_LINES.cheetah, DASH_HANG_ON_LINES.almost, DASH_HANG_ON_LINES.sorry]);
-    expect(lines).toEqual(["Hang on, one second.", "Time for cheetah speed!", "Almost done, bro.", "Sorry about that, bro. Here's your time back."]);
+    // (Eric, Dec 13: each beat has several lines, picked by its moment: each one is from its own set.)
+    const sets = [DASH_HANG_ON_LINES.start, DASH_HANG_ON_LINES.cheetah, DASH_HANG_ON_LINES.almost, DASH_HANG_ON_LINES.sorry];
+    sets.forEach((set, i) => expect(set).toContain(lines[i]));
     for (const l of lines) expect(l!.length, l!).toBeLessThanOrEqual(DASH_LINE_MAX);
     // (The sorry as the wind-up ends.)
     expect(DASH_UI.moments.hangOnSorry!.lineAt).toBe(tl.sorryAt - tl.windAt);

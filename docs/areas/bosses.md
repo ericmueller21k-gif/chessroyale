@@ -1777,3 +1777,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 - A passive's test switch (`?power=<passive>`) makes its condition certain from its start, whatever the engine plays: a fixed start
   where needed (BALLOON_TEST_MOVES, REPAINT_TEST_MOVES), proved over every reply in a unit test; a crowd line in the smoke that bets on
   the engine's choice (SMOKE_FIRST) is a patch (Nov 25, "Folio's Draft that never came in the smoke").
+
+## Lines: several a moment (Dec 13)
+
+Every boss moment that speaks has at least 3 lines (4 for an ultimate's and a power's announce), and the God King's cues the same. Guard:
+`packages/app/test/boss-lines-count.test.ts`. Exempt: tower banter, the clerk, Zebra's opening, the Stranger's floor pairs, Recluse's chant.
+Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.

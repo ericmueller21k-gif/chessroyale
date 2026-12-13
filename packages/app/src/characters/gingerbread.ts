@@ -789,10 +789,10 @@ export const GINGER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   rattled: ["My gumdrops are sweating!", "Stop! I'll melt!", "Not my icing!"],
   defeat: ["I… crumble…", "Oh, snap…", "Back to the oven…"],
   victory: ["Snap! I win!", "Sweet, sweet victory!", "Iced you all! Ha!"],
-  strike: ["Snap! You're done!", "Crumbled!"],
+  strike: ["Snap! You're done!", "Crumbled!", "Gotcha, gingersnap!"],
   power: ["Chill out!", "Stay frosty!", "On ice you go!", "Cold feet?"],
   ultimateWarn: ["A storm is brewing…", "Feel that chill?", "Wrap up warm…", "The frost is coming…"],
-  ultimate: ["Let it snow!", "Freeze, all of you!", "Snow day! Ha!"],
+  ultimate: ["Let it snow!", "Freeze, all of you!", "Snow day! Ha!", "Snow, snow, snow! Brr!"],
   kingAttack: ["Frostbite, your majesty!", "Snap! Snap! Snap!", "Feeling a chill yet?"],
   ultimateHit: ["Melting? Already?!", "Hmph. Don't get comfy.", "My lovely ice!", "Drip, drip… bah!"],
   // His Super Freeze (Nov 18; placeholders in his voice, for Eric to change).

@@ -75,9 +75,10 @@ describe("the director's lines, as written", () => {
   const COUNTS = { entrance: 3, move: 4, capture: 3, hurt: 3, strike: 2, power: 3, wax: 3, thinking: 2, check: 2, smug: 2, rattled: 2, victory: 2, defeat: 2, ultimateWarn: 2, ultimate: 2, flurry: 2, dazed: 2, kingAttack: 3 };
 
   it("says all 44, by moment, each icon token one of his ten icons, the ellipsis the character the other bosses use", () => {
-    expect(Object.fromEntries(Object.entries(MOO_LINES).map(([k, v]) => [k, v!.length]))).toEqual(COUNTS);
+    // (Eric, Dec 13: several lines a moment; the draft's counts are the least each beat has.)
+    for (const [k, n] of Object.entries(COUNTS)) expect(MOO_LINES[k as keyof typeof MOO_LINES]!.length, k).toBeGreaterThanOrEqual(n);
     const all = Object.values(MOO_LINES).flat() as string[];
-    expect(all).toHaveLength(44);
+    expect(all.length).toBeGreaterThanOrEqual(44);
     for (const line of all) {
       for (const m of line.matchAll(/\{(\w+)\}/g)) expect(Object.keys(MOO_ICONS), line).toContain(m[1]);
       expect(line, "no three dots").not.toContain("...");
@@ -85,7 +86,7 @@ describe("the director's lines, as written", () => {
     }
     // (Spot checks of the exact words, with their tokens and their "…".)
     expect(MOO_LINES.entrance).toEqual(["Hi! I'm Moo, best friend. (Moo! {heart})", "I watched your farm. Let's play! (Moo? {question})", "Moo, look! Little horses! (Moooo… {sparkle})"]);
-    expect(MOO_LINES.dazed).toEqual(["Oh dear. Too much moon. (…moo. {zzz})", "Easy, buddy. Easy. (Moo… {zzz})"]);
+    expect(MOO_LINES.dazed).toEqual(expect.arrayContaining(["Oh dear. Too much moon. (…moo. {zzz})", "Easy, buddy. Easy. (Moo… {zzz})"]));
     expect(MOO_LINES.kingAttack![1]).toBe("Sorry, King. Moo wants to win! (Moo!)");
     // (Every one of his ten icons is said somewhere but the milk, the one the director's draft doesn't use.)
     const used = new Set(all.flatMap((l) => parseLine(l).flatMap((s) => (s.icon ? [s.icon] : []))));

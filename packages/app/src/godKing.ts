@@ -100,24 +100,24 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   idle: ["I'm ready when you are.", "My sword grows restless.", "Think like a king.", "Take your time. Not too much.", "I've seen this kind of position before…"],
   nudge: ["Need a hand? Tap me.", "I'm right here if you need me.", "Say the word and I'll strike."],
   queenDanger: ["Your queen is under attack!", "Guard the queen!", "Eyes on your queen. She's in danger!", "They're after your queen. Move her or shield her!"],
-  inCheck: ["Your king's in check! Answer it.", "Check! Shield the king."],
+  inCheck: ["Your king's in check! Answer it.", "Check! Shield the king.", "Eyes up, your king is under the gun!"],
   greatMove: ["Masterful! Even I'd play that.", "A move worthy of a crown!", "Brilliant. The boss trembles."],
   goodMove: ["Well struck!", "A fine move.", "Now that's a plan.", "Keep that pressure on."],
   badMove: ["Hm. We'll recover.", "Steady… no more gifts.", "That one hurt. Regroup.", "Careful, the boss smells blood."],
   crowdCapture: ["Spoils of war!", "One less piece to worry about.", "Into the bag it goes!"],
-  crowdCheck: ["Check! Make it squirm.", "Their king is running. Chase it!"],
+  crowdCheck: ["Check! Make it squirm.", "Their king is running. Chase it!", "Keep the pressure on. They're cornered!"],
   bossCapture: ["A loss, not the war.", "It bites back. Stay sharp.", "Avenge that piece!"],
   bossBlunder: ["The boss blundered! Pounce!", "A gift from the enemy. Take it!", "It slipped. Make it pay.", "It's reeling! Want me to finish it?", "A blunder! Find the punishing move."],
-  staggered: ["My strike still rings in its ears!", "See? It stumbles."],
-  struck: ["That'll rattle it.", "Feel my steel, tyrant!"],
-  kingPlays: ["Watch and learn.", "Leave this one to me."],
-  winning: ["The tide is ours.", "Victory is close. Don't get careless."],
-  losing: ["Dark days. I'm here if you need me.", "We're behind. A charge might turn it."],
-  spent: ["My strength is spent. The rest is yours.", "No charges left. I believe in you."],
+  staggered: ["My strike still rings in its ears!", "See? It stumbles.", "It reels. Strike while it's dazed!"],
+  struck: ["That'll rattle it.", "Feel my steel, tyrant!", "Take that, tyrant!", "My blade has found its mark."],
+  kingPlays: ["Watch and learn.", "Leave this one to me.", "My turn. Watch the board.", "Let me steady this one."],
+  winning: ["The tide is ours.", "Victory is close. Don't get careless.", "We have the upper hand. Hold it.", "Every square we take is a step closer."],
+  losing: ["Dark days. I'm here if you need me.", "We're behind. A charge might turn it.", "We've taken a hit. Stand firm.", "This stretch is hard. We'll get through it."],
+  spent: ["My strength is spent. The rest is yours.", "No charges left. I believe in you.", "Every charge is gone. Keep fighting.", "The tank is empty. Your moves now."],
   // His Last Stand: one of these in its banner (lastStandLine), his last words as he falls, and his return.
   lastStand: ["Fall back! This blow is mine.", "Not while I stand!", "Retreat — I'll hold the line!", "Go! I'll take it from here."],
-  lastWords: ["Finish… it… for me."],
-  rise: ["A god does not stay down."],
+  lastWords: ["Finish… it… for me.", "Tell the crown I held the line.", "Go on. The throne is yours to win."],
+  rise: ["A god does not stay down.", "Up again. The fight goes on.", "I rise for the last time, and for you."],
   // A boss's powers: after the blizzard (one random piece left free: the queen, the king, or another; Eric, Oct 11),
   // as it thaws (Oct 12: more of ours free next turn, then the ice gone), after the funhouse.
   blizzard: [
@@ -126,16 +126,16 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Ice everywhere, yet the queen still stands!",
     "That storm couldn't touch our queen.",
   ],
-  blizzardKing: ["Frozen solid! Only our king can move, for now.", "The storm spared the king alone. Steady, Majesty."],
+  blizzardKing: ["Frozen solid! Only our king can move, for now.", "The storm spared the king alone. Steady, Majesty.", "Locked in ice. Only the king stirs.", "The king alone is free. Steady now."],
   blizzardOne: ["The storm left us one piece. Make it count!", "All frozen but one, for now. Use it well.", "One of ours broke free of the ice!", "Only one piece moves. The cracked ice goes next."],
-  thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon."],
+  thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back into the fight.", "A thaw! Our ranks return."],
   thawed: ["The ice is gone. To arms, all of you!", "Thawed out! Every piece is ours again.", "The storm has passed. Full strength!"],
-  funhouse: ["Upside down? Shake it off!", "That clown played our move! We'll fix it.", "He moved for us? Fine. We'll take it from here."],
+  funhouse: ["Upside down? Shake it off!", "That clown played our move! We'll fix it.", "He moved for us? Fine. We'll take it from here.", "Lights and tricks! Hold your ground."],
   // Wrangler's showdown, at its "DRAW!": the crowd must take one of his three, and one is a trap.
   showdown: ["A duel we must take. Choose the right one!", "Three duels, and one's a trap. Choose well!", "We must draw. Pick the duel that wins!"],
   // Moo & Moon's Full Moon, as its cinematic ends (Eric, Nov 20: "his strength just ... has a massive strength increase ... I can sense
   // like his strength is nearly matching mine ... indicating that it's like clearly so players can know"): he plays his very best now.
-  fullMoon: ["His strength surges with the moon! Every move counts now.", "I sense his power nearly matching mine. Be on your guard!", "The moon made him mighty. He plays his very best now!"],
+  fullMoon: ["His strength surges with the moon! Every move counts now.", "I sense his power nearly matching mine. Be on your guard!", "The moon made him mighty. He plays his very best now!", "Moonlight, hold steady. We'll see it through."],
   // A mate threatened against us (as our move begins), and a queen taken, either way.
   mateThreat: ["Mate is near! Shield the king.", "It threatens mate. Look again!", "Danger at the gate. Guard the king!"],
   queenLost: ["Our queen has fallen. Fight on!", "The queen! She'll be avenged.", "They took the queen. Hold the line."],
@@ -153,7 +153,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Mind the fire underfoot. Move on soon!",
   ],
   // Don Dough's lump landing on the board (Nov 11): once a drop.
-  dough: ["Squash it before it rises!"],
+  dough: ["Squash it before it rises!", "Squash it before it grows!", "Press it flat before it rises."],
   // Chandy's Lock-on Shot, as its aim shows (Eric, Nov 24: "the god king should say something about like, you know, move your queen
   // behind safety"). The round follows its target down whatever file it ends on, so the way out is a piece in front of it (his words
   // say so: never "out of the line"). Quiet when no move of yours can put one there.
@@ -163,7 +163,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   // fallen or not (his Last Stand spent): the test needs his word.
   rushAsk: ["Put the pieces back where they came from. Hurry!", "Every piece to its own square. Quickly now!", "You saw the board. Set it right, fast!"],
   rushWell: ["Well remembered!", "Every piece home. Well done!", "Sharp eyes! The board is ours again."],
-  ballNo: ["The Crystal Ball can't be used now."],
+  ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball sleeps for now.", "No ball today. Trust the board."],
 };
 
 /**

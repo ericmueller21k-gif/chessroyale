@@ -6,7 +6,7 @@
  * square-to-square walk, the same hobble, the same pauses. Every number that shapes the feel is in feel.ts.
  */
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
-import { GOODBYE_LINES, SELECT_LINES } from "../characters/boss-select.ts";
+import { GOODBYE_LINES, SELECT_LINES, goodbyeLine } from "../characters/boss-select.ts";
 import { newVisit, noteSaid, unsaid } from "../characters/said.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
 import { TOWN_D, TOWN_W, WRAP, colI, rowI, wrapF, wrapFX, wrapFY, wrapI } from "./camera.ts";
@@ -1071,8 +1071,9 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
   // (Its goodbye, in its bubble: the same bubble its own lines use, for the time they stay up.)
   const fromBoss = takeGoodbyeFrom();
   const bye = fromBoss ? bosses.find((b) => b.home.id === fromBoss) : undefined;
-  if (bye && GOODBYE_LINES[bye.home.id]) {
-    t.speech = { boss: bye, line: GOODBYE_LINES[bye.home.id]!, until: now + f.speechMs, next: now + f.speechMs + f.speechGapMs[0] };
+  const goodbye = bye ? goodbyeLine(bye.home.id, `goodbye:${fromBoss}:${seed}`) : null;
+  if (bye && goodbye) {
+    t.speech = { boss: bye, line: goodbye, until: now + f.speechMs, next: now + f.speechMs + f.speechGapMs[0] };
   }
   return t;
 }

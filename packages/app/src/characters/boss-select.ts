@@ -100,7 +100,7 @@ export const SELECT_LINES: Readonly<Record<string, readonly string[]>> = {
   // (Placeholders for Eric.)
   birdie: ["All aboard!", "Next stop: checkmate!", "Tickets, please!"],
   // The Hidden Boss (Eric's own first line; never named on screen): the two in turn.
-  recluse: ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet."],
+  recluse: ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."],
 };
 
 /** The boss whose lines go in turn rather than at random (the Hidden Boss's two). */
@@ -265,31 +265,40 @@ export const SELECT_TINT: Readonly<Record<string, string>> = {
  * personality"): one line, by its roster id, said as you walk back into the square (its bubble, and the town's chat). In its own
  * voice, short, no emoji; under 60 characters (a test checks: it fits the bubble's two rows).
  */
-export const GOODBYE_LINES: Readonly<Record<string, string>> = {
-  gingerbread: "That was fun! Come back soon, it's cool in here.",
-  clown: "That was a blast! Honk honk, come back anytime!",
-  grex: "That was hot! Come back and play again soon!",
-  hollow: "Good game. The dark will keep your seat warm.",
-  bigboy: "That was fun! Big boy wants a rematch. Come back!",
-  sawyer: "Good game. Come back, the table will hold up.",
-  pig: "That was fun, partner. Come back anytime!",
-  alfil: "Good game! The Pyramid door stays open for you.",
-  hopper: "That was fun! Hop back soon, friend!",
-  smudgy: "That was fun! Come back, I've got a new painting.",
-  moo: "That was fun! Come back anytime! (Moo!)",
-  gardener: "That was fun. Mind the flower beds on your way out.",
-  tiger: "That was fun! Come back anytime, no roaring needed.",
-  folio: "That was a good read. Come back for another draft.",
-  timber: "That was fun! Come back anytime, the sawdust is fresh.",
-  dash: "That was fun, bro. Come back anytime. No cap.",
-  zebra: "Good game, kid. Come back for fresh bread anytime.",
+export const GOODBYE_LINES: Readonly<Record<string, readonly string[]>> = {
+  gingerbread: ["That was fun! Come back soon, it's cool in here.", "Stay chilly, friend. Come back soon!", "Cool down, you crumbs. See you soon."],
+  clown: ["That was a blast! Honk honk, come back anytime!", "Honk! Come back for the next show!", "Ta-da! The tent's always open."],
+  grex: ["That was hot! Come back and play again soon!", "Stay toasty. Come back soon!", "Good game! Bring a cool head next time."],
+  hollow: ["Good game. The dark will keep your seat warm.", "The lights come back on. For now.", "Come back, and bring a light."],
+  bigboy: ["That was fun! Big boy wants a rematch. Come back!", "Nap time for Big boy. Come back!", "Bye bye! Play again, pretty please!"],
+  sawyer: ["Good game. Come back, the table will hold up.", "Plans change. Come back and see the next one.", "Good work today. Keep measuring."],
+  pig: ["That was fun, partner. Come back anytime!", "Yeehaw! Ride on back soon.", "Mind the fence on your way out, partner."],
+  alfil: ["Good game! The Pyramid door stays open for you.", "The old elephant never forgets. Come back.", "Good game. Watch your step on the way out."],
+  hopper: ["That was fun! Hop back soon, friend!", "Hop, hop, come back and play, friend!", "Chirp says bye! Come back and see us."],
+  smudgy: ["That was fun! Come back, I've got a new painting.", "Come back, I'll paint a new one for you.", "Bye bye! Mind the wet paint."],
+  moo: ["That was fun! Come back anytime! (Moo!)", "Bye, friend! Come back under the moon. (Moo!)", "Goodnight, moon. Come back soon. (Moo.)"],
+  gardener: ["That was fun. Mind the flower beds on your way out.", "Thanks for visiting. Come back in spring.", "Mind the petunias on your way out!"],
+  tiger: ["That was fun! Come back anytime, no roaring needed.", "Thanks, folks! Come back for the next show.", "Bye! Grab a balloon on your way out."],
+  folio: ["That was a good read. Come back for another draft.", "Good read. The next draft is always open.", "Come back when you want another page."],
+  timber: ["That was fun! Come back anytime, the sawdust is fresh.", "Thanks for stopping by. Sawdust's free!", "Come back, the workshop is always open."],
+  dash: ["That was fun, bro. Come back anytime. No cap.", "Bye, fam! Come back, it's always a rush.", "Peace out, cuz. Don't be a stranger."],
+  zebra: ["Good game, kid. Come back for fresh bread anytime.", "Thanks, kid. The bread's always warm.", "Come back, the back room's open. Knock first."],
   // (A placeholder for Eric, Nov 16.)
-  chandy: "Good game. I'll keep you in my sights.",
-  birdie: "Good game! Next train leaves soon.",
-  recluse: "Good game. Come back and bring a better opening.",
+  chandy: ["Good game. I'll keep you in my sights.", "Good game. I'll keep you in sight.", "Watch your back out there. I'll be looking."],
+  birdie: ["Good game! Next train leaves soon.", "Thanks for riding! Next train's soon.", "Mind the gap on your way out. Coo!"],
+  recluse: ["Good game. Come back and bring a better opening.", "Good game. Bring a better opening next time.", "Think about it. I'll be here."],
   // (The Stranger, Nov 27: no building of his own; said wherever a town goodbye plays.)
-  stranger: "Good game. I'll keep looking for the strongest.",
+  stranger: ["Good game. I'll keep looking for the strongest.", "Good game. I'll keep searching for the strong.", "Farewell. Your world isn't finished with me."],
 };
+
+/** A town goodbye for `id`, picked by `key` (the same on every device): never a line for another boss. */
+export function goodbyeLine(id: string, key: string): string | null {
+  const lines = GOODBYE_LINES[id];
+  if (!lines?.length) return null;
+  let h = 2166136261;
+  for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return lines[h % lines.length]!;
+}
 
 /**
  * Where each boss's mouth is on the select stage, as fractions of its art box (the figure's canvas on the stage): x 0 = left

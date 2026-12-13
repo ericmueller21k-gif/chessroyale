@@ -119,10 +119,9 @@ describe("Dash's wiring", () => {
       }
   });
 
-  it("his lines: two or three a moment, short enough for the bubble; his slap, scramble and flag always speak", () => {
+  it("his lines: several a moment (4 for his power and ultimate, 3 otherwise), short enough for the bubble; his slap, scramble and flag always speak", () => {
     for (const [beat, lines] of Object.entries(DASH_LINES)) {
-      expect(lines!.length, beat).toBeGreaterThanOrEqual(2);
-      expect(lines!.length, beat).toBeLessThanOrEqual(3);
+      expect(lines!.length, beat).toBeGreaterThanOrEqual(beat === "power" || beat === "ultimate" ? 4 : 3);
       for (const l of lines!) expect(l.length, l).toBeLessThanOrEqual(60);
     }
     expect([DASH_CHANCE.power, DASH_CHANCE.ultimate, DASH_CHANCE.ultimateWarn, DASH_CHANCE.flag]).toEqual([1, 1, 1, 1]);

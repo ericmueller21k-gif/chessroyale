@@ -11,21 +11,21 @@
 import type { Beat } from "./boss-beats.ts";
 
 export const CHANDY_LINES: Partial<Record<Beat, readonly string[]>> = {
-  entrance: ["You're already in my sights.", "Hold still. This won't take long."],
+  entrance: ["You're already in my sights.", "Hold still. This won't take long.", "Keep your head down. I see you."],
   move: ["Patience.", "Wind's still.", "Steady."],
   capture: ["Target down.", "Clean shot.", "Got it."],
-  hurt: ["Hm. Missed that one.", "You moved. Rude."],
+  hurt: ["Hm. Missed that one.", "You moved. Rude.", "A graze. Next time I won't miss."],
   strike: ["Clean shot.", "Target down.", "Right on the mark."],
-  thinking: ["Lining it up…", "Breathe in. Breathe out."],
-  check: ["Check. In my sights.", "Check. Don't twitch."],
-  smug: ["Never miss.", "Right where I wanted you."],
-  rattled: ["Stay calm. Stay calm.", "Who taught you to hide like that?"],
-  power: ["Upgrade online.", "New toy."],
-  powerHit: ["Locked.", "Got you marked."],
+  thinking: ["Lining it up…", "Breathe in. Breathe out.", "Wind's shifting. Almost there."],
+  check: ["Check. In my sights.", "Check. Don't twitch.", "Check. Hold your breath."],
+  smug: ["Never miss.", "Right where I wanted you.", "Every shot lands eventually."],
+  rattled: ["Stay calm. Stay calm.", "Who taught you to hide like that?", "You're still in my sights. Somehow."],
+  power: ["Upgrade online.", "New toy.", "Upgrade installed. Very quiet.", "Scope tuned. Get comfortable."],
+  powerHit: ["Locked.", "Got you marked.", "Lock confirmed. Don't move."],
   ultimateWarn: ["Prepare yourself. You're in my sights.", "My scope is on you now.", "Lining up the shot. Run if you like."],
-  ultimate: ["Dodge this.", "Let's see you move.", "Here it comes."],
-  victory: ["Never miss. Never.", "Target eliminated."],
-  defeat: ["You moved too fast…", "Out of ammo."],
+  ultimate: ["Dodge this.", "Let's see you move.", "Here it comes.", "Go on, run. It won't help."],
+  victory: ["Never miss. Never.", "Target eliminated.", "Clean shot. Clean finish."],
+  defeat: ["You moved too fast…", "Out of ammo.", "Whoever you are, you're good."],
 };
 
 /**
