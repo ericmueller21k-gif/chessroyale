@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { QUICK_CHAT } from "@chessroyale/core";
 import { asSignedIn, chatTyper, createLobbyFromHome, named, pickMode, quickLine, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -199,7 +200,7 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
   await expect(lobby(bo).locator(".qtype-note")).toHaveText("No links or contact details in chat.");
   if (TYPED_STILLS) await bo.screenshot({ path: `${TYPED_STILLS}/${test.info().project.name}-lobby-typed.png`, fullPage: true });
-  // The quick chat button (Nov 8): next to the emoji button; it opens the player's lines (10 by default) and a tap sends one.
+  // The quick chat button (Nov 8): next to the emoji button; it opens the player's lines (QUICK_CHAT.defaultLines, 7 since Dec 13) and a tap sends one.
   const quickBtn = lobby(ann).getByRole("button", { name: "Quick chat: your lines" });
   const emojiBtn = lobby(ann).getByRole("button", { name: "Emoji" });
   const [qb, eb] = [(await quickBtn.boundingBox())!, (await emojiBtn.boundingBox())!];
@@ -207,7 +208,7 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   expect(qb.x + qb.width).toBeLessThanOrEqual(eb.x + 1);
   await quickBtn.click();
   const quickLines = lobby(ann).locator(".qtype .qchip:not(.emoji)");
-  await expect(quickLines).toHaveCount(10);
+  await expect(quickLines).toHaveCount(QUICK_CHAT.defaultLines.length);
   const said = (await quickLines.first().textContent())!.trim();
   await quickLines.first().click();
   await expect(lobby(bo).locator(".qline", { hasText: said }).filter({ hasText: "Ann Typed" })).toBeVisible();
