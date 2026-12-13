@@ -57,11 +57,15 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
   await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveCount(0);
 
   // Every front-door page honors it, and the game's colors too.
-  for (const path of ["/settings", "/profile", "/shop"]) {
+  for (const path of ["/settings", "/profile"]) {
     await page.goto(path);
     await expect(page.locator(".fd-root").first()).toBeVisible();
     expect(await bg(page, ".fd-root"), path).toBe(LIGHT_GROUND);
   }
+  // (The Shop paints its own background since Dec 13, the Crates tab's fade in mint to peach: its light version.)
+  await page.goto("/shop");
+  await expect(page.locator(".fd-root").first()).toBeVisible();
+  expect(await page.locator(".crates-bg-mint").evaluate((e) => getComputedStyle(e, "::before").backgroundImage)).toContain("rgb(198, 243, 226)");
 
   // Match device: dark again (the device), and it follows the device live.
   await page.goto("/settings");
