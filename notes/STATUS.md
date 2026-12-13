@@ -1,3 +1,10 @@
+- Dec 13 09:50Z (overnight, Eric asleep; GO on the small-changes list): LIVE 7a3080b8 = #1384 backgrounds, #1385 crates for coins + blue
+  buy pop-up (director reviewed), #1386 sharp shop-room boards. OPEN: #1387 part B (head 86eb8b9b: director fixed town-street's "End run"
+  check; crowns-on-a-computer helper session_01JuCWRsxZNgTTtwWEfK4bC6 pushing to it), #1388 part A (5357566f; CI watcher bcqthgr6x;
+  PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
+  ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
+  scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
+  (Entries with '## Dec 13' headings further down hold the details.)
 - Dec 12 04:10Z: MERGED #1377 town-chat flake (9b5b4f20; 73/0/0) and #1378 cut names (11dfc851; 389/0/0). Main runs watched. ERIC: the boards' patterned frames look dotted: every board gets a soft gradient border between its own two colors (sent to the shop helper; brief updated). Running: town shop board keeper session_01JuCWRvzeyPvxhX5mzC8KS4 (xhigh, alone; polar bear still first).
 - Dec 13: #1384 (Shop mint / Locker gold backgrounds, light lane, director's own) open, CI watcher. Queued (start when the crates helper reports; one Opus at xhigh): shop-room-sharp.md (table boards fuzzy from a distance). Eric: crowns spacing is in the small-changes batch he held; asked if he wants the batch built now.
 - Dec 13: #1383 merged (d7c39291; own run 1414/0/0), main watcher running. Eric asked to open buying: only the crate key sold for coins; helper session_01JuCWRtJYAHkkSobUqH4rYW (Opus xhigh, full lane) building crates + bundle for coins (brief crates-for-coins.md, branch claude/crates-for-coins). Real-money packs stay admin-only until go-live (bank, activation, live key).
