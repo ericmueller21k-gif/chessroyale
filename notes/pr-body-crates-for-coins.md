@@ -35,6 +35,27 @@ its own request id after a lost answer (account.ts `buyInShop`, shared with the 
 desktop, the new one 3 times on each. Key-size sheets (bundle asked and bought, Boss Crate dark, Winter bought): branch
 `stills/crates-for-coins`. **Lane:** full (coins, wallets, odds): add `full-e2e`.
 
+## The blue buy pop-up (Dec 13, Eric: "same kind of blue visual style")
+
+Every Shop pop-up (each crate, the bundle, the Crate Key, "Buying opens soon") is now the crate screens' blue window (`ff-window
+locker-dialog`, the reward card's CSS). A buy shows the item's name and art, a line, your coins / price / after, what it gives, then
+▶ Buy / ▶ Cancel. Short of coins: "You need N more coins.", the after row a dash, Buy grayed. Bought: "Added to your crates." (the bundle:
+"…crates and keys."; the key: "Added to your keys.") and what you got (the bundle's roll), the rows as a receipt, ▶ Go to Crates / ▶ Done.
+No animation; one box size through every step. Decision: `docs/decisions/2026-12-13-blue-buy-pop.md`; area page `docs/areas/shop.md`.
+
+**Changed checks (e2e/shop.spec.ts), old → new:**
+- "crates and the bundle": "You bought a Winter Crate. It's in your Crates." → `.shop-pop-say` "Added to your crates.You bought a Winter
+  Crate."; bundle "You got 3 crate keys… They're in your Crates." → "Added to your crates and keys.You got 3 crate keys…"; Boss Crate
+  "You bought …'s Boss Crate. It's in your Crates." → "Added to your crates.You bought …'s Boss Crate." Added: the rows (your coins,
+  price, after) asked and bought.
+- "the Shop tab's page": the bundle's "…or You need 400 coins." → "…or You need N more coins."; the key short (refused and before the
+  tap) "You need 100 coins. You have 40." → "You need 60 more coins."; bought "You bought a Crate Key. You have 1/2/3 crate key(s)." →
+  "Added to your keys.You have 1/2/3 crate key(s) now." Added: the pop-up is the blue window, the short rows (40, price, dash), and the
+  key's pop-up keeps its box asked → short → bought. Removed: none.
+
+**Tests:** typecheck; app unit tests (254 files, 3,615 pass); the two changed shop.spec tests on phone and desktop. Key-size sheets
+(bundle asked light and dark, short, bought crate, key and bundle): branch `stills/blue-buy-pop`.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRtJYAHkkSobUqH4rYW
