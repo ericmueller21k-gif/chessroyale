@@ -1,8 +1,8 @@
 import type { ComponentChildren, JSX } from "preact";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, keyPrice, pausedLine, shopItem, shopOffersPack, shopPrice, shortOfCoins, discountLabel, wornFromLocker, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopItem } from "../account.ts";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, shortOfCoins, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { account, buyCrateKey, buyShopCrate, buyShopItem, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -228,15 +228,16 @@ function GotPackNote({ got }: { got: { pack: string; added: string[]; left: numb
   );
 }
 
-type Offer = keyof typeof SHOP.prices;
+type Offer = ShopOffer;
 /**
  * The grid's cards, in the mockup's order (Eric, Nov 9), then the key. Their prices are SHOP.prices; the clock is SHOP.limited (none
  * since Dec 3). The Gift and Beta crates' lines said "limited-time" until Dec 3, as their clocks did: nothing in the shop rotates yet.
+ * The card the mockup called "Gift Crate" sells the Winter Crate, so since Dec 13 it says so (docs/decisions/2026-12-13-crates-for-coins.md).
  */
 const CARDS: readonly { id: Exclude<Offer, "bundle">; name: string; line: string; Art: () => JSX.Element }[] = [
   { id: "boss", name: "Boss Crate", line: "A random boss's crate. Opens without a key.", Art: () => <BossCrateArt /> },
   { id: "hunchess", name: "HunChess Crate", line: "A classic crate with a variety of rewards.", Art: HunchessCrateArt },
-  { id: "gift", name: "Gift Crate", line: "A crate with special rewards.", Art: WinterCrateArt },
+  { id: "gift", name: "Winter Crate", line: "A crate with special rewards.", Art: WinterCrateArt },
   { id: "beta", name: "Beta Crate", line: "A crate for early supporters.", Art: BetaCrateArt },
   { id: "key", name: "Crate Key", line: "Opens one crate.", Art: KeyArt },
 ];
@@ -246,19 +247,20 @@ const POP = {
 } as const;
 
 /**
- * The Shop tab's page (Eric's mockup, Nov 9, in our own art): the special offer, then the crates and the key. The Crate Key's price
- * buys a key for coins (Dec 3: KeyPop); every other price tapped says "Buying opens soon" (the buttons are there, nothing hidden). With
- * SHOP.discount on (0 since Dec 3), every card and the bundle wear its red ribbon ("50% OFF") and their pills strike the full price
- * through beside the discounted one. `onCrates`: the Crates tab, where a bought key opens a crate.
+ * The Shop tab's page (Eric's mockup, Nov 9, in our own art): the special offer, then the crates and the key. Every price on sale buys
+ * for coins in BuyPop (the key since Dec 3; the Boss, Winter and Beta crates and the bundle since Dec 13); a card with nothing to sell
+ * yet (the HunChess Crate: core's offerOnSale) says "Buying opens soon" (the buttons are there, nothing hidden). With SHOP.discount on
+ * (0 since Dec 3), every card and the bundle wear its red ribbon ("50% OFF") and their pills strike the full price through beside the
+ * discounted one. `onCrates`: the Crates tab, where what you bought waits to be opened.
  */
 function ShopPage({ onCrates }: { onCrates: () => void }) {
-  const [pop, setPop] = useState<keyof typeof POP | "key" | null>(null);
+  const [pop, setPop] = useState<keyof typeof POP | Offer | null>(null);
   const ribbon = discountLabel();
-  const soon = () => setPop("soon");
+  const tap = (id: Offer) => (offerOnSale(id) ? () => (play("menuSelect"), setPop(id)) : () => setPop("soon"));
   return (
     <>
       <p class="muted shop-line">
-        {ribbon ? `Everything in the shop is ${ribbon.replace(" OFF", " off")} during beta.` : "You can buy crate keys with coins now. The rest of the shop opens soon."}
+        {ribbon ? `Everything in the shop is ${ribbon.replace(" OFF", " off")} during beta.` : "You can buy crates and crate keys with coins."}
       </p>
       <section class="shop-offer" data-offer="bundle" aria-label="Special offer: Crate + Key Bundle">
         <span class="shop-offer-tab">
@@ -281,7 +283,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
             </span>{" "}
             Mythic Crate.
           </em>
-          <Price id="bundle" onTap={soon} />
+          <Price id="bundle" onTap={tap("bundle")} />
         </div>
       </section>
       {/* (The cards' room: five a row on a computer where it's 540 px or more, styles.css.) */}
@@ -303,12 +305,12 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
             </span>
             <strong>{name}</strong>
             <span class="shop-card-line">{line}</span>
-            <Price id={id} onTap={id === "key" ? () => (play("menuSelect"), setPop("key")) : soon} />
+            <Price id={id} onTap={tap(id)} />
           </div>
         ))}
       </div>
       </div>
-      {pop === "key" ? <KeyPop onClose={() => setPop(null)} onCrates={onCrates} /> : pop && <ShopPop text={POP[pop]} onClose={() => setPop(null)} />}
+      {pop === "soon" || pop === "limited" ? <ShopPop text={POP[pop]} onClose={() => setPop(null)} /> : pop && <BuyPop offer={pop} onClose={() => setPop(null)} onCrates={onCrates} />}
     </>
   );
 }
@@ -355,23 +357,43 @@ function ShopPop({ text, onClose, children, class: cls }: { text: string; onClos
   );
 }
 
-type KeyStep = { at: "ask" } | { at: "busy" } | { at: "done"; keys: number } | { at: "refused"; text: string; short: boolean };
+type BuyStep = { at: "ask" } | { at: "busy" } | { at: "done"; text: string } | { at: "refused"; text: string; short: boolean };
+
+/** What a buy is called in its pop-up's question: "a Crate Key", "a Winter Crate", "the Crate + Key Bundle". */
+const buyName = (offer: Offer): string => (offer === "bundle" ? "the Crate + Key Bundle" : `a ${CARDS.find((c) => c.id === offer)?.name ?? "crate"}`);
+
+/** A crate's name with its article: "a Winter Crate", or a boss's crate as it's named ("Babur's Boss Crate"). */
+const aCrate = (id: string): string => (id.startsWith("boss-") ? crateName(id) : `a ${crateName(id)}`);
 
 /**
- * The Crate Key card's buy (Dec 3; docs/decisions/2026-12-03-keys-for-coins.md), in the shop's pop-up: "Buy a Crate Key for 100
- * coins?" with Buy and Cancel; short of coins, "You need 100 coins. You have 40." with Buy grayed. Buy sends one request (buyCrateKey:
- * the server buys once per tap, a retry included); while it's out both buttons are grayed, a second tap does nothing, and a close asked
- * for (Escape, a tap outside) waits for the answer. Bought: the coin count at the top drops, and the pop-up says how many keys you have,
- * with Go to Crates and Done. Refused: the server's line and nothing moved. An answer that never came: "We couldn't reach the server.
- * Tap Buy to try again.", the coins read again, and Buy asks about the same buy (buyCrateKey keeps its request id until the server
- * answers, in this pop-up or a later one), so the server answers the first buy and never charges a second (PR #1218's reviews, M1 and
- * D1). The pop-up keeps its size: its words sit in a two-line box and its two buttons change in place.
+ * A crate buy's "bought" line (Dec 13), from what the server stored: "You bought a Winter Crate. It's in your Crates." The bundle's says
+ * each crate it gave, a Mythic Crate first: "You got 3 crate keys, a Mythic Crate and 2 Winter Crates. They're in your Crates."
  */
-function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => void }) {
+function boughtLine(offer: Offer, b: CratesBought): string {
+  if (offer !== "bundle") return `You bought ${b.crates[0] ? aCrate(b.crates[0]) : buyName(offer)}. It's in your Crates.`;
+  const counts = new Map<string, number>();
+  for (const id of [...b.crates].sort((x, y) => Number(y === MYTHIC_CRATE.id) - Number(x === MYTHIC_CRATE.id))) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const parts = [`${b.keys} crate ${b.keys === 1 ? "key" : "keys"}`, ...[...counts].map(([id, n]) => (n === 1 ? aCrate(id) : `${n} ${crateName(id)}s`))];
+  return `You got ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]}. They're in your Crates.`;
+}
+
+/**
+ * A price's buy for coins, in the shop's pop-up (the Crate Key since Dec 3, docs/decisions/2026-12-03-keys-for-coins.md; the crate cards
+ * and the bundle since Dec 13, docs/decisions/2026-12-13-crates-for-coins.md): "Buy a Crate Key for 100 coins?" with Buy and Cancel;
+ * short of coins, "You need 100 coins. You have 40." with Buy grayed. A crate's or the bundle's pop-up says under it what you get and its
+ * odds (core's offerLine), the same at every step. Buy sends one request (buyCrateKey, buyShopCrate: the server buys once per tap, a retry
+ * included); while it's out both buttons are grayed, a second tap does nothing, and a close asked for (Escape, a tap outside) waits for
+ * the answer. Bought: the coin count at the top drops, and the pop-up says how many keys you have, or what crates went into your Crates
+ * (unopened), with Go to Crates and Done. Refused: the server's line and nothing moved. An answer that never came: "We couldn't reach the
+ * server. Tap Buy to try again.", the coins read again, and Buy asks about the same buy (account.ts keeps each offer's request id until
+ * the server answers, in this pop-up or a later one), so the server answers the first buy and never charges a second (PR #1218's reviews,
+ * M1 and D1). The pop-up keeps its size: its words sit in a box of fixed lines and its two buttons change in place.
+ */
+function BuyPop({ offer, onClose, onCrates }: { offer: Offer; onClose: () => void; onCrates: () => void }) {
   const { profile } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
-  const price = keyPrice();
-  const [step, setStep] = useState<KeyStep>({ at: "ask" });
+  const price = offer === "key" ? keyPrice() : offerPrice(offer);
+  const [step, setStep] = useState<BuyStep>({ at: "ask" });
   const sending = useRef(false);
   const closeAfter = useRef(false);
   const busy = step.at === "busy";
@@ -382,9 +404,14 @@ function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => vo
     sending.current = true;
     setStep({ at: "busy" });
     try {
-      await buyCrateKey();
+      let text: string;
+      if (offer === "key") {
+        await buyCrateKey();
+        const keys = account().profile?.locker?.keys ?? 0;
+        text = `You bought a Crate Key. You have ${keys} crate ${keys === 1 ? "key" : "keys"}.`;
+      } else text = boughtLine(offer, await buyShopCrate(offer));
       play("sell");
-      setStep({ at: "done", keys: account().profile?.locker?.keys ?? 0 });
+      setStep({ at: "done", text });
     } catch (e) {
       setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: (e as { status?: number }).status === 402 });
     } finally {
@@ -394,16 +421,10 @@ function KeyPop({ onClose, onCrates }: { onClose: () => void; onCrates: () => vo
   };
   // (A close asked for while the buy is out is kept, never dropped: it closes as the answer lands.)
   const close = () => (sending.current ? (closeAfter.current = true) : onClose());
-  const text =
-    step.at === "done"
-      ? `You bought a Crate Key. You have ${step.keys} crate ${step.keys === 1 ? "key" : "keys"}.`
-      : step.at === "refused"
-        ? step.text
-        : short
-          ? shortOfCoins(price, coins)
-          : `Buy a Crate Key for ${price.toLocaleString("en-US")} coins?`;
+  const text = step.at === "done" || step.at === "refused" ? step.text : short ? shortOfCoins(price, coins) : `Buy ${buyName(offer)} for ${price.toLocaleString("en-US")} coins?`;
   return (
-    <ShopPop text={text} onClose={close} class="shop-pop-key">
+    <ShopPop text={text} onClose={close} class={`shop-pop-key${offer === "key" ? "" : " shop-pop-crate"}`}>
+      {offer !== "key" && <span class="shop-pop-note">{offerLine(offer as CrateOffer, !!profile?.admin)}</span>}
       <span class="shop-pop-buttons">
         {step.at === "done" ? (
           <>

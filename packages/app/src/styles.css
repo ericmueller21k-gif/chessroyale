@@ -7245,6 +7245,18 @@ body:has(.gk-command) > .dk-plus {
   min-height: 2.8em;
   line-height: 1.4;
 }
+/*
+ * A crate's or the bundle's buy (Dec 13): its words take up to four lines (the bundle's "You got 3 crate keys, a Mythic Crate, …"), and
+ * under them what you get and its odds, the same at every step, so the pop-up never changes size either.
+ */
+.shop-pop-crate p {
+  min-height: 5.6em;
+}
+.shop-pop-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
 .shop-pop-buttons {
   display: flex;
   justify-content: center;
