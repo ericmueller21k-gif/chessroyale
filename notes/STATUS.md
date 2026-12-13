@@ -1,3 +1,6 @@
+**Dec 13 10:42Z.** #1387 (part B) merged (5b655e53) on its own green, 1416/0/0, crowns checked. Main run + deploy watcher b8kcb72u6.
+#1388 (part A) waits on its fix helper (session_01JuCWRtTknjt4mJPyq5kCg1); its run on 9965309f failed only on the five known reds.
+
 **Dec 13 10:20Z.** #1388 (part A): its run had six reds. The banner one was the sideways-tablet letterbox doing its job (the phone project
 at 1280 is a touch tablet on its side); director fixed the check (9965309f). Five real layout reds (boss end board at 1024x1366, crowd end at
 2000 px, quests end at 360x640, crowd laptop end scroll 3 px, duel 1280x800 side menu labels) went to a fresh helper
