@@ -747,7 +747,7 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
   await page.addInitScript(() => {
     const w = window as any;
     w.__soundLog = [];
-    w.__cy = { stages: [] as string[], frames: [] as number[], flung: 0, boards: [] as string[], off: [] as number[][], poofs: [] as string[], lines: [] as string[], banners: [] as string[], twisterOnTop: true };
+    w.__cy = { stages: [] as string[], frames: [] as number[], flung: 0, boards: [] as string[], off: [] as number[][], poofs: [] as string[], lines: [] as string[], banners: [] as string[], twice: 0 };
     const look = () => {
       const pm = document.querySelector(".pm-cyclone");
       if (pm) {
@@ -762,6 +762,8 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
           const r = el.getBoundingClientRect();
           if (r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1)) w.__cy.off.push([Math.round(r.left), Math.round(r.top), Math.round(r.right)]);
         }
+        // (His own figure, in a phone's bar or beside a computer's board, never shows beside the scene's: one of him at a time.)
+        if ([...document.querySelectorAll(".boss-char.ch-stranger .boss-char-sprite")].some((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== "hidden")) w.__cy.twice++;
         const his = document.querySelector(".hb")?.classList.contains("orientation-black") ? "white" : "black";
         const on = [...document.querySelectorAll(`.hb-board piece.${his}.queen[data-square]:not(.fading)`)]
           .map((e) => e.getAttribute("data-square"))
@@ -806,7 +808,7 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
     .moves({ verbose: true })
     .find((m) => cy.squares.includes(m.to) && m.to !== cy.from && (!next.allowed || next.allowed.includes(m.lan)));
   expect(fake, "a capture of a fake").toBeTruthy();
-  const seen: { stages: string[]; frames: number[]; flung: number; boards: string[]; off: number[][] } = await page.evaluate(() => (window as any).__cy);
+  const seen: { stages: string[]; frames: number[]; flung: number; boards: string[]; off: number[][]; twice: number } = await page.evaluate(() => (window as any).__cy);
   // Its scene in Eric's order; the twister from its sheet, rising, spinning and winding down; three pieces flung out of it.
   expect(seen.stages).toEqual(["banner", "hop", "spin", "twister", "split", "wind", "back", "done"].filter((x) => seen.stages.includes(x)));
   for (const stage of ["banner", "hop", "spin", "twister", "split", "wind", "back"]) expect(seen.stages).toContain(stage);
@@ -815,6 +817,7 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
   expect(seen.frames.some((f) => f >= 20)).toBe(true);
   expect(seen.flung).toBe(3);
   expect(seen.off).toEqual([]);
+  expect(seen.twice).toBe(0);
   // The board: his one queen first (through the banner), none while they're in the twister, then all three.
   expect(seen.boards[0]).toBe(cy.from);
   expect(seen.boards).toContain("");

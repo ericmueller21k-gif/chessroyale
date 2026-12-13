@@ -1513,11 +1513,11 @@ function cycloneView({ boss, moment, t, now, orientation, banner }: MomentProps)
         {/* (The piece on its square until the twister takes it in is the board's own drawing: cycloneBoard.) */}
         {!waiting && <Twister t={t} foot={foot} k={k} />}
         {flying && landed.map((sq, i) => <piece key={sq} class={`pg-piece sg-flung ${code}`} data-to={sq} style={flungStyle(mid, sq, i, orientation, t)} />)}
-        {(waiting || !spinning || seen > 0) && (
-          <span class="pg-pig sg-fig" style={{ ...box, ...(spinning ? { scale: `${r2(scale * sx)} ${r2(scale)}`, opacity: String(r2(seen)) } : {}) }} data-anim={anim.anim}>
-            <BossMoment key={`${moment.key}:${anim.anim}:${anim.since}`} boss={boss.name} anim={anim.anim} since={waiting ? 0 : moment.at + anim.since} then="idle" />
-          </span>
-        )}
+        {/* (Always drawn, see-through while the twister hides him: a computer's own figure beside the board hides only while a moment draws
+            his: styles.css, `.boss-moment`.) */}
+        <span class="pg-pig sg-fig" style={{ ...box, ...(spinning ? { scale: `${r2(scale * sx)} ${r2(scale)}`, opacity: String(r2(seen)) } : {}) }} data-anim={anim.anim}>
+          <BossMoment key={`${moment.key}:${anim.anim}:${anim.since}`} boss={boss.name} anim={anim.anim} since={waiting ? 0 : moment.at + anim.since} then="idle" />
+        </span>
       </div>
     </div>
   );
