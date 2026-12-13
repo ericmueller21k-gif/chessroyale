@@ -1141,6 +1141,7 @@ const bigCheer: Anim = lazyAnim(() => ({
 
 export const BOSS_BEAVER: Character = {
   id: "timber",
+  boss: true,
   name: "Timber",
   w: W,
   h: H,

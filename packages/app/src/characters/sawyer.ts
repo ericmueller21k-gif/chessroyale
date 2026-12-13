@@ -748,6 +748,7 @@ export const SAWYER_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, numbe
 
 export const SAWYER: Character = {
   id: "sawyer",
+  boss: true,
   name: "Sawyer",
   w: W,
   h: H,

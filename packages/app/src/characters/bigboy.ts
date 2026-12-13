@@ -887,6 +887,7 @@ const defeatLoop: Anim = lazyAnim(() => ({
 
 export const BIGBOY: Character = {
   id: "bigboy",
+  boss: true,
   name: "Big Boy",
   w: OX + 62,
   h: OY + GROUND + 6,

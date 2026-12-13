@@ -275,6 +275,7 @@ const idle: Anim = lazyAnim(() => ({ loop: true, frames: [frame(1000, { phase: 0
  */
 export const BOSS_HOLLOW_INTRO: Character = {
   id: "hollow-intro",
+  boss: true,
   name: "Hollow (his intro)",
   w: HOLLOW.w,
   h: HOLLOW.h,

@@ -378,6 +378,7 @@ const idle: Anim = lazyAnim(() => ({
 
 export const BOSS_BIRDIE_ARMORED: Character = {
   id: "boss-birdie-armored-a",
+  boss: true,
   name: "Birdie",
   w: W,
   h: H,

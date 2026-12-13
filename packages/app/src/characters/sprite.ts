@@ -95,6 +95,16 @@ export interface Character {
    * stands, so it still reads (sprite-kit.ts `turned`).
    */
   reads?: readonly string[];
+  /**
+   * A boss's drawing (every boss's and the God King's, and every copy of one made by spreading it: his attack on a king, his intro, his
+   * town figure, a bar's cut): its own ground shadow's layers (`isGroundShadow`) are never drawn, wherever and however it's drawn
+   * (`frameKeys`, which every drawing of a frame goes through). Each place draws its own ground under a boss: the select's platform, the
+   * town's and the rooms' soft shadows, nothing on the plain page beside the board (Eric, Dec 4: "they don't need these black shadows";
+   * Dec 13, the Stranger out of the tower's elevator: "a pure black shadow that's drawn underneath him"). Shadows drawn as loose specks
+   * stay: they mark where a boss dropping in from above will land (attack-frame.ts `groundShadow`).
+   * docs/decisions/2026-12-13-no-boss-black-shadow.md.
+   */
+  boss?: true;
 }
 
 /**
@@ -225,31 +235,10 @@ function placed(part: Part, layer: Layer): { cells: Cells; dx: number; dy: numbe
 
 /**
  * A figure's ground shadow: a part named for it ("shadow", "shadow:50", Don Dough's "zshadow:stand", Moo's "shadowSmall") and drawn
- * without an outline. Every boss's drawing names its own so (a test walks them: test/stand-on-page.test.ts).
+ * without an outline. Every boss's drawing names its own so (a test walks them: test/stand-on-page.test.ts). A boss's (`Character.boss`)
+ * is never drawn (`frameKeys`).
  */
 export const isGroundShadow = (ch: Character, part: string): boolean => /shadow/i.test(part) && ch.parts[part]?.outline === false;
-
-/** The figures that stand on the page (registered by kits.ts: every boss's drawings, by id; the God King's by GodKing.tsx). */
-const onPage = new Set<string>();
-export const standsOnPage = (...ids: string[]): void => ids.forEach((id) => onPage.add(id));
-export const isOnPage = (ch: Character): boolean => onPage.has(ch.id);
-
-/**
- * A frame as a figure standing on the page draws it (Eric, Dec 4: "why do they have shadows on top of shadows? ... they don't need these
- * black shadows"): its ground shadow's layers left out, in every frame, since nothing under it is ground: the page's plain background
- * beside the board, a phone's bar, the select's platform (which has its own). Shadows drawn as loose specks stay: they mark where a boss
- * dropping in from above will land, before he's in view (the shared drop-in, attack-frame.ts `groundShadow`; Alfil's, Boingo's, Big
- * Boy's). Made once a frame. The town and its rooms draw their own ground and keep theirs (they don't come through here).
- */
-const standingFrames = new WeakMap<Frame, Frame>();
-export function standing(ch: Character, frame: Frame): Frame {
-  let out = standingFrames.get(frame);
-  if (!out) {
-    const layers = frame.layers.filter((l) => !isGroundShadow(ch, l.part));
-    standingFrames.set(frame, (out = layers.length === frame.layers.length ? frame : { ...frame, layers }));
-  }
-  return out;
-}
 
 /** A frame as palette keys (null = transparent), before colors. */
 export function frameKeys(ch: Character, frame: Frame): Cells {
@@ -262,6 +251,8 @@ export function frameKeys(ch: Character, frame: Frame): Cells {
   for (const layer of frame.layers) {
     const part = ch.parts[layer.part];
     if (!part) throw new Error(`${ch.id}: no part "${layer.part}"`);
+    // (A boss's own ground shadow: never drawn, here where every drawing of a frame is made. See `Character.boss`.)
+    if (ch.boss && isGroundShadow(ch, layer.part)) continue;
     // (Writing drawn mirrored: its own pixels turned back where it stands, so the whole picture's mirror leaves it reading.)
     const { cells, dx, dy } = placed(part, ch.mirror && ch.reads?.includes(layer.part) ? { ...layer, flipX: !layer.flipX } : layer);
     const outlined = part.outline !== false;
