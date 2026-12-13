@@ -486,7 +486,8 @@
   outline-offset: 3px;
 }
 
-/* The bar: the landing slot, your name, your level; the bar; 0, where you are, the level's end. */
+/* A bar's base. Every bar is a row since Dec 13 (mockup B on every end page; `.es-row` below sets its look over this): only the row-gap and
+   tabular numbers here still show. */
 .es-track {
   box-sizing: border-box;
   width: min(var(--es-col, 340px), 100%);
@@ -558,11 +559,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.es-emblem {
-  flex: none;
-  transform: scale(0.75);
-  margin: -6px -4px;
 }
 .es-level {
   justify-self: end;
@@ -681,14 +677,6 @@
     opacity: 1;
   }
 }
-.es-ends {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted);
-}
 .es-now {
   font-weight: 800;
   color: var(--text);
@@ -699,10 +687,12 @@
   color: var(--muted);
 }
 
-/* ---- The 1 v 1's end page: RP and XP in one spot, the two bars together (Eric, Dec 13: his pick, mockup B; EndRewards `plate`) ----
+/* ---- Every end page: RP and XP in one spot, the two bars together (Eric, Dec 13: his pick, mockup B, first on the 1 v 1's, then on
+   every end page the same day) ----
    The spot holds both numbers in one grid cell, so it's the size of the taller from the first frame; the sequence sets which shows
    (`data-show`): RP's first, then XP's. Under it the plate: no box, the rank's emblem big at the left, the rank's row and the level's
-   row beside it. Each row: the name and the landed gain on one line, then the bar with where you are ("43 / 80 RP"). */
+   row beside it (a mode with a rank of its own: the 1 v 1, the 50 v 50, Squads); with no rank, the level's row alone at the plate's
+   full width. Each row: the name and the landed gain on one line, then the bar with where you are ("43 / 80 RP"). */
 .es-spot {
   display: grid;
   justify-items: center;
@@ -1180,11 +1170,6 @@
   .screen.es-screen {
     padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
   }
-  .es-track:not(.es-row) {
-    height: 68px;
-    padding: 5px 12px 4px;
-    row-gap: 4px;
-  }
   /* (The quests card with its ribbon, Dec 10, is 16 px taller: here a smaller ribbon and rows win it back, the rows still clear of the
      card's 6 px frame, so the buttons stay inside a 640 px window.) */
   .es-quests {
@@ -1322,23 +1307,6 @@
   .dv-end-col .es-plate,
   .dv-end-col .es-quests {
     width: 100%;
-  }
-  .dv-end-col .es-track:not(.es-row) {
-    height: calc(76 * var(--es-u));
-    padding: calc(7 * var(--es-u)) calc(12 * var(--es-u)) calc(6 * var(--es-u));
-    grid-template-rows: calc(20 * var(--es-u)) calc(12 * var(--es-u)) calc(16 * var(--es-u));
-    row-gap: calc(5 * var(--es-u));
-  }
-  .dv-end-col .es-track:not(.es-row) .es-gain {
-    font-size: calc(14 * var(--es-u));
-  }
-  .dv-end-col .es-track:not(.es-row) .es-who,
-  .dv-end-col .es-track:not(.es-row) .es-level {
-    font-size: calc(13 * var(--es-u));
-  }
-  .dv-end-col .es-ends {
-    font-size: calc(12 * var(--es-u));
-    line-height: calc(16 * var(--es-u));
   }
   .dv-end-col .es-now small {
     font-size: calc(11 * var(--es-u));

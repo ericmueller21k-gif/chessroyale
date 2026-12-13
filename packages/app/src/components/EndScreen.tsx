@@ -12,7 +12,6 @@ import { YourPawn } from "./BossDock.tsx";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { CoinStrip, type CoinStripApi } from "./CoinStrip.tsx";
 import { QuestPicture } from "./QuestsOverlay.tsx";
-import { RankEmblem } from "./RankEmblem.tsx";
 import { BarRow, fmt, rankColor, unit, type TrackRefs } from "./RankBar.tsx";
 import { RewardBox } from "./RewardBox.tsx";
 import { pixelCentered } from "../pixel-type.ts";
@@ -26,8 +25,8 @@ import { play, questSound, warmSounds, xpPing } from "../sound.ts";
  *
  *   - The headline (EndHeadline): "Victory!" / "Defeat" in the God King's pixel type, and under it the match's line in the same type
  *     ("Floor 3 cleared!" green with a soft blink; "Floor 4 lost · 1 life left" red and still).
- *   - "XP EARNED" (and on ranked, "RP EARNED" / "RP LOST" above it): the number counts from 0, shrinks and lobs into its bar's slot;
- *     the bar fills from where you were (the number under it counting with it), a rising ping with every step. A level (a division)
+ *   - "XP EARNED" (on ranked, "RP EARNED" / "RP LOST" first, in the same spot): the number counts from 0, shrinks and lobs into its
+ *     bar's row (mockup B, Dec 13: the rows under the middle, no box); the bar fills from where you were (the number under it counting with it), a rising ping with every step. A level (a division)
  *     reached: the bar flashes full, "Level 3!" pops, your pawn hops in a gold ring, and the bar goes on from 0.
  *   - Each screen's middle between the number and the bar: the floor's bosses 1-2-1 (EndDuo), the podium, the squads.
  *   - The coin strip under the XP bar (CoinStrip, Nov 25): when the fill ends, coins drop into a pile and the count rolls up.
@@ -208,73 +207,33 @@ const asXp = (plan: { per: number }, counted: number) => (Math.abs(counted) * XP
 const within = (at: number, per: number) => ((at % per) + per) % per;
 
 /**
- * The bar: on top the landing slot ("+150 XP"), your name (RP: your division), your level; the bar; under it 0, where you are, and the
- * level's end (Eric: "under the bar 0 on left then 400 on right"). One fixed box.
- *
- * `row` (the ranked 1 v 1's end page, Eric's pick of mockup B, Dec 13): no box. One line with the name (RP: the division; XP: your name and
- * level) and the landed gain at its right, then the bar with where you are ("43 / 80 RP") beside it. The RP row's emblem is drawn big at
- * the plate's left (EndPlate), beside both rows.
+ * The bar as a row, no box (Eric's pick of mockup B, Dec 13, on every end page since the same day): one line with the name (RP: the
+ * division; XP: your name and level) and the landed gain at its right, then the bar with where you are ("43 / 80 RP") beside it. The RP
+ * row's emblem is drawn big at the plate's left, beside both rows.
  */
-function Track({ plan, refs, emblem, row = false }: { plan: TrackPlan; refs: TrackRefs; emblem?: string | null; row?: boolean }) {
+function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emblem?: string | null }) {
   const w = plan.still ? plan.before : within(plan.before, plan.per);
   const lvl = plan.label(plan.before);
   const id = plan.kind === "rp" ? (emblem !== undefined ? emblem : (plan.emblem?.(plan.before) ?? null)) : null;
-  const fillColor = plan.kind === "rp" ? { "--rank-c": rankColor(id) } : undefined;
-  const bar = (
-    <div class="es-bar" role="progressbar" aria-valuemin={0} aria-valuemax={plan.per} aria-valuenow={w}>
-      <div class="es-fill" ref={refs.fill} style={{ transform: `scaleX(${Math.min(1, w / plan.per)})` }} />
-      <span class="es-shine" aria-hidden="true" />
-      <span class="es-pop" ref={refs.pop} aria-hidden="true" />
-    </div>
-  );
-  const who = (
-    <span ref={refs.who} data-testid={`es-who-${plan.kind}`}>
-      {plan.games ? "Placement games" : plan.kind === "rp" ? lvl : playerName()}
-    </span>
-  );
-  if (row)
-    return (
-      <BarRow
-        kind={plan.kind}
-        down={plan.earned < 0}
-        color={fillColor?.["--rank-c"]}
-        emblem={plan.kind === "rp" ? id : undefined}
-        who={who}
-        level={plan.kind === "xp" ? lvl : undefined}
-        share={Math.min(1, w / plan.per)}
-        now={fmt(w)}
-        tail={plan.games ? ` of ${fmt(plan.per)} placement games` : ` / ${fmt(plan.per)} ${unit(plan.kind)}`}
-        refs={refs}
-        max={plan.per}
-        value={w}
-      />
-    );
   return (
-    <div class={`es-track es-track-${plan.kind}${plan.earned < 0 ? " es-down" : ""}`} ref={refs.box} data-testid={`es-track-${plan.kind}`} style={fillColor}>
-      <div class="es-track-top">
-        <span class="es-gain" ref={refs.gain} />
-        <span class="es-who">
-          {plan.kind === "rp" && (
-            <span ref={refs.emblem} class="es-emblem-box">
-              <RankEmblem id={id} class="es-emblem" />
-            </span>
-          )}
-          {who}
+    <BarRow
+      kind={plan.kind}
+      down={plan.earned < 0}
+      color={plan.kind === "rp" ? rankColor(id) : undefined}
+      emblem={plan.kind === "rp" ? id : undefined}
+      who={
+        <span ref={refs.who} data-testid={`es-who-${plan.kind}`}>
+          {plan.games ? "Placement games" : plan.kind === "rp" ? lvl : playerName()}
         </span>
-        <span class="es-level" ref={refs.level} data-testid={`es-level-${plan.kind}`}>
-          {plan.kind === "rp" ? "" : lvl}
-        </span>
-      </div>
-      {bar}
-      <div class="es-ends">
-        <span>0</span>
-        <span class="es-now" ref={refs.now} data-testid={`es-now-${plan.kind}`}>
-          {fmt(w)}
-          <small>{plan.games ? ` of ${fmt(plan.per)} placement games` : ` ${unit(plan.kind)}`}</small>
-        </span>
-        <span>{fmt(plan.per)}</span>
-      </div>
-    </div>
+      }
+      level={plan.kind === "xp" ? lvl : undefined}
+      share={Math.min(1, w / plan.per)}
+      now={fmt(w)}
+      tail={plan.games ? ` of ${fmt(plan.per)} placement games` : ` / ${fmt(plan.per)} ${unit(plan.kind)}`}
+      refs={refs}
+      max={plan.per}
+      value={w}
+    />
   );
 }
 
@@ -689,11 +648,13 @@ export interface EndRp {
 }
 
 /**
- * The rewards of every end screen, in order: (ranked: "RP EARNED" and its bar), "XP EARNED", the screen's own `middle` (given the
- * time a level was reached: the pawn's hop), the XP bar, the coin strip (the game's coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
+ * The rewards of every end screen, in order (Eric's mockup B on every end page, Dec 13): one spot for the earned numbers (ranked: "RP
+ * EARNED" first, then "XP EARNED" in its place), the screen's own `middle` (given the time a level was reached: the pawn's hop), the plate
+ * (ranked: the rank's emblem big at its left, the rank's row over the level's; otherwise the level's row alone), the coin strip (the game's
+ * coins, from the same grant), the quests. `xp`: the game's grant (undefined: still coming; null: none came,
  * for `none`'s reason). The toast for what the bars and rows don't show (crates, keys) once it has run.
  */
-export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false, onDone, xpOver, plate = false }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The 1 v 1's end page (Eric, Dec 13, mockup B): RP and XP share one spot, and the rank bar and the level bar sit together under it, no box, the rank's emblem big at their left (EndPlate). */ plate?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
+export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day = false, onDone, xpOver }: { xp: XpGrant | null | undefined; none?: string; rp?: EndRp; middle?: (hopAt: number) => ComponentChildren; day?: boolean; /** The sequence has run (or was skipped): a Battle Tower floor's tickets come then (Dec 7). */ onDone?: () => void; /** Over the "XP EARNED" box (a won tower floor's tickets, Dec 10): EarnedSlot's `over`. */ xpOver?: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const qBox = useRef<HTMLDivElement>(null);
   const xpSlot = useRef<HTMLSpanElement>(null);
@@ -771,36 +732,20 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
   // placement game or a top tier has only its card, which says where you are (Nov 25: no "Placement 1/5" line over the same card).)
   const [rpSlot] = useState(() => !!rp && !(rp.change === undefined ? !rp.now || !!rp.now.placement || rp.now.division === null : rpPlan(rp.change, rp.now).still));
   const questLine = yours === false ? "Sign in to do quests." : xp === undefined || ((counted || day) && !moves) ? "Checking your quests…" : day ? "No quests right now." : "No quests this game.";
-  const xpSlotEl = <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />;
-  if (plate)
-    return (
-      <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
-        {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
-        <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot">
-          {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : ""} games={!!rpP.games} />}
-          {xpSlotEl}
-        </div>
-        {middle?.(hopAt)}
-        <div class={`es-plate${rpP ? " es-plate-rank" : ""}`} data-testid="es-plate">
-          {rpP && <Track plan={rpP} refs={rpRefs} emblem={emblem} row />}
-          <Track plan={xpP} refs={xpRefs} row />
-        </div>
-        <CoinStrip xp={xp} none={none} api={coins} />
-        <QuestRows moves={moves} box={qBox} line={questLine} day={day} />
-        {ended && counted && xp!.rewards && <RewardBox xp={xp!} endScreen />}
-      </div>
-    );
   return (
     <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
-      {rpP && (
-        <>
-          {rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : ""} games={!!rpP.games} />}
-          <Track plan={rpP} refs={rpRefs} emblem={emblem} />
-        </>
-      )}
-      {xpSlotEl}
+      {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
+      <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot">
+        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : ""} games={!!rpP.games} />}
+        <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />
+      </div>
       {middle?.(hopAt)}
-      <Track plan={xpP} refs={xpRefs} />
+      {/* (The plate, mockup B: a mode with a rank of its own has its emblem big at the left and the rank's row over the level's; a game with
+          no rank, the level's row alone, the plate's full width.) */}
+      <div class={`es-plate${rpP ? " es-plate-rank" : ""}`} data-testid="es-plate">
+        {rpP && <Track plan={rpP} refs={rpRefs} emblem={emblem} />}
+        <Track plan={xpP} refs={xpRefs} />
+      </div>
       <CoinStrip xp={xp} none={none} api={coins} />
       <QuestRows moves={moves} box={qBox} line={questLine} day={day} />
       {/* (What the bars and rows don't show, once the sequence has ended: a level's or the daily reward's crates and keys.) */}

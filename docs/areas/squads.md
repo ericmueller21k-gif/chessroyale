@@ -17,6 +17,7 @@ Bullet on the left and the longest on the right since Eric's Oct 16; nobody voti
 move.
 
 ## How it works today
+- **The end page's rewards since Dec 13** ([2026-12-13-end-b-everywhere.md](../decisions/2026-12-13-end-b-everywhere.md)): mockup B, as the 1 v 1's: one spot for RP then XP, and under your squad the plate, your Squads rank's emblem and bar over the level's row in a real lobby when you're signed in (a rank still waiting on the other squads shows still, and never counts late). A test lobby: the level's row alone. The old XP box is gone; the text below tells the earlier design.
 - **The end screen** (Nov 20; [2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md); replaces the XP box of Nov 9): the knocked-out card and the results (`screens/Squads.tsx`, `SquadsXp`; a test lobby: "No XP: test game.") shows `EndRewards` (`components/EndScreen.tsx`): XP EARNED
   counting from 0 (`END_SCREEN` in settings.ts), lobbing into the XP bar (`XP.perLevel` a bar), which fills from your old XP to the new
   (a level: it flashes, "Level 3!", on from 0), then the quests the game moved sliding to their counts; what made it under the number

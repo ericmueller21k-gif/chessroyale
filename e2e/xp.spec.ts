@@ -54,16 +54,17 @@ async function sampleXp(page: Page) {
 type Sample = { t: number; share: number; num: string | null; gain: string; level: string; pop: string | null; box: number[]; earned: number[]; quests: number[]; title: number[] | null; actions: number[] | null; wait: boolean; done: boolean };
 const samples = (page: Page) => page.evaluate(() => (window as unknown as { __xp: Sample[] }).__xp);
 
-/** The bar's top row: the gain, your name and the level never overlap; `centered`: the name's middle is the box's (within 3 px). */
-async function topRowFits(box: Locator, centered: boolean) {
-  const [g, n, l, b] = await Promise.all([".es-gain", ".es-who", ".es-level", ""].map((s) => (s ? box.locator(s) : box).boundingBox()));
-  expect(g!.x + g!.width, "the gain ends before the name").toBeLessThanOrEqual(n!.x + 0.5);
+/** The bar's top line (mockup B's row, Dec 13): your name, then the level, then the gain at the right, never overlapping. */
+async function topRowFits(box: Locator) {
+  const [n, l, g] = await Promise.all([".es-who", ".es-level", ".es-gain"].map((s) => box.locator(s).boundingBox()));
   expect(n!.x + n!.width, "the name ends before the level").toBeLessThanOrEqual(l!.x + 0.5);
-  if (centered) expect(Math.abs(n!.x + n!.width / 2 - (b!.x + b!.width / 2)), "the name centered").toBeLessThan(3);
+  expect(l!.x + l!.width, "the level ends before the gain").toBeLessThanOrEqual(g!.x + 0.5);
 }
 
-/** The XP bar's box: 80 px tall, always (END_SCREEN; end-screen.css). */
-const BOX_H = 80;
+/** The XP bar's row: 36 px tall, always (mockup B on every end page since Dec 13; end-screen.css `.es-track.es-row`). */
+const BOX_H = 36;
+/** The coin strip's height (end-screen.css `--cs-h`), as it was beside the old 80 px XP box. */
+const STRIP_H = 80;
 /**
  * The result column's zoom: a computer's boss result on a window under 870 px tall scales its column with the window's height (Nov 25,
  * docs/decisions/2026-11-25-coin-strip-fit.md), so its sizes on screen are its design sizes times this (1 everywhere else).
@@ -103,7 +104,7 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   await expect(page.locator(".es-earned-xp .es-earned-num")).toHaveText("+170");
   await expect(box.locator(".es-gain")).toHaveText("+170 XP");
   await expect(box.locator(".es-level")).toHaveText("Level 2");
-  await expect(box.getByTestId("es-now-xp")).toHaveText("160 XP");
+  await expect(box.getByTestId("es-now-xp")).toHaveText("160 / 500 XP");
   // Its coins: a game on your device pays from the day's 30 (SOLO_PAY.coinsPerDay, Eric, Dec 5; Dec 3 to 5 none): 12 counted minutes' 22,
   // and the strip says what such games earn, with an (i) (its card below).
   expect(await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { shop?: { coins?: number } }).shop?.coins)).toBe(22);
@@ -116,10 +117,10 @@ test("a counted game with a level-up: the bar fills from the old XP to the new, 
   // The quest the game moved (Regular, "Complete 10 games"): 0/10 to 1/10, the only row.
   await expect(page.getByTestId("es-q")).toHaveCount(1);
   await expect(page.getByTestId("es-q").locator(".es-q-count")).toHaveText("1/10");
-  // Whose XP (Eric, Nov 9): your name in the top row, centered in the box, between the gain and the level.
+  // Whose XP (Eric, Nov 9): your name in the top line, then the level, then the gain at the right (mockup B's row, Dec 13).
   const name = ((await (await page.request.get("/api/me")).json()) as { user: { name: string } }).user.name;
   await expect(box.getByTestId("es-who-xp")).toHaveText(name);
-  await topRowFits(box, true);
+  await topRowFits(box);
   const all = await samples(page);
   expect(all.some((x) => x.wait && x.done), "never done while its XP is still coming").toBe(false);
   // While its XP is coming, and through the count and the lob: the bar at the old XP, 490 of Level 1's 500, standing still.
@@ -283,7 +284,7 @@ test("the coin strip under the XP box (Nov 25): there from the first frame, the 
     const z = await colZoom(page);
     expect(Math.abs(dx), `${s.at}: under the XP box`).toBeLessThanOrEqual(0.5);
     expectSameBoxes(w, trackW, `${s.at}: the XP box's width`);
-    expect(h / z, `${s.at}: the XP box's height`).toBeCloseTo(BOX_H, 0);
+    expect(h / z, `${s.at}: the strip's own height`).toBeCloseTo(STRIP_H, 0);
     expect(Math.abs(gap / z - 12), `${s.at}: the one gap under the XP box (${gap} px at ${z})`).toBeLessThanOrEqual(2);
     // It counts once the XP fill has ended (0.1 of 0 to 0.12: 60 XP of 500), never down, through many frames.
     const run = all.filter((x) => x.cs === "run");
@@ -329,11 +330,11 @@ test('"No XP: test game." in the same box, the same size: a test switch on (?mat
   await expect(rewards(page)).toHaveAttribute("data-es", "done");
   const z = await colZoom(page);
   expect((await box.boundingBox())!.height / z).toBeCloseTo(BOX_H, 0);
-  // (The coin strip greyed, with why, the XP box's height: Nov 25.)
+  // (The coin strip greyed, with why, its own height: Nov 25.)
   const strip = page.getByTestId("es-coin-strip");
   await expect(strip).toHaveClass(/es-cs-off/);
   await expect(strip.getByTestId("es-cs-why")).toHaveText("No coins: test game.");
-  expect((await strip.boundingBox())!.height / z).toBeCloseTo(BOX_H, 0);
+  expect((await strip.boundingBox())!.height / z).toBeCloseTo(STRIP_H, 0);
   // (The bar stands at your XP: 250 of 500.)
   const share = await box.locator(".es-fill").evaluate((e) => new DOMMatrixReadOnly(getComputedStyle(e).transform).a);
   expect(share).toBeCloseTo(0.5, 2);
@@ -443,7 +444,7 @@ test("at 320 px, the widest line and a long count fit their box", { tag: "@phone
   await expect(rewards(page)).toHaveAttribute("data-es", "done", { timeout: 120_000 });
   await expect(box.getByTestId("es-who-xp")).toHaveText("WWWWWWWWWWWWWWWW");
   expect(await box.getByTestId("es-who-xp").evaluate((e) => e.scrollWidth > e.clientWidth), "the long name is cut short").toBe(true);
-  await topRowFits(box, false);
+  await topRowFits(box);
   await expect(box.locator(".es-gain")).toHaveText("+300 XP");
   await expect(page.locator(".es-earned-xp .es-parts")).toHaveText("Win (paid once today) +0");
   await expect(box.locator(".es-level")).toHaveText("Level 201");
@@ -482,7 +483,7 @@ test("a tap anywhere but a button skips the whole sequence to its end (Eric, Nov
   await expect(page.locator(".es-earned-xp .es-earned-num")).toHaveText("+170");
   await expect(box.locator(".es-gain")).toHaveText("+170 XP");
   await expect(box.locator(".es-level")).toHaveText("Level 2");
-  await expect(box.getByTestId("es-now-xp")).toHaveText("160 XP");
+  await expect(box.getByTestId("es-now-xp")).toHaveText("160 / 500 XP");
   // (From the tap on, the bar stands at the end: no fill plays after it.)
   await page.waitForTimeout(2_500);
   const after = (await samples(page)).filter((s) => s.t > at + 300);

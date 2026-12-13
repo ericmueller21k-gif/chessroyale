@@ -1,4 +1,4 @@
-import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
+import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankChange, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
 import { account } from "./account.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
@@ -206,6 +206,22 @@ export function modeRankLine(r: ShownModeRank | null | undefined, othersReal: bo
   if (r.rank.placement) return r.rank.label;
   if (r.rp === null) return `Placed: ${r.rank.label}`;
   return `${r.rank.label} (${r.rp >= 0 ? "+" : "−"}${Math.abs(r.rp)})`;
+}
+
+/**
+ * A 50 v 50's or Squads' result as the end page's rank row counts it (Eric, Dec 13: mockup B on every end page), in the 1 v 1's form
+ * (`RankChange`): undefined while it's coming; null when the match moved nothing (unranked, only bots, fair play holding it, a Squads rank
+ * still waiting on the other squads), the row then showing your rank still; a placement game, still at its count; the game that places
+ * you, "Placed!" at the new rank; otherwise the points counted from where you were (the rank now less the points, a leave's fee included)
+ * to the rank now. The modes' ladder is the 1 v 1's (modeRankSettings: only placements and points a match differ).
+ */
+export function modeRankChange(r: ShownModeRank | null | undefined): RankChange | null | undefined {
+  if (r === undefined) return undefined;
+  if (!r || r.waiting || !r.counted) return null;
+  const after = r.rank;
+  if (after.placement) return { before: after, after, points: null, placed: false };
+  if (r.rp === null || after.ladder === null) return { before: rankView(null), after, points: null, placed: true };
+  return { before: rankView({ games: RANKED_1V1.placements.games, ladder: Math.max(0, after.ladder - r.rp) }), after, points: r.rp, placed: false };
 }
 
 /** Your standing with a mode's leave rules (its own marks), as /api/me last said: null with none, or while they rest. */
