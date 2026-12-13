@@ -71,15 +71,18 @@ body {
 /* A tablet on its side: the laptop's screen exactly (Eric, Dec 13: "with bars above and below"; tablet-across.ts). Its page is laid out
    1366 px wide, which the browser scales to the screen keeping the screen's shape (1366 × 1024 at 1024 × 768), so here it is the laptop's
    768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the body's transform makes it the
-   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame, and nothing scrolls past it.
+   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it.
    docs/decisions/2026-12-13-tablet-across-bars.md. */
 :root.tablet-across {
   --app-h: calc(768px - var(--banner-h));
   background: #000;
+  /* (Its own overflow, so the body's isn't handed to the window: the body is the frame that scrolls, never the bars.) */
+  overflow: hidden;
 }
+/* (A page taller than the frame scrolls inside it: the tablet's home is the 1024 to 1279 px one, a little taller than the laptop's.) */
 :root.tablet-across body {
   height: 768px;
-  overflow: hidden;
+  overflow-y: auto;
   transform: translateY(calc((100dvh - 768px) / 2));
 }
 
