@@ -85,3 +85,8 @@
 - [ ] **"You'll be redirected to Stripe" under Pay (Eric, Dec 13).** In the coin checkout dialog (Coins.tsx StripeCheckout), a line right under the Pay
   button: "You'll be redirected to Stripe for payment." Shown in test mode too (today test mode shows only the test-card line, live only the
   "Stripe's secure page" line above the pack). Real money is bought only in this dialog; every other purchase is in coins.
+
+- [ ] **The test ladder's switch greys out silently after 12 hours (director's find, Dec 13; Eric: "it's grayed out in settings ... how do I
+  test it?").** Admin routes need a sign-in from the last `ADMIN.sessionHours` (12); test-ladder.ts `asker` turns a stale admin session into
+  404 "Not found", so Settings' TestLadder reads null and stays greyed with no line. Do: answer a stale session with `staleAdmin` (401, its
+  "Sign in again" line) and show that line under the greyed switch. Check: test-ladder unit test (stale -> 401), Settings at every key size.
