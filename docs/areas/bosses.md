@@ -660,7 +660,10 @@ below):
   plus a hidden `slowAllowMs` 1.5 s for lag: 6.5 s from when the board was theirs, the server's clock online) has one cut as it turns
   slow (`phase2Clock`, or `phase2Move` for a late move), once a move; then as long as they need (their clock runs, nothing played for
   them); the last cut loses that board (`how: "slow"`). On screen (`components/RecluseHearts.tsx`): a column of pixel hearts at every
-  board's right, a square each; his slash (`slashLook`: a slow wind-up, a fast stroke, the halves apart; no flash), `recluseSlash` and his
+  board's right, a square each; your heart at stake (the top one left on your board, big or small) drains from the top while it's your
+  move (Eric, Dec 13; `heartDrain` in `recluse-phase2.ts`; [decision](../decisions/2026-12-13-recluse-heart-drain.md)): over the whole
+  judged time from the board's `turnAt` (the synced clock online; frozen while paused), so it's empty the moment the rules cut it, the
+  drained part in the empty slot's look; none after this move's cut, on his move or on a bot's board; your move made, it's full again; his slash (`slashLook`: a slow wind-up, a fast stroke, the halves apart; no flash), `recluseSlash` and his
   line (`slashLine`, harder as they run out; INTERRUPT: cuts in at once) on that player's screen only; a board lost greys out slowly
   with "TOO SLOW" over it ("Your board is lost: too slow." in the results). A bot's board is judged by the think it rolled, never when
   its move arrives (`Phase2Judged`: people only in the automatic cut; engine lag never costs a bot a heart): a slow roll (`botSlowChance`
