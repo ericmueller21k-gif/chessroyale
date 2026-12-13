@@ -38,7 +38,7 @@ import { BIRDIE_CINEMATIC, BIRDIE_RIDE, BIRDIE_ULT, BOSS_POWERS, ENGINE_MAX_ELO,
 import { boardEnd, type BoardState } from "../boards.ts";
 import { applyMove, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, withoutPiece } from "../rules.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
-import { VALUE, from, inDanger, logit, materialOf, other, powerRoll, turnOf, ultCapped, unleashed, type Battle, type BossRules, type BrainNow, type JudgedEvaluation, type Side } from "./base.ts";
+import { VALUE, calmNow, from, inDanger, logit, materialOf, other, powerRoll, turnOf, ultCapped, unleashed, type Battle, type BossRules, type BrainNow, type JudgedEvaluation, type Side } from "./base.ts";
 
 type BirdieSettings = BossPowerSettings["birdie"];
 
@@ -492,7 +492,9 @@ export const birdieBattle = {
     // moves in a row, this one the last: he falls now. The count goes on until his fall.)
     // (A move the judge didn't score, Boingo's funhouse playing the crowd's for it, leaves the count as it was: review of #968, finding 2.)
     const streak = bd.fell || unjudged ? (bd.danger ?? 0) : inDanger(p.judged, b.rageRates?.() ?? BOSS_POWERS) ? (bd.danger ?? 0) + 1 : 0;
-    const falls = !bd.fell && !over && !won && p.ultAt === undefined && !p.noUlt && !ultCapped(p) && (!!p.ultNext || lost - (bd.calmLost ?? 0) >= s.fallLost || streak >= s.fallDangerMoves || test);
+    // (On a floor of several, while another boss's quiet around an ultimate holds (BOSS_POWERS.ultQuiet.floorWide), it waits, everything
+    // that earned it kept: it comes at the first crowd move after. Alone, his own window only begins with it. Review of #1396, item 3.)
+    const falls = !bd.fell && !over && !won && p.ultAt === undefined && !p.noUlt && !ultCapped(p) && (!!p.ultNext || lost - (bd.calmLost ?? 0) >= s.fallLost || streak >= s.fallDangerMoves || test) && !calmNow(b);
     if (falls) events.push({ kind: "birdieFall", turn: p.turn });
     if (!w && !falls && streak === (bd.danger ?? 0)) return;
     const { ultNext: _trigger, ...rest } = p;

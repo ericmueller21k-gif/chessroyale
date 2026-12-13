@@ -29,7 +29,7 @@ import type { BoardState } from "../boards.ts";
 import { applyMove, gameEnd, legalMoves, pieceAt } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { calmNow, logit, other, powerRoll, quietSoon, turnOf, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side } from "./base.ts";
+import { calmNow, logit, other, powerRoll, turnOf, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side } from "./base.ts";
 import { legsFrom } from "./turf.ts";
 import { gridAttackers, gridHanging, gridKingAttacked, gridOf, isLight, placementOf, type Grid } from "./grid.ts";
 
@@ -1148,6 +1148,9 @@ export const PIG: BossRules = {
     t.events.push(sd ? { kind: "showdown", turn: t.turn, squares: sd.pairs.flatMap((p) => [p.crowd, p.boss]) } : { kind: "drag", turn: t.turn, square: d!.to, squares: [d!.from, d!.to], ult: true });
     return true;
   },
+  // (His line-up, or the trigger's stand-in drag, is on the board for this turn change: it lands whatever another boss's quiet around an
+  // ultimate says on a floor of several; his turn prepares none while it holds: afterBossMove, pigBattle.asks.)
+  prepared: (p, turn) => p.showdown?.turn === turn || (p.drag?.turn === turn && !!p.drag.ult),
   // His own meter, not the rage meter (nothing but his moves fills it).
   meter: (p, turn, s) => showdownMeter(p, turn, s),
   // (His meter emptied (a Battle Tower Lullaby, a lone Wrangler's floor): it fills again from this turn.)
@@ -1221,7 +1224,10 @@ export const PIG: BossRules = {
       } else b.state = { ...b.state, boss: { ...boss, powers: { ...p, pull: null } } };
       return;
     }
-    const due = showdownDue(boss);
+    // (Not through the quiet around an ultimate holding now (on a floor of several, another boss's): it waits, his meter staying full.
+    // Once lined up, his step lands first as the next turn begins (he just moved), so a warning due then waits for it: no look ahead.
+    // Alone, his own window never holds before it. Review of #1396, item 3.)
+    const due = calmNow(b) ? null : showdownDue(boss);
     if (due) {
       const lineup = checkLineup(board.fen, extras?.showdown, [3, 2]);
       if (lineup) {
@@ -1258,7 +1264,8 @@ export const PIG: BossRules = {
     }
     const due = showdownDue(boss);
     const showdown = due === "test" || (due === "try" && pairSizes(fen, boss.crowdSide).length > 0) ? due : null;
-    const drag = dragDue(boss) && !quietSoon(boss, fen, PIG);
+    // (The quiet around an ultimate: pigBattle.asks drops the drag with the match's answer, as afterBossMove has it.)
+    const drag = dragDue(boss);
     if (!showdown && !drag) return null;
     return { ...(showdown ? { showdown } : {}), ...(drag ? { drag: true as const } : {}), seed };
   },
@@ -1281,7 +1288,13 @@ export const pigBattle = {
   asks(b: Battle): PigAsk | null {
     const boss = b.state.boss;
     if (!boss?.powers || boss.id !== "pig" || !b.bossToMove() || b.finalGameOver()) return null;
-    return PIG.asks!(boss, b.boards.get(b.state.boards[0]!)!.fen) as PigAsk | null;
+    const ask = PIG.asks!(boss, b.boards.get(b.state.boards[0]!)!.fen) as PigAsk | null;
+    // (The drag and the showdown ask the match's quiet around an ultimate as afterBossMove does (calmNow: a floor's other bosses too), so the
+    // host never works out one the rules then drop. The long pull is his first move's, before any. Review of #1396, item 6.)
+    if (!ask || ask.pull) return ask;
+    const showdown = ask.showdown && !calmNow(b) ? ask.showdown : null;
+    const drag = !!ask.drag && !calmNow(b, true);
+    return showdown || drag ? { ...(showdown ? { showdown } : {}), ...(drag ? { drag: true as const } : {}), seed: ask.seed } : null;
   },
 };
 

@@ -114,7 +114,9 @@ export function initPowers(seed: number, fen: string, crowdSide: Side): BossPowe
  * The quiet around an ultimate (BOSS_POWERS.ultQuiet; Eric, Dec 13): once the ultimate's step has run, while his window holds (quietOf:
  * the turn it's due, its turns, the turn after) or the side's does (`item.calm`: a floor of several, another boss's), his passive
  * doesn't run: it comes at the first turn change after (its own timing waits). His ultimate's step, what wore off and everyTurn run
- * as ever (`t.calm` tells everyTurn).
+ * as ever (`t.calm` tells everyTurn). `item.floor` (a floor of several, floorWide: another boss's window holds as this turn change
+ * runs, the runner's sideSteps): unless his own window holds, his ultimate's step waits as under `hold`, and so does a warning of his
+ * own that everyTurn gives (`t.floor`: Dash's Scramble Rush).
  */
 export function prepareTurn(
   boss: BossState,
@@ -124,7 +126,7 @@ export function prepareTurn(
   lastMove: string | null = null,
   hold = false,
   crowdMoves?: () => readonly string[],
-  item: { quiet?: boolean; still?: boolean; calm?: boolean } = {},
+  item: { quiet?: boolean; still?: boolean; calm?: boolean; floor?: boolean } = {},
 ): BossState {
   const powers = bossPowers(boss);
   const p = boss.powers;
@@ -135,14 +137,20 @@ export function prepareTurn(
   const crowd = boss.crowdSide;
   // (He has had every ultimate this battle allows him (ultMax: a Battle Tower floor of three): none comes again.)
   const capped = ultCapped(p);
+  // (A floor of several (BOSS_POWERS.ultQuiet.floorWide): another boss's window holds at this turn change (`item.floor`) and his own
+  // doesn't: his ultimate's step waits as under `hold`, his meter staying full, so his warning comes once the floor's window is over.
+  // One already in his own window (warned) goes on, so two bosses never wait on each other; so does one his move put on the board
+  // (BossRules.prepared: Wrangler's line-up). The review of #1396, item 3.)
+  const floorHeld = !!item.floor && !quietOf(p, rules, s, turn) && !rules.prepared?.(p, turn);
+  const waits = hold || floorHeld;
   const events: PowerEvent[] = [];
   // The meter over time: each crowd move since the last turn began, faster while the crowd is ahead on the judged eval; and his
   // material lost. (`still`: a Battle Tower item holds the meter's time back (Slow Start's first turns): nothing gathers from time.)
   const { lost, charge } = meterAt(p, fen, crowd, turn, s, item.still);
   // (An ultimate at the start of the boss's turn keeps the test trigger until then.)
   const { ultNext, ...rest } = p;
-  const next: BossPowerState = { ...rest, turn, lost, charge, events, ...(ultNext && !capped && (hold || rules.ultimateOnHisTurn || rules.triggerAtHisTurn) ? { ultNext } : {}) };
-  const t: TurnContext = { turn, fen, crowd, seed: p.seed, passive: powers.passive, ultimate: powers.ultimate, test, ultNext: !!ultNext && !capped, lastMove, rageSpeed: rageSpeedOf(boss.id, s), s, events, ...(crowdMoves ? { crowdMoves } : {}), ...(item.quiet ? { quiet: true } : {}) };
+  const next: BossPowerState = { ...rest, turn, lost, charge, events, ...(ultNext && !capped && (waits || rules.ultimateOnHisTurn || rules.triggerAtHisTurn) ? { ultNext } : {}) };
+  const t: TurnContext = { turn, fen, crowd, seed: p.seed, passive: powers.passive, ultimate: powers.ultimate, test, ultNext: !!ultNext && !capped, lastMove, rageSpeed: rageSpeedOf(boss.id, s), s, events, ...(crowdMoves ? { crowdMoves } : {}), ...(item.quiet ? { quiet: true } : {}), ...(floorHeld ? { floor: true } : {}) };
   // The ultimate under way: while its effect runs, nothing gathers in the meter (it stays empty); once it's over, the
   // meter fills again from empty, and the next can come. (Capped, ultMax: it stays empty for the rest of the battle.)
   if (next.ultAt !== undefined || capped) next.rageUsed = ragePoints(next, s);
@@ -166,7 +174,7 @@ export function prepareTurn(
   // (`quiet`: a Battle Tower item keeps his powers still at this turn change (Hush, Slow Start; chess tower-uses.ts): no ultimate step and
   // no passive. What wore off still wears off, his meter still fills, and everyTurn still shows what his move did (Wrangler's pull, Moo's
   // moonbeam; t.quiet holds Dash's Rush): the review of #1318, M1.)
-  const ultNow = before === undefined && !hold && !next.noUlt && !capped && !item.quiet ? rules.ultimate(next, t) : false;
+  const ultNow = before === undefined && !waits && !next.noUlt && !capped && !item.quiet ? rules.ultimate(next, t) : false;
   if (before === undefined && next.ultAt !== undefined) unleashed(next, s);
   // (The quiet around an ultimate, from his state now that its step has run: his own window, or the side's.)
   const calm = !!item.calm || quietOf(next, rules, s, turn);

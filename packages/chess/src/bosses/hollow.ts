@@ -393,6 +393,8 @@ export const HOLLOW: BossRules = {
       answer: (engines, fen, ask: { allowed: string[] | null }) => darkForcedMoveFrom(engines[0]!, fen, ask.allowed),
       play: (b, engines) => hollowBattle.playDarkForced(b, engines[0]!),
       apply: (b, answer) => hollowBattle.applyDarkForced(b, pickOf(answer) ?? ""),
+      // (Your own wrong tries set it off, and it's the turn's only move: never held by the quiet around an ultimate, Lights out's included.)
+      owed: true,
     },
   ],
   ultimateOnHisTurn: true,

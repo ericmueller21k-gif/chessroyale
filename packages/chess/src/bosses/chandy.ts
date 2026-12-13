@@ -1051,6 +1051,8 @@ export const CHANDY: BossRules = {
   spentMeterShown: true,
   // His own rage meter (Eric, Nov 16): from the fifth upgrade, over dodgeAfterMoves of your moves; nothing else fills or drains it.
   meter: (p, turn, s) => dodgeMeter(p, turn, s),
+  // (Full as a turn begins, his Dodge's warning: the quiet around an ultimate looks a turn ahead at it, BOSS_POWERS.ultQuiet.)
+  meterWarns: true,
   // (His Dodge meter emptied (Lullaby, a Hush): it fills again from this turn, as from the turn his rifle became whole.)
   calm: (p, turn) => (p.chandy?.whole !== undefined ? { ...p, chandy: { ...p.chandy, whole: turn } } : p),
   // (After his last Dodge, as long as the battle: the meter spent, empty and dimmed, and no other comes.)
@@ -1328,8 +1330,9 @@ export const chandyBattle = {
     // (An upgrade shown as this turn began: its unlock fires now, below; read before the shot's own upgrade replaces it.)
     const shown = c.upgrade;
     // The queen lock fires at the start of his turn after its aim (Q5); then he plays his move. (Several bosses on one side: his own
-    // next turn, as alone: hisTurn.)
-    if (c.aim && c.aim.turn <= boss.crowdMoves && (b.hisTurn?.() ?? true)) {
+    // next turn, as alone: hisTurn.) (Not through the quiet around an ultimate, now or as your next turn begins, when its hit's upgrade
+    // would show (BOSS_POWERS.ultQuiet; review of #1396, item 2): the aim stays on its piece and fires at his first turn after it.)
+    if (c.aim && c.aim.turn <= boss.crowdMoves && (b.hisTurn?.() ?? true) && !calmNow(b, true)) {
       const shot = queenShot(fen, c.aim.square, crowd);
       c.shot = { at: boss.crowdMoves, square: shot.square, piece: shot.piece };
       events.push({ kind: "queenShot", turn: p.turn, square: shot.square ?? c.aim.square, squares: shot.trail, ...(shot.square ? { shape: shot.piece as "p" | "n" | "b" | "r" | "q" } : { fizzled: [c.aim.square] }) });

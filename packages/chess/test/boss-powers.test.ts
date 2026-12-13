@@ -757,4 +757,52 @@ describe("the quiet around an ultimate (BOSS_POWERS.ultQuiet; Eric, Dec 13: noth
     expect(own.turn).toBe(2);
     expect(own.nextPassive).toBeGreaterThan(2);
   });
+
+  it("a floor of several: through Ginger's window (warning, blizzard, the turn after), Boingo's warning and funhouse wait, his meter full; they come after it (floorWide; the review of #1396, item 3)", async () => {
+    /** Ginger warned as turn 1 began (her blizzard due), Boingo's meter full: each boss's events and quiet, crowd turn by crowd turn. */
+    const play = async () => {
+      const r = new MatchRunner({ settings: kitSettings({ boss: "clown", bosses: ["clown", "gingerbread"], test: "", maxMoves: 30 }), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }] });
+      const set = <T extends { id?: string; powers?: BossPowerState | null }>(o: T): T =>
+        o.id === "gingerbread" ? { ...o, powers: { ...o.powers!, warnAt: 1 } } : o.id === "clown" ? { ...o, powers: { ...o.powers!, charge: 2 * BOSS_POWERS.rageFull } } : o;
+      r.state = { ...r.state, boss: set(r.state.boss!), bosses: r.state.bosses!.map(set) };
+      const turns: { turn: number; ginger: string[]; boingo: string[]; gingerQuiet: boolean; boingoFull: boolean; funhouse: boolean }[] = [];
+      for (let i = 0; i < 60 && !r.isOver() && !r.stageComplete() && turns.length < 16; i++) {
+        if (r.bossToMove()) {
+          await r.playBoss();
+          continue;
+        }
+        const [g, c] = ["gingerbread", "clown"].map((id) => r.sideBosses().find((x) => x.id === id)!);
+        const now = (b: BossState) => b.powers!.events.filter((e) => e.turn === b.powers!.turn).map((e) => e.kind);
+        if (turns.at(-1)?.turn !== g!.powers!.turn) turns.push({ turn: g!.powers!.turn, ginger: now(g!), boingo: now(c!), gingerQuiet: quietOf(g!.powers, bossRules(g!)), boingoFull: rageOf(c!) === 1, funhouse: c!.powers!.ultAt !== undefined });
+        // (The funhouse: the crowd's move played for it.)
+        if (r.nextStep()) {
+          await r.playStep();
+          continue;
+        }
+        r.deal();
+        const fen = r.boards.get(0)!.fen;
+        await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fen))].sort()[0]!, thinkMs: 1000 }]]));
+      }
+      return turns;
+    };
+    const turns = await play();
+    const blizzard = turns.find((t) => t.ginger.includes("blizzard"))!.turn;
+    // (Her window: from the warning (turn 1) through the turn after the blizzard's last.)
+    const end = turns.findIndex((t) => !t.gingerQuiet);
+    expect(end).toBeGreaterThan(blizzard);
+    const windowEnd = turns[end - 1]!.turn;
+    for (const t of turns.slice(0, end)) {
+      expect(t.boingo, `turn ${t.turn}`).not.toContain("warn");
+      expect(t.funhouse, `turn ${t.turn}`).toBe(false);
+      expect(t.boingoFull, `turn ${t.turn}`).toBe(true);
+    }
+    const warn = turns.find((t) => t.boingo.includes("warn"))?.turn;
+    const funhouse = turns.find((t) => t.funhouse)?.turn;
+    expect(warn).toBeGreaterThan(windowEnd);
+    expect(funhouse).toBeGreaterThan(warn!);
+    // (floorWide off: each boss his own window. Boingo's warning comes inside Ginger's.)
+    const own = await withUltQuiet({ floorWide: false }, play);
+    const ownEnd = own.findIndex((t) => !t.gingerQuiet);
+    expect(own.slice(0, ownEnd).some((t) => t.boingo.includes("warn"))).toBe(true);
+  });
 });

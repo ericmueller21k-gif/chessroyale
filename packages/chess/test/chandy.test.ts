@@ -871,6 +871,48 @@ describe("the queen lock", () => {
   });
 });
 
+describe("the quiet around his Dodge (BOSS_POWERS.ultQuiet; the review of #1396, item 2)", () => {
+  /** His turn, Black to move: his rifle whole a turn short of his Dodge meter full, the queen lock due; your queen on d1 behind your d2 pawn. */
+  async function warnedNext(): Promise<MatchRunner> {
+    const r = battle(8);
+    await crowdMove(r);
+    const turn = r.boss!.powers!.turn;
+    onPosition(r, "4k3/pppp4/8/8/8/8/3P4/3QK2R b - - 0 1", "w", { upgrades: 5, unlocked: [...CHANDY_MOVES], whole: turn + 1 - S.dodgeAfterMoves, due: "queenlock", meter: S.meterEvery, locks: [] });
+    return r;
+  }
+  const kinds = (r: MatchRunner) => r.boss!.powers!.events.filter((e) => e.turn === r.boss!.powers!.turn).map((e) => e.kind);
+
+  it("his turn before the warning looks ahead at his own meter: the queen lock waits, and the warning's turn has no aim or lock beside it", async () => {
+    const r = await warnedNext();
+    expect(r.calm(true)).toBe(true);
+    expect(dueKind(r)).toBeNull();
+    await r.playBoss();
+    expect(kinds(r)).toContain("warn");
+    for (const k of ["queenAim", "lockOn", "queenShot"]) expect(kinds(r)).not.toContain(k);
+    // (Still due: it comes once the quiet is over.)
+    expect(cOf(r).due).toBe("queenlock");
+    // (The quiet off: the queen lock is cast, and its aim shows with the warning, as before.)
+    await withUltQuiet({ on: false }, async () => {
+      const off = await warnedNext();
+      expect(dueKind(off)).toBe("queenlock");
+      landDue(off, "queenlock", null);
+      expect(kinds(off)).toEqual(expect.arrayContaining(["warn", "queenAim"]));
+    });
+  });
+
+  it("an aim already out as the warning's turn begins: its shot waits through the quiet, the aim kept on its piece", async () => {
+    const r = await warnedNext();
+    // (Cast with the quiet off: its aim shows with the warning.)
+    await withUltQuiet({ on: false }, () => landDue(r, "queenlock", null));
+    expect(kinds(r)).toEqual(expect.arrayContaining(["warn", "queenAim"]));
+    await crowdMove(r, () => "e1f2");
+    expect(cOf(r).shot ?? null).toBeNull();
+    expect(cOf(r).aim).toMatchObject({ square: "d1" });
+    expect(pieceAt(fenOf(r), "d2")).toMatchObject({ type: "p", color: "w" });
+    expect(r.boss!.powers!.events.some((e) => e.kind === "queenShot")).toBe(false);
+  });
+});
+
 describe("the queen lock's pass guard (the review's M1)", () => {
   it("refused (passing would lose real material): the meter picks another unlocked move, which lands as your turn begins; none: it's due again on his next turn", async () => {
     const r = battle(8);

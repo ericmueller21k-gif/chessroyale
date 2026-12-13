@@ -870,6 +870,11 @@ export const STRANGER: BossRules = {
   ultEffect: (p, turn, s) => !wellBattle(p) && stormOn(p.stranger, turn, s.stranger),
   // Each storm turn as it begins: its pick (made with his move before it; none, or the wrong kind: calm), its frozen pieces still there.
   everyTurn(next, t) {
+    // (The quiet around an ultimate (t.calm, BOSS_POWERS.ultQuiet; on a floor of several, another boss's too): the Frostfire strike's burn
+    // due after this turn's move waits a turn, each quiet turn, as Grex's sparkler holds its stage, so it never burns inside it. Set as
+    // the turn begins, so the judge weighs the burn only on the turn it comes (burnSquares). Review of #1396, item 4.)
+    const held = next.stranger?.strike;
+    if (t.calm && held && held.burnAt === t.turn) next.stranger = { ...next.stranger!, strike: { ...held, burnAt: t.turn + 1 } };
     const st = next.stranger;
     if (!st?.storm || !stormOn(st, t.turn, t.s.stranger)) return;
     const kind = stormKindOn(st.storm, t.turn);

@@ -215,7 +215,7 @@ import { carries, helpedTurn, markUsed, startItems, usable, useRefusal, usedOn, 
 import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
 import type { BossPowerSettings, BossPowerState } from "@chessroyale/core";
-import { ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
+import { quietOf, ragePoints, ultCapped, turnOf as crowdTurnOf, type BossRules } from "./bosses/base.ts";
 import { ITEM_TEST_MOVES, MATE_TEST_MOVES, TopMovesCache, WIN_TEST_MOVES, bossGuardFrom, bossMoveFrom, netBoard, raceGuard, recheckCloseCalls, repliesFrom, type BossAhead, type BossMoveKind, type BossRace, type EngineLike, type LandingCheck, type RaceCheck } from "./runner-tools.ts";
 // (The judge's re-check, the boss's guards and move, the boards' wire form: their own file, runner-tools.ts, so a page that
 // needs only those, home, doesn't load the runner. Nov 10, phone load.)
@@ -2223,18 +2223,19 @@ export class MatchRunner {
     const n = this.several() ? this.state.bosses!.length : 1;
     // (A crowd-pick step is any boss's on the side, him in focus first; every other, the boss in focus's: whose turn it is.)
     // (The quiet around an ultimate (BOSS_POWERS.ultQuiet): a step that isn't his ultimate's waits while it holds, at his turn from the
-    // turn before it (what his turn sets off shows as the next turn begins); one begun goes on. Worked out once, only when asked.)
-    let calm: boolean | null = null;
-    const quiet = () => (calm ??= this.calm(when === "hisTurn"));
+    // turn before it (what his turn sets off shows as the next turn begins); one begun goes on, and so does one owed (the turn can't go
+    // on without it: Hollow's dark playing your move). Each boss's own (with floorWide, the side's), worked out once, only when asked.)
     for (const i of when === "crowdPick" ? Array.from({ length: n }, (_, k) => (f + k) % n) : [f]) {
       const hit = this.asBoss(i, () => {
+        let calm: boolean | null = null;
+        const quiet = () => (calm ??= this.calm(when === "hisTurn"));
         for (const step of bossRules(this.state.boss)?.steps ?? []) {
           if (step.when !== when) continue;
           const begun = which !== "due" && !!step.timed?.begun?.(this.battle);
           const due = which === "begun" ? begun : step.due(this.battle) || begun;
           if (!due) continue;
           const kind = typeof due === "string" ? due : step.kind;
-          if (!begun && !stepIs(step.ultimate, kind) && quiet()) continue;
+          if (!begun && !step.owed && !stepIs(step.ultimate, kind) && quiet()) continue;
           return { step, kind, boss: this.state.boss!.id ?? "" };
         }
         return null;
@@ -3096,7 +3097,10 @@ export class MatchRunner {
       this.asBoss(i, () => {
         const b = this.state.boss!;
         if (!b.powers) return;
-        const next = this.prepareItems(b, (x, item) => prepareTurn(x, board.fen, this.settings.bossPowerTest, s, i === moved ? board.lastMove : null, held(i, came), crowdMoves, calm ? { ...item, calm } : item));
+        // (The quiet around an ultimate on the whole floor (BOSS_POWERS.ultQuiet.floorWide): another boss's window holds now, as the steps
+        // before his left it (theirs at this turn change, the rest as their last turn left them): no ultimate of his starts. Review of #1396, item 3.)
+        const floor = !!s.ultQuiet?.on && !!s.ultQuiet.floorWide && this.sideBosses().some((o, k) => k > 0 && quietOf(o.powers, bossRules(o), s, crowdTurnOf(o)));
+        const next = this.prepareItems(b, (x, item) => prepareTurn(x, board.fen, this.settings.bossPowerTest, s, i === moved ? board.lastMove : null, held(i, came), crowdMoves, { ...item, ...(calm ? { calm } : {}), ...(floor ? { floor } : {}) }));
         if (next.powers?.ultAt !== undefined && b.powers.ultAt === undefined) came = true;
         this.state = { ...this.state, boss: next };
         if (began && next.powers?.turn !== b.powers.turn) bossRules(next)?.turnBegun?.(this.battle);

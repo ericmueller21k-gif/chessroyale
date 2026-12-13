@@ -215,8 +215,10 @@ export const DASH: BossRules = {
     // (Never while the crowd is in check: he couldn't move again then, as the crowd's turn can't pass, so the verdict and his
     // extra move could disagree. It waits, still warned, for the next crowd turn out of check; Nov 8.)
     // (A quiet turn change, a Battle Tower item's (t.quiet): neither its warning nor the Rush starts. A Hush that holds a warned one calls it
-    // off: `calm`.)
+    // off: `calm`. On a floor of several, another boss's quiet around an ultimate (t.floor, BOSS_POWERS.ultQuiet.floorWide): no new
+    // warning; one warned already is his own window, and goes on.)
     if (t.quiet) return;
+    if (t.floor && !rushWarned(d)) return;
     if (rushWarned(d) && t.turn > d.rushWarn!) {
       if (!passTurn(t.fen)) return;
       const moves = chooseRush(t.fen, t.crowd, t.seed, t.turn, t.s.dashScramble);

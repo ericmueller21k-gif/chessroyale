@@ -321,7 +321,9 @@ describe("several bosses: the turn order and the merged layer", () => {
       const had = new Map<string, boolean>();
       const wrong: string[] = [];
       const came = new Set<string>();
-      await runBattle(battle(side, "", 2, 30), null, (r, _fen, who) => {
+      // (The floor's quiet around an ultimate off (BOSS_POWERS.ultQuiet.floorWide): the admins' trigger pulled every turn from turn 2 runs
+      // one boss's ultimates back to back, and with it on the others would wait all battle. Its own tests: boss-powers.test.ts.)
+      await withUltQuiet({ floorWide: false }, () => runBattle(battle(side, "", 2, 30), null, (r, _fen, who) => {
         const now = r.sideBosses().filter((b) => b.powers?.ultAt !== undefined && !had.get(b.id!));
         for (const b of r.sideBosses()) had.set(b.id!, b.powers?.ultAt !== undefined);
         if (now.length > 1) wrong.push(`${now.map((b) => b.id).join(" and ")} at one turn change`);
@@ -331,7 +333,7 @@ describe("several bosses: the turn order and the merged layer", () => {
           const own = who === "boss" ? r.boss!.id : bossRules(b)?.triggerAtHisTurn ? moved : r.sideBosses()[0]!.id;
           if (own !== b.id) wrong.push(`${b.id}'s ultimate came at ${own}'s ${who === "boss" ? "turn" : "turn change"}`);
         }
-      });
+      }));
       expect(wrong).toEqual([]);
       expect([...came].sort()).toEqual([...side].sort());
     }, 60_000);
@@ -340,7 +342,9 @@ describe("several bosses: the turn order and the merged layer", () => {
   it("Hollow's second move holds no ultimate: the boss after him gets his ultimate's step at the turn change after Hollow's move", async () => {
     let pulled = 0;
     const held: string[] = [];
-    await runBattle(battle(["hollow", "gingerbread"], "lightsout", 99, 24), null, (r, _fen, who) => {
+    // (The floor's quiet around an ultimate off (floorWide): with it on, Ginger's trigger pulled during Lights out rightly waits for its
+    // window to end, which isn't what this checks.)
+    await withUltQuiet({ floorWide: false }, () => runBattle(battle(["hollow", "gingerbread"], "lightsout", 99, 24), null, (r, _fen, who) => {
       const ginger = sideBoss(r, "gingerbread");
       // (Ginger's trigger, pulled as Hollow plays the move his second move follows: due at the turn change after it, Ginger's.)
       if (who === "boss" && !pulled && r.boss!.id === "hollow" && r.boss!.powers?.lightsOut?.extra === "due" && ginger.powers?.ultAt === undefined) pulled += r.triggerUltimate() ? 1 : 0;
@@ -350,7 +354,7 @@ describe("several bosses: the turn order and the merged layer", () => {
         if (ginger.powers?.ultNext) held.push(`turn ${ginger.powers.turn}: Ginger's trigger held at his own turn change`);
         if (r.boss!.id !== "gingerbread") held.push(`turn ${ginger.powers?.turn}: the crowd's turn read from ${r.boss!.id}, not Ginger`);
       }
-    });
+    }));
     expect(pulled).toBe(1);
     expect(held).toEqual([]);
   }, 60_000);
@@ -617,13 +621,17 @@ describe("several bosses: the design's out-of-turn rules", () => {
     }
     // (Alone on a tower floor (Eric: "if wrangler is solo in battle tower he fires his ult off still"), and off the tower: his showdown
     // comes, once a battle, the trigger pulled every turn.)
+    // (Off the tower on a floor of two, the floor's quiet around an ultimate off (floorWide): the trigger pulled every turn runs Ginger's
+    // blizzards back to back, and with it on Wrangler would wait all battle.)
     for (const k of [{ ...battle(["pig"], "showdown", 2, 30), bosses: undefined, patch: { towerFloor: 1 } }, battle(["pig", "gingerbread"], "showdown", 2, 30)] as KitBattle[]) {
       let most = 0;
-      const run = await runBattle(k, null, (r) => {
-        const b = r.several() ? sideBoss(r, "pig") : r.boss!;
-        expect(b.powers!.noUlt).toBeUndefined();
-        most = Math.max(most, b.powers!.ults ?? 0);
-      });
+      const run = await withUltQuiet({ floorWide: false }, () =>
+        runBattle(k, null, (r) => {
+          const b = r.several() ? sideBoss(r, "pig") : r.boss!;
+          expect(b.powers!.noUlt).toBeUndefined();
+          most = Math.max(most, b.powers!.ults ?? 0);
+        }),
+      );
       expect(run.events.has("showdown")).toBe(true);
       expect(most).toBe(1);
     }

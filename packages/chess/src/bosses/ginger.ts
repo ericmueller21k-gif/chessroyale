@@ -302,9 +302,10 @@ export const gingerBattle = {
     if (!boss || !p || !sf || boss.id !== "gingerbread") return;
     if (sf.used >= s.superFreezeMax || boss.crowdMoves - sf.since < sf.need) return;
     if (boss.result || !b.bossToMove() || boss.crowdMoves >= b.settings.bossMaxMoves || blizzardOn(p, boss.crowdMoves + 1, s)) return;
-    // (Nor through the quiet around an ultimate (BOSS_POWERS.ultQuiet): full, it waits. The crowd turn's own window, what its bar knows
-    // as the move is picked (the view's `waiting`); on the turn before a warning his own rule already holds the Blizzard a turn.)
-    if (calmNow(b)) return;
+    // (Nor through the quiet around an ultimate (BOSS_POWERS.ultQuiet): full, it waits. Now, or as your next turn begins (the look ahead:
+    // its held pieces would sit beside the Blizzard's warning; review of #1396, item 5). Its bar greys from the warning's turn (the view's
+    // `waiting`, from his state alone); on the turn before, it reads full and waits at his turn.)
+    if (calmNow(b, true)) return;
     const board = b.boards.get(b.state.boards[0]!)!;
     if (boardEnd(board) !== null) return;
     const pick = chooseSuperFreeze(board.fen, boss.crowdSide, p.seed, sf.used);
