@@ -3676,3 +3676,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 21:50 MAIN GREEN 7ad74135 (#1397): 1423/0/0, 0 flaky, live. Pig showdown passed first try: the 0446b622 flakes read as one busy shard (perf.spec shares it); watch for a repeat.
 - 21:55 Opus queue (cap: one xhigh alone, or two high): 1) Cyclone (running, xhigh). 2) Cyclone review + recluse-heart-drain (both high).
   3) stranger-black-shadow (high) beside whichever of 2 runs long. 4) Soul Blade (xhigh). 5) birdie-train-softer (xhigh). 6) recluse-stats (xhigh, full lane).
+- 22:00 Cyclone helper done, archived. PR #1401 (head 6b3168df, CI ci-1401). Review helper session_01JuCWRtV2wsR6VqrsrhKdoZ (Opus high, read-only) → notes/review-stranger-cyclone.md; fixes (twister over the boss bar name, the dock line cut on a phone) go to a fresh helper or into the merge per findings.
+  recluse-heart-drain helper session_01JuCWRtvjWhSrVzXVipuoRa (Opus high). #1398 merged 5988759a, #1400 merged cad45c08 (main watcher b8womtu40). #1399 CI running.
+  Next Opus after these two: stranger-black-shadow (high); then Soul Blade, Birdie, recluse-stats (xhigh, each alone).
