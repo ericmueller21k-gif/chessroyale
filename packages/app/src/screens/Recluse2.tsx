@@ -344,7 +344,7 @@ function SimulBoard({ match, v, b, now, small, big, count, children }: { match: 
     <Board fen={b.fen} orientation="white" lastMove={b.lastMove} interactive={mine} onMove={(m) => match.simulMove?.(b.id, m)} small={small} silent={!b.you}>
       <Tag b={b} v={v} now={now} big={big} />
       <Outcome b={b} v={v} />
-      <Hearts b={b} now={now} />
+      <Hearts b={b} now={now} clock={v.paused ?? now} />
       {/* (Before the clocks run: the countdown, big on every board; "Get ready" over yours.) */}
       {count != null && count > 0 && <CenterCount label={b.you ? "Get ready" : null} n={count} />}
       {children}

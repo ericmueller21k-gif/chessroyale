@@ -19,6 +19,7 @@ import {
   phase2Slash,
   phase2ToMove,
   phase2WinAll,
+  slowJudgeMs,
   startPhase2,
   toSan,
   type Base,
@@ -241,6 +242,24 @@ export function slashLook(t: number, s: { windMs: number; ms: number } = RECLUSE
     b: { x: 0.3 * apart, y: 0.3 * apart, r: 14 * apart, o: 1 - fade },
     done: t >= s.ms,
   };
+}
+
+/**
+ * How far your heart at stake has drained (Eric, Dec 13: "it's hard to tell how much time you have before you lose one... each one
+ * should tick, drain from top to bottom... we should be counting it live during your turn"): 0 (full) to 1 (empty) over the whole
+ * judged time (slowJudgeMs: the 5 s players are told plus the unsaid allowance), from when the board became yours, so it's empty at
+ * the very moment the rules cut it; null when none drains: not your board (a bot's heart goes by the think it rolled), not your move,
+ * no clock running, or this move's heart already cut (the rest of the move is free). `now`: the screen's time (online, the synced
+ * clock's; paused, the pause's start, where every clock stands).
+ */
+export function heartDrain(
+  b: { you: boolean; result: unknown; toMove: "crowd" | "boss" | null; turnAt: number | null; hearts: number; slashAt: number | null },
+  now: number,
+): number | null {
+  if (!b.you || b.result || b.toMove !== "crowd" || b.turnAt === null || b.hearts <= 0) return null;
+  // (A cut since the board became yours is this move's: slashAt is set at the cut, never before the turn it's on.)
+  if (b.slashAt !== null && b.slashAt >= b.turnAt) return null;
+  return unit((now - b.turnAt) / slowJudgeMs());
 }
 
 /**
