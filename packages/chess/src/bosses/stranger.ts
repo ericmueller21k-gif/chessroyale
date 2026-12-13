@@ -757,7 +757,7 @@ export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSett
  * fly out of it at `splitAt`, each on its square `flyMs` later (the board as it is takes them back as they land); the twister winds down
  * from `windAt` and he leaps home from `backAt`, there at `homeAt`; the end, `ms`. The server and solo wait `ms`, the clock too.
  */
-export const CYCLONE_SCENE = { leapAt: 80, landAt: 520, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3150, backAt: 3700, homeAt: 4150, ms: 4500 } as const;
+export const CYCLONE_SCENE = { leapAt: 0, landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3150, backAt: 3700, homeAt: 4180, ms: 4500 } as const;
 
 /** This battle's passive is the Cyclone (a Battle Tower floor of his that brings it, or the test switch): his Frostfire never comes. */
 export const cycloneBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.passive === "cyclone";
@@ -1036,8 +1036,8 @@ export interface StrangerView {
   passive?: "cyclone";
   /** His Cyclone on the board now (never which one is real), or none. */
   cyclone?: CycloneView | null;
-  /** The fakes that vanished (after crowd move `at`; shown as crowd turn `turn` began, after his move), or none. */
-  gone?: { at: number; turn: number; squares: string[] } | null;
+  /** The fakes that vanished (after crowd move `at`; shown as crowd turn `turn` began, after his move; `piece` their kind), or none. */
+  gone?: { at: number; turn: number; squares: string[]; piece?: string } | null;
 }
 
 const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
@@ -1150,7 +1150,7 @@ export const STRANGER: BossRules = {
     // (His Cyclone's fakes vanished after his move: as this turn begins, their poof. An ending, so the quiet around an ultimate never
     // holds it.)
     const gone = next.stranger?.gone;
-    if (gone && gone.turn === t.turn && gone.squares.length) t.events.push({ kind: "cycloneGone", turn: t.turn, squares: [...gone.squares] });
+    if (gone && gone.turn === t.turn && gone.squares.length) t.events.push({ kind: "cycloneGone", turn: t.turn, squares: [...gone.squares], ...(gone.piece ? { shape: gone.piece as BalloonShape } : {}) });
     // (The quiet around an ultimate (t.calm, BOSS_POWERS.ultQuiet; on a floor of several, another boss's too): the Frostfire strike's burn
     // due after this turn's move waits a turn, each quiet turn, as Grex's sparkler holds its stage, so it never burns inside it. Set as
     // the turn begins, so the judge weighs the burn only on the turn it comes (burnSquares). Review of #1396, item 4.)
@@ -1290,7 +1290,7 @@ export const STRANGER: BossRules = {
         // (His Cyclone: never which one is real.)
         ...(st.passive ? { passive: st.passive } : {}),
         ...(st.cyclone ? { cyclone: { at: st.cyclone.at, piece: st.cyclone.piece, from: st.cyclone.from, landed: [...st.cyclone.squares], squares: cycloneSquares(st.cyclone) } } : {}),
-        ...(st.gone ? { gone: { at: st.gone.at, turn: st.gone.turn, squares: [...st.gone.squares] } } : {}),
+        ...(st.gone ? { gone: { ...st.gone, squares: [...st.gone.squares] } } : {}),
       },
     };
   },
@@ -1522,7 +1522,7 @@ export const strangerBattle = {
         const ply = board.history.length;
         if (after !== board.fen) b.boards.set(board.id, { ...board, fen: after, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: after }] });
         material -= kept.fakes.length * value;
-        events.push({ kind: "cycloneGone", turn: p.turn, squares: [...kept.fakes] });
+        events.push({ kind: "cycloneGone", turn: p.turn, squares: [...kept.fakes], shape: kept.piece as BalloonShape });
         kept = null;
       }
     }
@@ -1561,7 +1561,7 @@ export const strangerBattle = {
     const ply = board.history.length;
     if (after !== board.fen) b.boards.set(board.id, { ...board, fen: after, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: after }] });
     const material = p.material - next.fakes.length * (PIECE_VALUE[c.piece] ?? 0);
-    b.state = { ...b.state, boss: { ...boss, powers: { ...p, material, stranger: { ...st, cyclone: null, gone: { at: boss.crowdMoves, turn: turnOf(boss), squares: [...next.fakes] } } } } };
+    b.state = { ...b.state, boss: { ...boss, powers: { ...p, material, stranger: { ...st, cyclone: null, gone: { at: boss.crowdMoves, turn: turnOf(boss), squares: [...next.fakes], piece: c.piece } } } } };
   },
 
   /** The storm's ask with his move now (the boss request's `storm`; solo's own), or null: none wanted (stormWanted). */

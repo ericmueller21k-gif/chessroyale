@@ -48,9 +48,11 @@ export type BannerScreen = "move" | "thinking" | null;
  * The queen banner this screen may play: the newest move's capture record, if it took a queen, and the screen is that
  * banner's (QUEEN DOWN! as his move lands, QUEEN SLAIN! while he thinks). Whether it still shows is bannerOn's.
  */
-export function dueQueenBanner(boss: { crowdSide: "w" | "b"; board: { history: readonly string[]; captures?: readonly Capture[] | null } }, screen: BannerScreen, battle = ""): QueenBanner | null {
+export function dueQueenBanner(boss: { crowdSide: "w" | "b"; board: { history: readonly string[]; captures?: readonly Capture[] | null }; powers?: { events?: readonly { kind: string }[] } | null }, screen: BannerScreen, battle = ""): QueenBanner | null {
   const c = screen ? newestCapture(boss.board) : null;
   const b = c ? queenBannerOf(c, boss.crowdSide, battle) : null;
+  // (The Stranger's Cyclone: the queen you took was a fake. Its poof plays, never QUEEN SLAIN!)
+  if (b?.kind === "slain" && boss.powers?.events?.some((e) => e.kind === "cyclonePoof")) return null;
   return b && (b.kind === "down" ? screen === "move" : screen === "thinking") ? b : null;
 }
 

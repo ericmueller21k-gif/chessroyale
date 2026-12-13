@@ -124,11 +124,11 @@ describe("the Cyclone's pick (the host's scores, the server's choice: pickCyclon
     // Staying put is best (the others worse): it stays, the fakes on the next two.
     expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(-0.2)], ["f6", p(-0.1)], ["g5", p(-1)]]))).toEqual({ squares: ["d8", "f6", "e7"], real: "d8" });
     // A tie with staying put: it stays.
-    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(0)], ["f6", p(0)]])).real).toBe("d8");
+    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(0)], ["f6", p(0)]]))?.real).toBe("d8");
     // Every other square past the cap: the two that pass it least hold fakes, and the real one stays put.
     expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(3)], ["f6", p(2)], ["g5", p(4)]]))).toEqual({ squares: ["d8", "f6", "e7"], real: "d8" });
     // The test switch: the real one stays put.
-    expect(pickCyclone("d8", scores, S, true).real).toBe("d8");
+    expect(pickCyclone("d8", scores, S, true)?.real).toBe("d8");
     // Fewer than two other squares scored: none.
     expect(pickCyclone("d8", new Map([["d8", 0.5], ["e7", 0.6]]))).toBeNull();
   });
@@ -198,7 +198,7 @@ describe("the Cyclone in a battle (the test switch ?power=cyclone)", () => {
     expect(r.bossToMove()).toBe(true);
     // What every device sees: the squares, never which one is real.
     expect(done!.result).toEqual({ at: 1, piece: "q", from: "d8", landed: c.squares, squares: [...c.squares].sort() });
-    const view = r.bossView()!.powers!.stranger as Record<string, unknown>;
+    const view = r.bossView()!.powers!.stranger!;
     expect(view.cyclone).toEqual(done!.result);
     expect(JSON.stringify(r.bossView())).not.toMatch(/"real"|"fakes"/);
     expect(r.boss!.powers!.events.at(-1)).toMatchObject({ kind: "cyclone", square: "d8", shape: "q", squares: c.squares });

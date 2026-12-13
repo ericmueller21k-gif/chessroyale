@@ -32572,6 +32572,23 @@ piece.bd-smashed {
   pointer-events: none;
   z-index: 3;
 }
+/* The Cyclone's twister (Dec 13): a cell of its sheet (CYCLONE_ART), scaled up as pixels, its foot on the square; over his figure as it
+   rises round him. Its poof: a cell of the poof's sheet. The three pieces flung out of it glow green as they come. */
+.sg-twister,
+.sg-poof {
+  position: absolute;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+}
+.sg-poof {
+  aspect-ratio: 1;
+}
+.pg-piece.sg-flung {
+  z-index: 4;
+  filter: drop-shadow(0 0 0.6cqw #8ce478) drop-shadow(0 0 0.3cqw #f0ffec);
+}
 /* Its ripples: one small canvas the board's size in the moment's layer, scaled up as pixels, under his figure. */
 .pg-layer > .sg-well-ripples {
   left: 0;

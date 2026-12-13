@@ -34,6 +34,17 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
 export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you."] as const;
 
 /**
+ * His line for the Cyclone, as the three pieces fly out of his twister (Eric, Dec 13; components/Stranger.tsx). Placeholders for Eric.
+ */
+export const STRANGER_CYCLONE_LINES = ["Which one is me?", "Guess well.", "Only one of them is real."] as const;
+
+/**
+ * His line when you take a fake (Eric, Dec 13: "he says something like 'not that one', or 'close' ... a couple variations"), as it
+ * vanishes in its poof. Which one: the event's pick, from the seed, the same on every screen.
+ */
+export const STRANGER_POOF_LINES = ["Not that one.", "Close, but no.", "That was only my shadow.", "That was only the wind."] as const;
+
+/**
  * His entrance on a Battle Tower floor of his own (Eric, Nov 27: "he walks out and the first thing he says is like 'you must be pretty
  * strong to have gotten this far' or something. And then he says something cool, and then the fight starts"): out of the elevator, the
  * first, then the second, then his blades (town/shops/tower-floor.ts STRANGER_ENTRANCE). The floor room's alone, never a battle's beat.

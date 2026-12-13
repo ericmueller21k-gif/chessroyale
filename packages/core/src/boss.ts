@@ -990,9 +990,9 @@ export interface StrangerState {
   cyclone?: CycloneState | null;
   /**
    * The fakes that vanished (after crowd move `at` with him to move, or after his move with the crowd's turn `turn` about to begin,
-   * which shows it): their squares. Null: none.
+   * which shows it): their squares and their kind. Null: none.
    */
-  gone?: { at: number; turn: number; squares: string[] } | null;
+  gone?: { at: number; turn: number; squares: string[]; piece?: string } | null;
 }
 
 /**
