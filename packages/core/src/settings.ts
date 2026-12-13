@@ -4959,7 +4959,9 @@ export const PAYMENTS = {
     { id: "coins-520", coins: 520, cents: 499 },
     { id: "coins-1100", coins: 1100, cents: 999 },
     { id: "coins-2300", coins: 2300, cents: 1999 },
-    { id: "coins-6000", coins: 6000, cents: 4999 },
+    // (6,550 since Dec 13, from 6,000: Eric, "I think it should be honestly like 30% extra"; its "+30%" chip is the coin pop-up's own
+    // math. The id stays: purchases store their pack's id, coins and cents. docs/decisions/2026-12-13-coin-reveal-and-best-value.md.)
+    { id: "coins-6000", coins: 6550, cents: 4999 },
   ] as readonly { id: string; coins: number; cents: number }[],
   /** The one currency (Stripe's code). A paid session in any other is never credited. */
   currency: "usd",
@@ -5057,6 +5059,23 @@ export const PAYMENTS = {
   screen: {
     coinsPerGame: 35,
     gamesPerHour: 4,
+  },
+  /**
+   * The coin reveal (Eric, Dec 13: "it starts making a pile of however many coins you got ... it shows your normal pile, and then it adds
+   * next to it your little bit of bonus"; the app's screens/CoinReveal.tsx): back from Stripe with coins credited, a pop-up where coins
+   * drop onto the pack's pile, then onto the bonus pile beside it, as the counts run up. One coin drawn for every `coinPer` coins, at
+   * least `minCoins` on the pack's pile (one on a bonus pile), at most `coinsMax` a pile (a 6-5-4-3-2-1 heap); each coin starts
+   * `coinGapMs` after the one before and falls for `fallMs`; the bonus pile starts `pauseMs` after the pack's last coin lands. A clink
+   * at most every `clinkGapMs`, as the end screen's coin strip.
+   */
+  reveal: {
+    coinPer: 200,
+    minCoins: 3,
+    coinsMax: 21,
+    coinGapMs: 80,
+    fallMs: 420,
+    pauseMs: 300,
+    clinkGapMs: 90,
   },
 } as const;
 

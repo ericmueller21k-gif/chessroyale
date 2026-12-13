@@ -32647,7 +32647,7 @@ html:has(.coins-scrim) {
     0 0 22px rgba(255, 210, 74, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
-/* A phone's last card alone on its row (today the 6,000, Best value): the whole width, its pile on the left, its words over its price
+/* A phone's last card alone on its row (today the 6,550, Best value): the whole width, its pile on the left, its words over its price
    on the right (the words wrap, so nothing overlaps from 320 px up). */
 .coins-pack.wide {
   grid-column: 1 / -1;
@@ -32776,6 +32776,107 @@ html:has(.coins-scrim) {
   }
   .coins-pop {
     max-width: 560px;
+  }
+}
+/* The coin reveal (Eric, Dec 13: "an animation, just like we have one when you get tickets ... a pop-up"; components/CoinReveal.tsx): the
+   end screen's blue window in the middle of the screen over the coin pop-up, one size from its first frame to its last: its title, the
+   piles' stage, each pile's count under it, the total, OK. Its numbers in the pixel type, each box as wide as its last value. */
+.coin-reveal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 5, 14, 0.55);
+}
+.coin-reveal {
+  box-sizing: border-box;
+  width: min(320px, 100%);
+  height: 316px;
+  display: grid;
+  grid-template-rows: 14px 132px 34px 32px 48px;
+  row-gap: 10px;
+  justify-items: center;
+  padding: 16px 14px 14px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  user-select: none;
+  animation: cr-in 260ms ease-out both;
+}
+@keyframes cr-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.cr-title {
+  margin: 0;
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 1px;
+  color: #ffd54a;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.cr-stage {
+  position: relative;
+  justify-self: stretch;
+}
+.cr-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cr-labels {
+  position: relative;
+  justify-self: stretch;
+}
+.cr-label {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cr-n {
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: normal;
+  text-align: center;
+  color: #fff;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.cr-label small {
+  font-size: 8px;
+  line-height: 10px;
+  color: #c9d0ff;
+}
+.cr-bonus .cr-n,
+.cr-bonus small {
+  color: #ffd54a;
+}
+.cr-total {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.cr-total-n {
+  text-align: left;
+}
+.cr-ok {
+  min-width: 120px;
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coin-reveal {
+    animation: none;
   }
 }
 .coin-dialog-back {

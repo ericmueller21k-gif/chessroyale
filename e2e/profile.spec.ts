@@ -783,7 +783,7 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
  * the pack, the price shown and a request id and going to Stripe's page; back at /shop?paid=… the coin pop-up opens and says how it went
  * (left without paying; paid, with the first purchase's pop-up), and the address is tidied.
  */
-test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes to Stripe's page; back at /shop?paid=… the pop-up says how it went", async ({ page }) => {
+test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes to Stripe's page; back at /shop?paid=… the pop-up says how it went, the coin reveal plays once (Dec 13), the best-value pack's bonus pile matching its +30%", async ({ page }) => {
   test.setTimeout(60_000);
   await asSignedIn(page, "stripe");
   await page.route("**/api/buy", async (route) => {
@@ -820,9 +820,43 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   });
   await page.goto("/shop?paid=cs_test_e2e");
   await expect(lead).toHaveText("200 coins added.");
+  // The coin reveal first (Dec 13): the 200 pack has no bonus, so one pile; then the first purchase's pop-up.
+  const reveal = page.getByTestId("coin-reveal");
+  await expect(reveal).toHaveAttribute("data-total", "200");
+  await expect(reveal).toHaveAttribute("data-bonus", "0");
+  await expect(page.getByTestId("coin-reveal-bonus")).toHaveCount(0);
+  await reveal.getByRole("button", { name: "OK" }).click();
+  await expect(reveal).toHaveCount(0);
   await expect(page.locator(".coin-first")).toContainText("Your coins are in.");
   expect(asked).toEqual({ session: "cs_test_e2e" });
   expect(new URL(page.url()).search).toBe("");
+  await page.locator(".coin-first").getByRole("button", { name: "OK" }).click();
+
+  // The best-value pack (Eric, Dec 13: "your normal pile, and then it adds next to it your little bit of bonus"): its card's chip says
+  // +30%, and the reveal's two piles are what $49.99 buys at the 200 pack's rate and the bonus, adding up to the coins credited, with the
+  // same +30%. The box keeps one size from its first frame to its last; a reload of the same address doesn't play it again.
+  await expect(page.locator(".coins-pack[data-pack='coins-6000'] .coins-more")).toHaveText("+30%");
+  await page.unroute("**/api/buy/paid");
+  await page.route("**/api/buy/paid", (route) => route.fulfill({ json: { status: "paid", coins: 6550, first: false } }));
+  await page.goto("/shop?paid=cs_test_best");
+  await expect(reveal).toHaveAttribute("data-cr", "run");
+  const size = async () => reveal.evaluate((el) => `${el.getBoundingClientRect().width}x${el.getBoundingClientRect().height}`);
+  const first = await size();
+  await expect(reveal).toHaveAttribute("data-base", "5024");
+  await expect(reveal).toHaveAttribute("data-bonus", "1526");
+  await expect(reveal).toHaveAttribute("data-total", "6550");
+  await expect(reveal).toContainText("+30% BONUS");
+  await expect(reveal).toHaveAttribute("data-cr", "done", { timeout: 10_000 });
+  expect(await size()).toBe(first);
+  await expect(page.getByTestId("coin-reveal-base")).toHaveText("5,024");
+  await expect(page.getByTestId("coin-reveal-bonus")).toHaveText("+1,526");
+  await expect(page.getByTestId("coin-reveal-total")).toHaveText("6,550");
+  await page.keyboard.press("Escape");
+  await expect(reveal).toHaveCount(0);
+  await expect(page.getByTestId("coins-layer")).toBeVisible();
+  await page.goto("/shop?paid=cs_test_best");
+  await expect(lead).toHaveText("6,550 coins added.");
+  await expect(reveal).toHaveCount(0);
 });
 
 test("refunds (payments PR 9): from your profile's coin line, a purchase's Refund, its confirmation, the message with its optional comment (Submit greyed until there's text), then the row greyed with its line; the item returns; the app's own card and buttons (Eric, Dec 2: no FF blue box); every row one height, 320 px too; held, Refund greyed; nothing moves", async ({ page }) => {

@@ -155,6 +155,42 @@ export function morePercent(pack: { coins: number; cents: number }, packs: reado
   return n >= 2 ? n : null;
 }
 
+/**
+ * The coin reveal's two piles (Eric, Dec 13: "your normal pile, and then it adds next to it your little bit of bonus"): a credited pack
+ * split into what it would give at the rate of the pack giving the fewest coins per dollar (`base`), and the rest (`bonus`), so the bonus
+ * is the same "+N%" its card's chip shows (`percent`, morePercent). The pack is found among `packs` (those on sale) by its coins; one
+ * with no chip (the 200), or coins no pack on sale gives, is one pile (`bonus` 0, `percent` null).
+ */
+export function revealSplit(coins: number, packs: readonly { coins: number; cents: number }[]): { base: number; bonus: number; percent: number | null } {
+  const pack = packs.find((p) => p.coins === coins);
+  const percent = pack ? morePercent(pack, packs) : null;
+  if (!pack || percent === null) return { base: coins, bonus: 0, percent: null };
+  const rate = Math.min(...packs.filter((p) => p.cents > 0).map((p) => p.coins / p.cents));
+  const base = Math.min(coins, Math.round(pack.cents * rate));
+  return { base, bonus: coins - base, percent };
+}
+
+/**
+ * The checkouts whose coin reveal has played on this device (Eric, Dec 13: it plays once a purchase): a reload of `/shop?paid=<session>`
+ * says the coins are in without playing it again. The last 20 kept; storage that fails just plays it again.
+ */
+const REVEALED = "hc-coin-reveals";
+export function revealShown(session: string): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem(REVEALED) ?? "[]") as unknown[]).includes(session);
+  } catch {
+    return false;
+  }
+}
+export function markRevealShown(session: string): void {
+  try {
+    const had = (JSON.parse(localStorage.getItem(REVEALED) ?? "[]") as unknown[]).filter((s) => typeof s === "string" && s !== session);
+    localStorage.setItem(REVEALED, JSON.stringify([...had, session].slice(-20)));
+  } catch {
+    // (No storage: it plays again on a reload.)
+  }
+}
+
 /** How many coins a pack's picture stacks (its size at a glance): 1 to 6, growing with the coins. */
 export const pileSize = (coins: number): number => (coins >= 5000 ? 6 : coins >= 2000 ? 4 : coins >= 1000 ? 3 : coins >= 500 ? 2 : 1);
 

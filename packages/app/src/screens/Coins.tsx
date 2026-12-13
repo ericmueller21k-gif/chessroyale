@@ -4,6 +4,8 @@ import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, returnsLeftLine, shop
 import { account, limitedGuest } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
+import { CoinReveal } from "../components/CoinReveal.tsx";
+import { loadCoin } from "../components/CoinStrip.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { play } from "../sound.ts";
 import { guestTap } from "../signup-prompt.ts";
@@ -23,6 +25,7 @@ import {
   heldTapDue,
   loadBuy,
   loadPurchases,
+  markRevealShown,
   morePercent,
   packRows,
   packTap,
@@ -37,6 +40,8 @@ import {
   refundUntilLine,
   returnAskLine,
   returnShopItem,
+  revealShown,
+  revealSplit,
   sendRefundComment,
   startStripeCheckout,
   statusWord,
@@ -240,7 +245,13 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
   );
 }
 
-type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "checkout"; pack: BuyPack } | { kind: "first" } | null;
+type Moment =
+  | { kind: "headsUp" }
+  | { kind: "band"; pack: string }
+  | { kind: "checkout"; pack: BuyPack }
+  | { kind: "first" }
+  | { kind: "reveal"; base: number; bonus: number; percent: number | null; img: HTMLImageElement | null; first: boolean }
+  | null;
 
 /**
  * The coin pop-up (Eric, Dec 2: "I don't even honestly think it needs its own page ... a whole screen pop up with an X in the top right
@@ -295,10 +306,21 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
         (r) => {
           if (!live) return;
           if (r.status === "paid") {
-            play("menuSelect");
             setNote(`${count(r.coins)} coins added.`);
-            if (r.first) setMoment({ kind: "first" });
-            void loadBuy().then((s) => live && setStatus(s), () => undefined);
+            // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
+            // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
+            const reveal = !revealShown(returned);
+            if (!reveal) play("menuSelect");
+            const packs = loadBuy().then(
+              (s) => (live && setStatus(s), s.packs),
+              () => PAYMENTS.packs,
+            );
+            if (!reveal) return void (r.first && setMoment({ kind: "first" }));
+            void Promise.all([packs, loadCoin()]).then(([sold, img]) => {
+              if (!live) return;
+              markRevealShown(returned);
+              setMoment({ kind: "reveal", ...revealSplit(r.coins, sold), img, first: r.first });
+            });
           } else if (r.status === "pending" && ++tries.n < 5) {
             setNote(r.message);
             setTimeout(() => live && ask_(), 2000);
@@ -440,6 +462,15 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
               // (The 16-17 band's money left changed: asked again.)
               void loadBuy().then((s) => setStatus(s), () => undefined);
             }}
+          />
+        )}
+        {moment?.kind === "reveal" && (
+          <CoinReveal
+            base={moment.base}
+            bonus={moment.bonus}
+            percent={moment.percent}
+            img={moment.img}
+            onClose={() => (play("menuClose"), setMoment(moment.first ? { kind: "first" } : null))}
           />
         )}
         {moment?.kind === "first" && (
