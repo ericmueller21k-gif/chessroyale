@@ -292,7 +292,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     (`width=1366`), and the browser scales the page to the screen, so every stylesheet and size the code reads sees a laptop-wide window
     (1366 × 1024 at 1024 × 768, 1366 × 949 at 1180 × 820). The computer's frame asks for a mouse, so `src/media.ts` lets a query that
     needs a computer's width and a mouse also hold on a touch screen on its side at least 1366 wide (a 12.9-inch iPad too); the town's
-    hints still say "Tap". Turned upright it goes back to `width=device-width`. Phones (sideways too:
+    hints still say "Tap". Turned upright it goes back to `width=device-width`; it checks again on every resize too (a foldable opened; Dec 13), so the `.tablet-across` frame never outlives the tablet. Phones (sideways too:
     `#rotate-lock`), upright tablets and computers never change. What asks for a real mouse (`REAL_MOUSE`, `(any-hover: hover)`: the
     live window and the wide home from 1280 px built around it) is left as written, so the tablet's home is the 1024 to 1279 px one, with
     no live window and nothing fetched. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
