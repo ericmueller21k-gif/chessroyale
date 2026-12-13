@@ -71,7 +71,15 @@ Lane: `social`.
   fighting the Hidden Boss.") names four accounts and carries none; it is each one's "challenged" line, with the same wait (the review
   of #1231, S-4).
 - **Your picks.** Each player's profile chooses which lines they see in their games: up to `QUICK_CHAT.maxLines`
-  phrases and `maxEmoji` emoji (the defaults until they choose). Bots use the whole list.
+  phrases (7 since Dec 13, was 10: the 1 v 1's start shows them a square each along your third rank) and `maxEmoji` emoji (the
+  defaults until they choose: good luck, have fun, nice move, wow, oops, GG, thanks; the crowd's three plans left them with the cap). A
+  stored list longer than the cap reads as its first `maxLines`. Bots use the whole list.
+- **The 1 v 1's start** (Dec 13, [2026-12-13-duel-start.md](../decisions/2026-12-13-duel-start.md); [ranked.md](ranked.md), "the
+  start"): from the vote's result to the first move, your picked lines are buttons on your side of the board and a tap says the line
+  from your pawn in a speech bubble (the town's look); the other player's lines come from their pawn. It's the game's chat (the app's
+  `DuelTalk`: the same relay, limits, mutes, ban and reports, and the line in the chat box too), so the buttons gray as the chat's own
+  quick lines would (a guest, a device too young, chat's opt-in off: a tap asks to turn it on; chat off, which shows no bubbles). The
+  one place a line shows over the board: Eric's named exception to "chat never over the board" (docs/rules/eric.md).
 - **Packs.** Free packs everyone has; more are sold in the shop (`QUICK_CHAT.packPrices`; `core/shop.ts` lists them
   as "chat" items; the shop's tab is off since Nov 8, `CHAT_PACKS_SHOP`).
 - **No system emoji in chat** (Dec 3). Quick chat's emoji are our 8 pixel emoji (`PIXEL_EMOJI`, the free pack `emoji-pixel`, ids `px-*`,

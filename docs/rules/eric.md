@@ -155,6 +155,10 @@ removed (old → new) and says whether any of them guards a rule here.
     field's quick chat button since Dec 3, with Eric's OK: "yes, you can change that test guard"); `packages/app/test/chat.test.ts`, "while a
     panel is on screen nothing is unread; hidden, a new line counts as unread (no bubble: Eric, Nov 4)".
   - Decision: [2026-11-04-crowd-votes-afk.md](../decisions/2026-11-04-crowd-votes-afk.md).
+  - Named exception (Eric, Dec 13: "you click one of those and then it says it, not in the actual chat box, but… your pawn sort of says it,
+    like when you're in the town… if they say something, it comes out of their pawn as a text box as well"): the 1 v 1's start, from the
+    vote's result to the first move window, where each player's line shows in a speech bubble over their own pawn on the board (and in the
+    chat box too). Nowhere else, and gone when play starts. [2026-12-13-duel-start.md](../decisions/2026-12-13-duel-start.md).
 
 ## The town square
 

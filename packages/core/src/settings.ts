@@ -4371,7 +4371,7 @@ export const SOLO_ABANDON = {
 /** One of 1 v 1's time controls: a bank for the game and an increment after every timed move, as chess writes them. */
 export interface DuelControl {
   id: string;
-  /** Chess's own name for it ("Blitz"): the overlay reads "Timer: Blitz 3+2". */
+  /** Chess's own name for it ("Blitz"): the vote's result says "Blitz 3+2", and the zone of that name flashes. */
   name: string;
   baseSeconds: number;
   incrementSeconds: number;
