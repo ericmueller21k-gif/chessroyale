@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { asAdmin, tapInTown, test, townReady } from "./helpers.ts";
-import { ZEBRA_BACK_LINES, ZEBRA_OUTSIDE_LINES } from "../packages/app/src/town/shops/zebra-lines.ts";
+import { ZEBRA_BACK_LINES, ZEBRA_OUTSIDE_LINES, ZEBRA_TALK } from "../packages/app/src/town/shops/zebra-lines.ts";
 
 /**
  * Rolling Dough, Don Dough's bakery (Nov 11; docs/areas/town-square.md, "Inside a shop"), on a phone and a computer, as an admin (Don
@@ -17,7 +17,6 @@ import { ZEBRA_BACK_LINES, ZEBRA_OUTSIDE_LINES } from "../packages/app/src/town/
  */
 test.use({ actionTimeout: 15_000 });
 const SHOTS = process.env.ZEBRA_SHOTS;
-const ZEBRA_LINES = { draw: "Hey! Who let HIM back here?!", relax: "Relax, relax. Put the bread down.", challenge: "So. You came to play, or to watch the stream?" };
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -413,7 +412,7 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: string[]; lines: string[] } }).__zb);
   // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line.
   expect(zb.steps).toEqual(["stand", "draw", "aim", "relax", "lower", "challenge", "done"]);
-  expect(zb.lines).toEqual([ZEBRA_LINES.draw, ZEBRA_LINES.relax, ZEBRA_LINES.challenge]);
+  expect(zb.lines).toEqual([ZEBRA_TALK.draw.text, ZEBRA_TALK.relax.text, ZEBRA_TALK.challenge.text]);
   // The walk-out: all four kept in the back room, picked up one by one, each carried, every goon and Don fading out through the door.
   expect(zb.outOn).toBe(true);
   expect(zb.kept[0]).toBe(4);

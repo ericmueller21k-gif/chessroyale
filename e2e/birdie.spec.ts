@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BIRDIE_SIGN } from "@chessroyale/core";
 import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts";
+import { TIPS } from "../packages/app/src/power-tips.ts";
 import { chooseMove, phase, quiet, recordFrames, recorded, yourMove } from "./boss-battle.ts";
 
 /**
@@ -484,8 +485,9 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
  */
 test("Birdie's power tip: his line then the God King's as the first warning comes; a second battle (count 2) without the switch, none", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
-  const BOSS = "All aboard! Clear the tracks!";
-  const KING = "See the yellow sign? Move that piece. His train only hits the one under the sign.";
+  const TRAIN_TIP = TIPS.find((t) => t.boss === "birdie" && t.power === "train")!.lines;
+  const BOSS = TRAIN_TIP[0]!.text;
+  const KING = TRAIN_TIP[1]!.text;
   await asAdmin(page);
   for (const [n, sw] of [[1, "&tip=all"], [2, ""]] as const) {
     await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=birdie&power=train&mode=raid${sw}`);

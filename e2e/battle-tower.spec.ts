@@ -5,6 +5,7 @@ import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, flo
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor, BOARD_SEL, matchScreens } from "./helpers.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
+import { SAWYER_LINES } from "../packages/app/src/characters/sawyer.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
 import { memProbe } from "./mem-probe.js";
@@ -973,7 +974,7 @@ test("a shared floor (audit 2, finding 1): every boss drawn from his own part: S
   expect(banners.some((l) => l.startsWith("Sawyer: SAW CUT!"))).toBe(true);
   expect(banners.filter((l) => l.includes("SAW CUT") && !l.startsWith("Sawyer"))).toEqual([]);
   // His power's words by his own part of the bar (a computer's: over his own figure), never hers (characters/sawyer.ts, `power`).
-  const his = ["Mind the gap.", "Keep off the cut!", "Snip snip.", "Clean cut."];
+  const his = SAWYER_LINES.power!;
   const words: string[] = await page.evaluate(() => (window as any).__words);
   expect(words.filter((l) => his.includes(l.split("|")[1]!)).length).toBeGreaterThan(0);
   expect(words.filter((l) => his.includes(l.split("|")[1]!) && l.split("|")[0] !== "sawyer")).toEqual([]);

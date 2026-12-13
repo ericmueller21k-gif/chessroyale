@@ -1,9 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_TALK } from "@chessroyale/core";
-import { test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { inText, test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
-import { RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
+import { KING_VS_RECLUSE, RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
+import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { RECLUSE_PALETTE } from "../packages/app/src/characters/recluse.ts";
 import { pacedLine } from "../packages/app/src/paced-line.ts";
 
@@ -104,8 +105,8 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   // own, as "START!" comes (checked at the end: it may wait for his line to type out), never one of his usual ones.
   const intro = await watchFor(page, { stare: { selector: `${figure()}[data-anim="stare"]` } });
   const kingIntro = await watchFor(page, {
-    foe: { selector: ".gk-bubble", text: /tremendous power|faint against this one|no ordinary boss/ },
-    usual: { selector: ".gk-bubble", text: /Tap me when it counts|Call me if it gets ugly|Say the word|My blade is yours/ },
+    foe: { selector: ".gk-bubble", text: inText(KING_VS_RECLUSE.intro) },
+    usual: { selector: ".gk-bubble", text: inText(KING_LINES.intro) },
   });
   await yourMove(page, WAIT);
   expect(await intro.seen()).toEqual({ stare: true });
@@ -128,8 +129,8 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   await expect(crowns).toHaveAttribute("aria-label", "3 charges left");
   const mocked = await watchFor(page, {
     slam: { selector: `${figure()}[data-anim="slam"]` },
-    mock: { selector: ".bc-bubble", text: /psychology|beginner's move|crutch|None of it is chess/ },
-    king: { selector: ".gk-bubble", text: /won't take hold|shrugs off my strength|can't reach him/ },
+    mock: { selector: ".bc-bubble", text: inText(RECLUSE_LINES.mock) },
+    king: { selector: ".gk-bubble", text: inText(KING_VS_RECLUSE.blocked) },
   });
   const king = page.getByRole("button", { name: /God King: tap to summon/ });
   // (Once he has finished what he was saying: a line said while another is up waits its turn, and lapses after 5 s.)
@@ -165,7 +166,7 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
     close: { selector: `${figure()}[data-anim="spellClose"]` },
     banner: { selector: ".fight-banner.power-cut", text: /BULLET!/ },
     sub: { selector: ".fight-banner.power-cut", text: /No added time\./ },
-    line: { selector: ".bc-bubble", text: /thinking too much|staring at the board|All that thinking/ },
+    line: { selector: ".bc-bubble", text: inText(RECLUSE_LINES.bullet) },
     warn: { selector: ".fight-banner.power-cut", text: /RAGE!/ },
   });
   await play(page, await quiet(page), WAIT);
@@ -206,7 +207,7 @@ test("an admin fights him in Boss alone: the stare, Maia at its top, no strikes,
   // (nothing said twice at once).
   const plus = await watchFor(page, {
     text: { selector: ".rc-plus", text: /^\+10 s a move from now on$/ },
-    line: { selector: ".bc-bubble, .bc-bar-bubble", text: /Lottery, not chess|Too fast for chess|Bah\. Fine: ten seconds/ },
+    line: { selector: ".bc-bubble, .bc-bar-bubble", text: inText(RECLUSE_LINES.bulletPlus) },
     dock: { selector: ".boss-dock-status", text: /\+10 s a move/ },
     consult: { selector: `${figure()}[data-anim="consult"]` },
   });
@@ -1174,7 +1175,7 @@ test("out of hearts (?phase=2, the admins' \"Lose a heart (testing)\"): your boa
   await expect.poll(async () => (await simulNow(page))?.playing ?? false, { timeout: 60_000 + ADDED_MS }).toBe(true);
   const btn = page.getByRole("button", { name: "Lose a heart (testing)" });
   const last = await watchFor(page, {
-    line: { selector: ".bc-bubble, .bc-bar-bubble", text: /Your last heart|No hearts left|No more lines\. Only the board\./ },
+    line: { selector: ".bc-bubble, .bc-bar-bubble", text: inText(RECLUSE_LINES.slash.last) },
     word: { selector: ".rc-big.rc-wasted .rc-wasted-word", text: /^TOO SLOW$/ },
   });
   for (let left = RECLUSE_PHASE2.hearts - 1; left >= 0; left--) {

@@ -3,6 +3,7 @@ import { devices, expect, type Page } from "@playwright/test";
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { asServerAdmin, asSignedIn, submitMove, tapInTown, test } from "./helpers.ts";
+import { KING_VS_RECLUSE } from "../packages/app/src/characters/recluse-lines.ts";
 
 /**
  * The Hidden Boss's room challenge (Eric, Nov 12 and 13; docs/areas/town-square.md, "His room's challenge"): up his walk-up to the top
@@ -256,7 +257,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   // computer, and their pop-in dipped into it, main's red 1 run in 6): a line said in each of those beats (`sayKing`), popping in under the
   // watch above, and at rest clear of your teammates and their checks down to its pop-in's step the watch sees (2 px lower, at 2/3 of
   // its opacity; the watch's 1 px for a box's fractions). (On a computer they used to sit 4 px into the checks.)
-  for (const [at, line] of [[640, "I sense a tremendous power within this foe."], [1640, "This is no ordinary boss. Trust your own moves."]] as const) {
+  for (const [at, line] of [[640, KING_VS_RECLUSE.intro[0]!], [1640, KING_VS_RECLUSE.intro[2]!]] as const) {
     await page.evaluate(
       ([at, line]) =>
         new Promise<void>((done) => {

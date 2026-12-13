@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
-import { BOARD_SEL, engineTop, named, soloFromHome, submitMove, test, bossAloneFromHome, pickMode } from "./helpers.ts";
+import { BOARD_SEL, anyOf, engineTop, named, soloFromHome, submitMove, test, bossAloneFromHome, pickMode } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
+import { KING_LINES } from "../packages/app/src/godKing.ts";
 
 /** page.evaluate that shrugs off a dropped execution context (seen under heavy load while the page carries on). */
 async function safely<T>(f: () => Promise<T>, fallback: T): Promise<T> {
@@ -268,7 +269,7 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   // (Each blow's "−N": the God King's own, or the boss's when it attacks him itself, like Hollow.)
   await expect(page.locator(".ls-dmg, .ka-hp").first()).toBeVisible({ timeout: 6_000 });
   await expect(page.getByRole("img", { name: "The God King has fallen" })).toBeVisible({ timeout: 8_000 });
-  await expect(page.getByRole("status", { name: /^(Finish… it… for me\.|Tell the crown I held the line\.|Go on\. The throne is yours to win\.)$/ })).toBeVisible({ timeout: 3_000 });
+  await expect(page.getByRole("status", { name: anyOf(KING_LINES.lastWords) })).toBeVisible({ timeout: 3_000 });
   // Then the same position again, a full clock, his charges gone, the move he took back barred.
   await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("play");
   const again = await page.evaluate(() => {

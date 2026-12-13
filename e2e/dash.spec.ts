@@ -4,7 +4,7 @@ import { BOSS_CLOCK, BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP } from "@ch
 import { hangOnTimeline, stallTimeline } from "@chessroyale/chess";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES, DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../packages/app/src/characters/dash-lines.ts";
 import { DASH_LIE, DASH_LIE_AT } from "../packages/app/src/characters/dash-lie.ts";
-import { BOARD_SEL, asAdmin, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, inText, openBossRaid, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -413,7 +413,7 @@ for (const [right, held] of [
     expect(seen.counts.some((c) => c === "1.0" || c === "0.9")).toBe(true);
     expect(seen.doneBoards.length).toBeGreaterThan(0);
     for (const b of seen.doneBoards) expect(b).toBe(piecesOf(start.fen));
-    if (right === 3) expect(seen.said.some((s) => /Close, but not quite!|Not even close\.|So close, cuz!|Right there, but not quite|Way off, my guy|Not even in the same zip code/.test(s))).toBe(true);
+    if (right === 3) expect(seen.said.some((s) => inText([...DASH_RUSH_LINES.close, ...DASH_RUSH_LINES.far]).test(s))).toBe(true);
     expect(errors).toEqual([]);
   });
 

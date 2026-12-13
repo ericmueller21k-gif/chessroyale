@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { POWER_FX } from "@chessroyale/chess";
-import { BOARD_SEL, test, watchFor, watchSpans, bossAloneFromHome , readsProfile } from "./helpers.ts";
+import { BOARD_SEL, anyOf, inText, test, watchFor, watchSpans, bossAloneFromHome , readsProfile } from "./helpers.ts";
+import { BIGBOY_LINES } from "../packages/app/src/characters/bigboy.ts";
 import { phase, play, powers, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -33,7 +34,7 @@ test("Big Boy's snack before move 1, your move's knock, and his tower's first bl
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?debug&clock=60&boss=bigboy&laststand=0");
-  const snackSeen = await watchFor(page, { snack: { selector: ".pm-snack .bb-snack" }, nom: { selector: ".bc-bubble", text: /Nom nom\.|Yummy pawn!|Snack time!/ } });
+  const snackSeen = await watchFor(page, { snack: { selector: ".pm-snack .bb-snack" }, nom: { selector: ".bc-bubble", text: inText(BIGBOY_LINES.snack!) } });
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   const boss = await page.evaluate(() => (window as any).match.boss);
@@ -60,7 +61,7 @@ test("Big Boy's snack before move 1, your move's knock, and his tower's first bl
     banner: { selector: ".fight-banner.power-cut", text: /TOY BLOCK!/ },
     flight: { selector: ".pw-flight.blockFly" },
     caster: { selector: ".pm-block .pm-caster" },
-    line: { selector: ".bc-bubble", text: /^(Catch!|Blocky!|My toy!|Stack it!)$/ },
+    line: { selector: ".bc-bubble", text: anyOf(BIGBOY_LINES.power!) },
   });
   await play(page, await quietMove(page, offTower(["g1f3", "b1c3"])), { timeout: 60_000 });
   await expect.poll(async () => (await soundsHeard(page)).map((s) => s.split(":")[0]), { timeout: 10_000 }).toContain("move");
