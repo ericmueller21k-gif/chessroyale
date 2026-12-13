@@ -1766,6 +1766,13 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 13, 09:20Z
+- Part B → PR #1387 (draft), head 7c67ea83. Director read the server bits: /api/tower/end (endTowerRun: newTowerRun's end without the
+  INSERT, guarded in-batch, 404/409) and test-ladder staleAdmin: OK. Crowns: phones good; computer still tight → helper
+  session_01JuCWRsxZNgTTtwWEfK4bC6 (Opus medium) on the same branch. Then CI → merge on green.
+- Follow-up seen by B: the 50 v 50 cut screen is 822 tall at 900 x 700 (window 700): add to next week's list.
+- Part A (vHjr25…) still running. Then duel-start (xhigh alone).
+
 ## Dec 13, ~07:55Z — queue (Eric GO on small changes; he's asleep, no pings)
 1. Running: small-changes-A (vHjr25…), small-changes-B (zVxSKq…), both Opus high. Done: blue-buy-pop fccfb27a; shop-room-sharp → PR #1386 (CI watcher blxpe0woj, stills good, merge on green).
 2. When a slot frees: small-changes-A (briefs/small-changes-A.md), then small-changes-B. Two Opus high at once max.
