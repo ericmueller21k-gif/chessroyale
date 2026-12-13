@@ -304,6 +304,18 @@ export interface TurnContext {
    * Scramble Rush) holds it.
    */
   quiet?: boolean;
+  /**
+   * The quiet around an ultimate holds at this turn change (BOSS_POWERS.ultQuiet: his own window, or on a floor of several any boss's):
+   * the dispatcher skips the passive; an everyTurn that starts something of its own (Dash's clock fit and pop-off) leaves it, and one
+   * under way holds its count (Grex's sparkler). His ultimate's own steps go on.
+   */
+  calm?: boolean;
+  /**
+   * A floor of several (BOSS_POWERS.ultQuiet.floorWide): another boss's window holds at this turn change and his own doesn't, so no
+   * ultimate of his starts: the dispatcher holds his ultimate's step, and an everyTurn that warns of one of his own leaves it (Dash's
+   * Scramble Rush). One already warned goes on.
+   */
+  floor?: boolean;
 }
 
 /**
@@ -321,6 +333,12 @@ export interface BossRules {
   ultimateOnHisTurn?: boolean;
   /** The test trigger is worked out at his turn, after his move (Wrangler's line-up): kept until its ultimate comes. */
   triggerAtHisTurn?: boolean;
+  /**
+   * His move has put the ultimate due at crowd turn `turn` on the board already (Wrangler's line-up, or the trigger's stand-in drag):
+   * on a floor of several the quiet around another boss's ultimate never holds its step (BOSS_POWERS.ultQuiet.floorWide), so it lands
+   * with what's on the board. His turn doesn't prepare one while that quiet holds.
+   */
+  prepared?(p: BossPowerState, turn: number): boolean;
   /**
    * Several bosses on one side: its ultimate can't wait for his own turn change (Chandy's last chance used it, Nov 19 to Nov 26: no
    * boss does now; docs/decisions/2026-11-26-chandy-mate-dodge.md), asked at every turn change (`p`: his powers as his last turn left them; `t.crowdMoves`: the side's allowed
@@ -375,6 +393,12 @@ export interface BossRules {
    * `turn` is picked, or null (none shown). The King's strike adds nothing to it.
    */
   meter?(p: BossPowerState, turn: number, s: BossPowerSettings): number | null;
+  /**
+   * His own meter, full as a turn begins, brings his ultimate's warning then (Chandy's Dodge): the quiet around an ultimate's look ahead
+   * reads it (quietAhead). Left out: his own meter warns of nothing that can be known a turn ahead (Birdie's Fall and the Hidden Boss's
+   * bullet clock come at once; Wrangler's can sit full looking for a line-up).
+   */
+  meterWarns?: boolean;
   /** As a crowd turn begins, first: what wore off (its passive's state after its turns). */
   wearOff?(next: BossPowerState, t: TurnContext): void;
   /**
@@ -390,6 +414,17 @@ export interface BossRules {
    * as the previous turn left it, before anything wears off.
    */
   ultimateRunning?(p: BossPowerState, turn: number, s: BossPowerSettings): boolean;
+  /**
+   * The quiet window's middle (BOSS_POWERS.ultQuiet): its ultimate's own effect still runs on crowd turn `turn`, for a boss whose
+   * ultimateRunning also holds the meter spent for good after his last (`ults` at the cap: Timber's, Alfil's, the Stranger's...) or a
+   * lasting form (Armored Birdie). Left out: ultimateRunning.
+   */
+  ultEffect?(p: BossPowerState, turn: number, s: BossPowerSettings): boolean;
+  /**
+   * An ultimate of his own beside the meter's, for the quiet window (Dash's Scramble Rush: warned through `warned`): the crowd turn it
+   * came, or null: none yet.
+   */
+  ultOwn?(p: BossPowerState): number | null;
   /** Every turn after the ultimate's step (Grex's barrage). */
   everyTurn?(next: BossPowerState, t: TurnContext): void;
   /**
@@ -639,6 +674,17 @@ export interface BossStep {
   /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
   /**
+   * By the kind due: it's his ultimate (or comes with it: Hollow's and Dash's extra moves), so the quiet around an ultimate never holds
+   * it (BOSS_POWERS.ultQuiet). Any other step waits while the window holds (the runner's dueStep), unless it's `owed`.
+   */
+  ultimate?: StepKinds;
+  /**
+   * The turn can't go on without it once it's due: the players' own tries set it off (Hollow's dark playing your move, Boss alone, the
+   * 3rd or 7th bulb out), and the turn's only move is its answer. The quiet around an ultimate never holds it (BOSS_POWERS.ultQuiet):
+   * held, the turn would never end (the review of #1396, item 1).
+   */
+  owed?: boolean;
+  /**
    * Its answer is the crowd's move this turn, played for it (Boingo's funhouse). Online it's asked as his own move is: of two devices
    * with one seed, compared (BOSS_CHECK); with no engine anywhere, a random allowed move; and nobody sees him think over it.
    */
@@ -800,6 +846,92 @@ export function unleashed(next: BossPowerState, s: Pick<RageRates, "ragePerMater
   return next;
 }
 
+/**
+ * The rage meter's own numbers as crowd turn `turn` begins (`fen`: the position then; `still`: a Battle Tower item holds its time
+ * back): the most material lost and the charge with the time since his powers' turn. The dispatcher's prepareTurn reads them, and so
+ * does the quiet window's look ahead (quietAhead), so the two never disagree.
+ */
+export function meterAt(p: BossPowerState, fen: string, crowd: Side, turn: number, s: RageRates = BOSS_POWERS, still = false): { lost: number; charge: number } {
+  const lost = Math.max(p.lost, p.material - materialOf(fen, other(crowd)));
+  const moved = p.turn > 0 ? Math.max(0, turn - p.turn) : 0;
+  return { lost, charge: (p.charge ?? 0) + (still ? 0 : moved * rageTick(p.judged, s)) };
+}
+
+// ---------------- The quiet around an ultimate (Eric, Dec 13; BOSS_POWERS.ultQuiet) ----------------
+
+/**
+ * His ultimate holds on crowd turn `turn`: it came then (`ultAt`) or its effect still runs (ultEffect, else ultimateRunning; read as
+ * the dispatcher reads ultimateRunning, from his state as his last turn left it).
+ */
+export function ultHolds(p: BossPowerState, rules: Pick<BossRules, "ultEffect" | "ultimateRunning">, turn: number, s: BossPowerSettings = BOSS_POWERS): boolean {
+  if (p.ultAt === undefined) return false;
+  if (turn <= p.ultAt) return true;
+  const effect = rules.ultEffect ?? rules.ultimateRunning;
+  return !!effect && effect(p, turn, s);
+}
+
+/** The last crowd turn an ultimate of his held, as far as his state shows (ultRan, ultAt, his own: ultOwn), or null: none yet. */
+function ultLast(p: BossPowerState, rules: Pick<BossRules, "ultOwn">): number | null {
+  const turns = [p.ultRan, p.ultAt, rules.ultOwn?.(p) ?? undefined].filter((x): x is number => x !== undefined);
+  return turns.length ? Math.max(...turns) : null;
+}
+
+/**
+ * The quiet around an ultimate holds for him on crowd turn `turn` (his powers as set up for it; his turn after the crowd's move
+ * belongs to that turn): none of his powers but his ultimate's starts (BOSS_POWERS.ultQuiet; Eric, Dec 13). The window: `before`, the
+ * turn it's due (warned and still to come: the meter's `warnAt` or his own warning, BossRules.warned); every turn it holds (ultHolds;
+ * his own beside it, ultOwn, its turn); and `after` turns from the last of those. An ultimate with no warning (Lights out sets `ultAt`
+ * as its turn begins; Wrangler's showdown waits a turn after his drag instead, pig.ts showdownDue) has no turn before to know. One
+ * boss's: a floor of several asks it of each (the runner's `calm`, BossPowerSettings.ultQuiet.floorWide). Pure: the server, solo and
+ * the sims agree.
+ */
+export function quietOf(p: BossPowerState | null | undefined, rules: BossRules | null | undefined, s: BossPowerSettings = BOSS_POWERS, turn = p?.turn ?? 0): boolean {
+  const q = s.ultQuiet;
+  if (!p || !rules || !q?.on) return false;
+  if (q.before > 0 && p.ultAt === undefined && (p.warnAt !== undefined || !!rules.warned?.(p))) return true;
+  if (ultHolds(p, rules, turn, s)) return true;
+  const last = ultLast(p, rules);
+  return last !== null && turn <= last + Math.max(0, Math.round(q.after));
+}
+
+/**
+ * The quiet will hold for him as the crowd's next turn begins (asked at his turn, the crowd's move played: `fen`, the position now):
+ * by quietOf on that turn, or his rage meter full then (meterAt, the danger line: dangerCharge, the test switch `test`; his own meter
+ * that warns: BossRules.meterWarns), so its warning comes. What his turn sets off and shows as that turn begins (Wrangler's drag, Moo's beam, a balloon's landing...) waits
+ * then, and never shares the warning's turn. A warning his ultimate's own rule holds back that turn (the Stranger's, for his strike's
+ * burn) reads as coming: what his turn sets off waits one turn more.
+ */
+export function quietAhead(boss: BossState, fen: string, rules: BossRules | null | undefined, s: BossPowerSettings = BOSS_POWERS, test = ""): boolean {
+  const p = boss.powers;
+  if (!p || !rules || !s.ultQuiet?.on) return false;
+  const turn = p.turn + 1;
+  if (quietOf(p, rules, s, turn)) return true;
+  if (s.ultQuiet.before <= 0 || p.ultAt !== undefined || p.warnAt !== undefined || p.noUlt || ultCapped(p)) return false;
+  if (rules.ultimateMax !== undefined && (p.ults ?? 0) >= rules.ultimateMax) return false;
+  if (rules.meter && !rules.meterWarns) return false;
+  const powers = bossPowers(boss);
+  if (powers && test === powers.ultimate && turn >= 2 && !p.ults) return true;
+  // (His own meter that warns (Chandy's Dodge): full as that turn begins, its warning comes. Review of #1396, item 2.)
+  if (rules.meter) return (rules.meter(p, turn, s) ?? 0) >= 1;
+  const speed = rageSpeedOf(boss.id, s);
+  const m = meterAt(p, fen, boss.crowdSide, turn, s);
+  const charge = dangerCharge(boss.id ?? "", { ...p, ...m }, speed, s);
+  return rageNow({ ...p, lost: m.lost, charge }, speed, s) >= s.rageFull;
+}
+
+/**
+ * A boss's hook asks whether the quiet holds (BOSS_POWERS.ultQuiet): the match's answer (Battle.calm: a floor of several, every
+ * boss's), or with no match to ask (a test's battle), never. `ahead`: or as the crowd's next turn begins (asked at his turn).
+ */
+export const calmNow = (b: Pick<Battle, "calm">, ahead = false): boolean => !!b.calm?.(ahead);
+
+/**
+ * His own window holds now or will as the crowd's next turn begins (quietOf, quietAhead), for a hook with no match to ask (a boss's
+ * `asks`, `specialMove`: `fen`, the position at his turn). The match's own answer (calmNow) adds a floor's other bosses.
+ */
+export const quietSoon = (boss: BossState, fen: string, rules: BossRules, s: BossPowerSettings = BOSS_POWERS, test = ""): boolean =>
+  quietOf(boss.powers, rules, s) || quietAhead(boss, fen, rules, s, test);
+
 /** The rage meter is full. */
 export const meterFull = (next: BossPowerState, t: Pick<TurnContext, "s" | "rageSpeed">): boolean => rageNow(next, t.rageSpeed, t.s) >= t.s.rageFull;
 
@@ -904,4 +1036,10 @@ export interface Battle {
    * out), BOSS_POWERS. A hook that reads a meter outside his turn's step reads it at these (Folio's creaseDue).
    */
   rageRates?(): BossPowerSettings;
+  /**
+   * The quiet around an ultimate holds now (BOSS_POWERS.ultQuiet): this boss's window, or on a floor of several any boss's (floorWide).
+   * `ahead`: or it will as the crowd's next turn begins (asked at his turn, by what his turn sets off, shown as that turn begins). Left
+   * out (a test's battle): never.
+   */
+  calm?(ahead?: boolean): boolean;
 }

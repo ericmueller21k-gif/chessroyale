@@ -1,8 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_BRAIN, BOSS_POWERS, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, type Settings } from "@chessroyale/core";
-import { FIRE_BURN_MS, KING_ATTACK, applyMove, blockedBy, choosePieThrow, powerFxMs, bossMoveFrom, bossShowMs, bossTurnShowMs, dragOptions, powerMomentMs, extraMoveCandidates, inCheck, initPowers, legalMoves, runJudgeJob, lightsOutTimeline, lineups, passTurn, pieceAt, queenSlain, sanLineToUci, sideToMove, withPiece, withoutPiece, type BoardScore, type BossMoveKind, type EngineLike, type HumanEngineLike, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { FIRE_BURN_MS, KING_ATTACK, applyMove, materialOf, blockedBy, choosePieThrow, powerFxMs, bossMoveFrom, bossShowMs, bossTurnShowMs, dragOptions, powerMomentMs, extraMoveCandidates, inCheck, initPowers, legalMoves, runJudgeJob, lightsOutTimeline, lineups, passTurn, pieceAt, queenSlain, sanLineToUci, sideToMove, withPiece, withoutPiece, type BoardScore, type BossMoveKind, type EngineLike, type HumanEngineLike, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type LobbyIO, type ServerScoreRequest } from "../src/lobby.ts";
 import { serveAll } from "./engine-fake.ts";
+
+/** `fn` with the quiet around an ultimate off (BOSS_POWERS.ultQuiet: as before Dec 13), then as it was. */
+function quietOff<T>(fn: () => T): T {
+  const q = BOSS_POWERS.ultQuiet;
+  const was = q.on;
+  q.on = false;
+  try {
+    return fn();
+  } finally {
+    q.on = was;
+  }
+}
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -117,7 +129,38 @@ function hostBoss(L: ReturnType<typeof setup>) {
 }
 
 describe("boss powers online", () => {
-  it("the gingerbread man: everyone sees the same freeze and blizzard, the clock waits for them, picks and jobs follow the allowed moves", () => {
+  it("the quiet around an ultimate online (BOSS_POWERS.ultQuiet; Eric, Dec 13): the warning's turn comes alone, the same for everyone (the freeze due then waits)", () => {
+    const L = raid({ bossId: "gingerbread", bossPowerTest: "blizzard", bossKillEvery: 99 });
+    crowdMove(L);
+    hostBoss(L);
+    const b1 = L.last("p1", "boss")!;
+    const b2 = L.last("p2", "boss")!;
+    expect(b1.boss.powers).toEqual(b2.boss.powers);
+    expect(b1.boss.powers!.events.map((e) => e.kind)).toEqual(["warn"]);
+    expect(b1.boss.powers!.frozen).toBeNull();
+    expect(b1.until - b1.now).toBe(bossShowMs(b1.boss.lastMove) + powerFxMs({ kind: "warn" }));
+  });
+
+  it("the quiet around an ultimate online: the turn after the blizzard comes alone too, the same for everyone; the freeze waiting since the warning comes the turn after that (the review of #1396's gaps)", () => {
+    const L = raid({ bossId: "gingerbread", bossPowerTest: "blizzard", bossKillEvery: 99 });
+    // (Each turn as it begins, from the boss's message as his move lands: its events, the same for both.)
+    const turns: string[][] = [];
+    for (let turn = 2; turn <= 7; turn++) {
+      crowdMove(L);
+      hostBoss(L);
+      const b1 = L.last("p1", "boss")!;
+      expect(L.last("p2", "boss")!.boss.powers, `turn ${turn}`).toEqual(b1.boss.powers);
+      turns.push(b1.boss.powers!.events.map((e) => e.kind));
+      L.advance(b1.until - L.now + 10);
+    }
+    // (Turn 2 the warning; 3 the blizzard; 4 and 5 its thaws, the ice gone on 5; 6 the turn after; 7 the freeze.)
+    expect(turns.slice(0, 4)).toEqual([["warn"], ["blizzard"], ["thaw"], ["thaw"]]);
+    expect(turns[4]).toEqual([]);
+    expect(turns[5]).toContain("freeze");
+  });
+
+  // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
+  it("the gingerbread man: everyone sees the same freeze and blizzard, the clock waits for them, picks and jobs follow the allowed moves", () => quietOff(() => {
     // (The boss's strikes held off: the blizzard's three turns played through without one.)
     const L = raid({ bossId: "gingerbread", bossPowerTest: "blizzard", bossKillEvery: 99 });
     const r1 = L.last("p1", "round")!;
@@ -204,7 +247,7 @@ describe("boss powers online", () => {
     // Power turns (the freeze, the blizzard and its thaw) don't count for fair play; the first turn, before any
     // power, and the blizzard's last, with every piece free, do.
     expect(L.core.fairMoves("p1").map((m) => !!m.power)).toEqual([false, true, true, true, false]);
-  });
+  }));
 
   it("fair play's picks: a board's legal moves are counted only where a person picked, so a board nobody picked can't fail the round (the #1139 review's n2)", () => {
     const L = raid({});
@@ -218,7 +261,8 @@ describe("boss powers online", () => {
     expect(L.core.fairMoves("p1")).toHaveLength(before);
   });
 
-  it("Boingo: his pies kept off by both sides, his splat mark the same for everyone; the funhouse: the host plays the crowd's move once (unscored), the same for everyone, then the board turned for all", () => {
+  // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
+  it("Boingo: his pies kept off by both sides, his splat mark the same for everyone; the funhouse: the host plays the crowd's move once (unscored), the same for everyone, then the board turned for all", () => quietOff(() => {
     const L = raid({ bossId: "clown", bossPowerTest: "funhouse" });
     crowdMove(L);
     hostBoss(L);
@@ -290,7 +334,7 @@ describe("boss powers online", () => {
     // (The boss's strike may play first.)
     for (let i = 0; i < 10 && !L.last("p1", "bossRequest"); i++) L.advance(5_000);
     expect(L.last("p1", "bossRequest")!.step).toBeUndefined();
-  });
+  }));
 
   it("Boingo's funhouse with no engine anywhere: a random allowed crowd move, still unscored, and the match goes on", () => {
     const L = raid({ bossId: "clown", bossPowerTest: "funhouse" }, [null]);
@@ -1216,7 +1260,8 @@ describe("Sawyer online", () => {
     expect(b.until - b.now).toBe(bossShowMs(b.boss.lastMove));
   });
 
-  it("a saw cut on the 3rd turn: the crowd's moves and the jobs keep off it; the board saw (the test switch) keeps everything on its half", () => {
+  // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
+  it("a saw cut on the 3rd turn: the crowd's moves and the jobs keep off it; the board saw (the test switch) keeps everything on its half", () => quietOff(() => {
     const L = raid({ bossId: "sawyer", bossPowerTest: "boardsaw" });
     crowdMove(L);
     hostBoss(L);
@@ -1243,7 +1288,7 @@ describe("Sawyer online", () => {
     const cut = r4.boss!.powers!.cut!;
     expect(cut).toMatchObject({ at: 4, until: 4 + BOSS_POWERS.sawTurns - 1 });
     expect(r4.boss!.powers!.cut).toEqual(L.last("p2", "round")!.boss!.powers!.cut);
-  });
+  }));
 
   it("a host's move across the board saw never lands (Eric, Oct 17): the first allowed move is played, and the error logged", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -1562,7 +1607,8 @@ describe("Alfil online", () => {
     for (const x of landed.boss!.powers!.landed!.pieces) expect(pieceAt(landed.board!.fen, x.to)!.color).toBe("w");
   });
 
-  it("the landing guard: the host gets the pieces in the air with his move just before they land (`land`), and with no other", () => {
+  // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
+  it("the landing guard: the host gets the pieces in the air with his move just before they land (`land`), and with no other", () => quietOff(() => {
     const L = alfil({ bossPowerTest: "slam" });
     crowdMove(L);
     hisTurn(L);
@@ -1604,7 +1650,7 @@ describe("Alfil online", () => {
     expect(turns.at(-1)!.map((x) => x.land)).toEqual([pieces]);
     // They land as your next turn begins, as ever.
     expect(toRound(L).boss!.powers!.landed!.pieces.map((x) => x.from).sort()).toEqual(pieces.map((x) => x.square).sort());
-  });
+  }));
 
   it("nothing within the cap (\"\"), anything that isn't a candidate (an older app's move), or no answer: nothing lifts or shows, the meter kept; asked again on his next turn", () => {
     for (const reply of ["", "e7e5", null]) {
@@ -1643,7 +1689,8 @@ describe("Alfil online", () => {
     }
   });
 
-  it("the admins' trigger while the host weighs his cast: that pick is dropped, the Slam is asked for and lands, then the cast", () => {
+  // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
+  it("the admins' trigger while the host weighs his cast: that pick is dropped, the Slam is asked for and lands, then the cast", () => quietOff(() => {
     const L = alfil({ bossPowerTest: "tusks" });
     crowdMove(L);
     const cast = asked(L);
@@ -1661,7 +1708,7 @@ describe("Alfil online", () => {
     expect(p.ults).toBe(1);
     // Then the cast, asked anew.
     expect(asks(asked(L), "tusks", "fuse")).toBeTruthy();
-  });
+  }));
 
   it("the admins' trigger: the Slam at the start of his next turn, without the warning", () => {
     const L = alfil();
@@ -1698,6 +1745,10 @@ describe("Chub & Chirp online (Leapfrog)", () => {
       const runner = (L.core as unknown as { runner: MatchRunner }).runner;
       const board = runner.boards.get(0)!;
       runner.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
+      // (His material counted from this position: the swap isn't a loss of his, which would fill his meter and bring the quiet around an
+      // ultimate, BOSS_POWERS.ultQuiet.)
+      const boss = runner.state.boss!;
+      runner.state = { ...runner.state, boss: { ...boss, powers: { ...boss.powers!, material: materialOf(fen, boss.crowdSide === "w" ? "b" : "w") } } };
     }
     L.advance(60_000);
     return L;

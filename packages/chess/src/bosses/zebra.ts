@@ -44,7 +44,7 @@ import { BOSS_POWERS, DOUGH_PIECES, type BossPowerSettings, type BossPowerState,
 import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { openingNameFor } from "../openings.ts";
 import { fenAtPly, keptEnPassant, legalMoves, moveNumber, pieceAt, positionOver, sideToMove, withPiece } from "../rules.ts";
-import { VALUE, from, materialOf, meterFull, other, powerRoll, testSwitch, to, turnOf, unleashed, type Battle, type BossRules, type Side, type StopFields } from "./base.ts";
+import { VALUE, calmNow, from, materialOf, meterFull, other, powerRoll, testSwitch, to, turnOf, unleashed, type Battle, type BossRules, type Side, type StopFields } from "./base.ts";
 import { marksStop, type LayerMarks, type PieceMark, type SquareMark } from "../board-layer.ts";
 import { BALLOON_TEST_MOVES, hoopsGuard, landRefused } from "./tiger.ts";
 
@@ -279,6 +279,8 @@ export const ZEBRA: BossRules = {
   },
   // (The gilding is the start of his turn: over as the crowd's next turn begins. After his last, for the rest of the battle.)
   ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= goldMax(s) || turn <= (p.ultAt ?? 0),
+  // (The quiet around it: its own turn.)
+  ultEffect: () => false,
   // As the crowd's turn after his turn's end begins: what his turn's end did (a rise, a squash his only move made, a drop), his
   // opening comment; and whether a pawn of the crowd's could take a gold piece this turn (fair play skips it).
   everyTurn(next, t) {
@@ -460,11 +462,13 @@ function doughAfterMove(b: Battle, z: ZebraState, move: string | null, side: "cr
     square: l.square,
   });
   const squashed = move ? z.lumps.filter((l) => l.square === to(move)).map(mark) : [];
-  let lumps = z.lumps.filter((l) => !squashed.some((m) => m.n === l.n)).map((l) => ({ ...l, left: Math.max(0, l.left - 1) }));
+  // (The quiet around an ultimate, now or as the crowd's next turn begins (BOSS_POWERS.ultQuiet): the timers hold, and nothing rises.)
+  const calm = calmNow(b, true);
+  let lumps = z.lumps.filter((l) => !squashed.some((m) => m.n === l.n)).map((l) => (calm ? l : { ...l, left: Math.max(0, l.left - 1) }));
   const risen: DoughMark[] = [];
   let fen = boardOf(b).fen;
   // (Not once the game is over on the board.)
-  if (!positionOver(fen)) {
+  if (!positionOver(fen) && !calm) {
     for (const l of [...lumps].sort((x, y) => x.n - y.n)) {
       if (l.left > 0) continue;
       const after = riseCheck(fen, l.piece, l.square, his);
@@ -582,7 +586,9 @@ export const zebraBattle = {
     const fen = boardOf(b).fen;
     const over = sideToMove(fen) !== boss.crowdSide || !legalMoves(fen).length;
     // (Off this battle (noAdd: a tower floor of several whose primary is another boss, BATTLE_TOWER.addsPieces): no lump drops.)
-    if (!over && !p.noAdd && dropDue(z, at, s)) {
+    // (Not through the quiet around an ultimate, nor his opening comment: they wait. BOSS_POWERS.ultQuiet.)
+    const calm = calmNow(b, true);
+    if (!over && !p.noAdd && !calm && dropDue(z, at, s)) {
       const his = other(boss.crowdSide);
       const n = z.drops;
       // (The test switch: his first lump a pawn's.)
@@ -603,7 +609,7 @@ export const zebraBattle = {
         };
       }
     }
-    if (!over && !z.talk && at + 1 >= 2 && moveNumber(fen) >= 4) {
+    if (!over && !calm && !z.talk && at + 1 >= 2 && moveNumber(fen) >= 4) {
       const hist = boardOf(b);
       const firstBase = (hist.bases ?? []).reduce((lo, x) => Math.min(lo, x.ply), Infinity);
       const moves = hist.history.slice(0, Number.isFinite(firstBase) ? firstBase : hist.history.length);

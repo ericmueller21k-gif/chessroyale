@@ -356,6 +356,7 @@ export const HOLLOW: BossRules = {
     {
       kind: "lightsout",
       when: "hisTurn",
+      ultimate: true,
       due: (b) => hollowBattle.lightsOutDue(b),
       apply: (b, missed) => hollowBattle.finishLightsOut(b, missed && typeof missed === "object" ? (missed as Record<string, number>) : {}),
       timed: {
@@ -382,6 +383,7 @@ export const HOLLOW: BossRules = {
       moment: (played) => (played ? "extra" : null),
       extraMove: true,
       holdsFocus: true,
+      ultimate: true,
     },
     {
       kind: "dark",
@@ -391,6 +393,8 @@ export const HOLLOW: BossRules = {
       answer: (engines, fen, ask: { allowed: string[] | null }) => darkForcedMoveFrom(engines[0]!, fen, ask.allowed),
       play: (b, engines) => hollowBattle.playDarkForced(b, engines[0]!),
       apply: (b, answer) => hollowBattle.applyDarkForced(b, pickOf(answer) ?? ""),
+      // (Your own wrong tries set it off, and it's the turn's only move: never held by the quiet around an ultimate, Lights out's included.)
+      owed: true,
     },
   ],
   ultimateOnHisTurn: true,
@@ -403,12 +407,17 @@ export const HOLLOW: BossRules = {
   },
   // Lights out runs through the turn after it (his extra move, if the crowd failed it, comes before that turn's picks).
   ultimateRunning: (p, turn) => turn <= Math.max(p.ultAt!, p.lightsOut?.at ?? 0) + 1,
-  // The dark: the squares whose turns are over clear; after his first move and every darkEvery-th after it, he covers
-  // another. His bulbs count down to it.
-  passive(next, t) {
+  // The dark's squares whose turns are over clear, and his bulbs count down to the next: every turn, the quiet around an ultimate too
+  // (BOSS_POWERS.ultQuiet: only the passive waits through it).
+  wearOff(next, t) {
     const old = next.dark ?? [];
     next.dark = old.filter((d) => d.until >= t.turn);
     next.cleared = old.filter((d) => d.until < t.turn).map((d) => d.square);
+    next.bulbs = bulbsAt(t.turn, t.s);
+  },
+  // The dark: after his first move and every darkEvery-th after it, he covers another.
+  passive(next, t) {
+    next.dark ??= [];
     const n = hisMoves(t.turn);
     if (coversAfter(n, t.s)) {
       const square = chooseDark(t.fen, t.crowd, t.seed, t.turn, next.dark, n === 1 && t.lastMove ? to(t.lastMove) : null);
@@ -426,7 +435,6 @@ export const HOLLOW: BossRules = {
         next.dark = dark;
         t.events.push({ kind: "darkBlock", turn: t.turn, square: block.corner, size, squares: fresh });
       }
-    next.bulbs = bulbsAt(t.turn, t.s);
   },
   // Always Black, from the starting position (no opening moves). His rule set as the battle begins, and in Boss alone
   // his strand of bulbs (settings.hollowBulbs: one player, no crowd).

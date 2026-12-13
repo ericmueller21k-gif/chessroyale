@@ -35,7 +35,7 @@ import { gameEnd, legalMoves, mateInOne, sideToMove, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { stockfishRefuses } from "../uci.ts";
 import { editedFen } from "./alfil.ts";
-import { PASS_WAIT, meterFull, other, passAnswer, passScores, pickOf, powerRoll, topEach, unleashed, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side, type StepPick } from "./base.ts";
+import { PASS_WAIT, meterFull, other, passAnswer, passScores, pickOf, powerRoll, quietSoon, topEach, unleashed, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side, type StepPick } from "./base.ts";
 import { carrotsOf, carrotsOpen, plantCarrots, prizeFits, pullsOf, raceJudged, raceLeft, raceOn, racePulls, raceRanked, raceWeight, spinRoll, standingOn, type CarrotRace } from "./carrots.ts";
 import { gridKingAttacked, gridOf, type Grid } from "./grid.ts";
 import { extraMoveCandidates, extraMoveFrom, passTurn } from "./hollow.ts";
@@ -393,6 +393,7 @@ export const HOPPER: BossRules = {
     {
       kind: "carrots",
       when: "hisTurn",
+      ultimate: true,
       due: (b) => carrotBattle.due(b),
       ask: () => ({}),
       answer: async (engines, fen) => (await castAnswer(engines, fen)) ?? "",
@@ -443,6 +444,8 @@ export const HOPPER: BossRules = {
   },
   // From the cast on, for the rest of the battle (once a battle): nothing gathers, and none comes again.
   ultimateRunning: (p) => !!p.carrots,
+  // (The quiet around it: while the race is on (its carrots on the board: Eric, "no moves he does while it's still on the board").)
+  ultEffect: (p) => raceOn(p.carrots),
   // As a crowd turn begins: the cast (his whole turn, just now), his move's carrot, his spin, his last carrot.
   everyTurn(next, t) {
     const c = next.carrots;
@@ -489,12 +492,14 @@ export const HOPPER: BossRules = {
   },
   // Long legs: his pawn's long step is written from to ("c3c5"), played as its first step (the pawn goes on after it: afterBossMove).
   specialMove(boss, fen, move) {
-    if (!holdOn(boss, 1) || !legsOptions(fen, other(boss.crowdSide)).includes(move)) return null;
+    if (!holdOn(boss, 1) || !legsOptions(fen, other(boss.crowdSide)).includes(move) || quietSoon(boss, fen, HOPPER)) return null;
     return { play: legsPlay(move), san: move.slice(2, 4) };
   },
   // Long legs: his long steps to weigh against his move (the host's engine online: the boss request's `legs`; solo's), never staggered.
+  // (Not through the quiet around an ultimate, now or as the crowd's next turn begins: BOSS_POWERS.ultQuiet. Turf is off on a floor of
+  // several, so his own window is the side's.)
   asks(boss, fen) {
-    if (!holdOn(boss, 1) || boss.staggerNext || sideToMove(fen) === boss.crowdSide) return null;
+    if (!holdOn(boss, 1) || boss.staggerNext || sideToMove(fen) === boss.crowdSide || quietSoon(boss, fen, HOPPER)) return null;
     const legs = legsOptions(fen, other(boss.crowdSide));
     return legs.length ? { legs, seed: Math.floor(powerRoll(boss.powers!.seed, "legs", boss.crowdMoves) * 2 ** 32) >>> 0 } : null;
   },

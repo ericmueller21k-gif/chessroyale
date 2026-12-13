@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossState, type Settings } from "@chessroyale/core";
+import { BOSS_ALONE_SCORING, BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossState, type Settings } from "@chessroyale/core";
 import {
   LIGHTS_OUT,
   MatchRunner,
@@ -721,5 +721,35 @@ describe("Hollow in the Crowd's boss final", () => {
     expect(next.powers!.bulbs).toBe(1);
     expect(next.powers!.dark).toEqual([]);
     expect(next.powers!.events).toEqual([]);
+  });
+});
+
+describe("the quiet around Lights out (BOSS_POWERS.ultQuiet; the review of #1396, item 1)", () => {
+  it("Boss alone: the dark's move for you is owed, never held by the quiet, and the turn ends", async () => {
+    // (Boss alone with his bulbs, two out already: the next wrong try is the 3rd. His first move covers a square that outlasts the quiet.)
+    const r = raid({ patch: { ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, hollowBulbsOut: 2 } });
+    await turn(r, "e2e4");
+    // (Lights out, pulled on the crowd's turn: at the start of his turn; nothing missed, so no extra move.)
+    r.deal();
+    expect(r.triggerUltimate()).toBe(true);
+    await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
+    expect(dueKind(r)).toBe("lightsout");
+    startLightsOut(r);
+    landDue(r, "lightsout", {});
+    await r.playBoss();
+    // (The turn after it: his quiet holds, the dark from before still out. A wrong try into it: from a dark square to one it can't reach.)
+    r.deal();
+    expect(r.calm()).toBe(true);
+    const legal = legalMoves(fenOf(r));
+    const wrong = r.darkSquares().flatMap((d) => ["a3", "h3", "a6", "h6", "d5"].filter((t) => t !== d && !legal.includes(`${d}${t}`)).map((t) => `${d}${t}`))[0]!;
+    expect(wrong).toBeTruthy();
+    expect(r.darkTry("h0", wrong)).toMatchObject({ kind: "wrong", bulbs: 3, forced: true });
+    expect(dueKind(r, "crowdPick")).toBe("dark");
+    const forced = await playDue(r, "dark", undefined, "crowdPick");
+    expect(legal).toContain(forced);
+    expect(r.crowdAllowed()).toEqual([forced]);
+    const report = await r.score(new Map([["h0", { move: forced, thinkMs: 1000 }]]));
+    expect(report.boards[0]!.result.playedMove).toBe(forced);
+    expect(r.bossToMove()).toBe(true);
   });
 });

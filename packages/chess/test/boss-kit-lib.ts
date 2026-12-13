@@ -37,7 +37,7 @@
  *     (BossState.heldSafe), and his move takes none of them (a pawn only with check) unless every move he was allowed does.
  */
 import { vi } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
 import {
   ITEM_STEP,
   KIT_TURN_STEPS,
@@ -98,6 +98,21 @@ export function unknownSteps(): string[] {
 
 /** A device's search budget in the kit (ms of the kit's clock): a power that searches against the clock gets this. */
 export const KIT_SEARCH_MS = 200;
+
+/**
+ * `fn` with the quiet around an ultimate set as `patch` says (BOSS_POWERS.ultQuiet: `on: false`, as before Dec 13; `floorWide: false`),
+ * then as it was, whatever `fn` does.
+ */
+export async function withUltQuiet<T>(patch: Partial<UltQuietSettings>, fn: () => T | Promise<T>): Promise<T> {
+  const q = BOSS_POWERS.ultQuiet;
+  const keep = { ...q };
+  Object.assign(q, patch);
+  try {
+    return await fn();
+  } finally {
+    Object.assign(q, keep);
+  }
+}
 
 /**
  * Every power's search that runs against the clock (a `…SearchMs`, `…TurnMs` or `…TestMs` in BOSS_POWERS: Wrangler's

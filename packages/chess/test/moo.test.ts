@@ -463,7 +463,7 @@ describe("Full Moon", () => {
     expect(mooOf(r).stun?.flurry).toBeUndefined();
   });
 
-  it("replaces the Moonbeam when both fall due on its first turn, and the Moonbeam's count goes on", async () => {
+  it("replaces the Moonbeam when both fall due on its first turn; his plain beams wait through it and the turn after (the quiet around an ultimate, BOSS_POWERS.ultQuiet), the count going on", async () => {
     const r = battle(9, "w");
     await untilHisMove(r, 2);
     // The admins' trigger during the crowd's 3rd turn: the Full Moon at the start of his 3rd turn, his Moonbeam's turn.
@@ -477,11 +477,18 @@ describe("Full Moon", () => {
     const kinds = events(r).map((e) => e.kind);
     expect(kinds).toContain("flurry");
     expect(kinds).not.toContain("moonbeam");
-    // His 6th move still brings the Moonbeam (the count carried on through the Full Moon).
+    // His 6th move, inside the Full Moon (his 3rd to his 12th): no Moonbeam (the quiet).
     await untilHisMove(r, 5);
+    if (!r.bossToMove()) await crowdMove(r);
+    expect(r.bossBeam()).toBeNull();
+    await r.playBoss();
+    expect(events(r).map((e) => e.kind)).not.toContain("moonbeam");
+    // His 15th, the first due after it and its quiet: the Moonbeam (the count carried on through the Full Moon).
+    await untilHisMove(r, 14);
     if (!r.bossToMove()) await crowdMove(r);
     expect(r.bossBeam()).toBe(BOSS_POWERS.moonbeamTarget === "best" ? BOSS_POWERS.moonbeamLines : null);
     await r.playBoss();
+    expect(mooOf(r).moves).toBe(15);
     expect(events(r).map((e) => e.kind)).toContain("moonbeam");
   });
 

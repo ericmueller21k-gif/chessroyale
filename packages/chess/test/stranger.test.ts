@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, adminFirst, adminFirstBosses, bossDef, canPick, chooseBoss, finishFloor, floorBoss, floorUnlocks, isPlayable, menuBosses, mulberry32, newRun, startFloor, towerPool, unlockBosses, unlockFloor, unlockReady, type BossDef, type PowerEvent } from "@chessroyale/core";
 import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnAll, burnJudged, burnLoss, burnSquares, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
-import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
 import { WELL_SCENE, pickWell, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
-import { floorUltimate, type Settings } from "@chessroyale/core";
+import { materialOf } from "../src/bosses/base.ts";
+import { floorUltimate, type BossPowerState, type Settings } from "@chessroyale/core";
 
 /**
  * The Stranger's rules (docs/decisions/2026-11-27-stranger-rules.md; bosses/stranger.ts): his Frostfire strike (its pick, the freeze for
@@ -763,7 +764,9 @@ describe("his finisher (Eric, Nov 27: a capture of a piece that isn't a pawn sho
     // (The same position before the crowd's last move too: nothing of his just lost, no block to wait for.)
     const ply = board.history.length;
     r.boards.set(id, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply < ply - 1), { ply: ply - 1, fen }, { ply, fen }] });
-    r.state = { ...r.state, boss: { ...r.boss!, crowdSide: crowd } };
+    // (His material counted from this position: the swap isn't a loss of his, which would fill his meter and bring the quiet around an
+    // ultimate, BOSS_POWERS.ultQuiet.)
+    r.state = { ...r.state, boss: { ...r.boss!, crowdSide: crowd, powers: { ...r.boss!.powers!, material: materialOf(fen, crowd === "w" ? "b" : "w") } } };
     return r;
   }
   const finishers = (r: MatchRunner) => r.boss!.powers!.events.filter((e) => e.kind === "finisher");
@@ -809,6 +812,66 @@ describe("his finisher (Eric, Nov 27: a capture of a piece that isn't a pawn sho
     // (His move shown, the crowd's turn's events are its own: the finisher doesn't play again after the move.)
     expect(finishers(a)).toEqual([]);
     expect(POWER_FX.finisher).toBe(STRANGER_FX.finisher);
+  });
+
+  it("none inside the quiet around his ultimate (BOSS_POWERS.ultQuiet): his warning's turn, his storm's, nor his turn before the warning; the capture a plain move", async () => {
+    const fen = "3r2k1/8/8/2p5/3N4/8/7P/3QK3 b - - 0 1";
+    const patched = async (patch: Partial<BossPowerState>) => {
+      const r = await onPosition(fen);
+      r.state = { ...r.state, boss: { ...r.boss!, powers: { ...r.boss!.powers!, ...patch } } };
+      return r;
+    };
+    const turn = (await onPosition(fen)).boss!.powers!.turn;
+    // (His warning's turn; his storm's own turn; his meter full as your next turn begins: the look ahead.)
+    for (const [why, patch] of [
+      ["the warning's turn", { warnAt: turn }],
+      ["the storm's turn", { warnAt: turn - 1, ultAt: turn }],
+      ["the turn before the warning", { charge: BOSS_POWERS.rageFull }],
+    ] as const) {
+      const r = await patched(patch);
+      expect(r.calm(true), why).toBe(true);
+      expect(r.bossMoveMoment("c5d4"), why).toBe(0);
+      expect(finishers(r), why).toEqual([]);
+    }
+    // (The quiet off: the finisher, as ever.)
+    await withUltQuiet({ on: false }, async () => {
+      const r = await patched({ warnAt: turn });
+      expect(r.bossMoveMoment("c5d4")).toBe(STRANGER_FX.finisher);
+    });
+  });
+});
+
+describe("the quiet around his ultimate and his Frostfire (BOSS_POWERS.ultQuiet; the review of #1396, items 4 and the gaps)", () => {
+  const s = BOSS_POWERS.stranger;
+
+  it("no strike starts on his warning's turn: it comes at the first turn after the quiet", async () => {
+    const r = battle(11, "w");
+    await untilTurn(r, s.strikeFrom - 1, opener);
+    // (His warning out as this turn began: crowd turn strikeFrom, when the strike is due, is quiet too.)
+    r.state = { ...r.state, boss: { ...r.boss!, powers: { ...r.boss!.powers!, warnAt: r.boss!.powers!.turn } } };
+    await crowdMove(r, opener);
+    await r.playBoss();
+    expect(r.boss!.powers!.turn).toBe(s.strikeFrom);
+    expect(strangerOf(r)?.strike ?? null).toBeNull();
+    expect(r.boss!.powers!.events.some((e) => e.kind === "frostfire")).toBe(false);
+  });
+
+  it("a burn due inside a quiet around an ultimate (a floor's: the side's) waits a turn each quiet turn; the judge weighs it only on the turn it comes", async () => {
+    const r = battle(11, "w");
+    await untilTurn(r, s.strikeFrom, opener);
+    const st = strangerOf(r)!.strike!;
+    expect(st.burnAt).toBe(s.strikeFrom + 1);
+    // (His turn after the frozen turn: the flee turn, the burn's, sets up next.)
+    await crowdMove(r, opener);
+    expect(r.bossToMove()).toBe(true);
+    const fen = fenOf(r);
+    const quiet = prepareTurn(r.boss!, fen, "", BOSS_POWERS, null, false, undefined, { calm: true });
+    expect(quiet.powers!.stranger!.strike).toMatchObject({ square: st.square, burnAt: st.burnAt + 1 });
+    expect(burnSquares(quiet)).toEqual([]);
+    // (Not quiet: it burns after that turn's move, as ever.)
+    const loud = prepareTurn(r.boss!, fen);
+    expect(loud.powers!.stranger!.strike).toMatchObject({ burnAt: st.burnAt });
+    expect(burnSquares(loud)).toEqual([st.square]);
   });
 });
 

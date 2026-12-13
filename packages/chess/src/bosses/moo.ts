@@ -30,7 +30,7 @@
 import { BOSS_POWERS, MOO_CINEMATIC, type BossPowerSettings, type BossPowerState, type MooState, type PowerEvent } from "@chessroyale/core";
 import { applyMove, legalMoves, pieceAt, sideToMove } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
-import { heldBy, VALUE, from, meterFull, powerRoll, testSwitch, turnOf, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { calmNow, heldBy, VALUE, from, meterFull, powerRoll, testSwitch, turnOf, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
 import { heldIn } from "../board-layer.ts";
 
 /**
@@ -237,7 +237,8 @@ export const mooBattle = {
     const m = mooOf(boss.powers);
     // (Only the "best" target weighs the engine's lines.)
     if (s.moonbeamTarget !== "best") return null;
-    return flurryNow(m, boss.crowdMoves) || beamAfter(m.moves + 1, b.settings.bossPowerTest, s) ? s.moonbeamLines : null;
+    if (flurryNow(m, boss.crowdMoves)) return s.moonbeamLines;
+    return beamAfter(m.moves + 1, b.settings.bossPowerTest, s) && !calmNow(b, true) ? s.moonbeamLines : null;
   },
 
   /**
@@ -272,7 +273,9 @@ export const mooBattle = {
     const m = mooOf(p);
     const moves = m.moves + 1;
     const flurry = flurryNow(m, boss.crowdMoves);
-    const count = flurry ? s.flurryBeams : beamAfter(moves, b.settings.bossPowerTest, s) ? 1 : 0;
+    // (A plain beam is his passive: not through the quiet around an ultimate, now or as the crowd's next turn begins, when its stun
+    // would show (BOSS_POWERS.ultQuiet). The flurry is the Full Moon's own.)
+    const count = flurry ? s.flurryBeams : beamAfter(moves, b.settings.bossPowerTest, s) && !calmNow(b, true) ? 1 : 0;
     const fen = b.boards.get(b.state.boards[0]!)!.fen;
     const squares = count && sideToMove(fen) === boss.crowdSide ? chooseBeams(fen, boss.crowdSide, lines, count, p.seed, moves, s.moonbeamTarget) : [];
     const stun = squares.length ? { turn: boss.crowdMoves + 1, squares, ...(flurry ? { flurry: true as const } : {}) } : null;

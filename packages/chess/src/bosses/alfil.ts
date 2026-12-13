@@ -551,6 +551,8 @@ export const ALFIL: BossRules = {
       kind: "alfil",
       kinds: ["slam", "fuse", "tusks"],
       when: "hisTurn",
+      // (The Slam is his ultimate; the fusion and the cast wait through the quiet around it: BOSS_POWERS.ultQuiet.)
+      ultimate: ["slam"],
       due: (b) => alfilBattle.step(b),
       ask: (b, kind): AlfilAsk | null => {
         if (!alfilBattle.needsEngine(b)) return null;
@@ -588,6 +590,8 @@ export const ALFIL: BossRules = {
   // The Slam runs (the meter held empty, no other ultimate) while its pieces are up. After his last (maxUltimates.alfil), for the
   // rest of the battle: none come.
   ultimateRunning: (p, _turn, s) => (p.ults ?? 0) >= slamMax(s) || !!p.airborne?.length,
+  // (The quiet around it: its own turn and while its pieces are up.)
+  ultEffect: (p) => !!p.airborne?.length,
   // At most maxUltimates.alfil Slams a battle (Eric, Dec 8: two): after the last his meter stays empty, shown dimmed.
   get ultimateMax() {
     return slamMax();

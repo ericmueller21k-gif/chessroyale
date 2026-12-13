@@ -35,6 +35,7 @@ import {
   type StepPick,
 } from "../src/index.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
+import { materialOf } from "../src/bosses/base.ts";
 
 /**
  * Chub & Chirp (the hopper; Eric, Oct 18): Leapfrog. At the start of his turn, a pawn of his nose to nose with one of
@@ -72,6 +73,15 @@ function raid(o: { patch?: Partial<Settings>; seed?: number; engine?: EngineLike
   return new MatchRunner({ settings: SETTINGS(o.patch), rng: mulberry32(o.seed ?? 5), engines: [o.engine ?? fakeEngine()], library: [opening(o.moves ?? LINE)], entrants: [{ id: "h0", name: "H", isBot: false }], ...(o.side ? { raidSide: o.side } : {}) });
 }
 const fenOf = (r: MatchRunner) => r.boards.get(0)!.fen;
+/**
+ * His material counted from a position of our own (`fen`): the swap isn't a loss of his, which would fill his meter and bring the
+ * quiet around an ultimate (BOSS_POWERS.ultQuiet).
+ */
+function counted(r: MatchRunner, fen: string): MatchRunner {
+  const boss = r.boss!;
+  r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, material: materialOf(fen, boss.crowdSide === "w" ? "b" : "w") } } };
+  return r;
+}
 /** Your move (or the first allowed), as the crowd's pick. */
 async function crowd(r: MatchRunner, move?: string) {
   r.deal();
@@ -255,7 +265,7 @@ describe("Leapfrog in a battle", () => {
     const r = raid(o);
     const board = r.boards.get(0)!;
     r.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
-    return r;
+    return counted(r, fen);
   };
   /** Pawns nose to nose on the a, d, e and h files, nothing in the way: four hops to choose from after your rook's move. */
   const FOUR = "r3k3/8/8/p2pp2p/P2PP2P/8/8/R3K3 w - - 0 20";
@@ -404,7 +414,7 @@ describe("the Pawn Bounce (Eric, Nov 22): the crowd's first double push knocked 
     const r = raid(o);
     const board = r.boards.get(0)!;
     r.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
-    return r;
+    return counted(r, fen);
   };
 
   it("bounceOption: the crowd's double push, either way up, back to the square it passed, the en passant square gone; anything else, none", () => {

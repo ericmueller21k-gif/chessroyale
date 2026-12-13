@@ -46,7 +46,7 @@ import { BOSS_POWERS, DASH_HANG_ON, DASH_STALL, DASH_TAP, type BossPowerSettings
 import { playOnBoard, type BoardState } from "../boards.ts";
 import { applyMove, inCheck, legalMoves, pieceAt, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
-import { pickOf, powerRoll, rageNow, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
+import { calmNow, pickOf, powerRoll, rageNow, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
 import { extraMoveCandidates, passTurn, sureExtraMoveFrom } from "./hollow.ts";
 import { timeoutMove, type ScoredMove } from "../timeout-move.ts";
 
@@ -152,6 +152,7 @@ export const DASH: BossRules = {
     {
       kind: "rush",
       when: "crowdTurn",
+      ultimate: true,
       due: (b) => dashBattle.rushDue(b),
       // (Solo: only your own put-back counts, no bots and no mean; Eric, Nov 8. Online, and nobody at the screen: everyone still in.)
       apply: (b, places, _kind, only) => dashBattle.finishRush(b, places && typeof places === "object" ? (places as Record<string, Record<string, unknown>>) : {}, only),
@@ -168,6 +169,7 @@ export const DASH: BossRules = {
       play: (b, engines) => dashBattle.playExtraMove(b, engines[0]!),
       apply: (b, answer) => dashBattle.applyExtraMove(b, pickOf(answer) || null),
       moment: (played) => (played ? "rushExtra" : null),
+      ultimate: true,
       extraMove: true,
       holdsFocus: true,
     },
@@ -192,26 +194,31 @@ export const DASH: BossRules = {
   },
   // (Its moves: the meter stays empty and nothing else comes until the last is over.)
   ultimateRunning: (p, turn, s) => scrambleOn(p, turn, s),
+  // (His Scramble Rush, his ultimate beside the meter's, for the quiet around it (BOSS_POWERS.ultQuiet): the crowd turn it came.)
+  ultOwn: (p) => (p.dash?.rush ? p.dash.rush.at + 1 : null),
   // As the crowd's turn after his turn's end begins: your flag's jab, then his slap.
   everyTurn(next, t) {
     // His pop-off, twice a battle, on two of his turns (from the seed; the test switch: his second and fourth turns), the second his
     // "Hang on" since Nov 26 (Eric). It is state, not an event: it plays while he thinks, before his move lands (popOffMs), so it's
     // set before the rest reads his state.
     const [pop, hang] = popOffTurns(t.seed, t.s.dashPopOff, t.test);
-    if (next.dash && (t.turn === pop || t.turn === hang)) next.dash = { ...next.dash, popOff: t.turn === hang ? { at: t.turn, hangOn: true } : { at: t.turn } };
+    // (Not in the quiet around an ultimate (t.calm, BOSS_POWERS.ultQuiet): his pop-off and his clock fit, lines of his own, leave it.)
+    if (next.dash && !t.calm && (t.turn === pop || t.turn === hang)) next.dash = { ...next.dash, popOff: t.turn === hang ? { at: t.turn, hangOn: true } : { at: t.turn } };
     const d = next.dash;
     if (!d) return;
     if (d.flag && d.flag.at + 1 === t.turn) t.events.push({ kind: "flag", turn: t.turn, move: d.flag.move, ...(d.flag.no ? { count: d.flag.no } : {}) });
     if (d.slap && d.slap.at + 1 === t.turn) t.events.push({ kind: "slap", turn: t.turn, ms: d.slap.ms, bank: d.slap.bank });
     // His clock multi-hit: every 4 or 5 of his moves, always with a line (never dropped for another of his moves this turn).
-    if (clockHitOn(t.seed, t.turn, t.s.dashClockFit, t.test)) t.events.push({ kind: "clockFit", turn: t.turn, count: t.s.dashClockFit.smacks });
+    if (!t.calm && clockHitOn(t.seed, t.turn, t.s.dashClockFit, t.test)) t.events.push({ kind: "clockFit", turn: t.turn, count: t.s.dashClockFit.smacks });
     // His Scramble Rush, once a battle, warned a turn ahead as an ultimate is (Eric, Nov 6: RAGE!, "Next turn: Scramble Rush",
     // his line); as the next crowd turn begins it comes, the crowd's turn waiting for it (his sheet's Rush step, the runner's nextStep), the board as it is.
     // (Never while the crowd is in check: he couldn't move again then, as the crowd's turn can't pass, so the verdict and his
     // extra move could disagree. It waits, still warned, for the next crowd turn out of check; Nov 8.)
     // (A quiet turn change, a Battle Tower item's (t.quiet): neither its warning nor the Rush starts. A Hush that holds a warned one calls it
-    // off: `calm`.)
+    // off: `calm`. On a floor of several, another boss's quiet around an ultimate (t.floor, BOSS_POWERS.ultQuiet.floorWide): no new
+    // warning; one warned already is his own window, and goes on.)
     if (t.quiet) return;
+    if (t.floor && !rushWarned(d)) return;
     if (rushWarned(d) && t.turn > d.rushWarn!) {
       if (!passTurn(t.fen)) return;
       const moves = chooseRush(t.fen, t.crowd, t.seed, t.turn, t.s.dashScramble);
@@ -815,6 +822,8 @@ export const dashBattle = {
     // (The test switch ?power=clockslap: his first move slaps as a capture would.)
     const test = b.settings.bossPowerTest === "clockslap" && !dashOf(p).slaps;
     if (!b.bossLast?.captured && !test) return 0;
+    // (The quiet around an ultimate (BOSS_POWERS.ultQuiet), now or as your next turn begins, when the slap would show: none.)
+    if (calmNow(b, true)) return 0;
     const at = boss.crowdMoves;
     const bank = !!b.settings.bossClock;
     let ms: number;

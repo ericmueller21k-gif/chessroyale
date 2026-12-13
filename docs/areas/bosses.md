@@ -387,6 +387,41 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   at a future date** (`boss-sim.ts raid`, below): the aim is about two ultimates in a typical battle of about 40 crowd
   moves (Grex about one and a half: his barrage lasts about a third of a battle).
   Boingo's meter is the fastest (`rageSpeed` 1.8): his funhouse holds it for 12 turns.
+  **The quiet around an ultimate** (Eric, Dec 13: "The turn before they ult, they should not be using anything, and the turn when it
+  ends, they shouldn't use anything"; [decision](../decisions/2026-12-13-ult-quiet.md)): one rule for every boss, the dispatcher's, as
+  `ultCapped` is. `BOSS_POWERS.ultQuiet = { on, before, after, floorWide }` (settings.ts). His window (`quietOf`, bosses/base.ts; `ultQuiet`,
+  `sideQuiet` in boss-powers.ts), in crowd turns, his turn after the crowd's move counting as that turn: the turn it's due (`warnAt` or his
+  own warning, `BossRules.warned`, out and not yet come; `before` 0 leaves it out), every turn it holds (`ultAt`, or its effect: the
+  rules' `ultEffect`, else `ultimateRunning`; Dash's Rush through `ultOwn`), and `after` turns from the last of them (`ultRan`, kept in his
+  state as `ultAt` clears). `ultEffect` is for the rules whose `ultimateRunning` also holds the meter spent for good after the last (Alfil,
+  Chandy, Wrangler, Smudgy, the Stranger, Timber, Don Dough), a lasting form (Armored Birdie, the Hidden Boss's bullet clock: their own
+  turn only) or a tile his passive left (Grex: the candle's own fire only); Chub & Chirp's is the race (`raceOn`). While it holds: the
+  passive doesn't run at the turn change (prepareTurn; it comes at the first turn after: its own timing waits; `t.calm` tells
+  everyTurn), a step that isn't his ultimate's isn't due (the runner's `dueStep`; `BossStep.ultimate` marks the bounce, the funhouse, the
+  Dodge, the Rush and Dash's extra move, the watering, Lights out and Hollow's extra move, the Carrot Patch, the Repaint, Gravity Well and
+  Alfil's Slam; each boss's own window, or the side's), unless the turn can't go on without it (`BossStep.owed`: Hollow's dark playing
+  your move in Boss alone, set off by your own tries; held, the turn never ended: review of #1396), and what his turn sets off waits
+  (`Battle.calm`, the runner's `calm(ahead)`). At his turn the window is asked ahead too (`quietAhead`): his meter full as the next turn
+  begins (`meterAt`, the same numbers prepareTurn reads, the danger line, the test switch; his own meter where it warns,
+  `BossRules.meterWarns`: Chandy's Dodge) holds what would show as that turn begins, so nothing shows beside a warning. Each power: Wrangler's drag (its moment moved to
+  everyTurn: what his move did always shows), Moo's plain beams (the flurry is the Full Moon's), Babur's pump and a ready balloon (it waits on
+  the nozzle), Timber's drop (it waits in the workshop), Don Dough's drop, rises and opening comment (his oven timers hold), Dash's slap,
+  clock fit and pop-off, Chandy's first locks and his queen lock (cast at his turn, its aim showing as the next begins), the Stranger's
+  finisher, Sawyer's split and Saw Swap (the crowd turn's own window, so the judge and the swap agree), Folio's Revision, Chub & Chirp's
+  Long legs, Ginger's Super Freeze (full, it waits: the crowd turn's own window, which its bar's `waiting` shows exactly; on the turn its
+  pieces are held, a full meter's warning waits a turn instead, so they never sit beside it). Powers under way hold their count or end on
+  their own, never firing inside it: Grex's sparkler holds its stage (a turn later each quiet turn), the Stranger's Frostfire burn the same
+  (set as the turn begins, so the judge weighs it only on the turn it comes), Chandy's queen shot (the aim stays on its piece and fires at
+  his first turn after), Folio's Draft gives a turn more for each quiet one, Don Dough's timers stop, Big Boy's tower stands (it grows and
+  falls by his passive); a freeze, a pie, a cut, the dark, a stun end as ever; the Stranger's warning already waits for his strike's burn and
+  his storm rest holds new strikes after; Birdie's train rides before a turn that's quiet. Bookkeeping that ran inside a
+  passive runs every turn now: Ginger's Super Freeze hold (`superTurn`, in everyTurn), Hollow's dark clearing and bulbs (wearOff), Wrangler's
+  drag moment (everyTurn). Wrangler's showdown has no warning: it waits a turn after a turn his drag showed (`showdownDue`). Not covered:
+  the crowd's knockout strike (the raid's own clock), Smudgy's Camouflage (his opening moves), Chub & Chirp's Turf claims, Chandy's upgrade
+  banners (his capture's progress). A floor of several: `floorWide`: every boss's passive waits while any boss's window holds, and so do
+  their warnings and ultimates (battle-tower.md). Tests: boss-powers.test.ts ("the quiet around an ultimate"), and each boss's own
+  (chandy, hollow, stranger, ginger-superfreeze; online: boss-powers-lobby, stranger-lobby); tests that pull the trigger every turn
+  run it off (`withUltQuiet`, boss-kit-lib.ts).
   On a computer (from 900 px) the meter is 88 × 10 px, twice as long and thicker than a phone's 44 × 6 (Eric, Nov 1; the
   bar's padding gives back its height, `styles.css`); it fills at the same pace.
 - **The bosses:**

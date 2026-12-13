@@ -22,7 +22,7 @@ import { BOSS_OPENING, boardEnd, newBoard } from "../boards.ts";
 import { marksStop, moveEdges, type EdgeMark } from "../board-layer.ts";
 import { applyMove, inCheck, kingAttacked, legalMoves, pieceAt, sideToMove, withPiece } from "../rules.ts";
 import { stockfishRefuses } from "../uci.ts";
-import { VALUE, crowdHalf, from, meterFull, other, powerRoll, testSwitch, to, turnOf, type Battle, type BossRules, type Side, type TurnContext } from "./base.ts";
+import { VALUE, calmNow, crowdHalf, from, meterFull, other, powerRoll, testSwitch, to, turnOf, type Battle, type BossRules, type Side, type TurnContext } from "./base.ts";
 
 /**
  * The split, beat by beat (ms into its moment, after his first move shows; nobody's clock runs):
@@ -430,7 +430,9 @@ export const SAWYER: BossRules = {
       const sq = to(move);
       const pc = pieceAt(board.fen, sq);
       const moved = pc?.type === "p" && pc.color === mine ? sq : null;
-      const pick = moved && splitRoom(board.fen, mine) ? chooseSplit(board.fen, moved, boss.crowdSide, p.seed, turnOf(boss)) : null;
+      // (Not through the quiet around an ultimate, now or as the crowd's next turn begins, when it shows: it waits, as for room.
+      // BOSS_POWERS.ultQuiet.)
+      const pick = moved && splitRoom(board.fen, mine) && !calmNow(b, true) ? chooseSplit(board.fen, moved, boss.crowdSide, p.seed, turnOf(boss)) : null;
       if (pick) {
         const { pawn, square: half } = pick;
         const fen = withPiece(board.fen, half, { color: mine, type: "p" });
@@ -523,7 +525,8 @@ export const sawyerBattle = {
   swapToCome(b: Battle, s: Pick<BossPowerSettings, "sawSwapInTower"> = BOSS_POWERS): boolean {
     const boss = b.state.boss;
     const p = boss?.powers;
-    return !!boss && !!p && boss.id === "sawyer" && !p.sawSwap && !boss.result && !(b.settings.towerFloor && !s.sawSwapInTower);
+    // (Not through the quiet around an ultimate (BOSS_POWERS.ultQuiet): the crowd turn's, so the judge and the swap read the same.)
+    return !!boss && !!p && boss.id === "sawyer" && !p.sawSwap && !boss.result && !(b.settings.towerFloor && !s.sawSwapInTower) && !calmNow(b);
   },
 
   /**

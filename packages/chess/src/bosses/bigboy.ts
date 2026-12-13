@@ -492,6 +492,7 @@ export const BIGBOY: BossRules = {
       play: (b, engines) => bigboyBattle.playBounce(b, engines),
       apply: (b, answer) => bigboyBattle.applyBounce(b, pickOf(answer)),
       moment: () => "bounce",
+      ultimate: true,
     },
   ],
   // (What plays while he thinks, his thinking waiting for it: his tower your move knocked over. BossRules.turnHoldMs.)

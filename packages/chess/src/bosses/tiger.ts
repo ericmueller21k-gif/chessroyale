@@ -53,7 +53,7 @@ import { applyMove, attackedSquares, keptEnPassant, kingAttacked, kingAttackers,
 import type { EngineLike } from "../runner.ts";
 import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { stockfishRefuses } from "../uci.ts";
-import { eachOn, from, logit, meterFull, moveSquares, other, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { calmNow, eachOn, from, logit, meterFull, moveSquares, other, powerRoll, testSwitch, to, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
 import { passTurn } from "./hollow.ts";
 
 // ---------------- His moments ----------------
@@ -723,7 +723,8 @@ export const tigerBattle = {
     }
     const st = balloonsOf(p);
     // (Off this battle (noAdd: a tower floor of several whose primary is another boss, BATTLE_TOWER.addsPieces): his pump stays empty.)
-    if (!st.nozzle && !p.noAdd && !boss.result && b.bossToMove() && boss.crowdMoves < b.settings.bossMaxMoves) {
+    // (Not through the quiet around an ultimate (BOSS_POWERS.ultQuiet): his pump stays empty until it's over.)
+    if (!st.nozzle && !p.noAdd && !boss.result && b.bossToMove() && boss.crowdMoves < b.settings.bossMaxMoves && !calmNow(b, true)) {
       const roll = rollBalloon(p.seed, st.secret ?? Math.imul(p.seed ^ 0x5bd1e995, 0x01000193) >>> 0, st.placed, b.settings.bossBalloonTest, s, st.inRow ?? 0);
       const stageMs = s.balloonStageSec * 1000;
       const ahead = Math.max(0, Math.min(s.balloonStages, Math.round(b.settings.bossStageTest ?? 0)));
@@ -752,7 +753,8 @@ export const tigerBattle = {
       const next = nz;
       setPowers(b, (q) => ({ ...q, balloon: { ...balloonsOf(q), nozzle: next } }));
     }
-    if (!nz.due) return null;
+    // (Ready, it waits on the nozzle through the quiet around an ultimate, now or as the crowd's next turn begins: BOSS_POWERS.ultQuiet.)
+    if (!nz.due || calmNow(b, true)) return null;
     return { shape: nz.shape, order: Math.floor(powerRoll(p.seed, "land-order", nz.n) * 2 ** 32), blocks: hoopBlocks(p) };
   },
 
@@ -777,7 +779,7 @@ export const tigerBattle = {
     const p = b.state.boss!.powers!;
     const st = balloonsOf(p);
     const nz = st.nozzle!;
-    if (!nz.due) return null;
+    if (!nz.due || calmNow(b, true)) return null;
     const board = boardOf(b);
     const fen = board.fen;
     const his = other(boss.crowdSide);

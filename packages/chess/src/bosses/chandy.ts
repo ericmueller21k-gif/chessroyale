@@ -82,7 +82,7 @@ import { boardEnd, type BoardState } from "../boards.ts";
 import { applyMove, attackedSquares, exchangeNet, fenAtPly, kingAttacked, legalMoves, pieceAt, sideToMove, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { PASS_WAIT, VALUE, from, logit, other, pickOf, powerRoll, testSwitch, to, turnOf, ultCapped, unleashed, type Battle, type BossRules, type Side, type StopFields, type TurnContext } from "./base.ts";
+import { PASS_WAIT, VALUE, calmNow, from, logit, other, pickOf, powerRoll, testSwitch, to, turnOf, ultCapped, unleashed, type Battle, type BossRules, type Side, type StopFields, type TurnContext } from "./base.ts";
 import { heldIn, marksStop, type LayerMarks, type PieceMark, type SquareMark } from "../board-layer.ts";
 import { lands } from "./boingo.ts";
 import { passTurn } from "./hollow.ts";
@@ -1031,6 +1031,7 @@ export const CHANDY: BossRules = {
     {
       kind: "dodge",
       when: "crowdTurn",
+      ultimate: true,
       due: (b) => chandyBattle.dodgeDue(b),
       apply: (b, votes) => chandyBattle.finishDodgeRound(b, votes && typeof votes === "object" ? votes : {}),
       timed: {
@@ -1050,10 +1051,14 @@ export const CHANDY: BossRules = {
   spentMeterShown: true,
   // His own rage meter (Eric, Nov 16): from the fifth upgrade, over dodgeAfterMoves of your moves; nothing else fills or drains it.
   meter: (p, turn, s) => dodgeMeter(p, turn, s),
+  // (Full as a turn begins, his Dodge's warning: the quiet around an ultimate looks a turn ahead at it, BOSS_POWERS.ultQuiet.)
+  meterWarns: true,
   // (His Dodge meter emptied (Lullaby, a Hush): it fills again from this turn, as from the turn his rifle became whole.)
   calm: (p, turn) => (p.chandy?.whole !== undefined ? { ...p, chandy: { ...p.chandy, whole: turn } } : p),
   // (After his last Dodge, as long as the battle: the meter spent, empty and dimmed, and no other comes.)
   ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= dodgeMax(s) || turn <= (p.ultAt ?? 0),
+  // (The quiet around it: its own turn.)
+  ultEffect: () => false,
   wearOff(next, t) {
     const c = next.chandy;
     if (!c) return;
@@ -1325,8 +1330,9 @@ export const chandyBattle = {
     // (An upgrade shown as this turn began: its unlock fires now, below; read before the shot's own upgrade replaces it.)
     const shown = c.upgrade;
     // The queen lock fires at the start of his turn after its aim (Q5); then he plays his move. (Several bosses on one side: his own
-    // next turn, as alone: hisTurn.)
-    if (c.aim && c.aim.turn <= boss.crowdMoves && (b.hisTurn?.() ?? true)) {
+    // next turn, as alone: hisTurn.) (Not through the quiet around an ultimate, now or as your next turn begins, when its hit's upgrade
+    // would show (BOSS_POWERS.ultQuiet; review of #1396, item 2): the aim stays on its piece and fires at his first turn after it.)
+    if (c.aim && c.aim.turn <= boss.crowdMoves && (b.hisTurn?.() ?? true) && !calmNow(b, true)) {
       const shot = queenShot(fen, c.aim.square, crowd);
       c.shot = { at: boss.crowdMoves, square: shot.square, piece: shot.piece };
       events.push({ kind: "queenShot", turn: p.turn, square: shot.square ?? c.aim.square, squares: shot.trail, ...(shot.square ? { shape: shot.piece as "p" | "n" | "b" | "r" | "q" } : { fizzled: [c.aim.square] }) });
@@ -1368,6 +1374,8 @@ export const chandyBattle = {
     const p = boss?.powers;
     const c = p?.chandy;
     if (!boss || !p || !c || boss.id !== "chandy" || boss.result || c.taught || c.locks.some((l) => !l.shot) || !b.bossToMove() || b.finalGameOver()) return null;
+    // (Not through the quiet around an ultimate (BOSS_POWERS.ultQuiet): the capture still counts toward his teaching, with no lock shown.)
+    if (calmNow(b, true)) return null;
     const fen = boardOf(b).fen;
     // (The runner checks it against his allowed moves first: bossMoveMoment.)
     if (!legalMoves(fen).includes(move)) return null;

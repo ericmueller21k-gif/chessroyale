@@ -369,9 +369,14 @@ export const GREX: BossRules = {
   },
   // The Roman candle runs until its last fireball has landed and every tile has burnt out.
   ultimateRunning: (p) => (p.candle?.left ?? 0) > 0 || !!p.fire?.length,
+  // (The quiet around it: the candle's own fire, never a sparkler's held through the quiet, so the window always ends.)
+  ultEffect: (p) => (p.candle?.left ?? 0) > 0 || !!p.fire?.some((t) => t.candle),
   // The Roman candle's fireballs: a wave a crowd turn from candleDelay turns after it fired, each landing as a fresh fire
   // tile; each wave's squares picked candleAhead turns before it lands (their shadows growing meanwhile).
   everyTurn(next, t) {
+    // (The quiet around an ultimate (t.calm, BOSS_POWERS.ultQuiet): his sparkler's tile holds its stage, a turn later each quiet turn, so
+    // it never burns inside it; the candle's own fire goes on.)
+    if (t.calm && next.fire?.some((f) => !f.candle)) next.fire = next.fire.map((f) => (f.candle ? f : { ...f, lit: f.lit + 1 }));
     if (!next.candle) return;
     const barrage = candleTurn(next, t.fen, t.crowd, t.turn, t.s, t.test === "candle");
     next.candle = barrage.candle;

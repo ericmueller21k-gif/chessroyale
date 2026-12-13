@@ -38,7 +38,7 @@ import { BOSS_POWERS, WORKSHOP_PIECES, type BossPowerSettings, type BossPowerSta
 import { BOSS_OPENING, newBoard } from "../boards.ts";
 import { keptEnPassant, kingAttackers, legalMoves, pieceAt, sideToMove, withoutPiece } from "../rules.ts";
 import { stockfishRefuses } from "../uci.ts";
-import { VALUE, crowdHalf, materialOf, meterFull, other, powerRoll, testSwitch, ticksAt, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
+import { VALUE, calmNow, crowdHalf, materialOf, meterFull, other, powerRoll, testSwitch, ticksAt, unleashed, type Battle, type BossRules, type Side } from "./base.ts";
 import { BALLOON_TEST_MOVES, landCheck, landRefused } from "./tiger.ts";
 
 // ---------------- His moments ----------------
@@ -207,6 +207,8 @@ export const TIMBER: BossRules = {
   },
   // (The Gnaw is his turn's end: over as the crowd's next turn begins. After his last, for the rest of the battle: none come.)
   ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= gnawMax(s) || turn <= (p.ultAt ?? 0),
+  // (The quiet around it: its own turn.)
+  ultEffect: () => false,
   // As the crowd's turn after his turn's end begins: his Gnaw, then his drop.
   everyTurn(next, t) {
     const w = next.workshop;
@@ -300,6 +302,8 @@ export const timberBattle = {
     const w: WorkshopState = { ...w0, prog: now.prog, done: now.done, n: now.n, since: now.since };
     // (Off this battle (noAdd: a tower floor of several whose primary is another boss, BATTLE_TOWER.addsPieces): closed from the start.)
     const open = !p.noAdd && !workshopClosed(w, s);
+    // (Asked before his Gnaw lands: the quiet holds through it either way.)
+    const calm = calmNow(b, true);
     let next: BossPowerState = p;
     let gnaw: WorkshopState["gnaw"] = null;
     let bonus = 0;
@@ -334,9 +338,10 @@ export const timberBattle = {
       w.n = addScraps(w.wseed, w.n, w.prog, bonus, s, w.done);
       w.bonus = { at, scraps: bonus, from: src! };
     }
-    // One drop: the first finished piece that can go somewhere.
+    // One drop: the first finished piece that can go somewhere. (Not through the quiet around an ultimate, now or as the crowd's next
+    // turn begins, when it shows: it waits in the workshop. BOSS_POWERS.ultQuiet.)
     let drop: WorkshopState["last"] = null;
-    if (open) {
+    if (open && !calm) {
       for (const k of finished(w.prog, w.done, s)) {
         const piece = WORKSHOP_PIECES[k]!;
         // (Never past workshopLeadMax pawns ahead of you on material: he rebuilds, he doesn't run away with it.)
