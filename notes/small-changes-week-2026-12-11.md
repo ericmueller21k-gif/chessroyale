@@ -128,3 +128,10 @@
   it. Note: the Dec 13 end-screen stills' "tablet across" cell was a plain 1024 window (no touch emulation in the throwaway spec), not
   what a tablet shows. Also: the small computer window (900 × 700) end column is thin (about 210 px vs the laptop's 340): give the column
   a floor and let the board shrink.
+
+## Eric, Dec 13 (late): GO on the whole list. Picks:
+- End-screen bars: **mockup B** (no box: the rank emblem big on the left, the rank bar and the level bar beside it). Mockup file:
+  director scratchpad mock/m.html (option B's CSS: `.plate`, `.ln`); RP then XP share one spot.
+- **Play again: black text in light mode** (like Home); white text stays in dark mode.
+- **The rank bar's fill takes the rank's own color** (one solid color per rank, the builder picks them; today it's gold for every rank).
+- He asked where "the game, move by move" is on a computer: it's the main board with the « Move n of n » stepper under it (answered).
