@@ -230,17 +230,24 @@ const live = (r: StripeRefund) => r.status !== "failed" && r.status !== "cancele
 
 /**
  * The refund seam's real call (PR 9's SendRefund; Stripe's Refund API): POST /v1/refunds with the payment intent, the amount (tax back in
- * proportion, worked out by the caller), the seam's `key` as the Idempotency-Key and as the refund's metadata `key`. **Never twice**,
- * even past Stripe's 24 hours of idempotency (the review's finding 3): first the payment intent's refunds are listed, and one already
- * made with this `key` is the answer. A purchase with no payment intent can't be refunded here (it stays pending for support).
+ * proportion, worked out by the caller; none for a `whole` payment, so Stripe gives all of it back), the seam's `key` as the
+ * Idempotency-Key and as the refund's metadata `key`. **Never twice**, even past Stripe's 24 hours of idempotency (the review's finding
+ * 3): first the payment intent's refunds are listed, and one already made with this `key` is the answer. So is one **sent by hand**
+ * (PR 8's review, S1): a refund made in Stripe's Dashboard (no key) at or after this one was pressed (`since`), the oldest such, that
+ * none of our rows holds yet (`known`): support sent this one's money, and nothing is posted (the webhook's dashboardRefund settles
+ * it the same way). A purchase with no payment intent can't be refunded here (it stays pending for support).
  */
 export const stripeRefunds =
   (stripe: Stripe): SendRefund =>
   async (r) => {
     if (!r.paymentIntent || r.cents <= 0) return { ok: false };
-    const had = (await listRefunds(stripe, r.paymentIntent)).find((x) => x.metadata?.key === r.key && live(x));
+    const all = await listRefunds(stripe, r.paymentIntent);
+    const had = all.find((x) => x.metadata?.key === r.key && live(x));
     if (had) return { ok: true, ref: had.id };
-    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.cents, metadata: { key: r.key } }, r.key);
+    const since = r.since === undefined ? null : Math.floor(r.since / 1000);
+    const byHand = since === null ? undefined : [...all].reverse().find((x) => !x.metadata?.key && live(x) && x.created >= since && !r.known?.includes(x.id));
+    if (byHand) return { ok: true, ref: byHand.id };
+    const made = await stripe.call<StripeRefund>("POST", "/v1/refunds", { payment_intent: r.paymentIntent, amount: r.whole ? undefined : r.cents, metadata: { key: r.key } }, r.key);
     return live(made) ? { ok: true, ref: made.id } : { ok: false };
   };
 

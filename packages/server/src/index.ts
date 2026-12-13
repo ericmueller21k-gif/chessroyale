@@ -188,7 +188,7 @@ export default {
           .then((n) => n && console.log(`refunds: ${n} sent on a retry`))
           .catch(failed("refunds"));
         await stuckRefunds(sql, Date.now())
-          .then((n) => n && failed("refunds")(new Error(`refunds: ${n} still pending past ${PAYMENTS.refundRetryHours} hours: send them by hand in Stripe`)))
+          .then((n) => n && failed("refunds")(new Error(`refunds: ${n} still pending past ${PAYMENTS.refundRetryHours} hours: check each payment's refunds in Stripe, then send what's still owed by hand in its Dashboard, which settles ours`)))
           .catch(failed("refunds"));
         // Checkouts past their minutes whose Stripe events never came (PR 8, the review's m2): asked of Stripe, expired or credited.
         const stripe = stripeOf(secrets);

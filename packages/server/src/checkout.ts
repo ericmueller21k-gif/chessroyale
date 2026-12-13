@@ -213,7 +213,8 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  * Stripe sends the event again.
  *   - `checkout.session.completed` / `async_payment_succeeded`: the session read from Stripe and settled (applySession).
  *   - `checkout.session.expired`: the row marked expired (a paid one is never undone).
- *   - `charge.refunded`: each refund of the payment intent that isn't ours (no metadata `key`) recorded as a Dashboard refund.
+ *   - `charge.refunded`: each refund of the payment intent that isn't ours (no metadata `key`) recorded as a Dashboard refund, or, when it
+ *     sends one of our own refunds' money by hand (pending, or failed at Stripe), that refund of ours settled with it (dashboardRefund).
  *   - `charge.dispute.created`: a chargeback (purchases.ts chargeback, `opened` = the dispute's `created` in milliseconds); one that
  *     closes the account has the live hub forget it and closes its open checkouts.
  *   - `charge.dispute.closed` won, `refund.failed`: ops is alerted (support gives the coins back by hand: not built).
@@ -251,10 +252,17 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
     case "charge.refunded": {
       const pi = str(o.payment_intent);
       if (!pi || !(await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi))) break;
-      for (const r of await listRefunds(stripe, pi)) {
-        if (r.metadata?.key || r.status === "failed" || r.status === "canceled") continue;
-        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount }, now);
+      const all = await listRefunds(stripe, pi);
+      const live = (r: { status: string | null }) => r.status !== "failed" && r.status !== "canceled";
+      const ours = all.flatMap((r) => (r.metadata?.key ? [{ key: r.metadata.key, id: r.id, live: live(r) }] : []));
+      // (The oldest first (Stripe lists the newest first), so a refund sent by hand for one of ours settles the oldest owed.)
+      for (const r of [...all].reverse()) {
+        if (r.metadata?.key || !live(r)) continue;
+        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount, created: r.created }, now, ours);
         if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a Dashboard refund changed twice while it was recorded");
+        // (Sent by hand for one of ours, but not its amount: support settles the difference.)
+        if (done.ok && "settled" in done && done.money !== r.amount)
+          deps.alert?.(`stripe: refund ${r.id} made by hand sent ${r.amount} cents for one of ours that was to send ${done.money}: settle the difference by hand`);
       }
       break;
     }
@@ -279,7 +287,8 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
     case "refund.failed":
     case "refund.updated":
     case "charge.refund.updated":
-      if (o.status === "failed") deps.alert?.(`stripe: refund ${str(o.id) ?? "?"} failed, so its money didn't go back (any coins it took stay taken): refund it by hand`);
+      if (o.status === "failed")
+        deps.alert?.(`stripe: refund ${str(o.id) ?? "?"} failed, so its money didn't go back (any coins it took stay taken): refund it by hand in Stripe's Dashboard, which settles ours`);
       break;
     default:
       break;

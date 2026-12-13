@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BUY_LINES, PAYMENTS } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { BUY_LINES, PAYMENTS, keyPrice, taxBack } from "@chessroyale/core";
+import { buyKey, createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
-import { answerBand, creditPurchase, recordCheckout, refundCoins } from "../src/purchases.ts";
+import { answerBand, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
 import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -16,6 +16,7 @@ import { memoryDb } from "./memory-db.ts";
 
 const T0 = Date.UTC(2026, 11, 13, 12, 0);
 const MIN = 60_000;
+const DAY = 86_400_000;
 const KEY = "sk_test_51FakeKeyForTests";
 const WHSEC = "whsec_testSigningSecret";
 const ORIGIN = "https://hunchess.com";
@@ -114,7 +115,12 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
       return reply({ object: "list", data: refunds.filter((r) => r.payment_intent === pi).reverse(), has_more: false, url: "/v1/refunds" });
     }
     if (method === "POST" && url.pathname === "/v1/refunds") {
-      const r = { id: `re_test_${++n}Fake`, object: "refund", amount: Number(params.get("amount")), currency: "usd", status: "succeeded", created: Math.floor(T0 / 1000), payment_intent: params.get("payment_intent"), metadata: { key: params.get("metadata[key]") } };
+      // (No amount: the rest of the charge, as Stripe does: the session's total less what's refunded and holding.)
+      const pi = params.get("payment_intent");
+      const paid = [...sessions.values()].find((x) => (x.payment_intent as { id?: string } | null)?.id === pi);
+      const total = paid ? Number(paid.amount_subtotal) + Number((paid.total_details as { amount_tax: number }).amount_tax) : 0;
+      const rest = total - refunds.filter((x) => x.payment_intent === pi && x.status !== "failed").reduce((a, x) => a + Number(x.amount), 0);
+      const r = { id: `re_test_${++n}Fake`, object: "refund", amount: params.has("amount") ? Number(params.get("amount")) : rest, currency: "usd", status: "succeeded", created: Math.floor(T0 / 1000), payment_intent: pi, metadata: { key: params.get("metadata[key]") } };
       refunds.push(r);
       return keep(r);
     }
@@ -139,9 +145,9 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
       });
       return pi;
     },
-    /** A refund made by hand in Stripe's Dashboard (no metadata key). */
-    dashboardRefund(pi: string, amount: number) {
-      const r = { id: `re_test_${++n}Dash`, object: "refund", amount, currency: "usd", status: "succeeded", created: Math.floor(T0 / 1000), payment_intent: pi, metadata: {} };
+    /** A refund made by hand in Stripe's Dashboard (no metadata key), at `at`. */
+    dashboardRefund(pi: string, amount: number, at = T0) {
+      const r = { id: `re_test_${++n}Dash`, object: "refund", amount, currency: "usd", status: "succeeded", created: Math.floor(at / 1000), payment_intent: pi, metadata: {} };
       refunds.push(r);
       return r;
     },
@@ -342,14 +348,21 @@ describe("credit once: the webhook, the return trip and the sweep all read Strip
     expect(await coinsOf(sql, bo.id)).toBe(0);
   });
 
-  it("a wrong currency or amount never credits", async () => {
+  it("a wrong currency or amount never credits: recorded unclaimed and the whole payment refunded at once, so the sweep stops reading it (PR 8's review, M1)", async () => {
     for (const wrong of [{ subtotal: 499 }, { currency: "cad" }]) {
       const { sql, stripe, s, ann, id } = await paidCheckout();
-      stripe.pay(id, wrong);
+      const pi = stripe.pay(id, { ...wrong, tax: 40 });
       expect(await applySession(sql, s, await readSession(s, id), T0 + MIN)).toEqual({ ok: false, why: "mismatch" });
-      expect(await returnCheck(sql, s, ann.id, id, T0 + MIN)).toEqual({ status: "pending", message: BUY_LINES.paidPending });
+      expect(await returnCheck(sql, s, ann.id, id, T0 + MIN)).toEqual({ status: "ended", message: BUY_LINES.paidRefunded });
       expect(await coinsOf(sql, ann.id)).toBe(0);
       expect(await sql.first("SELECT COUNT(*) AS n FROM ledger")).toEqual({ n: 0 });
+      // (Its payment intent kept, for a later dispute or Dashboard refund. Stripe is asked for no amount: all it took goes back.)
+      expect(await sql.first("SELECT status, payment_intent FROM purchases")).toEqual({ status: "refunded", payment_intent: pi });
+      expect(stripe.calls("POST", "/v1/refunds").map((c) => c.params.has("amount"))).toEqual([false]);
+      expect(stripe.refunds).toEqual([expect.objectContaining({ payment_intent: pi, amount: (wrong.subtotal ?? 999) + 40, metadata: { key: `${id}:unclaimed` } })]);
+      const reads = stripe.calls("GET", /^\/v1\/checkout\/sessions\//).length;
+      expect(await sweepCheckouts(sql, s, T0 + 2 * 60 * MIN)).toBe(0);
+      expect(stripe.calls("GET", /^\/v1\/checkout\/sessions\//).length).toBe(reads);
     }
   });
 
@@ -451,6 +464,71 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     stripe.refunds.push({ id: "re_test_ours", object: "refund", amount: 1, status: "succeeded", payment_intent: pi, metadata: { key: `${id}:coins` } });
     expect((await handleStripeWebhook(await hook(refunded), env, deps)).status).toBe(200);
     expect(await sql.first("SELECT COUNT(*) AS n FROM refunds")).toEqual({ n: 2 });
+  });
+
+  /** A pack of 1,100 (tax 80) paid, a key bought with some of its coins, the rest refunded while Stripe doesn't answer: that refund pending. */
+  async function pendingRefund(email: string) {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const who = await buyer(sql, email);
+    await startCheckout(sql, s, who, { pack: "coins-1100", cents: 999, request: "req-hand-0001" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id, { tax: 80 });
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    expect(await buyKey(sql, who.id, "tap-hand-0001", T0 + 2 * MIN)).toMatchObject({ ok: true });
+    const r = await refundCoins(sql, who.id, await orderNumber(id), T0 + 3 * MIN, async () => ({ ok: false }));
+    expect(r).toMatchObject({ ok: true, coins: 1100 - keyPrice(), sent: false });
+    const cents = r.ok ? r.cents : 0;
+    const state = async () => ({
+      row: await rowOf(sql, id),
+      coins: await coinsOf(sql, who.id),
+      counts: await sql.first("SELECT refund_count FROM users WHERE id = ?", who.id),
+      refunds: await sql.all("SELECT kind, status, stripe_ref FROM refunds"),
+    });
+    return { sql, stripe, id, pi, money: cents + taxBack(80, cents, 999), state };
+  }
+  const refundedHook = async (pi: string, at: number) => hook(event("charge.refunded", { id: "ch_test_1", object: "charge", payment_intent: pi }), Math.floor(at / 1000));
+
+  it("a Dashboard refund that sends one of our pending refunds' money settles ours: no second coin take, count or refunded_cents, and the stuck alert stops (PR 8's review, S1)", async () => {
+    const { sql, stripe, pi, money, state } = await pendingRefund("ann@example.com");
+    const before = await state();
+    expect(before.row).toMatchObject({ status: "part_refunded" });
+    // Past the retry's hours, the alert; support sends that money by hand in Stripe's Dashboard, and its webhook comes (twice).
+    const later = T0 + 3 * MIN + PAYMENTS.refundRetryHours * 60 * MIN;
+    expect(await stuckRefunds(sql, later)).toBe(1);
+    const dash = stripe.dashboardRefund(pi, money, later);
+    const alerts: string[] = [];
+    const deps = { sql, fetcher: stripe.fetcher, now: later + MIN, alert: (m: string) => alerts.push(m) };
+    await Promise.all([handleStripeWebhook(await refundedHook(pi, later + MIN), env, deps), handleStripeWebhook(await refundedHook(pi, later + MIN), env, deps)]);
+    expect(await state()).toEqual({ ...before, refunds: [{ kind: "coins", status: "sent", stripe_ref: dash.id }] });
+    expect(await stuckRefunds(sql, later + 2 * MIN)).toBe(0);
+    expect([alerts, stripe.calls("POST", "/v1/refunds")]).toEqual([[], []]);
+  });
+
+  it("the retry never sends twice after support sent it by hand (its webhook late); one of ours that failed at Stripe is settled by one made by hand", async () => {
+    const { sql, stripe, pi, money, state } = await pendingRefund("bo@example.com");
+    const before = await state();
+    // Within the retry's hours: sent by hand, then the retry lists the payment's refunds, takes that one as ours and posts nothing.
+    const dash = stripe.dashboardRefund(pi, money, T0 + 10 * MIN);
+    expect(await retryRefunds(sql, T0 + 15 * MIN, refundSender(env, stripe.fetcher))).toBe(1);
+    expect(stripe.calls("POST", "/v1/refunds")).toEqual([]);
+    expect(await state()).toEqual({ ...before, refunds: [{ kind: "coins", status: "sent", stripe_ref: dash.id }] });
+    // Its webhook, late: recorded before, nothing booked.
+    expect((await handleStripeWebhook(await refundedHook(pi, T0 + 16 * MIN), env, { sql, fetcher: stripe.fetcher, now: T0 + 16 * MIN })).status).toBe(200);
+    expect(await state()).toEqual({ ...before, refunds: [{ kind: "coins", status: "sent", stripe_ref: dash.id }] });
+
+    // Another: ours went to Stripe, which failed it later; support refunds it by hand (not the same amount: ops is told).
+    const o = await pendingRefund("cy@example.com");
+    expect(await retryRefunds(o.sql, T0 + 15 * MIN, refundSender(env, o.stripe.fetcher))).toBe(1);
+    const ours = o.stripe.refunds[0]!;
+    Object.assign(ours, { status: "failed" });
+    const was = await o.state();
+    const hand = o.stripe.dashboardRefund(o.pi, o.money - 1, T0 + 2 * DAY);
+    const alerts: string[] = [];
+    expect((await handleStripeWebhook(await refundedHook(o.pi, T0 + 2 * DAY), env, { sql: o.sql, fetcher: o.stripe.fetcher, now: T0 + 2 * DAY, alert: (m: string) => alerts.push(m) })).status).toBe(200);
+    expect(await o.state()).toEqual({ ...was, refunds: [{ kind: "coins", status: "sent", stripe_ref: hand.id }] });
+    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand sent ${o.money - 1} cents for one of ours that was to send ${o.money}`)]);
   });
 
   it("charge.dispute.created: a chargeback, opened at the dispute's own time (seconds × 1000)", async () => {
