@@ -267,7 +267,7 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   // (Each blow's "−N": the God King's own, or the boss's when it attacks him itself, like Hollow.)
   await expect(page.locator(".ls-dmg, .ka-hp").first()).toBeVisible({ timeout: 6_000 });
   await expect(page.getByRole("img", { name: "The God King has fallen" })).toBeVisible({ timeout: 8_000 });
-  await expect(page.getByRole("status", { name: "Finish… it… for me." })).toBeVisible({ timeout: 3_000 });
+  await expect(page.getByRole("status", { name: /^(Finish… it… for me\.|Tell the crown I held the line\.|Go on\. The throne is yours to win\.)$/ })).toBeVisible({ timeout: 3_000 });
   // Then the same position again, a full clock, his charges gone, the move he took back barred.
   await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("play");
   const again = await page.evaluate(() => {
