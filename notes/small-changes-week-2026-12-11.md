@@ -113,3 +113,11 @@
   the app). Do: a "Download PGN" on the 1 v 1 end screen and on each 1 v 1 game in match history (standard PGN: the tags, the moves in
   SAN, the result), built from the moves the game already keeps, for as long as the history keeps the game. Opens in Lichess and
   Chess.com's analysis. Check: a unit test of the PGN text; the button at every key size.
+- [ ] **Cut-off containers on the end screen (Eric, Dec 13; every key size).** (1) The greyed "No coins" strip looks cut off on its left
+  (Eric's 1 v 1 Defeat, computer). Lead: `.es-coin-strip` has `overflow: hidden; contain: layout paint`, which clips the `.ff-window`
+  ring and drop shadow outside its box; check it greyed and blue. (2) 1024×768: the coin strip's "PLAY TODAY 1/300" runs over "+16 COINS".
+  (3) 768×1024 (upright tablet): the move-by-move board runs off the right edge. Stills: scratchpad duel/ sheets, Dec 13.
+- [ ] **End screen: RP and XP share one spot (Eric, Dec 13).** Ranked: the big number shows RP earned/lost first and counts into the rank
+  bar, then the same spot switches to "XP EARNED" (or its "No XP: …" line) and counts into the level bar. No second slot, no gap. The
+  rank bar and the level bar sit together. Their look: Eric to pick from mockups A (one white card, small emblem), B (no box, big emblem
+  left), C (the blue pixel window). Eric found the current two white boxes and the emblem in a box "cheap"-looking.
