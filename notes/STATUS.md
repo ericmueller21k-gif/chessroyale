@@ -3707,3 +3707,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   BossEffect/GodKing; now Character.boss + frameKeys skip isGroundShadow for every boss drawing. New unit guard (every
   ground-shadow character marked). After merge: add an eric.md line for Eric's Dec 13 ask pointing at that guard.
   Opus now: only ult-scene-flakes (high). Soul Blade (xhigh) waits for it to finish.
+- 23:45 #1401 Cyclone merged 8c7187aa (CI 1427/0/0); main watcher running. Soul Blade next once ult-scene-flakes is done (xhigh alone).
