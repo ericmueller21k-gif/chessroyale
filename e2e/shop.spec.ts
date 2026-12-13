@@ -2035,7 +2035,8 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await page.locator(".shop-offer .shop-price").click();
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText(/You got 3 crate keys, .+\. They're in your Crates\./);
+  // (Its words follow the roll: "3 crate keys, a Mythic Crate and 2 Winter Crates" or "3 crate keys and 3 Beta Crates".)
+  await expect(pop).toContainText(/You got 3 crate keys(, | and )[^.]*Crates?\. They're in your Crates\./);
   const after = await locker();
   expect(after.keys).toBe(SHOP.bundle.keys);
   const held = ["winter-1", "beta-001", "mythic"].reduce((n, id) => n + (after.seriesCrates[id] ?? 0), 0);
