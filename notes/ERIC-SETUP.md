@@ -32,3 +32,4 @@ before replying.** No secret values, account numbers, his home or parents' addre
 - Cloudflare Notifications: the usage-based billing alert.
 
 - Dec 13: Eric added the Stripe test-mode webhook (event destination, 7 events, snapshot payloads) to https://hunchess.com/api/stripe/webhook, saved STRIPE_WEBHOOK_SECRET as a Worker secret, and made the Access app "Stripe webhook" (Bypass, Everyone) for that path. Checked: an unsigned POST gets our 400 "Bad signature"; the rest of the site still asks for login.
+- Dec 13: in the Stripe sandbox Google Pay was off by default; Eric turned it on (Link to be turned off). Go-live list: set the live account's payment methods the same (Google Pay and Apple Pay on, Link off, the rest off).
