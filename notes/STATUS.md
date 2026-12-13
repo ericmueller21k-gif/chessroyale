@@ -1,3 +1,7 @@
+**Dec 13 (after 14:12Z).** Flake fix #1390 merged (3d2478cc; boss-select's raid check no longer makes a real lobby that home rejoined).
+#1389 duel-start: main merged in (2364b9f6), its own run 1417/0/0, 0 flaky: READY, held only for Eric's OK (guard-test edits + eric.md
+exception). On his OK: ready_for_review, merge with sha=2364b9f6 (if still the head), watch main + deploy.
+
 **Dec 13 13:58Z.** #1389 duel-start: review clean (low notes in the PR body). Director fixed two non-guard test waits/counts (774d614e,
 b55eb993). Run on b55eb993: 1416/0/1 flaky (boss-select.spec.ts:202, raid heading late; unrelated to the PR). Flake helper
 session_01JuCWRsLD5um1wGi4QsZPwG (Opus medium, branch claude/flake-boss-raid-open). Merge of #1389 still HELD for Eric's OK (guard tests +
