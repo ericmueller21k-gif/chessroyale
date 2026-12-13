@@ -20,7 +20,9 @@ import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-cr
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
 import { purgeReplays } from "./judge-replays.ts";
-import { eraseOldSales, retryRefunds } from "./purchases.ts";
+import { eraseOldSales, retryRefunds, stuckRefunds } from "./purchases.ts";
+import { handleStripeWebhook, sweepCheckouts } from "./checkout.ts";
+import { refundSender, stripeOf } from "./stripe.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
 import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
@@ -179,10 +181,21 @@ export default {
         await eraseClosed(sql, Date.now(), forget, failed("closed"))
           .then((r) => r.erased && console.log(`closed accounts: ${r.erased} erased after ${PAYMENTS.closed.keepDays} days`))
           .catch(failed("closed"));
-        // Refunds whose money failed to send, sent again inside Stripe's 24 hours (purchases.ts retryRefunds, Dec 3).
-        await retryRefunds(sql, Date.now())
+        // Refunds whose money failed to send, sent again (purchases.ts retryRefunds, Dec 3) through Stripe where a key is set (PR 8:
+        // stripe.ts refundSender lists the payment's refunds first, so a retry never refunds twice); ones past the retry hours alert ops.
+        const secrets = await withSecrets(rawEnv);
+        await retryRefunds(sql, Date.now(), refundSender(secrets))
           .then((n) => n && console.log(`refunds: ${n} sent on a retry`))
           .catch(failed("refunds"));
+        await stuckRefunds(sql, Date.now())
+          .then((n) => n && failed("refunds")(new Error(`refunds: ${n} still pending past ${PAYMENTS.refundRetryHours} hours: send them by hand in Stripe`)))
+          .catch(failed("refunds"));
+        // Checkouts past their minutes whose Stripe events never came (PR 8, the review's m2): asked of Stripe, expired or credited.
+        const stripe = stripeOf(secrets);
+        if (stripe)
+          await sweepCheckouts(sql, stripe, Date.now(), failed("checkouts"))
+            .then((n) => n && console.log(`checkouts: ${n} settled by the sweep`))
+            .catch(failed("checkouts"));
         // A deleted account's sales records past PAYMENTS.salesKeepYears (the privacy policy's years), erased (purchases.ts eraseOldSales).
         await eraseOldSales(sql, Date.now()).catch(failed("sales"));
         // The item ledger's daily check (ledger.ts): every account whose balances and ledger disagree, logged with what differs, and
@@ -317,6 +330,22 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     if (url.pathname === "/api/problems") return handleProblems(request, rawEnv, waitUntil);
     // (The sign-in secrets may live in the Secrets Store: read them as strings.)
     const env = await withSecrets(rawEnv);
+    // POST /api/stripe/webhook: Stripe's events (payments PR 8, checkout.ts): its signature checked first, no session or cookie. A
+    // handler that fails answers 500 (and /admin/ops hears of it), so Stripe sends the event again.
+    if (url.pathname === "/api/stripe/webhook" && request.method === "POST") {
+      const sql = rawEnv.DB ? d1Sql(rawEnv.DB) : null;
+      if (sql && rawEnv.DB) await ensureSchema(sql, rawEnv.DB);
+      try {
+        return await handleStripeWebhook(request, env, {
+          sql,
+          forget: rawEnv.LIVE ? (id) => liveHub(rawEnv).forgetAccount(id) : undefined,
+          alert: (message) => serverError(rawEnv, { kind: "stripe", route: "/api/stripe/webhook" }, new Error(message), waitUntil),
+        });
+      } catch (e) {
+        serverError(rawEnv, { kind: "stripe", route: "/api/stripe/webhook" }, e, waitUntil);
+        return json({ message: "That didn't go through." }, 500);
+      }
+    }
     // Test accounts (admins, a script through Access, the e2e's key: test-accounts.ts): made, listed and deleted.
     const tests = await handleTestAccounts(request, env);
     if (tests) return tests;
@@ -333,7 +362,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     const review = await handleAdmin(request, env, caseMailer(env), waitUntil, containerSearch(env));
     if (review) return review;
     // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
-    const payments = await handlePaymentsAdmin(request, env);
+    const payments = await handlePaymentsAdmin(request, env, refundSender(env));
     if (payments) return payments;
     // The ops page and the health view (admins only; the health view's JSON also for scripts through Access).
     const ops = await handleOpsAdmin(request, env);

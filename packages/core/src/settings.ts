@@ -5009,8 +5009,9 @@ export const PAYMENTS = {
    *     the device's clock.
    *   - `askAgainMonths`: an under-18 band is asked again this long after it was answered, and may then go up one band at most.
    *   - `countries`: where packs are sold, by the request's country (`request.cf.country`); PR 8 checks the card's too.
-   *   - `checkoutMinutes`: a checkout stays open this long (Stripe's least session expiry, PR 8 sets it). One open at a time per
-   *     account: a new Buy closes the open one first (PR 8 expires it at Stripe, then expireCheckout).
+   *   - `checkoutMinutes`: a checkout stays open this long: its Stripe session's `expires_at` (PR 8, Dec 13: 31, since Stripe refuses
+   *     less than 30 minutes by its own clock, and a session must never outlive what "open" assumes). One open at a time per account: a
+   *     new Buy closes the open one first (expired at Stripe, then expireCheckout).
    */
   buyers: {
     minAge: 16,
@@ -5018,7 +5019,7 @@ export const PAYMENTS = {
     minorCapCents: 5000,
     askAgainMonths: 6,
     countries: ["US", "CA"] as readonly string[],
-    checkoutMinutes: 30,
+    checkoutMinutes: 31,
   },
   /**
    * The quiet flag (Eric, Nov 18: "three refunds ... a 90-day hold on trading and purchasing"; the design's section 3 and call 4):

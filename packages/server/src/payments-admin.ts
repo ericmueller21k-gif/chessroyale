@@ -558,7 +558,7 @@ ${state}${actions}
 
 /**
  * /admin/payments (the lists and Find), /admin/payments/find?q=, /admin/payments/account/<id>[?order=] (one account; POST: its actions);
- * null for other paths. `send`: the refunds' money (Stripe's from PR 8; the stand-in until then).
+ * null for other paths. `send`: the refunds' money (index.ts passes stripe.ts refundSender(env): Stripe's where a key is set).
  */
 export async function handlePaymentsAdmin(request: Request, env: AdminEnv, send: SendRefund = standInRefund): Promise<Response | null> {
   const url = new URL(request.url);

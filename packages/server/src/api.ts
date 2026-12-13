@@ -30,7 +30,9 @@ import { CHAT_REPORT_AGE, SIGN_IN_TO_TOWN_CHAT, chatRoomOf, mayTownChat, reporte
 import { accountDownload, deleteAccount } from "./account-data.ts";
 import { guestCrowdPlayed } from "./guest-crowd.ts";
 import { countCall } from "./ops.ts";
-import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
+import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
+import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
 import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST_LINES, guestMayMeet, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
@@ -79,6 +81,9 @@ import {
 /** What the account endpoints need from the Worker's environment (secrets are optional until set). */
 export interface AccountEnv {
   DB?: D1Database;
+  /** Stripe's secret key (sk_test_… or sk_live_…) and the webhook endpoint's signing secret (whsec_…): payments PR 8, stripe.ts. */
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   RESEND_API_KEY?: string;
@@ -111,7 +116,19 @@ export const presenceTouch = (env: AccountEnv, waitUntil?: WaitUntil) =>
  * Values that may be a plain Worker variable or secret, or a binding to the account's Secrets Store: the sign-in
  * secrets, and fair play's admin emails and reviewer token (admin.ts).
  */
-const SECRET_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "FAIRPLAY_REVIEW_TOKEN", "SIGNIN_KEY", "TURNSTILE_SECRET_KEY"] as const;
+const SECRET_KEYS = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "ADMIN_EMAILS",
+  "FAIRPLAY_REVIEW_TOKEN",
+  "SIGNIN_KEY",
+  "TURNSTILE_SECRET_KEY",
+  // (Stripe's secret key and the webhook's signing secret: payments PR 8, stripe.ts. Never logged or answered.)
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+] as const;
 let secretCache: { at: number; values: Partial<Record<(typeof SECRET_KEYS)[number], string>> } | null = null;
 /** Forgets the cached secrets (tests that change them). */
 export const forgetSecrets = () => void (secretCache = null);
@@ -822,6 +839,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { confirm?: unknown };
     if (b?.confirm !== "delete") return json({ message: "Confirm that you want to delete your account." }, 400);
+    // (Its open checkouts closed at Stripe first (PR 8), so none is paid after it goes; one paid anyway is refunded at once: unclaimed.)
+    const stripe = stripeOf(env);
+    if (stripe) for (const id of await openCheckouts(sql, current.id, now)) await expireSession(stripe, id).catch(() => undefined);
     await deleteAccount(sql, current, now);
     forgetUser(current.id);
     if (env.LIVE) {
@@ -880,9 +900,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // PAUSE_PAYMENTS greys every Buy (PAUSE_SHOP doesn't: it rests the coin shop and crates, not buying coins). ----
   // GET /api/buy: may this account buy, and if not, each Buy's greyed line (core's BuyStatus: `line`, `askBand`, `held`, `leftCents`, `packs`).
   // Since PR 7 (Dec 2) with `headsUp`: the coin screen opens with its heads-up first (until "Don't show this again" is ticked).
+  // Since PR 8 (Dec 13) with `checkout` (how this server takes payment: "stripe", the "stand-in", or "none") and `testMode` (packs on
+  // sale here with Stripe's test key: "Test mode: no real money"). Packs are on sale to this account by checkout.ts salesFor: while
+  // PAYMENTS.live is off, a test key sells to admins only.
+  const onSale = salesFor(env as AdminEnv, admin);
   if (path === "/api/buy" && request.method === "GET") {
-    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), salesOpen(env as AdminEnv)), buyHeadsUp(sql, current.id)]);
-    return json({ ...status, headsUp });
+    const [status, headsUp] = await Promise.all([buyStatus(sql, current.id, countryOf(request), now, isPaused(env, "payments", now), onSale), buyHeadsUp(sql, current.id)]);
+    return json({ ...status, headsUp, checkout: checkoutKind(env as AdminEnv), testMode: testMode(env as AdminEnv, onSale) });
   }
   // POST /api/buy/heads-up: the heads-up's "Don't show this again", ticked (stored on the account; a guest's on its guest account).
   if (path === "/api/buy/heads-up" && request.method === "POST") {
@@ -891,11 +915,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   // GET /api/buy/purchases: the Purchases page and the profile's line: {coins, refundable, purchases} (purchases.ts purchaseList).
   if (path === "/api/buy/purchases" && request.method === "GET") return json(await purchaseList(sql, current.id, now));
-  // POST /api/buy/fake {pack}: the stand-in for Stripe's checkout until PR 8 replaces it: made and paid at once, through the real rule
-  // and credit. Only where TEST_SWITCHES is on (local, the e2e, staging); anywhere else it isn't there. It sells only while packs are on
-  // sale (salesOpen: PAYMENTS.live, or SALES_TEST on a test server), like any checkout. Answers {coins, first}; a refusal, 409 with its line.
+  // POST /api/buy/fake {pack}: the stand-in checkout: made and paid at once, through the real rule and credit. Only where TEST_SWITCHES
+  // is on and no Stripe key is set (local, the e2e; PR 8 kept it for the e2e's buying tests); anywhere else it isn't there. It sells only
+  // while packs are on sale (salesOpen: PAYMENTS.live, or SALES_TEST on a test server), like any checkout. Answers {coins, first}; a
+  // refusal, 409 with its line.
   if (path === "/api/buy/fake" && request.method === "POST") {
-    if ((env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
+    if (checkoutKind(env as AdminEnv) !== "stand-in") return json({ message: "Not found" }, 404);
     const b = (await jsonBody(request)) as { pack?: unknown };
     const r = await fakeCheckout(sql, current, b?.pack, now, countryOf(request), isPaused(env, "payments", now), salesOpen(env as AdminEnv));
     return r.ok ? json({ coins: r.coins, first: r.first }) : json({ message: r.message }, 409);
@@ -907,8 +932,40 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const b = (await jsonBody(request)) as { band?: unknown };
     if (!isBuyBand(b?.band)) return json({ message: BUY_LINES.answer }, 400);
-    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), salesOpen(env as AdminEnv));
+    const r = await answerBand(sql, current.id, b.band, countryOf(request), now, isPaused(env, "payments", now), onSale);
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
+  }
+  // ---- Stripe (payments PR 8, Dec 13; checkout.ts, stripe.ts). From this site's own page, as JSON. ----
+  // POST /api/buy/checkout {pack, cents, request}: Stripe's payment page for one pack (`cents`: the price on screen, which must be the
+  // server's; `request`: the app's id for this Buy, so a retry makes the same session). Answers {url}; refused, 409 with its line (and
+  // `reload` when the price changed); no Stripe here, 503; Stripe not answering, 502. PAUSE_PAYMENTS: refused before Stripe is asked.
+  if (path === "/api/buy/checkout" && request.method === "POST") {
+    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    const stripe = stripeOf(env);
+    if (!stripe) return json({ message: BUY_LINES.noCheckout }, 503);
+    const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown };
+    try {
+      const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
+      return r.ok ? json({ url: r.url }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}) }, r.status);
+    } catch (e) {
+      if (!(e instanceof StripeError)) throw e;
+      console.error(`checkout: ${e.message}`);
+      return json({ message: BUY_LINES.stripeDown }, 502);
+    }
+  }
+  // POST /api/buy/paid {session}: back from Stripe's page (`/shop?paid=<session>`): the account's own checkout, credited from Stripe's
+  // word if the webhook isn't in yet (checkout.ts returnCheck; never from the redirect's). Answers {status: "paid", coins, first},
+  // {status: "pending", message} or {status: "ended", message}. Works while PAUSE_PAYMENTS is on (a session paid is still credited).
+  if (path === "/api/buy/paid" && request.method === "POST") {
+    if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
+    const b = (await jsonBody(request)) as { session?: unknown };
+    try {
+      return json(await returnCheck(sql, stripeOf(env), current.id, b?.session, now));
+    } catch (e) {
+      if (!(e instanceof StripeError)) throw e;
+      console.error(`return check: ${e.message}`);
+      return json({ status: "pending", message: BUY_LINES.paidPending });
+    }
   }
   // POST /api/buy/tap: a greyed Buy tapped while held (counted for the admins' Payments tab, at most once a minute), from this site's own
   // page. Answers {counted}.
@@ -924,7 +981,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { order?: unknown; comment?: unknown; item?: unknown };
     // POST /api/buy/refund {order}: a purchase's unspent coins refunded (coins first, money second). Answers {coins, cents}; refused, 409.
     if (path === "/api/buy/refund") {
-      const r = await refundCoins(sql, current.id, b?.order, now);
+      const r = await refundCoins(sql, current.id, b?.order, now, refundSender(env));
       return r.ok ? json({ coins: r.coins, cents: r.cents }) : json({ message: r.message }, 409);
     }
     // POST /api/buy/refund/comment {order, comment}: the refund message's optional comment, kept with that refund.

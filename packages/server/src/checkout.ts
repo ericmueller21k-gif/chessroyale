@@ -1,0 +1,287 @@
+import { BUY_LINES, PAYMENTS, checkoutLine, packOf } from "@chessroyale/core";
+import type { Sql, User } from "./accounts.ts";
+import { readCapped } from "./body.ts";
+import { requestId } from "./ledger.ts";
+import {
+  buyStatus,
+  chargeback,
+  creditPurchase,
+  dashboardRefund,
+  expireCheckout,
+  firstPurchase,
+  pendingCheckouts,
+  recordCheckout,
+  refundUnclaimed,
+  salesOpen,
+  stalePending,
+  type Credit,
+} from "./purchases.ts";
+import {
+  checkoutKey,
+  createCheckout,
+  expireSession,
+  isStripeKey,
+  isTestKey,
+  listRefunds,
+  paidSession,
+  readSession,
+  stripeOf,
+  stripeRefunds,
+  verifySignature,
+  type CheckoutSession,
+  type Stripe,
+  type StripeEnv,
+} from "./stripe.ts";
+
+/**
+ * Buying coins through Stripe (payments PR 8, Dec 13; the design's section 1; docs/areas/payments.md; the calls: stripe.ts). Every
+ * write goes through purchases.ts (its rule, its statements); this file only decides when.
+ *   - **The checkout** (POST /api/buy/checkout, startCheckout): who may buy is checked before anything is made at Stripe, then the
+ *     session (idempotent on the app's request id), then the account's other pending checkouts are closed at Stripe (one paid meanwhile
+ *     is credited), then recordCheckout (its statement holds the rule); refused there, the new session is expired. Only then does its URL
+ *     reach the browser.
+ *   - **Credit once, from Stripe's word** (settle): the webhook, the return trip (`/shop?paid=<session>`) and the sweep all read the
+ *     session from Stripe and hand it to creditPurchase (op `pay:<ref>`), so whichever comes first credits and the rest change nothing.
+ *     Coins never come from the redirect's word. A payment we didn't credit (`unclaimed`: a card from elsewhere, no account) is refunded
+ *     at once.
+ *   - **The webhook** (POST /api/stripe/webhook): its signature checked (stripe.ts verifySignature) before anything is read from it.
+ *   - **PAUSE_PAYMENTS** stops new checkouts only: the webhook, the return check, the sweep and refunds never consult it.
+ */
+
+const MIN = 60_000;
+
+/** The env the checkout reads: Stripe's keys and the test switches (admin.ts AdminEnv has them all). */
+export type CheckoutEnv = StripeEnv & { SALES_TEST?: string; TEST_SWITCHES?: string };
+
+/**
+ * Coin packs on sale to this account here (Dec 13, Eric: "he wants to do test payments with Stripe";
+ * docs/decisions/2026-12-13-stripe-test-mode.md). With a Stripe key: PAYMENTS.live sells to everyone; while it's off, a **test** key
+ * (sk_test_) sells to admins only (ADMIN_EMAILS: Eric on the private site), and a live key sells to nobody. With no key: the stand-in's
+ * test servers (salesOpen: SALES_TEST) or PAYMENTS.live.
+ */
+export function salesFor(env: CheckoutEnv, admin: boolean): boolean {
+  const key = env.STRIPE_SECRET_KEY;
+  if (!isStripeKey(key)) return salesOpen(env);
+  return PAYMENTS.live || (isTestKey(key) && admin);
+}
+
+/** How this server takes payment: Stripe's page (a key is set), the stand-in (TEST_SWITCHES, no key), or not at all. */
+export const checkoutKind = (env: CheckoutEnv): "stripe" | "stand-in" | "none" =>
+  isStripeKey(env.STRIPE_SECRET_KEY) ? "stripe" : env.TEST_SWITCHES === "1" ? "stand-in" : "none";
+
+/** Packs on sale here with a test key: the coin screen says "Test mode: no real money." */
+export const testMode = (env: CheckoutEnv, onSale: boolean): boolean => onSale && isTestKey(env.STRIPE_SECRET_KEY);
+
+/** What a session read from Stripe did here: the credit's answer, or still open, or expired (and marked so). */
+export type Settled = Credit | { ok: false; why: "open" | "expired" };
+
+/**
+ * A Checkout Session as Stripe has it now, applied here: expired → the row marked expired; complete → credited once (creditPurchase),
+ * and a payment we didn't credit (the row `unclaimed`, just now or before) refunded at once (refundUnclaimed, by the row's status);
+ * open → nothing yet.
+ */
+export async function applySession(sql: Sql, stripe: Stripe, s: CheckoutSession, now: number): Promise<Settled> {
+  if (s.status === "expired") {
+    await expireCheckout(sql, s.id);
+    return { ok: false, why: "expired" };
+  }
+  if (s.status !== "complete") return { ok: false, why: "open" };
+  const credit = await creditPurchase(sql, paidSession(s), now);
+  const row = await sql.first<{ status: string }>("SELECT status FROM purchases WHERE session_id = ?", s.id);
+  if (row?.status === "unclaimed") await refundUnclaimed(sql, s.id, now, stripeRefunds(stripe));
+  return credit;
+}
+
+/** A pending checkout closed before a new one (one open at a time): expired at Stripe, or applied as it is there (paid meanwhile: credited). */
+async function closeCheckout(sql: Sql, stripe: Stripe, id: string, now: number): Promise<void> {
+  // (Not Stripe's: a stand-in's left pending. Nothing to close there.)
+  if (!id.startsWith("cs_")) {
+    await expireCheckout(sql, id);
+    return;
+  }
+  await applySession(sql, stripe, await expireSession(stripe, id), now);
+}
+
+/** What the checkout answers: Stripe's page, or why not (its HTTP status; `reload`: the price shown is no longer the price). */
+export type CheckoutStart = { ok: true; url: string } | { ok: false; status: number; message: string; reload?: true };
+
+/**
+ * A Buy (POST /api/buy/checkout {pack, cents, request}): Stripe's page for the pack, for this account. In order:
+ *   1. **Paused** (PAUSE_PAYMENTS): nothing is made at Stripe at all.
+ *   2. The pack, and **the price shown is the price charged** (PR 7's delta review D2): `cents` must be the server's price now, else
+ *      refused with `reload` and nothing made (the screen reads the packs again).
+ *   3. **Who may buy** (core's rule as buyStatus answers it, with the band question first): refused with its line, nothing made.
+ *   4. The session at Stripe, its Idempotency-Key from the account and the app's request id (a retried request answers the same
+ *      session). Still pending here (a retry), it's sent again.
+ *   5. Every other pending checkout of the account's closed at Stripe (one paid meanwhile is credited), then recordCheckout (the rule
+ *      again, in its statement). Refused: the new session expired at Stripe, and the line.
+ */
+export async function startCheckout(
+  sql: Sql,
+  stripe: Stripe,
+  user: Pick<User, "id" | "email" | "google_sub">,
+  body: { pack?: unknown; cents?: unknown; request?: unknown },
+  c: { country: string | null; paused: boolean; onSale: boolean; origin: string; now: number },
+): Promise<CheckoutStart> {
+  if (c.paused) return { ok: false, status: 409, message: BUY_LINES.paused };
+  const pack = packOf(body.pack);
+  if (!pack) return { ok: false, status: 409, message: BUY_LINES.noPack };
+  if (body.cents !== pack.cents) return { ok: false, status: 409, message: BUY_LINES.priceChanged, reload: true };
+  const request = requestId(body.request);
+  if (!request) return { ok: false, status: 400, message: BUY_LINES.retry };
+  const line = checkoutLine(await buyStatus(sql, user.id, c.country, c.now, c.paused, c.onSale), pack.id);
+  if (line) return { ok: false, status: 409, message: line };
+  const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, request));
+  for (const id of await pendingCheckouts(sql, user.id)) if (id !== made.id) await closeCheckout(sql, stripe, id, c.now);
+  const rec = await recordCheckout(sql, user, pack.id, made.id, c.now, c.country, c.paused, c.onSale);
+  if (!rec.ok || !made.url) {
+    // (Refused (or Stripe gave no page): this session is closed, so it can never be paid.)
+    await expireSession(stripe, made.id).catch(() => undefined);
+    return { ok: false, status: 409, message: rec.ok ? BUY_LINES.retry : rec.message };
+  }
+  return { ok: true, url: made.url };
+}
+
+/** What the return trip answers the coin screen: the coins added (and whether it was the first purchase), still confirming, or why not. */
+export type PaidAnswer = { status: "paid"; coins: number; first: boolean } | { status: "pending"; message: string } | { status: "ended"; message: string };
+
+/**
+ * The return trip (POST /api/buy/paid {session}; Stripe sends the buyer to `/shop?paid=<session>`): the account's own checkout only (any
+ * other session, or none, answers as unknown). Still pending here (the webhook not in yet), the session is read from Stripe and applied
+ * (settle), so the coins don't wait for the webhook; they never come from the redirect's word. Then the row says what happened.
+ */
+export async function returnCheck(sql: Sql, stripe: Stripe | null, userId: string, session: unknown, now: number): Promise<PaidAnswer> {
+  const id = typeof session === "string" && /^cs_[A-Za-z0-9_]{8,250}$/.test(session) ? session : null;
+  const read = () => (id ? sql.first<{ user_id: string; status: string; coins: number; ref: string | null }>("SELECT user_id, status, coins, ref FROM purchases WHERE session_id = ?", id) : null);
+  const row = await read();
+  if (!id || !row || row.user_id !== userId) return { status: "ended", message: BUY_LINES.paidUnknown };
+  if (row.status === "pending" && stripe) await applySession(sql, stripe, await readSession(stripe, id), now);
+  const after = (await read()) ?? row;
+  if (after.status === "pending") return { status: "pending", message: BUY_LINES.paidPending };
+  if (after.status === "expired") return { status: "ended", message: BUY_LINES.paidEnded };
+  // (A payment we didn't credit, refunded at once: its refunds row is kind `unclaimed`.)
+  if (after.status === "unclaimed" || (await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = 'unclaimed'", id))) return { status: "ended", message: BUY_LINES.paidRefunded };
+  return { status: "paid", coins: after.coins, first: await firstPurchase(sql, userId) };
+}
+
+/**
+ * The sweep for lost events (the review's m2; the Worker's 15-minute schedule): pending checkouts past their minutes and 5 more are
+ * asked of Stripe, at most 20 a run, the oldest first: expired → marked so (a 16-17 buyer's month stops counting it); complete → credited
+ * (or refunded at once, if we can't credit it). Answers how many it settled.
+ */
+export async function sweepCheckouts(sql: Sql, stripe: Stripe, now: number, failed?: (e: unknown) => void): Promise<number> {
+  let n = 0;
+  for (const id of await stalePending(sql, now, 5 * MIN, 20)) {
+    try {
+      const r = await applySession(sql, stripe, await readSession(stripe, id), now);
+      if (r.ok || r.why !== "open") n++;
+    } catch (e) {
+      failed?.(e);
+    }
+  }
+  return n;
+}
+
+/** What the webhook's handler needs besides the request: the database, Stripe's calls, the live hub's forget and ops' alert. */
+export interface WebhookDeps {
+  sql: Sql | null;
+  fetcher?: typeof fetch;
+  /** A closed account forgotten by the live hub (its chat lines and presence), as Delete account's route does. */
+  forget?: (userId: string) => Promise<unknown>;
+  /** Something support must do by hand (a dispute closed won, a refund that failed): /admin/ops and the alerts. */
+  alert?: (message: string) => void;
+  now?: number;
+}
+
+const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+/** An event as Stripe sends it (only what we read). */
+interface StripeEvent {
+  type?: string;
+  livemode?: boolean;
+  data?: { object?: Record<string, unknown> };
+}
+const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+/**
+ * POST /api/stripe/webhook (Stripe's servers; Cloudflare Access must let this one path through). The signature first (stripe.ts
+ * verifySignature: every v1, constant time, 300 s), with no session, cookie or origin. No webhook secret (or key, or database): 503, and
+ * the return check still credits (it reads the session itself). A bad or old signature: 400 and nothing read. An event of the other mode
+ * (a live event to a test key) is ignored. Every handler is once by its own key (the credit's op, the expire's status, a dispute's op, a
+ * Dashboard refund's Stripe id), so a replay within the 300 s or Stripe's retries change nothing. A handler that throws answers 500, and
+ * Stripe sends the event again.
+ *   - `checkout.session.completed` / `async_payment_succeeded`: the session read from Stripe and settled (applySession).
+ *   - `checkout.session.expired`: the row marked expired (a paid one is never undone).
+ *   - `charge.refunded`: each refund of the payment intent that isn't ours (no metadata `key`) recorded as a Dashboard refund.
+ *   - `charge.dispute.created`: a chargeback (purchases.ts chargeback, `opened` = the dispute's `created` in milliseconds); one that
+ *     closes the account has the live hub forget it and closes its open checkouts.
+ *   - `charge.dispute.closed` won, `refund.failed`: ops is alerted (support gives the coins back by hand: not built).
+ */
+export async function handleStripeWebhook(request: Request, env: StripeEnv, deps: WebhookDeps): Promise<Response> {
+  const stripe = stripeOf(env, deps.fetcher);
+  const secret = env.STRIPE_WEBHOOK_SECRET;
+  if (!secret || !stripe || !deps.sql) return answer({ message: "Payments aren't set up here." }, 503);
+  const sql = deps.sql;
+  const now = deps.now ?? Date.now();
+  const payload = await readCapped(request, 262_144);
+  if (payload === null) return answer({ message: "Too big." }, 413);
+  const checked = await verifySignature(payload, request.headers.get("stripe-signature"), secret, now);
+  if (checked !== "ok") return answer({ message: checked === "old" ? "Signed too long ago." : "Bad signature." }, 400);
+  let event: StripeEvent;
+  try {
+    event = JSON.parse(payload) as StripeEvent;
+  } catch {
+    return answer({ message: "Not JSON." }, 400);
+  }
+  if (typeof event.livemode === "boolean" && event.livemode === stripe.test) return answer({ ignored: "mode" });
+  const o = event.data?.object ?? {};
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
+      const id = str(o.id);
+      if (id && (await sql.first("SELECT 1 AS ok FROM purchases WHERE session_id = ?", id))) await applySession(sql, stripe, await readSession(stripe, id), now);
+      break;
+    }
+    case "checkout.session.expired": {
+      const id = str(o.id);
+      if (id) await expireCheckout(sql, id);
+      break;
+    }
+    case "charge.refunded": {
+      const pi = str(o.payment_intent);
+      if (!pi || !(await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi))) break;
+      for (const r of await listRefunds(stripe, pi)) {
+        if (r.metadata?.key || r.status === "failed" || r.status === "canceled") continue;
+        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount }, now);
+        if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a Dashboard refund changed twice while it was recorded");
+      }
+      break;
+    }
+    case "charge.dispute.created": {
+      const pi = str(o.payment_intent);
+      const created = typeof o.created === "number" ? o.created * 1000 : now;
+      if (!pi) break;
+      const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), created);
+      if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
+      if (done.ok && "closed" in done && done.closed) {
+        const who = await sql.first<{ user_id: string }>("SELECT user_id FROM purchases WHERE payment_intent = ?", pi);
+        if (who) {
+          await deps.forget?.(who.user_id);
+          for (const id of await pendingCheckouts(sql, who.user_id)) await closeCheckout(sql, stripe, id, now).catch(() => undefined);
+        }
+      }
+      break;
+    }
+    case "charge.dispute.closed":
+      if (o.status === "won") deps.alert?.(`stripe: dispute ${str(o.id) ?? "?"} closed won (the buyer withdrew it): give the purchase's coins back by hand`);
+      break;
+    case "refund.failed":
+    case "refund.updated":
+    case "charge.refund.updated":
+      if (o.status === "failed") deps.alert?.(`stripe: refund ${str(o.id) ?? "?"} failed, so its money didn't go back (any coins it took stay taken): refund it by hand`);
+      break;
+    default:
+      break;
+  }
+  return answer({ ok: true });
+}

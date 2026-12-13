@@ -108,6 +108,8 @@ export const PURCHASES_SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS refunds_user ON refunds (user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS refunds_session ON refunds (session_id)`,
+  // (A refund made in Stripe's Dashboard once by Stripe's refund id (PR 8, Dec 13; dashboardRefund), however many times its webhook comes.)
+  `CREATE UNIQUE INDEX IF NOT EXISTS refunds_dashboard ON refunds (stripe_ref) WHERE kind = 'dashboard'`,
   // The admins' payment actions (PR 10, the Payments tab; payments-admin.ts): who (`by`, "admin:<email>"), what (`action`: refund
   // everything, refund in full, lift hold, reopen), when, the account, and what it did (`detail`: amounts, an order number, the hold's or
   // the closing's day; never a ledger ref, an op id or a time of day). Written only when the action changed something. `op_id`: a row
@@ -469,14 +471,14 @@ async function refusal(sql: Sql, userId: string, pack: CoinPack, country: string
 }
 
 /**
- * A checkout begun (PR 8 calls it once Stripe has made the session, with the request's country and `isPaused(env, "payments")`;
- * nothing calls it yet but tests): the purchase's row, pending, with its pack's coins and price as they are now and its ledger
+ * A checkout begun (checkout.ts startCheckout calls it once Stripe has made the session, with the request's country and
+ * `isPaused(env, "payments")`; the stand-in checkout too): the purchase's row, pending, with its pack's coins and price as they are now and its ledger
  * reference (random). Only by the rule (core's buyAnswer: never while packs aren't on sale, a guest's, while paused, a closed or held account's, outside the US and
  * Canada, under 16, past the 16-17 month's cap, nor before the band question is answered when it's due), and with no other checkout of
  * the account's open. The statement holds the rule's stored parts too (the account as it is then; the month's spend; no checkout open),
  * so two Buys at once can't both pass the cap or open two checkouts. Made once: the same session again changes nothing and answers the
  * pack as stored while it's pending (paid or expired since: refused, the review's n4); another pack for the same session is refused
- * (review n2). A refusal answers its line: PR 8 then expires the Stripe session it made.
+ * (review n2). A refusal answers its line: startCheckout then expires the Stripe session it made.
  */
 export async function recordCheckout(
   sql: Sql,
@@ -486,7 +488,8 @@ export async function recordCheckout(
   sessionId: string,
   now: number,
   country: string | null,
-  paused = false,
+  // (Required since PR 8, so the typecheck makes every caller say: `isPaused(env, "payments")`.)
+  paused: boolean,
   onSale = PAYMENTS.live,
 ): Promise<CheckoutAnswer> {
   const pack = packOf(packId);
@@ -555,8 +558,8 @@ export interface PaidSession {
  */
 export type Credit =
   | { ok: true; credited: "now" | "before"; coins: number; user: string }
-  | { ok: false; why: "unknown" | "unpaid" | "mismatch" | "guest" | "gone" | "closed" | "not-pending" };
-type NoCredit = "gone" | "guest" | "closed";
+  | { ok: false; why: "unknown" | "unpaid" | "mismatch" | "guest" | "gone" | "closed" | "country" | "not-pending" };
+type NoCredit = "gone" | "guest" | "closed" | "country";
 
 /** The credit's op id: one per purchase, by its ledger reference (`pay:<ref>`; the design's `pay:<session>` before review M1). */
 export const creditOpId = (ref: string) => `pay:${ref}`;
@@ -581,30 +584,37 @@ async function nobodyToCredit(sql: Sql, userId: string): Promise<NoCredit | null
 }
 
 /**
- * Paid, with no account to credit (deleted since the checkout, or a guest's; review m1; closed since, PR 6): no coins, `remaining`
- * stays 0, but the payment is recorded (the sales record must match Stripe's charge, and PR 8 finds it by its payment intent to refund
- * it at once), as `unclaimed`, in one statement, only while the row is pending.
+ * Paid, with no account to credit (deleted since the checkout, or a guest's; review m1; closed since, PR 6), or paid with a card from
+ * outside PAYMENTS.buyers.countries (PR 8; the design's section 9: "a card from elsewhere is refunded at once, never credited"), or paid
+ * though its row was marked expired (a checkout we had closed): no coins, `remaining` stays 0, but the payment is recorded (the sales
+ * record must match Stripe's charge), as `unclaimed`, in one statement, only while the row is pending or expired. Its caller refunds it at
+ * once (checkout.ts settle: refundUnclaimed, by the row's status).
  */
-async function unclaimed(sql: Sql, s: PaidSession, now: number, why: NoCredit): Promise<Credit> {
-  const record = paidRow(s, now, "unclaimed", cond("status = 'pending'"));
+async function unclaimed(sql: Sql, s: PaidSession, now: number, why: NoCredit | "not-pending"): Promise<Credit> {
+  const record = paidRow(s, now, "unclaimed", cond("status IN ('pending', 'expired')"));
   await sql.run(record.sql, ...record.params);
   return { ok: false, why };
 }
 
 /**
- * Credits a paid Checkout Session's coins (PR 8's webhook and return check will call it; nothing does yet but tests) to its row's
- * account: one ledger op, `pay:<ref>` (reason `purchase`), its coins into the wallet and into the purchase's `remaining`, the row marked
+ * Credits a paid Checkout Session's coins (PR 8: checkout.ts settle, from the webhook, the return check and the sweep; the stand-in
+ * checkout) to its row's account: one ledger op, `pay:<ref>` (reason `purchase`), its coins into the wallet and into the purchase's `remaining`, the row marked
  * paid (when, the tax, the payment intent, the card's country) in the same batch. Once: a second call, or two at once, pay nothing more
  * (`before`). Nothing at all for a session we never recorded, one not paid, or one whose price or currency isn't the row's. No coins
- * for a guest's, an account gone or closed since (`guest`, `gone`, `closed`): the payment is recorded, `unclaimed`. Nothing for a
- * purchase no longer pending (`not-pending`). (A hold started since doesn't stop it: the hold stops new checkouts, not one paid for.)
+ * for a guest's, an account gone or closed since (`guest`, `gone`, `closed`), or a card from outside the countries we sell in (`country`):
+ * the payment is recorded, `unclaimed`, and its caller refunds it at once. Nothing for a purchase no longer pending (`not-pending`; one
+ * marked expired is recorded `unclaimed` too). (A hold started since doesn't stop it: the hold stops new checkouts, not one paid for.)
  */
 export async function creditPurchase(sql: Sql, s: PaidSession, now: number): Promise<Credit> {
-  const row = await sql.first<{ user_id: string; ref: string | null; coins: number; cents: number }>("SELECT user_id, ref, coins, cents FROM purchases WHERE session_id = ?", s.id);
+  const row = await sql.first<{ user_id: string; ref: string | null; coins: number; cents: number; status: string }>("SELECT user_id, ref, coins, cents, status FROM purchases WHERE session_id = ?", s.id);
   if (!row) return { ok: false, why: "unknown" };
   if (row.ref && (await firstLeg(sql, creditOpId(row.ref)))) return { ok: true, credited: "before", coins: row.coins, user: row.user_id };
   if (!s.paid) return { ok: false, why: "unpaid" };
   if (s.currency.toLowerCase() !== PAYMENTS.currency || s.subtotalCents !== row.cents) return { ok: false, why: "mismatch" };
+  // (PR 8: a card from outside the countries we sell in, or one Stripe gave no country for, is never credited: recorded to refund at once.)
+  if (!PAYMENTS.buyers.countries.includes(s.cardCountry ?? "")) return unclaimed(sql, s, now, "country");
+  // (Paid though we had marked its checkout expired: no coins (a new Buy had replaced it, and the month's cap counted without it).)
+  if (row.status === "expired") return unclaimed(sql, s, now, "not-pending");
   // (No ref: a deleted account's kept row, which has no users row either.)
   const no = await nobodyToCredit(sql, row.user_id);
   const me = no || !row.ref ? null : await ledgerAccount(sql, row.user_id);
@@ -946,11 +956,12 @@ export async function purchaseList(sql: Sql, userId: string, now: number): Promi
 }
 
 /**
- * The stand-in for Stripe until PR 8 (POST /api/buy/fake; only where TEST_SWITCHES is on: local, the e2e, staging): a checkout made
+ * The stand-in checkout (POST /api/buy/fake; only where TEST_SWITCHES is on and no Stripe key is set: local, the e2e; PR 8 kept it so the
+ * e2e's buying tests stay meaningful without Stripe, checkout.ts being Stripe's): a checkout made
  * and paid at once, through the real rule and the real credit (recordCheckout, then creditPurchase with a paid session of the pack's
  * price, no tax). A refusal answers its line, as PR 8's checkout will: while packs aren't on sale (`onSale`, the switch: a test server
  * opens them with SALES_TEST), "Coin packs aren't on sale yet". `first`: this is the account's first paid purchase (the coin screen's
- * one-time pop-up). PR 8 deletes it.
+ * one-time pop-up).
  */
 export async function fakeCheckout(
   sql: Sql,
@@ -966,8 +977,33 @@ export async function fakeCheckout(
   if (!made.ok) return made;
   const paid = await creditPurchase(sql, { id: session, paid: true, subtotalCents: made.pack.cents, taxCents: 0, currency: PAYMENTS.currency, paymentIntent: null, cardCountry: country }, now);
   if (!paid.ok) return { ok: false, message: BUY_LINES.retry };
-  const n = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL AND status != 'unclaimed'", user.id);
-  return { ok: true, coins: paid.coins, first: (n?.n ?? 0) === 1 };
+  return { ok: true, coins: paid.coins, first: await firstPurchase(sql, user.id) };
+}
+
+/** The account has exactly one purchase credited (the coin screen's one-time pop-up after the first). */
+export async function firstPurchase(sql: Sql, userId: string): Promise<boolean> {
+  const n = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND paid_at IS NOT NULL AND status != 'unclaimed' AND ref IS NOT NULL", userId);
+  return (n?.n ?? 0) === 1;
+}
+
+/** Every pending checkout of the account's (open or past its minutes), oldest first: a Buy closes or settles each at Stripe first (checkout.ts). */
+export async function pendingCheckouts(sql: Sql, userId: string): Promise<string[]> {
+  const rows = await sql.all<{ session_id: string }>("SELECT session_id FROM purchases WHERE user_id = ? AND status = 'pending' ORDER BY created_at, session_id", userId);
+  return rows.map((r) => r.session_id);
+}
+
+/**
+ * Pending checkouts past their minutes and a margin (`graceMs`), oldest first, at most `limit` (the 15-minute sweep for lost events, the
+ * review's m2): Stripe has expired or completed each by then, so the sweep asks it which (checkout.ts sweepCheckouts). Only Stripe's
+ * sessions (`cs_…`): the stand-in's are paid at once.
+ */
+export async function stalePending(sql: Sql, now: number, graceMs: number, limit: number): Promise<string[]> {
+  const rows = await sql.all<{ session_id: string }>(
+    "SELECT session_id FROM purchases WHERE status = 'pending' AND created_at <= ? AND session_id LIKE 'cs\\_%' ESCAPE '\\' ORDER BY created_at, session_id LIMIT ?",
+    openSince(now) - graceMs,
+    limit,
+  );
+  return rows.map((r) => r.session_id);
 }
 
 // ---------------- Refunds, item returns and chargebacks (Dec 2, payments PR 9; docs/decisions/2026-12-02-refunds.md) ----------------
@@ -979,9 +1015,9 @@ export async function fakeCheckout(
  * `ref` (docs/areas/payments.md: nothing sent to Stripe names the ledger). Answers Stripe's refund id, or a failure (the refund stays
  * `pending` for a retry).
  *
- * TODO(payments PR 8), the review's finding 3 (docs/areas/payments.md, "For PR 8, from PR 9"): Stripe's idempotency keys last 24 hours,
- * so before any retry list the payment intent's refunds and match metadata `key` (this `key`, never an op id); on `refund.failed` give
- * the coins back to that purchase and alert ops; void a pending refund when its purchase is disputed (Stripe refuses those).
+ * Stripe's (PR 8, stripe.ts stripeRefunds) lists the payment intent's refunds first and answers one already made with this `key` (the
+ * review's finding 3: Stripe's idempotency keys last 24 hours), so a retry at any age never refunds twice. A pending refund is voided
+ * when its purchase is disputed (chargeback).
  */
 export interface RefundMoney {
   session: string;
@@ -992,8 +1028,9 @@ export interface RefundMoney {
 export type SendRefund = (r: RefundMoney) => Promise<{ ok: true; ref: string | null } | { ok: false }>;
 
 /**
- * The stand-in for Stripe's Refund API until PR 8 (TODO(payments PR 8): replace it with the call, and deleted with fakeCheckout): the
- * stand-in checkout's purchases (`fake_` sessions) took no money, so none goes back and it's sent at once; any other stays pending.
+ * The refunds' money where no Stripe key is set (and every caller's default, so one that forgets the real sender leaves a refund
+ * pending for the schedule's retry, never sends it wrong): the stand-in checkout's purchases (`fake_` sessions) took no money, so none
+ * goes back and it's sent at once; any other stays pending. The server's routes and schedule pass stripe.ts `refundSender(env)`.
  */
 export const standInRefund: SendRefund = async (r) => (r.session.startsWith("fake_") ? { ok: true, ref: null } : { ok: false });
 
@@ -1065,6 +1102,118 @@ export async function retryRefunds(sql: Sql, now: number, send: SendRefund = sta
   let sent = 0;
   for (const r of rows) if (await sendMoney(sql, r.op_id, r, r.kind, r.refund_cents, send)) sent++;
   return sent;
+}
+
+/** Refunds still pending past PAYMENTS.refundRetryHours, which the schedule no longer sends (ops is alerted: index.ts). */
+export async function stuckRefunds(sql: Sql, now: number): Promise<number> {
+  const n = await sql.first<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM refunds r JOIN purchases p ON p.session_id = r.session_id WHERE r.status = 'pending' AND r.kind != 'chargeback' AND r.created_at <= ? AND p.status != 'disputed'",
+    now - PAYMENTS.refundRetryHours * 3_600_000,
+  );
+  return n?.n ?? 0;
+}
+
+/**
+ * A payment we never credited, refunded in full at once (PR 8; the design's section 9 and the review's m1): a purchase `unclaimed` (paid
+ * with no account to credit, a card from outside the countries we sell in, or a checkout we had closed). Found by the row's status,
+ * never by a credit's answer alone. One batch: the refunds row (kind `unclaimed`, pending; no coins: none were credited; it counts toward
+ * no hold) and the purchase `refunded`, guarded on it still being unclaimed, so two at once refund once; then the money, the price and
+ * its tax (sendMoney, key `<session>:unclaimed`), retried by the schedule if it fails. Answers whether it refunded now.
+ */
+export async function refundUnclaimed(sql: Sql, sessionId: string, now: number, send: SendRefund = standInRefund): Promise<{ ok: true; sent: boolean } | { ok: false }> {
+  const p = await sql.first<Own & { user_id: string }>(`SELECT ${OWN_COLS}, user_id FROM purchases WHERE session_id = ?`, sessionId);
+  if (!p || p.status !== "unclaimed") return { ok: false };
+  const opId = `unclaimed:${newId()}`;
+  await sql.batch([
+    stmt(
+      `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at)
+       SELECT ?, ?, ?, 'unclaimed', ?, 0, 'pending', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = 'unclaimed')`,
+      opId,
+      p.session_id,
+      p.user_id,
+      p.cents,
+      now,
+      p.session_id,
+    ),
+    stmt("UPDATE purchases SET status = 'refunded', refunded_cents = cents WHERE session_id = ? AND status = 'unclaimed' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", p.session_id, opId),
+  ]);
+  if (!(await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId))) return { ok: false };
+  return { ok: true, sent: await sendMoney(sql, opId, p, "unclaimed", p.cents, send) };
+}
+
+/** What a refund made in Stripe's Dashboard did: recorded now (coins taken back), recorded before, or no purchase of ours. */
+export type DashboardRefund = { ok: true; coins: number; cents: number } | { ok: true; before: true } | { ok: false; why: "unknown" | "retry" };
+
+/**
+ * A refund made in Stripe's Dashboard (PR 8, the `charge.refunded` webhook; the design's section 3: "Refunds made in Stripe's Dashboard
+ * follow the same coins-back rule, keyed by Stripe's refund id (our own are a no-op), and count too"). Its caller passes only refunds we
+ * didn't send (ours carry metadata `key`). Once by Stripe's refund id (`refunds.stripe_ref`, UNIQUE). Support's coins-back rule (a
+ * claim's): `refunded_cents` gains the pre-tax part of Stripe's amount (which includes tax), never past the price; the purchase is
+ * `refunded` once that reaches its price, else `part_refunded`; the coins come back in proportion to that money, all of them not taken
+ * back yet when it's refunded in full (spent ones too: the balance may go below zero, as a claim's), its unspent coins to 0 (a refund
+ * leaves none: no small remainders), and it counts toward the hold (holdCount). The refunds row (kind `dashboard`, `sent`, Stripe's id),
+ * the ledger's legs and the count go in one batch, guarded on the purchase as read and on that refund id not recorded yet; a change
+ * meanwhile is read again once. A purchase never credited (`unclaimed`, a deleted account's kept sale) or disputed: only the record (and
+ * `refunded` when in full), no coins and no count; nor does one that gives back none of the price (only tax).
+ */
+export async function dashboardRefund(sql: Sql, paymentIntent: string, refund: { id: string; amount: number }, now: number): Promise<DashboardRefund> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (await sql.first("SELECT 1 AS ok FROM refunds WHERE stripe_ref = ?", refund.id)) return { ok: true, before: true };
+    const p = await sql.first<Own & { user_id: string; refunded_cents: number }>(`SELECT ${OWN_COLS}, user_id, refunded_cents FROM purchases WHERE payment_intent = ?`, paymentIntent);
+    if (!p || p.status === "pending" || p.status === "expired") return { ok: false, why: "unknown" };
+    const amount = Math.max(0, Math.round(refund.amount));
+    const cents = Math.min(Math.max(0, p.cents - p.refunded_cents), Math.floor((amount * p.cents) / (p.cents + Math.max(0, p.tax_cents))));
+    const full = p.refunded_cents + cents >= p.cents;
+    const credited = !!p.ref && (p.status === "paid" || p.status === "part_refunded" || p.status === "refunded");
+    const me = credited ? await ledgerAccount(sql, p.user_id) : null;
+    const takenBefore = (await sql.first<{ n: number }>("SELECT COALESCE(SUM(coins), 0) AS n FROM refunds WHERE session_id = ? AND kind != 'chargeback'", p.session_id))?.n ?? 0;
+    const left = Math.max(0, p.coins - takenBefore);
+    const take = me ? (full ? left : Math.min(left, Math.floor((p.coins * cents) / p.cents))) : 0;
+    // (Its status after: in full or in part, unless it was never credited and isn't refunded in full, or it's disputed.)
+    const status = p.status === "disputed" ? "disputed" : full ? "refunded" : me ? "part_refunded" : p.status;
+    const opId = `dashboard:${me && p.ref ? `${p.ref}:` : ""}${newId(9)}`;
+    const asRead = cond(
+      "NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) AND EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = ? AND remaining = ? AND refunded_cents = ?)",
+      refund.id,
+      p.session_id,
+      p.status,
+      p.remaining,
+      p.refunded_cents,
+    );
+    const rows = (guard: Cond, mark: Cond): Stmt[] => [
+      stmt(
+        `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, stripe_ref, status, created_at)
+         SELECT ?, ?, ?, 'dashboard', ?, ?, ?, 'sent', ? WHERE ${guard.sql} ON CONFLICT DO NOTHING`,
+        opId,
+        p.session_id,
+        p.user_id,
+        cents,
+        take,
+        refund.id,
+        now,
+        ...guard.params,
+      ),
+      stmt(`UPDATE purchases SET status = ?, refunded_cents = refunded_cents + ? WHERE session_id = ? AND ${mark.sql}`, status, cents, p.session_id, ...mark.params),
+    ];
+    const legs = me && p.ref ? takeBackLegs(me.user, p.ref, take, p.remaining, p.ref) : [];
+    if (me && legs.length) {
+      const done = await applyOp(sql, me, {
+        id: opId,
+        reason: "refund",
+        now,
+        when: asRead,
+        legs,
+        also: (ours) => [...rows(ours, ours), ...(cents > 0 ? [holdCount(me.user, now, ours)] : [])],
+      });
+      if (done === "applied") return { ok: true, coins: take, cents };
+    } else {
+      const mine = cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId);
+      await sql.batch([...rows(asRead, mine), ...(me && cents > 0 ? [holdCount(me.user, now, mine)] : [])]);
+      if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) return { ok: true, coins: 0, cents };
+    }
+    // (Not written: recorded meanwhile by another delivery of the event, or the purchase changed since the read: read again once.)
+  }
+  return { ok: false, why: "retry" };
 }
 
 /**

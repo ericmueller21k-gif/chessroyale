@@ -12,6 +12,7 @@ import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { cleanOrder } from "./purchases.ts";
 import { refundOrder } from "./payments-admin.ts";
+import { refundSender } from "./stripe.ts";
 import { REPORT_KINDS, latestReports, reportById, topErrors, type ErrorRow, type ProblemsEnv, type ReportKind, type ReportRow } from "./problems.ts";
 import { viaAccess, type AccessEnv } from "./access.ts";
 import { health, type Health } from "./health.ts";
@@ -122,7 +123,7 @@ async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
   const admin = session.user;
   const { order } = (await request.json().catch(() => ({}))) as { order?: unknown };
   const by = `admin:${admin!.email!.toLowerCase()}`;
-  const r = typeof order === "string" ? await refundOrder(sql, by, order, now) : { ok: false as const, message: "Type the order number." };
+  const r = typeof order === "string" ? await refundOrder(sql, by, order, now, refundSender(env)) : { ok: false as const, message: "Type the order number." };
   // (Each support refund logged with the admin who made it and the order: in the Payments tab's log (refundOrder), and here for the
   // Worker's logs, as test-accounts.ts logs its changes: the design's section 5.)
   if (r.ok) console.log(`support refund of order ${cleanOrder(order as string)} by admin:${admin!.email}: ${r.coins} coins, ${r.cents} cents, ${r.sent ? "sent" : "pending"}`);
