@@ -72,10 +72,11 @@ removed (old → new) and says whether any of them guards a rule here.
   They all have to be observed based on what I'm saying, and then what like the approved fix looks like roughly ... you got to like
   use your brain and look and be like, yep, that makes sense ... obviously they can't look the same technically, but like the ideas
   need to hold throughout all of them."
-  - The key sizes are one list, `KEY_SIZES` in `scripts/key-sizes.mjs`: phones at 360 × 640, 390 × 844 and 430 × 932, a tablet both
+  - The key sizes are one list, `KEY_SIZES` (`packages/app/src/sizes/key-sizes.json`, read by `scripts/key-sizes.mjs` and the sizes page): phones at 360 × 640, 390 × 844 and 430 × 932, a tablet both
     ways (768 × 1024 and 1024 × 768), and computer windows at 900 × 700, 1366 × 768 and 1920 × 1080.
   - Every PR that changes what a player sees carries the sheet of every touched screen at all of them
-    (`node scripts/key-sizes.mjs <out.png> <path>`, or `sizesSheet()` from a script that has to reach the screen in steps).
+    (`node scripts/key-sizes.mjs <out.png> <path>`, `--scene <id>` for a screen behind a game, or `sizesSheet()` from a script that has to
+    reach the screen in steps).
   - The author looks at every cell against what Eric asked for. So does the director, before merging. In each size: nothing covered,
     clipped or overlapping, figures where the idea puts them, the same order and spacing.
   - Guard: the sheet in the PR. It's a check by eye, since a test only measures what someone thought to measure.

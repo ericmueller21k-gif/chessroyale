@@ -80,7 +80,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const path = given ?? `/?scene=${encodeURIComponent(scene)}${theme ? `&theme=${theme}` : ""}`;
   const base = opt("--base", "http://localhost:8787");
   const wait = opt("--wait", null);
-  const ms = Number(opt("--ms", scene ? "2500" : "1500"));
+  const ms = Number(opt("--ms", scene ? "3000" : "1500"));
   await sizesSheet(
     out,
     async (page) => {

@@ -80,12 +80,13 @@ function sceneDuel(step: DuelStep): DuelSession {
     // (The countdown: their line from their pawn.)
     said: (_since, now = Date.now()) => (step === "countdown" ? [{ key: "scene", from: "b", text: "Good luck, have fun!", at: now - 600 }] : []),
   };
+  const born = Date.now();
   const snapshot = (): DuelSnapshot => {
     const now = Date.now();
-    // (The vote's result: closed, the countdown not begun. The countdown: 5, 4, 3, 2, 1 over and over, each second's number popping in as
-    // in the game.)
+    // (The vote's result: closed, the countdown not begun. The countdown: 5, 4, 3, 2, 1 over and over from the scene's opening, each
+    // second's number popping in as in the game: a still taken a set time after the page opens catches the same number.)
     const cycle = RANKED_1V1.countdownMs;
-    const startsAt = step === "vote" ? now + cycle + 800 : step === "countdown" ? now - (now % cycle) + cycle : now - 300_000;
+    const startsAt = step === "vote" ? now + cycle + 800 : step === "countdown" ? born + cycle * (Math.floor((now - born) / cycle) + 1) : now - 300_000;
     return {
       code: "SCENE",
       bot: false,

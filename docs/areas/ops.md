@@ -347,6 +347,15 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     these as home loads, `POST /api/quests/test`; only where TEST_SWITCHES is "1"). The drop (Nov 26: `none`, the default, | `boost` |
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
     gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
+  - **The scenes and the sizes page** (Dec 13; [2026-12-13-sizes-page.md](../decisions/2026-12-13-sizes-page.md)): `scene=<id>`
+    opens one screen straight from its address with made-up props (every end page, the 1 v 1's vote result and countdown, home, the shop,
+    the locker, the boss picker, your profile, the Handbook: the list is `packages/app/src/scenes.ts`). A drawn scene is a test switch
+    (as `debug`); a path scene only takes you to a page anyone can open by its address. Nothing is played, nothing written on the server, no
+    real wallet, account or rank touched (the page's own account load aside). `theme=light|dark` shows a scene's theme, nothing
+    remembered. In a frame of the sizes page only (never production's pages otherwise, the local dev server aside): `device=touch` (the
+    window answers every pointer and hover query as a touch screen, `packages/app/src/sizes/device.ts`) and `screen=WxH` (the device's
+    screen, for the sideways tablet). **The sizes page** is `/sizes`, admins only (Settings → Testing, "Screen sizes"): a scene or any
+    address, light or dark, at every key size side by side in live frames.
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
 - **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
   Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
@@ -682,6 +691,7 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-health-view-an
 | On a device: capture, breadcrumbs, the feedback sheet | `packages/app/src/problems.ts`, `components/Problems.tsx` (the error boundary, the feedback sheet) |
 | The build's version | `packages/app/vite.config.ts` (`__APP_VERSION__`, `dist/version.json`) |
 | Test switches: who may (server), a lobby's, the app's | `admin.ts` (`testSwitchesOn`), `lobby-options.ts`; `packages/app/src/test-switches.ts` |
+| The key sizes, the sizes page (/sizes), the scenes (`?scene=`), a frame's touch screen | `packages/app/src/sizes/` (`key-sizes.json`, the one list; `SizesPage.tsx`, `device.ts`, `frame-size.ts`), `scenes.ts`, `scene-views.tsx`; the sheet `scripts/key-sizes.mjs` |
 | Kill switches, the banner | `packages/core/src/pauses.ts` (the parts, their lines), `packages/server/src/kill-switches.ts`; `packages/app/src/status.ts`, `components/MaintenanceBanner.tsx` |
 | Rollback | `scripts/rollback.ts` (`npm run rollback`), `scripts/rollback-pick.ts` (which version) |
 | The health view, its Access check, the report script | `packages/server/src/health.ts`, `access.ts`, `ops-admin.ts`; `scripts/ops-report.mjs` |
@@ -716,6 +726,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   on port 8789: Squads resting, the banner). The e2e Worker's `ADMIN_EMAILS` has one email per project; a test makes
   its account an admin through `POST /api/e2e/sql` (helpers' `localSql`; `server/src/e2e-sql.ts`): the server's own D1, so a test's
   write never locks it out (SQLITE_BUSY). Only where `E2E_SQL` is "1": playwright.config.ts sets it, wrangler.jsonc never does.
+- Every key size of a screen (Eric's rule, docs/rules/eric.md, "Every screen"): `node scripts/key-sizes.mjs <out.png> <path>`, or for any
+  screen behind a game, `--scene <id>` (scenes.ts: every end page, the 1 v 1's start…; `--theme light|dark`), one command with no steps
+  (needs a server with the test switches on). An admin sees the same live at `/sizes`. A screen with no scene yet gets one line in
+  `scenes.ts` (and its drawing in `scene-views.tsx`). Unit: `packages/app/test/scenes.test.ts`; e2e: `e2e/sizes.spec.ts`.
 - Load: see `DEPLOY.md`, "Load testing". Run wrangler from a copy you aren't editing (it reloads on every change).
 
 ## Rules for this area
