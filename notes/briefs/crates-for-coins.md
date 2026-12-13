@@ -33,3 +33,8 @@ Short decision note docs/decisions/2026-12-13-crates-for-coins.md; update docs/a
 Branch `claude/crates-for-coins` from main. Push work in progress at each real step. Write the PR body to notes/pr-body-crates-for-coins.md
 on claude/director-notes. Report to the director (session_01JuCWRsjucXVmvWfxQAC7Dn) by send_message with the head sha. Commit messages end
 only with your Claude-Session line. American English.
+
+## Addition (Eric, Dec 13, sent to the helper by message)
+One buy pop-up for every Shop item (each crate, the bundle and the Crate Key, replacing KeyPop's white box) in the Coins window's blue style
+(reuse CoinDialog's look): the item's art, its name, the cost, your balance now and your new balance after; confirm and Cancel; short of coins:
+how many more you need, confirm grayed; done: "Added to your crates" with Go to Crates / Done. No animation. One box size through every state.
