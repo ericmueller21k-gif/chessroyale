@@ -1527,10 +1527,20 @@
   .dv-end > .results-review > .breakdown.inline {
     --bm-lines: calc(29px + 36px + 2 * var(--es-gap));
   }
-  /* (Its board never under the chat (Dec 13: Eric, at 768 × 1024, "the move-by-move board runs off" the screen): the boss review's floor of
-     260 px is more than this page has under its result on a 768 × 1024 tablet, so the board ran under the chat. Here it's exactly the room
-     there is, so nothing overlaps and nothing scrolls, as the layout sweep wanted (Dec 2).) */
+  /* (Its board never under the chat (Dec 13: Eric, at 768 × 1024, "the move-by-move board runs off" the screen): the page was held to the
+     window's height, and under the result and over the chat's 240 px there was less room than the board's 260 px floor, so the board ran
+     under the chat. The board still fills the room down to the chat where there is room (the Dec 2 sweep: no scroll at 1024 × 1366), but
+     never under 320 px (its title, "The game, move by move", stays one line); where that doesn't fit (768 × 1024) the review keeps it and
+     the page scrolls down to the chat, as a phone's does. The review's least height: its title and stepper (29 + 36), their two gaps and
+     the 320 px board.) */
+  .screen.results.boss-results.dv-end {
+    height: auto;
+    min-height: var(--app-h);
+  }
+  .boss-results.dv-end > .results-review {
+    min-height: calc(29px + 36px + 2 * var(--es-gap) + 320px);
+  }
   .boss-results.dv-end > .results-review > .breakdown.inline {
-    width: max(0px, min(100cqw, 100cqh - var(--bm-lines)));
+    width: max(320px, min(100cqw, 100cqh - var(--bm-lines)));
   }
 }
