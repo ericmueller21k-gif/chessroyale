@@ -33111,6 +33111,13 @@ html:has(.coins-scrim) {
   display: grid;
   gap: 8px;
 }
+/* Stripe's checkout: the line right under Pay (Eric, Dec 13), small and in the card's own muted color. */
+.refund-card .coin-checkout-redirect {
+  margin: -2px 0 2px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--fd-sub);
+}
 .refund-comment {
   width: 100%;
   min-height: 84px;

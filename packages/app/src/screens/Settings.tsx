@@ -282,14 +282,19 @@ async function testLadderAsk(path: string, body?: unknown): Promise<{ on?: boole
 /**
  * Ranked 1 v 1's test ladder (admins; Eric, Dec 11: "I want to like climb the ladder, see how everything feels"; server test-ladder.ts):
  * on, ranked 1 v 1 seats you against the server's bot and the match menu has Win and Lose; off puts your 1 v 1 rank back to the start.
- * Reset does that while it stays on. Greyed until the server has said where it stands; its line keeps its space.
+ * Reset does that while it stays on. Greyed until the server has said where it stands; its line keeps its space, and says why when the
+ * server won't say (a stale admin session's "sign in again", Dec 13).
  */
 function TestLadder() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState("");
   useEffect(() => {
-    void testLadderAsk("/api/admin/test-ladder").then((a) => setOn(a?.on ?? null));
+    // (Unread, the switch stays greyed and its line says why: an admin session older than the admin pages allow is told to sign in again.)
+    void testLadderAsk("/api/admin/test-ladder").then((a) => {
+      setOn(a?.on ?? null);
+      if (typeof a?.on !== "boolean") setLine(a?.message ?? "That didn't work. Try again.");
+    });
   }, []);
   const act = async (path: string, body: unknown, done: (on: boolean) => string) => {
     setBusy(true);
