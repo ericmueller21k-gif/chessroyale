@@ -16797,6 +16797,18 @@ img.qicon {
     height: auto;
   }
 }
+/* The 50 v 50 at 900-1099 px (Dec 13, the director's shift audit 3: at 900 x 700 the play screens were 22 px or more taller than the vote's,
+   so the page grew a scroll as the game began): its column ends on the board's foot. The scoreboard and chat box takes the room the slot
+   above it leaves beside the board (`contain: size`: its own content never makes the row taller), one size through every phase. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.crowd-50 > .under-board:not(.closed) {
+    align-self: stretch;
+    contain: size;
+  }
+  .screen.game.crowd-50 > .under-board:not(.closed) > .qchat {
+    height: auto;
+  }
+}
 
 /* The shop: a chat pack's preview is its lines (a phrase pack's first few, an emoji pack's all). */
 .shop-item.chat-pack .shop-preview {

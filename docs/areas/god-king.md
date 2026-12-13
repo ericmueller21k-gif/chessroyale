@@ -27,6 +27,12 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   (live on your turn, greyed with why), and each other item greyed with its state ("Wait: move 11.", "Landed."). With an item his menu
   opens with no charges left too, Play move and Strike greyed "No charges left." ([battle-tower.md](battle-tower.md), "The Dice Block",
   "The piece items").
+  **The menu's names** (Dec 13; Eric, Dec 11: "it never used to look this like hard to read"): the window's pixel letters with a dark shadow
+  one of their own pixels down and right (`--gks`, whole screen pixels), the window's corner on a whole screen pixel (`fitCommandMenu`). A
+  white copy a pixel over made them "bold" until then, which filled the letters' gaps at the menu's scale.
+- **His crowns** (his charges, under his feet): a quarter of their size between each, and the row drawn lower by a share of its size
+  (0.3em; 0.55em on a computer, where his frame's feet hang lower), a `translate`, so his unit's box and every line it stands on stay put
+  (Eric, Dec 11: "too close to each other ... vertically ... and ... horizontal").
 - **His word after Ginger's blizzard** names what the storm left free: the queen's lines, the king's
   (`blizzardKing`), or another piece's (`blizzardOne`), from the moves allowed.
 - **His warning when Chandy's Lock-on Shot is aimed** (Eric, Nov 24: "the god king should say something about like, you know, move
