@@ -1627,3 +1627,11 @@ and frame lists as they loaded (a `(() => { ...paint... })()` part, a `for` loop
 and nothing failed: the match's code took 0.85-1.1 s to evaluate on a phone at 4x CPU, most of it art no battle used. #1362 hid the cost
 in separate tasks. **The fix:** the test counts the code each art module runs as it loads (`test/lazy-art-paint.test.ts`), so any eager
 paint fails, whatever its form. docs/decisions/2026-12-11-eager-art.md.
+
+## The town shop's table blurred by the shoppers before it (Dec 13, 2026)
+
+Eric saw the six boards on the town shop's table fuzzy unless he zoomed in. Dec 12's scene drew its shoppers and items with `smoothDown`
+and left smoothing on. The engine's pen keeps that state like a 2D canvas, so the table, plinths and low tables drawn after them were
+smoothed too. Only views where a shopper was drawn below its own pixels did it (pixel ratio 1, the room seen whole), so the room's stills
+at pixel ratio 2 or zoomed in looked fine. **The fix:** the room's loop sets nearest for each piece and after each figure.
+docs/decisions/2026-12-13-room-pieces-nearest.md.

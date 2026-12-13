@@ -127,6 +127,11 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(room).toHaveAttribute("data-room", "shop");
   await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
+  // (Dec 13, Eric: the table's boards fuzzy when you stand away.) Every piece of the room is drawn nearest, whatever the shoppers drawn
+  // before it smoothed: none smoothed in the frame.
+  const ups = () => page.evaluate(() => (window as unknown as { __shopStill?: () => { ups: number; upsSmooth: number } | null }).__shopStill?.() ?? null);
+  await expect.poll(async () => ((await ups())?.ups ?? 0) > 0).toBe(true);
+  expect((await ups())?.upsSmooth).toBe(0);
   // The keeper: a tap on him walks you to his counter and his card opens, his list of twelve boards and your coins.
   const keeper = page.getByRole("dialog", { name: "Boards", exact: true });
   await expect(async () => {

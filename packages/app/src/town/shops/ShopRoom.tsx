@@ -1821,6 +1821,8 @@ function startRoom(
   let still: HTMLCanvasElement | null = null;
   /** (Tests, `__shopStill`) The upright pieces drawn in the last frame, and those drawn see-through over you (their names). */
   let upsN = 0;
+  /** (Tests) The pieces drawn smoothed this frame: always none (drawUp). */
+  let upsSmooth = 0;
   let ghostN = 0;
   const ghosts: string[] = new Array(16).fill("");
   /** (Tests, `__shopStill`) Frames whose back came from the kept copy, and copies made. */
@@ -1938,9 +1940,13 @@ function startRoom(
     const over = lv ? overlaps(youMid(), x, y, x + w, y + h * s) : overlaps(youFig, x, y, x + w, y + h * s);
     const ghost = thru && youFig.on && u.z > youFig.z && over;
     g.globalAlpha = upAlpha(pt.depth, ghost, thru);
+    // (A piece is the room's pixel art: nearest, every pixel whole, at any distance, whatever the figure drawn before it left on. Dec 13:
+    // the town shop's shoppers left smoothing on, and the boards table after them blurred whenever you stood away from it.)
+    g.imageSmoothingEnabled = false;
     upsN++;
     if (ghost && ghostN < ghosts.length) ghosts[ghostN++] = u.name;
     introFx?.drawn?.(u, x, y, s, img.width, u.flip, g.globalAlpha);
+    if (g.imageSmoothingEnabled) upsSmooth++;
     if (u.flip) {
       g.save();
       g.translate(x + w, y);
@@ -2691,6 +2697,8 @@ function startRoom(
   /** A figure drawn, and (`?report`) its time marked: you, the boss, the fight's set as props, everyone else as other players. */
   const drawFig = (k: number, now: number, rc: typeof REC) => {
     drawFigure(k, now);
+    // (A figure may smooth its own picture (town/sharp.ts `smoothDown`); what's drawn after it starts nearest again.)
+    g.imageSmoothingEnabled = false;
     rc?.mark(k === 1 ? RP.you : k === 2 ? RP.bosses : (k >= 3 && k <= 6) || k >= 200 ? RP.props : RP.people);
   };
   /** A speech bubble's lines (wrapped once for its words, at its size). */
@@ -2986,7 +2994,7 @@ function startRoom(
   const draw = (now: number) => {
     drawnAt = now;
     introFx?.begin?.();
-    upsN = ghostN = 0;
+    upsN = ghostN = upsSmooth = 0;
     // (Closing in on something of the scene's (RoomFx `closeUp`), the camera comes down to the Close camera too, so you look at it,
     // not down into it.)
     const cu = roomFx?.closeUp;
@@ -3669,7 +3677,7 @@ function startRoom(
    * (back-gl.ts), the floor's triangles the 2D canvas laid in the last back drawn (none with WebGL) and WebGL's; the upright pieces drawn
    * in the last frame and those drawn see-through over you.
    */
-  const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: pen ? !pen.lost : !!gb && !gb.lost, backTris: pen ? 0 : backTris, glTris: pen ? backTris : (gb?.tris ?? 0), ups: upsN, ghosts: ghosts.slice(0, ghostN) } : null);
+  const hookStill = () => (testSwitchesAllowed() ? { drawn: stillDrawn, made: stillMade, gl: pen ? !pen.lost : !!gb && !gb.lost, backTris: pen ? 0 : backTris, glTris: pen ? backTris : (gb?.tris ?? 0), ups: upsN, upsSmooth, ghosts: ghosts.slice(0, ghostN) } : null);
   /**
    * (Tests) The back drawn both ways at the view now, WebGL's and the 2D way's (Nov 11, "same pixels as now"): the share of the canvas's
    * pixels that differ by more than 8 and more than 48 in a channel, and the mean difference. Null without WebGL. The next frame draws as
