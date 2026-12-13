@@ -111,7 +111,7 @@ export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funh
  * "Hang on" on his second turn (`hangon`: no pop-off before it; Nov 26). Chub & Chirp's Turf (`turf`, Nov 27): the hop-around on his
  * first turn (then every turfHopEvery), and he starts with the two ranks in front of his own too (32 squares: Long legs from his first turn).
  */
-export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity"];
+export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity", "cyclone"];
 
 /**
  * A raid boss: the base template every boss fills in. Its powers' rules (which moves are allowed, what happens after
@@ -978,6 +978,37 @@ export interface StrangerState {
   ult?: "gravity";
   /** His Gravity Well, once it has come (at the start of his turn, after crowd move `at`): the position before it and what it pulled. */
   well?: WellResult | null;
+  /**
+   * Which passive he brings this battle when it isn't Frostfire: "cyclone", the Cyclone (a Battle Tower floor of his that
+   * BATTLE_TOWER.bossFloorPowers gives it, or the test switch `?power=cyclone`). Set as the battle starts; left out: Frostfire.
+   */
+  passive?: "cyclone";
+  /** His Cyclones this battle so far (at most BOSS_POWERS.stranger.cycloneMax), and the crowd move after which the next may come. */
+  cyclones?: number;
+  cycloneNext?: number;
+  /** The Cyclone on the board now (its fakes still there), or null. */
+  cyclone?: CycloneState | null;
+  /**
+   * The fakes that vanished (after crowd move `at` with him to move, or after his move with the crowd's turn `turn` about to begin,
+   * which shows it): their squares. Null: none.
+   */
+  gone?: { at: number; turn: number; squares: string[] } | null;
+}
+
+/**
+ * The Stranger's Cyclone on the board (Eric, Dec 13; the chess package's bosses/stranger.ts): it came at the start of his turn after
+ * crowd move `at`; his piece of kind `piece` ("q", "r" or "b") that stood on `from` stood on the three `squares` (its own first) as it
+ * landed. `real`: where the real one stands now, the server's secret (never in a view; null once you have taken it); `fakes`: where the
+ * fakes stand now (one you take is gone). `moved`: the real one has moved (the hold broken).
+ */
+export interface CycloneState {
+  at: number;
+  piece: string;
+  from: string;
+  squares: string[];
+  real: string | null;
+  fakes: string[];
+  moved?: true;
 }
 
 /**
@@ -2025,6 +2056,13 @@ export type PowerEventKind =
   | "stormBurn"
   // His Gravity Well (Dec 10): at the start of his turn, after the crowd's move, before his (the pieces it pulled: `stranger.well`).
   | "gravity"
+  // His Cyclone (Dec 13): its scene at the start of his turn, before his move (`square` the piece's own square, `shape` its kind,
+  // `squares` the three it stands on now); a fake taken by the crowd's move (`cyclonePoof`, the start of his turn: `square`, `shape`,
+  // `pick` his line); the fakes left vanishing (`cycloneGone`: `squares`; after your move that took the real one, the start of his turn;
+  // else after his move, as your turn begins).
+  | "cyclone"
+  | "cyclonePoof"
+  | "cycloneGone"
   // His finisher (Nov 27, Eric: "he jumps down and does either like a flame strike ... or a literal strike with a sword"): as his move
   // that takes a piece of yours that isn't a pawn is about to show (`square` the piece, `shape` its kind, `pick` which finisher, from
   // the seed, `move` the held move itself: his piece takes the square as the finisher kills it; Eric, Nov 27), while he still thinks; the

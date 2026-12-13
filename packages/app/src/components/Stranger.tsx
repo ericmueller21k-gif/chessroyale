@@ -1318,6 +1318,23 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   );
 }
 
+// ---------------- His other passive: the Cyclone (Eric, Dec 13) ----------------
+
+/** The Cyclone's scene (its banner; its art comes with its look). */
+function cycloneView({ banner }: MomentProps) {
+  return <div class="power-moment pm-cyclone">{banner("CYCLONE!", "One of these three is real", "storm", 1)}</div>;
+}
+
+/** A fake of his Cyclone taken: it vanishes. */
+function cyclonePoofView() {
+  return <div class="power-moment pm-stay pm-cyclone-poof" />;
+}
+
+/** His Cyclone's fakes vanish. */
+function cycloneGoneView() {
+  return <div class="power-moment pm-stay pm-cyclone-gone" />;
+}
+
 /** His line as his hands go out (his own, for this move; `STRANGER_WELL_LINES`), picked by the moment's key, the same everywhere. */
 const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WELL_LINES[hash(m.key) % STRANGER_WELL_LINES.length]!;
 
@@ -1342,6 +1359,10 @@ export const STRANGER_UI = {
     // move from his starting position") and its scene plays his own poses (wellAnim). His line as his hands go out; an ultimate's,
     // so it cuts in. The dock's words whole on a 360 px phone, as STORM_SHORT's.)
     gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
+    // His Cyclone, at the start of his turn before his move; a fake you took, at the start of his turn; the fakes vanishing.
+    cyclone: { order: 3, dock: () => "One piece became three.", view: cycloneView },
+    cyclonePoof: { order: 0, dock: () => "That one was a fake.", view: cyclonePoofView },
+    cycloneGone: { order: 1, dock: () => "The fakes vanished.", view: cycloneGoneView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {

@@ -176,6 +176,9 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   storm: [[0, 1]],
   // (His GRAVITY WELL!, Dec 10: the whole banner before its scene, as his storm's.)
   gravity: [[0, 1]],
+  // (His CYCLONE!, Dec 13: the whole banner before its scene, as Gravity Well's. A fake's poof and the fakes vanishing have none: his
+  // line and the dock say them.)
+  cyclone: [[0, 1]],
 };
 
 /** How long a moment's own clock holds at its start while its banner shows longer (ms; 0 without one from its start). */
