@@ -27,8 +27,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   M1). **The checkout is Stripe's page** (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md);
   `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
   to Stripe; back at `/shop?paid=<session>` the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
-  address's: "N coins added."; `?paid=canceled`: no money taken). While `PAYMENTS.live` is off a test key sells to admins only ("Test
-  mode: no real money."), a live key to nobody (`salesFor`). With no key and TEST_SWITCHES on (the e2e), the stand-in `POST /api/buy/fake` stays.
+  address's: "N coins added."; `?paid=canceled`: no money taken). A test key sells to admins only ("Test mode: no real money."), even
+  with `PAYMENTS.live` on; a live key sells to everyone while it's on, else to nobody (`salesFor`). With no key and TEST_SWITCHES on (the e2e), the stand-in `POST /api/buy/fake` stays.
 - **Refunds** (PR 9, Dec 2; [2026-12-02-refunds.md](../decisions/2026-12-02-refunds.md); purchases.ts `refundCoins`, core's `refundOffer`):
   each purchase in Purchases has its Refund all the time: "Refund $4.99 (520 coins)" while it applies, else greyed "Refund" with the
   server's reason under it (`REFUND_LINES`: past 14 days, spent, refunded, charged back, held; three lines' room, the longest reason's at
@@ -154,7 +154,9 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   metadata. **`POST /api/stripe/webhook`** (`STRIPE_WEBHOOK_SECRET`; missing: 503): the signature checked first (HMAC-SHA256, every
   `v1`, constant time, 300 s), then `checkout.session.completed` (the session read from Stripe and credited), `.expired`, `charge.refunded`
   (a **Dashboard refund**, ours carrying metadata `key` skipped: `dashboardRefund`, once by Stripe's id, the coins back in proportion, all
-  of them when in full, one count), `charge.dispute.created`; a dispute closed won and a failed refund alert ops. The 15-minute schedule
+  of them when in full, one count; one that sends the money of our own pending or failed refund **settles that refund** instead, and the
+  retry's list-first takes it as ours too, so nothing is booked or sent twice), `charge.dispute.created`; a dispute closed won and a failed
+  refund alert ops. A paid session whose amount or currency isn't ours is `unclaimed` and refunded whole. The 15-minute schedule
   sweeps pending checkouts past their minutes (`sweepCheckouts`). Delete account expires its open sessions first.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
@@ -339,8 +341,9 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   the signature (good, bad, old, a replay, several v1); the route (400, 503 without its secret, the other mode ignored); what a session
   sends (nothing naming the ledger or the buyer; the key; 31 minutes; tax only when on); refused before Stripe (paused, a changed price,
   the rule); a retry, a new Buy closing the open one, one paid meanwhile credited, a hold landing meanwhile; credit once (two webhooks and
-  a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount; a card from abroad
-  refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds; a dispute; the admin-only gate through the API.
+  a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount (refunded whole); a
+  card from abroad refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds, and one sent by hand for a pending
+  or failed refund of ours settling it (the webhook, and the retry posting nothing); a dispute; the admin-only gate through the API.
 - `packages/server/test/purchases.test.ts`: the migration on a copy of the schema from before (`test/fixtures/schema-2026-11-26.json`),
   the checkout (never a guest's; the stored pack), the credit (once, at once, every refusal; a guest's kept as unclaimed), earned first
   across several purchases, the guarded races (a spend meanwhile, coins earned meanwhile, a give-back to an older purchase meanwhile,
@@ -470,7 +473,9 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   ops so far; support does them by hand. A chargeback's row keeps our pre-tax money, never Stripe's `dispute.amount` (with tax), so every
   refunds row's `cents` is before tax. Closing an account or starting a hold doesn't expire its open checkout (one paid then is still
   credited, as the design has it: the hold stops new checkouts). Before players: the webhook endpoint, its secret and the Access bypass
-  (Eric's), then PR 12.
+  (Eric's); then, **while the test key is still in**, the test sales settled: every `cs_test_` purchase refunded (the Payments tab's Refund
+  everything for each admin) and none pending, checkout or refund (the live key can't reach them: its API answers 404 and the sweep and
+  retry would alert forever); they stay as records, told apart by their `cs_test_` ids. Then the live key, then PR 12.
 - **Done in PR 10:** the Payments tab's Refund in full (support's route), Refund everything, Lift hold, and Reopen within the 90 days.
   **Done Dec 2** ([2026-12-02-closed-accounts.md](../decisions/2026-12-02-closed-accounts.md)): a closed account erased once its 90 days
   pass, Download and Erase for a closed or banned account, and others seeing a closed account as a deleted one (all above). Since PR 8 a chargeback that closes an account has the live hub forget it (`forgetAccount`).

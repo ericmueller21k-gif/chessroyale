@@ -233,7 +233,9 @@ the first purchase, once: "Your coins are in. Your refundable balance is always 
 2. A Stripe account for the LLC ("HunChess", hunchess.com, "HUNCHESS.COM"); answer the in-game-currency review; turn on Stripe Tax;
    test keys into the Secrets Store.
 3. Cloudflare Access bypasses: `/api/stripe/webhook`, `/terms`, `/privacy`, `/refunds`, `/prices`, `/contact`. Email Routing for support@.
-4. Live: Eric flips `PAYMENTS.live` after a real $1.99 purchase and its refund on his own phone.
+4. Before the live key goes in (PR 8's review, M2): with the test key still in, every test sale (`cs_test_` sessions) refunded and none
+   pending, checkout or refund, since the live key can't reach them; they stay as records, told apart by their `cs_test_` ids.
+5. Live: Eric flips `PAYMENTS.live` after a real $1.99 purchase and its refund on his own phone.
 
 ## 13. The build, in PRs (what starts before Stripe keys)
 
