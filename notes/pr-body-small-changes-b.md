@@ -65,3 +65,7 @@ tall tower, and the tower's shop, clerk and free-leave tests. All passed.
 - The town frame-rate rule: the lobby now writes one more sign each frame (the room already writes two). I didn't measure it; the
   director can ask.
 - The sideways tablet's 50 v 50 page is 1025 tall at 1024 × 768 (its scaled 1366 layout). That's the other part's tablet item.
+
+### Fix after CI (director)
+- `e2e/town-street.spec.ts`, "the Battle Tower: its door opens the lobby…": the clerk's "Start over" greyed with no run → "End run" greyed
+  with no run (the button's new name; battle-tower.spec had been changed, this spec was missed; shard 5 failed on both projects).
