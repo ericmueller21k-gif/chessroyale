@@ -68,6 +68,21 @@ body {
   overscroll-behavior: none;
 }
 
+/* A tablet on its side: the laptop's screen exactly (Eric, Dec 13: "with bars above and below"; tablet-across.ts). Its page is laid out
+   1366 px wide, which the browser scales to the screen keeping the screen's shape (1366 × 1024 at 1024 × 768), so here it is the laptop's
+   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the body's transform makes it the
+   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame, and nothing scrolls past it.
+   docs/decisions/2026-12-13-tablet-across-bars.md. */
+:root.tablet-across {
+  --app-h: calc(768px - var(--banner-h));
+  background: #000;
+}
+:root.tablet-across body {
+  height: 768px;
+  overflow: hidden;
+  transform: translateY(calc((100dvh - 768px) / 2));
+}
+
 /* No double-tap zoom anywhere (Eric, Nov 6): the browser's own double-tap action is off; the pinch is stopped in main.tsx. */
 html,
 body {
@@ -23924,6 +23939,53 @@ button.sq-tiny {
    scrolls, so the title, its line and ✕ stay in view. */
 .fd-sheet.rk-sheet {
   overflow: hidden;
+  /* (One height whatever is folded (Eric, Dec 13): the list inside it scrolls, the box never grows or shrinks as a tier opens.) */
+  height: min(92dvh, 680px);
+}
+/* A tier folded to one row (Eric, Dec 13; RanksSheet): its emblem, name, rough Elo and where it starts, with the crates' chevron; a tap
+   unfolds its divisions under it, indented a little. */
+.rk-tier {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rk-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 2px 10px 2px 4px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rank, var(--fd-sub)) 8%, transparent);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rk-fold.here {
+  border-color: color-mix(in srgb, var(--rank, var(--fd-sub)) 55%, transparent);
+}
+.rk-fold .tier-chev {
+  flex: none;
+  color: var(--fd-sub);
+  transition: transform 120ms ease-out;
+}
+.rk-tier.open .tier-chev {
+  transform: rotate(90deg);
+}
+.rk-divs {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rk-divs[hidden] {
+  display: none;
 }
 .rk-line {
   margin: 0;

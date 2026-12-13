@@ -5,8 +5,8 @@
  * the game, never from anything an app sends. The tables, a guest's merge and the profile's read are in
  * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
  */
-import { LEAVES, RANKED_1V1, colorHistoryGames, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
-import type { Color, DuelConduct, DuelOutcome, DuelPlayerView, DuelResult, DuelReason } from "@chessroyale/chess/duel";
+import { LEAVES, RANKED_1V1, TEST_LADDER, colorHistoryGames, duelControl, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
+import { gamePgn, pgnFileName, type Color, type DuelConduct, type DuelOutcome, type DuelPlayerView, type DuelResult, type DuelReason } from "@chessroyale/chess/duel";
 import { DELETED_ID, flagsOf, randomToken, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { lockerState } from "./locker.ts";
 import { marksOf, rankOf } from "./ranked-schema.ts";
@@ -495,6 +495,35 @@ export function duelGamesOf(sql: Sql, userId: string, limit = 50): Promise<DuelG
     userId,
     limit,
   );
+}
+
+/**
+ * One of your 1 v 1 games as PGN (Eric, Dec 13: "download the move list ... however normal chess sites read chess"), for the match
+ * history's Download PGN: only a game you played (white or black), and only while its moves are kept (RANKED_1V1.gamesKeepDays, then
+ * purgeDuelGames slims it). Null for anything else, the same answer either way, so nobody learns of a game that isn't theirs.
+ */
+export async function duelPgnOf(sql: Sql, userId: string, gameId: string): Promise<{ text: string; name: string } | null> {
+  const g = await sql.first<{ white_id: string; black_id: string; control: string; result: string; reason: string; moves: string; ended_at: number; event: string | null; white_name: string | null; black_name: string | null }>(
+    `SELECT g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.ended_at, g.event, w.name AS white_name, b.name AS black_name FROM ranked_1v1_games g
+     LEFT JOIN users w ON w.id = g.white_id AND w.closed_at IS NULL LEFT JOIN users b ON b.id = g.black_id AND b.closed_at IS NULL
+     WHERE g.id = ?1 AND (g.white_id = ?2 OR g.black_id = ?2)`,
+    gameId,
+    userId,
+  );
+  if (!g || !g.moves) return null;
+  const name = (id: string, n: string | null) => (id === TEST_LADDER.botId ? TEST_LADDER.recentName : (n ?? "Deleted account"));
+  const c = duelControl(g.control);
+  const game = {
+    white: name(g.white_id, g.white_name),
+    black: name(g.black_id, g.black_name),
+    result: g.result as DuelResult,
+    reason: g.reason as DuelReason,
+    moves: g.moves.split(" ").filter(Boolean),
+    at: g.ended_at,
+    control: { baseSeconds: c.baseSeconds, incrementSeconds: c.incrementSeconds },
+    ...(g.event ? { event: "HunChess Weekly Cup" } : {}),
+  };
+  return { text: gamePgn(game), name: pgnFileName(game) };
 }
 
 /** The account's part of "Download my data": its rank, its marks for leaving early, and its kept games (the opponent by name; not fair play's check). */

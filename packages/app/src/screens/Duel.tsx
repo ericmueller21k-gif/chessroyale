@@ -3,8 +3,10 @@ import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { controlLabel, duelControl, type RankView } from "@chessroyale/core";
-import { other, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
+import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
+import { savePgn } from "../pgn-download.ts";
 import { Board } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { Avatar } from "../components/Items.tsx";
@@ -13,7 +15,7 @@ import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } f
 import { PlayerName } from "../components/PlayerName.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
-import { ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
+import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
 import { DuelOverlay, DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
@@ -620,11 +622,18 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
   const head = <EndHeadline title={tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
   const rewards = (
     <EndRewards
+      plate
       xp={o ? (o.xp ?? null) : undefined}
       none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
       rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now: o?.unranked ? null : now }}
     />
   );
+  // A computer (and a sideways tablet, which has its layout): the chat in its own window, opened from "Open chat" at Home's bottom right
+  // (Eric, Dec 13: "I don't like scrolling ... put a little chat icon, or just make it say open chat ... it opens up a window of the current
+  // game's chat, and then you can just exit out of it with an X"; his own exception to "nothing hidden"). A phone keeps it at the end.
+  const hasChat = !!session.chat && session.chat.enabled;
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatPanel = hasChat && <ChatPanel people={people} chat={session.chat!} variant={computer ? "side" : "full"} post />;
   const tail = (
     <>
       {/* (Stacked, the column's width: Eric, Nov 25.) */}
@@ -635,20 +644,25 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
         <button type="button" class="btn btn-secondary" onClick={onHome}>
           {home}
         </button>
+        {/* (Under Home, one small row: the game's PGN on the left (Dec 13), and on a computer "Open chat" at Home's bottom right.) */}
+        <div class="dv-end-links">
+          <button type="button" class="dv-end-link" onClick={() => downloadGame(snap)} data-testid="dv-pgn">
+            <DownloadIcon />
+            <span>Download PGN</span>
+          </button>
+          {computer && hasChat && <OpenChat unread={!chatOpen && session.chat!.unread() > 0} onOpen={() => setChatOpen(true)} />}
+        </div>
       </div>
     </>
   );
-  const chat = session.chat && session.chat.enabled && (
-    <div class="lchat dv-chat">
-      <ChatPanel people={people} chat={session.chat} variant={computer ? "side" : "full"} post />
-    </div>
-  );
+  const chat = hasChat && !computer && <div class="lchat dv-chat">{chatPanel}</div>;
   const endCol = (
     <div class="dv-end-col es-screen">
       {head}
       {rewards}
       {tail}
       {chat}
+      {computer && chatOpen && <ChatWindow onClose={() => setChatOpen(false)}>{chatPanel}</ChatWindow>}
     </div>
   );
   // A computer with a mouse: the game's own frame (DuelWide), the panel's content swapped for the result's column.
@@ -704,6 +718,62 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
       </div>
       {chat}
     </div>
+  );
+}
+
+/** The game as PGN, saved as a file (Eric, Dec 13): built here from its moves, its players and how it ended. */
+function downloadGame(snap: DuelSnapshot) {
+  const end = snap.end!;
+  const c = snap.control ? duelControl(snap.control) : null;
+  const game = {
+    white: snap.players.w.name,
+    black: snap.players.b.name,
+    result: end.result,
+    reason: end.reason,
+    moves: snap.moves,
+    at: end.at,
+    control: c && { baseSeconds: c.baseSeconds, incrementSeconds: c.incrementSeconds },
+    ...(snap.event ? { event: `HunChess ${snap.event.name}` } : {}),
+  };
+  savePgn(gamePgn(game), pgnFileName(game));
+}
+
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" />
+  </svg>
+);
+
+/** "Open chat" under Home, at its right (the end page on a computer): the chat icon and the words; a dot when a line came while it's closed. */
+function OpenChat({ unread, onOpen }: { unread: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" class="dv-end-link dv-open-chat" onClick={onOpen} aria-label={unread ? "Open chat: new messages" : "Open chat"} data-testid="dv-open-chat">
+      <BubbleIcon />
+      <span>Open chat</span>
+      {unread && <span class="dv-open-chat-dot" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** The game's chat in a window over the page (the same chat, typing and quick chat as in play), its X and Escape closing it. */
+function ChatWindow({ onClose, children }: { onClose: () => void; children: ComponentChildren }) {
+  const x = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    x.current?.focus();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  return createPortal(
+    <div class="fd-sheet-scrim dv-chat-scrim" data-testid="dv-chat-window" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="dv-chat-window" role="dialog" aria-modal="true" aria-label="Chat">
+        <button type="button" class="fd-icon-btn dv-chat-close" aria-label="Close chat" ref={x} onClick={onClose}>
+          ✕
+        </button>
+        <div class="lchat dv-chat">{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

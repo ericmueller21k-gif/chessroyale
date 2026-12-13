@@ -600,6 +600,29 @@
   color: var(--fd-sub);
   font-size: 13px;
 }
+/* A 1 v 1 game's Download PGN on your own page (Dec 13; PublicProfile.tsx PgnSlot): a small pill after the RP change; greyed when its moves
+   aren't kept; another mode's row keeps the same room, empty. */
+.pp-pgn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 26px;
+  margin-left: 8px;
+  border-radius: 8px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.pp-pgn[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.pp-pgn.pp-pgn-none {
+  background: none;
+}
 .pp-rpchange {
   flex: none;
   min-width: 34px;

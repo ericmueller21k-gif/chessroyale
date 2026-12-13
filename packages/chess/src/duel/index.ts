@@ -7,4 +7,5 @@ export * from "./rules.ts";
 export * from "./bot-draw.ts";
 export * from "./protocol.ts";
 export * from "./judge.ts";
+export * from "./pgn.ts";
 export { isTheory, theoryInfo, theoryPlies } from "../theory.ts";

@@ -236,6 +236,10 @@ export interface RankedRecentGame {
   result: "win" | "loss" | "draw";
   /** The rank points it moved for this player: null in placements, for a game fair play held, and for games before Oct 28, 2026. */
   points: number | null;
+  /** The game's id, for its PGN (`GET /api/1v1/games/<id>.pgn`, its players only; Dec 13). Absent from an older server's answer. */
+  game?: string;
+  /** Its moves are still kept (RANKED_1V1.gamesKeepDays): its Download PGN works. */
+  pgn?: boolean;
 }
 
 /**

@@ -143,6 +143,8 @@ export interface RecentRow {
   rp: { text: string; tone: RpTone };
   /** A fight against the Hidden Boss: how many of his three forms it beat (recluseFormsShown), drawn in the RP change's place. */
   forms?: number;
+  /** A 1 v 1 game: its id for Download PGN (your own page only), and whether its moves are still kept (else the button is greyed). */
+  pgn?: { game: string; kept: boolean };
 }
 
 /** "1st", "2nd", "3rd", "11th". */
@@ -236,6 +238,7 @@ function duelRow(g: RankedRecentGame, i: number, now: number): RecentRow {
     sub: `Ranked · ${ago(g.at, now)}`,
     // (Points: null in placements, for a game fair play held, and for games from before Oct 28, 2026: "—".)
     rp: rpChange(g.points),
+    ...(g.game ? { pgn: { game: g.game, kept: g.pgn !== false } } : {}),
   };
 }
 

@@ -103,7 +103,9 @@
        place. A laptop (768 px and shorter), a phone and a tablet are unchanged. `tan(atan2(a, b))` is a / b as a number. */
     --dv-z: clamp(1, tan(atan2(var(--app-h) - 108px, 660px)), 1.6);
     --scr-need: calc(var(--bd-h) + 48px + 2 * var(--gutter) + 28px + 340px * var(--dv-z));
-    --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h) - 48px - 2 * max(0px, var(--bs-need, 0px))), 340px * var(--dv-z));
+    /* (Its column never under 320 px (Eric, Dec 13: at 900 × 700 the end page's column was thin, 280 against the laptop's 340, and its
+       boxes cramped): the board gives up the width instead. In play and on the end page alike, so the board stays where the game's was.) */
+    --side-w: clamp(320px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h) - 48px - 2 * max(0px, var(--bs-need, 0px))), 340px * var(--dv-z));
   }
 }
 

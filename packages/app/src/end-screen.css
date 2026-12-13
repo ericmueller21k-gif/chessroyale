@@ -584,8 +584,11 @@
   transform-origin: left center;
   will-change: transform;
 }
+/* (The rank bar's fill in the rank's own color, one solid color each (Eric, Dec 13): `--rank-c`, from the division's emblem as it fills
+   (EndScreen.tsx rankColor). A thin inner edge so a pale one (Silver) still reads on the light bar.) */
 .es-track-rp .es-fill {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff) 0%, var(--accent) 55%);
+  background: var(--rank-c, var(--accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 16%, transparent);
 }
 .es-landed {
   animation: es-box-land 420ms ease-out;
@@ -694,6 +697,130 @@
   font-weight: 600;
   font-size: 11px;
   color: var(--muted);
+}
+
+/* ---- The 1 v 1's end page: RP and XP in one spot, the two bars together (Eric, Dec 13: his pick, mockup B; EndRewards `plate`) ----
+   The spot holds both numbers in one grid cell, so it's the size of the taller from the first frame; the sequence sets which shows
+   (`data-show`): RP's first, then XP's. Under it the plate: no box, the rank's emblem big at the left, the rank's row and the level's
+   row beside it. Each row: the name and the landed gain on one line, then the bar with where you are ("43 / 80 RP"). */
+.es-spot {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.es-spot > .es-earned {
+  grid-area: 1 / 1;
+  transition:
+    opacity 220ms ease-out,
+    visibility 220ms;
+}
+.es-spot[data-show="rp"] > .es-earned-xp,
+.es-spot[data-show="xp"] > .es-earned-rp {
+  opacity: 0;
+  visibility: hidden;
+}
+.es-plate {
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  width: min(var(--es-col, 340px), 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  text-align: left;
+}
+.es-plate.es-plate-rank {
+  min-height: 48px;
+  padding-left: 60px;
+}
+.es-plate-emblem {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  line-height: 0;
+}
+.es-track.es-row {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  contain: none;
+}
+.es-row .es-track-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+  min-width: 0;
+}
+.es-row .es-who {
+  flex: 0 1 auto;
+  font-size: 14px;
+}
+.es-row .es-level {
+  flex: none;
+  font-size: 13px;
+}
+.es-row .es-level::before {
+  content: "· ";
+}
+.es-row .es-gain {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+}
+.es-row-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+}
+.es-row .es-bar {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  border-radius: 5px;
+}
+.es-row .es-fill,
+.es-row .es-shine {
+  border-radius: 5px;
+}
+.es-row .es-now {
+  flex: none;
+  min-width: 76px;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+.es-row .es-now small {
+  font-size: 11px;
+}
+/* (The number landing: the bar glows, as there's no box to flash.) */
+.es-row.es-landed {
+  animation: none;
+}
+.es-row.es-landed .es-bar {
+  animation: es-bar-glow 420ms ease-out;
+}
+
+/* Every end screen's buttons (Eric, Dec 13): in light mode Play again's words are dark, as Home's are ("Play again black text"), and Home
+   is a little darker gray so it reads on the page ("the home button's a little hard to see"). Dark mode is as it was: dark words on the
+   bright gold, and Home's gray already reads on the dark page. */
+:root[data-theme="light"] .es-screen .btn-primary {
+  color: var(--text);
+}
+:root[data-theme="light"] .es-screen .btn-secondary {
+  background: #d6d2c9;
 }
 
 /* The quests this match moved: their rows, as many as there are (Nov 25: no empty rows kept); none (or still asking) one line. Since
@@ -1053,7 +1180,7 @@
   .screen.es-screen {
     padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
   }
-  .es-track {
+  .es-track:not(.es-row) {
     height: 68px;
     padding: 5px 12px 4px;
     row-gap: 4px;
@@ -1161,13 +1288,6 @@
     font-size: calc(16 * var(--es-u));
     border-radius: calc(12 * var(--es-u));
   }
-  /* (Small: about four lines of messages, Eric, Nov 25; shorter only if the column hasn't the room.) */
-  .dv-end-col > .dv-chat {
-    flex: 0 1 236px;
-    min-height: 120px;
-    height: auto;
-    width: auto;
-  }
   .dv-end-col .es-title {
     font-size: calc(22 * var(--es-u));
   }
@@ -1199,20 +1319,21 @@
     font-size: calc(12 * var(--es-u));
   }
   .dv-end-col .es-track,
+  .dv-end-col .es-plate,
   .dv-end-col .es-quests {
     width: 100%;
   }
-  .dv-end-col .es-track {
+  .dv-end-col .es-track:not(.es-row) {
     height: calc(76 * var(--es-u));
     padding: calc(7 * var(--es-u)) calc(12 * var(--es-u)) calc(6 * var(--es-u));
     grid-template-rows: calc(20 * var(--es-u)) calc(12 * var(--es-u)) calc(16 * var(--es-u));
     row-gap: calc(5 * var(--es-u));
   }
-  .dv-end-col .es-gain {
+  .dv-end-col .es-track:not(.es-row) .es-gain {
     font-size: calc(14 * var(--es-u));
   }
-  .dv-end-col .es-who,
-  .dv-end-col .es-level {
+  .dv-end-col .es-track:not(.es-row) .es-who,
+  .dv-end-col .es-track:not(.es-row) .es-level {
     font-size: calc(13 * var(--es-u));
   }
   .dv-end-col .es-ends {
@@ -1241,9 +1362,13 @@
   /* (The coin strip: the design's compact one, as on a boss result's (Nov 25: at its full 76 the chat fell under its 40 px of messages at
      1536 × 730). Two rows: the count with the day's total at its right, then the parts; 44 design px tall (its frame's 6 and the rows'
      37), all of it (words, coins) drawn at the column's scale (`zoom`: --es-u as a number; `tan(atan2(a, b))` is a / b).) */
+  /* (Inset by its frame (Eric, Dec 13: "looks cut off on its left"): the column clips at its edges (`overflow: hidden`, so nothing runs past
+     the board's foot), and the strip's dark ring (2 px) and drop shadow (4 px right) are drawn outside its box, so at the column's full
+     width they were cut. 2 px in on the left and 4 on the right keeps them whole, greyed or blue.) */
   .dv-end-col .es-coin-strip {
     --cs-h: 44px;
-    width: 100%;
+    width: calc(100% - 6px);
+    margin: 0 4px 0 2px;
     zoom: tan(atan2(var(--es-u), 1px));
   }
   .dv-end-col .es-cs-text {
@@ -1263,6 +1388,75 @@
   .dv-ended .dv-strip .dv-steps {
     margin-left: auto;
   }
+}
+
+/* Under Home, one small row (Dec 13): "Download PGN" on the left, and on a computer "Open chat" at Home's bottom right (Eric: "underneath
+   home, the bottom right of the home button, put a little chat icon, or just make it say open chat"), a red dot when a line came while
+   it's closed (over its corner, so nothing moves when it shows). Tapped: the game's chat in a window (Duel.tsx ChatWindow), its X closing
+   it. */
+.dv-end-links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+}
+.dv-end-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+.dv-end-link:hover {
+  color: var(--text);
+}
+.dv-open-chat {
+  margin-left: auto;
+}
+.dv-open-chat-dot {
+  position: absolute;
+  top: 4px;
+  left: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.dv-chat-scrim {
+  z-index: 70;
+  font-family: inherit;
+  color: var(--text);
+  align-items: center;
+  padding: 16px;
+}
+.dv-chat-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 440px);
+  height: min(100%, 520px);
+  padding: 44px 12px 12px;
+  border-radius: 18px;
+  background: var(--fd-panel);
+  box-shadow: var(--shadow);
+}
+.dv-chat-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.dv-chat-window > .dv-chat {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* The 50 v 50's stage table: the column's width (the bar's and the buttons'), never the page's. */
@@ -1332,5 +1526,10 @@
      takes that room too, up to the chat under it (Dec 2, the layout sweep: it reserved the boss review's lines and left a band empty). */
   .dv-end > .results-review > .breakdown.inline {
     --bm-lines: calc(29px + 36px + 2 * var(--es-gap));
+  }
+  /* (Never wider than its column (Eric, Dec 13: at 768 × 1024 "the move-by-move board runs off the right edge"): the floor of 260 px was
+     outside the min(), so a column shorter than that floor's room still got 260 or more, whatever the width. The width now caps it.) */
+  .boss-results > .results-review > .breakdown.inline {
+    width: min(100cqw, max(260px, 100cqh - var(--bm-lines)));
   }
 }
