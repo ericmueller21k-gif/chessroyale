@@ -4,7 +4,7 @@ Eric, Dec 13: "The second time you run into him, he no longer freezes then burns
 but they're both fakes ... there's no way to know which one's the real one. If you capture one, a poof ... 'not that one', or 'close'
 ... twice a game ... a green lightning twister ... the game pauses for a second."
 
-Boss lane. Branched from `claude/ult-quiet` (#1396), so the Cyclone obeys the quiet around his ultimate; merge main in once #1396 lands.
+Boss lane. Branched from `claude/ult-quiet` (#1396), so the Cyclone obeys the quiet around his ultimate; main merged in since #1396 landed.
 
 ### What changed
 - **Where:** `BATTLE_TOWER.bossFloorPowers = { stranger: ["frostfire", "cyclone"] }` (core `floorPower`: his floors in order, the last
@@ -29,8 +29,8 @@ Boss lane. Branched from `claude/ult-quiet` (#1396), so the Cyclone obeys the qu
 - **The scene** (`components/Stranger.tsx` `cycloneView`, 4.7 s after its banner): his hop to just behind the piece, his spin as a
   green lightning twister with board debris rises round him, three pieces flung out of it onto their squares, the wind-down and his hop
   home. The art is drawn offline in the storm's pixel size and dithering (`scripts/cyclone-art/render.py`: twister 25 KB, poof 1 KB).
-  Five sounds of his own (spin, crackle, split, wind, poof). Lines: "Which one is me?" and others as the pieces fly; "Not that one.",
-  "Close, but no." and others with a poof (placeholders for Eric).
+  Five sounds of his own (spin, crackle, split, wind, poof). Lines: four as the pieces fly ("Which one is me?" ...) and four with a poof
+  ("Not that one.", "Close, but no." ...), each within 48 characters (placeholders for Eric).
 - Docs: `docs/decisions/2026-12-13-stranger-cyclone.md`, `docs/areas/bosses.md` (his row, "The Cyclone's scene"), `battle-tower.md`,
   the players' Handbook line, the internal handbook.
 
