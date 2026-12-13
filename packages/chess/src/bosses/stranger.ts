@@ -761,7 +761,6 @@ export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSett
 
 // ---------------- His other passive: the Cyclone ----------------
 
-
 /** This battle's passive is the Cyclone (a Battle Tower floor of his that brings it, or the test switch): his Frostfire never comes. */
 export const cycloneBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.passive === "cyclone";
 

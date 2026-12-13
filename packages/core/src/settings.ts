@@ -2928,12 +2928,13 @@ export const BOSS_POWERS = {
      * holds: his queen, else a rook, else a bishop (`cyclonePieces`, the seed's pick of that kind; never one pinned to his king, nor
      * one without two empty squares it could move to now that give no check) stands on three squares, its own and two of those. The
      * host's engines (solo: yours) score the piece on each square alone (bounceScreenNodes, him to move, its own moves left out), and
-     * the server picks from their scores (landing only squares on its own list): the two best for him whose gain over staying put is
-     * at most `cycloneGain` pawns (the Big Bounce's measure; past it, the smallest gains), and the real one on the best of the three,
-     * staying put on a tie. The other two are fakes: real pieces to the rules, the engine and the judge, but he never moves one, and
-     * which is real is the server's alone (solo: never in what the board draws). He leaves the real one where it stands for
-     * `cycloneHold` of his turns (its own included), unless taking it would win you `cycloneDanger` pawns or more in the exchange on
-     * its square; once the hold is over or the real one has moved, the fakes left vanish after his move. A fake you take vanishes.
+     * the server picks from their scores (landing only squares on its own list): the two best for him within `cycloneGain` pawns of
+     * staying put either way (the Big Bounce's measure; fewer than two: it waits a turn), and which of the three is real by its own
+     * draw from the battle's secret seed, never from the scores. The other two are fakes: real pieces to the rules, the engine and the
+     * judge; which is real is the server's alone (solo: never in what the board draws). All three stay where they are until the fakes
+     * vanish (none on the turn it lands), but from his next turn any of them may move whose exchange would lose him `cycloneDanger`
+     * pawns or more were it the real one, the same rule for all three. After `cycloneHold` of his turns (its own included), or once
+     * the real one has moved, the fakes left vanish after his move. A fake you take vanishes.
      */
     cycloneFrom: 4,
     cycloneEvery: 12,
