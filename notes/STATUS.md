@@ -1,3 +1,8 @@
+**Dec 13 16:25Z (Eric back).** Eric OK'd #1389 (guard-test edits + eric.md bubble exception): merged 8e3ed1fa; main watcher b6xli7mcn.
+His new asks: (1) mockup B on every end page (boss, tower, crowd, Squads): helper session_01JuCWRryd6WvHt4GpyoNNfU (Opus high, brief
+end-b-everywhere.md); (2) 8 quick lines, one per square a-h: helper session_01JuCWRrevTRWzgrx4UQ9Fuq (Opus high, brief eight-lines.md;
+the chat.spec count change is Eric's own ask). Sent him the start's stills.
+
 **Dec 13 ~15:40Z.** #1391 (tower shop check reads the drawn item's tier; main's flaky test after 3d2478cc) merged e92f5f43; main
 1416/0/0, 0 flaky, live. Main is clean. Only open item: #1389 duel-start (head 2364b9f6, 1417/0/0, 0 flaky) waiting on Eric's OK.
 
