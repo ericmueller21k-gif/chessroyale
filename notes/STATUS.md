@@ -3694,3 +3694,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 23:00 Brief notes/briefs/ult-scene-flakes.md (Opus high): bigboy:220 lead = no engine pick -> random spots all on empty squares
   -> no flyer. Starts when the Cyclone fix (xhigh, alone) is done, before the black shadow.
 - 23:05 #1399 boss-line variety merged f345b878 (CI 1423/0/0); main watcher running. Haiku follow-up: e2e imports line lists.
+- 23:10 Haiku xhigh helper session_01JuCWRst3knwCmQJjzzUcuK on e2e-import-lines (beside the Cyclone fix).
