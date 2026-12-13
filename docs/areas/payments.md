@@ -163,7 +163,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   sweeps pending checkouts past their minutes (`sweepCheckouts`). Delete account expires its open sessions first.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
-  number from `PAYMENTS`; the key's price is core's `keyPrice()`, as the Shop's card charges it since Dec 3; "Coin packs aren't on sale
+  number from `PAYMENTS`; the key's price is core's `keyPrice()`, as the Shop's card charges it since Dec 3, and the crates' core's `offerPrice()` since Dec 13; "Coin packs aren't on sale
   yet" while `PAYMENTS.live` is off), and in `screens/Legal.tsx`
   the terms' **Buying coins** (`#hb-buying`: who may buy, chargebacks never contested, the 2nd closing, the carve-out for a lawful
   chargeback, a closed account's `PAYMENTS.closed.keepDays`), the privacy policy's **Purchases** item (and Stripe among those who handle
@@ -308,7 +308,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | A closed account seen as a deleted one: the profile (`publicProfile`), friends (`friendsState`, `friendsOnline`, `target`, `searchSql`), the ladders (`LEFT_OUT`), 1 v 1 games (`rankedSummary`, `rankedDownload`) | `accounts.ts`, `friends.ts`, `ranked-schema.ts`, `ranked.ts` |
 | The admin pages' tab bar and the forms' confirm (`adminPage`'s `tab`, `ADMIN_TABS`, `data-confirm`) | `packages/server/src/admin.ts` |
 | The delete confirmation's refundable offer | `packages/app/src/components/AccountData.tsx` |
-| The coin shop's spend: catalog items (`buyItem`) and the Crate Key (`buyKey`, `POST /api/shop/key`, Dec 3) | `packages/server/src/accounts.ts` |
+| The coin shop's spend: catalog items (`buyItem`), the Crate Key (`buyKey`, `POST /api/shop/key`, Dec 3), crates and the bundle (`buyShopCrates`, `POST /api/shop/crate`, Dec 13) | `packages/server/src/accounts.ts` |
 | The download's store and deleting | `packages/server/src/account-data.ts` (store `purchases`; the ledger's store keeps the purchase rows) |
 
 ## Settings
