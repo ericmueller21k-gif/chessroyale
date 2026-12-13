@@ -137,7 +137,7 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
   expect(errors).toEqual([]);
 });
 
-test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board splits with a gap, nothing crosses it; the cut waits a turn; his sounds through mute", { tag: "@phone-only" }, async ({ page }) => {
+test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board splits with a gap, nothing crosses it; the cut waits out the quiet around it; his sounds through mute", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(6 * 60_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -200,9 +200,10 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
     for (const sq of await dotSquares(page)) expect(file(sq) <= 3, `${across.from} → ${sq}`).toBe(file(across.from) <= 3);
     await tap(page, across.from);
   }
-  // The cut due on the 3rd turn waited for the saw: it comes on the next turn with an edge for it (between two squares
-  // of the crowd's half, crossed by one of its legal moves: chooseCut), the 4th, unless his move left none (a check
-  // answered only diagonally, by a knight or outside the crowd's half: "Your king's in check!" at move 4 on CI, Oct 18).
+  // The cut due on the 3rd turn waits out the quiet around the saw (Eric, Dec 13: nothing the turn before an ultimate, while it lasts
+  // or the turn after): none through the saw (turns 3 to 7) and the turn after (8). Then it comes on the first turn with an edge for it
+  // (between two squares of the crowd's half, crossed by one of its legal moves: chooseCut), the 9th, unless his move left none (a
+  // check answered only diagonally, by a knight or outside the crowd's half: "Your king's in check!" at move 4 on CI, Oct 18).
   // Then it waits a turn more.
   expect(p3.cut ?? null).toBeNull();
   const cutSeen = await watchFor(page, { banner: { selector: ".fight-banner.power-cut", text: /SAW CUT!/ }, caster: { selector: '.pm-cut .pm-caster, .screen:has(.pm-cut) .boss-char.place-side[data-anim="sawDown"]' } });
@@ -212,12 +213,13 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
     await yourMove(page, { timeout: 60_000 });
     const now = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, p: (window as any).match.boss.powers }));
     // (Whether there's an edge for it, not which: the seed only picks among them.)
-    if (chooseCut(now.fen, crowd, 0, now.p.turn)) {
+    const quiet = now.p.turn <= p3.boardSaw.until + 1;
+    if (!quiet && chooseCut(now.fen, crowd, 0, now.p.turn)) {
       expect(now.p.cut).toMatchObject({ at: now.p.turn, until: now.p.turn + BOSS_POWERS.sawTurns - 1 });
       break;
     }
-    expect(now.p.cut ?? null, `turn ${now.p.turn}: no edge for a cut in ${now.fen}`).toBeNull();
-    expect(now.p.turn, "a cut within three turns of the saw's").toBeLessThan(6);
+    expect(now.p.cut ?? null, `turn ${now.p.turn}: ${quiet ? "the quiet around the saw" : `no edge for a cut in ${now.fen}`}`).toBeNull();
+    expect(now.p.turn, "a cut within three turns of the quiet's end").toBeLessThan(11);
   }
   expect(await cutSeen.seen()).toEqual({ banner: true, caster: true });
   // His sounds came, and through the mute switch, silent.
@@ -446,29 +448,21 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   const both = await watchFor(page, { split: { selector: ".fight-banner.power-cut", text: /SPLIT PAWN!/ }, saw: { selector: ".fight-banner.power-cut", text: /BOARD SAW!/ } });
   await play(page, await engineMove(page, fine(["g1f3", "b1c3"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
-  // (The split too, on the same turn, when there was room for it.)
-  expect(await both.seen()).toEqual({ split: !!(await powers(page)).split?.square, saw: true });
+  // No split beside it (Eric, Dec 13: nothing the turn before an ultimate, while it lasts or the turn after).
+  expect(await both.seen()).toEqual({ split: false, saw: true });
+  expect((await powers(page)).split?.square ?? null).toBeNull();
   expect((await powers(page)).boardSaw).toEqual({ at: 2, until: 6 });
   // Under way while the halves are apart (no other can come meanwhile); the meter empty and held.
   await expect(btn).toHaveAccessibleName("Ultimate under way (testing)");
   await expect(btn).toBeDisabled();
   expect((await powers(page)).rage).toBe(1);
 
-  // The cut on the 3rd turn: raw, then taped (stage 1), more tape (stage 2), then healing away.
-  await play(page, await engineMove(page, fine(["h2h3", "a2a3"])), { timeout: 60_000 });
-  await yourMove(page, { timeout: 60_000 });
-  const cut = (await powers(page)).cut;
-  expect(cut).toMatchObject({ at: 3, until: 5 });
-  for (const stage of [0, 1, 2]) {
-    await expect(page.locator(`.sw-cut[data-cut="${cut.a}-${cut.b}"][data-stage="${stage}"]`)).toHaveCount(1);
-    await expect.poll(() => coveredBetween(page, cut.a, cut.b, ".sw-cut-board", 0.47), { timeout: 5000 }).toBeGreaterThan(0);
-    await play(page, await engineMove(page, fine(["a2a3", "h2h3", "a3a4", "h3h4"])), { timeout: 60_000 });
+  // Turns 3 to 6: the saw goes on, and no cut beside it.
+  for (let turn = 3; turn <= 6; turn++) {
+    await play(page, await engineMove(page, fine(["h2h3", "a2a3", "h3h4", "a3a4"])), { timeout: 60_000 });
     await yourMove(page, { timeout: 60_000 });
+    expect((await powers(page)).cut ?? null, `turn ${turn}`).toBeNull();
   }
-  // Turn 6: the cut is gone; its tape has faded away.
-  expect((await powers(page)).cut ?? null).toBeNull();
-  await expect(page.locator(".sw-cut")).toHaveCount(0);
-  await expect.poll(() => page.locator(".sw-cut-board").count(), { timeout: 5000 }).toBe(0);
   // Turn 7: the board saw is over: the halves close up and rejoin.
   expect((await powers(page)).boardSaw).toEqual({ at: 2, until: 6 });
   const close = await watchFor(page, { close: { selector: '.sw-gap[data-state="close"]' } });
@@ -481,6 +475,36 @@ test("Sawyer: the board saw from the admins' trigger, a cut taped over and heali
   const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
   const allowed = (await powers(page)).allowed ?? new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to);
   expect(allowed.some(crossesMiddle)).toBe(new Chess(fen).moves({ verbose: true }).some((m) => crossesMiddle(m.from + m.to)));
+  // The turn after the saw is quiet too: no cut.
+  expect((await powers(page)).cut ?? null).toBeNull();
+
+  // The cut after the quiet, on the first turn with an edge for it (the 8th, unless his move left none: chooseCut): raw, then taped
+  // (stage 1), more tape (stage 2), then healing away.
+  const crowd = await page.evaluate(() => (window as any).match.boss.crowdSide as "w" | "b");
+  let cut: { a: string; b: string; at: number; until: number } | null = null;
+  while (!cut) {
+    await play(page, await engineMove(page, fine(["a4a5", "h4h5", "b2b3", "g2g3"])), { timeout: 60_000 });
+    await yourMove(page, { timeout: 60_000 });
+    const now = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, p: (window as any).match.boss.powers }));
+    // (Whether there's an edge for it, not which: the seed only picks among them.)
+    if (chooseCut(now.fen, crowd, 0, now.p.turn)) {
+      expect(now.p.cut).toMatchObject({ at: now.p.turn, until: now.p.turn + BOSS_POWERS.sawTurns - 1 });
+      cut = now.p.cut;
+    } else {
+      expect(now.p.cut ?? null, `turn ${now.p.turn}: no edge for a cut in ${now.fen}`).toBeNull();
+      expect(now.p.turn, "a cut within three turns of the quiet's end").toBeLessThan(10);
+    }
+  }
+  for (const stage of [0, 1, 2]) {
+    await expect(page.locator(`.sw-cut[data-cut="${cut.a}-${cut.b}"][data-stage="${stage}"]`)).toHaveCount(1);
+    await expect.poll(() => coveredBetween(page, cut!.a, cut!.b, ".sw-cut-board", 0.47), { timeout: 5000 }).toBeGreaterThan(0);
+    await play(page, await engineMove(page, fine(["a2a3", "h2h3", "a3a4", "h3h4"])), { timeout: 60_000 });
+    await yourMove(page, { timeout: 60_000 });
+  }
+  // Three turns on: the cut is gone; its tape has faded away.
+  expect((await powers(page)).cut ?? null).toBeNull();
+  await expect(page.locator(".sw-cut")).toHaveCount(0);
+  await expect.poll(() => page.locator(".sw-cut-board").count(), { timeout: 5000 }).toBe(0);
   expect(errors).toEqual([]);
 });
 

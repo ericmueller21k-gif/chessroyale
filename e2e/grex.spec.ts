@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { engineTop, test, watchFor, bossAloneFromHome, openBossRaid, submitMove , readsProfile } from "./helpers.ts";
-import { chooseMove, engineMove, goesOn, phase, powers, submit, yourMove } from "./boss-battle.ts";
+import { engineMove, goesOn, phase, powers, submit, yourMove } from "./boss-battle.ts";
 import { MUSIC } from "@chessroyale/core";
 
 /**
@@ -14,19 +14,15 @@ import { MUSIC } from "@chessroyale/core";
 const banner = (p: Page, text: string) => p.locator(".fight-banner.power-cut", { hasText: text });
 
 /**
- * Waits for your move, then plays one: Grex's fire first (`leave`: keep a pawn on a tile ablaze, to watch it burn;
- * `step`: onto a burning tile when one's in reach), else the engine's best allowed move. Returns the move and the
- * squares where a pawn was left to burn.
+ * Waits for your move, then plays one: Grex's fire first (`leave`: keep a pawn on a tile ablaze, to watch it burn), else the
+ * engine's best allowed move. Returns the move and the squares where a pawn was left to burn.
  */
-async function playTurn(page: Page, opts: { leave?: boolean; step?: boolean } = {}) {
+async function playTurn(page: Page, opts: { leave?: boolean } = {}) {
   await yourMove(page, { timeout: 60_000, settle: false, pause: 300 });
   // (The engine's answer is polled for, never awaited inside the page: see engineTop.)
   const ranked = await engineTop(page);
   const { fen } = ranked;
-  const { fire, allowed } = await page.evaluate(() => {
-    const m = (window as any).match;
-    return { fire: (m.boss?.powers?.fire ?? []) as { square: string; stage: number }[], allowed: (m.boss?.powers?.allowed ?? null) as string[] | null };
-  });
+  const fire = await page.evaluate(() => ((window as any).match.boss?.powers?.fire ?? []) as { square: string; stage: number }[]);
   const chess = new Chess(fen);
   // Never a move that ends the game: the test watches the candle's waves through turn 13, and the engine's best moves
   // can mate him before then (docs/decisions/2026-10-15-flaky-e2e-batch.md).
@@ -37,11 +33,9 @@ async function playTurn(page: Page, opts: { leave?: boolean; step?: boolean } = 
   };
   // (A pawn: leaving a bigger piece to burn is a blunder the God King's Last Stand would take back.)
   const ablaze = fire.filter((t) => t.stage >= 3 && mine(t.square) && chess.get(t.square as never)?.type === "p").map((t) => t.square);
-  const burning = fire.filter((t) => t.stage < 3).map((t) => t.square);
   let move: string | undefined;
   // (Leave the piece: the engine's best move that doesn't take it off; else a quiet one that doesn't: engineMove.)
   if (opts.leave && ablaze.length) move = await engineMove(page, { wait: false, engine: ranked, keep: (mv) => lasts(mv) && !ablaze.includes(mv.slice(0, 2)) });
-  if (!move && opts.step) move = chooseMove(fen, { allowed, keep: (mv, m) => lasts(mv) && burning.includes(m.to) && m.piece !== "k" }) ?? undefined;
   move ??= await engineMove(page, { wait: false, engine: ranked, keep: lasts });
   const left = opts.leave && move ? ablaze.filter((sq) => !move!.startsWith(sq)) : [];
   // (A burn shows for a moment as the boss's turn begins: watched for from before the move, so it's never missed. So does
@@ -140,17 +134,15 @@ test("Grex's music: fetched when his battle is picked (not at app start), starte
   await expect(page.getByRole("switch", { name: /^Music/ })).not.toBeChecked();
 });
 
-test("Grex: his tiles burn in stages counting down, a piece left on one burns, and the Roman candle's 24 shots fall where their shadows said", { tag: "@phone-only" }, async ({ page }) => {
-  test.setTimeout(9 * 60_000);
-  // (?laststand=0: leaving a piece to burn on purpose isn't taken back by the God King.)
-  await page.goto("/?debug&clock=40&bossMoves=16&boss=grex&power=candle&laststand=0");
+test("Grex's sparkler: on the second turn, a tile on your half at its first stage, counting 3, and its banner", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await page.goto("/?debug&clock=40&boss=grex");
   await bossAloneFromHome(page);
   await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Grex");
-  await expect(page.locator(".rage-meter")).toBeVisible();
 
   await playTurn(page);
-  // As the second turn begins: SPARKLER! (a tile on your half, at its first stage, counting 3), then RAGE!.
+  // As the second turn begins: SPARKLER! (a tile on your half, at its first stage, counting 3).
   await expect(banner(page, "SPARKLER!")).toBeVisible({ timeout: 30_000 });
   // (His name on the banner is Grex, never his old Grex.)
   await expect(banner(page, "SPARKLER!").locator(".kc-label")).toHaveText("Grex");
@@ -168,7 +160,6 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
   expect(look.sizes, "the title's lines one size").toBe(1);
   expect(look.widest, "each line inside the words").toBeLessThanOrEqual(look.room + 1);
   expect(look.room, "the words inside their share").toBeLessThanOrEqual(look.share + 1);
-  await expect(banner(page, "RAGE!")).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => phase(page), { timeout: 20_000 }).toBe("play");
   const p2 = await powers(page);
   expect(p2.fire).toHaveLength(1);
@@ -176,9 +167,26 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
   expect(Number(p2.fire[0].square[1])).toBeLessThanOrEqual(4);
   await expect(page.locator(".power-board .pw-fire.stage-1")).toHaveCount(1);
   await expect(page.locator(`.power-board .pw-fire[data-square="${p2.fire[0].square}"] .pw-count`)).toHaveText("3");
+});
 
-  // Step onto it if a piece can (the God King's warning, once a match).
-  await playTurn(page, { step: true });
+test("Grex: the Roman candle's 24 shots fall where their shadows said, its tiles burn in stages counting down, and a piece left on one burns", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(9 * 60_000);
+  // (?laststand=0: leaving a piece to burn on purpose isn't taken back by the God King.)
+  await page.goto("/?debug&clock=40&bossMoves=16&boss=grex&power=candle&laststand=0");
+  await bossAloneFromHome(page);
+  await expect(page.locator(".boss-intro")).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).match.boss.name)).toBe("Grex");
+  await expect(page.locator(".rage-meter")).toBeVisible();
+
+  await playTurn(page);
+  // As the second turn begins: RAGE! alone. His sparkler waits out the quiet around the candle (Eric, Dec 13: nothing the turn before
+  // an ultimate, while it lasts or the turn after); the sparkler's own checks are the test above.
+  await expect(banner(page, "RAGE!")).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => phase(page), { timeout: 20_000 }).toBe("play");
+  expect((await powers(page)).fire ?? []).toEqual([]);
+  await expect(page.locator(".power-board .pw-fire")).toHaveCount(0);
+
+  await playTurn(page);
   // The Roman candle: its banner, Grex on the middle of the board, the row of pips in his boss card filling as he fires.
   await expect(banner(page, "ROMAN CANDLE!")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".pm-rex")).toBeVisible({ timeout: 5_000 });
@@ -186,9 +194,9 @@ test("Grex: his tiles burn in stages counting down, a piece left on one burns, a
   await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
   const p3 = await powers(page);
   expect(p3.candle).toEqual({ at: 3, left: 24 });
-  expect(p3.fire[0].stage).toBe(2);
+  // (No sparkler inside the candle's window: no tile until its first wave.)
+  expect(p3.fire ?? []).toEqual([]);
   await expect(page.locator(".boss-prop .pw-pips")).toHaveAttribute("data-left", "24");
-  await expect(page.locator(".power-board .pw-fire.stage-2 .pw-count")).toHaveText("2");
   // The pips: a row in his boss card's free room (Eric, Nov 11: the column by the board's right edge was cut off by the screen),
   // whole inside the card and the screen, clear of his name, his level and "N moves left".
   const [pips, card, name, level, status] = await Promise.all([".boss-prop .pw-pips", ".boss-bar", ".boss-name strong", ".boss-level", ".boss-next"].map((s) => page.locator(s).first().boundingBox()));

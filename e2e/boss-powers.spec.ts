@@ -573,7 +573,10 @@ test("Boingo online: the funhouse turns the board for everyone and the host play
   await createLobbyFromHome(page);
   await page.getByRole("button", { name: /^Start with 1 player$/ }).click();
   await playBest(page);
-  await expect(banner(page, "PIE!")).toBeVisible({ timeout: 60_000 });
+  // Turn 2: RAGE! alone (no pie the turn before an ultimate: Eric, Dec 13).
+  await expect(banner(page, "RAGE!")).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  expect((await powers(page)).pies ?? []).toEqual([]);
   await playBest(page);
   await expect(banner(page, "FUNHOUSE!")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".pm-pogo")).toBeVisible({ timeout: 5_000 });
