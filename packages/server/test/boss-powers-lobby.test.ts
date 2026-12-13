@@ -141,6 +141,24 @@ describe("boss powers online", () => {
     expect(b1.until - b1.now).toBe(bossShowMs(b1.boss.lastMove) + powerFxMs({ kind: "warn" }));
   });
 
+  it("the quiet around an ultimate online: the turn after the blizzard comes alone too, the same for everyone; the freeze waiting since the warning comes the turn after that (the review of #1396's gaps)", () => {
+    const L = raid({ bossId: "gingerbread", bossPowerTest: "blizzard", bossKillEvery: 99 });
+    // (Each turn as it begins, from the boss's message as his move lands: its events, the same for both.)
+    const turns: string[][] = [];
+    for (let turn = 2; turn <= 7; turn++) {
+      crowdMove(L);
+      hostBoss(L);
+      const b1 = L.last("p1", "boss")!;
+      expect(L.last("p2", "boss")!.boss.powers, `turn ${turn}`).toEqual(b1.boss.powers);
+      turns.push(b1.boss.powers!.events.map((e) => e.kind));
+      L.advance(b1.until - L.now + 10);
+    }
+    // (Turn 2 the warning; 3 the blizzard; 4 and 5 its thaws, the ice gone on 5; 6 the turn after; 7 the freeze.)
+    expect(turns.slice(0, 4)).toEqual([["warn"], ["blizzard"], ["thaw"], ["thaw"]]);
+    expect(turns[4]).toEqual([]);
+    expect(turns[5]).toContain("freeze");
+  });
+
   // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
   it("the gingerbread man: everyone sees the same freeze and blizzard, the clock waits for them, picks and jobs follow the allowed moves", () => quietOff(() => {
     // (The boss's strikes held off: the blizzard's three turns played through without one.)

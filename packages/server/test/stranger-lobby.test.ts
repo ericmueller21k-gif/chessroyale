@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
-import { applyMove, legalMoves, sanLineToUci, stormAnswer, stormCheck, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
+import { applyMove, legalMoves, materialOf, sanLineToUci, stormAnswer, stormCheck, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { fakeEngine } from "../../chess/test/boss-kit-lib.ts";
 import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
 
@@ -19,7 +19,7 @@ const hash = (s: string) => {
 const line = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5"]);
 const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, eco: "C88", name: `O${i}`, family: `F${i}`, unusual: false, moves: line, namedPlies: line.length, expected: Object.fromEntries(line.map((_, n) => [n, 0.5])) }));
 
-function stranger(patch: Partial<Settings> = {}) {
+function stranger(patch: Partial<Settings> = {}, fen?: string) {
   let now = 1_000_000;
   const players = ["P1", "P2"];
   const inbox = new Map<string, Msg[]>();
@@ -67,8 +67,16 @@ function stranger(patch: Partial<Settings> = {}) {
     core.message("p1", { t: "bossMove", key: req.key, move, ...(storm !== undefined ? { storm } : {}) });
   };
   advance(1000);
+  if (fen) {
+    // (During the intro, before the first turn is dealt: the battle from a position of our own, his material counted from it.)
+    const r = runner();
+    const board = r.boards.get(0)!;
+    r.boards.set(0, { ...board, fen, bases: [...(board.bases ?? []), { ply: board.history.length, fen }] });
+    const boss = r.state.boss!;
+    r.state = { ...r.state, boss: { ...boss, powers: { ...boss.powers!, material: materialOf(fen, boss.crowdSide === "w" ? "b" : "w") } } };
+  }
   advance(60_000);
-  return { core, last, advance, runner, asked, toRound, crowdPlays, answer };
+  return { core, last, advance, runner, asked, toRound, crowdPlays, answer, inbox };
 }
 
 describe("the Stranger online: his storm's turns from the host", () => {
@@ -98,5 +106,71 @@ describe("the Stranger online: his storm's turns from the host", () => {
     const turn = L.toRound();
     expect(turn.boss!.powers!.stranger!.pick).toMatchObject({ kind: next.storm!.kind, squares: ok.squares });
     expect(turn.boss!.powers!.events.map((e) => e.kind)).toEqual([next.storm!.kind === "ice" ? "stormIce" : "stormFire"]);
+  });
+});
+
+/** `fn` with the quiet around an ultimate off (BOSS_POWERS.ultQuiet: as before Dec 13), then as it was. */
+function quietOff<T>(fn: () => T): T {
+  const q = BOSS_POWERS.ultQuiet;
+  const was = q.on;
+  q.on = false;
+  try {
+    return fn();
+  } finally {
+    q.on = was;
+  }
+}
+
+describe("the Stranger online: the quiet around his ultimate (BOSS_POWERS.ultQuiet; the review of #1396's gaps)", () => {
+  /** His powers patched in the server's own match (the runner every message is made from). */
+  const patch = (L: ReturnType<typeof stranger>, p: Record<string, unknown>) => {
+    const r = L.runner();
+    r.state = { ...r.state, boss: { ...r.state.boss!, powers: { ...r.state.boss!.powers!, ...p } } };
+  };
+  const shown = (L: ReturnType<typeof stranger>, id: string) => [...(L.inbox.get(id) ?? [])].filter((m): m is Extract<Msg, { t: "boss" }> => m.t === "boss");
+
+  it("his finisher: none at his turn before his warning (his meter full as your next turn begins: the look ahead), the same for everyone; the quiet off, it plays", () => {
+    // (White to move (the crowd plays a2a3, its first move in order); then him: his rook on d8 can take your knight on d4.)
+    const fen = "3r2k1/8/8/8/3N4/8/P7/4K3 w - - 0 20";
+    const run = () => {
+      const L = stranger({}, fen);
+      L.crowdPlays();
+      const req = L.asked();
+      expect(req.fen.split(" ")[0]).toBe("3r2k1/8/8/8/3N4/P7/8/4K3");
+      expect(legalMoves(req.fen)).toContain("d8d4");
+      // (His meter all but full: the time of your next move fills it, so his warning comes as your next turn begins.)
+      patch(L, { charge: BOSS_POWERS.rageFull - 1 });
+      const calm = L.runner().calm(true);
+      L.answer("d8d4");
+      L.toRound();
+      const [a, b] = ["p1", "p2"].map((id) => shown(L, id).flatMap((m) => m.boss.powers?.events ?? []).map((e) => e.kind));
+      expect(a).toEqual(b);
+      return { calm, kinds: a!, warned: L.last("p1", "round")!.boss!.powers!.events.map((e) => e.kind) };
+    };
+    const on = run();
+    expect(on.calm).toBe(true);
+    expect(on.kinds).not.toContain("finisher");
+    expect(on.warned).toContain("warn");
+    expect(quietOff(run).kinds).toContain("finisher");
+  });
+
+  it("his Frostfire strike: none starts on his warning's turn (strikeFrom, 3), the same for everyone (his own rule holds it from his warning too: stormHolds)", () => {
+    const run = () => {
+      const L = stranger({});
+      L.crowdPlays();
+      L.answer((L.asked().allowed ?? legalMoves(L.asked().fen)).sort()[0]!);
+      L.toRound();
+      // (Turn 2: his warning out as it began; his storm then waits on its pick, so turn 3, the strike's, is quiet too.)
+      patch(L, { warnAt: L.runner().state.boss!.powers!.turn });
+      L.crowdPlays();
+      L.answer((L.asked().allowed ?? legalMoves(L.asked().fen)).sort()[0]!);
+      const r3 = L.toRound();
+      expect(L.runner().state.boss!.powers!.turn).toBe(BOSS_POWERS.stranger.strikeFrom);
+      expect(L.last("p2", "round")!.boss!.powers).toEqual(r3.boss!.powers);
+      return { strike: r3.boss!.powers!.stranger?.strike ?? null, kinds: r3.boss!.powers!.events.map((e) => e.kind) };
+    };
+    const on = run();
+    expect(on.strike).toBeNull();
+    expect(on.kinds).not.toContain("frostfire");
   });
 });

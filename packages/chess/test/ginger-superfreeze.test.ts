@@ -19,7 +19,7 @@ import {
   superNeed,
   type EngineLike,
 } from "../src/index.ts";
-import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+import { KIT_OPENING, crowdPick, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
 
 /**
  * Ginger's Super Freeze (Eric, Nov 18; docs/decisions/2026-11-18-ginger-super-freeze.md): a second meter, full around crowd turns 8
@@ -226,6 +226,35 @@ describe("Ginger's Super Freeze in real battles (no test switch)", () => {
     expect(comes).toBeGreaterThan(0);
     expect(waits).toBeGreaterThan(0);
   }, 240_000);
+
+  it("its held pieces never sit beside the Blizzard's warning: on their turn a full meter's warning waits a turn (BOSS_POWERS.ultQuiet; the review of #1396, item 5)", async () => {
+    /** The Super Freeze after the crowd's first move (the test switch), his meter full as the next turn begins: each turn's events. */
+    const run = async () => {
+      const r = battle(3, "superfreeze", 12);
+      const kinds = () => r.state.boss!.powers!.events.filter((e) => e.turn === r.state.boss!.powers!.turn).map((e) => e.kind);
+      const move = async () => {
+        r.deal();
+        await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(fenOf(r)))].sort()[0]!, thinkMs: 1000 }]]));
+      };
+      await move();
+      expect(superOf(r)?.hit?.at).toBe(1);
+      r.state = { ...r.state, boss: { ...r.state.boss!, powers: { ...r.state.boss!.powers!, charge: 2 * BOSS_POWERS.rageFull } } };
+      await r.playBoss();
+      const held = r.bossView()!.powers!.superFreeze!.held;
+      const second = kinds();
+      await move();
+      await r.playBoss();
+      return { held, second, third: kinds() };
+    };
+    const on = await run();
+    expect(on.held.length).toBeGreaterThan(0);
+    expect(on.second).not.toContain("warn");
+    expect(on.third).toContain("warn");
+    // (The quiet off: warned beside its pieces, as before.)
+    const off = await withUltQuiet({ on: false }, run);
+    expect(off.held.length).toBeGreaterThan(0);
+    expect(off.second).toContain("warn");
+  }, 60_000);
 
   it("the test switch (?power=superfreeze): after the crowd's first move, then its third", async () => {
     const { fired, turns } = await playThrough(3, "superfreeze", 12);

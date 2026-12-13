@@ -302,10 +302,10 @@ export const gingerBattle = {
     if (!boss || !p || !sf || boss.id !== "gingerbread") return;
     if (sf.used >= s.superFreezeMax || boss.crowdMoves - sf.since < sf.need) return;
     if (boss.result || !b.bossToMove() || boss.crowdMoves >= b.settings.bossMaxMoves || blizzardOn(p, boss.crowdMoves + 1, s)) return;
-    // (Nor through the quiet around an ultimate (BOSS_POWERS.ultQuiet): full, it waits. Now, or as your next turn begins (the look ahead:
-    // its held pieces would sit beside the Blizzard's warning; review of #1396, item 5). Its bar greys from the warning's turn (the view's
-    // `waiting`, from his state alone); on the turn before, it reads full and waits at his turn.)
-    if (calmNow(b, true)) return;
+    // (Nor through the quiet around an ultimate (BOSS_POWERS.ultQuiet): full, it waits. The crowd turn's own window, what its bar knows as
+    // the move is picked (the view's `waiting`, which must say exactly when it waits). On the turn its pieces are held the meter's warning
+    // waits instead (GINGER.ultimate), so they never sit beside it: review of #1396, item 5.)
+    if (calmNow(b)) return;
     const board = b.boards.get(b.state.boards[0]!)!;
     if (boardEnd(board) !== null) return;
     const pick = chooseSuperFreeze(board.fen, boss.crowdSide, p.seed, sf.used);
@@ -336,8 +336,9 @@ export const GINGER: BossRules = {
         next.warnAt = t.turn;
         t.events.push({ kind: "warn", turn: t.turn });
       }
-      // (A full meter is only warned this turn, as ever.)
-      if (t.ultNext || next.warnAt !== undefined) return false;
+      // (A full meter is only warned this turn, as ever; with the quiet around an ultimate (BOSS_POWERS.ultQuiet) its warning waits a turn
+      // too, so the held pieces never sit beside it (the review of #1396, item 5): the meter stays full and warns as the next turn begins.)
+      if (t.ultNext || next.warnAt !== undefined || (t.s.ultQuiet?.on && t.s.ultQuiet.before > 0)) return false;
     }
     const now = warnThenUnleash(next, t);
     if (now) {
