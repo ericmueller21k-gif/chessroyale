@@ -3071,9 +3071,11 @@ export const RECLUSE_TALK = {
  * The Hidden Boss's first form, the child (Eric, Nov 12-13; docs/decisions/2026-11-13-hidden-boss-child-form.md): no powers
  * (no "No help", no bullet clock; he never strikes, as his adult form), a kid's lines, and a brain that grows with the game.
  * - **His strength:** Maia, raw (his adult form's brain), at `startRating` for his first moves, `stepRating` more every
- *   `everyPlies` moves on the board (both sides' moves: Eric's "every 4 moves (all moves)"), up to Maia's top rating in our
+ *   `everyPlies` moves on the board (both sides' moves: Eric's "every 4 moves (all moves)"; 6 since Dec 13, Eric: "he grows up a
+ *   little too quick… add 2 moves on average each to when he transforms to his next size"), up to Maia's top rating in our
  *   setup (core `maiaTopRating`: 2500, BOSS_BRAIN.maiaRating's last point), which is his adult form's own: the child at the top
- *   plays as the man does. 1800 to 2500: seven steps, the last after 28 moves on the board (his 14th move).
+ *   plays as the man does. 1800 to 2500: seven steps, the last after 42 moves on the board (his 21st move); he looks older at
+ *   his 6th, 12th and 21st moves (his 4th, 8th and 14th before Dec 13).
  * - **He grows:** `ages`, the Maia rating from which each drawing shows (`recluse-ages.ts`): about 9, 13, 20 (the black suit),
  *   then his adult look, the last at the top (a test checks), so the child at his strongest is the man you meet next.
  * - **Beaten** (by mate, or the admins' "Win this form"): his line, then he grows up into the man (`fallMs` in all), and a new
@@ -3083,7 +3085,7 @@ export const RECLUSE_TALK = {
 export const RECLUSE_CHILD = {
   startRating: 1800,
   stepRating: 100,
-  everyPlies: 4,
+  everyPlies: 6,
   ages: [1800, 2000, 2200, 2500],
   /**
    * Beaten: his line first, then he grows up into the man at `growUpAt` ms into his fall (about 2.3 s), the fall `fallMs` in all.

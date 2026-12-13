@@ -936,7 +936,7 @@ test("the admins' Win this form (Nov 13, Eric's timing test): pressed, your next
   expect(await page.evaluate(() => (window as any).match.phase.simul)).toEqual({ won: 4, of: 4 });
 });
 
-test("his child form first (Nov 13): the kid, his level a step up every 4 moves with a pop, growing a step older as it climbs, his room's theme; Win this form beats him, he grows up into the man, and a new match starts against his adult form, its theme after", { tag: "@phone-only" }, async ({ page }) => {
+test("his child form first (Nov 13): the kid, his level a step up every 6 moves with a pop, growing a step older as it climbs, his room's theme; Win this form beats him, he grows up into the man, and a new match starts against his adult form, its theme after", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -953,7 +953,7 @@ test("his child form first (Nov 13): the kid, his level a step up every 4 moves 
   await expect(page.locator(figure())).toHaveClass(/ch-recluse-growing/);
   // (Its loop alone: his room's theme has no intro.)
   await expect.poll(async () => (await musicLog()).some((l) => l.startsWith("music:start:recluse-house")), { timeout: 30_000 }).toBe(true);
-  // His level climbs a step every 4 moves on the board, each step popping as it comes; at step 2 he grows up a step (to 13).
+  // His level climbs a step every 6 moves on the board, each step popping as it comes; at step 2 he grows up a step (to 13).
   const grew = await watchFor(page, { pop: { selector: ".boss-bar .boss-level.lv-up" }, grow: { selector: `${figure()}[data-anim="grow1"]` }, teen: { selector: `${figure()}[data-anim="age1"]` } });
   const levels = [first.level as number];
   for (let i = 0; i < 8 && ((await bossNow(page)).formStep ?? 0) < 2; i++) {
