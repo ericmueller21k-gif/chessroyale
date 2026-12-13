@@ -3670,3 +3670,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   passed in every run before). Waiting on main 7ad74135's run: if pig flakes again, a fresh Opus helper (high) after Cyclone finishes
   (the xhigh cap). Ask Eric: tone down the Hidden Boss child's top (2500)? Answered his LVL question (79 ≈ Maia 2400, 83 ≈ 2500).
 - Queue after Cyclone (Opus xhigh): Cyclone review (fresh helper) + recluse-heart-drain (Opus high, brief written) together; then Soul Blade alone (xhigh).
+- 21:41 end-card-width Haiku helper session_01JuCWRrShzHUasbRQNJ9g4E (Last Stand card = the end boxes' width; new eric.md rule + guard).
+- Queue (Opus): after Cyclone → Cyclone review + recluse-heart-drain (high); then Soul Blade (xhigh, alone); then recluse-stats (xhigh, full lane, alone).
