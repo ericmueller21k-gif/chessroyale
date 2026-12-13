@@ -3686,3 +3686,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   Cause, not a checker: the specs should import the line lists from packages/app/src/characters (as hollow.spec's TAUNT_LINES does) so a
   new line never breaks a spec. Follow-up (Haiku xhigh, light): sweep e2e for literal boss lines → imports. Head 3d00b77f, CI bw6qyfu37.
 - 22:35 heart drain done → PR #1404 (CI bm89f6qby), helper archived. Cyclone fix round started: session_01JuCWRrNWyeJVvwMo3z8vn3 (Opus xhigh, alone; on claude/stranger-cyclone). #1403 shop-bg-sides PR (CI bh4dhe99b), Eric asked: fill the whole middle on wide screens or keep plain gutters.
+- 22:42 merged #1402 (f8df9240), #1403 (bc061e63), #1404 (404ab25f); main watchers bhh52vnwo, bdrbw91an, bp6niuppp (older ones may be superseded). Open: #1399 (CI bw6qyfu37), #1401 (fix round running).
