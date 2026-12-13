@@ -409,3 +409,54 @@ test("phones and tablets: the town's boxes are main's at 390 × 844, 430 × 932,
     await ctx.close();
   }
 });
+
+// The shop over the town on a computer (Eric, Dec 13: "it's supposed to keep the left and right, like the town chat and the left thing"):
+// its background fills the shop's own column, so the side menu and the right column keep their own color on all three tabs. (A
+// background is `pointer-events: none`, so a tap test can't see it: the colors of two blank points are compared, before and after.)
+test("the shop over the town (Dec 13): the side menu and the chat keep their color on the Shop, Crates and Locker tabs; the shop's background stays in its column", async ({ page }) => {
+  onlyComputer();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await asSignedIn(page, "shopbg");
+  await page.goto(`/town?sky=day&townroom=shopbg${Date.now().toString(36)}`);
+  await ready(page);
+  // (Blank points: the side menu between Profile and Settings, the right column above "Chat is off".)
+  const POINTS: [number, number][] = [[116, 650], [1140, 300]];
+  const colors = (): Promise<number[][]> =>
+    page.screenshot().then((png) =>
+      page.evaluate(
+        async ([b64, pts]) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${b64}`;
+          await img.decode();
+          const c = document.createElement("canvas");
+          c.width = img.width;
+          c.height = img.height;
+          const ctx = c.getContext("2d")!;
+          ctx.drawImage(img, 0, 0);
+          const k = img.width / innerWidth;
+          return pts.map(([x, y]) => Array.from(ctx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data.slice(0, 3)));
+        },
+        [png.toString("base64"), POINTS] as const,
+      ),
+    );
+  const before = await colors();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await menu.getByRole("button", { name: "Shop & crates", exact: true }).click();
+  const layer = page.getByTestId("town-layer");
+  await expect(layer).toHaveAttribute("aria-label", "Shop & crates");
+  for (const tab of ["Shop", "Crates", "Locker"]) {
+    await layer.getByRole("tab", { name: tab, exact: true }).click();
+    await expect(layer.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.waitForTimeout(400);
+    const after = await colors();
+    POINTS.forEach((p, i) =>
+      before[i]!.forEach((v, c) =>
+        expect(Math.abs(after[i]![c]! - v), `${tab}: the side menu (0) and the right column (1) at ${p} keep their color, channel ${c}`).toBeLessThanOrEqual(8),
+      ),
+    );
+  }
+  // (The side menu and the right column keep their widths, as on every other page.)
+  const widths = await page.evaluate(() => [document.querySelector("nav[aria-label='Menu']")!.getBoundingClientRect().width, document.querySelector(".fd-right")!.getBoundingClientRect().width]);
+  expect(widths).toEqual([232, 280]);
+});

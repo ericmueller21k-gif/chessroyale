@@ -8837,12 +8837,15 @@ body:has(.gk-command) > .dk-plus {
   gap: 16px;
   font-family: Archivo, sans-serif;
 }
-/* (The body's and the front door's own color would paint over a layer under the page: they step aside while the tab shows.) */
-html body:has(.crates-tab),
-html body:has(.crates-backdrop),
-.fd-root:has(.crates-tab),
-.fd-root:has(.crates-backdrop) {
-  background: transparent;
+/* (The body's and the front door's own color would paint over a layer under the page: they step aside while the tab shows. A phone
+   only: on a computer the layer stays in the shop's own column, and the side menu and the chat keep their own color.) */
+@media (max-width: 1023.98px) {
+  html body:has(.crates-tab),
+  html body:has(.crates-backdrop),
+  .fd-root:has(.crates-tab),
+  .fd-root:has(.crates-backdrop) {
+    background: transparent;
+  }
 }
 .crates-tab::before,
 .crates-backdrop::before {
@@ -8889,6 +8892,32 @@ html body:has(.crates-backdrop),
   position: absolute;
   width: 0;
   height: 0;
+}
+/* On a computer (Eric, Dec 13: the side menu and the chat must stay when the shop opens over the town or from the menu): the shop's
+   background fills the shop's own column and nothing else. The screen is its containing block and its own stacking context, so the
+   layer can't paint over the side menu or the right column; the phone keeps the fixed layer that fills the window. */
+@media (min-width: 1024px) {
+  .screen.shop:has(> .crates-backdrop),
+  .screen.shop:has(.crates-tab) {
+    position: relative;
+    isolation: isolate;
+  }
+  .screen.shop > .area-backdrop.crates-backdrop {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    pointer-events: none;
+  }
+  /* (The Crates tab is a relative box of its own: it steps aside so its layer fills the shop's column, top to bottom, as the others do.) */
+  .screen.shop > .crates-tab {
+    position: static;
+  }
+  .screen.shop > .area-backdrop.crates-backdrop::before,
+  .screen.shop .crates-tab::before {
+    position: absolute;
+    min-height: 0;
+  }
 }
 .crates-bg-blue::before {
   background:
