@@ -1,0 +1,418 @@
+/**
+ * The scenes' drawings (scenes.ts, `view`): each screen behind a game drawn by its own components with made-up props, as the game would
+ * leave it. Nothing here talks to the server: the 1 v 1's session is a stand-in that answers its snapshot, a match's view is an object
+ * with the fields its screen reads (its boss's view from a real match runner with a stand-in engine), and its XP and rank are given up
+ * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
+ */
+import { useState } from "preact/hooks";
+import type { VNode } from "preact";
+import {
+  DEFAULT_SETTINGS,
+  CROWD_SETTINGS,
+  RAID_SETTINGS,
+  RANKED_1V1,
+  mulberry32,
+  rankView,
+  xpGrant,
+  type ItemLook,
+  type Settings,
+  type XpGrant,
+} from "@chessroyale/core";
+import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
+import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
+import type { GameView, MoveRecord, Standing } from "./game.ts";
+import { DuelFront } from "./screens/Duel.tsx";
+import { ResultsScreen } from "./screens/Results.tsx";
+import { SquadsScreen } from "./screens/Squads.tsx";
+import { GameFrame } from "./components/FrontMenu.tsx";
+import type { FrontNav } from "./components/FrontMenu.tsx";
+import { SquadsClient } from "./squads.ts";
+import { sceneGame } from "./xp.ts";
+import { account } from "./account.ts";
+import type { ShownModeRank } from "./ranked.ts";
+import type { FloorPlay } from "./tower.ts";
+
+const noop = () => undefined;
+/** The side menu's taps (a computer's game frame): nowhere to go in a scene. */
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+
+/** You, as your account shows you (a guest's name until it loads), and your pawn's look. */
+const youName = () => account().profile?.user.name ?? "You";
+const youLook = (): ItemLook | null => (account().profile?.locker?.look as ItemLook | undefined) ?? null;
+
+/** A game's XP: the usual parts of a won (or lost) game, from where your account stands. */
+function sampleXp(won: boolean): XpGrant {
+  const before = account().profile?.xp ?? 1240;
+  return xpGrant(before, won ? [{ label: "Game played", xp: 40 }, { label: "Win", xp: 25 }] : [{ label: "Game played", xp: 40 }]);
+}
+
+/** Scholar's mate, the game a 1 v 1's end page steps through. */
+const SAN = ["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7#"];
+const UCI = sanLineToUci(SAN);
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(f, m), START);
+
+// ---------------- 1 v 1 ----------------
+
+type DuelStep = "vote" | "countdown" | "win" | "loss";
+
+/** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
+function sceneDuel(step: DuelStep): DuelSession {
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: rankView({ games: 24, ladder: 212 }) };
+  const them: DuelSide = { uid: null, name: "Knightowl", look: null, rank: rankView({ games: 31, ladder: 236 }) };
+  const over = step === "win" || step === "loss";
+  const moves = over ? (step === "win" ? UCI : UCI.slice(0, 6)) : [];
+  const sans = over ? (step === "win" ? SAN : SAN.slice(0, 6)) : [];
+  const xp = sampleXp(step === "win");
+  const talk: DuelTalk = {
+    lines: () => [],
+    canSay: () => false,
+    say: noop,
+    lock: () => null,
+    off: () => false,
+    // (The countdown: their line from their pawn.)
+    said: (_since, now = Date.now()) => (step === "countdown" ? [{ key: "scene", from: "b", text: "Good luck, have fun!", at: now - 600 }] : []),
+  };
+  const snapshot = (): DuelSnapshot => {
+    const now = Date.now();
+    // (The vote's result: closed, the countdown not begun. The countdown: 3.5 s to go, "4" over the board.)
+    const startsAt = step === "vote" ? now + RANKED_1V1.countdownMs + 800 : step === "countdown" ? now + 3_500 : now - 300_000;
+    return {
+      code: "SCENE",
+      bot: false,
+      you: "w",
+      phase: over ? "over" : "overlay",
+      players: { w: you, b: them },
+      versusAt: now - 30_000,
+      voteAt: now - 20_000,
+      voteEndsAt: step === "vote" ? now - 200 : now - 3_000,
+      picks: { w: "blitz", b: "rapid" },
+      control: "blitz",
+      clock: { baseSeconds: 180, incrementSeconds: 2 },
+      startsAt,
+      fen: fenAfter(moves),
+      moves,
+      sans,
+      lastMove: moves.at(-1) ?? null,
+      clocks: { w: over ? 142_000 : 180_000, b: over ? 151_000 : 180_000 },
+      turnAt: now,
+      running: false,
+      firstMoveBy: null,
+      drawOffer: null,
+      canOffer: { w: false, b: false },
+      connected: { w: true, b: true },
+      end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
+      outcome: over
+        ? {
+            change: { before: you.rank, after: rankView({ games: 25, ladder: step === "win" ? 230 : 196 }), points: step === "win" ? 18 : -16, placed: false },
+            coins: step === "win" ? 30 : 10,
+            xp,
+          }
+        : null,
+      gone: null,
+    };
+  };
+  return { snapshot, subscribe: () => noop, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: null, talk, dispose: noop };
+}
+
+function DuelScene({ step }: { step: DuelStep }) {
+  const [session] = useState(() => sceneDuel(step));
+  return (
+    <DuelFront
+      queue={null}
+      session={session}
+      frame={(stage) => <div>{stage}</div>}
+      gameFrame={(board) => <GameFrame nav={NO_NAV}>{board}</GameFrame>}
+      onCancel={noop}
+      onBot={noop}
+      onAway={noop}
+      onHome={noop}
+      onAgain={noop}
+    />
+  );
+}
+
+// ---------------- A match's end (boss battles, the Battle Tower, the 50 v 50) ----------------
+
+/** The game so far for the scenes' boss battles (the boss kit's usual start). */
+const OPENING: Opening = (() => {
+  const moves = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7"]);
+  return { id: "scene", eco: "C84", name: "Ruy Lopez", family: "Ruy Lopez", unusual: false, moves, namedPlies: moves.length, expected: Object.fromEntries(moves.map((_, i) => [i, 0.52])) };
+})();
+
+/** A stand-in engine: every legal move, scored by its place in the list (no Stockfish loads for a scene). */
+const sceneEngine = {
+  topMoves: async (fen: string, n: number) => legalMoves(fen).slice(0, n).map((move, i) => ({ move, expected: 0.6 - i * 0.01 })),
+  scoreMoves: async (_fen: string, moves: string[]) => [...new Set(moves)].map((move) => ({ move, expected: 0.5 })),
+  topMovesAt: async (fen: string, n: number) => legalMoves(fen).slice(0, n).map((move, i) => ({ move, expected: 0.6 - i * 0.01 })),
+  playAtElo: async (fen: string) => legalMoves(fen)[0] ?? "0000",
+};
+
+/** A boss battle's settings, as the boss menu makes them (Boss alone, or a raid's crowd). */
+const bossSettings = (boss: string, patch: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: boss, bossFixedElo: 1600, ...patch }) as Settings;
+
+/** Your moves in the game, judged (the review beside a boss battle's result, the 50 v 50's best and worst). */
+function sampleMoves(): MoveRecord[] {
+  const fens = OPENING.moves.map((_, i) => fenAfter(OPENING.moves.slice(0, i)));
+  return fens
+    .map((fen, i) => ({ fen, move: OPENING.moves[i]! }))
+    .filter((_, i) => i % 2 === 0)
+    .map(({ fen, move }, i): MoveRecord => {
+      const loss = [0, 0.4, 2.1, 0, 5.6][i % 5]!;
+      return { stage: 0, round: i, fen, move, san: toSan(fen, move), loss, roundScore: -loss, bestMove: legalMoves(fen)[0]! };
+    });
+}
+
+/** A player in the standings. */
+const standing = (s: Partial<Standing> & Pick<Standing, "id" | "name" | "placement">): Standing => ({
+  points: 0,
+  stageScore: 0,
+  avg: 0,
+  bankMs: 0,
+  avgThinkMs: 6_000,
+  rating: null,
+  powerUps: 0,
+  powerUpsUsed: 0,
+  practice: false,
+  isBot: false,
+  out: false,
+  isYou: false,
+  ...s,
+});
+
+const CROWD_NAMES = ["Knightowl", "PawnStorm", "Rookie99", "QueenBee", "Bishopric", "Castler", "ForkLift", "Zugzwang", "EnPassant", "Gambiteer", "Tempo", "Fianchetto"];
+
+/** A match's end as its result screen reads it: the fields it and its parts ask for, and every action a no-op. */
+function sceneMatch(m: Partial<GameView> & Pick<GameView, "settings" | "phase" | "totalPlayers">, standings: Standing[]): GameView {
+  const base = {
+    serverPaced: false,
+    playerName: youName(),
+    stage: 0,
+    roundsPlayed: 0,
+    placement: 1,
+    lossesByStage: [],
+    moves: [],
+    scoringMs: [],
+    standings: () => standings,
+    practice: false,
+    powerUpsLeft: () => 0,
+    hint: null,
+    usePowerUp: noop,
+    evaluate: async () => null,
+    done: new Set<string>(),
+    seen: new Map<string, number>(),
+    cutoff: 0,
+    nameOf: (id: string) => standings.find((s) => s.id === id)?.name ?? id,
+    isYou: (id: string) => standings.some((s) => s.id === id && s.isYou),
+    subscribe: () => noop,
+    submit: noop,
+    skipReveal: noop,
+    continueFromBreak: noop,
+    final: null,
+    slots: () => [],
+    livePicks: () => null,
+    voteAugment: noop,
+    augmentVote: null,
+    castVote: noop,
+    boss: null,
+    callKing: noop,
+    triggerUltimate: noop,
+    kingCalled: false,
+    darkTry: noop,
+    darkNote: null,
+    lightsTap: noop,
+    rushPlace: noop,
+    dodgeVote: noop,
+    exit: null,
+    exitHome: true,
+    resign: noop,
+  };
+  return { ...base, ...m } as unknown as GameView;
+}
+
+/** A boss battle's view at its end: a real match runner's (every field his figure and powers read), the battle played to move 18. */
+function bossAtEnd(settings: Settings, entrants: number) {
+  const runner = new MatchRunner({
+    settings,
+    rng: mulberry32(7),
+    engines: [sceneEngine],
+    library: [OPENING],
+    raidSide: "w",
+    entrants: Array.from({ length: entrants }, (_, i) => ({ id: i === 0 ? "you" : `p${i}`, name: i === 0 ? youName() : CROWD_NAMES[i % CROWD_NAMES.length]!, isBot: i > 0 })),
+  });
+  return runner.bossView()!;
+}
+
+type BossEnd = "win" | "loss" | "raid";
+
+function BossScene({ end }: { end: BossEnd }) {
+  const [match] = useState(() => {
+    const raid = end === "raid";
+    const settings = bossSettings("gingerbread", raid ? { lobbySize: 12 } : {});
+    const players = raid ? 12 : 1;
+    const boss = { ...bossAtEnd(settings, players), raid };
+    const won = end !== "loss";
+    const standings = Array.from({ length: players }, (_, i) =>
+      standing({ id: i === 0 ? "you" : `p${i}`, name: i === 0 ? youName() : CROWD_NAMES[i % CROWD_NAMES.length]!, placement: raid ? [3, 1, 2][i] ?? i + 1 : 1, isYou: i === 0, isBot: i > 0, rating: raid ? 1700 - i * 60 : 1640, look: i === 0 ? (youLook() ?? undefined) : undefined }),
+    );
+    const placement = raid ? 3 : 1;
+    const m = sceneMatch(
+      {
+        settings,
+        totalPlayers: players,
+        placement,
+        moves: sampleMoves(),
+        boss,
+        phase: { kind: "results", placement, winner: raid ? CROWD_NAMES[1]! : youName(), youWon: won, bossResult: won ? "crowd" : "boss" },
+      },
+      standings,
+    );
+    sceneGame(m, sampleXp(won));
+    return m;
+  });
+  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={noop} onHome={noop} />;
+}
+
+/** A Battle Tower floor won: the floor's play as the tower keeps it, its result the server's (no request: `settle` answers at once). */
+function TowerScene() {
+  const [match] = useState(() => {
+    const settings = bossSettings("clown", { towerFloor: 4 });
+    const boss = bossAtEnd(settings, 1);
+    const floor = {
+      floor: 4,
+      bosses: ["clown"],
+      beaten: [["gingerbread"], ["grex"], ["gingerbread", "clown"]],
+      lives: 2,
+      best: 3,
+      settle: async () => ({ outcome: "won", floor: 4, status: "open", run: null, best: 4, squad: false, lives: 2, lost: [] }),
+    } as unknown as FloorPlay;
+    const standings = [standing({ id: "you", name: youName(), placement: 1, isYou: true, look: youLook() ?? undefined })];
+    const m = sceneMatch(
+      { settings, totalPlayers: 1, moves: sampleMoves(), boss, tower: floor, phase: { kind: "results", placement: 1, winner: youName(), youWon: true, bossResult: "crowd" } },
+      standings,
+    );
+    sceneGame(m, sampleXp(true));
+    return m;
+  });
+  return <ResultsScreen match={match} placement={1} winner={youName()} onAgain={noop} onHome={noop} />;
+}
+
+/** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
+function CrowdScene({ ranked }: { ranked: boolean }) {
+  const [match] = useState(() => {
+    const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
+    const total = 100;
+    const standings = Array.from({ length: total }, (_, i) => {
+      const place = i === 0 ? 7 : i < 7 ? i : i + 1;
+      return standing({
+        id: i === 0 ? "you" : `p${i}`,
+        name: i === 0 ? youName() : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
+        placement: place,
+        isYou: i === 0,
+        isBot: i > 0 && !ranked ? true : i > 60,
+        team: i % 2 === 0 ? "w" : "b",
+        perMove: 0.2 + place * 0.03,
+        outAtMove: place > 40 ? 10 + (place % 20) : null,
+        look: i === 0 ? (youLook() ?? undefined) : undefined,
+      });
+    });
+    const m = sceneMatch(
+      {
+        settings,
+        totalPlayers: total,
+        placement: 7,
+        serverPaced: true,
+        ranked,
+        moves: sampleMoves(),
+        slots: () => [{ fen: fenAfter(UCI) } as never],
+        phase: { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
+      },
+      standings,
+    );
+    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: rankView({ games: 12, ladder: 245 }) } : null;
+    sceneGame(m, sampleXp(true), rank);
+    return m;
+  });
+  return <ResultsScreen match={match} placement={7} winner="Knightowl" onAgain={noop} onHome={noop} />;
+}
+
+// ---------------- Squads ----------------
+
+/** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. */
+function SquadsScene() {
+  const [client] = useState(() => {
+    const c = new SquadsClient("SCENE");
+    const names = [youName(), ...CROWD_NAMES, "Pinner", "Skewer", "Outpost", "Endgame", "Opposition", "Battery", "Overload", "Tactician", "Swindler", "Kibitzer", "Patzer", "Blitzer", "Bullet", "Classical", "Rapid", "Armageddon", "Underpromo", "Kingwalk", "Sacker"];
+    const players = names.slice(0, 32).map((name, i) => ({ id: i === 0 ? "you" : `p${i}`, name, isBot: i >= 20, connected: true, partyId: null, botPlays: false, misses: 0, ...(i === 0 && youLook() ? { look: youLook()! } : {}) }));
+    const places = [2, 1, 3, 3, 5, 5, 5, 5] as const;
+    const squads = places.map((placement, id) => ({ id, seats: players.slice(id * 4, id * 4 + 4).map((p) => p.id), placement }));
+    const m = (key: string, round: 0 | 1 | 2, index: number, format: "relay" | "pairs" | "final", a: number, b: number, winner: number) => ({ key, round, index, format, squads: [a, b] as [number, number], winner, state: "over" as const });
+    c.myId = "you";
+    c.lobby = {
+      code: "SCENE",
+      phase: "results",
+      players,
+      seats: 32,
+      fillAt: null,
+      filledAt: null,
+      squads,
+      bracket: [m("r0-0", 0, 0, "relay", 0, 4, 0), m("r0-1", 0, 1, "relay", 1, 5, 1), m("r0-2", 0, 2, "relay", 2, 6, 2), m("r0-3", 0, 3, "relay", 3, 7, 3), m("r1-0", 1, 0, "pairs", 0, 2, 0), m("r1-1", 1, 1, "pairs", 1, 3, 1), m("r2-0", 2, 0, "final", 0, 1, 1)],
+      rules: null,
+      clocks: [],
+      wallets: [],
+    } as unknown as SquadsClient["lobby"];
+    c.placed = { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
+    sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: rankView({ games: 8, ladder: 180 }) });
+    return c;
+  });
+  return (
+    <GameFrame nav={NO_NAV}>
+      <SquadsScreen client={client} actions={{ onHome: noop, onResign: noop, onAgain: noop, party: false }} />
+    </GameFrame>
+  );
+}
+
+/** Each `view` of scenes.ts, by name. */
+export const VIEWS: Record<string, () => VNode> = {
+  duelVote: () => <DuelScene step="vote" />,
+  duelCountdown: () => <DuelScene step="countdown" />,
+  duelWin: () => <DuelScene step="win" />,
+  duelLoss: () => <DuelScene step="loss" />,
+  bossWin: () => (
+    <GameFrame nav={NO_NAV}>
+      <BossScene end="win" />
+    </GameFrame>
+  ),
+  bossLoss: () => (
+    <GameFrame nav={NO_NAV}>
+      <BossScene end="loss" />
+    </GameFrame>
+  ),
+  raid: () => (
+    <GameFrame nav={NO_NAV}>
+      <BossScene end="raid" />
+    </GameFrame>
+  ),
+  towerFloor: () => (
+    <GameFrame nav={NO_NAV}>
+      <TowerScene />
+    </GameFrame>
+  ),
+  crowdRanked: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked />
+    </GameFrame>
+  ),
+  crowdUnranked: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked={false} />
+    </GameFrame>
+  ),
+  squads: () => <SquadsScene />,
+};
+
+/** A scene's screen (main.tsx), in the page's `#app`. */
+export function SceneRoot({ view }: { view: string }) {
+  const draw = VIEWS[view];
+  return draw ? draw() : <p class="muted">No scene called {view}.</p>;
+}

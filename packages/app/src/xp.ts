@@ -270,6 +270,15 @@ function waitForRank(code: string, slot: RankSlot): void {
 }
 
 /**
+ * A scene's made-up game (scenes.ts, the sizes page): its XP and rank as if the server had answered, so its result screen asks nothing and
+ * writes nothing.
+ */
+export function sceneGame(match: object, xp: XpGrant | null, rank: ShownModeRank | null = null): void {
+  answers.set(match, { p: Promise.resolve(xp) });
+  rankOf(match).set(rank);
+}
+
+/**
  * Follows a game's mode rank (its XP's ask starts it: gameXp): `f` gets it now if it's known, and again as it changes. Returns the
  * unsubscribe. A solo game, or one no ask was made for, stays undefined until gameXp is asked. A Squads wait resting while nothing showed
  * the rank asks again.

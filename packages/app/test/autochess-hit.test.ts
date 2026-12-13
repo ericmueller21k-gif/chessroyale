@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32 } from "@chessroyale/core";
 import { bez, firers, particleCounts, particleFrames, planHits, splitDamage, type FireKind, type Pt } from "../src/autochess/hit.ts";
+import { KEY_SIZES as LIST } from "../src/sizes/key-sizes.ts";
 
-// The key sizes (Eric, Dec 4): read from scripts/key-sizes.mjs, the one list, so a size added there is checked here too.
-const KEY_SIZES = [...readFileSync(new URL("../../../scripts/key-sizes.mjs", import.meta.url), "utf8").matchAll(/name: "([^"]+)", width: (\d+), height: (\d+)/g)].map((m) => ({ name: m[1]!, w: Number(m[2]), h: Number(m[3]) }));
+// The key sizes (Eric, Dec 4): the one list (src/sizes/key-sizes.ts), so a size added there is checked here too.
+const KEY_SIZES = LIST.map((k) => ({ name: k.name, w: k.width, h: k.height }));
 
 const V = AUTOCHESS.hit.values;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);

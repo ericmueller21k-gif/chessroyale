@@ -1,4 +1,6 @@
-// First, before anything is laid out: a tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7).
+// First, before anything is laid out: a sizes page's frame answers as a touch screen if it's told to (sizes/device.ts; Eric, Dec 13), then a
+// tablet held sideways lays the page out at the laptop's width (tablet-across.ts; Eric, Dec 7), asking through it.
+import { SIZES_PATH, sizesFrame } from "./sizes/device.ts";
 import "./tablet-across.ts";
 import { render } from "preact";
 import { checkBan, isBanned, watchBans } from "./ban.ts";
@@ -19,7 +21,9 @@ import { setUpInstall, sizeAppWindow } from "./install.ts";
 import { watchErrors } from "./problems.ts";
 import { watchStaleChunks } from "./stale.ts";
 import { prepareAudio, wakeAudio } from "./sound.ts";
-import { watchTheme } from "./theme.ts";
+import { holdTheme, watchTheme } from "./theme.ts";
+import { sceneOf, scenePath, type Scene } from "./scenes.ts";
+import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { boardOfItem, mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
@@ -132,7 +136,42 @@ if (location.pathname === "/chandy") {
   // (The account loads in <App>, which this page never renders: ask for it here.)
   void loadAccount();
   open();
-} else render(<Top />, document.getElementById("app")!);
+} else if (location.pathname === SIZES_PATH) {
+  // The sizes page (Eric, Dec 13; admins only: sizes/SizesPage.tsx), in place of the app.
+  void import("./sizes/SizesPage.tsx").then((m) => m.openSizesPage(document.getElementById("app")!));
+} else openApp();
+
+/**
+ * The app, or a scene (scenes.ts, `?scene=<id>`). A sizes frame's `&theme=` shows at once, nothing remembered. A path scene takes the
+ * address to its page (and the page's step) before the app reads it. A drawn scene is a test switch: once the account says the switches
+ * count here, its screen alone; otherwise the app, as if the switch weren't there.
+ */
+function openApp() {
+  const asked = new URLSearchParams(location.search);
+  const theme = asked.get("theme");
+  const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
+  if (sizesFrame()) held();
+  const scene = sceneOf(asked.get("scene"));
+  const app = document.getElementById("app")!;
+  if (scene?.path) {
+    history.replaceState(scene.step ? { ...(history.state ?? {}), front: scene.step } : history.state, "", scenePath(scene, location.search));
+    render(<Top />, app);
+  } else if (scene?.view) void openScene(scene.view, app, held);
+  else render(<Top />, app);
+}
+
+async function openScene(view: NonNullable<Scene["view"]>, app: HTMLElement, held: () => void) {
+  await loadAccount().catch(() => undefined);
+  if (!testSwitchesAllowed()) return render(<Top />, app);
+  held();
+  const { SceneRoot } = await import("./scene-views.tsx");
+  render(
+    <ErrorBoundary>
+      <SceneRoot view={view} />
+    </ErrorBoundary>,
+    app,
+  );
+}
 
 /**
  * What `render` is given: a component that never renders again. (Nov 27: Preact keeps the vnode given to `render` for good, and the
