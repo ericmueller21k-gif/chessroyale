@@ -116,7 +116,11 @@ test("the maintenance banner: at the top of every screen, covering nothing at 32
     for (const path of ["/", "/settings", "/shop", "/faq"]) {
       await page.goto(`${BASE}${path}`);
       await expect(banner, path).toHaveText(new RegExp(BANNER.replace(/[.()]/g, "\\$&")));
-      expectSameBoxes((await banner.boundingBox())!.y, 0, path);
+      // (At 1280 this phone project is a touch screen on its side, a tablet: its page is the laptop's 768 px frame with black bars above
+      // and below (Eric, Dec 13; styles.css, `.tablet-across`), and the banner sits at the top of the frame.)
+      const top = await page.evaluate(() => (document.documentElement.classList.contains("tablet-across") ? document.body.getBoundingClientRect().top : 0));
+      if (top) expect(top, path).toBeGreaterThan(30);
+      expectSameBoxes((await banner.boundingBox())!.y, top, path);
       // (The page starts under it: no control under the banner, nothing scrolling sideways because of it.)
       await expect.poll(() => underBanner(page), { message: `${width} ${path}` }).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
