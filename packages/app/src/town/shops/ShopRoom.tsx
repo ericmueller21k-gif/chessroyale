@@ -177,6 +177,8 @@ interface RoomSign {
   readonly lines: readonly string[];
   readonly ink?: string;
   readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string };
+  /** A sign low in the room (a counter's plaque) the second keeper's tag needn't keep under (`signLow`). */
+  readonly low?: true;
 }
 /**
  * Each room's art by its key (`roomKey`: its home's id, or "<id>-back" for a home's back room), loaded only when you go in. A room with a
@@ -283,7 +285,12 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
     // (The seal shopkeeper across the lobby from the clerk, his shop's sign "SHOP": Dec 5.)
     Promise.all([chunk(import("./tower-art.ts")), chunk(import("../../characters/tower-shopkeeper.ts"))]).then(([m, k]) => ({
       aside: k.SIDEKICK_TOWER_SHOPKEEPER,
-      signs: [{ piece: "shop-shelf", face: m.SHOP_TOWER_SHOP_SIGN, lines: ["SHOP"], ink: "#20232a" }],
+      // (And "FRONT DESK" on the clerk's counter's plaque, written as the shop's is (Eric, Dec 11: "he has his little sign ... and there's
+      // just nothing showing ... it should say, just like how shop is written there ... maybe front desk").)
+      signs: [
+        { piece: "shop-shelf", face: m.SHOP_TOWER_SHOP_SIGN, lines: ["SHOP"], ink: "#20232a" },
+        { piece: "counter", face: m.SHOP_TOWER_COUNTER_SIGN, lines: ["FRONT DESK"], ink: "#20232a", low: true },
+      ],
       n: m.SHOP_TOWER_N,
       layout: m.SHOP_TOWER_LAYOUT,
       pieces: m.SHOP_TOWER_PIECES,
@@ -1954,7 +1961,7 @@ function startRoom(
         if (u.name === sg.piece) {
           signWords(sg, x, y, s);
           // (Its frame's bottom on screen, the face's 5 px of bevel and frame under it: the second keeper's tag keeps below it.)
-          signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
+          if (!sg.low) signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
         }
     // (The room's scene's own over a piece: a board the game writes.)
     roomFx?.drawn?.(u, x, y, s, now);
