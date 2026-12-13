@@ -214,7 +214,8 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
       once(`${key}:put:${from}:${to}`, () => {
         if (m.right) return play("popSoft");
         play("sqSting");
-        const text = m.off <= 1 ? DASH_RUSH_LINES.close[0] : DASH_RUSH_LINES.far[0];
+        const pool = m.off <= 1 ? DASH_RUSH_LINES.close : DASH_RUSH_LINES.far;
+        const text = pool[hash(`${key}:put:${from}:${to}`) % pool.length]!;
         bossVoice.say(text, `${key}:put:${from}:${to}`, CRITICAL);
       });
     }

@@ -725,7 +725,7 @@ export const SAWYER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   strike: ["Timber!", "You're fired!", "Off the job!"],
   power: ["Mind the gap.", "Keep off the cut!", "Snip snip.", "Clean cut."],
   ultimateWarn: ["This board's getting renovated.", "Stand back…", "Revving up…"],
-  ultimate: ["Timber!", "Renovation time!", "Down the middle!"],
+  ultimate: ["Timber!", "Renovation time!", "Down the middle!", "Let's cut this one short!"],
   kingAttack: ["Demolition time!", "Cut it out? Never!", "Timber, your majesty!"],
 };
 export const SAWYER_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {

@@ -33,7 +33,7 @@ const SMUDGY = ["Chameleons blend. I stand out.", "Artist at work. Wet paint!", 
 const MOO = ["Hi! I'm Moo, best friend. (Moo!)", "I watched your farm. Let's play! (Moo?)", "Best friends, best moves! (Moo!)"];
 const PUDDLES = ["Mind the flower beds.", "Good soil here. Very good soil.", "Everything's coming up roses."];
 const BABUR = ["No roaring tonight. Balloons only.", "Another masterpiece.", "Don't rush the artist."];
-const HIDDEN = ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet."];
+const HIDDEN = ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."];
 
 test("the tiles and the stage: a tap drops the boss on, plays its sound once and says one of its lines; '?' is random; the Hidden Boss is a silhouette, unnamed, every choice locked", async ({ page }) => {
   await named(page, "Selector");

@@ -660,7 +660,10 @@ below):
   plus a hidden `slowAllowMs` 1.5 s for lag: 6.5 s from when the board was theirs, the server's clock online) has one cut as it turns
   slow (`phase2Clock`, or `phase2Move` for a late move), once a move; then as long as they need (their clock runs, nothing played for
   them); the last cut loses that board (`how: "slow"`). On screen (`components/RecluseHearts.tsx`): a column of pixel hearts at every
-  board's right, a square each; his slash (`slashLook`: a slow wind-up, a fast stroke, the halves apart; no flash), `recluseSlash` and his
+  board's right, a square each; your heart at stake (the top one left on your board, big or small) drains from the top while it's your
+  move (Eric, Dec 13; `heartDrain` in `recluse-phase2.ts`; [decision](../decisions/2026-12-13-recluse-heart-drain.md)): over the whole
+  judged time from the board's `turnAt` (the synced clock online; frozen while paused), so it's empty the moment the rules cut it, the
+  drained part in the empty slot's look; none after this move's cut, on his move or on a bot's board; your move made, it's full again; his slash (`slashLook`: a slow wind-up, a fast stroke, the halves apart; no flash), `recluseSlash` and his
   line (`slashLine`, harder as they run out; INTERRUPT: cuts in at once) on that player's screen only; a board lost greys out slowly
   with "TOO SLOW" over it ("Your board is lost: too slow." in the results). A bot's board is judged by the think it rolled, never when
   its move arrives (`Phase2Judged`: people only in the automatic cut; engine lag never costs a bot a heart): a slow roll (`botSlowChance`
@@ -1792,3 +1795,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 - A passive's test switch (`?power=<passive>`) makes its condition certain from its start, whatever the engine plays: a fixed start
   where needed (BALLOON_TEST_MOVES, REPAINT_TEST_MOVES), proved over every reply in a unit test; a crowd line in the smoke that bets on
   the engine's choice (SMOKE_FIRST) is a patch (Nov 25, "Folio's Draft that never came in the smoke").
+
+## Lines: several a moment (Dec 13)
+
+Every boss moment that speaks has at least 3 lines (4 for an ultimate's and a power's announce), and the God King's cues the same. Guard:
+`packages/app/test/boss-lines-count.test.ts`. Exempt: tower banter, the clerk, Zebra's opening, the Stranger's floor pairs, Recluse's chant.
+Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.

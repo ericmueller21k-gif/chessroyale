@@ -413,7 +413,7 @@ for (const [right, held] of [
     expect(seen.counts.some((c) => c === "1.0" || c === "0.9")).toBe(true);
     expect(seen.doneBoards.length).toBeGreaterThan(0);
     for (const b of seen.doneBoards) expect(b).toBe(piecesOf(start.fen));
-    if (right === 3) expect(seen.said.some((s) => /Close, but not quite!|Not even close\./.test(s))).toBe(true);
+    if (right === 3) expect(seen.said.some((s) => /Close, but not quite!|Not even close\.|So close, cuz!|Right there, but not quite|Way off, my guy|Not even in the same zip code/.test(s))).toBe(true);
     expect(errors).toEqual([]);
   });
 
@@ -434,7 +434,7 @@ type ClockSeen = {
   /** The figure's clicks: `anim:click` counted as the figure enters each click frame (a smack is one click frame). */
   cues: Record<string, number>;
 };
-const ALL_CLOCK_LINES = [...DASH_FIT_LINES, ...DASH_POPOFF_LINES, ...DASH_LOVE_LINES, ...Object.values(DASH_HANG_ON_LINES)];
+const ALL_CLOCK_LINES = [...DASH_FIT_LINES, ...DASH_POPOFF_LINES, ...DASH_LOVE_LINES, ...Object.values(DASH_HANG_ON_LINES).flat()];
 async function watchClock(page: Page) {
   await page.evaluate((lines: string[]) => {
     const w = window as any;
@@ -612,12 +612,15 @@ test.describe("Dash's clock", () => {
       expect(Math.abs(beat(k)[0]!.at - at0 - t), k).toBeLessThan(400);
     }
     // His four lines, in order (each shown in full: the text on the page).
-    const order = [DASH_HANG_ON_LINES.start, DASH_HANG_ON_LINES.cheetah, DASH_HANG_ON_LINES.almost, DASH_HANG_ON_LINES.sorry];
+    // (Eric, Dec 13: each beat has several lines; the one said on each beat is the one on the page.)
+    const order = [DASH_HANG_ON_LINES.start, DASH_HANG_ON_LINES.cheetah, DASH_HANG_ON_LINES.almost, DASH_HANG_ON_LINES.sorry].map(
+      (set) => set.find((l) => seen.lineAt[l] !== undefined) ?? set[0]!,
+    );
     for (const l of order) expect(seen.lineAt[l], l).toBeDefined();
     for (let i = 1; i < order.length; i++) expect(seen.lineAt[order[i]!]!).toBeGreaterThan(seen.lineAt[order[i - 1]!]!);
     // (Each on its beat, the sorry before his move: never queued behind the one before.)
-    for (const [l, t] of [[DASH_HANG_ON_LINES.cheetah, tl.cheetahAt], [DASH_HANG_ON_LINES.almost, tl.almostAt], [DASH_HANG_ON_LINES.sorry, tl.sorryAt]] as const) {
-      expect(Math.abs(seen.lineAt[l]! - at0 - t), l).toBeLessThan(600);
+    for (const [i, t] of [[1, tl.cheetahAt], [2, tl.almostAt], [3, tl.sorryAt]] as const) {
+      expect(Math.abs(seen.lineAt[order[i]!]! - at0 - t), order[i]).toBeLessThan(600);
     }
     // His smacks (round 2, Nov 26: on the board's middle, each landing on the button): slow, then cheetah speed (head thrown back),
     // the fastest he has (dash-clock.test.ts compares the settings).

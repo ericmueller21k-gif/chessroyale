@@ -121,8 +121,9 @@ const WRITTEN = {
 
 describe("his lines", () => {
   it("are the director's, as written, by the beat with the same meaning (plantBlocked's one line is left out: the kit has no such beat)", () => {
-    expect(GARDENER_LINES).toEqual(WRITTEN);
-    expect(Object.values(GARDENER_LINES).flat()).toHaveLength(48);
+    // (Eric, Dec 13: every boss moment has several lines. The director's written lines stay first, in order; more are added after them.)
+    for (const [beat, written] of Object.entries(WRITTEN)) expect(GARDENER_LINES[beat as keyof typeof GARDENER_LINES]?.slice(0, written.length), beat).toEqual(written);
+    expect(Object.keys(GARDENER_LINES).sort()).toEqual(Object.keys(WRITTEN).sort());
     expect(GARDENER_LINES).not.toHaveProperty("plantBlocked");
     expect(Object.values(GARDENER_LINES).flat()).not.toContain("Keep off the grass.");
   });

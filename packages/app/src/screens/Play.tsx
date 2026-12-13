@@ -25,6 +25,7 @@ import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from 
 import { coachLine } from "../crowd-coach.ts";
 import { DarkCost, ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { goldClink, zebraGold } from "../components/Zebra.tsx";
+import { hash } from "../characters/boss-beats.ts";
 import { DarkForced, HOLLOW_BULB_LINES, HollowBlackout, hollowTaunt } from "../components/Hollow.tsx";
 import { bossKit } from "../characters/kits.ts";
 import { CRITICAL, NORMAL, bossVoice } from "../speech.tsx";
@@ -228,7 +229,7 @@ export function PlayScreen({
     if (note.blackout) return void play("hollowBlackout");
     if (note.forced) {
       play("hollowForced");
-      return void bossVoice.say(HOLLOW_BULB_LINES.forced, `hollow:forced:${note.at}`, CRITICAL);
+      return void bossVoice.say(HOLLOW_BULB_LINES.forced[hash(`forced:${note.at}`) % HOLLOW_BULB_LINES.forced.length]!, `hollow:forced:${note.at}`, CRITICAL);
     }
     // (Keyed by his id: on a floor of several, his own bubble says it, TowerBar speakerOf.)
     bossVoice.say(hollowTaunt(bossKit((hollow ?? match.boss).name)?.lines.misplay), `hollow:misplay:${note.at}`, NORMAL);

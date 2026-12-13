@@ -100,6 +100,11 @@ removed (old → new) and says whether any of them guards a rule here.
   (max-height: 650px)`). There, the director and helpers pick the simplest fix that fits the screen (smaller figures, tighter gaps) without
   asking Eric, and write the call down. The rules above still hold at every other size.
   - Guard: none (a sizing call). Decision: [2026-12-06-small-phones.md](../decisions/2026-12-06-small-phones.md).
+- **The end screen's boxes are all the same width (Eric, Dec 13: "It needs to be the same width as the other bar or the other containers
+  here, just like that's our normal rule").** The XP bar, the coins, the QUESTS box, the God King's Last Stand card and any box added
+  later share one width, `--es-col` (end-screen.css). A new box uses it too. Guard: the Last Stand test in `e2e/formats.spec.ts`, on
+  the phone and the computer: the card's left and right edges are the XP card's, within 1 px.
+  - Decision: [2026-12-13-end-card-width.md](../decisions/2026-12-13-end-card-width.md).
 
 ## Home
 
@@ -352,3 +357,15 @@ How Eric likes design work run (Eric, Oct 29). These are habits, not hard rules;
   the last has "Don't show these again": ticked, never again on that device; not ticked, again next time (Eric, Nov 5,
   round 2; they replace the first-time tip).** Guards: `packages/app/test/move-replay.test.ts`, "The first-time tips…";
   `e2e/squads-three-boards.spec.ts`, "the coach marks…", phone and computer.
+
+## Boss lines (Eric, Dec 13)
+
+- **Every boss moment has several lines (Eric, Dec 13: "every boss needs multiple lines for ults and stuff, because otherwise it
+  gets stale").** A moment that speaks has at least 4 lines for an ultimate's announce (`ultimate`) and a power's announce (`power`),
+  and at least 3 for every other moment: captures, wins, losses, goodbyes, entrances, Hollow's bulb lines, Dash's tap and hang-on
+  lines, and the God King's cues (his announces, Last Stand, blizzard, funhouse, full moon, fire tile and thaw, have 4). Exempt by
+  design: the Battle Tower's boss-to-boss banter, the tower clerk, Zebra's opening (picked by name), the Stranger's floor greeting and
+  farewell (one pair per meeting), and Recluse's chant (two sets, Eric's final lines). Each line is written in its boss's voice and
+  fits the bubble.
+  - Guard: `packages/app/test/boss-lines-count.test.ts` ("every boss moment has several lines (Eric, Dec 13)" and its groups).
+  - Decision: [2026-12-13-boss-line-variety.md](../decisions/2026-12-13-boss-line-variety.md).

@@ -665,10 +665,10 @@ export const CLOWN_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonl
   rattled: ["Not funny anymore…", "Uh-oh…", "Nobody laughs at Boingo!"],
   defeat: ["Waaah! My pogo!", "Show's over…", "Not… funny…"],
   victory: ["Ta-da! Honk honk!", "Boingo wins! Hee hee!", "Send in the next clowns!"],
-  strike: ["Pie in your face!", "Hee hee! Gotcha!"],
+  strike: ["Pie in your face!", "Hee hee! Gotcha!", "Splat! Right in the kisser!"],
   power: ["Pie time!", "Special delivery!", "Extra cream for you!", "Splat! Hee hee!"],
   ultimateWarn: ["Something funny's coming…", "Get ready to laugh…", "Boingo's big finale…"],
-  ultimate: ["Welcome to the funhouse!", "Topsy-turvy!", "Round and round we go!"],
+  ultimate: ["Welcome to the funhouse!", "Topsy-turvy!", "Round and round we go!", "Ladies and gents, the big swap!"],
   kingAttack: ["Pie, pie, and more pie!", "Honk! Extra cream!", "Say cheese… cake!"],
 };
 export const CLOWN_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {

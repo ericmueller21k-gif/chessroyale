@@ -22,10 +22,10 @@ export const FOLIO_LINES: Partial<Record<Beat, readonly string[]>> = {
     "Fold a corner. I'll wait.",
     "I read every move twice. Go ahead.",
   ],
-  power: ["I'll be honest: that piece is next.", "That one's marked. I won't hide it.", "A little ink. You know what it means."],
+  power: ["I'll be honest: that piece is next.", "That one's marked. I won't hide it.", "A little ink. You know what it means.", "The ink is dry. Watch that piece."],
   fold: ["Folded. It'll keep.", "Creased flat. It can rest a while.", "Tucked away for now."],
   ultimateWarn: ["Mind the crease.", "The page is about to fold.", "See the pencil? It folds there."],
   revision: ["Let me write that again.", "Neither of us meant that. Once more.", "Crossed out. We'll try that line again."],
-  victory: ["Well played. Keep the crane.", "Every fold landed just right."],
-  defeat: ["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again."],
+  victory: ["Well played. Keep the crane.", "Every fold landed just right.", "A fine draft. It ends here."],
+  defeat: ["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again.", "A rough draft. It can be rewritten."],
 };

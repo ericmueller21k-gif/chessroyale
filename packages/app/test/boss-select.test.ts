@@ -37,7 +37,7 @@ describe("the boss select", () => {
       const own = new Set(Object.values(bossKit(b.name)!.lines).flat());
       for (const l of SELECT_LINES[b.id]!) expect(own.has(l), `${b.id}: "${l}"`).toBe(true);
     }
-    expect(SELECT_LINES.recluse).toEqual(["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet."]);
+    expect(SELECT_LINES.recluse).toEqual(["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."]);
     expect(SELECT_LINES.hopper).toEqual(["Chub and Chirp! Best friends!", "He's Chirp. I'm Chub. We hop.", "Got any carrots?"]);
   });
 
@@ -58,10 +58,13 @@ describe("the boss select", () => {
     newVisit();
     const first = selectLine("recluse", null)!;
     const second = selectLine("recluse", first)!;
-    expect([first, second]).toEqual(SELECT_LINES.recluse);
-    expect(selectLine("recluse", second)).toBeNull();
+    expect([first, second]).toEqual(SELECT_LINES.recluse!.slice(0, 2));
+    // (Eric, Dec 13: three lines now; the third comes after the second, then quiet.)
+    const third = selectLine("recluse", second);
+    expect(third).toBe(SELECT_LINES.recluse![2]);
+    expect(selectLine("recluse", third)).toBeNull();
     newVisit();
-    expect(selectLine("recluse", second)).toBe(first);
+    expect(selectLine("recluse", second)).toBe(SELECT_LINES.recluse![2]);
     expect(selectLine("nobody", null)).toBeNull();
   });
 

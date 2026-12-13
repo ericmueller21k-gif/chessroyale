@@ -2,7 +2,7 @@ import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vite
 import { readFileSync } from "node:fs";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_PHASE2, finishBoss } from "@chessroyale/core";
 import { PHASE2_WIN_FEN, applyMove, chess960Fen, fenAtPly, legalMoves, phase2Numbers, slowJudgeMs, type MoveScore } from "@chessroyale/chess";
-import { ARC_LIFE, ARC_STRIKES, PHASE_CHANGE, Phase2Game, arcPoints, boardSteps, phase2Follows, phase2Headline, phase2Mates, phaseChangeRun, slashLine, slashLook, smoothPath } from "../src/recluse-phase2.ts";
+import { ARC_LIFE, ARC_STRIKES, PHASE_CHANGE, Phase2Game, arcPoints, boardSteps, phase2Follows, phase2Headline, heartDrain, phase2Mates, phaseChangeRun, slashLine, slashLook, smoothPath } from "../src/recluse-phase2.ts";
 import { SLASH_CUT_S } from "../src/characters/recluse-sounds.ts";
 import { RECLUSE, RECLUSE_BUST, coated } from "../src/characters/recluse.ts";
 import { CHANGE_HANDS, RECLUSE_CHANGE, RECLUSE_CHANGE_BOOK } from "../src/characters/recluse-transform.ts";
@@ -584,6 +584,27 @@ describe("his slash as he cuts a heart, and his line (Eric, Nov 16)", () => {
     expect(css).toMatch(/@keyframes rc-grey \{\s*from \{\s*filter: grayscale\(0\) brightness\(1\);\s*\}\s*to \{\s*filter: grayscale\(1\) brightness\(0\.7\);/);
     expect(css).toMatch(/\.rc-wasted \.rc-wasted-word \{\s*animation: rc-wasted-word 600ms ease-out calc\(var\(--rc-grey-d, 0ms\) \+ 0\.35 \* var\(--rc-grey-ms, 2600ms\)\) both;/);
     expect(S.greyMs).toBeGreaterThanOrEqual(2000);
+  });
+
+  it("your heart at stake drains live over the whole judged time (Eric, Dec 13): full as the board becomes yours, empty the moment the rules cut it; frozen at a pause; none after this move's cut, on his move, on a bot's board or with no clock", () => {
+    const J = slowJudgeMs();
+    const b = { you: true, result: null, toMove: "crowd" as const, turnAt: 10_000, hearts: 8, slashAt: null as number | null };
+    expect(heartDrain(b, 10_000)).toBe(0);
+    expect(heartDrain(b, 10_000 + J / 2)).toBeCloseTo(0.5, 6);
+    expect(heartDrain(b, 10_000 + J - 1)).toBeLessThan(1);
+    expect(heartDrain(b, 10_000 + J)).toBe(1);
+    expect(heartDrain(b, 10_000 + J + 5000)).toBe(1);
+    // (The told 5 s is part way: the allowance stays unsaid, and the empty heart is the cut.)
+    expect(heartDrain(b, 10_000 + RECLUSE_PHASE2.slowMoveSeconds * 1000)).toBeLessThan(1);
+    // This move's heart cut: the rest of the move is free, nothing drains. A cut on an earlier move doesn't stop this one's.
+    expect(heartDrain({ ...b, hearts: 7, slashAt: 10_000 + J }, 10_000 + J + 100)).toBeNull();
+    expect(heartDrain({ ...b, hearts: 7, slashAt: 9_000 }, 10_000 + J / 2)).toBeCloseTo(0.5, 6);
+    // His move, a bot's board, no clock (the countdown), a board decided, no hearts left: none.
+    expect(heartDrain({ ...b, toMove: "boss" }, 12_000)).toBeNull();
+    expect(heartDrain({ ...b, you: false }, 12_000)).toBeNull();
+    expect(heartDrain({ ...b, turnAt: null }, 12_000)).toBeNull();
+    expect(heartDrain({ ...b, result: { winner: "boss", how: "time" } }, 12_000)).toBeNull();
+    expect(heartDrain({ ...b, hearts: 0 }, 12_000)).toBeNull();
   });
 
   it("the sound's swish lands on the cut (recluse-sounds.ts SLASH_CUT_S)", () => {

@@ -46,8 +46,8 @@ describe("Folio: playable", () => {
     // (The director's first lines, Oct 26 and Nov 8, kept.)
     expect(FOLIO_LINES.entrance![0]).toBe("Every game's a draft. Write one?");
     expect([FOLIO_LINES.power![0], FOLIO_LINES.fold![0], FOLIO_LINES.ultimateWarn![0], FOLIO_LINES.revision![0]]).toEqual(["I'll be honest: that piece is next.", "Folded. It'll keep.", "Mind the crease.", "Let me write that again."]);
-    expect(FOLIO_LINES.victory).toEqual(["Well played. Keep the crane.", "Every fold landed just right."]);
-    expect(FOLIO_LINES.defeat).toEqual(["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again."]);
+    expect(FOLIO_LINES.victory!.slice(0, 2)).toEqual(["Well played. Keep the crane.", "Every fold landed just right."]);
+    expect(FOLIO_LINES.defeat!.slice(0, 2)).toEqual(["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again."]);
     expect(kit.lines).toBe(FOLIO_LINES);
     for (const beat of Object.keys(FOLIO_LINES)) expect(kit.chance[beat as keyof typeof kit.chance], beat).toBe(1);
     expect(SELECT_LINES.folio!.length).toBeGreaterThanOrEqual(4);

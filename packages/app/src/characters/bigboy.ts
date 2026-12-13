@@ -955,8 +955,8 @@ export const BIGBOY_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   wobble: ["Uh-oh… wobbly!", "Whoa whoa whoa!", "Don't fall… don't fall…"],
   toppleYours: ["Waaah! My tower!", "You broke it!", "No fair! MINE!"],
   toppleHis: ["CRASH! Hee hee!", "Boom! Again!", "All fall down!"],
-  ultimateWarn: ["Big boy mad!", "Waaaah!"],
-  ultimate: ["Big boy BOUNCE!", "Boing boing!", "Bouncy bouncy!"],
+  ultimateWarn: ["Big boy mad!", "Waaaah!", "Big boy about to jump!"],
+  ultimate: ["Big boy BOUNCE!", "Boing boing!", "Bouncy bouncy!", "Boing! Look out below!"],
   kingAttack: ["Bonk, bonk, BONK!", "Bad king! Time out!", "Waaah! Mine! Mine!"],
 };
 export const BIGBOY_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
