@@ -1767,7 +1767,7 @@
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 ## Dec 13, ~07:55Z — queue (Eric GO on small changes; he's asleep, no pings)
-1. Running: blue-buy-pop (scQAzT…, Opus high, on #1385's branch), shop-room-sharp (suwN8C…, Opus high).
+1. Running: small-changes-A (vHjr25…, Opus high), shop-room-sharp (suwN8C…, Opus high). blue-buy-pop DONE fccfb27a (stills good).
 2. When a slot frees: small-changes-A (briefs/small-changes-A.md), then small-changes-B. Two Opus high at once max.
 3. When blue-buy-pop is in and the two highs allow it: #1385 independent review, Opus xhigh, ALONE.
 Eric's picks: end-screen bars B; Play again black text in light; rank bar in the rank's color. Split into two PRs (A/B) so two helpers
