@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEAVES, RANKED_1V1, leaveStanding, rankView, type ModeRankResult, type RankedLeaves } from "@chessroyale/core";
-import { abortNote, crowdOthersReal, squadsOthersReal, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
+import { abortNote, crowdOthersReal, squadsOthersReal, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankChange, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
 
 /** Ranked's leave rules on screen (L1): home's line and note, and the match menu's confirms, from the server's standing. */
 
@@ -139,5 +139,18 @@ describe("a 50 v 50's or Squads' result's rank (R2)", () => {
     expect(modeRankLine(null, true)).toBe("Unranked match");
     // (A Squads wait past its deadline: it stops promising an update. #1258's review, M2.)
     expect(modeRankLine({ ...r({ mode: "squads", rp: null, counted: false }), late: true }, true)).toBe("Your rank will show on your profile");
+  });
+  it("as the end page's rank row counts it (mockup B on every end page, Dec 13): from where you were to the rank now", () => {
+    // (+18 to Gold II – 45: from Gold II – 27, the same ladder less 18; −6 from Gold II – 51; a leave's fee is in the points.)
+    expect(modeRankChange(r({}))).toEqual({ before: rankView({ games: 10, ladder: gold.ladder! - 18 }, RANKED_1V1), after: gold, points: 18, placed: false });
+    expect(modeRankChange(r({ rp: -6 }))!.before.points).toBe(51);
+    // (A placement game stands at its count; the game that places you, "Placed!" at the new rank.)
+    expect(modeRankChange(r({ rp: null, rank: placing }))).toEqual({ before: placing, after: placing, points: null, placed: false });
+    expect(modeRankChange(r({ rp: null }))).toMatchObject({ after: gold, points: null, placed: true });
+    // (Nothing to count: still coming, unranked, only bots, or a Squads rank waiting on the other squads.)
+    expect(modeRankChange(undefined)).toBeUndefined();
+    expect(modeRankChange(null)).toBeNull();
+    expect(modeRankChange(r({ counted: false, rp: null }))).toBeNull();
+    expect(modeRankChange(r({ mode: "squads", counted: false, rp: null, waiting: true }))).toBeNull();
   });
 });

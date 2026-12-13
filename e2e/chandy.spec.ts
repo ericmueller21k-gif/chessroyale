@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
+import { testCapture } from "../packages/chess/src/bosses/chandy.ts";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
@@ -17,6 +18,8 @@ import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 const S = BOSS_POWERS.chandy;
 /** His line at his opening's `line` step (characters/chandy-lines.ts' CHANDY_MATE_LINES, the first): a phone's bar shows a sentence at a time. */
 const CHANDY_MATE_LINE = ["Mate? Negative.", "One shot left in the chamber."];
+/** His first capture's test: your plain opening until a move of yours can give him a piece (e4, d4, the knights, the bishops). */
+const BAIT_OPENING = ["e2e4", "d2d4", "b1c3", "g1f3", "f1c4", "c1f4"];
 
 
 
@@ -264,9 +267,20 @@ test.describe("Chandy", () => {
       };
       requestAnimationFrame(look);
     });
-    // (Each of your moves leaves a piece he can take for free; the switch has him take one as soon as he can: his first capture.)
-    const hangs = (m: Move) => m.piece !== "k" && m.piece !== "q" && !m.captured && new Chess(m.before).isAttacked(m.to, "b") && !new Chess(m.after).isAttacked(m.to, "w");
-    for (let i = 0; i < 8 && !(await seen(page)).upgrade.length; i++) await playQuiet(page, { prefer: hangs, byName: true });
+    // (The switch has him take a piece as soon as one nets him no loss: his first capture. Each of your moves gives him one when a move
+    // can (his switch's own pick after it, testCapture, never your queen); until one can, a plain opening's next move brings your pieces
+    // to his. Dec 13: a name-order fallback (a3, Ra2, Ra1, ...) left it to his opening to open a line, and once in 8 moves it didn't.)
+    const offers = (m: Move) => {
+      const take = m.captured || m.piece === "k" ? null : testCapture(m.after, "w", 0);
+      return !!take && new Chess(m.after).get(take.slice(2, 4) as never)?.type !== "q";
+    };
+    const bait = (fen: string) => {
+      const moves = new Chess(fen).moves({ verbose: true });
+      return moves.filter(offers).map((m) => m.lan).sort()[0] ?? BAIT_OPENING.find((o) => moves.some((m) => m.lan === o));
+    };
+    const baits = new Map<string, string | undefined>();
+    const baitOf = (fen: string) => (baits.has(fen) ? baits.get(fen) : baits.set(fen, bait(fen)).get(fen));
+    for (let i = 0; i < 8 && !(await seen(page)).upgrade.length; i++) await playQuiet(page, { keep: (lan, m) => !baitOf(m.before) || lan === baitOf(m.before), byName: true });
     const s = await seen(page);
     expect(s.kinds).toContain("lockOn");
     expect(s.kinds).toContain("upgrade");

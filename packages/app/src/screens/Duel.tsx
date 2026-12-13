@@ -631,7 +631,6 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
   const head = <EndHeadline title={tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
   const rewards = (
     <EndRewards
-      plate
       xp={o ? (o.xp ?? null) : undefined}
       none={o?.unranked && !snap.event ? XP_NONE_LINES.test : undefined}
       rp={snap.event ? undefined : { change: change === undefined ? undefined : change && { ...change, before: yourRankShown(change.before), after: yourRankShown(change.after) }, now: o?.unranked ? null : now }}
