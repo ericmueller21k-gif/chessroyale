@@ -3674,3 +3674,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Queue (Opus): after Cyclone → Cyclone review + recluse-heart-drain (high); then Soul Blade (xhigh, alone); then recluse-stats (xhigh, full lane, alone).
 - 21:42 shop-bg-sides Haiku helper session_01JuCWRtoBLk7CFTpjVKo8Fu (#1384's full-window backdrop covers the side menu and chat on a computer).
 - 21:50 MAIN GREEN 7ad74135 (#1397): 1423/0/0, 0 flaky, live. Pig showdown passed first try: the 0446b622 flakes read as one busy shard (perf.spec shares it); watch for a repeat.
+- 21:55 Opus queue (cap: one xhigh alone, or two high): 1) Cyclone (running, xhigh). 2) Cyclone review + recluse-heart-drain (both high).
+  3) stranger-black-shadow (high) beside whichever of 2 runs long. 4) Soul Blade (xhigh). 5) birdie-train-softer (xhigh). 6) recluse-stats (xhigh, full lane).
