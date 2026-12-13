@@ -350,6 +350,10 @@ export function BoardEffects({ items, orientation, class: cls = "", style }: { i
         w.frames.push({ ch: fx.ch, frame, sound: frame.cue && !it.quiet ? fx.sounds[frame.cue] : undefined, anim: s.anim, tag: `${fx.ch.id}:${it.square}:${s.tag}:${s.frame}` });
         want.set(it.square, w);
       }
+      // (One sound of a kind a frame, however many squares cue it at once: Big Boy's ten blocks popping together played ten copies of his
+      // pop on the same instant, ten times as loud (Eric, Dec 11: "with 10, it gets quite loud because of the way the sound stacks ... it
+      // should probably just sound like whatever when like 1 pops"). Each square's cue still counts as played.)
+      const heard = new Set<SoundName>();
       for (const sq of new Set([...shown.keys(), ...want.keys()])) {
         const w = want.get(sq);
         if ((w?.key ?? "") === (shown.get(sq) ?? "")) continue;
@@ -362,6 +366,8 @@ export function BoardEffects({ items, orientation, class: cls = "", style }: { i
           g.drawImage(frameCanvas(fr.ch, fr.frame), x, y);
           if (fr.sound && !played.has(fr.tag)) {
             played.add(fr.tag);
+            if (heard.has(fr.sound)) continue;
+            heard.add(fr.sound);
             play(fr.sound);
             cueHaptic(fr.ch.id, fr.anim, fr.frame.cue!);
           }
