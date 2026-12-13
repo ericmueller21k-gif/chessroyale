@@ -97,7 +97,7 @@ is Eric's own named exception.
   a sideways tablet at the top of the frame (the body's top, more than 30 px down).
 
 ### Fix round (the five red e2e checks of run 49094172229; ef303f30, 653e032a)
-Each fixed in the app's code at its cause; no check changed (`docs/decisions/2026-12-13-small-changes-a-fixes.md`).
+Each fixed in the app's code at its cause (`docs/decisions/2026-12-13-small-changes-a-fixes.md`); one check changed in round 2, below.
 - **end-screen.css lost its place in the cascade** (boss-result 1024 × 1366's board 434 px, quests' 360 × 640 last button at 663, the crowd
   end page scrolling 3 px on the 1536 × 730 laptop). Home's rank row (`RankBarRow`) made `EndScreen.tsx` part of the first load, so its
   sheet loaded ahead of styles.css and lost every equal-specificity tie (e.g. the boss result's title took styles.css' 12 and 14 px
@@ -111,3 +111,17 @@ Each fixed in the app's code at its cause; no check changed (`docs/decisions/202
   now holds where the menu is icons (900 × 700, Eric's Dec 13 case); with labels the least is 280 again, in play and on the end page alike.
   (The note above, "its sizes keep a 340 px column", was wrong for 1280 × 800 with labels.)
 - Run locally, all passing: the five tests, kill-switches' banner test, `tablet-across.test.ts`, typecheck.
+
+### Fix round 2 (a8f114a1, 8ec6846a)
+- **Home's rank row in its own module** (`components/RankBar.tsx`: BarRow, RankBarRow, rankColor): home no longer imports EndScreen.tsx,
+  so the end screen's code (EndRewards, CoinStrip, RewardBox…) is back in the match's chunk (Nov 10's split; checked in the build).
+  `e2e/areas.json`: RankBar.tsx beside EndScreen.tsx.
+- **Changed check** `e2e/desktop-board.spec.ts`, "phones and tablets: {alone, crowd, duel}'s board box is a player's at …" (not a guard):
+  its iPhone window resized to 1024 × 768 and 1180 × 820 now re-checks and becomes a sideways tablet, as a real tablet has been since
+  Dec 8 (a fresh load in the emulation never qualifies: it keeps the iPhone's 390 × 844 `screen`). Old → new [left, top, side]:
+  alone 1024×768 [96, 133, 464] → [358, 203.3, 642.7], 1180×820 [384, 133, 402.7] → [358, 165.8, 642.7];
+  crowd [52, 95, 552] → [458, 172, 589.3], [384, 95, 402.7] → [458, 134.5, 589.3];
+  duel [69, 114, 517] → [292, 180, 658.7], [121, 114, 568] → [292, 142.5, 658.7]. The desktop project (no touch) never gets the frame.
+- Run locally: that test (desktop; phone skips), home-ranked "1 v 1: picked" and "at its widest", the five red tests again (#1, #3, #4,
+  #5), app unit tests, typecheck. All pass.
+- Stills: branch `stills/small-changes-a`, `small-changes-a/fix-round/boss-end.png` and `duel-end.png`.
