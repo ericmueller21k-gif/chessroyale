@@ -107,6 +107,13 @@
        boxes cramped): the board gives up the width instead. In play and on the end page alike, so the board stays where the game's was.) */
     --side-w: clamp(320px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h) - 48px - 2 * max(0px, var(--bs-need, 0px))), 340px * var(--dv-z));
   }
+  /* (With the side menu's labels its least is 280 px again (Eric's order, Nov 25: the board keeps its size, the labels show, and the column
+     beside the board gives them their room first, down to 280; FrontMenu.tsx useMenuLabels). The 320 px floor holds where the menu is
+     icons (900 × 700, Dec 13), as no label needs the room there. In play and on the end page alike, so the menu and the board keep their
+     places between the two.) */
+  .gm-frame.gm-labels .screen.game.duel-screen.dv-frame {
+    --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h) - 48px - 2 * max(0px, var(--bs-need, 0px))), 340px * var(--dv-z));
+  }
 }
 
 /* Beside a leaderboard (1100 px and up): the screen is the window less the leaderboard's column, as before, up to what its

@@ -31,6 +31,10 @@ import "./styles.css";
 import "./board-size.css";
 // (A computer's game screens: the side menu beside them, and a boss battle's top, Nov 1: after board-size.css.)
 import "./game-frame.css";
+// (Every end screen's look, and home's ranked card (EndScreen.tsx RankBarRow, Dec 13): after styles.css and the computer's sizes, where it
+// sat when it came with the match's screens. Imported here, not by EndScreen.tsx: once home imported that file, its sheet loaded before
+// styles.css and lost every tie to it (Dec 13: the boss result's title took styles.css' 12 and 14 px margins).)
+import "./end-screen.css";
 
 // No pinch zoom on a phone (Eric, Nov 6): the viewport meta says user-scalable=no, which iOS Safari ignores, so its pinch
 // gesture is stopped here, and any two-finger move (a pinch) is too. Single-finger scrolling and taps are left alone; the

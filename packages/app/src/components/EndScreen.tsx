@@ -16,7 +16,8 @@ import { RankEmblem } from "./RankEmblem.tsx";
 import { RewardBox } from "./RewardBox.tsx";
 import { pixelCentered } from "../pixel-type.ts";
 import { play, questSound, warmSounds, xpPing } from "../sound.ts";
-import "../end-screen.css";
+// (Its stylesheet, end-screen.css, is imported in main.tsx after styles.css: home draws this file's rank row too, so it loads with the
+// first page, and its place in the cascade is set there, never by which screen first imports this file.)
 
 /**
  * The end screen of every match (Eric, Nov 20; docs/decisions/2026-11-20-end-screen.md; the approved mockup, branch
