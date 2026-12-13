@@ -1,3 +1,10 @@
+**Dec 13 12:01Z.** #1388 (part A) merged (6ae03990) on its own green 1416/0/0 after two fix rounds (end-screen.css cascade order,
+tablet-across re-check on resize, 280 px label column, RankBar.tsx split out; desktop-board touch-tablet numbers changed to the laptop
+layout, accepted). Main run + deploy watcher b8ex4dc4b. duel-start started: session_01JuCWRrkFgQMK81gc51pBLD (Opus xhigh, alone),
+branch claude/duel-start. Morning notes for Eric: B only on the 1 v 1 end page; sideways-tablet home and 768x1024 1 v 1 end scroll a
+little; RP from cleared marks not refunded; follow-up idea: other component sheets (tickets, tower, dice, vote-tags) can hit the same
+cascade-order trap if an eager screen imports them.
+
 **Dec 13 10:42Z.** #1387 (part B) merged (5b655e53) on its own green, 1416/0/0, crowns checked. Main run + deploy watcher b8kcb72u6.
 #1388 (part A) waits on its fix helper (session_01JuCWRtTknjt4mJPyq5kCg1); its run on 9965309f failed only on the five known reds.
 
