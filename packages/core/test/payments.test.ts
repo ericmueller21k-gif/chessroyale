@@ -42,13 +42,13 @@ const T0 = Date.UTC(2026, 10, 26, 12, 0);
 const u = (ref: string, remaining: number, paidAt: number): Unspent => ({ ref, remaining, paidAt });
 
 describe("the coin packs", () => {
-  it("are the five Eric approved (Nov 17): $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000, in USD", () => {
+  it("are the five Eric approved (Nov 17): $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, and $49.99/6,550 since Dec 13 (from 6,000: Eric, about 30% extra), in USD", () => {
     expect(PAYMENTS.packs.map((p) => [p.cents, p.coins])).toEqual([
       [199, 200],
       [499, 520],
       [999, 1100],
       [1999, 2300],
-      [4999, 6000],
+      [4999, 6550],
     ]);
     expect(PAYMENTS.currency).toBe("usd");
     expect(new Set(PAYMENTS.packs.map((p) => p.id)).size).toBe(PAYMENTS.packs.length);
