@@ -97,3 +97,15 @@
   is one row with its emblem and name; tapping it unfolds its divisions I to V (each with its Elo range and RP, as today), tapping again
   folds it. Like the crates' odds dropdowns (Crates.tsx `details.odds-more`). Your own rank's row starts unfolded. Placement stays at the end.
   Check: every key size, a rank folded and unfolded; the pop-up's box keeps its size (the list scrolls inside it).
+
+- [ ] **1 v 1 end screen's right column scrolls (Eric, Dec 13, screenshot of a test-ladder Victory at about 1730 wide: "I actually don't
+  hate this ... the chat ... it's pushing down whatever is there ... it would need to be scrollable").** The computer's end column (result,
+  rewards, quests, Play again, Home, then the chat) runs out of room for the chat. Do: the column scrolls inside its own box when it doesn't
+  fit, the chat keeping its message area; nothing else moves. Check: every key size, light and dark, the win and the loss.
+- [ ] **The end screen's Home button a little darker (Eric, Dec 13: "the home button's a little hard to see ... maybe just a little bit
+  darker gray").** Light mode's secondary button under Play again; check dark mode reads as well. Every end screen that has it.
+- [ ] **Download a game's moves as PGN (Eric, Dec 13: "Is there a way for players to export the game log ... either a button for it, or
+  it's in your match history ... download the move list ... however normal chess sites read chess").** None today (no PGN anywhere in
+  the app). Do: a "Download PGN" on the 1 v 1 end screen and on each 1 v 1 game in match history (standard PGN: the tags, the moves in
+  SAN, the result), built from the moves the game already keeps, for as long as the history keeps the game. Opens in Lichess and
+  Chess.com's analysis. Check: a unit test of the PGN text; the button at every key size.
