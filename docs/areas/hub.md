@@ -296,6 +296,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `#rotate-lock`), upright tablets and computers never change. What asks for a real mouse (`REAL_MOUSE`, `(any-hover: hover)`: the
     live window and the wide home from 1280 px built around it) is left as written, so the tablet's home is the 1024 to 1279 px one, with
     no live window and nothing fetched. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
+    Since Dec 13 the page is also the laptop's 768 px tall (Eric: "the laptop's screen exactly, with bars above and below"): `<html
+    class="tablet-across">`, `--app-h` 768 px, the body 768 px tall, centered by a transform (the containing block of everything fixed),
+    black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)).
     Test: `test/tablet-across.test.ts`. [2026-12-08-tablet-across-laptop.md](../decisions/2026-12-08-tablet-across-laptop.md).
   - **Computer** (1024 px+): a side menu (from the top: **Main menu**, Eric, Nov 22: it was Play, then briefly Home, which clashed with the results screen's Home button; Chess Town, Boss Battle, Play with friends, Ladder, Events (Dec 3: the Weekly Cup's page, [events.md](events.md)), Daily Quests, Shop & crates, Profile, and Settings at the bottom; in
     Chess Town the middle five open over the town, and Events asks to leave it first: [town-square.md](town-square.md)), the play column in the center in the phone's order (Eric, Oct 18): the RANKED
