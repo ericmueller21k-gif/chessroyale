@@ -614,7 +614,8 @@ test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, 
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-rank")).toHaveText("Unranked");
   expectSameBoxes(await a.locator(".dv-st-you .dv-st-spot").boundingBox(), yours);
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
-  await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 15_000 });
+  // (The vote, its result and the 5 s countdown: 10 + 1.5 + 5 s before the first move, Dec 13.)
+  await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 20_000 });
   // Your first move (the bot's first, if it has White); the bot answers; then it's yours again: resign.
   if ((await sideOf(a)) === "b") await expect(a.locator(".dv-status")).toHaveText(/^Your first move/, { timeout: 30_000 });
   await tapMove(a, (await sideOf(a)) === "w" ? "e2e4" : "e7e5");
