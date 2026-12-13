@@ -121,6 +121,10 @@
   bar, then the same spot switches to "XP EARNED" (or its "No XP: …" line) and counts into the level bar. No second slot, no gap. The
   rank bar and the level bar sit together. Their look: Eric to pick from mockups A (one white card, small emblem), B (no box, big emblem
   left), C (the blue pixel window). Eric found the current two white boxes and the emblem in a box "cheap"-looking.
-- [ ] **Sideways tablet (1024×768) end column too thin (Eric, Dec 13).** It does take the wide layout, but the board takes the full
-  height and the end column is left about 210 px wide (the laptop's is about 340), so the coins, quests and bars are squeezed (the coin
-  strip's words overlap). Give the end column a floor near the laptop's width and let the board shrink to make room; check 900×700 too.
+- [ ] **Sideways tablet = the laptop's screen exactly, with bars above and below (Eric, Dec 13, his idea; "I don't care about people
+  playing on tablet sideways").** Since Dec 8 (`src/tablet-across.ts`) a sideways tablet lays out 1366 wide but keeps its own height
+  (1366 × 1024 at 1024 × 768), so it's a taller screen than the laptop's and needs its own checks. Instead: lay it out at exactly
+  1366 × 768 (the laptop key size), centered, with solid bars (the theme's ground, or black) above and below. Then the laptop cell covers
+  it. Note: the Dec 13 end-screen stills' "tablet across" cell was a plain 1024 window (no touch emulation in the throwaway spec), not
+  what a tablet shows. Also: the small computer window (900 × 700) end column is thin (about 210 px vs the laptop's 340): give the column
+  a floor and let the board shrink.
