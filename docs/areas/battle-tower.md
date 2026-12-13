@@ -64,9 +64,16 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   "The quiet around an ultimate"): with `BOSS_POWERS.ultQuiet.floorWide` (on), while any boss's window holds (the turn his ultimate is due,
   its turns, the turn after), every boss's powers wait: their passives at the turn change (`prepareSide` works out whether any window holds
   once every boss's ultimate step has run, on a copy of the state, `sideCalm`, then passes `calm` to each boss's `prepareTurn`), their
-  steps that aren't an ultimate's, and what their turns set off (`Battle.calm`, `sideQuiet` over `sideBosses`). Ultimates themselves keep
-  the floor's own rule (one a turn change). `floorWide: false` gives each boss his own window only, the switch to revert to
-  (docs/decisions/2026-12-13-ult-quiet.md). Checks: boss-powers.test.ts ("a floor of several").
+  steps that aren't an ultimate's, and what their turns set off (`Battle.calm`, `sideQuiet` over `sideBosses`). **Their warnings and
+  ultimates wait too** (the director's call on review of #1396, item 3): as each boss's turn step runs, `sideSteps` asks whether another
+  boss's window holds (theirs at this turn change, the rest as their last turn left them) and passes `floor`; `prepareTurn` then holds his
+  ultimate's step as under `hold` (his meter stays full; the warning comes at his first turn change after the floor's window) unless his
+  own window already holds (warned: it goes on, so two bosses never wait on each other) or his move put it on the board
+  (`BossRules.prepared`: Wrangler's line-up). Dash's new Rush warning waits the same (`t.floor`), and so does Birdie's Fall. Wrangler
+  prepares no showdown while the floor's quiet holds. One ultimate a turn change, as ever. `floorWide: false` gives each boss his own
+  window only, the switch to revert to (docs/decisions/2026-12-13-ult-quiet.md). Checks: boss-powers.test.ts ("a floor of several", two
+  tests); several-bosses.test.ts's checks that pull the admins' trigger every turn run with `floorWide` off (back-to-back ultimates of one
+  boss would hold the others all battle, which a real meter, refilling from empty, never does).
 - **The side's rules:** the dispatcher's `sideCrowdAllowed` (every boss's marks merged, every `crowdFilter`, one lift, the barred
   move), `sideBossAllowed` (every mark binding the bosses, his own `bossStops`, the others' `sideStops`), the judge, fair play, the
   Last Stand, and the moments queue (the view's `events`: every boss's, the one in focus first).
