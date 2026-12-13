@@ -14,6 +14,8 @@ import {
   bestValue,
   chargebackSeen,
   checkout,
+  checkoutRequest,
+  confirmPaid,
   count,
   earnLine,
   headsUpOff,
@@ -36,6 +38,7 @@ import {
   returnAskLine,
   returnShopItem,
   sendRefundComment,
+  startStripeCheckout,
   statusWord,
   type BuyAnswer,
   type PurchaseLine,
@@ -156,9 +159,9 @@ function BandQuestion({ onAnswer, onCancel }: { onAnswer: (status: BuyStatus) =>
 }
 
 /**
- * The stand-in for Stripe's payment page until PR 8 (payments.ts `checkout`): Pay greyed where the server's test switches are off. It
- * shows the server's pack, its coins and price (review M2). TODO(payments PR 8): deleted with COIN_WORDS.fake* and the server's
- * fakeCheckout.
+ * The test servers' stand-in for Stripe's payment page (payments.ts `checkout`; the server's answer says `checkout: "stand-in"`): Pay
+ * greyed where the server's test switches are off. It shows the server's pack, its coins and price (review M2). Kept with PR 8 so the
+ * e2e's buying tests run without Stripe.
  */
 function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: { coins: number; first: boolean }) => void; onCancel: () => void }) {
   const on = !!account().config?.testSwitches;
@@ -195,6 +198,48 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
   );
 }
 
+/**
+ * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
+ * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card, so
+ * a second Pay after a lost answer makes the same session. With Stripe's test key (admins only while packs aren't on sale), it says so and
+ * gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
+ */
+function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; test: boolean; onCancel: () => void; onReload: (line: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [request] = useState(checkoutRequest);
+  const pay = () => {
+    setBusy(true);
+    setMsg(null);
+    startStripeCheckout(pack, request)
+      .then((url) => location.assign(url))
+      .catch((e: unknown) => {
+        if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
+        setMsg((e as Error).message);
+        setBusy(false);
+      });
+  };
+  return (
+    <CoinDialog id="coin-checkout" title={COIN_WORDS.checkoutTitle} label={COIN_WORDS.checkoutTitle} onEscape={onCancel}>
+      <p>{test ? COIN_WORDS.testCard : COIN_WORDS.stripe}</p>
+      <p class="coin-checkout-pack">
+        <Coin size={24} /> {count(pack.coins)} coins for {price(pack.cents)}
+      </p>
+      <p class="coin-dialog-msg" role="status">
+        {msg ?? ""}
+      </p>
+      <div class="refund-card-actions">
+        <button type="button" class="fd-btn primary" disabled={busy} onClick={pay}>
+          Pay {price(pack.cents)}
+        </button>
+        <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </CoinDialog>
+  );
+}
+
 type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "checkout"; pack: BuyPack } | { kind: "first" } | null;
 
 /**
@@ -208,7 +253,7 @@ type Moment = { kind: "headsUp" } | { kind: "band"; pack: string } | { kind: "ch
  * size, so nothing moves as it arrives; a greyed pack stays in its place and a tap shows its line. Its serious moments (the heads-up, the
  * band question, the checkout, the first purchase's pop-up, Purchases) are the app's plain card over it.
  */
-export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHandbook?: (section: string) => void }) {
+export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => void; onHandbook?: (section: string) => void; returned?: string | null }) {
   const { profile, config } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
   const [status, setStatus] = useState<BuyAnswer | null>(null);
@@ -229,13 +274,43 @@ export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHan
       .then((s) => {
         if (!live) return;
         setStatus(s);
-        if (s.headsUp) setMoment({ kind: "headsUp" });
+        // (Not on the way back from Stripe's page: the heads-up came before that Buy.)
+        if (s.headsUp && !returned) setMoment({ kind: "headsUp" });
       })
       .catch((e: unknown) => live && setFailed((e as Error).message));
     return () => {
       live = false;
     };
   }, [ask, user]);
+  // Back from Stripe's page (PR 8): the server credits this account's checkout from Stripe's word and says how it went; still being
+  // confirmed, asked again every 2 seconds, 5 times. Left without paying: says no money was taken.
+  useEffect(() => {
+    if (!returned || !ask) return;
+    if (returned === "canceled") return void setNote(COIN_WORDS.canceled);
+    let live = true;
+    setNote(COIN_WORDS.checking);
+    const tries = { n: 0 };
+    const ask_ = (): void =>
+      void confirmPaid(returned).then(
+        (r) => {
+          if (!live) return;
+          if (r.status === "paid") {
+            play("menuSelect");
+            setNote(`${count(r.coins)} coins added.`);
+            if (r.first) setMoment({ kind: "first" });
+            void loadBuy().then((s) => live && setStatus(s), () => undefined);
+          } else if (r.status === "pending" && ++tries.n < 5) {
+            setNote(r.message);
+            setTimeout(() => live && ask_(), 2000);
+          } else setNote(r.message);
+        },
+        (e: unknown) => live && setNote((e as Error).message),
+      );
+    ask_();
+    return () => {
+      live = false;
+    };
+  }, [returned, ask]);
   const tap = (packId: string) => {
     const t = packTap(status, packId);
     setNote(null);
@@ -251,7 +326,8 @@ export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHan
   };
   const close = () => (play("menuClose"), onClose());
   // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
-  const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? COIN_WORDS.tapPrice : "Loading…");
+  // (Stripe's test key, admins only while packs aren't on sale: "Test mode: no real money." in place of "Tap a price to buy.")
+  const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? (status.testMode ? COIN_WORDS.testMode : COIN_WORDS.tapPrice) : "Loading…");
   const rows = packRows(status);
   // (Best value and the chips from the packs on sale: the server's once it answers, so a pack it doesn't sell is never Best value.)
   const sold = status ? status.packs : PAYMENTS.packs;
@@ -340,7 +416,20 @@ export function CoinsPopup({ onClose, onHandbook }: { onClose: () => void; onHan
             }}
           />
         )}
-        {moment?.kind === "checkout" && (
+        {moment?.kind === "checkout" && status?.checkout === "stripe" && (
+          <StripeCheckout
+            pack={moment.pack}
+            test={!!status.testMode}
+            onCancel={() => setMoment(null)}
+            onReload={(line) => {
+              // (The price changed: the card closes, the packs show their new prices, and the line box says why.)
+              setMoment(null);
+              setNote(line);
+              void loadBuy().then((s) => setStatus(s), () => undefined);
+            }}
+          />
+        )}
+        {moment?.kind === "checkout" && status?.checkout !== "stripe" && (
           <FakeCheckout
             pack={moment.pack}
             onCancel={() => setMoment(null)}

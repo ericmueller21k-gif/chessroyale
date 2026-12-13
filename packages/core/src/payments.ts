@@ -183,6 +183,21 @@ export const BUY_LINES = {
   ended: "That checkout has ended. Try again.",
   /** A checkout its statement refused with nothing else to say why (the account changed between the reads). */
   retry: "That didn't go through. Try again.",
+  // ---- Stripe's checkout and the way back (PR 8, Dec 13; the server's checkout.ts) ----
+  /** A Buy whose price on screen isn't the server's any more (PR 7's delta review D2): nothing is made, and the screen reads the packs again. */
+  priceChanged: "The price of that pack just changed. Check the new price and tap it again.",
+  /** No way to take payment on this server (no Stripe key, and not a test server). */
+  noCheckout: "Payments aren't set up here yet.",
+  /** Stripe didn't answer the checkout. */
+  stripeDown: "The payment page didn't answer. Try again in a moment.",
+  /** Back from Stripe with a checkout that isn't this account's, or none. */
+  paidUnknown: "We couldn't find that payment. If you were charged, email support@hunchess.com.",
+  /** Back from Stripe before the payment is confirmed. */
+  paidPending: "Your payment is still being confirmed. Your coins will show up in a moment.",
+  /** Back from Stripe with a checkout that ended unpaid. */
+  paidEnded: "That checkout ended before it was paid, so no money was taken.",
+  /** Back from Stripe with a payment we couldn't credit (a card from outside the US and Canada, say), refunded at once. */
+  paidRefunded: "We couldn't add these coins, so your payment is being refunded. It can take 5 to 10 days to reach your account.",
 } as const;
 /** The 16-17 cap's line, on each pack that no longer fits this month (the design's section 9). */
 export const capLine = (leftCents: number): string => `Monthly limit for players under ${PAYMENTS.buyers.adultAge}: ${dollars(Math.max(0, leftCents))} left.`;

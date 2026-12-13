@@ -252,6 +252,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       status: res.status,
       ...(body.askAge ? { askAge: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
+      // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
+      ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
     });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a

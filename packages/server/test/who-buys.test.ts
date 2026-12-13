@@ -3,6 +3,7 @@ import { BUY_LINES, PAYMENTS, buyMonthStart, capLine } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
+import { salesFor } from "../src/checkout.ts";
 import {
   answerBand,
   buyStatus,
@@ -48,6 +49,8 @@ afterEach(() => {
 const T0 = Date.UTC(2026, 10, 26, 12, 0);
 const DAY = 86_400_000;
 const MIN = 60_000;
+/** A checkout's open minutes (PAYMENTS.buyers.checkoutMinutes), in ms. */
+const OPEN = PAYMENTS.buyers.checkoutMinutes * MIN;
 const pack = (cents: number) => PAYMENTS.packs.find((p) => p.cents === cents)!;
 
 async function world() {
@@ -77,7 +80,7 @@ async function paid(sql: Sql, session: string): Promise<PaidSession> {
 }
 /** A pack checked out and paid at `now`. */
 async function buy(sql: Sql, user: User, cents: number, session: string, now = T0) {
-  expect(await recordCheckout(sql, user, pack(cents).id, session, now, "US")).toMatchObject({ ok: true });
+  expect(await recordCheckout(sql, user, pack(cents).id, session, now, "US", false)).toMatchObject({ ok: true });
   expect(await creditPurchase(sql, await paid(sql, session), now + 1000)).toMatchObject({ ok: true, credited: "now" });
 }
 const lines = async (sql: Sql, id: string, now: number, country = "US") => (await buyStatus(sql, id, country, now)).packs.map((p) => p.line);
@@ -104,7 +107,7 @@ describe("the band: asked once, stored, guarded", () => {
     expect(await buyStatus(sql, ann.id, "US", T0)).toMatchObject({ line: null, askBand: true, leftCents: null });
     expect(await lines(sql, ann.id, T0)).toEqual(all(null));
     // No checkout before the answer.
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_1", T0, "US")).toEqual({ ok: false, message: BUY_LINES.band });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_1", T0, "US", false)).toEqual({ ok: false, message: BUY_LINES.band });
     expect(await answerBand(sql, ann.id, "16-17", "US", T0)).toMatchObject({ ok: true, status: { askBand: false, leftCents: 5000 } });
     expect(await bandOf(sql, ann.id)).toEqual({ buy_band: "16-17", buy_band_at: T0 });
     // Asked once: another answer changes nothing until its time to ask again (6 months for under 18).
@@ -174,7 +177,7 @@ describe("under 16, and the country", () => {
     const kid = await buyer(sql, "kid@example.com", "under-16");
     expect(await buyStatus(sql, kid.id, "US", T0)).toMatchObject({ line: "Buying coins is for players 16 and older.", askBand: false, held: false, leftCents: null });
     expect(await lines(sql, kid.id, T0)).toEqual(all(BUY_LINES.young));
-    expect(await recordCheckout(sql, kid, "coins-200", "cs_test_kid_1", T0, "US")).toEqual({ ok: false, message: BUY_LINES.young });
+    expect(await recordCheckout(sql, kid, "coins-200", "cs_test_kid_1", T0, "US", false)).toEqual({ ok: false, message: BUY_LINES.young });
     expect(await purchases(sql)).toEqual([]);
   });
 
@@ -183,10 +186,10 @@ describe("under 16, and the country", () => {
     const ann = await buyer(sql, "ann@example.com", "18+");
     for (const c of ["FR", "GB", "XX", "T1", null]) {
       expect(await lines(sql, ann.id, T0, c as string)).toEqual(all(BUY_LINES.country));
-      expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_fr", T0, c)).toEqual({ ok: false, message: BUY_LINES.country });
+      expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_fr", T0, c, false)).toEqual({ ok: false, message: BUY_LINES.country });
     }
     expect(await purchases(sql)).toEqual([]);
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_ca", T0, "CA")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_ann_ca", T0, "CA", false)).toMatchObject({ ok: true });
   });
 });
 
@@ -198,27 +201,27 @@ describe("16-17: $50 a buying month", () => {
     // $0.01 left: every pack greyed with it, and refused at checkout.
     expect(await buyStatus(sql, teen.id, "US", T0 + MIN)).toMatchObject({ line: null, leftCents: 1 });
     expect(await lines(sql, teen.id, T0 + MIN)).toEqual(all("Monthly limit for players under 18: $0.01 left."));
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_b", T0 + MIN, "US")).toEqual({ ok: false, message: capLine(1) });
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_b", T0 + MIN, "US", false)).toEqual({ ok: false, message: capLine(1) });
     // A refund gives back what it returned: $1.98 back is $1.99 left, so the $1.99 fits exactly; $1.97 back isn't enough.
     await sql.run("UPDATE purchases SET refunded_cents = 197, status = 'part_refunded' WHERE session_id = 'cs_test_a'");
     expect(await lines(sql, teen.id, T0 + MIN)).toEqual(all(capLine(198)));
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_b", T0 + MIN, "US")).toEqual({ ok: false, message: capLine(198) });
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_b", T0 + MIN, "US", false)).toEqual({ ok: false, message: capLine(198) });
     await sql.run("UPDATE purchases SET refunded_cents = 198 WHERE session_id = 'cs_test_a'");
     expect(await lines(sql, teen.id, T0 + MIN)).toEqual([null, ...all(capLine(199)).slice(1)]);
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_b", T0 + MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_b", T0 + MIN, "US", false)).toMatchObject({ ok: true });
     // While it's open, a new Buy would replace it (PR 8 expires it first): it doesn't count, and a second checkout is refused meanwhile.
     expect(await buyStatus(sql, teen.id, "US", T0 + 2 * MIN)).toMatchObject({ leftCents: 199 });
     expect(await lines(sql, teen.id, T0 + 2 * MIN)).toEqual([null, ...all(capLine(199)).slice(1)]);
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_c", T0 + 2 * MIN, "US")).toEqual({ ok: false, message: BUY_LINES.open });
-    // 30 minutes on and still pending (paid, maybe, its event late): it counts, nothing left.
-    const later = T0 + 31 * MIN;
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_c", T0 + 2 * MIN, "US", false)).toEqual({ ok: false, message: BUY_LINES.open });
+    // Its minutes on and still pending (paid, maybe, its event late): it counts, nothing left.
+    const later = T0 + MIN + OPEN;
     expect(await buyStatus(sql, teen.id, "US", later)).toMatchObject({ leftCents: 0 });
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_c", later, "US")).toEqual({ ok: false, message: capLine(0) });
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_c", later, "US", false)).toEqual({ ok: false, message: capLine(0) });
     // Marked expired (never paid): its $1.99 is back.
     expect(await expireCheckout(sql, "cs_test_b")).toBe(true);
     expect(await buyStatus(sql, teen.id, "US", later)).toMatchObject({ leftCents: 199 });
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_c", later, "US")).toMatchObject({ ok: true });
-    expect(await buyStatus(sql, teen.id, "US", later + 30 * MIN)).toMatchObject({ leftCents: 0 });
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_c", later, "US", false)).toMatchObject({ ok: true });
+    expect(await buyStatus(sql, teen.id, "US", later + OPEN)).toMatchObject({ leftCents: 0 });
     // An adult's spend has no cap.
     const adult = await buyer(sql, "adult@example.com", "18+");
     for (const [i, s] of ["cs_test_d1", "cs_test_d2", "cs_test_d3"].entries()) await buy(sql, adult, 4999, s, T0 + i * MIN);
@@ -241,7 +244,7 @@ describe("16-17: $50 a buying month", () => {
         return sql.run(q, ...p);
       },
     };
-    expect(await recordCheckout(racing, teen, "coins-520", "cs_test_late", T0 + 2000, "US")).toEqual({ ok: false, message: capLine(1) });
+    expect(await recordCheckout(racing, teen, "coins-520", "cs_test_late", T0 + 2000, "US", false)).toEqual({ ok: false, message: capLine(1) });
     expect(raced).toBe(true);
     expect(await purchases(sql)).toEqual([{ session_id: "cs_test_first", status: "paid" }]);
   });
@@ -251,15 +254,15 @@ describe("16-17: $50 a buying month", () => {
     const dec1 = Date.UTC(2026, 11, 1, 8);
     const teen = await buyer(sql, "teen@example.com", "16-17", dec1 - 10 * DAY);
     // Made at 11:50 pm Pacific on Nov 30, paid after the turn: November's.
-    expect(await recordCheckout(sql, teen, "coins-6000", "cs_test_nov", dec1 - 10 * MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, teen, "coins-6000", "cs_test_nov", dec1 - 10 * MIN, "US", false)).toMatchObject({ ok: true });
     expect(await creditPurchase(sql, await paid(sql, "cs_test_nov"), dec1 + 10 * MIN)).toMatchObject({ ok: true });
     expect(await buyStatus(sql, teen.id, "US", dec1 - 1)).toMatchObject({ leftCents: 1 });
-    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_x", dec1 - 1, "US")).toEqual({ ok: false, message: capLine(1) });
+    expect(await recordCheckout(sql, teen, "coins-200", "cs_test_x", dec1 - 1, "US", false)).toEqual({ ok: false, message: capLine(1) });
     // December: $50 again.
     expect(buyMonthStart(dec1)).toBe(dec1);
     expect(await buyStatus(sql, teen.id, "US", dec1)).toMatchObject({ leftCents: 5000 });
     expect(await lines(sql, teen.id, dec1)).toEqual(all(null));
-    expect(await recordCheckout(sql, teen, "coins-6000", "cs_test_dec", dec1 + 20 * MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, teen, "coins-6000", "cs_test_dec", dec1 + 20 * MIN, "US", false)).toMatchObject({ ok: true });
     expect(await creditPurchase(sql, await paid(sql, "cs_test_dec"), dec1 + 21 * MIN)).toMatchObject({ ok: true });
     expect(await buyStatus(sql, teen.id, "US", dec1 + 22 * MIN)).toMatchObject({ leftCents: 1 });
   });
@@ -328,10 +331,10 @@ describe("a hold, and the quiet flag's count that starts it", () => {
     const end = T0 + 90 * DAY;
     expect(await buyStatus(sql, ann.id, "US", end - 1)).toMatchObject({ line: "Purchasing isn't available on this account.", held: true, askBand: false, leftCents: null });
     expect(await lines(sql, ann.id, end - 1)).toEqual(all(BUY_LINES.held));
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_held", end - 1, "US")).toEqual({ ok: false, message: BUY_LINES.held });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_held", end - 1, "US", false)).toEqual({ ok: false, message: BUY_LINES.held });
     expect(await purchases(sql)).toEqual([]);
     expect(await buyStatus(sql, ann.id, "US", end)).toMatchObject({ line: null, held: false });
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_after", end, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_after", end, "US", false)).toMatchObject({ ok: true });
   });
 
   it("a hold started between the checkout's read and its INSERT: the statement refuses it", async () => {
@@ -344,7 +347,7 @@ describe("a hold, and the quiet flag's count that starts it", () => {
         return sql.run(q, ...p);
       },
     };
-    expect(await recordCheckout(racing, ann, "coins-200", "cs_test_ann", T0, "US")).toEqual({ ok: false, message: BUY_LINES.held });
+    expect(await recordCheckout(racing, ann, "coins-200", "cs_test_ann", T0, "US", false)).toEqual({ ok: false, message: BUY_LINES.held });
     expect(await purchases(sql)).toEqual([]);
   });
 
@@ -395,17 +398,17 @@ describe("a closed account", () => {
   it("can't buy: every Buy greyed with the closed line, no checkout; a payment begun before it closed is kept unclaimed, no coins", async () => {
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_before", T0, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_before", T0, "US", false)).toMatchObject({ ok: true });
     await sql.run("UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", T0 + MIN, ann.id);
     expect(await buyStatus(sql, ann.id, "US", T0 + 2 * MIN)).toMatchObject({ line: "This account is closed. Questions: support@hunchess.com", askBand: false, held: false });
     expect(await lines(sql, ann.id, T0 + 2 * MIN)).toEqual(all(BUY_LINES.closed));
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_after", T0 + 40 * MIN, "US")).toEqual({ ok: false, message: BUY_LINES.closed });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_after", T0 + 40 * MIN, "US", false)).toEqual({ ok: false, message: BUY_LINES.closed });
     expect(await creditPurchase(sql, await paid(sql, "cs_test_before"), T0 + 3 * MIN)).toEqual({ ok: false, why: "closed" });
     expect(await sql.first("SELECT status, remaining, paid_at FROM purchases WHERE session_id = 'cs_test_before'")).toEqual({ status: "unclaimed", remaining: 0, paid_at: T0 + 3 * MIN });
     expect(await sql.first("SELECT COUNT(*) AS n FROM ledger WHERE reason = 'purchase'")).toEqual({ n: 0 });
     // Closed between the credit's reads and its write: the op's own statement refuses it, and it's kept unclaimed all the same.
     const bo = await buyer(sql, "bo@example.com", "18+");
-    expect(await recordCheckout(sql, bo, "coins-200", "cs_test_bo", T0, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, bo, "coins-200", "cs_test_bo", T0, "US", false)).toMatchObject({ ok: true });
     let closed = false;
     const racing: Sql = {
       ...sql,
@@ -421,31 +424,32 @@ describe("a closed account", () => {
 });
 
 describe("one open checkout at a time", () => {
-  it("another while one is open is refused; closed (expired) or 30 minutes on, the next goes through; a paid one isn't open", async () => {
+  it("another while one is open is refused; closed (expired) or its 31 minutes on, the next goes through; a paid one isn't open", async () => {
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
-    expect(PAYMENTS.buyers.checkoutMinutes).toBe(30);
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_1", T0, "US")).toMatchObject({ ok: true });
+    // (31 since PR 8: Stripe's least expiry is 30 minutes by its own clock, so the session is sent 31, and open counts as long.)
+    expect(PAYMENTS.buyers.checkoutMinutes).toBe(31);
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_1", T0, "US", false)).toMatchObject({ ok: true });
     expect(await openCheckouts(sql, ann.id, T0 + 1)).toEqual(["cs_test_1"]);
     // The same session again is still the one checkout.
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_1", T0 + 2, "US")).toMatchObject({ ok: true });
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_2", T0 + 30 * MIN - 1, "US")).toEqual({ ok: false, message: BUY_LINES.open });
-    // 30 minutes on (Stripe's session has expired by then): no longer open.
-    expect(await openCheckouts(sql, ann.id, T0 + 30 * MIN)).toEqual([]);
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_2", T0 + 30 * MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_1", T0 + 2, "US", false)).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_2", T0 + OPEN - 1, "US", false)).toEqual({ ok: false, message: BUY_LINES.open });
+    // Its minutes on (Stripe's session has expired by then): no longer open.
+    expect(await openCheckouts(sql, ann.id, T0 + OPEN)).toEqual([]);
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_2", T0 + OPEN, "US", false)).toMatchObject({ ok: true });
     // A new Buy closes the open one first (PR 8 expires it at Stripe, then here), and goes through.
-    expect(await recordCheckout(sql, ann, "coins-1100", "cs_test_3", T0 + 31 * MIN, "US")).toEqual({ ok: false, message: BUY_LINES.open });
+    expect(await recordCheckout(sql, ann, "coins-1100", "cs_test_3", T0 + OPEN + MIN, "US", false)).toEqual({ ok: false, message: BUY_LINES.open });
     expect(await expireCheckout(sql, "cs_test_2")).toBe(true);
     expect(await expireCheckout(sql, "cs_test_2")).toBe(false);
     // A replay of a session that has ended is refused, never sent to the player again (review n4).
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_2", T0 + 31 * MIN, "US")).toEqual({ ok: false, message: "That checkout has ended. Try again." });
-    expect(await recordCheckout(sql, ann, "coins-1100", "cs_test_3", T0 + 31 * MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_2", T0 + OPEN + MIN, "US", false)).toEqual({ ok: false, message: "That checkout has ended. Try again." });
+    expect(await recordCheckout(sql, ann, "coins-1100", "cs_test_3", T0 + OPEN + MIN, "US", false)).toMatchObject({ ok: true });
     // Paid: not open (and an expired or paid one is never marked expired again), and a replay of it refused too.
-    expect(await creditPurchase(sql, await paid(sql, "cs_test_3"), T0 + 32 * MIN)).toMatchObject({ ok: true });
+    expect(await creditPurchase(sql, await paid(sql, "cs_test_3"), T0 + OPEN + 2 * MIN)).toMatchObject({ ok: true });
     expect(await expireCheckout(sql, "cs_test_3")).toBe(false);
-    expect(await recordCheckout(sql, ann, "coins-1100", "cs_test_3", T0 + 32 * MIN, "US")).toEqual({ ok: false, message: BUY_LINES.ended });
-    expect(await openCheckouts(sql, ann.id, T0 + 33 * MIN)).toEqual([]);
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_4", T0 + 33 * MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-1100", "cs_test_3", T0 + OPEN + 2 * MIN, "US", false)).toEqual({ ok: false, message: BUY_LINES.ended });
+    expect(await openCheckouts(sql, ann.id, T0 + OPEN + 3 * MIN)).toEqual([]);
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_4", T0 + OPEN + 3 * MIN, "US", false)).toMatchObject({ ok: true });
     expect(await purchases(sql)).toEqual([
       { session_id: "cs_test_1", status: "pending" },
       { session_id: "cs_test_2", status: "expired" },
@@ -454,13 +458,13 @@ describe("one open checkout at a time", () => {
     ]);
     // Another account's open checkout is its own.
     const bo = await buyer(sql, "bo@example.com", "18+");
-    expect(await recordCheckout(sql, bo, "coins-200", "cs_test_bo", T0 + 33 * MIN, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, bo, "coins-200", "cs_test_bo", T0 + OPEN + 3 * MIN, "US", false)).toMatchObject({ ok: true });
   });
 
   it("two Buys at once: one checkout is recorded, the other refused", async () => {
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
-    const both = await Promise.all([recordCheckout(sql, ann, "coins-200", "cs_test_a", T0, "US"), recordCheckout(sql, ann, "coins-520", "cs_test_b", T0, "US")]);
+    const both = await Promise.all([recordCheckout(sql, ann, "coins-200", "cs_test_a", T0, "US", false), recordCheckout(sql, ann, "coins-520", "cs_test_b", T0, "US", false)]);
     expect(both.filter((r) => r.ok)).toHaveLength(1);
     expect(both.find((r) => !r.ok)).toEqual({ ok: false, message: BUY_LINES.open });
     expect(await purchases(sql)).toHaveLength(1);
@@ -473,7 +477,7 @@ describe("the checkout's statement holds the stored parts: a change between its 
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
     const r = racing(sql, BEFORE_INSERT, () => sql.run("UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ?", T0, ann.id));
-    expect(await recordCheckout(r, ann, "coins-200", "cs_test_ann", T0, "US")).toEqual({ ok: false, message: BUY_LINES.closed });
+    expect(await recordCheckout(r, ann, "coins-200", "cs_test_ann", T0, "US", false)).toEqual({ ok: false, message: BUY_LINES.closed });
     expect(r.raced()).toBe(true);
     expect(await purchases(sql)).toEqual([]);
   });
@@ -482,12 +486,12 @@ describe("the checkout's statement holds the stored parts: a change between its 
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
     const gone = racing(sql, BEFORE_INSERT, () => deleteAccount(sql, ann, T0));
-    expect(await recordCheckout(gone, ann, "coins-200", "cs_test_ann", T0, "US")).toEqual({ ok: false, message: BUY_LINES.guest });
+    expect(await recordCheckout(gone, ann, "coins-200", "cs_test_ann", T0, "US", false)).toEqual({ ok: false, message: BUY_LINES.guest });
     expect(gone.raced()).toBe(true);
     // (The statement's signed-in check: as PR 5's stale signed-in view of a guest would need, now that the read is of the stored row.)
     const bo = await buyer(sql, "bo@example.com", "18+");
     const guest = racing(sql, BEFORE_INSERT, () => sql.run("UPDATE users SET email = NULL, google_sub = NULL WHERE id = ?", bo.id));
-    expect(await recordCheckout(guest, bo, "coins-200", "cs_test_bo", T0, "US")).toEqual({ ok: false, message: BUY_LINES.guest });
+    expect(await recordCheckout(guest, bo, "coins-200", "cs_test_bo", T0, "US", false)).toEqual({ ok: false, message: BUY_LINES.guest });
     expect(guest.raced()).toBe(true);
     expect(await purchases(sql)).toEqual([]);
   });
@@ -497,7 +501,7 @@ describe("the checkout's statement holds the stored parts: a change between its 
     for (const [i, [band, line]] of ([["under-16", BUY_LINES.young], [null, BUY_LINES.band]] as const).entries()) {
       const ann = await buyer(sql, `ann${i}@example.com`, "18+");
       const r = racing(sql, BEFORE_INSERT, () => sql.run("UPDATE users SET buy_band = ? WHERE id = ?", band, ann.id));
-      expect(await recordCheckout(r, ann, "coins-200", `cs_test_band_${i}`, T0, "US"), String(band)).toEqual({ ok: false, message: line });
+      expect(await recordCheckout(r, ann, "coins-200", `cs_test_band_${i}`, T0, "US", false), String(band)).toEqual({ ok: false, message: line });
       expect(r.raced()).toBe(true);
     }
     expect(await purchases(sql)).toEqual([]);
@@ -508,7 +512,7 @@ describe("paused (PAUSE_PAYMENTS)", () => {
   it("every Buy greyed with the pause's line, right after a guest's; no checkout, no band taken; a checkout paid before is still credited", async () => {
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_before", T0, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_before", T0, "US", false)).toMatchObject({ ok: true });
     expect(await buyStatus(sql, ann.id, "US", T0 + MIN, true)).toMatchObject({ line: "Buying is paused for a moment.", askBand: false, held: false, leftCents: null });
     expect((await buyStatus(sql, ann.id, "US", T0 + MIN, true)).packs.map((p) => p.line)).toEqual(all(BUY_LINES.paused));
     expect(await recordCheckout(sql, ann, "coins-200", "cs_test_paused", T0 + 40 * MIN, "US", true)).toEqual({ ok: false, message: BUY_LINES.paused });
@@ -530,12 +534,12 @@ describe("PAYMENTS.live is the server's switch (Dec 3, the money review's first 
   it("off: every Buy greyed with its own line before anything else, no band asked or stored, no checkout; a session paid before is still credited", async () => {
     const { sql } = await world();
     const ann = await buyer(sql, "ann@example.com", "18+");
-    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_before", T0, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, "coins-200", "cs_test_before", T0, "US", false)).toMatchObject({ ok: true });
     sale.live = false;
     // (Each function's own default is the setting, so a caller that forgets the switch keeps sales closed.)
     expect(await buyStatus(sql, ann.id, "US", T0 + MIN)).toMatchObject({ line: BUY_LINES.notOnSale, askBand: false, held: false, leftCents: null });
     expect(await lines(sql, ann.id, T0 + MIN)).toEqual(all(BUY_LINES.notOnSale));
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_live_probe0001", T0 + 40 * MIN, "US")).toEqual({ ok: false, message: BUY_LINES.notOnSale });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_live_probe0001", T0 + 40 * MIN, "US", false)).toEqual({ ok: false, message: BUY_LINES.notOnSale });
     expect(await purchases(sql)).toEqual([{ session_id: "cs_test_before", status: "pending" }]);
     expect(await creditPurchase(sql, await paid(sql, "cs_test_before"), T0 + 2 * MIN)).toMatchObject({ ok: true, credited: "now" });
     // No age asked of anyone while nothing can be bought, and its line comes before every other (a guest's, the pause's, a hold's).
@@ -560,6 +564,16 @@ describe("PAYMENTS.live is the server's switch (Dec 3, the money review's first 
     expect(salesOpen({ SALES_TEST: "0" })).toBe(false);
     sale.live = true;
     expect(salesOpen({})).toBe(true);
+  });
+
+  it("on with the test key still in: Stripe's test card sells to admins only, never free coins to players (PR 8's review, S2)", () => {
+    const test = { STRIPE_SECRET_KEY: "sk_test_51FakeKeyForTests" };
+    const live = { STRIPE_SECRET_KEY: "sk_live_51RealKey" };
+    for (const on of [true, false]) {
+      sale.live = on;
+      expect([salesFor(test, true), salesFor(test, false)]).toEqual([true, false]);
+      expect([salesFor(live, true), salesFor(live, false)]).toEqual([on, on]);
+    }
   });
 });
 

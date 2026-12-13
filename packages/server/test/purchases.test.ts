@@ -73,7 +73,7 @@ async function paid(sql: Sql, session: string, over: Partial<PaidSession> = {}):
 }
 /** A pack bought and paid at `now`: its checkout, then its credit. */
 async function buy(sql: Sql, user: User, coins: number, session: string, now = T0) {
-  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US")).toMatchObject({ ok: true });
+  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US", false)).toMatchObject({ ok: true });
   expect(await creditPurchase(sql, await paid(sql, session), now)).toMatchObject({ ok: true, credited: "now", coins });
 }
 
@@ -147,8 +147,8 @@ describe("a checkout, and its credit: once, never a guest's", () => {
   it("a checkout is a pending row with its pack's coins and price as they are then; the same session again changes nothing", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0, "US")).toEqual({ ok: true, pack: pack(520) });
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0 + 5, "US")).toEqual({ ok: true, pack: pack(520) });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0, "US", false)).toEqual({ ok: true, pack: pack(520) });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0 + 5, "US", false)).toEqual({ ok: true, pack: pack(520) });
     const ref = await refOf(sql, "cs_test_ann_1");
     expect(ref).toMatch(/^[0-9a-f]{24}$/);
     expect(await sql.all("SELECT * FROM purchases")).toEqual([
@@ -171,24 +171,24 @@ describe("a checkout, and its credit: once, never a guest's", () => {
     ]);
     // Someone else's session, an unknown pack, a session id that isn't one.
     const bo = await signedIn(sql, "bo@example.com");
-    expect(await recordCheckout(sql, bo, "coins-200", "cs_test_ann_1", T0, "US")).toEqual({ ok: false, message: "That checkout isn't yours." });
-    expect(await recordCheckout(sql, bo, "coins-7", "cs_test_bo_1", T0, "US")).toEqual({ ok: false, message: "That coin pack isn't sold." });
-    await expect(recordCheckout(sql, bo, "coins-200", "cs'; DROP TABLE purchases; --", T0, "US")).rejects.toThrow(/not a session id/);
+    expect(await recordCheckout(sql, bo, "coins-200", "cs_test_ann_1", T0, "US", false)).toEqual({ ok: false, message: "That checkout isn't yours." });
+    expect(await recordCheckout(sql, bo, "coins-7", "cs_test_bo_1", T0, "US", false)).toEqual({ ok: false, message: "That coin pack isn't sold." });
+    await expect(recordCheckout(sql, bo, "coins-200", "cs'; DROP TABLE purchases; --", T0, "US", false)).rejects.toThrow(/not a session id/);
     expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 1 });
     // Another pack for the same session is refused, and the answer is always the pack as stored (review n2): here a price from before.
-    expect(await recordCheckout(sql, ann, "coins-6000", "cs_test_ann_1", T0 + 6, "US")).toEqual({ ok: false, message: "That checkout is for another coin pack." });
+    expect(await recordCheckout(sql, ann, "coins-6000", "cs_test_ann_1", T0 + 6, "US", false)).toEqual({ ok: false, message: "That checkout is for another coin pack." });
     await sql.run("UPDATE purchases SET coins = 500, cents = 450 WHERE session_id = 'cs_test_ann_1'");
-    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0 + 7, "US")).toEqual({ ok: true, pack: { id: "coins-520", coins: 500, cents: 450 } });
+    expect(await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0 + 7, "US", false)).toEqual({ ok: true, pack: { id: "coins-520", coins: 500, cents: 450 } });
     expect(await sql.first("SELECT ref, pack, coins, cents FROM purchases")).toEqual({ ref, pack: "coins-520", coins: 500, cents: 450 });
   });
 
   it("guests can't buy: no checkout, and no credit even for a row that got past (checked in the statement too)", async () => {
     const { sql } = await world();
     const { user: gus } = await createGuest(sql, T0, "Gus");
-    expect(await recordCheckout(sql, gus, "coins-200", "cs_test_gus_1", T0, "US")).toEqual({ ok: false, message: "Sign in to buy coins." });
+    expect(await recordCheckout(sql, gus, "coins-200", "cs_test_gus_1", T0, "US", false)).toEqual({ ok: false, message: "Sign in to buy coins." });
     // (A stale signed-in view of a guest: the account is read as stored, never this view, so the read refuses it, PR 6. The
     // statement's own signed-in check, against a change after that read: who-buys.test.ts, "signed out of its identity".)
-    expect(await recordCheckout(sql, { ...gus, email: "gus@example.com" }, "coins-200", "cs_test_gus_1", T0, "US")).toEqual({ ok: false, message: "Sign in to buy coins." });
+    expect(await recordCheckout(sql, { ...gus, email: "gus@example.com" }, "coins-200", "cs_test_gus_1", T0, "US", false)).toEqual({ ok: false, message: "Sign in to buy coins." });
     expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 0 });
     await sql.run("INSERT INTO purchases (session_id, ref, user_id, pack, coins, cents, created_at) VALUES ('cs_test_gus_2', 'r-gus', ?, 'coins-200', 200, 199, ?)", gus.id, T0);
     expect(await creditPurchase(sql, await paid(sql, "cs_test_gus_2"), T0)).toEqual({ ok: false, why: "guest" });
@@ -210,7 +210,7 @@ describe("a checkout, and its credit: once, never a guest's", () => {
   it("credits once: its coins into the wallet and the purchase, one op `pay:<session>`; again, or three at once, pay nothing more", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
-    await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0 - 60_000, "US");
+    await recordCheckout(sql, ann, "coins-520", "cs_test_ann_1", T0 - 60_000, "US", false);
     const s = await paid(sql, "cs_test_ann_1");
     expect(await creditPurchase(sql, s, T0)).toEqual({ ok: true, credited: "now", coins: 520, user: ann.id });
     expect(await creditPurchase(sql, s, T0 + 1)).toEqual({ ok: true, credited: "before", coins: 520, user: ann.id });
@@ -230,7 +230,7 @@ describe("a checkout, and its credit: once, never a guest's", () => {
       { op_id: `pay:${ref}`, leg: 1, account: acct, asset_kind: "purchase", asset_id: ref, delta: 520, reason: "purchase", source_id: ref },
     ]);
     // Three at once of another session: one credits.
-    await recordCheckout(sql, ann, "coins-200", "cs_test_ann_2", T0, "US");
+    await recordCheckout(sql, ann, "coins-200", "cs_test_ann_2", T0, "US", false);
     const s2 = await paid(sql, "cs_test_ann_2");
     const race = await Promise.all([creditPurchase(sql, s2, T0 + 2), creditPurchase(sql, s2, T0 + 2), creditPurchase(sql, s2, T0 + 2)]);
     expect(race.map((r) => (r.ok ? r.credited : r.why)).sort()).toEqual(["before", "before", "now"]);
@@ -238,11 +238,11 @@ describe("a checkout, and its credit: once, never a guest's", () => {
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
-  it("pays nothing for a session we never made, one not paid, a price or currency not the row's, one not pending", async () => {
+  it("pays nothing for a session we never made, one not paid, a price or currency not the row's, one not pending (one marked expired but paid anyway: recorded unclaimed, to refund at once, PR 8)", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     const bo = await signedIn(sql, "bo@example.com");
-    await recordCheckout(sql, ann, "coins-1100", "cs_test_ann_1", T0, "US");
+    await recordCheckout(sql, ann, "coins-1100", "cs_test_ann_1", T0, "US", false);
     const s = await paid(sql, "cs_test_ann_1");
     expect(await creditPurchase(sql, { ...s, id: "cs_test_nobody" }, T0)).toEqual({ ok: false, why: "unknown" });
     expect(await creditPurchase(sql, { ...s, paid: false }, T0)).toEqual({ ok: false, why: "unpaid" });
@@ -253,7 +253,7 @@ describe("a checkout, and its credit: once, never a guest's", () => {
     expect(await coinsOf(sql, ann.id)).toBe(0);
     expect(await coinsOf(sql, bo.id)).toBe(0);
     expect(await sql.first("SELECT COUNT(*) AS n FROM ledger")).toEqual({ n: 0 });
-    expect(await sql.first("SELECT remaining, paid_at FROM purchases")).toEqual({ remaining: 0, paid_at: null });
+    expect(await sql.first("SELECT remaining, status, paid_at, payment_intent FROM purchases")).toEqual({ remaining: 0, status: "unclaimed", paid_at: T0, payment_intent: s.paymentIntent });
   });
 });
 
@@ -264,7 +264,7 @@ describe("spending: earned coins first, then the oldest purchase's", () => {
     await earn(sql, ann.id, 30);
     // (Paid in this order: B's checkout began first, but A was paid first, so A is the older purchase. B began 2 hours before A did,
     // so it wasn't open by then: one open checkout at a time, PR 6.)
-    await recordCheckout(sql, ann, "coins-520", "cs_test_B", T0 - 2 * 3_600_000, "US");
+    await recordCheckout(sql, ann, "coins-520", "cs_test_B", T0 - 2 * 3_600_000, "US", false);
     await buy(sql, ann, 200, "cs_test_A", T0 + 1000);
     expect(await creditPurchase(sql, await paid(sql, "cs_test_B"), T0 + 2000)).toMatchObject({ credited: "now" });
     expect(await coinSplit(sql, ann.id)).toEqual({ coins: 750, bought: 720, earned: 30 });
@@ -405,8 +405,8 @@ describe("the guarded race: a change between the read and the write changes noth
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     // (A began 2 hours before B, so it wasn't open by then: one open checkout at a time, PR 6.)
-    await recordCheckout(sql, ann, "coins-520", "cs_test_A", T0 - 2 * 3_600_000, "US");
-    await recordCheckout(sql, ann, "coins-200", "cs_test_B", T0, "US");
+    await recordCheckout(sql, ann, "coins-520", "cs_test_A", T0 - 2 * 3_600_000, "US", false);
+    await recordCheckout(sql, ann, "coins-200", "cs_test_B", T0, "US", false);
     // Expired meanwhile: the account's there, the purchase isn't pending.
     const expire = () => sql.run("UPDATE purchases SET status = 'expired' WHERE session_id = 'cs_test_B'");
     expect(await creditPurchase(racing(sql, 1, expire), await paid(sql, "cs_test_B"), T0 + 1)).toEqual({ ok: false, why: "not-pending" });
@@ -499,7 +499,7 @@ describe("refundable: unspent coins of purchases paid in the last 14 days, never
     const ann = await signedIn(sql, "ann@example.com");
     await buy(sql, ann, 200, "cs_test_A", T0);
     await buy(sql, ann, 520, "cs_test_B", T0 + 5 * DAY);
-    await recordCheckout(sql, ann, "coins-6000", "cs_test_C", T0 + 6 * DAY, "US");
+    await recordCheckout(sql, ann, "coins-6000", "cs_test_C", T0 + 6 * DAY, "US", false);
     expect((await refundable(sql, ann.id, T0 + 10 * DAY)).coins).toBe(720);
     expect((await refundable(sql, ann.id, T0 + 14 * DAY - 1)).coins).toBe(720);
     expect(await refundable(sql, ann.id, T0 + 14 * DAY)).toEqual({
@@ -528,7 +528,7 @@ describe("deleting the account, and Download my data", () => {
     await earn(sql, ann.id, 50);
     await buy(sql, ann, 520, "cs_test_A", T0);
     await buyItem(sql, ann.id, STORM, T0 + 1);
-    await recordCheckout(sql, ann, "coins-200", "cs_test_B", T0 + 2, "US");
+    await recordCheckout(sql, ann, "coins-200", "cs_test_B", T0 + 2, "US", false);
     await buy(sql, bo, 200, "cs_test_bo", T0);
     // (A refund row as PR 9 will write it, with its comment.)
     await sql.run(
@@ -693,7 +693,7 @@ describe("deleting the account, and Download my data", () => {
   it("paid after the account was deleted: no coins, and the payment kept on the sales record as unclaimed, once (review m1)", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
-    await recordCheckout(sql, ann, "coins-520", "cs_test_P", T0, "US");
+    await recordCheckout(sql, ann, "coins-520", "cs_test_P", T0, "US", false);
     await deleteAccount(sql, ann, T0 + 1);
     expect(await rowOf(sql, "cs_test_P")).toMatchObject({ user_id: "deleted", ref: null, status: "pending", payment_intent: null, paid_at: null });
     // Then paid on Stripe's page (open up to 30 minutes).

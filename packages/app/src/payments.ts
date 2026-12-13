@@ -1,15 +1,20 @@
 import { BUY_LINES, PAYMENTS, buyBandOf, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { api, refreshProfile } from "./account.ts";
+import { api, newRequestId, refreshProfile } from "./account.ts";
 
 /**
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
  * the server's answer (`GET /api/buy`, core's BuyStatus) as it is, with no rule of its own: every greyed line is the server's, and every
  * pack's coins and price are the server's too (packRows; review M2), so a cached app never shows a price the server won't charge. The
- * checkout is a stand-in until PR 8 (`checkout` below is the one function PR 8 replaces with Stripe's).
+ * checkout (PR 8, Dec 13) is Stripe's page where the server has a key (`startStripeCheckout`, then back to `/shop?paid=<session>`:
+ * `checkoutReturn`, `confirmPaid`), else the test servers' stand-in (`checkout`, TEST_SWITCHES), as the server's answer says (`checkout`).
  */
 
-/** GET /api/buy: core's BuyStatus, and whether the heads-up comes first. */
-export type BuyAnswer = BuyStatus & { headsUp: boolean };
+/**
+ * GET /api/buy: core's BuyStatus, and whether the heads-up comes first. Since PR 8: how this server takes payment (`checkout`: Stripe's
+ * page, the test servers' stand-in, or none; missing from an older server: the stand-in) and whether its sales are test sales
+ * (`testMode`: Stripe's test key, no real money).
+ */
+export type BuyAnswer = BuyStatus & { headsUp: boolean; checkout?: "stripe" | "stand-in" | "none"; testMode?: boolean };
 
 /** Every line the coin screen shows of its own (the greyed lines are the server's: core's BUY_LINES). Eric's words of Dec 2. */
 export const COIN_WORDS = {
@@ -21,10 +26,19 @@ export const COIN_WORDS = {
   refunds:
     "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
   firstPurchase: "Your coins are in. Your refundable balance is always in your profile.",
-  // TODO(payments PR 8): the stand-in checkout's words go with it (Coins.tsx FakeCheckout, the server's fakeCheckout and /api/buy/fake).
+  // (The test servers' stand-in checkout, kept with PR 8 for the e2e: Coins.tsx FakeCheckout, the server's fakeCheckout and /api/buy/fake.)
   fakeTitle: "Test checkout",
   fake: "Payments aren't connected yet, so this stands in for the payment page. No money is charged.",
   fakeOff: "Test payments are off on this site.",
+  // ---- Stripe's checkout (PR 8, Dec 13) ----
+  checkoutTitle: "Checkout",
+  stripe: "You'll pay on Stripe's secure page, and then you'll come back here with your coins.",
+  /** Stripe's test key (admins only while packs aren't on sale): the coin pop-up's line and the checkout's. */
+  testMode: "Test mode: no real money.",
+  testCard: "Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242, with any future date and any security code.",
+  /** Back from Stripe's page: still asking the server, or the checkout left. */
+  checking: "Checking your payment…",
+  canceled: "You left the checkout, so no money was taken.",
   noPurchases: "You haven't bought any coins.",
   tapPrice: "Tap a price to buy.",
   // ---- Refunds and item returns (PR 9, Dec 2). The greyed lines are the server's (core's REFUND_LINES). ----
@@ -207,12 +221,53 @@ export async function returnShopItem(item: string): Promise<{ coins: number }> {
 export const chargebackSeen = () => post<{ ok: true }>("/api/buy/notice", {}).catch(() => undefined);
 
 /**
- * The checkout, the one function PR 8 replaces: today the stand-in (POST /api/buy/fake, a checkout made and paid at once through the
- * real rule and credit, only where the server's test switches are on); PR 8 sends the player to Stripe's page and credits on the way
- * back. Answers the coins and whether this was the first purchase (the one-time pop-up), or throws the server's line.
+ * The test servers' stand-in checkout (POST /api/buy/fake, a checkout made and paid at once through the real rule and credit, only where
+ * the server's test switches are on and it has no Stripe key). Answers the coins and whether this was the first purchase (the one-time
+ * pop-up), or throws the server's line.
  */
 export async function checkout(pack: string): Promise<{ coins: number; first: boolean }> {
   const r = await api<{ coins: number; first: boolean }>("/api/buy/fake", { method: "POST", body: JSON.stringify({ pack }) });
   await refreshProfile().catch(() => undefined);
   return r;
+}
+
+/** A Buy's request id, one per checkout card: a retried Pay makes the same Stripe session (the server's idempotency key). */
+export const checkoutRequest = () => newRequestId();
+
+/**
+ * Stripe's payment page for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
+ * with `reload`), and this Buy's request id. Answers the page's address; the caller goes there. Throws the server's line (`reload` on it
+ * when the packs should be read again).
+ */
+export async function startStripeCheckout(pack: { id: string; cents: number }, request: string): Promise<string> {
+  const r = await api<{ url: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request }) });
+  if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(BUY_LINES.retry);
+  return r.url;
+}
+
+/** What the way back from Stripe answers: the coins added, still confirming, or why not (the server's line). */
+export type PaidAnswer = { status: "paid"; coins: number; first: boolean } | { status: "pending"; message: string } | { status: "ended"; message: string };
+
+/** Back from Stripe's page: the server credits the account's own checkout from Stripe's word (never from this address's). */
+export async function confirmPaid(session: string): Promise<PaidAnswer> {
+  const r = await api<PaidAnswer>("/api/buy/paid", { method: "POST", body: JSON.stringify({ session }) });
+  if (r.status === "paid") await refreshProfile().catch(() => undefined);
+  return r;
+}
+
+let returned: string | null | undefined;
+/**
+ * Back from Stripe's page (PR 8): `/shop?paid=<session>` after paying, `/shop?paid=canceled` after leaving it. Read once (the shop's
+ * first open on /shop), then tidied out of the address bar. Null: not back from Stripe.
+ */
+export function checkoutReturn(): string | null {
+  if (returned !== undefined) return returned;
+  if (typeof location === "undefined" || location.pathname !== "/shop") return null;
+  const q = new URLSearchParams(location.search);
+  returned = q.get("paid");
+  if (returned !== null) {
+    q.delete("paid");
+    history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
+  }
+  return returned;
 }

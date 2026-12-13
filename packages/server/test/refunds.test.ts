@@ -79,7 +79,7 @@ async function signedIn(sql: Sql, email: string, now = T0) {
 }
 /** A pack bought and paid at `now` (tax 12 cents), as PR 8's checkout and webhook will. Answers its order number. */
 async function buy(sql: Sql, user: User, coins: number, session: string, now = T0): Promise<string> {
-  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US")).toMatchObject({ ok: true });
+  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US", false)).toMatchObject({ ok: true });
   const p = pack(coins);
   const paid = { id: session, paid: true, subtotalCents: p.cents, taxCents: 12, currency: "usd", paymentIntent: `pi_${session}`, cardCountry: "US" };
   expect(await creditPurchase(sql, paid, now)).toMatchObject({ ok: true, credited: "now", coins });
@@ -426,11 +426,11 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
     const status = await buyStatus(sql, ann.id, "US", T0 + 2 * HOUR);
     expect(status).toMatchObject({ line: BUY_LINES.belowZero, held: false });
     expect(status.packs.map((p) => p.line)).toEqual(PAYMENTS.packs.map(() => BUY_LINES.belowZero));
-    expect(await recordCheckout(sql, ann, pack(520).id, "cs_test_neg0000002", T0 + 2 * HOUR, "US")).toEqual({ ok: false, message: BUY_LINES.belowZero });
+    expect(await recordCheckout(sql, ann, pack(520).id, "cs_test_neg0000002", T0 + 2 * HOUR, "US", false)).toEqual({ ok: false, message: BUY_LINES.belowZero });
     // Paid back by playing: buying again.
     await earn(sql, ann.id, price(STORM), T0 + 3 * HOUR);
     expect((await buyStatus(sql, ann.id, "US", T0 + 3 * HOUR)).line).toBeNull();
-    expect(await recordCheckout(sql, ann, pack(520).id, "cs_test_neg0000002", T0 + 3 * HOUR, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(sql, ann, pack(520).id, "cs_test_neg0000002", T0 + 3 * HOUR, "US", false)).toMatchObject({ ok: true });
   });
 
   it("the checkout's statement refuses a balance that went below zero between its read and its write", async () => {
@@ -449,7 +449,7 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
         return sql.run(q, ...p);
       },
     };
-    expect(await recordCheckout(racing, bo, pack(200).id, "cs_test_race000002", T0 + HOUR, "US")).toEqual({ ok: false, message: BUY_LINES.belowZero });
+    expect(await recordCheckout(racing, bo, pack(200).id, "cs_test_race000002", T0 + HOUR, "US", false)).toEqual({ ok: false, message: BUY_LINES.belowZero });
     expect(raced).toBe(true);
     expect(await sql.first("SELECT COUNT(*) AS n FROM purchases WHERE session_id = 'cs_test_race000002'")).toEqual({ n: 0 });
   });

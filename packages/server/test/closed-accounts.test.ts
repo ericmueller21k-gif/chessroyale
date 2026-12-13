@@ -47,7 +47,7 @@ async function signedIn(sql: Sql, email: string, now = T0) {
 }
 /** A pack bought and paid at `now`, as PR 8's checkout and webhook will. */
 async function buy(sql: Sql, user: User, coins: number, session: string, now = T0): Promise<string> {
-  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US")).toMatchObject({ ok: true });
+  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US", false)).toMatchObject({ ok: true });
   const p = pack(coins);
   const paid = { id: session, paid: true, subtotalCents: p.cents, taxCents: 12, currency: "usd", paymentIntent: `pi_${session}`, cardCountry: "US" };
   expect(await creditPurchase(sql, paid, now)).toMatchObject({ ok: true, credited: "now", coins });
@@ -596,7 +596,7 @@ describe("a closed account's email can't buy again (Eric, Dec 2; docs/decisions/
     expect(status).toMatchObject({ line: BUY_LINES.held, askBand: false, held: true, leftCents: null });
     expect(status.packs.every((p) => p.line === BUY_LINES.held)).toBe(true);
     expect(await answerBand(sql, again.id, "18+", "US", later)).toEqual({ ok: false, message: BUY_LINES.held });
-    expect(await recordCheckout(sql, again, pack(200).id, "cs_test_again_1", later, "US")).toEqual({ ok: false, message: BUY_LINES.held });
+    expect(await recordCheckout(sql, again, pack(200).id, "cs_test_again_1", later, "US", false)).toEqual({ ok: false, message: BUY_LINES.held });
     expect(await sql.all("SELECT session_id FROM purchases WHERE user_id = ?", again.id)).toEqual([]);
     // Its own download says so (never which account it was).
     expect(((await accountDownload(sql, again, later)).purchases as { closedAccountBefore: boolean }).closedAccountBefore).toBe(true);
@@ -621,7 +621,7 @@ describe("a closed account's email can't buy again (Eric, Dec 2; docs/decisions/
       const again = await fresh(sql, "email", email, soon);
       expect(await buyStatus(sql, again.id, "US", soon)).toMatchObject({ line: BUY_LINES.held, askBand: false });
       expect(await answerBand(sql, again.id, "18+", "US", soon)).toEqual({ ok: false, message: BUY_LINES.held });
-      expect(await recordCheckout(sql, again, pack(200).id, `cs_test_soon_${i}`, soon, "US")).toEqual({ ok: false, message: BUY_LINES.held });
+      expect(await recordCheckout(sql, again, pack(200).id, `cs_test_soon_${i}`, soon, "US", false)).toEqual({ ok: false, message: BUY_LINES.held });
       expect(await sql.all("SELECT session_id FROM purchases WHERE user_id = ?", again.id)).toEqual([]);
     }
     // Reopened: the bar goes with the closing, and the +tag account may buy.
@@ -641,11 +641,11 @@ describe("a closed account's email can't buy again (Eric, Dec 2; docs/decisions/
     for (const [kind, hash] of await identityHashes(vic)) await sql.run("INSERT INTO closed_identities (kind, hash, at) VALUES (?, ?, ?)", kind, hash, T0);
     const blind: Sql = { ...sql, first: <T>(q: string, ...p: unknown[]) => (q.includes("FROM closed_identities") ? Promise.resolve({ hit: 0 } as T) : sql.first<T>(q, ...p)) };
     expect((await buyStatus(blind, vic.id, "US", T0 + 1)).line).toBeNull();
-    expect(await recordCheckout(blind, vic, pack(200).id, "cs_test_vic_1", T0 + 1, "US")).toMatchObject({ ok: false });
+    expect(await recordCheckout(blind, vic, pack(200).id, "cs_test_vic_1", T0 + 1, "US", false)).toMatchObject({ ok: false });
     expect(await sql.all("SELECT session_id FROM purchases WHERE user_id = ?", vic.id)).toEqual([]);
     // (Without the row, the same blind reads check out: the statement's bar was what refused.)
     await sql.run("DELETE FROM closed_identities");
-    expect(await recordCheckout(blind, vic, pack(200).id, "cs_test_vic_2", T0 + 2, "US")).toMatchObject({ ok: true });
+    expect(await recordCheckout(blind, vic, pack(200).id, "cs_test_vic_2", T0 + 2, "US", false)).toMatchObject({ ok: true });
   });
 
   it("an admin's Erase keeps the Google id and the email too; a player's own Delete account of an open account keeps nothing", async () => {

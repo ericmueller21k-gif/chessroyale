@@ -24,9 +24,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   order number, newest first). A guest where sign-in is set up sees the line and Settings → Purchases greyed, and a tap opens the sign-up
   prompt. **The order number** comes from the checkout's session (`orderNumber`: the first 12 bytes of its SHA-256, in fours); support finds
   a purchase by it with `findOrder`, a deleted account's kept sale too. The ledger `ref` is never shown, emailed or sent to Stripe (review
-  M1). **The checkout is a stand-in** until PR 8: `POST /api/buy/fake` (only where TEST_SWITCHES is on) records and credits at once through
-  `recordCheckout` and `creditPurchase`; the app's `checkout()` is the one function PR 8 replaces, and PR 8 deletes the server's
-  `fakeCheckout`, the app's `FakeCheckout` and `COIN_WORDS.fake*` (each marked `TODO(payments PR 8)`).
+  M1). **The checkout is Stripe's page** (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md);
+  `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
+  to Stripe; back at `/shop?paid=<session>` the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
+  address's: "N coins added."; `?paid=canceled`: no money taken). A test key sells to admins only ("Test mode: no real money."), even
+  with `PAYMENTS.live` on; a live key sells to everyone while it's on, else to nobody (`salesFor`). With no key and TEST_SWITCHES on (the e2e), the stand-in `POST /api/buy/fake` stays.
 - **Refunds** (PR 9, Dec 2; [2026-12-02-refunds.md](../decisions/2026-12-02-refunds.md); purchases.ts `refundCoins`, core's `refundOffer`):
   each purchase in Purchases has its Refund all the time: "Refund $4.99 (520 coins)" while it applies, else greyed "Refund" with the
   server's reason under it (`REFUND_LINES`: past 14 days, spent, refunded, charged back, held; three lines' room, the longest reason's at
@@ -36,11 +38,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   the tax paid goes back in the same proportion). **Coins first, money second:** one op `refund:<ref>` takes the coins and the
   purchase's unspent coins to 0 (ledger.ts `takeBackLegs`), marks it `refunded` (the whole pack) or `part_refunded` with
   `refunded_cents` (before tax), writes the refunds row (kind `coins`, pending) and counts toward the hold (`holdCount`), guarded on the
-  read (read again once); then the money through the server's seam **`SendRefund`** (`standInRefund` until PR 8: a `fake_` session's is
+  read (read again once); then the money through the server's seam **`SendRefund`** (stripe.ts `refundSender`: Stripe's Refund API, the payment's refunds listed first so a key used before is never sent twice; a `fake_` session's is
   sent at once; key `<session>:<kind>`, never a ref). A purchase is refunded once. **Money that failed to send is sent again** (Dec 3, the
   money review's issue 5; [2026-12-03-unsent-refunds.md](../decisions/2026-12-03-unsent-refunds.md); `retryRefunds`): the Worker's 15-minute
   schedule sends each `pending` row again by the same key, for `PAYMENTS.refundRetryHours` (23) after it was made (inside Stripe's 24 hours,
-  so it can't refund twice), at most `refundRetryPerRun` (20) a run; later ones wait for support. Opened items stay. Then the refund message (Eric's
+  so it can't refund twice), at most `refundRetryPerRun` (20) a run; later ones wait for support, and ops is alerted (`stuckRefunds`). Opened items stay. Then the refund message (Eric's
   words; **`POST /api/buy/refund/comment`** {order, comment}: Submit greyed until there's text, kept once, `commentMax`). Refunds work
   while paused (`PAUSE_PAYMENTS`). **While held, Refund is greyed** with `REFUND_LINES.held` (no reason, no date) and refused, the write
   guarded on it too (Eric, Dec 2: "abuse quietly greys refunds (the hold)"); support's email path still refunds. **The refund flow's
@@ -53,7 +55,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   if worn) and gives its price back where it came from (each purchase it drew on still `paid` gets its share; the rest is earned), guarded
   on the count in its statement. A returned item can be bought again: its buy op is `shop:<ledger id>:<item>:r<n>` (`shopOpId`). Returns
   move no money, so they don't count toward the hold.
-- **Chargebacks** (PR 9; `chargeback`, for PR 8's `charge.dispute.created`, by payment intent): never fought. Every coin of the purchase not
+- **Chargebacks** (PR 9; `chargeback`, from the webhook's `charge.dispute.created` by payment intent, `opened` its `created` × 1000; one
+  that closes the account has the live hub forget it and its open checkouts closed): never fought. Every coin of the purchase not
   refunded already comes back off the wallet (it can go below zero: earned coins pay it back first), its unspent coins to 0, `disputed`,
   `chargebacks` + 1 and the hold's count, in one batch keyed by its refunds row (`chargeback:<ref>`, once). Its one-time message shows on
   home the next time the app opens (`chargebackNotice` in `/api/me` while `chargebacks` > `chargeback_seen`; **`POST /api/buy/notice`**).
@@ -142,11 +145,19 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   or not), and the Handbook's Prices section says so. A session paid before it went off is still credited, and refunds work. Each function
   that takes it (`buyStatus`, `answerBand`, `recordCheckout`) defaults to the setting, so a caller that forgets it keeps sales closed. A
   test server opens sales with `SALES_TEST` (the e2e's: [ops.md](ops.md), "Test switches"); the unit tests that buy mock `PAYMENTS.live`.
-- **Nothing is sold yet.** Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
+- **Nothing is sold to players yet** (only admins' test payments: PR 8). Built: the storage (PR 5, Nov 26; [2026-11-26-purchases-storage.md](../decisions/2026-11-26-purchases-storage.md));
   who may buy (PR 6, Nov 26; [2026-11-26-who-may-buy.md](../decisions/2026-11-26-who-may-buy.md)). The coin screen (PR 7, above). Refunds,
-  item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Not yet: Stripe (PR 8: the
-  checkout, the webhook that credits, the refund seam's real call, Dashboard refunds, the retry).
-  Nothing calls the checkout or the credit yet but tests and the stand-in checkout.
+  item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Stripe (PR 8, Dec 13: below).
+- **Stripe** (PR 8; `stripe.ts`: form-encoded `fetch` with `STRIPE_SECRET_KEY`, no SDK, `Stripe-Version` pinned; `checkout.ts`). The
+  session: `mode=payment`, the pack's price inline before tax, cards (and wallets) only, Stripe Tax only while the account's tax settings
+  are active, `expires_at` 31 minutes, its Idempotency-Key a hash of the account and the request id, no `client_reference_id`, email or
+  metadata. **`POST /api/stripe/webhook`** (`STRIPE_WEBHOOK_SECRET`; missing: 503): the signature checked first (HMAC-SHA256, every
+  `v1`, constant time, 300 s), then `checkout.session.completed` (the session read from Stripe and credited), `.expired`, `charge.refunded`
+  (a **Dashboard refund**, ours carrying metadata `key` skipped: `dashboardRefund`, once by Stripe's id, the coins back in proportion, all
+  of them when in full, one count; one that sends the money of our own pending or failed refund **settles that refund** instead, and the
+  retry's list-first takes it as ours too, so nothing is booked or sent twice), `charge.dispute.created`; a dispute closed won and a failed
+  refund alert ops. A paid session whose amount or currency isn't ours is `unclaimed` and refunded whole. The 15-minute schedule
+  sweeps pending checkouts past their minutes (`sweepCheckouts`). Delete account expires its open sessions first.
 - **The public pages** (PR 11, Dec 2; [2026-12-02-payments-public-pages.md](../decisions/2026-12-02-payments-public-pages.md)), in the
   Handbook: **Coins and prices** and **Refunds** (`handbook/content.ts`: the packs, a key's price, the refund policy, the pause; every
   number from `PAYMENTS`; the key's price is core's `keyPrice()`, as the Shop's card charges it since Dec 3; "Coin packs aren't on sale
@@ -206,7 +217,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   in that convention frees more than a price; the review's M2); never `expired`, `unclaimed`, or the checkout still open (a new Buy
   replaces it).
 - **One open checkout at a time** (every account): open = pending and made less than `checkoutMinutes` (30) ago. A new Buy replaces
-  it: PR 8 expires each open one at Stripe (`openCheckouts`), then here (`expireCheckout`: pending → `expired`), then makes the new
+  it: a Buy closes each pending one at Stripe first (`pendingCheckouts`; one paid meanwhile is credited), then here (`expireCheckout`: pending → `expired`), then makes the new
   one. Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
 - **A checkout** (`recordCheckout(sql, user, pack, session, now, country)`, PR 8 calls it once Stripe has made the session, with the
   request's country): a pending row with the pack's coins and price as they are then, and its ledger reference; only by the rule
@@ -216,14 +227,16 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   a refusal answers its line (PR 8 then expires the session it made). The same session again changes nothing and answers the pack as
   stored while it's pending; one paid or expired since is refused ("That checkout has ended. Try again.": a retry never sends the
   player to a session that has ended; the review's n4); another pack for it is refused ("That checkout is for another coin pack.").
-  `recordCheckout`'s last argument is the pause (PR 8 passes `isPaused(env, "payments")`; `buyStatus` and `answerBand` take it too).
-- **Credit once** (`creditPurchase`, PR 8's webhook and return check): a paid session credits its row's coins (never the session's word)
+  `recordCheckout`'s `paused` argument is required (startCheckout passes `isPaused(env, "payments")`; `buyStatus` and `answerBand` take it too).
+- **Credit once** (`creditPurchase`, from the webhook, the return check and the sweep): a paid session credits its row's coins (never the session's word)
   to its row's account (our row maps the session to its buyer; the session carries no account) in one op `pay:<ref>`, reason
   `purchase`: coins +N and purchase +N, the row marked paid (when, the tax, the payment intent, the card's country) in the same batch.
   A second call, or several at once, pay nothing more. Nothing at all for a session never recorded, not paid, not in USD, at another
-  price, or a row no longer pending.
+  price, or a row no longer pending (one marked expired but paid anyway is recorded `unclaimed`, as is a card from outside
+  `PAYMENTS.buyers.countries` or with no country: PR 8). Every `unclaimed` row is refunded at once in full, price and tax
+  (`refundUnclaimed`: kind `unclaimed`, no count toward the hold).
 - **Paid with no account to credit** (deleted since the checkout, or a guest's; the review's m1; closed since, PR 6): no coins, but the
-  payment is recorded on the row in one guarded UPDATE (only while pending): `payment_intent`, `card_country`, `tax_cents`, `paid_at`,
+  payment is recorded on the row in one guarded UPDATE (only while pending or expired): `payment_intent`, `card_country`, `tax_cents`, `paid_at`,
   status **`unclaimed`**, `remaining` 0. The credit answers `gone`, `guest` or `closed` (its op's statement checks closed too); the
   row's status says what's to do (`unclaimed`: refund it; `paid`: credited before the account went). A hold started since doesn't stop
   a credit (it stops new checkouts).
@@ -267,7 +280,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | Table / columns | What | Kept |
 | --- | --- | --- |
 | `purchases` (session_id PK, ref UNIQUE, user_id, pack, coins, remaining, cents, tax_cents, payment_intent, card_country, status, refunded_cents, created_at, paid_at) | One row per Checkout Session: pending, then paid or unclaimed (expired, refunded, part_refunded, disputed later). `ref` the ledger reference (NULL once the account goes). `remaining` 0 to `coins` (CHECK) | With the account; as `deleted`'s once the account goes, without `ref`, until `PAYMENTS.salesKeepYears` (7) years after the sale (`eraseOldSales`, Dec 3) |
-| `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard` with PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent, or `void` when its purchase was disputed first (Dec 3; a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | With the account; once it goes, without the comment and under a random op id, until `PAYMENTS.salesKeepYears` (7) years after it (`eraseOldSales`) |
+| `refunds` (op_id PK, session_id, user_id, kind, cents, coins, stripe_ref, status, comment, created_at) | Each refund or take-back (kind `coins`: the player's; `claim`: support's; `chargeback`; `dashboard`: made in Stripe's Dashboard, once by `stripe_ref` (a UNIQUE index for that kind); `unclaimed`: a payment we never credited, refunded at once; both PR 8), keyed by its ledger op (`refund:<ref>`, `claim:<ref>`, `chargeback:<ref>`; `deleted:<hex>` for a kept sale's); `cents` before tax; `coins` taken back; `status` pending → sent, or `void` when its purchase was disputed first (Dec 3; a chargeback: lost); `stripe_ref` Stripe's refund or dispute id; `comment` the refund message's text, `PAYMENTS.commentMax` at most | With the account; once it goes, without the comment and under a random op id, until `PAYMENTS.salesKeepYears` (7) years after it (`eraseOldSales`) |
 | `payments_log` (id, at, by, user_id, action, detail, op_id UNIQUE) | The admins' actions on an account's payments (PR 10): who (`admin:<email>`, or `schedule` for a closed account's erase after 90 days), when, the account, what (refund everything, refund in full, lift hold, reopen, download, erase) and what it did (amounts, an order number, the hold's or the closing's day; never a ledger ref, an op id or a time of day); only when it changed something. `op_id`: a row written in a refund's batch, to say at the end what it did; Refund everything's counted row holds `claimall:<ref>` (its count's key), one that didn't count `claimall:<ref>:<nonce>` | For good (as `deleted`'s, with only the day and no `op_id`, once the account goes, or when it went before the row's batch) |
 | `users`: buy_band, buy_band_at, refund_count, hold_until, chargebacks, closed_at, closed_reason, held_taps, chargeback_seen | The age band answered at the first Buy and when (PR 6 sets them); refunds and chargebacks counted and the hold's end (`holdCount`, PR 9 calls it); closed and why (PR 9: "chargebacks"; index `users_closed` on (closed_at, id) where closed, Dec 2); Buy taps while held (PR 6); the chargebacks the one-time message was shown for (PR 9) | With the account (a closed one's: `PAYMENTS.closed.keepDays` days, then erased) |
 | `payment_counts` (kind, hash, refund_count, chargebacks, hold_until, at; PK (kind, hash)) | A deleted account's refunds and chargebacks counted and its hold's end, by its hashed email and Google id (Dec 3, `countRows` in Delete account's batch, only when there's something to keep); the next sign-in with either takes them back onto its account (the larger of each, the later hold; its chargeback message counted as seen) and deletes them (`restoreCounts`, accounts.ts `signIn`) | `PAYMENTS.closed.barYears` (7) years from `at` (the schedule's `eraseClosed` deletes older rows; `restoreCounts` ignores them) |
@@ -278,9 +291,11 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | What | Where |
 | --- | --- |
 | The rules, pure: packs, `spendPlan`, `refundableCoins`, `inRefundWindow`, `boughtOf`; refunds: `refundOffer`, `taxBack`, `cleanComment`, `REFUND_LINES`, `returnsLeftLine`; who may buy: `buyAnswer`, `checkoutLine`, `BUY_LINES`, `capLine`, the bands (`buyBandOf`, `bandDue`, `bandAfter`), `buyMonthStart` | `packages/core/src/payments.ts` |
-| Refunds and returns: `refundCoins`, `refundComment`, `SendRefund`/`standInRefund` (the money seam PR 8 swaps), `itemReturns`, `returnItem`, `itemReturned`, `shopOpId`, `chargeback`, `chargebackNoticeSeen`, `closedSignIn`, `claimRefund`; the tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `closedBefore`, `closed_identities`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
+| Refunds and returns: `refundCoins`, `refundComment`, `SendRefund`/`standInRefund` (the money seam; the routes pass stripe.ts `refundSender`), `refundUnclaimed`, `dashboardRefund`, `stuckRefunds`, `itemReturns`, `returnItem`, `itemReturned`, `shopOpId`, `chargeback`, `chargebackNoticeSeen`, `closedSignIn`, `claimRefund`; the tables and columns (`PURCHASES_SCHEMA`, `PURCHASES_COLUMNS`), `buyRefusal`, who may buy (`buyStatus`, `closedBefore`, `closed_identities`, `answerBand`, `heldTap`, `holdCount`, `openCheckouts`, `expireCheckout`), `recordCheckout`, `creditPurchase`, `coinState`, `coinSplit`, `spendGuard`, `applySpend`, `refundable`, the download and the refunds' erase | `packages/server/src/purchases.ts` |
 | The coin pop-up, the heads-up, the band question, the stand-in checkout, Purchases (its Refunds, the refund message, item returns), the chargeback message, the profile's line | `packages/app/src/screens/Coins.tsx`, `packages/app/src/payments.ts` (the words, `packRows`, `packTap`, `checkout`) |
-| The heads-up's flag, `purchaseList`, `orderNumber`, `findOrder` (support's lookup), `fakeCheckout` (PR 8 deletes it) | `packages/server/src/purchases.ts` |
+| The heads-up's flag, `purchaseList`, `orderNumber`, `findOrder` (support's lookup), `fakeCheckout` (the e2e's stand-in, TEST_SWITCHES and no key), `firstPurchase`, `pendingCheckouts`, `stalePending` | `packages/server/src/purchases.ts` |
+| Stripe's calls: the client (`stripeClient`, `formBody`, `StripeError`), the session (`createCheckout`, `readSession`, `expireSession`, `paidSession`, `taxOn`, `checkoutKey`), refunds (`stripeRefunds`, `refundSender`), the webhook's signature (`verifySignature`) | `packages/server/src/stripe.ts` |
+| The flows: who sells (`salesFor`, `checkoutKind`, `testMode`), `startCheckout`, `applySession`, `returnCheck`, `sweepCheckouts`, `handleStripeWebhook` | `packages/server/src/checkout.ts` (routes: api.ts `/api/buy/checkout`, `/api/buy/paid`; index.ts `/api/stripe/webhook` and the schedule's sweep) |
 | `GET /api/buy` (with `headsUp`), `POST /api/buy/heads-up`, `GET /api/buy/purchases`, `POST /api/buy/fake`, `POST /api/buy/band`, `POST /api/buy/tap`, `POST /api/buy/refund`, `/api/buy/refund/comment`, `/api/buy/return`, `/api/buy/notice`, a closed account's sign-in refused (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
 | The `purchase` kind: `leg.purchase`, `spendLegs`, `takeBackLegs` (a refund's or chargeback's coins), `leg.shopItemOut` (an item return), `HOLDINGS`, the merge and the erase | `packages/server/src/ledger.ts` |
@@ -297,7 +312,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 
 `PAYMENTS` in `packages/core/src/settings.ts`: `packs` (id, coins, cents), `currency`, `live` (false: packs not on sale; the server's
 switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `commentMax`; `buyers`
-(`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 30); `hold` (`after` 3,
+(`minAge` 16, `adultAge` 18, `minorCapCents` 5000, `askAgainMonths` 6, `countries` US and CA, `checkoutMinutes` 31: the Stripe session's expiry); `hold` (`after` 3,
 `days` 90, `tapGapMs` 60 000); `closed` (`keepDays` 90: Reopen's window, then erased; `erasePerRun` 5: the schedule's erases a run; `barYears` 7: how long a closed account's hashed email and Google id stop a new account buying); `admin` (`pageRows` 25: the Payments tab's lists); `screen` (`coinsPerGame` 35, `gamesPerHour` 4: the packs' "or about N games of play"). The month turns with `XP.dayStartUtcHour`.
 
 ## Tests
@@ -322,6 +337,13 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   change between its reads and its INSERT (closed, deleted, signed out of its identity, the band lowered or gone; each guard's
   removal fails its own test: checked by hand, Nov 26); paused (no checkout, no band, a paid session still credited); the API
   (guest, no country, paused, the band from this site as JSON only, 400 for no band, 409 once answered, held taps from this site).
+- `packages/server/test/stripe.test.ts` (PR 8; a fake Stripe answering recorded Stripe-shaped payloads, events signed as Stripe signs them):
+  the signature (good, bad, old, a replay, several v1); the route (400, 503 without its secret, the other mode ignored); what a session
+  sends (nothing naming the ledger or the buyer; the key; 31 minutes; tax only when on); refused before Stripe (paused, a changed price,
+  the rule); a retry, a new Buy closing the open one, one paid meanwhile credited, a hold landing meanwhile; credit once (two webhooks and
+  a return check at once), the return check without the webhook and only for the owner; a wrong currency or amount (refunded whole); a
+  card from abroad refunded at once; the sweep; refunds' call shape and never twice; Dashboard refunds, and one sent by hand for a pending
+  or failed refund of ours settling it (the webhook, and the retry posting nothing); a dispute; the admin-only gate through the API.
 - `packages/server/test/purchases.test.ts`: the migration on a copy of the schema from before (`test/fixtures/schema-2026-11-26.json`),
   the checkout (never a guest's; the stored pack), the credit (once, at once, every refusal; a guest's kept as unclaimed), earned first
   across several purchases, the guarded races (a spend meanwhile, coins earned meanwhile, a give-back to an older purchase meanwhile,
@@ -446,56 +468,20 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   The pause comes in the answer (`line`: "Buying is paused for a moment."); `/api/status` lists `payments` among the parts resting too.
   The country is Cloudflare's (`request.cf.country`): check that `wrangler dev` (the e2e's server) gives one, else every pack says
   "not sold in your country" there.
-- **For PR 8 (Stripe), who may buy:** set each session's `expires_at` to `PAYMENTS.buyers.checkoutMinutes` (30, Stripe's least): "open"
-  here assumes it. Stripe refuses an `expires_at` under 30 minutes by its own clock, so PR 8 may send a margin (31 minutes, say):
-  then raise `checkoutMinutes` to the value it sends. A session must never outlive what "open" assumes here. Before making a session, expire each of `openCheckouts` at Stripe (POST
-  /v1/checkout/sessions/:id/expire) and `expireCheckout` it; one Stripe says is already complete is credited instead, at once. Pass
-  `request.cf.country` to `recordCheckout`; a refusal: expire the session just made and answer the line. Mark a session `expired` on
-  `checkout.session.expired` too (an unpaid pending one past 30 minutes counts toward a 16-17 month until then). A paid session whose
-  row is `expired` gets no coins (`not-pending`): refund it. **A sweeper for lost events** (the review's m2): a pending row past
-  `checkoutMinutes` is never looked at again, so one whose `checkout.session.expired` never arrives (the webhook misconfigured, the
-  Access bypass missing, the endpoint down past Stripe's retries) greys a 16-17 buyer's month until it turns. At a Buy, and in the
-  15-minute cron, ask Stripe about the account's (the cron: every) pending rows older than `checkoutMinutes`: expired →
-  `expireCheckout`; complete and paid → `creditPurchase`. Counting them meanwhile is right (one may be paid with its event late).
-  **The pause:** check `isPaused(env, "payments")` before making a Stripe session at all, and pass it to `recordCheckout` (make its
-  `paused` argument required then, so the typecheck forces it). The webhook and the return check never consult `PAUSE_PAYMENTS`: a
-  session already paid is credited while paused only because `creditPurchase` takes no pause. A
-  `recordCheckout` refused as ended ("That checkout has ended."): make a new session, never send the old one.
-- **For PR 8, from PR 9:** replace `standInRefund` with Stripe's Refund API (POST /v1/refunds with the payment intent, the amount, and
-  the seam's `key` as the Idempotency-Key and as the refund's metadata `key`); retry pending refunds in the 15-minute cron and alert ops
-  after 24 h (Dec 3: the schedule's `retryRefunds` already sends pending refunds again for 23 hours by the same key; past that, PR 8's
-  listing below, and the alert). **Never twice, past Stripe's 24 hours** (the review's finding 3: idempotency keys expire after 24 h, and a `sent` write can
-  fail after Stripe accepted): before any retry, list the payment intent's refunds (GET /v1/refunds?payment_intent=…) and match metadata
-  `key` (`<session>:<kind>`, never the op id, which holds the `ref`); one found is marked `sent` with its id, never sent again. **On
-  `refund.failed`** (a closed card, say), give the coins back to that purchase (its `remaining` and the wallet, through the ledger, and the
-  purchase back to its status before) and alert ops. **Void a pending refund when its purchase is disputed** (done Dec 3:
-  `chargeback()` marks it `void` in its batch, and that dispute doesn't count). Record Stripe's own disputed
-  amount on the chargeback's row (`dispute.amount`) in place of ours; call `chargeback()` on
-  `charge.dispute.created` with the payment intent, the dispute id and its `created` time as `opened`, in milliseconds:
-  **`dispute.created * 1000`** (Stripe's is in seconds; passed raw, no refund would ever count as made before the dispute, and an honest
-  player whose refund failed would be counted). `opened` is required since the delta review of #1192 (S2). (A dispute closed won: give
-  the coins back, and it doesn't count: not built); Dashboard refunds (`charge.refunded` for a refund we didn't send: kind `dashboard`, the coins back as a refund's, its
-  `refunded_cents` the pre-tax part of Stripe's amount, which includes tax; dedupe on `stripe_ref`, a UNIQUE index). Closing an account or
-  starting a hold should expire its open checkout (as deleting does). The Payments tab's Refunds list names kind `dashboard` already.
+- **Left from PR 8 (Stripe; the call: [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md)):** a dispute closed won
+  (the buyer withdrew it: give the coins back, and it doesn't count) and `refund.failed` (give the coins back to the purchase) only alert
+  ops so far; support does them by hand. A chargeback's row keeps our pre-tax money, never Stripe's `dispute.amount` (with tax), so every
+  refunds row's `cents` is before tax. Closing an account or starting a hold doesn't expire its open checkout (one paid then is still
+  credited, as the design has it: the hold stops new checkouts). Before players: the webhook endpoint, its secret and the Access bypass
+  (Eric's); then, **while the test key is still in**, the test sales settled: every `cs_test_` purchase refunded (the Payments tab's Refund
+  everything for each admin) and none pending, checkout or refund (the live key can't reach them: its API answers 404 and the sweep and
+  retry would alert forever); they stay as records, told apart by their `cs_test_` ids. Then the live key, then PR 12.
 - **Done in PR 10:** the Payments tab's Refund in full (support's route), Refund everything, Lift hold, and Reopen within the 90 days.
   **Done Dec 2** ([2026-12-02-closed-accounts.md](../decisions/2026-12-02-closed-accounts.md)): a closed account erased once its 90 days
-  pass, Download and Erase for a closed or banned account, and others seeing a closed account as a deleted one (all above). **For PR 8:**
-  when `chargeback()` answers `closed`, have the live hub forget the account (`liveHub(env).forgetAccount(id)`: its chat lines and
-  presence), as Delete account's route does; nothing closes an account before PR 8's webhook calls it.
-- **For PR 8 (Stripe):** refund an `unclaimed` purchase at once (found by its row's status, never by the credit's answer alone).
-  Deleting an account expires its open Checkout Sessions (each is open up to 30 minutes). Send no `client_reference_id`: the credit
-  matches on our row (session → account). If Stripe must carry something, the director's call is the purchase's `ref`; weigh first
-  that Stripe's copy of the session would then hold the link our kept row no longer does (session → ref → the ledger's asset id), and
-  that the ref would have to exist before Stripe makes the session (recordCheckout today makes it after).
-  `recordCheckout` is called ONLY in the request that creates the Stripe session, before its URL reaches the browser: the return trip
-  and the webhook call only `creditPurchase` (which answers `unknown` for a session never recorded). Our row is now the only thing that
-  binds a payment to an account (delta review D2). **The price shown is the price charged** (PR 7's delta review D2): the coin screen
-  reads `/api/buy` once and `checkout()` posts only the pack id, so a price changed while the screen is open leaves the old price on
-  screen and on Pay while the server charges the new one. Post the cents shown with the pack id; `recordCheckout` refuses a mismatch
-  (no session made), and the screen reads `/api/buy` again and shows the new price.
+  pass, Download and Erase for a closed or banned account, and others seeing a closed account as a deleted one (all above). Since PR 8 a chargeback that closes an account has the live hub forget it (`forgetAccount`).
 - **Done Dec 3** (the money review's issue 4; [2026-12-03-counts-follow-identity.md](../decisions/2026-12-03-counts-follow-identity.md)):
   `refund_count`, `chargebacks` and `hold_until` follow the hashed identity (`payment_counts`, above), so Delete account and signing in
   again doesn't start them over. (A guest's merge needs nothing: a guest never buys.) Done in PR 9: a refund's op id names the purchase by its `ref`; a kept sale's refund or chargeback gets `deleted:<hex>`; partly spent
-  purchases stay few (a refund always zeroes `remaining`). Left for PR 8: the refund webhook's dedupe on `stripe_ref`.
+  purchases stay few (a refund always zeroes `remaining`). PR 8: a Dashboard refund's dedupe on `stripe_ref`.
 - **Retention (the director's and Eric's call; touches the privacy page):** after Stripe can no longer open a dispute (up to 120 days),
   give a kept purchase row a random `session_id` and clear `payment_intent`, so nothing on it names the buyer (delta review D1, step 4).

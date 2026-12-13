@@ -44,7 +44,7 @@ async function signedIn(sql: Sql, email: string, now = T0) {
 }
 /** A pack bought and paid at `now` (tax 12 cents), as PR 8's checkout and webhook will. Answers its order number. */
 async function buy(sql: Sql, user: User, coins: number, session: string, now = T0): Promise<string> {
-  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US")).toMatchObject({ ok: true });
+  expect(await recordCheckout(sql, user, pack(coins).id, session, now - 60_000, "US", false)).toMatchObject({ ok: true });
   const p = pack(coins);
   const paid = { id: session, paid: true, subtotalCents: p.cents, taxCents: 12, currency: "usd", paymentIntent: `pi_${session}`, cardCountry: "US" };
   expect(await creditPurchase(sql, paid, now)).toMatchObject({ ok: true, credited: "now", coins });
