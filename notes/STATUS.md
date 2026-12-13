@@ -1,3 +1,9 @@
+**Dec 13 10:20Z.** #1388 (part A): its run had six reds. The banner one was the sideways-tablet letterbox doing its job (the phone project
+at 1280 is a touch tablet on its side); director fixed the check (9965309f). Five real layout reds (boss end board at 1024x1366, crowd end at
+2000 px, quests end at 360x640, crowd laptop end scroll 3 px, duel 1280x800 side menu labels) went to a fresh helper
+session_01JuCWRtTknjt4mJPyq5kCg1 (Opus high, brief notes/briefs/small-changes-A-fix.md). #1387 (part B): crowns on a computer done and
+checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s). duel-start waits for both merges.
+
 - Dec 13 09:50Z (overnight, Eric asleep; GO on the small-changes list): LIVE 7a3080b8 = #1384 backgrounds, #1385 crates for coins + blue
   buy pop-up (director reviewed), #1386 sharp shop-room boards. OPEN: #1387 part B (head 86eb8b9b: director fixed town-street's "End run"
   check; crowns-on-a-computer helper session_01JuCWRsxZNgTTtwWEfK4bC6 pushing to it), #1388 part A (5357566f; CI watcher bcqthgr6x;

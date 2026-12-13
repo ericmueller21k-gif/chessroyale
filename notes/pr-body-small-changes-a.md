@@ -90,3 +90,8 @@ is Eric's own named exception.
 - The sideways tablet's home is the 1024 to 1279 px home (no live window, Dec 8), a little taller than 768, so it scrolls inside the frame.
   Giving the tablet the laptop's wide home without the live window would remove that; not done here.
 - On the sideways tablet a few full-screen effects that read `innerHeight` (boss cinematics, the town's shop intros) still see 1024.
+
+### Changed check (director, 9965309f)
+- `e2e/kill-switches.spec.ts`, the maintenance banner: at 1280 the phone project is a touch screen on its side (a sideways tablet), so
+  its page is now the laptop's 768 px frame with black bars above and below. Old: the banner's top at 0 on every width. New: at 0, or on
+  a sideways tablet at the top of the frame (the body's top, more than 30 px down).
