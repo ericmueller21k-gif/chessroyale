@@ -16,7 +16,7 @@ import { PlayerName } from "../components/PlayerName.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
-import { DuelOverlay, DuelVote } from "../components/DuelVote.tsx";
+import { DuelVote } from "../components/DuelVote.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { clockAt, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
@@ -381,6 +381,9 @@ function DuelWide({ top, bottom, board, panel, exit, extra, class: cls }: { top:
   );
 }
 
+/** A watcher's line through the vote's result and the countdown (Dec 13): "Blitz 3+2 starts in 4". */
+const startLine = (clockLine: string | null, secs: number | null) => `${clockLine ?? "The game"} starts${secs !== null && secs > 0 ? ` in ${secs}` : " now"}`;
+
 /** The game's name: "1 v 1", or a Weekly Cup game's event ("Weekly Cup"). */
 const modeName = (snap: Pick<DuelSnapshot, "event">) => snap.event?.name ?? "1 v 1";
 /** The line after it: a Weekly Cup game's round and board ("Round 4 · Board 18"), else the time control. */
@@ -452,7 +455,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     : snap.phase === "vote"
       ? "Drag your pawn: Bullet, Blitz or Rapid"
       : snap.phase === "overlay"
-        ? null
+        ? // (The vote's result and the countdown, Dec 13: the line says the control the vote gave, as its zone flashes.)
+          (clockLine ?? "")
         : first !== null
           ? myTurn
             ? `Your first move: ${first} s`
@@ -478,18 +482,22 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
           onLeave={onHome}
         />
       )}
-      {snap.phase === "vote" && !snap.loading && snap.voteAt !== null && snap.voteEndsAt !== null && (
+      {/* The vote, then its result and the countdown on the same layer (Dec 13): its pawns are never drawn again. */}
+      {(snap.phase === "vote" || snap.phase === "overlay") && !snap.loading && snap.voteAt !== null && snap.voteEndsAt !== null && (
         <DuelVote
           you={you}
           picks={snap.picks}
           looks={{ w: snap.players.w.look, b: snap.players.b.look }}
           voteAt={snap.voteAt}
           voteEndsAt={snap.voteEndsAt}
+          startsAt={snap.startsAt}
+          control={control}
+          fixed={!!snap.event}
+          talk={session.talk}
           now={now}
           onPick={(z) => session.pick(z)}
         />
       )}
-      {snap.phase === "overlay" && clockLine && <DuelOverlay text={`Timer: ${clockLine}`} />}
     </Board>
   );
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
@@ -501,7 +509,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     </div>
   );
   if (wide) {
-    // (The vote's line in your strip is short; the zones on the board say the rest. Kept, empty, through the overlay: one size all game.)
+    // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = !over && (
       <span class={`dv-status dv-chip${myTurn ? " mine" : ""}`} role="status">
         {snap.phase === "vote" ? "Drag your pawn to vote" : (status ?? "")}
@@ -568,7 +576,8 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
       </div>
       <div class="play-footer dv-panel">
         {/* (Nothing shifts, Dec 11: the status line and the draw row keep their room from the vote to the end, so the chat under them
-            never moves. The line is blank while the Timer shows over the board; Offer a draw shows greyed until play, as on a computer.) */}
+            never moves. Through the vote's result and the countdown the line says the control; Offer a draw shows greyed until play, as on a
+            computer.) */}
         {!over && (
           <p class={`dv-status${myTurn ? " mine" : ""}`} role="status">
             {status ?? " "}
@@ -871,7 +880,7 @@ export function DuelWatch({ session, onBack }: { session: DuelSession; onBack: (
         : snap.phase === "versus" || snap.phase === "vote"
           ? "They're choosing the time control"
           : snap.phase === "overlay"
-            ? `Timer: ${clockLine ?? "Blitz"}`
+            ? startLine(clockLine, snap.startsAt === null ? null : Math.ceil((snap.startsAt - now) / 1000))
             : `${snap.players[toMove].name} to move`;
   const strip = (c: Color) => <DuelStrip ranked p={snap.players[c]} c={c} you={false} ms={clockAt(snap, c, now)} running={snap.running && toMove === c && !over} clockShownNow={set} away={!over && snap.phase !== "waiting" && !snap.connected[c]} />;
   return (

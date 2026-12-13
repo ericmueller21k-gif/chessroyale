@@ -1,19 +1,35 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { DUEL_ZONES, controlLabel, voteZoneAt, voteZoneBox, voteZoneCentre, voteZoneFor, zoneControl, type BoardSpot, type DuelZone, type ItemLook } from "@chessroyale/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { DUEL_ZONES, RANKED_1V1, controlLabel, isDuelZone, voteZoneAt, voteZoneBox, voteZoneCentre, voteZoneFor, zoneControl, type BoardSpot, type DuelControl, type DuelZone, type ItemLook } from "@chessroyale/core";
 import type { Color } from "@chessroyale/chess/duel";
 import { Avatar } from "./Items.tsx";
 import { TimerBar } from "./Countdown.tsx";
 import { VoteHint, useVoteHint } from "./VoteHint.tsx";
 import { VoteZoneHits } from "./VoteZoneHits.tsx";
+import { ChatText } from "../chat-emoji.tsx";
+import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { useBoardAnimations } from "../hooks.ts";
+import { play } from "../sound.ts";
+import { readMs } from "../speech.tsx";
+import type { DuelTalk, PawnLine } from "../duel.ts";
 
 /**
  * 1 v 1's time-control vote, drawn over the game's own board (Eric, Oct 16: "we don't want to move that board"):
  * three zones in the empty middle of the starting position, Bullet on the left, Blitz in the middle, Rapid on the
  * right (the same order from either side: voteZoneFor), and each player's dressed pawn standing off the grid on their
  * own side, on the line between their second and third ranks, so it's plainly out of place. Drag yours into a zone,
- * or tap a zone (VoteZoneHits); the other player's glides live to theirs. Ten seconds, or a beat after both have picked; then "Timer: Blitz 3+2" over the
- * board (`DuelOverlay`) and the pawns are gone. The board's own squares and pieces stay exactly where they are.
+ * or tap a zone (VoteZoneHits); the other player's glides live to theirs. Ten seconds, or a beat after both have picked. The board's own
+ * squares and pieces stay exactly where they are.
+ *
+ * Then the start (Eric, Dec 13; docs/decisions/2026-12-13-duel-start.md), on the same layer so the pawns are never drawn again:
+ *   - **the vote's result** (RANKED_1V1.overlayMs): the zone the control belongs to (its name's speed: Bullet 2+1 is Bullet's) flashes
+ *     green with the 50 v 50 vote's pick (`.vote-zone.win`, the "select" sound), its label the control; each pawn stays where it voted (a
+ *     pawn that didn't goes to where it talks);
+ *   - **the countdown** (RANKED_1V1.countdownMs): the zones fade, each pawn glides to the left end of its own third rank (`duelTalkSpot`),
+ *     and 5, 4, 3, 2, 1 pop in the board's middle (Dash's count: `.center-count .cc-num`, smaller, black, white in the dark theme);
+ *   - through both, **your lines** (`DuelTalk`): your picked quick lines as buttons along the rest of your third rank, one a square; a
+ *     tap says it from your pawn in a speech bubble (the town's look), and the other player's lines come from theirs. Chat off: the
+ *     buttons gray and no bubbles show. They all go when play starts.
+ * A game with no vote (`fixed`: the Weekly Cup's Blitz 3+2) has no zones: the pawns stand where they talk from the start.
  */
 
 type Orientation = "white" | "black";
@@ -37,21 +53,59 @@ function zoneOnScreen(zone: number, orientation: Orientation) {
  */
 export const duelPawnHome = (c: Color): BoardSpot => ({ x: 4, y: c === "w" ? 2 : 6 });
 
+/**
+ * Where a side's pawn stands to talk in the start: the middle of the left end of its own third rank, from its own side (White's a3,
+ * Black's h6). Your lines' buttons take the rest of that rank (`DuelLines`), clear of the zones (ranks 4 and 5) and of the countdown.
+ */
+export const duelTalkSpot = (c: Color): BoardSpot => (c === "w" ? { x: 0.5, y: 2.5 } : { x: 7.5, y: 5.5 });
+
+/** The zone a control belongs to: its name's speed (Bullet 2+1 is Bullet's, Blitz 5+3 is Blitz's). */
+export const duelResultZone = (c: DuelControl): DuelZone | null => {
+  const z = c.name.toLowerCase();
+  return isDuelZone(z) ? z : null;
+};
+
+/** Where the start is at `now`: the vote still open, its result, or the countdown (and its second, 5 to 1). */
+export function duelStartStep(now: number, voteEndsAt: number, startsAt: number | null): { closed: boolean; counting: boolean; secs: number | null } {
+  const closed = now >= voteEndsAt;
+  const counting = closed && startsAt !== null && now >= startsAt - RANKED_1V1.countdownMs;
+  const secs = counting ? Math.ceil((startsAt! - now) / 1000) : null;
+  return { closed, counting, secs: secs !== null && secs > 0 ? secs : null };
+}
+
 export interface DuelVoteProps {
   you: Color;
   picks: Record<Color, DuelZone | null>;
   looks: Record<Color, ItemLook | null>;
   voteAt: number;
   voteEndsAt: number;
+  /** When play starts (the result and the countdown come first; null: not known yet). */
+  startsAt: number | null;
+  /** The control the vote gave, once it has closed. */
+  control: DuelControl | null;
+  /** No vote (the Weekly Cup's fixed control): no zones, no flash. */
+  fixed?: boolean;
+  /** Your lines and both pawns' (null: none). */
+  talk: DuelTalk | null;
   now: number;
   onPick: (zone: DuelZone) => void;
 }
 
-export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, now, onPick }: DuelVoteProps) {
+export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, control, fixed = false, talk, now, onPick }: DuelVoteProps) {
   const animate = useBoardAnimations();
   const orientation: Orientation = you === "w" ? "white" : "black";
   const them: Color = you === "w" ? "b" : "w";
   const open = now >= voteAt && now < voteEndsAt;
+  const { closed, counting, secs } = duelStartStep(now, voteEndsAt, startsAt);
+  // (The zone the control belongs to: it flashes green as the 50 v 50 vote's pick does, with its sound, once, as the vote closes.)
+  const won = closed && !fixed && control ? duelResultZone(control) : null;
+  const chimed = useRef(false);
+  useLayoutEffect(() => {
+    if (!won || chimed.current) return;
+    chimed.current = true;
+    // (Not for a page opened in the middle of the start: a reload.)
+    if (Date.now() - voteEndsAt < RANKED_1V1.overlayMs) play("select");
+  }, [won]);
   // Zone k on this screen holds option k's zone from White's side: the options keep their order left to right.
   const zoneOf = (i: number) => voteZoneFor(i, you, DUEL_ZONES.length);
   const optionAt = (zone: number) => voteZoneFor(zone, you, DUEL_ZONES.length);
@@ -116,7 +170,9 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, now, onPick }:
   };
 
   const spotFor = (c: Color): BoardSpot => {
-    const z = picks[c];
+    const z = fixed ? null : picks[c];
+    // (The start: the countdown, or a pawn with no pick to show, stands where it talks.)
+    if (closed && (counting || !z)) return duelTalkSpot(c);
     if (!z) return duelPawnHome(c);
     const zone = zoneOf(DUEL_ZONES.indexOf(z));
     if (c === you && drop?.zone === z) return drop.spot;
@@ -126,19 +182,34 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, now, onPick }:
   const theirAt = spotFor(them);
   const over = dragAt ? voteZoneAt(dragAt) : null;
   const pos = (p: BoardSpot) => onScreen(p, orientation);
+  // (The flash's three blinks from the vote's close, so a layer drawn again in the middle of it carries on, never starts again.)
+  const winDelay = `${Math.min(0, voteEndsAt - now)}ms`;
+  // Each pawn's latest line in the start, while it's up (its time from its length: the one rule for a line, speech.tsx readMs).
+  const said = talk && closed && !talk.off() ? talk.said(voteEndsAt, now) : [];
+  const saying = (c: Color): PawnLine | null => {
+    const l = said.filter((x) => x.from === c).at(-1);
+    return l && now < l.at + readMs(l.text) ? l : null;
+  };
+  // (The bubble grows away from the board's nearer edge: right from a pawn on the left half, left from one on the right.)
+  const bubble = (c: Color, at: BoardSpot) => {
+    const l = saying(c);
+    return l && <PawnSay key={l.key} line={l} toRight={pos(at).left < 50} />;
+  };
+  const state = !closed ? (open ? "" : " leaving") : counting ? " dv-sx dv-sx-count" : " dv-sx dv-sx-result";
 
   return (
     <>
       {open && <TimerBar startsAt={voteAt} deadline={voteEndsAt} total={Math.max(1, voteEndsAt - voteAt)} quiet />}
-      <div ref={layer} class={`vote-layer dv-vote${animate ? " animate" : ""}${selected ? " picking" : ""}${dragAt ? " dragging" : ""}${open ? "" : " leaving"}`} onClick={() => selected && setSelected(false)}>
+      <div ref={layer} class={`vote-layer dv-vote${animate ? " animate" : ""}${selected ? " picking" : ""}${dragAt ? " dragging" : ""}${state}${fixed ? " dv-sx-fixed" : ""}`} onClick={() => selected && setSelected(false)}>
         <div class="vote-zones" aria-hidden="true">
           {DUEL_ZONES.map((z, i) => {
             const box = zoneOnScreen(zoneOf(i), orientation);
+            const flash = won === null ? "" : won === z ? " win" : " lose";
             return (
               <div
                 key={z}
-                class={`vote-zone${mine === z ? " mine" : ""}${over === zoneOf(i) ? " over" : ""}`}
-                style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}
+                class={`vote-zone${flash}${mine === z && !won ? " mine" : ""}${over === zoneOf(i) ? " over" : ""}`}
+                style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%`, ...(won === z ? { animationDelay: winDelay } : {}) }}
               />
             );
           })}
@@ -146,15 +217,18 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, now, onPick }:
         <div class="vote-labels dv-labels" aria-hidden="true">
           {DUEL_ZONES.map((z, i) => {
             const box = zoneOnScreen(zoneOf(i), orientation);
+            // (The zone that won says the control the vote gave: Bullet's says "Bullet 2+1" when Bullet and Blitz met.)
+            const label = won === z && control ? controlLabel(control) : controlLabel(zoneControl(z));
             return (
-              <div key={z} class={`dv-label${mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>
-                {controlLabel(zoneControl(z))}
+              <div key={z} class={`dv-label${won === z ? " win" : won ? " lose" : mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>
+                {label}
               </div>
             );
           })}
         </div>
         <span class={`vote-pawn dv-pawn${picks[them] ? " in" : ""}`} data-side={them} style={{ left: `${pos(theirAt).left}%`, top: `${pos(theirAt).top}%` }}>
           <Avatar look={looks[them] ?? undefined} side={them} />
+          {bubble(them, theirAt)}
         </span>
         {/* A tap on a zone puts your pawn there, picked up first or not (Eric's rule, every pawn vote: VoteZoneHits). */}
         {open && (
@@ -179,18 +253,64 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, now, onPick }:
           onClick={(e) => e.stopPropagation()}
         >
           <Avatar look={looks[you] ?? undefined} side={you} live />
+          {bubble(you, myAt)}
         </span>
+        {closed && talk && <DuelLines talk={talk} now={now} />}
       </div>
+      {/* (Dash's count, the app's big 3-2-1 (.cc-num), smaller and in the theme's ink: one number a second, each popping in big and
+          shrinking away. Over the board's middle, clear of the pawns and the lines; it takes no taps.) */}
+      {secs !== null && (
+        <div class="center-count dv-sx-timer" role="timer" aria-label={`The game starts in ${secs}`} data-secs={secs}>
+          <div key={secs} class="cc-num dv-sx-num" aria-hidden="true">
+            {secs}
+          </div>
+        </div>
+      )}
       <VoteHint show={hint && !dragAt} text="Drag your pawn, or tap the speed you want" class="dv-hint" />
     </>
   );
 }
 
-/** "Timer: Blitz 3+2" over the board after the vote, before White's first move (a line, not a banner). */
-export function DuelOverlay({ text }: { text: string }) {
+/** A pawn's line in the start: the town's speech bubble (white, rounded, a tail at the pawn), over its head. */
+function PawnSay({ line, toRight }: { line: PawnLine; toRight: boolean }) {
   return (
-    <div class="dv-overlay" role="status">
-      {text}
+    <span class={`dv-sx-say ${toRight ? "dv-sx-say-r" : "dv-sx-say-l"}`} data-from={line.from} role="status">
+      <ChatText text={line.text} />
+    </span>
+  );
+}
+
+/**
+ * Your lines in the start (Eric, Dec 13: "like 7 things kind of on the lower side of the board, like above where your pawns would sit"):
+ * a button a square along your third rank, after your pawn's square (b3 to h3 from your side), each saying its line from your pawn.
+ * Grayed (never hidden) while a line can't go: chat off, a ban, or QUICK_CHAT's wait.
+ */
+function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
+  // (One a square, b to h: QUICK_CHAT.maxLines is 7 for these seven squares.)
+  const lines = talk.lines().slice(0, 7);
+  // (Chat's opt-in off: the buttons show grayed, and a tap asks to turn chat on, as the chat's field does: "Turn on chat".)
+  const optIn = talk.lock() === "off";
+  const turnOn = useTurnChatOn();
+  return (
+    <div class="dv-sx-lines" role="group" aria-label={optIn ? "Your quick lines: turn on chat to send them" : "Your quick lines"}>
+      {lines.map((l, i) => (
+        <button
+          key={l.id}
+          type="button"
+          class={`dv-sx-line${optIn ? " dv-sx-line-off" : ""}`}
+          style={{ left: `${(1 + i) * 12.5}%` }}
+          disabled={!optIn && !talk.canSay(l.id, now)}
+          aria-disabled={optIn || undefined}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (optIn) turnOn.ask();
+            else talk.say(l.id);
+          }}
+        >
+          <ChatText text={l.text} />
+        </button>
+      ))}
+      {turnOn.notice}
     </div>
   );
 }

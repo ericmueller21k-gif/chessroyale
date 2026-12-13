@@ -68,6 +68,15 @@ export interface ChatHost {
  * decides everything; this only shows it. A mute is by account, on this device, for every chat (chat-mod.ts); a
  * player without an account (a bot) is muted for this match only.
  */
+/** Why this device's player can't type or send a line (MatchChat.typeLock), or null: the same for any chat, a bot game's lines too. */
+export function typeLockNow(): "quick" | "off" | "young" | "guest" | null {
+  if (!CHAT_TYPED) return "quick";
+  if (!chatOn()) return "off";
+  if (tooYoung()) return "young";
+  if (!account().profile?.user.signedIn) return "guest";
+  return null;
+}
+
 export class MatchChat {
   /** The server opened chat for this match (Crowd and boss raids, once the match has begun). */
   enabled = false;
@@ -193,11 +202,7 @@ export class MatchChat {
    * off everywhere (CHAT_TYPED), the preset lines for everyone.
    */
   typeLock(): "quick" | "off" | "young" | "guest" | null {
-    if (!CHAT_TYPED) return "quick";
-    if (!chatOn()) return "off";
-    if (tooYoung()) return "young";
-    if (!account().profile?.user.signedIn) return "guest";
-    return null;
+    return typeLockNow();
   }
 
   /** When a typed message can go again (local time). */

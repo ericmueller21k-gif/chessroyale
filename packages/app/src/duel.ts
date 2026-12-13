@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, cleanCountry, rankView, votedControl, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
+import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type ItemLook, type RankView } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -6,6 +6,7 @@ import {
   canOfferDraw,
   clocksRun,
   declineDraw,
+  duelStartsAt,
   firstMoveBy,
   gameControl,
   move as playMove,
@@ -26,7 +27,8 @@ import {
   type DuelState,
   type DuelView,
 } from "@chessroyale/chess/duel";
-import { MatchChat } from "./chat.ts";
+import { MatchChat, typeLockNow, type ChatLine } from "./chat.ts";
+import { chatOff } from "./prefs.ts";
 import { account, refreshProfile } from "./account.ts";
 import { maiaAllowed } from "./boss-brain.ts";
 import { ownEngine, pauseEngines } from "./engine.ts";
@@ -123,7 +125,56 @@ export interface DuelSession {
   testEnd?(win: boolean): void;
   /** Quick chat (none in the bot game). */
   readonly chat: MatchChat | null;
+  /** The start's lines from your pawn (the vote's result and the countdown, Dec 13): the game's chat online, on the device in the bot game. */
+  readonly talk: DuelTalk;
   dispose(): void;
+}
+
+/** A line said from a pawn in the start (the vote's result and the countdown): its words, whose, and when (this device's time). */
+export interface PawnLine {
+  key: string;
+  from: Color;
+  text: string;
+  at: number;
+}
+
+/**
+ * The start's lines (Eric, Dec 13: "boxes of your short text that you can send, like good luck, have fun… your pawn sort of says it…
+ * if they say something, it comes out of their pawn as a text box as well"): your picked quick lines as buttons on your side of the
+ * board while the vote's result and the countdown show, each said from your pawn, the other player's from theirs. Online it is the
+ * game's own chat, so its relay and its rules hold (mutes, chat off, a ban, QUICK_CHAT's limits) and the line is in the chat's feed too;
+ * the bot game, which has no chat, keeps them on this device, and its bot greets as a resident does. docs/decisions/2026-12-13-duel-start.md.
+ */
+export interface DuelTalk {
+  /** Your lines (your profile's picks: at most QUICK_CHAT.maxLines), in your order. */
+  lines(): ChatSay[];
+  /** Whether a line can go now: no lock, chat on and open, no ban, within QUICK_CHAT's limits. */
+  canSay(id: string, now?: number): boolean;
+  say(id: string): void;
+  /**
+   * Why your lines can't go at all, as for any chat line (MatchChat.typeLock): "off" is chat's opt-in, a tap away ("Turn on chat"); a
+   * guest or a device too young reads only. Null: they can.
+   */
+  lock(): "off" | "young" | "guest" | null;
+  /** Chat off on this device (the chat's own switch): no bubbles, and the buttons show grayed. */
+  off(): boolean;
+  /** The lines said from `since` (this device's time) to `now`, oldest first; a muted or blocked player's never. */
+  said(since: number, now?: number): PawnLine[];
+}
+
+/** Your lines' lock (DuelTalk.lock): MatchChat's, with typed chat switched off everywhere (CHAT_TYPED) counting as none. */
+const talkLock = () => {
+  const l = typeLockNow();
+  return l === "quick" ? null : l;
+};
+
+/** A game chat's lines as the pawns say them: the players' own (never a server line), quick or typed, from `since`. */
+export function pawnLines(lines: readonly ChatLine[], since: number): PawnLine[] {
+  return lines.flatMap((l) => {
+    if (l.at < since || (l.from !== "w" && l.from !== "b")) return [];
+    const text = l.text ?? chatSay(l.say)?.text ?? "";
+    return text ? [{ key: String(l.n), from: l.from, text, at: l.at }] : [];
+  });
 }
 
 const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
@@ -186,6 +237,17 @@ export class NetDuel implements DuelSession {
     uidOf: (id) => (id === "w" || id === "b" ? this.view?.players[id].uid : undefined),
     seats: () => ["w", "b"],
   });
+
+  /** The start's lines: the game's chat itself (its relay and rules), the lines your profile picked. */
+  readonly talk: DuelTalk = {
+    lines: () => this.chat.picked().lines,
+    // (As the chat's own quick lines, behind its field: a guest, a device too young or chat's opt-in off can't send them.)
+    canSay: (id, now) => talkLock() === null && this.chat.canSay(id, now),
+    say: (id) => void (this.talk.canSay(id) && this.chat.say(id)),
+    lock: talkLock,
+    off: () => chatOff(),
+    said: (since, now = Date.now()) => pawnLines(this.chat.lines(now), since),
+  };
 
   /**
    * `watch`: only watching (the town's spectator view, Nov 27: `/ws?watch=1`): anyone's game, heard as both players hear it; nothing
@@ -417,7 +479,8 @@ export class NetDuel implements DuelSession {
       picks: v?.picks ?? { w: null, b: null },
       control: closed ? closed.id : (v?.control ?? null),
       clock: closed ? { baseSeconds: closed.baseSeconds, incrementSeconds: closed.incrementSeconds } : (v?.clock ?? null),
-      startsAt: v?.startsAt ?? null,
+      // (Closed by the clock, the server's word not in yet: play starts after the result and the countdown, as the server will say.)
+      startsAt: closed && v?.voteEndsAt != null ? duelStartsAt(v.voteEndsAt) : (v?.startsAt ?? null),
       fen: v?.fen ?? "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
       moves: v?.moves ?? [],
       sans: v?.sans ?? [],
@@ -538,10 +601,27 @@ const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
  * The unranked bot game (the queue's "Play a bot (unranked)"): played on this device by the game's own rules, against
  * Maia at your hidden rating (the bosses' human-like engine, its own draw from its likeliest moves), or Stockfish at
  * that strength while Maia loads, if it can't load here, or above its ceiling (RANKED_1V1.bot). The same vote and
- * board as a ranked game; no chat, no rank, no coins, nothing recorded.
+ * board as a ranked game; no chat, no rank, no coins, nothing recorded. The start's lines are kept on this device (`talk`).
  */
 export class BotDuel implements DuelSession {
   readonly chat = null;
+  /** The start's lines, on this device (no chat): yours from your picks, within QUICK_CHAT's limits; the bot's greeting. */
+  private spoken: PawnLine[] = [];
+  private sent: ChatSent = noChatSent();
+  private greeted = false;
+  readonly talk: DuelTalk = {
+    lines: () => chatSays(chatPicks(account().profile?.shop?.chat, account().profile?.shop?.owned).lines),
+    canSay: (id, now = Date.now()) => talkLock() === null && !chatOff() && this.talk.lines().some((l) => l.id === id) && chatCheck(this.sent, id, now).ok,
+    say: (id) => {
+      const now = Date.now();
+      if (this.disposed || !this.talk.canSay(id, now)) return;
+      this.sent = chatSent(this.sent, id, now);
+      this.speak(this.you, id, now);
+    },
+    lock: talkLock,
+    off: () => chatOff(),
+    said: (since, now = Date.now()) => this.spoken.filter((l) => l.at >= since && l.at <= now),
+  };
   private state: DuelState;
   private readonly players: Record<Color, DuelSide>;
   private readonly you: Color;
@@ -641,6 +721,22 @@ export class BotDuel implements DuelSession {
     if (changed) this.emit();
   }
 
+  private speak(from: Color, id: string, at: number) {
+    const say = chatSay(id);
+    if (!say) return;
+    this.spoken = [...this.spoken, { key: String(this.spoken.length + 1), from, text: say.text, at }].slice(-QUICK_CHAT.feedSize);
+    this.emit();
+  }
+
+  /** In the start (the vote's result and the countdown), now and then the bot greets from its pawn, as a resident does (RANKED_1V1.bot.greetMs). */
+  private greet() {
+    if (this.greeted) return;
+    this.greeted = true;
+    if (Math.random() >= QUICK_CHAT.botStartChance) return;
+    const line = Math.random() < 0.5 ? "good-luck" : "have-fun";
+    setTimeout(() => !this.disposed && !this.state.end && this.speak(this.botColor, line, Date.now()), rnd(RANKED_1V1.bot.greetMs[0], RANKED_1V1.bot.greetMs[1]));
+  }
+
   private botPick(zone: DuelZone) {
     if (this.disposed) return;
     const r = castPick(this.state, this.botColor, zone, Date.now());
@@ -655,6 +751,7 @@ export class BotDuel implements DuelSession {
     if (next.phase !== before.phase || next.end !== before.end) this.set(next);
     else this.state = next;
     if (this.state.end) return this.stopTicker();
+    if (this.state.phase === "overlay") this.greet();
     this.answerOffer(now);
     if (this.state.end) return this.stopTicker();
     if (this.state.phase === "play" && sideOf(this.state.moves) === this.botColor && this.thinking !== this.state.moves.length) void this.think(this.state.moves.length);

@@ -24478,27 +24478,156 @@ button.sq-tiny {
 .dv-label.mine {
   background: #3b82f6;
 }
-/* "Timer: Blitz 3+2": a line over the board after the vote, not a banner. */
-.dv-overlay {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 7;
-  transform: translate(-50%, -50%);
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.74);
-  color: #fff;
-  font-weight: 900;
-  font-size: clamp(18px, 5.5vw, 26px);
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-  animation: dv-overlay-in 180ms ease-out;
+/*
+ * The start (Eric, Dec 13; components/DuelVote.tsx, docs/decisions/2026-12-13-duel-start.md): the vote's result, then the countdown,
+ * with your lines along your third rank and each pawn's line over its head. Everything in eighths of the board (--board-size).
+ */
+/* Both pawns solid; each glides to where it talks (the left end of its own third rank) as the countdown begins. */
+.vote-layer.dv-vote.dv-sx .vote-pawn,
+.vote-layer.dv-vote.dv-sx .vote-pawn.in {
+  opacity: 1;
 }
-@keyframes dv-overlay-in {
+.vote-layer.dv-vote.animate.dv-sx .vote-pawn {
+  transition:
+    left 600ms cubic-bezier(0.3, 0.7, 0.25, 1),
+    top 600ms cubic-bezier(0.3, 0.7, 0.25, 1),
+    opacity 280ms ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vote-layer.dv-vote.animate.dv-sx .vote-pawn {
+    transition: none;
+  }
+}
+/* The result: the zone the control belongs to flashes green (the 50 v 50 vote's `.vote-zone.win`), its label the control. */
+.dv-label.win {
+  background: var(--good);
+}
+.dv-label.lose {
+  opacity: 0.35;
+}
+/* The countdown: the zones and their labels fade out of its way. A game with no vote (the Weekly Cup) never shows them. */
+.vote-layer.dv-sx-count .vote-zones,
+.vote-layer.dv-sx-count .vote-labels {
+  opacity: 0;
+}
+.vote-layer.dv-sx-fixed .vote-zones,
+.vote-layer.dv-sx-fixed .vote-labels {
+  opacity: 0;
+  transition: none;
+}
+/* 5, 4, 3, 2, 1: Dash's count (.cc-num's pop, big to small), smaller, in the theme's ink with the other ink round it. */
+.dv-sx-timer {
+  z-index: 7;
+}
+.dv-sx-timer .dv-sx-num {
+  font-size: 30cqw;
+  color: #fff;
+  -webkit-text-stroke: 1.6cqw #000;
+  /* (No blurred shadow: its pop each second scales a big glyph; as Dash's.) */
+  text-shadow: none;
+  will-change: transform, opacity;
+}
+:root[data-theme="light"] .dv-sx-timer .dv-sx-num {
+  color: #000;
+  -webkit-text-stroke-color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dv-sx-timer .dv-sx-num {
+    animation: none;
+  }
+}
+/* Your lines: a button a square along your third rank, after your pawn's square (b to h from your side). */
+.dv-sx-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.dv-sx-line {
+  position: absolute;
+  top: 62.5%;
+  width: 12.5%;
+  height: 12.5%;
+  box-sizing: border-box;
+  margin: 0;
+  border: calc(var(--board-size) * 0.004) solid rgba(255, 255, 255, 0.85);
+  border-radius: calc(var(--board-size) * 0.014);
+  padding: 0 calc(var(--board-size) * 0.004);
+  background: rgba(20, 22, 28, 0.82);
+  background-clip: padding-box;
+  color: #fff;
+  font: inherit;
+  font-size: max(8px, calc(var(--board-size) * 0.026));
+  font-weight: 800;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  /* (A hair inside its square, so neighbors never touch.) */
+  scale: 0.92;
+}
+.dv-sx-line:active:not(:disabled, .dv-sx-line-off) {
+  scale: 0.86;
+}
+.dv-sx-line.dv-sx-line-off {
+  cursor: pointer;
+}
+.dv-sx-line:disabled,
+.dv-sx-line.dv-sx-line-off {
+  color: rgba(255, 255, 255, 0.45);
+  background: rgba(20, 22, 28, 0.55);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+/* A pawn's line: the town's speech bubble (town.css .town-hint, the street's painted one): white, rounded, a tail at the pawn. */
+.dv-sx-say {
+  position: absolute;
+  bottom: calc(100% + 0.55em);
+  z-index: 2;
+  width: max-content;
+  max-width: calc(var(--board-size) * 0.4);
+  padding: 0.38em 0.77em;
+  border-radius: 0.92em;
+  background: #fff;
+  color: #1d1b19;
+  /* (The town's 13 px on a phone's board, growing with a bigger board as the lines' buttons do.) */
+  font: 500 max(12px, calc(var(--board-size) * 0.036)) / 1.34 Archivo, system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: break-word;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+  animation: dv-sx-say-in 160ms ease-out;
+}
+/* It grows away from the board's nearer edge, its tail over the pawn's middle. */
+.dv-sx-say-r {
+  left: -2px;
+}
+.dv-sx-say-l {
+  right: -2px;
+}
+.dv-sx-say::after {
+  content: "";
+  position: absolute;
+  bottom: -0.46em;
+  border: 0.46em solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.18));
+}
+.dv-sx-say-r::after {
+  left: calc(var(--board-size) * 0.0575 - 0.46em + 2px);
+}
+.dv-sx-say-l::after {
+  right: calc(var(--board-size) * 0.0575 - 0.46em + 2px);
+}
+@keyframes dv-sx-say-in {
   from {
-    scale: 0.92;
+    scale: 0.85;
   }
 }
 
