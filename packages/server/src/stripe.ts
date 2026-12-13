@@ -38,7 +38,8 @@ export class StripeError extends Error {
     readonly code: string | null,
     message: string,
   ) {
-    super(`stripe ${status}${code ? ` ${code}` : ""}: ${message.slice(0, 200)}`);
+    // (Stripe's own message for a bad key quotes it masked: anything key-shaped is taken out, so no part of a secret reaches a log.)
+    super(`stripe ${status}${code ? ` ${code}` : ""}: ${message.replace(/\b(?:[sr]k|whsec|pk)_[A-Za-z0-9_*]+/g, "[key]").slice(0, 200)}`);
     this.name = "StripeError";
   }
 }

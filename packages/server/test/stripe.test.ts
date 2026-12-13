@@ -527,6 +527,15 @@ describe("test payments for admins only (Dec 13: PAYMENTS.live stays off; a test
     expect(stripe.calls("POST", "/v1/checkout/sessions").length).toBe(before);
   });
 
+  it("a refused call's error names no key (Stripe quotes a bad one masked)", async () => {
+    const bad = stripeClient("sk_test_51WrongKey", fakeStripe().fetcher);
+    const e = await bad.call("GET", "/v1/tax/settings").catch((x: Error) => x);
+    expect(String(e)).toContain("stripe 401 api_key_invalid");
+    const quoting = stripeClient(KEY, (async () => new Response(JSON.stringify({ error: { code: "api_key_invalid", message: "Invalid API Key provided: sk_test_****************1234" } }), { status: 401 })) as typeof fetch);
+    const e2 = await quoting.call("GET", "/v1/tax/settings").catch((x: Error) => x);
+    expect(String(e2)).not.toMatch(/sk_test_|1234/);
+  });
+
   it("formBody: Stripe's nested form encoding", () => {
     expect(decodeURIComponent(formBody({ a: 1, b: { c: "x y", d: [{ e: true }] }, skip: undefined, none: null }))).toBe("a=1&b[c]=x y&b[d][0][e]=true");
   });
