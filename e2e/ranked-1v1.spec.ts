@@ -5,7 +5,7 @@ import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps,
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
  * queue (one tap: /1v1, as the home screen's button), meet, vote on the time control on the game's own board (a real
- * drag, a tap and a tap), see "Timer: …" over it, and play to a result with real taps on the board: checkmate,
+ * drag, a tap and a tap), see its result flash and the countdown, and play to a result with real taps on the board: checkmate,
  * resigning, flagging. Ranks move (placements). Also: a first move that never comes aborts as a dodge (ranked's leave
  * rules, L1: the one who didn't move pays, the other nothing), leaving during the vote (the confirm's words, home's note), and
  * the no-opponent fallback (Keep waiting; Play a bot, unranked). Each test queues in a pool of its own (`?pool=`, a
@@ -126,9 +126,9 @@ async function bySide(a: Page, b: Page): Promise<{ white: Page; black: Page }> {
   return (await sideOf(a)) === "w" ? { white: a, black: b } : { white: b, black: a };
 }
 
-/** Waits for play: the overlay gone, the first move due. */
+/** Waits for play: the vote's result and the countdown gone, the first move due. */
 async function waitForPlay(...pages: Page[]) {
-  for (const p of pages) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 25_000 });
+  for (const p of pages) await expect(p.locator(".dv-status")).toContainText(/first move/, { timeout: 30_000 });
 }
 
 /** Resign (or Leave: an abort) from the match's gear and its list, on a phone or a computer; then confirm. */
@@ -167,7 +167,15 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
 
   // Bo taps Bullet, his pawn not picked up first, and it goes there (Eric's rule, every pawn vote, Nov 25: docs/rules/eric.md); Ann sees
   // it move live. Then Ann drags hers into Rapid: both in, the vote closes a beat later (RANKED_1V1.voteBothPickedMs), not at its 10 s.
-  const overlay = await watchFor(a, { timer: { selector: ".dv-overlay", text: /^Timer: Blitz 3\+2$/ } });
+  // (Dec 13: the vote's result on its own board, the middle zone flashing green with the control on its label and in the line, then
+  // 5, 4, 3, 2, 1 over the board's middle.)
+  const start = await watchFor(a, {
+    flash: { selector: ".vote-zone:nth-child(2).win" },
+    label: { selector: ".dv-label.win", text: /^Blitz 3\+2$/ },
+    line: { selector: ".dv-status", text: /^Blitz 3\+2$/ },
+    five: { selector: '.dv-sx-timer[data-secs="5"]' },
+    one: { selector: '.dv-sx-timer[data-secs="1"]' },
+  });
   await expect(b.locator(".vote-me.selected")).toHaveCount(0);
   await b.getByRole("button", { name: "Pick Bullet 1+1" }).click();
   await expect(b.locator(".dv-label.mine")).toHaveText("Bullet 1+1");
@@ -180,15 +188,15 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   await expect.poll(() => inZone(b, ".vote-me", 0), { message: "Bo's pawn stands in the zone he tapped" }).toBe(true);
   // Ann sees Bo's pawn in Bullet (the zone on her left).
   await expect.poll(() => inZone(a, ".dv-pawn:not(.vote-me)", 0)).toBe(true);
-  // (Timed on Ann's page, from her pawn's release to the "Timer" line: the line shows for RANKED_1V1.overlayMs, 1.5 s, and a test
-  // process stalled that long on a busy runner once missed it while it waited for it (Nov 26).
+  // (Timed on Ann's page, from her pawn's release to the result's flash: it shows for RANKED_1V1.overlayMs, 1.5 s, and a test
+  // process stalled that long on a busy runner once missed the old "Timer" line while it waited for it (Nov 26).
   // docs/decisions/2026-11-26-ranked-1v1-timer-line-flake.md.)
   await a.evaluate(() => {
     const w = window as unknown as { __closeAt?: { up?: number; timer?: number } };
     const t = (w.__closeAt = {} as { up?: number; timer?: number });
     window.addEventListener("pointerup", () => (t.up ??= Date.now()), { capture: true });
     const check = () => {
-      if (t.timer === undefined && document.querySelector(".dv-overlay")?.textContent === "Timer: Blitz 3+2") t.timer = Date.now();
+      if (t.timer === undefined && document.querySelector(".dv-label.win")?.textContent === "Blitz 3+2") t.timer = Date.now();
     };
     new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
@@ -199,12 +207,12 @@ test("two players: one tap to queue, the vote on the game's own board, checkmate
   await a.mouse.move(zone.x + zone.width / 2, zone.y + zone.height * 0.7, { steps: 8 });
   await a.mouse.up();
 
-  // Rapid and Bullet meet on Blitz: "Timer: Blitz 3+2" over the board, then the game on the same board.
+  // Rapid and Bullet meet on Blitz: its zone flashes, then the countdown, then the game on the same board.
   await waitForPlay(a, b);
-  expect((await overlay.seen()).timer).toBe(true);
+  expect(await start.seen()).toEqual({ flash: true, label: true, line: true, five: true, one: true });
   const closed = await a.evaluate(() => (window as unknown as { __closeAt: { up?: number; timer?: number } }).__closeAt);
   expect(closed.up, "Ann's release reached her page").toBeDefined();
-  expect(closed.timer, "\"Timer: Blitz 3+2\" showed over Ann's board").toBeDefined();
+  expect(closed.timer, "Blitz's zone flashed with \"Blitz 3+2\" on Ann's board").toBeDefined();
   expect(closed.timer! - closed.up!, "the vote closed a beat after both picks, well before its 10 s").toBeLessThan(RANKED_1V1.voteBothPickedMs + 4_000);
   await expect(a.locator(".dv-control")).toHaveText("Blitz 3+2");
   await expect(a.locator(".dv-clock").first()).toHaveText("3:00");
@@ -309,6 +317,58 @@ test("typed chat in a 1 v 1 (Eric, Nov 25: \"i said hello, it never appeared, tw
   await expect(b.locator(".dv-chat .qline.you", { hasText: "hi Ann" })).toBeVisible();
   await expect(a.locator(".dv-chat .qline", { hasText: "hi Ann" }).filter({ hasText: "Bo Typed" })).toBeVisible();
   await expect(b.locator(".dv-chat .qtype-note")).toHaveCount(0);
+});
+
+test("the start (Eric, Dec 13): the vote's result, the countdown, and your lines from your pawn: said from it on both screens and in the chat, grayed while they can't go (chat's opt-in off: a tap asks to turn it on); gone when play starts", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Says");
+  const b = await player(browser, "Bo Says");
+  // Both signed in; Ann's chat on, Bo's opt-in still off.
+  for (const p of [a, b]) await asSignedIn(p);
+  expect((await a.request.patch("/api/me", { data: { chatOn: true } })).status()).toBe(200);
+  await meet(a, b, poolName());
+  await expect(a.locator(".vote-me.can")).toBeVisible();
+  // Watched on Bo's page from before it can come: Ann's line over her pawn (her pawn is the other one on his board).
+  const heard = await watchFor(b, { bubble: { selector: ".dv-pawn:not(.vote-me) .dv-sx-say", text: /^Good luck!$/ }, timer: { selector: ".dv-sx-timer" } });
+  // Bullet and Blitz meet on Bullet 2+1: Bullet's zone flashes, its label the control.
+  await b.getByRole("button", { name: "Pick Blitz 3+2" }).click();
+  await a.getByRole("button", { name: "Pick Bullet 1+1" }).click();
+  for (const p of [a, b]) await expect(p.locator(".dv-label.win")).toHaveText("Bullet 2+1");
+  await expect(a.locator(".vote-zone.win")).toHaveCount(1);
+  // Ann's 7 lines (QUICK_CHAT.maxLines, the defaults) along her third rank, after her pawn's square, clear of the zones.
+  const lines = a.locator(".dv-sx-line");
+  await expect(lines).toHaveText(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
+  const board = (await a.locator(`.board-area ${BOARD_SEL.squares}`).boundingBox())!;
+  const sq = board.width / 8;
+  const boxes = await lines.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
+  boxes.forEach((r, i) => {
+    expect(r.x - board.x, `line ${i + 1} in its own square`).toBeGreaterThanOrEqual((i + 1) * sq - 1);
+    expect(r.x + r.width - board.x).toBeLessThanOrEqual((i + 2) * sq + 1);
+    expect(r.y - board.y, "on the third rank from Ann's side").toBeGreaterThanOrEqual(5 * sq - 1);
+    expect(r.y + r.height - board.y).toBeLessThanOrEqual(6 * sq + 1);
+  });
+  for (const z of await a.locator(".vote-zone").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))) for (const r of boxes) expect(r.y).toBeGreaterThanOrEqual(z - 1);
+  // A real tap: Ann's pawn says it, on her board and on Bo's; it's in both chats too; her buttons wait (QUICK_CHAT's gap).
+  await lines.filter({ hasText: "Good luck!" }).tap();
+  const said = a.locator(".vote-me .dv-sx-say");
+  await expect(said).toHaveText("Good luck!");
+  await expect(lines.first()).toBeDisabled();
+  for (const p of [a, b]) await expect(p.locator(".dv-chat .qline", { hasText: "Good luck!" })).toBeVisible();
+  // Over her pawn's head, inside the board.
+  const bub = (await said.boundingBox())!;
+  const pawn = (await a.locator(".vote-me .avatar").boundingBox())!;
+  expect(bub.y + bub.height).toBeLessThanOrEqual(pawn.y + 1);
+  expect(bub.x).toBeGreaterThanOrEqual(board.x - 1);
+  expect(bub.x + bub.width).toBeLessThanOrEqual(board.x + board.width + 1);
+  // Bo's opt-in is off: his buttons show grayed, and a tap asks to turn chat on (Not now leaves it off).
+  await expect(b.locator(".dv-sx-line.dv-sx-line-off")).toHaveCount(7);
+  await b.locator(".dv-sx-line").first().tap();
+  await expect(b.getByRole("dialog", { name: "Turn on chat?" })).toBeVisible();
+  await b.getByRole("button", { name: "Not now" }).click();
+  // Play starts: the pawns, the buttons and the bubbles are gone; the game is on.
+  await waitForPlay(a, b);
+  for (const p of [a, b]) await expect(p.locator(".dv-sx-lines, .dv-sx-say, .vote-pawn, .dv-sx-timer")).toHaveCount(0);
+  expect(await heard.seen()).toEqual({ bubble: true, timer: true });
 });
 
 test("resigning, then a flag: Play again queues both again; each game counts", { tag: "@phone-only" }, async ({ browser }) => {
@@ -554,7 +614,8 @@ test("nobody to play: the search's Cancel, then Expanding search: Keep waiting, 
   await expect(a.locator(".dv-versus .dv-st-them .dv-st-rank")).toHaveText("Unranked");
   expectSameBoxes(await a.locator(".dv-st-you .dv-st-spot").boundingBox(), yours);
   await expect(a.locator(".dv-vote")).toBeVisible({ timeout: 10_000 });
-  await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 15_000 });
+  // (The vote, its result and the 5 s countdown: 10 + 1.5 + 5 s before the first move, Dec 13.)
+  await expect(a.locator(".dv-status")).toContainText(/first move/, { timeout: 20_000 });
   // Your first move (the bot's first, if it has White); the bot answers; then it's yours again: resign.
   if ((await sideOf(a)) === "b") await expect(a.locator(".dv-status")).toHaveText(/^Your first move/, { timeout: 30_000 });
   await tapMove(a, (await sideOf(a)) === "w" ? "e2e4" : "e7e5");

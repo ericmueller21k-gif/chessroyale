@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { RANKED_1V1 } from "@chessroyale/core";
+import { QUICK_CHAT, RANKED_1V1 } from "@chessroyale/core";
 
 /**
  * A draw offered to a bot (Eric, Dec 2: "I'm completely locked out of the game while I wait for it to accept a draw that it can't
@@ -17,6 +17,8 @@ const engine = {
   look: (_fen: string): Promise<{ move: string; expected: number }[]> => Promise.resolve([{ move: "a2a3", expected: 0.5 }]),
 };
 vi.mock("../src/maia.ts", () => ({ startMaia: vi.fn(() => null), prefetchMaia: vi.fn() }));
+// (A player who may chat: signed in, chat on, not too young. The start's lines in the bot game hold as any chat line: chat.ts typeLockNow.)
+vi.mock("../src/chat.ts", async (orig) => ({ ...(await orig<typeof import("../src/chat.ts")>()), typeLockNow: () => null }));
 vi.mock("../src/engine.ts", () => ({
   pauseEngines: vi.fn(),
   ownEngine: vi.fn(async () => ({ playAtElo: (fen: string) => engine.move(fen), topMovesAt: (fen: string) => engine.look(fen) })),
@@ -32,7 +34,7 @@ type Game = InstanceType<typeof import("../src/duel.ts").BotDuel>;
 /** Past the vote and the overlay, both first moves made, your move. */
 async function toYourMove(g: Game) {
   g.pick("rapid");
-  await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 500);
+  await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 500);
   for (let i = 0; i < 20; i++) {
     const s = g.snapshot();
     if (s.phase === "play" && s.moves.length >= 2 && toMove(s.moves) === s.you) return;
@@ -100,7 +102,7 @@ describe("a draw offered to a bot", () => {
       engine.move = broken;
       const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
       g.pick("rapid");
-      await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 500);
+      await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 500);
       const you = g.snapshot().you;
       let made = 0;
       for (let i = 0; i < 30 && made < 3; i++) {
@@ -117,5 +119,38 @@ describe("a draw offered to a bot", () => {
       expect(toMove(s.moves)).toBe(you);
       g.dispose();
     }
+  });
+});
+
+describe("the bot game's start (Dec 13): your lines from your pawn, kept on the device; the bot greets as a resident does", () => {
+  it("your line shows from your pawn in the start, within QUICK_CHAT's limits; the bot says \"Good luck!\" or \"Have fun!\" from its pawn now and then", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+    const { BotDuel } = await import("../src/duel.ts");
+    const g = new BotDuel(1500);
+    const you = g.snapshot().you;
+    // The vote: nothing said yet.
+    expect(g.talk.lines().map((l) => l.id)).toEqual([...QUICK_CHAT.defaultLines]);
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.versusMs + 100);
+    g.pick("rapid");
+    // (The bot picks a moment in; the vote closes a beat after: the result, then the countdown.)
+    for (let i = 0; i < 200 && g.snapshot().phase !== "overlay"; i++) await vi.advanceTimersByTimeAsync(100);
+    const s = g.snapshot();
+    expect(s.phase).toBe("overlay");
+    const since = s.voteEndsAt!;
+    expect(g.talk.lock()).toBeNull();
+    expect(g.talk.canSay("good-luck")).toBe(true);
+    g.talk.say("good-luck");
+    // One line every QUICK_CHAT.minGapMs, and a line you don't have never goes.
+    expect(g.talk.canSay("have-fun")).toBe(false);
+    expect(g.talk.canSay("push-pawns")).toBe(false);
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.bot.greetMs[1]);
+    const said = g.talk.said(since);
+    expect(said.find((l) => l.from === you)).toMatchObject({ text: "Good luck!" });
+    expect(said.find((l) => l.from !== you)).toMatchObject({ text: "Good luck!" });
+    // Once: never again in the game.
+    await vi.advanceTimersByTimeAsync(RANKED_1V1.countdownMs);
+    expect(g.talk.said(since).filter((l) => l.from !== you)).toHaveLength(1);
+    g.dispose();
+    vi.restoreAllMocks();
   });
 });

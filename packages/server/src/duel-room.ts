@@ -38,7 +38,8 @@ import { between, botChance, testBotMove, type TestLadderMark } from "./test-lad
  * who's connected, the game's timeline around the rules (@chessroyale/chess/duel), quick chat, and handing the
  * finished game over to be recorded. Its life:
  *   waiting (both players connect, within RANKED_1V1.joinSeconds, or it's called off) → versus (the "found" moment,
- *   versusMs) → the vote → the overlay → play → over (results kept resultsKeepMinutes, then it closes).
+ *   versusMs) → the vote → the overlay (the vote's result, then the countdown: overlayMs + countdownMs; the players' lines from their
+ *   pawns go through the same chat) → play → over (results kept resultsKeepMinutes, then it closes).
  * Every way it ends: a result, an abort (a first move that never came, Abort before both first moves), nobody turning
  * up, a flag when nobody's there any more. Nothing here waits on anything but time and the two players.
  */
@@ -294,7 +295,7 @@ export class DuelCore {
   /**
    * A Weekly Cup game is set up as it's made (duel-do.ts create): the versus moment until its round's start (`event.startsAt`, the
    * Weekly Cup audit's issue 4; none: at once), then Blitz 3+2 with no vote, whoever is here yet. The clock is the event's: White's first
-   * move window opens after the overlay, and a first move that doesn't come loses the game.
+   * move window opens after the overlay and the countdown, and a first move that doesn't come loses the game.
    */
   startEvent() {
     if (!this.r.event || this.r.game) return;

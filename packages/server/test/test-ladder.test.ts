@@ -154,7 +154,7 @@ describe("the room plays the bot", () => {
     expect(r.core().nextAlarm).toBeLessThanOrEqual(voteAt + TEST_LADDER.pickMs[1]);
     r.until(voteAt + TEST_LADDER.pickMs[1]);
     expect(r.record.game!.picks.b).not.toBeNull();
-    r.until(voteAt + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 10);
+    r.until(voteAt + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 10);
     expect(r.core().phase()).toBe("play");
     // The tester moves; the bot's reply comes within TEST_LADDER.moveMs, legal.
     r.send({ t: "move", uci: "e2e4", ply: 0 });
@@ -180,7 +180,7 @@ describe("Win and Lose", () => {
   /** In play, both first moves made (the tester White). */
   function inPlay(uid = "me") {
     const r = tlRoom("w", uid);
-    r.until(r.record.game!.voteAt + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 10);
+    r.until(r.record.game!.voteAt + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 10);
     r.send({ t: "move", uci: "e2e4", ply: 0 });
     r.until(r.now() + TEST_LADDER.moveMs[1]);
     expect(r.record.game!.moves).toHaveLength(2);
@@ -189,7 +189,7 @@ describe("Win and Lose", () => {
 
   it("refused before both first moves, and from anyone but the tester", () => {
     const r = tlRoom("w");
-    r.until(r.record.game!.voteAt + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 10);
+    r.until(r.record.game!.voteAt + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 10);
     r.send({ t: "testWin" });
     expect(r.core().end).toBeNull();
     const p = inPlay();
@@ -276,7 +276,7 @@ describe("switched off during a game (the review's 2): nothing of it is recorded
     await handleTestLadder(ask("/api/admin/test-ladder", admin.token, { on: true }), e, { now: T0 });
     for (let i = 0; i < RANKED_1V1.placements.games; i++) await recordTestLadder(sql, tlGame(uid, "w", "1-0", { endedAt: T0 + i * MIN }), T0 + i * MIN);
     const r = tlRoom("w", uid);
-    r.until(r.record.game!.voteAt + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 10);
+    r.until(r.record.game!.voteAt + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 10);
     r.send({ t: "move", uci: "e2e4", ply: 0 });
     r.until(r.now() + TEST_LADDER.moveMs[1]);
     expect(r.record.game!.moves).toHaveLength(2);

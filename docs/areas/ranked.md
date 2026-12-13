@@ -152,8 +152,25 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     [docs/decisions/2026-11-25-duel-vote-and-chat.md](../decisions/2026-11-25-duel-vote-and-chat.md);
     The control is halfway between the two picks (`votedControl`): the same pick, that control; neighbors, the one
     between (Bullet 2+1, Blitz 5+3); Bullet against Rapid, Blitz 3+2; one pick counts alone; none: Blitz 3+2;
-  - **the overlay** (`overlayMs`, 1.5 s): "Timer: Blitz 3+2" over the board (a line, not a banner); the pawns are gone;
-    the app shows it by its own clock at the vote's close, from the picks, so a late server alarm can't skip it (Nov 28);
+  - **the start** (Eric, Dec 13; [2026-12-13-duel-start.md](../decisions/2026-12-13-duel-start.md); the protocol's phase `overlay`;
+    `DuelVote` keeps its layer from the vote, so the pawns are never drawn again; classes `dv-sx-`):
+    - **the vote's result** (`overlayMs`, 1.5 s): the zone the control belongs to (its name's speed: Bullet 2+1 is Bullet's) flashes
+      green with the 50 v 50 vote's pick (`.vote-zone.win`, the "select" sound), its label the control, the others faded; the line
+      (your strip's chip on a computer) says the control ("Blitz 3+2"). Each pawn stays where it voted; one with no pick goes to where it
+      talks. It replaced "Timer: Blitz 3+2" over the board;
+    - **the countdown** (`countdownMs`, 5 s): the zones fade, each pawn glides to the middle of the left end of its own third rank
+      (`duelTalkSpot`: White's a3, Black's h6), and 5, 4, 3, 2, 1 pop in the board's middle (Dash's count, `.cc-num`, smaller; black in
+      the light theme, white in the dark);
+    - **your lines** through both: your picked quick lines (`QUICK_CHAT.maxLines`, 7) as buttons along your third rank, one a square
+      after your pawn's (b to h from your side), clear of the zones and the countdown. A tap says it from your pawn in the town's
+      bubble (`readMs` long, or until your next line); the other player's lines come from theirs. It's the game's chat (`DuelTalk`:
+      the relay, the limits, mutes, a ban, reports; the line is in the chat box too, a typed one comes from the pawn as well). The
+      buttons gray while a line can't go (a guest, a device too young, chat's opt-in off: a tap asks to turn it on; chat off on the
+      device, which shows no bubbles either). The bot game keeps them on the device, its bot greeting once (`RANKED_1V1.bot.greetMs`,
+      `QUICK_CHAT.botStartChance`); a resident greets in the countdown. A Weekly Cup game has no zones: the pawns stand where they talk
+      from the start. All of it goes when play starts. A spectator's line: "Blitz 3+2 starts in 4";
+    - the app runs it by its own clock from the vote's close, from the picks, so a late server alarm can't skip it (Nov 28): play
+      starts at `duelStartsAt` (the close + `overlayMs` + `countdownMs`), which the server's own `startsAt` is;
   - **play:** each first move within `firstMoveSeconds` (20; White's from the start, Black's from White's) or the game
     is aborted (no result; a dodge for the side that didn't move: "Leaving early", below). The clocks start after Black's first move; then Fischer: the mover's
     thinking off their clock, the increment on after the move. Ends: checkmate; resigning (before both first moves,
@@ -170,7 +187,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   review, S4: a burst all took the full path), reads their chat packs and standing and stores the room; a hello again on the same socket is
   answered from the room alone (`rewelcome`): that socket only, nothing read or stored, so a flood reaches nobody and the other player's
   clock doesn't pay for it.
-- **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start, a first move that never came, a
+- **Timing** is the rules' own: `tick` moves the game on (the vote's close, the start after the result and the countdown, a first move that never came, a
   flag at the moment the clock reached zero), and the object's alarm is the next deadline. A move after the flag is
   never played. Moves carry their ply, so a move resent after a reconnect is never played twice; a refused move
   answers with the game, and the app's board goes back to it. No lag compensation: the server times each move as it

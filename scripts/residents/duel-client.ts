@@ -283,11 +283,14 @@ export class DuelGameClient {
         if (this.view && !this.view.end && (this.view.phase === "versus" || this.view.phase === "vote")) this.send({ t: "pick", zone: chooseZone(this.profile, this.rng) });
       });
     }
-    if (v.phase !== "play") return;
+    if (v.phase !== "overlay" && v.phase !== "play") return;
+    // (Its greeting in the countdown before play (Dec 13), so it comes from its pawn on the board as a person's line does; a game it
+    // joined late, in play.)
     if (this.plan.greet && !this.greeted) {
       this.greeted = true;
       this.later(between(this.rng, 500, 2500), () => this.chat(this.rng() < 0.5 ? "good-luck" : "have-fun"));
     }
+    if (v.phase !== "play") return;
     // The other side's draw offer: answered once, after a moment.
     const ply = v.moves.length;
     if (v.drawOffer && v.drawOffer !== me && this.answeredOffer !== ply) {

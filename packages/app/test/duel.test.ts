@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { rankView } from "@chessroyale/core";
+import { RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
 import type { DuelEnd } from "@chessroyale/chess/duel";
 
 /**
@@ -180,9 +180,9 @@ describe("the 1 v 1 queue and game in the app", () => {
     };
     d.onMessage({ t: "welcome", you: "w", game: vote, v: 1 });
     expect(d.snapshot()).toMatchObject({ phase: "vote", control: null, clock: null });
-    // Its close passes and the server says nothing yet: Rapid and Bullet meet on Blitz.
+    // Its close passes and the server says nothing yet: Rapid and Bullet meet on Blitz; play after the result and the countdown (Dec 13).
     vi.setSystemTime(1_001_000);
-    expect(d.snapshot()).toMatchObject({ phase: "overlay", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 } });
+    expect(d.snapshot()).toMatchObject({ phase: "overlay", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 }, startsAt: 1_001_000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs });
     // The server's play, late: the game.
     d.onMessage({ t: "game", game: { ...vote, phase: "play", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 }, startsAt: 1_002_500 } });
     expect(d.snapshot().phase).toBe("play");
@@ -198,6 +198,37 @@ describe("the 1 v 1 queue and game in the app", () => {
     d.chat.host.send({ t: "chatPrefs", typed: true });
     d.chat.host.send({ t: "chatPrefs", off: true, muted: ["b"] });
     expect(sent).toEqual([{ t: "chat", say: "", text: "hello" }, { t: "chat", say: "gg" }, { t: "chatPrefs", typed: true }, { t: "chatPrefs", off: true, muted: ["b"] }]);
+  });
+});
+
+describe("the start (Eric, Dec 13): the vote's result, the countdown, your lines from your pawn", () => {
+  it("its steps by the clock: the result for RANKED_1V1.overlayMs, then 5, 4, 3, 2, 1, each a second; the zone a control belongs to", async () => {
+    const { duelStartStep, duelResultZone } = await import("../src/components/DuelVote.tsx");
+    const close = 10_000;
+    const starts = close + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs;
+    expect(duelStartStep(close - 1, close, starts)).toEqual({ closed: false, counting: false, secs: null });
+    expect(duelStartStep(close, close, starts)).toEqual({ closed: true, counting: false, secs: null });
+    expect(duelStartStep(close + RANKED_1V1.overlayMs - 1, close, starts).counting).toBe(false);
+    expect(duelStartStep(close + RANKED_1V1.overlayMs, close, starts)).toEqual({ closed: true, counting: true, secs: 5 });
+    const secs = [0, 999, 1000, 2500, 3999, 4000, 4999].map((t) => duelStartStep(close + RANKED_1V1.overlayMs + t, close, starts).secs);
+    expect(secs).toEqual([5, 5, 4, 3, 2, 1, 1]);
+    expect(duelStartStep(starts, close, starts).secs).toBeNull();
+    // (The server's start not known yet: the result only.)
+    expect(duelStartStep(close + 9000, close, null)).toEqual({ closed: true, counting: false, secs: null });
+    // Eric's game: Bullet against Rapid meets on Blitz, the middle zone. Neighbors meet on the slower name's speed's control.
+    expect(duelResultZone(votedControl("bullet", "rapid"))).toBe("blitz");
+    expect(duelResultZone(votedControl("bullet", "blitz"))).toBe("bullet");
+    expect(duelResultZone(votedControl("blitz", "rapid"))).toBe("blitz");
+    expect(duelResultZone(votedControl("rapid", null))).toBe("rapid");
+  });
+  it("online, the pawns' lines are the game's chat: the players' own (quick or typed), from the vote's close, never a server line", async () => {
+    const { pawnLines } = await import("../src/duel.ts");
+    const line = (n: number, from: string, at: number, say: string, text?: string) => ({ n, from, say, ...(text ? { text } : {}), to: "all" as const, team: null, at });
+    const lines = [line(1, "w", 900, "gg"), line(2, "w", 1000, "good-luck"), line(3, "b", 1500, "", "hi Ann"), line(4, "server", 1600, "x"), line(5, "b", 1700, "no-such-line")];
+    expect(pawnLines(lines, 1000)).toEqual([
+      { key: "2", from: "w", text: "Good luck!", at: 1000 },
+      { key: "3", from: "b", text: "hi Ann", at: 1500 },
+    ]);
   });
 });
 

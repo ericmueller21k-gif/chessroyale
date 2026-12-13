@@ -45,7 +45,7 @@ export function votedControl(white: DuelZone | null | undefined, black: DuelZone
 /** Minutes as chess writes them in a time control ("3" in 3+2; "1.5" for 90 s). */
 const minutes = (seconds: number) => String(Math.round((seconds / 60) * 100) / 100);
 
-/** "Blitz 3+2": the control as chess writes it (the overlay is "Timer: " and this). */
+/** "Blitz 3+2": the control as chess writes it (the vote's result says it on its zone and in the line, Dec 13). */
 export const controlLabel = (c: DuelControl) => `${c.name} ${minutes(c.baseSeconds)}+${c.incrementSeconds}`;
 
 // ---------------- The hidden rating (Glicko-1) ----------------

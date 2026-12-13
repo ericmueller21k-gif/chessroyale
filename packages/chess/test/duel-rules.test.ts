@@ -8,6 +8,7 @@ import {
   clockLeft,
   conductOf,
   declineDraw,
+  duelStartsAt,
   firstMoveBy,
   move,
   newDuel,
@@ -22,7 +23,8 @@ import {
 } from "../src/duel/index.ts";
 
 const VOTE = RANKED_1V1.voteSeconds * 1000;
-const OVERLAY = RANKED_1V1.overlayMs;
+/** From the vote's close to play: its result, then the countdown (Dec 13). */
+const OVERLAY = RANKED_1V1.overlayMs + RANKED_1V1.countdownMs;
 const FIRST = RANKED_1V1.firstMoveSeconds * 1000;
 
 /** A game in play at `t` (the vote closed with these picks), its clocks as voted. */
@@ -92,6 +94,34 @@ describe("1 v 1: the vote and the start", () => {
     let late = pick(newDuel(0), "w", "rapid", 100).state;
     late = pick(late, "b", "rapid", VOTE - 200).state;
     expect(late.voteEndsAt).toBe(VOTE);
+  });
+
+  it("the vote's result, then a 5-second countdown, then play (Eric, Dec 13): no move before it, the first move window from its end; Abort in it is a dodge", () => {
+    expect(RANKED_1V1.countdownMs).toBe(5_000);
+    expect(duelStartsAt(1000)).toBe(1000 + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs);
+    let s = pick(newDuel(0), "w", "bullet", 100).state;
+    s = pick(s, "b", "rapid", 200).state;
+    const closes = s.voteEndsAt;
+    s = tick(s, closes);
+    expect(s.startsAt).toBe(closes + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs);
+    // Through the result and the whole countdown: still before play, no move taken, no first move due.
+    for (const t of [closes + RANKED_1V1.overlayMs - 1, closes + RANKED_1V1.overlayMs, s.startsAt! - 1]) {
+      const g = tick(s, t);
+      expect(g.phase).toBe("overlay");
+      expect(firstMoveBy(g)).toBeNull();
+      expect(move(g, "w", "e2e4", t)).toMatchObject({ ok: false, reason: "phase" });
+      expect(canAbort(g)).toBe(true);
+    }
+    expect(nextDeadline(s)).toBe(s.startsAt);
+    const play = tick(s, s.startsAt!);
+    expect(play.phase).toBe("play");
+    expect(firstMoveBy(play)).toBe(s.startsAt! + FIRST);
+    // Abort in the countdown: the game is called off, a dodge for the one who pressed it (both there), as in the vote.
+    const aborted = resign(s, "b", s.startsAt! - 2000).state;
+    expect(aborted.end).toMatchObject({ result: "aborted", reason: "abort", by: "b" });
+    expect(conductOf(aborted.end!, aborted, { w: true, b: true })).toEqual({ b: "dodge" });
+    // A rules set with no countdown starts right after the result.
+    expect(tick(pick(newDuel(0), "w", "blitz", 10).state, VOTE, { ...duelRules(), countdownMs: 0 }).startsAt).toBe(VOTE + RANKED_1V1.overlayMs);
   });
 
   it("nobody picks: Blitz 3+2; one pick: it counts", () => {
@@ -350,7 +380,7 @@ describe("a Weekly Cup game (DuelState.event: docs/areas/events.md)", () => {
   const R = duelRules();
   const cup = () => newDuel(T0, { fixed: "blitz", event: { drawFrom: 30 } });
   /** Into play (no vote: it closes as it opens, then the overlay). */
-  const playing = () => tick(cup(), T0 + R.overlayMs);
+  const playing = () => tick(cup(), T0 + (R.overlayMs + R.countdownMs));
 
   it("no vote: Blitz 3+2 from the start, the overlay, then play", () => {
     const g = tick(cup(), T0);
@@ -360,20 +390,20 @@ describe("a Weekly Cup game (DuelState.event: docs/areas/events.md)", () => {
     expect(playing().phase).toBe("play");
   });
   it("a first move that doesn't come loses the game (a forfeit), White's and then Black's", () => {
-    const w = tick(playing(), T0 + R.overlayMs + R.firstMoveMs);
+    const w = tick(playing(), T0 + (R.overlayMs + R.countdownMs) + R.firstMoveMs);
     expect(w.end).toMatchObject({ result: "0-1", reason: "no_first_move", by: "w" });
-    const afterE4 = move(playing(), "w", "e2e4", T0 + R.overlayMs + 1000).state;
-    const b = tick(afterE4, T0 + R.overlayMs + 1000 + R.firstMoveMs);
+    const afterE4 = move(playing(), "w", "e2e4", T0 + (R.overlayMs + R.countdownMs) + 1000).state;
+    const b = tick(afterE4, T0 + (R.overlayMs + R.countdownMs) + 1000 + R.firstMoveMs);
     expect(b.end).toMatchObject({ result: "1-0", reason: "no_first_move", by: "b" });
   });
   it("no Abort: resigning before both first moves is a loss", () => {
     const g = playing();
     expect(canAbort(g)).toBe(false);
-    expect(resign(g, "w", T0 + R.overlayMs + 10).state.end).toMatchObject({ result: "0-1", reason: "resign", by: "w" });
+    expect(resign(g, "w", T0 + (R.overlayMs + R.countdownMs) + 10).state.end).toMatchObject({ result: "0-1", reason: "resign", by: "w" });
   });
   it("no draw offers before a side's 30th move", () => {
     let g = playing();
-    let t = T0 + R.overlayMs;
+    let t = T0 + (R.overlayMs + R.countdownMs);
     const plies = ["g1f3", "g8f6", "f3g1", "f6g8"];
     for (let i = 0; i < 4; i++) g = move(g, i % 2 ? "b" : "w", plies[i], (t += 100)).state;
     expect(canOfferDraw(g, "w")).toBe(false);
@@ -381,8 +411,8 @@ describe("a Weekly Cup game (DuelState.event: docs/areas/events.md)", () => {
     expect(canOfferDraw({ ...g, event: { drawFrom: 2 } }, "w")).toBe(true);
   });
   it("a ranked game is as before: the vote, and a missed first move aborts", () => {
-    const g = tick(newDuel(T0), T0 + R.voteMs + R.overlayMs + R.firstMoveMs);
+    const g = tick(newDuel(T0), T0 + R.voteMs + (R.overlayMs + R.countdownMs) + R.firstMoveMs);
     expect(g.end).toMatchObject({ result: "aborted", reason: "no_first_move" });
-    expect(canAbort(tick(newDuel(T0), T0 + R.voteMs + R.overlayMs))).toBe(true);
+    expect(canAbort(tick(newDuel(T0), T0 + R.voteMs + (R.overlayMs + R.countdownMs)))).toBe(true);
   });
 });

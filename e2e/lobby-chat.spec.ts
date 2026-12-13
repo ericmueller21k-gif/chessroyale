@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { QUICK_CHAT } from "@chessroyale/core";
 import { asSignedIn, chatTyper, createLobbyFromHome, named, pickMode, quickLine, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -91,12 +92,13 @@ test("two players in a Default queue chat before the match starts: each sees the
   else expect(before.chat.x + before.chat.width).toBeLessThanOrEqual(before.seats.x);
   expect(before.chat.height).toBeGreaterThanOrEqual(120);
 
-  // Ann says hello; Bo sees it with Ann's name (from the lobby). A plan goes too: there are no teams yet.
+  // Ann says hello; Bo sees it with Ann's name (from the lobby). A reaction goes too (a team's line in a match): there are no teams yet.
+  // (Dec 13: a reaction since the cap of 7 lines took the crowd's plans out of the defaults.)
   await quickLine(ann, ".qchat-lobby", "Good luck!");
   await expect(ann.locator(".qchat-lobby .qline.you", { hasText: "Good luck!" })).toBeVisible();
   await expect(bo.locator(".qchat-lobby .qline", { hasText: "Good luck!" }).filter({ hasText: "Ann Lobby" })).toBeVisible();
-  await quickLine(bo, ".qchat-lobby", "Defend the king!");
-  await expect(ann.locator(".qchat-lobby .qline", { hasText: "Defend the king!" }).filter({ hasText: "Bo Lobby" })).toBeVisible();
+  await quickLine(bo, ".qchat-lobby", "Nice move!");
+  await expect(ann.locator(".qchat-lobby .qline", { hasText: "Nice move!" }).filter({ hasText: "Bo Lobby" })).toBeVisible();
   // Right after sending, Bo's buttons gray out (one line every 3 s), as in the match.
   await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   await expect(bo.locator(".qchat-lobby .qtype .qchip", { hasText: "Wow!" })).toBeDisabled();
@@ -127,7 +129,7 @@ test("two players in a Default queue chat before the match starts: each sees the
   const people = lines.filter((l: any) => /^p\d/.test(l.from));
   expect(people.map((l: any) => [l.say, l.lobby])).toEqual([
     ["good-luck", true],
-    ["defend-king", true],
+    ["nice-move", true],
   ]);
   expect(lines.filter((l: any) => l.lobby && !/^p\d/.test(l.from)).length).toBeGreaterThanOrEqual(1);
   // On the match's screen, once its panel shows: the lobby's line, tagged "lobby" where tags show (a computer).
@@ -137,7 +139,7 @@ test("two players in a Default queue chat before the match starts: each sees the
   } else {
     // (Nov 1: on a phone the chat is a tab over the scoreboard; the lobby's lines are there once it's open.)
     await ann.getByRole("button", { name: "Chat", exact: true }).click();
-    await expect(ann.locator(".under-board .qchat-tab .qline", { hasText: "Defend the king!" })).toBeVisible();
+    await expect(ann.locator(".under-board .qchat-tab .qline", { hasText: "Nice move!" })).toBeVisible();
   }
   expect(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
@@ -198,7 +200,7 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
   await expect(lobby(bo).locator(".qtype-note")).toHaveText("No links or contact details in chat.");
   if (TYPED_STILLS) await bo.screenshot({ path: `${TYPED_STILLS}/${test.info().project.name}-lobby-typed.png`, fullPage: true });
-  // The quick chat button (Nov 8): next to the emoji button; it opens the player's lines (10 by default) and a tap sends one.
+  // The quick chat button (Nov 8): next to the emoji button; it opens the player's lines (QUICK_CHAT.defaultLines, 7 since Dec 13) and a tap sends one.
   const quickBtn = lobby(ann).getByRole("button", { name: "Quick chat: your lines" });
   const emojiBtn = lobby(ann).getByRole("button", { name: "Emoji" });
   const [qb, eb] = [(await quickBtn.boundingBox())!, (await emojiBtn.boundingBox())!];
@@ -206,7 +208,7 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   expect(qb.x + qb.width).toBeLessThanOrEqual(eb.x + 1);
   await quickBtn.click();
   const quickLines = lobby(ann).locator(".qtype .qchip:not(.emoji)");
-  await expect(quickLines).toHaveCount(10);
+  await expect(quickLines).toHaveCount(QUICK_CHAT.defaultLines.length);
   const said = (await quickLines.first().textContent())!.trim();
   await quickLines.first().click();
   await expect(lobby(bo).locator(".qline", { hasText: said }).filter({ hasText: "Ann Typed" })).toBeVisible();

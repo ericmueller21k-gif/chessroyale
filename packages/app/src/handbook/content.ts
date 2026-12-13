@@ -243,7 +243,7 @@ function ranked(src: HandbookSources): HandbookSection {
     body: `
 **1 v 1 is normal chess against one opponent, for rank.** You're matched with someone near your strength. The queue also includes computer practice players we run. They can move your rank like any opponent, and they appear on the ladder.
 
-- **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}.
+- **You vote on the clock before move 1:** **${z("bullet")}**, **${z("blitz")}** or **${z("rapid")}**. No vote means ${controlLabel(def)}. A ${num(R.countdownMs / 1000)}-second countdown follows, and while it counts you can send your opponent one of your quick lines from your pawn.
 - **Ranks go from ${tiers[0]} up to ${tiers.at(-1)}**, with ${n(R.divisions, "division")} each, and ${list(tops)} above them. Your first ${n(R.placements.games, "game")} place you.
 - **This is Season ${src.season}.** It has no end date yet, and your rank stays where it is while you're away.
 

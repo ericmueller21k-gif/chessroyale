@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { QUICK_CHAT, defaultChatPicks, mulberry32, type StoredChatPicks } from "@chessroyale/core";
+import { QUICK_CHAT, chatSay, defaultChatPicks, mulberry32, ownedChatPacks, type StoredChatPicks } from "@chessroyale/core";
 import type { ClientMessage, NetChatLine } from "@chessroyale/chess";
 import { MatchChat, SoloLobbyChat } from "../src/chat.ts";
 import { chatBlockText, mutes, setChatBlock } from "../src/chat-mod.ts";
@@ -281,8 +281,8 @@ describe("lobby chat in the app (before the match)", () => {
     expect(chat.enabled).toBe(true);
     expect(chat.hasTeams()).toBe(true);
     // Your lines: to your team, or to everyone if the line may go there.
-    chat.say("trust-crowd");
-    expect(chat.lines().at(-1)).toMatchObject({ from: "you", say: "trust-crowd", to: "team", team: "w" });
+    chat.say("wow");
+    expect(chat.lines().at(-1)).toMatchObject({ from: "you", say: "wow", to: "team", team: "w" });
     chat.setTo("all");
     vi.advanceTimersByTime(QUICK_CHAT.minGapMs);
     chat.say("good-luck");
@@ -318,9 +318,9 @@ describe("lobby chat in the app (before the match)", () => {
     for (let i = 0; i < 20; i++) s.botsSay({ kind: "greatMove", loss: 0 }, mates, mulberry32(i));
     vi.advanceTimersByTime(60_000);
     expect(chat.lines().filter((l) => l.at > t0 && l.from !== "you").length).toBeLessThanOrEqual(QUICK_CHAT.botMaxPerMinute);
-    // Now and then, after your team's move: a teammate's everyday pick (one every player has), to the team.
-    const everyday = defaultChatPicks();
-    for (const id of QUICK_CHAT.botChatter) expect([...everyday.lines, ...everyday.emoji]).toContain(id);
+    // Now and then, after your team's move: a teammate's everyday line (one every player has: a free pack's), to the team. (Dec 13: the
+    // crowd lines left the defaults with the cap of 7; the bots still say them in the crowd's match.)
+    for (const id of QUICK_CHAT.botChatter) expect(ownedChatPacks([])).toContain(chatSay(id)!.pack);
     vi.advanceTimersByTime(120_000);
     const m = chat.lines().length;
     s.chatter(mates, () => 0.99);
