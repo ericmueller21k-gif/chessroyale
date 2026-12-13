@@ -3679,3 +3679,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 22:00 Cyclone helper done, archived. PR #1401 (head 6b3168df, CI ci-1401). Review helper session_01JuCWRtV2wsR6VqrsrhKdoZ (Opus high, read-only) → notes/review-stranger-cyclone.md; fixes (twister over the boss bar name, the dock line cut on a phone) go to a fresh helper or into the merge per findings.
   recluse-heart-drain helper session_01JuCWRtvjWhSrVzXVipuoRa (Opus high). #1398 merged 5988759a, #1400 merged cad45c08 (main watcher b8womtu40). #1399 CI running.
   Next Opus after these two: stranger-black-shadow (high); then Soul Blade, Birdie, recluse-stats (xhigh, each alone).
+- 22:07 Cyclone review done (3 blockers, all hidden-info leaks online: order, host computes the real one, host's allowed list; S1 dock line cut; S2 twister over the bar). Fix brief notes/briefs/stranger-cyclone-fix.md (Opus xhigh, alone): starts when the heart-drain helper finishes. Then the black shadow (high), Soul Blade, Birdie, stats.
+  #1402 end-card-width PR open (CI). Haiku end-card archived.
