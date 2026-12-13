@@ -1766,6 +1766,15 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 13, 07:45Z
+- #1384 (Shop mint-to-peach, Locker sunrise gold) merged d4a8f768; main run + deploy watcher bqggsesh4.
+- #1385 crates-for-coins opened (draft, full-e2e). Missing Eric's blue buy pop-up: helper session_01JuCWRscQAzTNUarRL216ns (Opus high) builds
+  it on the same branch (brief blue-buy-pop.md). Independent review (Opus xhigh) after it lands, alone.
+- shop-room-sharp helper session_01JuCWRsuwN8CY1uAf2hVu72 (Opus high).
+- Eric: end-screen mockups A/B/C sent (RP then XP in one spot); his pick pending. Cut-offs + thin sideways-tablet column added to the
+  small-changes list. Calls to tell Eric: the HunChess Crate card stays "Buying opens soon" (no such crate exists); "Gift Crate" card
+  renamed "Winter Crate" (it sold the Winter Crate).
+
 ## Dec 13
 - Eric asked what's needed for Stripe TEST payments; he never finished the business bank account (ERIC-SETUP updated). Test mode needs no bank/EIN/activation. Our side: PR 8 (Stripe) was never built. Started PR 8 helper (Opus xhigh, alone, brief payments-pr8.md, branch claude/payments-pr8): admin-only test sales while PAYMENTS.live is off. Eric's part after: test webhook endpoint + STRIPE_WEBHOOK_SECRET, the Access bypass for /api/stripe/webhook (his OK).
 
