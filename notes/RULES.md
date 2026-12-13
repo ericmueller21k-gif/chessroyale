@@ -379,3 +379,5 @@ Paste into every helper brief, under "Before you start":
   fixes all three (usage: `sh api-helper.sh <prompt file> <log file>`). The launcher chat's Bash runs without a prompt to Eric (the
   environment allows it), so the cap in the script is the guard: never pass another. A job too big for $15 is split into rounds, each its
   own run, each pushing its work.
+
+- Haiku helpers run at xhigh by default (Eric, Dec 13: "we can probably just run it on extra"); CLAUDE.md via #1400. The effort list is for Opus helpers.
