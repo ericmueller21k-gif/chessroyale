@@ -25,7 +25,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   prompt. **The order number** comes from the checkout's session (`orderNumber`: the first 12 bytes of its SHA-256, in fours); support finds
   a purchase by it with `findOrder`, a deleted account's kept sale too. The ledger `ref` is never shown, emailed or sent to Stripe (review
   M1). **The checkout is Stripe's page** (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md);
-  `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
+  `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`; right under Pay, live and test mode alike, "You'll be redirected to Stripe for
+  payment.", Eric, Dec 13): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
   to Stripe; back at `/shop?paid=<session>` the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
   address's: "N coins added."; `?paid=canceled`: no money taken). Then **the coin reveal** (Dec 13,
   [2026-12-13-coin-reveal-and-best-value.md](../decisions/2026-12-13-coin-reveal-and-best-value.md); `components/CoinReveal.tsx`,

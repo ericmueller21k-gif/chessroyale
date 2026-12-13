@@ -9,14 +9,8 @@ import { play, warmSounds } from "../sound.ts";
 import { spriteCanvas } from "../characters/sprite-kit.ts";
 import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
-import { SEAL_CLOSED, sealStart } from "./seal-lines.ts";
+import { SEAL_CLOSED, SEAL_HINT, sealBuyLine, sealSellLine, sealStart } from "./seal-lines.ts";
 import "../tower.css";
-
-/**
- * The seal's one hint (Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap the king to use it"): in his bubble
- * after the first item used from the God King's menu you buy in a run, never again in that run (server tower-shop.ts sealHint).
- */
-export const SEAL_HINT = "Tap your king in a match to use it.";
 
 /** The page's line at its foot, until a buy, sale or refresh answers (v2, Dec 7: a new counter after every floor). */
 export const SHOP_FOOT = "New items come in after every floor.";
@@ -27,7 +21,12 @@ export const SHOP_FOOT = "New items come in after every floor.";
  */
 export const REFRESH_WORDS = { label: "Refresh items" } as const;
 /** An item you hold, chosen: what the seal pays (half what you paid: its price, as it was bought this climb), or why it can't be sold now. */
-export const SELL_WORDS = { why: "The seal pays half what you paid.", busy: "Finish your floor to sell it." } as const;
+/**
+ * Why an item you hold can't be sold right now (its Sell greyed mid-floor). Otherwise its line under the picture is its tier, as when it was
+ * for sale (Eric, Dec 11: "I don't know why it says the seal pays half what you paid ... We don't need that line there ... if it says rare,
+ * then just have it stay rare"): "Sell for N" on the button says what you get.
+ */
+export const SELL_WORDS = { busy: "Finish your floor to sell it." } as const;
 /**
  * A Buy's words while the shop rests (PAUSE_SHOP; the review of #1276, m4): greyed, with the paused line itself under the items in the foot,
  * as the button's one line holds only these.
@@ -85,9 +84,10 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   }, []);
   /**
    * A buy, sale or refresh: its answer's card and words (the card as it is now, when refused). `spot`: a buy's, whose new item (the server
-   * deals one into it) fades in, in the same render as the card.
+   * deals one into it) fades in, in the same render as the card. `says`: his line if it went through (a buy's or a sale's, Dec 11), unless
+   * he has the God King's hint to give.
    */
-  const ask = async (go: () => Promise<{ ok: boolean; body: { message?: string | null; shop?: Shop; paused?: string; hint?: true } }>, spot?: number) => {
+  const ask = async (go: () => Promise<{ ok: boolean; body: { message?: string | null; shop?: Shop; paused?: string; hint?: true } }>, spot?: number, says?: (last: string) => string) => {
     if (!shop || busy) return;
     setBusy(true);
     setMsg(null);
@@ -101,6 +101,9 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     if (said.hint) {
       setLine(SEAL_HINT);
       setTalked(true);
+    } else if (a.ok && says) {
+      setLine(says);
+      setTalked(true);
     }
     // (The shop began resting since the card was read: every button greys now, with why.)
     else if (said.paused === "shop") setShop({ ...shop, paused: true });
@@ -113,9 +116,10 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     void ask(
       () => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty),
       shop!.items.findIndex((i) => i.id === item.id),
+      (last) => sealBuyLine(item.id, last),
     ).then((ok) => ok && play("acReroll"));
   const sell = (id: TowerItemId) =>
-    void ask(() => towerApi.sell(id, newRequestId(), inParty)).then((ok) => {
+    void ask(() => towerApi.sell(id, newRequestId(), inParty), undefined, (last) => sealSellLine(id, last)).then((ok) => {
       // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)
       if (!ok) return;
       play("sell");
@@ -139,11 +143,12 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   const ownDef = own ? towerItem(own) : null;
   // (What an item you hold sells for: half its price, what you paid this climb (core sellPrice, as the server pays).)
   const sellFor = (id: TowerItemId) => sellPrice(towerItem(id));
-  // (Why the chosen item can't be bought, or its tier for one you can; for one you hold, what the seal pays or why not now.)
+  // (Why the chosen item can't be bought, or its tier for one you can; for one you hold, its tier too, or why it can't be sold now.)
   const note = it ? itemNote(it) : null;
   const paused = !!shop?.paused;
+  const tierWords = (id: TowerItemId) => `${TIER_WORDS[towerItem(id).tier]}${towerItem(id).perClimb ? " · One a climb" : ""}`;
   // (While the shop rests, one you could buy otherwise says so.)
-  const why = own ? (paused ? SHOP_RESTING : shop?.busy ? SELL_WORDS.busy : SELL_WORDS.why) : it ? (note ?? (paused ? SHOP_RESTING : `${TIER_WORDS[it.tier]}${towerItem(it.id).perClimb ? " · One a climb" : ""}`)) : null;
+  const why = own ? (paused ? SHOP_RESTING : shop?.busy ? SELL_WORDS.busy : tierWords(own)) : it ? (note ?? (paused ? SHOP_RESTING : tierWords(it.id))) : null;
   const tier = own ? ownDef!.tier : (it?.tier ?? null);
   const foot = msg ?? (paused ? pausedLine("shop") : SHOP_FOOT);
   return (
@@ -208,7 +213,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
         <div class="tws-pick">
           <span class="tws-pick-art">{(it || own) && <TowerItemIcon id={own ?? it!.id} />}</span>
           <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
-          <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : own ? ` tier-${tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
+          <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : own && !paused && !shop?.busy ? ` tier-${tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
           <p class="tws-line">{ownDef?.line ?? it?.line ?? " "}</p>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { BATTLE_TOWER, TOWER_ITEM_IDS, TOWER_SHOP, finishFloor, floorTickets, ne
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
-import { TOWER_LINES, commitPartyFloor, finishTowerFloor, newTowerRun, partyFloorWrite, payStartTickets, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, towerDownload, towerResponse, towerState, type Fight } from "../src/tower.ts";
+import { TOWER_LINES, commitPartyFloor, endTowerRun, finishTowerFloor, newTowerRun, partyFloorWrite, payStartTickets, preparePartyFloor, setTowerFloor, startTowerFloor, stopTower, towerDownload, towerResponse, towerState, type Fight } from "../src/tower.ts";
 import { TOWER_SHOP_LINES, buyTowerItem, payTickets, refreshTowerShop, sellTowerItem, shopRoll, ticketsOf, towerShopState, useTowerItem, type TowerShopState } from "../src/tower-shop.ts";
 import { writeTowerEnds } from "../src/lobby-do.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
@@ -1377,6 +1377,42 @@ describe("tickets and items last for one climb (Eric, Dec 8: \"When your run end
     expect([await held(sql, ann.id), await ticketsOf(sql, ann.id)]).toEqual([{}, 0]);
     expect((await itemEnds(sql)).slice(3)).toEqual([`tower-end:${c}:lullaby lullaby -1`]);
     expect((await sql.first<{ n: number }>("SELECT MIN(n) AS n FROM tower_items"))?.n ?? 0).toBe(0);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("the clerk's End run (Dec 11) ends the solo climb and starts none: its tickets and items go in the same batch, its floors count to the best, a retry finds none; a floor of its own under way doesn't stop it, another floor of yours does", async () => {
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    let t = T0;
+    expect((await newTowerRun(sql, ann.id, t, { confirm: true, pool: POOL, seed: 4242 })).status).toBe(200);
+    const a = await soloId(sql, ann.id);
+    t = await winAndVisit(sql, ann.id, t);
+    await give(sql, ann.id, "extra-pawn", 2);
+    expect(await ticketsOf(sql, ann.id)).toBe(A_FLOOR);
+    expect(await endTowerRun(sql, ann.id, ++t)).toEqual({ status: 200, body: { run: null } });
+    expect(await soloOpen(sql, ann.id)).toBe(false);
+    expect([await held(sql, ann.id), await ticketsOf(sql, ann.id)]).toEqual([{}, 0]);
+    expect(await ends(sql)).toEqual([{ op_id: `tower-end:${a}`, delta: -A_FLOOR }]);
+    expect(await itemEnds(sql)).toEqual([`tower-end:${a}:extra-pawn extra-pawn -2`]);
+    expect((await towerState(sql, ann.id, POOL)).best.solo).toBe(1);
+    // (Sent again, or from another device after: no run to end, and nothing more taken.)
+    expect(await endTowerRun(sql, ann.id, ++t)).toMatchObject({ status: 404, body: { message: TOWER_LINES.noRun } });
+    expect(await ends(sql)).toHaveLength(1);
+    // (Its own floor under way, on this device or another: ended all the same, as a replace ends it.)
+    expect((await newTowerRun(sql, ann.id, ++t, { confirm: false, pool: POOL, seed: 99 })).status).toBe(200);
+    await nextFloor(sql, ann.id, ++t);
+    expect((await endTowerRun(sql, ann.id, ++t)).status).toBe(200);
+    expect(await soloOpen(sql, ann.id)).toBe(false);
+    // (A party floor of yours under way in a room: refused, told why, and nothing taken.)
+    const bo = await signedIn(sql, "bo@example.com");
+    expect((await newTowerRun(sql, ann.id, ++t, { confirm: false, pool: POOL, seed: 7 })).status).toBe(200);
+    const read = await preparePartyFloor(sql, [ann.id, bo.id], ++t, { pool: POOL, seed: 777 });
+    if (!read.ok) throw new Error(`refused: ${JSON.stringify(read)}`);
+    expect(await commitPartyFloor(sql, read.prep, { id: "f00000000000000099", startedAt: t, lobby: "R99" }, t, new Set())).toBeTruthy();
+    expect(await endTowerRun(sql, ann.id, ++t)).toEqual({ status: 409, body: { message: TOWER_LINES.elsewhere } });
+    expect(await soloOpen(sql, ann.id)).toBe(true);
+    // (The second climb ended with an empty purse, so the ledger holds the first's end alone.)
+    expect(await ends(sql)).toHaveLength(1);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 

@@ -520,7 +520,7 @@ export const SHOP_TOWER_BOARD_BODY = { x: BD.x0 + 6, y: 35, w: BD.x1 - BD.x0 - 1
 }
 
 // ==== The counter (3 squares, facing south): a low slate desk, a gold top edge and a gold Deco band, a blank brass plaque on its front
-// (the game writes "CLERK" on it), a small brass service bell on its top. 30 px tall: the penguin shows over it.
+// (the game writes "FRONT DESK" on it: ShopRoom.tsx, Dec 13), a small brass service bell on its top. 30 px tall: the penguin shows over it.
 
 const CW = 3 * T;
 const CH = 38;

@@ -122,7 +122,7 @@ const shopClosed = (shop: TowerShopState, party: unknown): boolean => !shop.clim
 
 /**
  * Whether the seal says his hint after this buy of an item used from the God King's menu (a `king` item: the Dice Block; Eric, Dec 6: "an easy way, but not obnoxious way, to let people know you tap
- * the king to use it"; his words are the app's, TowerShop.tsx SEAL_HINT): once a run ("the flag lives with the run, on the server, so a
+ * the king to use it"; his words are the app's, seal-lines.ts SEAL_HINT): once a run ("the flag lives with the run, on the server, so a
  * reload doesn't repeat it"). The run is your open solo climb, else an open party copy, else none yet (said once until a climb begins);
  * `tower_shop.hinted_run` keeps the one it was last said for, so a new climb hears it again.
  */

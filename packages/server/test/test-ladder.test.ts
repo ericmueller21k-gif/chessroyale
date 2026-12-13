@@ -3,6 +3,7 @@ import { RANKED_1V1, TEST_LADDER, cupId, newModeRecord, newRankedRecord, rankVie
 import { Chess } from "chess.js";
 import type { Color, DuelPlayerView } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, publicProfile, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { STALE_ADMIN } from "../src/admin.ts";
 import { DuelCore, newDuelRecord, type DuelIO, type DuelOutgoing, type DuelRecord } from "../src/duel-room.ts";
 import { ensureEvents, playersOf, register } from "../src/events.ts";
 import { duelInputs, residentsJudgeList } from "../src/fairplay-duel.ts";
@@ -86,8 +87,13 @@ describe("the gate: an admin with the test ladder on, for their own account", ()
     expect(await on?.json()).toEqual({ on: true });
     expect(await testLadderOn(sql, e, admin.user)).toBe(true);
     expect(await (await handleTestLadder(ask("/api/admin/test-ladder", admin.token), e, { now: T0 }))?.json()).toEqual({ on: true });
-    // An admin's session older than ADMIN.sessionHours: refused, as every admin route.
-    expect((await handleTestLadder(ask("/api/admin/test-ladder", admin.token, { on: false }), e, { now: T0 + 400 * 3_600_000 }))?.status).not.toBe(200);
+    // An admin's session older than ADMIN.sessionHours: refused, as every admin route, with its "sign in again" line (staleAdmin's 401,
+    // Dec 13; it was "Not found", so Settings' switch greyed with no word why). Asking and switching alike.
+    for (const body of [undefined, { on: false }]) {
+      const stale = await handleTestLadder(ask("/api/admin/test-ladder", admin.token, body), e, { now: T0 + 400 * 3_600_000 });
+      expect(stale?.status).toBe(401);
+      expect(await stale?.json()).toEqual({ message: STALE_ADMIN });
+    }
     expect(await testLadderOn(sql, e, admin.user)).toBe(true);
   });
 

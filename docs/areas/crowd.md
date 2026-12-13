@@ -28,6 +28,9 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   Nov 26, below): the window's height less 92 px, never wider than the window leaves: 984 px at 1920 × 1080, 864 at 1920 × 960; width-bound
   from about 1440 px wide down (504 at 1280 × 800). The opening vote's board is the same size and place, so the game starts with the board
   where it was.
+- **A small computer window's 50 v 50** (900 to 1099 px, Dec 13; [2026-12-13-crowd-mid-width-column.md](../decisions/2026-12-13-crowd-mid-width-column.md)):
+  the phone's split beside the board (the slot, then the scoreboard and chat box), the box taking the room left beside the board
+  (`contain: size`, styles.css), so the screen is the window's height in every phase, as the vote's is.
 - **A computer's 50 v 50** (Nov 26, Eric's approved mock; [2026-11-26-crowd-frame.md](../decisions/2026-11-26-crowd-frame.md); built on
   the 1 v 1's frame): at 1100 px and up with a mouse (`CROWD_FRAME` in MatchMenu.tsx; board-size.css, "The 50 v 50's frame") three columns
   on one top and one bottom line, one 28 px gap between them (`--cf-gap`), centered: the scoreboard (340), the board (the window's height

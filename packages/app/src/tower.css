@@ -1,7 +1,7 @@
 /* The Battle Tower (PR 10): the run's strip over the battle and the split boss bar (screens/TowerBar.tsx, mockups 1 to 6), the result's
    buttons; (PR 11b) the clerk's card. Colors from the front door's tokens (light and dark). */
 
-/* ---- The clerk's card in the town's tower (town/TowerDesk.tsx, PR 11b): "Start over", small under Start or Continue ---- */
+/* ---- The clerk's card in the town's tower (town/TowerDesk.tsx, PR 11b): "End run" (Dec 11; "Start over" until then), small under Start or Continue ---- */
 .town-btn.tw-over {
   min-height: 36px;
   font-size: 13px;

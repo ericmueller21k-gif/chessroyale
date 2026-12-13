@@ -278,10 +278,15 @@ function QuestRows({ moves, box, line, day = false }: { moves: readonly (QuestMo
           as there are, no empty ones kept.) */}
       {!moves || moves.length === 0 ? (
         <p class="es-quests-none">
-          <strong class="es-quests-head" style={pixelCentered(day ? "YOUR QUESTS" : "QUESTS")}>{day ? "Your quests" : "Quests"}</strong> {line}
+          <strong class="es-quests-head">
+            <QuestsWord day={day} />
+          </strong>{" "}
+          {line}
         </p>
       ) : (
-        <span class="es-quests-head" style={pixelCentered(day ? "YOUR QUESTS" : "QUESTS")}>{day ? "Your quests" : "Quests"}</span>
+        <span class="es-quests-head">
+          <QuestsWord day={day} />
+        </span>
       )}
       {!moves || moves.length === 0 ? null : (
         moves.slice(0, day ? DAY_ROWS : FX.questRows).map((m) => {
@@ -755,4 +760,13 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
       {ended && counted && xp!.rewards && <RewardBox xp={xp!} endScreen />}
     </div>
   );
+}
+
+/**
+ * The quests tab's word, centered on its ink (pixelCentered) inside the tab's own padding. Until Dec 13 the ink's padding was on the tab
+ * itself, where it took the place of the tab's 14 px on that side: the word sat 2 px from its left edge and 15 px from its right (Eric,
+ * Dec 11: "The quests here is not centered in that little box").
+ */
+function QuestsWord({ day }: { day: boolean }) {
+  return <span style={pixelCentered(day ? "YOUR QUESTS" : "QUESTS")}>{day ? "Your quests" : "Quests"}</span>;
 }

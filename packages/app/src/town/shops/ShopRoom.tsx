@@ -177,6 +177,8 @@ interface RoomSign {
   readonly lines: readonly string[];
   readonly ink?: string;
   readonly body?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly ink: string };
+  /** A sign low in the room (a counter's plaque) the second keeper's tag needn't keep under (`signLow`). */
+  readonly low?: true;
 }
 /**
  * Each room's art by its key (`roomKey`: its home's id, or "<id>-back" for a home's back room), loaded only when you go in. A room with a
@@ -283,7 +285,12 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
     // (The seal shopkeeper across the lobby from the clerk, his shop's sign "SHOP": Dec 5.)
     Promise.all([chunk(import("./tower-art.ts")), chunk(import("../../characters/tower-shopkeeper.ts"))]).then(([m, k]) => ({
       aside: k.SIDEKICK_TOWER_SHOPKEEPER,
-      signs: [{ piece: "shop-shelf", face: m.SHOP_TOWER_SHOP_SIGN, lines: ["SHOP"], ink: "#20232a" }],
+      // (And "FRONT DESK" on the clerk's counter's plaque, written as the shop's is (Eric, Dec 11: "he has his little sign ... and there's
+      // just nothing showing ... it should say, just like how shop is written there ... maybe front desk").)
+      signs: [
+        { piece: "shop-shelf", face: m.SHOP_TOWER_SHOP_SIGN, lines: ["SHOP"], ink: "#20232a" },
+        { piece: "counter", face: m.SHOP_TOWER_COUNTER_SIGN, lines: ["FRONT DESK"], ink: "#20232a", low: true },
+      ],
       n: m.SHOP_TOWER_N,
       layout: m.SHOP_TOWER_LAYOUT,
       pieces: m.SHOP_TOWER_PIECES,
@@ -628,7 +635,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and Start over). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomScene | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and End run). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomScene | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -1960,7 +1967,7 @@ function startRoom(
         if (u.name === sg.piece) {
           signWords(sg, x, y, s);
           // (Its frame's bottom on screen, the face's 5 px of bevel and frame under it: the second keeper's tag keeps below it.)
-          signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
+          if (!sg.low) signLow = Math.max(signLow, y + (sg.face.y + sg.face.h + 5) * s);
         }
     // (The room's scene's own over a piece: a board the game writes.)
     roomFx?.drawn?.(u, x, y, s, now);

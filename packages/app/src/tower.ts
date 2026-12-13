@@ -118,6 +118,12 @@ export const TOWER_WORDS = {
   resting: "This floor's bosses are resting for a bit. Leaving it now is free: the same floor waits for you.",
   broken: "This run can't be played. Start a new one.",
   replace: (floor: number, extra = false) => `Your run on floor ${floor} ends, and a new one starts on floor 1.${extra ? " The Extra Life you bought for it ends with it." : ""}`,
+  /**
+   * The clerk's End run confirm (Eric, Dec 11: "We just want it to end your current run ... if you want to start another one, you click back
+   * on the clerk's menu to start"): what goes with it (Dec 8: the run's tickets and items).
+   */
+  endAsk: (floor: number) => `End your run on floor ${floor}?`,
+  end: (extra = false) => `You'll lose the tickets and items you have for this run${extra ? ", and the Extra Life you bought for it" : ""}. You can start a new run here anytime.`,
   /** The clerk's line with no climb under way (Nov 20: lives; Nov 20, Eric: no floor count shown): "How high can you climb? Two lives: the third loss ends it." */
   climb: `How high can you climb? ${capital(livesWords(BATTLE_TOWER.lives))}: the ${ordinal(BATTLE_TOWER.lives + 1)} loss ends it.`,
   /** The clerk's card's lives line with no solo climb: "Two lives a climb". */
@@ -229,6 +235,8 @@ export const towerApi = {
       return a;
     }),
   newRun: (confirm: boolean) => ask<{ run: TowerRun }>("/api/tower/run", confirm ? { confirm: true } : {}),
+  /** The clerk's End run (Dec 11): the solo run ends and none starts (server tower.ts endTowerRun). */
+  endRun: () => ask<{ run: null }>("/api/tower/end", {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
   finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number, used: readonly string[] = [], bestMoves = 0) =>
     ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean; tickets?: TicketsPaid }>("/api/tower/floor/finish", {

@@ -33,6 +33,8 @@ export const COIN_WORDS = {
   // ---- Stripe's checkout (PR 8, Dec 13) ----
   checkoutTitle: "Checkout",
   stripe: "You'll pay on Stripe's secure page, and then you'll come back here with your coins.",
+  /** Under Pay, live and test mode alike (Eric, Dec 13). */
+  redirect: "You'll be redirected to Stripe for payment.",
   /** Stripe's test key (admins only while packs aren't on sale): the coin pop-up's line and the checkout's. */
   testMode: "Test mode: no real money.",
   testCard: "Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242, with any future date and any security code.",

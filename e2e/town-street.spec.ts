@@ -413,7 +413,7 @@ test("the Hidden Boss's walk-up: its door, the hall, up two flights to his room,
 
 /**
  * The Battle Tower (Nov 19; docs/areas/town-square.md, "The Battle Tower"), in everyone's town: its door on Colosseum Row opens the lobby,
- * the clerk's card ("Clerk") starts your climb (Start, "Start over" greyed with no run: PR 11b, the tower's flow is battle-tower.spec.ts),
+ * the clerk's card ("Clerk") starts your climb (Start, "End run" greyed with no run: PR 11b, the tower's flow is battle-tower.spec.ts),
  * and Go out at the glass doors brings you back to the street. `STILLS=<dir>` writes the stills for the PR.
  */
 test("the shop on Colosseum Row (Dec 2): a tap on its front walks you to its door square (0, 39) and its card says \"Shop\" with Go in; Go in takes you into its room, the board keeper's (Dec 12)", async ({ page }) => {
@@ -461,7 +461,7 @@ test("the Battle Tower: its door opens the lobby, the clerk's card offers Start,
   await expect(room).toHaveAttribute("data-room", "tower");
   await expect(page.getByRole("heading", { name: "Battle Tower" })).toBeVisible();
   await still("tower-lobby", 3500);
-  // The clerk: a tap walks you up to the counter, and his card says "Clerk" with Start (no run yet) and "Start over" greyed.
+  // The clerk: a tap walks you up to the counter, and his card says "Clerk" with Start (no run yet) and "End run" greyed.
   const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
   await expect(async () => {
     if (await clerk.isVisible()) return;
@@ -473,7 +473,7 @@ test("the Battle Tower: its door opens the lobby, the clerk's card offers Start,
   }).toPass({ timeout: 40_000 });
   await expect(clerk.getByRole("heading")).toHaveText("Clerk");
   await expect(clerk.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
-  await expect(clerk.getByRole("button", { name: "Start over" })).toBeDisabled();
+  await expect(clerk.getByRole("button", { name: "End run" })).toBeDisabled();
   await page.waitForTimeout(800);
   await still("tower-clerk");
   await page.keyboard.press("Escape");

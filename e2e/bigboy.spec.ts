@@ -191,7 +191,9 @@ test("Big Boy's tall tower (?power=tower): knocked over (or falling by itself), 
   }
   expect(p.tower).toBeNull();
   await expect(page.locator(".bb-tower")).toHaveCount(0);
-  // Then they vanish, and a new tower starts at once.
+  // Then they vanish, and a new tower starts at once. Their pop is heard once, however many go together (Eric, Dec 11: "whether it's 10 or
+  // 1, it should probably just sound like whatever when like 1 pops").
+  await page.evaluate(() => ((window as any).__soundLog = []));
   for (let i = 0; i < 3 && (await powers(page)).scatter; i++) {
     await play(page, await quietMove(page, offTower(["h2h3", "a2a3", "h3h4", "a3a4", "b1c3"])), { timeout: 60_000 });
     await yourMove(page, { timeout: 60_000 });
@@ -201,6 +203,7 @@ test("Big Boy's tall tower (?power=tower): knocked over (or falling by itself), 
   expect(z.tower).toMatchObject({ height: 1 });
   // (Only the scattered blocks: the new tower's own mark, `.pw-block.pw-tower`, may stand on a square one of them had: Nov 18, main.)
   for (const sq of scatter.squares) await expect(page.locator(`.pw-block:not(.pw-tower)[data-square="${sq}"]`)).toHaveCount(0, { timeout: 5000 });
+  expect((await soundsHeard(page)).filter((l) => l.startsWith("bigboyPoof:")), `${scatter.squares.length} blocks popped`).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 

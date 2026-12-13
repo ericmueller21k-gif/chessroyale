@@ -6249,6 +6249,9 @@ body:has(.gk-command) > .dk-plus {
   letter-spacing: -2px;
   line-height: 12px;
   white-space: nowrap;
+  /* (A little room under his feet, Eric, Dec 11: "they're too close ... vertically". Drawn lower in their row, by a share of their own
+     size so it holds at every size; a translate, so his unit's box, and every line it sits on, stays where it was.) */
+  translate: 0 0.3em;
 }
 /* Idle, like a unit in an RPG: his own frames breathe, ripple his cape and flicker his flame (the `idle` animation). */
 
@@ -6661,7 +6664,10 @@ body:has(.gk-command) > .dk-plus {
   text-align: center;
   cursor: pointer;
 }
-/* The icon and the name, side by side, centered as one; the name bold (a pixel's shadow beside it). */
+/* The icon and the name, side by side, centered as one. The name in the window's pixel letters with a dark shadow one of its own pixels down
+   and right (`--gks`, a whole number of the screen's pixels: BossDock.tsx fitCommandMenu). Until Dec 13 a white copy a pixel to its right
+   made it "bold" and the shadow sat two of its pixels off, at the menu's scale: the copy filled the letters' gaps and the shadow read as a
+   second word, Eric's "hard to read" (Dec 11). */
 .gk-command-label {
   display: flex;
   align-items: center;
@@ -6669,9 +6675,7 @@ body:has(.gk-command) > .dk-plus {
   gap: calc(5px * var(--gkm));
   font-size: calc(8px * var(--gkm));
   line-height: calc(16px * var(--gkm));
-  text-shadow:
-    calc(1px * var(--gkm)) 0 0 #fff,
-    calc(2px * var(--gkm)) calc(2px * var(--gkm)) 0 #0b0b1a;
+  text-shadow: var(--gks, 1px) var(--gks, 1px) 0 #0b0b1a;
 }
 /* (Its icon's own size here, above the icon's own sheet and the dock line's 15 px: two classes.) */
 .gk-command .gk-item-icon {
@@ -11167,6 +11171,12 @@ html body:has(.crates-backdrop),
   .screen.game .gk-unit-charges {
     font-size: 13px;
     line-height: 14px;
+    /* (The phone's look on a computer, Eric, Dec 11: "too close together", and tiny next to him. A crown a fifth of his height, with the
+       phone's room between them and under his feet: drawn bigger (`scale`, from their top) and lower (his frame's feet hang about 4 px
+       into this row a size), both with his size (`--king-k`). Neither moves his unit's box or any line it sits on.) */
+    transform-origin: 50% 0;
+    scale: calc(22 * var(--king-k, 1) / 13);
+    translate: 0 calc(8px * var(--king-k, 1));
   }
   .screen.game .gk-unit.fallen.has-power {
     grid-template-rows: 28px 1fr;
@@ -16845,6 +16855,18 @@ img.qicon {
     height: auto;
   }
 }
+/* The 50 v 50 at 900-1099 px (Dec 13, the director's shift audit 3: at 900 x 700 the play screens were 22 px or more taller than the vote's,
+   so the page grew a scroll as the game began): its column ends on the board's foot. The scoreboard and chat box takes the room the slot
+   above it leaves beside the board (`contain: size`: its own content never makes the row taller), one size through every phase. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.crowd-50 > .under-board:not(.closed) {
+    align-self: stretch;
+    contain: size;
+  }
+  .screen.game.crowd-50 > .under-board:not(.closed) > .qchat {
+    height: auto;
+  }
+}
 
 /* The shop: a chat pack's preview is its lines (a phrase pack's first few, an emoji pack's all). */
 .shop-item.chat-pack .shop-preview {
@@ -18867,10 +18889,12 @@ img.qicon {
 .glyph-after {
   margin-left: 0.25em;
 }
-/* Several in a row (the God King's charges, a boss's skulls): close together, as the emoji were. */
+/* The God King's charges: a little room between each (Eric, Dec 11: "they need a little more padding between the left and right of them"),
+   a share of their size, so it holds at every size. */
 .gk-unit-charges .glyph + .glyph {
-  margin-left: -2px;
+  margin-left: 0.25em;
 }
+/* A boss's skulls: close together, as the emoji were. */
 .br-skulls .glyph + .glyph,
 .fd-livewin-mode .glyph + .glyph {
   margin-left: -1px;
@@ -33164,6 +33188,13 @@ html:has(.coins-scrim) {
 .refund-card-actions {
   display: grid;
   gap: 8px;
+}
+/* Stripe's checkout: the line right under Pay (Eric, Dec 13), small and in the card's own muted color. */
+.refund-card .coin-checkout-redirect {
+  margin: -2px 0 2px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--fd-sub);
 }
 .refund-comment {
   width: 100%;

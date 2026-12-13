@@ -220,6 +220,18 @@ test("a boss battle resigned: one gap between every container, nothing stretched
     await expect(page.locator(".es-earned-xp .es-earned-why")).toHaveText("No XP: test game.", { timeout: 20_000 });
     await expect(page.getByTestId("es-quests")).toHaveText("Quests No quests this game.", { timeout: 20_000 });
     await page.waitForTimeout(600);
+    // ("QUESTS" in the middle of its tab (Eric, Dec 11: "not centered in that little box"): its ink's room either side equal, the type's
+    // blank column after its last letter counted (pixelCentered), the tab's own padding kept on both sides.)
+    const tab = await page.locator(".es-quests-head").evaluate((h) => {
+      const r = h.getBoundingClientRect();
+      const word = h.firstElementChild as HTMLElement;
+      const w = word.getBoundingClientRect();
+      const cs = getComputedStyle(h);
+      const blank = parseFloat(getComputedStyle(word).fontSize) / 8;
+      return { pad: parseFloat(cs.paddingLeft), left: w.left + parseFloat(getComputedStyle(word).paddingLeft) - (r.left + parseFloat(cs.borderLeftWidth)), right: r.right - parseFloat(cs.borderRightWidth) - (w.right - blank) };
+    });
+    expect(tab.pad, `${s.at}: the tab's own padding`).toBeGreaterThan(8);
+    expect(Math.abs(tab.left - tab.right), `${s.at}: QUESTS's room left ${tab.left}, right ${tab.right}`).toBeLessThanOrEqual(1);
     const g = await endGaps(page, s.root);
     for (const x of g.gaps) expect(Math.abs(x.px - g.token), `${s.at}: ${x.between}: ${x.px.toFixed(1)} px, not the one gap (${g.token} px)`).toBeLessThanOrEqual(2);
     expect(g.spread, `${s.at}: nothing spread apart`).toEqual([]);

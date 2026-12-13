@@ -237,6 +237,8 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
         <button type="button" class="fd-btn primary" disabled={busy} onClick={pay}>
           Pay {price(pack.cents)}
         </button>
+        {/* (Eric, Dec 13: right under Pay, in test mode too.) */}
+        <p class="coin-checkout-redirect">{COIN_WORDS.redirect}</p>
         <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>

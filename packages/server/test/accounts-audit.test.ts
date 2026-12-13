@@ -763,10 +763,11 @@ describe("every admin page and admin API refuses an admin's session older than A
     ["GET", "/api/admin/residents/deep", "none"],
     ["GET", "/api/admin/residents/replay", "none"],
     ["GET", "/api/admin/friend-bots", "none"],
-    ["GET", "/api/admin/test-ladder", "none"],
-    // (The two that change something, sent `{}`: a fresh admin's is answered 400 and 409, never 404.)
-    ["POST", "/api/admin/test-ladder", "none"],
-    ["POST", "/api/admin/test-ladder/reset", "none"],
+    // (The test ladder's switch: as the admin APIs, "sign in again" (Dec 13; "none" until then, so Settings' switch greyed with no word why).
+    // The two that change something, sent `{}`: a fresh admin's is answered 400 and 409.)
+    ["GET", "/api/admin/test-ladder", "json"],
+    ["POST", "/api/admin/test-ladder", "json"],
+    ["POST", "/api/admin/test-ladder/reset", "json"],
   ];
   const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
 

@@ -804,6 +804,13 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   const card = page.locator(".coin-checkout");
   await expect(card).toContainText("Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242");
   await expect(card).toContainText("200 coins for $1.99");
+  // Right under Pay, in test mode too (Eric, Dec 13).
+  const under = card.locator(".coin-checkout-redirect");
+  await expect(under).toHaveText("You'll be redirected to Stripe for payment.");
+  const payBox = (await card.getByRole("button", { name: "Pay $1.99" }).boundingBox())!;
+  const underBox = (await under.boundingBox())!;
+  expect(underBox.y).toBeGreaterThanOrEqual(payBox.y + payBox.height);
+  expect(underBox.y - (payBox.y + payBox.height)).toBeLessThan(16);
   await card.getByRole("button", { name: "Pay $1.99" }).click();
   await page.waitForURL("https://checkout.stripe.com/**");
   expect(posted).toMatchObject({ pack: "coins-200", cents: 199, request: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/) });

@@ -23,7 +23,7 @@ import { LEAVES, RANKED_1V1, TEST_LADDER, firstGetsWhite, ladderAfterFee, placeL
 import { other, type Color, type DuelOutcome, type DuelPlayerView, type DuelResult } from "@chessroyale/chess/duel";
 import { d1Sql, ensureSchema, flagsOf, randomToken, stmt, userFromToken, type Sql, type User } from "./accounts.ts";
 import { openLobbyCode } from "./codes.ts";
-import { adminSession, isAdmin, type AdminEnv } from "./admin.ts";
+import { adminSession, isAdmin, staleAdmin, type AdminEnv } from "./admin.ts";
 import { SESSION_COOKIE, readCookie } from "./api.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { lockerState } from "./locker.ts";
@@ -337,15 +337,17 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 /**
  * The asker, if they may switch the test ladder: an admin's own account, by a session from the last ADMIN.sessionHours (adminSession), or
- * on the e2e's local server its key with an admin's session. Null for anyone else (answered "Not found", as every admin route).
+ * on the e2e's local server its key with an admin's session. `stale`: an admin whose session is older than that (answered as every admin
+ * route answers it, staleAdmin's 401 and its "sign in again" line, which Settings shows under the greyed switch; until Dec 13 it was
+ * "Not found", so the switch greyed with no word why). Null for anyone else (answered "Not found", as every admin route).
  */
-async function asker(request: Request, env: TestLadderEnv, sql: Sql, now: number): Promise<User | null> {
+async function asker(request: Request, env: TestLadderEnv, sql: Sql, now: number): Promise<User | "stale" | null> {
   if (e2eSqlAllowed(env.E2E_SQL, request.headers.get("x-e2e-sql"))) {
     const user = await userFromToken(sql, readCookie(request, SESSION_COOKIE), now);
     return user && isAdmin(env, user) ? user : null;
   }
   const session = await adminSession(sql, env, request, now);
-  return session && !("stale" in session) ? session.user : null;
+  return session ? ("stale" in session ? "stale" : session.user) : null;
 }
 
 /**
@@ -362,6 +364,7 @@ export async function handleTestLadder(request: Request, env: TestLadderEnv, opt
   await ensureSchema(sql, env.DB);
   const now = opts.now ?? Date.now();
   const me = await asker(request, env, sql, now);
+  if (me === "stale") return staleAdmin(request);
   if (!me) return json({ message: "Not found" }, 404);
   const on = () => switchedOn(sql, me.id);
   if (request.method === "GET" && url.pathname === "/api/admin/test-ladder") return json({ on: await on() });
