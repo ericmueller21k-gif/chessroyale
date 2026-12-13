@@ -90,3 +90,10 @@
   test it?").** Admin routes need a sign-in from the last `ADMIN.sessionHours` (12); test-ladder.ts `asker` turns a stale admin session into
   404 "Not found", so Settings' TestLadder reads null and stays greyed with no line. Do: answer a stale session with `staleAdmin` (401, its
   "Sign in again" line) and show that line under the greyed switch. Check: test-ladder unit test (stale -> 401), Settings at every key size.
+
+- [ ] **The Ranks pop-up folds by rank (Eric, Dec 13, screenshot of it over a 1 v 1 board: "too messy to have to scroll ... I like the idea
+  of tapping and then being able to unfold each one").** components/DuelRankPill.tsx's Ranks list. Keep the intro lines at the top and the
+  white look. Transcendent and Pearlescent (the top two) stay rows of their own. Every other rank (Radiant, Sublime, ... Gold, Silver, Wood)
+  is one row with its emblem and name; tapping it unfolds its divisions I to V (each with its Elo range and RP, as today), tapping again
+  folds it. Like the crates' odds dropdowns (Crates.tsx `details.odds-more`). Your own rank's row starts unfolded. Placement stays at the end.
+  Check: every key size, a rank folded and unfolded; the pop-up's box keeps its size (the list scrolls inside it).
