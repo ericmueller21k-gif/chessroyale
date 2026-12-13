@@ -212,9 +212,14 @@ test("the pick reaches Boss alone, a Solo raid and a raid you make; the public q
   // Play with friends: the raid is made for the boss picked (the lobby's bossPicked).
   await tile(page, "Grex").click();
   await main.getByRole("button", { name: /^Play with friends/ }).click();
+  // (Only the request is checked: it's refused here, so no lobby is made. A lobby made would give this device a seat in it, and the
+  // home screen opened next would rejoin it, as a reload does (App.tsx, rejoinCode), whenever its reply came before that goto.)
+  const lobbyPost = /\/api\/lobby\?/;
+  await page.route(lobbyPost, (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
   const made = page.waitForRequest((r) => r.method() === "POST" && r.url().includes("/api/lobby?"));
   await page.getByRole("dialog", { name: "Play with friends" }).getByRole("button", { name: "Create a Boss Battle" }).click();
   const url = new URL((await made).url());
+  await page.unroute(lobbyPost);
   expect(url.searchParams.get("mode")).toBe("raid");
   expect(url.searchParams.get("boss")).toBe("grex");
 
