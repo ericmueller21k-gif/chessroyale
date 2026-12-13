@@ -234,8 +234,9 @@ test("boss raid alone flows like a chess site: your move is played, the boss rep
 
 test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he takes the blow, falls, leaves his charges as power-ups, and you pick again without that move", async ({ page }, testInfo) => {
   test.setTimeout(8 * 60_000);
-  // (Desktop runs only for the result stills, RESULT_SHOTS: the same code path, one run in CI is enough.)
-  test.skip(test.info().project.name !== "phone" && !process.env.RESULT_SHOTS, "one run is enough");
+  // (The computer runs too, since Dec 13: its end screen sits beside the review, where the Last Stand card's width was checked
+  // (the end screen's boxes share one width, eric.md). Otherwise one run is enough: the phone's.)
+  test.skip(test.info().project.name !== "phone" && test.info().project.name !== "desktop" && !process.env.RESULT_SHOTS, "one run is enough");
   // (?boss=1600 skips the boss menu. ?xp=990 and a counted game (?xpgame=12): a level is reached at the end, so your pawn hops in the
   // result row's checks below, its art box at its widest: Dec 5.)
   await page.goto("/?debug&pace=quick&clock=20&bossMoves=3&boss=1600&laststand=1&xp=990&xpgame=12");
@@ -401,6 +402,17 @@ test("the God King's Last Stand (solo raid, ?laststand=1): the ?? warning, he ta
   expect(Math.abs(centers.pawn - centers.xp), "your pawn's art centered in its column (2 px)").toBeLessThanOrEqual(2);
   const card = page.getByRole("button", { name: /The God King's Last Stand/ });
   await expect(card).toContainText(/Move \d+: \S+\?\? · /);
+  // The card is the end screen's box width (eric.md, Dec 13): its left and right edges are the XP card's, within 1 px.
+  await expect(page.locator('[data-testid="es-plate"]')).toBeVisible();
+  const edges = await page.evaluate(() => {
+    const e = (sel: string) => {
+      const b = document.querySelector(sel)!.getBoundingClientRect();
+      return { left: b.left, right: b.right };
+    };
+    return { card: e(".ls-card"), xp: e('[data-testid="es-plate"]') };
+  });
+  expect(Math.abs(edges.card.left - edges.xp.left), "the Last Stand card's left edge is the XP card's (1 px)").toBeLessThanOrEqual(1);
+  expect(Math.abs(edges.card.right - edges.xp.right), "the Last Stand card's right edge is the XP card's (1 px)").toBeLessThanOrEqual(1);
   await card.click();
   await expect(card).toHaveAttribute("aria-expanded", "true");
   const facts = page.locator(".ls-card-facts");

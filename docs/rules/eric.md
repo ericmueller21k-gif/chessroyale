@@ -100,6 +100,11 @@ removed (old → new) and says whether any of them guards a rule here.
   (max-height: 650px)`). There, the director and helpers pick the simplest fix that fits the screen (smaller figures, tighter gaps) without
   asking Eric, and write the call down. The rules above still hold at every other size.
   - Guard: none (a sizing call). Decision: [2026-12-06-small-phones.md](../decisions/2026-12-06-small-phones.md).
+- **The end screen's boxes are all the same width (Eric, Dec 13: "It needs to be the same width as the other bar or the other containers
+  here, just like that's our normal rule").** The XP bar, the coins, the QUESTS box, the God King's Last Stand card and any box added
+  later share one width, `--es-col` (end-screen.css). A new box uses it too. Guard: the Last Stand test in `e2e/formats.spec.ts`, on
+  the phone and the computer: the card's left and right edges are the XP card's, within 1 px.
+  - Decision: [2026-12-13-end-card-width.md](../decisions/2026-12-13-end-card-width.md).
 
 ## Home
 

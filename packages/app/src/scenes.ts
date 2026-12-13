@@ -37,6 +37,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-loss", name: "1 v 1: end page, a loss", view: "duelLoss" },
   { id: "boss-win", name: "Boss Battle: end page, a win", view: "bossWin" },
   { id: "boss-loss", name: "Boss Battle: end page, a loss", view: "bossLoss" },
+  { id: "boss-win-stand", name: "Boss Battle: end page, a win with a Last Stand", view: "bossWinStand" },
   { id: "raid", name: "Boss raid: end page", view: "raid" },
   { id: "tower-floor", name: "Battle Tower: a floor won", view: "towerFloor" },
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
