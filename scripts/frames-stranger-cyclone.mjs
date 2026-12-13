@@ -27,7 +27,7 @@ const launch = chromium.launch.bind(chromium);
 if (chrome) chromium.launch = (o = {}) => launch({ ...o, executablePath: chrome });
 // (Its banner's hold, the whole banner (BOSS_BANNER.ms), then CYCLONE_SCENE's beats: packages/chess/src/bosses/stranger.ts.)
 const LEAD = 2250;
-const SCENE = { landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3150, backAt: 3700, homeAt: 4180, ms: 4500 };
+const SCENE = { landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3367, backAt: 3917, homeAt: 4397, ms: 4700 };
 const phase = (p) => p.evaluate(() => window.match?.phase.kind ?? null);
 
 /** The battle, begun: the Boss Battle screen, then START once the engine has loaded. */

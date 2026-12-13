@@ -1366,10 +1366,10 @@ export function spinTurns(t: number): number {
   const S = CYCLONE_SCENE;
   const up = (S.twisterAt - S.spinAt) / 1000;
   const turns = (u: number, d: number, v0: number, v1: number) => d * (v0 * u + ((v1 - v0) * u * u) / 2);
+  const spun = (at: number) => turns(clamp01((at - S.spinAt) / (up * 1000)), up, 1, 6) + Math.max(0, (at - S.twisterAt) / 1000) * 6;
   if (t < S.spinAt) return 0;
-  if (t < S.windAt) return turns(clamp01((t - S.spinAt) / (up * 1000)), up, 1, 6) + Math.max(0, (t - S.twisterAt) / 1000) * 6;
-  const down = SPIN_DOWN / 1000;
-  return turns(clamp01((t - S.windAt) / SPIN_DOWN), down, 6, 0) + 3;
+  if (t < S.windAt) return spun(t);
+  return spun(S.windAt) + turns(clamp01((t - S.windAt) / SPIN_DOWN), SPIN_DOWN / 1000, 6, 0);
 }
 
 /**

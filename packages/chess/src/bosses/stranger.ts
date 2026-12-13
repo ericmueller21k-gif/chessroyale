@@ -67,11 +67,24 @@ export const STORM_SCENE = { upAt: 90, landAt: 480, nudgeAt: 400, nudgeMs: 240, 
 export const WELL_SCENE = { tossAt: 450, sinkAt: 1050, sinkMs: 500, ripples: [1500, 2000, 2400, 2650, 2850], beamsAt: 3000, domeAt: 4167, handsAt: 4250, pulses: [4900, 5650, 6400], squeezeAt: 7150, landMs: 400, fadeAt: 8167, fadeMs: 833, ms: 9300 } as const;
 
 /**
+ * The Cyclone's scene (Eric, Dec 13: "he jumps behind the piece, starts spinning on the square where the piece was, turns into a green
+ * lightning twister ... the pieces materialize from the twister and get put into the new spots ... debris while he's spinning ... the
+ * game pauses for a second"), ms from its start (the moment's own clock, after its banner's lead): he leaps from his place at `leapAt`
+ * and lands behind the piece at `landAt`; he spins from `spinAt` and is a whole green lightning twister on its square from `twisterAt`
+ * (the piece taken into it: the board shows the position before it until then, the scene draws the piece from there); the three pieces
+ * fly out of it at `splitAt`, each on its square `flyMs` later (the board as it is takes them back as they land); the twister winds down
+ * from `windAt` and he leaps home from `backAt`, there at `homeAt`; the end, `ms`. The server and solo wait `ms`, the clock too. Its
+ * twister plays from its sheet (components/Stranger.tsx CYCLONE_ART): from `spinAt`, its rise and then whole loops until `windAt` (an app
+ * test keeps it), so its wind-down follows a loop's last frame; `landAt` is his hop's landing (STRANGER_HOP), `homeAt` his hop home's.
+ */
+export const CYCLONE_SCENE = { leapAt: 0, landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3367, backAt: 3917, homeAt: 4397, ms: 4700 } as const;
+
+/**
  * How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): the strike (his banner, the swords' tips together,
  * the bolt onto the piece and its ice) as the crowd's turn after his move begins; the burn at the start of his turn. His art plays
  * within them (the characters lane's).
  */
-export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms, cyclone: 4500, cyclonePoof: 1900, cycloneGone: 1300 } as const;
+export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms, cyclone: CYCLONE_SCENE.ms, cyclonePoof: 1900, cycloneGone: 1300 } as const;
 
 /**
  * His finishers (Eric, Nov 27: "a flame strike ... or a literal strike with a sword ... one of them could be he cuts the piece in half
@@ -748,16 +761,6 @@ export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSett
 
 // ---------------- His other passive: the Cyclone ----------------
 
-/**
- * The Cyclone's scene (Eric, Dec 13: "he jumps behind the piece, starts spinning on the square where the piece was, turns into a green
- * lightning twister ... the pieces materialize from the twister and get put into the new spots ... debris while he's spinning ... the
- * game pauses for a second"), ms from its start (the moment's own clock, after its banner's lead): he leaps from his place at `leapAt`
- * and lands behind the piece at `landAt`; he spins from `spinAt` and is a whole green lightning twister on its square from `twisterAt`
- * (the piece taken into it: the board shows the position before it until then, the scene draws the piece from there); the three pieces
- * fly out of it at `splitAt`, each on its square `flyMs` later (the board as it is takes them back as they land); the twister winds down
- * from `windAt` and he leaps home from `backAt`, there at `homeAt`; the end, `ms`. The server and solo wait `ms`, the clock too.
- */
-export const CYCLONE_SCENE = { leapAt: 0, landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3150, backAt: 3700, homeAt: 4180, ms: 4500 } as const;
 
 /** This battle's passive is the Cyclone (a Battle Tower floor of his that brings it, or the test switch): his Frostfire never comes. */
 export const cycloneBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.passive === "cyclone";
