@@ -1,3 +1,8 @@
+**Dec 13 13:58Z.** #1389 duel-start: review clean (low notes in the PR body). Director fixed two non-guard test waits/counts (774d614e,
+b55eb993). Run on b55eb993: 1416/0/1 flaky (boss-select.spec.ts:202, raid heading late; unrelated to the PR). Flake helper
+session_01JuCWRsLD5um1wGi4QsZPwG (Opus medium, branch claude/flake-boss-raid-open). Merge of #1389 still HELD for Eric's OK (guard tests +
+eric.md exception); when he OKs, it needs a 0-flaky run (re-run, or after the flake fix merges).
+
 **Dec 13 13:06Z.** Part A live (6ae03990, main 1416/0/0). duel-start built (helper archived): PR #1389 draft, head d059ec6a, stills
 on stills/duel-start checked (good). CI watcher by37rupva; review helper session_01JuCWRtrnP52a2zBSfTc5VX (brief review-duel-start.md).
 **HOLD the merge for Eric's OK:** it edits two guard tests (chat.spec picks 10 -> 7; ranked-1v1 "two players" watches the flash and
