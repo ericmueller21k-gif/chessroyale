@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOARD_SEL, anyOf, createLobbyFromHome, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
-import { HOLLOW_LINES } from "../packages/app/src/characters/hollow.ts";
+import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
 import { phase, play, playQuiet, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -59,9 +58,9 @@ const bubbleClipped = (p: Page) =>
     return "";
   });
 /** Every taunt and the dark's move line (characters/hollow.ts HOLLOW_LINES.misplay; components/Hollow.tsx HOLLOW_BULB_LINES). */
-const TAUNT_LINES = HOLLOW_LINES.misplay!;
+const TAUNT_LINES = ["Nice try.", "What, can't play in the dark?", "Something was there. Wasn't it?", "You reached for nothing.", "Feeling around, are we?", "The dark remembers. You don't.", "Not there. Never there.", "Wrong. And it's getting darker."];
 /** His taunts on a misplay (characters/hollow.ts HOLLOW_LINES.misplay). */
-const TAUNTS = anyOf(HOLLOW_LINES.misplay!);
+const TAUNTS = /^(Nice try\.|What, can't play in the dark\?|Something was there\. Wasn't it\?|You reached for nothing\.|Feeling around, are we\?|The dark remembers\. You don't\.|Not there\. Never there\.|Wrong\. And it's getting darker\.)$/;
 /** HOLLOW_STILLS=<folder>: the stills for docs/hollow-bulbs/, written there. */
 const STILLS = process.env.HOLLOW_STILLS ?? "";
 const still = (p: Page, name: string) => p.screenshot({ path: `${STILLS}/${name}-${test.info().project.name}.png` });

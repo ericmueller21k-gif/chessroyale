@@ -9,3 +9,5 @@
   a first battle.
 - **Left as copies:** the lists in `components/Hollow.tsx`, `Boingo.tsx` and `Grex.tsx`. e2e can't import a component (`Stranger.tsx`
   imports a `.webp`). Moving those three data lists into `.ts` modules is the fix; not done here.
+- **Guard tests untouched:** `formats.spec.ts` (the Last Stand test, eric.md's end-card width guard) and `hollow.spec.ts` (its taunt and
+  bulb checks, eric.md guards) still spell their lines. Changing them needs Eric's OK.
