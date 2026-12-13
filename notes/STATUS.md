@@ -3703,3 +3703,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 23:40 #1405 e2e-import-lines opened (Haiku helper archived), CI watcher running. Left for later (small Haiku follow-up):
   move Hollow/Boingo/Grex line lists from .tsx into .ts so e2e can import them; recluse.spec ~560 dockRepeat looks for lines
   that no longer exist (passes trivially): point it at today's phase-change lines. formats/hollow specs left literal (guard tests).
+- 23:45 #1406 no-boss-black-shadow opened (helper archived), CI watcher bofi0v830. Cause: Dec 4's standing() wrapper only on
+  BossEffect/GodKing; now Character.boss + frameKeys skip isGroundShadow for every boss drawing. New unit guard (every
+  ground-shadow character marked). After merge: add an eric.md line for Eric's Dec 13 ask pointing at that guard.
+  Opus now: only ult-scene-flakes (high). Soul Blade (xhigh) waits for it to finish.
