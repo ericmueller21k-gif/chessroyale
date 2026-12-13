@@ -180,6 +180,9 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
     judgment (licenses, design); docs that must match the code exactly (the FAQ); crate item art Eric reviews.
   - `medium`: CSS, layout and stacking tweaks; text and copy; docs-only updates; small investigations; one obvious bug
     with a clear fix and a test.
+  - **Haiku helpers run at `xhigh` by default (Eric, Dec 13: "we can probably just run it on extra... it's not going to cost
+    so much more for extra if you think it'll actually do a better job").** The list above sets Opus helpers' effort; a Haiku
+    job costs little at any effort, so it gets the effort that does it best: `xhigh` unless the director has a reason for less.
 - **Working lean (Eric, Oct 17):** most of a helper's usage is re-reading its own history at every step (measured Oct
   17: the costliest helpers re-read 300 to 500 million tokens each and wrote 7 to 40 thousand), so steps times
   history is what to keep down. Checks are sized to the risk, not maxed out (Eric, Oct 18: "the testing is getting
