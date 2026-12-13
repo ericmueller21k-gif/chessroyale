@@ -1769,7 +1769,8 @@
 ## Dec 13, ~07:55Z — queue (Eric GO on small changes; he's asleep, no pings)
 1. Running: small-changes-A (vHjr25…, Opus high), shop-room-sharp (suwN8C…, Opus high). blue-buy-pop DONE fccfb27a (stills good).
 2. When a slot frees: small-changes-A (briefs/small-changes-A.md), then small-changes-B. Two Opus high at once max.
-3. When blue-buy-pop is in and the two highs allow it: #1385 independent review, Opus xhigh, ALONE.
+3. When both highs finish: #1385 independent review (Opus xhigh, ALONE), then duel-start (briefs/duel-start.md, Opus xhigh, ALONE), small-changes-B (high) can pair with sharp/A leftovers.
+   Eric 08:05Z: cleared his 5 ranked_conduct marks (his ask; D1 DELETE for his user only). Leave = resign before move 3.
 Eric's picks: end-screen bars B; Play again black text in light; rank bar in the rank's color. Split into two PRs (A/B) so two helpers
 can build at once: decision note goes in PR A.
 
