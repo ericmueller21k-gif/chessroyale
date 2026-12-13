@@ -176,6 +176,9 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   storm: [[0, 1]],
   // (His GRAVITY WELL!, Dec 10: the whole banner before its scene, as his storm's.)
   gravity: [[0, 1]],
+  // (His CYCLONE!, Dec 13: the whole banner before its scene, as Gravity Well's. A fake's poof and the fakes vanishing have none: his
+  // line and the dock say them.)
+  cyclone: [[0, 1]],
 };
 
 /** How long a moment's own clock holds at its start while its banner shows longer (ms; 0 without one from its start). */
@@ -309,6 +312,8 @@ const hisStepPlayed = (boss: { crowdMoves: number; powers?: { events?: readonly 
 export function queenSlain(boss: QueenSlainView): boolean {
   const c = newestCapture(boss.board);
   if (!c || boss.powers?.bounce?.at === boss.crowdMoves || boss.powers?.hop?.at === boss.crowdMoves || boss.powers?.pawnBounce?.at === boss.crowdMoves || hisStepPlayed(boss)) return false;
+  // (The Stranger's Cyclone: a fake taken isn't his queen. Its poof plays instead: cyclonePoof, his turn's own moment.)
+  if (boss.powers?.events?.some((e) => e.kind === "cyclonePoof")) return false;
   return c.piece === "q" && c.side === boss.crowdSide && c.color !== boss.crowdSide;
 }
 

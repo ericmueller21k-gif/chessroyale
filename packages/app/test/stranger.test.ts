@@ -5,15 +5,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ART_KITS, BOSS_KITS, STRANGER_FLOURISH_EVERY, STRANGER_SLASHES, strangerAnim } from "../src/characters/kits.ts";
-import { FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE, WELL_SCENE } from "@chessroyale/chess";
+import { CYCLONE_SCENE, FINISHERS, FINISHER_BLOCK_MS, STORM_SCENE, WELL_SCENE } from "@chessroyale/chess";
 import { WELL_ART, WELL_PULL, wellAnim, wellBoard, wellFrame, wellGlow, wellNow, wellPullAt, wellRipplesAt } from "../src/components/Stranger.tsx";
+import { CYCLONE_ART, POOF_PEAK, cycloneBoard, cyclonePlace, spinTurns, strangerTurnMoments, twisterFrame } from "../src/components/Stranger.tsx";
 import { animLength, cueAt } from "../src/characters/power-art.ts";
 import { FINISHER_MARGIN_MS, RING_BUILD, STORM_ART, STRANGER_UI, THROW, UP, arc, buildStep, cornerOf, finishTimeline, finisherStand, fly, frostfireBurnt, hopHeight, nudged, ringArrivals, sceneOf, stormLevel, thrownAt } from "../src/components/Stranger.tsx";
 import { fireBurnItems } from "../src/components/Grex.tsx";
 import { EFFECTS } from "../src/characters/power-art.ts";
 import { POSES, STRANGER, STRANGER_FOOT, STRANGER_HOP, STRANGER_PORTRAIT, STRANGER_SOUNDS, TIPS_AT } from "../src/characters/stranger.ts";
 import { STRANGER_SQUARE } from "../src/characters/effects/stranger.ts";
-import { STRANGER_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
+import { STRANGER_CYCLONE_LINES, STRANGER_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
 import { lineSounds } from "../src/speech.tsx";
 import { STRANGER_SOUND_NAMES, strangerSound } from "../src/characters/stranger-sounds.ts";
 import { frameKeys, renderFrame, type Character } from "../src/characters/sprite.ts";
@@ -448,5 +449,97 @@ describe("his Gravity Well on screen (Eric, Dec 10)", () => {
     expect(STRANGER_WELL_LINES).toContain(said);
     expect(STRANGER_UI.moments.gravity.lineAt).toBe(WELL_SCENE.handsAt);
     for (const line of STRANGER_WELL_LINES) expect(lineSounds.get(line)).toBe("strangerVoice");
+  });
+});
+
+describe("his Cyclone on screen (Eric, Dec 13)", () => {
+  const S = CYCLONE_SCENE;
+  const A = CYCLONE_ART;
+  // (Him Black: his queen on d8 standing on d8, e7 and f6 once it has landed.)
+  const fen = "r1b1kbnr/1ppnqp2/3p1qp1/3Np3/2B1P3/P2P1N2/1PP2PPP/R1BQK2R b KQkq - 0 7".replace("r1b1kbnr", "r1bqkbnr");
+  const boss = { crowdSide: "w", powers: { stranger: { cyclone: { at: 1, piece: "q", from: "d8", landed: ["d8", "e7", "f6"], squares: ["d8", "e7", "f6"] } } } } as never;
+  const moment = [{ kind: "cyclone" as const, at: 10_000, square: "d8", squares: ["d8", "e7", "f6"], shape: "q" as const }];
+
+  it("its beats in Eric's order inside its moment, his hop's own, the twister's rise then whole loops until it winds down", () => {
+    const beats = [S.leapAt, S.landAt, S.spinAt, S.twisterAt, S.splitAt, S.splitAt + S.flyMs, S.windAt, S.backAt, S.homeAt, S.ms];
+    expect([...beats].sort((a, b) => a - b)).toEqual(beats);
+    expect(S.landAt).toBe(STRANGER_HOP.landAt);
+    expect(S.homeAt).toBe(S.backAt + STRANGER_HOP.landAt);
+    // (The twister: its rise from his spin, then whole loops, so its wind-down's first frame follows a loop's last; gone before he leaves.)
+    expect(Math.abs((((S.windAt - S.spinAt - (A.open * 1000) / A.fps) * A.fps) / 1000 / A.loop) % 1)).toBeLessThan(0.01);
+    expect(S.windAt + (A.close * 1000) / A.fps).toBeLessThanOrEqual(S.backAt + 50);
+    expect(twisterFrame(S.spinAt - 1)).toBe(-1);
+    expect(twisterFrame(S.spinAt)).toBe(0);
+    expect(twisterFrame(S.windAt - 1)).toBe(A.open + A.loop - 1);
+    expect(twisterFrame(S.windAt)).toBe(A.open + A.loop);
+    expect(twisterFrame(S.windAt + (A.close * 1000) / A.fps + 5)).toBe(-1);
+    for (let t = 0; t < S.ms; t += 7) expect(twisterFrame(t)).toBeLessThan(A.open + A.loop + A.close);
+    // (His spin speeds up until the twister hides him and slows to a stop as it winds down: never a jump.)
+    let last = 0;
+    for (let t = S.spinAt; t < S.windAt + 600; t += 10) {
+      const turns = spinTurns(t);
+      expect(turns).toBeGreaterThanOrEqual(last - 1e-9);
+      expect(turns - last).toBeLessThan(0.08);
+      last = turns;
+    }
+  });
+
+  it("the sheets are the art's size: the twister's frames and the poof's cells", () => {
+    const size = (name: string) => {
+      const b = readFileSync(join(__dirname, "../src/characters", name));
+      // (A lossless WebP's VP8L header: 14 bits each of width and height, less one.)
+      const bits = b.readUInt32LE(21);
+      return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+    };
+    expect(size("stranger-cyclone.webp")).toEqual([A.cols * A.w, Math.ceil((A.open + A.loop + A.close) / A.cols) * A.h]);
+    expect(size("stranger-poof.webp")).toEqual([A.poof.px * A.poof.frames, A.poof.px]);
+  });
+
+  it("the board: the position before it until the twister takes the piece, then none of the three until they land; then the board as it is", () => {
+    const before = cycloneBoard(boss, moment, 9_000, fen)!;
+    expect(before.still).toBe(true);
+    expect(before.fen.split(" ")[0]).toBe("r1bqkbnr/1ppn1p2/3p2p1/3Np3/2B1P3/P2P1N2/1PP2PPP/R1BQK2R");
+    expect(cycloneBoard(boss, moment, 10_000 + S.twisterAt - 1, fen)!.fen).toBe(before.fen);
+    expect(cycloneBoard(boss, moment, 10_000 + S.twisterAt, fen)!.fen.split(" ")[0]).toBe("r1b1kbnr/1ppn1p2/3p2p1/3Np3/2B1P3/P2P1N2/1PP2PPP/R1BQK2R");
+    expect(cycloneBoard(boss, moment, 10_000 + S.splitAt + S.flyMs, fen)).toBeNull();
+    // (The fakes vanishing: each on its square until its poof's peak, then gone.)
+    const after = "r1bqkbnr/1ppn1p2/3p2p1/3Np3/2B1P3/P2P1N2/1PP2PPP/R1BQK2R w KQkq - 0 8";
+    const gone = [{ kind: "cycloneGone" as const, at: 20_000, squares: ["e7", "f6"], shape: "q" as const }];
+    expect(cycloneBoard(boss, gone, 19_000, after)!.fen.split(" ")[0]).toBe("r1bqkbnr/1ppnqp2/3p1qp1/3Np3/2B1P3/P2P1N2/1PP2PPP/R1BQK2R");
+    expect(cycloneBoard(boss, gone, 20_000 + POOF_PEAK, after)!.fen.split(" ")[0]).toBe("r1bqkbnr/1ppn1p2/3p1qp1/3Np3/2B1P3/P2P1N2/1PP2PPP/R1BQK2R");
+    expect(cycloneBoard(boss, gone, 20_000 + POOF_PEAK + 200, after)).toBeNull();
+  });
+
+  it("drawn smaller near the board's top within the room above it, and only as low as it must stand where there's little room", () => {
+    // (On the board's middle: whole, on the square.)
+    expect(cyclonePlace({ x: 50, y: 56.25 }, 20)).toEqual({ foot: { x: 50, y: 58.25 }, k: 1 });
+    // (The top rank on a phone, its bar above: smaller, on the square.)
+    const phone = cyclonePlace({ x: 43.75, y: 6.25 }, 28);
+    expect(phone.foot.y).toBe(8.25);
+    expect(phone.k).toBeLessThan(1);
+    // (A computer's, with little room: its smallest, stood a little lower, its top still on the screen.)
+    const desk = cyclonePlace({ x: 43.75, y: 6.25 }, 3);
+    expect(desk.k).toBe(0.6);
+    expect(desk.foot.y - ((A.footY / A.board) * 100 * desk.k)).toBeGreaterThanOrEqual(-3 - 1e-9);
+    expect(desk.foot.y).toBeLessThan(25);
+  });
+
+  it("a fake taken and the fakes going, while he thinks: their moments at once; his lines his own, with his voice", () => {
+    const view = (events: object[]) => ({ id: "stranger", startMove: 1, powers: { turn: 4, events } }) as never;
+    const seen = strangerTurnMoments(view([{ kind: "cyclonePoof", turn: 4, square: "e7", shape: "q", pick: 5 }]), 1000);
+    expect(seen).toMatchObject([{ kind: "cyclonePoof", square: "e7", pick: 5, at: 1000 }]);
+    expect(strangerTurnMoments(view([{ kind: "cycloneGone", turn: 4, squares: ["e7", "f6"], shape: "q" }]), 1000)).toMatchObject([{ kind: "cycloneGone", squares: ["e7", "f6"] }]);
+    expect(STRANGER_POOF_LINES).toContain(STRANGER_UI.moments.cyclonePoof.line(null, { key: "k", pick: 5 } as never));
+    expect(STRANGER_CYCLONE_LINES).toContain(STRANGER_UI.moments.cyclone.line(null, { key: "k1" } as never));
+    expect(STRANGER_UI.moments.cyclone.lineAt).toBe(S.splitAt);
+    for (const line of [...STRANGER_CYCLONE_LINES, ...STRANGER_POOF_LINES]) expect(lineSounds.get(line)).toBe("strangerVoice");
+    // (Several lines a moment, Eric, Dec 13: 4 for its announce, 3 for the poof; each fits two rows of his bubble, 48 characters.)
+    expect(STRANGER_CYCLONE_LINES.length).toBeGreaterThanOrEqual(4);
+    expect(STRANGER_POOF_LINES.length).toBeGreaterThanOrEqual(3);
+    for (const line of [...STRANGER_CYCLONE_LINES, ...STRANGER_POOF_LINES]) expect(line.length, line).toBeLessThanOrEqual(48);
+    // (The dock's words whole in every key size, the small phone's 360 x 640 the narrowest: 167 px after "Stranger:", measured in the
+    // fix round of #1401 (12 characters fit; "One became three." didn't). LESSONS: measure a one-line text at 360 px.)
+    for (const k of ["cyclone", "cyclonePoof", "cycloneGone"] as const) expect(STRANGER_UI.moments[k].dock().length).toBeLessThanOrEqual(12);
+    for (const k of ["cycloneSpin", "cycloneCrackle", "cycloneSplit", "cycloneWind", "cyclonePoof"]) expect(STRANGER_SOUNDS[k]).toBeTruthy();
   });
 });
