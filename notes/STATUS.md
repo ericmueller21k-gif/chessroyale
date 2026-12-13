@@ -1766,6 +1766,11 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 13, 09:35Z
+- Part A done (3953bc10, stills good) except Home's ranked card: sent back to the same helper (vHjr25…). PR after its report.
+- For Eric's morning: (a) mockup B only on the 1 v 1 end page; boss/tower/crowd/Squads keep the white XP box: change too? (c) sideways
+  tablet home scrolls a little inside the frame; (d) 768x1024 1 v 1 end page scrolls a little to its chat.
+
 ## Dec 13, 09:20Z
 - Part B → PR #1387 (draft), head 7c67ea83. Director read the server bits: /api/tower/end (endTowerRun: newTowerRun's end without the
   INSERT, guarded in-batch, 404/409) and test-ladder staleAdmin: OK. Crowns: phones good; computer still tight → helper
