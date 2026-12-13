@@ -8787,6 +8787,33 @@ html body:has(.crates-backdrop),
     repeating-conic-gradient(rgba(90, 70, 200, 0.06) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
     linear-gradient(180deg, #bfe4ff 0%, #dcd6ff 45%, #ffdcec 100%);
 }
+/* The Shop's (mint to peach) and the Locker's (sunrise gold) backgrounds (Eric, Dec 13): the Crates tab's fade and checks in their
+   own colors, a darker version of each in dark mode. (.area-backdrop takes no room in the page: only its fixed ::before paints.) */
+.crates-bg-mint::before {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.035) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #0f3330 0%, #1d2f24 50%, #3a2418 100%);
+}
+:root[data-theme="light"] .crates-bg-mint::before {
+  background:
+    repeating-conic-gradient(rgba(40, 150, 120, 0.06) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #c6f3e2 0%, #e8f2d4 45%, #ffdcc6 100%);
+}
+.crates-bg-gold::before {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.035) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #3a2c10 0%, #3a2016 50%, #3a1626 100%);
+}
+:root[data-theme="light"] .crates-bg-gold::before {
+  background:
+    repeating-conic-gradient(rgba(200, 120, 40, 0.06) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #fff1c2 0%, #ffdcc2 45%, #ffcad8 100%);
+}
+.area-backdrop {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
 .crates-bg-blue::before {
   background:
     radial-gradient(120% 420px at 50% 0%, rgba(122, 140, 255, 0.55) 0%, transparent 70%),
