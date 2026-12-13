@@ -420,7 +420,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   the crowd's knockout strike (the raid's own clock), Smudgy's Camouflage (his opening moves), Chub & Chirp's Turf claims, Chandy's upgrade
   banners (his capture's progress). A floor of several: `floorWide`: every boss's passive waits while any boss's window holds, and so do
   their warnings and ultimates (battle-tower.md). Tests: boss-powers.test.ts ("the quiet around an ultimate"), and each boss's own
-  (chandy, hollow-bulbs, stranger, ginger-superfreeze; online: boss-powers-lobby, stranger-lobby); tests that pull the trigger every turn
+  (chandy, hollow, stranger, ginger-superfreeze; online: boss-powers-lobby, stranger-lobby); tests that pull the trigger every turn
   run it off (`withUltQuiet`, boss-kit-lib.ts).
   On a computer (from 900 px) the meter is 88 × 10 px, twice as long and thicker than a phone's 44 × 6 (Eric, Nov 1; the
   bar's padding gives back its height, `styles.css`); it fills at the same pace.

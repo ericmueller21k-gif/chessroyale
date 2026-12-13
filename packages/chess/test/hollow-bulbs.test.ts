@@ -125,32 +125,6 @@ describe("Hollow's bulbs in Boss alone (Eric, Nov 5)", () => {
     expect(r.crowdAllowed()).toBeNull();
   });
 
-  it("the dark's move for you is owed: the quiet around Lights out never holds it, and the turn ends (BOSS_POWERS.ultQuiet; the review of #1396, item 1)", async () => {
-    // (Two bulbs out already: the next wrong try is the 3rd. His first move covers a square that outlasts Lights out's quiet.)
-    const r = battle({ patch: { hollowBulbsOut: 2 } });
-    await turn(r, "e2e4");
-    // (Lights out, pulled on the crowd's turn: at the start of his turn; nothing missed, so no extra move.)
-    r.deal();
-    expect(r.triggerUltimate()).toBe(true);
-    await r.score(new Map([["h0", { move: "d2d4", thinkMs: 1000 }]]));
-    expect(dueKind(r)).toBe("lightsout");
-    startLightsOut(r);
-    landDue(r, "lightsout", {});
-    await r.playBoss();
-    // (The turn after it: his quiet holds, the dark from before still out.)
-    r.deal();
-    expect(r.calm()).toBe(true);
-    expect(r.darkSquares().length).toBeGreaterThan(0);
-    expect(r.darkTry("h0", wrongTry(r))).toMatchObject({ kind: "wrong", bulbs: 3, forced: true });
-    expect(dueKind(r, "crowdPick")).toBe("dark");
-    const forced = await playDue(r, "dark", undefined, "crowdPick");
-    expect(legalMoves(fenOf(r))).toContain(forced);
-    expect(r.crowdAllowed()).toEqual([forced]);
-    const report = await r.score(new Map([["h0", { move: forced, thinkMs: 1000 }]]));
-    expect(report.boards[0]!.result.playedMove).toBe(forced);
-    expect(r.bossToMove()).toBe(true);
-  });
-
   // (The tower is Boss alone with the bulbs on (solo.ts): the dark's move on a floor of two, Hollow dealt first and second, so the dark
   // comes with him in focus and not (the 3rd bulb as the floor's first crowd turn begins, the 7th at the next). Its pick is the side's:
   // every boss's filter on the crowd, as with the floor's own focus; a failing engine gives the first allowed move, as solo's .catch
