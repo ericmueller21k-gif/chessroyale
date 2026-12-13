@@ -11029,10 +11029,12 @@ html body:has(.crates-backdrop),
   }
 }
 /* The result screen's Last Stand card: one line, tap for the blunder, the boss's reply, the best move, the chances. */
+/* (The end screen's boxes share one width, `--es-col` (end-screen.css): the XP bar, the coins, the quests and this card. Eric, Dec 13:
+   "the same width as the other containers here, just like that's our normal rule". Guard: e2e/formats.spec.ts, the Last Stand test.) */
 .ls-card {
-  width: 100%;
-  max-width: 440px;
-  margin: 0 0 10px;
+  box-sizing: border-box;
+  width: min(var(--es-col, 340px), 100%);
+  margin: 0 auto 10px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);

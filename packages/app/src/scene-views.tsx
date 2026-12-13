@@ -256,12 +256,15 @@ function bossAtEnd(settings: Settings, entrants: number) {
 
 type BossEnd = "win" | "loss" | "raid";
 
-function BossScene({ end }: { end: BossEnd }) {
+function BossScene({ end, stand }: { end: BossEnd; stand?: boolean }) {
   const [match] = useState(() => {
     const raid = end === "raid";
     const settings = bossSettings("gingerbread", raid ? { lobbySize: 12 } : {});
     const players = raid ? 12 : 1;
-    const boss = { ...bossAtEnd(settings, players), raid };
+    // (A Last Stand's card, for the sheet (Dec 13): the start position, his blunder f2f3, the best move e2e4 (the card's own
+    // words and chances; the same shape the match sets, match.ts lastStand).)
+    const lastStand = stand ? { atMove: 1, move: "f2f3", loss: 2, bar: 1, charges: 0, fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", bestMove: "e2e4", before: 0.62, after: 0.2, reply: "e7e5" } : undefined;
+    const boss = { ...bossAtEnd(settings, players), raid, ...(lastStand ? { lastStand } : {}) };
     const won = end !== "loss";
     const standings = Array.from({ length: players }, (_, i) =>
       standing({ id: i === 0 ? "you" : `p${i}`, name: i === 0 ? youName() : CROWD_NAMES[i % CROWD_NAMES.length]!, placement: raid ? [3, 1, 2][i] ?? i + 1 : 1, isYou: i === 0, isBot: i > 0, rating: raid ? 1700 - i * 60 : 1640, look: i === 0 ? (youLook() ?? undefined) : undefined }),
@@ -397,6 +400,11 @@ export const VIEWS: Record<string, () => VNode> = {
   bossLoss: () => (
     <GameFrame nav={NO_NAV}>
       <BossScene end="loss" />
+    </GameFrame>
+  ),
+  bossWinStand: () => (
+    <GameFrame nav={NO_NAV}>
+      <BossScene end="win" stand />
     </GameFrame>
   ),
   raid: () => (
