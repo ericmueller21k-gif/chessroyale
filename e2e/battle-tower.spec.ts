@@ -1,9 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { legalMoves } from "@chessroyale/chess";
-import { BATTLE_TOWER, TICKET_STACK, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
+import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, watchFor, BOARD_SEL, matchScreens } from "./helpers.ts";
-import { SEAL_CLOSED, sealStart } from "../packages/app/src/town/seal-lines.ts";
+import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
 import { frameStats, instrument } from "./perf-probe.js";
@@ -581,6 +581,8 @@ test("the seal's shop v2 (Dec 7): buy (its spot dealt a new item in place, Dec 8
   await expect(shop.getByTestId("tower-tickets")).toHaveText(String(40 - price));
   await expect(spot).not.toHaveAttribute("data-item", id);
   await expect(spot).toHaveAttribute("data-dealt", "");
+  // (He says a buy's line, a general one or the item's own (Eric, Dec 11), or the God King's hint on a first king item.)
+  expect([...SEAL_BUY, ...(SEAL_BUY_ITEM[id] ?? []), SEAL_HINT]).toContain(await shop.locator(".tws-say").innerText());
   const now = (await slots.evaluateAll((els) => els.map((e) => e.getAttribute("data-item")))) as (keyof typeof TOWER_SHOP.items)[];
   expect(now.filter((_, j) => j !== k)).toEqual(dealt.filter((_, j) => j !== k));
   expect(dealt).not.toContain(now[k]);
@@ -600,6 +602,8 @@ test("the seal's shop v2 (Dec 7): buy (its spot dealt a new item in place, Dec 8
   await shop.locator(`.tws-own[data-item="${id}"]`).first().click();
   const sell = shop.getByRole("button", { name: /^Sell for/ });
   await expect(sell).toHaveText(new RegExp(`Sell for\\s*${half}$`));
+  // (An item you hold keeps its tier's line, as when it was for sale (Eric, Dec 11: "if it says rare, then just have it stay rare").)
+  await expect(shop.locator(".tws-why")).toHaveText(TIER_WORDS[def.tier]);
   expectSameBoxes(await sell.boundingBox(), buyBox, "Sell takes Buy's box");
   await spot.click();
   await expect(sell).toHaveCount(0);
@@ -615,6 +619,7 @@ test("the seal's shop v2 (Dec 7): buy (its spot dealt a new item in place, Dec 8
   expect((await localSql<{ n: number }>(page, "SELECT n FROM tower_items WHERE user_id = ? AND item = ?", uid, id))[0]?.n).toBe(0);
   await expect(shop.locator(".tws-own:not([disabled])")).toHaveCount(2);
   await expect(shop.locator(".tws-foot")).toHaveText(`The seal paid you ${half} ${half === 1 ? "ticket" : "tickets"} for ${def.name}.`);
+  expect([...SEAL_SELL, ...(SEAL_SELL_ITEM[id] ?? [])]).toContain(await shop.locator(".tws-say").innerText());
   expect((await localSql<{ refreshed: number | null }>(page, "SELECT refreshed FROM tower_shop WHERE user_id = ?", uid))[0]?.refreshed ?? null).toBeNull();
   // (The free refresh, once a visit, greyed "0/1" after (Eric, Dec 7), on the server, in its own box.)
   await refresh.click();
