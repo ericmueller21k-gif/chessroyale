@@ -39,6 +39,29 @@ multi-bosses if needed."
 The Handbook's new line at every key size: `notes/assets/ult-quiet/key-sizes-handbook.png` on `claude/director-notes`. The rest of
 the change is rules: nothing on screen moves, and fewer banners come.
 
+### Review fixes (review of #1396; `docs/decisions/2026-12-13-ult-quiet.md`, "Review of #1396: the fix round")
+- **A step the turn can't go on without is never held** (`BossStep.owed`): Hollow's dark playing your move in Boss alone (your own
+  wrong tries set it off). Held by Lights out's quiet, solo's turn never ended. Every other non-ultimate step was checked: none is owed.
+- **Chandy's Dodge warning is seen a turn ahead** (`BossRules.meterWarns`): his queen lock waits at his turn before the warning, and an
+  aim already out holds its shot through the quiet (it fires at his first turn after).
+- **A floor of several: warnings and ultimates wait too** (the director's call, Eric's "is there an ult on the board? If yes, wait"):
+  while another boss's window holds, a boss's ultimate step waits as under `hold` (meter full; the warning comes after the floor's
+  window). A boss already warned goes on (no two wait on each other), and an ultimate his move put on the board lands
+  (`BossRules.prepared`: Wrangler's line-up). Dash's new Rush warning and Birdie's Fall wait the same; Wrangler prepares no showdown
+  in the floor's quiet. Under `floorWide` only.
+- **The Stranger's Frostfire burn holds a turn** each quiet turn (as Grex's sparkler), set as the turn begins so the judge agrees.
+- **Ginger's Super Freeze, fixed from the other side** (the brief said to look ahead): the look ahead would make the freeze wait on a
+  turn its bar showed it full and ready, breaking the Nov 18 check that `waiting` says exactly when it waits. So the freeze keeps the
+  turn's own window, and on the turn its pieces are held a full meter's warning waits a turn instead. Nothing of it shows beside the
+  warning either way.
+- Small: the runner's `dueStep` asks each boss's own quiet; Wrangler's host ask drops a drag or showdown the rules would drop.
+
+### What players see (this round)
+- Solo against Hollow, the dark playing your move right after Lights out no longer hangs the turn.
+- On a Battle Tower floor of several, a second boss's warning and ultimate come after the first one's quiet is over.
+- Ginger's Blizzard warning comes a turn later when it would land on the turn his Super Freeze holds your pieces.
+- Chandy's queen lock and its shot never come beside his Dodge's warning.
+
 ### Lane
 Boss lane (boss rules for every boss). `runner.ts` and `settings.ts` are shared foundations, so CI's e2e runs every spec.
 
@@ -73,8 +96,37 @@ Changed checks (old → new):
   server's Leapfrog `hopper()`.
 - No guard test of Eric's standing rules was edited.
 
+Review round (new):
+- `boss-powers.test.ts`: a floor of several, Boingo's warning and funhouse waiting through Ginger's window, his meter full (and with
+  `floorWide` off, his warning inside it).
+- `chandy.test.ts`, "the quiet around his Dodge" (2): his turn before the warning (the queen lock waits; no aim, lock or shot beside
+  the warning; the quiet off, as before), and an aim already out holding its shot.
+- `hollow.test.ts`: Boss alone, the dark's move forced during Lights out's quiet: owed, played, and the turn ends (fails without the fix).
+- `stranger.test.ts`: no finisher on his warning's turn, his storm's turn or his turn before the warning (the look ahead, runner level);
+  no strike on his warning's turn; the burn held a turn in a quiet (`burnSquares` agrees).
+- `ginger-superfreeze.test.ts`: on the turn its pieces are held, a full meter's warning waits a turn (the quiet off: beside them).
+- Server: `boss-powers-lobby.test.ts`, the turn after the blizzard alone online, the same for everyone, the freeze the turn after;
+  `stranger-lobby.test.ts`, the finisher held by the look ahead online (the quiet off: it plays), and no strike on his warning's turn.
+
+Review round, changed checks (old → new):
+- `several-bosses.test.ts`, "one ultimate a turn change, each at his own" (3 sides), "Hollow's second move holds no ultimate", and the
+  off-tower floor of "a tower floor of several: … noUltimate": ran with the quiet as default → run with `floorWide` off. Each pulls the
+  admins' trigger every turn from turn 2, so one boss's ultimates run back to back and with the floor rule on the others would wait all
+  battle (a real meter, refilling from empty, never does that). Their checks are unchanged.
+- No guard test of Eric's standing rules was edited (the Hollow check went into `hollow.test.ts`, not the guard `hollow-bulbs.test.ts`).
+
+### CI e2e at 67eb8cd8 (before this round): six red, one cause, not fixed here
+Each spec brings an ultimate at once with `?power=…` and expects a passive beside it, which the quiet now holds:
+`boss-powers.spec.ts:141` (Ginger's Freeze: freeze + warning together), `boss-powers.spec.ts:563` (Boingo online),
+`hollow.spec.ts:458` (Hollow online: no first cover on turn 2, Lights out's turn), `sawyer.spec.ts:140` and `:435` (the board saw and
+the cut), `grex.spec.ts:143` (his tiles and the Roman candle). **Two are guards of Eric's rules** (`boss-powers.spec.ts` Freeze: the
+banner rule; `hollow.spec.ts` "Hollow online": the bulbs rule), so changing them needs Eric's OK. Locally this round: boss-smoke 21
+passed, `chandy.spec.ts` 11 passed, `hollow.spec.ts` 9 passed and `:458` failed the same way.
+
 Locally: typecheck (all packages), unit tests (chess and core: 2,579 passed; app, server, sim and anticheat: all passed after the
 changes above), and `e2e/boss-smoke.spec.ts` (21 passed; its 19 skips are its own).
+This round: typecheck (all packages) and the whole unit suite (539 files, 9,064 tests passed), and locally `boss-smoke.spec.ts`
+(21 passed), `chandy.spec.ts` (11 passed) and `hollow.spec.ts` (9 passed; `:458`, a guard, failed as at 67eb8cd8: above).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
