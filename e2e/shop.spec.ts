@@ -2022,9 +2022,13 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await page.locator('.shop-card[data-offer="gift"] .shop-price').click();
   await expect(pop).toContainText(`Buy a Winter Crate for ${offerPrice("gift")} coins?`);
   await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("gift"));
+  // (The rows, Dec 13: your coins, the price and your coins after.)
+  const rows = [total, offerPrice("gift"), total - offerPrice("gift")].map((n) => n.toLocaleString("en-US"));
+  await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   const asked = await pop.boundingBox();
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText("You bought a Winter Crate. It's in your Crates.");
+  await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
+  await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
   await expect(coins).toHaveAttribute("aria-label", `${total - offerPrice("gift")} coins. Get coins`);
   await pop.getByRole("button", { name: "Go to Crates" }).click();
@@ -2036,7 +2040,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await page.locator(".shop-offer .shop-price").click();
   await pop.getByRole("button", { name: "Buy" }).click();
   // (Its words follow the roll: "3 crate keys, a Mythic Crate and 2 Winter Crates" or "3 crate keys and 3 Beta Crates".)
-  await expect(pop).toContainText(/You got 3 crate keys(, | and )[^.]*Crates?\. They're in your Crates\./);
+  await expect(pop).toContainText(/Added to your crates and keys\.You got 3 crate keys(, | and )[^.]*Crates?\./);
   const after = await locker();
   expect(after.keys).toBe(SHOP.bundle.keys);
   const held = ["winter-1", "beta-001", "mythic"].reduce((n, id) => n + (after.seriesCrates[id] ?? 0), 0);
@@ -2046,7 +2050,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await page.locator('.shop-card[data-offer="boss"] .shop-price').click();
   await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("boss"));
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText(/You bought .+'s? Boss Crate\. It's in your Crates\./);
+  await expect(pop).toContainText(/Added to your crates\.You bought .+'s? Boss Crate\./);
   await expect(coins).toHaveAttribute("aria-label", "0 coins. Get coins");
   const boss = Object.entries((await locker()).bossCrates).filter(([, n]) => n > 0);
   expect(boss).toHaveLength(1);
@@ -2152,7 +2156,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(pop).toHaveCount(0);
   // The bundle's price: its buy pop-up, with what it gives and its odds (Dec 13); a tap outside closes it.
   await page.locator('.shop-offer .shop-price').click();
-  await expect(pop).toContainText(/Buy the Crate \+ Key Bundle for 400 coins\?|You need 400 coins\./);
+  await expect(pop).toContainText(/Buy the Crate \+ Key Bundle for 400 coins\?|You need [\d,]+ more coins\./);
   await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("bundle"));
   expect(await boxes()).toEqual(before);
   await page.mouse.click(5, 5);
@@ -2170,10 +2174,15 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(pop).toContainText(`Buy a Crate Key for ${price} coins?`);
   await expect(pop.getByRole("button", { name: "Buy" })).toBeEnabled();
   expect(await boxes()).toEqual(before);
+  // (The blue window, Dec 13, one size through every step: asked, short and bought below.)
+  await expect(pop).toHaveClass(/\bff-window\b/);
+  const keyAsked = await pop.boundingBox();
   await setCoins(page, 40);
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
+  await expect(pop).toContainText(`You need ${price - 40} more coins.`);
   await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();
+  await expect(pop.locator(".shop-pop-rows dd")).toHaveText(["40", `${price}`, "–"]);
+  expectSameBoxes(await pop.boundingBox(), keyAsked, "the key's pop-up keeps its size when short");
   await expect(coins).toHaveAttribute("aria-label", "40 coins. Get coins");
   expect(await keysHeld()).toBe(0);
   expect(await boxes()).toEqual(before);
@@ -2181,7 +2190,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(pop).toHaveCount(0);
   // Short before the tap: the pop-up says so and Buy is grayed.
   await keyPill.click();
-  await expect(pop).toContainText(`You need ${price} coins. You have 40.`);
+  await expect(pop).toContainText(`You need ${price - 40} more coins.`);
   await expect(pop.getByRole("button", { name: "Buy" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(pop).toHaveCount(0);
@@ -2191,7 +2200,8 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await expect(coins).toHaveAttribute("aria-label", `${price + 50} coins. Get coins`);
   await keyPill.click();
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText("You bought a Crate Key. You have 1 crate key.");
+  await expect(pop).toContainText("Added to your keys.You have 1 crate key now.");
+  expectSameBoxes(await pop.boundingBox(), keyAsked, "the key's pop-up keeps its size when bought");
   await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
   expect(await keysHeld()).toBe(1);
   expect(await boxes()).toEqual(before);
@@ -2220,7 +2230,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   expect(await keysHeld()).toBe(2);
   expect(await boxes()).toEqual(before);
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText("You bought a Crate Key. You have 2 crate keys.");
+  await expect(pop).toContainText("Added to your keys.You have 2 crate keys now.");
   await expect(coins).toHaveAttribute("aria-label", "50 coins. Get coins");
   expect(await keysHeld()).toBe(2);
   expect(sent).toHaveLength(3);
@@ -2257,7 +2267,7 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, five cards 
   await keyPill.click();
   await expect(pop).toContainText(`Buy a Crate Key for ${price} coins?`);
   await pop.getByRole("button", { name: "Buy" }).click();
-  await expect(pop).toContainText("You bought a Crate Key. You have 3 crate keys.");
+  await expect(pop).toContainText("Added to your keys.You have 3 crate keys now.");
   await expect(coins).toHaveAttribute("aria-label", `${price * 2} coins. Get coins`);
   expect(await keysHeld()).toBe(3);
   expect(sent).toHaveLength(3);

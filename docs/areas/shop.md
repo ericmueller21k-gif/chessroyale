@@ -54,8 +54,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
   (through Stripe since PR 8, Dec 13: admins' test payments only until `PAYMENTS.live`) are a balance of their own in the ledger, beside the wallet's coins.
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
-  the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
-  You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
+  the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need N more
+  coins.", Buy grayed); bought, the coins drop and it says "Added to your keys." and how many you have, with Go to Crates / Done. Server: `buyKey`
   (accounts.ts, `POST /api/shop/key`): core's `keyPrice()` (never `SHOP_FREE`), `applySpend`, op `key:<ledger id>:<request>`; short is a 402.
   `buyCrateKey` keeps one request id until the server answers (`asked` in account.ts, not the pop-up): after a lost answer it says "We
   couldn't reach the server. Tap Buy to try again.", reads the coins again, and the next buy, from this pop-up or a reopened one, is the same
@@ -64,6 +64,11 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Winter and Beta cards and the bundle, its odds under the question (core's `offerLine`); `POST /api/shop/crate {offer, request}`, `buyShopCrates`: core's `offerPrice`,
   op `crate:`/`bundle:<ledger id>:<request>`, the roll (`rollShopBoss`, `rollBundle`) stored as its legs, so a retry answers it. Each offer keeps its own request id
   (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "Buying opens soon"). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
+- **The blue buy pop-up** (Dec 13; [2026-12-13-blue-buy-pop.md](../decisions/2026-12-13-blue-buy-pop.md)): `BuyPop` and `ShopPop` are the crate screens' blue
+  window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
+  price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; the key's card line) and ▶ Buy / ▶ Cancel
+  (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got. No
+  animation; one size through every step (shop.spec measures the crate's and the key's). CSS: `.shop-pop*` in styles.css.
 - **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
   `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
   (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, crate keys, refunds' and chargebacks' take-backs, erases).
