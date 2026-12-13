@@ -27,7 +27,10 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   M1). **The checkout is Stripe's page** (PR 8, Dec 13; [2026-12-13-stripe-test-mode.md](../decisions/2026-12-13-stripe-test-mode.md);
   `checkout.ts`, `stripe.ts`; the app's `StripeCheckout`): Pay posts **`POST /api/buy/checkout`** {pack, cents shown, request id} and goes
   to Stripe; back at `/shop?paid=<session>` the coin pop-up asks **`POST /api/buy/paid`** (credited from Stripe's word, never the
-  address's: "N coins added."; `?paid=canceled`: no money taken). A test key sells to admins only ("Test mode: no real money."), even
+  address's: "N coins added."; `?paid=canceled`: no money taken). Then **the coin reveal** (Dec 13,
+  [2026-12-13-coin-reveal-and-best-value.md](../decisions/2026-12-13-coin-reveal-and-best-value.md); `components/CoinReveal.tsx`,
+  `PAYMENTS.reveal`): coins drop onto the pack's pile and a bonus pile beside it (`revealSplit`: the base at the 200 pack's rate, so the
+  bonus is the chip's "+N%"), with the end screen's coin sounds; once per checkout on a device (`revealShown`), before the first purchase's pop-up. A test key sells to admins only ("Test mode: no real money."), even
   with `PAYMENTS.live` on; a live key sells to everyone while it's on, else to nobody (`salesFor`). With no key and TEST_SWITCHES on (the e2e), the stand-in `POST /api/buy/fake` stays.
 - **Refunds** (PR 9, Dec 2; [2026-12-02-refunds.md](../decisions/2026-12-02-refunds.md); purchases.ts `refundCoins`, core's `refundOffer`):
   each purchase in Purchases has its Refund all the time: "Refund $4.99 (520 coins)" while it applies, else greyed "Refund" with the
@@ -167,7 +170,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   data; sales records kept `SALES_KEEP_YEARS` (7) after deleting) and **Contact**. /refunds, /prices and /contact open the Handbook at
   them (`handbook/route.ts`, `PAGE_PATHS`). A change to who may buy, refunds, the hold, closing or what purchases store changes these
   words in the same PR.
-- **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,000,
+- **One coin on screen.** Only coin packs cost money (`PAYMENTS.packs`: $1.99/200, $4.99/520, $9.99/1,100, $19.99/2,300, $49.99/6,550 (6,000 until Dec 13; its id stays `coins-6000`),
   USD, before tax); everything else is earned or bought with coins (since Dec 3 only crate keys sell for coins: [shop.md](shop.md), "The
   Crate Key for coins"). Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).

@@ -43,7 +43,7 @@ const countAt = (total: number, n: number, t: number) => {
 // ---- The coin's drawing: loaded once, its spin frames drawn once per size ----
 
 let coinImg: Promise<HTMLImageElement | null> | null = null;
-function loadCoin(): Promise<HTMLImageElement | null> {
+export function loadCoin(): Promise<HTMLImageElement | null> {
   if (!coinImg)
     coinImg = new Promise((res) => {
       const img = new Image();
@@ -56,7 +56,7 @@ function loadCoin(): Promise<HTMLImageElement | null> {
 /** The spin's widths (a share of the coin's), its thin ones a little darker: its edge. */
 const SPIN = [1, 0.8, 0.45, 0.12, 0.45, 0.8];
 const spinCache = new Map<number, HTMLCanvasElement[]>();
-function spinFrames(img: HTMLImageElement, px: number): HTMLCanvasElement[] {
+export function spinFrames(img: HTMLImageElement, px: number): HTMLCanvasElement[] {
   const had = spinCache.get(px);
   if (had) return had;
   const frames = SPIN.map((sx) => {

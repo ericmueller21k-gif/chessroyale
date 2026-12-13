@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, buyAnswer, capLine, type BuyFacts } from "@chessroyale/core";
-import { COIN_WORDS, bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
+import { COIN_WORDS, bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, revealSplit, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
 
 /** The coin screen's logic (payments PR 7, Dec 2; src/payments.ts, screens/Coins.tsx): it renders the server's answer with no rule of its own. */
 
@@ -95,9 +95,9 @@ describe("each pack's tap follows the server's answer", () => {
 });
 
 describe("the coin pop-up's Best value and chips (Eric, Dec 2: \"a best value type of thing\")", () => {
-  it("Best value is the pack with the most coins per dollar, computed (today 6,000 for $49.99); a tie goes to the bigger pack; none with no packs", () => {
+  it("Best value is the pack with the most coins per dollar, computed (today 6,550 for $49.99); a tie goes to the bigger pack; none with no packs", () => {
     expect(bestValue(PAYMENTS.packs)).toBe("coins-6000");
-    // (The server's packs decide once it answers: without the 6,000 pack, the 2,300; a cheaper deal on a small pack wins.)
+    // (The server's packs decide once it answers: without the 6,550 pack, the 2,300; a cheaper deal on a small pack wins.)
     expect(bestValue(PAYMENTS.packs.filter((p) => p.id !== "coins-6000"))).toBe("coins-2300");
     expect(bestValue([{ id: "a", coins: 200, cents: 199 }, { id: "b", coins: 300, cents: 100 }, { id: "c", coins: 6000, cents: 4999 }])).toBe("b");
     expect(bestValue([{ id: "small", coins: 100, cents: 100 }, { id: "big", coins: 500, cents: 500 }])).toBe("big");
@@ -105,15 +105,28 @@ describe("the coin pop-up's Best value and chips (Eric, Dec 2: \"a best value ty
     expect(bestValue([])).toBeNull();
   });
   it("each pack's +N% against the pack giving the fewest coins per dollar, none under 2%; the pile grows with the pack", () => {
-    expect(PAYMENTS.packs.map((p) => morePercent(p, PAYMENTS.packs))).toEqual([null, 4, 10, 14, 19]);
+    expect(PAYMENTS.packs.map((p) => morePercent(p, PAYMENTS.packs))).toEqual([null, 4, 10, 14, 30]);
     expect(morePercent({ coins: 101, cents: 100 }, [{ coins: 100, cents: 100 }])).toBeNull();
     expect(PAYMENTS.packs.map((p) => pileSize(p.coins))).toEqual([1, 2, 3, 4, 6]);
   });
 });
 
+describe("the coin reveal's two piles (Eric, Dec 13: \"your normal pile ... next to it your little bit of bonus\")", () => {
+  it("a pack's coins split at the 200 pack's rate, the bonus matching its card's chip; the 200 pack, or coins no pack gives, one pile", () => {
+    const split = (coins: number) => revealSplit(coins, PAYMENTS.packs);
+    // (The best-value pack: 6,550 for $49.99, "+30%" on its card; 5,024 is what $49.99 buys at 200 coins for $1.99.)
+    expect(split(6550)).toEqual({ base: 5024, bonus: 1526, percent: 30 });
+    expect(PAYMENTS.packs.map((p) => split(p.coins).percent)).toEqual(PAYMENTS.packs.map((p) => morePercent(p, PAYMENTS.packs)));
+    for (const p of PAYMENTS.packs) expect(split(p.coins).base + split(p.coins).bonus).toBe(p.coins);
+    expect(split(200)).toEqual({ base: 200, bonus: 0, percent: null });
+    expect(split(6000)).toEqual({ base: 6000, bonus: 0, percent: null });
+    expect(revealSplit(520, [])).toEqual({ base: 520, bonus: 0, percent: null });
+  });
+});
+
 describe("the words and numbers", () => {
   it("each pack's 'or about N games of play' at 35 coins a game; about 140 coins an hour", () => {
-    expect(PAYMENTS.packs.map((p) => gamesOfPlay(p.coins))).toEqual([6, 15, 31, 66, 171]);
+    expect(PAYMENTS.packs.map((p) => gamesOfPlay(p.coins))).toEqual([6, 15, 31, 66, 187]);
     expect(playLine(200)).toBe("or about 6 games of play");
     expect(playLine(10)).toBe("or about 1 game of play");
     expect(earnLine()).toBe("Play to earn about 140 coins an hour.");
