@@ -2,7 +2,7 @@ import { EndHeadline, EndRewards } from "../components/EndScreen.tsx";
 import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { controlLabel, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
@@ -758,7 +758,7 @@ function OpenChat({ unread, onOpen }: { unread: boolean; onOpen: () => void }) {
 /** The game's chat in a window over the page (the same chat, typing and quick chat as in play), its X and Escape closing it. */
 function ChatWindow({ onClose, children }: { onClose: () => void; children: ComponentChildren }) {
   const x = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     x.current?.focus();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", key);

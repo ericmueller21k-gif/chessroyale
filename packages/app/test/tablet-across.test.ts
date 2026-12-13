@@ -13,6 +13,12 @@ describe("tablet across: the laptop's layout, scaled to fit", () => {
     expect(touch(820, 1180)).toBe(1366);
     expect(touch(744, 1133)).toBe(1366); // the iPad mini
   });
+  it("its page is the laptop's height too, with bars above and below (Eric, Dec 13): styles.css draws it TABLET_ACROSS.height tall", () => {
+    expect(TABLET_ACROSS.height).toBe(768);
+    const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+    expect(css).toContain(`--app-h: calc(${TABLET_ACROSS.height}px - var(--banner-h));`);
+    expect(css).toMatch(new RegExp(`:root\\.tablet-across body \\{\\s*height: ${TABLET_ACROSS.height}px;`));
+  });
   it("upright tablets, phones, big screens and mice keep the device's own width", () => {
     expect(touch(768, 1024, false)).toBeNull();
     expect(touch(390, 844)).toBeNull(); // a phone held sideways: index.html's panel covers it

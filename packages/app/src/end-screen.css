@@ -1527,9 +1527,10 @@
   .dv-end > .results-review > .breakdown.inline {
     --bm-lines: calc(29px + 36px + 2 * var(--es-gap));
   }
-  /* (Never wider than its column (Eric, Dec 13: at 768 × 1024 "the move-by-move board runs off the right edge"): the floor of 260 px was
-     outside the min(), so a column shorter than that floor's room still got 260 or more, whatever the width. The width now caps it.) */
-  .boss-results > .results-review > .breakdown.inline {
-    width: min(100cqw, max(260px, 100cqh - var(--bm-lines)));
+  /* (Its board never under the chat (Dec 13: Eric, at 768 × 1024, "the move-by-move board runs off" the screen): the boss review's floor of
+     260 px is more than this page has under its result on a 768 × 1024 tablet, so the board ran under the chat. Here it's exactly the room
+     there is, so nothing overlaps and nothing scrolls, as the layout sweep wanted (Dec 2).) */
+  .boss-results.dv-end > .results-review > .breakdown.inline {
+    width: max(0px, min(100cqw, 100cqh - var(--bm-lines)));
   }
 }

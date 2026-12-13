@@ -4,7 +4,7 @@ import { DELETED_ID, createGuest, ensureSchema, profile, publicProfile, signInWi
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { equipLocker, lockerState, openCrate } from "../src/locker.ts";
 import { appeal, setCase } from "../src/fairplay.ts";
-import { duelEntrant, duelGamesOf, marksOf, purgeConduct, purgeDuelGames, rankedLeaves, rankedRecordOf, recentColors, recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { duelEntrant, duelGamesOf, duelPgnOf, marksOf, purgeConduct, purgeDuelGames, rankedLeaves, rankedRecordOf, recentColors, recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { TOP_PLACE_MS, forgetTopPlaces, rankOf, rankedSummary, topPlace } from "../src/ranked-schema.ts";
 import { memoryDb, stockCrates } from "./memory-db.ts";
 
@@ -384,8 +384,29 @@ describe("the public profile's numbers (Oct 28, 2026): peak, streak, each game's
     await recordDuel(sql, game(a.id, b.id, "1-0"));
     const s = await rankedSummary(sql, a.id);
     expect(Object.keys(s).sort()).toEqual(["draws", "games", "losses", "peak", "rank", "recent", "streak", "wins"]);
-    expect(Object.keys(s.recent[0]!).sort()).toEqual(["at", "opponent", "points", "result"]);
+    // (The game's id and whether its moves are kept, for its Download PGN, Dec 13.)
+    expect(Object.keys(s.recent[0]!).sort()).toEqual(["at", "game", "opponent", "pgn", "points", "result"]);
+    expect(s.recent[0]!.pgn).toBe(true);
     expect(Object.keys(s.recent[0]!.opponent).sort()).toEqual(["id", "look", "name"]);
+  });
+
+  it("a game's PGN (Eric, Dec 13: the match history's Download PGN): only for its two players, only while its moves are kept", async () => {
+    const { sql, a, b } = await setup();
+    const c = (await createGuest(sql, T0, "Cy")).user;
+    await recordDuel(sql, game(a.id, b.id, "0-1", { id: "PGN1", reason: "checkmate", moves: ["f2f3", "e7e5", "g2g4", "d8h4"], times: [900, 900, 900, 900] }));
+    const mine = await duelPgnOf(sql, a.id, "PGN1");
+    expect(mine!.text).toContain('[White "Ann"]\n[Black "Bob"]\n[Result "0-1"]\n[TimeControl "180+2"]\n[Termination "Normal"]');
+    expect(mine!.text).toContain("1. f3 e5 2. g4 Qh4# 0-1");
+    expect(mine!.name).toMatch(/^hunchess-ann-vs-bob-\d{4}-\d\d-\d\d\.pgn$/);
+    expect((await duelPgnOf(sql, b.id, "PGN1"))!.text).toBe(mine!.text);
+    // (Someone else's game, or one that doesn't exist: the same nothing.)
+    expect(await duelPgnOf(sql, c.id, "PGN1")).toBeNull();
+    expect(await duelPgnOf(sql, a.id, "NOPE")).toBeNull();
+    // (Its moves slimmed after RANKED_1V1.gamesKeepDays: nothing, and the summary says so.)
+    expect((await rankedSummary(sql, a.id)).recent[0]).toMatchObject({ game: "PGN1", pgn: true });
+    await purgeDuelGames(sql, T0 + 6 * MIN + RANKED_1V1.gamesKeepDays * 86_400_000 + 1);
+    expect(await duelPgnOf(sql, a.id, "PGN1")).toBeNull();
+    expect((await rankedSummary(sql, a.id)).recent[0]).toMatchObject({ game: "PGN1", pgn: false });
   });
 });
 

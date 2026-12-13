@@ -129,7 +129,7 @@ test("the versus screen shows both ranks' emblems; the result of a division up s
   await b.getByRole("button", { name: /^Resign/ }).last().click();
   // The result (the end page, Nov 20): RP EARNED counts to +20 and lobs into the division's bar, which fills from 70 of 80 to the end,
   // "Gold 2!", the new division's emblem, and on to 10.
-  await expectRp(a, { label: "RP EARNED", num: "+20", gain: "+20 RP", who: "Gold II", now: "10 RP", emblem: "gold-d2", from: 70 / 80, to: 10 / 80, wraps: 1 });
+  await expectRp(a, { label: "RP EARNED", num: "+20", gain: "+20 RP", who: "Gold II", now: "10 / 80 RP", emblem: "gold-d2", from: 70 / 80, to: 10 / 80, wraps: 1 });
   // Bo's own page keeps the emblem's room too (his outcome as the server has it: a placement game here).
   await expect(b.locator(".es-track-rp .re-box")).toHaveCount(1);
 });
@@ -215,7 +215,7 @@ test("a ranked game lost (Eric, Nov 20): \"RP LOST 14\" counting in red, the bar
   await expect(a.getByTestId("es-title")).toHaveText("Defeat", { timeout: 20_000 });
   await expect(a.getByTestId("es-line")).toHaveText("You resigned.");
   await expect(a.getByTestId("game-steps").locator(".bm-step-text")).toHaveText("Move 2 of 2 · 1… e5");
-  await expectRp(a, { label: "RP LOST", num: "14", gain: "−14 RP", who: "Gold IV", now: "75 RP", emblem: "gold-d4", from: 9 / 80, to: 75 / 80, wraps: 1 });
+  await expectRp(a, { label: "RP LOST", num: "14", gain: "−14 RP", who: "Gold IV", now: "75 / 80 RP", emblem: "gold-d4", from: 9 / 80, to: 75 / 80, wraps: 1 });
   // (Red: the count and the gain.)
   const red = await a.locator(".es-earned-rp .es-earned-num").evaluate((e) => getComputedStyle(e).color);
   expect(red).toBe(await a.locator(".es-track-rp .es-gain").evaluate((e) => getComputedStyle(e).color));
