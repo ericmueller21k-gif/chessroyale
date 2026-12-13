@@ -1776,7 +1776,7 @@
 ## Dec 13, ~07:55Z — queue (Eric GO on small changes; he's asleep, no pings)
 1. Running: small-changes-A (vHjr25…), small-changes-B (zVxSKq…), both Opus high. Done: blue-buy-pop fccfb27a; shop-room-sharp → PR #1386 (CI watcher blxpe0woj, stills good, merge on green).
 2. When a slot frees: small-changes-A (briefs/small-changes-A.md), then small-changes-B. Two Opus high at once max.
-3. #1385 MERGED 592288af (director reviewed: no findings). #1386 MERGED 7a3080b8; main+deploy watcher bqvlppkmd covers both. When both highs finish: duel-start (briefs/duel-start.md, Opus xhigh, ALONE), small-changes-B (high) can pair with sharp/A leftovers.
+3. #1385 MERGED 592288af (director reviewed: no findings). #1386 MERGED 7a3080b8; main 1416/0/0, LIVE 7a3080b8 (crates for coins + sharp boards). When both highs finish: duel-start (briefs/duel-start.md, Opus xhigh, ALONE), small-changes-B (high) can pair with sharp/A leftovers.
    Eric 08:05Z: cleared his 5 ranked_conduct marks (his ask; D1 DELETE for his user only). Leave = resign before move 3.
 Eric's picks: end-screen bars B; Play again black text in light; rank bar in the rank's color. Split into two PRs (A/B) so two helpers
 can build at once: decision note goes in PR A.
