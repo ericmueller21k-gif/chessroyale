@@ -1478,4 +1478,10 @@ export const STRANGER_SOUNDS: Record<string, SoundName> = {
   wellPulse: "strangerWellPulse",
   wellSqueeze: "strangerWellSqueeze",
   wellFade: "strangerWellFade",
+  // (The Cyclone's, Dec 13: its scene plays them by name, components/Stranger.tsx; the poof on a fake taken and the fakes going.)
+  cycloneSpin: "strangerCycloneSpin",
+  cycloneCrackle: "strangerCycloneCrackle",
+  cycloneSplit: "strangerCycloneSplit",
+  cycloneWind: "strangerCycloneWind",
+  cyclonePoof: "strangerCyclonePoof",
 };

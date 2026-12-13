@@ -1,9 +1,11 @@
-import { STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, type Finisher } from "@chessroyale/chess";
+import { CYCLONE_SCENE, STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, withPiece, type Finisher } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
 import { STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND } from "../characters/stranger.ts";
-import { STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
+import { STRANGER_CYCLONE_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
+import cycloneUrl from "../characters/stranger-cyclone.webp?url";
+import poofUrl from "../characters/stranger-poof.webp?url";
 import riftUrl from "../characters/stranger-rift.webp?url";
 import stormUrl from "../characters/stranger-storm.webp?url";
 import wellOrbUrl from "../characters/stranger-well-orb.webp?url";
@@ -315,7 +317,15 @@ export function strangerTurnMoments(boss: BossView, now = Date.now()): Moment[] 
       const key = `${boss.id}:${boss.startMove}:${p.turn}:finisher:${e.square}`;
       return { kind: "finisher", key, at: seen(key), ms: STRANGER_FX.finisher, square: e.square!, ...(e.shape ? { shape: e.shape } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}), ...(e.move ? { move: e.move } : {}) } satisfies Moment;
     });
-  return [...burns, ...finishers];
+  // (His Cyclone as your move landed: a fake you took, its poof and his line; or the real one you took, the fakes left vanishing. At
+  // once, as his thinking begins; strangerTurnMs gives them their time in it.)
+  const cyclone = p.events
+    .filter((e) => (e.kind === "cyclonePoof" || e.kind === "cycloneGone") && e.turn === p.turn)
+    .map((e) => {
+      const key = `${boss.id}:${boss.startMove}:${p.turn}:${e.kind}`;
+      return { kind: e.kind, key, at: seen(key), ms: STRANGER_FX[e.kind as "cyclonePoof" | "cycloneGone"], ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: e.squares } : {}), ...(e.shape ? { shape: e.shape } : {}), ...(e.pick !== undefined ? { pick: e.pick } : {}) } satisfies Moment;
+    });
+  return [...burns, ...cyclone, ...finishers];
 }
 
 /**
@@ -1333,6 +1343,263 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   );
 }
 
+// ---------------- His other passive: the Cyclone (Eric, Dec 13) ----------------
+
+/**
+ * The Cyclone's art (Eric, Dec 13: "turns into a green lightning twister ... debris while he's spinning"), drawn once, offline, in the
+ * storm's pixel size and style (`python3 scripts/cyclone-art/render.py <dir> pack packages/app/src/characters`), and only played back
+ * here. The twister's sheet (`stranger-cyclone.webp`, `cols` frames a row of `w` x `h`): `open` frames (it rises out of the square), a
+ * `loop` (it spins, its lightning flickering), `close` frames (it winds down into the square), all at `fps`; its foot (`footX`, `footY`
+ * in its frame) on the square. The poof's (`stranger-poof.webp`, one row of `poof.px` cells): `poof.frames` at `poof.fps`. A board is
+ * `board` px of their pixels.
+ */
+export const CYCLONE_ART = { w: 72, h: 100, cols: 9, fps: 12, open: 8, loop: 12, close: 7, footX: 36, footY: 88, board: 250 / 1.24, poof: { px: 48, frames: 9, fps: 18 } } as const;
+const TW_ROWS = Math.ceil((CYCLONE_ART.open + CYCLONE_ART.loop + CYCLONE_ART.close) / CYCLONE_ART.cols);
+
+/**
+ * The twister's frame in its sheet at `t` ms into the scene (CYCLONE_SCENE), or -1 (none): its rise from his spin, its loop from the
+ * scene's clock (so its wind-down's first frame follows a loop's last), its wind-down from `windAt`.
+ */
+export function twisterFrame(t: number): number {
+  const A = CYCLONE_ART;
+  const S = CYCLONE_SCENE;
+  if (t < S.spinAt) return -1;
+  if (t >= S.windAt) {
+    const g = Math.floor(((t - S.windAt) * A.fps) / 1000);
+    return g < A.close ? A.open + A.loop + g : -1;
+  }
+  const f = Math.floor(((t - S.spinAt) * A.fps) / 1000);
+  return f < A.open ? f : A.open + ((f - A.open) % A.loop);
+}
+
+/**
+ * His spin (Eric: "starts spinning on the square"): how far round he has turned at `t` (turns), faster and faster from `spinAt` until
+ * the twister hides him at `twisterAt` (1 to 6 turns a second), and slowing to a stop as it winds down (from `windAt`, over SPIN_DOWN).
+ */
+const SPIN_DOWN = 500;
+export function spinTurns(t: number): number {
+  const S = CYCLONE_SCENE;
+  const up = (S.twisterAt - S.spinAt) / 1000;
+  const turns = (u: number, d: number, v0: number, v1: number) => d * (v0 * u + ((v1 - v0) * u * u) / 2);
+  const spun = (at: number) => turns(clamp01((at - S.spinAt) / (up * 1000)), up, 1, 6) + Math.max(0, (at - S.twisterAt) / 1000) * 6;
+  if (t < S.spinAt) return 0;
+  if (t < S.windAt) return spun(t);
+  return spun(S.windAt) + turns(clamp01((t - S.windAt) / SPIN_DOWN), SPIN_DOWN / 1000, 6, 0);
+}
+
+/**
+ * The room above the board (% of its width) up to the boss bar's bottom edge where the bar is above it (so the twister never covers his
+ * name or the moves left: the review of #1401, S2), else up to the window's top (little on a computer, whose board's top is near the
+ * window's), measured once a moment from the boxes, less a margin. Where there's none to measure (a test): a phone's.
+ */
+const rooms = new Map<string, number>();
+function roomAbove(key: string): number {
+  if (typeof document === "undefined") return 26;
+  const id = `${key}:${window.innerWidth}x${window.innerHeight}`;
+  const had = rooms.get(id);
+  if (had !== undefined) return had;
+  const board = (document.querySelector(".board-wrap .hb-board") ?? document.querySelector(".board-wrap .power-board"))?.getBoundingClientRect();
+  const bar = document.querySelector(".boss-bar")?.getBoundingClientRect();
+  const top = board && bar?.height && bar.bottom <= board.top ? bar.bottom : 0;
+  const room = board?.width ? Math.max(0, ((board.top - top) / board.width) * 100 - 1) : 26;
+  rooms.set(id, room);
+  if (rooms.size > 8) rooms.delete(rooms.keys().next().value!);
+  return room;
+}
+
+/**
+ * The twister's foot and its scale (and his), for the piece on a square whose middle is `c` (% of the board): on the square, drawn
+ * smaller near the board's top so his head and the twister's top stay within the room above it (`room`), down to CY_MIN; past that,
+ * stood only as far down the square's file as it must be (a computer's top rank), the pieces still flying out to their own squares.
+ */
+const CY_MIN = 0.6;
+const CY_NEED = (CYCLONE_ART.footY / CYCLONE_ART.board) * 100;
+export function cyclonePlace(c: Pt, room: number): { foot: Pt; k: number } {
+  const y = c.y + 2;
+  const k = Math.max(CY_MIN, Math.min(1, (y + room) / CY_NEED));
+  return { foot: { x: c.x, y: Math.max(y, CY_NEED * k - room) }, k };
+}
+
+/** The twister on its square at `t` (its foot `foot`, % of the board; `k` its scale): one frame of its sheet. */
+function Twister({ t, foot, k }: { t: number; foot: Pt; k: number }) {
+  const A = CYCLONE_ART;
+  const f = twisterFrame(t);
+  if (f < 0) return null;
+  const w = (A.w / A.board) * 100 * k;
+  const h = (A.h / A.board) * 100 * k;
+  const col = f % A.cols;
+  const row = Math.floor(f / A.cols);
+  return (
+    <span
+      class="sg-twister"
+      data-frame={f}
+      style={{
+        left: `${r2(foot.x - (A.footX / A.w) * w)}%`,
+        top: `${r2(foot.y - (A.footY / A.h) * h)}%`,
+        width: `${r2(w)}%`,
+        height: `${r2(h)}%`,
+        backgroundImage: `url(${cycloneUrl})`,
+        backgroundSize: `${A.cols * 100}% ${TW_ROWS * 100}%`,
+        backgroundPosition: `${r2((col / (A.cols - 1)) * 100)}% ${r2((row / (TW_ROWS - 1)) * 100)}%`,
+      }}
+    />
+  );
+}
+
+/** A poof on `square` from `at` (wall clock): its sheet's frames, then nothing. Its size: a square and a half or so. */
+function Poof({ square, at, now, orientation }: { square: string; at: number; now: number; orientation: Orientation }) {
+  const P = CYCLONE_ART.poof;
+  const f = Math.floor(((now - at) * P.fps) / 1000);
+  if (f < 0 || f >= P.frames) return null;
+  const c = centreOf(square, orientation);
+  const w = (P.px / CYCLONE_ART.board) * 100;
+  return <span class="sg-poof" data-square={square} data-frame={f} style={{ left: `${r2(c.x - w / 2)}%`, top: `${r2(c.y - w / 2)}%`, width: `${r2(w)}%`, backgroundImage: `url(${poofUrl})`, backgroundSize: `${P.frames * 100}% 100%`, backgroundPosition: `${r2((f / (P.frames - 1)) * 100)}% 0` }} />;
+}
+
+/** The poof's peak (ms after it begins): the piece under it is gone from the board from then. */
+export const POOF_PEAK = 150;
+
+/** The Cyclone's sheets, fetched once a battle that brings it shows (so its first frame is never an empty box). */
+let cycloneWarm = false;
+function warmCyclone(): void {
+  if (cycloneWarm || typeof Image === "undefined") return;
+  cycloneWarm = true;
+  for (const url of [cycloneUrl, poofUrl]) new Image().src = url;
+}
+
+/** Where the three pieces fly from: the twister's middle (`foot`, % of the board; `k` its scale). */
+const twisterMiddle = (foot: Pt, k: number): Pt => ({ x: foot.x, y: foot.y - ((CYCLONE_ART.footY / CYCLONE_ART.board) * 100 * k) / 2 });
+
+/** A flung piece's place and look at `t` ms into the scene: out of the twister's middle on an arc to its square, materializing. */
+const flungStyle = (from: Pt, square: string, i: number, o: Orientation, t: number) => {
+  const S = CYCLONE_SCENE;
+  const u = clamp01((t - S.splitAt - i * 70) / (S.flyMs - 140));
+  const to = centreOf(square, o);
+  const at = arc(from, to, 9, ease(u));
+  return { left: `${r2(at.x - 6.25)}%`, top: `${r2(at.y - 6.25)}%`, opacity: String(r2(clamp01(u * 3))), scale: String(r2(0.4 + 0.6 * clamp01(u * 1.6))) };
+};
+
+/**
+ * The Cyclone's scene (CYCLONE_SCENE; Eric, Dec 13: "he jumps behind the piece, starts spinning on the square where the piece was, turns
+ * into a green lightning twister ... the pieces materialize from the twister and get put into the new spots"): its banner (up through
+ * the moment's lead, as his storm's); his hop from his place to just behind the piece (the finisher's hop); his spin, faster and faster,
+ * as the twister rises out of the square round him and takes the piece in (the board without it from then: cycloneBoard); the three
+ * pieces flung out of it onto their squares, each materializing; the twister winding down, his spin slowing to a stop, and his hop home.
+ * Nothing tells which piece is real: all three are drawn the same, and the board's own drawing takes each back as it lands.
+ */
+function cycloneView({ boss, moment, t, now, orientation, banner }: MomentProps) {
+  const S = CYCLONE_SCENE;
+  const cy = boss.powers?.stranger?.cyclone;
+  const from = moment.square ?? cy?.from;
+  const landed = moment.squares ?? cy?.landed ?? [];
+  // (Its banner whatever else is known: the scene needs the piece's square.)
+  if (!from) return <div class="power-moment pm-cyclone">{banner("CYCLONE!", "Only one of the three pieces is real", "storm", 1)}</div>;
+  warmCyclone();
+  const computer = onComputer();
+  const home = homeOf(computer, moment.key);
+  const c = centreOf(from, orientation);
+  const { foot, k } = cyclonePlace(c, roomAbove(moment.key));
+  const stand: Stand = { x: foot.x, y: foot.y - 3.5, w: FIG_W * k };
+  const waiting = Date.now() < moment.at;
+  const flight = STRANGER_HOP.landAt - STRANGER_HOP.upAt;
+  const rise = hopHeight(home, stand, computer);
+  const flown = (start: number) => clamp01((t - start - STRANGER_HOP.upAt) / flight);
+  const going = t >= S.backAt;
+  const feet = waiting ? home : going ? fly(stand, home, rise, flown(S.backAt)) : fly(home, stand, rise, flown(0));
+  const anim = waiting ? { anim: "idle", since: 0 } : going ? { anim: "hop", since: S.backAt } : t < S.spinAt ? { anim: "hop", since: 0 } : { anim: "idle", since: S.spinAt };
+  // (His spin: his figure turning on the spot (its width the cosine of how far round he is), gone into the twister, back as it winds down.)
+  const spinning = !waiting && t >= S.spinAt && t < S.backAt;
+  const turn = Math.cos(2 * Math.PI * spinTurns(t));
+  const seen = !spinning ? 1 : t < S.windAt ? 1 - clamp01((t - (S.twisterAt - 250)) / 250) : clamp01((t - S.windAt - 150) / 300);
+  const box = figBox(feet);
+  const sx = spinning ? Math.sign(turn || 1) * Math.max(0.08, Math.abs(turn)) : 1;
+  const scale = Number(box.scale);
+  const stage = waiting ? "banner" : t < S.landAt ? "hop" : t < S.twisterAt ? "spin" : t < S.splitAt ? "twister" : t < S.splitAt + S.flyMs ? "split" : t < S.backAt ? "wind" : t < S.homeAt ? "back" : "done";
+  const mid = twisterMiddle(foot, k);
+  const flying = !waiting && t >= S.splitAt && t < S.splitAt + S.flyMs;
+  const code = `${COLOR[boss.crowdSide === "w" ? "b" : "w"]} ${PIECE_WORD[moment.shape ?? cy?.piece ?? "q"] ?? "queen"}`;
+  return (
+    <div class="power-moment pm-cyclone" data-stage={stage} data-square={from}>
+      {banner("CYCLONE!", "Only one of the three pieces is real", "storm", 1)}
+      {!waiting && <SoundAt id={`${moment.key}:spin`} at={moment.at + S.spinAt} now={now} sound={STRANGER_SOUNDS.cycloneSpin!} />}
+      {!waiting && <SoundAt id={`${moment.key}:crackle`} at={moment.at + S.twisterAt} now={now} sound={STRANGER_SOUNDS.cycloneCrackle!} />}
+      {!waiting && <SoundAt id={`${moment.key}:crackle2`} at={moment.at + S.twisterAt + 750} now={now} sound={STRANGER_SOUNDS.cycloneCrackle!} />}
+      {!waiting && <SoundAt id={`${moment.key}:split`} at={moment.at + S.splitAt} now={now} sound={STRANGER_SOUNDS.cycloneSplit!} />}
+      {!waiting && <SoundAt id={`${moment.key}:wind`} at={moment.at + S.windAt} now={now} sound={STRANGER_SOUNDS.cycloneWind!} />}
+      <div class="hb-pieces pg-layer" aria-hidden="true">
+        {/* (The piece on its square until the twister takes it in is the board's own drawing: cycloneBoard.) */}
+        {!waiting && <Twister t={t} foot={foot} k={k} />}
+        {flying && landed.map((sq, i) => <piece key={sq} class={`pg-piece sg-flung ${code}`} data-to={sq} style={flungStyle(mid, sq, i, orientation, t)} />)}
+        {/* (Always drawn, see-through while the twister hides him: a computer's own figure beside the board hides only while a moment draws
+            his: styles.css, `.boss-moment`.) */}
+        <span class="pg-pig sg-fig" style={{ ...box, ...(spinning ? { scale: `${r2(scale * sx)} ${r2(scale)}`, opacity: String(r2(seen)) } : {}) }} data-anim={anim.anim}>
+          <BossMoment key={`${moment.key}:${anim.anim}:${anim.since}`} boss={boss.name} anim={anim.anim} since={waiting ? 0 : moment.at + anim.since} then="idle" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** His line as the three pieces fly out (`STRANGER_CYCLONE_LINES`), picked by the moment's key, the same everywhere. */
+const cycloneLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_CYCLONE_LINES[hash(m.key) % STRANGER_CYCLONE_LINES.length]!;
+/** His line as a fake you took vanishes (`STRANGER_POOF_LINES`), by the event's pick from the seed, the same everywhere. */
+const poofLine = (_kit: unknown, m: Pick<Moment, "pick" | "key">): string => STRANGER_POOF_LINES[(m.pick ?? hash(m.key)) % STRANGER_POOF_LINES.length]!;
+
+/** A fake of his Cyclone you took: it vanishes in a green poof where your piece took it, with its own sound. */
+function cyclonePoofView({ moment, now, orientation }: MomentProps) {
+  if (!moment.square) return null;
+  warmCyclone();
+  return (
+    <div class="power-moment pm-stay pm-cyclone-poof" data-square={moment.square}>
+      <SoundAt id={`${moment.key}:poof`} at={moment.at} now={now} sound={STRANGER_SOUNDS.cyclonePoof!} />
+      <div class="hb-pieces pg-layer" aria-hidden="true">
+        <Poof square={moment.square} at={moment.at} now={now} orientation={orientation} />
+      </div>
+    </div>
+  );
+}
+
+/** His Cyclone's fakes left vanish: a poof on each, one a moment after the other (the board shows them until each poof's peak: cycloneBoard). */
+const GONE_STEP = 90;
+function cycloneGoneView({ moment, now, orientation }: MomentProps) {
+  const squares = moment.squares ?? [];
+  warmCyclone();
+  return (
+    <div class="power-moment pm-stay pm-cyclone-gone" data-squares={squares.join(" ")}>
+      <SoundAt id={`${moment.key}:poof`} at={moment.at} now={now} sound={STRANGER_SOUNDS.cyclonePoof!} />
+      <div class="hb-pieces pg-layer" aria-hidden="true">
+        {squares.map((sq, i) => (
+          <Poof key={sq} square={sq} at={moment.at + i * GONE_STEP} now={now} orientation={orientation} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The board while the Cyclone plays: the position before it (the piece on its own square alone) until the twister takes it in; then
+ * without any of the three until they land; then the board as it is. While its fakes vanish (cycloneGone): each still on its square
+ * until its poof's peak, his move's screen before it too. Null: neither playing.
+ */
+export function cycloneBoard(boss: Pick<BossView, "crowdSide" | "powers">, moments: readonly Pick<Moment, "kind" | "at" | "squares" | "square" | "shape">[], now: number, fen: string): { fen: string; still: boolean; evalFen?: string } | null {
+  const m = moments.find((x) => x.kind === "cyclone");
+  if (m) {
+    const landed = m.squares ?? boss.powers?.stranger?.cyclone?.landed ?? [];
+    const own = m.square ?? landed[0];
+    if (landed.length && own && now < m.at + CYCLONE_SCENE.splitAt + CYCLONE_SCENE.flyMs) {
+      const before = withoutSquares(fen, landed.filter((sq) => sq !== own));
+      return { fen: now < m.at + CYCLONE_SCENE.twisterAt ? before : withoutSquares(fen, landed), still: true, evalFen: before };
+    }
+  }
+  const g = moments.find((x) => x.kind === "cycloneGone");
+  const his = boss.crowdSide === "w" ? "b" : "w";
+  if (g?.squares?.length && g.shape) {
+    const left = g.squares.filter((sq, i) => now < g.at + i * GONE_STEP + POOF_PEAK && !pieceAt(fen, sq));
+    if (left.length) return { fen: left.reduce((f, sq) => withPiece(f, sq, { color: his, type: g.shape! }), fen), still: false };
+  }
+  return null;
+}
+
 /** His line as his hands go out (his own, for this move; `STRANGER_WELL_LINES`), picked by the moment's key, the same everywhere. */
 const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WELL_LINES[hash(m.key) % STRANGER_WELL_LINES.length]!;
 
@@ -1357,6 +1624,11 @@ export const STRANGER_UI = {
     // move from his starting position") and its scene plays his own poses (wellAnim). His line as his hands go out; an ultimate's,
     // so it cuts in. The dock's words whole on a 360 px phone, as STORM_SHORT's.)
     gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
+    // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
+    // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
+    cyclone: { order: 3, dock: () => "One is real.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
+    cyclonePoof: { order: 0, dock: () => "It's a fake.", line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
+    cycloneGone: { order: 1, dock: () => "Fakes fade.", view: cycloneGoneView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {
@@ -1369,6 +1641,7 @@ export const STRANGER_UI = {
     // turn's marked squares ablaze.)
     const { at: scene, ahead } = sceneOf(moments, now);
     // (Gravity Well's dome, from its beams to the end of its fade; its sheet fetched as a battle that brings it shows.)
+    if (p.stranger?.passive === "cyclone") warmCyclone();
     if (p.stranger?.ult === "gravity" && !p.stranger.well) {
       sheetOf("well");
       sheetOf("ripple");
@@ -1423,6 +1696,10 @@ export const STRANGER_UI = {
     // (Gravity Well: the position before it until its pieces land.)
     const well = wellBoard(boss.powers?.stranger?.well, moments, now);
     if (well) return well;
+    // (The Cyclone: the position before it until the twister takes the piece, then none of the three until they land; its fakes until
+    // their poofs.)
+    const cy = cycloneBoard(boss, moments, now, fen);
+    if (cy) return cy;
     const shown = strangerBoard(boss, moments, now, fen, orientation);
     return shown ? { ...shown, under: true } : null;
   },
