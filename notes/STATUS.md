@@ -3662,3 +3662,10 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Dec 13 20:35: Eric OK on #1396 incl. the two guard moves (Ginger Freeze, Hollow online). Merge on green (watcher b2xs5ncqm on cec4b8b8), then start Cyclone (notes/briefs/stranger-cyclone.md, xhigh alone).
 - Dec 13 20:40: Cyclone helper session_01JuCWRs7rhHqxMEJ3iJ6uK2 (xhigh, from claude/ult-quiet). #1397 meetings CI (bakmevtv9). Queued next (xhigh, after Cyclone unless Eric OKs two at once): Soul Blade, notes/briefs/stranger-soul-blade.md (unplaced ult; Eric wants an animation).
 - Dec 13 21:05: #1397 merged (7ad74135; watcher bvgs7n7qt). #1396 merged (0446b622; watcher br7kindh1). Eric: Soul Blade after Cyclone (brief updated with his 2-blade tear scene + 4/3 lines). New rule: every boss moment has several lines: Haiku boss-line-variety step 1 (inventory).
+
+## Dec 13, 21:40
+- #1398 Hidden Boss child grows slower (everyPlies 4 → 6; grows at his moves 6, 12, 21): CI running (bb6k3mxg8). Light lane.
+- Main 0446b622 (ult-quiet): 1420 passed, 0 failed, 3 flaky → red by rule. town-street-render ×2 (desktop, seen flaking earlier today on d13: load) and
+  pig.spec.ts:263 phone (SHOWDOWN: windup seen, yank + DRAW! never seen: the moment ended early or a long frame stall; new since ult-quiet,
+  passed in every run before). Waiting on main 7ad74135's run: if pig flakes again, a fresh Opus helper (high) after Cyclone finishes
+  (the xhigh cap). Ask Eric: tone down the Hidden Boss child's top (2500)? Answered his LVL question (79 ≈ Maia 2400, 83 ≈ 2500).
