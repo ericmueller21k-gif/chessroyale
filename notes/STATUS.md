@@ -1767,7 +1767,7 @@
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 ## Dec 13, 09:35Z
-- Part A done (3953bc10, stills good) except Home's ranked card: sent back to the same helper (vHjr25…). PR after its report.
+- Part A → PR #1388, head 5357566f (Home card done; director reviewed the PGN route: owner-only, escaped). CI watcher started.
 - For Eric's morning: (a) mockup B only on the 1 v 1 end page; boss/tower/crowd/Squads keep the white XP box: change too? (c) sideways
   tablet home scrolls a little inside the frame; (d) 768x1024 1 v 1 end page scrolls a little to its chat.
 
