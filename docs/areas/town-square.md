@@ -641,6 +641,9 @@ DPR)`; room scenes get the room's `dpr` in `FxDraw`); bigger, nearest. Until Dec
 in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window. `__shopRide()` gives your figure's `box` and `scale`
 (screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
 sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
+The room's pieces are its pixel art, always nearest: `drawUp` sets it for each piece, and `drawFig` turns smoothing off after every figure
+(Dec 13: the town shop's shoppers left it on and the boards table blurred). `__shopStill().upsSmooth` counts pieces drawn smoothed (always
+0; guard: `e2e/board-colors.spec.ts`, the board keeper's test). [2026-12-13-room-pieces-nearest.md](../decisions/2026-12-13-room-pieces-nearest.md).
 
 **Intros and room features out of the room's loop (Dec 9, Eric: "a new room should be easy to build ... there was just so much
 slop"; [decision](../decisions/2026-12-09-rooms-intros-out.md)):** the room's loop (`ShopRoom.tsx startRoom`) names no boss and no

@@ -666,3 +666,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A rule's test checks the rule, not one way of breaking it** (Dec 11, [story](../docs/history/lessons.md#art-painted-at-import-past-the-lazy-art-test-dec-11-2026)):
   "art is made on first use" was tested by counting `lazyAnim` builds, so parts painted at import slipped past for a month. Measure what
   the rule is about (here, the code a module runs as it loads: `test/lazy-art-paint.test.ts`).
+- **Whoever draws a picture sets its smoothing; nothing inherits it** (Dec 13, [story](../docs/history/lessons.md#the-town-shops-table-blurred-by-the-shoppers-before-it-dec-13-2026)):
+  a draw that turns `imageSmoothingEnabled` on leaves it on for everything after it in the frame (a 2D canvas and the engine's pen alike).
+  Pixel art sets nearest right before it draws; a figure drawn smoothed restores it (or uses save/restore). Look at stills at pixel ratio 1.
