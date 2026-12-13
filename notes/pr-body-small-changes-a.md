@@ -95,3 +95,19 @@ is Eric's own named exception.
 - `e2e/kill-switches.spec.ts`, the maintenance banner: at 1280 the phone project is a touch screen on its side (a sideways tablet), so
   its page is now the laptop's 768 px frame with black bars above and below. Old: the banner's top at 0 on every width. New: at 0, or on
   a sideways tablet at the top of the frame (the body's top, more than 30 px down).
+
+### Fix round (the five red e2e checks of run 49094172229; ef303f30, 653e032a)
+Each fixed in the app's code at its cause; no check changed (`docs/decisions/2026-12-13-small-changes-a-fixes.md`).
+- **end-screen.css lost its place in the cascade** (boss-result 1024 × 1366's board 434 px, quests' 360 × 640 last button at 663, the crowd
+  end page scrolling 3 px on the 1536 × 730 laptop). Home's rank row (`RankBarRow`) made `EndScreen.tsx` part of the first load, so its
+  sheet loaded ahead of styles.css and lost every equal-specificity tie (e.g. the boss result's title took styles.css' 12 and 14 px
+  margins: 26 px). It is now imported in `main.tsx` after game-frame.css (where it sat when it came with the match's screens); `EndScreen.tsx`
+  no longer imports it.
+- **The sideways-tablet frame outlived the tablet** (crowd's 2000 px "nothing beside the panel"). `tablet-across.ts` re-checked only on a turn
+  or a pointer change, so after 1280 × 800 (a sideways tablet in the phone project) a 2000 px window kept `.tablet-across`, and its
+  transformed body held the full-window panel to the frame. It re-checks on resize too (a foldable opening is the real-world case).
+- **The 320 px column floor against the side menu's labels** (desktop-board's "the menu 80 px wide" at 1280 × 800: the 1 v 1 lost its
+  labels). Nov 25's order: the board keeps its size, the labels show, the column gives them their room first, down to 280. The 320 px floor
+  now holds where the menu is icons (900 × 700, Eric's Dec 13 case); with labels the least is 280 again, in play and on the end page alike.
+  (The note above, "its sizes keep a 340 px column", was wrong for 1280 × 800 with labels.)
+- Run locally, all passing: the five tests, kill-switches' banner test, `tablet-across.test.ts`, typecheck.
