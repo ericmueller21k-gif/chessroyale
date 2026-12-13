@@ -46,7 +46,7 @@ import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
 import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, MODE_RANK_NAME } from "../ranked.ts";
-import { RankBarRow } from "../components/EndScreen.tsx";
+import { RankBarRow } from "../components/RankBar.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
