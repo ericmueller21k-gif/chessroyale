@@ -1,3 +1,6 @@
+**Dec 13 ~15:40Z.** #1391 (tower shop check reads the drawn item's tier; main's flaky test after 3d2478cc) merged e92f5f43; main
+1416/0/0, 0 flaky, live. Main is clean. Only open item: #1389 duel-start (head 2364b9f6, 1417/0/0, 0 flaky) waiting on Eric's OK.
+
 **Dec 13 (after 14:12Z).** Flake fix #1390 merged (3d2478cc; boss-select's raid check no longer makes a real lobby that home rejoined).
 #1389 duel-start: main merged in (2364b9f6), its own run 1417/0/0, 0 flaky: READY, held only for Eric's OK (guard-test edits + eric.md
 exception). On his OK: ready_for_review, merge with sha=2364b9f6 (if still the head), watch main + deploy.
