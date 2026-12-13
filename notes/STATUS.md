@@ -3682,3 +3682,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 22:07 Cyclone review done (3 blockers, all hidden-info leaks online: order, host computes the real one, host's allowed list; S1 dock line cut; S2 twister over the bar). Fix brief notes/briefs/stranger-cyclone-fix.md (Opus xhigh, alone): starts when the heart-drain helper finishes. Then the black shadow (high), Soul Blade, Birdie, stats.
   #1402 end-card-width PR open (CI). Haiku end-card archived.
 - 22:30 #1401 CI on 6b3168df (pre-fix): 1425/0/0 green. Waits on the fix round (blockers B1-B3) all the same.
+- 22:45 #1399 needed three e2e rounds: specs restate boss lines as literals (formats, boss-challenge, recluse, sawyer, boss-select, pig).
+  Cause, not a checker: the specs should import the line lists from packages/app/src/characters (as hollow.spec's TAUNT_LINES does) so a
+  new line never breaks a spec. Follow-up (Haiku xhigh, light): sweep e2e for literal boss lines → imports. Head 3d00b77f, CI bw6qyfu37.
