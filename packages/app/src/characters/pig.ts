@@ -1018,7 +1018,7 @@ export const PIG: Character = {
  */
 export const PIG_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly string[]>> = {
   entrance: ["Howdy, varmints.", "Saddle up!", "Yee-haw!"],
-  pull: ["Giddy-up, pawn!", "Yank!"],
+  pull: ["Giddy-up, pawn!", "Yank!", "Hold your horses, pawn!"],
   move: ["Giddy-up.", "Easy now.", "Mosey on."],
   capture: ["Roped!", "Hog-tied!", "Got 'im!"],
   check: ["Reach for the sky!", "Hands up!", "Corralled!"],
@@ -1029,10 +1029,10 @@ export const PIG_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly 
   defeat: ["I'll be danged…", "Back to the barn…", "Outdrawn…"],
   victory: ["Yee-haw!", "Rodeo's over!", "Snort snort!"],
   strike: ["Git along!", "Yer outta here!", "Yee-haw!"],
-  power: ["Git over here!", "C'mere, little doggie.", "Yoink!"],
+  power: ["Git over here!", "C'mere, little doggie.", "Yoink!", "Lasso's out. Hold still."],
   tug: ["Fine. Just a tug, then.", "Yoink, anyhow.", "A tug'll do."],
-  ready: ["I've got you in my sights."],
-  ultimate: ["Too small for all six of us.", "It's high noon!"],
+  ready: ["I've got you in my sights.", "Reckon you're next, varmint.", "Draw! Your move, partner."],
+  ultimate: ["Too small for all six of us.", "It's high noon!", "Yee-haw, here comes the stampede!", "Hold on to your hats, partner!"],
   kingAttack: ["Dance, little king!", "Crack! Crack! Yee-haw!", "Git along, your majesty!"],
 };
 export const PIG_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {

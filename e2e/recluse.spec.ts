@@ -1174,7 +1174,7 @@ test("out of hearts (?phase=2, the admins' \"Lose a heart (testing)\"): your boa
   await expect.poll(async () => (await simulNow(page))?.playing ?? false, { timeout: 60_000 + ADDED_MS }).toBe(true);
   const btn = page.getByRole("button", { name: "Lose a heart (testing)" });
   const last = await watchFor(page, {
-    line: { selector: ".bc-bubble, .bc-bar-bubble", text: /Your last heart|No hearts left/ },
+    line: { selector: ".bc-bubble, .bc-bar-bubble", text: /Your last heart|No hearts left|No more lines\. Only the board\./ },
     word: { selector: ".rc-big.rc-wasted .rc-wasted-word", text: /^TOO SLOW$/ },
   });
   for (let left = RECLUSE_PHASE2.hearts - 1; left >= 0; left--) {

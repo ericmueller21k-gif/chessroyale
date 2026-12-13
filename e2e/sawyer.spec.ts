@@ -156,7 +156,7 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
     groove: { selector: '.sw-gap[data-state="run"]' },
     part: { selector: '.sw-gap[data-state="part"]' },
     jolt: { selector: ".board-area.pw-crash" },
-    line: { selector: ".bc-bubble", text: /Timber!|Renovation time!|Down the middle!/ },
+    line: { selector: ".bc-bubble", text: /Timber!|Renovation time!|Down the middle!|Let's cut this one short!/ },
   });
   await play(page, await engineMove(page, fine(["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });

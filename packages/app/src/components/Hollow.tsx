@@ -3,7 +3,7 @@ import { inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
 import type { BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt, darkItem } from "../characters/power-art.ts";
 import { HOLLOW_CAST_FROM } from "../characters/hollow.ts";
-import { pickLine } from "../characters/boss-beats.ts";
+import { hash, pickLine } from "../characters/boss-beats.ts";
 import { ownPowers, type BossView } from "../game.ts";
 import { BoardEffects, BossEffect } from "./BossEffect.tsx";
 import { Cast, Flight, at, casterNudge, onSquare, stageSince, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
@@ -79,7 +79,10 @@ export function DarkForced({ since, now }: { since: number; now: number }) {
 }
 
 /** His lines for Boss alone's bulbs: the dark's move for you, and the blackout (placeholders until Eric's own lines). */
-export const HOLLOW_BULB_LINES = { forced: "The dark moves for you.", blackout: "Lights out. Forever." } as const;
+export const HOLLOW_BULB_LINES = {
+  forced: ["The dark moves for you.", "You have no choice. Go on.", "Nothing for you here. Move on."],
+  blackout: ["Lights out. Forever.", "Out goes the light.", "The room goes dark, and stays that way."],
+} as const;
 
 /**
  * Total darkness (Boss alone, the 10th bulb out; Eric, Nov 5): the whole screen fades to black, your ten bulbs dark on
@@ -91,7 +94,7 @@ export function HollowBlackout({ since, boss }: { since: number; boss: BossView 
   const now = useFrameNow(true);
   if (now < since) return null;
   const t = now - since;
-  const line = HOLLOW_BULB_LINES.blackout;
+  const line = HOLLOW_BULB_LINES.blackout[hash(`blackout:${since}`) % HOLLOW_BULB_LINES.blackout.length]!;
   const typed = t < BLACKOUT.lineAt ? 0 : Math.min(line.length, Math.floor((t - BLACKOUT.lineAt) / 45) + 1);
   return (
     <div class="hollow-blackout" role="alert" aria-label={`${boss.name}: ${line} Your last bulb went out.`} style={{ "--hb-fade": `${BLACKOUT.fadeMs}ms` }}>
@@ -254,7 +257,7 @@ export const HOLLOW_UI = {
       kit: "power",
       appearAt: (m, square) => (m.square === square ? m.at + DARK.landAt : undefined),
       // His first cover of the dark always has his first-cover line; later ones a taunt now and then (his kit's chance).
-      line: (kit, m) => (m.first ? (kit?.lines.darkFirst?.[0] ?? null) : kit ? pickLine(kit, "power", m.key) : null),
+      line: (kit, m) => (m.first ? (kit?.lines.darkFirst?.length ? kit.lines.darkFirst[hash(m.key) % kit.lines.darkFirst.length]! : null) : kit ? pickLine(kit, "power", m.key) : null),
       // Said as the darkness pours; his first cover's line says how the dark works, so it cuts in on any other.
       lineAt: DARK.pourAt,
       priority: (m) => (m.first ? CRITICAL : NORMAL),

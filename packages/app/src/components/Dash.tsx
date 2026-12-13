@@ -348,10 +348,10 @@ const MOMENTS: Record<"slap" | "scramble" | "flag" | "clockFit" | "popOff" | "po
   // (His "Hang on" in the second pop-off's place, while he thinks: a line a beat, in order, each cutting in at once on the one
   // before (INTERRUPT: one CRITICAL line waits for another to end, which put "Sorry…" after his move). No kit moment: his runs in
   // place are its own.)
-  hangOn: { order: 1, view: hangOnMoment, line: () => DASH_HANG_ON_LINES.start, priority: () => INTERRUPT },
-  hangOnFast: { order: 2, view: hangOnMoment, line: () => DASH_HANG_ON_LINES.cheetah, priority: () => INTERRUPT },
-  hangOnAlmost: { order: 3, view: hangOnMoment, line: () => DASH_HANG_ON_LINES.almost, priority: () => INTERRUPT },
-  hangOnSorry: { order: 4, view: hangOnMoment, lineAt: hangOnTimeline().sorryAt - hangOnTimeline().windAt, line: () => DASH_HANG_ON_LINES.sorry, priority: () => INTERRUPT },
+  hangOn: { order: 1, view: hangOnMoment, line: (_kit, m) => lineOf(DASH_HANG_ON_LINES.start, m.key), priority: () => INTERRUPT },
+  hangOnFast: { order: 2, view: hangOnMoment, line: (_kit, m) => lineOf(DASH_HANG_ON_LINES.cheetah, m.key), priority: () => INTERRUPT },
+  hangOnAlmost: { order: 3, view: hangOnMoment, line: (_kit, m) => lineOf(DASH_HANG_ON_LINES.almost, m.key), priority: () => INTERRUPT },
+  hangOnSorry: { order: 4, view: hangOnMoment, lineAt: hangOnTimeline().sorryAt - hangOnTimeline().windAt, line: (_kit, m) => lineOf(DASH_HANG_ON_LINES.sorry, m.key), priority: () => INTERRUPT },
   // (His Scramble Rush a turn ahead, as any ultimate's warning: RAGE!, "Next turn: Scramble Rush", his clock held up, his line.)
   rushWarn: { order: 1, kit: "ultimateWarn", view: (p) => rageWarn(p, "Scramble Rush", undefined, true), line: (_kit, m) => lineOf(DASH_RUSH_LINES.warn, m.key) },
   rushExtra: { order: 3, kit: "ultimateHit", own: (boss) => ownPowers(boss, "dash")?.dash?.rush?.extra === "played" && !!boss.powers?.events.some((e) => e.kind === "rushExtra"), view: rushExtraMoment, line: () => null },

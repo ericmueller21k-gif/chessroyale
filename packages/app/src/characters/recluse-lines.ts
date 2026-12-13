@@ -41,12 +41,13 @@ export const RECLUSE_LINES = {
     "Theory, engines, a king in armor. None of it is chess!",
   ],
   /** Consulting the book when he's behind on material, now and then (placeholders). */
-  rattled: ["Hm. I've seen this before.", "Interesting. Very interesting."],
+  rattled: ["Hm. I've seen this before.", "Interesting. Very interesting.", "Hm. Not what the book said."],
   /** He wins: one of these. */
   victory: [
     // QUOTE (A7): on Alekhine, "The Ten Greatest Masters in History", Chessworld, Jan-Feb 1964, pp. 56-61.
     "He knew book lines, not their meaning.",
     "Memorized moves. I knew it.",
+    "The clock was on my side, not yours.",
   ],
   /** Beaten: his mumbling as he slumps on his knees, one line after another. */
   fall: [
@@ -67,7 +68,7 @@ export const RECLUSE_LINES = {
   /** Phase 2 begins, the four boards set up (placeholders). */
   phase2: ["No more memorized openings. Find your moves now!", "Four boards. No theory. Let's see who can play.", "Now nobody has a book. Except me."],
   /** He wins a board (mate, time or resign): one, in turn. */
-  boardWon: ["One down. Who's next?", "Too slow. The clock doesn't wait."],
+  boardWon: ["One down. Who's next?", "Too slow. The clock doesn't wait.", "Clock's running. Where are you?"],
   /** He loses a board (placeholders). */
   boardLost: ["Hm. A lucky one.", "That board was nothing. Watch the others.", "So one of you can play."],
   /**
@@ -77,8 +78,8 @@ export const RECLUSE_LINES = {
    */
   slash: {
     taunt: ["Too slow.", "Faster, or lose.", "Not so easy without your engine?", "Tick, tock. That's another one.", "Thinking again? I'll take that.", "Is that how you play? Slowly?"],
-    hard: ["Two hearts left. Can you count that fast?", "One heart left. Make it count."],
-    last: ["Your last heart. This board is mine.", "No hearts left. Sit down. You're done."],
+    hard: ["Two hearts left. Can you count that fast?", "One heart left. Make it count.", "Pay attention. This one matters."],
+    last: ["Your last heart. This board is mine.", "No hearts left. Sit down. You're done.", "No more lines. Only the board."],
   },
   /**
    * His chatter (recluse-talk.ts; Eric, Oct 14 and 15): about every 30 s of play (RECLUSE_TALK; halved from 15 s, Eric, Dec 6), all through phase 1 and
@@ -154,7 +155,7 @@ export const RECLUSE_LINES = {
     "Every line, every move. I see them all now.",
   ],
   /** Beaten on all four boards (placeholders; his "super saiyan" transformation comes later). */
-  beaten2: ["Impossible... all four...", "Four boards... and not one book among them..."],
+  beaten2: ["Impossible... all four...", "Four boards... and not one book among them...", "I'm not finished. Not yet."],
 } as const;
 
 /**
@@ -170,13 +171,13 @@ export const RECLUSE_CHILD_LINES = {
   /** He loses one. */
   hurt: ["Hey! No fair.", "Aw, nuts.", "Okay. That was a good one."],
   /** He gives check. */
-  check: ["Check! Your king's in trouble.", "Check! I saw that coming."],
+  check: ["Check! Your king's in trouble.", "Check! I saw that coming.", "Check! Gotcha, I think?"],
   /** Behind on material. */
-  rattled: ["Wait. Let me think.", "Hmm. I'll figure it out."],
+  rattled: ["Wait. Let me think.", "Hmm. I'll figure it out.", "Oh no. Oh no. Let me see…"],
   /** Ahead. */
-  smug: ["This is the fun part.", "I love this game."],
+  smug: ["This is the fun part.", "I love this game.", "Hehe. I'm winning, I think!"],
   /** He wins. */
-  victory: ["I won! Can we play again?", "Again! Let's go again!"],
+  victory: ["I won! Can we play again?", "Again! Let's go again!", "I beat you! Hooray!"],
   /** His level rising, a step of his ramp that isn't a step up in age (now and then). */
   levelUp: ["I'm getting it now.", "Oh! I see how it works.", "Every move is a little puzzle."],
   /** Each step up in age, by the age he reaches (13, 20, his adult look): one, picked by the battle. */

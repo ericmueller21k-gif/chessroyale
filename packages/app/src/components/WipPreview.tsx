@@ -3,7 +3,7 @@ import { cueAt, animLength, darkItem, lightsOutSmashes, lightsOutSpot, nightItem
 import { HOLLOW_CAST_FROM, findLine } from "../characters/hollow.ts";
 import { wipKit } from "../characters/kits.ts";
 import { testParams } from "../test-switches.ts";
-import { pickLine } from "../characters/boss-beats.ts";
+import { hash, pickLine } from "../characters/boss-beats.ts";
 import { BoardEffects, BossEffect, BossMoment, prewarm } from "./BossEffect.tsx";
 
 /**
@@ -140,7 +140,7 @@ export function WipPreview({ fen, orientation, crowd }: { fen: string; orientati
       );
     }
     if (now >= land) items.push(darkItem(target, "new", land));
-    if (moment === "cast") parts.push(<Line key={`l${k}`} text={k % 2 ? (pickLine(kit, "power", `wip:${k}`) ?? "Can you still see it?") : kit.lines.darkFirst![0]!} at={hit} now={now} />);
+    if (moment === "cast") parts.push(<Line key={`l${k}`} text={k % 2 ? (pickLine(kit, "power", `wip:${k}`) ?? "Can you still see it?") : kit.lines.darkFirst![hash(`wip:first:${k}`) % kit.lines.darkFirst!.length]!} at={hit} now={now} />);
     if (moment === "bulbs") {
       const b = bulbsAt(t);
       parts.push(

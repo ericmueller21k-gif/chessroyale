@@ -32,7 +32,7 @@ export const REACTION_LINES: Record<ReactionKind, readonly Line[]> = {
  * bishop""): the God King's line or the boss's, each naming the piece (`{piece}`).
  */
 export const FREEZE_LINES = {
-  king: ["Their {piece} is frozen!", "Their {piece} is frozen solid."],
+  king: ["Their {piece} is frozen!", "Their {piece} is frozen solid.", "Their {piece} is frozen stiff."],
   boss: ["Nooo, not my {piece}!", "My {piece}! It's frozen solid.", "Thaw out, you useless {piece}!"],
 } as const;
 

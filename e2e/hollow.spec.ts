@@ -173,8 +173,9 @@ test("Hollow's dark, Boss alone: his first cover, a dark square selected, his te
   }
   expect(await page.evaluate(() => (window as any).match.darkNote.forced ?? false)).toBe(true);
   await expect(page.locator(".pw-dark-forced")).toBeVisible();
-  await expect(page.locator(".dark-note")).toContainText("The dark moves for you");
-  await expect.poll(() => bubbleLine(page), { timeout: 5000 }).toBe("The dark moves for you.");
+  // (Eric, Dec 13: the forced line is one of its three, picked by the moment.)
+  await expect.poll(() => page.locator(".dark-note").textContent(), { timeout: 5000 }).toMatch(/The dark moves for you|You have no choice|Nothing for you here/);
+  await expect.poll(() => bubbleLine(page), { timeout: 5000 }).toMatch(FORCED_RE);
   if (STILLS) await still(page, "bulbs-forced");
   await expect(page.locator(".life-strip")).toHaveAttribute("data-lit", "7");
   // Taps do nothing meanwhile.
@@ -188,6 +189,8 @@ test("Hollow's dark, Boss alone: his first cover, a dark square selected, his te
   expect(errors).toEqual([]);
 });
 
+const FORCED_RE = /^(The dark moves for you\.|You have no choice\. Go on\.|Nothing for you here\. Move on\.)$/;
+
 test("Hollow's taunts and \"The dark moves for you.\" show whole in his bubble, typed out: nothing clipped (a phone 390 wide, a computer 1440)", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize(test.info().project.name === "phone" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
@@ -195,7 +198,7 @@ test("Hollow's taunts and \"The dark moves for you.\" show whole in his bubble, 
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 60_000 });
   const bad: string[] = [];
-  for (const line of [...TAUNT_LINES, "The dark moves for you."]) {
+  for (const line of [...TAUNT_LINES, "The dark moves for you.", "You have no choice. Go on.", "Nothing for you here. Move on."]) {
     await page.evaluate((t) => (globalThis as { sayBoss?: (t: string) => boolean }).sayBoss!(t), line);
     await expect.poll(() => bubbleLine(page), { timeout: 5000 }).toBe(line);
     await expect.poll(() => page.evaluate(() => document.querySelector(".bc-bubble .speech-rest")?.textContent ?? "x"), { timeout: 8000 }).toBe("");
@@ -238,7 +241,7 @@ test("Hollow's bulbs (Boss alone): a 2 x 2 block of the dark drawn, then the 10t
   await tap(page, empties(fen, ["a3", "h3", "a4", "h4", "a5", "h5"]).find((s) => s !== from)!);
   // Total darkness: the screen goes black, his line, why; then the loss, and why.
   await expect(page.locator(".hollow-blackout")).toBeVisible();
-  await expect(page.locator(".hollow-blackout")).toHaveAttribute("aria-label", "Hollow: Lights out. Forever. Your last bulb went out.");
+  await expect(page.locator(".hollow-blackout")).toHaveAttribute("aria-label", /^Hollow: (Lights out\. Forever\.|Out goes the light\.|The room goes dark, and stays that way\.) Your last bulb went out\.$/);
   await expect(page.locator(".hollow-blackout .hb-why.on")).toBeVisible({ timeout: 5000 });
   const cover = await page.locator(".hollow-blackout").evaluate((el) => {
     const b = el.getBoundingClientRect();

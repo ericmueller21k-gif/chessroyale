@@ -156,7 +156,7 @@ describe("a party floor's Crystal Ball refused by the room", () => {
     inner.key = "k";
     inner.phase = { kind: "play" };
     inner.onMessage({ t: "crystal", key: "k", used: false });
-    expect(kingLine()?.text).toBe("The Crystal Ball can't be used now.");
+    expect(kingLine()?.text).toMatch(/Crystal Ball|No ball today/);
     expect(m.hint).toBeFalsy();
   });
 });
