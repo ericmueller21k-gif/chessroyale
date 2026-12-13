@@ -31,15 +31,18 @@ export function frameUrl(target: { scene: string } | { path: string }, s: KeySiz
   return `${own}${own.includes("?") ? "&" : "?"}${q}`;
 }
 
+/** One key size: its box the screen's own size at the zoom, its frame the page as laid out there, scaled into it (a sideways tablet's
+ * laptop-wide page shrinks to its screen as on the device). */
 function Cell({ s, src, zoom }: { s: KeySize; src: string; zoom: number }) {
   const f = frameSize(s);
+  const k = (zoom * s.width) / f.width;
   return (
     <figure class="sz-cell">
       <figcaption>
         {s.name} · {s.width} × {s.height}
       </figcaption>
-      <div class="sz-box" style={{ width: `${Math.round(f.width * zoom)}px`, height: `${Math.round(f.height * zoom)}px` }}>
-        <iframe title={`${s.name}, ${s.width} by ${s.height}`} src={src} width={f.width} height={f.height} style={{ transform: `scale(${zoom})` }} />
+      <div class="sz-box" style={{ width: `${Math.round(s.width * zoom)}px`, height: `${Math.round(s.height * zoom)}px` }}>
+        <iframe title={`${s.name}, ${s.width} by ${s.height}`} src={src} width={f.width} height={f.height} style={{ transform: `scale(${k})` }} />
       </div>
     </figure>
   );

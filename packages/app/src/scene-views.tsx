@@ -40,11 +40,18 @@ const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends:
 const youName = () => account().profile?.user.name ?? "You";
 const youLook = (): ItemLook | null => (account().profile?.locker?.look as ItemLook | undefined) ?? null;
 
-/** A game's XP: the usual parts of a won (or lost) game, from where your account stands. */
+/** A game's XP and coins: the usual parts of a won (or lost) game, from where your account stands. */
 function sampleXp(won: boolean): XpGrant {
   const before = account().profile?.xp ?? 1240;
-  return xpGrant(before, won ? [{ label: "Game played", xp: 40 }, { label: "Win", xp: 25 }] : [{ label: "Game played", xp: 40 }]);
+  const parts = won ? [{ label: "Win", coins: 15 }] : [];
+  return {
+    ...xpGrant(before, won ? [{ label: "Game played", xp: 40 }, { label: "Win", xp: 25 }] : [{ label: "Game played", xp: 40 }]),
+    coins: { play: 12, bonus: won ? 15 : 0, parts, step: won ? 0 : null, today: { play: 96, bonus: won ? 45 : 30 } },
+  };
 }
+
+/** A rank on the ladder: Gold 3 with 45 points (ladder = division index × 80 + points), moved by `rp`. */
+const goldRank = (rp = 0) => rankView({ games: 40, ladder: 1005 + rp });
 
 /** Scholar's mate, the game a 1 v 1's end page steps through. */
 const SAN = ["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7#"];
@@ -58,8 +65,8 @@ type DuelStep = "vote" | "countdown" | "win" | "loss";
 
 /** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
 function sceneDuel(step: DuelStep): DuelSession {
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: rankView({ games: 24, ladder: 212 }) };
-  const them: DuelSide = { uid: null, name: "Knightowl", look: null, rank: rankView({ games: 31, ladder: 236 }) };
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: goldRank() };
+  const them: DuelSide = { uid: null, name: "Knightowl", look: null, rank: goldRank(31) };
   const over = step === "win" || step === "loss";
   const moves = over ? (step === "win" ? UCI : UCI.slice(0, 6)) : [];
   const sans = over ? (step === "win" ? SAN : SAN.slice(0, 6)) : [];
@@ -75,8 +82,10 @@ function sceneDuel(step: DuelStep): DuelSession {
   };
   const snapshot = (): DuelSnapshot => {
     const now = Date.now();
-    // (The vote's result: closed, the countdown not begun. The countdown: 3.5 s to go, "4" over the board.)
-    const startsAt = step === "vote" ? now + RANKED_1V1.countdownMs + 800 : step === "countdown" ? now + 3_500 : now - 300_000;
+    // (The vote's result: closed, the countdown not begun. The countdown: 5, 4, 3, 2, 1 over and over, each second's number popping in as
+    // in the game.)
+    const cycle = RANKED_1V1.countdownMs;
+    const startsAt = step === "vote" ? now + cycle + 800 : step === "countdown" ? now - (now % cycle) + cycle : now - 300_000;
     return {
       code: "SCENE",
       bot: false,
@@ -104,7 +113,7 @@ function sceneDuel(step: DuelStep): DuelSession {
       end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
       outcome: over
         ? {
-            change: { before: you.rank, after: rankView({ games: 25, ladder: step === "win" ? 230 : 196 }), points: step === "win" ? 18 : -16, placed: false },
+            change: { before: you.rank, after: goldRank(step === "win" ? 18 : -16), points: step === "win" ? 18 : -16, placed: false },
             coins: step === "win" ? 30 : 10,
             xp,
           }
@@ -136,8 +145,9 @@ function DuelScene({ step }: { step: DuelStep }) {
 
 /** The game so far for the scenes' boss battles (the boss kit's usual start). */
 const OPENING: Opening = (() => {
-  const moves = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7"]);
-  return { id: "scene", eco: "C84", name: "Ruy Lopez", family: "Ruy Lopez", unusual: false, moves, namedPlies: moves.length, expected: Object.fromEntries(moves.map((_, i) => [i, 0.52])) };
+  const moves = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5", "Bb3", "d6", "c3", "O-O", "h3", "Nb8", "d4", "Nbd7"]);
+  // (Usable at any length the settings ask for: an even score after every ply.)
+  return { id: "scene", eco: "C95", name: "Ruy Lopez", family: "Ruy Lopez", unusual: false, moves, namedPlies: moves.length, expected: Object.fromEntries([...moves, ""].map((_, i) => [i, 0.5])) };
 })();
 
 /** A stand-in engine: every legal move, scored by its place in the list (no Stockfish loads for a scene). */
@@ -329,7 +339,7 @@ function CrowdScene({ ranked }: { ranked: boolean }) {
       },
       standings,
     );
-    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: rankView({ games: 12, ladder: 245 }) } : null;
+    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: goldRank(18) } : null;
     sceneGame(m, sampleXp(true), rank);
     return m;
   });
@@ -362,7 +372,7 @@ function SquadsScene() {
       wallets: [],
     } as unknown as SquadsClient["lobby"];
     c.placed = { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
-    sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: rankView({ games: 8, ladder: 180 }) });
+    sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: goldRank(12) });
     return c;
   });
   return (
