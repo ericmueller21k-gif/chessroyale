@@ -15,10 +15,9 @@
 - `tower-floor.test.ts`: the floor and farewell line checks now read the sets (no removed checks).
 - New: `stranger-meetings.test.ts` (meeting counts and set sizes), `music-dip.test.ts` (dip, second dip, undip, no bus).
 
-## Open for Eric
+## The 48-character cap
 
-- `tower-floor.test.ts` keeps its 48-character cap on his lines. Eric's second-meeting line "No matter. I learned a new trick since our last
-  fight." is 54 characters, so that guard fails. I did not change the guard or the line. Needs Eric's OK.
+- `tower-floor.test.ts`'s cap on his lines holds: the director's draft second-meeting line was shortened to "No matter. I learned a new trick since then." (43 characters). No guard changed.
 
 ## Not run here
 
