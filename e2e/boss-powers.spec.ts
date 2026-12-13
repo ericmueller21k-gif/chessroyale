@@ -138,7 +138,7 @@ const thawSquares = async (p: Page): Promise<string[]> => [...(((await powers(p)
  */
 const mayPlay = (p: { allowed: string[] | null }, fen: string): string[] => p.allowed ?? new Chess(fen).moves({ verbose: true }).map((m) => m.lan);
 
-test("the gingerbread man (Freeze): a frozen piece, the rage warning, then the blizzard: one random piece moves, then it thaws", async ({ page }) => {
+test("the gingerbread man (Freeze): the rage warning, the blizzard (one random piece moves, then it thaws), then a frozen piece", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   await page.goto("/?debug&clock=40&bossMoves=7&boss=gingerbread&power=blizzard");
   await bossAloneFromHome(page);
@@ -149,37 +149,13 @@ test("the gingerbread man (Freeze): a frozen piece, the rage warning, then the b
   expect(await page.locator(".rage-meter i").first().evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
 
   await playBest(page);
-  // As the second turn begins: FREEZE!, then RAGE! (its ultimate next turn); the clock waits for them.
-  await expect(banner(page, "FREEZE!")).toBeVisible({ timeout: 30_000 });
-  // Eric's rule (Nov 5): the power's banner shows your pawn on the right, never the God King; his name whole on the strip.
-  await expect(banner(page, "FREEZE!").locator(".kc-target.pc-pawn .avatar")).toBeVisible();
-  await expect(banner(page, "FREEZE!").locator(".gk-portrait")).toHaveCount(0);
-  const strip = await banner(page, "FREEZE!").evaluate((b) => {
-    // (The strip and its words unskewed: offsets, not the skewed boxes.)
-    const band = b.querySelector<HTMLElement>(".fb-band")!;
-    const words = b.querySelector<HTMLElement>(".kc-words")!;
-    const label = b.querySelector<HTMLElement>(".kc-label")!;
-    const top = (el: HTMLElement) => { let y = 0; for (let e: HTMLElement | null = el; e && e !== band; e = e.offsetParent as HTMLElement | null) y += e.offsetTop; return y; };
-    return { bandH: band.clientHeight, labelTop: top(label), labelH: label.offsetHeight, labelFont: parseFloat(getComputedStyle(label).fontSize), wordsTop: top(words), wordsBottom: top(words) + words.offsetHeight };
-  });
-  expect(strip.labelTop, "the name's top inside the strip").toBeGreaterThanOrEqual(0);
-  expect(strip.wordsBottom, "the stack ends inside the strip").toBeLessThanOrEqual(strip.bandH);
-  expect(strip.labelH, "the name on one line").toBeLessThanOrEqual(strip.labelFont * 1.5);
+  // As the second turn begins: RAGE! alone (its ultimate next turn). The freeze waits out the quiet around the blizzard (Eric,
+  // Dec 13: nothing the turn before an ultimate, while it lasts or the turn after): it comes on turn 7.
   await expect(banner(page, "RAGE!")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".rage-meter.warned")).toBeVisible();
   await expect.poll(() => phase(page), { timeout: 20_000 }).toBe("play");
-  // One piece iced; its moves aren't allowed, and a tap of one changes nothing.
-  const p2 = await powers(page);
-  expect(p2.frozen).toBeTruthy();
-  await expect(page.locator(".power-board .pw-ice")).toHaveCount(1);
-  expect((await iceOffSquares(page)).worst).toBeLessThanOrEqual(1);
-  expect(mayPlay(p2, await page.evaluate(() => (window as any).match.phase.board.fen)).some((m: string) => m.startsWith(p2.frozen.square))).toBe(false);
-  // (A move of the iced piece from the engine's unfiltered search, if it has one there: refused.)
-  const all = (await engineTop(page, "raw")).top;
-  const tried = all.find((x) => x.move.startsWith(p2.frozen.square))?.move ?? null;
-  if (tried) await page.evaluate((mv) => (window as any).match.submit(mv), tried);
-  if (tried) await page.waitForTimeout(300);
-  expect(await phase(page)).toBe("play");
+  await expect(page.locator(".power-board .pw-ice")).toHaveCount(0);
+  expect((await powers(page)).frozen).toBeFalsy();
 
   const blizzard = await watchBanner(page, /BLIZZARD!.*Only your (pawn|knight|bishop|rook|queen|king) on [a-h][1-8] moves/);
   await playBest(page);
@@ -273,15 +249,45 @@ test("the gingerbread man (Freeze): a frozen piece, the rage warning, then the b
   expect(p5.paused).toBe(true);
   expect(p5.ultAt).not.toBeNull();
   await playBest(page);
-  // Over as the next turn begins: the meter has emptied and fills again (it's not gone).
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/play|results/);
-  if ((await phase(page)) === "play") {
-    const p6 = await powers(page);
-    expect(p6.rage).toBeLessThan(0.5);
-    expect(p6.ultAt).toBeNull();
-    await expect(page.locator(".rage-meter")).toBeVisible();
-    await expect(page.locator(".rage-meter.now, .rage-meter.warned, .rage-meter.paused")).toHaveCount(0);
-  }
+  // Over as the next turn begins: the meter has emptied and fills again (it's not gone). The turn after the blizzard is quiet: no freeze.
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  const p6 = await powers(page);
+  expect(p6.rage).toBeLessThan(0.5);
+  expect(p6.ultAt).toBeNull();
+  expect(p6.frozen).toBeFalsy();
+  await expect(page.locator(".rage-meter")).toBeVisible();
+  await expect(page.locator(".rage-meter.now, .rage-meter.warned, .rage-meter.paused")).toHaveCount(0);
+
+  await playBest(page);
+  // As the seventh turn begins, the quiet over: FREEZE!; the clock waits for it.
+  await expect(banner(page, "FREEZE!")).toBeVisible({ timeout: 30_000 });
+  // Eric's rule (Nov 5): the power's banner shows your pawn on the right, never the God King; his name whole on the strip.
+  await expect(banner(page, "FREEZE!").locator(".kc-target.pc-pawn .avatar")).toBeVisible();
+  await expect(banner(page, "FREEZE!").locator(".gk-portrait")).toHaveCount(0);
+  const strip = await banner(page, "FREEZE!").evaluate((b) => {
+    // (The strip and its words unskewed: offsets, not the skewed boxes.)
+    const band = b.querySelector<HTMLElement>(".fb-band")!;
+    const words = b.querySelector<HTMLElement>(".kc-words")!;
+    const label = b.querySelector<HTMLElement>(".kc-label")!;
+    const top = (el: HTMLElement) => { let y = 0; for (let e: HTMLElement | null = el; e && e !== band; e = e.offsetParent as HTMLElement | null) y += e.offsetTop; return y; };
+    return { bandH: band.clientHeight, labelTop: top(label), labelH: label.offsetHeight, labelFont: parseFloat(getComputedStyle(label).fontSize), wordsTop: top(words), wordsBottom: top(words) + words.offsetHeight };
+  });
+  expect(strip.labelTop, "the name's top inside the strip").toBeGreaterThanOrEqual(0);
+  expect(strip.wordsBottom, "the stack ends inside the strip").toBeLessThanOrEqual(strip.bandH);
+  expect(strip.labelH, "the name on one line").toBeLessThanOrEqual(strip.labelFont * 1.5);
+  await expect.poll(() => phase(page), { timeout: 20_000 }).toBe("play");
+  // One piece iced; its moves aren't allowed, and a tap of one changes nothing.
+  const p7 = await powers(page);
+  expect(p7.frozen).toBeTruthy();
+  await expect(page.locator(".power-board .pw-ice")).toHaveCount(1);
+  expect((await iceOffSquares(page)).worst).toBeLessThanOrEqual(1);
+  expect(mayPlay(p7, await page.evaluate(() => (window as any).match.phase.board.fen)).some((m: string) => m.startsWith(p7.frozen.square))).toBe(false);
+  // (A move of the iced piece from the engine's unfiltered search, if it has one there: refused.)
+  const all = (await engineTop(page, "raw")).top;
+  const tried = all.find((x) => x.move.startsWith(p7.frozen.square))?.move ?? null;
+  if (tried) await page.evaluate((mv) => (window as any).match.submit(mv), tried);
+  if (tried) await page.waitForTimeout(300);
+  expect(await phase(page)).toBe("play");
 });
 
 /**
