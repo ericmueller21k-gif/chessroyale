@@ -537,7 +537,9 @@ describe("his Cyclone on screen (Eric, Dec 13)", () => {
     expect(STRANGER_CYCLONE_LINES.length).toBeGreaterThanOrEqual(4);
     expect(STRANGER_POOF_LINES.length).toBeGreaterThanOrEqual(3);
     for (const line of [...STRANGER_CYCLONE_LINES, ...STRANGER_POOF_LINES]) expect(line.length, line).toBeLessThanOrEqual(48);
-    for (const k of ["cyclone", "cyclonePoof", "cycloneGone"] as const) expect(STRANGER_UI.moments[k].dock().length).toBeLessThanOrEqual(24);
+    // (The dock's words whole in every key size, the small phone's 360 x 640 the narrowest: 167 px after "Stranger:", measured in the
+    // fix round of #1401 (12 characters fit; "One became three." didn't). LESSONS: measure a one-line text at 360 px.)
+    for (const k of ["cyclone", "cyclonePoof", "cycloneGone"] as const) expect(STRANGER_UI.moments[k].dock().length).toBeLessThanOrEqual(12);
     for (const k of ["cycloneSpin", "cycloneCrackle", "cycloneSplit", "cycloneWind", "cyclonePoof"]) expect(STRANGER_SOUNDS[k]).toBeTruthy();
   });
 });

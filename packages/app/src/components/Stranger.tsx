@@ -1388,9 +1388,9 @@ export function spinTurns(t: number): number {
 }
 
 /**
- * The room above the board (% of its width) up to the window's top, measured once a moment from the board's own box (a phone's boss bar
- * and the page's top above it; little on a computer, whose board's top is near the window's), less a margin. Where there's none to
- * measure (a test): a phone's bar.
+ * The room above the board (% of its width) up to the boss bar's bottom edge where the bar is above it (so the twister never covers his
+ * name or the moves left: the review of #1401, S2), else up to the window's top (little on a computer, whose board's top is near the
+ * window's), measured once a moment from the boxes, less a margin. Where there's none to measure (a test): a phone's.
  */
 const rooms = new Map<string, number>();
 function roomAbove(key: string): number {
@@ -1399,7 +1399,9 @@ function roomAbove(key: string): number {
   const had = rooms.get(id);
   if (had !== undefined) return had;
   const board = (document.querySelector(".board-wrap .hb-board") ?? document.querySelector(".board-wrap .power-board"))?.getBoundingClientRect();
-  const room = board?.width ? Math.max(0, (board.top / board.width) * 100 - 1) : 26;
+  const bar = document.querySelector(".boss-bar")?.getBoundingClientRect();
+  const top = board && bar?.height && bar.bottom <= board.top ? bar.bottom : 0;
+  const room = board?.width ? Math.max(0, ((board.top - top) / board.width) * 100 - 1) : 26;
   rooms.set(id, room);
   if (rooms.size > 8) rooms.delete(rooms.keys().next().value!);
   return room;
@@ -1624,9 +1626,9 @@ export const STRANGER_UI = {
     gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
     // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
     // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
-    cyclone: { order: 3, dock: () => "One piece became three.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
-    cyclonePoof: { order: 0, dock: () => "That one was a fake.", line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
-    cycloneGone: { order: 1, dock: () => "The fakes vanished.", view: cycloneGoneView },
+    cyclone: { order: 3, dock: () => "One is real.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
+    cyclonePoof: { order: 0, dock: () => "It's a fake.", line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
+    cycloneGone: { order: 1, dock: () => "Fakes fade.", view: cycloneGoneView },
   },
   // The frozen piece's ice (the characters' iceOverlay, as Ginger's freeze), and on the flee turn its tile ablaze, its countdown 1.
   board: ({ boss, p, board, orientation, now, appearAt, moments }) => {
