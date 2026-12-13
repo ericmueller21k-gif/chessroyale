@@ -63,7 +63,7 @@ The accepted words are the same as before in every row, except where the row say
 ## Tests run
 
 - `npm run typecheck`: passes on the final commit.
-- Changed tests, run locally under the shared lane (`e2e/e2e-quick.sh` from director-notes, prebuilt app, phone unless noted). Results: 28 passed on phone, 1 passed on desktop, 0 failed. The phone run's skip was the desktop-only test, which then passed on desktop.
+- Changed tests, run locally under the shared lane (`notes/tools/e2e-quick.sh` on director-notes, prebuilt app, phone unless noted). Results: 28 passed on phone, 1 passed on desktop, 0 failed. The phone run's skip was the desktop-only test, which then passed on desktop.
   - Phone: boss-select stage (line 39); Wrangler SHOWDOWN (pig 264); Big Boy snack (32); Sawyer split (64), board saw (143), Saw Swap (514); Chandy mate (347); Zebra Challenge (302); Alfil (111); Recluse out of hearts (1170); Recluse admin fight (92); Hidden Boss room (136); Grex (793), Ginger (880), Hollow intro (341), Timber (1197), Boingo (1310), Big Boy (982), Babur (280) intros in boss-challenge; Scramble Rush (dash 290, three cases); Stranger locked card (272); Birdie tip (486); Battle Tower shared floor (923).
   - Desktop: Hollow online (462).
   - Ran with edits since reverted: Hollow dark alone (77), Hollow taunts (195), Last Stand (formats 236). Those files are back to main, so those results don't cover the reverted state.
