@@ -1123,10 +1123,21 @@ test("phase 2's hearts (?phase=2; Eric, Nov 16): a column of 8 at every board's 
   });
   // You don't move: one heart of yours cut as your move turns slow (judged at 6.5 s from when the board was yours: 5 s told).
   const mine = (await simulNow(page)).boards[0];
+  // Meanwhile your top heart drains live (Eric, Dec 13): part-drained mid-move, its 8 still yours; only yours drains (bots' never).
+  const drainOf = () => page.evaluate(() => Number(document.querySelector(".rc-big .rc-heart.draining")?.getAttribute("data-drain") ?? NaN));
+  await expect.poll(drainOf, { timeout: 8_000 }).toBeGreaterThan(0.2);
+  const mid = await drainOf();
+  expect(mid).toBeLessThan(0.95);
+  expect((await simulNow(page)).boards[0].hearts).toBe(RECLUSE_PHASE2.hearts);
+  await expect(page.locator(".rc-heart.draining")).toHaveCount(1);
+  await expect(page.locator(".rc-big .rc-heart").first()).toHaveClass(/draining/);
   await expect.poll(async () => (await simulNow(page)).boards[0].hearts, { timeout: 15_000 }).toBe(RECLUSE_PHASE2.hearts - 1);
   const cut = (await simulNow(page)).boards[0];
   expect(cut.slashAt - mine.turnAt).toBe(RECLUSE_PHASE2.slowMoveSeconds * 1000 + RECLUSE_PHASE2.slowAllowMs);
   await expect(page.locator(".rc-big .rc-heart.full")).toHaveCount(RECLUSE_PHASE2.hearts - 1);
+  // (Its slash cuts the drained shell; the rest of the move is free: no heart drains.)
+  await expect(page.locator(".rc-big .rc-hhalf .rc-h-rim")).toHaveCount(2);
+  await expect(page.locator(".rc-heart.draining")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as any).__cut.apart.length), { timeout: 5_000 }).toBeGreaterThan(3);
   await page.waitForTimeout(RECLUSE_PHASE2.slash.ms);
   const frames = await page.evaluate(() => {

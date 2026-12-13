@@ -23,39 +23,36 @@ const FILL_TOP = 1;
 const FILL_END = 7;
 
 /**
- * One heart: full, the empty slot a cut one leaves, or draining (`drain`, 0 to 1: its red gone from the top down to that share of its
- * rows, its outline kept). Drawn again only as its look changes (memo): a draining one each frame, the rest once.
+ * One heart: full, the empty slot a cut one leaves, or draining (`drain`, 0 to 1): from the top down to that share of its red's rows it
+ * takes the empty slot's look, so at 1 it's the slot itself. Drawn again only as its look changes (memo): a draining one each frame,
+ * the rest once.
  */
 const HeartArt = memo(function HeartArt({ empty, drain = 0 }: { empty?: boolean; drain?: number }) {
-  // (The red below the line: a nested svg's viewport clips it, no ids needed. Its look in the svg's own units, as the outer one.)
-  const line = FILL_TOP + (FILL_END - FILL_TOP) * Math.max(0, Math.min(1, drain));
+  const full = (
+    <>
+      <path class="rc-h-o" d={PATHS.o} />
+      <path class="rc-h-r" d={PATHS.r} />
+      <path class="rc-h-d" d={PATHS.d} />
+      <path class="rc-h-h" d={PATHS.h} />
+    </>
+  );
+  const hole = (
+    <>
+      <path class="rc-h-hole" d={PATHS.fill} />
+      <path class="rc-h-rim" d={PATHS.o} />
+    </>
+  );
+  if (empty || drain >= 1) return <svg viewBox="0 -0.5 9 9" shape-rendering="crispEdges" aria-hidden="true">{hole}</svg>;
+  if (drain <= 0) return <svg viewBox="0 -0.5 9 9" shape-rendering="crispEdges" aria-hidden="true">{full}</svg>;
+  // (The full heart below the line, over the empty one: a nested svg's viewport clips it, no ids needed; in the outer one's units.)
+  const line = FILL_TOP + (FILL_END - FILL_TOP) * drain;
+  const below = 8.5 - line;
   return (
     <svg viewBox="0 -0.5 9 9" shape-rendering="crispEdges" aria-hidden="true">
-      {empty ? (
-        <>
-          <path class="rc-h-hole" d={PATHS.fill} />
-          <path class="rc-h-rim" d={PATHS.o} />
-        </>
-      ) : drain > 0 ? (
-        <>
-          <path class="rc-h-o" d={PATHS.o} />
-          <path class="rc-h-hole rc-h-drained" d={PATHS.fill} />
-          {line < FILL_END && (
-            <svg x={0} y={line} width={9} height={FILL_END - line} viewBox={`0 ${line} 9 ${FILL_END - line}`}>
-              <path class="rc-h-r" d={PATHS.r} />
-              <path class="rc-h-d" d={PATHS.d} />
-              <path class="rc-h-h" d={PATHS.h} />
-            </svg>
-          )}
-        </>
-      ) : (
-        <>
-          <path class="rc-h-o" d={PATHS.o} />
-          <path class="rc-h-r" d={PATHS.r} />
-          <path class="rc-h-d" d={PATHS.d} />
-          <path class="rc-h-h" d={PATHS.h} />
-        </>
-      )}
+      {hole}
+      <svg x={0} y={line} width={9} height={below} viewBox={`0 ${line} 9 ${below}`}>
+        {full}
+      </svg>
     </svg>
   );
 });
@@ -67,7 +64,7 @@ const HeartArt = memo(function HeartArt({ empty, drain = 0 }: { empty?: boolean;
 function Cut({ look, drained }: { look: SlashLook; drained: boolean }) {
   const half = (h: SlashLook["a"], cls: "a" | "b") => (
     <span class={`rc-hhalf ${cls}`} style={{ translate: `${h.x * 100}% ${h.y * 100}%`, rotate: `${h.r}deg`, opacity: h.o }}>
-      <HeartArt drain={drained ? 1 : 0} />
+      <HeartArt empty={drained} />
     </span>
   );
   return (
