@@ -887,24 +887,22 @@ export function cycloneCheck(answer: string | null | undefined, ask: CycloneAsk)
 }
 
 /**
- * The Cyclone's pick from the scores (cycloneCheck's; the piece on `from`): its two other squares, the best for him of those whose gain
- * over staying put is at most `cycloneGain` pawns (the Big Bounce's measure; when fewer than two are, the smallest gains past it), and
- * the real one on the best of the three that gains no more than that, staying put on a tie (Eric: "if it's already in a good position,
- * we keep it there"). `stay` (the test switch): the real one stays put. Null: fewer than two other squares scored.
+ * The Cyclone's pick from the scores (cycloneCheck's; the piece on `from`): its two other squares, the best for him of those within
+ * `cycloneGain` pawns of staying put either way (the Big Bounce's measure: Eric's "slightly better"), a1 first after its own; and the
+ * real one on one of the three by `roll` (0 to 1: the server's draw from the battle's secret seed, so neither the host's own scores nor
+ * the squares' order tell which; Eric: "the real one may or may not have moved"). `roll` null (the test switch): the real one stays
+ * put, its two on any of its squares. Null: fewer than two squares fit (it may come next turn).
  */
-export function pickCyclone(from: string, scores: ReadonlyMap<string, number>, s: Pick<StrangerSettings, "cycloneGain"> = BOSS_POWERS.stranger, stay = false): { squares: string[]; real: string } | null {
+export function pickCyclone(from: string, scores: ReadonlyMap<string, number>, s: Pick<StrangerSettings, "cycloneGain"> = BOSS_POWERS.stranger, roll: number | null = null): { squares: string[]; real: string } | null {
   const base = scores.get(from);
   if (base === undefined) return null;
   const gain = (e: number) => (logit(e) - logit(base)) / BOSS_POWERS.bouncePawnLogit;
-  const over = (g: number) => Math.max(0, g - s.cycloneGain);
   const room = [...scores]
-    .filter(([sq]) => sq !== from)
-    .map(([sq, e]) => ({ sq, e, g: gain(e) }))
-    .sort((a, b) => over(a.g) - over(b.g) || b.e - a.e || (a.sq < b.sq ? -1 : 1));
+    .filter(([sq, e]) => sq !== from && (roll === null || Math.abs(gain(e)) <= s.cycloneGain + 1e-9))
+    .sort(([a, ea], [b, eb]) => eb - ea || (a < b ? -1 : 1));
   if (room.length < 2) return null;
-  const two = room.slice(0, 2);
-  const real = stay ? from : ([{ sq: from, e: base, g: 0 }, ...two].filter((x) => over(x.g) <= 1e-9).sort((a, b) => b.e - a.e || (a.sq === from ? -1 : b.sq === from ? 1 : a.sq < b.sq ? -1 : 1))[0]?.sq ?? from);
-  return { squares: [from, ...two.map((x) => x.sq)], real };
+  const squares = [from, ...room.slice(0, 2).map(([sq]) => sq).sort()];
+  return { squares, real: roll === null ? from : squares[Math.min(2, Math.floor(roll * 3))]! };
 }
 
 /**
@@ -934,37 +932,34 @@ export function cycloneFen(fen: string, from: string, squares: readonly string[]
 }
 
 /**
- * What taking the real one would win you now (`fen`; pawns, P1 N3 B3 R5 Q9): nothing if none of yours attacks it; its whole value if
- * none of his defends it (the fakes never do: he never moves one); else its value less your cheapest attacker's. The fakes still block
- * lines, as on the board. His danger line: cycloneDanger.
+ * What taking the Cyclone's piece on `sq` would win you now, were it the real one (`fen`; pawns, P1 N3 B3 R5 Q9): nothing if none of
+ * yours attacks it; its whole value if none of his defends it (the other two, `others`, never count: a fake never moves); else its
+ * value less your cheapest attacker's. The other two still block lines, as on the board. His danger line: cycloneDanger.
  */
-export function cycloneExposure(fen: string, real: string, fakes: readonly string[]): number {
+export function cycloneExposure(fen: string, sq: string, others: readonly string[]): number {
   const g = gridOf(fen);
-  const c = g.get(real);
+  const c = g.get(sq);
   if (!c) return 0;
   const his = sideOf(c);
-  const att = gridAttackers(g, real, other(his));
+  const att = gridAttackers(g, sq, other(his));
   if (!att.length) return 0;
   const v = PIECE_VALUE[c.toLowerCase()] ?? 0;
-  const def = gridAttackers(g, real, his).filter((sq) => !fakes.includes(sq));
+  const def = gridAttackers(g, sq, his).filter((x) => !others.includes(x));
   if (!def.length) return v;
   return Math.max(0, v - Math.min(...att.map((sq) => PIECE_VALUE[g.get(sq)!.toLowerCase()] ?? 0)));
 }
 
-/** The real one is held now (`at`: the crowd moves so far, his turn): his first `cycloneHold` turns from the Cyclone's, unless it has moved. */
-const cycloneHolds = (c: CycloneState, at: number, s: Pick<StrangerSettings, "cycloneHold">): boolean => !c.moved && !!c.real && at <= c.at + Math.max(1, Math.round(s.cycloneHold)) - 1;
-
 /**
- * The squares his moves may not start from now (`fen`: him to move; `at`: the crowd moves so far): the fakes always (he never moves one),
- * and the real one while it's held, unless the exchange on it would lose him `cycloneDanger` or more (cycloneExposure) or he'd have no
- * other move. Empty: nothing held.
+ * The squares his moves may not start from now (`fen`: him to move; `at`: the crowd moves so far): the Cyclone's pieces standing
+ * (cycloneSquares) until the fakes vanish, decided from public facts alone so the moves he's sent never tell them apart (the review of
+ * #1401, B3). All three alike; from his turn after the one it landed on, any whose exchange would lose him `cycloneDanger` or more were
+ * it the real one (cycloneExposure, the other two never defending) may move, real or fake. When they leave him no move, the limit lifts
+ * for all three (bossAllowed). Empty: nothing held.
  */
-export function cycloneHeld(c: CycloneState | null | undefined, fen: string, at: number, s: Pick<StrangerSettings, "cycloneHold" | "cycloneDanger"> = BOSS_POWERS.stranger): string[] {
-  if (!c) return [];
-  const fakes = c.fakes.filter((sq) => pieceAt(fen, sq));
-  if (!c.real || !cycloneHolds(c, at, s) || cycloneExposure(fen, c.real, fakes) >= s.cycloneDanger) return fakes;
-  const both = [...fakes, c.real];
-  return legalMoves(fen).some((m) => !both.includes(from(m))) ? both : fakes;
+export function cycloneHeld(c: CycloneState | null | undefined, fen: string, at: number, s: Pick<StrangerSettings, "cycloneDanger"> = BOSS_POWERS.stranger): string[] {
+  const three = cycloneSquares(c).filter((sq) => pieceAt(fen, sq));
+  if (!c || at <= c.at) return three;
+  return three.filter((sq) => cycloneExposure(fen, sq, three.filter((x) => x !== sq)) < s.cycloneDanger);
 }
 
 /**
@@ -1226,8 +1221,8 @@ export const STRANGER: BossRules = {
     const st = strikeOf(boss.powers);
     return (!!st && turnOf(boss) >= st.turn && turnOf(boss) <= st.burnAt) || stormOn(boss.powers?.stranger, turnOf(boss)) || !!boss.powers?.stranger?.cyclone?.fakes.length;
   },
-  // (His Cyclone: he never moves a fake, and leaves the real one where it stands while it's held, unless it's in danger: cycloneHeld.
-  // Every device sees the same three squares held while the real one is, so the moves he's sent never tell them apart.)
+  // (His Cyclone: all three held alike until the fakes vanish, any in danger free after the turn it landed, real or fake: cycloneHeld.
+  // The moves he's sent depend on public facts alone, so they never tell the host or a checking device which one is real.)
   bossStops(boss) {
     const c = boss.powers?.stranger?.cyclone;
     if (!c?.fakes.length) return null;
@@ -1480,7 +1475,8 @@ export const strangerBattle = {
     const test = b.settings.bossPowerTest === "cyclone";
     const ask = strangerBattle.cycloneAsk(b);
     const scores = ask ? cycloneCheck(answer, ask) : null;
-    const pick = ask && scores ? pickCyclone(ask.from, scores, s, test) : null;
+    // (Which one is real: the server's draw from the battle's seed, which never leaves it; the test switch's stays put.)
+    const pick = ask && scores ? pickCyclone(ask.from, scores, s, test ? null : powerRoll(p.seed, "cyclone-real", boss.crowdMoves)) : null;
     const fen = ask && pick ? cycloneFen(board.fen, ask.from, pick.squares) : null;
     if (!ask || !pick || !fen) {
       b.state = { ...b.state, boss: { ...boss, powers: { ...p, stranger: { ...st, cycloneNext: boss.crowdMoves + 1 } } } };
@@ -1534,8 +1530,8 @@ export const strangerBattle = {
   },
 
   /**
-   * After his move (`move`): the Cyclone's pieces follow it (the real one moved: its hold is over; a fake moved only when it was his only
-   * move). Once the hold is over (`cycloneHold` of his turns), the real one has moved or been taken, the fakes left vanish (cycloneVanish;
+   * After his move (`move`): the Cyclone's pieces follow it (the real one moved: its hold is over; a fake moved, in danger or as his only
+   * move, stays a fake on its new square). Once the hold is over (`cycloneHold` of his turns), the real one has moved or been taken, the fakes left vanish (cycloneVanish;
    * `gone`, its poof as the crowd's turn begins), or wait for the next chance when the position doesn't allow it yet.
    */
   cycloneAfterHis(b: Battle, move: string): void {

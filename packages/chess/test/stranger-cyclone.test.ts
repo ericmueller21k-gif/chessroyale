@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, floorPower, floorUltimate, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, POWER_FX, STRANGER_FX, applyMove, bossAllowed, legalMoves, pieceAt, strangerTurnMs, type EngineLike } from "../src/index.ts";
 import { CYCLONE_SCENE, CYCLONE_TEST, cycloneAlone, cycloneCheck, cycloneExposure, cycloneFen, cycloneHeld, cycloneOptions, cycloneRoom, cycloneScores, cycloneSquares, cycloneVanish, pickCyclone, type CycloneAsk } from "../src/bosses/stranger.ts";
+import { powerRoll } from "../src/bosses/base.ts";
 import { kingAttacked } from "../src/rules.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
@@ -117,20 +118,35 @@ describe("the Cyclone's pick (the host's scores, the server's choice: pickCyclon
   const ask: CycloneAsk = { from: "d8", piece: "q", room: ["e7", "f6", "g5", "h4"] };
   const p = (x: number) => 1 / (1 + Math.exp(-x * BOSS_POWERS.bouncePawnLogit));
 
-  it("its other two squares are the best for him within cycloneGain pawns of staying put; the real one on the best of the three", () => {
-    // f6 is a pawn better, g5 half a pawn, e7 the same, h4 two pawns (past the cap): f6 and g5, the real one on f6.
+  it("its other two squares are the best for him within cycloneGain pawns of staying put either way, a1 first after its own; the real one by the roll", () => {
+    // f6 is a pawn better, g5 half a pawn, e7 the same, h4 two pawns (past the cap): f6 and g5; the roll puts the real one on any of the three.
     const scores = new Map([["d8", p(0)], ["e7", p(0)], ["f6", p(S.cycloneGain)], ["g5", p(0.5)], ["h4", p(2)]]);
-    expect(pickCyclone("d8", scores)).toEqual({ squares: ["d8", "f6", "g5"], real: "f6" });
-    // Staying put is best (the others worse): it stays, the fakes on the next two.
-    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(-0.2)], ["f6", p(-0.1)], ["g5", p(-1)]]))).toEqual({ squares: ["d8", "f6", "e7"], real: "d8" });
-    // A tie with staying put: it stays.
-    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(0)], ["f6", p(0)]]))?.real).toBe("d8");
-    // Every other square past the cap: the two that pass it least hold fakes, and the real one stays put.
-    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(3)], ["f6", p(2)], ["g5", p(4)]]))).toEqual({ squares: ["d8", "f6", "e7"], real: "d8" });
-    // The test switch: the real one stays put.
-    expect(pickCyclone("d8", scores, S, true)?.real).toBe("d8");
+    expect(pickCyclone("d8", scores, S, 0)).toEqual({ squares: ["d8", "f6", "g5"], real: "d8" });
+    expect(pickCyclone("d8", scores, S, 0.5)?.real).toBe("f6");
+    expect(pickCyclone("d8", scores, S, 0.99)?.real).toBe("g5");
+    // (B1 of the review: the order says nothing. g5 scores above f6 here, and the two still come a1 first.)
+    expect(pickCyclone("d8", new Map([["d8", p(0)], ["f6", p(0.2)], ["g5", p(0.8)], ["h4", p(-0.5)]]), S, 0)?.squares).toEqual(["d8", "f6", "g5"]);
+    // A square much worse than staying put (a piece left to be taken) is never one of them: e7 a pawn worse is, g5 and h4 aren't.
+    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(-S.cycloneGain)], ["f6", p(-0.1)], ["g5", p(-3)], ["h4", p(-2)]]), S, 0)?.squares).toEqual(["d8", "e7", "f6"]);
+    // Fewer than two within the cap either way: none (it may come next turn).
+    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(3)], ["f6", p(2)], ["g5", p(0.4)]]), S, 0)).toBeNull();
+    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(-3)], ["f6", p(-2)], ["g5", p(0.4)]]), S, 0)).toBeNull();
+    // The test switch (no roll): the real one stays put, its two the best of any of its squares.
+    expect(pickCyclone("d8", new Map([["d8", p(0)], ["e7", p(-5)], ["f6", p(-4)], ["g5", p(-6)]]))).toEqual({ squares: ["d8", "e7", "f6"], real: "d8" });
     // Fewer than two other squares scored: none.
     expect(pickCyclone("d8", new Map([["d8", 0.5], ["e7", 0.6]]))).toBeNull();
+  });
+
+  it("which one is real is the server's draw from the battle's secret seed, never the host's scores (B2): over many seeds each of the three about equally", () => {
+    // The same scores every time (what the host sends): the same three squares, and the real one on each about a third of the time.
+    const scores = new Map([["d8", p(0)], ["e7", p(0.2)], ["f6", p(0.9)], ["g5", p(-0.3)], ["h4", p(-4)]]);
+    const count = new Map<string, number>();
+    for (let seed = 1; seed <= 600; seed++) {
+      const pick = pickCyclone("d8", scores, S, powerRoll(seed, "cyclone-real", 4))!;
+      expect(pick.squares).toEqual(["d8", "e7", "f6"]);
+      count.set(pick.real, (count.get(pick.real) ?? 0) + 1);
+    }
+    for (const sq of ["d8", "e7", "f6"]) expect(count.get(sq) ?? 0, sq).toBeGreaterThan(160);
   });
 
   it("an answer is checked: only the ask's squares, each once, a number 0 to 1, its own square among them", () => {
@@ -207,29 +223,39 @@ describe("the Cyclone in a battle (the test switch ?power=cyclone)", () => {
     expect(POWER_FX.cyclone).toBe(CYCLONE_SCENE.ms);
   });
 
-  it("he never moves a fake, nor the real one while it's held and safe; after cycloneHold of his turns the fakes vanish as your turn begins", async () => {
+  it("all three held alike, the turn it landed, then all but any in danger; after cycloneHold of his turns the fakes vanish as your turn begins", async () => {
     const r = await toCyclone(5);
     await r.playStep([fakeEngine()], "hisTurn");
-    const c = stOf(r).cyclone!;
+    let fakes: string[] = [];
+    let freed = 0;
     for (let k = 0; k < S.cycloneHold; k++) {
       expect(r.bossToMove()).toBe(true);
-      const allowed = bossAllowed(r.boss!, fenOf(r)) ?? legalMoves(fenOf(r));
-      expect(allowed.some((m) => c.squares.includes(m.slice(0, 2))), `his turn ${k + 1}`).toBe(false);
-      await r.playBoss();
-      // The real one held: still on its square, every fake on its own.
+      const fen = fenOf(r);
+      const c = stOf(r).cyclone!;
+      const three = cycloneSquares(c);
+      // (Free to move: none the turn it landed; then any in danger were it the real one, the same whichever is: cycloneHeld.)
+      const free = k === 0 ? [] : three.filter((sq) => cycloneExposure(fen, sq, three.filter((x) => x !== sq)) >= S.cycloneDanger);
+      const allowed = bossAllowed(r.boss!, fen) ?? legalMoves(fen);
+      expect([...new Set(allowed.map((m) => m.slice(0, 2)).filter((sq) => three.includes(sq)))].sort(), `his turn ${k + 1}`).toEqual(free);
+      freed += free.length;
+      const move = await r.playBoss();
+      fakes = c.fakes.map((x) => (x === move.slice(0, 2) ? move.slice(2, 4) : x)).sort();
+      // The real one held: still on its square; a fake that moved still a fake.
       if (k < S.cycloneHold - 1) {
-        expect(stOf(r).cyclone, `after his move ${k + 1}`).toMatchObject({ real: "d8", fakes: c.fakes });
+        expect(stOf(r).cyclone, `after his move ${k + 1}`).toMatchObject({ real: "d8", fakes });
         r.deal();
         expect(r.boss!.powers!.events.some((e) => e.kind === "cycloneGone")).toBe(false);
         await crowdMove(r, quiet(r));
       }
     }
+    // (The test switch's fakes stand where your knights take them: from his second turn they were free to move.)
+    expect(freed).toBeGreaterThan(0);
     // The hold over: the fakes gone after his move, their poof as your turn begins; the real one where it stood.
     expect(stOf(r).cyclone).toBeNull();
     expect(queens(fenOf(r), "b")).toEqual(["d8"]);
     r.deal();
-    expect(r.boss!.powers!.events.find((e) => e.kind === "cycloneGone")).toMatchObject({ squares: c.fakes });
-    expect(r.bossView()!.powers!.stranger).toMatchObject({ gone: { squares: c.fakes } });
+    expect(r.boss!.powers!.events.find((e) => e.kind === "cycloneGone")).toMatchObject({ squares: fakes });
+    expect(r.bossView()!.powers!.stranger).toMatchObject({ gone: { squares: fakes } });
     // A board base at his move's ply: the replay agrees.
     const board = r.boards.get(r.state.boards[0]!)!;
     expect(board.bases?.at(-1)).toEqual({ ply: board.history.length, fen: board.fen });
@@ -312,27 +338,43 @@ describe("the real one's danger (cycloneExposure, cycloneHeld)", () => {
     expect(cycloneExposure("4k3/8/8/3q4/3q4/8/8/3RK3 b - - 0 1", "d5", ["d4"])).toBe(0);
   });
 
-  it("held: the fakes always; the real one while held, unless in danger or he has no other move", () => {
-    const fen = "4k3/8/4p3/3q4/8/2N5/q7/4K3 b - - 0 1";
-    const c = { at: 4, piece: "q", from: "d5", squares: ["d5", "a2", "h5"], real: "d5", fakes: ["a2"] };
-    // In danger (6 >= cycloneDanger): only the fake held.
-    expect(cycloneHeld(c, fen, 4)).toEqual(["a2"]);
-    // Safe: both held, through its hold; after it, only the fake.
-    const safe = "4k3/8/4p3/3q4/8/8/q7/4K3 b - - 0 1";
-    expect(cycloneHeld(c, safe, 4).sort()).toEqual(["a2", "d5"]);
-    expect(cycloneHeld(c, safe, 4 + S.cycloneHold - 1).sort()).toEqual(["a2", "d5"]);
-    expect(cycloneHeld(c, safe, 4 + S.cycloneHold)).toEqual(["a2"]);
-    // Moved: never held again.
-    expect(cycloneHeld({ ...c, moved: true }, safe, 4)).toEqual(["a2"]);
-    // No other move but the real one's (his king boxed): the real one may move.
-    // (His king h8 boxed by his own pawns g7, h7 and g8's knight; your bishop holds nothing.)
-    const boxed = "6nk/6pp/8/3q4/8/8/q7/K7 b - - 0 1";
-    expect(legalMoves(boxed).filter((m) => !["a2", "d5"].includes(m.slice(0, 2))).length).toBeGreaterThan(0);
-    expect(cycloneHeld(c, boxed, 4).sort()).toEqual(["a2", "d5"]);
-    // (His king a8 with no square, your rook on b7 held by your king: every move of his is the Cyclone's.)
-    const stuck = "k7/1R6/1K6/3q4/8/8/q7/8 b - - 0 1";
-    expect(legalMoves(stuck).filter((m) => !["a2", "d5"].includes(m.slice(0, 2)))).toEqual([]);
-    expect(cycloneHeld(c, stuck, 4)).toEqual(["a2"]);
+  it("held: all three alike until the fakes vanish; from his turn after it landed, any in danger were it the real one may move", () => {
+    // His three queens d5, a6 and h5; your knight c3 attacks d5, his pawn e6 defends it (9 - 3 = 6, past cycloneDanger).
+    const fen = "4k3/8/q3p3/3q3q/8/2N5/8/4K3 b - - 0 1";
+    const c = { at: 4, piece: "q", from: "d5", squares: ["d5", "a6", "h5"], real: "d5", fakes: ["a6", "h5"] };
+    // The turn it landed: all three stay. From his next: d5 may move, the other two held.
+    expect(cycloneHeld(c, fen, 4)).toEqual(["a6", "d5", "h5"]);
+    expect(cycloneHeld(c, fen, 5)).toEqual(["a6", "h5"]);
+    // Whichever is real, the same (a fake in danger may move too).
+    expect(cycloneHeld({ ...c, real: "a6", fakes: ["d5", "h5"] }, fen, 5)).toEqual(["a6", "h5"]);
+    // Nothing in danger: all three, through the hold and after it until they vanish; a moved real one too.
+    const safe = "4k3/8/q3p3/3q3q/8/8/8/4K3 b - - 0 1";
+    for (const at of [4, 4 + S.cycloneHold - 1, 4 + S.cycloneHold, 40]) expect(cycloneHeld(c, safe, at), `at ${at}`).toEqual(["a6", "d5", "h5"]);
+    expect(cycloneHeld({ ...c, moved: true }, safe, 5)).toEqual(["a6", "d5", "h5"]);
+    // The real one taken (your knight on d5 now) and the fakes waiting: the two.
+    expect(cycloneHeld({ ...c, real: null }, "4k3/8/q3p3/3N3q/8/8/8/4K3 b - - 0 1", 5)).toEqual(["a6", "h5"]);
+  });
+
+  it("his moves never tell which one is real (B3): bossAllowed is the same with the real one on each of the three, held, in danger or with no other move", async () => {
+    const r = await toCyclone(21);
+    await r.playStep([fakeEngine()], "hisTurn");
+    const st = stOf(r);
+    const at = (fen: string, c: object, crowdMoves: number) => bossAllowed({ ...r.boss!, crowdMoves, powers: { ...r.boss!.powers!, stranger: { ...st, cyclone: c as never } } }, fen);
+    const cases: [string, string[], number][] = [
+      // (Held and safe; d5 in danger; nothing else can move (his king a8 boxed): the limit lifts for all three.)
+      ["4k3/8/q3p3/3q3q/8/8/8/4K3 b - - 0 1", ["a6", "d5", "h5"], 5],
+      ["4k3/8/q3p3/3q3q/8/2N5/8/4K3 b - - 0 1", ["a6", "d5", "h5"], 5],
+      ["4k3/8/q3p3/3q3q/8/2N5/8/4K3 b - - 0 1", ["a6", "d5", "h5"], 4],
+      ["k7/1R6/1K6/3q4/8/8/q7/7q b - - 0 1", ["a2", "d5", "h1"], 5],
+      // (The test switch's own: his queen d8 and two of e7, f6, g5, h4, each your knights take.)
+      [fenOf(r), st.cyclone!.squares, 5],
+    ];
+    for (const [fen, three, crowdMoves] of cases) {
+      const lists = three.map((real) => at(fen, { at: 4, piece: "q", from: three[0], squares: three, real, fakes: three.filter((x) => x !== real) }, crowdMoves));
+      for (const list of lists) expect(list, `${fen} at ${crowdMoves}`).toEqual(lists[0]);
+    }
+    // (And the case of no other move really lifts: every legal move, so null.)
+    expect(at("k7/1R6/1K6/3q4/8/8/q7/7q b - - 0 1", { at: 4, piece: "q", from: "d5", squares: ["a2", "d5", "h1"], real: "d5", fakes: ["a2", "h1"] }, 5)).toBeNull();
   });
 
   it("the fakes vanish only into a position a game can have: never opening a king to attack (they wait)", () => {
@@ -363,18 +405,19 @@ describe("which passive on which floor (BATTLE_TOWER.bossFloorPowers)", () => {
     expect(on({ towerFloor: 20 }, "frostfire")).toBe("frostfire");
   });
 
-  it("floor 20: no Frostfire strike ever; the Cyclone from his turn after your move cycloneFrom (from a start whose count allows it)", async () => {
-    const r = battle(17, "", { towerFloor: 20 });
+  /** A floor 20 battle from the test switch's start (two of his pawns down, so copies of his queen fit) to its first Cyclone, or 12 moves. */
+  async function floorCyclone(seed: number) {
+    const r = battle(seed, "", { towerFloor: 20 });
     // (A fresh game has all his pawns: no copies of his queen fit until two are gone. This one starts two down, the test switch's.)
     const id = r.state.boards[0]!;
     r.boards.set(id, { ...r.boards.get(id)!, fen: CYCLONE_TEST.w, bases: [{ ply: 0, fen: CYCLONE_TEST.w }] });
     const kinds = new Set<string>();
     let first: number | null = null;
-    for (let i = 0; i < 60 && !r.stageComplete() && r.boss!.crowdMoves < 12; i++) {
+    for (let i = 0; i < 60 && !r.stageComplete() && r.boss!.crowdMoves < 12 && first === null; i++) {
       if (r.bossToMove()) {
         if (r.nextStep("hisTurn")?.kind === "cyclone") {
           await r.playStep([fakeEngine()], "hisTurn");
-          if (stOf(r).cyclone && first === null) first = r.boss!.crowdMoves;
+          if (stOf(r).cyclone) first = r.boss!.crowdMoves;
           continue;
         }
         await r.playBoss();
@@ -384,8 +427,26 @@ describe("which passive on which floor (BATTLE_TOWER.bossFloorPowers)", () => {
       for (const e of r.boss!.powers!.events) kinds.add(e.kind);
       await crowdMove(r, quiet(r));
     }
+    return { r, kinds, first };
+  }
+
+  it("floor 20: no Frostfire strike ever; the Cyclone from his turn after your move cycloneFrom (from a start whose count allows it)", async () => {
+    const { kinds, first } = await floorCyclone(17);
     expect(kinds.has("frostfire")).toBe(false);
     expect(first).toBe(S.cycloneFrom);
+  });
+
+  it("off the test switch, the real one is the server's draw from the battle's seed, on any of the three (B2)", async () => {
+    const at = new Set<number>();
+    for (const seed of [17, 18, 19, 20, 21, 22, 23, 24]) {
+      const { r } = await floorCyclone(seed);
+      const c = stOf(r).cyclone!;
+      const i = Math.min(2, Math.floor(powerRoll(r.boss!.powers!.seed, "cyclone-real", c.at) * 3));
+      expect(c.real, `seed ${seed}`).toBe(c.squares[i]);
+      expect(c.squares.slice(1), `seed ${seed}`).toEqual([...c.squares.slice(1)].sort());
+      at.add(i);
+    }
+    expect(at.size).toBe(3);
   });
 });
 
