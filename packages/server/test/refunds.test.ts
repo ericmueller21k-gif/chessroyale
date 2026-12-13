@@ -701,14 +701,14 @@ describe("the hold and the chargebacks follow the person (Dec 3, the money revie
   it("one chargeback, Delete account, the same email again: the next chargeback is the 2nd and closes; its message isn't shown again", async () => {
     const { sql } = await world();
     let ann = await signedIn(sql, "ann@example.com");
-    await buy(sql, ann, 6000, "cs_test_cb00000001");
-    expect(await chargeback(sql, { session: "cs_test_cb00000001" }, T0 + HOUR, null, T0 + HOUR)).toMatchObject({ ok: true, taken: 6000 });
+    await buy(sql, ann, 6550, "cs_test_cb00000001");
+    expect(await chargeback(sql, { session: "cs_test_cb00000001" }, T0 + HOUR, null, T0 + HOUR)).toMatchObject({ ok: true, taken: 6550 });
     expect((await countsOf(sql, ann.id))?.chargebacks).toBe(1);
     await deleteAccount(sql, ann, T0 + 2 * HOUR);
     ann = await signedIn(sql, "ann@example.com", T0 + 3 * HOUR);
     expect(await countsOf(sql, ann.id)).toMatchObject({ chargebacks: 1, refund_count: 1, closed_at: null });
     expect((await profile(sql, ann)).chargebackNotice).toBeFalsy();
-    await buy(sql, ann, 6000, "cs_test_cb00000002", T0 + 3 * HOUR);
+    await buy(sql, ann, 6550, "cs_test_cb00000002", T0 + 3 * HOUR);
     expect(await chargeback(sql, { session: "cs_test_cb00000002" }, T0 + 4 * HOUR, null, T0 + 4 * HOUR)).toMatchObject({ ok: true, closed: true });
   });
 
