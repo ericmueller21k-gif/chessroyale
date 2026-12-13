@@ -3691,3 +3691,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   shape as pig.spec:263 on 0446b622 (windup seen, yank + DRAW never): a middle stage of a power scene skipped. Two since ult-quiet (#1396).
   Lead: a main-thread stall on a busy runner jumps the scene's clock past a short stage (or ult-quiet changes when the moment mounts).
   Next: if the newest main run repeats it, a flake-cause helper (Opus high) on both, ahead of the black shadow.
+- 23:00 Brief notes/briefs/ult-scene-flakes.md (Opus high): bigboy:220 lead = no engine pick -> random spots all on empty squares
+  -> no flyer. Starts when the Cyclone fix (xhigh, alone) is done, before the black shadow.
