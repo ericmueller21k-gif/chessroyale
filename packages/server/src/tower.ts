@@ -11,6 +11,7 @@ import {
   floorUnderWay,
   floorUnderWaySql,
   giveBackFree,
+  guestOnFloor,
   guestsOn,
   itemsUsedOn,
   leaveFreeWithItems,
@@ -682,6 +683,37 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
 }
 
 /**
+ * POST /api/tower/end: the open solo run ends, and no new one starts (Eric, Dec 11: "We don't want it to actually like start a run for you. We
+ * just want it to end your current run ... if you want to start another one, you click back on the clerk's menu to start"). The same end as
+ * newTowerRun's with `confirm`, without its INSERT: its tickets and items go (endHoldings), its floors count to the best (towerFold), its
+ * row goes, all in one batch. Refused as a replace is: while another floor of yours is under way, or while it hosts a party floor in a room
+ * (busyElsewhere, looked at here and again in the batch: each statement ends only a run that is still open with neither, so the batch takes
+ * all or nothing). A solo floor of its own on this or another device doesn't stop it, as a replace's doesn't. Answers {run: null}; 404 with
+ * no open solo run (ended already: a retry, or another device).
+ */
+export async function endTowerRun(sql: Sql, userId: string, now: number, opts: { lobbyGone?: LobbyGone } = {}): Promise<TowerAnswer> {
+  const open = await openRow(sql, userId, "solo");
+  if (!open) return { status: 404, body: { message: TOWER_LINES.noRun } };
+  const busy = await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone);
+  if (busy) return busy;
+  // (The run as read, still open, with no party floor in a room, and no floor of yours under way on another climb or a host's.)
+  const ends = `id = ? AND user_id = ? AND kind = 'solo' AND status = 'open' AND ${NO_ROOM_FLOOR}
+    AND NOT EXISTS (SELECT 1 FROM tower_runs u WHERE u.user_id = ? AND u.status = 'open' AND u.fight IS NOT NULL AND u.id <> ?)
+    AND NOT ${guestOnFloor(userId).sql}`;
+  const params = [open.id, userId, userId, open.id, ...guestOnFloor(userId).params];
+  await sql.batch([
+    ...(await endHoldings(sql, userId, open.id, now, cond(`EXISTS (SELECT 1 FROM tower_runs WHERE ${ends})`, ...params))),
+    towerFold(ends, ...params),
+    stmt(`DELETE FROM tower_runs WHERE ${ends}`, ...params),
+  ]);
+  // (Still there: a floor of yours began elsewhere, or a party floor in a room, since the look above. Told so, as a replace is.)
+  const still = await sql.first<{ id: string }>("SELECT id FROM tower_runs WHERE id = ?", open.id);
+  if (still) return (await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone)) ?? { status: 409, body: { message: TOWER_LINES.elsewhere } };
+  console.log(`tower: ${open.id}: ended at the desk on floor ${open.floor}`);
+  return { status: 200, body: { run: null } };
+}
+
+/**
  * POST /api/tower/floor/start: the open solo run's floor begins. Its bosses from the run's deal (startFloor: dealt again if the pool
  * no longer allows them, and saved so), its start noted by the server's clock (`fight`). A floor already under way is answered as
  * it is (`under`: a retry, or a reload rejoining it), never begun again: the same id, the same start; that, even while solo rests
@@ -1116,6 +1148,7 @@ const ADMIN_FLOOR = "/api/tower/admin/floor";
 /** The routes under /api/tower whose body is JSON (POST). */
 const POSTS = new Set([
   "/api/tower/run",
+  "/api/tower/end",
   "/api/tower/floor/start",
   "/api/tower/floor/finish",
   "/api/tower/stop",
@@ -1137,6 +1170,8 @@ const SHOP = "/api/tower/shop";
  *   GET /api/tower → TowerState and `beaten` (the bosses beaten: boss-marks.ts)
  *   POST /api/tower/run {kind?: "solo", confirm?: true} → {run} | 409 {message, confirm, run} | 409 {message} (another floor of yours
  *     under way: TOWER_LINES.elsewhere) (a party's climb: its START, never here)
+ *   POST /api/tower/end → {run: null} | 404 {message} (no open solo run) | 409 {message} (another floor of yours under way): the clerk's
+ *     End run (Dec 11), the solo run ended and none started (endTowerRun)
  *   (floor/start, floor/finish and stop take `kind: "party"`: your party copy, played on alone; Nov 20.)
  *   POST /api/tower/floor/start {device?} → {fight (with the starting device's id), floor, bosses, settings, under?, resting?, run} | 404 | 409 {message, confirm} (a run that
  *     can't be played: start a new one) | 503 (the bosses resting)
@@ -1188,6 +1223,8 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   if (b.kind !== undefined && b.kind !== "solo" && b.kind !== "party") return json({ message: TOWER_LINES.bad }, 400);
   const kind: TowerKind = b.kind === "party" ? "party" : "solo";
   if (path === "/api/tower/run") return kind === "party" ? json({ message: TOWER_LINES.partyStart }, 400) : answer(env.soloPaused ? SOLO_RESTING : await newTowerRun(sql, userId, now, { confirm: b.confirm === true, pool, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
+  // (The clerk's End run, Dec 11: the solo run ends and nothing starts; even while solo rests, as ending frees what it holds.)
+  if (path === "/api/tower/end") return kind === "party" ? json({ message: TOWER_LINES.bad }, 400) : answer(await endTowerRun(sql, userId, now, env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}));
   if (path === "/api/tower/item/use") return answer(await useFloorItem(sql, userId, now, b, { kind }));
   if (path === "/api/tower/floor/start") return answer(await startTowerFloor(sql, userId, now, { pool, paused: env.soloPaused, device: b.device, kind, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
   if (path === "/api/tower/floor/finish")

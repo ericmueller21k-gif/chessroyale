@@ -18,7 +18,8 @@ const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * The Battle Tower's clerk's card (PR 11b, Eric, Nov 19: "you walk into the battle tower, you talk to the clerk, you start a match"): the
  * only way into the climb. Its three ways to climb, always shown (Eric, Nov 20: "there should be a solo mode, and then there have an
  * invite friends, or another option, which is like basically like open party"; docs/decisions/2026-11-20-tower-party.md):
- * - **Solo** (today's): Start, or "Continue: floor N", and a small "Start over" that asks first; beside it, "Alone: floor N", your party
+ * - **Solo** (today's): Start, or "Continue: floor N", and a small "End run" that asks first and ends it, starting none (Eric, Dec 11; it was
+ *   "Start over", which started a new run and sent you up); beside it, "Alone: floor N", your party
  *   climb played on by yourself (from then on solo: Eric, "you can continue on your own, but it's just solo from that point forward").
  * - **Invite friends**: a party (made the first time) and your friends list to invite from.
  * - **Open your own party**: a party, and its line in the town's chat ("Ann is looking for 3 more to climb the Battle Tower", with "Go to the
@@ -29,7 +30,7 @@ const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * The panel under them holds the same things, in the same places, whatever you're doing (Eric's "nothing hidden": the review of #835,
  * finding 11): the party's four seats (each other member's Kick: the leader's, greyed during a floor), the line saying what START does
  * (`plan`) or how your climb stands, READY or START and Leave party, then your solo climb (its lives and floors lost: Nov 20; Continue or
- * Start, Start over, Alone). What doesn't apply now shows greyed: the party's half until you're in one, the solo half while you are.
+ * Start, End run, Alone). What doesn't apply now shows greyed: the party's half until you're in one, the solo half while you are.
  * `onGo`: a floor of yours is ready, you walk into the elevator (Town.tsx).
  */
 export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void }) {
@@ -80,16 +81,28 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
     onBest(s.body.best.solo);
   };
   useEffect(() => void load(), []);
-  /** A new run (`confirm`: in place of the saved one), then up the elevator. */
-  const start = async (confirm: boolean) => {
+  /** A new run, then up the elevator. One open already (begun on another device): its words, and the card read again (Continue, End run). */
+  const start = async () => {
     setBusy(true);
     setNote(null);
-    const a = await towerApi.newRun(confirm);
+    const a = await towerApi.newRun(false);
     if (!alive.current) return;
     setBusy(false);
     if (a.ok) return onGo("solo");
-    if (a.status === 409 && a.body.run) return setAsk({ kind: "over", floor: a.body.run.floor, extra: !!a.body.run.extra });
     setNote(a.body.message ?? TOWER_WORDS.offline);
+    if (a.status === 409 && a.body.run) void load();
+  };
+  /** End run (Dec 11): the run ends and nothing starts; you stay by the clerk, the card read again (Start). Ended already: read again too. */
+  const endRun = async () => {
+    setBusy(true);
+    setNote(null);
+    const a = await towerApi.endRun();
+    if (!alive.current) return;
+    if (!a.ok && a.status !== 404) {
+      setBusy(false);
+      return setNote(a.body.message ?? TOWER_WORDS.offline);
+    }
+    await load();
   };
   /** Into a party (made the first time). False: it couldn't be (its words shown). */
   const party = async (): Promise<boolean> => {
@@ -269,13 +282,13 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
             Continue: floor {run.floor}
           </button>
         ) : (
-          <button type="button" class="town-btn primary tw-solo-go" disabled={busy || !st || !!p} onClick={() => void start(false)}>
+          <button type="button" class="town-btn primary tw-solo-go" disabled={busy || !st || !!p} onClick={() => void start()}>
             Start
           </button>
         )}
         <div class="tw-desk-row">
           <button type="button" class="town-btn tw-over" disabled={busy || !run || !!p} onClick={() => run && setAsk({ kind: "over", floor: run.floor, extra: !!run.extra })}>
-            Start over
+            End run
           </button>
           <button type="button" class="town-btn tw-over" disabled={busy || !copy || copyBusy || !!p} title={copy ? undefined : "No party climb to go on with"} onClick={() => onGo("party")}>
             {copy ? `Alone: floor ${copy.floor}` : "Alone"}
@@ -295,7 +308,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
             }}
           >
             {ask.kind === "over" ? (
-              <Confirm heading="Start over from floor 1?" note={TOWER_WORDS.replace(ask.floor, ask.extra)} go="Start over" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), void start(true))} />
+              <Confirm heading={TOWER_WORDS.endAsk(ask.floor)} note={TOWER_WORDS.end(ask.extra)} go="End run" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), void endRun())} />
             ) : ask.kind === "kick" ? (
               <Confirm heading={`Kick ${ask.name}?`} note="They leave the party and can't come back into it." go="Kick" onCancel={() => setAsk(null)} onGo={() => (setAsk(null), fresh(), p?.kick(ask.id))} />
             ) : ask.headsUp ? (

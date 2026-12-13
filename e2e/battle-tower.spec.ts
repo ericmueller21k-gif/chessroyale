@@ -164,10 +164,10 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   test.setTimeout(8 * 60_000);
   await page.addInitScript(cardProbe);
   await intoTower(page, "&win=1");
-  // The clerk: Start (no run), "Start over" greyed under it.
+  // The clerk: Start (no run), "End run" greyed under it.
   const clerk = await tapRoom(page, "keeper", "Clerk");
   await expect(clerk.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
-  await expect(clerk.getByRole("button", { name: "Start over" })).toBeDisabled();
+  await expect(clerk.getByRole("button", { name: "End run" })).toBeDisabled();
   // (The climb's lives on the card, Nov 20: both, and the clerk's line.)
   await heartsAre(clerk.locator(".tw-desk-lives .tw-hearts"), 2);
   await expect(clerk).toContainText("Two lives: the third loss ends it.");
@@ -884,16 +884,26 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 60_000 });
   await expect(room(page)).not.toHaveAttribute("data-part", "top");
   // A reload: straight back in the tower in front of the clerk (Eric, Nov 27: the last town spot, town/spot.ts; the street not loaded),
-  // his card (a tap on him, Dec 9) saying Continue: floor 1, "Start over" under it asks first.
+  // his card (a tap on him, Dec 9) saying Continue: floor 1, "End run" under it asks first; Cancel keeps the run. Then End run ends it and
+  // starts none (Eric, Dec 11: "We don't want it to actually like start a run for you. We just want it to end your current run"): you stay
+  // in the lobby by the clerk, his card saying Start, End run greyed, the server holding no run.
   await page.reload();
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 40_000 });
   await expect(page.locator("canvas.town-canvas")).not.toHaveAttribute("data-ready", "1");
   const desk = await tapRoom(page, "keeper", "Clerk");
   await expect(desk.getByRole("button", { name: "Continue: floor 1" })).toBeEnabled({ timeout: 20_000 });
-  await desk.getByRole("button", { name: "Start over" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Start over from floor 1?");
+  await desk.getByRole("button", { name: "End run" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("End your run on floor 1?");
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(desk.getByRole("button", { name: "Continue: floor 1" })).toBeVisible();
+  await desk.getByRole("button", { name: "End run" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("You'll lose the tickets and items you have for this run.");
+  await page.getByRole("alertdialog").getByRole("button", { name: "End run" }).click();
+  await expect(desk.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
+  await expect(desk.getByRole("button", { name: "End run" })).toBeDisabled();
+  await expect(room(page)).toHaveAttribute("data-room", "tower");
+  await expect(room(page)).not.toHaveAttribute("data-part", "top");
+  expect(((await (await page.request.get("/api/tower")).json()) as { runs: { solo: unknown } }).runs.solo).toBeNull();
   // (Dec 9, Eric: walking out of the tower's main entrance shows the town's loading card and bar, as from the main menu, and loads the
   // town then; never before.) Out of the door: the card up and down once, saying the town's own lines, then the street.
   await expect(page.locator("canvas.town-canvas")).not.toHaveAttribute("data-ready", "1");
