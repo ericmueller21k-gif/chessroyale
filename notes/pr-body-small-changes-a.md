@@ -1,0 +1,80 @@
+## Small changes, part A: the end screen and the sideways tablet (Eric, Dec 11–13)
+
+Branch `claude/small-changes-a`. Lane: **targeted** (screens and logic), with one small server part the director may want a review pass on:
+a new read-only route, `GET /api/1v1/games/<id>.pgn` (its two players only), and two optional fields on `RankedRecentGame` (`game`, `pgn`).
+
+Stills (every key size, light and dark where colors change): branch `stills/small-changes-a`, `sheets/` (README there lists them).
+
+### What changed, item by item
+
+1. **Cut-off containers on the end screen** (all three parts; `docs/decisions/2026-12-13-end-screen-cutoffs.md`)
+   - The coin strip's ring and drop shadow were clipped by the 1 v 1 column's `overflow: hidden` (not by the strip's own `contain`, which
+     clips only its inside). The strip now sits 2 px in on the left and 4 on the right, so the ring and shadow are whole, greyed or blue.
+   - 1024 × 768: "PLAY TODAY 1/300" no longer runs over "+16 COINS": the column is never under 320 px now (measured: 107 px of count, then
+     the day's line from 894 to 997, apart).
+   - 768 × 1024: the move-by-move board ran under the chat (the boss review's 260 px floor was more than the room left). Now it fills the
+     room down to the chat where there is room (1024 × 1366: no scroll, as Dec 2 asked), never under 320 px (so its title stays one line);
+     at 768 × 1024 the page scrolls down to the chat as a phone's does, and nothing overlaps.
+2. **RP and XP share one spot, mockup B** (`2026-12-13-end-screen-one-spot.md`): `EndRewards plate` on the 1 v 1's end page. RP's number
+   counts and lobs into the rank bar, then the same spot shows XP EARNED (or its "No XP: …" line) and it counts into the level bar. Under it,
+   no box: the rank emblem (48 px, the sheet's own size, so sharp) at the left, the rank row and the level row beside it, each "name … +gain"
+   then the bar and "43 / 80 RP". Placements and top tiers: XP's number from the start (no RP number, as before).
+3. **Eric's late picks:** Play again's words dark in light mode on every end screen; **the rank bar's fill in the rank's own color** (the
+   tiers' colors in settings, each emblem's main color; it changes as the fill crosses into a new tier).
+   - Dark mode's Play again already had dark words on the gold (`--accent-text`), not white, so it's unchanged
+     (`2026-12-13-end-screen-buttons.md`).
+4. **1 v 1 end screen: the chat opens from a button** (`2026-12-13-duel-chat-window.md`): on a computer and the sideways tablet, no chat in
+   the column; "Open chat" with the chat icon at Home's bottom right, a red dot for a line that came while it's closed; the window has the
+   same chat (typing, quick chat) and an X (Escape closes it too). Phones and the upright tablet keep the chat at the end. The column's
+   stack is shorter than the board now, so it's centered.
+5. **Home a little darker** (light mode, every end screen): #d6d2c9, was #e9e6df. Dark mode's Home already reads; unchanged.
+6. **Download PGN** (`2026-12-13-pgn-download.md`): "Download PGN" under Home on the 1 v 1 end page (every size; built on the device), and a
+   "PGN" pill on each 1 v 1 game in your own profile's Recent Matches (from the server, its players only, while its moves are kept, 30
+   days; after that greyed with why). Standard PGN (seven tags, TimeControl, Termination, SAN wrapped at 80, result), read back by chess.js
+   in the unit test. Not on other people's profiles.
+7. **Sideways tablet = the laptop's screen exactly** (`2026-12-13-tablet-across-bars.md`): `<html class="tablet-across">`, the app 768 px
+   tall, centered, black bars above and below; the body is the containing block for fixed pop-ups, so they stay in the frame. And the
+   **900 × 700 column floor**: the 1 v 1 column is at least 320 px (was 280), the board giving up the width.
+8. **The Ranks pop-up folds by rank** (`2026-12-13-ranks-fold.md`): Transcendent and Pearlescent rows of their own; every other tier one
+   row (emblem, name, Elo range, starting RP, chevron) that unfolds its divisions I to V. The marked rank's tier and your own start
+   unfolded. The pop-up keeps one height (measured equal folded, opened and folded again at every key size); only the list scrolls.
+
+### Player-visible changes
+- The 1 v 1 end page: one number spot (RP, then XP), the two bars together with a big emblem, rank-colored rank bar, Play again with dark
+  words in light mode, a darker Home, "Download PGN" under Home, and on a computer "Open chat" instead of the chat in the column.
+- Your own profile: a PGN pill on each 1 v 1 game.
+- The Ranks pop-up: folded tiers.
+- A tablet held sideways: the laptop's 1366 × 768 screen with black bars; a page taller than that (the tablet's home) scrolls inside it.
+- A 900 to ~1100 px computer window: the 1 v 1 board a little smaller, its column wider.
+- The upright tablet's 1 v 1 end page: the review board is never under the chat; at 768 × 1024 the page scrolls a little to the chat.
+
+### Changed or removed checks (old → new)
+- `e2e/ranked-1v1.spec.ts`, "real screens (Nov 25)…" (not an eric.md guard):
+  - removed: "no lines in the column until the quick chat button is tapped", "the chat's messages" ≥ 40 px in the column, "the column's head
+    near the board's top" (6%), "the chat's foot near the board's foot" (6%);
+  - new: no chat in the column; Open chat under Home, at its right (±8 px); the stack inside the column and centered (±2 px); the chat window:
+    its messages ≥ 120 px, the four post-game lines one tap away, a guest's field greyed with no lines, the X closes it.
+- `e2e/ranked-tiers.spec.ts`: the RP bar's readout "10 RP" → "10 / 80 RP", "75 RP" → "75 / 80 RP".
+- `packages/server/test/ranked-store.test.ts`: the summary's recent-game keys gain `game` and `pgn`; new "a game's PGN" (players only,
+  not kept after the slimming).
+- New: `packages/chess/test/duel-pgn.test.ts`; `packages/app/test/public-profile.test.ts` (the PGN pill's data);
+  `packages/app/test/tablet-across.test.ts` (768 px tall).
+- `e2e/areas.json`: `packages/app/src/pgn-download.ts` in Ranked 1 v 1.
+
+### docs/rules/eric.md guards
+None edited. `e2e/desktop-board.spec.ts` (the column rule) is untouched; its sizes (1280 px and up) keep a 340 px column, so the 320 floor
+doesn't reach them. The ranked-1v1 guard ("two players: one tap to queue…") is untouched. "Nothing hidden": the chat behind "Open chat"
+is Eric's own named exception.
+
+### Tests run
+- Typecheck (all packages). Unit: app, core, server, chess PGN: all pass (the e2e-table test fails locally only on an uncommitted stills spec).
+- e2e locally (Chromium, the local server): ranked-1v1 "real screens" (desktop), "resigning, then a flag" (its tablet checks), "ranks in
+  the game" (phone and desktop); ranked-tiers "the versus screen… division up" and "a ranked game lost". All pass.
+- The PR runs every spec (settings.ts' `TABLET_ACROSS` is a shared foundation).
+
+### For the director / Eric
+- Mockup B is on the 1 v 1 end page only. The boss, tower, crowd and Squads end screens keep their single white XP box; whether they take
+  the boxless row too is Eric's call.
+- The sideways tablet's home is the 1024 to 1279 px home (no live window, Dec 8), a little taller than 768, so it scrolls inside the frame.
+  Giving the tablet the laptop's wide home without the live window would remove that; not done here.
+- On the sideways tablet a few full-screen effects that read `innerHeight` (boss cinematics, the town's shop intros) still see 1024.
