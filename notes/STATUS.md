@@ -1759,6 +1759,9 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 13
+- Eric asked what's needed for Stripe TEST payments; he never finished the business bank account (ERIC-SETUP updated). Test mode needs no bank/EIN/activation. Our side: PR 8 (Stripe) was never built. Started PR 8 helper (Opus xhigh, alone, brief payments-pr8.md, branch claude/payments-pr8): admin-only test sales while PAYMENTS.live is off. Eric's part after: test webhook endpoint + STRIPE_WEBHOOK_SECRET, the Access bypass for /api/stripe/webhook (his OK).
+
 ## Dec 12, 21:45Z
 - #1381 LIVE (9b8a7f99); main run 1412/0/0. Main green, no helpers running. Queue: the week's small-changes batch (waits for Eric's go); later asks unchanged (tube-man rook idea in ASKS).
 
