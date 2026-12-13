@@ -165,3 +165,5 @@ This round: typecheck (all packages) and the whole unit suite (539 files, 9,064 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRrmDUCkWAX4kYjqmVk
+
+**Eric OK, Dec 13:** "I think we should make it the new rule… without a giant splat that all piles on at once": the two guard moves (Ginger Freeze, Hollow online) are approved.
