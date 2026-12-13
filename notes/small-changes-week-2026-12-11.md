@@ -82,6 +82,6 @@
   taller than the window, so something moves or the page can scroll. Do: find which phase grows it and keep the arena's box one size
   (Eric's nothing-shifts rule). Check: 50 v 50 at 900 x 700 and the other key sizes, each phase (vote, play, reveal, cut).
 
-10. **"You'll be redirected to Stripe" under Pay (Eric, Dec 13).** In the coin checkout dialog (Coins.tsx StripeCheckout), a line right under the Pay
-    button: "You'll be redirected to Stripe for payment." Shown in test mode too (today test mode shows only the test-card line, live only the
-    "Stripe's secure page" line above the pack). Real money is bought only in this dialog; every other purchase is in coins.
+- [ ] **"You'll be redirected to Stripe" under Pay (Eric, Dec 13).** In the coin checkout dialog (Coins.tsx StripeCheckout), a line right under the Pay
+  button: "You'll be redirected to Stripe for payment." Shown in test mode too (today test mode shows only the test-card line, live only the
+  "Stripe's secure page" line above the pack). Real money is bought only in this dialog; every other purchase is in coins.
