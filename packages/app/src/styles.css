@@ -11117,8 +11117,12 @@ html body:has(.crates-backdrop),
   .screen.game .gk-unit-charges {
     font-size: 13px;
     line-height: 14px;
-    /* (His frame's feet hang lower into this row on a computer: a little more room under them, Dec 11.) */
-    translate: 0 0.55em;
+    /* (The phone's look on a computer, Eric, Dec 11: "too close together", and tiny next to him. A crown a fifth of his height, with the
+       phone's room between them and under his feet: drawn bigger (`scale`, from their top) and lower (his frame's feet hang about 4 px
+       into this row a size), both with his size (`--king-k`). Neither moves his unit's box or any line it sits on.) */
+    transform-origin: 50% 0;
+    scale: calc(22 * var(--king-k, 1) / 13);
+    translate: 0 calc(8px * var(--king-k, 1));
   }
   .screen.game .gk-unit.fallen.has-power {
     grid-template-rows: 28px 1fr;
