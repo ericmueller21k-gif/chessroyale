@@ -949,9 +949,16 @@ function fitCommandMenu(m: HTMLElement | null) {
     const x = r.right > right ? right - r.right : r.left < left ? left - r.left : 0;
     const y = Math.max(0, r.bottom - foot);
     if ((r.width <= right - left + 0.5 && r.top - y >= MENU_MARGIN) || k === 1) {
-      m.style.transform = x || y ? `translate(${Math.round(x)}px, ${-Math.round(y)}px)` : "";
+      // (Its corner on a whole pixel of the screen, so its pixel letters aren't drawn between two (Dec 13), and the names' shadow one of
+      // their pixels (8 to a letter), in whole pixels of the screen.)
+      const dpr = devicePixelRatio || 1;
+      const snap = (v: number) => Math.round(v * dpr) / dpr;
+      const tx = snap(r.left + x) - r.left;
+      const ty = snap(r.top - y) - r.top;
+      m.style.transform = tx || ty ? `translate(${tx}px, ${ty}px)` : "";
+      m.style.setProperty("--gks", `${Math.max(1, Math.round(k * dpr)) / dpr}px`);
       // (Its tail over his head: the middle of his drawing, kept inside the window's rounded corners.)
-      m.style.setProperty("--gk-tail", `${Math.round(Math.min(r.width - 24 * k, Math.max(16 * k, mid - (r.left + x))))}px`);
+      m.style.setProperty("--gk-tail", `${Math.round(Math.min(r.width - 24 * k, Math.max(16 * k, mid - (r.left + tx))))}px`);
       m.classList.add("gk-fit");
       break;
     }
