@@ -776,6 +776,55 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await page.unroute("**/api/buy/purchases");
 });
 
+/**
+ * Buying coins through Stripe (payments PR 8, Dec 13; checkout.ts, Coins.tsx StripeCheckout): this server has no Stripe key, so the
+ * answers a server with Stripe's test key gives an admin are stood in here (`/api/buy` saying Stripe and test mode, the checkout's
+ * address, Stripe's page, the way back's answer). The app's side: the test-mode line, the checkout card with the test card, Pay posting
+ * the pack, the price shown and a request id and going to Stripe's page; back at /shop?paid=… the coin pop-up opens and says how it went
+ * (left without paying; paid, with the first purchase's pop-up), and the address is tidied.
+ */
+test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes to Stripe's page; back at /shop?paid=… the pop-up says how it went", async ({ page }) => {
+  test.setTimeout(60_000);
+  await asSignedIn(page, "stripe");
+  await page.route("**/api/buy", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), headsUp: false, askBand: false, line: null, checkout: "stripe", testMode: true } });
+  });
+  let posted: unknown = null;
+  await page.route("**/api/buy/checkout", async (route) => {
+    posted = route.request().postDataJSON();
+    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_e2e" } });
+  });
+  await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Stripe</title><p>Stripe's page</p>" }));
+  await page.goto("/shop");
+  await page.locator(".shop-coins-buy").click();
+  const lead = page.locator(".coins-lead");
+  await expect(lead).toHaveText("Test mode: no real money.");
+  await page.locator(".coins-pack[data-pack='coins-200'] .coins-buy").click();
+  const card = page.locator(".coin-checkout");
+  await expect(card).toContainText("Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242");
+  await expect(card).toContainText("200 coins for $1.99");
+  await card.getByRole("button", { name: "Pay $1.99" }).click();
+  await page.waitForURL("https://checkout.stripe.com/**");
+  expect(posted).toMatchObject({ pack: "coins-200", cents: 199, request: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/) });
+  // Back after leaving Stripe's page without paying: the shop, the coin pop-up and its line; the address tidied.
+  await page.goto("/shop?paid=canceled");
+  await expect(page.getByTestId("coins-layer")).toBeVisible();
+  await expect(lead).toHaveText("You left the checkout, so no money was taken.");
+  expect(new URL(page.url()).search).toBe("");
+  // Back after paying: the server's word (stood in) says the coins are in, and this was the first purchase.
+  let asked: unknown = null;
+  await page.route("**/api/buy/paid", async (route) => {
+    asked = route.request().postDataJSON();
+    await route.fulfill({ json: { status: "paid", coins: 200, first: true } });
+  });
+  await page.goto("/shop?paid=cs_test_e2e");
+  await expect(lead).toHaveText("200 coins added.");
+  await expect(page.locator(".coin-first")).toContainText("Your coins are in.");
+  expect(asked).toEqual({ session: "cs_test_e2e" });
+  expect(new URL(page.url()).search).toBe("");
+});
+
 test("refunds (payments PR 9): from your profile's coin line, a purchase's Refund, its confirmation, the message with its optional comment (Submit greyed until there's text), then the row greyed with its line; the item returns; the app's own card and buttons (Eric, Dec 2: no FF blue box); every row one height, 320 px too; held, Refund greyed; nothing moves", async ({ page }) => {
   test.setTimeout(90_000);
   const me = await asSignedIn(page, "refund");

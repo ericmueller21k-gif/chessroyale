@@ -52,7 +52,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   at once never charge twice or take the coins below zero (`docs/decisions/2026-10-16-atomic-shop-purchase.md`). **Earned coins go first** (Nov 26, payments PR 5; [payments.md](payments.md)): the spend goes through
   `applySpend` (purchases.ts), which takes earned coins and then the oldest bought coins in the same batch, guarded on what it read and
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
-  (none yet: Stripe is PR 8) are a balance of their own in the ledger, beside the wallet's coins.
+  (through Stripe since PR 8, Dec 13: admins' test payments only until `PAYMENTS.live`) are a balance of their own in the ledger, beside the wallet's coins.
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
   the one card that sells. Its price opens `KeyPop` (Shop.tsx): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
   You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
@@ -77,7 +77,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   it (a capture-phase guard), and the pop-ups inside it (the delete dialog, the gambling warning, the shop's note) take their own Escape
   in the capture phase too. Its opener owns it: when that screen goes, so does the layer.
 - **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
-  the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen".
+  the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the Crate Key's (above) shows the pop-up "Buying opens soon." (who may buy coins is decided on
   the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crate keys with coins now. The rest of the shop opens soon." Then the **special
