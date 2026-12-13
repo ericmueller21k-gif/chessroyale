@@ -121,3 +121,6 @@
   bar, then the same spot switches to "XP EARNED" (or its "No XP: …" line) and counts into the level bar. No second slot, no gap. The
   rank bar and the level bar sit together. Their look: Eric to pick from mockups A (one white card, small emblem), B (no box, big emblem
   left), C (the blue pixel window). Eric found the current two white boxes and the emblem in a box "cheap"-looking.
+- [ ] **Sideways tablet (1024×768) end column too thin (Eric, Dec 13).** It does take the wide layout, but the board takes the full
+  height and the end column is left about 210 px wide (the laptop's is about 340), so the coins, quests and bars are squeezed (the coin
+  strip's words overlap). Give the end column a floor near the laptop's width and let the board shrink to make room; check 900×700 too.
