@@ -199,7 +199,7 @@ describe("watching a 1 v 1 (the town's spectator view)", () => {
     core().message("w", { t: "pick", zone: "blitz" });
     now += RANKED_1V1.voteSeconds * 1000;
     core().alarm();
-    now += RANKED_1V1.overlayMs;
+    now += (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs);
     core().alarm();
     core().message("w", { t: "move", uci: "e2e4", ply: 0 });
     core().message("w", { t: "chat", say: "good-luck" });

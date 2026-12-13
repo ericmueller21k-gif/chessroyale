@@ -78,7 +78,7 @@ async function tapMove(p: Page): Promise<string> {
 /** What the server has for this device's account: its quick chat picks (as ids). */
 const savedPicks = (p: Page) => p.evaluate(() => fetch("/api/shop").then((r) => r.json()).then((s) => s.chat as { lines: string[]; emoji: string[] }));
 
-test("quick chat picks in the profile: search, a check, n/10, free lines only (the chat packs are off, Nov 8); exactly those lines in a match", async ({ browser }) => {
+test("quick chat picks in the profile: search, a check, n/7, free lines only (the chat packs are off, Nov 8); exactly those lines in a match", async ({ browser }) => {
   test.setTimeout(9 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run plays both a phone and a computer");
   const desk = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
@@ -95,13 +95,13 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
     await expect(p.locator(".qp")).toBeVisible();
   }
 
-  // The phone: the defaults to start (10 lines and the 8 free emoji), then its own picks.
+  // The phone: the defaults to start (7 lines since Dec 13, was 10, and the 8 free emoji), then its own picks.
   const qp = phone.locator(".qp");
-  await expect(qp.locator(".qp-lines .qp-chip")).toHaveText(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "Trust the crowd", "Defend the king!", "Go for mate!", "GG", "Thanks!"].map((t) => new RegExp(`^${t}`)));
-  await expect(qp.locator(".qp-lines .qp-count")).toHaveText("10/10");
+  await expect(qp.locator(".qp-lines .qp-chip")).toHaveText(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"].map((t) => new RegExp(`^${t}`)));
+  await expect(qp.locator(".qp-lines .qp-count")).toHaveText("7/7");
   await expect(qp.locator(".qp-emoji .qp-chip")).toHaveCount(8);
-  await qp.getByRole("button", { name: "Take out Trust the crowd" }).click();
-  await expect(qp.locator(".qp-lines .qp-count")).toHaveText("9/10");
+  await qp.getByRole("button", { name: "Take out Oops…" }).click();
+  await expect(qp.locator(".qp-lines .qp-count")).toHaveText("6/7");
   await qp.getByRole("button", { name: /Choose lines/ }).click();
   const search = qp.getByPlaceholder("Search lines or packs");
   // (16 px or more: iOS doesn't zoom into it.)
@@ -112,7 +112,7 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   await expect(pawns).toHaveAttribute("aria-checked", "false");
   await pawns.click();
   await expect(pawns).toHaveAttribute("aria-checked", "true");
-  await expect(qp.locator(".qp-menu-foot")).toContainText("10/10 picked");
+  await expect(qp.locator(".qp-menu-foot")).toContainText("7/7 picked");
   // Full: the others wait until one comes out. The chat packs are off (CHAT_PACKS_SHOP, Nov 8): the picker has no pack lines.
   await search.fill("ho ho");
   await expect(qp.locator(".qp-opt")).toHaveCount(0);
@@ -122,23 +122,26 @@ test("quick chat picks in the profile: search, a check, n/10, free lines only (t
   for (const box of await qp.locator(".qp-opt").evaluateAll((els) => els.slice(0, 6).map((e) => e.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   await qp.getByRole("button", { name: "Done" }).first().click();
   await qp.getByRole("button", { name: "Take out blunder" }).click();
-  const phonePicks = ["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "Defend the king!", "Go for mate!", "GG", "Thanks!", "Push the pawns!"];
+  const phonePicks = ["Good luck!", "Have fun!", "Nice move!", "Wow!", "GG", "Thanks!", "Push the pawns!"];
   await expect.poll(() => savedPicks(phone)).toEqual({
-    lines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "defend-king", "go-mate", "gg", "thanks", "push-pawns"],
+    lines: ["good-luck", "have-fun", "nice-move", "wow", "gg", "thanks", "push-pawns"],
     emoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-clock"],
   });
   expect(await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
-  // The computer: 9 of its 10 free lines (the chat packs are off, Nov 8).
+  // The computer: 6 of its 7 free lines (the chat packs are off, Nov 8), a plan among them.
   const dq = desk.locator(".qp");
   await dq.getByRole("button", { name: /Choose lines/ }).click();
   await dq.getByRole("button", { name: "Take out Thanks!" }).click();
   await dq.getByRole("button", { name: "Take out Oops…" }).click();
+  await dq.getByRole("button", { name: "Take out Have fun!" }).click();
   await dq.getByPlaceholder("Search lines or packs").fill("hi all");
   await dq.getByRole("checkbox", { name: "Hi all!" }).click();
-  await expect(dq.locator(".qp-lines .qp-count")).toHaveText("9/10");
-  const deskPicks = ["Good luck!", "Have fun!", "Nice move!", "Wow!", "Trust the crowd", "Defend the king!", "Go for mate!", "GG", "Hi all!"];
-  await expect.poll(() => savedPicks(desk)).toMatchObject({ lines: ["good-luck", "have-fun", "nice-move", "wow", "trust-crowd", "defend-king", "go-mate", "gg", "hi-all"] });
+  await dq.getByPlaceholder("Search lines or packs").fill("defend");
+  await dq.getByRole("checkbox", { name: "Defend the king!" }).click();
+  await expect(dq.locator(".qp-lines .qp-count")).toHaveText("6/7");
+  const deskPicks = ["Good luck!", "Nice move!", "Wow!", "GG", "Hi all!", "Defend the king!"];
+  await expect.poll(() => savedPicks(desk)).toMatchObject({ lines: ["good-luck", "nice-move", "wow", "gg", "hi-all", "defend-king"] });
 
   // Into a match (a fresh load: the picks come from the account).
   for (const p of [desk, phone]) {

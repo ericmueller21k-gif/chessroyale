@@ -4414,8 +4414,18 @@ export const RANKED_1V1 = {
   voteBothPickedMs: 1_000,
   /** The "found" moment (the versus screen's), before the vote starts on the board. */
   versusMs: 2_500,
-  /** "Timer: Blitz 3+2" over the board after the vote, before White's first move. */
+  /**
+   * The vote's result, on the vote's own board (Eric, Dec 13: "it should flash the middle one green and then it should say which one
+   * while still on that voting screen"): the zone the control belongs to flashes green (the 50 v 50 vote's pick: three blinks) and the
+   * line says the control ("Blitz 3+2"). Was "Timer: Blitz 3+2" over the board until Dec 13. docs/decisions/2026-12-13-duel-start.md.
+   */
   overlayMs: 1_500,
+  /**
+   * Then a countdown before White's first move window opens (Eric, Dec 13: "a 5-second countdown timer in the middle"): 5, 4, 3, 2, 1
+   * over the board's middle, while each player can say a quick line from their pawn. The game's start is `overlayMs + countdownMs`
+   * after the vote closes (one rule for every 1 v 1: ranked, the bot's, the town's, the residents', the Weekly Cup's).
+   */
+  countdownMs: 5_000,
   /** A game whose two players aren't both connected this long after it was made is called off (nothing recorded). */
   joinSeconds: 10,
   /** Each player's first move must come within this long (White's from the start, Black's from White's), or the game is aborted: no rank change. */
@@ -5151,12 +5161,17 @@ export const QUICK_CHAT = {
   lobbyFeedLines: 2,
   /**
    * The profile's picks (Quick chat and emoji): the lines and emoji a player sees in their games, in their order.
-   * At most this many lines, and this many emoji (one row on a phone's full-width chat, no scrolling).
+   * At most this many lines, and this many emoji (one row on a phone's full-width chat, no scrolling). Lines were 10 until Dec 13 (Eric:
+   * "I have lines 10 out of 10… 7's fine"): the 1 v 1's start shows them as one row of buttons on your side of the board. A stored
+   * list longer than this is read as its first `maxLines` (cleanChatPickList), so nothing needed moving.
    */
-  maxLines: 10,
+  maxLines: 7,
   maxEmoji: 8,
-  /** Everyone's picks until they choose their own (new and existing players alike): free lines and emoji only. */
-  defaultLines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "trust-crowd", "defend-king", "go-mate", "gg", "thanks"] as readonly string[],
+  /**
+   * Everyone's picks until they choose their own (new and existing players alike): free lines and emoji only. Dec 13: the three crowd
+   * lines ("trust-crowd", "defend-king", "go-mate") left the defaults with the cap of 7; anyone can still pick them.
+   */
+  defaultLines: ["good-luck", "have-fun", "nice-move", "wow", "oops", "gg", "thanks"] as readonly string[],
   /** Our pixel emoji (core/chat.ts PIXEL_EMOJI, since Dec 3: no system emoji in chat). */
   defaultEmoji: ["px-happypawn", "px-crown", "px-knight", "px-rook", "px-trophy", "px-brilliant", "px-blunder", "px-clock"] as readonly string[],
   /**

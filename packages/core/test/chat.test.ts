@@ -129,11 +129,11 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
   const all = CHAT_PACKS.map((p) => p.id);
   const texts = (ids: readonly string[]) => chatSays(ids).map((s) => s.text);
 
-  it("the caps and the defaults are in settings: 10 sensible free lines and the 8 free emoji, for everyone who hasn't chosen", () => {
-    expect(QUICK_CHAT.maxLines).toBe(10);
+  it("the caps and the defaults are in settings: 7 sensible free lines (Dec 13, was 10) and the 8 free emoji, for everyone who hasn't chosen", () => {
+    expect(QUICK_CHAT.maxLines).toBe(7);
     expect(QUICK_CHAT.maxEmoji).toBe(8);
     const d = defaultChatPicks();
-    expect(texts(d.lines)).toEqual(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "Trust the crowd", "Defend the king!", "Go for mate!", "GG", "Thanks!"]);
+    expect(texts(d.lines)).toEqual(["Good luck!", "Have fun!", "Nice move!", "Wow!", "Oops…", "GG", "Thanks!"]);
     expect(d.lines).toEqual(QUICK_CHAT.defaultLines);
     // The free emoji, all of them: nobody's emoji row changes.
     expect(texts(d.emoji).join(" ")).toBe(":happypawn: :crown: :knight: :rook: :trophy: :brilliant: :blunder: :clock:");
@@ -189,7 +189,7 @@ describe("quick chat: picks (the profile's Quick chat and emoji)", () => {
   });
 
   it("getting a pack: its lines fill the empty slots in its order, up to the cap; full picks don't change", () => {
-    const some: ChatPicks = { lines: ["gg", "wow", "oops", "thanks", "so-close", "hi-all", "lets-go", "rematch"], emoji: ["px-brilliant"] };
+    const some: ChatPicks = { lines: ["gg", "wow", "oops", "thanks", "so-close"], emoji: ["px-brilliant"] };
     const got = chatPicksAfterGetting(some, "godking");
     expect(texts(got.added)).toEqual(["For the crown!", "Not while I stand!"]);
     expect(got.picks.lines).toEqual([...some.lines, "gk-crown", "gk-stand"]);

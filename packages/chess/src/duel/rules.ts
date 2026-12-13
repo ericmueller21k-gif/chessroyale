@@ -6,7 +6,7 @@ import { START_FEN } from "../rules.ts";
  * Ranked 1 v 1's game (pure: the server's game object and the app's bot game both play by it; docs/areas/ranked.md).
  * Normal chess between two players with real clocks, after a ten-second vote on the time control (it closes a beat after both
  * have picked, RANKED_1V1.voteBothPickedMs):
- *   - vote → overlay ("Timer: Blitz 3+2") → play → over;
+ *   - vote → overlay (the vote's result, then the countdown: RANKED_1V1.overlayMs + countdownMs) → play → over;
  *   - each first move has RANKED_1V1.firstMoveSeconds, untimed (the clocks start after Black's first move, as on the
  *     big chess sites); a first move that doesn't come aborts the game: no result, no rank change;
  *   - after that a Fischer clock: the mover's thinking comes off their clock and the increment goes on after the move;
@@ -58,7 +58,7 @@ export interface DuelState {
   control: string | null;
   /** A test's own clock (seconds for each side, no increment), whatever the vote says. */
   testSeconds: number | null;
-  /** When play begins (after the overlay): White's first move window starts here. */
+  /** When play begins (after the vote's result and the countdown): White's first move window starts here. */
   startsAt: number | null;
   fen: string;
   /** The moves (UCI and SAN), and how long each mover took (ms, the server's own times). */
@@ -94,7 +94,9 @@ export interface DuelRules {
   voteMs: number;
   /** Both picks in: the vote closes this long after the second, if that's sooner than its end. */
   bothPickedMs: number;
+  /** The vote's result (its zone flashes, the line says the control), then the countdown: play starts after both. */
   overlayMs: number;
+  countdownMs: number;
   firstMoveMs: number;
   drawOfferEveryMoves: number;
 }
@@ -103,6 +105,7 @@ export const duelRules = (s = RANKED_1V1): DuelRules => ({
   voteMs: s.voteSeconds * 1000,
   bothPickedMs: s.voteBothPickedMs,
   overlayMs: s.overlayMs,
+  countdownMs: s.countdownMs,
   firstMoveMs: s.firstMoveSeconds * 1000,
   drawOfferEveryMoves: s.drawOfferEveryMoves,
 });
@@ -163,7 +166,7 @@ export function firstMoveBy(s: DuelState, rules: DuelRules = duelRules()): numbe
   return s.turnAt + (s.event?.firstMoveMs ?? rules.firstMoveMs);
 }
 
-/** Abort, rather than resign: before both players have made their first move (the vote and the overlay included). Never in a Weekly Cup game. */
+/** Abort, rather than resign: before both players have made their first move (the vote, its result and the countdown included). Never in a Weekly Cup game. */
 export const canAbort = (s: DuelState) => !s.event && s.phase !== "over" && s.moves.length < 2;
 
 function finish(s: DuelState, result: DuelResult, reason: DuelReason, by: Color | null, at: number): DuelState {
@@ -186,7 +189,7 @@ export function canMate(fen: string, c: Color): boolean {
 
 /**
  * Moves the game on to `now`: the vote closes (the control from both picks: votedControl), play begins after the
- * overlay, a first move that didn't come aborts, a flag falls. Anything that acts on the game calls this first, so
+ * vote's result and the countdown (`startsAt`), a first move that didn't come aborts, a flag falls. Anything that acts on the game calls this first, so
  * a move after the flag is never played.
  */
 export function tick(s: DuelState, now: number, rules: DuelRules = duelRules()): DuelState {
@@ -194,7 +197,7 @@ export function tick(s: DuelState, now: number, rules: DuelRules = duelRules()):
   if (g.phase === "vote" && now >= g.voteEndsAt) {
     const control = g.fixed ? duelControl(g.fixed) : votedControl(g.picks.w, g.picks.b);
     const ms = (g.testSeconds ?? control.baseSeconds) * 1000;
-    g = { ...g, phase: "overlay", control: control.id, clocks: { w: ms, b: ms }, startsAt: g.voteEndsAt + rules.overlayMs };
+    g = { ...g, phase: "overlay", control: control.id, clocks: { w: ms, b: ms }, startsAt: duelStartsAt(g.voteEndsAt, rules) };
   }
   if (g.phase === "overlay" && now >= g.startsAt!) g = { ...g, phase: "play", turnAt: g.startsAt! };
   if (g.phase !== "play") return g;
@@ -213,6 +216,9 @@ export function tick(s: DuelState, now: number, rules: DuelRules = duelRules()):
   }
   return g;
 }
+
+/** When play starts for a vote that closes at `voteEndsAt`: after the vote's result (`overlayMs`) and the countdown (`countdownMs`). */
+export const duelStartsAt = (voteEndsAt: number, rules: Pick<DuelRules, "overlayMs" | "countdownMs"> = duelRules()) => voteEndsAt + rules.overlayMs + rules.countdownMs;
 
 /** When `tick` next has something to do (null: nothing until someone acts, or the game is over). */
 export function nextDeadline(s: DuelState, rules: DuelRules = duelRules()): number | null {

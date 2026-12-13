@@ -223,7 +223,7 @@ describe("the 1 v 1 game object", () => {
     // The vote, the overlay, play: on its alarms.
     vi.setSystemTime(T0 + RANKED_1V1.versusMs + 100);
     await game.webSocketMessage(w as never, JSON.stringify({ t: "pick", zone: "bullet" }));
-    for (const t of [T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs]) {
+    for (const t of [T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs)]) {
       expect(rt.alarm).toBe(t);
       vi.setSystemTime(t);
       await game.alarm();
@@ -264,7 +264,7 @@ describe("the 1 v 1 game object", () => {
     const b = rt.socket("b", rt.bob.id);
     await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
     await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
-    for (const t of [T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs]) {
+    for (const t of [T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs)]) {
       vi.setSystemTime(t);
       await game.alarm();
     }
@@ -305,7 +305,7 @@ describe("the 1 v 1 game object", () => {
       const b = rt.socket("b", rt.bob.id);
       await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
       await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
-      for (const t of [base + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, base + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs]) {
+      for (const t of [base + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000, base + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs)]) {
         vi.setSystemTime(t);
         await game.alarm();
       }
@@ -372,7 +372,7 @@ describe("the 1 v 1 game object", () => {
     const b = rt.socket("b", rt.bob.id);
     await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
     await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
-    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs));
     await game.alarm();
     await game.alarm();
     rt.slow.hang = true;
@@ -420,7 +420,7 @@ describe("the 1 v 1 game object", () => {
       const b = rt.socket("b", rt.bob.id);
       await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
       await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
-      vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+      vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs));
       await game.alarm();
       await game.alarm();
       for (const [i, m] of ["f2f3", "e7e5", "g2g4", "d8h4"].entries()) {
@@ -447,7 +447,7 @@ describe("the 1 v 1 game object", () => {
     expect(w.last("welcome")).toBeUndefined();
     await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
     await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
-    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs));
     await game.alarm();
     await game.alarm();
     await game.webSocketMessage(w as never, JSON.stringify({ t: "move", uci: "e2e4", ply: 0 }));
@@ -493,7 +493,7 @@ describe("a game's recording waits out a D1 outage (Nov 10, finding 7: before, f
     const b = rt.socket("b", rt.bob.id);
     await game.webSocketMessage(w as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
     await game.webSocketMessage(b as never, JSON.stringify({ t: "hello", v: DUEL_PROTOCOL }));
-    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs);
+    vi.setSystemTime(T0 + RANKED_1V1.versusMs + RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs));
     await game.alarm();
     await game.alarm();
     rt.slow.down = true;

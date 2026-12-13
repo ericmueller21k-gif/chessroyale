@@ -11,7 +11,8 @@ import { DuelCore, newDuelRecord, type DuelIO, type DuelOutgoing, type DuelRecor
 const T0 = 1_800_000_000_000;
 const VERSUS = RANKED_1V1.versusMs;
 const VOTE = RANKED_1V1.voteSeconds * 1000;
-const OVERLAY = RANKED_1V1.overlayMs;
+/** From the vote's close to play: its result, then the countdown (Dec 13). */
+const OVERLAY = RANKED_1V1.overlayMs + RANKED_1V1.countdownMs;
 const FIRST = RANKED_1V1.firstMoveSeconds * 1000;
 
 const player = (uid: string, name: string): DuelPlayerView => ({ uid, name, look: null, rank: rankView(null) });
@@ -93,6 +94,13 @@ describe("1 v 1's room: the timeline", () => {
     expect(r.core().nextAlarm).toBe(close);
     r.at(close);
     expect(r.last("w", "game")?.game).toMatchObject({ phase: "overlay", control: "blitz", clock: { baseSeconds: 180, incrementSeconds: 2 } });
+    // (Dec 13: the vote's result, then the 5-second countdown; the room's alarm is play's start, and nothing starts before it.)
+    expect(r.last("w", "game")?.game.startsAt).toBe(close + RANKED_1V1.overlayMs + RANKED_1V1.countdownMs);
+    expect(r.core().nextAlarm).toBe(close + OVERLAY);
+    r.at(close + OVERLAY - 1);
+    expect(r.core().phase()).toBe("overlay");
+    r.send("w", { t: "move", uci: "e2e4", ply: 0 });
+    expect(r.record.game!.moves).toEqual([]);
     r.at(close + OVERLAY);
     expect(r.last("b", "game")?.game).toMatchObject({ phase: "play", firstMoveBy: close + OVERLAY + FIRST });
   });
@@ -132,6 +140,18 @@ describe("1 v 1's room: the timeline", () => {
     r.at(start + FIRST);
     expect(r.last("w", "game")?.game.end).toMatchObject({ result: "aborted", reason: "no_first_move", by: "w" });
     expect(r.core().takeFinished()).toMatchObject({ result: "aborted", conduct: { w: "dodge" } });
+  });
+
+  it("Abort in the countdown before play (Dec 13): the game is called off, the presser's dodge, as during the vote", () => {
+    const r = started();
+    r.set(T0 + VERSUS + 100);
+    r.send("w", { t: "pick", zone: "blitz" });
+    r.at(T0 + VERSUS + VOTE);
+    r.at(T0 + VERSUS + VOTE + RANKED_1V1.overlayMs + 2000);
+    expect(r.core().phase()).toBe("overlay");
+    r.send("b", { t: "resign" });
+    expect(r.core().end).toMatchObject({ result: "aborted", reason: "abort", by: "b" });
+    expect(r.core().takeFinished()?.conduct).toEqual({ b: "dodge" });
   });
 
   it("Abort (resign before both first moves): in the versus moment, the vote, or after White's first move", () => {

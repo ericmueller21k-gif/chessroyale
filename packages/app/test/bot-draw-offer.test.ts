@@ -32,7 +32,7 @@ type Game = InstanceType<typeof import("../src/duel.ts").BotDuel>;
 /** Past the vote and the overlay, both first moves made, your move. */
 async function toYourMove(g: Game) {
   g.pick("rapid");
-  await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 500);
+  await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 500);
   for (let i = 0; i < 20; i++) {
     const s = g.snapshot();
     if (s.phase === "play" && s.moves.length >= 2 && toMove(s.moves) === s.you) return;
@@ -100,7 +100,7 @@ describe("a draw offered to a bot", () => {
       engine.move = broken;
       const g = new BotDuel(1400, { name: "Tempo Tess (bot)", look: null });
       g.pick("rapid");
-      await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + RANKED_1V1.overlayMs + 500);
+      await vi.advanceTimersByTimeAsync(RANKED_1V1.voteSeconds * 1000 + (RANKED_1V1.overlayMs + RANKED_1V1.countdownMs) + 500);
       const you = g.snapshot().you;
       let made = 0;
       for (let i = 0; i < 30 && made < 3; i++) {

@@ -91,12 +91,13 @@ test("two players in a Default queue chat before the match starts: each sees the
   else expect(before.chat.x + before.chat.width).toBeLessThanOrEqual(before.seats.x);
   expect(before.chat.height).toBeGreaterThanOrEqual(120);
 
-  // Ann says hello; Bo sees it with Ann's name (from the lobby). A plan goes too: there are no teams yet.
+  // Ann says hello; Bo sees it with Ann's name (from the lobby). A reaction goes too (a team's line in a match): there are no teams yet.
+  // (Dec 13: a reaction since the cap of 7 lines took the crowd's plans out of the defaults.)
   await quickLine(ann, ".qchat-lobby", "Good luck!");
   await expect(ann.locator(".qchat-lobby .qline.you", { hasText: "Good luck!" })).toBeVisible();
   await expect(bo.locator(".qchat-lobby .qline", { hasText: "Good luck!" }).filter({ hasText: "Ann Lobby" })).toBeVisible();
-  await quickLine(bo, ".qchat-lobby", "Defend the king!");
-  await expect(ann.locator(".qchat-lobby .qline", { hasText: "Defend the king!" }).filter({ hasText: "Bo Lobby" })).toBeVisible();
+  await quickLine(bo, ".qchat-lobby", "Nice move!");
+  await expect(ann.locator(".qchat-lobby .qline", { hasText: "Nice move!" }).filter({ hasText: "Bo Lobby" })).toBeVisible();
   // Right after sending, Bo's buttons gray out (one line every 3 s), as in the match.
   await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   await expect(bo.locator(".qchat-lobby .qtype .qchip", { hasText: "Wow!" })).toBeDisabled();
@@ -127,7 +128,7 @@ test("two players in a Default queue chat before the match starts: each sees the
   const people = lines.filter((l: any) => /^p\d/.test(l.from));
   expect(people.map((l: any) => [l.say, l.lobby])).toEqual([
     ["good-luck", true],
-    ["defend-king", true],
+    ["nice-move", true],
   ]);
   expect(lines.filter((l: any) => l.lobby && !/^p\d/.test(l.from)).length).toBeGreaterThanOrEqual(1);
   // On the match's screen, once its panel shows: the lobby's line, tagged "lobby" where tags show (a computer).
@@ -137,7 +138,7 @@ test("two players in a Default queue chat before the match starts: each sees the
   } else {
     // (Nov 1: on a phone the chat is a tab over the scoreboard; the lobby's lines are there once it's open.)
     await ann.getByRole("button", { name: "Chat", exact: true }).click();
-    await expect(ann.locator(".under-board .qchat-tab .qline", { hasText: "Defend the king!" })).toBeVisible();
+    await expect(ann.locator(".under-board .qchat-tab .qline", { hasText: "Nice move!" })).toBeVisible();
   }
   expect(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
