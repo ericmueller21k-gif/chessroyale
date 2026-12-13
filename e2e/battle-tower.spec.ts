@@ -479,7 +479,7 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   expect(await page.evaluate(() => (window as any).__shopAside?.() ?? null)).toMatchObject({ near: true });
   // (His shop, a page over the room since Dec 5 (Eric's pick B): your tickets (none yet) and his shelf's three slots. v2 (Dec 7): only the
   // items your best floor has unlocked that are built take a slot, so a new player's counter holds three of those unlocked from the start
-  // (phase B: five are built), all common; the foot says more unlock as you climb. Whole on screen. The first is sent as one you could buy,
+  // (common ones and two uncommon, Roadblock and Freeze); the foot says more unlock as you climb. Whole on screen. The first is sent as one you could buy,
   // so the shop resting is its why.)
   const card = shop.getByTestId("tower-shop");
   await expect(card).toHaveAttribute("data-ready", "");
@@ -501,7 +501,9 @@ test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and
   const buy = shop.getByRole("button", { name: /^Buy for/ });
   await expect(buy).toHaveCount(1);
   await expect(slots.nth(0)).toHaveAttribute("aria-pressed", "true");
-  await expect(slots.nth(0).locator(".tws-note")).toHaveText("Common");
+  // (Its note is its own tier's word: the draw can put an uncommon one first, Roadblock or Freeze, unlocked from the start.)
+  const first = (await slots.nth(0).getAttribute("data-item")) as keyof typeof TOWER_SHOP.items;
+  await expect(slots.nth(0).locator(".tws-note")).toHaveText(TIER_WORDS[TOWER_SHOP.items[first].tier]);
   await expect(buy).toBeDisabled();
   await expect(shop.locator(".tws-why")).toHaveText("Shop resting");
   // (Your inventory (Eric, Dec 7): its label and three empty places, Buy and the refresh side by side under them, the same size.)
