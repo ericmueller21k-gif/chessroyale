@@ -30,3 +30,5 @@ before replying.** No secret values, account numbers, his home or parents' addre
   the login on Dec 4).
 - support@hunchess.com as an alias or shared mailbox in Microsoft 365 (unconfirmed).
 - Cloudflare Notifications: the usage-based billing alert.
+
+- Dec 13: Eric added the Stripe test-mode webhook (event destination, 7 events, snapshot payloads) to https://hunchess.com/api/stripe/webhook, saved STRIPE_WEBHOOK_SECRET as a Worker secret, and made the Access app "Stripe webhook" (Bypass, Everyone) for that path. Checked: an unsigned POST gets our 400 "Bad signature"; the rest of the site still asks for login.
