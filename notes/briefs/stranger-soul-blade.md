@@ -24,13 +24,16 @@ The calls (director's; change one only with a reason in your decision note):
 - **The board:** both pieces leave the board (his minor absorbed, your rook slain); then his normal move as usual (say in the note if the
   pause makes his move come next turn instead). The judge: your next move is judged on the board after it; nothing is charged to you for the
   rook.
-- **His scene** (the game pauses while it plays, as Gravity Well's): he walks or leaps to his own bishop/knight, stabs it, the piece is drawn
-  into the blade (it dissolves into light along the sword), the sword glows and radiates power, he leaps across the board to your rook and lands
-  a multi-hit combo (three or four quick slashes with hit flashes and a final heavy strike), the rook shatters, he returns to his spot. His
-  sounds: a stab, an absorb hum, a charged blade, slashes, a shatter. Use the characters' tools for his frames (`npm run preview:characters`,
-  `npm run frames:character`) and Gravity Well's scene structure; watch it frame by frame with real taps (`npm run frames:boss`) on phone and
-  computer, and a key-sizes sheet (`node scripts/key-sizes.mjs --scene …` or with steps).
-- **Text:** the banner and his one line as it lands, per docs/rules/writing.md. Not in the Handbook yet (no floor has it); docs/internal and
+- **His scene** (Eric's second description, Dec 13; the game pauses while it plays, as Gravity Well's): he goes to his own bishop/knight and
+  stabs it with one blade, lifts it into the air in front of him, stabs it with his other blade, then pulls the two blades apart and tears the
+  piece in two (a split drawing for the bishop and for the knight: each half on its own); each half hangs on one blade / in one hand, then is
+  absorbed into that blade (it dissolves into light along the sword); both blades glow, brighter than his storm's; he leaps across the board
+  to your rook and lands a multi-hit combo (three or four quick slashes with hit flashes and a final heavy two-blade strike), the rook shatters,
+  he returns to his spot. His sounds: two stabs, a tear, an absorb hum, a charged blade, slashes, a shatter. Use the characters' tools for his
+  frames (`npm run preview:characters`, `npm run frames:character`) and Gravity Well's scene structure; watch it frame by frame with real taps
+  (`npm run frames:boss`) on phone and computer, and a key-sizes sheet (`node scripts/key-sizes.mjs --scene …` or with steps).
+- **Text:** the banner and his lines, per docs/rules/writing.md: at least four lines as it begins and three as the rook falls, never the
+  same twice running (Eric, Dec 13: "every boss needs multiple lines for ults and stuff, because otherwise it gets stale"). Not in the Handbook yet (no floor has it); docs/internal and
   docs/areas/bosses.md list it as built, unplaced.
 - **Tests:** the boss kit (packages/chess/test/boss-kit.test.ts, e2e/boss-smoke.spec.ts) and unit tests for the pick (bishop first, legality,
   once a battle, waits without a minor or a rook, the server refusing a pair off its list); one e2e by the test switch: the scene plays and both
