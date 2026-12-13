@@ -12,6 +12,7 @@ import { SELECT_TINT } from "../characters/boss-select.ts";
 import { account, fetchProfile, onAccountChange, type PublicProfile } from "../account.ts";
 import type { ProfileTarget } from "../profile-nav.ts";
 import { yourRankShown } from "../ranked.ts";
+import { pgnHref } from "../pgn-download.ts";
 import {
   modeStats,
   RANKED_MODES,
@@ -388,7 +389,27 @@ const PLACEHOLDER_ROW: RecentRow = {
   rp: { text: "+18", tone: "none" },
 };
 
-function RecentCard({ rows, loading, onAll, none }: { rows: RecentRow[]; loading: boolean; onAll: () => void; none: boolean }) {
+/**
+ * A 1 v 1 game's Download PGN on your own page (Eric, Dec 13: "it's in your match history ... download the move list"). Every row on your own
+ * page keeps its room: a 1 v 1 game whose moves are no longer kept shows it greyed with why; another mode's game, which has no PGN, an
+ * empty slot of the same size.
+ */
+function PgnSlot({ row }: { row: RecentRow }) {
+  if (!row.pgn) return <span class="pp-pgn pp-pgn-none" aria-hidden="true" />;
+  if (!row.pgn.kept)
+    return (
+      <span class="pp-pgn" role="link" aria-disabled="true" title="This game's moves aren't kept anymore.">
+        PGN
+      </span>
+    );
+  return (
+    <a class="pp-pgn" href={pgnHref(row.pgn.game)} download aria-label={`Download PGN: ${row.title}`} data-testid="pp-pgn">
+      PGN
+    </a>
+  );
+}
+
+function RecentCard({ rows, loading, onAll, none, own = false }: { rows: RecentRow[]; loading: boolean; onAll: () => void; none: boolean; own?: boolean }) {
   const list = loading ? Array.from({ length: RECENT_SHOWN }, (_, i) => ({ ...PLACEHOLDER_ROW, key: `sk${i}` })) : rows;
   return (
     <section class="pp-panel pp-recent" aria-labelledby="pp-recent-title">
@@ -414,6 +435,7 @@ function RecentCard({ rows, loading, onAll, none }: { rows: RecentRow[]; loading
             </span>
             {/* (The Hidden Boss's row: his three forms in the RP change's place, a 1 v 1's alone.) */}
             {r.forms !== undefined ? <RecluseForms beaten={r.forms} class="pp-forms" /> : <span class={`pp-rpchange ${r.rp.tone}`}>{r.rp.text}</span>}
+            {own && !loading && <PgnSlot row={r} />}
           </li>
         ))}
         {!loading && none && <li class="pp-empty">No matches yet.</li>}
@@ -615,7 +637,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
 
       <div class="pp-cols">
         <RankedCard p={p} own={own} loading={loading} wide={wide} />
-        <RecentCard rows={rows} loading={loading} none={!rows.length} onAll={() => setSheet("matches")} />
+        <RecentCard rows={rows} loading={loading} none={!rows.length} own={own} onAll={() => setSheet("matches")} />
         <CosmeticsCard p={p} loading={loading} onAll={() => setSheet("cosmetics")} />
       </div>
 

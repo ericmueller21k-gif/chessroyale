@@ -24,7 +24,7 @@ import { eraseOldSales, retryRefunds, stuckRefunds } from "./purchases.ts";
 import { handleStripeWebhook, sweepCheckouts } from "./checkout.ts";
 import { refundSender, stripeOf } from "./stripe.ts";
 import { coinsDay, ledgerCheck, ledgerCheckDue } from "./ledger.ts";
-import { duelEntrant, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
+import { duelEntrant, duelPgnOf, purgeConduct, purgeDuelGames, rankedLeaves } from "./ranked.ts";
 import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLadderTicket } from "./test-ladder.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
@@ -740,6 +740,18 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }
+  }
+  // One of your games as PGN (the match history's Download PGN, Dec 13): yours only, while its moves are kept (ranked.ts duelPgnOf).
+  const pgnOf = /^\/api\/1v1\/games\/([\w-]{4,64})\.pgn$/.exec(url.pathname);
+  if (pgnOf && request.method === "GET") {
+    if (!env.DB) return json({ message: "Not available here." }, 503);
+    const me = await accountOf(request, env, waitUntil);
+    if (!me) return json({ message: "Sign in to download your games." }, 401);
+    const sql = d1Sql(env.DB);
+    await ensureSchema(sql, env.DB);
+    const pgn = await duelPgnOf(sql, me.id, pgnOf[1]!);
+    if (!pgn) return json({ message: "This game's moves aren't kept anymore." }, 404);
+    return new Response(pgn.text, { headers: { "content-type": "application/x-chess-pgn; charset=utf-8", "content-disposition": `attachment; filename="${pgn.name}"`, "cache-control": "no-store" } });
   }
   // Fair play's check of a finished game (fairplay-duel.ts): a player's device posts its numbers for the plies its outcome named.
   if (url.pathname === "/api/1v1/judge" && request.method === "POST") {

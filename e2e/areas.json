@@ -145,7 +145,7 @@
     "packages/app/src/hints.ts",
     "packages/app/src/progress.ts",
     "packages/app/src/refused.ts",
-    "public/**", "packages/app/src/components/EndScreen.tsx", "packages/app/src/components/CoinStrip.tsx", "packages/app/src/end-screen.css", "packages/app/src/town/shops/ShopRoom.tsx", "packages/app/src/town/shops/room.ts"],
+    "public/**", "packages/app/src/components/EndScreen.tsx", "packages/app/src/components/RankBar.tsx", "packages/app/src/components/CoinStrip.tsx", "packages/app/src/end-screen.css", "packages/app/src/town/shops/ShopRoom.tsx", "packages/app/src/town/shops/room.ts"],
   "none": [
     "**/*.md",
     "docs/**",
@@ -1025,6 +1025,7 @@
         "packages/chess/src/duel/**",
         "packages/app/src/duel.ts",
         "packages/app/src/ranked.ts",
+        "packages/app/src/pgn-download.ts",
         "packages/app/src/screens/Duel.tsx",
         "packages/app/src/components/SearchBar.tsx",
         "packages/app/src/search.ts",

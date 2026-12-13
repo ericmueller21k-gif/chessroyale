@@ -143,6 +143,14 @@ describe("Recent Matches", () => {
     expect(noRp).toMatchObject({ pill: { text: "WIN" }, sub: "Ranked · Oct 20", rp: { text: "—", tone: "none" } });
   });
 
+  it("a 1 v 1 game's Download PGN (Dec 13): its id, and greyed once its moves aren't kept; none from an older server, none for other modes", () => {
+    const [kept, gone, old] = recentRows([{ ...duels[0]!, game: "G1", pgn: true }, { ...duels[1]!, game: "G2", pgn: false }, duels[2]!], [], NOW);
+    expect(kept!.pgn).toEqual({ game: "G1", kept: true });
+    expect(gone!.pgn).toEqual({ game: "G2", kept: false });
+    expect(old!.pgn).toBeUndefined();
+    expect(recentRows([], [other({})], NOW)[0]!.pgn).toBeUndefined();
+  });
+
   it("a raid: WIN if the boss fell, else LOSS; 'vs. <boss>' with the boss's face; Casual", () => {
     const [won, lost] = recentRows([], [other({ mode: "boss", bossId: "gingerbread", bossElo: 1500, won: true, playedAt: before(5) }), other({ mode: "boss", bossId: "clown", bossElo: 1900, won: false, survived: true, playedAt: before(6) })], NOW);
     expect(won).toMatchObject({ pill: { text: "WIN", tone: "win" }, title: "vs. Ginger", sub: "Casual · 5h ago", rp: { text: "—" }, face: { kind: "boss", id: "gingerbread" } });

@@ -741,10 +741,13 @@ test("Eric's column rule (Nov 25): every column on the board's top and bottom li
 const TOUCH = ["390x844", "430x932", "768x1024", "844x390", "1024x768", "1180x820"] as const;
 // (768 × 1024 since Dec 2, #1174: an upright touch screen 700 px wide or more takes the phone's layout at the window's full width (Eric,
 // Dec 2; media.ts), so the board is 693 px there (672 in a duel), was 531 in the phone's column.)
+// (1024 × 768 and 1180 × 820 since Dec 13: a touch screen on its side, a tablet, lays its page out as the laptop's, 1366 px wide in a 768 px
+// frame (tablet-across.ts, Dec 8 and Dec 13), so these are the laptop's boards in CSS px of that page, lower by the frame's bar above it.
+// Until the window re-checked on resize (Dec 13) this test's resized window kept the phone's layout there, and its numbers were that.)
 const MAIN_TOUCH: Record<"alone" | "crowd" | "duel", Record<(typeof TOUCH)[number], [number, number, number]>> = {
-  alone: { "390x844": [14, 153, 360], "430x932": [14, 153, 400], "768x1024": [37, 153, 693.3], "844x390": [292, 175, 259], "1024x768": [96, 133, 464], "1180x820": [384, 133, 402.7] },
-  crowd: { "390x844": [14, 70, 360], "430x932": [14, 70, 400], "768x1024": [37, 70, 693.3], "844x390": [292, 85, 259], "1024x768": [52, 95, 552], "1180x820": [384, 95, 402.7] },
-  duel: { "390x844": [14, 90, 360], "430x932": [14, 90, 400], "768x1024": [47, 90, 672], "844x390": [312, 104, 219], "1024x768": [69, 114, 517], "1180x820": [121, 114, 568] },
+  alone: { "390x844": [14, 153, 360], "430x932": [14, 153, 400], "768x1024": [37, 153, 693.3], "844x390": [292, 175, 259], "1024x768": [358, 203.3, 642.7], "1180x820": [358, 165.8, 642.7] },
+  crowd: { "390x844": [14, 70, 360], "430x932": [14, 70, 400], "768x1024": [37, 70, 693.3], "844x390": [292, 85, 259], "1024x768": [458, 172, 589.3], "1180x820": [458, 134.5, 589.3] },
+  duel: { "390x844": [14, 90, 360], "430x932": [14, 90, 400], "768x1024": [47, 90, 672], "844x390": [312, 104, 219], "1024x768": [292, 180, 658.7], "1180x820": [292, 142.5, 658.7] },
 };
 async function touchPage(browser: Browser) {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 390, height: 844 } });

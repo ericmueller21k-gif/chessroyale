@@ -1,4 +1,6 @@
-import { RANKED_1V1, RANK_PROTECTION_LINE, rankSteps, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, RANK_PROTECTION_LINE, rankSteps, type RankStep, type RankView } from "@chessroyale/core";
+import type { ComponentChildren } from "preact";
+import { ranked1v1Rank } from "../ranked.ts";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RankEmblem } from "./RankEmblem.tsx";
@@ -34,9 +36,38 @@ export function DuelRankButton({ rank, who }: { rank: RankView; who: string }) {
   );
 }
 
-/** Every rank, the highest first, each with its emblem and the RP it starts at; `rank`'s own marked (placements: the last row). */
+/** One rank's row: its emblem, its name and rough Elo, the player's name if it's theirs, and the RP it starts at. */
+function RankRow({ r, on, tag }: { r: RankStep; on: boolean; tag: (on: boolean) => ComponentChildren }) {
+  return (
+    <li class={`rk-row${on ? " on" : ""}`} style={{ "--rank": r.color }} aria-current={on ? "true" : undefined}>
+      <RankEmblem id={r.emblem} />
+      <span class="rk-title">
+        <span class="rk-name">{r.title}</span>
+        <span class="rk-elo">{elo(r.elo.from, r.elo.to)}</span>
+      </span>
+      {tag(on)}
+      <span class="rk-from">
+        {r.top ? `Top ${r.top} · ` : ""}
+        {r.from} RP
+      </span>
+    </li>
+  );
+}
+
+const elo = (from: number, to: number | null) => `≈ ${to === null ? `${from}+` : `${from}–${to}`} Elo`;
+
+/**
+ * Every rank, the highest first, each with its emblem and the RP it starts at; `rank`'s own marked (placements: the last row).
+ *
+ * Folded by tier (Eric, Dec 13: "too messy to have to scroll ... I like the idea of tapping and then being able to unfold each one"): the
+ * top two tiers (no divisions) are rows of their own; every other tier is one row with its emblem, name, rough Elo and the RP it starts at,
+ * and a tap unfolds its divisions I to V (each as before), a tap again folds it, as the crates' odds do. The marked rank's tier, and your
+ * own, start unfolded. The box keeps one height (styles.css `.rk-sheet`): only the list inside it scrolls.
+ */
 export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string; onClose: () => void }) {
   const list = useRef<HTMLOListElement>(null);
+  const mine = ranked1v1Rank();
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([rank.tier, mine?.tier ?? ""].filter(Boolean)));
   useLayoutEffect(() => {
     // (The list alone scrolls, the marked row to its middle: scrollIntoView would scroll the sheet too, its title and ✕ out of view.)
     const ol = list.current;
@@ -45,6 +76,18 @@ export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string
   }, []);
   const placing = rank.placement !== null;
   const tag = (on: boolean) => on && <span class="rk-who">{who}</span>;
+  const steps = rankSteps().reverse();
+  const tops = steps.filter((r) => r.top !== null);
+  // (The tiers with divisions, highest first; each one's divisions I to V, as the list had them.)
+  const tiers = RANKED_1V1.tiers
+    .map((t) => ({ t, divs: steps.filter((r) => r.top === null && r.emblem.startsWith(`${t.name.toLowerCase()}-d`)) }))
+    .reverse();
+  const toggle = (tier: string) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(tier)) next.add(tier);
+      return next;
+    });
   return (
     <Sheet id="rk-title" title="Ranks" onClose={onClose} class="rk-sheet">
       <p class="rk-line">
@@ -56,22 +99,37 @@ export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string
         <b>Rank Protection.</b> {RANK_PROTECTION_LINE}
       </p>
       <ol class="rk-list" ref={list}>
-        {rankSteps()
-          .reverse()
-          .map((r) => {
-            const on = !placing && rank.emblem === r.emblem;
-            return (
-              <li key={r.emblem} class={`rk-row${on ? " on" : ""}`} style={{ "--rank": r.color }} aria-current={on ? "true" : undefined}>
-                <RankEmblem id={r.emblem} />
+        {tops.map((r) => (
+          <RankRow key={r.emblem} r={r} on={!placing && rank.emblem === r.emblem} tag={tag} />
+        ))}
+        {tiers.map(({ t, divs }) => {
+          const unfolded = open.has(t.name);
+          const first = divs[divs.length - 1]!;
+          const best = divs[0]!;
+          const here = !placing && rank.tier === t.name;
+          return (
+            <li key={t.name} class={`rk-tier${unfolded ? " open" : ""}`} style={{ "--rank": t.color }}>
+              <button type="button" class={`rk-fold${here ? " here" : ""}`} aria-expanded={unfolded} onClick={() => toggle(t.name)} data-testid="rk-fold">
+                <RankEmblem id={best.emblem} />
                 <span class="rk-title">
-                  <span class="rk-name">{r.title}</span>
-                  <span class="rk-elo">≈ {r.elo.to === null ? `${r.elo.from}+` : `${r.elo.from}–${r.elo.to}`} Elo</span>
+                  <span class="rk-name">{t.name}</span>
+                  <span class="rk-elo">{elo(first.elo.from, best.elo.to)}</span>
                 </span>
-                {tag(on)}
-                <span class="rk-from">{r.top ? `Top ${r.top} · ` : ""}{r.from} RP</span>
-              </li>
-            );
-          })}
+                {here && !unfolded && <span class="rk-who">{who}</span>}
+                <span class="rk-from">{first.from} RP</span>
+                <span class="tier-chev" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+              {/* (Its divisions stay in the page folded, only not drawn, so the list's rows are the same ones.) */}
+              <ol class="rk-divs" hidden={!unfolded}>
+                {divs.map((r) => (
+                  <RankRow key={r.emblem} r={r} on={!placing && rank.emblem === r.emblem} tag={tag} />
+                ))}
+              </ol>
+            </li>
+          );
+        })}
         <li class={`rk-row rk-placing${placing ? " on" : ""}`} aria-current={placing ? "true" : undefined}>
           <RankEmblem id={null} />
           <span class="rk-title">

@@ -906,8 +906,7 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     const m = await white.evaluate(() => {
       const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
       const btns = [...document.querySelectorAll(".dv-end-col .dv-result-actions .btn")].map((x) => x.getBoundingClientRect());
-      const lines = [...document.querySelectorAll(".dv-end-col .qgroup-lines:not(.emoji) .qchip")].map((x) => x.textContent);
-      return { col: r(".dv-end-col"), menu: r(".gm-frame > .fd-side"), area: r(".board-area"), title: r(".es-title"), feed: r(".dv-end-col .qfeed"), btns: btns.map((x) => ({ x: x.left, y: x.top, w: x.width, h: x.height })), lines, steps: !!document.querySelector(".dv-strip.dv-you [data-testid=dv-steps]") };
+      return { col: r(".dv-end-col"), menu: r(".gm-frame > .fd-side"), area: r(".board-area"), title: r(".es-title"), head: r(".dv-end-col .es-head"), links: r(".dv-end-col .dv-end-links"), home: r(".dv-end-col .dv-result-actions .btn-secondary"), chat: r("[data-testid=dv-open-chat]"), inCol: document.querySelectorAll(".dv-end-col .dv-chat").length, btns: btns.map((x) => ({ x: x.left, y: x.top, w: x.width, h: x.height })), steps: !!document.querySelector(".dv-strip.dv-you [data-testid=dv-steps]") };
     });
     expect(m.title.top, `${at}, the end page: "Defeat" in view`).toBeGreaterThanOrEqual(0);
     expect(m.col.left, `${at}, the end page: the column right of the board`).toBeGreaterThan(m.area.right);
@@ -918,26 +917,33 @@ test("real screens (Nov 25): a ranked game and its end page on laptop 1536×730,
     expect(m.btns.length).toBe(2);
     expect(m.btns[1]!.y, `${at}, the end page: Play again and Home stacked`).toBeGreaterThan(m.btns[0]!.y + m.btns[0]!.h - 1);
     expect(Math.abs(m.btns[0]!.w - m.col.width), `${at}, the end page: the column's width`).toBeLessThanOrEqual(1);
-    expect(m.lines, `${at}, the end page: no lines in the column until the quick chat button is tapped`).toEqual([]);
-    expect(m.feed.height, `${at}, the end page: the chat's messages`).toBeGreaterThanOrEqual(40);
+    // (The chat opens from "Open chat" at Home's bottom right, Eric, Dec 13: no chat in the column; Download PGN on the same row's left.)
+    expect(m.inCol, `${at}, the end page: no chat in the column`).toBe(0);
+    expect(m.chat.top, `${at}, the end page: Open chat under Home`).toBeGreaterThanOrEqual(m.home.bottom - 1);
+    expect(Math.abs(m.chat.right - m.home.right), `${at}, the end page: Open chat at Home's right`).toBeLessThanOrEqual(8);
     await expect(white.getByTestId("es-earned-rp")).toHaveCount(0);
     // Eric's spacing rule (Nov 25): one gap between every container of the right column, nothing stretched, the block centered.
     await expectEvenGaps(white, ".dv-end-col", s.name);
-    // The result's column spans the board's height on every window (on a tall one it's the laptop's, scaled, Dec 2): "Victory!"/"Defeat"
-    // within 6% of the board's height from its top, the chat's foot within 6% from its foot. (At 2048 × 1152 the column filled 73% before.)
-    const [head, foot] = await white.evaluate(() => [document.querySelector(".dv-end-col .es-head")!.getBoundingClientRect().top, document.querySelector(".dv-end-col > .dv-chat")!.getBoundingClientRect().bottom] as const);
-    expect(head - e.board!.y, `${at}, the end page: the column's head near the board's top`).toBeLessThanOrEqual(0.06 * e.board!.h);
-    expect(e.board!.b - foot, `${at}, the end page: the chat's foot near the board's foot`).toBeLessThanOrEqual(0.06 * e.board!.h);
-    // The end page's chat. Ann may chat: the four post-game lines are behind the field's quick chat button. Bo, a guest: the same field
-    // greyed with why, its quick chat button greyed, and no lines.
+    // The stack (the result to the row under Home) centered in the column, whole: as much room above it as under it (Dec 13: with the chat
+    // in its own window the stack is shorter than the board; until then the chat filled the column to the board's foot).
+    expect(m.head.top, `${at}, the end page: the stack inside the column`).toBeGreaterThanOrEqual(m.col.top - 1);
+    expect(m.links.bottom, `${at}, the end page: the stack inside the column`).toBeLessThanOrEqual(m.col.bottom + 1);
+    expect(Math.abs(m.head.top - m.col.top - (m.col.bottom - m.links.bottom)), `${at}, the end page: the stack centered`).toBeLessThanOrEqual(2);
+    // The end page's chat, in its window. Ann may chat: the four post-game lines are behind the field's quick chat button. Bo, a guest: the
+    // same field greyed with why, its quick chat button greyed, and no lines. The X closes it.
     await expect(black.getByTestId("es-title")).toHaveText("Victory!");
-    const endChat = (p: Page) => p.locator(".dv-end-col .dv-chat");
+    for (const p of [a, b]) await p.getByTestId("dv-open-chat").click();
+    const endChat = (p: Page) => p.getByRole("dialog", { name: "Chat" }).locator(".dv-chat");
+    await expect(endChat(a).locator(".qfeed"), `${at}, the end page: the chat's messages`).toBeVisible();
+    expect((await endChat(a).locator(".qfeed").boundingBox())!.height, `${at}, the end page: the chat's messages`).toBeGreaterThanOrEqual(120);
     await endChat(a).getByRole("button", { name: "Quick chat: your lines" }).click();
     await expect(endChat(a).locator(".qgroup-lines:not(.emoji) .qchip"), `${at}, the end page: the post-game lines, one tap away`).toHaveText(["GG", "Well played", "Thanks!", "Rematch?"]);
     await expect(endChat(b).getByRole("textbox", { name: "Send a message" }), `${at}, the end page: a guest's field greyed`).toBeDisabled();
     await expect(endChat(b).getByRole("textbox", { name: "Send a message" })).toHaveAttribute("placeholder", "Sign in to chat.");
     await expect(endChat(b).getByRole("button", { name: "Quick chat: your lines" })).toBeDisabled();
     await expect(endChat(b).locator(".qchip"), `${at}, the end page: no lines for a guest`).toHaveCount(0);
+    await b.getByRole("button", { name: "Close chat" }).click();
+    await expect(b.getByTestId("dv-chat-window")).toHaveCount(0);
     for (const p of [a, b]) await p.context().close();
   }
 });

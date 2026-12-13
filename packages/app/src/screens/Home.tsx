@@ -46,7 +46,7 @@ import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
 import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, MODE_RANK_NAME } from "../ranked.ts";
-import { RankEmblem } from "../components/RankEmblem.tsx";
+import { RankBarRow } from "../components/RankBar.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
 import { ARENA_AUTO_CARD } from "../home-art/arena-auto-card.ts";
@@ -1333,13 +1333,9 @@ export function HomeScreen({
         </div>
       ) : mode === "1v1" ? (
         <div class="fd-panel-words fd-rank-words">
-          {/* (Your rank's emblem: its box is there before the profile loads, so nothing moves when it does.) */}
-          <RankEmblem rank={rank1v1} class="fd-rank-emblem" />
-          <span class="fd-rank-lines">
-            {rank1v1 && <strong class="fd-rank1v1">Your rank: {rank1v1.label}</strong>}
-            {/* (What 1 v 1 is: the line above PLAY since Nov 9, so the panel says only how ranks move.) */}
-            <span>Win to climb, lose to drop</span>
-          </span>
+          {/* (Your rank as the end page's row shows it (Eric, Dec 13, mockup B): the emblem on the left, the division and its bar in the rank's
+              color beside it. Its boxes are there before the profile loads, so nothing moves when it does.) */}
+          <RankBarRow rank={rank1v1} />
         </div>
       ) : (
         <div class="fd-modes fd-types fd-three" role="radiogroup" aria-label="Matchmaking">

@@ -289,7 +289,7 @@ const EmojiIcon = () => (
 );
 
 /** The unread count's chat bubble (drawn, as the field's buttons). */
-const BubbleIcon = () => (
+export const BubbleIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
   </svg>

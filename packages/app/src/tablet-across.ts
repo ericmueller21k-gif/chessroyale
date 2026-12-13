@@ -35,16 +35,31 @@ export function viewportNow(): string {
   return w === null ? DEVICE_VIEWPORT : acrossViewport(w);
 }
 
-/** Sets the viewport now and whenever the tablet turns or its pointer changes (a keyboard with a trackpad). */
+/**
+ * The class on `<html>` while the page is laid out as the laptop's (Eric, Dec 13: "the laptop's screen exactly, with bars above and below"):
+ * the page is TABLET_ACROSS.height px tall too, centered, black bars above and below (styles.css, `.tablet-across`). The browser can only
+ * scale the page to the screen's shape (1366 × 1024 at 1024 × 768), so the height is the page's own: the app's height (`--app-h`) is the
+ * laptop's, and the page's box is the containing block of everything fixed (its pop-ups, its scrims), so they stay inside it.
+ */
+export const ACROSS_CLASS = "tablet-across";
+
+/**
+ * Sets the viewport now and whenever the tablet turns, its pointer changes (a keyboard with a trackpad) or its screen changes size without
+ * turning (a foldable opened; a test's window made another device's): the class goes with the viewport, so a window that stops being a
+ * sideways tablet never keeps the laptop's frame (Dec 13: a 2000 px window kept it, and its full-window panels were held to the frame).
+ * Changing the viewport fires a resize too, which finds the same viewport: nothing loops.
+ */
 export function watchTabletAcross(): void {
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta || typeof matchMedia !== "function" || typeof screen === "undefined") return;
   const apply = () => {
     const v = viewportNow();
     if (meta.getAttribute("content") !== v) meta.setAttribute("content", v);
+    document.documentElement.classList.toggle(ACROSS_CLASS, v !== DEVICE_VIEWPORT);
   };
   apply();
   for (const q of [TOUCH, LANDSCAPE]) matchMedia(q).addEventListener("change", apply);
+  addEventListener("resize", apply);
 }
 
 // Before anything else is laid out (main.tsx imports this first).
