@@ -38,3 +38,8 @@ Eric, Dec 13 (brief `notes/briefs/duel-start.md`). Branch `claude/duel-start`. T
 **Docs:** `docs/decisions/2026-12-13-duel-start.md` (the director's calls and mine); `docs/areas/ranked.md` ("the start"); `docs/areas/chat.md` (picks, the start's lines); `docs/rules/eric.md`; the Handbook and the internal handbook.
 
 **Calls made (in the decision):** where the pawns stand (in their zones through the result, then at the left end of their third rank), and the buttons one per square, b to h. The line also shows in the chat box: the bubble adds to it and is never the only copy. Who can send matches the chat's own quick lines. The bot greets, and a resident greets in the countdown. The Weekly Cup has no zones. The classes start `dv-sx-` (a first try used `dv-result`, the result card's class, which drew the card over the board).
+
+**Review (independent, read-only; notes/review-duel-start.md):** no blocking findings. Timing, the chat relay and cleanup hold. Low notes
+left for a follow-up: the 7 is written in DuelLines rather than read from `QUICK_CHAT.maxLines`; the server quietly keeps the first 7 of a
+longer list rather than refusing it; the bot game's device-only lines skip the chat-ban check (consistency only); a late server alarm eats
+into White's first-move window (pre-existing).
