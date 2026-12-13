@@ -300,7 +300,6 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
           class={`dv-sx-line${optIn ? " dv-sx-line-off" : ""}`}
           style={{ left: `${(1 + i) * 12.5}%` }}
           disabled={!optIn && !talk.canSay(l.id, now)}
-          aria-disabled={optIn || undefined}
           onClick={(e) => {
             e.stopPropagation();
             if (optIn) turnOn.ask();
