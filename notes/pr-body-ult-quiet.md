@@ -123,6 +123,40 @@ the cut), `grex.spec.ts:143` (his tiles and the Roman candle). **Two are guards 
 banner rule; `hollow.spec.ts` "Hollow online": the bulbs rule), so changing them needs Eric's OK. Locally this round: boss-smoke 21
 passed, `chandy.spec.ts` 11 passed, `hollow.spec.ts` 9 passed and `:458` failed the same way.
 
+### The six specs moved to the quiet's real order (changed checks, old → new)
+Every guarded check keeps its assertion word for word; only the turns around it move. **The two guard edits are their own commits**
+(`6198fcdc` Ginger's Freeze, `e230398c` Hollow online), so either can be reverted alone; they need Eric's OK before merging.
+- **GUARD (Eric's banner rule, Nov 5)** `boss-powers.spec.ts`, Ginger's Freeze (renamed "the rage warning, the blizzard (one random
+  piece moves, then it thaws), then a frozen piece"): FREEZE! with RAGE! on turn 2 → RAGE! alone on turn 2 (no ice, no frozen piece);
+  the blizzard, thaw and thawed turns 3 to 5 unchanged; turn 6 was "play or results, then the meter checks if play" → turn 6 must be
+  play, the same meter checks, plus no freeze (the quiet after); the FREEZE! block (your pawn on the banner, no God King, the name whole
+  on the strip) and the frozen piece's checks (one ice, its moves not allowed, the engine's raw move refused) → unchanged, on turn 7.
+- **GUARD (Eric's bulbs rule, Nov 5; also holds his taunt rule's crowd check)** `hollow.spec.ts`, "Hollow online": the dark try on
+  turn 2 (his first cover) → turn 2 has no cover (Lights out's turn), and turns 3 and 4 none (its last turn, the turn after); the try
+  block (−5, "4 tries left", his taunt, no strand, no life strip, still play) → unchanged, on turn 5, his first cover. The points:
+  −55 after Lights out → −50 after Lights out, then −55 once the try's turn ends (standings settle at the turn's end). The try's square
+  was the first empty of a3/h3/a4/h4 → the first empty of a3/h3/a4/h4/a5/h5/a6/h6 that no move from the dark square reaches (the
+  cover now lands on a later position, where a crowd piece could stand under it; the try must be wrong whatever stands there).
+- `boss-powers.spec.ts`, "Boingo online": PIE! on turn 2 → RAGE! on turn 2, no pies; FUNHOUSE! on turn 3 and its checks unchanged.
+- `grex.spec.ts`: the candle test's turn-2 SPARKLER! checks (its banner's name, the pixel name and heavy italic title, the title's
+  face loaded, lines one size inside their share; one tile on your half at stage 1, counting 3) → a new short test, "Grex's
+  sparkler: on the second turn…" (no test switch, the sparkler on turn 2 by itself), the same checks word for word but RAGE!
+  (dropped: no ultimate in it). The candle test (renamed "the Roman candle's 24 shots fall where their shadows said, its tiles burn in
+  stages counting down, and a piece left on one burns"): turn 2 RAGE! alone, no tile; turn 3 `p3.fire[0].stage` 2 and the stage-2
+  tile counting 2 → dropped, no tile at all until the candle's first wave (`p3.fire` empty); its "step onto the tile" turn (the God
+  King's warning) → a plain turn, and `playTurn`'s unused `step` option removed. The waves, burns and chars unchanged.
+- `sawyer.spec.ts:140`, the board saw (?power=boardsaw; title "the cut waits a turn" → "the cut waits out the quiet around it"): the
+  first cut on the first turn with an edge for it, from 4, before turn 6 → no cut through the saw (3 to 7) or the turn after (8),
+  then the first with an edge for it from 9, before turn 11 (three turns, as before).
+- `sawyer.spec.ts:437`, the board saw from the admins' trigger: the split banner when there was room → no split beside the saw (banner
+  and state); the cut at 3 to 5 with its tape stages, gone on 6, then the halves rejoining on 7 → no cut on 3 to 6, the halves
+  rejoining on 7 (unchanged checks) and no cut there (the turn after), then the cut on the first turn with an edge for it from 8,
+  within three turns, its tape stages 0, 1, 2 and gone three turns on (unchanged checks).
+
+Locally at `cec4b8b8`: `tsc -p e2e` clean; the six (their projects: Ginger's Freeze phone and desktop, Hollow online and Boingo online
+desktop, the Grex and Sawyer tests phone) all passed, the new Grex sparkler test too; `boss-smoke.spec.ts` 21 passed (its 19 skips
+are its own).
+
 Locally: typecheck (all packages), unit tests (chess and core: 2,579 passed; app, server, sim and anticheat: all passed after the
 changes above), and `e2e/boss-smoke.spec.ts` (21 passed; its 19 skips are its own).
 This round: typecheck (all packages) and the whole unit suite (539 files, 9,064 tests passed), and locally `boss-smoke.spec.ts`
