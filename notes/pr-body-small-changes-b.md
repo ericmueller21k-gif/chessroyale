@@ -69,3 +69,16 @@ tall tower, and the tower's shop, clerk and free-leave tests. All passed.
 ### Fix after CI (director)
 - `e2e/town-street.spec.ts`, "the Battle Tower: its door opens the lobby…": the clerk's "Start over" greyed with no run → "End run" greyed
   with no run (the button's new name; battle-tower.spec had been changed, this spec was missed; shard 5 failed on both projects).
+
+## Crowns on a computer
+Eric (Dec 11) said the crowns under the God King were too close together. On a computer they still pressed against his boots, had only a
+hairline between them, and looked tiny next to him. They now look as they do on a phone: each crown is about a fifth of his height, with
+the phone's spacing between crowns and under his feet. This holds at every computer size and tablet across, because the crowns grow with
+his own size (`--king-k`). The change is CSS only, in `.screen.game .gk-unit-charges` (styles.css, from 900 px): `scale` from their top and
+a `translate` downward, both multiplied by `--king-k`. His unit's box and the lines it sits on don't move. Phones are unchanged.
+- Measured in Boss alone, as a share of his drawn height (crown width / gap between crowns / gap under his feet). Phones: 0.20 / 0.044 /
+  0.028. Computer before: 0.08–0.12 / 0.017–0.026 / 0.003–0.022. Computer after: 0.20 / 0.044 / 0.027 at 1024, 900, 1366 and 1920.
+- Stills on `stills/small-changes-b`, in `small-changes-b/crowns-2/`: `{alone,raid,tower}-{before,after}.png`, each a crop round him at
+  every key size, shown at 2x. A tower floor is covered this time.
+- Checks: typecheck clean. `e2e/boss-dock.spec.ts`, `board-layout.spec.ts` and `boss-character.spec.ts` all pass on phone and computer,
+  run locally. No test was edited.
