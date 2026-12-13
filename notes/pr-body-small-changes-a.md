@@ -39,10 +39,16 @@ Stills (every key size, light and dark where colors change): branch `stills/smal
    row (emblem, name, Elo range, starting RP, chevron) that unfolds its divisions I to V. The marked rank's tier and your own start
    unfolded. The pop-up keeps one height (measured equal folded, opened and folded again at every key size); only the list scrolls.
 
+9. **Home's ranked card** (Eric, Dec 13 late; `2026-12-13-home-rank-bar.md`): "Win to climb, lose to drop" and "Your rank:" are gone. In the
+   same white card, the emblem on the left and the division ("Gold II") with its bar in the rank's color beside it, "19 / 80 RP" (a top tier:
+   the bar full and its RP; placements: "2 of 5 games"). It's the end page's row component (`BarRow` in `EndScreen.tsx`: the end page's rows
+   and home's `RankBarRow`). The panel keeps its 54 px; the leaves line above PLAY is unchanged.
+
 ### Player-visible changes
 - The 1 v 1 end page: one number spot (RP, then XP), the two bars together with a big emblem, rank-colored rank bar, Play again with dark
   words in light mode, a darker Home, "Download PGN" under Home, and on a computer "Open chat" instead of the chat in the column.
 - Your own profile: a PGN pill on each 1 v 1 game.
+- Home, 1 v 1 picked: the rank card as the end page's row (emblem, division, rank-colored bar); "Win to climb, lose to drop" is gone.
 - The Ranks pop-up: folded tiers.
 - A tablet held sideways: the laptop's 1366 × 768 screen with black bars; a page taller than that (the tablet's home) scrolls inside it.
 - A 900 to ~1100 px computer window: the 1 v 1 board a little smaller, its column wider.
@@ -54,7 +60,11 @@ Stills (every key size, light and dark where colors change): branch `stills/smal
     near the board's top" (6%), "the chat's foot near the board's foot" (6%);
   - new: no chat in the column; Open chat under Home, at its right (±8 px); the stack inside the column and centered (±2 px); the chat window:
     its messages ≥ 120 px, the four post-game lines one tap away, a guest's field greyed with no lines, the X closes it.
-- `e2e/ranked-tiers.spec.ts`: the RP bar's readout "10 RP" → "10 / 80 RP", "75 RP" → "75 / 80 RP".
+- `e2e/ranked-tiers.spec.ts`: the RP bar's readout "10 RP" → "10 / 80 RP", "75 RP" → "75 / 80 RP"; home's card: `.fd-rank1v1`
+  "Your rank: Radiant I – 95" → "Radiant I" plus "95 RP" beside the bar, "Your rank: Placement 0/5" → "Placement", "Your rank: Gold III – 45"
+  → "Gold III" plus "45 / 80 RP"; the one-line check now measures the division's name (`.fd-rank-lines` is gone) and that the RP isn't cut.
+- `e2e/home-ranked.spec.ts`, "1 v 1: picked…" (not the guard): the panel's text "Your rank: Placement 0/5Win to climb, lose to drop" →
+  "Placement0 of 5 games"; "…at its widest": "Your rank: Transcendent – 1234" → "Transcendent" plus "1,234 RP".
 - `packages/server/test/ranked-store.test.ts`: the summary's recent-game keys gain `game` and `pgn`; new "a game's PGN" (players only,
   not kept after the slimming).
 - New: `packages/chess/test/duel-pgn.test.ts`; `packages/app/test/public-profile.test.ts` (the PGN pill's data);
@@ -68,6 +78,8 @@ is Eric's own named exception.
 
 ### Tests run
 - Typecheck (all packages). Unit: app, core, server, chess PGN: all pass (the e2e-table test fails locally only on an uncommitted stills spec).
+- e2e locally for item 9: home-ranked "1 v 1: picked", "…at its widest", Eric's guard "home's options panel is always there" (phone and
+  desktop, unchanged and passing); ranked-tiers "home's ranked row…" (phone and desktop), "?rank= shows…", and the two end-page tests again.
 - e2e locally (Chromium, the local server): ranked-1v1 "real screens" (desktop), "resigning, then a flag" (its tablet checks), "ranks in
   the game" (phone and desktop); ranked-tiers "the versus screen… division up" and "a ranked game lost". All pass.
 - The PR runs every spec (settings.ts' `TABLET_ACROSS` is a shared foundation).
