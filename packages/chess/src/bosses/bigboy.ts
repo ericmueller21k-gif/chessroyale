@@ -435,9 +435,11 @@ export function pickBounce(
 /**
  * Where his three bounces land before the crash (each a 2x2 block of squares, by its lower-left square from White's
  * side): over the pieces the bounce moves, in order, so they're the ones knocked up; then (fewer than three needed) on
- * the crowd's half, from the seed. Never the center block (d4-e5): that's the crash's.
+ * the crowd's half, from the seed, each over a piece of the crowd's that isn't its king (`before`: the position he
+ * bounces on), so every bounce knocks something up, even one that moves nothing (docs/decisions/2026-12-13-bounce-spots.md).
+ * Never the center block (d4-e5): that's the crash's.
  */
-export function bounceSpots(moves: readonly { from: string }[], crowd: Side, seed: number, at: number): string[] {
+export function bounceSpots(moves: readonly { from: string }[], crowd: Side, seed: number, at: number, before: string): string[] {
   const out: string[] = [];
   const covers = (spot: string, sq: string) => {
     const df = sq.charCodeAt(0) - spot.charCodeAt(0);
@@ -459,23 +461,30 @@ export function bounceSpots(moves: readonly { from: string }[], crowd: Side, see
       .filter((sp) => covers(sp, m.from) && !centre(sp));
     if (options[0]) out.push(options[0]);
   }
-  const ranks = crowd === "w" ? [1, 2, 3] : [6, 7];
-  for (let i = 0; out.length < 3 && i < 40; i++) {
-    const f = Math.floor(powerRoll(seed, "spot-free", at, i) * 7);
-    const r = ranks[Math.floor(powerRoll(seed, "spot-rank", at, i) * ranks.length)]!;
-    const spot = `${"abcdefgh"[f]}${r}`;
-    if (centre(spot) || out.includes(spot)) continue;
-    // (Apart from the others, so the three read as three.)
-    if (out.some((sp) => Math.abs(sp.charCodeAt(0) - spot.charCodeAt(0)) < 2 && Math.abs(Number(sp[1]) - Number(spot[1])) < 2)) continue;
-    out.push(spot);
-  }
+  // (Every block on the crowd's half, in a seeded order. Taken in turn: over a piece of the crowd's and apart from the others, so the
+  // three read as three; then, when too few are, apart from the others; then any.)
+  const ranks = crowd === "w" ? [1, 2, 3] : [5, 6, 7];
+  const free = ranks
+    .flatMap((r) => [..."abcdefg"].map((f) => `${f}${r}`))
+    .filter((sp) => !centre(sp))
+    .map((sp) => ({ sp, roll: powerRoll(seed, "spot-free", at, sp) }))
+    .sort((a, b) => a.roll - b.roll || (a.sp < b.sp ? -1 : 1))
+    .map(({ sp }) => sp);
+  const squares = (sp: string) => [0, 1].flatMap((df) => [0, 1].map((dr) => `${String.fromCharCode(sp.charCodeAt(0) + df)}${Number(sp[1]) + dr}`));
+  const knocks = (sp: string) => squares(sp).some((sq) => {
+    const pc = pieceAt(before, sq);
+    return !!pc && pc.color === crowd && pc.type !== "k";
+  });
+  const apart = (sp: string) => !out.some((o) => Math.abs(o.charCodeAt(0) - sp.charCodeAt(0)) < 2 && Math.abs(Number(o[1]) - Number(sp[1])) < 2);
+  for (const ok of [(sp: string) => knocks(sp) && apart(sp), apart, () => true])
+    for (const sp of free) if (out.length < 3 && !out.includes(sp) && ok(sp)) out.push(sp);
   return out;
 }
 
 /** The record of a bounce: what moved (none: nothing did), the position before it, and where he bounced. */
 export function bounceResult(before: string, crowd: Side, seed: number, at: number, picked: BounceCandidate | null, loss: number | null = null): BounceResult {
   const moves = picked?.moves ?? [];
-  return { at, before, moves, spots: bounceSpots(moves, crowd, seed, at), loss: picked ? loss : null };
+  return { at, before, moves, spots: bounceSpots(moves, crowd, seed, at, before), loss: picked ? loss : null };
 }
 
 /** Big Boy: his tower of toy blocks (and its scattered blocks), and the Big Bounce at the start of his turn. */
