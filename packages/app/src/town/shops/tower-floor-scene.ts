@@ -20,7 +20,7 @@ import { SHOP_TOWER_FLOOR_ARROW_PALETTE, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_ST
 import { BOSS_ZEBRA } from "./zebra-don.ts";
 import { FLOOR_TABLE, STRANGER_ENTRANCE, TOWER_FLOOR_FEEL, arrowBlink, bossAt, farewellAt, floorArrow, mateAt, piecesAt, type BossNow, type FarewellNow, type FarewellTimes, type FloorMode, type FloorTimes } from "./tower-floor.ts";
 import { STRANGER } from "../../characters/stranger.ts";
-import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES } from "../../characters/stranger-lines.ts";
+import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, strangerMeeting } from "../../characters/stranger-lines.ts";
 import { paintBubble } from "./bubble.ts";
 import { PAWN_FOOT, pawnImage } from "../render.ts";
 import { PARTY_COLORS } from "../../board/logic.ts";
@@ -235,7 +235,7 @@ export function towerFloorFx(s: FloorScript): RoomFx {
         g.restore();
         const line = E.say.findIndex(([from, to]) => t(now) >= from && t(now) < to);
         const top = pt.y - (f.ch.foot[1] / f.ch.h) * h - hop;
-        s.entrance = { line: line < 0 ? null : STRANGER_FLOOR_LINES[line]!, anim, x: pt.x - (f.ch.foot[0] / f.ch.w) * w, y: top, w, h };
+        s.entrance = { line: line < 0 ? null : STRANGER_FLOOR_LINES[strangerMeeting(s.floor)]![line]!, anim, x: pt.x - (f.ch.foot[0] / f.ch.w) * w, y: top, w, h };
       }
       g.save();
       g.globalAlpha = b.a;
@@ -310,7 +310,7 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       g.scale(Math.abs(b.face) < 0.3 ? Math.sign(b.face || 1) * 0.3 : b.face, 1);
       g.drawImage(f.frames[j]!, -(f.ch.foot[0] / f.ch.w) * w, pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h);
       g.restore();
-      Object.assign(drawn, { line: b.line === null ? null : STRANGER_FAREWELL_LINES[b.line]!, c: b.c, r: b.r, face: b.face, walking: b.walking, x: pt.x - (f.ch.foot[0] / f.ch.w) * w, y: pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h });
+      Object.assign(drawn, { line: b.line === null ? null : STRANGER_FAREWELL_LINES[strangerMeeting(s.floor)]![b.line]!, c: b.c, r: b.r, face: b.face, walking: b.walking, x: pt.x - (f.ch.foot[0] / f.ch.w) * w, y: pt.y - (f.ch.foot[1] / f.ch.h) * h - hop, w, h });
     },
   };
   /** Reduced motion asked for as the room loads: the arrow held, full, not blinking. */

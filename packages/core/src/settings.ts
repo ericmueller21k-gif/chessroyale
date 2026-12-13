@@ -2911,6 +2911,8 @@ export const BOSS_POWERS = {
     wellConfirm: 6,
     wellLoss: [0.3, 1.5] as readonly [number, number],
     wellTarget: 0.8,
+    // (Eric, Dec 13: the music drops to about half while Gravity Well plays, so his line and the pulls are heard over it.)
+    wellMusicDip: 0.5,
   },
 } as const;
 
