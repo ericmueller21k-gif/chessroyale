@@ -352,6 +352,8 @@ export const BIRDIE: BossRules = {
   ultimate: () => false,
   // From his fall on: Armored Birdie for the rest of the battle (no other ultimate, the meter held).
   ultimateRunning: (p) => birdieArmored(p),
+  // (The quiet around it: the fall's own turn. Armored Birdie is a form, not an effect: his train goes on.)
+  ultEffect: () => false,
   // His meter: the material he has lost against fallLost; full on the turn of his fall, empty after.
   meter: (p, turn, s) => (p.ultAt !== undefined ? (turn <= p.ultAt ? 1 : 0) : Math.max(0, Math.min(1, (p.lost - (p.birdie?.calmLost ?? 0)) / Math.max(1, s.birdie.fallLost)))),
   // (His meter emptied (Lullaby): the material lost so far and the danger run no longer count toward his fall.)

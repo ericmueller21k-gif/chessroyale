@@ -11,7 +11,7 @@
 import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type SuperFreezeState } from "@chessroyale/core";
 import { boardEnd } from "../boards.ts";
 import { legalMoves, pieceAt, sideToMove } from "../rules.ts";
-import { heldBy, VALUE, bossPowers, from, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side, type TurnContext } from "./base.ts";
+import { calmNow, heldBy, VALUE, bossPowers, from, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side, type TurnContext } from "./base.ts";
 import { heldIn } from "../board-layer.ts";
 
 /**
@@ -302,6 +302,8 @@ export const gingerBattle = {
     if (!boss || !p || !sf || boss.id !== "gingerbread") return;
     if (sf.used >= s.superFreezeMax || boss.crowdMoves - sf.since < sf.need) return;
     if (boss.result || !b.bossToMove() || boss.crowdMoves >= b.settings.bossMaxMoves || blizzardOn(p, boss.crowdMoves + 1, s)) return;
+    // (Nor through the quiet around an ultimate, now or as the crowd's next turn begins (BOSS_POWERS.ultQuiet): full, it waits.)
+    if (calmNow(b, true)) return;
     const board = b.boards.get(b.state.boards[0]!)!;
     if (boardEnd(board) !== null) return;
     const pick = chooseSuperFreeze(board.fen, boss.crowdSide, p.seed, sf.used);
@@ -351,8 +353,11 @@ export const GINGER: BossRules = {
   },
   // Through its turns (the last one with the ice gone), the meter stays empty and no other ultimate comes.
   ultimateRunning: (p, turn, s) => turn < p.ultAt! + blizzardLength(s),
-  // Each later turn of the blizzard: the pieces due thaw (the thaw's moment), the rest stay iced; its last, all of them.
+  // The Super Freeze's meter and its pieces held this turn, first, every turn (the quiet around an ultimate skips only the passive:
+  // BOSS_POWERS.ultQuiet). Then each later turn of the blizzard: the pieces due thaw (the thaw's moment), the rest stay iced; its last,
+  // all of them.
   everyTurn(next, t) {
+    superTurn(next, t);
     const b = next.blizzard;
     if (!b || next.ultAt === undefined || t.turn <= b.turn) return;
     const step = blizzardStep(t.fen, t.crowd, t.seed, b.turn, t.turn, b.iced ?? [], b.next ?? [], t.s, next.frozen ?? null);
@@ -360,8 +365,7 @@ export const GINGER: BossRules = {
     next.blizzard = t.turn - b.turn < blizzardLength(t.s) - 1 && step.iced.length ? { ...b, at: t.turn, iced: step.iced, next: step.next } : null;
   },
   passive(next, t) {
-    // (The Super Freeze's meter and its pieces held this turn, first: the freeze leaves those be.)
-    superTurn(next, t);
+    // (The Super Freeze's pieces held this turn are worked out before it, in everyTurn: the freeze leaves those be.)
     // (Not while the blizzard lasts: the freeze waits until its ice is gone.)
     if (next.ultAt !== undefined && t.turn < next.ultAt + blizzardLength(t.s)) {
       if (t.turn >= next.nextPassive) next.nextPassive = t.turn + 1;

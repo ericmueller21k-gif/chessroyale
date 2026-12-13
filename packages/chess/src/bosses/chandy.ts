@@ -82,7 +82,7 @@ import { boardEnd, type BoardState } from "../boards.ts";
 import { applyMove, attackedSquares, exchangeNet, fenAtPly, kingAttacked, legalMoves, pieceAt, sideToMove, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { PASS_WAIT, VALUE, from, logit, other, pickOf, powerRoll, testSwitch, to, turnOf, ultCapped, unleashed, type Battle, type BossRules, type Side, type StopFields, type TurnContext } from "./base.ts";
+import { PASS_WAIT, VALUE, calmNow, from, logit, other, pickOf, powerRoll, testSwitch, to, turnOf, ultCapped, unleashed, type Battle, type BossRules, type Side, type StopFields, type TurnContext } from "./base.ts";
 import { heldIn, marksStop, type LayerMarks, type PieceMark, type SquareMark } from "../board-layer.ts";
 import { lands } from "./boingo.ts";
 import { passTurn } from "./hollow.ts";
@@ -1031,6 +1031,7 @@ export const CHANDY: BossRules = {
     {
       kind: "dodge",
       when: "crowdTurn",
+      ultimate: true,
       due: (b) => chandyBattle.dodgeDue(b),
       apply: (b, votes) => chandyBattle.finishDodgeRound(b, votes && typeof votes === "object" ? votes : {}),
       timed: {
@@ -1054,6 +1055,8 @@ export const CHANDY: BossRules = {
   calm: (p, turn) => (p.chandy?.whole !== undefined ? { ...p, chandy: { ...p.chandy, whole: turn } } : p),
   // (After his last Dodge, as long as the battle: the meter spent, empty and dimmed, and no other comes.)
   ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= dodgeMax(s) || turn <= (p.ultAt ?? 0),
+  // (The quiet around it: its own turn.)
+  ultEffect: () => false,
   wearOff(next, t) {
     const c = next.chandy;
     if (!c) return;
@@ -1368,6 +1371,8 @@ export const chandyBattle = {
     const p = boss?.powers;
     const c = p?.chandy;
     if (!boss || !p || !c || boss.id !== "chandy" || boss.result || c.taught || c.locks.some((l) => !l.shot) || !b.bossToMove() || b.finalGameOver()) return null;
+    // (Not through the quiet around an ultimate (BOSS_POWERS.ultQuiet): the capture still counts toward his teaching, with no lock shown.)
+    if (calmNow(b, true)) return null;
     const fen = boardOf(b).fen;
     // (The runner checks it against his allowed moves first: bossMoveMoment.)
     if (!legalMoves(fen).includes(move)) return null;

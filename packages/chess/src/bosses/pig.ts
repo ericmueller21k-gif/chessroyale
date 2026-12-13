@@ -29,7 +29,7 @@ import type { BoardState } from "../boards.ts";
 import { applyMove, gameEnd, legalMoves, pieceAt } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import type { MoveScore } from "../uci.ts";
-import { logit, other, powerRoll, turnOf, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side } from "./base.ts";
+import { calmNow, logit, other, powerRoll, quietSoon, turnOf, type Battle, type BossAsks, type BossMoveExtras, type BossRules, type Side } from "./base.ts";
 import { legsFrom } from "./turf.ts";
 import { gridAttackers, gridHanging, gridKingAttacked, gridOf, isLight, placementOf, type Grid } from "./grid.ts";
 
@@ -1154,19 +1154,23 @@ export const PIG: BossRules = {
   ultimateMax: BOSS_POWERS.showdownMax,
   spentMeterShown: true,
   ultimateRunning: (p, turn, s) => (p.ults ?? 0) >= s.showdownMax || turn <= (p.ultAt ?? 0),
-  // The long pull's moment, as the turn after his first move begins.
+  // (The quiet around it: its own turn.)
+  ultEffect: () => false,
+  // The long pull's moment, as the turn after his first move begins; and the lasso drag's, as the turn after the move it came with
+  // begins (what his move did: every turn, the quiet around an ultimate too, which only holds new ones back: dragDue).
   everyTurn(next, t) {
     if (next.pull && next.pull.turn === t.turn) t.events.push({ kind: "pull", turn: t.turn, square: next.pull.to, squares: [next.pull.from, next.pull.via, next.pull.to] });
+    const d = next.drag;
+    if (d && d.turn === t.turn && !d.ult) {
+      t.events.push({ kind: "drag", turn: t.turn, square: d.to, squares: [d.from, d.to] });
+      next.nextPassive = t.turn + (t.test === "drag" ? 2 : t.s.dragEvery);
+    }
   },
   // The lasso drag: played after his move when it was due (dragDue) and the engine found one in the band; due but none
   // (or no engine): it doesn't count, and he tries again after his next move.
   passive(next, t) {
     const d = next.drag;
-    if (d && d.turn === t.turn && !d.ult) {
-      t.events.push({ kind: "drag", turn: t.turn, square: d.to, squares: [d.from, d.to] });
-      next.nextPassive = t.turn + (t.test === "drag" ? 2 : t.s.dragEvery);
-      return;
-    }
+    if (d && d.turn === t.turn && !d.ult) return;
     if (t.turn >= next.nextPassive) next.nextPassive = t.turn + 1;
   },
   // The forced duel: the crowd's move must be one of them (none legal: the dispatcher lifts it, a normal move).
@@ -1231,7 +1235,8 @@ export const PIG: BossRules = {
         return;
       }
     }
-    if (dragDue(boss)) {
+    // (Not through the quiet around an ultimate, now or as the crowd's next turn begins, when it would show: it waits. BOSS_POWERS.ultQuiet.)
+    if (dragDue(boss) && !calmNow(b, true)) {
       const d = checkDrag(board.fen, extras?.drag);
       if (d) {
         put(d.fen);
@@ -1250,7 +1255,7 @@ export const PIG: BossRules = {
     }
     const due = showdownDue(boss);
     const showdown = due === "test" || (due === "try" && pairSizes(fen, boss.crowdSide).length > 0) ? due : null;
-    const drag = dragDue(boss);
+    const drag = dragDue(boss) && !quietSoon(boss, fen, PIG);
     if (!showdown && !drag) return null;
     return { ...(showdown ? { showdown } : {}), ...(drag ? { drag: true as const } : {}), seed };
   },

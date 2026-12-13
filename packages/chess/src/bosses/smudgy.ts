@@ -513,6 +513,7 @@ export const SMUDGY: BossRules = {
     {
       kind: "repaint",
       when: "hisTurn",
+      ultimate: true,
       due: (b) => smudgyBattle.repaintDue(b),
       ask: (b): StepPick & { any: boolean } => ({ candidates: smudgyBattle.candidates(b), any: smudgyBattle.any(b) }),
       answer: async (engines, fen, ask: StepPick & { any: boolean }) => (await repaintFrom(engines, fen, ask.candidates, ask.any))?.fen ?? "",
@@ -541,6 +542,8 @@ export const SMUDGY: BossRules = {
   },
   // Each Repaint its own turn; after the last, for the rest of the battle (no more come).
   ultimateRunning: (p, turn, s) => (p.repaints ?? 0) >= s.repaintMax || turn <= (p.ultAt ?? 0),
+  // (The quiet around it: its own turn.)
+  ultEffect: () => false,
   // As a crowd turn begins: the swap, the unmasking, the Repaint, each on the crowd turn right after it. The swap's
   // moment names only the rook's old square (a real pawn now): where it hides is the view's `camo.square`, never a
   // moment's field.

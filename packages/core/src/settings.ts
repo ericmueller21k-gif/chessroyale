@@ -1870,6 +1870,16 @@ export const BOSS_POWERS = {
    * meter (Eric, Oct 13): his showdown comes whenever a line-up is ready (showdownFrom, showdownMax, showdownGap).
    */
   rageFull: 100,
+  /**
+   * The quiet around an ultimate (Eric, Dec 13: "The turn before they ult, they should not be using anything, and the turn when it
+   * ends, they shouldn't use anything"; docs/decisions/2026-12-13-ult-quiet.md). While a boss's window holds, none of his other powers
+   * starts (a passive, a step that isn't his ultimate's, what his move sets off); one already under way holds its count or finishes
+   * on its own, never firing inside it. The window, in crowd turns: `before`, the turn his ultimate is due (its warning out, or his own
+   * meter full: 1; 0 leaves it out; only that turn can be known ahead, so more reads as 1); every turn it comes and its effect runs;
+   * and `after` turns once it's over (0: none). `floorWide`: on a floor of several bosses, while any boss is in his window, every
+   * boss's powers wait (false: each boss his own). `on` false: no quiet, as before Dec 13. The dispatcher's `ultQuiet` (boss-powers.ts).
+   */
+  ultQuiet: { on: true, before: 1, after: 1, floorWide: true },
   rageOverTime: true,
   ragePerMove: 4,
   rageAheadMax: 4,

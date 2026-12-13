@@ -26,7 +26,7 @@ import { marksStop, type EdgeMark } from "../board-layer.ts";
 import { applyMove, baseAt, fenAtPly, legalMoves, matingMoves, pieceAt, toSan } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { BALLOON_TEST_MOVES } from "./tiger.ts";
-import { heldBy, VALUE, eachOn, from, logit, materialOf, meterFull, other, powerRoll, rageNow, rageSpeedOf, rageTick, testSwitch, to, turnOf, ultCapped, type Battle, type BossRules, type JudgedMove, type Side } from "./base.ts";
+import { calmNow, heldBy, VALUE, eachOn, from, logit, materialOf, meterFull, other, powerRoll, rageNow, rageSpeedOf, rageTick, testSwitch, to, turnOf, ultCapped, type Battle, type BossRules, type JudgedMove, type Side } from "./base.ts";
 
 /**
  * How long each of its moments holds the screen (ms; POWER_FX in boss-timing.ts). `fold` and `revision` play at the start
@@ -525,6 +525,12 @@ export const folioBattle = {
       return;
     }
     if (boss.crowdMoves < mark.until) return;
+    // (The quiet around an ultimate, now or as the crowd's next turn begins (BOSS_POWERS.ultQuiet): the Draft's window holds its count, a
+    // turn more for each quiet one, so the fold never comes inside it.)
+    if (calmNow(b, true)) {
+      setFolio(b, (g) => ({ folio: { ...g, mark: g.mark ? { ...g.mark, until: g.mark.until + 1 } : g.mark } }));
+      return;
+    }
     // (Not once the battle is over on the board or at the move cap: nothing more happens.)
     if (boss.result || boardEnd(board) !== null || boss.crowdMoves >= b.settings.bossMaxMoves) {
       setFolio(b, (g) => ({ folio: { ...g, mark: null } }));
@@ -553,6 +559,8 @@ export const folioBattle = {
     const test = b.settings.bossPowerTest === "revision";
     if (!last || f.revisions >= Math.max(0, Math.round(s.revisionMax)) || boss.crowdMoves < s.revisionFrom) return false;
     if (boss.result || boss.crowdMoves >= b.settings.bossMaxMoves || last.at !== boss.crowdMoves - 1 || last.staggered || last.shared || judged?.king) return false;
+    // (Not through the quiet around an ultimate, now or as the crowd's next turn begins: BOSS_POWERS.ultQuiet.)
+    if (calmNow(b, true)) return false;
     const board = boardOf(b);
     const ply = board.history.length;
     if (last.ply + 2 !== ply || board.history[last.ply] !== last.move || boardEnd(board) !== null) return false;

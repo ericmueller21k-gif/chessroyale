@@ -205,6 +205,7 @@ import {
   type StepPick,
   type StepWhen,
   stepIs,
+  sideQuiet,
   ultimateSpent,
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
@@ -2221,13 +2222,20 @@ export class MatchRunner {
     const f = this.state.focus ?? 0;
     const n = this.several() ? this.state.bosses!.length : 1;
     // (A crowd-pick step is any boss's on the side, him in focus first; every other, the boss in focus's: whose turn it is.)
+    // (The quiet around an ultimate (BOSS_POWERS.ultQuiet): a step that isn't his ultimate's waits while it holds, at his turn from the
+    // turn before it (what his turn sets off shows as the next turn begins); one begun goes on. Worked out once, only when asked.)
+    let calm: boolean | null = null;
+    const quiet = () => (calm ??= this.calm(when === "hisTurn"));
     for (const i of when === "crowdPick" ? Array.from({ length: n }, (_, k) => (f + k) % n) : [f]) {
       const hit = this.asBoss(i, () => {
         for (const step of bossRules(this.state.boss)?.steps ?? []) {
           if (step.when !== when) continue;
           const begun = which !== "due" && !!step.timed?.begun?.(this.battle);
           const due = which === "begun" ? begun : step.due(this.battle) || begun;
-          if (due) return { step, kind: typeof due === "string" ? due : step.kind, boss: this.state.boss!.id ?? "" };
+          if (!due) continue;
+          const kind = typeof due === "string" ? due : step.kind;
+          if (!begun && !stepIs(step.ultimate, kind) && quiet()) continue;
+          return { step, kind, boss: this.state.boss!.id ?? "" };
         }
         return null;
       });
@@ -2497,6 +2505,7 @@ export class MatchRunner {
       random: () => runner.opts.rng(),
       library: runner.opts.library,
       rageRates: () => runner.rageRates(),
+      calm: (ahead = false) => runner.calm(ahead),
     };
   }
 
@@ -2837,6 +2846,21 @@ export class MatchRunner {
   }
 
   /**
+   * The quiet around an ultimate holds now (BOSS_POWERS.ultQuiet; Eric, Dec 13): the boss in focus's window, or on a floor of several
+   * any boss's on the side (floorWide). `ahead`: or as the crowd's next turn begins (asked at his turn: what it sets off shows then).
+   * Battle.calm, for every boss's hooks; the runner's dueStep.
+   */
+  calm(ahead = false): boolean {
+    const b = this.state.boss;
+    if (!b?.powers) return false;
+    const fen = this.boards.get(this.state.boards[0]!)!.fen;
+    // (Ahead only between the crowd's move and the next crowd turn's set-up (his turn, his move just played): his powers still set for
+    // the turn the crowd just played.)
+    const lag = b.powers.turn < crowdTurnOf(b);
+    return sideQuiet(this.sideBosses(), this.rageRates(), ahead && lag ? { fen, test: this.settings.bossPowerTest ?? "" } : undefined);
+  }
+
+  /**
    * The bosses on the side, each in full (his own part and the battle's shared fields), the one in focus first, then the rest
    * in turn order. One boss: [the boss]; none: [].
    */
@@ -3050,8 +3074,12 @@ export class MatchRunner {
     const first = order.find((i) => this.asBoss(i, () => ultimateNow(this.state.boss!, board.fen, crowdMoves, this.settings.bossPowerTest, s)));
     // (His first, then the rest waiting, but the ultimate the boss who just moved prepared: its line-up is on the board already.)
     const prepared = (i: number) => afterHis(i) && i === moved;
-    if (first === undefined) this.sideSteps(board, s, order, (i, came) => !mine(i) || came, crowdMoves);
-    else this.sideSteps(board, s, [first, ...order.filter((i) => i !== first)], (i, came) => i !== first && (!mine(i) || (came && !prepared(i))), crowdMoves);
+    const steps = first === undefined ? order : [first, ...order.filter((i) => i !== first)];
+    const held = first === undefined ? (i: number, came: boolean) => !mine(i) || came : (i: number, came: boolean) => i !== first && (!mine(i) || (came && !prepared(i)));
+    // (The quiet around an ultimate on the whole floor (BOSS_POWERS.ultQuiet.floorWide): whether any boss's window holds once every
+    // boss's ultimate step has run at this turn change, worked out on a copy (sideLimits' way); then every boss's passive waits.)
+    const calm = s.ultQuiet?.on && s.ultQuiet.floorWide ? this.sideCalm(start, () => this.sideSteps(board, s, steps, held, crowdMoves, false), s) : false;
+    this.sideSteps(board, s, steps, held, crowdMoves, true, calm);
     // (Who holds the crowd's turn, from what came as it began: a can't-wait ultimate, Dash's Rush.)
     this.refocus();
   }
@@ -3060,7 +3088,7 @@ export class MatchRunner {
    * Several bosses: every boss's steps for the crowd's turn (prepareTurn), in `order`, each one's ultimate step held where `held`
    * says so (`came`: an ultimate came at this turn change already); `began`: each boss's own match effect once a turn (turnBegun).
    */
-  private sideSteps(board: BoardState, s: BossPowerSettings, order: readonly number[], held: (i: number, came: boolean) => boolean, crowdMoves?: () => readonly string[], began = true) {
+  private sideSteps(board: BoardState, s: BossPowerSettings, order: readonly number[], held: (i: number, came: boolean) => boolean, crowdMoves?: () => readonly string[], began = true, calm = false) {
     const n = this.state.bosses!.length;
     const moved = this.state.moved ?? n - 1;
     let came = false;
@@ -3068,11 +3096,30 @@ export class MatchRunner {
       this.asBoss(i, () => {
         const b = this.state.boss!;
         if (!b.powers) return;
-        const next = this.prepareItems(b, (x, item) => prepareTurn(x, board.fen, this.settings.bossPowerTest, s, i === moved ? board.lastMove : null, held(i, came), crowdMoves, item));
+        const next = this.prepareItems(b, (x, item) => prepareTurn(x, board.fen, this.settings.bossPowerTest, s, i === moved ? board.lastMove : null, held(i, came), crowdMoves, calm ? { ...item, calm } : item));
         if (next.powers?.ultAt !== undefined && b.powers.ultAt === undefined) came = true;
         this.state = { ...this.state, boss: next };
         if (began && next.powers?.turn !== b.powers.turn) bossRules(next)?.turnBegun?.(this.battle);
       });
+    }
+  }
+
+  /**
+   * Several bosses: the quiet around an ultimate holds on the side at this turn change (BOSS_POWERS.ultQuiet, floorWide): any boss's
+   * window, once `steps` (every boss's turn steps) have run on a copy of the match's state `start`; the match's state (and whose turn
+   * it is) as it was after.
+   */
+  private sideCalm(start: MatchState, steps: () => void, s: BossPowerSettings): boolean {
+    const keep = this.state;
+    const outer = this.turnOf;
+    this.state = structuredClone(start);
+    this.turnOf = null;
+    try {
+      steps();
+      return sideQuiet(this.sideBosses(), s);
+    } finally {
+      this.state = keep;
+      this.turnOf = outer;
     }
   }
 

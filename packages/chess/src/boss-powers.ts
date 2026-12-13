@@ -25,17 +25,23 @@ import {
   heldBy,
   inDanger,
   materialOf,
+  meterAt,
   moveLoss,
   moveSquares,
   other,
   powerRoll,
+  quietAhead,
+  quietOf,
+  quietSoon,
   rageNow,
   ragePoints,
   rageSpeedOf,
   rageTick,
   topEach,
+  calmNow,
   turnOf,
   ultCapped,
+  ultHolds,
   unleashed,
   type Battle,
   type BossAsks,
@@ -52,7 +58,7 @@ import {
 import { bossRules } from "./bosses/index.ts";
 
 // Every boss's file, and the shared pieces of the base boss, for the whole package.
-export { bossPowers, dangerCharge, heldBy, inDanger, materialOf, moveLoss, moveSquares, powerRoll, rageNow, ragePoints, rageSpeedOf, rageTick, topEach, ultCapped, unleashed };
+export { bossPowers, calmNow, dangerCharge, heldBy, inDanger, materialOf, meterAt, moveLoss, moveSquares, powerRoll, quietAhead, quietOf, quietSoon, rageNow, ragePoints, rageSpeedOf, rageTick, topEach, ultCapped, ultHolds, unleashed };
 // (The pass guard: one rule for every power that spends his whole turn.)
 export { PASS_WAIT, passAnswer, passLoses, passScores, type PassScore } from "./bosses/base.ts";
 // The board layer (every boss's marks at once: board-layer.ts).
@@ -104,6 +110,11 @@ export function initPowers(seed: number, fen: string, crowdSide: Side): BossPowe
  * off, the ultimate's step, anything every turn, then the passive (not on the turn the ultimate came, if it was due
  * then: it waits a turn). `hold` (several bosses on one side: not the turn change before his own move): the ultimate's step
  * is left out (the meter still fills; a warning and the test trigger wait), so one ultimate comes a turn change.
+ *
+ * The quiet around an ultimate (BOSS_POWERS.ultQuiet; Eric, Dec 13): once the ultimate's step has run, while his window holds (quietOf:
+ * the turn it's due, its turns, the turn after) or the side's does (`item.calm`: a floor of several, another boss's), his passive
+ * doesn't run: it comes at the first turn change after (its own timing waits). His ultimate's step, what wore off and everyTurn run
+ * as ever (`t.calm` tells everyTurn).
  */
 export function prepareTurn(
   boss: BossState,
@@ -113,7 +124,7 @@ export function prepareTurn(
   lastMove: string | null = null,
   hold = false,
   crowdMoves?: () => readonly string[],
-  item: { quiet?: boolean; still?: boolean } = {},
+  item: { quiet?: boolean; still?: boolean; calm?: boolean } = {},
 ): BossState {
   const powers = bossPowers(boss);
   const p = boss.powers;
@@ -125,11 +136,9 @@ export function prepareTurn(
   // (He has had every ultimate this battle allows him (ultMax: a Battle Tower floor of three): none comes again.)
   const capped = ultCapped(p);
   const events: PowerEvent[] = [];
-  const lost = Math.max(p.lost, p.material - materialOf(fen, other(crowd)));
-  // The meter over time: each crowd move since the last turn began, faster while the crowd is ahead on the judged eval.
-  const moved = p.turn > 0 ? Math.max(0, turn - p.turn) : 0;
-  // (`still`: a Battle Tower item holds the meter's time back (Slow Start's first turns): nothing gathers from time this turn.)
-  const charge = (p.charge ?? 0) + (item.still ? 0 : moved * rageTick(p.judged, s));
+  // The meter over time: each crowd move since the last turn began, faster while the crowd is ahead on the judged eval; and his
+  // material lost. (`still`: a Battle Tower item holds the meter's time back (Slow Start's first turns): nothing gathers from time.)
+  const { lost, charge } = meterAt(p, fen, crowd, turn, s, item.still);
   // (An ultimate at the start of the boss's turn keeps the test trigger until then.)
   const { ultNext, ...rest } = p;
   const next: BossPowerState = { ...rest, turn, lost, charge, events, ...(ultNext && !capped && (hold || rules.ultimateOnHisTurn || rules.triggerAtHisTurn) ? { ultNext } : {}) };
@@ -137,6 +146,8 @@ export function prepareTurn(
   // The ultimate under way: while its effect runs, nothing gathers in the meter (it stays empty); once it's over, the
   // meter fills again from empty, and the next can come. (Capped, ultMax: it stays empty for the rest of the battle.)
   if (next.ultAt !== undefined || capped) next.rageUsed = ragePoints(next, s);
+  // (The quiet window's last turn of an ultimate (ultRan), before it may clear: the turn it came, or this one while it still holds.)
+  if (next.ultAt !== undefined) next.ultRan = Math.max(next.ultRan ?? 0, next.ultAt, ultHolds(next, rules, turn, s) ? turn : 0);
   if (next.ultAt !== undefined) {
     if (!(rules.ultimateRunning ? rules.ultimateRunning(next, turn, s) : turn <= next.ultAt)) {
       delete next.warnAt;
@@ -157,11 +168,34 @@ export function prepareTurn(
   // moonbeam; t.quiet holds Dash's Rush): the review of #1318, M1.)
   const ultNow = before === undefined && !hold && !next.noUlt && !capped && !item.quiet ? rules.ultimate(next, t) : false;
   if (before === undefined && next.ultAt !== undefined) unleashed(next, s);
+  // (The quiet around an ultimate, from his state now that its step has run: his own window, or the side's.)
+  const calm = !!item.calm || quietOf(next, rules, s, turn);
+  if (calm) t.calm = true;
   rules.everyTurn?.(next, t);
-  if (item.quiet) return { ...boss, powers: next };
+  if (item.quiet || calm) return { ...boss, powers: next };
   if (ultNow && turn >= next.nextPassive) next.nextPassive = turn + 1;
   else rules.passive(next, t);
   return { ...boss, powers: next };
+}
+
+/**
+ * The quiet around an ultimate holds for this boss now (BOSS_POWERS.ultQuiet; Eric, Dec 13): the one rule every boss's powers ask,
+ * as ultCapped gates every boss alike. `ahead` (`fen`: the position, asked at his turn): or it will as the crowd's next turn begins
+ * (quietAhead). A floor of several asks it of every boss on the side (sideQuiet).
+ */
+export function ultQuiet(boss: BossState | null | undefined, s: BossPowerSettings = BOSS_POWERS, ahead?: { fen: string; test?: string }): boolean {
+  const rules = boss?.powers ? bossRules(boss) : null;
+  if (!boss?.powers || !rules) return false;
+  return quietOf(boss.powers, rules, s) || (!!ahead && quietAhead(boss, ahead.fen, rules, s, ahead.test ?? ""));
+}
+
+/**
+ * The quiet holds on the side (`side`: its bosses, the one asking first): his own window, or with `floorWide` any boss's on the side.
+ * One boss: his own.
+ */
+export function sideQuiet(side: readonly BossState[], s: BossPowerSettings = BOSS_POWERS, ahead?: { fen: string; test?: string }): boolean {
+  const asked = s.ultQuiet?.floorWide ? side : side.slice(0, 1);
+  return asked.some((b) => ultQuiet(b, s, ahead));
 }
 
 /**

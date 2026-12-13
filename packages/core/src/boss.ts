@@ -625,6 +625,11 @@ export interface BossPowerState {
    */
   warnAt?: number;
   ultAt?: number;
+  /**
+   * The last crowd turn an ultimate of his held (the turn it came, or one its effect still ran), kept once `ultAt` clears: the quiet
+   * window's turns after it count from here (BOSS_POWERS.ultQuiet; the dispatcher's prepareTurn sets it).
+   */
+  ultRan?: number;
   /** How many ultimates have come this battle (the test switch brings only the first). */
   ults?: number;
   /**

@@ -29,7 +29,7 @@ import { gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, ty
 import { applyMove, fenAtPly, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece, type Base } from "../rules.ts";
 import type { EngineLike } from "../runner-tools.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
-import { VALUE, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
+import { VALUE, calmNow, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
 import { capturedSquare } from "./chandy.ts";
 
 type StrangerSettings = BossPowerSettings["stranger"];
@@ -804,6 +804,7 @@ export const STRANGER: BossRules = {
     {
       kind: "gravity",
       when: "hisTurn",
+      ultimate: true,
       due: (b) => strangerBattle.wellDue(b),
       ask: (b): StepPick => ({ candidates: strangerBattle.wellCandidates(b) }),
       answer: async (engines, fen, ask: StepPick) => (await wellFrom(engines, fen, ask.candidates))?.fen ?? "",
@@ -865,6 +866,8 @@ export const STRANGER: BossRules = {
   // While its turns run, the meter stays empty; after his last, for the rest of the battle (none come).
   // (Gravity Well: after it, the same: `wellMax` a battle.)
   ultimateRunning: (p, turn, s) => (wellBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.wellMax) : (p.ults ?? 0) >= Math.round(s.stranger.stormMax) || stormOn(p.stranger, turn, s.stranger)),
+  // (The quiet around it (Eric, Dec 13): the storm's turns; Gravity Well's own turn.)
+  ultEffect: (p, turn, s) => !wellBattle(p) && stormOn(p.stranger, turn, s.stranger),
   // Each storm turn as it begins: its pick (made with his move before it; none, or the wrong kind: calm), its frozen pieces still there.
   everyTurn(next, t) {
     const st = next.stranger;
@@ -1016,6 +1019,9 @@ export const strangerBattle = {
     const p = boss?.powers;
     if (!boss || !p || boss.id !== "stranger" || boss.result || !b.bossToMove() || b.finalGameOver()) return 0;
     if (p.events.some((e) => e.kind === "finisher" && e.turn === p.turn)) return 0;
+    // (Not through the quiet around an ultimate, his storm's or Gravity Well's (Eric, Dec 13: "no moves he does while it's still on the
+    // board"), nor the turn before it: the capture is a plain move. BOSS_POWERS.ultQuiet.)
+    if (calmNow(b, true)) return 0;
     const board = boardOf(b);
     const fen = board.fen;
     if (!legalMoves(fen).includes(move)) return 0;

@@ -573,6 +573,7 @@ export const GARDENER: BossRules = {
     {
       kind: "water",
       when: "hisTurn",
+      ultimate: true,
       due: (b) => gardenerBattle.due(b),
       ask: (b) => {
         const water = gardenerBattle.ask(b);

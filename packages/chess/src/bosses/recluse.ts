@@ -84,6 +84,8 @@ export const RECLUSE: BossRules = {
   },
   // The rest of phase 1: once it has come, the clock stays bullet (and no other ultimate comes).
   ultimateRunning: () => true,
+  // (The quiet around it: its own turn. The bullet clock is the rest of phase 1's rule, not an effect.)
+  ultEffect: () => false,
   // Its first bulletPlainMoves moves played (1+0), he adds time per move as the next turn begins: his moment, once.
   everyTurn(next, t) {
     if (next.ultAt !== undefined && t.s.bulletIncrementSeconds > 0 && t.turn === next.ultAt + t.s.bulletPlainMoves) t.events.push({ kind: "bulletPlus", turn: t.turn });
