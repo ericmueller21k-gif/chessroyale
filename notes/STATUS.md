@@ -1766,6 +1766,13 @@
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 13, ~07:55Z — queue (Eric GO on small changes; he's asleep, no pings)
+1. Running: blue-buy-pop (scQAzT…, Opus high, on #1385's branch), shop-room-sharp (suwN8C…, Opus high).
+2. When a slot frees: small-changes-A (briefs/small-changes-A.md), then small-changes-B. Two Opus high at once max.
+3. When blue-buy-pop is in and the two highs allow it: #1385 independent review, Opus xhigh, ALONE.
+Eric's picks: end-screen bars B; Play again black text in light; rank bar in the rank's color. Split into two PRs (A/B) so two helpers
+can build at once: decision note goes in PR A.
+
 ## Dec 13, 07:45Z
 - #1384 (Shop mint-to-peach, Locker sunrise gold) merged d4a8f768; main run + deploy watcher bqggsesh4.
 - #1385 crates-for-coins opened (draft, full-e2e). Missing Eric's blue buy pop-up: helper session_01JuCWRscQAzTNUarRL216ns (Opus high) builds
