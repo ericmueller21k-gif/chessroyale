@@ -3669,3 +3669,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   pig.spec.ts:263 phone (SHOWDOWN: windup seen, yank + DRAW! never seen: the moment ended early or a long frame stall; new since ult-quiet,
   passed in every run before). Waiting on main 7ad74135's run: if pig flakes again, a fresh Opus helper (high) after Cyclone finishes
   (the xhigh cap). Ask Eric: tone down the Hidden Boss child's top (2500)? Answered his LVL question (79 ≈ Maia 2400, 83 ≈ 2500).
+- Queue after Cyclone (Opus xhigh): Cyclone review (fresh helper) + recluse-heart-drain (Opus high, brief written) together; then Soul Blade alone (xhigh).
