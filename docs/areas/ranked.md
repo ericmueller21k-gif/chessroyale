@@ -14,7 +14,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 
 - **The end page since Dec 13** ([2026-12-13-end-screen-one-spot.md](../decisions/2026-12-13-end-screen-one-spot.md),
   [2026-12-13-duel-chat-window.md](../decisions/2026-12-13-duel-chat-window.md), [2026-12-13-pgn-download.md](../decisions/2026-12-13-pgn-download.md),
-  [2026-12-13-end-screen-cutoffs.md](../decisions/2026-12-13-end-screen-cutoffs.md)): `EndRewards plate` (the 1 v 1's page only): RP and XP
+  [2026-12-13-end-screen-cutoffs.md](../decisions/2026-12-13-end-screen-cutoffs.md)): `EndRewards` (since the same day on every end page: [2026-12-13-end-b-everywhere.md](../decisions/2026-12-13-end-b-everywhere.md)): RP and XP
   share one spot (`.es-spot`, RP's number first, then XP's in its place), and under it the plate (mockup B): the rank's emblem at 48 px on the
   left, the rank's row and the level's row beside it (`Track row`: the name and the landed gain, then the bar and "43 / 80 RP"), the rank's
   fill in its tier's color (`rankColor`). Under Home one small row: "Download PGN" (built on the device, `@chessroyale/chess/duel` `gamePgn`)
