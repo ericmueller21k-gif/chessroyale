@@ -114,11 +114,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     `components/BotLevelBox.tsx`), each a title and a sub line, three equal buttons in the 44 px row (Bots off has no button since
     Nov 9; a stored "botsoff", a test's, still queues people only); Squads' **Solo queue**, **Party** ([squads.md](squads.md); Party
     opens the party sheet at once, and PLAY opens it again while Party is picked; its line "Queue with up to 3 friends") and **Bots**, greyed ("Soon") until its server part;
-    for 1 v 1 (always people) your rank's emblem (48 px, its box
-    there before your profile loads; none in placements) beside your rank, "Your rank: Gold II – 45" or "Your rank:
-    Placement 2/5" (`ranked1v1Rank`, from your profile; whole on one line at 320 px at its widest, "Your rank:
-    Transcendent – 1234"), over "Win to climb, lose to drop" (Nov 9; what 1 v 1 is, "Ranked chess vs one player near your level", is
-    the line above PLAY). Then **the line above PLAY** (Oct 28, Eric: "swap the line
+    for 1 v 1 (always people) your rank as the end page's row since Dec 13 (Eric: mockup B, "same component as the end screen's";
+    `EndScreen.tsx` `RankBarRow`, [2026-12-13-home-rank-bar.md](../decisions/2026-12-13-home-rank-bar.md)): the emblem (48 px, its box
+    there before your profile loads; none in placements) on the left, the division ("Gold II") and its bar in the rank's color beside it,
+    "45 / 80 RP" (a top tier, or Radiant I past 80: the bar full and its RP; placements: "2 of 5 games"); from `ranked1v1Rank`, whole at
+    320 px. "Win to climb, lose to drop" is gone (what 1 v 1 is, "Ranked chess vs one player near your level", is the line above PLAY). Then **the line above PLAY** (Oct 28, Eric: "swap the line
     of text below Play and put it above play") and PLAY. The line is exactly one line whatever it says, phone and computer (Nov 9,
     [2026-11-09-home-modes-hint-line.md](../decisions/2026-11-09-home-modes-hint-line.md): ellipsized if ever too long, every line
     written to fit 320 px), and never empty: "Tap a game mode to get started" with no mode picked. The room it freed on a phone (16.9 px)

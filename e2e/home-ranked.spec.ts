@@ -80,8 +80,9 @@ test("1 v 1: picked, your rank and what it is in the panel under the row, kept u
   await expect(page.getByRole("radio", { name: /^1 v 1/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("radiogroup", { name: "Matchmaking" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Party/ })).toHaveCount(0);
-  // Your rank (the server's: a new account is in its placements) and what 1 v 1 is, in the panel under the row.
-  await expect(page.locator(".fd-mode-panel")).toHaveText(/^Your rank: Placement 0\/5Win to climb, lose to drop$/);
+  // Your rank (the server's: a new account is in its placements) in the panel under the row, as the end page's row (Eric, Dec 13, mockup B):
+  // the emblem, "Placement" and its bar, games played of five. (Was "Your rank: Placement 0/5" over "Win to climb, lose to drop".)
+  await expect(page.locator(".fd-mode-panel")).toHaveText(/^Placement0 of 5 games$/);
   // (What 1 v 1 is: the line above PLAY, one line, since Nov 9.)
   await expect(page.locator(".fd-hint")).toHaveText("Ranked chess vs one player near your level");
   const row = (await page.getByRole("radiogroup", { name: "RANKED" }).boundingBox())!;
@@ -116,7 +117,8 @@ test("1 v 1's rank line at its widest (a top tier with four-digit points, its em
     await page.setViewportSize({ width, height: 740 });
     await page.goto("/?mode=1v1");
     const line = page.locator(".fd-rank1v1");
-    await expect(line).toHaveText("Your rank: Transcendent – 1234");
+    await expect(line).toHaveText("Transcendent");
+    await expect(page.locator(".fd-rank-plate [data-testid=es-now-rp]")).toHaveText("1,234 RP");
     await expect(page.locator(".fd-rank-words .re-box")).toHaveAttribute("data-emblem", "transcendent");
     expect(await line.evaluate((e) => e.scrollWidth - e.clientWidth), `${width}`).toBeLessThanOrEqual(0);
     expect((await line.boundingBox())!.height, `${width}: one line`).toBeLessThan(26);

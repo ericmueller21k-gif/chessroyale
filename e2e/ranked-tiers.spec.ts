@@ -227,7 +227,9 @@ test("home's ranked row and the profile show your rank's emblem; the row's panel
   expect(rad.label).toBe("Radiant I – 95");
   const page = await player(browser, "Ann Row", rad, { asPlayer: true });
   await page.getByRole("radio", { name: /1 v 1/ }).click();
-  await expect(page.locator(".fd-rank1v1")).toHaveText("Your rank: Radiant I – 95");
+  // (Since Dec 13 the end page's row, mockup B: the division, its bar full past 80, and its RP.)
+  await expect(page.locator(".fd-rank1v1")).toHaveText("Radiant I");
+  await expect(page.locator(".fd-rank-plate [data-testid=es-now-rp]")).toHaveText("95 RP");
   await expectEmblem(page, ".fd-rank-words", "radiant-d1", 48);
   const sizes = isComputer() ? [{ width: 1280, height: 800 }] : [{ width: 320, height: 568 }, { width: 390, height: 844 }];
   for (const s of sizes) {
@@ -238,7 +240,9 @@ test("home's ranked row and the profile show your rank's emblem; the row's panel
     expect(e.y).toBeGreaterThanOrEqual(panel.y - 0.5);
     expect(e.y + e.height).toBeLessThanOrEqual(panel.y + panel.height + 0.5);
     // Each line whole and on one line (its text no taller than one line, nothing cut).
-    for (const line of await page.locator(".fd-rank-lines > *").all()) {
+    // (The RP beside the bar whole, then the division's name on one line.)
+    expect(await page.locator(".fd-rank-plate .es-now").evaluate((el) => el.scrollWidth > el.clientWidth + 1), `at ${s.width} px: the RP`).toBe(false);
+    for (const line of await page.locator(".fd-rank-plate .fd-rank1v1").all()) {
       const m = await line.evaluate((el) => {
         const r = document.createRange();
         r.selectNodeContents(el);
@@ -258,7 +262,7 @@ test("?rank= shows that rank on an admin's own screens, and does nothing for a p
   // A player: the address's ?rank= is ignored (their own placements show, no emblem).
   const p = await player(browser, "Pat Player", null, { asPlayer: true, path: "/?nolanding&rank=gold-3" });
   await p.getByRole("radio", { name: /1 v 1/ }).click();
-  await expect(p.locator(".fd-rank1v1")).toHaveText("Your rank: Placement 0/5");
+  await expect(p.locator(".fd-rank1v1")).toHaveText("Placement");
   await expectEmblem(p, ".fd-rank-words", null, 48);
   await p.getByRole("button", { name: "View profile", exact: true }).or(p.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await expect(p.locator(".dv-profile")).toHaveCount(0);
@@ -266,7 +270,8 @@ test("?rank= shows that rank on an admin's own screens, and does nothing for a p
   // An admin: Gold 3 on home, on the stage and on their profile; then Transcendent, the loop.
   const a = await player(browser, "Ada Tiers", null, { asPlayer: true, admin: () => true, path: "/?nolanding&rank=gold-3" });
   await a.getByRole("radio", { name: /1 v 1/ }).click();
-  await expect(a.locator(".fd-rank1v1")).toHaveText("Your rank: Gold III – 45");
+  await expect(a.locator(".fd-rank1v1")).toHaveText("Gold III");
+  await expect(a.locator(".fd-rank-plate [data-testid=es-now-rp]")).toHaveText("45 / 80 RP");
   await expectEmblem(a, ".fd-rank-words", "gold-d3", 48);
   await a.getByRole("button", { name: "View profile", exact: true }).or(a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
   await expect(a.locator(".dv-profile .dv-rank")).toHaveText("Gold III – 45");

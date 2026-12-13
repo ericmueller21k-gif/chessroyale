@@ -251,29 +251,20 @@ function Track({ plan, refs, emblem, row = false }: { plan: TrackPlan; refs: Tra
   );
   if (row)
     return (
-      <div class={`es-track es-row es-track-${plan.kind}${plan.earned < 0 ? " es-down" : ""}`} ref={refs.box} data-testid={`es-track-${plan.kind}`} style={fillColor}>
-        {plan.kind === "rp" && (
-          <span ref={refs.emblem} class="es-emblem-box es-plate-emblem">
-            <RankEmblem id={id} />
-          </span>
-        )}
-        <div class="es-track-top">
-          <span class="es-who">{who}</span>
-          {plan.kind === "xp" && (
-            <span class="es-level" ref={refs.level} data-testid={`es-level-${plan.kind}`}>
-              {lvl}
-            </span>
-          )}
-          <span class="es-gain" ref={refs.gain} />
-        </div>
-        <div class="es-row-bar">
-          {bar}
-          <span class="es-now" ref={refs.now} data-testid={`es-now-${plan.kind}`}>
-            {fmt(w)}
-            <small>{plan.games ? ` of ${fmt(plan.per)} placement games` : ` / ${fmt(plan.per)} ${unit(plan.kind)}`}</small>
-          </span>
-        </div>
-      </div>
+      <BarRow
+        kind={plan.kind}
+        down={plan.earned < 0}
+        color={fillColor?.["--rank-c"]}
+        emblem={plan.kind === "rp" ? id : undefined}
+        who={who}
+        level={plan.kind === "xp" ? lvl : undefined}
+        share={Math.min(1, w / plan.per)}
+        now={fmt(w)}
+        tail={plan.games ? ` of ${fmt(plan.per)} placement games` : ` / ${fmt(plan.per)} ${unit(plan.kind)}`}
+        refs={refs}
+        max={plan.per}
+        value={w}
+      />
     );
   return (
     <div class={`es-track es-track-${plan.kind}${plan.earned < 0 ? " es-down" : ""}`} ref={refs.box} data-testid={`es-track-${plan.kind}`} style={fillColor}>
@@ -300,6 +291,76 @@ function Track({ plan, refs, emblem, row = false }: { plan: TrackPlan; refs: Tra
         </span>
         <span>{fmt(plan.per)}</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * One bar as a row, no box (Eric's mockup B, Dec 13): the name (and an XP row's level) with the landed gain at its right, then the bar and
+ * where you are ("43 / 80 RP"); an RP row's emblem drawn big at its left (`.es-plate-emblem`). The end page's rows (Track `row`, `refs`
+ * wired for its sequence) and home's ranked card (RankBarRow, still) are this one component.
+ */
+function BarRow({ kind, down = false, color, emblem, who, level, share, now, tail, refs, max, value }: { kind: "xp" | "rp"; down?: boolean; color?: string; emblem?: string | null; who: ComponentChildren; level?: string; share: number; now: string; tail: string; refs?: TrackRefs; max: number; value: number }) {
+  return (
+    <div class={`es-track es-row es-track-${kind}${down ? " es-down" : ""}`} ref={refs?.box} data-testid={`es-track-${kind}`} style={color ? { "--rank-c": color } : undefined}>
+      {emblem !== undefined && (
+        <span ref={refs?.emblem} class="es-emblem-box es-plate-emblem">
+          <RankEmblem id={emblem} />
+        </span>
+      )}
+      <div class="es-track-top">
+        <span class="es-who">{who}</span>
+        {level !== undefined && (
+          <span class="es-level" ref={refs?.level} data-testid={`es-level-${kind}`}>
+            {level}
+          </span>
+        )}
+        <span class="es-gain" ref={refs?.gain} />
+      </div>
+      <div class="es-row-bar">
+        <div class="es-bar" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
+          <div class="es-fill" ref={refs?.fill} style={{ transform: `scaleX(${share})` }} />
+          <span class="es-shine" aria-hidden="true" />
+          <span class="es-pop" ref={refs?.pop} aria-hidden="true" />
+        </div>
+        <span class="es-now" ref={refs?.now} data-testid={`es-now-${kind}`}>
+          {now}
+          <small>{tail}</small>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Your rank as home's ranked card shows it (Eric, Dec 13: "the emblem on the left, 'Gold II' and the rank bar in the rank's color beside it,
+ * like mockup B", the end page's own row): the division and its RP of the division's 80; a top tier (or Radiant I past its 80) its RP with
+ * the bar full; placements, the games played of five. Still: nothing counts here.
+ */
+export function RankBarRow({ rank }: { rank: RankView | null }) {
+  const per = RANKED_1V1.pointsPerDivision;
+  const p = rank?.placement ?? null;
+  const past = !!rank && !p && (rank.division === null || rank.points >= per);
+  const title = !rank ? "Your rank" : p ? "Placement" : divisionTitle(rank);
+  const value = !rank ? 0 : p ? p.played : Math.min(per, rank.points);
+  const max = p ? p.of : per;
+  return (
+    <div class="es-plate es-plate-rank fd-rank-plate">
+      <BarRow
+        kind="rp"
+        color={rankColor(rank?.emblem)}
+        emblem={rank?.emblem ?? null}
+        who={
+          <span class="fd-rank1v1" data-testid="es-who-rp">
+            {title}
+          </span>
+        }
+        share={past ? 1 : value / max}
+        now={fmt(p ? p.played : (rank?.points ?? 0))}
+        tail={p ? ` of ${p.of} games` : past ? " RP" : ` / ${per} RP`}
+        max={max}
+        value={value}
+      />
     </div>
   );
 }
