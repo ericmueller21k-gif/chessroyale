@@ -1,3 +1,9 @@
+**Dec 13 13:06Z.** Part A live (6ae03990, main 1416/0/0). duel-start built (helper archived): PR #1389 draft, head d059ec6a, stills
+on stills/duel-start checked (good). CI watcher by37rupva; review helper session_01JuCWRtrnP52a2zBSfTc5VX (brief review-duel-start.md).
+**HOLD the merge for Eric's OK:** it edits two guard tests (chat.spec picks 10 -> 7; ranked-1v1 "two players" watches the flash and
+countdown instead of the Timer line; guarded checks unchanged) and adds a named exception to eric.md's "Chat never shows over or above the
+board" (the pawns' bubbles in the 1 v 1 start, from his Dec 13 words).
+
 **Dec 13 12:01Z.** #1388 (part A) merged (6ae03990) on its own green 1416/0/0 after two fix rounds (end-screen.css cascade order,
 tablet-across re-check on resize, 280 px label column, RankBar.tsx split out; desktop-board touch-tablet numbers changed to the laptop
 layout, accepted). Main run + deploy watcher b8ex4dc4b. duel-start started: session_01JuCWRrkFgQMK81gc51pBLD (Opus xhigh, alone),
