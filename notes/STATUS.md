@@ -3687,3 +3687,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   new line never breaks a spec. Follow-up (Haiku xhigh, light): sweep e2e for literal boss lines → imports. Head 3d00b77f, CI bw6qyfu37.
 - 22:35 heart drain done → PR #1404 (CI bm89f6qby), helper archived. Cyclone fix round started: session_01JuCWRrNWyeJVvwMo3z8vn3 (Opus xhigh, alone; on claude/stranger-cyclone). #1403 shop-bg-sides PR (CI bh4dhe99b), Eric asked: fill the whole middle on wide screens or keep plain gutters.
 - 22:42 merged #1402 (f8df9240), #1403 (bc061e63), #1404 (404ab25f); main watchers bhh52vnwo, bdrbw91an, bp6niuppp (older ones may be superseded). Open: #1399 (CI bw6qyfu37), #1401 (fix round running).
+- 22:50 main 5988759a: 1422/0/1 flaky: bigboy.spec.ts:220 (phone): the bounce's "piece" stage never seen (boy, crash, settled seen). Same
+  shape as pig.spec:263 on 0446b622 (windup seen, yank + DRAW never): a middle stage of a power scene skipped. Two since ult-quiet (#1396).
+  Lead: a main-thread stall on a busy runner jumps the scene's clock past a short stage (or ult-quiet changes when the moment mounts).
+  Next: if the newest main run repeats it, a flake-cause helper (Opus high) on both, ahead of the black shadow.
