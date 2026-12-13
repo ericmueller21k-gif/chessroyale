@@ -54,10 +54,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   planned again once if something changed meanwhile ("That didn't go through. Try again." if it changes twice). Coins bought with money
   (through Stripe since PR 8, Dec 13: admins' test payments only until `PAYMENTS.live`) are a balance of their own in the ledger, beside the wallet's coins.
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
-  the one card that sells. Its price opens `KeyPop` (Shop.tsx): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
+  the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
   You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
   (accounts.ts, `POST /api/shop/key`): core's `keyPrice()` (never `SHOP_FREE`), `applySpend`, op `key:<ledger id>:<request>`; short is a 402.
-  `buyCrateKey` keeps one request id until the server answers (`keyAsked` in account.ts, not the pop-up): after a lost answer it says "We
+  `buyCrateKey` keeps one request id until the server answers (`asked` in account.ts, not the pop-up): after a lost answer it says "We
   couldn't reach the server. Tap Buy to try again.", reads the coins again, and the next buy, from this pop-up or a reopened one, is the same
   buy (`test/key-buy.test.ts`, shop.spec "the Shop tab's page"; #1218's reviews, M1 and D1). A refusal (4xx) makes the next buy a new id.
 - **Crates and the bundle for coins** (Dec 13; [2026-12-13-crates-for-coins.md](../decisions/2026-12-13-crates-for-coins.md)): the same pop-up (`BuyPop`) on the Boss,
