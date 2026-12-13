@@ -41,6 +41,15 @@ import {
   cleanCode,
   keyPrice,
   shortOfCoins,
+  SHOP,
+  cardCrate,
+  isCrateOffer,
+  offerOnSale,
+  offerPrice,
+  rollBundle,
+  rollShopBoss,
+  type CrateOffer,
+  type Rng,
   boardOfItem,
   boardPrice,
   canBuyBoard,
@@ -49,11 +58,11 @@ import {
   cleanCountry,
   shownFlag,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, type AdminCheck, type LockerState } from "./locker.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, mergeMoves, opKeys, type Cond, type OpKey, type Outcome } from "./ledger.ts";
+import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, mergeMoves, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
@@ -2052,6 +2061,78 @@ export async function buyKey(
   if (done === "applied" || done === "replay" || (await firstLeg(sql, op))) return bought();
   if (done === "short") return { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) };
   return { ok: false, message: SPEND_RETRY };
+}
+
+/** What a crate buy gave (Dec 13): its crates by id, in the order stored ("winter-1", "mythic", "boss-tiger"), and its crate keys. */
+export interface CratesBought {
+  crates: string[];
+  keys: number;
+}
+
+/** What the crate buy `op` gave, read from its legs as stored (null: no such buy). A retry answers this, never a roll of its own. */
+async function cratesBought(sql: Sql, op: string): Promise<CratesBought | null> {
+  const legs = await sql.all<{ asset_kind: string; asset_id: string; delta: number }>(
+    "SELECT asset_kind, asset_id, delta FROM ledger WHERE op_id = ? AND delta > 0 AND asset_kind IN ('series_crate', 'boss_crate', 'keys') ORDER BY leg",
+    op,
+  );
+  if (!legs.length) return null;
+  return {
+    crates: legs.flatMap((l) => (l.asset_kind === "keys" ? [] : Array<string>(l.delta).fill(l.asset_id))),
+    keys: legs.reduce((n, l) => n + (l.asset_kind === "keys" ? l.delta : 0), 0),
+  };
+}
+
+/** A crate offer's refusal when the Shop doesn't sell it (not one, or a card with no crate yet: the HunChess Crate). */
+export const NOT_ON_SALE = "That isn't on sale yet.";
+
+/**
+ * Buys a crate card's crate or the Crate + Key Bundle for coins (Dec 13, Eric: "Can we open up buying now?";
+ * docs/decisions/2026-12-13-crates-for-coins.md), built as buyKey is: core's offerPrice (SHOP_FREE never makes it free), one ledger op,
+ * one transaction (D1's batch: all of it or none), the coins earned first (applySpend). The Winter and Beta cards give their series crate
+ * (core's cardCrate); the Boss Crate card a random boss's crate (core's rollShopBoss), a `boss_crates` row; the bundle SHOP.bundle.keys
+ * crate keys and SHOP.bundle.crates crates (core's rollBundle: each a Mythic Crate SHOP.bundleMythicChance of the time). Every crate goes
+ * into your inventory unopened. Anything random is rolled once, by the server (`rng`: a test's), before the spend, and stored as the op's
+ * legs, so every attempt of this call writes the same roll and a retry reads what was stored: it never rolls again. The op's key is the
+ * app's request id for the tap (`crate:<ledger id>:<request>`, the bundle's `bundle:…`): a retry buys nothing more and answers the first
+ * buy, even once the coins for another are gone; two taps are two requests, two buys, each paid in full or refused. No request id (not
+ * our app): refused, nothing charged. `short`: refused for want of coins ("You need 200 coins. You have 40.").
+ */
+export async function buyShopCrates(
+  sql: Sql,
+  userId: string,
+  offer: unknown,
+  request: string | null,
+  now: number,
+  admin = false,
+  rng?: Rng,
+): Promise<{ ok: true; shop: ShopState; locker: LockerState; bought: CratesBought } | { ok: false; short?: true; message: string }> {
+  if (!isCrateOffer(offer) || !offerOnSale(offer)) return { ok: false, message: NOT_ON_SALE };
+  const me = request ? await ledgerAccount(sql, userId) : null;
+  if (!request || !me) return { ok: false, message: SPEND_RETRY };
+  const op = keyFor(opKeys.request(offer === "bundle" ? "bundle" : "crate", request), me);
+  const answer = async (bought: CratesBought) => ({ ok: true as const, shop: await shopState(sql, userId, admin), locker: await lockerState(sql, userId, admin), bought });
+  // (A retry of a buy made already: answered as stored, never rolled or planned again, so a retry after the last coins went is no refusal.)
+  const first = await cratesBought(sql, op);
+  if (first) return answer(first);
+  const price = offerPrice(offer);
+  const legs = crateLegs(offer, rng ?? openingRng());
+  const done = await applySpend(sql, me, price, (spend) => ({ id: op, reason: offer === "bundle" ? "bundle" : "crate", now, when: spend.when, legs: [...legs, ...spend.legs] }));
+  // (Not applied by this attempt: another attempt of the same request may have, meanwhile. Either way the answer is what's stored.)
+  const stored = done === "short" ? null : await cratesBought(sql, op);
+  if (stored) return answer(stored);
+  if (done === "short") return { ok: false, short: true, message: shortOfCoins(price, (await coinState(sql, userId)).coins) };
+  return { ok: false, message: SPEND_RETRY };
+
+  /** The legs: the bundle's keys, then each crate (a series crate's count, or a boss crate's row), all rolled once, here. */
+  function crateLegs(o: CrateOffer, r: Rng): Leg[] {
+    const crates = o === "bundle" ? rollBundle(r) : o === "boss" ? [rollShopBoss(r, admin)] : [cardCrate(o)!];
+    const counts = new Map<string, number>();
+    for (const id of crates) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return [
+      ...(o === "bundle" ? [leg.keys(userId, SHOP.bundle.keys)] : []),
+      ...[...counts].flatMap(([id, n]) => (o === "boss" ? Array.from({ length: n }, () => leg.bossCrateIn(userId, newId(9), id, now)) : [leg.seriesCrates(userId, id, n)])),
+    ];
+  }
 }
 
 /**
