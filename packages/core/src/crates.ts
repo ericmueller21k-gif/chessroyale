@@ -440,8 +440,8 @@ export const MYTHIC_CRATE_ITEMS: readonly string[] = ["banana-suit"];
  * The Mythic Crate (Eric, Nov 9: "the exceedingly rare crate"; Nov 27: docs/decisions/2026-11-27-banana-suit-prize.md): what a
  * Transcendent spin holds, every time: the series crates' Legendary (80) and Mythic (20) items, and its secret prize, the Banana Suit
  * (MYTHIC_CRATE_ODDS.bananaSuit of the 100, from the Mythic share). Held and opened as a series crate (one of it and a crate key, the
- * server's roll), but not in CRATES: it's no daily reward, level crate or bonus crate, so no other crate's odds change. Nothing sells
- * it yet (the shop's bundle, with purchases); admins' test grants give it.
+ * server's roll), but not in CRATES: it's no daily reward, level crate or bonus crate, so no other crate's odds change. The Shop's
+ * bundle gives it (each of its crates SHOP.bundleMythicChance likely, Dec 13: core's rollBundle); admins' test grants give it too.
  */
 export const MYTHIC_CRATE: CrateDef = {
   id: "mythic",

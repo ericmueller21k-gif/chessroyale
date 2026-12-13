@@ -163,3 +163,53 @@ describe("a crate key buy", () => {
     expect(s.bought.size).toBe(1);
   });
 });
+
+/**
+ * A crate or the bundle bought for coins (Dec 13; account.ts buyShopCrate, Shop.tsx CratePop): built as the key's buy, with each offer
+ * keeping its own request id after a lost answer, so a lost Winter Crate buy is asked about again by the next Winter Crate tap, never by a
+ * Beta Crate's or the key's, and the answer is what the server stored for that id.
+ */
+describe("a crate buy", () => {
+  /** The server: a buy per request id, its crates stored with it; `lose` loses the next N answers (after the buy went through). */
+  function crateServer() {
+    const bought = new Map<string, { offer: string; crates: string[] }>();
+    const sent: { path: string; offer?: string; request: string }[] = [];
+    const s = { bought, sent, lose: 0 };
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+      if (path.startsWith("/api/me")) return Response.json(PROFILE);
+      const { offer, request } = JSON.parse(String(init?.body)) as { offer?: string; request: string };
+      sent.push({ path, ...(offer ? { offer } : {}), request });
+      if (!bought.has(request)) bought.set(request, { offer: offer ?? "key", crates: offer === "beta" ? ["beta-001"] : offer === "gift" ? ["winter-1"] : [] });
+      if (s.lose > 0) {
+        s.lose--;
+        throw new TypeError("Load failed");
+      }
+      return Response.json({ shop: { coins: 0 }, locker: PROFILE.locker, bought: { crates: bought.get(request)!.crates, keys: 0 } });
+    });
+    return s;
+  }
+
+  it("a lost Winter Crate buy keeps its id for the next Winter Crate tap only; a Beta Crate's tap between is its own buy", async () => {
+    const s = crateServer();
+    await m.loadAccount();
+    s.lose = 2;
+    const lost = await m.buyShopCrate("gift").then(() => null, (e: Thrown) => e);
+    expect([lost?.message, lost?.lost]).toEqual([m.KEY_LOST_LINE, true]);
+    const gift = s.sent[0]!.request;
+    expect(s.sent.map((x) => x.request)).toEqual([gift, gift]);
+    // A Beta Crate's tap: a new id, its own buy.
+    expect(await m.buyShopCrate("beta")).toEqual({ crates: ["beta-001"], keys: 0 });
+    expect(s.sent[2]!.request).not.toBe(gift);
+    // The key's too.
+    await m.buyCrateKey();
+    expect([s.sent[3]!.path, s.sent[3]!.request === gift]).toEqual(["/api/shop/key", false]);
+    // The next Winter Crate tap asks about the lost one: answered as stored, nothing more bought.
+    expect(await m.buyShopCrate("gift")).toEqual({ crates: ["winter-1"], keys: 0 });
+    expect(s.sent[4]).toEqual({ path: "/api/shop/crate", offer: "gift", request: gift });
+    expect(s.bought.size).toBe(3);
+    // Answered: the next Winter Crate tap is a new buy.
+    await m.buyShopCrate("gift");
+    expect(s.sent[5]!.request).not.toBe(gift);
+  });
+});

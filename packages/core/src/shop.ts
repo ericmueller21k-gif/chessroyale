@@ -9,6 +9,9 @@
 
 import { BOARD_SKINS, boardItemId, boardPrice } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
+import { adminFirst } from "./boss.ts";
+import { BOSS_CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, type BossCrateDef } from "./crates.ts";
+import type { Rng } from "./rng.ts";
 import { QUICK_CHAT, SHOP } from "./settings.ts";
 
 /** "board": the board keeper's boards in the town shop (Dec 12, boards.ts), sold only there; one on your board or none (`ShopState.board`). */
@@ -127,7 +130,71 @@ export const shopPrice = (full: number, discount: number = SHOP.discount): numbe
  * Crate Key card shows it, the server charges it (accounts.ts buyKey) and the Handbook says it. `SHOP_FREE` doesn't apply: a key always
  * costs its coins.
  */
-export const keyPrice = (): number => shopPrice(SHOP.prices.key);
+export const keyPrice = (): number => offerPrice("key");
+
+/** What the Shop page sells, by its price's id (SHOP.prices): the Crate Key, the crate cards and the Crate + Key Bundle. */
+export type ShopOffer = keyof typeof SHOP.prices;
+/** The offers that sell crates (Dec 13): the crate cards and the bundle. (The key is keyPrice's and buyKey's.) */
+export type CrateOffer = Exclude<ShopOffer, "key">;
+/** Whether `x` names a crate offer (a request's `offer`). */
+export const isCrateOffer = (x: unknown): x is CrateOffer => typeof x === "string" && x !== "key" && Object.hasOwn(SHOP.prices, x);
+
+/**
+ * An offer's price in coins (Dec 13; docs/decisions/2026-12-13-crates-for-coins.md): the one price function the Shop's cards show, the
+ * server charges and the Handbook says (the key's is keyPrice). `SHOP_FREE` doesn't apply: an offer always costs its coins.
+ */
+export const offerPrice = (offer: ShopOffer): number => shopPrice(SHOP.prices[offer]);
+
+/** The series crate a crate card sells (SHOP.cardCrates: a CRATES id), or undefined: none yet (the HunChess card). */
+export const cardCrate = (offer: ShopOffer): string | undefined => {
+  const id = (SHOP.cardCrates as Readonly<Partial<Record<string, string>>>)[offer];
+  return id && crateDef(id) ? id : undefined;
+};
+
+/** The crates the bundle draws besides the Mythic Crate: the series crates the cards sell, in the cards' order, each as likely. */
+export const bundleCrates = (): string[] => [...new Set(Object.keys(SHOP.prices).map((o) => cardCrate(o as ShopOffer)).filter((id): id is string => !!id))];
+
+/**
+ * The Boss Crate card's crates (Dec 13): every boss's crate, each as likely, but the crate of a boss still in the game for admins first
+ * (BOSS_ADMIN_FIRST) only for an admin, as the bonus crate's pool (bonus-crate.ts bonusPool).
+ */
+export const shopBossCrates = (admin = false): BossCrateDef[] => BOSS_CRATES.filter((c) => admin || !adminFirst({ id: c.boss }));
+
+/** Whether the Shop sells an offer for coins today: the key, the Boss Crate, a card with a crate to sell, and the bundle. */
+export const offerOnSale = (offer: ShopOffer): boolean =>
+  offer === "key" || (offer === "boss" ? shopBossCrates().length > 0 : offer === "bundle" ? bundleCrates().length > 0 : !!cardCrate(offer));
+
+const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
+
+/** Rolls the Boss Crate card's crate: one of shopBossCrates, each as likely (one draw of `rng`, the server's). Its id ("boss-tiger"). */
+export const rollShopBoss = (rng: Rng, admin = false): string => pick(rng, shopBossCrates(admin)).id;
+
+/**
+ * Rolls the bundle's crates (Dec 13), with the server's randomness: SHOP.bundle.crates of them, each a Mythic Crate with
+ * SHOP.bundleMythicChance, otherwise one of bundleCrates, each as likely. Their ids, in the order rolled.
+ */
+export function rollBundle(rng: Rng): string[] {
+  const rest = bundleCrates();
+  return Array.from({ length: SHOP.bundle.crates }, () => (rng() < SHOP.bundleMythicChance || !rest.length ? MYTHIC_CRATE.id : pick(rng, rest)));
+}
+
+/** A crate's name as the Shop says it, without its series: "Winter Crate", "Mythic Crate", "Babur's Boss Crate". */
+export const crateName = (id: string): string => (crateDef(id) ?? bossCrateDef(id))?.name.split(" · ")[0] ?? id;
+
+/** A chance as a percentage, to one decimal place at most ("5%", "47.5%"). */
+const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
+
+/**
+ * What a crate offer gives and its odds, in plain words (Dec 13): its buy pop-up shows it under the question, and the Handbook says
+ * the same. The Boss Crate's count is the player's own pool (`admin`: an admin's has the crates of bosses in for admins first too).
+ */
+export function offerLine(offer: CrateOffer, admin = false): string {
+  if (offer === "boss") return `It's one of ${shopBossCrates(admin).length} bosses' crates, each as likely, and opens without a key.`;
+  if (offer !== "bundle") return "It opens with a crate key.";
+  const rest = bundleCrates().map((id) => `a ${crateName(id)}`);
+  const others = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} or ${rest.at(-1)}, each as likely` : (rest[0] ?? "");
+  return `You get ${SHOP.bundle.keys} crate keys and ${SHOP.bundle.crates} crates. Each crate has a ${pct(SHOP.bundleMythicChance)} chance of being a Mythic Crate. Otherwise it's ${others}.`;
+}
 
 /** The line when a buy is short of coins: "You need 100 coins. You have 40." */
 export const shortOfCoins = (price: number, have: number): string =>

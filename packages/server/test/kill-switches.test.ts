@@ -145,6 +145,7 @@ describe("the server refuses new matches for a part that's resting", () => {
     };
     expect(await post("/api/shop/buy", { item: "anything" })).toEqual({ status: 503, body: { message: pausedLine("shop"), paused: "shop" } });
     expect(await post("/api/shop/key", { request: "tap-00000001" })).toEqual({ status: 503, body: { message: pausedLine("shop"), paused: "shop" } });
+    expect(await post("/api/shop/crate", { offer: "bundle", request: "tap-00000001" })).toEqual({ status: 503, body: { message: pausedLine("shop"), paused: "shop" } });
     expect(await post("/api/locker/open", { crate: "winter-1" })).toEqual({ status: 503, body: { message: pausedLine("shop"), paused: "shop" } });
     expect((await post("/api/locker/equip", { slot: "head", item: null })).status).toBe(200);
   });

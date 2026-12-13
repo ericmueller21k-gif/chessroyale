@@ -55,12 +55,21 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   (through Stripe since PR 8, Dec 13: admins' test payments only until `PAYMENTS.live`) are a balance of their own in the ledger, beside the wallet's coins.
 - **The tabs' backgrounds** (Dec 13, [2026-12-13-shop-locker-backgrounds.md](../decisions/2026-12-13-shop-locker-backgrounds.md)): the Crates tab's soft fade and checks in each tab's own colors: Shop mint to peach (`.crates-bg-mint`), Locker sunrise gold (`.crates-bg-gold`), Crates its own; each darker in dark mode. Shop.tsx's empty `.area-backdrop` paints them.
 - **The Crate Key for coins** (Dec 3, the economy review's first change; [2026-12-03-keys-for-coins.md](../decisions/2026-12-03-keys-for-coins.md)):
-  the one card that sells. Its price opens `KeyPop` (Shop.tsx): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need 100 coins.
-  You have N.", Buy grayed); bought, the coins drop and it says how many keys you have, with Go to Crates / Done. Server: `buyKey`
+  the first card that sold. Its price opens `BuyPop` (Shop.tsx; `KeyPop` until Dec 13): "Buy a Crate Key for 100 coins?" Buy / Cancel (short: "You need N more
+  coins.", Buy grayed); bought, the coins drop and it says "Added to your keys." and how many you have, with Go to Crates / Done. Server: `buyKey`
   (accounts.ts, `POST /api/shop/key`): core's `keyPrice()` (never `SHOP_FREE`), `applySpend`, op `key:<ledger id>:<request>`; short is a 402.
-  `buyCrateKey` keeps one request id until the server answers (`keyAsked` in account.ts, not the pop-up): after a lost answer it says "We
+  `buyCrateKey` keeps one request id until the server answers (`asked` in account.ts, not the pop-up): after a lost answer it says "We
   couldn't reach the server. Tap Buy to try again.", reads the coins again, and the next buy, from this pop-up or a reopened one, is the same
   buy (`test/key-buy.test.ts`, shop.spec "the Shop tab's page"; #1218's reviews, M1 and D1). A refusal (4xx) makes the next buy a new id.
+- **Crates and the bundle for coins** (Dec 13; [2026-12-13-crates-for-coins.md](../decisions/2026-12-13-crates-for-coins.md)): the same pop-up (`BuyPop`) on the Boss,
+  Winter and Beta cards and the bundle, its odds under the question (core's `offerLine`); `POST /api/shop/crate {offer, request}`, `buyShopCrates`: core's `offerPrice`,
+  op `crate:`/`bundle:<ledger id>:<request>`, the roll (`rollShopBoss`, `rollBundle`) stored as its legs, so a retry answers it. Each offer keeps its own request id
+  (account.ts `buyInShop`). What each card sells: `SHOP.cardCrates` (none for HunChess yet: "Buying opens soon"). Tests: server `crate-buy.test.ts`, shop.spec "crates and the bundle".
+- **The blue buy pop-up** (Dec 13; [2026-12-13-blue-buy-pop.md](../decisions/2026-12-13-blue-buy-pop.md)): `BuyPop` and `ShopPop` are the crate screens' blue
+  window (`ff-window locker-dialog`, as `RewardBox` and `TokenBox`). A buy shows the item's name, its card's art, a line in a four-line box, the rows (your coins,
+  price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; the key's card line) and ▶ Buy / ▶ Cancel
+  (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got. No
+  animation; one size through every step (shop.spec measures the crate's and the key's). CSS: `.shop-pop*` in styles.css.
 - **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
   `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
   (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, crate keys, refunds' and chargebacks' take-backs, erases).
@@ -80,12 +89,12 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
-  `screens/Shop.tsx`). Every price but the Crate Key's (above) shows the pop-up "Buying opens soon." (who may buy coins is decided on
-  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crate keys with coins now. The rest of the shop opens soon." Then the **special
+  `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on
+  the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crates and crate keys with coins." Then the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
   Then the **cards** (2 a row on a phone, the page scrolls; on a computer 5 a row where their room is 540 px or more, a step smaller, else 4: Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
-  Gift Crate (`WinterCrateArt`), Beta Crate, Crate Key, each with art, name, one line and a price pill. **The discount**
+  Winter Crate (`WinterCrateArt`; "Gift Crate" until Dec 13), Beta Crate, Crate Key, each with art, name, one line and a price pill. **The discount**
   (`SHOP.discount`, 0 since Dec 3: no struck price never charged; `shopPrice` and `discountLabel` in `core/shop.ts`, whole coins, half up): a red "50% OFF" ribbon on every card
   and the bundle, the full price struck through beside the discounted one; at 0 no ribbons and no strike. **Limited items**
   (`SHOP.limited`, none since Dec 3: nothing rotates yet): a gold clock in the card's top-left corner; its tap opens "Limited: a rotating shop item. It leaves the
@@ -174,7 +183,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The Mythic Crate** (Nov 27; [2026-11-27-banana-suit-prize.md](../decisions/2026-11-27-banana-suit-prize.md); core's `MYTHIC_CRATE`, look `mythic`):
   every opening a Transcendent spin over the series crates' Legendary (80) and Mythic (20) items, the Banana Suit `MYTHIC_CRATE_ODDS.bananaSuit`
   (2) of the Mythic share (`CrateDef.prize`, `fischerOdds`). Held in `series_crates` ("mythic") and opened with a key by `openCrate`; not in
-  `CRATES`, so no reward or bonus gives it. The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (behind "Show unowned" since Dec 2, as every crate you don't hold), its page saying none can be earned yet; its page and the FAQ show its odds; admins'
+  `CRATES`, so no reward or bonus gives it; the Shop's bundle does (Dec 13). The Crates tab lists it held, or greyed with a padlock when none is held, as the series crates (behind "Show unowned" since Dec 2, as every crate you don't hold), its page saying the Shop's bundle can give one; its page and the FAQ show its odds; admins'
   grants give it. Tests: core `crates.test.ts`, server `mythic-crate.test.ts`, `e2e/shop.spec.ts` ("the Mythic Crate").
 - **Rides** (Oct 31: [2026-10-31-rides.md](../decisions/2026-10-31-rides.md); Nov 1, every boss's:
   [2026-11-01-rides-v2.md](../decisions/2026-11-01-rides-v2.md)): items in the `ride` slot, one at a time, that your pawn sits on,

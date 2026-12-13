@@ -38,6 +38,7 @@ import {
   checkName,
   buyItem,
   buyKey,
+  buyShopCrates,
   cleanEmail,
   createGuest,
   createSession,
@@ -858,7 +859,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // The shop. GET /api/shop: your coins, items and what's equipped. POST /api/shop/buy {item}, /api/shop/equip {item}.
   if (path === "/api/shop" && request.method === "GET") return json(await shopState(sql, current.id, admin));
   // (The shop resting, a kill switch: nothing new from it. Equipping what you have still works.)
-  if ((path === "/api/shop/buy" || path === "/api/shop/key" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
+  if ((path === "/api/shop/buy" || path === "/api/shop/key" || path === "/api/shop/crate" || path === "/api/locker/open" || path === "/api/locker/boost" || path === "/api/shop/boss-crate" || path === "/api/shop/claw") && request.method === "POST" && isPaused(env, "shop"))
     return pausedResponse("shop");
   // POST /api/shop/claw {boss, request, seed?}: Boingo's claw machine (Nov 6; claw.ts, playClaw): one of the boss's tokens in, and a
   // chance (CLAW.winChance) at its Boss Crate, into your inventory unopened. The server rolls it now, in one transaction with the
@@ -886,6 +887,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { request?: unknown };
     const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
     return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
+  }
+  // POST /api/shop/crate {offer, request}: buys a crate card's crate ("boss", "gift", "beta") or the Crate + Key Bundle ("bundle") for
+  // coins (Dec 13; accounts.ts buyShopCrates): one transaction, once per request id, anything random rolled once and stored with the buy.
+  // Answers {shop, locker, bought: {crates, keys}}; short of coins, a 402 with the line, as a key's; a card with nothing to sell, a 400.
+  if (path === "/api/shop/crate" && request.method === "POST") {
+    const b = (await jsonBody(request)) as { offer?: unknown; request?: unknown };
+    const r = await buyShopCrates(sql, current.id, b?.offer, requestId(b?.request), now, admin);
+    return r.ok ? json({ shop: r.shop, locker: r.locker, bought: r.bought }) : json({ message: r.message }, r.short ? 402 : 400);
   }
   // (A board, Dec 12: short of coins is a 402 with its line, as a crate key's; a rank board not reached, a 400 with "Reach … to buy.".)
   if ((path === "/api/shop/buy" || path === "/api/shop/equip") && request.method === "POST") {

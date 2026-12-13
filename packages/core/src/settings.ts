@@ -4906,7 +4906,8 @@ export const MYTHIC_CRATE_ODDS = {
 
 /**
  * The Shop tab's page (Eric, Nov 9: his mockup, our art; docs/decisions/2026-11-09-shop-page.md). The Crate Key card sells for coins
- * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); every other price tapped still says "Buying opens soon".
+ * since Dec 3 (core's keyPrice; docs/decisions/2026-12-03-keys-for-coins.md); the crate cards and the bundle since Dec 13 (core's
+ * offerPrice; docs/decisions/2026-12-13-crates-for-coins.md). A card with no crate to sell (`cardCrates`) still says "Buying opens soon".
  */
 export const SHOP = {
   /**
@@ -4932,8 +4933,20 @@ export const SHOP = {
    * untrue. An item goes here only while it really leaves the shop when its time is up.
    */
   limited: [] as readonly string[],
-  /** The bundle's 3 random crates: each this likely to be a Mythic Crate (a Fischer Random pull: Legendary or Mythic). Wired with purchases. */
+  /**
+   * The bundle's crates: each this likely to be a Mythic Crate (only Legendary and Mythic items), otherwise one of the crates the cards
+   * sell (`cardCrates`), each as likely. Rolled by the server as it's bought (core's rollBundle; server accounts.ts buyShopCrates).
+   */
   bundleMythicChance: 0.05,
+  /** The Crate + Key Bundle (Dec 13): its crate keys and its crates (each rolled as `bundleMythicChance` says). */
+  bundle: { keys: 3, crates: 3 },
+  /**
+   * The series crate each crate card sells (Dec 13; docs/decisions/2026-12-13-crates-for-coins.md), by its price's id: the Winter Crate
+   * (the card called "Gift Crate" until Dec 13) and the Beta Crate. No HunChess Crate exists yet, so its card has none and still says
+   * "Buying opens soon"; give it one here (a CRATES id) once it does. The bundle draws its crates from these. The Boss Crate card sells a
+   * random boss's crate (core's rollShopBoss).
+   */
+  cardCrates: { gift: "winter-1", beta: "beta-001" } as Readonly<Partial<Record<"hunchess" | "gift" | "beta", string>>>,
   /**
    * The board keeper's boards in the town shop (Dec 12; docs/decisions/2026-12-12-town-shop-boards.md), in coins, placeholders (Nov 28):
    * a basic board's colors and a rank board's (bought once you have ever reached its rank). `SHOP_FREE` doesn't apply: a board always

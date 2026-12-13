@@ -818,7 +818,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
       ? `You have none. ${possessive(tokenBossName(boss.boss))} shop in the town sells it.`
       : !held
         ? crate.id === MYTHIC_CRATE.id
-          ? "You have none. None can be earned yet: it will come with the shop's bundles."
+          ? "You have none. The Shop's Crate + Key Bundle can give you one."
           : "You have none. Leveling up and the daily reward give you crates."
         : `You need a crate key to open one. ${everyLevel(XP.levelRewardEvery).replace(/^e/, "E")} gives you one, and the Shop sells them for ${keyPrice()} coins.`;
   const [opening, setOpening] = useState(!!resume);
