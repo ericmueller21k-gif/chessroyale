@@ -105,7 +105,10 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   order, the prize floor, prizes that never go down once sign-up opens, payment after the checks and a person's review (no time a
   sign-off can't keep; the checks take up to 72 hours), disqualification, cancel or move (a running event too, with no prizes), public
   results); who's in (the count only while `PLAYER_COUNTS.show` is on); live standings with your
-  row pinned; every game with Watch; the podium at the end. A phone has tabs for standings and games. Past winners
+  row pinned; every game with Watch; the podium at the end. A phone has tabs for standings and games. A computer (from 860 px) has it on one
+  screen with no scroll: the cup (trophy, name, big countdown, sign-up, then who's in or the standings and the games: tabs, side by side from
+  1700 px), the prizes as coin piles by place, and the rules as a column against the chat, each box in its place in every state
+  ([2026-12-14-cup-page-computer.md](../decisions/2026-12-14-cup-page-computer.md)). Past winners
   (`/events/past`) lists the last 10 events' top 3.
 - **Your game.** When a round pairs, the app pulls you into your game wherever you are (unless you're in another match or Squads). The
   title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event. Pulled in from Auto chess, the

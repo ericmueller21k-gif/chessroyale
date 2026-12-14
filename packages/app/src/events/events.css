@@ -1130,7 +1130,8 @@
   }
   .ev-event .ev-prize,
   .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
-    flex: none;
+    /* (The boxes share the column's height, 1st's the biggest.) */
+    flex: 1 1 auto;
     display: grid;
     grid-auto-rows: auto;
     align-content: center;
@@ -1143,6 +1144,7 @@
     text-align: left;
   }
   .ev-event .ev-prize.p1 {
+    flex-grow: 1.6;
     padding-block: 10px;
   }
   /* (The text beside the pile: the place (and Paid), the winner at the end, the coins, 1st's chest.) */
@@ -1287,6 +1289,11 @@
 @media (min-width: 860px) and (min-height: 900px) {
   .ev-event .ev-body {
     --ev-coin: 26px;
+  }
+}
+@media (min-width: 1500px) and (min-height: 1000px) {
+  .ev-event .ev-body {
+    --ev-coin: 30px;
   }
 }
 
