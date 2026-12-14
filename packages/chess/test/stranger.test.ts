@@ -430,6 +430,53 @@ describe("his ultimate, the Storm of Two Worlds (Eric, Nov 27; docs/decisions/20
     expect(STRANGER.spentMeterShown).toBe(true);
   });
 
+  it("his Frostfire waits from each storm's warning to stormRest turns after it, then strikes again on its cadence, after his last storm too", async () => {
+    // (Dec 14: after his last storm its warning is never cleared, and read alone it held his Frostfire for the rest of the battle.)
+    const S = BOSS_POWERS.stranger;
+    const hold = Math.round(S.stormTurns) + Math.round(S.stormRest);
+    for (const seed of [5, 6]) {
+      const r = battle(seed, "w");
+      const seen = new Set<string>();
+      const came: { kind: string; turn: number }[] = [];
+      const note = () => {
+        for (const e of r.boss!.powers!.events) {
+          const key = `${e.turn}:${e.kind}`;
+          if (["warn", "storm", "frostfire"].includes(e.kind) && !seen.has(key)) {
+            seen.add(key);
+            came.push({ kind: e.kind, turn: e.turn });
+          }
+        }
+      };
+      for (let i = 0; i < 200 && !r.stageComplete() && r.boss!.crowdMoves < 50; i++) {
+        if (r.bossToMove()) {
+          // (His meter full after your 8th and 20th moves: each storm warned the usual way.)
+          const p = r.boss!.powers!;
+          if ([8, 20].includes(r.boss!.crowdMoves) && p.warnAt === undefined && p.ultAt === undefined) r.state = { ...r.state, boss: { ...r.state.boss!, powers: { ...p, charge: (p.charge ?? 0) + 10_000 } } };
+          await r.playBoss();
+          note();
+          continue;
+        }
+        await crowdMove(r);
+        note();
+      }
+      const at = (kind: string) => came.filter((c) => c.kind === kind).map((c) => c.turn);
+      const [w1, w2] = at("warn");
+      const [s1, s2] = at("storm");
+      expect(at("storm"), `seed ${seed}`).toHaveLength(2);
+      expect(r.boss!.powers!.ults).toBe(Math.round(S.stormMax));
+      const strikes = at("frostfire");
+      // From each warning to stormRest turns after its storm: no strike.
+      for (const [w, s] of [[w1!, s1!], [w2!, s2!]] as const) for (const t of strikes) expect(t >= w && t < s + hold, `seed ${seed}: a strike on ${t}, warned ${w}, storm ${s}`).toBe(false);
+      // Before the first: from strikeFrom, every strikeEvery.
+      expect(strikes[0]).toBe(S.strikeFrom);
+      // After the last: from the first turn its rest allows, every strikeEvery, to the end of the battle.
+      const after = strikes.filter((t) => t > s2!);
+      expect(after[0], `seed ${seed}`).toBe(s2! + hold);
+      expect(after.length, `seed ${seed}`).toBeGreaterThanOrEqual(5);
+      for (let i = 1; i < 4; i++) expect(after[i]! - after[i - 1]!, `seed ${seed}`).toBe(S.strikeEvery);
+    }
+  });
+
   it("the storm's ask comes with his move before each of its turns, never during a Frostfire strike; a calm turn without an answer", async () => {
     const r = battle(6, "w", "storm");
     await untilTurn(r, 2);

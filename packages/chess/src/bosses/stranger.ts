@@ -1205,7 +1205,11 @@ export interface StrangerView {
 
 const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
 
-/** His Frostfire waits from the storm's warning until `stormRest` turns after the storm (no strike shares a turn with it). */
+/**
+ * His Frostfire waits from the storm's warning until `stormRest` turns after the storm (no strike shares a turn with it). A warning holds
+ * it only until its storm comes: after his last storm its warning is never cleared (ultimateRunning holds for the rest of the battle, so
+ * his meter stays spent), and read alone it held his Frostfire for good (Dec 14, docs/decisions/2026-12-14-stranger-frostfire-after-storm.md).
+ */
 const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSettings }): boolean => {
   const st = next.stranger;
   const s = t.s.stranger;
@@ -1213,7 +1217,8 @@ const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSetting
   if (st?.ult === "gravity") return st.well ? t.turn <= st.well.at + Math.round(s.stormRest) : next.warnAt !== undefined;
   // (Soul Blade: the same.)
   if (st?.ult === "soulblade") return st.blade ? t.turn <= st.blade.at + Math.round(s.stormRest) : next.warnAt !== undefined;
-  return next.warnAt !== undefined || (!!st?.storm && t.turn >= st.storm.at && t.turn < st.storm.at + Math.round(s.stormTurns) + Math.round(s.stormRest));
+  const warned = next.warnAt !== undefined && next.ultAt === undefined;
+  return warned || (!!st?.storm && t.turn >= st.storm.at && t.turn < st.storm.at + Math.round(s.stormTurns) + Math.round(s.stormRest));
 };
 
 /**
