@@ -1595,14 +1595,28 @@ export const BATTLE_TOWER = {
    */
   bossFloors: { 10: "stranger", 20: "stranger", 30: "stranger", 40: "stranger", 50: "stranger", 60: "stranger", 70: "stranger", 80: "stranger", 90: "stranger" } as Readonly<Record<number, string>>,
   /**
-   * Which ultimate a boss of his own floors brings on each of them (Eric, Dec 10: "every 10 levels he'll be back, but he'll have like
-   * some new moves ... he uses this ult instead of his other like fire and ice one"): his floors in order take these by turns (the
-   * Stranger: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80), until more are made. Outside the tower he keeps
-   * his roster ultimate (the storm). core tower.ts floorUltimate; docs/decisions/2026-12-10-stranger-gravity-well.md.
-   * (His third, Soul Blade, is "soulblade" in this list's words, built and on no floor yet: Eric, Dec 13, "floor 30 or whatever, where
-   * we might add that. I'll have to think about it". docs/decisions/2026-12-14-stranger-soul-blade.md.)
+   * Which ultimates a boss of his own floors brings on each of them, in order (Eric, Dec 10: "every 10 levels he'll be back, but he'll
+   * have like some new moves"; Dec 14, Soul Blade: "add this to floor 20 and 30 versions of him, at most once per game, but comes 2nd to
+   * his gravity ult in floor 20, comes first at floor 30, on floor 30 he uses 2 of his 3 ults every game and thereafter"): one entry per
+   * floor of his, in floor order (10, 20, … 90), the last repeating. An entry of one is that ultimate alone at its own cap (floor 10: his
+   * storm, up to stormMax); of two or more, each once, in that order (the battle's ultMax is their count). Words: "storm", "gravity"
+   * (Gravity Well), "soulblade" (Soul Blade). Floor 20: Gravity Well, then Soul Blade; 30 and after: Soul Blade, then the storm and
+   * Gravity Well by turns (the storm on 30, 50, 70, 90; the well on 40, 60, 80). Outside the tower he keeps his roster ultimate (the
+   * storm). core tower.ts floorUltimates; docs/decisions/2026-12-14-stranger-floor-ults.md.
    */
-  bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
+  bossFloorUltimates: {
+    stranger: [
+      ["storm"],
+      ["gravity", "soulblade"],
+      ["soulblade", "storm"],
+      ["soulblade", "gravity"],
+      ["soulblade", "storm"],
+      ["soulblade", "gravity"],
+      ["soulblade", "storm"],
+      ["soulblade", "gravity"],
+      ["soulblade", "storm"],
+    ],
+  } as Readonly<Record<string, readonly (readonly string[])[]>>,
   /**
    * Which passive a boss of his own floors brings on each, by meeting (Eric, Dec 13: "The second time you run into him, he no longer
    * freezes then burns your piece. We're gonna add a new move ... Cyclone"): his floors in order take the list's entries one by one, the
@@ -2873,11 +2887,14 @@ export const BOSS_POWERS = {
   /**
    * Birdie (Eric, Nov 23; packages/chess/src/bosses/birdie.ts; docs/decisions/2026-11-23-birdie-rules.md):
    * - The Train: as crowd turn `trainFrom` begins (2: at the end of his reply to your first move) he warns a rank or file where
-   *   exactly one of your pieces stands (any piece, your king too; one your move can save: it has a move, and the smash would be
-   *   legal now); then `trainEvery` crowd turns from one warning to the next (Eric: "a 3 (6 total turn) turn cooldown"). No line
-   *   fits: it waits a turn. Your next move moves that piece, or at the start of his turn his train rides the line and smashes it
-   *   (your king: the battle is his). The judge counts a piece left there as gone: its value at `trainPawnLogit` log-odds a pawn
-   *   (the fire's way, firePawnLogit), your king as the battle lost.
+   *   exactly one of your pieces stands (any piece, your king too; one your move can save: it has a legal move off the line, and the
+   *   smash would be legal now); then `trainEvery` crowd turns from one warning to the next. No line fits: it waits a turn. Your
+   *   next move moves that piece, or at the start of his turn his train rides the line and smashes it (your king: the battle is
+   *   his). The judge counts a piece left there as gone: its value at `trainPawnLogit` log-odds a pawn (the fire's way,
+   *   firePawnLogit), your king as the battle lost.
+   * - An empty line (Eric, Dec 13: "it should also target rows where you don't even have any pieces sometimes"): a warning comes on
+   *   a rank or file with none of your pieces at `emptyLineChance` (the seed's roll for the turn), and rides it the same way, hitting
+   *   nothing (none fits: a line with your piece, as ever). Nothing of yours can be hit: not a power turn, and the judge unchanged.
    * - The Fall, once a battle: at the start of his turn once he has lost `fallLost` points of material since the battle began
    *   (P1 N3 B3 R5 Q9: the most he has been down), or once he's in danger (Eric, Nov 26: the crowd's expected score after its move,
    *   the judge's, at BOSS_POWERS.dangerAt or more, for `fallDangerMoves` of its moves in a row; he can be lost on the board with far
@@ -2892,8 +2909,11 @@ export const BOSS_POWERS = {
    */
   birdie: {
     trainFrom: 2,
-    // (Eric, Nov 25: "Birdie's normal move is coming too often ... about double it ... maybe once every 4 to 5 turns": was 3.)
-    trainEvery: 5,
+    // (Eric, Dec 13: "I think Birdie does his normal move too much ... it's like a bit too strong": was 5 (Nov 25: was 3, "maybe once
+    // every 4 to 5 turns"). docs/decisions/2026-12-14-birdie-train-softer.md.)
+    trainEvery: 7,
+    // (About one ride in three on a line with none of your pieces, Dec 13.)
+    emptyLineChance: 1 / 3,
     trainPawnLogit: 1,
     fallLost: 9,
     // (Two in a row, not one (Nov 26, docs/decisions/2026-11-26-ult-danger.md): in the audit's battles about half the crowd's moves

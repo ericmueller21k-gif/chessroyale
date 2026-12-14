@@ -26,8 +26,8 @@ export interface TowerRules {
   maxBosses: number;
   /** Floors that are one boss's alone (BATTLE_TOWER.bossFloors: the Stranger's), by floor. Left out: none. */
   bossFloors?: Readonly<Record<number, string>>;
-  /** Which ultimate a boss of his own floors brings on each, by turns (BATTLE_TOWER.bossFloorUltimates). Left out: his roster one. */
-  bossFloorUltimates?: Readonly<Record<string, readonly string[]>>;
+  /** Which ultimates a boss of his own floors brings on each, in order, by meeting, the last repeating (BATTLE_TOWER.bossFloorUltimates). Left out: his roster one. */
+  bossFloorUltimates?: Readonly<Record<string, readonly (readonly string[])[]>>;
   /** Which passive a boss of his own floors brings on each, by meeting, the last repeating (BATTLE_TOWER.bossFloorPowers). Left out: his roster one. */
   bossFloorPowers?: Readonly<Record<string, readonly string[]>>;
 }
@@ -120,19 +120,20 @@ export const floorBoss = (floor: number, pool: readonly string[], s: Pick<TowerR
 };
 
 /**
- * The ultimate the boss of floor `floor` brings there when it isn't his roster one (BATTLE_TOWER.bossFloorUltimates: his own floors in
- * order take the list by turns; the Stranger's Gravity Well, "gravity", on 20, 40, 60 and 80), or null: his usual one, a floor that
- * isn't `id`'s own, or no floor.
+ * The ultimates the boss of floor `floor` brings there, in order (BATTLE_TOWER.bossFloorUltimates: his own floors in order take its
+ * entries one by one, the last repeating): one, that ultimate alone at its own cap (the Stranger's storm on 10); two or more, each once in
+ * that order (his Gravity Well then Soul Blade on 20; Soul Blade then the storm or the well, by turns, from 30). Null: his roster one (a
+ * floor that isn't `id`'s own, no floor, or none listed).
  */
-export function floorUltimate(floor: number | null | undefined, id: string, s: Pick<TowerRules, "bossFloors" | "bossFloorUltimates"> = BATTLE_TOWER): string | null {
+export function floorUltimates(floor: number | null | undefined, id: string, s: Pick<TowerRules, "bossFloors" | "bossFloorUltimates"> = BATTLE_TOWER): readonly string[] | null {
   const list = s.bossFloorUltimates?.[id];
   if (!floor || !list?.length || s.bossFloors?.[floor] !== id) return null;
   const floors = Object.entries(s.bossFloors ?? {})
     .filter(([, b]) => b === id)
     .map(([f]) => Number(f))
     .sort((a, b) => a - b);
-  const pick = list[floors.indexOf(floor) % list.length]!;
-  return pick === list[0] ? null : pick;
+  const pick = list[Math.min(floors.indexOf(floor), list.length - 1)]!;
+  return pick.length ? pick : null;
 }
 
 /**

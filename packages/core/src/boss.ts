@@ -101,8 +101,9 @@ export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | 
  * once-a-battle Saw Swap (not on his BOSS_ROSTER line either), starts the battle a few moves in with a check of his king on his half
  * ready for the crowd's next move (SAW_SWAP_TEST_MOVES; it fires as that check lands). Chub & Chirp's ?power=pawnbounce, their
  * once-a-battle Pawn Bounce (not on their BOSS_ROSTER line either), changes nothing: it comes on the crowd's first double push anyway.
- * Birdie's ?power=train brings his train's warning as every crowd turn begins from the second (no cooldown); ?power=fall brings his
- * fall at the start of his turn after the crowd's second move (the warning's train first, if it rides then).
+ * Birdie's ?power=train brings his train's warning on one of your pieces as every crowd turn begins from the second (no cooldown,
+ * never an empty line); ?power=fall brings his fall at the start of his turn after the crowd's second move (the warning's train first,
+ * if it rides then).
  */
 export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack"];
 /**
@@ -110,8 +111,10 @@ export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funh
  * fake move a few seconds into the first move it can come on), his lying-down clock tap from the first move (`clocktap`) and his
  * "Hang on" on his second turn (`hangon`: no pop-off before it; Nov 26). Chub & Chirp's Turf (`turf`, Nov 27): the hop-around on his
  * first turn (then every turfHopEvery), and he starts with the two ranks in front of his own too (32 squares: Long legs from his first turn).
+ * Birdie's empty line (`emptyline`, Dec 13): his train's warning on a line with none of your pieces as every crowd turn begins from the
+ * second (no cooldown; a line with your piece when no line is empty).
  */
-export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity", "cyclone", "soulblade"];
+export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity", "cyclone", "soulblade", "emptyline"];
 
 /**
  * A raid boss: the base template every boss fills in. Its powers' rules (which moves are allowed, what happens after
@@ -941,15 +944,17 @@ export interface SuperFreezeState {
  *   turns after the last warning). A turn with no line that qualifies moves it on a turn.
  * - `warn`: the warning on crowd turn `turn`: the line (`line`, a file letter or a rank digit; `squares`, its squares in the order
  *   the train rides it), the crowd's piece on it (`square`, `piece` its kind). Cleared as that turn's move lands. Null: none.
+ *   `empty` (Dec 13): a line with none of the crowd's pieces (`square` and `piece` "": nothing to save), `pick` its dock line's pick.
  * - `ride`: his train's last ride, at the start of his turn after crowd move `at`: the piece on `square` (`piece`) smashed, or spared
- *   (`spared`: the smash wasn't legal), or the king (`king`: the battle his).
+ *   (`spared`: the smash wasn't legal), or the king (`king`: the battle his); `missed`: your move saved it, or (`empty`) the line had
+ *   none of yours.
  * - `fell`: he fell after crowd move `at` (at the start of his turn): Armored Birdie for the rest of the battle (the train every
  *   armoredTrainEvery turns, his brain stronger).
  */
 export interface BirdieState {
   next: number;
-  warn: { turn: number; line: string; squares: string[]; square: string; piece: string } | null;
-  ride?: { at: number; line: string; squares: string[]; square: string; piece: string; spared?: true; king?: true; missed?: true } | null;
+  warn: { turn: number; line: string; squares: string[]; square: string; piece: string; empty?: true; pick?: number } | null;
+  ride?: { at: number; line: string; squares: string[]; square: string; piece: string; spared?: true; king?: true; missed?: true; empty?: true } | null;
   fell?: { at: number } | null;
   /** The crowd's moves in a row the judge put at the danger line (BOSS_POWERS.dangerAt), its last included: his Fall at birdie.fallDangerMoves. */
   danger?: number;
@@ -967,6 +972,9 @@ export interface BirdieState {
  * - `burn`: the last burn, after crowd move `at`: the piece on `square` (`piece` its kind, `side` whose) burnt; `spared`: a king or a
  *   piece of his (always spared), or one whose loss would leave a position no game can have; nothing there: neither.
  */
+/** One of the Stranger's ultimates: his Storm of Two Worlds, Gravity Well or Soul Blade (BATTLE_TOWER.bossFloorUltimates' words). */
+export type StrangerUlt = "storm" | "gravity" | "soulblade";
+
 export interface StrangerState {
   next: number;
   strike: { turn: number; square: string; piece: string; frozenUntil: number; burnAt: number } | null;
@@ -982,11 +990,18 @@ export interface StrangerState {
   /** A fire turn's burn, after crowd move `at`: each marked square's outcome (`piece`, `side` burnt; `spared`; neither: empty). */
   scorch?: { at: number; burnt: { square: string; piece?: string; side?: "w" | "b"; spared?: true }[] } | null;
   /**
-   * Which ultimate he brings this battle when it isn't his storm: "gravity", Gravity Well, or "soulblade", Soul Blade (a Battle Tower
-   * floor of his that BATTLE_TOWER.bossFloorUltimates gives it, or the test switch `?power=gravity` or `?power=soulblade`). Set as the
-   * battle starts; left out: the storm.
+   * Which ultimate he brings this battle, alone at its own cap, when it isn't his storm: "gravity", Gravity Well, or "soulblade", Soul
+   * Blade (the test switch `?power=gravity` or `?power=soulblade`, or a Battle Tower floor of his whose BATTLE_TOWER.bossFloorUltimates
+   * entry is that one alone). Set as the battle starts; left out: the storm (or `ultOrder`).
    */
   ult?: "gravity" | "soulblade";
+  /**
+   * His ultimates this battle in order, each once (a Battle Tower floor of his whose BATTLE_TOWER.bossFloorUltimates entry lists two or
+   * more: Gravity Well then Soul Blade on floor 20, Soul Blade then the storm or the well from 30; Dec 14). The next to come is the one
+   * at `ults` (the one under way, `ults - 1`), and the battle's `ultMax` is their count, so after the last his meter stays empty and
+   * dimmed. Set as the battle starts, so solo, the server and a restored battle agree; left out: `ult` alone (or the storm).
+   */
+  ultOrder?: StrangerUlt[];
   /** His Gravity Well, once it has come (at the start of his turn, after crowd move `at`): the position before it and what it pulled. */
   well?: WellResult | null;
   /** His Soul Blade, once it has come (at the start of his turn, after crowd move `at`): the position before it and the two pieces it took. */
@@ -2137,6 +2152,8 @@ export interface PowerEvent {
   fizzled?: string[];
   /** Birdie's train rode a warned line whose piece your move saved (Nov 24): the same ride, nothing hit. */
   missed?: true;
+  /** Birdie's train warned, or rode, a line with none of the crowd's pieces (Dec 13): no square, nothing to save, nothing hit. */
+  empty?: true;
   /** Hollow's first cover of the dark (the square of the piece he just moved, with his first-cover line). */
   first?: true;
   /** Hollow's block of the dark: 2 (a 2 x 2) or 3 (his 3 x 3). */

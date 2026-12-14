@@ -681,12 +681,12 @@ async function raid(bosses: string[], games: number, seed: number, strikes: numb
         if (st.strike && !stranger.strikes.some((x) => x.at === st.strike!.turn)) stranger.strikes.push({ at: st.strike.turn, piece: st.strike.piece });
         if (st.burn && !stranger.burns.some((x) => x.at === st.burn!.at)) stranger.burns.push({ ...st.burn });
       };
-      const birdie = { warns: [] as { at: number; piece: string }[], rides: [] as { at: number; piece: string; spared?: true; king?: true; missed?: true }[], fell: null as number | null, lostAtFall: null as number | null };
+      const birdie = { warns: [] as { at: number; piece: string; empty?: true }[], rides: [] as { at: number; piece: string; spared?: true; king?: true; missed?: true; empty?: true }[], fell: null as number | null, lostAtFall: null as number | null };
       const birdieLook = () => {
         const bd = runner.boss?.powers?.birdie;
         if (!bd) return;
-        if (bd.warn && !birdie.warns.some((w) => w.at === bd.warn!.turn)) birdie.warns.push({ at: bd.warn.turn, piece: bd.warn.piece });
-        if (bd.ride && !birdie.rides.some((x) => x.at === bd.ride!.at)) birdie.rides.push({ at: bd.ride.at, piece: bd.ride.piece, ...(bd.ride.spared ? { spared: true as const } : {}), ...(bd.ride.king ? { king: true as const } : {}), ...(bd.ride.missed ? { missed: true as const } : {}) });
+        if (bd.warn && !birdie.warns.some((w) => w.at === bd.warn!.turn)) birdie.warns.push({ at: bd.warn.turn, piece: bd.warn.piece, ...(bd.warn.empty ? { empty: true as const } : {}) });
+        if (bd.ride && !birdie.rides.some((x) => x.at === bd.ride!.at)) birdie.rides.push({ at: bd.ride.at, piece: bd.ride.piece, ...(bd.ride.spared ? { spared: true as const } : {}), ...(bd.ride.king ? { king: true as const } : {}), ...(bd.ride.missed ? { missed: true as const } : {}), ...(bd.ride.empty ? { empty: true as const } : {}) });
         if (bd.fell && birdie.fell === null) {
           birdie.fell = runner.boss!.crowdMoves;
           ults.push({ kind: "fall", turn: runner.boss!.crowdMoves });

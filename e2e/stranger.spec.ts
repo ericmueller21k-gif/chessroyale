@@ -834,7 +834,7 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
   expect(errors).toEqual([]);
 });
 
-test("his Soul Blade (?power=soulblade; built, on no floor yet): its banner, his hop to his own bishop, the stab, the lift, the tear, the halves taken into his blades, his leap and combo on your rook, the shatter; both pieces gone, then his move", async ({ page }) => {
+test("his Soul Blade (?power=soulblade; on his floors from 20): its banner, his hop to his own bishop, the stab, the lift, the tear, the halves taken into his blades, his leap and combo on your rook, the shatter; both pieces gone, then his move", async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

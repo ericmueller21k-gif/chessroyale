@@ -3,10 +3,10 @@ import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, adminFirst, adminFirstBosses, b
 import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnAll, burnJudged, burnLoss, burnSquares, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
-import { WELL_SCENE, pickWell, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
+import { WELL_SCENE, pickWell, ultInPlay, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
 import { materialOf } from "../src/bosses/base.ts";
-import { floorUltimate, type BossPowerState, type Settings } from "@chessroyale/core";
+import { floorUltimates, type BossPowerState, type Settings } from "@chessroyale/core";
 
 /**
  * The Stranger's rules (docs/decisions/2026-11-27-stranger-rules.md; bosses/stranger.ts): his Frostfire strike (its pick, the freeze for
@@ -430,6 +430,53 @@ describe("his ultimate, the Storm of Two Worlds (Eric, Nov 27; docs/decisions/20
     expect(STRANGER.spentMeterShown).toBe(true);
   });
 
+  it("his Frostfire waits from each storm's warning to stormRest turns after it, then strikes again on its cadence, after his last storm too", async () => {
+    // (Dec 14: after his last storm its warning is never cleared, and read alone it held his Frostfire for the rest of the battle.)
+    const S = BOSS_POWERS.stranger;
+    const hold = Math.round(S.stormTurns) + Math.round(S.stormRest);
+    for (const seed of [5, 6]) {
+      const r = battle(seed, "w");
+      const seen = new Set<string>();
+      const came: { kind: string; turn: number }[] = [];
+      const note = () => {
+        for (const e of r.boss!.powers!.events) {
+          const key = `${e.turn}:${e.kind}`;
+          if (["warn", "storm", "frostfire"].includes(e.kind) && !seen.has(key)) {
+            seen.add(key);
+            came.push({ kind: e.kind, turn: e.turn });
+          }
+        }
+      };
+      for (let i = 0; i < 200 && !r.stageComplete() && r.boss!.crowdMoves < 50; i++) {
+        if (r.bossToMove()) {
+          // (His meter full after your 8th and 20th moves: each storm warned the usual way.)
+          const p = r.boss!.powers!;
+          if ([8, 20].includes(r.boss!.crowdMoves) && p.warnAt === undefined && p.ultAt === undefined) r.state = { ...r.state, boss: { ...r.state.boss!, powers: { ...p, charge: (p.charge ?? 0) + 10_000 } } };
+          await r.playBoss();
+          note();
+          continue;
+        }
+        await crowdMove(r);
+        note();
+      }
+      const at = (kind: string) => came.filter((c) => c.kind === kind).map((c) => c.turn);
+      const [w1, w2] = at("warn");
+      const [s1, s2] = at("storm");
+      expect(at("storm"), `seed ${seed}`).toHaveLength(2);
+      expect(r.boss!.powers!.ults).toBe(Math.round(S.stormMax));
+      const strikes = at("frostfire");
+      // From each warning to stormRest turns after its storm: no strike.
+      for (const [w, s] of [[w1!, s1!], [w2!, s2!]] as const) for (const t of strikes) expect(t >= w && t < s + hold, `seed ${seed}: a strike on ${t}, warned ${w}, storm ${s}`).toBe(false);
+      // Before the first: from strikeFrom, every strikeEvery.
+      expect(strikes[0]).toBe(S.strikeFrom);
+      // After the last: from the first turn its rest allows, every strikeEvery, to the end of the battle.
+      const after = strikes.filter((t) => t > s2!);
+      expect(after[0], `seed ${seed}`).toBe(s2! + hold);
+      expect(after.length, `seed ${seed}`).toBeGreaterThanOrEqual(5);
+      for (let i = 1; i < 4; i++) expect(after[i]! - after[i - 1]!, `seed ${seed}`).toBe(S.strikeEvery);
+    }
+  });
+
   it("the storm's ask comes with his move before each of its turns, never during a Frostfire strike; a calm turn without an answer", async () => {
     const r = battle(6, "w", "storm");
     await untilTurn(r, 2);
@@ -655,23 +702,25 @@ describe("his other ultimate, Gravity Well (Eric, Dec 10; docs/decisions/2026-12
     expect(bad.r.boss!.powers!.ults).toBe(1);
   });
 
-  it("which ultimate on which floor: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80; outside the tower the storm", async () => {
+  it("which ultimate comes first on which floor: the storm on 10, Gravity Well on 20, Soul Blade from 30; outside the tower the storm", async () => {
     expect(Object.keys(BATTLE_TOWER.bossFloors).map(Number)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
-    for (const f of [10, 30, 50, 70, 90]) expect(floorUltimate(f, "stranger"), `floor ${f}`).toBeNull();
-    for (const f of [20, 40, 60, 80]) expect(floorUltimate(f, "stranger"), `floor ${f}`).toBe("gravity");
-    for (const f of [0, 5, 21, 100]) expect(floorUltimate(f, "stranger")).toBeNull();
-    expect(floorUltimate(20, "gingerbread")).toBeNull();
-    expect(floorUltimate(undefined, "stranger")).toBeNull();
+    expect(floorUltimates(10, "stranger")).toEqual(["storm"]);
+    expect(floorUltimates(20, "stranger")?.[0]).toBe("gravity");
+    for (const f of [30, 40, 50, 60, 70, 80, 90]) expect(floorUltimates(f, "stranger")?.[0], `floor ${f}`).toBe("soulblade");
+    for (const f of [0, 5, 21, 100]) expect(floorUltimates(f, "stranger")).toBeNull();
+    expect(floorUltimates(20, "gingerbread")).toBeNull();
+    expect(floorUltimates(undefined, "stranger")).toBeNull();
     const ultOn = (patch: Partial<Settings>, test = "") => {
       const r = new MatchRunner({ settings: { ...kitSettings({ boss: "stranger", test, maxMoves: 60 }, patch), bossUnfinished: true }, rng: mulberry32(9), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
-      return strangerOf(r)?.ult ?? "storm";
+      return ultInPlay(r.boss!.powers);
     };
     expect(ultOn({ towerFloor: 20 })).toBe("gravity");
-    expect(ultOn({ towerFloor: 40 })).toBe("gravity");
+    expect(ultOn({ towerFloor: 40 })).toBe("soulblade");
     expect(ultOn({ towerFloor: 10 })).toBe("storm");
-    expect(ultOn({ towerFloor: 30 })).toBe("storm");
+    expect(ultOn({ towerFloor: 30 })).toBe("soulblade");
     expect(ultOn({})).toBe("storm");
     expect(ultOn({}, "gravity")).toBe("gravity");
+    expect(ultOn({ towerFloor: 30 }, "gravity")).toBe("gravity");
     // On floor 20 the trigger brings the well (no test switch): his storm never comes.
     const base = { fen: "" };
     const { r } = await toWell(11, base, { towerFloor: 20 }, "");

@@ -4,10 +4,17 @@
  *
  * His passive, the Train:
  * - As crowd turn BOSS_POWERS.birdie.trainFrom begins (2: at the end of his reply to your first move), and then every trainEvery
- *   crowd turns (Eric: "a 3 (6 total turn) turn cooldown"), he warns a rank or file where exactly one of your pieces stands, any
- *   piece, your king too (`trainSignal`: his `signal` and the crossing on every square of the line). Only a piece your move can save:
- *   it has a move this turn, and the smash would be legal now (not the last shield of your king, not a piece in front of his pawn
- *   about to promote). No line fits: it waits a turn. Several fit: the battle's seed picks (powerRoll), the same on every device.
+ *   crowd turns (7 since Dec 13: Eric, "I think Birdie does his normal move too much"), he warns a rank or file where exactly one of
+ *   your pieces stands, any piece, your king too (`trainSignal`: his `signal` and the crossing on every square of the line). Only a
+ *   piece your move can save: it has a legal move that takes it off the line (Dec 13: a piece that could only move along the line read
+ *   as trapped, the whole line lit), and the smash would be legal now (not the last shield of your king, so never a pinned piece nor
+ *   any piece while you're in check; not a piece in front of his pawn about to promote). No line fits: it waits a turn. Several fit:
+ *   the battle's seed picks (powerRoll), the same on every device.
+ * - Sometimes an empty line (Eric, Dec 13: "it should also target rows where you don't even have any pieces sometimes"): at
+ *   emptyLineChance (the seed's roll for the turn, emptyRoll) the warning is on a rank or file with none of your pieces (his own step
+ *   aside, as ever), the seed's pick among them; none: a line with your piece, as above. It rides the same way and hits nothing, even a
+ *   piece of yours that moved onto it (the train only ever hits the warned piece): `empty` on the warning, its events and the ride. With
+ *   nothing of yours to hit, it isn't a power turn and the judge is unchanged (trainSquare: null).
  * - Your move moves that piece (any move of it, a capture, a promotion, castling with it): it's saved, and the warning ends; his train
  *   still rides the line at the start of his turn and misses (Eric, Nov 24: "He just simply drives across and then everything misses":
  *   `trainSmash` with `missed`, the board unchanged, every piece on the line stepping aside). Any other move leaves it there, and at the
@@ -143,39 +150,62 @@ export function smashLegalNow(fen: string, square: string, crowd: Side): boolean
   return true;
 }
 
-/** A line the train can take: the line, its squares in riding order, and the one crowd piece on it (its square and kind). */
+/**
+ * A line the train can take: the line, its squares in riding order, and the one crowd piece on it (its square and kind); `empty`: none
+ * of the crowd's pieces on it (`square` and `piece` "").
+ */
 export interface TrainLine {
   line: string;
   squares: string[];
   square: string;
   piece: string;
+  empty?: true;
 }
 
 /**
  * Every line his train can warn now (`fen`, the crowd to move; `moves`, the crowd's allowed moves this turn, every legal move
- * without): exactly one of the crowd's pieces on it, that piece with a move, and its smash legal now (smashLegalNow). In LINES'
- * order.
+ * without): exactly one of the crowd's pieces on it, that piece with an allowed move that takes it off the line (a move along it would
+ * save it too, but the whole line is lit: Dec 13), and its smash legal now (smashLegalNow). In LINES' order.
  */
 export function trainLines(fen: string, crowd: Side, moves?: readonly string[]): TrainLine[] {
-  const movers = new Set((moves ?? legalMoves(fen)).map(from));
+  const all = moves ?? legalMoves(fen);
   const out: TrainLine[] = [];
   for (const line of LINES) {
     const squares = lineSquares(line, crowd);
     const mine = squares.filter((sq) => pieceAt(fen, sq)?.color === crowd);
     if (mine.length !== 1) continue;
     const square = mine[0]!;
-    if (!movers.has(square) || !smashLegalNow(fen, square, crowd)) continue;
+    if (!all.some((m) => from(m) === square && !squares.includes(m.slice(2, 4))) || !smashLegalNow(fen, square, crowd)) continue;
     out.push({ line, squares, square, piece: pieceAt(fen, square)!.type });
   }
   return out;
 }
 
-/** The line his train warns as crowd turn `turn` begins (trainLines, the seed's pick among them), or null: none fits. */
-export function chooseLine(fen: string, crowd: Side, seed: number, turn: number, moves?: readonly string[]): TrainLine | null {
-  const lines = trainLines(fen, crowd, moves);
-  if (!lines.length) return null;
+/** Every line with none of the crowd's pieces on it (his own may stand there: they step aside), in LINES' order (Dec 13). */
+export function emptyLines(fen: string, crowd: Side): TrainLine[] {
+  return LINES.flatMap((line) => {
+    const squares = lineSquares(line, crowd);
+    return squares.some((sq) => pieceAt(fen, sq)?.color === crowd) ? [] : [{ line, squares, square: "", piece: "", empty: true as const }];
+  });
+}
+
+/**
+ * Crowd turn `turn`'s warning goes on an empty line (Dec 13): the seed's roll under emptyLineChance, the same on every device. The test
+ * switches: `emptyline` always, `train` never (its warning is always on your piece).
+ */
+export function emptyRoll(seed: number, turn: number, test = "", s: Pick<BirdieSettings, "emptyLineChance"> = BOSS_POWERS.birdie): boolean {
+  if (test === "emptyline" || test === "train") return test === "emptyline";
+  return powerRoll(seed, "trainEmpty", turn) < s.emptyLineChance;
+}
+
+/**
+ * The line his train warns as crowd turn `turn` begins, or null: none fits. `empty` (emptyRoll): an empty line (emptyLines), the seed's
+ * pick among them; none, or not `empty`: a line with your piece (trainLines), the seed's pick among them.
+ */
+export function chooseLine(fen: string, crowd: Side, seed: number, turn: number, moves?: readonly string[], empty = false): TrainLine | null {
   const roll = (l: TrainLine) => powerRoll(seed, "train", turn, l.line);
-  return [...lines].sort((a, b) => roll(a) - roll(b) || (a.line < b.line ? -1 : 1))[0]!;
+  const pick = (lines: readonly TrainLine[]) => (lines.length ? [...lines].sort((a, b) => roll(a) - roll(b) || (a.line < b.line ? -1 : 1))[0]! : null);
+  return (empty ? pick(emptyLines(fen, crowd)) : null) ?? pick(trainLines(fen, crowd, moves));
 }
 
 /** What his train does on the warned square after the crowd's move (`fen`, him to move). */
@@ -300,9 +330,11 @@ export const warnOn = (p: Pick<BossPowerState, "birdie"> | null | undefined, tur
   return w && w.turn === turn ? w : null;
 };
 
-/** The warned square the judge weighs now (this crowd turn's warning), or null. */
-export const trainSquare = (boss: Pick<BossState, "id" | "powers" | "crowdMoves"> | null | undefined): string | null =>
-  boss?.id === "birdie" ? (warnOn(boss.powers, turnOf(boss))?.square ?? null) : null;
+/** The warned square the judge weighs now (this crowd turn's warning), or null: none, or an empty line (nothing of yours to hit). */
+export const trainSquare = (boss: Pick<BossState, "id" | "powers" | "crowdMoves"> | null | undefined): string | null => {
+  const w = boss?.id === "birdie" ? warnOn(boss.powers, turnOf(boss)) : null;
+  return w && !w.empty ? w.square : null;
+};
 
 /** His train smashed the crowd's king: the battle is his, whatever the board says. */
 export const trainWon = (boss: Pick<BossState, "powers"> | null | undefined): boolean => !!boss?.powers?.birdie?.ride?.king;
@@ -312,13 +344,16 @@ export const birdieArmored = (p: Pick<BossPowerState, "birdie"> | null | undefin
 
 /** What the screens get of his state (NetBossPowers' `birdie`). */
 export interface BirdieView {
-  /** The warning now: the line, its squares in riding order, the crowd's piece on it and its kind, and the crowd turn it's for. */
-  warn: { turn: number; line: string; squares: string[]; square: string; piece: string } | null;
+  /**
+   * The warning now: the line, its squares in riding order, the crowd's piece on it and its kind, and the crowd turn it's for; `empty`
+   * (Dec 13): a line with none of the crowd's pieces (`square` and `piece` ""), `pick` its dock line's pick (the seed's).
+   */
+  warn: { turn: number; line: string; squares: string[]; square: string; piece: string; empty?: true; pick?: number } | null;
   /**
    * His train's last ride (after crowd move `at`): the piece it smashed, spared or (your king) won the battle with; `missed`: your move
-   * saved it (`square` and `piece` the warned ones), the same ride with nothing hit.
+   * saved it (`square` and `piece` the warned ones), the same ride with nothing hit; `empty` too: the line had none of yours.
    */
-  ride: { at: number; line: string; squares: string[]; square: string; piece: string; spared?: true; king?: true; missed?: true } | null;
+  ride: { at: number; line: string; squares: string[]; square: string; piece: string; spared?: true; king?: true; missed?: true; empty?: true } | null;
   /** He fell after crowd move `fell` (Armored Birdie from then); null: not yet. */
   fell: number | null;
   /**
@@ -364,23 +399,27 @@ export const BIRDIE: BossRules = {
     if (bd?.warn && bd.warn.turn !== t.turn) next.birdie = { ...bd, warn: null };
   },
   // The Train's warning, as a crowd turn begins: when one is due (trainFrom, then trainEvery turns apart, armoredTrainEvery once he's
-  // Armored Birdie; the test switch: every turn), on a line the seed picks (chooseLine); none fits: next turn.
+  // Armored Birdie; the test switches: every turn), on a line the seed picks (chooseLine; an empty one at the seed's roll, emptyRoll);
+  // none fits: next turn.
   passive(next, t) {
     const s = t.s.birdie;
     const bd = next.birdie ?? fresh(s);
-    const test = t.test === "train";
+    const test = t.test === "train" || t.test === "emptyline";
     if (t.turn < s.trainFrom || (t.turn < bd.next && !test)) {
       if (!next.birdie) next.birdie = bd;
       return;
     }
-    const pick = chooseLine(t.fen, t.crowd, t.seed, t.turn, t.crowdMoves?.());
+    const pick = chooseLine(t.fen, t.crowd, t.seed, t.turn, t.crowdMoves?.(), emptyRoll(t.seed, t.turn, t.test, s));
     if (!pick) {
       next.birdie = { ...bd, next: t.turn + 1 };
       return;
     }
     const every = bd.fell ? s.armoredTrainEvery : s.trainEvery;
-    next.birdie = { ...bd, warn: { turn: t.turn, ...pick }, next: t.turn + (test ? 1 : Math.max(1, Math.round(every))) };
-    t.events.push({ kind: "trainSignal", turn: t.turn, square: pick.square, squares: [...pick.squares], ...(pick.piece !== "k" ? { shape: pick.piece as BalloonShape } : {}) });
+    // (An empty line's dock line: the seed's pick, the same on every device and through the turn.)
+    const said = pick.empty ? { pick: Math.floor(powerRoll(t.seed, "trainClear", t.turn) * 4096) } : {};
+    next.birdie = { ...bd, warn: { turn: t.turn, ...pick, ...said }, next: t.turn + (test ? 1 : Math.max(1, Math.round(every))) };
+    if (pick.empty) t.events.push({ kind: "trainSignal", turn: t.turn, squares: [...pick.squares], empty: true, ...said });
+    else t.events.push({ kind: "trainSignal", turn: t.turn, square: pick.square, squares: [...pick.squares], ...(pick.piece !== "k" ? { shape: pick.piece as BalloonShape } : {}) });
   },
   // (The turn the move cap ends, bossMaxMoves: no train rides after it, so no warning for it either, and the judge, the dock and the
   // ride agree. The cadence can drift onto it when no line fits for a turn.)
@@ -394,8 +433,12 @@ export const BIRDIE: BossRules = {
   },
   // (Armored Birdie: his brain much stronger for every move of his from his fall on.)
   brainNow: (boss, plan, s) => (birdieArmored(boss.powers) ? armoredBrain(plan, s.birdie) : plan),
-  // A warned turn: the judge's best moves change (the train), so it doesn't count for fair play, and the Last Stand sits out.
-  powerTurn: (boss) => !!warnOn(boss.powers, turnOf(boss)),
+  // A warned turn: the judge's best moves change (the train), so it doesn't count for fair play, and the Last Stand sits out. An empty
+  // line's turn changes nothing of yours: it counts, as any other.
+  powerTurn: (boss) => {
+    const w = warnOn(boss.powers, turnOf(boss));
+    return !!w && !w.empty;
+  },
   judge: {
     mustScore: (boss, fen) => trainEscapes(fen, trainSquare(boss)),
     // (The bots may pick them too: with your king warned, its moves may be none of the engine's top ones.)
@@ -410,7 +453,7 @@ export const BIRDIE: BossRules = {
   followBoard(b) {
     const boss = b.state.boss!;
     const w = boss.powers?.birdie?.warn;
-    if (!w) return;
+    if (!w || w.empty) return;
     const at = pieceAt(boardOf(b).fen, w.square);
     if (!at || at.color !== boss.crowdSide || at.type !== w.piece) setBirdie(b, (bd) => ({ ...bd, warn: null }));
   },
@@ -462,7 +505,11 @@ export const birdieBattle = {
     const w = bd.warn && bd.warn.turn === boss.crowdMoves ? bd.warn : null;
     const events: PowerEvent[] = [];
     let ride: BirdieState["ride"] = bd.ride ?? null;
-    if (w && !over) {
+    if (w?.empty && !over) {
+      // (An empty line, Dec 13: the same ride, hitting nothing, a piece of yours that moved onto it stepping aside as his do.)
+      ride = { at: boss.crowdMoves, line: w.line, squares: [...w.squares], square: "", piece: "", missed: true, empty: true };
+      events.push({ kind: "trainSmash", turn: p.turn, squares: [...w.squares], missed: true, empty: true });
+    } else if (w && !over) {
       // (Saved: the warned piece left its square, your move started there or the square no longer holds your piece of its kind. Another
       // piece of yours standing there after it is never the warned one: the train misses it too.)
       const on = pieceAt(board.fen, w.square);

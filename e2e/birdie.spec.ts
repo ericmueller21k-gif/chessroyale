@@ -5,6 +5,7 @@ import { BIRDIE_BEATS } from "@chessroyale/chess";
 import { BIRDIE_SIGN } from "@chessroyale/core";
 import { asAdmin, openBossRaid, pickMove, submitMove, test } from "./helpers.ts";
 import { TIPS } from "../packages/app/src/power-tips.ts";
+import { BIRDIE_CLEAR_LINES, birdieClearLine } from "../packages/app/src/characters/birdie-lines.ts";
 import { chooseMove, phase, quiet, recordFrames, recorded, yourMove } from "./boss-battle.ts";
 
 /**
@@ -15,8 +16,10 @@ import { chooseMove, phase, quiet, recordFrames, recorded, yourMove } from "./bo
  *   rides the line and misses (Eric, Nov 24): the train crosses the board, nothing hit, the board the same after; leaving it, his train
  *   rides the line at the start of his turn and smashes it: the train on the board, the piece gone.
  * - The Fall (?power=fall: after your second move): his fall's cutscene (the fall, the approach to its hit, the reveal, the hold) over
- *   the board as he "thinks", then Armored Birdie in the boss bar (his powered twin's loops, `p_`) for the rest of the battle, and no
+ *   the board as he "thinks", then Armored Birdie in the boss bar (his powered twin's loops, `p_`) for the rest of the battle, and his
  *   train warns again.
+ * - An empty line (?power=emptyline: warned every turn from your second on a line with none of your pieces; Eric, Dec 13): the
+ *   crossing on the line, no sign, his own words in the dock; it rides and hits nothing.
  * His tile and the rest of his kit: boss-smoke.spec.ts.
  */
 const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
@@ -101,8 +104,8 @@ type Frame = {
   crowdMoves: number | null;
   fen: string | null;
   shown: string | null;
-  warn: { turn: number; line: string; square: string; piece: string } | null;
-  ride: { at: number; line: string; square: string; piece: string; spared?: true; king?: true; missed?: true } | null;
+  warn: { turn: number; line: string; squares: string[]; square: string; piece: string; empty?: true; pick?: number } | null;
+  ride: { at: number; line: string; squares: string[]; square: string; piece: string; spared?: true; king?: true; missed?: true; empty?: true } | null;
   fell: number | null;
   drop: number | null;
   plies: number | null;
@@ -412,12 +415,13 @@ test("Birdie's train when you saved the piece (Eric, Nov 24): it still rides the
 });
 
 test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, the reveal, the hold), then Armored Birdie in the bar, and his train warns again", async ({ page }) => {
-  test.setTimeout(180_000);
+  // (His next warning after his fall: from your 9th turn since Dec 13, trainEvery 7 after the first; was your 7th.)
+  test.setTimeout(220_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await battle(page, "fall");
   const played = new Set<string>();
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 160_000;
   while (Date.now() < deadline) {
     const rec = await recordedFrames(page);
     // (Two of your turns after the cutscene, Armored Birdie at rest in them, and his train's next warning, on a turn after his fall.)
@@ -475,7 +479,63 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
   const warnedAfter = rec.slice(fellAt).filter((r) => r.phase === "play" && r.warn && r.warn.turn > rec[fellAt]!.fell!);
   expect(warnedAfter.length, "his train warns again after his fall").toBeGreaterThan(0);
   expect(warnedAfter.some((r) => r.crossing), "its crossing on the board").toBe(true);
-  expect(warnedAfter.some((r) => r.through === `Move your ${NAMES[r.warn!.piece]}!`), "the dock names your piece").toBe(true);
+  // (The dock names your piece; on an empty line (Dec 13, the seed's roll), his empty line's words.)
+  const words = (w: NonNullable<Frame["warn"]>) => (w.empty ? birdieClearLine(w.pick) : `Move your ${NAMES[w.piece]}!`);
+  expect(warnedAfter.some((r) => r.through === words(r.warn!)), `the dock says it: ${[...new Set(warnedAfter.map((r) => r.through))]}`).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("Birdie's empty line (Eric, Dec 13): the crossing on a line with none of your pieces, no sign, his words in the dock; it rides and hits nothing", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await battle(page, "emptyline");
+  // Your move onto the warned line when you have one (the train never hits it: only ever the warned piece), then play on until your
+  // turn after his reply.
+  let onto: { at: number; move: string; fen: string; line: string } | null = null;
+  const played = new Set<string>();
+  const deadline = Date.now() + 110_000;
+  while (Date.now() < deadline) {
+    if ((await phase(page)) === "results") break;
+    const s = await yourTurn(page);
+    if (s && onto && s.crowdMoves >= onto.at) break;
+    if (s && !played.has(s.fen)) {
+      played.add(s.fen);
+      const w = await page.evaluate(() => (window as any).match.boss.powers.birdie.warn as { squares: string[]; line: string; empty?: true } | null);
+      let move = moveOf(s.fen, s.allowed);
+      if (s.warn && w?.empty && !onto) {
+        move = chooseMove(s.fen, { allowed: s.allowed, keep: (_, m) => w.squares.includes(m.to) }) ?? move;
+        const after = new Chess(s.fen);
+        after.move({ from: move.slice(0, 2), to: move.slice(2, 4), ...(move[4] ? { promotion: move[4] } : {}) });
+        onto = { at: s.crowdMoves + 1, move, fen: after.fen(), line: w.line };
+      }
+      await submitMove(page, move, s.fen);
+    }
+    await page.waitForTimeout(200);
+  }
+  expect(onto, "an empty line warned and answered").toBeTruthy();
+  const rec = await recordedFrames(page);
+  // The warning: the crossing on the line through your turn, no sign (no piece of yours to mark), his words in the dock.
+  const warned = rec.filter((r) => r.phase === "play" && r.warn?.empty && r.warn.turn === r.turn && r.crowdMoves === onto!.at - 1);
+  expect(warned.length, "frames of the warned turn").toBeGreaterThan(10);
+  expect(warned.filter((r) => r.crossing).length / warned.length, "the crossing on his line through your turn").toBeGreaterThan(0.9);
+  expect(warned.filter((r) => r.sign).length, "no sign on an empty line").toBe(0);
+  const line = birdieClearLine(warned[0]!.warn!.pick);
+  expect(BIRDIE_CLEAR_LINES).toContain(line);
+  expect(warned.some((r) => r.through === line), `the dock's words: ${[...new Set(warned.map((r) => r.through))]}`).toBe(true);
+  // His ride: on the board, nothing hit (no sign, no smash), "Nothing hit!" whole in the dock, the board the one your move left.
+  const ride = rec.filter((r) => r.ride?.at === onto!.at);
+  expect(ride[0]!.ride).toMatchObject({ line: onto!.line, missed: true, empty: true });
+  const plies = ride[0]!.plies!;
+  const turn = ride.filter((r) => r.plies === plies);
+  expect(turn.filter((r) => r.train).length, "the train on the board").toBeGreaterThan(20);
+  expect(turn.filter((r) => r.sign).length, "no sign").toBe(0);
+  expect(turn.filter((r) => r.smash).length, "no smash").toBe(0);
+  const said = turn.filter((r) => r.dock?.text === "Birdie: Nothing hit!");
+  expect(said.length, `the dock's line: ${[...new Set(turn.map((r) => r.dock?.text))]}`).toBeGreaterThan(5);
+  expect(said.filter((r) => r.dock!.cut).length, "the dock's line cut short").toBe(0);
+  const placement = (fen: string) => fen.split(" ")[0];
+  expect(turn.filter((r) => placement(r.shown!) !== placement(onto!.fen)).length, `the position your move left (${onto!.move}), through the ride`).toBe(0);
   expect(errors).toEqual([]);
 });
 
