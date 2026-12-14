@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, floorPower, floorUltimate, mulberry32, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, floorPower, floorUltimates, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, POWER_FX, STRANGER_FX, applyMove, bossAllowed, legalMoves, pieceAt, strangerTurnMs, type EngineLike } from "../src/index.ts";
 import { CYCLONE_SCENE, CYCLONE_TEST, cycloneAlone, cycloneCheck, cycloneExposure, cycloneFen, cycloneHeld, cycloneOptions, cycloneRoom, cycloneScores, cycloneSquares, cycloneVanish, pickCyclone, type CycloneAsk } from "../src/bosses/stranger.ts";
 import { powerRoll } from "../src/bosses/base.ts";
@@ -386,15 +386,15 @@ describe("the real one's danger (cycloneExposure, cycloneHeld)", () => {
 });
 
 describe("which passive on which floor (BATTLE_TOWER.bossFloorPowers)", () => {
-  it("Frostfire on 10, the Cyclone on 20 to 90 (the list's last entry repeating); outside the tower Frostfire; his ultimates by floor unchanged", () => {
+  it("Frostfire on 10, the Cyclone on 20 to 90 (the list's last entry repeating); outside the tower Frostfire; his ultimates by floor as their own list has them", () => {
     expect(BATTLE_TOWER.bossFloorPowers.stranger).toEqual(["frostfire", "cyclone"]);
     expect(floorPower(10, "stranger")).toBeNull();
     for (const f of [20, 30, 40, 50, 60, 70, 80, 90]) expect(floorPower(f, "stranger"), `floor ${f}`).toBe("cyclone");
     for (const f of [0, 5, 21, 100]) expect(floorPower(f, "stranger")).toBeNull();
     expect(floorPower(20, "gingerbread")).toBeNull();
     expect(floorPower(undefined, "stranger")).toBeNull();
-    expect(floorUltimate(20, "stranger")).toBe("gravity");
-    expect(floorUltimate(30, "stranger")).toBeNull();
+    expect(floorUltimates(20, "stranger")).toEqual(["gravity", "soulblade"]);
+    expect(floorUltimates(30, "stranger")).toEqual(["soulblade", "storm"]);
     const on = (patch: Partial<Settings>, test = "") => battle(13, test, patch).boss!.powers!.stranger?.passive ?? "frostfire";
     expect(on({ towerFloor: 10 })).toBe("frostfire");
     expect(on({ towerFloor: 20 })).toBe("cyclone");

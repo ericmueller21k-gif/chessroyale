@@ -3,10 +3,10 @@ import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, adminFirst, adminFirstBosses, b
 import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnAll, burnJudged, burnLoss, burnSquares, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
-import { WELL_SCENE, pickWell, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
+import { WELL_SCENE, pickWell, ultInPlay, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
 import { materialOf } from "../src/bosses/base.ts";
-import { floorUltimate, type BossPowerState, type Settings } from "@chessroyale/core";
+import { floorUltimates, type BossPowerState, type Settings } from "@chessroyale/core";
 
 /**
  * The Stranger's rules (docs/decisions/2026-11-27-stranger-rules.md; bosses/stranger.ts): his Frostfire strike (its pick, the freeze for
@@ -702,23 +702,25 @@ describe("his other ultimate, Gravity Well (Eric, Dec 10; docs/decisions/2026-12
     expect(bad.r.boss!.powers!.ults).toBe(1);
   });
 
-  it("which ultimate on which floor: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80; outside the tower the storm", async () => {
+  it("which ultimate comes first on which floor: the storm on 10, Gravity Well on 20, Soul Blade from 30; outside the tower the storm", async () => {
     expect(Object.keys(BATTLE_TOWER.bossFloors).map(Number)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
-    for (const f of [10, 30, 50, 70, 90]) expect(floorUltimate(f, "stranger"), `floor ${f}`).toBeNull();
-    for (const f of [20, 40, 60, 80]) expect(floorUltimate(f, "stranger"), `floor ${f}`).toBe("gravity");
-    for (const f of [0, 5, 21, 100]) expect(floorUltimate(f, "stranger")).toBeNull();
-    expect(floorUltimate(20, "gingerbread")).toBeNull();
-    expect(floorUltimate(undefined, "stranger")).toBeNull();
+    expect(floorUltimates(10, "stranger")).toEqual(["storm"]);
+    expect(floorUltimates(20, "stranger")?.[0]).toBe("gravity");
+    for (const f of [30, 40, 50, 60, 70, 80, 90]) expect(floorUltimates(f, "stranger")?.[0], `floor ${f}`).toBe("soulblade");
+    for (const f of [0, 5, 21, 100]) expect(floorUltimates(f, "stranger")).toBeNull();
+    expect(floorUltimates(20, "gingerbread")).toBeNull();
+    expect(floorUltimates(undefined, "stranger")).toBeNull();
     const ultOn = (patch: Partial<Settings>, test = "") => {
       const r = new MatchRunner({ settings: { ...kitSettings({ boss: "stranger", test, maxMoves: 60 }, patch), bossUnfinished: true }, rng: mulberry32(9), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
-      return strangerOf(r)?.ult ?? "storm";
+      return ultInPlay(r.boss!.powers);
     };
     expect(ultOn({ towerFloor: 20 })).toBe("gravity");
-    expect(ultOn({ towerFloor: 40 })).toBe("gravity");
+    expect(ultOn({ towerFloor: 40 })).toBe("soulblade");
     expect(ultOn({ towerFloor: 10 })).toBe("storm");
-    expect(ultOn({ towerFloor: 30 })).toBe("storm");
+    expect(ultOn({ towerFloor: 30 })).toBe("soulblade");
     expect(ultOn({})).toBe("storm");
     expect(ultOn({}, "gravity")).toBe("gravity");
+    expect(ultOn({ towerFloor: 30 }, "gravity")).toBe("gravity");
     // On floor 20 the trigger brings the well (no test switch): his storm never comes.
     const base = { fen: "" };
     const { r } = await toWell(11, base, { towerFloor: 20 }, "");
