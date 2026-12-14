@@ -22,7 +22,7 @@
  */
 import { lazyAnimsTogether, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import type { SoundName } from "../sound.ts";
-import { STORM_SCENE } from "@chessroyale/chess";
+import { SOUL_SCENE, STORM_SCENE } from "@chessroyale/chess";
 
 const lazyAnim = lazyAnimsTogether();
 
@@ -91,6 +91,8 @@ export const STRANGER_PALETTE: Record<string, string> = {
   F: "#a848ff",
   U: "#e6c0ff",
   Y: "#a848ff66",
+  "!": "#ffb04a80", // Soul Blade's blades blazing: the glow round the fire blade and round the ice blade (see-through)
+  "?": "#8fe6ff80",
 };
 
 export const STRANGER_W = 128;
@@ -814,6 +816,8 @@ export interface FrameOpts {
   specks?: readonly Speck[];
   /** Extra layers over him (a slash's arc, the cast's light). */
   over?: readonly Layer[];
+  /** Extra layers under him, over his aura (Soul Blade's blades' glow). */
+  under?: readonly Layer[];
   /** His aura: 0 none, 1 his idle's, 2 flared. */
   aura?: 0 | 1 | 2;
   pal?: Readonly<Record<string, string>>;
@@ -829,6 +833,7 @@ export function strangerFrame(p: StrangerPose, phase: number, o: FrameOpts): Fra
     const a = auraPart(p, phase % 4, aura);
     if (a) layers.push({ part: a.name, x: a.at[0], y: a.at[1] });
   }
+  layers.push(...(o.under ?? []));
   const f = figurePart(p, phase % 4); // (cached: the aura made it first)
   if (f) layers.push({ part: f.name, x: f.at[0], y: f.at[1] });
   layers.push(...(o.over ?? []));
@@ -1345,8 +1350,211 @@ const wellSqueezeFrames = (): Frame[] => [
   F("rest", 1, { ms: 200 }),
 ];
 
+// ---- Soul Blade (Eric, Dec 13; SOUL_SCENE's beats in the rules' bosses/stranger.ts; components/Stranger.tsx plays each anim from its beat).
+//
+// He hops to his own bishop or knight, draws, drives his near blade into it (the fire blade with the piece on our left of him, the ice
+// blade on our right: `side`), lifts it off the board before him on that blade, drives the other blade into it, pulls the two apart (the
+// piece torn in two, a half on each blade), and the halves go into the blades as light; the blades blaze; he leaps to your rook with them
+// out, lands a combo of three quick hits and a heavy two-blade strike, and sheathes. Every pose is drawn for the piece on our left and
+// mirrored for our right (soulPose), so both sides are the same moves.
+
+/** Which side of him his piece is on: "L" our left (his fire blade's, his right hand), "R" our right (his ice blade's). */
+export type SoulSide = "L" | "R";
+/**
+ * How high his piece stands beside him as he stabs it, by his first blade's angle (the fire blade's, the piece on our left; deg, 0 up):
+ * down into it at his knee, low at his feet, or up at his head. (Never level: a blade held out flat reaches past his frame.)
+ */
+export const SOUL_STABS = { down: -140, low: -160, up: -48 } as const;
+export type SoulStab = keyof typeof SOUL_STABS;
+/** His arm's reach from shoulder to hand and how far up his blade the piece sits (frame px, along the blade from the grip's middle). */
+const SOUL_REACH = 18;
+export const SOUL_ON_BLADE = 29;
+/** Where his piece is held before him from the lift to the tear (its middle, frame px; the piece on our left). */
+export const SOUL_HOLD: Pt = [34, 46];
+
+const unitOf = (deg: number): Pt => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
+/** An arm reaching from `sh` along `deg`, `reach` px to the hand, its elbow bent a little to the blade's right. */
+const aimArm = (sh: Pt, deg: number, reach = SOUL_REACH): readonly [Pt, Pt] => {
+  const [ux, uy] = unitOf(deg);
+  return [[Math.round(sh[0] + ux * reach * 0.5 + uy * -2), Math.round(sh[1] + uy * reach * 0.5 + ux * 2)], [Math.round(sh[0] + ux * reach), Math.round(sh[1] + uy * reach)]];
+};
+/** A point `s` px up a sword held at `at` with its blade at `deg` (frame px). */
+export const alongBlade = (at: Pt, deg: number, s: number): Pt => {
+  const [ux, uy] = unitOf(deg);
+  return [at[0] + ux * s, at[1] + uy * s];
+};
+/** A pose mirrored left for right (the piece on our right): each arm and sword takes the other's place, its angle turned the other way. */
+function mirrorPose(p: StrangerPose): StrangerPose {
+  const arm = ([e, h]: readonly [Pt, Pt]): readonly [Pt, Pt] => [[STRANGER_W - e[0], e[1]], [STRANGER_W - h[0], h[1]]];
+  const sword = (h: SwordHold): SwordHold => (h === "back" ? h : { at: [STRANGER_W - h.at[0], h.at[1]], deg: -h.deg });
+  return { ...p, armF: arm(p.armI), armI: arm(p.armF), swordF: sword(p.swordI), swordI: sword(p.swordF), ...(p.head ? { head: [-p.head[0], p.head[1]] as Pt } : {}), ...(p.sway ? { sway: -p.sway } : {}) };
+}
+const READY_I = { armI: POSES.ready.armI, swordI: POSES.ready.swordI };
+/** The stab: his fire arm thrust along the stab's angle, his blade in the piece; the other hand ready. `back`: drawn back, about to thrust. */
+const stabPose = (h: SoulStab, back = false): StrangerPose => {
+  const deg = SOUL_STABS[h];
+  const arm = aimArm(SHOULDER_F, deg, back ? 10 : SOUL_REACH);
+  return { ...REST, ...READY_I, armF: arm, swordF: held(arm[1], deg), eyes: "narrow", mouth: "grit" };
+};
+/** Where his piece sits on his blade as he stabs it (frame px, its middle; the piece on our left). */
+export const soulStabPoint = (h: SoulStab): Pt => {
+  const deg = SOUL_STABS[h];
+  return alongBlade(aimArm(SHOULDER_F, deg)[1], deg, SOUL_ON_BLADE);
+};
+// (The lift: his fire hand low before him, the blade up through the piece at SOUL_HOLD. The skewer: the ice arm across his chest, its blade
+// in from the other side. The tear: both arms wide, the blades up and out, a half on each. The blaze: both blades raised high in a V.)
+const LIFT_F = { armF: [[45, 69], [40, 72]] as readonly [Pt, Pt], swordF: held([40, 72], -13) };
+export const SOUL_POSES = {
+  lift: { ...REST, ...READY_I, ...LIFT_F, eyes: "narrow", mouth: "smirk" },
+  liftMid: { ...REST, ...READY_I, armF: [[43, 69], [38, 73]], swordF: held([38, 73], -38), eyes: "narrow", mouth: "grit" },
+  skewerWind: { ...REST, ...LIFT_F, armI: [[84, 62], [86, 52]], swordI: held([86, 52], -100), eyes: "narrow", mouth: "grit" },
+  skewer: { ...REST, ...LIFT_F, armI: [[73, 66], [64, 60]], swordI: held([64, 60], -65), eyes: "narrow", mouth: "grit", head: [-1, 0] },
+  tear: { ...REST, armF: [[40, 59], [33, 55]], swordF: held([33, 55], -35), armI: [[88, 59], [95, 55]], swordI: held([95, 55], 35), eyes: "wide", mouth: "grit" },
+  absorb: { ...REST, armF: [[41, 58], [35, 53]], swordF: held([35, 53], -28), armI: [[87, 58], [93, 53]], swordI: held([93, 53], 28), eyes: "narrow", mouth: "flat" },
+  blaze: { ...REST, armF: [[42, 54], [38, 48]], swordF: held([38, 48], -18), armI: [[86, 54], [90, 48]], swordI: held([90, 48], 18), eyes: "wide", mouth: "smirk" },
+  leapCrouch: { ...REST, armF: [[44, 72], [41, 80]], swordF: held([41, 80], -150), armI: [[84, 72], [87, 80]], swordI: held([87, 80], 150), eyes: "narrow", kneel: 0.5 },
+  leapAir: { ...REST, armF: [[42, 62], [36, 60]], swordF: held([36, 60], -145), armI: [[86, 62], [92, 60]], swordI: held([92, 60], 145), eyes: "narrow", mouth: "grit", kneel: 0.3, sway: 1 },
+} satisfies Record<string, StrangerPose>;
+/** A pose for the piece on `side` of him. */
+export const soulPose = (p: StrangerPose, side: SoulSide): StrangerPose => (side === "L" ? p : mirrorPose(p));
+/** A point of a pose for the piece on our left, for `side` (frame px). */
+export const soulPoint = (pt: Pt, side: SoulSide): Pt => (side === "L" ? pt : [STRANGER_W - pt[0], pt[1]]);
+/** Each sword's grip and angle in a pose (for the halves and the light along the blades). */
+export const swordsOf = (p: StrangerPose): { fire: { at: Pt; deg: number } | null; ice: { at: Pt; deg: number } | null } => ({ fire: p.swordF === "back" ? null : p.swordF, ice: p.swordI === "back" ? null : p.swordI });
+
+/**
+ * A blade's glow as it blazes (`level` 1 to 3): a see-through halo 1 to 3 px round the blade from its guard to past its tip, its edge
+ * flickering by the phase; drawn under his figure, so it shows round the blade and never over it.
+ */
+function bladeGlowPart(kind: "fire" | "ice", at: Pt, deg: number, level: number, phase: number): { name: string; at: Pt } | null {
+  return part(
+    `bladeGlow:${kind}:${at[0]}:${at[1]}:${deg}:${level}:${phase % 4}`,
+    (c) => {
+      const [ux, uy] = unitOf(deg);
+      const vx = -uy;
+      const vy = ux;
+      const L = BLADE;
+      const box = L + 14;
+      for (let y = Math.floor(at[1] - box); y <= Math.ceil(at[1] + box); y++)
+        for (let x = Math.floor(at[0] - box); x <= Math.ceil(at[0] + box); x++) {
+          const px = x + 0.5 - at[0];
+          const py = y + 0.5 - at[1];
+          const sAlong = px * ux + py * uy;
+          const t = Math.abs(px * vx + py * vy);
+          // (Never on his frame's edge: the glow stops a pixel inside it, as every part of his does.)
+          if (sAlong < 4 || sAlong > 5 + L + level + 1 || x < 1 || y < 1 || x > STRANGER_W - 2 || y > STRANGER_H - 2) continue;
+          const along = (sAlong - 5) / L;
+          const half = along > 0.8 ? 1.9 * (1 - (along - 0.8) / 0.2) + 0.2 : 1.9;
+          const reach = half + 0.6 + level * 0.9 + (Math.sin(sAlong * 0.7 + phase * 1.9) > 0.3 ? 0.8 : 0);
+          if (t > reach) continue;
+          // (The outer ring dithered, every other pixel, so it reads as light.)
+          if (t > reach - 1 && (x + y + phase) % 2) continue;
+          put(c, x, y, kind === "fire" ? "!" : "?");
+        }
+    },
+    false,
+  );
+}
+/** Both blades' glow in pose `p` at `level` (none for a sword on his back). */
+const glowOf = (p: StrangerPose, level: number, phase: number): Layer[] => {
+  const sw = swordsOf(p);
+  return [...(sw.fire ? over(bladeGlowPart("fire", sw.fire.at, sw.fire.deg, level, phase)) : []), ...(sw.ice ? over(bladeGlowPart("ice", sw.ice.at, sw.ice.deg, level, phase)) : [])];
+};
+/** His blades lit (`step` 1 to 3: brighter, the blazing three): each blade's colors a step hotter, his aura brighter with them. */
+const LIT: readonly Readonly<Record<string, string>>[] = [
+  {},
+  { P: "#e04a20", q: "#ff9a40", Q: "#ffd37a", S: "#5aa8dc", v: "#a2e4ff" },
+  { p: "#9c2a12", P: "#ff6a2a", q: "#ffb24a", Q: "#ffe89a", y: "#ffffff", s: "#2a6a9c", S: "#7fd0ff", v: "#c4f2ff", V: "#ffffff", "6": "#ff7a2a80", "7": "#ffa040c8", "8": "#5fd0ff70", "9": "#aef0ffb8" },
+  { p: "#c43a16", P: "#ff8a3a", q: "#ffc860", Q: "#fff2c0", y: "#ffffff", s: "#3a86c4", S: "#9fe0ff", v: "#dcf8ff", V: "#ffffff", "6": "#ff8a3a99", "7": "#ffb860e0", "8": "#7fdcff88", "9": "#c8f6ffd0" },
+];
+/** A frame of pose `p` for `side` with its blades lit at `lit` (0 none) and their glow. */
+const SF = (pose: StrangerPose, side: SoulSide, phase: number, o: FrameOpts, lit = 0): Frame => {
+  const q = soulPose(pose, side);
+  return strangerFrame(q, phase, { aura: 2, ...o, ...(lit ? { pal: LIT[Math.min(3, lit)]!, under: glowOf(q, lit, phase) } : {}) });
+};
+/** Held in `pose` for `ms`, breathing a little, frames of about 220 ms. */
+const soulHold = (pose: StrangerPose, side: SoulSide, ms: number, lit = 0, shake = false): Frame[] => {
+  const n = Math.max(1, Math.round(ms / 220));
+  // (Two frames by turns, breathing: each pose's parts painted twice, never once a frame.)
+  return Array.from({ length: n }, (_, i) => SF({ ...pose, bob: i % 2 }, side, i % 2, { ms: Math.round(ms / n), ...(shake ? { shake: SHAKES[i % 4]! } : {}) }, lit));
+};
+const SS = SOUL_SCENE;
+/** Soul Blade's animations by its beats (each from its beat in SOUL_SCENE: soulAnim in components/Stranger.tsx), for each side and stab. */
+function soulAnims(): Record<string, Anim> {
+  const out: Record<string, Anim> = {};
+  const once = (frames: Frame[]): Anim => ({ loop: false, frames });
+  // His draw, from drawAt, held ready until his blade goes back for the stab (120 ms before it).
+  const drawn = drawFrames();
+  const drawMs = drawn.reduce((t, f) => t + f.ms, 0);
+  out.soulDraw = once([...drawn, ...hold("ready", SS.stabAt - 120 - SS.drawAt - drawMs)]);
+  for (const side of ["L", "R"] as const) {
+    // From 120 ms before stabAt: drawn back, the thrust (`bladeStab`), held in it until the lift; from liftAt the piece swung up before
+    // him on the blade, held there until the other blade goes back (150 ms before stab2At).
+    const lift = [SF(SOUL_POSES.liftMid, side, 0, { ms: Math.round(SS.liftMs * 0.45) }), SF(SOUL_POSES.lift, side, 1, { ms: Math.round(SS.liftMs * 0.55) }), ...soulHold(SOUL_POSES.lift, side, SS.stab2At - 150 - SS.liftAt - SS.liftMs)];
+    for (const h of Object.keys(SOUL_STABS) as SoulStab[])
+      out[`soulStab${side}_${h}`] = once([SF(stabPose(h, true), side, 0, { ms: 120 }), SF(stabPose(h), side, 1, { ms: 90, cue: "bladeStab", shake: [side === "L" ? -1 : 1, 1] }), ...soulHold(stabPose(h), side, SS.liftAt - SS.stabAt - 90), ...lift]);
+    // From 150 ms before stab2At: the other blade back, then in (`bladeStab`), held until the tear.
+    out[`soulSkewer${side}`] = once([SF(SOUL_POSES.skewerWind, side, 0, { ms: 150 }), SF(SOUL_POSES.skewer, side, 1, { ms: 90, cue: "bladeStab", shake: [side === "L" ? 1 : -1, 0] }), ...soulHold(SOUL_POSES.skewer, side, SS.tearAt - SS.stab2At - 90)]);
+    // From tearAt: pulled apart (`bladeTear`), held; from absorbAt the halves go into the blades (`bladeAbsorb`), the blades lighting.
+    out[`soulTear${side}`] = once([SF(SOUL_POSES.tear, side, 0, { ms: 110, cue: "bladeTear", shake: [0, -1] }), ...soulHold(SOUL_POSES.tear, side, SS.absorbAt - SS.tearAt - 110)]);
+    const third = Math.round(SS.absorbMs / 3);
+    out[`soulAbsorb${side}`] = once([
+      SF(SOUL_POSES.absorb, side, 0, { ms: third, cue: "bladeAbsorb" }),
+      SF({ ...SOUL_POSES.absorb, bob: 1 }, side, 1, { ms: third }, 1),
+      SF(SOUL_POSES.absorb, side, 2, { ms: SS.chargeAt - SS.absorbAt - 2 * third }, 2),
+    ]);
+    // From chargeAt: the blades raised, blazing (`bladeCharge`), shaking with it until the leap.
+    out[`soulBlaze${side}`] = once([SF(SOUL_POSES.blaze, side, 0, { ms: 120, cue: "bladeCharge", shake: [0, 1] }, 3), ...soulHold(SOUL_POSES.blaze, side, SS.leapAt - SS.chargeAt - 120, 3, true)]);
+  }
+  // From leapAt: the leap across the board, the blades out and blazing (the board moves him along his arc), down by the rook (`kneel`).
+  const air = Math.round((SS.leapMs - 90) / 4);
+  out.soulLeap = once([
+    SF(SOUL_POSES.leapCrouch, "L", 0, { ms: 90 }, 3),
+    ...[1, 2, 3, 0].map((i) => SF(SOUL_POSES.leapAir, "L", i, { ms: air }, 3)),
+    SF(SOUL_POSES.leapCrouch, "L", 1, { ms: 110, cue: "kneel", shake: [0, 1] }, 3),
+  ]);
+  // From his landing: the combo, a hit landing on each of `hits` (`bladeHit`) and the heavy strike at heavyAt (`bladeHeavy`), then held
+  // ready, the blades dimming, until sheatheAt; his sheathe; held at rest until his hop home.
+  // (Down at leapAt + leapMs; the combo from the leap's end, 110 ms after.)
+  const landed = SS.leapAt + SS.leapMs + 110;
+  const lit = 3;
+  const WIND = 80;
+  /** A hit: wound back WIND ms before it lands, the strike, the follow-through; `ms` in all, to the next one's wind. */
+  const hit = (wind: StrangerPose, strike: StrangerPose, follow: StrangerPose, arcsAt: (step: 0 | 1 | 2) => Layer[], ms: number, shake: readonly [number, number]): Frame[] => [
+    SF(wind, "L", 0, { ms: WIND }, lit),
+    SF(strike, "L", 1, { ms: 60, cue: "bladeHit", over: arcsAt(0), shake }, lit),
+    SF(follow, "L", 2, { ms: 80, over: arcsAt(1) }, lit),
+    SF(follow, "L", 3, { ms: ms - WIND - 140, over: arcsAt(2) }, lit),
+  ];
+  const [h1, h2, h3] = SS.hits;
+  const HEAVY_WIND = 240;
+  out.soulCombo = once([
+    ...soulHold(POSES.ready, "L", h1 - WIND - landed, lit),
+    ...hit(POSES.windup, POSES.cross, POSES.through, (k) => arcs(k, 45, 45), h2 - h1, [1, 0]),
+    ...hit(POSES.sweepWind, POSES.sweepEnd, POSES.sweepEnd, (k) => arcs(k, 0, 0, 62, 5), h3 - h2, [1, 0]),
+    ...hit(POSES.riseLow, POSES.riseHigh, POSES.riseHigh, (k) => arcs(k, 45, -45, 60, 4), SS.heavyAt - HEAVY_WIND - (h3 - WIND), [0, -1]),
+    // (The heavy strike: both raised high and held a beat, then down across in an X, the X and the sweep's arcs at once, harder.)
+    SF(POSES.windup, "L", 0, { ms: HEAVY_WIND, cue: "shout" }, lit),
+    SF(POSES.cross, "L", 1, { ms: 80, cue: "bladeHeavy", over: [...arcs(0, 45, 45), ...arcs(0, 0, 0, 62, 5)], shake: [2, 1] }, lit),
+    SF(POSES.through, "L", 2, { ms: 110, over: arcs(1, 45, 45), shake: [-1, 0] }, 2),
+    SF(POSES.through, "L", 3, { ms: 130, over: arcs(2, 45, 45) }, 1),
+    ...hold("ready", SS.sheatheAt - SS.heavyAt - 320),
+    ...sheatheFrames(),
+    ...hold("rest", SS.backAt - SS.sheatheAt - sheatheFrames().reduce((t, f) => t + f.ms, 0)),
+  ]);
+  return out;
+}
+const SOUL_ANIMS = soulAnims;
+
 const stormChargeLoop = (): Anim => ({ loop: true, frames: [0, 1, 2, 3].map((i) => F({ ...POSES.grip, bob: i % 2 }, i, { ms: 110, aura: 2, shake: SHAKES[i]! })) });
 const stormPullFrames = (): Frame[] => [F("pull", 0, { ms: 160, cue: "draw", aura: 2 }), F("ready", 1, { ms: 200, aura: 2 }), ...sheatheFrames()];
+
+/** Soul Blade's animations, each made the first time it's drawn (all from one making of the set). */
+function soulAnimsLazy(): Record<string, Anim> {
+  let made: Record<string, Anim> | null = null;
+  const names = ["soulDraw", "soulLeap", "soulCombo", ...(["L", "R"] as const).flatMap((side) => [...Object.keys(SOUL_STABS).map((h) => `soulStab${side}_${h}`), `soulSkewer${side}`, `soulTear${side}`, `soulAbsorb${side}`, `soulBlaze${side}`])];
+  return Object.fromEntries(names.map((n) => [n, lazyAnim(() => (made ??= SOUL_ANIMS())[n]!)]));
+}
 
 export const STRANGER_ANIMS: Record<string, Anim> = {
   idle: lazyAnim(idle),
@@ -1390,6 +1598,8 @@ export const STRANGER_ANIMS: Record<string, Anim> = {
   wellPush2: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush2", { ms: 140, cue: "wellPulse", aura: 2, shake: [-1, 0] }) })),
   wellPush3: lazyAnim(() => ({ loop: false, frames: wellHeld("wellPush3", { ms: 140, cue: "wellPulse", aura: 2, shake: [1, 0] }) })),
   wellSqueeze: lazyAnim(() => ({ loop: false, frames: wellSqueezeFrames() })),
+  // Soul Blade's scene (by its beats: soulAnims).
+  ...soulAnimsLazy(),
   // From his rest: draw, the twin-tip cast, sheathe (his power's wind-up, wired by his rules).
   castFull: lazyAnim(() => ({ loop: false, frames: [...drawFrames(), ...castFrames(), ...sheatheFrames()] })),
   hit: lazyAnim(() => ({
@@ -1483,4 +1693,13 @@ export const STRANGER_SOUNDS: Record<string, SoundName> = {
   cycloneSplit: "strangerCycloneSplit",
   cycloneWind: "strangerCycloneWind",
   cyclonePoof: "strangerCyclonePoof",
+  // (Soul Blade's, Dec 14: his frames' cues play the stabs, the tear, the absorbing, the blaze, each hit and the heavy strike; its scene
+  // plays the rook's shatter by name: components/Stranger.tsx.)
+  bladeStab: "strangerBladeStab",
+  bladeTear: "strangerBladeTear",
+  bladeAbsorb: "strangerBladeAbsorb",
+  bladeCharge: "strangerBladeCharge",
+  bladeHit: "strangerBladeHit",
+  bladeHeavy: "strangerBladeHeavy",
+  bladeShatter: "strangerBladeShatter",
 };

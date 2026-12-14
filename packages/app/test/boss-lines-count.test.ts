@@ -16,7 +16,7 @@ import { PIG_LINES } from "../src/characters/pig.ts";
 import { RECLUSE_CHILD_LINES, RECLUSE_LINES } from "../src/characters/recluse-lines.ts";
 import { SAWYER_LINES } from "../src/characters/sawyer.ts";
 import { SMUDGY_LINES } from "../src/characters/smudgy.ts";
-import { STRANGER_CYCLONE_LINES, STRANGER_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
+import { STRANGER_BLADE_FALL_LINES, STRANGER_BLADE_LINES, STRANGER_CYCLONE_LINES, STRANGER_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
 import { TIGER_LINES } from "../src/characters/tiger-lines.ts";
 import { TIMBER_LINES } from "../src/characters/timber-lines.ts";
 import { ZEBRA_LINES } from "../src/characters/zebra-lines.ts";
@@ -83,5 +83,10 @@ describe("every boss moment has several lines (Eric, Dec 13)", () => {
     for (const [name, lines] of sets) expect(lines.length, name).toBeGreaterThanOrEqual(3);
     for (const [id, lines] of Object.entries(GOODBYE_LINES)) expect(lines.length, `goodbye ${id}`).toBeGreaterThanOrEqual(3);
     for (const [id, lines] of Object.entries(SELECT_LINES)) expect(lines.length, `select ${id}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the Stranger's Soul Blade: at least 4 as it begins (an ultimate's announce) and 3 as your rook falls (Dec 14)", () => {
+    expect(STRANGER_BLADE_LINES.length).toBeGreaterThanOrEqual(4);
+    expect(STRANGER_BLADE_FALL_LINES.length).toBeGreaterThanOrEqual(3);
   });
 });

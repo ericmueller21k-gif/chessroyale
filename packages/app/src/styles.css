@@ -32620,6 +32620,47 @@ piece.bd-smashed {
   z-index: 4;
   filter: drop-shadow(0 0 0.6cqw #8ce478) drop-shadow(0 0 0.3cqw #f0ffec);
 }
+/* Soul Blade (Dec 14; components/Stranger.tsx soulView): his own piece on his blades and its two halves over his figure (a blade through it
+   shows under it and past it); your rook under his combo and its shards, the board's own drawings. */
+.pg-layer piece.pg-piece.sg-soul {
+  z-index: 5;
+}
+.pg-layer piece.pg-piece.sg-soul[data-piece="rook"],
+.pg-layer piece.pg-piece.sg-shard {
+  z-index: 3;
+}
+/* A blade going in, the heavy strike: a burst of light, white into gold into ice. */
+.pg-layer > .sg-burst {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  z-index: 6;
+  background: radial-gradient(circle, #ffffff 0 16%, rgba(255, 214, 140, 0.85) 30%, rgba(143, 230, 255, 0.45) 52%, rgba(143, 230, 255, 0) 70%);
+}
+/* The light running down a blade as its half goes in. */
+.pg-layer > .sg-mote {
+  width: 1.6%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  z-index: 6;
+}
+.sg-mote-fire {
+  background: #fff3b8;
+  box-shadow: 0 0 1.2cqw 0.4cqw #ff9a40;
+}
+.sg-mote-ice {
+  background: #ffffff;
+  box-shadow: 0 0 1.2cqw 0.4cqw #7fdcff;
+}
+/* A hit's streak across your rook. */
+.pg-layer > .sg-streak {
+  width: 20%;
+  height: 1.2%;
+  z-index: 6;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(255, 243, 184, 0), #fff3b8 30%, #ffffff 50%, #bff4ff 70%, rgba(191, 244, 255, 0));
+  box-shadow: 0 0 1cqw #ffd27a;
+}
 /* Its ripples: one small canvas the board's size in the moment's layer, scaled up as pixels, under his figure. */
 .pg-layer > .sg-well-ripples {
   left: 0;

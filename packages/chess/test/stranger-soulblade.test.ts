@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, floorUltimate, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, POWER_FX, STRANGER_FX, hisLoss, legalMoves, pieceAt, strangerTurnMs, type EngineLike } from "../src/index.ts";
-import { SOUL_SCENE, bladeCandidates, bladeFen, bladeFrom } from "../src/bosses/stranger.ts";
+import { MatchRunner, POWER_FX, STRANGER_FX, applyMove, hisLoss, legalMoves, pieceAt, strangerTurnMs, type EngineLike } from "../src/index.ts";
+import { SOUL_SCENE, SOUL_TEST, bladeCandidates, bladeFen, bladeFrom } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
 import { materialOf } from "../src/bosses/base.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
@@ -123,7 +123,7 @@ describe("Soul Blade in a battle (?power=soulblade)", () => {
     const before = fenOf(r);
     const list = bladeCandidates(before, "w");
     expect(list.length).toBeGreaterThan(0);
-    // (From the game's opening position: his bishops, never a knight.)
+    // (From the test switch's start: his bishops, never a knight.)
     expect(new Set(list.map((c) => c.piece))).toEqual(new Set(["b"]));
     const material = r.boss!.powers!.material;
     const done = await r.playStep([engine], "hisTurn");
@@ -203,6 +203,30 @@ describe("Soul Blade in a battle (?power=soulblade)", () => {
     expect(r.boss!.powers!.warnAt).toBe(2);
     r.boards.set(board.id, { ...board, fen: real });
     expect(r.nextStep("hisTurn")!.kind).toBe("soulblade");
+  });
+
+  it("the test switch's start: his bishops in the middle of the board; whatever you and he play first, a pair is there for your 2nd turn's warning", () => {
+    for (const side of ["w", "b"] as const) {
+      const fen = SOUL_TEST[side];
+      const his = side === "w" ? "b" : "w";
+      expect(fen.split(" ")[1]).toBe(side);
+      // (His bishops off his back rank, both sides' rooks home.)
+      const bishops = [..."abcdefgh"].flatMap((f) => [1, 2, 3, 4, 5, 6, 7, 8].map((r) => `${f}${r}`)).filter((sq) => pieceAt(fen, sq)?.type === "b" && pieceAt(fen, sq)?.color === his);
+      expect(bishops.length).toBe(2);
+      for (const sq of bishops) expect(["1", "8"]).not.toContain(sq[1]);
+      let n = 0;
+      for (const first of legalMoves(fen)) {
+        const a = applyMove(fen, first);
+        for (const reply of legalMoves(a)) {
+          const b = applyMove(a, reply);
+          const place = b.split(" ")[0]!;
+          expect((side === "w" ? /R/ : /r/).test(place), `${first} ${reply}`).toBe(true);
+          expect(his === "b" ? /[bn]/.test(place) : /[BN]/.test(place), `${first} ${reply}`).toBe(true);
+          n++;
+        }
+      }
+      expect(n).toBeGreaterThan(500);
+    }
   });
 
   it("which battles bring it: the test switch only; on no tower floor yet, but a floor that lists it would", () => {

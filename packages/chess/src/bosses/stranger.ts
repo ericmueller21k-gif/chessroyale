@@ -87,12 +87,12 @@ export const CYCLONE_SCENE = { leapAt: 0, landAt: 480, spinAt: 700, twisterAt: 1
  * `drawAt`; his first blade goes into it at `stabAt`; he lifts it off its square into the air before him from `liftAt` for `liftMs` (the
  * board shows it on its square until then: soulBoard); his other blade goes in at `stab2At`; he pulls the two apart at `tearAt`, the
  * piece torn in two over `tearMs`, a half on each blade; each half dissolves into light along its blade from `absorbAt` for `absorbMs`;
- * both blades blaze from `chargeAt`; he leaps across the board from `leapAt` and lands by your rook at `leapAt + leapMs`; his combo's
- * quick hits land at each of `hits`, its heavy two-blade strike at `heavyAt`, the rook shattering then (gone from the board from then);
+ * both blades blaze from `chargeAt`; he leaps across the board from `leapAt` and lands by your rook at `leapAt + leapMs` (his combo from
+ * 110 ms after, as he rises); its quick hits land at each of `hits`, its heavy two-blade strike at `heavyAt`, the rook shattering then (gone from the board from then);
  * he sheathes from `sheatheAt`, hops home from `backAt`, there at `homeAt`; the end, `ms`. The server and solo wait `ms`, the clock too.
  * His animations play to these beats (the app's characters/stranger.ts; an app test keeps them together).
  */
-export const SOUL_SCENE = { landAt: 480, drawAt: 680, stabAt: 1380, liftAt: 1640, liftMs: 420, stab2At: 2340, tearAt: 2900, tearMs: 260, absorbAt: 3300, absorbMs: 950, chargeAt: 4300, leapAt: 5000, leapMs: 600, hits: [5750, 6000, 6250], heavyAt: 6700, sheatheAt: 7120, backAt: 7620, homeAt: 8100, ms: 8400 } as const;
+export const SOUL_SCENE = { landAt: 480, drawAt: 680, stabAt: 1380, liftAt: 1640, liftMs: 420, stab2At: 2340, tearAt: 2900, tearMs: 260, absorbAt: 3300, absorbMs: 950, chargeAt: 4300, leapAt: 5000, leapMs: 600, hits: [5850, 6110, 6370], heavyAt: 6800, sheatheAt: 7240, backAt: 7760, homeAt: 8240, ms: 8600 } as const;
 
 /**
  * How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): the strike (his banner, the swords' tips together,
@@ -889,6 +889,16 @@ export async function bladeFrom(engines: readonly EngineLike[], candidates: read
   return best;
 }
 
+/**
+ * Soul Blade's test switch (`?power=soulblade`; test links only): the battle starts here, a quiet Italian Game both sides castled, his
+ * bishops out on c5 and g4 (your move first; your side's colors as you play), so its scene shows the usual case, a bishop of his in the
+ * middle of the board. It's warned on your 2nd turn and comes at the start of his turn after your move. Nothing else changes.
+ */
+export const SOUL_TEST = {
+  w: "r2q1rk1/ppp2ppp/2np1n2/2b1p3/2B1P1b1/2PP1N2/PP3PPP/RNBQ1RK1 w - - 1 7",
+  b: "rnbq1rk1/pp3ppp/2pp1n2/2b1p1B1/2B1P3/2NP1N2/PPP2PPP/R2Q1RK1 b - - 1 7",
+} as const;
+
 /** This battle's ultimate is Soul Blade (a Battle Tower floor of his that brings it, or the test switch): his storm never comes. */
 export const bladeBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.ult === "soulblade";
 
@@ -1443,8 +1453,8 @@ export const STRANGER: BossRules = {
       const cyclone = test === "cyclone" || (test !== "frostfire" && floorPower(b.settings.towerFloor, "stranger") === "cyclone");
       const ult = well ? ({ ult: "gravity" } as const) : blade ? ({ ult: "soulblade" } as const) : {};
       const own = well || blade || cyclone ? { stranger: { ...fresh(), ...ult, ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
-      if (test === "cyclone") {
-        const fen = CYCLONE_TEST[at.crowdSide];
+      if (test === "cyclone" || test === "soulblade") {
+        const fen = (test === "cyclone" ? CYCLONE_TEST : SOUL_TEST)[at.crowdSide];
         const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);
         b.boards.set(at.boardId, { ...board, fen, bases: [{ ply: 0, fen }] });
         return own;
