@@ -18,6 +18,11 @@ and it clears all the pieces from the board as well."
   come back exactly as they were, then the result.
 - Rows from the crowd's side up, 8 of them. A row of lit tiles slides left and right; a tap anywhere on the board (or Space/Enter
   on a computer) stops it. Tiles past the row below fall off (a short drop and fade); the next row is only as wide as what stayed.
+- **Off the edges (Eric, Dec 14): "when the thing is sliding back and forth, it kind of goes off the screen... disappear off the
+  board, like to the left and right, and then come back in... it doesn't just hit the left or the right side and then instantly
+  come back... move to empty tiles that don't actually exist."** The row travels past each edge onto unseen squares (proposal: as
+  far as its own width, so it fully leaves the board) before turning back; tiles off the board aren't drawn. A tap while part or
+  all of it is off the board counts as it stands: only the tiles over the row below stay (all off = a miss, the run ends there).
 - Width: 3 on rows 1-3, at most 2 on rows 4-6, at most 1 on rows 7-8 (the arcade's squeeze). Each row a little faster.
 - Results: all 8 rows = a slight favor for the crowd (proposal: he loses a pawn, his line of disbelief); topping out on rows 6-7
   ("3 from the top") = nothing; rows 3-5 = he takes one of your pawns; rows 1-2 = he takes a stronger piece (never the king or
