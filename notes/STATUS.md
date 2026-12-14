@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 09:35: #1419 merged; sign-up-in-place follow-up started
+- #1419 merged at d772d7ff (own run 1431/0/0; check and unit green). Main watcher: bnza1maok.
+- Follow-up helper (Opus xhigh, alone): session_01JuCWRvsyd7Vbxqph9QUU4a, brief notes/briefs/delete-guest-signup-in-place.md. It also drops the funnel's signupAfterGuest row, which is always 0 now. Sign-ups still count through the new-account path.
+
 ## Dec 14, 09:45: main green on cf684700; #1416 merged
 - Main cf684700: 1431 passed, 0 failed, 0 flaky (the guest lockdown, the spec split, oneXpDay). Main runs to watch: 3a44b100 (#1420, byf8k4b84) and ff072be0 (#1416, the timings).
 - #1416 merged at ff072be0: ci-timings from cf684700's run, 140 specs; the shard test passes.
