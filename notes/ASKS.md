@@ -183,3 +183,8 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
   desktop side tab; list items at your price; one-time email check to list) over friend trades. Needs design + mockups first
   (he hasn't decided the UI): brief notes/briefs/market-design.md (Opus xhigh, research + design, no code). After recluse-stats;
   build later in the week once he picks from the mockups.
+- Dec 14, later: Eric: "Let's shelf this stuff for now" (the market and cash-out; brief market-design.md kept, off the queue).
+  New ask: "find a clever way to get players a reason to purchase items, knowing all the value isn't instantly gone, and knowing
+  we take no gain from a reselling." Director proposed (chat, 00:20): a trade-in floor (any bought item back for a share of its
+  coins, any time), numbered limited editions (#37 of 500, retired for good), items that grow with use (a win counter, looks
+  that level up). Waiting on Eric's pick before a brief.
