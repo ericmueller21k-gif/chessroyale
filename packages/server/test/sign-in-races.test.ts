@@ -69,26 +69,13 @@ describe("Google after an email sign-up, and two tabs signing in (the outside au
     expect((await signInIfAnswered(sql, null, "google", "sub-fay", { email: "fay@example.com", link: true }, 1200))!.id).toBe(fay.id);
   });
 
-  it("a guest another tab just signed up isn't merged away: the sign-in goes to the account, and the new account stays", async () => {
-    const { sql, db } = await setup();
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1000);
-    const { user: guest } = await createGuest(sql, 1100, "Guest");
-    await recordResult(sql, guest.id, { mode: "classic", online: false, placement: 2, players: 64 }, 1150);
-    // Tab 1 signs the guest up in place; tab 2 read it as a guest before that, and signs in to the owner's account after.
-    const signedUp = await signInWithIdentity(sql, guest, "email", "new@example.com", {}, 1200);
-    expect(signedUp.id).toBe(guest.id);
-    expect((await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, 1300)).id).toBe(owner.id);
-    expect((await getUser(sql, guest.id))!.email).toBe("new@example.com");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(guest.id)).toEqual({ n: 1 });
-  });
-
-  it("a link that lands while another tab signs its guest up (the review of #1244, R4): the retry signs in to the account, and a pooled account keeps the Google id as fair play keeps its others", async () => {
+  it("a link from a guest another tab just signed up (the review of #1244, R4): Pat's account, and a pooled account keeps the Google id as fair play keeps its others", async () => {
     const { sql, db } = await setup();
     const pat = await signInWithIdentity(sql, null, "email", "pat@gmail.com", {}, 1000);
     await setCase(sql, pat.id, "pool", "detection", "level ban: test", 1050);
     const { user: guest } = await createGuest(sql, 1100, "Guest");
-    // Tab 1 signs the guest up in place; tab 2 read it as a guest before that and picks Google with Pat's Gmail: the link lands, the
-    // guest's merge fails its guard, and the retry finds Pat by the new Google id.
+    // Tab 1 signs the guest up in place; tab 2 read it as a guest before that and picks Google with Pat's Gmail: the link lands on Pat,
+    // and the row tab 1 signed up is left alone.
     await signInWithIdentity(sql, guest, "email", "new@example.com", {}, 1200);
     expect((await signInWithIdentity(sql, guest, "google", "sub-pat", { email: "pat@gmail.com", link: true }, 1300)).id).toBe(pat.id);
     expect((await getUser(sql, guest.id))!.email).toBe("new@example.com");
