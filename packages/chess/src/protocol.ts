@@ -376,6 +376,8 @@ export interface NetBossPowers {
    */
   stack?: BoingoStack | null;
   boingoUlt?: "funhouse" | "stack";
+  /** Every one of his towers' heights this battle, in order (a Battle Tower floor's result screen shows their tickets). */
+  stackHeights?: number[];
   /** What happened as this turn began (a freeze, a pie, the warning, the blizzard, the funhouse): each plays once. */
   events: PowerEvent[];
   /** The crowd's turn: the moves it may play (null: any legal move). */

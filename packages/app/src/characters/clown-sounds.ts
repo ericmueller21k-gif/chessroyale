@@ -107,7 +107,7 @@ const SOUNDS: Record<ClownSound, (rate: number) => Float32Array> = {
 };
 
 /** Trims each to sit a little under a move's loudness (mean about -24 dBFS, peaks well under the move's). */
-const LEVEL: Record<ClownSound, number> = { boing: 0.78, honk: 0.66, squeak: 0.63, slideUp: 0.51, slideDown: 0.54, laugh: 1, splat: 0.98, flip: 0.55, stackBlip: 0.5, stackLock: 0.6, stackDrop: 0.6, stackTop: 0.55, stackMiss: 0.7 };
+const LEVEL: Record<ClownSound, number> = { boing: 0.78, honk: 0.66, squeak: 0.63, slideUp: 0.51, slideDown: 0.54, laugh: 1, splat: 0.98, flip: 0.55, stackBlip: 0.4, stackLock: 0.4, stackDrop: 0.45, stackTop: 0.4, stackMiss: 0.5 };
 
 const cache = soundCache("clown");
 /** The samples for one of his sounds at a sample rate (made once, then reused). */

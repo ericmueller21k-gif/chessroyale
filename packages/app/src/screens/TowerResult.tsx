@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { BATTLE_TOWER, TICKET_STACK, bestMoveTickets, floorBossCount, floorTickets, floorUnlocks } from "@chessroyale/core";
+import { BATTLE_TOWER, TICKET_STACK, bestMoveTickets, floorBossCount, floorTickets, floorUnlocks, stackTickets } from "@chessroyale/core";
+import { partOf } from "../boss-side.ts";
 import { floorOutcome, floorRating, livesLeftWords, livesOf, lostWords, towerApi, type FloorOutcome, type TicketsPaid, type TowerEnd } from "../tower.ts";
 import { TicketsEarned } from "../components/Ticket.tsx";
 import { pixelCentered } from "../pixel-type.ts";
@@ -40,6 +41,11 @@ export interface TowerEndView {
 function bestFound(match: GameView): number {
   const me = match.standings().find((s) => s.isYou)?.id;
   return me ? bestMoveTickets(match.boss?.bestMoves?.[me]) : 0;
+}
+
+/** Boingo's towers on this floor (Dec 14): the tickets their heights pay, on any end but a leave (core stackTickets). */
+function towerFound(match: GameView): number {
+  return match.boss ? stackTickets(partOf(match.boss, "clown").powers?.stackHeights ?? []) : 0;
 }
 
 /**
@@ -105,8 +111,10 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
         : `Run over on floor ${floor}`;
   const best = end ? `Best ${end.squad ? "squad" : "solo"}: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
   const sub = !end ? "Saving your run…" : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
-  // (The tickets' box from the match's own win, before the server answers; what it paid once it has.)
-  const paid: TicketsPaid | undefined = won ? said?.tickets : undefined;
+  // (The tickets' box from the match's own win, before the server answers; what it paid once it has. Boingo's towers pay on a loss or a
+  // draw too, Dec 14: then the box shows them alone.)
+  const tower = !left ? towerFound(match) : 0;
+  const paid: TicketsPaid | undefined = won || tower ? said?.tickets : undefined;
   return {
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
@@ -114,7 +122,7 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
     state: free ? "free" : status === "open" ? (won ? "won" : "lost") : status,
     party: false,
     waiting: !end,
-    stack: !left && played === "won",
+    stack: !left && (played === "won" || tower > 0),
     ...(end?.error ? { error: end.error } : {}),
     ...(paid ? { tickets: paid } : {}),
   };
@@ -133,6 +141,7 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
   // (The party's lives after this floor (Nov 20): the room writes the party's result to every copy, one life spent on each for a loss or
   // a draw. Your own leave: free or counted by your moves, your copy's alone (the floor room reads it).)
   const going = livesOf(match.towerParty!.lives);
+  const tower = !left ? towerFound(match) : 0;
   const lives = won ? going : going - 1;
   const top = floor >= BATTLE_TOWER.floors && lives >= 0;
   const line = left
@@ -157,8 +166,9 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
     waiting: false,
     // (A party floor's tickets: each member's own, paid by the match room as it writes their climb (server tower.ts partyFloorWrite); none
     // for someone helping in another's climb (`mine` "none": no climb of theirs moved, as no crate or best).)
-    stack: won && tp.mine !== "none",
-    ...(won && tp.mine !== "none" ? { tickets: { earned: floorTickets(floor) + bestFound(match), total: null, best: bestFound(match) } } : {}),
+    // (Boingo's towers on it, Dec 14: theirs on any end but a leave, the room's count.)
+    stack: (won || tower > 0) && tp.mine !== "none",
+    ...((won || tower > 0) && tp.mine !== "none" ? { tickets: { earned: (won ? floorTickets(floor) + bestFound(match) : 0) + tower, total: null, best: won ? bestFound(match) : 0 } } : {}),
   };
 }
 

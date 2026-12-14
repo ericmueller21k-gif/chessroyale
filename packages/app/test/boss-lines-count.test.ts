@@ -4,6 +4,8 @@ import { BIGBOY_LINES } from "../src/characters/bigboy.ts";
 import { BIRDIE_LINES } from "../src/characters/birdie-lines.ts";
 import { CHANDY_LINES, CHANDY_MATE_LINES, CHANDY_SHOT_LINES } from "../src/characters/chandy-lines.ts";
 import { CLOWN_LINES } from "../src/characters/clown.ts";
+import { STACK_START_LINES } from "../src/components/BoingoStack.tsx";
+import { STACK_LINES } from "../src/components/Boingo.tsx";
 import { DASH_FIT_LINES, DASH_HANG_ON_LINES, DASH_LINES, DASH_LOVE_LINES, DASH_POPOFF_LINES, DASH_RUSH_LINES, DASH_STALL_LINES, DASH_TAP_BORED_LINES, DASH_TAP_JOKE_LINES, DASH_TAP_LINES } from "../src/characters/dash-lines.ts";
 import { FOLIO_LINES } from "../src/characters/folio-lines.ts";
 import { GARDENER_LINES } from "../src/characters/gardener-lines.ts";
@@ -65,6 +67,11 @@ describe("every boss moment has several lines (Eric, Dec 13)", () => {
       ["DASH_TAP_BORED", DASH_TAP_BORED_LINES], ["DASH_FIT", DASH_FIT_LINES], ["DASH_POPOFF", DASH_POPOFF_LINES], ["DASH_LOVE", DASH_LOVE_LINES],
     ];
     for (const [name, lines] of sets) expect(lines.length, name).toBeGreaterThanOrEqual(3);
+  });
+
+  it("Boingo's tower (Dec 14): its start, an ultimate's announce, has 4; each verdict's lines 3", () => {
+    expect(STACK_START_LINES.length, "STACK_START").toBeGreaterThanOrEqual(4);
+    for (const [outcome, lines] of Object.entries(STACK_LINES)) expect(lines.length, `STACK.${outcome}`).toBeGreaterThanOrEqual(3);
   });
 
   it("the God King's cues: his announces (Last Stand, blizzard, funhouse, full moon, fire tile, thaw) have 4, every other cue 3", () => {

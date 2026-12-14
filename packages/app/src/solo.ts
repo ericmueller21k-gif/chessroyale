@@ -2541,7 +2541,9 @@ export class SoloMatch implements GameView {
 
   private finish() {
     // (A tower floor: its result, kept until the server takes it.)
-    if (this.tower) this.tower.done(floorOutcome(this.runner.boss?.result ?? "boss"), this.runner.boss?.crowdMoves ?? 0, this.runner.state.bestMoves?.[HUMAN] ?? 0);
+    // (Boingo's towers on the floor, Dec 14: your taps for each, from his part of the side.)
+    const stacks = this.runner.boss ? this.runner.sideBosses().flatMap((b) => (b.powers?.stacks ?? []).map((x) => x.taps ?? [])) : [];
+    if (this.tower) this.tower.done(floorOutcome(this.runner.boss?.result ?? "boss"), this.runner.boss?.crowdMoves ?? 0, this.runner.state.bestMoves?.[HUMAN] ?? 0, stacks);
     this.lobbyChat.botsSay({ kind: "end" }, this.runner.state.players.filter((p) => p.isBot).map((p) => p.id));
     this.freeBrain();
     this.runner.showdownScout?.reset();

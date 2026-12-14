@@ -421,7 +421,7 @@ export const BOINGO: BossRules = {
     const splats = marksStanding(p.splats, b.boards.get(b.state.boards[0]!)!.fen, boss.crowdSide);
     if (splats.length < p.splats.length) b.state = { ...b.state, boss: { ...boss, powers: { ...p, splats } } };
   },
-  view: (p) => ({ splats: (p.splats ?? []).map((m) => ({ ...m })), stack: p.stack ? { ...p.stack, ...(p.stack.done ? { done: { ...p.stack.done } } : {}) } : null, ...(p.boingoUlt ? { boingoUlt: p.boingoUlt } : {}) }),
+  view: (p) => ({ splats: (p.splats ?? []).map((m) => ({ ...m })), stack: p.stack ? { ...p.stack, ...(p.stack.done ? { done: { ...p.stack.done } } : {}) } : null, ...(p.boingoUlt ? { boingoUlt: p.boingoUlt } : {}), ...(p.stacks?.length ? { stackHeights: p.stacks.map((x) => x.height) } : {}) }),
 };
 
 // ---------------- The funhouse's move in a match ----------------

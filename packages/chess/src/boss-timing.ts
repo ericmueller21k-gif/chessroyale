@@ -111,6 +111,8 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   thaw: [[0, 1300]],
   pie: [[0, 1450]],
   funhouse: [[0, 1500]],
+  // (Boingo's tower's verdict, Dec 14: off the board as his pie flies.)
+  stackResult: [[0, 1450]],
   spin: [[0, 1300]],
   spark: [[0, 1450]],
   candle: [[0, 1500]],
