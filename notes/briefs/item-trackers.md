@@ -1,4 +1,4 @@
-# Item trackers (name: a chess word, Eric picks): an item that counts your captures (Opus xhigh; full lane: odds, wallets, stored data)
+# Scoresheets (item trackers; Eric picked the name "Scoresheet", Dec 14): an item that counts your captures (Opus xhigh; full lane: odds, wallets, stored data)
 
 ## Eric's words (Dec 14)
 "That stat track is a huge brain idea, let's do some for like pawns captured, knights captured etc. each transcendent item or rider

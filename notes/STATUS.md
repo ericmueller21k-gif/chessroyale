@@ -1872,6 +1872,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 14:15 UTC (Eric answered)
+- Item trackers' name: **Scoresheet** (still PARKED: Eric is thinking about the UI; don't build).
+- Weekly Cup computer page: mockup helper session_01JuCWRuCaGNnZhkRvYPMRaH (Opus high, brief cup-page-computer-mockup.md, branch claude/cup-page-computer, stills/cup-page-computer). Send stills to Eric.
+- Guest sign-up count: YES. Brief guest-signup-count.md (Opus xhigh, full lane). QUEUED until the Cup mockup helper ends (xhigh runs alone).
+- claude/geometry-tolerances: Eric OKed deleting it Dec 11; this session can't delete branches (proxy 403). Don't ask again; it's Eric's to click on GitHub's Branches page if he wants. Holds only a Nov 26 note (7 layout flakes, all fixed before).
+- Still open to Eric: shop gradient on wide screens, Hidden Boss child top, podium "+18 RP".
+
 ## Dec 14, main 0cb71f5c
 - Main CI 1431/0/0, 0 flaky; live on hunchess.com. Queue empty apart from Eric's open questions.
 
