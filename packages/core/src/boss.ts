@@ -111,7 +111,7 @@ export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funh
  * "Hang on" on his second turn (`hangon`: no pop-off before it; Nov 26). Chub & Chirp's Turf (`turf`, Nov 27): the hop-around on his
  * first turn (then every turfHopEvery), and he starts with the two ranks in front of his own too (32 squares: Long legs from his first turn).
  */
-export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity", "cyclone"];
+export const POWER_TEST_SWITCHES: readonly string[] = ["stall", "clocktap", "tower", "hangon", "finisher", "finisher-flame", "finisher-ice", "finisher-cut", "finisher-frostfire", "turf", "gravity", "cyclone", "soulblade"];
 
 /**
  * A raid boss: the base template every boss fills in. Its powers' rules (which moves are allowed, what happens after
@@ -972,12 +972,15 @@ export interface StrangerState {
   /** A fire turn's burn, after crowd move `at`: each marked square's outcome (`piece`, `side` burnt; `spared`; neither: empty). */
   scorch?: { at: number; burnt: { square: string; piece?: string; side?: "w" | "b"; spared?: true }[] } | null;
   /**
-   * Which ultimate he brings this battle when it isn't his storm: "gravity", Gravity Well (a Battle Tower floor of his that
-   * BATTLE_TOWER.bossFloorUltimates gives it, or the test switch `?power=gravity`). Set as the battle starts; left out: the storm.
+   * Which ultimate he brings this battle when it isn't his storm: "gravity", Gravity Well, or "soulblade", Soul Blade (a Battle Tower
+   * floor of his that BATTLE_TOWER.bossFloorUltimates gives it, or the test switch `?power=gravity` or `?power=soulblade`). Set as the
+   * battle starts; left out: the storm.
    */
-  ult?: "gravity";
+  ult?: "gravity" | "soulblade";
   /** His Gravity Well, once it has come (at the start of his turn, after crowd move `at`): the position before it and what it pulled. */
   well?: WellResult | null;
+  /** His Soul Blade, once it has come (at the start of his turn, after crowd move `at`): the position before it and the two pieces it took. */
+  blade?: BladeResult | null;
   /**
    * Which passive he brings this battle when it isn't Frostfire: "cyclone", the Cyclone (a Battle Tower floor of his that
    * BATTLE_TOWER.bossFloorPowers gives it, or the test switch `?power=cyclone`). Set as the battle starts; left out: Frostfire.
@@ -1021,6 +1024,18 @@ export interface WellResult {
   before: string;
   moves: { from: string; to: string; piece: string; side: "w" | "b" }[];
   loss: number | null;
+}
+
+/**
+ * What the Stranger's Soul Blade did (Eric, Dec 13): after crowd move `at` (the start of his turn), the position `before` it; his bishop
+ * or knight (`piece`) on `minor`, taken into his swords, and the crowd's rook on `rook`, slain. Both are gone from the board after it.
+ */
+export interface BladeResult {
+  at: number;
+  before: string;
+  minor: string;
+  piece: "b" | "n";
+  rook: string;
 }
 
 /** A turn of the Stranger's storm: Fire (marked squares burn after your move) or Ice (all your pieces but the king and two frozen). */
@@ -2056,6 +2071,9 @@ export type PowerEventKind =
   | "stormBurn"
   // His Gravity Well (Dec 10): at the start of his turn, after the crowd's move, before his (the pieces it pulled: `stranger.well`).
   | "gravity"
+  // His Soul Blade (Dec 13): at the start of his turn, after the crowd's move, before his (`square` his minor, `shape` its kind, `squares`
+  // [his minor, the crowd's rook]: `stranger.blade`).
+  | "soulblade"
   // His Cyclone (Dec 13): its scene at the start of his turn, before his move (`square` the piece's own square, `shape` its kind,
   // `squares` the three it stands on now); a fake taken by the crowd's move (`cyclonePoof`, the start of his turn: `square`, `shape`,
   // `pick` his line); the fakes left vanishing (`cycloneGone`: `squares`; after your move that took the real one, the start of his turn;

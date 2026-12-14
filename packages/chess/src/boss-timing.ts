@@ -176,6 +176,8 @@ export const POWER_BANNERS: Partial<Record<keyof typeof POWER_FX, readonly (read
   storm: [[0, 1]],
   // (His GRAVITY WELL!, Dec 10: the whole banner before its scene, as his storm's.)
   gravity: [[0, 1]],
+  // (His SOUL BLADE!, Dec 14: the whole banner before its scene, as Gravity Well's.)
+  soulblade: [[0, 1]],
   // (His CYCLONE!, Dec 13: the whole banner before its scene, as Gravity Well's. A fake's poof and the fakes vanishing have none: his
   // line and the dock say them.)
   cyclone: [[0, 1]],
@@ -296,7 +298,8 @@ export function newestCapture(board: { history: readonly string[]; captures?: re
  * no square, no screen): once one has played, the turn's thinking is a second one. (His fusion that landed was his
  * move, as the crowd's turn began: not one of these.)
  */
-const HIS_TURN_STEPS: readonly string[] = ["tusks", "slam"];
+// (The Stranger's Soul Blade, Dec 14: the same, a step of his before his move.)
+const HIS_TURN_STEPS: readonly string[] = ["tusks", "slam", "soulblade"];
 const hisStepPlayed = (boss: { crowdMoves: number; powers?: { events?: readonly { kind: string }[]; fusion?: { at: number; why?: string } | null } | null }): boolean =>
   !!boss.powers?.events?.some((e) => HIS_TURN_STEPS.includes(e.kind)) || (boss.powers?.fusion?.at === boss.crowdMoves && boss.powers.fusion.why === "nowhere");
 

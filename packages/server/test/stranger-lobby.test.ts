@@ -19,13 +19,14 @@ const hash = (s: string) => {
 const line = sanLineToUci(["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5"]);
 const library: Opening[] = Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, eco: "C88", name: `O${i}`, family: `F${i}`, unusual: false, moves: line, namedPlies: line.length, expected: Object.fromEntries(line.map((_, n) => [n, 0.5])) }));
 
-function stranger(patch: Partial<Settings> = {}, fen?: string) {
+function stranger(patch: Partial<Settings> = {}, fen?: string, steps = false) {
   let now = 1_000_000;
   const players = ["P1", "P2"];
   const inbox = new Map<string, Msg[]>();
   const settings = { ...DEFAULT_SETTINGS, roundsPerStage: 1, firstStageRounds: 1, boardIntroSeconds: 0, ...RAID_SETTINGS, lastStandFrom: 999, bossId: "stranger", bossUnfinished: true, bossStumbleBelow: 0, raidOpening: true, ...patch } as Settings;
   const core = new LobbyCore(newLobbyRecord("STRAN", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), msg as Msg]), icon: () => undefined }, library, mulberry32(7), settings);
-  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500);
+  // (`steps`: their apps answer a step of his battle, hello's `steps`: Soul Blade's.)
+  for (const [i, id] of players.entries()) core.connect(undefined, id, i ? "phone" : "computer", false, 1500, undefined, undefined, null, null, false, {}, false, false, steps);
   core.message("p1", { t: "start" });
   const last = <T extends Msg["t"]>(id: string, t: T) => [...(inbox.get(id) ?? [])].reverse().find((m) => m.t === t) as Extract<Msg, { t: T }> | undefined;
   const advance = (ms: number) => {
@@ -106,6 +107,37 @@ describe("the Stranger online: his storm's turns from the host", () => {
     const turn = L.toRound();
     expect(turn.boss!.powers!.stranger!.pick).toMatchObject({ kind: next.storm!.kind, squares: ok.squares });
     expect(turn.boss!.powers!.events.map((e) => e.kind)).toEqual([next.storm!.kind === "ice" ? "stormIce" : "stormFire"]);
+  });
+});
+
+describe("the Stranger online: Soul Blade from the host (Dec 14; docs/decisions/2026-12-14-stranger-soul-blade.md)", () => {
+  it("?power=soulblade: asked at the start of his turn after your 2nd move; the host's pair lands, his move follows; once a battle", () => {
+    const L = stranger({ bossPowerTest: "soulblade" }, undefined, true);
+    L.crowdPlays();
+    L.answer((L.asked().allowed ?? legalMoves(L.asked().fen)).sort()[0]!);
+    const warned = L.toRound();
+    expect(warned.boss!.powers!.events.map((e) => e.kind)).toContain("warn");
+    L.crowdPlays();
+    const req = L.asked();
+    expect(req.step?.kind).toBe("soulblade");
+    const ask = req.step!.ask as { candidates: string[] };
+    expect(ask.candidates.length).toBeGreaterThan(0);
+    // (The host's pick: the last on the list, not the server's own fallback, so it's seen to land.)
+    const pick = ask.candidates.at(-1)!;
+    L.answer(pick);
+    const blade = L.runner().state.boss!.powers!.stranger!.blade!;
+    expect(L.runner().boards.get(0)!.fen).toBe(pick);
+    expect(blade).toMatchObject({ at: 2, piece: "b" });
+    // His move comes next, from the position Soul Blade left.
+    const move = L.asked();
+    expect(move.step).toBeUndefined();
+    expect(move.fen).toBe(pick);
+    L.answer((move.allowed ?? legalMoves(move.fen)).sort()[0]!);
+    const after = L.toRound();
+    expect(after.boss!.powers!.stranger!.blade).toEqual(blade);
+    expect(after.boss!.powers!.ults).toBe(1);
+    L.crowdPlays();
+    expect(L.asked().step).toBeUndefined();
   });
 });
 

@@ -359,7 +359,12 @@ export function momentPriority(m: Pick<Moment, "kind" | "first">): Priority {
  */
 export function useMomentSpeech(boss: BossView, moments: readonly Moment[], now: number) {
   const due = moments.filter((m) => now >= m.at + momentLineAt(m));
-  const last = due.at(-1)?.key;
+  // (A moment's second line, later in it (MomentUi.lineLater: Soul Blade's as your rook falls), once it's due.)
+  const later = moments.filter((m) => {
+    const l = MOMENT_UI()[m.kind].lineLater;
+    return !!l && now >= m.at + l.at;
+  });
+  const last = `${due.at(-1)?.key ?? ""}|${later.at(-1)?.key ?? ""}`;
   useLayoutEffect(() => {
     // (Each moment's line once: the voice ignores a moment said again.)
     // (Its time runs from when this device says it, as a boss's animations do: a busy frame never eats into it.)
@@ -372,6 +377,11 @@ export function useMomentSpeech(boss: BossView, moments: readonly Moment[], now:
       const tip = by.id ? tipNow(by.id, m) : null;
       if (tip) playTip(tip, key);
       else (powerLine(bossKit(by.name), m) ?? "").split("\n").forEach((part, i) => bossVoice.say(part, `${key}${i ? `:${i}` : ""}`, momentPriority(m)));
+    }
+    for (const m of later) {
+      const by = partOf(boss, m.boss);
+      const line = MOMENT_UI()[m.kind].lineLater!.line(bossKit(by.name), m);
+      if (line) bossVoice.say(line, `${by.id}:${boss.startMove}:${m.key}:later`, momentPriority(m));
     }
   }, [last]);
 }

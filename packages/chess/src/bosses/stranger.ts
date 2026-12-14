@@ -22,11 +22,11 @@
  * His ultimate (Eric, Nov 27): the Storm of Two Worlds, `strangerult`: three of your turns of ice and fire, below (`stormPick`,
  * `stormCheck`); its numbers in settings.ts.
  */
-import { BOSS_POWERS, floorPower, floorUltimate, mulberry32, type BalloonShape, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type WellResult } from "@chessroyale/core";
+import { BOSS_POWERS, floorPower, floorUltimate, mulberry32, type BalloonShape, type BladeResult, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type WellResult } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard, type BoardState } from "../boards.ts";
 import { heldIn, heldNow, movePaths } from "../board-layer.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
-import { applyMove, fenAtPly, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece, type Base } from "../rules.ts";
+import { applyMove, deadDraw, fenAtPly, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece, type Base } from "../rules.ts";
 import type { EngineLike } from "../runner-tools.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
 import { VALUE, calmNow, eachOn, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, to, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
@@ -80,11 +80,26 @@ export const WELL_SCENE = { tossAt: 450, sinkAt: 1050, sinkMs: 500, ripples: [15
 export const CYCLONE_SCENE = { leapAt: 0, landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3367, backAt: 3917, homeAt: 4397, ms: 4700 } as const;
 
 /**
+ * Soul Blade's scene (Eric, Dec 13: "he goes up to it and stabs it with his sword and it gets absorbed into his sword, and then his sword
+ * is radiating with extra power, and then he jumps over to one of your rooks and does a multi-hit combo on it and kills it"; the brief's
+ * second telling: one blade in, lifted, the other blade in, torn in two, each half absorbed into its blade), ms from its start (the
+ * moment's own clock, after its banner's lead): he hops from his place to his own piece (STRANGER_HOP: down at `landAt`) and draws from
+ * `drawAt`; his first blade goes into it at `stabAt`; he lifts it off its square into the air before him from `liftAt` for `liftMs` (the
+ * board shows it on its square until then: soulBoard); his other blade goes in at `stab2At`; he pulls the two apart at `tearAt`, the
+ * piece torn in two over `tearMs`, a half on each blade; each half dissolves into light along its blade from `absorbAt` for `absorbMs`;
+ * both blades blaze from `chargeAt`; he leaps across the board from `leapAt` and lands by your rook at `leapAt + leapMs` (his combo from
+ * 110 ms after, as he rises); its quick hits land at each of `hits`, its heavy two-blade strike at `heavyAt`, the rook shattering then (gone from the board from then);
+ * he sheathes from `sheatheAt`, hops home from `backAt`, there at `homeAt`; the end, `ms`. The server and solo wait `ms`, the clock too.
+ * His animations play to these beats (the app's characters/stranger.ts; an app test keeps them together).
+ */
+export const SOUL_SCENE = { landAt: 480, drawAt: 680, stabAt: 1380, liftAt: 1640, liftMs: 420, stab2At: 2340, tearAt: 2900, tearMs: 260, absorbAt: 3300, absorbMs: 950, chargeAt: 4300, leapAt: 5000, leapMs: 600, hits: [5850, 6110, 6370], heavyAt: 6800, sheatheAt: 7240, backAt: 7760, homeAt: 8240, ms: 8600 } as const;
+
+/**
  * How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): the strike (his banner, the swords' tips together,
  * the bolt onto the piece and its ice) as the crowd's turn after his move begins; the burn at the start of his turn. His art plays
  * within them (the characters lane's).
  */
-export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms, cyclone: CYCLONE_SCENE.ms, cyclonePoof: 1900, cycloneGone: 1300 } as const;
+export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms, soulblade: SOUL_SCENE.ms, cyclone: CYCLONE_SCENE.ms, cyclonePoof: 1900, cycloneGone: 1300 } as const;
 
 /**
  * His finishers (Eric, Nov 27: "a flame strike ... or a literal strike with a sword ... one of them could be he cuts the piece in half
@@ -117,7 +132,16 @@ export function hisLoss(board: { fen: string; history: readonly string[]; bases?
   const ply = board.history.length;
   if (!ply || board.bases?.some((x) => x.ply === ply && x.from !== undefined)) return 0;
   const his = other(crowd);
-  return materialOf(fenAtPly(board.history, ply - 1, board.bases), his) - materialOf(board.fen, his);
+  const before = fenAtPly(board.history, ply - 1, board.bases);
+  // (What the crowd's move took, never what a power took after it at that ply: his Soul Blade's own piece, Dec 14.)
+  let after = board.fen;
+  if (board.bases?.some((x) => x.ply === ply))
+    try {
+      after = applyMove(before, board.history[ply - 1]!);
+    } catch {
+      after = board.fen;
+    }
+  return materialOf(before, his) - materialOf(after, his);
 }
 
 /**
@@ -518,7 +542,7 @@ export function stormCheck(fen: string, kind: StormKind, code: string | null | u
  */
 export function stormWanted(boss: BossState, s: StrangerSettings = BOSS_POWERS.stranger): StormAsk | null {
   const p = boss.powers;
-  if (boss.id !== "stranger" || !p || boss.result || wellBattle(p)) return null;
+  if (boss.id !== "stranger" || !p || boss.result || ownUlt(p)) return null;
   const st = strangerOf(p);
   const turn = turnOf(boss);
   const order = (ults: number) => Math.floor(powerRoll(p.seed, "storm", ults, turn) * 2 ** 32);
@@ -757,6 +781,146 @@ export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSett
   if (!boss || !p || boss.id !== "stranger" || boss.result || !wellBattle(p)) return false;
   if (p.ultAt !== undefined || (p.ults ?? 0) >= Math.round(s.wellMax) || p.stranger?.strike) return false;
   return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
+};
+
+// ---------------- His third ultimate: Soul Blade (Eric, Dec 13) ----------------
+
+
+/** One of Soul Blade's pairs: his piece (`piece`, a bishop or a knight) on `minor` and your rook on `rook`, and the position without both (him to move). */
+export interface BladeCandidate {
+  fen: string;
+  minor: string;
+  piece: "b" | "n";
+  rook: string;
+}
+
+/**
+ * The position Soul Blade leaves (`fen`: him to move) once his piece on `minor` and your rook on `rook` are gone, or null when it isn't
+ * one a game can have: either king attacked (his exposed, or yours open to his capture on his move), no move for him, a dead draw, a
+ * promotion handed to him he didn't have, or one the engine refuses. Castling rights go with a rook off its corner (withoutPiece), and en
+ * passant as the engine keeps it.
+ */
+export function bladeFen(fen: string, minor: string, rook: string): string | null {
+  let after: string;
+  let moves: string[];
+  try {
+    after = keptEnPassant(withoutPiece(withoutPiece(fen, minor), rook));
+    moves = legalMoves(after);
+  } catch {
+    return null;
+  }
+  const mover = sideToMove(fen);
+  if (!moves.length || kingAttacked(after, mover) || kingAttacked(after, other(mover)) || deadDraw(after) || stockfishRefuses(after)) return null;
+  const promos = (ms: readonly string[]) => new Set(ms.filter((m) => m.length === 5).map((m) => m.slice(0, 4)));
+  const now = promos(moves);
+  if (now.size) {
+    const before = promos(legalMoves(fen));
+    if ([...now].some((m) => !before.has(m))) return null;
+  }
+  return after;
+}
+
+/** How many squares a rook on `sq` reaches along its lines in `g` (empty squares, and the first piece on each line). */
+function rookReach(g: Grid, sq: string): number {
+  const f0 = FILES.indexOf(sq[0]!);
+  const r0 = Number(sq[1]) - 1;
+  let n = 0;
+  for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+    for (let f = f0 + df, r = r0 + dr; f >= 0 && f < 8 && r >= 0 && r < 8; f += df, r += dr) {
+      n++;
+      if (g.has(`${FILES[f]}${r + 1}`)) break;
+    }
+  return n;
+}
+
+/**
+ * Soul Blade's pairs now (`fen`: him to move, after the crowd's move): his pieces of the first kind in `bladePieces` that has any pair
+ * (a bishop before a knight: Eric's lean), each with each of your rooks, never a piece on `held` (the held pieces' rule, his Cyclone's
+ * three), never while his king is in check, and only pairs bladeFen allows. Listed in the order the server falls back on with no engine
+ * answer: his piece with the fewest moves first, your rook that reaches the most squares first, then by square. [] it waits. Pure: the
+ * server, the host and solo work out the same list.
+ */
+export function bladeCandidates(fen: string, crowd: Side, held: readonly string[] = [], s: Pick<StrangerSettings, "bladePieces"> = BOSS_POWERS.stranger): BladeCandidate[] {
+  const his = other(crowd);
+  if (sideToMove(fen) !== his || kingAttacked(fen, his)) return [];
+  const g = gridOf(fen);
+  const own = (code: string) => [...g].filter(([sq, c]) => c === code && !held.includes(sq)).map(([sq]) => sq).sort();
+  const rooks = own(crowd === "w" ? "R" : "r").sort((a, b) => rookReach(g, b) - rookReach(g, a) || (a < b ? -1 : 1));
+  if (!rooks.length) return [];
+  let legal: string[] = [];
+  try {
+    legal = legalMoves(fen);
+  } catch {
+    return [];
+  }
+  const moves = (sq: string) => legal.filter((m) => from(m) === sq).length;
+  for (const piece of s.bladePieces) {
+    const minors = own(his === "w" ? piece.toUpperCase() : piece).sort((a, b) => moves(a) - moves(b) || (a < b ? -1 : 1));
+    const out: BladeCandidate[] = [];
+    for (const minor of minors)
+      for (const rook of rooks) {
+        const after = bladeFen(fen, minor, rook);
+        if (after) out.push({ fen: after, minor, piece, rook });
+      }
+    if (out.length) return out;
+  }
+  return [];
+}
+
+/**
+ * Soul Blade's pick on this device's engines (the host's online, solo's own): each pair's position looked at properly (bounceNodes, him to
+ * move), and the one best for him: his piece whose loss costs him least with your rook whose loss costs you most, in one score. A forced
+ * mate for him first, one against him last; ties: the list's order. Null: no engine, or no answer.
+ */
+export async function bladeFrom(engines: readonly EngineLike[], candidates: readonly string[]): Promise<string | null> {
+  if (!candidates.length || !engines.length) return null;
+  const look = await topEach(engines, candidates, BOSS_POWERS.bounceNodes);
+  let best: string | null = null;
+  let top = -Infinity;
+  candidates.forEach((c, i) => {
+    const m = look[i];
+    if (!m) return;
+    const v = m.mate !== undefined ? (m.mate > 0 ? 2 - m.mate / 1000 : -1 - 1 / Math.max(1, -m.mate)) : m.expected;
+    if (v > top + 1e-9) {
+      best = c;
+      top = v;
+    }
+  });
+  return best;
+}
+
+/**
+ * Soul Blade's test switch (`?power=soulblade`; test links only): the battle starts here, a quiet Italian Game both sides castled, his
+ * bishops out on c5 and g4 (your move first; your side's colors as you play), so its scene shows the usual case, a bishop of his in the
+ * middle of the board. It's warned on your 2nd turn and comes at the start of his turn after your move. Nothing else changes.
+ */
+export const SOUL_TEST = {
+  w: "r2q1rk1/ppp2ppp/2np1n2/2b1p3/2B1P1b1/2PP1N2/PP3PPP/RNBQ1RK1 w - - 1 7",
+  b: "rnbq1rk1/pp3ppp/2pp1n2/2b1p1B1/2B1P3/2NP1N2/PPP2PPP/R2Q1RK1 b - - 1 7",
+} as const;
+
+/** This battle's ultimate is Soul Blade (a Battle Tower floor of his that brings it, or the test switch): his storm never comes. */
+export const bladeBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.ult === "soulblade";
+
+/** This battle brings an ultimate of his that isn't his storm (Gravity Well, Soul Blade): his storm never comes. */
+const ownUlt = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => wellBattle(p) || bladeBattle(p);
+
+/**
+ * Soul Blade may come: the start of his turn (the crowd has just moved) from the turn the rage meter warned, or after the test trigger;
+ * not come yet (`bladeMax` a battle), and never while his Frostfire's strike is under way (it waits for its burn). Whether a pair fits
+ * is the runner's (strangerBattle.bladeDue).
+ */
+export const bladeDue = (boss: BossState | null | undefined, s: Pick<StrangerSettings, "bladeMax"> = BOSS_POWERS.stranger): boolean => {
+  const p = boss?.powers;
+  if (!boss || !p || boss.id !== "stranger" || boss.result || !bladeBattle(p)) return false;
+  if (p.ultAt !== undefined || (p.ults ?? 0) >= Math.round(s.bladeMax) || p.stranger?.strike) return false;
+  return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
+};
+
+/** He has a bishop or a knight and you a rook in `fen` (the warning waits for both: a pair may fit after your move). */
+const bladePieces = (fen: string, crowd: Side): boolean => {
+  const g = [...gridOf(fen).values()];
+  return g.includes(crowd === "w" ? "R" : "r") && g.some((c) => sideOf(c) !== crowd && (c.toLowerCase() === "b" || c.toLowerCase() === "n"));
 };
 
 // ---------------- His other passive: the Cyclone ----------------
@@ -1025,10 +1189,12 @@ export interface StrangerView {
   pick?: { turn: number; kind: StormKind; squares: string[]; free?: string[]; mild?: true; calm?: true } | null;
   /** A fire turn's burn (after crowd move `at`): each mark's outcome. */
   scorch?: { at: number; burnt: BurnResult[] } | null;
-  /** This battle's ultimate when it isn't his storm: "gravity", Gravity Well. */
-  ult?: "gravity";
+  /** This battle's ultimate when it isn't his storm: "gravity", Gravity Well; "soulblade", Soul Blade. */
+  ult?: "gravity" | "soulblade";
   /** His Gravity Well, once it has come: after crowd move `at`, the position before it and the pieces it pulled. */
   well?: WellResult | null;
+  /** His Soul Blade, once it has come: after crowd move `at`, the position before it, his piece and your rook it took. */
+  blade?: BladeResult | null;
   /** This battle's passive when it isn't Frostfire: "cyclone", the Cyclone. */
   passive?: "cyclone";
   /** His Cyclone on the board now (never which one is real), or none. */
@@ -1045,6 +1211,8 @@ const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSetting
   const s = t.s.stranger;
   // (Gravity Well: from its warning until it comes, then `stormRest` turns after it. Its `ultAt` and warning are never cleared.)
   if (st?.ult === "gravity") return st.well ? t.turn <= st.well.at + Math.round(s.stormRest) : next.warnAt !== undefined;
+  // (Soul Blade: the same.)
+  if (st?.ult === "soulblade") return st.blade ? t.turn <= st.blade.at + Math.round(s.stormRest) : next.warnAt !== undefined;
   return next.warnAt !== undefined || (!!st?.storm && t.turn >= st.storm.at && t.turn < st.storm.at + Math.round(s.stormTurns) + Math.round(s.stormRest));
 };
 
@@ -1067,6 +1235,19 @@ export const STRANGER: BossRules = {
       play: (b, engines) => strangerBattle.playWell(b, engines),
       apply: (b, answer) => strangerBattle.applyWell(b, pickOf(answer)),
       moment: () => "gravity",
+    },
+    // (Soul Blade, at the start of his turn in a battle that brings it (Dec 14): the host's engines pick the pair; the server lands one on
+    // its own list, else the first on it. It waits while no pair fits.)
+    {
+      kind: "soulblade",
+      when: "hisTurn",
+      ultimate: true,
+      due: (b) => strangerBattle.bladeDue(b),
+      ask: (b): StepPick => ({ candidates: strangerBattle.bladeCandidates(b) }),
+      answer: async (engines, _fen, ask: StepPick) => (await bladeFrom(engines, ask.candidates)) ?? "",
+      play: async (b, engines) => strangerBattle.applyBlade(b, await bladeFrom(engines, strangerBattle.bladeCandidates(b))),
+      apply: (b, answer) => strangerBattle.applyBlade(b, pickOf(answer)),
+      moment: (result) => (result ? "soulblade" : null),
     },
     // (His Cyclone, at the start of his turn in a battle that brings it (Dec 13): the host's engines score the piece's squares, the
     // server picks and keeps which one is real; no answer, nothing. Not his ultimate: the quiet around one holds it.)
@@ -1119,6 +1300,15 @@ export const STRANGER: BossRules = {
       }
       return false;
     }
+    // Soul Blade (Dec 14): the same, once he has a bishop or a knight and you a rook (else the warning waits: no pair could fit).
+    if (st.ult === "soulblade") {
+      const test = t.test === "soulblade" && t.turn >= 2 && !next.ults;
+      if (next.warnAt === undefined && !t.ultNext && !busy && (next.ults ?? 0) < Math.round(t.s.stranger.bladeMax) && (meterFull(next, t) || test) && bladePieces(t.fen, t.crowd)) {
+        next.warnAt = t.turn;
+        t.events.push({ kind: "warn", turn: t.turn });
+      }
+      return false;
+    }
     const ready = pickFor(st, t.turn);
     const land = (): boolean => {
       next.ultAt = t.turn;
@@ -1138,10 +1328,11 @@ export const STRANGER: BossRules = {
     return t.turn > next.warnAt && ready && !busy ? land() : false;
   },
   // While its turns run, the meter stays empty; after his last, for the rest of the battle (none come).
-  // (Gravity Well: after it, the same: `wellMax` a battle.)
-  ultimateRunning: (p, turn, s) => (wellBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.wellMax) : (p.ults ?? 0) >= Math.round(s.stranger.stormMax) || stormOn(p.stranger, turn, s.stranger)),
-  // (The quiet around it (Eric, Dec 13): the storm's turns; Gravity Well's own turn.)
-  ultEffect: (p, turn, s) => !wellBattle(p) && stormOn(p.stranger, turn, s.stranger),
+  // (Gravity Well: after it, the same: `wellMax` a battle. Soul Blade: `bladeMax`.)
+  ultimateRunning: (p, turn, s) =>
+    wellBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.wellMax) : bladeBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.bladeMax) : (p.ults ?? 0) >= Math.round(s.stranger.stormMax) || stormOn(p.stranger, turn, s.stranger),
+  // (The quiet around it (Eric, Dec 13): the storm's turns; Gravity Well's and Soul Blade's own turn.)
+  ultEffect: (p, turn, s) => !ownUlt(p) && stormOn(p.stranger, turn, s.stranger),
   // Each storm turn as it begins: its pick (made with his move before it; none, or the wrong kind: calm), its frozen pieces still there.
   everyTurn(next, t) {
     // (His Cyclone's fakes vanished after his move: as this turn begins, their poof. An ending, so the quiet around an ultimate never
@@ -1255,12 +1446,15 @@ export const STRANGER: BossRules = {
       // switch `?power=gravity`; kept in his state from the start, so solo, the server and a restored battle agree.)
       const test = b.settings.bossPowerTest;
       const well = test === "gravity" || floorUltimate(b.settings.towerFloor, "stranger") === "gravity";
+      // (Soul Blade, Dec 14: on no floor yet (bossFloorUltimates' "soulblade" once Eric places it), by the test switch `?power=soulblade`.)
+      const blade = !well && (test === "soulblade" || floorUltimate(b.settings.towerFloor, "stranger") === "soulblade");
       // (Which passive: the Cyclone on the floors of his that take it, floorPower, or by the test switch `?power=cyclone`; the switch
       // `?power=frostfire` keeps Frostfire on them, for its tests.)
       const cyclone = test === "cyclone" || (test !== "frostfire" && floorPower(b.settings.towerFloor, "stranger") === "cyclone");
-      const own = well || cyclone ? { stranger: { ...fresh(), ...(well ? { ult: "gravity" as const } : {}), ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
-      if (test === "cyclone") {
-        const fen = CYCLONE_TEST[at.crowdSide];
+      const ult = well ? ({ ult: "gravity" } as const) : blade ? ({ ult: "soulblade" } as const) : {};
+      const own = well || blade || cyclone ? { stranger: { ...fresh(), ...ult, ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
+      if (test === "cyclone" || test === "soulblade") {
+        const fen = (test === "cyclone" ? CYCLONE_TEST : SOUL_TEST)[at.crowdSide];
         const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);
         b.boards.set(at.boardId, { ...board, fen, bases: [{ ply: 0, fen }] });
         return own;
@@ -1284,6 +1478,7 @@ export const STRANGER: BossRules = {
         scorch: st.scorch ? { at: st.scorch.at, burnt: st.scorch.burnt.map((x) => ({ ...x })) } : null,
         ...(st.ult ? { ult: st.ult } : {}),
         ...(st.well ? { well: { ...st.well, moves: st.well.moves.map((m) => ({ ...m })) } } : {}),
+        ...(st.blade ? { blade: { ...st.blade } } : {}),
         // (His Cyclone: never which one is real.)
         ...(st.passive ? { passive: st.passive } : {}),
         ...(st.cyclone ? { cyclone: { at: st.cyclone.at, piece: st.cyclone.piece, from: st.cyclone.from, landed: [...st.cyclone.squares], squares: cycloneSquares(st.cyclone) } } : {}),
@@ -1307,6 +1502,20 @@ function wellList(b: Battle): WellCandidate[] {
   if (memo?.key === key) return memo.list;
   const list = wellCandidates(fen, boss.crowdSide, boss.powers!.seed, boss.crowdMoves, held);
   b.memo.set("gravity", { key, list });
+  return list;
+}
+
+/** Soul Blade's pairs, worked out once per position (the pick is checked against the same list). */
+function bladeList(b: Battle): BladeCandidate[] {
+  const boss = b.state.boss!;
+  const fen = boardOf(b).fen;
+  // (Never a piece the held pieces' rule keeps (BossState.heldSafe), nor any of his Cyclone's three, real or fake.)
+  const held = [...heldNow(boss, fen), ...cycloneSquares(boss.powers?.stranger?.cyclone)];
+  const key = `${fen}|${held.join(",")}`;
+  const memo = b.memo.get("soulblade") as { key: string; list: BladeCandidate[] } | undefined;
+  if (memo?.key === key) return memo.list;
+  const list = bladeCandidates(fen, boss.crowdSide, held, (b.rageRates?.() ?? BOSS_POWERS).stranger);
+  b.memo.set("soulblade", { key, list });
   return list;
 }
 
@@ -1422,6 +1631,38 @@ export const strangerBattle = {
       b.boards.set(board.id, { ...board, fen: picked.fen, expected, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: picked.fen }] });
     }
     b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, ultAt: boss.crowdMoves, stranger: { ...strangerOf(p), well: result }, events: [...p.events, { kind: "gravity", turn: p.turn }] }) } };
+    return result;
+  },
+
+  /** Soul Blade may come now: the start of his turn, from the warning or the test trigger, and a pair fits (it waits otherwise). */
+  bladeDue(b: Battle): boolean {
+    return bladeDue(b.state.boss, (b.rageRates?.() ?? BOSS_POWERS).stranger) && b.bossToMove() && !b.finalGameOver() && bladeList(b).length > 0;
+  },
+
+  /** Soul Blade's pairs' positions (him to move), from the position now: the same list on the server, the host and in solo. */
+  bladeCandidates(b: Battle): string[] {
+    return bladeList(b).map((c) => c.fen);
+  },
+
+  /**
+   * Soul Blade lands (the host's pick online, this device's in solo): his piece and your rook leave the board (a base on the board: the
+   * position changes between moves), the pair picked if it's on the list, else the first on it (no engine answer, an old tab, a cheat).
+   * It isn't a move: nothing is scored, fair play never sees it, and he plays his move after it. His material no longer counts his piece,
+   * so his meter never reads it as a loss; the meter is spent for the rest of the battle (`bladeMax`). Null: no pair fits now (it waits).
+   */
+  applyBlade(b: Battle, pick: string | null): BladeResult | null {
+    const boss = b.state.boss!;
+    const list = bladeList(b);
+    const picked = (pick && list.find((c) => c.fen === pick)) || list[0];
+    if (!picked) return null;
+    const { ultNext: _trigger, ...p } = boss.powers!;
+    const board = boardOf(b);
+    const ply = board.history.length;
+    b.boards.set(board.id, { ...board, fen: picked.fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: picked.fen }] });
+    const result: BladeResult = { at: boss.crowdMoves, before: board.fen, minor: picked.minor, piece: picked.piece, rook: picked.rook };
+    const event: PowerEvent = { kind: "soulblade", turn: p.turn, square: picked.minor, shape: picked.piece, squares: [picked.minor, picked.rook], pick: Math.floor(powerRoll(p.seed, "soulblade", boss.crowdMoves) * 4096) };
+    const material = p.material - (PIECE_VALUE[picked.piece] ?? 0);
+    b.state = { ...b.state, boss: { ...boss, powers: unleashed({ ...p, material, ultAt: boss.crowdMoves, stranger: { ...strangerOf(p), blade: result }, events: [...p.events, event] }) } };
     return result;
   },
 
@@ -1613,4 +1854,4 @@ export const strangerBattle = {
 };
 
 /** His events for a turn (the sims and tests read them). */
-export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn", "gravity", "cyclone", "cyclonePoof", "cycloneGone"].includes(e.kind));
+export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn", "gravity", "soulblade", "cyclone", "cyclonePoof", "cycloneGone"].includes(e.kind));

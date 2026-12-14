@@ -125,6 +125,11 @@ export interface MomentUi {
   line?: (kit: BossKit | null, m: Pick<Moment, "kind" | "key" | "first" | "pick" | "ult" | "by" | "tier" | "shape" | "opening" | "height">) => string | null;
   /** When the boss says its line (ms into the moment: as it begins unless given), into its voice (speech.tsx). */
   lineAt?: number;
+  /**
+   * A second line later in it (ms into the moment), said as `lineAt`'s is, with the same priority: the Stranger's Soul Blade, his line as he
+   * lands by his piece and another as your rook falls (Dec 14). Left out: one line.
+   */
+  lineLater?: { at: number; line: (kit: BossKit | null, m: Pick<Moment, "kind" | "key" | "pick">) => string | null };
   /** How much its line matters (speech.tsx): an ultimate's cuts in on another line, anything else waits its turn. */
   priority?: (m: Pick<Moment, "kind" | "first">) => Priority;
   /** What it shows over the board (called as a function by PowerMoment, so the board's elements stay as they were). */
