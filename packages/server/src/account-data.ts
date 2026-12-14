@@ -42,6 +42,7 @@ import { towerDeletes, towerDownload } from "./tower.ts";
 import { towerShopDeletes, towerShopDownload } from "./tower-shop.ts";
 import { guestCrowdDeletes, guestCrowdDownload } from "./guest-crowd.ts";
 import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
+import { fightsDownload, fightsErase } from "./recluse-stats.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -291,6 +292,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM claw_plays WHERE user_id = ?", u.id)],
   },
   {
+    // The Hidden Boss's fights (recluse-stats.ts, Dec 14): each online fight against him the player was in at its start (when, where,
+    // their rating then, how far the fight got and how it ended). Deleting: their rows go; each fight's own row stays, its numbers
+    // naming nobody (recluse_fights, in NO_ACCOUNT_DATA), so his numbers stay right.
+    name: "hiddenBoss",
+    tables: ["recluse_fighters"],
+    export: async (sql, u) => ({ fights: await fightsDownload(sql, u.id) }),
+    erase: (u) => fightsErase(u.id),
+  },
+  {
     // Reports about players (fair play's sheet). The download has the ones the player made; deleting removes those
     // and the ones about them. A report of a town chat line keeps the line's text and time (`line`, `line_at`), and a chat
     // report the reported player's typed lines (`lines`): they're the reported player's words, so the reporter's download
@@ -426,6 +436,8 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   meta: "the schema's version",
   events: "each week's Weekly Cup: its start, status and settings (events.ts)",
   event_log: "admins' actions on the Weekly Cup (an account's id in a prize decision is replaced when the account is deleted: weeklyCup's erase)",
+  recluse_fights:
+    "each online fight against the Hidden Boss: when, where, its team's size and average rating, his settings and how far it got, naming nobody (its people are in recluse_fighters: the hiddenBoss store)",
 };
 
 /** The account itself (users) and its sessions: first in the download, last to go. */

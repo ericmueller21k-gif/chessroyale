@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
-import { asServerAdmin, asSignedIn, submitMove, tapInTown, test } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, localSql, submitMove, tapInTown, test } from "./helpers.ts";
 import { KING_VS_RECLUSE } from "../packages/app/src/characters/recluse-lines.ts";
 
 /**
@@ -413,6 +413,13 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
     await expect(stepText).toHaveText(plies > 1 ? new RegExp(`^Move ${plies - 1} of ${plies} · `) : "The start · Chess960");
   }
   await still(page, "results");
+  // His measuring stick (Eric, Dec 13; recluse-stats.ts): the fight wrote its row beside the results: his room's, a test fight (the
+  // 🏆), the child and the man beaten, all four boards won; and your account in it, with its rating at the start.
+  const code: string = await page.evaluate(() => (window as any).match.code);
+  await expect
+    .poll(() => localSql(page, "SELECT kind, test, child_beaten, man_beaten, boards_won, outcome FROM recluse_fights WHERE id LIKE ?", `${code}:%`), { message: "the fight's row" })
+    .toEqual([{ kind: "room", test: 1, child_beaten: 1, man_beaten: 1, boards_won: 4, outcome: "won" }]);
+  expect(await localSql(page, "SELECT seat FROM recluse_fighters WHERE fight LIKE ?", `${code}:%`)).toEqual([{ seat: 0 }]);
 });
 
 test("a 5th at his door is told a team is in the room (Eric, Dec 4), and you stay on the landing; a player can't fill the room with bots", async ({ page: admin, browser }) => {

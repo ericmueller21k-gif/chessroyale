@@ -3634,6 +3634,24 @@ export const RECLUSE_PHASE2 = {
   },
 };
 
+/**
+ * The Hidden Boss's measuring stick (Eric, Dec 13: "We should put somewhere in a database like the amount of challenges and record it
+ * so that we can make adjustments. Like we should see the average ELO of the players challenging it, how far they get, who wins";
+ * packages/server/src/recluse-stats.ts; docs/decisions/2026-12-14-recluse-stats.md). Each online fight against him is one row
+ * (`recluse_fights`), the people in it with their ratings at its start beside it (`recluse_fighters`); the admins' page (/admin/ops,
+ * "The Hidden Boss's fights") adds them up by rating band, one table for each of his strength settings in force.
+ * - `days`: the window the page adds up, by default (its `?fights=N` asks for N days, 1 to `maxDays`).
+ * - `bands`: the rating bands' lower edges, rising. A fight's band is its team's average rating at the start (the people with a
+ *   rating; bots and people with none left out); under the first edge, "Under …"; no one rated, "No rating".
+ * - `latest`: how many of the window's latest fights the page lists, test fights included (marked).
+ */
+export const RECLUSE_STATS = {
+  days: 30,
+  maxDays: 365,
+  bands: [1000, 1200, 1400, 1600, 1800, 2000] as readonly number[],
+  latest: 10,
+} as const;
+
 /** BOSS_POWERS.ultQuiet's shape: the quiet around an ultimate (a test, or a tuner, sets its own). */
 export interface UltQuietSettings {
   on: boolean;

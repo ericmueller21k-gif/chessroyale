@@ -583,6 +583,12 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   last seen, and the latest diagnostics a tap away; a search by message (`?q=`); player reports by id (`?report=ID`)
   and the latest 50, all or of one kind (`?kind=bug|feedback|idea`: the ideas as a list), a bug's with its full
   diagnostics.
+- **The Hidden Boss's fights** (Dec 14, Eric's measuring stick; [bosses.md](bosses.md), "His measuring stick";
+  [decision](../decisions/2026-12-14-recluse-stats.md)): a section of `/admin/ops` (`ops-admin.ts` `recluseSection`, from
+  `recluse-stats.ts` `fightsView`): his online fights of the last `RECLUSE_STATS.days` (30; `?fights=N`, up to `maxDays`), test fights
+  left out (counted), one table per strength setting in force, a line per rating band of the team's average at the start (fights,
+  average rating, child beaten, man beaten, phase 2 won, boards won, hearts lost, team won, no result; each rate with its count), then
+  the latest 10 fights, tests marked. Added up in SQL over `recluse_fights`' index on `at`: three reads; the sums scan every fight in the window, so rows read grow with it (about twice the fights, plus 10).
 
 ### Data and retention
 
