@@ -24,3 +24,14 @@ export const BIRDIE_LINES: Partial<Record<Beat, readonly string[]>> = {
   victory: ["End of the line!", "Coo! Right on time!", "Thanks for riding! Coo!"],
   defeat: ["The last train's gone…", "Coo… out of steam.", "Ticket refund, please… coo."],
 };
+
+/**
+ * His words in the dock when his train's warning is on a line with none of your pieces (Eric, Dec 13: "target rows where you don't even
+ * have any pieces sometimes"): through your turn and as it rides, in place of "Move your knight!". The seed's pick (`pick` on the
+ * warning and its event), the same on every device. Short enough to be whole in a phone's dock with his name ("Birdie: Bishop smashed!",
+ * the longest of his dock lines, measured whole on Nov 24).
+ */
+export const BIRDIE_CLEAR_LINES: readonly string[] = ["Clear track!", "All clear! Coo!", "Just passing!"];
+
+/** The empty line's dock line for a pick (none: the first). */
+export const birdieClearLine = (pick: number | undefined): string => BIRDIE_CLEAR_LINES[Math.abs(pick ?? 0) % BIRDIE_CLEAR_LINES.length]!;

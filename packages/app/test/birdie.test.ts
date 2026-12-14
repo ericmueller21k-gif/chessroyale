@@ -14,6 +14,8 @@ import { noteRejoin } from "../src/characters/moo-state.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
 import { dockLine } from "../src/components/BossPowers.tsx";
 import { trainLine } from "../src/refused.ts";
+import { BIRDIE_CLEAR_LINES, birdieClearLine } from "../src/characters/birdie-lines.ts";
+import { tipFor } from "../src/power-tips.ts";
 import { cutsceneHash } from "../../../scripts/bake-birdie-cutscene.ts";
 import type { BossView } from "../src/game.ts";
 
@@ -176,6 +178,28 @@ describe("the board during his train's ride", () => {
     expect(birdieDecor(mb, [mm], 99_999)).toBeUndefined();
   });
 
+  it("an empty line (Dec 13, none of your pieces on it): the board as it is until the ride, every piece on the line stepping aside, none smashed", () => {
+    // His rank 5 had none of yours; your knight moved onto c5 this turn, his pawn stands on f5: both step aside, neither is hit.
+    const now = "4k3/8/8/2N2p2/8/8/P6P/4K3 b - - 0 1";
+    const empty = { at: 2, line: "5", squares: lineSquares("5", crowd), square: "", piece: "", missed: true as const, empty: true as const };
+    const eb = { ...boss, powers: { birdie: { warn: null, ride: empty, fell: null } } } as unknown as BossView;
+    const em: Moment = { kind: "trainSmash", key: "e", at: 1000, ms: BIRDIE_FX.trainSmash, squares: empty.squares, missed: true, empty: true };
+    const rideAt = 1000 + BIRDIE_BEATS.ride.rideAt;
+    expect(birdieFen(eb, [em], 1000, now)).toBeNull();
+    const riding = birdieFen(eb, [em], rideAt + 10, now)!;
+    expect(pieceAt(riding.fen, "c5")).toBeNull();
+    expect(pieceAt(riding.fen, "f5")).toBeNull();
+    expect(pieceAt(riding.fen, "a2")).toEqual({ color: "w", type: "p" });
+    expect(birdieFen(eb, [em], 1000 + BIRDIE_BEATS.ride.backAt, now)).toBeNull();
+    for (const t of [rideAt, rideAt + trainReaches(7) + 1]) {
+      expect(ridePieces(now, crowd, empty, empty.squares, rideAt, t)).toEqual([
+        { square: "c5", i: 2, color: "w", type: "n", smashed: false },
+        { square: "f5", i: 5, color: "b", type: "p", smashed: false },
+      ]);
+    }
+    expect(birdieDecor(eb, [em], 99_999)).toBeUndefined();
+  });
+
   it("your king, smashed: hidden from the train's hit on (the battle his), never taken off the drawn board", () => {
     const won = { ...boss, powers: { birdie: { warn: null, ride: { ...ride, line: "e", squares: lineSquares("e", crowd), square: "e1", piece: "k", king: true }, fell: null } } } as unknown as BossView;
     const w: Moment = { ...m, kind: "trainWin", square: "e1", squares: lineSquares("e", crowd) };
@@ -211,5 +235,29 @@ describe("his words", () => {
       expect(BIRDIE_WORDS.smashed(shape).length).toBeLessThanOrEqual("Bishop smashed!".length);
       expect(BIRDIE_WORDS.spared(shape).length).toBeLessThanOrEqual("Bishop smashed!".length);
     }
+  });
+
+  it("an empty line (Dec 13): his own words through your turn and as it's warned (the seed's pick, the same in both), a miss as it rides, no tip", () => {
+    // (At least three, his voice; each whole in the dock after "Birdie: ", no longer than "Bishop smashed!".)
+    expect(BIRDIE_CLEAR_LINES.length).toBeGreaterThanOrEqual(3);
+    for (const line of BIRDIE_CLEAR_LINES) {
+      expect(line.length).toBeLessThanOrEqual("Bishop smashed!".length);
+      expect(line).not.toMatch(/move your|smash/i);
+    }
+    const said = new Set<string>();
+    for (let pick = 0; pick < 12; pick++) {
+      const view = { id: "birdie", powers: { turn: 9, birdie: { warn: { turn: 9, piece: "", empty: true as const, pick } } } };
+      const through = trainLine(view)!;
+      expect(BIRDIE_CLEAR_LINES).toContain(through);
+      expect(dockLine({ kind: "trainSignal", squares: lineSquares("5", "w"), empty: true, pick })).toBe(through);
+      said.add(through);
+    }
+    expect(said.size).toBe(BIRDIE_CLEAR_LINES.length);
+    expect(birdieClearLine(undefined)).toBe(BIRDIE_CLEAR_LINES[0]);
+    // (Its ride: the miss's "Nothing hit!".)
+    expect(dockLine({ kind: "trainSmash", squares: lineSquares("5", "w"), missed: true, empty: true })).toBe("Nothing hit!");
+    // (His power tip is about the yellow sign on your piece: only a warning on your piece brings it.)
+    expect(tipFor("birdie", { kind: "trainSignal" })?.power).toBe("train");
+    expect(tipFor("birdie", { kind: "trainSignal", empty: true })).toBeNull();
   });
 });

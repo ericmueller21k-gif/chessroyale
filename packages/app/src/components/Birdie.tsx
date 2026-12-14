@@ -3,6 +3,7 @@ import { BIRDIE_CINEMATIC, BIRDIE_SIGN } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BIRDIE_CROSSING, BIRDIE_SMASH, BIRDIE_TRAIN } from "../characters/effects/birdie.ts";
+import { birdieClearLine } from "../characters/birdie-lines.ts";
 import { noteArmor, resetBirdie } from "../characters/birdie-state.ts";
 import { rejoinedAt } from "../characters/moo-state.ts";
 import type { BossView } from "../game.ts";
@@ -20,7 +21,8 @@ import { InPlace, PIECE_WORD, type BoardLayerProps, type BossUi, type Moment, ty
  * - **The warning** (`trainSignal`, as your turn after his move begins): he steps up and waves his wing like a conductor; at its
  *   `signal` cue the crossing lights on every square of the line (its bell), its lamps flashing through your turn, and a warning sign
  *   glows over the marked piece (WarnSign) until it moves or his train reaches it. The dock says what to do through your turn ("Move your
- *   knight!": refused.ts, trainLine).
+ *   knight!": refused.ts, trainLine). A line with none of your pieces (`empty`, Dec 13): the same crossing, no sign (no piece of yours
+ *   to mark), and his empty line's words in the dock ("Clear track!": birdieClearLine); it rides as a miss does ("Nothing hit!").
  * - **His train** (`trainSmash`, at the start of his turn as your move lands, while he thinks): he ducks into his cab and it pulls away
  *   (his `depart`, in his spot), then the train rides the line across the board from his side, every piece on the line stepping aside as
  *   it comes and back after its tail, and the piece you left there is smashed as the train's nose reaches it (the smash); spared (the
@@ -101,7 +103,7 @@ export function birdieTurnMoments(boss: BossView, now = Date.now()): Moment[] {
     .sort((a, b) => MOMENTS[a.kind as keyof typeof MOMENTS].order - MOMENTS[b.kind as keyof typeof MOMENTS].order)
     .map((e) => {
       const lead = bannerLeadMs(e.kind);
-      const m: Moment = { kind: e.kind, key: `${boss.id}:${e.kind}:${e.turn}`, at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: [...e.squares] } : {}), ...(e.fizzled ? { fizzled: [...e.fizzled] } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.shape ? { shape: e.shape } : {}) };
+      const m: Moment = { kind: e.kind, key: `${boss.id}:${e.kind}:${e.turn}`, at: t + lead, ms: powerFxMs(e) - lead, ...(lead ? { lead } : {}), ...(e.square ? { square: e.square } : {}), ...(e.squares ? { squares: [...e.squares] } : {}), ...(e.fizzled ? { fizzled: [...e.fizzled] } : {}), ...(e.missed ? { missed: true as const } : {}), ...(e.empty ? { empty: true as const } : {}), ...(e.shape ? { shape: e.shape } : {}) };
       if (e.kind === "birdieFall") noteArmor(boss, m.at + B.fall.armorAt);
       t = m.at + m.ms;
       return m;
@@ -380,7 +382,7 @@ function fallView({ moment }: MomentProps) {
  * that order. Only END OF THE LINE! has a banner: the crossing, the ride and the cutscene say the rest.
  */
 const MOMENTS: Record<"trainSignal" | "trainSmash" | "trainWin" | "birdieFall", MomentUi> = {
-  trainSignal: { order: 0, kit: "power", lineAt: B.signal.lightAt, dock: (m) => BIRDIE_WORDS.move(m.shape), view: signalView },
+  trainSignal: { order: 0, kit: "power", lineAt: B.signal.lightAt, dock: (m) => (m.empty ? birdieClearLine(m.pick) : BIRDIE_WORDS.move(m.shape)), view: signalView },
   trainSmash: { order: 0, kit: "powerHit", dock: (m) => (m.missed ? BIRDIE_WORDS.missed : m.fizzled?.length ? BIRDIE_WORDS.spared(m.shape) : BIRDIE_WORDS.smashed(m.shape)), view: rideView },
   trainWin: { order: 0, kit: "powerHit", priority: () => CRITICAL, view: rideView },
   birdieFall: { order: 1, kit: "ultimate", lineAt: B.fall.lineAt, priority: () => CRITICAL, view: fallView },
