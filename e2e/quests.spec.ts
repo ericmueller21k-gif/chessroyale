@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asSignedIn, bossAloneFromHome, endGaps, pickMode, leaveQueue, submitMove, test } from "./helpers.ts";
+import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, pickMode, leaveQueue, submitMove, test } from "./helpers.ts";
 import { SIGN_UP_PROMPT } from "@chessroyale/core";
 
 /**
@@ -25,6 +25,9 @@ async function homeWith(page: Page, quests: string, names: string[]) {
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Daily Quests" });
 // (A phone's top-bar "Quests"; a computer's side-menu "Daily Quests", Nov 10.)
 const entry = (page: Page) => page.getByRole("button", { name: /^(Daily )?Quests$/ });
+
+// (Every test here sets quests, then reads or moves them: one XP day each, so a test begun just before the day's turn waits it out.)
+test.beforeEach(async ({}, testInfo) => oneXpDay(6, testInfo));
 
 test("the Quests button opens the server's quests (names, goals, progress, rewards, the countdowns); the reroll swaps a daily once a day (each its own) and the server keeps it", async ({ page }, testInfo) => {
   await homeWith(page, "squad-up:1,fifty-fifty,regular:3", ["Squad Up", "Fifty-Fifty", "Regular"]);
