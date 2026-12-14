@@ -255,7 +255,7 @@ describe("signing in to a banned account (Eric, Nov 13)", () => {
     isBanAnswer(await c.emailSignIn("a.b+2@gmail.com"));
     const evader = (await w.sql.first<{ id: string }>("SELECT id FROM users WHERE email = ?", "a.b+2@gmail.com"))!;
     expect(await caseOf(w.sql, evader.id)).toMatchObject({ status: "banned", decided_by: "evasion" });
-    expect(await users(w.sql) - made).toBe(2); // (this browser's own guest, from its first request, and the new account)
+    expect(await users(w.sql) - made).toBe(1); // (the new account alone: since Dec 14 a guest has no account where sign-in is set up)
     expect(c.jar.get("hc_banned")).toBe(evader.id);
     expect(await sessionsOf(w.sql, evader.id)).toBe(0);
     // The code is spent: it can't be refused again (and mark another browser).
@@ -345,7 +345,7 @@ describe("what passes the gate", () => {
     expect((await b.call("/api/shop")).status).toBe(200);
   });
 
-  it("the engine pool is never a ban: a pooled account signs in and plays its routes as anyone; so does a guest, and a reviewed one", async () => {
+  it("the engine pool is never a ban: a pooled account signs in and plays its routes as anyone; so does a reviewed one, and a guest its own few (Dec 14)", async () => {
     const w = await setUp();
     const pooled = await account(w.sql, "email", "pooled@example.com");
     await setCase(w.sql, pooled.id, "pool", "detection", "level ban: test", 1500);
@@ -360,7 +360,9 @@ describe("what passes the gate", () => {
     }
     expect((await caseOf(w.sql, pooled.id))?.status).toBe("pool");
     const guest = browser(w);
-    for (const path of ["/api/me", "/api/live", "/api/status"]) expect((await guest.call(path)).status).toBe(200);
+    for (const path of ["/api/me", "/api/status"]) expect((await guest.call(path)).status).toBe(200);
+    // (A guest's other routes: the guest gate's sign-up line, never a ban answer. guest-gate.ts.)
+    expect(await guest.call("/api/live")).toMatchObject({ status: 403, banHeader: null, body: { signUp: true } });
     // A mark that names no banned account (made up, or an account never banned): taken away, nothing refused.
     guest.jar.set("hc_banned", pooled.id);
     expect((await guest.call("/api/me")).status).toBe(200);
@@ -436,11 +438,12 @@ describe("the review of #687's fixes", () => {
     await w.sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
     vi.setSystemTime(Date.now() + FAIRPLAY.banCheckMs + 1);
     const after = await b.call("/api/friends/online");
-    expect([after.status, after.banHeader]).toEqual([401, null]);
+    // (Refused as a request with no account: since Dec 14 the guest gate's 403 answers it before the route's own 401. guest-gate.ts.)
+    expect([after.status, after.banHeader]).toEqual([403, null]);
     // (As a made-up token.)
     const c = browser(w);
     c.jar.set("hc_session", "e2enotarealtoken0123456789abcdefgh");
-    expect((await c.call("/api/friends/online")).status).toBe(401);
+    expect((await c.call("/api/friends/online")).status).toBe(403);
   });
 
   it("a mark that no longer holds isn't taken away over a route's own ban answer: the browser stays marked (minor 1)", async () => {
@@ -504,7 +507,7 @@ describe("a closed account can't sign in (payments PR 9: the 2nd chargeback clos
     w.google.email = "gus@gmail.com";
     expect(await b.googleSignIn()).toBe(`${origin}/town?signin=closed`);
     expect(await sessionsOf(w.sql, gus.id)).toBe(0);
-    expect(await users(w.sql)).toBe(before + 1); // (only this browser's own guest)
+    expect(await users(w.sql)).toBe(before); // (nothing made: since Dec 14 a guest has no account where sign-in is set up)
     expect(b.jar.has("hc_banned")).toBe(false);
     await account(w.sql, "email", "ok@example.com");
     expect((await b.emailSignIn("ok@example.com")).status).toBe(200);

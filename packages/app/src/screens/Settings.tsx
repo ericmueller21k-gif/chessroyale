@@ -23,7 +23,7 @@ import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER, BOARD_SKINS, COUNTRY_CODES, boardItemId, boardOfItem, cleanCountry, flagEmoji } from "@chessroyale/core";
+import { BATTLE_TOWER, BOARD_SKINS, COUNTRY_CODES, GUEST_LINES, boardItemId, boardOfItem, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 import { Glyph } from "../components/Glyph.tsx";
 
@@ -580,7 +580,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             </div>
           ) : config.google || config.email ? (
             <div class="fd-panel">
-              <p class="fd-sub">{tooYoung() ? "You're a guest on this device." : "You're a guest. Sign in to keep your profile on any device and to play online."}</p>
+              <p class="fd-sub">{tooYoung() ? "You're a guest on this device." : limitedGuest() ? GUEST_LINES.profile : "You're a guest. Sign in to keep your profile on any device and to play online."}</p>
               <SignIn google={config.google} email={config.email} next="/settings" />
             </div>
           ) : (

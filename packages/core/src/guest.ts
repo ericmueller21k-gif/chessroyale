@@ -44,10 +44,14 @@ export const SIGN_UP_PROMPT = {
 export const GUEST_LINES = {
   /** The server's refusal of any route a guest may not use (server/guest-gate.ts), and the greyed modes' line. */
   account: "Guests can only play the bosses. Sign up to play this.",
+  /** A locked mode's line above PLAY (home), its matching options' tip, and the raid screen's ways to play online. */
+  mode: "Sign up to play this mode.",
   boss: "Sign up to play this boss.",
   shop: "Sign up to use the shop.",
   town: "Sign up to visit Chess Town.",
   tower: "Sign up to climb the Battle Tower.",
+  /** A guest's own profile page, over its sign-in box. */
+  profile: "You're playing as a guest, and guests can only try the bosses. Sign up to play everything and keep your results.",
   /** A guest's end screen, in place of the results (Eric, Dec 14: "nothing here, sign in to view"). */
   results: "Sign in to see your results.",
 } as const;

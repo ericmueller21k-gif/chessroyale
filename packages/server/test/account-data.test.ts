@@ -146,7 +146,6 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   claw_plays: "id user_id request boss won crate at",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n code_long",
   engine_calls: "user_id day n",
-  guest_crowd: "day who code at",
   equipped: "user_id slot item_id",
   event_chests: "user_id event_id granted_at opened_at item_id def",
   event_entries: "event_id user_id name seed registered_at checked_in_at paused withdrawn_at struck place",

@@ -100,6 +100,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           tour="play-with-friends"
           label="Play with friends"
           on={page === "lobby"}
+          locked={guest}
+          title={guest ? GUEST_LINES.mode : undefined}
           onClick={nav.friends}
           icon={
             <Icon>
@@ -115,6 +117,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           tip={tip}
           label="Ladder"
           on={page === "ladder"}
+          locked={guest}
           onClick={nav.ladder}
           icon={
             <Icon>
@@ -129,6 +132,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           tip={tip}
           label="Events"
           on={page === "events"}
+          locked={guest}
           onClick={nav.events}
           icon={
             <Icon>
@@ -144,7 +148,8 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
           label="Daily Quests"
           title={questsOn === false ? "Sign in for quests" : tip ? "Daily Quests" : undefined}
           on={page === "quests"}
-          disabled={questsOn !== true}
+          locked={guest}
+          disabled={questsOn !== true && !guest}
           onClick={nav.quests}
           // (Your day streak's flame and count (Dec 4): the streak is in the pop-up this opens. Not on a game's screen, whose menu is icons.)
           end={game ? undefined : <StreakBadge streak={yourStreak(p?.streak)} />}
@@ -213,7 +218,7 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
         )}
       </div>
       <div class="rc-sep" />
-      <button type="button" class="rc-h rc-friends" onClick={onFriends}>
+      <button type="button" class={`rc-h rc-friends${limitedGuest() ? " guest-locked" : ""}`} onClick={onFriends}>
         FRIENDS ›<FriendsBadge n={friendsBadge()} />
       </button>
       <p class="rc-online" role="status" aria-label={label}>

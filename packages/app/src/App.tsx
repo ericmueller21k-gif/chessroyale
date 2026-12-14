@@ -26,7 +26,7 @@ import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
@@ -637,14 +637,20 @@ export function App() {
     }
   };
   const { config, profile, soloKept } = useAccount();
-  // (A guest where sign-in is set up has no shop or town, Dec 2: an address that opens one (/shop, /town, /tower) goes home, with the
-  // sign-up prompt. The server refuses them anyway.) Only once your profile is in: the options arrive first, and until the profile
-  // does, a signed-in player looked like a guest, so /town?report sent Eric home with the prompt (Dec 6).
-  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown);
+  // (A guest where sign-in is set up plays only the bosses, Dec 14: an address that opens anything else (/shop, /town, /tower, /colosseum,
+  // /autochess, /friends, /ladder, an event's page) goes home, with the sign-up prompt. The server refuses them anyway.) Only once your
+  // profile is in: the options arrive first, and until the profile does, a signed-in player looked like a guest, so /town?report sent
+  // Eric home with the prompt (Dec 6).
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || !!eventView);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
     setShowTown(false);
+    setShowColosseum(false);
+    setShowAutoChess(false);
+    setShowFriends(false);
+    setShowLadder(false);
+    setEventView(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     openSignUp();
   }, [guestOut]);
@@ -2112,10 +2118,9 @@ export function App() {
         const res = await fetch(`/api/play${q.size ? `?${q}` : ""}`, { method: "POST" });
         const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean };
         if (run !== lineRun.current) return; // Canceled while asking.
-        // (A guest's 50 v 50 today was played, Dec 2: Solo queue greys, and the sign-up prompt in place of an error line.)
+        // (A guest where sign-in is set up, refused by the server's guest gate: the sign-up prompt in place of an error line.)
         if (body.signUp) {
           setInLine(null);
-          noteGuestCrowdPlayed();
           openSignUp();
           return;
         }
@@ -2334,12 +2339,16 @@ export function App() {
       setRaidFull(false);
       setRaidOpen(true);
     },
+    // (A guest where sign-in is set up, Dec 14: Play with friends, Daily Quests, friends, the ladder and the Weekly Cup are locked, each
+    // tap the sign-up prompt with the page as it was.)
     friends: () => {
+      if (guestTap()) return;
       goHome();
       setHomeIntent({ kind: "friends", n: Date.now() });
     },
     // (Daily Quests, the computer's side menu (Eric, Nov 10): home, its quests overlay open.)
     quests: () => {
+      if (guestTap()) return;
       goHome();
       setRaidOpen(false);
       setHomeIntent({ kind: "quests", n: Date.now() });
@@ -2358,6 +2367,7 @@ export function App() {
       setShowSettings(true);
     },
     friendsList: () => {
+      if (guestTap()) return;
       goHome();
       setShowFriends(true);
     },
@@ -2368,11 +2378,12 @@ export function App() {
     },
     // (The season ladder: Eric, Nov 25, "visible from the left panel on desktop"; a phone's way in is home's "LADDER ›".)
     ladder: () => {
+      if (guestTap()) return;
       goHome();
       setShowLadder(true);
     },
     // (The Weekly Cup: the live or next event's page; a computer's side menu has it under Ladder.)
-    events: () => openEvent(null),
+    events: () => void (guestTap() || openEvent(null)),
     signIn: () => chooseGuest(false),
   };
   /**

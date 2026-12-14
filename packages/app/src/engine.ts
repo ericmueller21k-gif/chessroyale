@@ -1,6 +1,7 @@
 import { UciEngine, type EngineLike, type MoveScore, type UciTransport } from "@chessroyale/chess";
 import { DEFAULT_SETTINGS, JUDGES } from "@chessroyale/core";
 import { captureWorkerError } from "./problems.ts";
+import { limitedGuest } from "./account.ts";
 
 const ENGINE_JS = "/engine/stockfish-19-lite-single.js";
 const ENGINE_WASM = "/engine/stockfish-19-lite-single.wasm";
@@ -130,7 +131,8 @@ let serverDown = false;
 const refusal = (status: number) => status === 404 || status === 401 || status === 429;
 
 async function serverScoreAt(fen: string, moves: readonly string[], boards: number): Promise<MoveScore[] | null> {
-  if (serverDown) return null;
+  // (A guest where sign-in is set up never asks the engine server, Dec 14: its boss battle is this device's alone.)
+  if (serverDown || limitedGuest()) return null;
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 9000);
@@ -148,6 +150,7 @@ async function serverScoreAt(fen: string, moves: readonly string[], boards: numb
 /** Wakes the engine server as a game starts (so the first re-check doesn't wait for it to boot); its refusal holds for the game. */
 export function warmEngineServer() {
   serverDown = false;
+  if (limitedGuest()) return;
   void fetch("/api/engine/ping", { method: "POST" })
     .then((res) => void (refusal(res.status) && (serverDown = true)))
     .catch(() => undefined);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { ACCOUNT_DATA_URL, account, deleteMyAccount } from "../account.ts";
+import { ACCOUNT_DATA_URL, account, deleteMyAccount, limitedGuest } from "../account.ts";
+import { guestTap } from "../signup-prompt.ts";
 import { count, loadPurchases } from "../payments.ts";
 import { PurchasesSheet } from "../screens/Coins.tsx";
 
@@ -37,13 +38,25 @@ export function AccountData() {
       setBusy(false);
     }
   };
+  // (A guest where sign-in is set up has no account and nothing kept, Dec 14: both rows greyed in place, each tap the sign-up prompt.)
+  const guest = limitedGuest();
   return (
     <>
-      <a class="fd-row-link" href={ACCOUNT_DATA_URL} download>
+      <a
+        class={`fd-row-link${guest ? " guest-locked" : ""}`}
+        href={ACCOUNT_DATA_URL}
+        download
+        onClick={(e) => {
+          if (guest) {
+            e.preventDefault();
+            guestTap();
+          }
+        }}
+      >
         Download my data: everything we keep about your account ›
       </a>
       {!confirming ? (
-        <button type="button" class="fd-row-link fd-row-danger" onClick={() => setConfirming(true)}>
+        <button type="button" class={`fd-row-link fd-row-danger${guest ? " guest-locked" : ""}`} onClick={() => guestTap() || setConfirming(true)}>
           Delete account ›
         </button>
       ) : (
