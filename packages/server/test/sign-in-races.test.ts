@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SIGN_IN } from "@chessroyale/core";
-import { createGuest, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode, type Sql } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
 import { identityHashes } from "../src/identity.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -115,6 +115,19 @@ describe("Google after an email sign-up, and two tabs signing in (the outside au
     expect(b.id).not.toBe(sam.id);
     expect((await getUser(sql, sam.id))!.google_sub).toBe("sub-a");
     expect((await getUser(sql, b.id))!.google_sub).toBe("sub-b");
+  });
+
+  it("two tabs adding two different email addresses to a Google account: the first stays, the second is its own account, and the account's devices stay signed in", async () => {
+    const { sql, db } = await setup();
+    const gia = await signInWithIdentity(sql, null, "google", "sub-gia", {}, 1000);
+    await createSession(sql, gia.id, 1000);
+    // Both tabs read Gia's account before either added one.
+    const [a, b] = await Promise.all([signInWithIdentity(sql, gia, "email", "a@example.com", {}, 1100), signInWithIdentity(sql, gia, "email", "b@example.com", {}, 1100)]);
+    expect(a.id).toBe(gia.id);
+    expect(b.id).not.toBe(gia.id);
+    expect((await getUser(sql, gia.id))!.email).toBe("a@example.com");
+    expect((await getUser(sql, b.id))!.email).toBe("b@example.com");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(gia.id)).toEqual({ n: 1 });
   });
 });
 

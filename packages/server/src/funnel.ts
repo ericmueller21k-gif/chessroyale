@@ -1,13 +1,14 @@
 /**
  * The front door's daily counts (Eric, Dec 3: "we should capture how many click through go that route first before signing up"): how
- * many chose "Play as a guest" on the landing page, how many accounts were made, and how many of those were made by a guest that had
- * already played (its guest account had a finished game when it signed up). Counts per day only, nothing about who: each is a number in
- * `meta` under `funnel:<YYYY-MM-DD>:<kind>` (UTC days), so no table of their own. The ops page shows today and the last 7 days.
- * docs/decisions/2026-12-03-landing-guest-quiet.md.
+ * many chose "Play as a guest" on the landing page, and how many accounts were made. Counts per day only, nothing about who: each is a
+ * number in `meta` under `funnel:<YYYY-MM-DD>:<kind>` (UTC days), so no table of their own. The ops page shows today and the last 7 days.
+ * docs/decisions/2026-12-03-landing-guest-quiet.md. (A third count, sign-ups by a guest that had played, went with guests signing up in
+ * place, Dec 14: docs/decisions/2026-12-14-guest-signup-in-place-deleted.md. Its old keys stay in `meta`; funnelCounts skips a kind it
+ * doesn't know.)
  */
 import { stmt, type Sql, type Stmt } from "./accounts.ts";
 
-export const FUNNEL_KINDS = ["guest", "signup", "signupAfterGuest"] as const;
+export const FUNNEL_KINDS = ["guest", "signup"] as const;
 export type FunnelKind = (typeof FUNNEL_KINDS)[number];
 
 const DAY = 86_400_000;
@@ -35,7 +36,7 @@ export async function funnelCounts(sql: Sql, now: number, days = 7): Promise<{ t
   const first = funnelDay(now - (days - 1) * DAY);
   const rows = await sql.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key >= ? AND key < ?", `funnel:${first}`, "funnel:~");
   const today = funnelDay(now);
-  const zero = (): FunnelCounts => ({ guest: 0, signup: 0, signupAfterGuest: 0 });
+  const zero = (): FunnelCounts => ({ guest: 0, signup: 0 });
   const out = { today: zero(), week: zero() };
   for (const r of rows) {
     const [, day, kind] = r.key.split(":") as [string, string, FunnelKind];
@@ -50,5 +51,5 @@ export async function funnelCounts(sql: Sql, now: number, days = 7): Promise<{ t
 /** The front door's daily counts (funnel.ts; Eric, Dec 3): guest starts from the landing page and sign-ups, today and the last 7 days. */
 export function frontDoorSection(c: { today: FunnelCounts; week: FunnelCounts }): string {
   const row = (name: string, k: FunnelKind) => `<tr><td>${name}</td><td>${c.today[k]}</td><td>${c.week[k]}</td></tr>`;
-  return `<h2>Front door</h2><table><tr><th></th><th>Today (UTC)</th><th>Last 7 days</th></tr>${row("Guest starts from the landing page", "guest")}${row("Sign-ups", "signup")}${row("Sign-ups after playing as a guest", "signupAfterGuest")}</table>`;
+  return `<h2>Front door</h2><table><tr><th></th><th>Today (UTC)</th><th>Last 7 days</th></tr>${row("Guest starts from the landing page", "guest")}${row("Sign-ups", "signup")}</table>`;
 }

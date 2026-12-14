@@ -47,7 +47,7 @@ async function setup() {
   const signedIn = async (email: string) => {
     const g = await createGuest(sql, Date.now(), "Player");
     const user = await signInWithIdentity(sql, g.user, "email", email, {}, Date.now());
-    // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+    // (Its own session, as the API's sign-in gives one.)
     return { id: user.id, cookie: `hc_session=${await createSession(sql, user.id, Date.now())}` };
   };
   return { sql, d1, call, signedIn };

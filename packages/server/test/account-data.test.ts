@@ -65,8 +65,8 @@ async function world() {
   const make = async (name: string, email: string) => {
     const g = await createGuest(sql, T0 - 60_000, name);
     const user = await signInWithIdentity(sql, g.user, "email", email, {}, T0 - 50_000);
-    // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
-    return { user, token: await createSession(sql, user.id, T0 - 50_000) };
+    // (One session: the guest's, now the account's. Only tests sign a guest up in place since #1415, and it keeps its session: Dec 14.)
+    return { user, token: g.token };
   };
   const ann = await make("Ann", "ann@example.com");
   const bo = await make("Bo", "bo@example.com");

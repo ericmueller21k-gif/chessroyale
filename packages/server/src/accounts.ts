@@ -1016,21 +1016,12 @@ async function signInOnce(
     return owner;
   }
   if (current && !current[col]) {
-    // (Unreachable from the API since #1415, which passes only a signed-in account: a follow-up deletes the guest part.)
-    // (A guest signing up in place: its sessions end in the same batch that gives it the identity, so a guest token copied off a shared
-    // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
-    // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
-    const guest = !current.email && !current.google_sub;
-    // (A guest signing up is a sign-up, counted for the day; one that had already finished a game played as a guest first. Counts only:
-    // funnel.ts.)
-    const played = guest && !!(await sql.first("SELECT 1 AS one FROM results WHERE user_id = ? LIMIT 1", current.id));
-    const counts = guest ? [funnelStmt("signup", now), ...(played ? [funnelStmt("signupAfterGuest", now)] : [])] : [];
+    // (A signed-in account adding its first email or Google id: it keeps its other devices' sessions. A guest never gets here from the API,
+    // which passes only a signed-in account (api.ts `joining`): a guest's new email or Google id makes a new account below.)
     // (Only while it has none of this kind: two tabs adding two different ones never leave the second in place of the first.)
     await sql.batch([
       stmt(`UPDATE users SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, value, current.id),
       stillSo(`id = ? AND ${col} = ?`, current.id, value),
-      ...(guest ? [stmt("DELETE FROM sessions WHERE user_id = ?", current.id)] : []),
-      ...counts,
     ]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
@@ -1044,8 +1035,9 @@ async function signInOnce(
 }
 
 /**
- * A banned or pooled account's new email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities): a pooled guest
- * signing up in place (unreachable since #1415) keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
+ * A banned or pooled account's email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities), as it comes to the
+ * account: one added, a Google id it signs in with, an email Google brings. setCase keeps only the ones the account has as its case opens,
+ * and doesn't run again for it (the #1169 review's S3). Answers the account.
  */
 async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
   await sql.batch(keepIdentities(u.id, now, await identityHashes(u)));

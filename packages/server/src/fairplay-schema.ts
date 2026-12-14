@@ -169,8 +169,8 @@ export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id 
 export const APPEAL_LIFTED = "A person lifted the ban on your account.";
 
 /**
- * A banned or pooled account's sign-in identities (`identities`, hashed: identityHashes), kept as they come to it: a pooled guest signing
- * up in place, Google bringing an email (accounts.ts signInWithIdentity; the #1169 review's S3). setCase keeps the ones it has as the
+ * A banned or pooled account's sign-in identities (`identities`, hashed: identityHashes), kept as they come to it: an email or Google id
+ * added to it, Google bringing an email (accounts.ts signInWithIdentity; the #1169 review's S3). setCase keeps the ones it has as the
  * case opens; nothing here for any other account.
  */
 export function keepIdentities(userId: string, now: number, identities: readonly (readonly [string, string])[]): Stmt[] {

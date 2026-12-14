@@ -59,9 +59,11 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   an account that has a Google account keeps it (another Google account with its address is its own account). `signInBan` checks the
   account a link would reach as the one signing in, and the account evasion makes (`evasionAccount`) never links, so a banned account's
   admin ban is never written over as evasion. **A guest never signs up in place** since Dec 14: the API passes only a signed-in account to a sign-in (`joining`), so a guest's new
-  email or Google id makes a new account (signInOnce's guest branch, its session delete and the `signupAfterGuest` count, is unreachable). **Two tabs at once** (Dec 4): adding an email or Google account only fills an empty one (each
+  email or Google id makes a new account, counted as a sign-up. signInOnce's guest branch (its session delete and the
+  `signupAfterGuest` count) is deleted ([note](../decisions/2026-12-14-guest-signup-in-place-deleted.md)); a signed-in account adding its
+  first email or Google id keeps its other devices' sessions. **Two tabs at once** (Dec 4): adding an email or Google account only fills an empty one (each
   batch starts with a guard on the row, `stillSo`); a sign-in whose batch fails runs once more on the row as it is now, as if it had
-  come second.
+  come second (`sign-in-races.test.ts`, "two tabs adding two different Google accounts…" and "…email addresses to a Google account…").
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
   since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
   (Eric). The sign-in box has **Sign in** first, with no question, and **Sign up** below it, which asks "when were you born?"

@@ -91,7 +91,7 @@ async function accountsDb() {
   const guest = await createGuest(sql, Date.now(), "Guest");
   const ann = await createGuest(sql, Date.now(), "Ann");
   await signInWithIdentity(sql, ann.user, "email", "ann@example.com", {}, Date.now());
-  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
+  // (Its own session, as the API's sign-in gives one.)
   const annToken = await createSession(sql, ann.user.id, Date.now());
   const usage = (key: string) => (db.prepare("SELECT searches FROM engine_usage WHERE day = ?").get(key) as { searches: number } | undefined)?.searches ?? 0;
   return { sql, d1, db, usage, guest: `${SESSION_COOKIE}=${guest.token}`, ann: `${SESSION_COOKIE}=${annToken}`, annId: ann.user.id };
