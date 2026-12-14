@@ -3708,3 +3708,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   ground-shadow character marked). After merge: add an eric.md line for Eric's Dec 13 ask pointing at that guard.
   Opus now: only ult-scene-flakes (high). Soul Blade (xhigh) waits for it to finish.
 - 23:45 #1401 Cyclone merged 8c7187aa (CI 1427/0/0); main watcher running. Soul Blade next once ult-scene-flakes is done (xhigh alone).
+- 00:05 Queued market-design (Eric Dec 14). Opus order: Soul Blade, birdie-train-softer, recluse-stats, market-design.

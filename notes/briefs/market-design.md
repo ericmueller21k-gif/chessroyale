@@ -1,0 +1,36 @@
+# Item market (and maybe trades): design first, then build behind a switch (Opus xhigh; full lane when built)
+
+## Eric's words (Dec 14, condensed; his whole message is in the director's chat)
+"I want to add the most simplified version of item trading, at least have it ready to be switched on." No duplication, no lost
+items, "the usual checks". First idea: a friend's name → trade → both accept as is, no last-second swaps. Then: "the best way,
+instead of being able to trade between players, might just be... a market, and it could even be another building we add... also a
+tab for it on the left for desktop... put your items up with your asking price." "Maybe a one-time email verification when you
+want to put your items up... in case somebody does get into your account." Hacked accounts: worst case we re-add items, ban and
+delete the other account by hand; "we don't even have a player base yet". "Before release we need some form. Otherwise it doesn't
+incentivize people to purchase items." "Look at CSGO... they make a lot of money because they have that marketplace." He hasn't
+decided the UI: "I need a lot of help with that, because we want to make sure it's a healthy thing."
+
+## The job: a design for Eric, no code yet
+Write docs/decisions/<date>-item-market-design.md (plain, short sections) and one mockup per platform (phone, computer), then report.
+Cover, with a recommendation each:
+1. Market vs direct trades vs both (recommend one for launch; the other later or never), and where it lives (a town building, the
+   side menu on a computer, the phone's way in).
+2. Money and law (a legal call is ours: docs/decisions/2026-11-30-legal-calls.md). Coins only, no cash-out ever (Steam's wallet
+   model): items with real-money cash-out value from paid crates is what got CS:GO-style loot boxes treated as gambling (the
+   Netherlands, Belgium, US skin-gambling suits). Say exactly where our line is and why, and what that means for crate odds pages.
+3. How bought vs earned coins work through a sale (docs/areas/payments.md: coinSplit, purchases' `remaining`, takeBackLegs on a
+   refund or chargeback) and the chargeback-laundering risk (stolen card → coins → market → a second account). Holds: a new
+   purchase's coins or items can't be listed or spent on the market for N days (Steam's trade hold idea); a one-time email check
+   before listing; a hold after a new sign-in or email change.
+4. The server: the item and its coins move only through the one ledger (docs/areas/accounts.md "The ledger", ledger.ts). Listing
+   moves the copy into escrow; a sale is one D1 batch, guarded on the listing's state and the buyer's balance, with an op id so a
+   retry or two taps can't run it twice; cancel moves it back; the daily balance check covers escrow. Which items can be listed
+   (never admin copies, starters, gifts? the returns window?). Look at how open-source game servers and Steam's docs describe
+   escrow and trade holds (cite what you read; no code copied).
+5. Price rules and the house's cut (a fee on each sale as a coin sink; min and max prices; price history shown), and what stops
+   wash trading or price manipulation (fairplay's area).
+6. Hacked accounts: the manual path Eric described (support, review, re-add, ban), and what the ledger lets an admin undo.
+7. The switch: `MARKET.enabled` false in settings.ts until Eric turns it on; admins can try it first.
+8. A build plan in PR-sized steps with their lanes (stored data, money and wallets = full lane), and what needs Eric (only his
+   choices: the UI from the mockups, the fee, the hold length).
+Effort xhigh. Read CLAUDE.md, docs/areas/{shop,payments,accounts,fairplay}.md first. Report with send_message; don't open a PR.
