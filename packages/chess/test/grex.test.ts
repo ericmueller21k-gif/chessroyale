@@ -239,7 +239,8 @@ describe("the test trigger", () => {
 
   it("in a match: pressed mid-turn it waits for the turn's end, for Ginger and Boingo; after the end it does nothing", async () => {
     for (const id of ["gingerbread", "clown"] as const) {
-      const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossId: id, lastStandFrom: 999, bossMaxMoves: 4 } as Settings;
+      // (Boingo's ultimates take turns from the seed since Dec 14: ?power=funhouse makes his the funhouse, as this test means it.)
+      const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossId: id, lastStandFrom: 999, bossMaxMoves: 4, ...(id === "clown" ? { bossPowerTest: "funhouse" } : {}) } as Settings;
       const runner = new MatchRunner({ settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening(RUY)], entrants: [{ id: "h0", name: "H", isBot: false }] });
       runner.deal();
       const before = runner.crowdAllowed();
