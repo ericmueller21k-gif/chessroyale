@@ -50,6 +50,11 @@ Cover, with a recommendation each:
    escrow and trade holds (cite what you read; no code copied).
 5. Price rules and the house's cut (a fee on each sale as a coin sink; min and max prices; price history shown), and what stops
    wash trading or price manipulation (fairplay's area).
+   **Eric, Dec 14: "I don't want a small cut, and that should be our selling point."** So no house cut on sales: it's the
+   market's headline. Design around it: who pays the card and payout processor's own fees (at cost, shown plainly, or the house
+   absorbs them: price both at a few sample prices), what replaces the fee as the coin market's coin sink (or why none is
+   needed), who carries chargeback and fraud losses, and where the money comes from instead (demand for keys and items that
+   hold resale value). The wording for players ("0% fee") must stay true: say exactly what a seller receives.
 6. Hacked accounts: the manual path Eric described (support, review, re-add, ban), and what the ledger lets an admin undo.
 7. The switch: `MARKET.enabled` false in settings.ts until Eric turns it on; admins can try it first.
 8. A build plan in PR-sized steps with their lanes (stored data, money and wallets = full lane), and what needs Eric (only his
