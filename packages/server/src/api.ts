@@ -173,8 +173,8 @@ export const AGE_COOKIE = "hc_age";
 /**
  * The guest mark (Eric, Dec 14: "so we can see if guests are signing up or not"; funnel.ts): "1", set by the answer to "Play as a guest"
  * (POST /api/auth/guest-start) for GUEST.markDays, cleared by every sign-in (signInAs). A new account made while it's there also counts
- * `signupAfterGuest`, in the same batch as `signup` (accounts.ts signInOnce). It's an unverified mark from the browser (anyone can set or
- * clear it): it only feeds that count, never a reward, a limit or anything a player sees.
+ * `signupAfterGuest`, in the same batch as `signup` (accounts.ts signInOnce); an evasion account, banned as it's made, doesn't. It's an
+ * unverified mark from the browser (anyone can set or clear it): it only feeds that count, never a reward, a limit or anything a player sees.
  */
 export const GUEST_COOKIE = "hc_guest";
 
