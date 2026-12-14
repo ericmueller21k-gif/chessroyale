@@ -5700,20 +5700,23 @@ export const SIGN_IN = {
 } as const;
 
 /**
- * What a guest may play where sign-in is set up (Eric, Dec 2: "guests should be super limited"; guest.ts;
- * docs/decisions/2026-12-02-guest-limits.md). Everything else (ranked, Squads, the shop, the town, the Battle Tower, the other
- * bosses) shows greyed and opens the sign-up prompt; the server refuses each.
+ * Guests where sign-in is set up (Eric, Dec 14: "I would limit guests to honestly just playing against the bosses"; guest.ts;
+ * docs/decisions/2026-12-14-guests-bosses-only.md, replacing Dec 2's). A guest plays the first few bosses on the device alone for a short
+ * trial; everything else shows greyed with the sign-up prompt, and the server stores and answers nothing for a guest.
  */
 export const GUEST = {
   /** The first this many bosses in the boss menu's order (playableBosses, roster order) are a guest's. */
   bosses: 3,
-  /** (A guest plays one public 50 v 50 game, PLAY's Solo queue, per device each XP day: xpDayStart, UTC. Not a number to tune: the
-   *  claim is one row per device and account per day, server/guest-crowd.ts.) Guest 50 v 50 claims are kept this many days, then purged by the Worker's schedule (guest-crowd.ts). */
-  keepDays: 2,
   /**
-   * A guest account (no email, no Google: never signed in) unused this many days (its `last_seen`) is erased by the Worker's 15-minute
-   * schedule as "Delete account" erases one, with everything in it (Dec 3, the accounts audit's issue 4: server account-data.ts
-   * purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). The privacy page says the days.
+   * A guest's trial (Eric, Dec 14: "After 15 minutes, it kicks them out"): counted on the device from its first guest visit (brc.guestTrial;
+   * clearing the browser's data starts it again, which Eric is fine with). At the end, mid-battle too, the trial-ended screen takes over.
+   */
+  trialMinutes: 15,
+  /**
+   * A guest account from before Dec 14, or one made where sign-in isn't set up (no email, no Google), unused this many days (its
+   * `last_seen`) is erased by the Worker's 15-minute schedule as "Delete account" erases one (Dec 3, the accounts audit's issue 4: server
+   * account-data.ts purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). Where sign-in is set up no guest account is
+   * made any more. The privacy page says the days.
    */
   idleDays: 90,
   purgePerRun: 100,

@@ -76,7 +76,6 @@ import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
-import { GUEST_CROWD_SCHEMA, guestCrowdDeletes } from "./guest-crowd.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, holdsPartyCopy, towerBests, towerMoves } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA, towerShopMoves } from "./tower-shop.ts";
@@ -262,8 +261,9 @@ const SCHEMA = [
   ...QUESTS_SCHEMA,
   // The engine server's per-account cap (Nov 10): each account's calls to its open routes today (engine-calls.ts).
   ...ENGINE_CALLS_SCHEMA,
-  // A guest's one public 50 v 50 a day (Dec 2): the day's claim by device and guest account (guest-crowd.ts).
-  ...GUEST_CROWD_SCHEMA,
+  // (Dec 2's guest 50 v 50 claims, table guest_crowd, went with the game they counted on Dec 14: guests play only the bosses, on the
+  // device. Dropped, rows and all: docs/decisions/2026-12-14-guests-bosses-only.md.)
+  `DROP TABLE IF EXISTS guest_crowd`,
   // Purchases (Nov 26, payments PR 5): bought coins and their refunds (purchases.ts).
   ...PURCHASES_SCHEMA,
   // The Battle Tower (Nov 19): each account's climbs and best floors (tower.ts).
@@ -1038,8 +1038,6 @@ async function signInOnce(
         ...towerShopMoves(current.id, owner.id),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
-        // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)
-        ...guestCrowdDeletes(current.id),
         stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
         ...socialDeletes(current.id),
         // (The 1 v 1 flag, Dec 6: the guest's "Show my flag" off always carries, as it's the player's own choice; the guest's country

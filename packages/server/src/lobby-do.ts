@@ -15,7 +15,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, GUEST_LINES, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, MATCH_SAVE, RECLUSE_ONLINE, XP, battleCounts, isTowerItem, towerPool, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -28,7 +28,6 @@ import { grantXp, type XpGame } from "./xp.ts";
 import { hisTryOut, phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
-import { claimGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
@@ -741,15 +740,13 @@ export class Lobby extends DurableObject<Env> {
     const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
     // Online play needs a signed-in account (once sign-in is set up); a guest is told so on "hello". So is a player
     // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
-    // A guest may sit in a matchmade 50 v 50, one game a day (Dec 2, guest-crowd.ts: claimed at hello), checked for bans as anyone.
+    // (Where sign-in is set up a guest's socket never gets here: the guest gate refuses it first, guest-gate.ts.)
     const secrets = await withSecrets(this.env);
     // (Each await lets another event in, and one may close the lobby (`close`: the record gone): read again after each, and the socket
     // accepted only once nothing more is awaited, so a lobby that closed meanwhile answers 404 with no socket left open (the outside audit
     // of Dec 4, finding 9).)
     if (!this.record) return new Response("No such lobby", { status: 404 });
-    const signedOut = !!this.env.DB && signInRequired(secrets) && !isSignedIn(account);
-    const crowdGuest = signedOut && !!account && ageAnswer(request) !== "under" && guestCrowdLobby(this.record);
-    const guest = signedOut && !crowdGuest;
+    const guest = !!this.env.DB && signInRequired(secrets) && !isSignedIn(account);
     const seated = !!account && Object.values(this.record.accounts ?? {}).includes(account.id);
     const check = !guest && !seated && !!account && !!this.env.DB ? await banCheck(d1Sql(this.env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
     if (!this.record) return new Response("No such lobby", { status: 404 });
@@ -769,7 +766,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ userId: account?.id, guest, banned, ...(crowdGuest ? { crowdGuest: { device: readCookie(request, DEVICE_COOKIE) } } : {}), ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
+    server.serializeAttachment({ userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -784,7 +781,7 @@ export class Lobby extends DurableObject<Env> {
       return;
     }
     if (!atTheDoor(msg)) return;
-    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; crowdGuest?: { device: string | null }; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; young?: boolean; resident?: boolean } | null;
+    const attached = ws.deserializeAttachment() as { playerId?: string; userId?: string; guest?: boolean; banned?: boolean; apart?: boolean; admin?: boolean; typer?: boolean; young?: boolean; resident?: boolean } | null;
     // The residents' kill switch (PAUSE_RESIDENTS; residents.ts): a resident's hello is refused, and any other message of theirs
     // closes their socket (their seat goes to a bot by LEAVING.awayMs, as anyone's who leaves).
     if (attached?.resident && residentsPaused(this.env)) return this.refuseResident(ws, attached.playerId);
@@ -811,20 +808,7 @@ export class Lobby extends DurableObject<Env> {
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
     // The mode ranks (PR 3): their 50 v 50 record, read as they take a seat in a public 50 v 50 while the ranks are recorded (once: not
     // again when they come back to it). A read that fails leaves them out of everyone's rank in this match, theirs too (logged).
-    // (A guest has no rank: never read, and left out of everyone's, as an unread seat is.)
-    const modeSeat = joining && attached?.userId && !attached.crowdGuest ? await this.readModeSeat(attached.userId) : null;
-    // A guest's seat in a matchmade 50 v 50 claims today's game for the device and the guest (Dec 2, guest-crowd.ts), before the lobby is
-    // touched as above: one lobby a day; this one again (a reload, another tab) is the same game. A claim that fails to read or write lets
-    // them in (logged), as a ban check that fails does. Back to a seat they hold here (a reconnect), nothing is claimed: the game was
-    // claimed as they sat down, and after the XP day turns (08:00 UTC) a claim would take the new day's game (the #1130 review's 6).
-    const holds = !!attached?.userId && this.record.humans.some((h) => this.record!.accounts?.[h.id] === attached.userId);
-    const crowdKey = msg.t === "hello" && attached?.crowdGuest && attached.userId && this.env.DB && !holds ? { uid: attached.userId, device: attached.crowdGuest.device } : null;
-    const claim = crowdKey
-      ? await claimGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch((e: unknown) => {
-          console.log(`lobby ${this.record?.code}: a guest's 50 v 50 claim failed (${String(e)}): let in`);
-          return "again" as const;
-        })
-      : undefined;
+    const modeSeat = joining && attached?.userId ? await this.readModeSeat(attached.userId) : null;
     // Chat moderation: a chatting player's chat ban, read again at most every CHAT_MOD.recheckMs, as above.
     const uid = attached?.userId;
     const recheck = msg.t === "chat" && this.env.DB && uid && Date.now() - (this.chatChecked.get(uid) ?? -Infinity) >= CHAT_MOD.recheckMs;
@@ -851,11 +835,6 @@ export class Lobby extends DurableObject<Env> {
         ws.close(1008, "Banned");
         return;
       }
-      if (claim === null) {
-        ws.send(JSON.stringify({ t: "error", message: GUEST_LINES.crowdRefused, signUp: true, now: Date.now() }));
-        ws.close(1008, "Guest's game today used");
-        return;
-      }
       // (The other side of the engine pool: told what anyone is told once a match has begun. Not a 50 v 50 party's member with
       // its pass: one pooled member takes the whole party to the pool's queue, so the server sent them here. The fix round of #747, H1.)
       if (attached?.apart && !core.crowdPassOpen(msg.party)) {
@@ -878,15 +857,13 @@ export class Lobby extends DurableObject<Env> {
       if (!result.ok) {
         ws.send(JSON.stringify({ t: "error", message: result.message, ...("ended" in result ? { ended: true } : {}), ...("left" in result ? { left: result.left } : {}), now: Date.now() }));
         ws.close(1008, result.message);
-        // (A guest's claim made by this hello, with no seat to show for it (the match had begun, the lobby was full): given back.)
-        if (claim === "new" && crowdKey) await releaseGuestCrowd(d1Sql(this.env.DB!), crowdKey, this.record.code, Date.now()).catch(() => undefined);
         return;
       }
       // Someone took their seat: wake the engine server so it's up by the first re-check. Only now, past the guest, ban and seat checks
       // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
       // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
       if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
-      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.crowdGuest ? { crowdGuest: attached.crowdGuest } : {}), ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
       // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
       // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
@@ -908,8 +885,6 @@ export class Lobby extends DurableObject<Env> {
     if (!playerId) return;
     if (uid && block !== undefined) core.chatStanding(uid, block);
     if (typed !== null) core.chatTyping(playerId, typed);
-    // (A guest leaving before the match begins gives today's 50 v 50 back, Dec 2: guest-crowd.ts. After it begins, the game was played.)
-    const guestLeaves = msg.t === "leave" && !!attached?.crowdGuest && !!uid && this.record.phase === "lobby";
     if (msg.t === "ultimate") core.ultimateTrigger(playerId, !!attached?.admin);
     else if (msg.t === "winForm") core.winFormTrigger(playerId, !!attached?.admin);
     else core.message(playerId, msg);
@@ -917,7 +892,6 @@ export class Lobby extends DurableObject<Env> {
     // (the outside review of Dec 3, issue 4: each one wrote the whole record).
     if (before === null || !this.unchanged(core, before)) await this.persist(core);
     await this.tellParty(core);
-    if (guestLeaves && this.record && this.env.DB) await releaseGuestCrowd(d1Sql(this.env.DB), { uid: uid!, device: attached!.crowdGuest!.device }, this.record.code, Date.now()).catch(() => undefined);
   }
 
   /**
@@ -1227,5 +1201,3 @@ function cutsceneHold(env: Pick<Env, "TEST_SWITCHES" | "CUTSCENE_HOLD_MS">): { c
   return env.TEST_SWITCHES === "1" && Number.isFinite(ms) && ms >= 1000 && ms <= 120_000 ? { cutsceneHoldMs: Math.round(ms) } : {};
 }
 
-/** A lobby a guest may sit in (Dec 2, guest-crowd.ts): a matchmade 50 v 50 (PLAY's queue), never a raid, Classic or a private lobby. */
-export const guestCrowdLobby = (rec: LobbyRecord | null | undefined): boolean => !!rec?.auto && rec.overrides?.mode === "crowd" && !rec.overrides?.raid;
