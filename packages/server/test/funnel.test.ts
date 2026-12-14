@@ -108,7 +108,11 @@ describe("the front door's daily counts", () => {
     // The places themselves: the EU's 27, the rest of the EEA, the UK, Switzerland and the unknown codes (Cloudflare's "XX", Tor's "T1").
     const eu = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
     expect(eu).toHaveLength(27);
-    for (const c of [...eu, "IS", "LI", "NO", "GB", "CH", "XX", "T1"]) expect(GUEST.markNotIn).toContain(c);
+    // (Each by name, so dropping one fails: the EU's outermost regions and Åland, France's overseas collectivities, the EEA, the UK with
+    // Gibraltar and the Crown Dependencies, Switzerland, and the unknown codes.)
+    const rest = ["GF", "GP", "MQ", "RE", "YT", "MF", "AX", "BL", "PM", "NC", "PF", "WF", "TF", "IS", "LI", "NO", "GB", "GI", "GG", "JE", "IM", "CH", "XX", "T1"];
+    for (const c of [...eu, ...rest]) expect(GUEST.markNotIn).toContain(c);
+    expect(GUEST.markNotIn).toHaveLength(eu.length + rest.length);
     // Elsewhere, the mark: the US and Canada, say.
     for (const c of ["US", "CA"]) expect(mark(await call("/api/auth/guest-start", "", {}, c))).toMatch(/^hc_guest=1;/);
     // Every place on the list, and no country at all: no mark. The tap is counted all the same (a number, nothing on the device).

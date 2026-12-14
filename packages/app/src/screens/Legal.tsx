@@ -313,7 +313,7 @@ export function Privacy() {
       <h3>Cookies and storage on your device</h3>
       <p>
         We only store what the game needs to work. The one exception is hc_guest, a cookie that helps us count how many guests sign up, and we
-        don't set it in the EU, the EEA, the UK or Switzerland. There's nothing to accept, and none of it comes from other companies.
+        don't set it in the EU, the EEA, the UK, Switzerland or France's overseas territories. There's nothing to accept, and none of it comes from other companies.
       </p>
       <ul>
         <li>
