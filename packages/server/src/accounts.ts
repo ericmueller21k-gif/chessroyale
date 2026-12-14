@@ -67,7 +67,7 @@ import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
-import { RECLUSE_STATS_SCHEMA, fightsMove } from "./recluse-stats.ts";
+import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -1039,8 +1039,6 @@ async function signInOnce(
         ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
         // (The seal's counter, Dec 5: the account keeps its own; its tickets and carried items moved with the balances above.)
         ...towerShopMoves(current.id, owner.id),
-        // (The Hidden Boss's fights, Dec 14: the guest's places in them, with its results.)
-        ...fightsMove(current.id, owner.id),
         // (The guest's calls to the engine server today: the account's own count stands.)
         stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
         // (The guest's 50 v 50 claim today, Dec 2: the account plays without one; the device's day stays used.)

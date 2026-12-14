@@ -8,7 +8,7 @@ band, one table per strength setting. `results.forms_beaten` and the health view
 [bosses.md](../areas/bosses.md), "His measuring stick".
 
 **Calls:**
-1. Two tables, so an account's download, deletion and guest merge read one index.
+1. Two tables, so an account's download and deletion read one index. Guests get no fighter row (Eric, Dec 14: [no guest carry-over](2026-12-14-no-guest-carryover.md)).
 2. Deleting an account deletes its people rows; the fight's row stays. The privacy policy's "Matches, ratings and ranks" covers it.
 3. Solo fights aren't recorded: admins only today, and the device's word.
 4. Test fights (a test switch, an admin's 🏆 or trigger, a practice seat, his room's test bots) are marked and left out of the totals.

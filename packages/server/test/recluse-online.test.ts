@@ -1755,7 +1755,7 @@ describe("his measuring stick (Eric, Dec 13; recluse-stats.ts): each fight's row
     // Its Durable Object writes it beside the results, once: queued again (as after a restart), nothing more.
     const { sql, d1 } = memoryDb();
     await ensureSchema(sql);
-    await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES ('u0', 'M0', 0, 0)");
+    await sql.run("INSERT INTO users (id, name, email, created_at, last_seen) VALUES ('u0', 'M0', 'm0@example.com', 0, 0)");
     const rec = F.core.record;
     const lobby = await lobbyOver(d1, rec);
     lobby.queueResults(F.core, rec);

@@ -221,17 +221,15 @@ describe("writing a fight (writeFight)", () => {
   });
 });
 
-describe("a guest's fights (accounts.ts signInWithIdentity)", () => {
-  it("a guest signing in to an existing account: its places in fights are the account's, nothing left under the guest's id", async () => {
+describe("a guest (Eric, Dec 14: nothing of a guest's is kept or carried)", () => {
+  it("a guest in a fight gets no fighter row, and signing in to an account carries nothing", async () => {
     const { sql, a, b } = await db();
     const guest = (await createGuest(sql, T0, "g")).user;
     await writeFight(sql, rowWith(guest.id, b));
+    expect(await sql.all("SELECT seat, user_id FROM recluse_fighters ORDER BY seat")).toEqual([{ seat: 1, user_id: b }]);
     const owner = await signInWithIdentity(sql, guest, "email", "ann@example.com", {}, T0 + 1);
     expect(owner?.id).toBe(a);
-    expect(await sql.all("SELECT seat, user_id FROM recluse_fighters ORDER BY seat")).toEqual([
-      { seat: 0, user_id: a },
-      { seat: 1, user_id: b },
-    ]);
+    expect(await sql.all("SELECT seat, user_id FROM recluse_fighters ORDER BY seat")).toEqual([{ seat: 1, user_id: b }]);
   });
 });
 

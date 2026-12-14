@@ -258,7 +258,8 @@ export function fightStatements(row: FightRow): Stmt[] {
       params: [row.id, row.at, row.endedAt, row.kind, row.test ? 1 : 0, row.people, row.bots, row.rated, row.avgRating, row.strength, row.childBeaten, row.manBeaten, row.boardsWon, row.heartsLost, row.outcome, row.how, row.detail],
     },
     ...row.fighters.map((p) => ({
-      sql: "INSERT OR IGNORE INTO recluse_fighters (fight, seat, user_id, rating) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)",
+      // (Signed-in accounts only: a guest gets no row, and nothing of a guest's is ever carried to an account. Eric, Dec 14.)
+      sql: "INSERT OR IGNORE INTO recluse_fighters (fight, seat, user_id, rating) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))",
       params: [row.id, p.seat, p.account, p.rating, p.account],
     })),
   ];
@@ -466,8 +467,6 @@ export function fightsDownload(sql: FightSql, userId: string): Promise<Record<st
   );
 }
 
-/** A guest signing in to an existing account (accounts.ts signInWithIdentity): its places in fights are the account's. */
-export const fightsMove = (guestId: string, ownerId: string): Stmt[] => [{ sql: "UPDATE recluse_fighters SET user_id = ? WHERE user_id = ?", params: [ownerId, guestId] }];
 
 /** Deleting the account: its rows in the fights go (each fight's own row stays: its numbers, naming nobody). */
 export const fightsErase = (userId: string): Stmt[] => [{ sql: "DELETE FROM recluse_fighters WHERE user_id = ?", params: [userId] }];
