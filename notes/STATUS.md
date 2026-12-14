@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 08:40: #1415 merged (guests bosses-only)
+- #1415 merged at 157a1b66. Own run: 1430 passed, 1 flaky. quests.spec:430's first try began 07:59:58 UTC, so the XP day turned mid-test and a new daily got finished ("Quest done!" card over Home). Not the PR's. Main watcher: bv212wffr.
+- Fix at the cause: #1418 (claude/xp-day-turn). oneXpDay moves to helpers; quests.spec runs it in beforeEach. Light lane. Watcher bi3pwhimc.
+- Next xhigh job (after H2 finishes, so it runs alone): delete the unreachable guest-merge code (accounts.ts signInOnce *Moves helpers and fixtures).
+
 ## Dec 14, 08:22: #1417 opened, H2 started
 - H1 done: #1417 splits town-chat, town and battle-tower (85 tests before and after). Draft, subscribed, CI watcher b2dyw50gy. When it merges, refresh or close #1416.
 - H2 (starved runner, read-only, Opus high): session_01JuCWRv26kQo92aHqzxH8Xb, brief notes/briefs/starved-runner.md.
