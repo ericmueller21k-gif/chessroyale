@@ -367,7 +367,7 @@ export function takeBackLegs(user: string, ref: string, coins: number, remaining
 /**
  * Bonus crates (Nov 24; core bonus-crate.ts): held where their crate is (a series crate's count in `series_crates`, a boss crate's row in
  * `boss_crates`) under their crate's id with this prefix ("bonus:winter-1", "bonus:boss-tiger"). So each is a count of its own and the
- * ledger's asset, and it moves with a guest's sign-in, closes with an erased account and shows in the account's download as every crate
+ * ledger's asset, and it closes with an erased account and shows in the account's download as every crate
  * does, with no new column and no migration. Its opening takes it as any crate, and never rolls a bonus (locker.ts openCrate,
  * boss-tokens.ts openBossCrate).
  */

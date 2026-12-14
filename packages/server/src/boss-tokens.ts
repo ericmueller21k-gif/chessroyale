@@ -35,8 +35,8 @@ import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg,
  *     5 minutes or more passed between the two by the server's clock (its moves are the device's word, so they don't count: the
  *     review of #1192, S1). One open at a time per account (a new start replaces the last), and each counts once. Since Dec 3 it drops
  *     no token (SOLO_PAY.tokensPerDay 0, Eric's option 2): a record the replay takes can be sent again, so nothing a device reports pays.
- *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`): a guest's things move to the account it signs
- *     in to, so many guests could fill one account past the window's cap.
+ *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`). (Until Dec 14 a guest's things moved to the account
+ *     it signed in to, so many guests could fill one account past the window's cap; since then a guest has no row there at all.)
  *
  * Tables (each an account's: account-data.ts, "bossTokens"): `boss_tokens` (how many of each boss's tokens an account holds),
  * `boss_token_drops` (every token a battle dropped: the rolling window counts these, and the result screen finds its battle's),

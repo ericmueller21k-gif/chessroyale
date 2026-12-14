@@ -1016,6 +1016,7 @@ async function signInOnce(
     return owner;
   }
   if (current && !current[col]) {
+    // (Unreachable from the API since #1415, which passes only a signed-in account: a follow-up deletes the guest part.)
     // (A guest signing up in place: its sessions end in the same batch that gives it the identity, so a guest token copied off a shared
     // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
     // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
@@ -1044,7 +1045,7 @@ async function signInOnce(
 
 /**
  * A banned or pooled account's new email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities): a pooled guest
- * signing up in place keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
+ * signing up in place (unreachable since #1415) keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
  */
 async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
   await sql.batch(keepIdentities(u.id, now, await identityHashes(u)));

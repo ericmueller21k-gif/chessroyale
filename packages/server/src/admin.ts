@@ -122,8 +122,8 @@ export interface CaseRow {
 }
 
 /**
- * When a pooled player went in (SQL over a case row `c`): their pool row's `since` (fairplay-pool.ts; it moves with a guest's sign-in), else
- * the log's latest pooling ("pool", or a guest's merged "guest pool"), else the case's last change (the #1169 review's S4: a note moves it).
+ * When a pooled player went in (SQL over a case row `c`): their pool row's `since` (fairplay-pool.ts), else
+ * the log's latest pooling ("pool", or "guest pool" from a guest merged before Dec 14), else the case's last change (the #1169 review's S4: a note moves it).
  */
 const POOLED_SINCE = (c: string) =>
   `COALESCE((SELECT ps.since FROM anticheat_pool ps WHERE ps.user_id = ${c}.user_id), (SELECT MAX(l.at) FROM fairplay_log l WHERE l.user_id = ${c}.user_id AND l.action IN ('pool', 'guest pool')), ${c}.updated_at)`;

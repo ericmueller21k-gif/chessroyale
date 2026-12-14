@@ -137,7 +137,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   crate key when it opens with one (`opensWithKey`: series crates). Rolled by the server with the item's own roll, in the open's one
   ledger op (`bonusLegs`; a retry answers the stored item and bonus, `openedBonus`). **A bonus crate never rolls a bonus** (Eric: "you
   can't just keep crating into other crates"): it's held under its crate's id with a `bonus:` prefix (`series_crates` "bonus:winter-1",
-  a `boss_crates` row "bonus:boss-tiger"; no migration: the ledger, a guest's sign-in, erasing and the download carry it as any crate);
+  a `boss_crates` row "bonus:boss-tiger"; no migration: the ledger, erasing and the download carry it as any crate);
   holding both kinds, the ordinary ones open first. The locker counts it with its crate's and lists `bonusCrates`; the crate's row
   in the Crates tab: "You have 2 (1 bonus)" (on the crate's page until Dec 2). **Shown:** a beat after the item's card, a second card over it on a short gold beam (`BonusStage` in
   `crate-open/`, `BonusCard` in Crates.tsx; its beats `BONUS` in `timeline.ts`): "BONUS!", the crate (a boss crate's with its token),
@@ -526,7 +526,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 - Unit: `packages/core/test/crates.test.ts` (rides: their slot, no crate, a look keeping its ride), `bot-looks.test.ts`, `packages/server/test/accounts.test.ts` (a ride in the ride slot only),
   `shop-buy.test.ts` (buying with coins, `SHOP_FREE` off), `claw.test.ts` (the claw machine: one token a play, refused with none, about 25%, the crate on a win, a retry, plays at once, guests, the seed only with TEST_SWITCHES, the admins' grant), `boss-tokens.test.ts` (the drop rule and its window, a race for the
   window's first place, which boss, guests where sign-in is set up, 10 moves / 5 minutes, solo timed by the server and counted once,
-  the match room's count of picks, buying both ways, not enough, twice at once, admins' grants admin-only, a guest's sign-in), `admin-copies.test.ts` (admins own one of every item, a ride too), `packages/app/test/blotches.test.ts`, `gift-tube.test.ts`,
+  the match room's count of picks, buying both ways, not enough, twice at once, admins' grants admin-only), `admin-copies.test.ts` (admins own one of every item, a ride too), `packages/app/test/blotches.test.ts`, `gift-tube.test.ts`,
   `icon-pixels.test.ts`.
 - Play coins (Nov 25): unit `packages/core/test/play-coins.test.ts`, `packages/server/test/play-coins.test.ts`,
   `packages/app/test/squads-reward-line.test.ts`; the FAQ's words `packages/app/test/internal-handbook.test.ts`; e2e `e2e/xp.spec.ts` (a counted solo

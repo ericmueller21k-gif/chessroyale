@@ -263,7 +263,7 @@ export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> 
 /**
  * A boss's farewell seen (Eric, Nov 27: the first time you beat the Stranger, he's still in the floor room when you come back, says his two
  * lines and walks out; once): kept as a row of its own in `boss_unlocks` (`farewell:<boss>`, when it played to its end), so it needs no
- * new column, and it goes where the unlock goes (a guest's sign-in, deleting the account). A boss unlocked with no such row: his farewell
+ * new column, and it goes where the unlock goes (deleting the account). A boss unlocked with no such row: his farewell
  * is pending (GET /api/tower's `farewell`).
  */
 const FAREWELL = "farewell:";
