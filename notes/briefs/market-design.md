@@ -29,6 +29,15 @@ Cover, with a recommendation each:
      transmitter); Stripe's rules on gambling-like businesses (a closed Stripe account stops every purchase); age (18+ to cash
      out); countries where crates or cash-out must be switched off (Belgium at least).
    - "It can always be reverted": what a switch-off does and doesn't undo (money already paid out, the time it was on).
+   - **Eric, Dec 14, refining it: "What's a way we can do this that is to support the players, not a cash out per se but they can
+     sell to others for a real value."** So the second phase is a player-to-player market priced in real money: the buyer pays by
+     card, the seller is paid (Stripe Connect: Express accounts, Stripe's identity checks and tax forms, payout after a hold that
+     outlasts the chargeback window), we take a fee. Design that as the main option. It doesn't change the crate question: what
+     matters to regulators is the item's market value, not who pays it, so cover (a) crate items sold for coins only, (b) crates
+     earned only, and any better way, and recommend one.
+   - Check Stripe's current restricted-business list word for word (virtual items or currency that can be resold for real money or
+     "exit the virtual world" may be restricted): if so, the design says what written approval Eric would need to ask Stripe for,
+     or which other payout provider allows it.
    - Coins stay never-withdrawable either way (Steam's wallet model); cash-out is per sale, for the listed items only.
 3. How bought vs earned coins work through a sale (docs/areas/payments.md: coinSplit, purchases' `remaining`, takeBackLegs on a
    refund or chargeback) and the chargeback-laundering risk (stolen card → coins → market → a second account). Holds: a new
