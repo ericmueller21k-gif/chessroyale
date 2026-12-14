@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 10:35 UTC
+- #1421 merged (0cb71f5c) after the re-run: 1431/0/0, 0 flaky. Guest lockdown done (#1415, #1419, #1421). Main CI + deploy watcher b3ux1je8k.
+- Open to Eric: the guest-then-sign-up count back (#1421 L3)? Follow-ups parked: L1 (enforce in signIn, ~80 fixtures), L2 (engine-pool P10 as signed-in), town-street-render:81/143 and :515 (pawn heading flake, seen once on #1421).
+
 ## Dec 14, 10:13 UTC
 - #1421: run 49257603670 ended red (shard 15, town-street-render:515 phone, not the PR's). Failed jobs re-run once; watcher bbfehk8bd. Green with 0 flaky: mark ready, merge. Red again: real, find the cause.
 
