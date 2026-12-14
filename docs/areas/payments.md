@@ -176,7 +176,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Crate Key for coins"). Underneath, each purchase keeps its coins still unspent (`purchases.remaining`):
   **bought** = the sum of `remaining`, **earned** = coins − bought (`coinSplit`; below 0 only after a purchase's coins are taken back).
 - **Two ledgers underneath, in the one ledger.** Each purchase's `remaining` is a balance of asset kind `purchase` beside the wallet's
-  coins ([shop.md](shop.md), [accounts.md](accounts.md), "The ledger"): the daily check, the backfill, a guest's merge and deleting
+  coins ([shop.md](shop.md), [accounts.md](accounts.md), "The ledger"): the daily check, the backfill and deleting
   cover it as every balance. Its asset id is the purchase's own random **ledger reference** (`purchases.ref`, made at checkout), never
   a Stripe id: Stripe's ids name the buyer and outlive the account, so they never go in the ledger (the review's M1, Nov 26). By rule
   only ledger.ts's legs move `remaining`; the static guard (`ledger.test.ts`) counts each file's writes to `purchases`, not which
@@ -302,7 +302,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | The flows: who sells (`salesFor`, `checkoutKind`, `testMode`), `startCheckout`, `applySession`, `returnCheck`, `sweepCheckouts`, `handleStripeWebhook` | `packages/server/src/checkout.ts` (routes: api.ts `/api/buy/checkout`, `/api/buy/paid`; index.ts `/api/stripe/webhook` and the schedule's sweep) |
 | `GET /api/buy` (with `headsUp`), `POST /api/buy/heads-up`, `GET /api/buy/purchases`, `POST /api/buy/fake`, `POST /api/buy/band`, `POST /api/buy/tap`, `POST /api/buy/refund`, `/api/buy/refund/comment`, `/api/buy/return`, `/api/buy/notice`, a closed account's sign-in refused (and `countryOf`, the request's country; the pause, `isPaused(env, "payments")`) | `packages/server/src/api.ts` |
 | `PAUSE_PAYMENTS` (the part `payments`, its line) | `packages/core/src/pauses.ts`, read by `packages/server/src/kill-switches.ts` |
-| The `purchase` kind: `leg.purchase`, `spendLegs`, `takeBackLegs` (a refund's or chargeback's coins), `leg.shopItemOut` (an item return), `HOLDINGS`, the merge and the erase | `packages/server/src/ledger.ts` |
+| The `purchase` kind: `leg.purchase`, `spendLegs`, `takeBackLegs` (a refund's or chargeback's coins), `leg.shopItemOut` (an item return), `HOLDINGS` and the erase | `packages/server/src/ledger.ts` |
 | Support's refund by order number (`POST /api/admin/payments/refund`; logged through `refundOrder`) | `packages/server/src/ops-admin.ts` |
 | The admins' Payments tab (`/admin/payments`): the lists, `findAccount`, `refundAll`, `refundOrder`, `liftHold`, `reopen`, `reopenRefusal`, Download and Erase (`dataActions`, `dataRefusal`, `adminDownload`, `eraseAccount`; fair play's case page shows `dataActions` too: admin.ts), the log | `packages/server/src/payments-admin.ts` (Refund everything's rule: purchases.ts `refundEverything`, `claimable`, `claimPurchase`) |
 | A closed account erased after its 90 days (`eraseClosed`), and an erase by someone other than the player (`EraseBy`, `deleteAccount`'s `erasedBy`) | `packages/server/src/account-data.ts`; the Worker's schedule: `index.ts` `scheduled` |
@@ -353,7 +353,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   across several purchases, the guarded races (a spend meanwhile, coins earned meanwhile, a give-back to an older purchase meanwhile,
   refused twice, refused with the coins unchanged and not retried, a credit with the account deleted or the checkout expired
   meanwhile), 500 draws under D1's 100 values, a spend on 25 purchases and a stale draw refused, the database's CHECK, refundable, the download and deleting (a deleted buyer's
-  kept rows lead to no ledger row; paid after deleting: unclaimed), a guest's merge, the reconciliation and the backfill covering
+  kept rows lead to no ledger row; paid after deleting: unclaimed), the reconciliation and the backfill covering
   the kind.
 - `packages/server/test/coin-screen.test.ts` (PR 7): the heads-up's flag (from this site only; a guest's too where sign-in isn't set up,
   refused where it is), the stand-in checkout (404 without TEST_SWITCHES; the rule's refusals, the cap; `first`), the Purchases list (newest
@@ -485,7 +485,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
   pass, Download and Erase for a closed or banned account, and others seeing a closed account as a deleted one (all above). Since PR 8 a chargeback that closes an account has the live hub forget it (`forgetAccount`).
 - **Done Dec 3** (the money review's issue 4; [2026-12-03-counts-follow-identity.md](../decisions/2026-12-03-counts-follow-identity.md)):
   `refund_count`, `chargebacks` and `hold_until` follow the hashed identity (`payment_counts`, above), so Delete account and signing in
-  again doesn't start them over. (A guest's merge needs nothing: a guest never buys.) Done in PR 9: a refund's op id names the purchase by its `ref`; a kept sale's refund or chargeback gets `deleted:<hex>`; partly spent
+  again doesn't start them over. Done in PR 9: a refund's op id names the purchase by its `ref`; a kept sale's refund or chargeback gets `deleted:<hex>`; partly spent
   purchases stay few (a refund always zeroes `remaining`). PR 8: a Dashboard refund's dedupe on `stripe_ref`.
 - **Retention (the director's and Eric's call; touches the privacy page):** after Stripe can no longer open a dispute (up to 120 days),
   give a kept purchase row a random `session_id` and clear `payment_intent`, so nothing on it names the buyer (delta review D1, step 4).

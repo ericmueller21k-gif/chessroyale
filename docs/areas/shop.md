@@ -74,7 +74,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **The day's coins** (Dec 3, the money review's section 3; [2026-12-03-coins-day.md](../decisions/2026-12-03-coins-day.md); ledger.ts
   `coinsDay`): with the daily ledger check, one line in the Workers logs, `"ops":"coins"`: the XP day just ended, its coins made by reason
   (`minted`, `mintedTotal`) and taken away by reason (`spent`, `spentTotal`: the coin shop, crate keys, refunds' and chargebacks' take-backs, erases).
-  A guest's merge shows on both sides. A farm shows there within a day.
+  A guest's merge (until Dec 14) shows on both sides. A farm shows there within a day.
 - **The daily ledger check** (`ledgerCheck`, the 15-minute cron at 09:00 UTC, [ops.md](ops.md)): each account whose balances and ledger
   disagree, in full in the Workers logs (`"ops":"ledger"`: user, ledger id, each asset's difference), one error on /admin/ops and, since Nov 28,
   a line under ops:report's "Needs attention" ([2026-11-28-ledger-check-unseen.md](../decisions/2026-11-28-ledger-check-unseen.md)). Without the
@@ -259,8 +259,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
     still counts (the town chat's line) and answers no token; the room skips `countBossBattle` for `soloPayRoom`. Per account, over a **rolling 24 hours**: the first
     counted battle with no token in the window always drops one; after that 25% a battle, up to 3 in the window. Which boss's token:
     one of the live bosses (`dropBosses`: playable for players, not the Hidden Boss, not Timber while he's admins first, not one resting),
-    each as likely. Where sign-in is set up, only signed-in accounts earn them (a guest's things move to the account it signs in to, so
-    many guests could fill one account past the cap); locally and in e2e (no sign-in) guests do.
+    each as likely. Where sign-in is set up, only signed-in accounts earn them; locally and in e2e (no sign-in) guests do.
   - **Decided by the server only.** An online battle by its match room: `LobbyCore` counts each person's picks that went in (`picked`,
     at each turn's lock) and knows when the match began; `bossBattleSpan` gives their moves and time (to the end, or to when they left),
     and the Durable Object's `writeResult` counts the battle (`countBossBattle`) as it saves their result (once). A **solo** battle runs on
@@ -314,8 +313,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   - **Stored** (each an account's: `account-data.ts`, "bossTokens"; the privacy page's "Boss tokens"): `boss_tokens` (counts),
     `boss_token_drops` (each drop: when, which battle; kept 30 days, the Worker's schedule clears older), `solo_battles` (the open one),
     `boss_crates` (Nov 2: each crate bought and not opened yet, its crate id and when; a new table, so older data reads as none), and
-    `wallets.crate_keys`. A guest signing in to an account brings them along (added up; the drops and the crates too, so the window
-    counts the drops).
+    `wallets.crate_keys`. Nothing of a guest's moves to an account it signs in to (Dec 14).
 - **Boingo's claw machine** (Nov 6; [2026-11-06-claw-machine.md](../decisions/2026-11-06-claw-machine.md); `CLAW`): its coin slot in his Funhouse opens `openClawMachine()`. One boss
   token in, 25% of the time that boss's Boss Crate, unopened: `POST /api/shop/claw {boss, request}` rolls it through the ledger (`clawOp`, keyed by `request`).
   Its odds are in the Handbook's Crates and items (Dec 3, the money review: the terms promise every crate's odds there; `clawWinChance`).

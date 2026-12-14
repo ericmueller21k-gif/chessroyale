@@ -264,7 +264,7 @@ What can offend is what a player types, their name and their drawn icon.
 ### What's stored, and for how long (for the privacy page)
 
 - **A moderator's decision** (D1 `chat_mod_log`): the player's account id, what (a warning, a chat ban and its end, a
-  lift, a reset, or a guest's decisions merged in), when, by whom, the reason, the note to the player, and whether
+  lift, a reset, or, before Dec 14, a guest's decisions merged in), when, by whom, the reason, the note to the player, and whether
   they've seen it. Kept `CHAT_MOD.keepDecisionsDays` (180) days after it ended (a warning, a lift or a reset from when
   it was made); a chat ban with no end stays while it's in force. Deleted by the Worker's 15-minute schedule
   (`pruneChatMod`).
@@ -283,8 +283,9 @@ What can offend is what a player types, their name and their drawn icon.
 - **Download my data** (`account-data.ts`, store `chatModeration`): the decisions about their chat as they saw them
   (what, when, until, the note). Not the moderators' reasons and names (a person answers a request).
 - **Delete account:** every decision about their chat goes; nothing is kept (a chat ban is the account's alone).
-- **A guest signing in to an account:** its decisions move to the account (`chatModMoves`, in the sign-in's one
-  batch), so a chat ban can't be shed by signing in; a "merged" line says so.
+- **A guest signing in to an account:** nothing moves (Dec 14: the sign-in merge is deleted,
+  [2026-12-14-guest-merge-deleted.md](../decisions/2026-12-14-guest-merge-deleted.md); a guest has no chat where sign-in is set up).
+  Before then its decisions moved to the account (`chatModMoves`, deleted), with a "merged" line, which fair play's page still labels.
 
 ## Where the code is
 
@@ -316,7 +317,7 @@ turn chat off on their device.
 - Unit: `packages/core/test/chat.test.ts`, `global-chat.test.ts`, `packages/app/test/chat.test.ts`,
   `global-chat.test.ts`, `packages/server/test/lobby-chat.test.ts`, `global-chat.test.ts`, `chat-mod.test.ts`
   (decisions, the notice, keeping, the routes, fair play's page), `lobby-do-chat.test.ts` (the lobby's reads),
-  `text-filter.test.ts` (names, the chat filter, the list, and the common names it never refuses), `account-data.test.ts` (the download, deleting, a guest's merge),
+  `text-filter.test.ts` (names, the chat filter, the list, and the common names it never refuses), `account-data.test.ts` (the download, deleting),
   `town-chat.test.ts` (the town's room, the hub, the routes, the switch, a ban, a moderator's removal, a report's line; the challenge
   lines' wait, their account and the counted finish, a battle not counted ending its challenge, the Hidden Boss's line's wait; a
   guest reads the players' lines but can't send), `body.test.ts` (bodies read within

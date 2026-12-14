@@ -113,9 +113,9 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `tower_runs` (one row a climb: `seed` the server's, `floor` the floor to fight, `met` core's deal (`floors` dealt, `deck`, `decks`),
   `fight` the floor under way `{ id, startedAt, device? }` (device: the starting device's id, answered back; a party's floor `{ id,
   startedAt, lobby }`) or null, `last` the last result taken `{ id, outcome, floor, status, party? }`, `status`
-  open, top, out or abandoned (only the sign-in merge sets that); `kind` 'party' and `members` for a party copy: PR 12, below) and `tower_best` (the highest floor won, an account and kind ('party' is the squad best), at most `BATTLE_TOWER.floors`; it only rises;
+  open, top, out or abandoned (only the sign-in merge set that, until Dec 14); `kind` 'party' and `members` for a party copy: PR 12, below) and `tower_best` (the highest floor won, an account and kind ('party' is the squad best), at most `BATTLE_TOWER.floors`; it only rises;
   since Dec 4 it holds climbs no longer kept, folded in as their rows go, and the bests shown add the kept climbs: `towerBests`). One open run an account and kind (`tower_runs_open`, a unique index). A run that ended
-  (or was set aside by the merge) stays until the next new run of its kind; a confirmed new run deletes the open one it replaces in
+  (or was set aside by the old merge) stays until the next new run of its kind; a confirmed new run deletes the open one it replaces in
   its batch, after the best counts its floors.
 - **Lives** (Nov 20, docs/decisions/2026-11-20-tower-lives.md): `met.lost`, the floors lost (each a life), and `met.won`, the highest
   floor won, written only once a floor is lost (a run with none lost is stored as before; one saved before lives reads as none lost);
@@ -134,9 +134,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `moves` counts (a life, as a loss); free at any move when the floor's bosses no longer pass the pool: a kill switch since it began is our pause, not
   your leave, and its next start deals it again). Solo resting (PAUSE_SOLO) refuses a new run or floor (one under way still answers, finishes, stops); the bosses resting are never dealt. A solo result is the
   device's word (as Boss alone's).
-- **The sign-in merge** (`towerMoves`, in the sign-in's batch; unreachable since Dec 14, when a sign-in stopped joining a guest, and kept
-  until the merge's follow-up removes it: [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md)): the guest's runs and bests join the account; two open runs of a
-  kind: the higher floor stays (the account's on a tie), the other is abandoned; bests: the higher. **Download** (store `tower`:
+- **No sign-in merge** (deleted Dec 14, [2026-12-14-guest-merge-deleted.md](../decisions/2026-12-14-guest-merge-deleted.md)): a
+  guest's climbs and bests stay with the guest when it signs in to an account. **Download** (store `tower`:
   each climb's floors met and last result, never the seed, deck or a floor's id; bests) and **deleting** (every row):
   `account-data.ts`; the privacy policy's "The Battle Tower".
 - A solo best is the device's word (as Boss alone's): it stays off any leaderboard and out of anything that pays. Every floor's result is fair play's too (`fairplay_bosses`: the boss results guard, [fairplay.md](fairplay.md)); a tower leaderboard, when one is built, leaves its flagged players out (`NOT_BOSS_FLAGGED`).
@@ -234,7 +233,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   /api/tower/shop/visit` as his page opens). Every open climb of yours that qualifies is paid (your solo climb, your own party copy: a
   party's members once each, for their own copies), op `tower-start:<run id>` (reason `tower-start`), its guard the same facts (open,
   yours, `RUN_BEST` 1 or more: `peak` keeps a copy taken back counting) in its own statement, so a second visit, two tabs or a retry pay
-  once. The run keeps its id through the sign-in merge, so a guest's climb is never paid again as the account's. A host's guests hold no
+  once. The run keeps its id (a guest's merged in before Dec 14 too), so a guest's climb is never paid again as the account's. A host's guests hold no
   climb of theirs and get none; where signing in is set up, a guest gets none. Paid while PAUSE_SHOP rests the shop, as a floor's tickets
   are. The visit answers the card with them in it and `start: {earned, total}`; the seal says "First time at my counter this climb? Here
   are 100 tickets to get you started." (`town/seal-lines.ts` `sealStart`) and the purse shows the total. Starting a climb, or starting
@@ -260,7 +259,7 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   0: never below 0, never twice, and a sale racing the end finds nothing held, so it can't pay after it.
   Floor 99 won pays its tickets and then the end takes them, so a solo floor 99's result says "You have 0 tickets." A free leave never ends a climb. A
   host's guests hold no climb of it and keep theirs, tickets and items. A solo climb and a party copy open together share one purse, so
-  either one's end takes it all. The sign-in merge's abandoned climb takes nothing: a guest can't climb where signing in is set up. An item
+  either one's end takes it all. An item
   in use on a floor works as before within the climb (a use is taken once, a free leave gives it back); the next climb starts with none.
 - **Outside a climb** (Eric, Dec 7: "if it sees that you're not currently in a run ... it shouldn't be showing you anything in the shop
   ... He can just say like, come back when you've started a run"; his own exception to "nothing hidden"): the card's `climbing` (an open
@@ -376,10 +375,10 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   Core `tower-shop.test.ts` (the catalog, the weighted draw and its scaling, only built and unlocked items, the refresh's new
   three, the states, `refreshHasNew`, the Dice Block on a third of visits at every floor), server `tower-shop.test.ts` (a climb's start
   tickets: once per climb, never before a floor is won, outside a climb, twice by a race or a second visit, to a host's guest or a guest
-  where signing in is set up, nor again after the sign-in merge; the card's `climbing`; the visit route and startTickets 0; a sale at half
+  where signing in is set up, nor again once its guest signs up in place; the card's `climbing`; the visit route and startTickets 0; a sale at half
   the latest buy's price; paid once, the result and its pay one batch (a failed pay takes nothing; a
   later floor never loses it), a loss none, guests, the party's room and its retry, the counter's roll on every floor's end and its seed, the
-  refresh, the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the merge, the download
+  refresh, the buy path with its draw and why a refused buy says what it says, hands full and `holdMax`, selling, the download
   and deleting; the review of #1316: a host's guest can't sell or begin a floor mid-floor and their counter moves once, no floor begins
   beside another, the odds' floor kept through a replaced climb and a START, "none", a sale sent again, the roll in its end's batch), `ledger.test.ts` (`tower_items` a balance only ledger.ts writes), `e2e/battle-tower.spec.ts` ("the seal's shop": the page,
   its one Buy's box, a tap on him, Back; "the seal's shop v2": buy, refresh, hands full, sell in Buy's box and a shop item tapped back to
@@ -792,9 +791,8 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   others' pawns in seat colors walking in after you to their marks (`MATE_MARKS`, `mateAt`); then the room's match (`enterPartyFloor` →
   App's `joinLobby` with the party's pass and seat; `NetMatch.towerParty` for the strip, kept by the room's code across a reload:
   `keepPartyFloor`); its result (`TowerPartyResult`), then back in the floor room (won: the party's START is the way up, `TowerPartyUp`).
-- Quests: a party floor is "tower" (any and win, never the boss quests). The sign-in merge names the account in place of the guest in
-  others' copies (once, where both were in it; only read through when the guest holds a party copy: `holdsPartyCopy`); deleting takes the
-  account out of them, and a new run's copies are written only for accounts still there (the batch refused otherwise); the download says
+- Quests: a party floor is "tower" (any and win, never the boss quests). Deleting an account takes it out of the others' party
+  copies, and a new run's copies are written only for accounts still there (the batch refused otherwise); the download says
   how many climbed a copy, never who. `?win=1` (Qxf7 mates) only where `TEST_SWITCHES` is on, never an admin's on the live site.
 - **Solo and squad climbs, a host's climb, bots (Dec 4, [2026-12-04-tower-squad-climbs.md](../decisions/2026-12-04-tower-squad-climbs.md)):** a
   party that isn't a run's own members climbing on plays its leader's open solo climb (plan `host`: `hostFloor`; only the host's run is written, no crate;
@@ -835,7 +833,7 @@ take from `startSide`) fixed in PR 8 (above).
 | The board layer | `packages/chess/src/board-layer.ts` (built; exported through `boss-powers.ts`); the dispatcher reads it (`limitCrowd`, `bossAllowed`, `bossStopped`, `boardAltered`) through each boss's `layer` hook: held pieces from PR 2, shields (Don Dough's gold, Chandy's shields) from PR 5, square marks (pies, toy blocks, plants, Chandy's beam and scatter, Don Dough's dough) from PR 3 |
 | Several bosses on one board | built: `MatchState.bosses`, `focus`, `moved` (`packages/core/src/match.ts`); the runner's side section (`sideBosses`, `startSide`, `prepareSide`, `focusNow`); the dispatcher's `side*` functions (`boss-powers.ts`); `BATTLE_TOWER.rageScale` and `apart` (`settings.ts`) |
 | The climb | built: core `tower.ts`, `BATTLE_TOWER` in `packages/core/src/settings.ts`; the runner's `towerStrength` (`settings.towerFloor`) |
-| Saving | built: `packages/server/src/tower.ts` (`tower_runs`, `tower_best`, the routes' logic and `towerResponse`), routed from `api.ts`; `account-data.ts` (store `tower`); the sign-in merge in `accounts.ts` (`towerMoves`) |
+| Saving | built: `packages/server/src/tower.ts` (`tower_runs`, `tower_best`, the routes' logic and `towerResponse`), routed from `api.ts`; `account-data.ts` (store `tower`) |
 | The party | built: `packages/server/src/squads-party.ts` (kind "tower"), `squads-do.ts` (its START, plan, open line), `tower.ts` (the copies: `partyPlan`, `preparePartyFloor`, `commitPartyFloor`, `partyFloorWrite`), `lobby.ts` (`takeTowerEnds`), `lobby-do.ts` (`towerQueue`), `town-chat.ts` (the "party" line); app `tower-party.ts`, `town/TowerDesk.tsx`, `town/TownChat.tsx`, `screens/TowerResult.tsx` (`TowerPartyResult`) |
 | The screens | built (solo): the town's tower (`town/TowerDesk.tsx`, `shops/tower-floor.ts`, `tower-floor-scene.ts`, `tower-floor-art.ts`, Town.tsx), `TowerBar.tsx`, `TowerResult.tsx`, app `tower.ts`; no screen and no home card (Eric, Nov 19: the town's clerk only) |
 
@@ -854,17 +852,17 @@ rules (Chandy in every order: a mate in one brings no Dodge, your mate is a mate
 for every boss in a pair and two threes (on main; a PR plays 1 in 4: `KIT_PAIR_SHARE`; more by hand: `KIT_PARITY_SIDES`); core `tower.test.ts` (the design's table, the deal over 300 seeds and two pools, the run's steps and lives, finding 7's start) and the runner's
 side of finding 7 in `several-bosses.test.ts`; server `tower.test.ts` (the index, every route's happy path and refusals, a result once and
 only for the floor started, the same result sent again, a win too soon, a free leave against a counted one, a floor whose bosses rest
-since it began, a deal that doesn't parse, the best and its cap, an admin's quick win taken and a player's refused, the merge, the download and deleting; lives: a life spent and the climb
-on, the third loss out, a run saved before lives, floor 99 lost, a counted leave, lives through the merge) and
+since it began, a deal that doesn't parse, the best and its cap, an admin's quick win taken and a player's refused, the download and deleting; lives: a life spent and the climb
+on, the third loss out, a run saved before lives, floor 99 lost, a counted leave) and
 `account-data.test.ts` (Ann's climb in every store's world); `e2e/account-delete.spec.ts` (a climb on the local D1: its `e2e/areas.json`
 entry, "The Battle Tower's saving"); `e2e/battle-tower.spec.ts` (the clerk, the elevator, floor 1 won, back in the room, up to floor 2's bar, a reload rejoining, a loss costing a
 life (a heart greyed in the room and the strip) and the climb going on, the third loss ending the run with its floors lost,
 a free leave down to the lobby, Continue after a reload, no Last Stand, an admin's 🏆 winning floor 1 and riding up); the party: server `tower-party.test.ts` (copies to every member,
 climbing on together only with the run's own members, someone new a new run once each agreed, a leave, the room's ends, a crate floor,
-alone, the merge and deleting, the party's plan, START and open line; lives (Nov 20): a loss a life on every copy alike, a counted leave
+alone, deleting, the party's plan, START and open line; lives (Nov 20): a loss a life on every copy alike, a counted leave
 on the leaver's alone, the fewest lives climbing on together, the third loss out, a life spent in the room never given back by going back
 below it, lives spent alone coming back; since the review of #835: floors won alone never carrying a party
-up, a deleted account's seat, the merge naming the account once, the line's lapse, Kick during a floor, the plan's floors going back, the
+up, a deleted account's seat, the line's lapse, Kick during a floor, the plan's floors going back, the
 town's one line an account, the clerk's list) and `tower-party-do.test.ts` (the party's Durable Object on a fake runtime: START's plan changed since READY,
 the room made but the commit refused, the raid kill switch, the open line's checks and lapse; the room's writes, `writeTowerEnds`), app
 `tower.test.ts` (the plan's words), and `e2e/tower-party.spec.ts` (two pages: Invite friends, the friend's Accept, READY and START, both
