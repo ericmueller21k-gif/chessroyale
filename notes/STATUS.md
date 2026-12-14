@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 09:05: #1419 review done, fixes pushed
+- #1419 review: no H or M; 3 L fixed in 56e693ea (wording; no sign-up in place either; a new retry test that's been shown to fail when its code is broken). PR body updated. Full e2e on 56e693ea: watcher blxr3r8dm. Delta review (Opus high): session_01JuCWRrUeZvxzkgGULABzUH.
+- Follow-up after #1419: delete signInOnce's dead guest branch (session delete and the signupAfterGuest count, which stays at 0). Ask whether the funnel's "signup after guest" row should go too.
+- Main: cf684700's run is in progress (watcher bgj1ak60g). #1420 (alfil test fix) CI: watcher bvznheley.
+
 ## Dec 14, 09:10: main red on 157a1b66 (flaky only); fix #1420
 - Main 157a1b66 (#1415): 1430 passed, 1 flaky (alfil.spec:215: the trigger was refused because his own meter's Slam was under way when he took your queen). b5a3abc0's run was cancelled (superseded); cf684700 is running (watcher bgj1ak60g).
 - Fix: #1420 (claude/alfil-slam-test). No queen trade while a Slam is pending, and a refused trigger is asked again each turn. Passed twice locally. Watcher on CI. While main is red, only fixes merge: #1419 waits for this.
