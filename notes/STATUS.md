@@ -1,3 +1,5 @@
+**Dec 14 06:25Z. ERIC: GUESTS LOCKED DOWN.** Guests: solo bosses only (no 50v50, bots, town, multiplayer), 15-minute trial then a "trial ended, sign up (any email)" screen, end screen wiped, nothing stored or spent on servers, no carry-over. Brief guest-lockdown.md (Opus xhigh, full lane) NEXT after the #1414 review (ahead of the bloat sweep). #1414: director removing fightsMove, guests get no fighter row (decision 2026-12-14-no-guest-carryover.md).
+
 **Dec 14 06:10Z.** Main d693393a GREEN 1432/0/0 and LIVE (Big Top Tower). #1414 CI ba825gt5n + review helper session_01JuCWRvFG1gQYmXAWfmYirV running.
 
 **Dec 14 06:05Z.** recluse-stats DONE (helper archived): PR #1414 (23954ff6; draft; full-e2e label; subscribed). Independent review helper (Opus xhigh, alone; brief review-recluse-stats.md) starting. Bloat sweep still queued behind it. Main d693393a watcher bptas4m1d.
