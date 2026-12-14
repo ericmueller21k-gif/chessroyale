@@ -5,11 +5,11 @@ a multi-hit combo on it and kills it … once per game … don't add that to the
 `docs/areas/bosses.md` (the Stranger's row, "Soul Blade's scene").
 
 Calls made:
-- **No engine answer, or one off the list:** the first pair on the server's list lands (his piece with the fewest moves, your most active
-  rook), not "nothing" (the brief's): the scene needs a pair, and every pair is the same fair trade.
-- **It waits** while no pair fits; the warning waits until he has a minor and you a rook. His move follows in the same turn.
-- **The halves** are the board's own drawing cut along a jagged tear, so they match any piece set.
-- **Three stab heights** (down, up, low): a blade held flat reaches past his frame.
-- **`?power=soulblade`** starts on a developed position (`SOUL_TEST`), so it shows a mid-board bishop.
-- `hisLoss` reads only the crowd's move, so his own piece never plays his block. The music dips as in Gravity Well.
-- Lines are placeholders. Nobody has heard the sounds yet. The Handbook waits for a floor.
+- **No engine answer, or one off the list:** the server's first pair lands (his least active piece, your most active rook), not
+  "nothing" as the brief said: the scene needs a pair, and every pair is the same fair trade.
+- **It waits** while no pair fits, and its warning waits for a minor of his and a rook of yours. His move follows in the same turn.
+- **The halves** are the board's own drawing cut along a tear, so they match any piece set.
+- **Three stab heights:** a blade held flat reaches past his frame.
+- **`?power=soulblade`** starts with his bishops developed (`SOUL_TEST`).
+- `hisLoss` reads only your move, so his own piece never plays his block. The music dips as in Gravity Well.
+- Lines are placeholders; nobody has heard the sounds yet; the Handbook waits for a floor.
