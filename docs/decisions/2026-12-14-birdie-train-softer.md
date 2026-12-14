@@ -12,7 +12,7 @@ it put me in check. So I literally had to sacrifice my queen, and it was bad."
 - **Sometimes an empty line:** at `emptyLineChance` (1/3, the seed's roll for the turn: `emptyRoll`) the warning goes on a rank or file
   with none of your pieces (`emptyLines`; his own may stand there and step aside, as ever), the seed's pick among them. None is empty: a
   line with your piece, as before. It's warned and rides the same way (the same crossing, the same hold for the ride), and hits
-  nothing: no sign, the dock says one of his `BIRDIE_CLEAR_LINES` ("Clear track!", "All clear! Coo!", "Just passing!", the seed's
+  nothing: no sign, the dock says one of his `BIRDIE_CLEAR_LINES` ("Track's clear!", "All clear! Coo!", "Just passing!", the seed's
   `pick`, the same through your turn and as it's warned), and his ride's "Nothing hit!". The warning, its events and the ride carry
   `empty` (`square` and `piece` ""), so nothing reads a square from it.
 - **A real escape only:** a piece is a target only if it has an allowed move that takes it off the line (`trainLines`). A move along the

@@ -31,7 +31,7 @@ export const BIRDIE_LINES: Partial<Record<Beat, readonly string[]>> = {
  * warning and its event), the same on every device. Short enough to be whole in a phone's dock with his name ("Birdie: Bishop smashed!",
  * the longest of his dock lines, measured whole on Nov 24).
  */
-export const BIRDIE_CLEAR_LINES: readonly string[] = ["Clear track!", "All clear! Coo!", "Just passing!"];
+export const BIRDIE_CLEAR_LINES: readonly string[] = ["Track's clear!", "All clear! Coo!", "Just passing!"];
 
 /** The empty line's dock line for a pick (none: the first). */
 export const birdieClearLine = (pick: number | undefined): string => BIRDIE_CLEAR_LINES[Math.abs(pick ?? 0) % BIRDIE_CLEAR_LINES.length]!;

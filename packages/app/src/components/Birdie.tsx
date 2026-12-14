@@ -22,7 +22,7 @@ import { InPlace, PIECE_WORD, type BoardLayerProps, type BossUi, type Moment, ty
  *   `signal` cue the crossing lights on every square of the line (its bell), its lamps flashing through your turn, and a warning sign
  *   glows over the marked piece (WarnSign) until it moves or his train reaches it. The dock says what to do through your turn ("Move your
  *   knight!": refused.ts, trainLine). A line with none of your pieces (`empty`, Dec 13): the same crossing, no sign (no piece of yours
- *   to mark), and his empty line's words in the dock ("Clear track!": birdieClearLine); it rides as a miss does ("Nothing hit!").
+ *   to mark), and his empty line's words in the dock ("Track's clear!": birdieClearLine); it rides as a miss does ("Nothing hit!").
  * - **His train** (`trainSmash`, at the start of his turn as your move lands, while he thinks): he ducks into his cab and it pulls away
  *   (his `depart`, in his spot), then the train rides the line across the board from his side, every piece on the line stepping aside as
  *   it comes and back after its tail, and the piece you left there is smashed as the train's nose reaches it (the smash); spared (the
