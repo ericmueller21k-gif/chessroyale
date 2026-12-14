@@ -98,6 +98,7 @@ import {
   helpsBy,
 } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
+import { fightRow, fightStrength, type FightKind, type FightRow, type FightStart } from "./recluse-stats.ts";
 
 /**
  * A Battle Tower party floor's end for one member's copy, as its match room counted it (server tower.ts partyFloorWrite): the party's
@@ -478,6 +479,13 @@ export interface LobbyRecord {
   resultsSaved?: boolean;
   /** Results waiting to be written (lobby-do.ts), oldest first; each leaves only once written. */
   saveQueue?: PendingResult[];
+  /**
+   * A fight against the Hidden Boss (recluse-stats.ts; Eric, Dec 13: his measuring stick): kept from his first intro (its start, the
+   * people then with their ratings, his settings) for its row as the match ends (recluseFight).
+   */
+  recluseFight?: FightStart;
+  /** That fight's row, waiting to be written (lobby-do.ts writeResults, beside the results); `failedAt`: its first failed try. */
+  recluseRow?: FightRow & { failedAt?: number };
   /** Crowd augments: the move clock as voted (seconds), and this cut's votes. */
   moveClock?: number;
   augmentVotes?: Record<string, Augment>;
@@ -3264,6 +3272,8 @@ export class LobbyCore {
       // (The Hidden Boss's child beaten, his fall over (he grew up: the fall path below, his rules' fallMs): a new match against his
       // adult form, the next of his forms (RECLUSE_FORMS), from the starting position, with its own intro, as solo's nextForm.)
       if (runner.boss.form === "child" && runner.boss.result === "crowd") {
+        // (His measuring stick: the moves his child form lasted, for the fight's row: recluse-stats.ts.)
+        if (this.r.recluseFight) this.r.recluseFight.childPlies = this.formPlies();
         runner.nextBossForm();
         this.r.winForm = undefined;
         this.r.bossIntroDone = false;
@@ -3271,6 +3281,7 @@ export class LobbyCore {
       if (!this.r.bossIntroDone) {
         // The boss arrives: it takes over from an even position of the game just played.
         this.r.bossIntroDone = true;
+        this.noteRecluseFight();
         this.r.phase = "boss";
         // Its brain for the battle: on Maia, the host starts loading it during the intro.
         this.r.bossBrain = this.bossBrainNow();
@@ -5404,6 +5415,60 @@ export class LobbyCore {
   }
 
   /**
+   * His measuring stick (recluse-stats.ts; Eric, Dec 13): a fight against the Hidden Boss begins (his first intro): its start, the
+   * people in it now (as they joined) with their accounts and the ratings stored on them, the bots beside them, and his settings in
+   * force. Once a fight (his adult form's intro, after the child's, adds nothing).
+   */
+  private noteRecluseFight() {
+    const runner = this.runner;
+    const boss = runner?.boss;
+    if (!runner || !boss || boss.id !== HIDDEN_ROOM.boss || this.r.recluseFight) return;
+    const ids = new Set(runner.alive().map((p) => p.id));
+    const people = this.r.humans
+      .filter((h) => ids.has(h.id))
+      .map((h) => ({ player: h.id, account: this.r.accounts?.[h.id] ?? null, rating: typeof h.rating === "number" && Number.isFinite(h.rating) ? h.rating : null }));
+    this.r.recluseFight = { at: this.io.now(), people, bots: Math.max(0, ids.size - people.length), strength: fightStrength(boss.elo, boss.form === "child") };
+  }
+
+  /** Moves on the boss's board (both sides') in the form he's in now. */
+  private formPlies(): number {
+    const runner = this.runner;
+    const board = runner ? runner.boards.get(runner.state.boards[0]!) : undefined;
+    return board && runner?.boss ? Math.max(0, board.history.length - (runner.boss.startPly ?? 0)) : 0;
+  }
+
+  /**
+   * The Hidden Boss's fight's row (recluse-stats.ts), once the match is over: null for any other match, or one whose fight never began
+   * (his intro never came). From what the fight kept at its start, how phase 1 ended (the form, its result, how) and phase 2's boards.
+   * A test fight is marked (a test switch made the lobby, an admin's 🏆 or ultimate trigger, a practice seat, or his room filled by an
+   * admin's test bots: the room's only bots), and the admins' totals leave it out.
+   */
+  recluseFight(): FightRow | null {
+    const start = this.r.recluseFight;
+    const runner = this.runner;
+    const boss = runner?.boss;
+    if (!start || !runner || !boss || this.r.phase !== "results") return null;
+    const p2 = this.r.recluse2;
+    const party = this.r.party;
+    const kind: FightKind = party?.room ? "room" : party?.tower ? "tower" : !this.settings.raid ? "final" : party ? "party" : "raid";
+    const practice = this.r.humans.some((h) => h.practice) || (this.r.left ?? []).some((l) => l.practice);
+    return fightRow({
+      code: this.r.code,
+      start,
+      endedAt: this.r.endedAt ?? this.io.now(),
+      kind,
+      test: !!this.r.overrides?.tested || practice || !!(party?.room && party.bots > 0),
+      form: p2 || boss.form !== "child" ? "adult" : "child",
+      result: boss.result ?? null,
+      timedOut: !!start.timedOut || runner.bossTimedOut,
+      movesOut: boss.crowdMoves >= this.settings.bossMaxMoves,
+      noResult: this.r.recluse1?.none !== undefined,
+      plies: this.formPlies(),
+      phase2: p2 ? { boards: p2.state.boards.map((b) => ({ player: b.player, result: b.result, hearts: b.hearts, plies: b.board.history.length })), noResult: !!p2.done?.noResult, beaten: !!p2.done?.beaten } : null,
+    });
+  }
+
+  /**
    * A fight against the Hidden Boss (a raid against him: his room's): how many of his forms it beat, for the profile's match history
    * (core's recluseFormsAt): won, all three; else the forms that fell (the four boards once his phase 2 began here, `recluse2`; else
    * the form he's in, counted once it fell: a leaver in the child's fall beat one). Nothing for any other match.
@@ -5530,6 +5595,8 @@ export class LobbyCore {
     const runner = this.runner!;
     this.owedAtEnd();
     this.phase2Result();
+    // (The Hidden Boss's bullet clock ran out: the runner keeps it for this event only; his fight's row reads it later: recluseFight.)
+    if (this.r.recluseFight && runner.bossTimedOut) this.r.recluseFight.timedOut = true;
     const p2 = this.r.recluse2;
     for (const p of runner.state.players) this.r.placements[p.id] = p.placement!;
     this.r.phase = "results";

@@ -7,7 +7,7 @@
  * item ledger's backfill (POST /api/admin/ledger/backfill: ledgerBackfill below).
  */
 import { frontDoorSection, funnelCounts } from "./funnel.ts";
-import { ACTIVITY_LINES, FRIEND_BOTS, OPS } from "@chessroyale/core";
+import { ACTIVITY_LINES, FRIEND_BOTS, OPS, RECLUSE_STATS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, type Sql } from "./accounts.ts";
 import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from "./admin.ts";
 import { cleanOrder } from "./purchases.ts";
@@ -19,6 +19,7 @@ import { health, type Health } from "./health.ts";
 import { alertState, alertsStatus, SIGNALS, type AlertEnv, type Signal } from "./alerts.ts";
 import { backfillLedger, ledgerCheck } from "./ledger.ts";
 import { friendBots } from "./friend-bots.ts";
+import { fightDays, fightsView, pct, strengthLabel, type BandLine, type FightListed, type FightsView, type Rate } from "./recluse-stats.ts";
 import type { EngineEnv } from "./engine.ts";
 import type { Env } from "./index.ts";
 
@@ -73,8 +74,18 @@ export async function handleOpsAdmin(request: Request, env: OpsEnv): Promise<Res
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
   const kind = REPORT_KINDS.find((k) => k === url.searchParams.get("kind")) ?? "";
   const found = /^[A-Z2-9]{6}$/.test(id) ? await reportById(sql, id) : null;
-  const [errors, reports, h, alerts, bots, front] = await Promise.all([topErrors(sql, now, 30, q), latestReports(sql, 50, kind), health(env, sql, now), alertsView(env, sql), friendBots(sql, user!.id, now), funnelCounts(sql, now)]);
-  return adminPage("Ops", page(user!.email!, { ...h, alerts }, { id, q, kind }, found, errors, reports) + frontDoorSection(front) + botsSection(bots));
+  // (The Hidden Boss's fights: `?fights=N`, the last N days; RECLUSE_STATS.days by default.)
+  const days = fightDays(url.searchParams.get("fights"));
+  const [errors, reports, h, alerts, bots, front, fights] = await Promise.all([
+    topErrors(sql, now, 30, q),
+    latestReports(sql, 50, kind),
+    health(env, sql, now),
+    alertsView(env, sql),
+    friendBots(sql, user!.id, now),
+    funnelCounts(sql, now),
+    fightsView(sql, now, days),
+  ]);
+  return adminPage("Ops", page(user!.email!, { ...h, alerts }, { id, q, kind }, found, errors, reports) + frontDoorSection(front) + recluseSection(fights) + botsSection(bots));
 }
 
 /** Alerts to Discord (alerts.ts): on or off and why, and what's paging now. */
@@ -131,6 +142,55 @@ async function supportRefund(request: Request, env: OpsEnv): Promise<Response> {
     status: r.ok ? 200 : 409,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   });
+}
+
+/** Where a fight was, in words (recluse-stats.ts FightKind). */
+const FIGHT_WHERE: Record<FightListed["kind"], string> = { room: "His room", tower: "Battle Tower", party: "Boss party", raid: "Raid", final: "50 v 50 final" };
+
+/** How far a listed fight got, in words. */
+function fightReached(f: FightListed): string {
+  if (f.boards_won !== null) return `Phase 2, ${f.boards_won} of 4 boards won`;
+  if (f.man_beaten) return "Beat the man";
+  return f.child_beaten === 0 ? "The child" : "The man";
+}
+
+/**
+ * The Hidden Boss's fights (recluse-stats.ts; Eric, Dec 13: "It should have its separate sort of measuring stick"): his online fights in
+ * the window added up by the team's rating band, a table for each of his strength settings in force (the newest first), and the latest
+ * few. A rate shows its count and what it's out of; a dash, out of nothing.
+ */
+function recluseSection(v: FightsView): string {
+  const rate = (r: Rate) => {
+    const p = pct(r);
+    return p === null ? "–" : `${p}% <span class="muted">(${r.n} of ${r.of})</span>`;
+  };
+  const num = (n: number | null) => (n === null ? "–" : String(n));
+  const line = (l: BandLine, all = false) =>
+    `<tr><td>${all ? "<b>All</b>" : esc(l.name)}</td><td>${l.fights}</td><td>${num(l.avgRating)}</td><td>${rate(l.childBeaten)}</td><td>${rate(l.manBeaten)}</td><td>${rate(l.phase2Won)}</td><td>${num(l.boardsWon)}</td><td>${num(l.heartsLost)}</td><td>${rate(l.won)}</td><td>${l.noResult}</td></tr>`;
+  const head =
+    "<tr><th>Team's rating</th><th>Fights</th><th>Avg rating</th><th>Child beaten</th><th>Man beaten</th><th>Phase 2 won</th><th>Boards won</th><th>Hearts lost</th><th>Team won</th><th>No result</th></tr>";
+  const tables = v.tables
+    .map(
+      (t) => `<p><b>${esc(strengthLabel(t.strength, t.raw))}</b> · latest fight ${when(t.last)}</p>
+<div class="scroll"><table>${head}${t.bands.map((l) => line(l)).join("")}${t.bands.length > 1 ? line(t.all, true) : ""}</table></div>`,
+    )
+    .join("");
+  const latest = v.latest
+    .map(
+      (f) =>
+        `<tr><td>${when(f.at)}</td><td>${FIGHT_WHERE[f.kind] ?? esc(f.kind)}${f.test ? ' <span class="muted">(test)</span>' : ""}</td><td>${f.people}${f.bots ? ` + ${f.bots} ${f.bots === 1 ? "bot" : "bots"}` : ""}</td><td>${num(f.avg_rating)}</td><td>${fightReached(f)}</td><td>${esc(f.outcome)} (${esc(f.how)})</td></tr>`,
+    )
+    .join("");
+  return `<h2 id="recluse-fights">The Hidden Boss's fights</h2><div class="card">
+<p class="muted">His online fights in the last ${v.days} ${v.days === 1 ? "day" : "days"}, test fights left out (${v.tests} in the window). A fight's band is its
+team's average rating at its start (people only). Child beaten is of the fights that met him; Man beaten and Team won are of every fight;
+Phase 2 won is of the fights that reached phase 2 and were decided. Boards won (of 4) and Hearts lost (the people's boards) are the
+average of those phase 2 fights.</p>
+<form class="row" method="get" action="/admin/ops#recluse-fights"><label>Days <input type="number" name="fights" min="1" max="${RECLUSE_STATS.maxDays}" value="${v.days}"></label><button>Show</button></form>
+${tables || '<p class="muted">No fights in this window.</p>'}
+<p><b>The latest fights</b> (tests too)</p>
+<div class="scroll"><table><tr><th>Started</th><th>Where</th><th>People</th><th>Avg rating</th><th>Reached</th><th>Result</th></tr>
+${latest || '<tr><td colspan="6" class="muted">None.</td></tr>'}</table></div></div>`;
 }
 
 /**
