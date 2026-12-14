@@ -16,7 +16,7 @@ import { applyOp, cond, foldBonus, keyFor, leg, ledgerAccount, opKeys, opStateme
  *     crates and XP.levelKeys keys, every XP.bossCrateEvery-th also a boss crate to pick (the wallet's `boss_picks`). Paid at a counted
  *     game for every paying level up to your level now that isn't paid yet (at most XP.levelsPerGame a game, and since Dec 3 at most
  *     SOLO_PAY.waitingPerGame beyond those the game reached itself: payLevels), so a level reached in a game on one device's word
- *     (SOLO_PAY), before phase 2, through a guest's merge or a test switch, or while rewards were paused, is paid by the next counted games; never
+ *     (SOLO_PAY), before phase 2, through a guest's merge (before Dec 14) or a test switch, or while rewards were paused, is paid by the next counted games; never
  *     twice (one op per level), never a level a guest merged into the account was paid already (Nov 10), and never one the levels of
  *     1,000 XP paid already (Nov 20: `level:<old level>:<ledger id>` ops, mapped onto today's levels by paidLevels).
  *   - **The Crate Bonus** (Nov 26; LEVEL_CRATE_BONUS, a daily quest's drop: coin-boost.ts): while it has level-ups left, a paying level's
@@ -488,7 +488,7 @@ export async function seriesHoldings(
 }
 
 /**
- * Old crates (the wallet's `crates`: Squads' placements before Nov 9, and a guest's merged in) into crates of XP.rewardCrate, as the
+ * Old crates (the wallet's `crates`: Squads' placements before Nov 9, and a guest's merged in before Dec 14) into crates of XP.rewardCrate, as the
  * locker is read: one op of a leg out of the wallet's count and a leg into the series, guarded by the count still being there (two
  * reads at once: one of them moves them). Nothing to do for almost everyone: one read.
  */

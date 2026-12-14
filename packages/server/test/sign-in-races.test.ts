@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SIGN_IN } from "@chessroyale/core";
-import { createGuest, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode } from "../src/accounts.ts";
+import { createGuest, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
 import { identityHashes } from "../src/identity.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -79,6 +79,29 @@ describe("Google after an email sign-up, and two tabs signing in (the outside au
     await signInWithIdentity(sql, guest, "email", "new@example.com", {}, 1200);
     expect((await signInWithIdentity(sql, guest, "google", "sub-pat", { email: "pat@gmail.com", link: true }, 1300)).id).toBe(pat.id);
     expect((await getUser(sql, guest.id))!.email).toBe("new@example.com");
+    const googleHash = (await identityHashes({ email: null, google_sub: "sub-pat" }))[0]![1];
+    expect(db.prepare("SELECT user_id FROM fairplay_identities WHERE kind = 'google' AND hash = ?").get(googleHash)).toEqual({ user_id: pat.id });
+  });
+
+  it("a Google sign-in whose keeping of its id fails once: tried again, it finds the account by its Google id and still keeps it for a pooled account (keptIdentities on every Google sign-in, not only the link: the review of #1419, L3)", async () => {
+    const { sql, db } = await setup();
+    const pat = await signInWithIdentity(sql, null, "email", "pat@gmail.com", {}, 1000);
+    await setCase(sql, pat.id, "pool", "detection", "level ban: test", 1050);
+    // (The first batch that keeps a fair-play id fails, as a write lost to another tab would: the link before it has landed.)
+    let failed = false;
+    const flaky: Sql = {
+      ...sql,
+      batch: async (list) => {
+        if (!failed && list.some((x) => x.sql.includes("fairplay_identities"))) {
+          failed = true;
+          throw new Error("lost the race");
+        }
+        return sql.batch(list);
+      },
+    };
+    expect((await signInWithIdentity(flaky, null, "google", "sub-pat", { email: "pat@gmail.com", link: true }, 1100)).id).toBe(pat.id);
+    expect(failed).toBe(true);
+    expect((await getUser(sql, pat.id))!.google_sub).toBe("sub-pat");
     const googleHash = (await identityHashes({ email: null, google_sub: "sub-pat" }))[0]![1];
     expect(db.prepare("SELECT user_id FROM fairplay_identities WHERE kind = 'google' AND hash = ?").get(googleHash)).toEqual({ user_id: pat.id });
   });

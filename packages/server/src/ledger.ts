@@ -12,7 +12,7 @@ import type { Sql, Stmt } from "./accounts.ts";
  * if the op's guard holds (`when`: it can pay, it's earned) and the op isn't there yet; every other leg and every balance write go in
  * only if that first leg is this attempt's (its nonce). So a replay or a race changes nothing the second time, and a refused op
  * writes nothing. The ledger names no player: each account has a random ledger id (`ledger_accounts`), dropped when the account is
- * deleted or merged, so its rows stay but name nobody (as deleted results do). (Only types come from accounts.ts: it imports this
+ * deleted (or, before Dec 14, merged into another), so its rows stay but name nobody (as deleted results do). (Only types come from accounts.ts: it imports this
  * file's schema while it loads.)
  *
  * Bought coins (Nov 26, payments PR 5; purchases.ts, docs/areas/payments.md): each purchase's coins still unspent (`purchases.remaining`)
@@ -106,7 +106,7 @@ export interface LedgerAccount {
   account: string;
 }
 
-/** An account's ledger id, made the first time it's needed. Null: no such account (deleted, or merged into another). */
+/** An account's ledger id, made the first time it's needed. Null: no such account (deleted; or, before Dec 14, merged into another). */
 export async function ledgerAccount(sql: Sql, userId: string): Promise<LedgerAccount | null> {
   const read = async () => (await sql.first<{ account: string }>("SELECT account FROM ledger_accounts WHERE user_id = ?", userId))?.account;
   const account =

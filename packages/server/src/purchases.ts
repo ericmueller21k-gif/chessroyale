@@ -553,7 +553,7 @@ export interface PaidSession {
 
 /**
  * What a credit did: paid now, paid before (a second call pays nothing), or why it paid nothing. `gone`, `guest` and `closed`: no
- * account to credit (deleted or merged away; a guest's; closed since the checkout, PR 6: a closed account can't buy), and the row says
+ * account to credit (deleted, or merged away before Dec 14; a guest's; closed since the checkout, PR 6: a closed account can't buy), and the row says
  * what's to do: `unclaimed`, the payment recorded just now or before (PR 8 refunds it at once); `paid`, the coins were credited before.
  */
 export type Credit =
@@ -577,7 +577,7 @@ const paidRow = (s: PaidSession, now: number, status: "paid" | "unclaimed", guar
     ...guard.params,
   );
 
-/** Why an account can't be credited: gone (deleted, or merged into another), a guest's, or closed (PR 6). Null: it can. */
+/** Why an account can't be credited: gone (deleted, or merged into another before Dec 14), a guest's, or closed (PR 6). Null: it can. */
 async function nobodyToCredit(sql: Sql, userId: string): Promise<NoCredit | null> {
   const user = await sql.first<{ email: string | null; google_sub: string | null; closed_at: number | null }>("SELECT email, google_sub, closed_at FROM users WHERE id = ?", userId);
   return !user ? "gone" : buyRefusal(user) ? "guest" : user.closed_at !== null ? "closed" : null;
