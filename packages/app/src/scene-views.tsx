@@ -25,6 +25,7 @@ import { DuelFront } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { GameFrame } from "./components/FrontMenu.tsx";
+import { TrialEnded } from "./components/TrialEnded.tsx";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
 import { sceneGame } from "./xp.ts";
@@ -429,6 +430,8 @@ export const VIEWS: Record<string, () => VNode> = {
     </GameFrame>
   ),
   squads: () => <SquadsScene />,
+  // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
+  trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
 };
 
 /** A scene's screen (main.tsx), in the page's `#app`. */

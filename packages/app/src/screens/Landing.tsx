@@ -6,7 +6,7 @@ import { AntiCheatIcon, ChessFirstIcon, RankProtectionIcon } from "../components
 import { useMedia } from "../components/QuickChat.tsx";
 import { media } from "../media";
 import { useTheme } from "../theme.ts";
-import { FRONT_DOOR } from "@chessroyale/core";
+import { FRONT_DOOR, GUEST_LINES } from "@chessroyale/core";
 import { CHESS_FIRST } from "../handbook/chess-first.ts";
 import { LANDING_SLIDES, SOUND_CREDIT, type LandingSlide } from "../landing-slides.ts";
 
@@ -310,7 +310,7 @@ export function LandingScreen({
                   <button type="button" class="lp-guest-link" onClick={guest}>
                     Play as a guest
                   </button>
-                  <p class="muted small landing-note">As a guest you can play three bosses, bots and one 50 v 50 a day. Everything else needs an account.</p>
+                  <p class="muted small landing-note">{GUEST_LINES.landing}</p>
                 </div>
               )}
             />

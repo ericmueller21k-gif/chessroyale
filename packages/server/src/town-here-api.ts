@@ -1,4 +1,4 @@
-import { GUEST_LINES, TOWN_MAP, TOWN_TABLES, pawnColorOf, stoolSquare, type ItemLook, type PawnColor } from "@chessroyale/core";
+import { TOWN_MAP, TOWN_TABLES, pawnColorOf, stoolSquare, type ItemLook, type PawnColor } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { looksOf } from "./locker.ts";
 import { readJson } from "./body.ts";
@@ -92,7 +92,7 @@ export async function townHereResponse(
   request: Request,
   sql: Sql,
   hub: HereHub,
-  a: { token: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean; guestsOut?: boolean },
+  a: { token: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean },
   now: number,
 ): Promise<Response> {
   // (Read within the cap, body.ts: a bigger one is never held.)
@@ -101,8 +101,7 @@ export async function townHereResponse(
   if (a.tooYoung) return json({ others: [], tables: [] });
   const id = await signedInReader(sql, a.token, now);
   const room = !a.testSwitches ? "town" : typeof body.room === "string" && /^[\w-]{1,40}$/.test(body.room) ? `test:${body.room}` : `alone:${id ?? "guest"}`;
-  // A guest watches (no pawn, no names); where sign-in is set up, a guest has no town (Dec 2, guest.ts): the sign-up line.
-  if (!id && a.guestsOut) return json({ message: GUEST_LINES.town, signUp: true }, 403);
+  // A guest watches (no pawn, no names) where sign-in isn't set up; where it is, a guest never gets here (the guest gate, guest-gate.ts).
   if (!id) return json(body.leave === true ? { others: [], tables: [] } : await hub.townWatch(room));
   if (body.leave === true) {
     await hub.townHere(id, "", room, null);

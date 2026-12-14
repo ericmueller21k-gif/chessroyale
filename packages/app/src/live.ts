@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { FRONT_DOOR, LIVE_LINE, type Activity } from "@chessroyale/core";
+import { limitedGuest } from "./account.ts";
 
 /**
  * The live line ("214 online · 1,234 games played today") and the playing-now list, from GET /api/live.
@@ -112,7 +113,9 @@ async function poll() {
   if (inFlight) return;
   inFlight = true;
   try {
-    if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+    // (Not for a guest where sign-in is set up, Dec 14: nothing is asked of our server for them, account.ts limitedGuest. Signed in later,
+    // the next beat asks as ever.)
+    if ((typeof document === "undefined" || document.visibilityState !== "hidden") && !limitedGuest()) {
       const rs = [...riders];
       const q = new URLSearchParams(rs.map((r) => r.query()).filter(Boolean).join("&"));
       if (busy) q.set("busy", "1");

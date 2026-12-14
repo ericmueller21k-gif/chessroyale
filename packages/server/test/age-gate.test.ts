@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AGE_GATE, AGE_STEP_LINE, TOO_YOUNG_LINE } from "@chessroyale/core";
-import { ensureSchema, markAgeOk, signInWithIdentity, startEmailCode } from "../src/accounts.ts";
+import { createGuest, ensureSchema, markAgeOk, signInWithIdentity, startEmailCode } from "../src/accounts.ts";
 import { ageAnswer, handleAccountApi } from "../src/api.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -174,16 +174,19 @@ describe("the age gate: Sign up (the answer first)", () => {
 });
 
 describe("the age gate: Sign in without the question (Eric, Nov 12)", () => {
-  it("known and answered, by email: a fresh device signs in with no question, its guest's progress moves, and nothing about its age changes", async () => {
+  it("known and answered, by email: a fresh device signs in with no question, nothing of a guest's moves (Dec 14), and nothing about its age changes", async () => {
     const s = await setUp();
     const ann = await account(s, "email", "ann@example.com");
     const p = phone(s);
-    const guest = (await p.call("/api/me")).body.user.id as string;
+    // (A guest account from before Dec 14, with a game: since then a guest has none where sign-in is set up, and nothing of one carries.)
+    const old = await createGuest(s.sql, Date.now());
+    p.jar.set("hc_session", old.token);
+    const guest = old.user.id;
     await s.sql.run("INSERT INTO results (id, user_id, mode, online, placement, players, played_at) VALUES (77, ?, 'classic', 0, 3, 100, 1)", guest);
     expect((await p.post("/api/auth/email/start", { email: "ann@example.com" })).body).toEqual({ ok: true });
     const ok = await p.post("/api/auth/email/verify", { email: "ann@example.com", code: s.sent[0]!.code });
     expect(ok.body.user).toMatchObject({ id: ann.id, signedIn: true, email: "ann@example.com" });
-    expect(s.db.prepare("SELECT user_id FROM results WHERE id = 77").get()).toEqual({ user_id: ann.id });
+    expect(s.db.prepare("SELECT user_id FROM results WHERE id = 77").get()).toEqual({ user_id: guest });
     expect(s.db.prepare("SELECT age_ok_at FROM users WHERE id = ?").get(ann.id)).toEqual({ age_ok_at: ann.answeredAt });
     expect(p.setCookies.some((c) => c.startsWith("hc_age="))).toBe(false);
     // The code is used up: it doesn't sign in twice.
@@ -253,11 +256,12 @@ describe("the age gate: Sign in without the question (Eric, Nov 12)", () => {
     expect([asked.res.status, asked.body]).toEqual([403, { message: AGE_STEP_LINE, askAge: true }]);
     expect(withoutTries(s.dump())).toEqual(withoutTries(before));
     expect(s.db.prepare("SELECT COUNT(*) AS n FROM users WHERE email IS NOT NULL OR google_sub IS NOT NULL").get()).toEqual({ n: 0 });
-    // Old enough: the same code, and the guest becomes the account, keeping when.
+    // Old enough: the same code makes the account, keeping when. (A new one: a guest has no account of its own to become, Dec 14.)
     await p.answer(true);
     const done = await p.post("/api/auth/email/verify", { email: "new@example.com", code: s.sent[0]!.code });
-    expect(done.body.user).toMatchObject({ id: guest, signedIn: true, email: "new@example.com" });
-    expect((s.db.prepare("SELECT age_ok_at FROM users WHERE id = ?").get(guest) as { age_ok_at: number | null }).age_ok_at).not.toBeNull();
+    expect(done.body.user).toMatchObject({ signedIn: true, email: "new@example.com" });
+    expect(done.body.user.id).not.toBe(guest);
+    expect((s.db.prepare("SELECT age_ok_at FROM users WHERE id = ?").get(done.body.user.id) as { age_ok_at: number | null }).age_ok_at).not.toBeNull();
 
     // Too young instead: refused with the code in hand, nothing made, and this device can't sign in to anything after.
     const q = phone(s);
@@ -284,8 +288,10 @@ describe("the age gate: Sign in without the question (Eric, Nov 12)", () => {
     expect([...p.jar.values()].join(" ")).not.toMatch(/g-kid|kid@gmail/);
     await p.answer(true);
     expect(await google(p, "/")).toBe(`${origin}/?signin=google`);
-    expect((await p.call("/api/me")).body.user).toMatchObject({ id: guest, signedIn: true, google: true, email: "kid@gmail.com" });
-    expect((s.db.prepare("SELECT age_ok_at FROM users WHERE id = ?").get(guest) as { age_ok_at: number | null }).age_ok_at).not.toBeNull();
+    const made = (await p.call("/api/me")).body.user;
+    expect(made).toMatchObject({ signedIn: true, google: true, email: "kid@gmail.com" });
+    expect(made.id).not.toBe(guest);
+    expect((s.db.prepare("SELECT age_ok_at FROM users WHERE id = ?").get(made.id) as { age_ok_at: number | null }).age_ok_at).not.toBeNull();
   });
 
   it("a new identity for a signed-in account that has answered joins it with no question; one that hasn't is asked", async () => {
@@ -504,15 +510,15 @@ describe("the age gate: too young", () => {
     const me = (await p.call("/api/me")).body.user;
     expect(me).toMatchObject({ signedIn: true, name: "Ann" });
     expect((await p.call("/api/me", { method: "PATCH", body: JSON.stringify({ name: "Annie" }) })).body.user.name).toBe("Annie");
-    // Signed out, the guest on this device is under the gate.
+    // Signed out, the guest on this device is under the gate (and since Dec 14 has no account to rename: refused all the same).
     await p.post("/api/auth/logout", {});
-    expect((await p.call("/api/me", { method: "PATCH", body: JSON.stringify({ name: "Sam" }) })).res.status).toBe(403);
+    expect((await p.call("/api/me", { method: "PATCH", body: JSON.stringify({ name: "Sam" }) })).res.status).toBe(401);
     expect((await p.post("/api/auth/email/start", { email: "ann@example.com" })).body.tooYoung).toBe(true);
   });
 
-  it("its guest goes back to the default name and icon, and keeps them", async () => {
+  it("its guest goes back to the default name and icon, and keeps them (a guest account: where sign-in isn't set up, since Dec 14)", async () => {
     const s = await setUp();
-    const p = phone(s);
+    const p = phone({ env: { DB: (s.env as { DB: object }).DB }, fetcher: s.fetcher });
     await p.call("/api/me?name=Sam%20Lee");
     await p.call("/api/me", { method: "PATCH", body: JSON.stringify({ icon: "🦁" }) });
     expect((await p.call("/api/me")).body.user).toMatchObject({ name: "Sam Lee", icon: "🦁" });

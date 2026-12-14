@@ -17,7 +17,8 @@ import {
   type ChatPicks,
   type ChatSay,
 } from "@chessroyale/core";
-import { account, onAccountChange, saveChatPicks } from "../account.ts";
+import { account, limitedGuest, onAccountChange, saveChatPicks } from "../account.ts";
+import { guestTap } from "../signup-prompt.ts";
 import { play } from "../sound.ts";
 import { Glyph } from "./Glyph.tsx";
 
@@ -88,7 +89,18 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
   };
 
   return (
-    <section class="fd-section qp" aria-labelledby="qp-label" ref={box}>
+    // (A guest where sign-in is set up has no chat, Dec 14: the section greyed in place, any tap in it the sign-up prompt.)
+    <section
+      class={`fd-section qp${limitedGuest() ? " guest-locked" : ""}`}
+      aria-labelledby="qp-label"
+      ref={box}
+      onClickCapture={(e) => {
+        if (!limitedGuest()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        guestTap();
+      }}
+    >
       <h2 class="fd-label" id="qp-label">
         QUICK CHAT AND EMOJI
       </h2>

@@ -5,7 +5,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 
 ## How it works today
 
-- **No shop for guests where sign-in is set up** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): the shop icon, the side menu's Shop & crates, the profile's Open locker and its coin line, and Settings → Purchases show greyed and open the sign-up prompt (so does your pawn, in color); every write under `/api/shop/`, `/api/locker/` and `/api/buy/` refuses a guest with the sign-up line.
+- **No shop for guests where sign-in is set up** (Dec 2; since Dec 14, [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md)): the shop icon, the side menu's Shop & crates, the profile's Open locker and its coin line, and Settings → Purchases show greyed and open the sign-up prompt (so does your pawn, in color); the guest gate refuses a guest every route under `/api/shop`, `/api/locker` and `/api/buy` (reads too), with the sign-up line.
 
 - **Nothing here changes how a match is played or scored.** Everything is cosmetic.
 - **Its kill switch** (`PAUSE_SHOP`, [ops.md](ops.md) "Kill switches"): while it's set, the Shop and Crates tabs say

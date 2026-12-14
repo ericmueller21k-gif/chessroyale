@@ -81,8 +81,9 @@ async function signUp(s: Awaited<ReturnType<typeof setUp>>, session: string, ema
 describe("issue 1: a new session at every sign-in, and Sign out everywhere", () => {
   it("probe 1: signing up gives the browser a new session; a guest token copied earlier is dead", async () => {
     const s = await setUp();
-    // Someone opens the site on a shared computer: a guest session. They copy the cookie's value and walk away.
-    const copied = sessionOf(await s.call("/api/me"))!;
+    // Someone opens the site on a shared computer: a guest session. They copy the cookie's value and walk away. (Since Dec 14 a guest has
+    // no session where sign-in is set up: this is one from before, or made where sign-in wasn't set up.)
+    const copied = (await createGuest(s.sql, Date.now())).token;
     expect(copied).toBeTruthy();
     // The next person signs up on that browser (same cookie jar).
     const done = await signUp(s, copied, "victim@example.com");
@@ -117,12 +118,14 @@ describe("issue 1: a new session at every sign-in, and Sign out everywhere", () 
     const out = await s.call("/api/auth/logout/everywhere", { method: "POST", cookie: `hc_session=${here}` });
     expect(out.status).toBe(200);
     expect(((await out.json()) as { user: { signedIn: boolean } }).user.signedIn).toBe(false);
-    const guest = sessionOf(out)!;
+    // (Since Dec 14, where sign-in is set up, that guest has no session: nothing is made for it.)
+    expect(sessionOf(out)).toBeNull();
     expect(await userFromToken(s.sql, here, Date.now())).toBeNull();
     expect(await userFromToken(s.sql, other, Date.now())).toBeNull();
     expect((s.db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(me.id) as { n: number }).n).toBe(0);
-    // A guest's "everywhere" is its own session only: no other guest's or account's goes.
-    const bystander = sessionOf(await s.call("/api/me"))!;
+    // A guest's "everywhere" (a guest session from before Dec 14) is its own session only: no other guest's or account's goes.
+    const guest = (await createGuest(s.sql, Date.now())).token;
+    const bystander = (await createGuest(s.sql, Date.now())).token;
     expect((await s.call("/api/auth/logout/everywhere", { method: "POST", cookie: `hc_session=${guest}` })).status).toBe(200);
     expect(await userFromToken(s.sql, guest, Date.now())).toBeNull();
     expect(await userFromToken(s.sql, bystander, Date.now())).not.toBeNull();
@@ -396,10 +399,10 @@ describe("issue 4: what was never erased", () => {
   });
 
   it("probe 7: guests made by cookieless visits are erased once unused for GUEST.idleDays, in batches, with nothing left under their ids", async () => {
-    // (Unlike the probe: a first visit still makes a guest account (guests are accounts: their solo games, their name); what the audit
-    // found missing was the erase, so this checks that every one of them goes once it's idle, not that none is made.)
+    // (Unlike the probe: what the audit found missing was the erase, so this checks that every guest account goes once it's idle. Since
+    // Dec 14 a visit makes none where sign-in is set up (guest-limits.test.ts); these are the guests from before, or made where it isn't.)
     const s = await setUp();
-    for (let i = 0; i < 200; i++) await s.call("/api/me");
+    for (let i = 0; i < 200; i++) await createGuest(s.sql, Date.now());
     const ids = (s.db.prepare("SELECT id FROM users").all() as { id: string }[]).map((r) => r.id);
     expect(ids).toHaveLength(200);
     // One of them played a solo game and played online from a device (its device link), and one came back yesterday.

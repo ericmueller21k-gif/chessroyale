@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test, readsProfile } from "./helpers.ts";
-import { asSignedIn, openPlayWithFriends, openSoloBoss, pickMode } from "./helpers.ts";
-import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, guestBosses, playableBosses } from "@chessroyale/core";
+import { asSignedIn, openSoloBoss, pickMode, submitMove } from "./helpers.ts";
+import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses } from "@chessroyale/core";
 import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
 import { LANDING_SLIDES, SOUND_CREDIT } from "../packages/app/src/landing-slides.ts";
 
@@ -268,8 +268,8 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await expect(page.locator(".legal-draft").first()).toContainText("Draft");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
-  // A guest gets bots, a few bosses and one 50 v 50 a day (Dec 2); the rest asks you to sign up. No mode is picked until you tap one
-  // (Eric, Oct 18). The tap is counted for the day on the server (funnel.ts).
+  // A guest plays only the first few bosses (Dec 14); the rest asks you to sign up. No mode is picked until you tap one (Eric, Oct 18).
+  // The tap is counted for the day on the server (funnel.ts).
   const counted = page.waitForRequest((r) => r.url().endsWith("/api/auth/guest-start") && r.method() === "POST");
   const taps: string[] = [];
   page.on("request", (r) => void (r.url().endsWith("/api/auth/guest-start") && taps.push(r.method())));
@@ -280,20 +280,20 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   await pickMode(page, "50 v 50");
   // (One tap, one count: the review of #1225, S4.)
   expect(taps, "one tap sends one count").toEqual(["POST"]);
-  // Solo queue to start with (today's game); Bots plays 99 bots; lobbies ask you to sign in.
-  await expect(page.locator(".fd-hint")).not.toContainText("Solo vs 99 bots");
-  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
-  await expect(page.locator(".fd-hint")).toContainText("Solo vs 99 bots");
-  await openPlayWithFriends(page);
-  await expect(page.getByRole("button", { name: "Get friend code" })).toHaveCount(0);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Sign in to play online" })).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
-  // Remembered on this device.
-  await page.reload();
-  await pickMode(page);
-  await expect(page.locator(".fd-hint")).toContainText("Solo vs 99 bots");
-  // (Its link opens the sign-up prompt since Dec 2; "Have an account? Sign in" there opens the box at Sign in.)
-  await page.getByRole("button", { name: "Sign in to play online" }).click();
+  // 50 v 50 (Dec 14): its line says to sign up, PLAY and every way to be matched greyed, Bots too, each tap the sign-up prompt.
+  await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.mode);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toHaveClass(/guest-locked/);
+  const bots = page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ });
+  await expect(bots).toHaveClass(/\boff\b/);
+  await bots.click();
+  await promptShown(page, "Bots");
+  // Play with friends (a phone's Friends button): greyed, the prompt.
+  const friendsWay = page.locator(".fd-top-friends");
+  await expect(friendsWay).toHaveClass(/guest-locked/);
+  await friendsWay.click();
+  await promptShown(page, "Play with friends");
+  // (The line's link opens the sign-up prompt; "Have an account? Sign in" there opens the box at Sign in.)
+  await page.locator(".fd-hint").getByRole("button", { name: GUEST_LINES.mode }).click();
   await page.getByRole("dialog", { name: SIGN_UP_PROMPT.title }).getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // An old link to a lobby that has closed: the landing says so, and doesn't offer to join it.
@@ -348,9 +348,15 @@ async function promptShown(page: Page, why: string) {
   await expect(prompt(page)).toHaveCount(0);
 }
 
-test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile's coin line and Purchases, Party, ranked and the bosses past a guest's show greyed, each opening the sign-up prompt; its Sign up opens the landing's box (one way in, Dec 3)", async ({ page }) => {
+test("a guest where sign-in is set up (Dec 2; Dec 14): Chess Town, the shop, the profile's edit, coin line and Purchases, every mode but the bosses, Auto chess, Events and the bosses past a guest's show greyed, each opening the sign-up prompt; its Sign up opens the landing's box (one way in, Dec 3)", async ({ page }) => {
   await guestHome(page);
   const computer = test.info().project.name === "desktop";
+  // Auto chess and the Weekly Cup's card (Dec 14): greyed, the prompt.
+  for (const card of [page.locator(".fd-auto-card"), page.locator(".fd-events-card")]) {
+    await expect(card).toHaveClass(/guest-locked/);
+    await card.click();
+    await promptShown(page, "an Other modes card");
+  }
   // Chess Town (home's button, and a computer's side menu): greyed in place, the prompt.
   const town = page.locator(".fd-town");
   await expect(town).toHaveClass(/guest-locked/);
@@ -366,8 +372,12 @@ test("a guest where sign-in is set up (Dec 2): Chess Town, the shop, the profile
     await page.locator(".fd-side").getByRole("button", { name: "Chess Town" }).click();
     await promptShown(page, "the side menu's Chess Town");
   }
-  // Your profile's Open locker: greyed too, the prompt (the #1130 review's 8).
+  // Your profile's Edit name & icon (Dec 14) and Open locker (the #1130 review's 8): greyed, the prompt. (The page is made on the device.)
   await page.getByRole("button", { name: "View profile", exact: true }).or(page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Profile" })).filter({ visible: true }).first().click();
+  const edit = page.getByRole("button", { name: "Edit name & icon" });
+  await expect(edit).toHaveClass(/guest-locked/);
+  await edit.click();
+  await promptShown(page, "Edit name & icon");
   const locker = page.getByRole("button", { name: "Open locker" });
   await expect(locker).toHaveClass(/guest-locked/);
   await locker.click();
@@ -449,36 +459,63 @@ test("signed in, an address that opens the town (/town?report) keeps you there w
   await expect(prompt(page)).toHaveCount(0);
 });
 
-test("a guest's one 50 v 50 a day (Dec 2): Solo queue first; once it's played, Solo queue and PLAY grey with their line and open the prompt; the server's refusal does the same", { tag: "@phone-only" }, async ({ page }) => {
-  // Today's played (the server's word on the load's /api/me).
-  await guestHome(page, "/", (body) => ({ ...body, guest: { crowdPlayed: true } }));
-  await pickMode(page, "50 v 50");
-  const solo = page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Solo queue/ });
-  await solo.click();
-  await promptShown(page, "Solo queue");
-  await expect(solo).toHaveClass(/\boff\b/);
-  await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.crowdUsed);
-  const play = page.getByRole("button", { name: "PLAY", exact: true });
-  await expect(play).toHaveClass(/guest-locked/);
-  await play.click();
-  await promptShown(page, "PLAY");
-  // Bots still play.
-  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
-  await expect(page.locator(".fd-hint")).toContainText("Solo vs 99 bots");
-  await expect(play).not.toHaveClass(/guest-locked/);
+/**
+ * A guest where sign-in is set up plays a boss on the device alone (Eric, Dec 14): every request the app makes is one a guest may make
+ * (core's guestMayCall; the server refuses the rest), the end screen is wiped to one line and the ways in, and the trial's end (its
+ * test switch, `?trial=SECONDS`) takes over mid-battle, its Sign up opening the landing's box and "Play as a guest" coming back to it.
+ */
+test("a guest plays a boss on the device alone (Dec 14): only a guest's requests, the end screen wiped, and the trial's end mid-battle", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  test.setTimeout(4 * 60_000);
+  const [mine] = guestBosses();
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.startsWith("/api/")) asked.push(`${r.method()} ${u.pathname}`);
+  });
+  await guestHome(page, `/?debug&pace=quick&win=1&boss=${mine}`);
+  // (From here, home known to be a guest's: before the options answer, the app can't know it's a guest's.)
+  asked.length = 0;
+  // A guest's boss, won at once (?win=1: Qxf7 mates him from h5): the end screen has one line and the ways in, nothing of the result.
+  await openSoloBoss(page);
+  await page.getByRole("main").getByRole("button", { name: "START" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  await submitMove(page, "h5f7");
+  const wiped = page.locator(".results-wiped");
+  await expect(wiped).toBeVisible({ timeout: 120_000 });
+  await expect(wiped.locator(".results-guest-line")).toHaveText(GUEST_LINES.results);
+  for (const name of ["Sign up", "Sign in", "Home", "Play again"]) await expect(wiped.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const gone of [".es-head, .end-headline", ".end-rewards, .es-rewards", ".results-review", ".results-duo", ".team-result"]) await expect(page.locator(gone), gone).toHaveCount(0);
+  // (Every box on the end screen one width, `--es-col` (Eric, Dec 13: docs/rules/eric.md): the ways in as wide as Play again, to 1 px.)
+  const edges = await page.evaluate(() =>
+    ["Sign up", "Sign in", "Play again"].map((n) => {
+      const r = [...document.querySelectorAll(".results-wiped button")].find((b) => b.textContent?.trim() === n)!.getBoundingClientRect();
+      return [r.left, r.right];
+    }),
+  );
+  for (const [l, r] of edges.slice(0, 2)) expect([Math.abs(l! - edges[2]![0]!), Math.abs(r! - edges[2]![1]!)].every((d) => d <= 1), JSON.stringify(edges)).toBe(true);
+  // Every request so far is a guest's: nothing recorded, timed, refreshed or searched on our servers.
+  expect(asked.filter((r) => !guestMayCall(r.split(" ")[0]!, r.split(" ")[1]!)), asked.join(", ")).toEqual([]);
+  // The trial's end, mid-battle: a trial that ends a little after this page opens (counted from the first guest visit, above).
+  const started = Number(await page.evaluate(() => localStorage.getItem("brc.guestTrial")));
+  expect(started).toBeGreaterThan(0);
+  const secs = Math.ceil((Date.now() - started) / 1000) + 25;
+  await page.goto(`/?debug&pace=quick&boss=${mine}&trial=${secs}`);
+  await openSoloBoss(page);
+  await page.getByRole("main").getByRole("button", { name: "START" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play");
+  const ended = page.getByRole("heading", { name: TRIAL_ENDED.title });
+  await expect(ended).toBeVisible({ timeout: 60_000 });
+  for (const line of TRIAL_ENDED.body) await expect(page.getByText(line)).toBeVisible();
+  await expect(page.locator(".board, .bs-start")).toHaveCount(0);
+  // Sign up: the landing's box. Back as a guest: the trial's end again.
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await expect(ended).toBeVisible();
 });
 
-test("a guest's 50 v 50 refused by the server (played today on this device): the prompt, and Solo queue greys at once", { tag: "@phone-only" }, async ({ page }) => {
-  await guestHome(page);
-  await page.route("**/api/play*", (r) => r.fulfill({ status: 403, json: { message: GUEST_LINES.crowdRefused, signUp: true } }));
-  await pickMode(page, "50 v 50");
-  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Solo queue/ }).click();
-  await expect(page.locator(".fd-hint")).not.toHaveText(GUEST_LINES.crowdUsed);
-  await page.getByRole("button", { name: "PLAY", exact: true }).click();
-  await promptShown(page, "PLAY refused");
-  await expect(page.locator(".fd-error")).toHaveCount(0);
-  await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.crowdUsed);
-});
+
 
 test("Sign in's age question with the email boxes (an account new to us, by email or Google) keeps Sign in's box: nothing below moves, at 390 and 320 (the #1130 delta review); so do the question asked before a way in is used, a too-young answer, and the code's step on a device that answered before (Dec 4, the review of #1225: M3, S1, S2, S5)", async ({ page }) => {
   let config: object = signInOn;
@@ -708,21 +745,21 @@ test("the email boxes (Dec 2): Sign up's under its ways in, and the age question
   await expect(offersRow).toBeChecked();
 });
 
-test("the sign-up prompt once after a guest's first finished game, then never again on this device", { tag: "@phone-only" }, async ({ page }) => {
-  test.setTimeout(4 * 60_000);
+test("a guest's boss battle resigned: the end screen wiped too, and no sign-up prompt after it (Dec 14: the end screen has the ways in)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(3 * 60_000);
   await guestHome(page);
-  for (const first of [true, false]) {
-    // A Boss Battle (a guest's boss: random is one of them), resigned at once: a finished game.
-    await openSoloBoss(page);
-    await page.getByRole("main").getByRole("button", { name: "START" }).click();
-    await expect(page.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 90_000 });
-    await page.getByRole("button", { name: "Match options" }).click();
-    await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: /^Resign/ }).click();
-    await expect(page.locator(".results h1")).toHaveText("You resigned", { timeout: 60_000 });
-    await expect(prompt(page), "never over the result").toHaveCount(0);
-    await page.getByRole("button", { name: "Home", exact: true }).click();
-    if (first) await promptShown(page, "after the first game");
-    else await expect(prompt(page)).toHaveCount(0);
-  }
+  // A Boss Battle (a guest's boss: random is one of them), resigned at once: a finished game.
+  await openSoloBoss(page);
+  await page.getByRole("main").getByRole("button", { name: "START" }).click();
+  await expect(page.getByRole("button", { name: "Match options" })).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /^Resign/ }).click();
+  await expect(page.locator(".results-wiped .results-guest-line")).toHaveText(GUEST_LINES.results, { timeout: 60_000 });
+  await expect(page.locator(".results h1")).toHaveCount(0);
+  await expect(prompt(page), "never over the result").toHaveCount(0);
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "RANKED" })).toBeVisible();
+  await expect(prompt(page)).toHaveCount(0);
 });
+

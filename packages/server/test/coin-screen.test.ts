@@ -75,11 +75,14 @@ describe("the heads-up: shown until its box is ticked", () => {
     expect(await headsUp(gc)).toBe(true);
     await call(env, "/api/buy/heads-up", { method: "POST", cookie: gc, headers: { origin } });
     expect(await headsUp(gc)).toBe(false);
-    // Where sign-in is set up, a guest can't tick it (the guest limits, #1130: sign up first), and nothing is stored.
+    // Where sign-in is set up, a guest can't tick it (sign up first: since Dec 14 the guest gate refuses it before the route, guest-gate.ts),
+    // and nothing is stored.
     const live = { DB: d1, RESEND_API_KEY: "re_test" };
     const g2 = await createGuest(sql, Date.now(), "Gia");
     const g2c = `hc_session=${g2.token}`;
-    const refused = await call(live, "/api/buy/heads-up", { method: "POST", cookie: g2c, headers: { origin } });
+    const { guestGate } = await import("../src/guest-gate.ts");
+    const asked = new Request(`${origin}/api/buy/heads-up`, { method: "POST", headers: { origin, cookie: g2c } });
+    const refused = (await guestGate(sql, live as never, asked, new URL(asked.url), Date.now()))!;
     expect([refused.status, ((await refused.json()) as { signUp?: boolean }).signUp]).toEqual([403, true]);
     expect(await sql.first("SELECT buy_notice_off AS off FROM users WHERE id = ?", g2.user.id)).toEqual({ off: null });
   });

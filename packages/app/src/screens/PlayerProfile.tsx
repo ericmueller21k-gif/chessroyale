@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
+import { BOSS_TIERS, GUEST_LINES, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
+import { guestTap } from "../signup-prompt.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -309,7 +310,7 @@ function OwnProfileScreen({
   const [error, setError] = useState<AccountFailure | null>(null);
   const [tries, setTries] = useState(0);
   // (Home's icon opens your own profile's Edit sheet on the icon picker.)
-  const [sheet, setSheet] = useState<null | "edit">(() => (own && target.section === "icon" ? "edit" : null));
+  const [sheet, setSheet] = useState<null | "edit">(() => (own && target.section === "icon" && !limitedGuest() ? "edit" : null));
   // Your own reloads when your account changes (a new name, something new to wear).
   const version = own ? `${me?.user.name}|${JSON.stringify(me?.locker?.look ?? {})}` : "";
   useEffect(() => {
@@ -426,8 +427,9 @@ function OwnProfileScreen({
         {own && (
           <div class="fd-card-actions">
             {/* (Not for a guest on a device that answered the age question "too young": the default name and icon stay.) */}
+            {/* (A guest where sign-in is set up, Dec 14: greyed, its tap the sign-up prompt. A guest's name and icon are the defaults.) */}
             {!youngGuest() && (
-              <FdButton primary class="small" onClick={() => setSheet("edit")}>
+              <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
                 Edit name &amp; icon
               </FdButton>
             )}
@@ -460,7 +462,7 @@ function OwnProfileScreen({
             <section class="fd-section">
               <h2 class="fd-label">KEEP YOUR PROFILE</h2>
               <div class="fd-panel">
-                <p class="fd-sub">You're a guest on this device. Sign in to keep this profile on any device, and to play online.</p>
+                <p class="fd-sub">{limitedGuest() ? GUEST_LINES.profile : "You're a guest on this device. Sign in to keep this profile on any device, and to play online."}</p>
                 <SignIn google={config.google} email={config.email} next="/profile" />
               </div>
             </section>

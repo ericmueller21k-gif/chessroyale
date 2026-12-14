@@ -1,5 +1,5 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { GUEST_LINES, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
+import { LEAVES, OPS, PAYMENTS, RAID_SETTINGS, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
@@ -16,7 +16,7 @@ import { openLobbyCode } from "./codes.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
 import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
-import { guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "./guest-crowd.ts";
+import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
 import { purgeReplays } from "./judge-replays.ts";
@@ -160,8 +160,7 @@ export default {
         await purgeIdleGuests(sql, Date.now(), failed("guests"))
           .then((r) => r.erased && console.log(`idle guests: ${r.erased} erased${r.kept ? `, ${r.kept} kept (back meanwhile, or failed)` : ""}`))
           .catch(failed("guests"));
-        // Guests' 50 v 50 claims past keeping (guest-crowd.ts: GUEST.keepDays).
-        await purgeGuestCrowd(sql, Date.now()).catch(failed("guest-crowd"));
+        // (Dec 2's guest 50 v 50 claims went on Dec 14 with the game they counted: the table is dropped by the schema, accounts.ts.)
         // The judges' checks waiting for the residents' host past JUDGE_REPLAY.keepHours: deleted unreplayed, striking no one (judge-replays.ts).
         await purgeReplays(sql, Date.now())
           .then((n) => n && console.log(`judges: ${n} replays past their keep deleted unreplayed`))
@@ -293,6 +292,15 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
     countRoute("residents-paused", Date.now() - t);
     return residentRefused;
   }
+  // Guests where sign-in is set up (Eric, Dec 14: "I don't want anything wasting our server resources for them"; guest-gate.ts): a request
+  // with no signed-in session reaches only the few routes a guest's device needs (core's guestMayCall) and the machines' own; every other
+  // route answers the sign-up line, before it runs. Its session's read is the ban gate's, kept. Where sign-in isn't set up, nothing.
+  // (The sign-in secrets from the Secrets Store decide whether sign-in is set up: withSecrets, kept 5 minutes.)
+  const guestRefused = !admin && rawEnv.DB ? await guestGate(d1Sql(rawEnv.DB), await withSecrets(rawEnv), request, url, t) : null;
+  if (guestRefused) {
+    countRoute("guest", Date.now() - t);
+    return guestRefused;
+  }
   const res = await route(request, rawEnv, url, (p) => ctx.waitUntil(p));
   const ms = Date.now() - t;
   countRoute(routeOf(request.method, url.pathname), ms);
@@ -327,7 +335,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
   if (url.pathname === "/api/status" && request.method === "GET") return json(switchStatus(rawEnv));
   {
     // POST /api/problems: errors a device caught, or the feedback sheet's report (a bug, feedback, an idea: problems.ts).
-    if (url.pathname === "/api/problems") return handleProblems(request, rawEnv, waitUntil);
+    // (With the sign-in secrets: a guest's device sends only its errors where sign-in is set up.)
+    if (url.pathname === "/api/problems") return handleProblems(request, await withSecrets(rawEnv), waitUntil);
     // (The sign-in secrets may live in the Secrets Store: read them as strings.)
     const env = await withSecrets(rawEnv);
     // POST /api/stripe/webhook: Stripe's events (payments PR 8, checkout.ts): its signature checked first, no session or cookie. A
@@ -411,8 +420,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       const raid = url.searchParams.get("mode") === "raid";
       // (A mode resting, a kill switch: no new matches. The bosses resting are never met: the lobby's object sees to it.)
       if (isPaused(rawEnv, raid ? "raid" : "crowd")) return pausedResponse(raid ? "raid" : "crowd");
-      // (50 v 50: a guest too, once a day, Dec 2: guest-crowd.ts. Its lobby claims the day as the guest takes a seat.)
-      const may = await mayPlay(request, env, waitUntil, raid ? false : { leaving: url.searchParams.get("from")?.toUpperCase() });
+      const may = await mayPlay(request, env, waitUntil);
       if (may instanceof Response) return may;
       // (Ranked's leave rules in 50 v 50, Dec 5: too many leaves among its own last matches lock its queue, refused as 1 v 1's lockout
       // is. Read on every ask, a ticket or not: the matchmaker starts a new search for a ticket it never issued, and a lock can begin
@@ -440,8 +448,6 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         const released = /^[A-Z2-9]{5}$/.test(from) && typeof body?.seat === "string" ? await env.LOBBIES.get(env.LOBBIES.idFromName(from)).release(body.seat) : null;
         if (!released) return json({ message: "That lobby has started." }, 409);
         since = released.joinedAt;
-        // (A guest's seat there was given up before its match began: so is that lobby's claim on the day. The next lobby claims it.)
-        if (may.guest && may.uid && env.DB) await releaseGuestCrowd(d1Sql(env.DB), { uid: may.uid, device: readCookie(request, DEVICE_COOKIE) }, from, Date.now()).catch(() => undefined);
       }
       try {
         // A code, or "Servers are busy, you're in line: about N s" (busy, with the ticket to ask again with).
@@ -849,19 +855,14 @@ async function engineCaller(request: Request, env: Env, waitUntil: WaitUntil): P
  * Whether this request may start online play (PLAY, a new lobby): signed in where sign-in is set up (401 otherwise),
  * and not banned for fair play (an evasion ban banCheck finds now: the ban answer, ban-gate.ts, as the gate gives a banned session).
  * Else go ahead, with whether the account is in fair play's engine pool (its queues are the pool's own; nothing in the answer says so).
- * `crowd` (PLAY's public 50 v 50): a guest may too, once a day (Dec 2, guest-crowd.ts): refused with the sign-up line once this device
- * or guest has played today's in a lobby other than the one it's `leaving` (`guest` in the answer). Its lobby claims the day as the guest
- * sits down (lobby-do.ts).
+ * (A guest where sign-in is set up never gets here: the guest gate refuses every play route first, guest-gate.ts. This refusal stays for a
+ * session that ended meanwhile.)
  */
-async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil, crowd: false | { leaving?: string } = false): Promise<Response | { pooled: boolean; uid?: string; guest?: boolean }> {
+async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response | { pooled: boolean; uid?: string }> {
   if (!env.DB) return { pooled: false };
   const me: User | null = await accountOf(request, env, waitUntil);
-  const guest = signInRequired(env) && !isSignedIn(me);
-  // (Never a device the age gate marked too young: its guest plays bots and the bosses, as before. The age gate's decision.)
-  if (guest && (!crowd || !me || ageAnswer(request) === "under")) return json({ message: SIGN_IN_TO_PLAY }, 401);
-  // (`leaving`: a Bots off → Default switch's lobby, whose claim it gives up. A read that fails lets them through: the lobby decides.)
-  if (guest && crowd && (await guestCrowdPlayed(d1Sql(env.DB), { uid: me!.id, device: readCookie(request, DEVICE_COOKIE) }, Date.now(), crowd.leaving).catch(() => false))) return json({ message: GUEST_LINES.crowdRefused, signUp: true }, 403);
+  if (signInRequired(env) && !isSignedIn(me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
   const ban: { banned: boolean; pooled?: boolean } = await banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => ({ banned: false }));
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
-  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}), ...(guest ? { guest } : {}) };
+  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}) };
 }

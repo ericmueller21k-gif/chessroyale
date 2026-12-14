@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { asSignedIn, bossAloneFromHome, endGaps, pickMode, leaveQueue, submitMove, test } from "./helpers.ts";
+import { SIGN_UP_PROMPT } from "@chessroyale/core";
 
 /**
  * Quests (XP phase 3, Nov 9; docs/decisions/2026-11-09-quests-*.md), phone and computer: the overlay with the server's quests from the
@@ -301,7 +302,7 @@ test.describe("a new player's first visits (Dec 3, the first-hour review)", () =
   });
 });
 
-test("a guest where sign-in is set up: the Quests entry is there, greyed, \"Sign in for quests\"", async ({ page }) => {
+test("a guest where sign-in is set up: the Quests entry is there, greyed, \"Sign in for quests\"; its tap the sign-up prompt (Dec 14)", async ({ page }) => {
   await page.route("**/api/auth/config", async (route) => {
     const res = await route.fetch();
     await route.fulfill({ response: res, json: { ...((await res.json()) as object), onlineNeedsSignIn: true } });
@@ -310,7 +311,10 @@ test("a guest where sign-in is set up: the Quests entry is there, greyed, \"Sign
   await page.getByRole("button", { name: "Play as a guest" }).click();
   await expect(entry(page)).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".fd-top-quests, .fd-side [data-tour=quests]").first()).toHaveAttribute("title", "Sign in for quests");
-  await expect(entry(page)).toBeDisabled();
+  // (Greyed as every locked thing of a guest's is since Dec 14: a tap that opens the sign-up prompt, so not disabled.)
+  await expect(entry(page)).toHaveClass(/guest-locked/);
+  await entry(page).click();
+  await expect(page.getByRole("dialog", { name: SIGN_UP_PROMPT.title })).toBeVisible();
 });
 
 test("a game that finishes quests: \"Quests +1,800\" under its XP, both rows done on the end screen, the crate's \"Quest done: …\" in its toast, and Done! in the overlay after", async ({ page }, testInfo) => {

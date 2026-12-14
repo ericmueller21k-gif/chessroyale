@@ -76,9 +76,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   PLAY, in the Party sheet, in Play with friends, on the Boss raid screen under its choices); the boss menu hides a resting
   boss. `MAINTENANCE_BANNER` shows as a slim band over the top of every screen (✕ hides it until the message changes).
 - **The landing page** shows where online play needs signing in (`onlineNeedsSignIn` from `/api/auth/config`) and
-  you aren't signed in: sign in, or play against bots as a guest (remembered on the device). An invite link shows it
-  even to a guest. `?nolanding` skips it (tests). Guests play bots, the first 3 bosses and one 50 v 50 a day (Dec 2): the town, the shop,
-  Party, ranked and the other bosses show greyed and open the sign-up prompt ([accounts.md](accounts.md), "What a guest may play").
+  you aren't signed in: sign in, or play as a guest (remembered on the device). An invite link shows it
+  even to a guest. `?nolanding` skips it (tests). Guests play only the first 3 bosses, for a 15-minute trial (Dec 14): every mode on home,
+  its matching options and PLAY, Auto chess, Events, the ladder, quests, friends, the chat button, the town, the shop and the other bosses
+  show greyed and open the sign-up prompt, and the trial's end takes the whole screen ([accounts.md](accounts.md), "What a guest may play").
   Its questions (`FAQ` in `Landing.tsx`) say what's true (Dec 3): what a guest plays (from `GUEST`), that coins are earned and can be
   bought (following `PAYMENTS.live`), and the emails we send (the two boxes at sign-up, as the privacy policy says). Check: `landing.spec.ts`.
   Its sign-in box (Nov 12, Eric: "put a sign in already [first], and then below that... a sign up button, and then... your age

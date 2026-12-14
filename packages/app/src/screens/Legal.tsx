@@ -114,7 +114,7 @@ export function Privacy() {
       <h3>In short</h3>
       <ul>
         <li>There are no ads, no ad tracking and no analytics services, and we never sell your data.</li>
-        <li>Guests play without signing in, so we never get their email.</li>
+        <li>Guests play without an account, so we never get their email, and nothing they play is stored on our servers.</li>
         <li>
           We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
           send only if you agreed, in one of two boxes we show as you sign up: news about your account, fair play and game updates, and
@@ -136,7 +136,7 @@ export function Privacy() {
           </p>
         }
         why="to run your account on every device you sign in on."
-        kept={`until you delete your account. A guest account, one you never signed in to, is deleted the same way once it goes ${GUEST.idleDays} days without being used.`}
+        kept={`until you delete your account. An older guest account, one never signed in to, is deleted the same way once it goes ${GUEST.idleDays} days without being used.`}
       />
       <Item
         title="Your country"
@@ -154,12 +154,6 @@ export function Privacy() {
         what={<p>A sign-in cookie for each device, and the codes we email you.</p>}
         why="to sign you in and to stop abuse."
         kept="a sign-in for a year or until you sign out on that device; a code for about an hour, or a day after a wrong code is tried for your address."
-      />
-      <Item
-        title="A guest's 50 v 50"
-        what={<p>If you play 50 v 50 as a guest, the day and match you played, your guest account and the random identifier stored in your browser.</p>}
-        why="to let each device play one 50 v 50 a day before signing up."
-        kept={`up to ${GUEST.keepDays + 1} days.`}
       />
       <Item
         title="Online status"
@@ -412,9 +406,7 @@ export function Privacy() {
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
           so the game's numbers stay right, and your ranked 1 v 1 games, so your opponents' games stay whole. Your rank points and hidden
           rating in each of those games go when its moves do. The record of
-          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. If you
-          played 50 v 50 as a guest, your browser's identifier keeps that day for up to {GUEST.keepDays + 1} days, without your account, so
-          the day's game stays used. Your purchases and refunds stay as sales records, as Purchases says above.
+          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. Your purchases and refunds stay as sales records, as Purchases says above.
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
@@ -461,8 +453,8 @@ export function Terms() {
       <h3>Your account</h3>
       <ul>
         <li>
-          Guests can play a few bosses, games against bots and one 50 v 50 a day. For everything else, sign in with Google or with a code we
-          email you. A guest account is deleted once it goes {GUEST.idleDays} days without being used.
+          Guests can try the first few bosses on their own device for {GUEST.trialMinutes} minutes. To keep playing, and for everything
+          else, sign in with Google or with a code we email you.
         </li>
         <li>Keep your sign-in to yourself. You're responsible for what's played on your account.</li>
         <li>You can stop playing at any time, and delete your account in Settings.</li>
