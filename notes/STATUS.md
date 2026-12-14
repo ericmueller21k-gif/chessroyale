@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 08:22: #1417 opened, H2 started
+- H1 done: #1417 splits town-chat, town and battle-tower (85 tests before and after). Draft, subscribed, CI watcher b2dyw50gy. When it merges, refresh or close #1416.
+- H2 (starved runner, read-only, Opus high): session_01JuCWRv26kQo92aHqzxH8Xb, brief notes/briefs/starved-runner.md.
+- Waiting: #1415 CI on cce212af.
+
 ## Dec 14, 08:20: main 2b11af03 (#1414) green and live
 - Main 2b11af03: 1432 passed, 0 failed, 0 flaky; live. The Hidden Boss measuring stick is on /admin/ops.
 
