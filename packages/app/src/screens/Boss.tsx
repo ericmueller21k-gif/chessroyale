@@ -485,9 +485,14 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                   his bubble's; the dock says what the snack means for you. A power's moment: its banner names it, so
                   the dock keeps the turn's own line, unless the moment has words of its own for you, dockLine.) */}
               {rushLines ? (
-                <>
-                  <BossTag boss={boss} />: <strong>{rushLines.line}</strong>
-                </>
+                // (Boingo's tower: its line alone, short enough for a 360 px phone beside the clock; his name would cut it.)
+                stack ? (
+                  <strong>{rushLines.line}</strong>
+                ) : (
+                  <>
+                    <BossTag boss={boss} />: <strong>{rushLines.line}</strong>
+                  </>
+                )
               ) : lightsStart ? (
                 <strong>Remember where his pieces are.</strong>
               ) : snacking ? (
@@ -569,7 +574,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         }
       />
     ),
-    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
+    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
   );
   return (
     <div class={`screen game boss-screen${bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>
