@@ -29,7 +29,7 @@ import { PIECE_VALUE, gridAttackers, gridHanging, gridKingAttacked, gridOf, isLi
 import { applyMove, deadDraw, fenAtPly, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece, type Base } from "../rules.ts";
 import type { EngineLike } from "../runner-tools.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
-import { VALUE, calmNow, eachOn, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, to, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
+import { VALUE, calmNow, eachOn, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, ragePoints, testSwitch, to, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
 import { capturedSquare } from "./chandy.ts";
 
 type StrangerSettings = BossPowerSettings["stranger"];
@@ -550,8 +550,12 @@ export function ultInPlay(p: Pick<BossPowerState, "stranger" | "ults" | "ultAt">
   return order[Math.max(0, Math.min(order.length - 1, i))]!;
 }
 
-/** Another ultimate may still come this battle: a floor's list not all come yet (`ultOrder`, each once), else his one's own cap. */
-export function ultsLeft(p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | undefined, s: UltCaps = BOSS_POWERS.stranger): boolean {
+/**
+ * Another ultimate may still come this battle: a floor's list not all come yet (`ultOrder`, each once), else his one's own cap; never
+ * past the battle's (`ultMax`, ultCapped: a list's count, lowered when Soul Blade is skipped, bladeSkip).
+ */
+export function ultsLeft(p: Pick<BossPowerState, "stranger" | "ults" | "ultAt" | "ultMax"> | null | undefined, s: UltCaps = BOSS_POWERS.stranger): boolean {
+  if (ultCapped(p)) return false;
   const ults = p?.ults ?? 0;
   const order = p?.stranger?.ultOrder;
   if (order?.length) return ults < order.length;
@@ -945,7 +949,7 @@ const ownUlt = (p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | 
 /**
  * Soul Blade may come: the start of his turn (the crowd has just moved) from the turn the rage meter warned, or after the test trigger;
  * not come yet (`bladeMax` a battle), and never while his Frostfire's strike is under way (it waits for its burn). Whether a pair fits
- * is the runner's (strangerBattle.bladeDue).
+ * is the runner's (strangerBattle.bladeDue); while none can with the material left (bladeFits), his ultimate's step skips it (bladeSkip).
  */
 export const bladeDue = (boss: BossState | null | undefined, s: UltCaps = BOSS_POWERS.stranger): boolean => {
   const p = boss?.powers;
@@ -954,11 +958,39 @@ export const bladeDue = (boss: BossState | null | undefined, s: UltCaps = BOSS_P
   return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
 };
 
-/** He has a bishop or a knight and you a rook in `fen` (the warning waits for both: a pair may fit after your move). */
-const bladePieces = (fen: string, crowd: Side): boolean => {
-  const g = [...gridOf(fen).values()];
-  return g.includes(crowd === "w" ? "R" : "r") && g.some((c) => sideOf(c) !== crowd && (c.toLowerCase() === "b" || c.toLowerCase() === "n"));
-};
+/**
+ * A Soul Blade pair can fit with the material in `fen` (the review of #1411, M1): he has a piece of a `bladePieces` kind and you a rook,
+ * and taking one of each leaves more than a dead draw. Material alone, so it changes only with a capture or a promotion: while it holds,
+ * a pair fits once the position allows one (his king out of check, neither king left attacked...), and Soul Blade waits for it; while it
+ * fails, no pair ever can, so Soul Blade is skipped (bladeSkip). Pure: solo, the server and a restored battle agree.
+ */
+export function bladeFits(fen: string, crowd: Side, s: Pick<StrangerSettings, "bladePieces"> = BOSS_POWERS.stranger): boolean {
+  const g = gridOf(fen);
+  const rook = [...g].find(([, c]) => c === (crowd === "w" ? "R" : "r"))?.[0];
+  if (!rook) return false;
+  const kinds: readonly string[] = s.bladePieces;
+  return [...g].some(([sq, c]) => sideOf(c) !== crowd && kinds.includes(c.toLowerCase()) && !deadDraw(withoutPiece(withoutPiece(fen, sq), rook)));
+}
+
+/**
+ * Soul Blade is skipped for this battle (the review of #1411, M1; the director's call, Dec 14): its pair can never fit (bladeFits) as
+ * his meter is full for it, or after its warning. Skipped means used: a floor's list drops it and moves on to its next (floor 30 and
+ * after: the storm or Gravity Well, warned at once as his meter is full), its `ultMax` one fewer; with none left (floor 20, after Gravity
+ * Well; Soul Blade alone) his meter goes empty and dimmed as after his last. Its warning, if out, is called off. Decided as a crowd turn
+ * begins, from the position (his ultimate's step), and kept in his state, so solo, the server and a restored battle agree.
+ */
+function bladeSkip(next: BossPowerState, s: BossPowerSettings): void {
+  const st = strangerOf(next);
+  const ults = next.ults ?? 0;
+  const order = st.ultOrder?.length ? st.ultOrder.filter((_, i) => i !== ults) : null;
+  if (order) next.stranger = { ...st, ultOrder: order };
+  next.ultMax = Math.min(next.ultMax ?? Infinity, order ? order.length : ults);
+  delete next.warnAt;
+  if (ultCapped(next)) {
+    delete next.ultNext;
+    next.rageUsed = ragePoints(next, s);
+  }
+}
 
 // ---------------- His other passive: the Cyclone ----------------
 
@@ -1285,7 +1317,7 @@ export const STRANGER: BossRules = {
       moment: () => "gravity",
     },
     // (Soul Blade, at the start of his turn in a battle that brings it (Dec 14): the host's engines pick the pair; the server lands one on
-    // its own list, else the first on it. It waits while no pair fits.)
+    // its own list, else the first on it. It waits while no pair fits now; never one can with the material left: skipped, bladeSkip.)
     {
       kind: "soulblade",
       when: "hisTurn",
@@ -1337,10 +1369,19 @@ export const STRANGER: BossRules = {
   // pick made with his move (stormWanted, stormPick). No pick (his move went without the ask): it waits a turn, the warning kept. The
   // trigger: the next turn his move made a pick for. Never while the Frostfire's strike is under way (the warning waits for its burn).
   ultimate(next, t) {
-    const st = strangerOf(next);
-    const busy = !!st.strike && st.strike.burnAt >= t.turn;
+    const busy = !!next.stranger?.strike && next.stranger.strike.burnAt >= t.turn;
     // (Which one is in play: a floor's list takes them in order, each once, the next waiting for the one before: ultInPlay.)
-    const ult = ultInPlay(next);
+    let ult = ultInPlay(next);
+    // (Soul Blade due to warn (the meter full, the test switch, the trigger) or warned, and no pair can ever fit with the material on the
+    // board (bladeFits): skipped for this battle, so it never holds his meter full and his other powers in the quiet for good (the review
+    // of #1411, M1). The next in a floor's list is in play at once: warned below, as the meter is full; none left, the meter is spent.)
+    const bladeTest = t.test === "soulblade" && t.turn >= 2 && !next.ults;
+    if (ult === "soulblade" && !busy && ultsLeft(next, t.s.stranger) && (next.warnAt !== undefined || t.ultNext || meterFull(next, t) || bladeTest) && !bladeFits(t.fen, t.crowd, t.s.stranger)) {
+      bladeSkip(next, t.s);
+      if (!ultsLeft(next, t.s.stranger)) return false;
+      ult = ultInPlay(next);
+    }
+    const st = strangerOf(next);
     // Gravity Well (this battle's ultimate instead): the meter full (or the test switch `gravity`), its warning this turn; it comes at
     // the start of his turn, after the crowd's move (wellDue, his sheet's step). The trigger (`ultNext`, kept): his next turn's start.
     if (ult === "gravity") {
@@ -1351,10 +1392,10 @@ export const STRANGER: BossRules = {
       }
       return false;
     }
-    // Soul Blade (Dec 14): the same, once he has a bishop or a knight and you a rook (else the warning waits: no pair could fit).
+    // Soul Blade (Dec 14): the same (a pair can fit: else skipped, above). Warned, it waits at the start of each turn of his for a pair
+    // the position allows (strangerBattle.bladeDue).
     if (ult === "soulblade") {
-      const test = t.test === "soulblade" && t.turn >= 2 && !next.ults;
-      if (next.warnAt === undefined && !t.ultNext && !busy && ultsLeft(next, t.s.stranger) && (meterFull(next, t) || test) && bladePieces(t.fen, t.crowd)) {
+      if (next.warnAt === undefined && !t.ultNext && !busy && ultsLeft(next, t.s.stranger) && (meterFull(next, t) || bladeTest)) {
         next.warnAt = t.turn;
         t.events.push({ kind: "warn", turn: t.turn });
       }
