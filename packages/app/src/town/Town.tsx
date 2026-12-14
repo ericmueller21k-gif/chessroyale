@@ -3439,14 +3439,23 @@ function startTown(
       const h = b.walker.here();
       return h.c === sq.c && h.r === sq.r;
     };
-    // Its first n stools: each one nobody stands on gets the nearest bot not sitting anywhere.
-    const free = town.bots.filter((b) => !b.home && !seated(b) && !b.walker.moving()).sort((a, b) => tdist(a.walker.here(), table) - tdist(b.walker.here(), table));
+    // Its first n stools: each one nobody stands on gets the nearest bot out and not sitting or headed to sit, walking or not, that has a
+    // way there; with none, one out from home. (Dec 14, main cfadc01a: only a bot standing still was taken, so with one of the two
+    // mid-walk when it was asked, the table waited for a second forever: `waiting:1`.) It stays out (stayOut), as `__townCall`'s.
+    const free = town.bots.filter((b) => !b.home && !b.sit && !seated(b)).sort((a, b) => tdist(a.walker.here(), table) - tdist(b.walker.here(), table));
     for (const sq of table.stools.slice(0, n)) {
       if (town.bots.some((b) => on(b, sq))) continue;
-      const b = free.shift();
-      if (!b) return;
+      let b = free.shift();
+      while (b && !walkWalker(b.walker, sq)) b = free.shift();
+      if (!b) {
+        const home = town.bots.find((p) => p.home);
+        if (!home) return;
+        comeOut(town, home, performance.now(), 3);
+        if (!walkWalker(home.walker, sq)) return;
+        b = home;
+      }
+      stayOut(b);
       b.sit = true;
-      walkWalker(b.walker, sq);
     }
   };
   const hookTables = () => (testSwitchesAllowed() ? tableStates(town.people).map((s) => (s.kind === "waiting" ? `waiting:${s.free}` : s.kind)) : null);

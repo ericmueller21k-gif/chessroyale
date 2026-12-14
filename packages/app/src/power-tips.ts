@@ -33,8 +33,11 @@ export interface PowerTip {
   boss: string;
   /** A short key for the power, for its count. */
   power: string;
-  /** The power event that brings it; `first`, when set, must match the moment's own `first` mark. */
-  trigger: { kind: PowerEventKind; first?: boolean };
+  /**
+   * The power event that brings it; `first`, when set, must match the moment's own `first` mark; `empty`, its `empty` mark (Birdie's
+   * train on a line with none of your pieces, Dec 13: no sign, no piece to move, so not his tip's moment).
+   */
+  trigger: { kind: PowerEventKind; first?: boolean; empty?: boolean };
   lines: readonly TipLine[];
 }
 
@@ -46,7 +49,7 @@ export const TIPS: readonly PowerTip[] = [
   {
     boss: "birdie",
     power: "train",
-    trigger: { kind: "trainSignal" },
+    trigger: { kind: "trainSignal", empty: false },
     lines: [boss("All aboard! Clear the tracks!"), king("See the yellow sign? Move that piece. His train only hits the one under the sign.")],
   },
   {
@@ -84,8 +87,8 @@ export function tipDue(count: number, s: { at: readonly number[]; every: number 
 }
 
 /** The tip a boss's moment brings, if any (by the boss who cast it and the moment's kind and mark). */
-export function tipFor(bossId: string, m: { kind: PowerEventKind; first?: true }): PowerTip | null {
-  return TIPS.find((t) => t.boss === bossId && t.trigger.kind === m.kind && (t.trigger.first === undefined || t.trigger.first === !!m.first)) ?? null;
+export function tipFor(bossId: string, m: { kind: PowerEventKind; first?: true; empty?: true }): PowerTip | null {
+  return TIPS.find((t) => t.boss === bossId && t.trigger.kind === m.kind && (t.trigger.first === undefined || t.trigger.first === !!m.first) && (t.trigger.empty === undefined || t.trigger.empty === !!m.empty)) ?? null;
 }
 
 const countKey = (t: PowerTip) => `brc.tips.${account().profile?.user.id ?? "guest"}.${t.boss}.${t.power}`;
@@ -123,7 +126,7 @@ let decidedIn = -1;
  * Whether this moment plays its tip (the tip, else null). The first moment of a tip's kind in a battle counts the battle and decides;
  * the same moment asked again (another screen) gets the same answer, any later one in the battle none.
  */
-export function tipNow(bossId: string, m: { kind: PowerEventKind; key: string; first?: true }): PowerTip | null {
+export function tipNow(bossId: string, m: { kind: PowerEventKind; key: string; first?: true; empty?: true }): PowerTip | null {
   const tip = tipFor(bossId, m);
   if (!tip) return null;
   if (decidedIn !== kingBattle()) {
