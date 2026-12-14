@@ -1,3 +1,5 @@
+**Dec 14 01:50Z.** #1408 Soul Blade: CI fix a50f88c8 (soul anims OVER_BOARD + BOARD_SCENES out of bar sizing; FAQ test link out), watcher b33yl2vfe; merge on green 0 flaky. Birdie softer Train helper session_01JuCWRtxdNeYbjSAa5ifjod (Opus xhigh) working. ERIC (Dec 14): Soul Blade on floors 20 (Gravity then Soul Blade) and 30+ (Soul Blade then one other, 2 of 3), each once: brief stranger-floor-ults.md, NEXT Opus xhigh after Birdie (ahead of boingo-stack). Calls: the other on 30+ alternates storm (30,50,70,90) / gravity (40,60,80); order kept if Soul Blade can't fit yet.
+
 **Dec 13 16:25Z (Eric back).** Eric OK'd #1389 (guard-test edits + eric.md bubble exception): merged 8e3ed1fa; main watcher b6xli7mcn.
 His new asks: (1) mockup B on every end page (boss, tower, crowd, Squads): helper session_01JuCWRryd6WvHt4GpyoNNfU (Opus high, brief
 end-b-everywhere.md); (2) 8 quick lines, one per square a-h: helper session_01JuCWRrevTRWzgrx4UQ9Fuq (Opus high, brief eight-lines.md;
