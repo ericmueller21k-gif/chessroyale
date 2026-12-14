@@ -330,6 +330,10 @@ export function Privacy() {
           <strong>hc_oauth</strong> and <strong>hc_next</strong> exist only during "Continue with Google", for 10 minutes.
         </li>
         <li>
+          <strong>hc_emails</strong> holds the two email choices you made while "Continue with Google" makes your account. It lasts up to{" "}
+          {AGE_GATE.answerMinutes} minutes, and it's deleted when you sign in.
+        </li>
+        <li>
           <strong>hc_age</strong> holds only whether you're {AGE_GATE.minAge} or older, never your birth date, for up to{" "}
           {AGE_GATE.tooYoungDays} days.
         </li>
