@@ -1113,8 +1113,8 @@ export async function writeTowerEnds(
         countCall("lobby.towerCrateFailed");
       });
     // (A won floor's tickets (Dec 5), as its crate: held up by a failure for MATCH_SAVE.strictMinutes, then the floor written without them.)
-    const tickets = (uid: string, fight: string, floor: number, best?: number) =>
-      payTickets(c.sql, uid, { fight, floor, now, best, ...(c.signedInOnly ? { signedInOnly: true } : {}) }).catch((e: unknown) => {
+    const tickets = (uid: string, fight: string, floor: number, best?: number, stack?: number[], won?: boolean) =>
+      payTickets(c.sql, uid, { fight, floor, now, best, stack, won, ...(c.signedInOnly ? { signedInOnly: true } : {}) }).catch((e: unknown) => {
         if (!lenient) throw e;
         console.log(`towerTickets for ${rec.code}: floor ${floor} written without its tickets (${String(e)})`);
         countCall("lobby.towerTicketsFailed");

@@ -4,7 +4,7 @@ import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { steadyBots } from "./first-games.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
   toSan,
@@ -80,7 +80,7 @@ import {
   phase2Standings,
   helpedOn,
 } from "@chessroyale/chess";
-import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, Phase, RushView, DodgeRun, SimulView, Standing, VoteView } from "./game.ts";
+import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, Phase, RushView, DodgeRun, SimulView, Standing, StackView, VoteView } from "./game.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { account, noteGuestCrowdPlayed } from "./account.ts";
 import { openSignUp } from "./signup-prompt.ts";
@@ -640,6 +640,7 @@ export class NetMatch implements GameView {
 
   dispose() {
     this.closed = true;
+    this.stackStop();
     this.phase2.dispose();
     this.unPremoves();
     setGardenSource(null);
@@ -966,13 +967,15 @@ export class NetMatch implements GameView {
         this.rush = m.rush ? { key: m.rush.key, at: this.local(m.rush.at), ...(this.rush?.key === m.rush.key ? { places: this.rush.places, moved: this.rush.moved } : { places: {}, moved: {} }) } : null;
         // (Chandy's Dodge: its beats on this device's clock; your vote kept for the round it was made in.)
         this.dodge = m.dodge ? { key: m.dodge.key, at: this.local(m.dodge.at), round: m.dodge.round, votes: { ...m.dodge.votes }, ...(this.dodge?.key === m.dodge.key && this.dodge.round === m.dodge.round && this.dodge.mine ? { mine: this.dodge.mine } : {}) } : null;
+        // (Boingo's tower: its rows on this device's clock, your taps kept through the verdict.)
+        this.stackHeard(m.stack);
         // (`fall`: beaten, the Hidden Boss collapses on the board until the results come, or (`toPhase2`) his phase change: his words are
         // cleared as he falls, so his mumbling carries on into it, as solo's.)
         if (m.fall && m.toPhase2) {
           bossVoice.reset();
           this.phase2Boards = m.phase2Boards ?? [];
         }
-        return this.setPhase({ kind: "boss", boss, until: m.until ? this.local(m.until) : 0, thinking: m.thinking, intro: m.intro, ...(m.fall ? { fall: true } : {}), ...(m.fall && m.toPhase2 ? { toPhase2: true } : {}), ...(this.rush ? { rush: { ...this.rush, places: { ...this.rush.places }, moved: { ...this.rush.moved } } } : {}), ...(this.dodge ? { dodge: { ...this.dodge, votes: { ...this.dodge.votes } } } : {}) });
+        return this.setPhase({ kind: "boss", boss, until: m.until ? this.local(m.until) : 0, thinking: m.thinking, intro: m.intro, ...(m.fall ? { fall: true } : {}), ...(m.fall && m.toPhase2 ? { toPhase2: true } : {}), ...(this.rush ? { rush: { ...this.rush, places: { ...this.rush.places }, moved: { ...this.rush.moved } } } : {}), ...(this.dodge ? { dodge: { ...this.dodge, votes: { ...this.dodge.votes } } } : {}), ...(this.stack ? { stack: { ...this.stack, taps: [...this.stack.taps] } } : {}) });
       case "dodgeVotes":
         // Dodge: the round's counts moved (anyone's vote).
         if (!this.dodge || this.dodge.key !== m.key || this.dodge.round !== m.round || this.phase.kind !== "boss" || !this.boss) return;
@@ -1545,6 +1548,69 @@ export class NetMatch implements GameView {
     r.moved = kept.moved;
     this.send({ t: "rushPlace", key: r.key, places: kept.places });
     this.setPhase({ kind: "boss", boss: this.boss, until: 0, rush: { ...r, places: { ...kept.places }, moved: { ...kept.moved } } });
+  }
+
+  /** Boingo's tower: the server's as last heard (on this device's clock), your taps, and the run's end timer (its last row's time out). */
+  private stack: StackView | null = null;
+  private stackTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * The tower as the server says it: a new one is played here when it's heard during its intro (a device that hears of it later, after a
+   * reload or a late join, watches: a run begun again would be a second try); one already on keeps your taps, and takes its verdict's time.
+   * A device that watches says so at once (a run with no taps, which the verdict leaves out), so the tower doesn't wait for it; a run sent
+   * and heard of again before its verdict (a reconnect: a send while the socket was closed was lost) is sent again, the server taking one
+   * run a person (the review of #1413, M1).
+   */
+  private stackHeard(st: { key: string; at: number; doneAt?: number } | undefined) {
+    if (!st) {
+      this.stackStop();
+      this.stack = null;
+      return;
+    }
+    const at = this.local(st.at);
+    const same = this.stack?.key === st.key ? this.stack : null;
+    const doneAt = st.doneAt !== undefined ? { doneAt: this.local(st.doneAt) } : {};
+    this.stack = same ? { ...same, ...doneAt } : { key: st.key, at, taps: [], play: Date.now() - at < BOSS_POWERS.boingoStack.introMs, ...doneAt };
+    if (this.stack.doneAt !== undefined) this.stackStop();
+    else if (!same && this.stack.play) this.stackArm();
+    else if (!this.stack.play || this.stackSent === st.key) this.stackPost(this.stack);
+  }
+  private stackStop() {
+    if (this.stackTimer) clearTimeout(this.stackTimer);
+    this.stackTimer = null;
+  }
+  /** The run's end by its row's time out (a tap that ends it sends it at once): then it's sent. */
+  private stackArm() {
+    this.stackStop();
+    const s = this.stack;
+    if (!s || !s.play || s.doneAt !== undefined || !stackSliding(s.taps)) return;
+    this.stackTimer = setTimeout(() => this.stackSend(), Math.max(0, s.at + stackEndMs(s.taps) - Date.now()));
+  }
+  /** Your run, once it has ended (a miss, the top, or a row's time out), to the server: once. */
+  private stackSent = "";
+  private stackSend() {
+    const s = this.stack;
+    if (!s || !s.play || this.stackSent === s.key || s.doneAt !== undefined) return;
+    if (stackSliding(s.taps) && Date.now() < s.at + stackEndMs(s.taps)) return this.stackArm();
+    this.stackPost(s);
+  }
+  /** A run to the server (a watcher's: no taps), marked sent for its tower. */
+  private stackPost(s: StackView) {
+    this.stackSent = s.key;
+    this.send({ t: "stackRun", key: s.key, taps: [...s.taps] });
+  }
+  /** Boingo's tower: your tap stops the row sliding now (`at`: the tap's own time), while it slides; a run that ends goes to the server. */
+  stackTap(at: number = Date.now()) {
+    const s = this.stack;
+    if (!s || !s.play || s.doneAt !== undefined || this.phase.kind !== "boss" || !this.phase.stack || !this.boss) return;
+    const t = stackTapMs(s.taps, at - s.at);
+    if (t === null) return;
+    s.taps = [...s.taps, t];
+    if (stackSliding(s.taps)) this.stackArm();
+    else {
+      this.stackStop();
+      this.stackSend();
+    }
+    this.setPhase({ ...this.phase, stack: { ...s, taps: [...s.taps] } });
   }
 
   /** Chandy's Dodge: the server's as last heard, and your vote in the round on (the server counts it; a later tap replaces it). */

@@ -238,6 +238,12 @@ export interface Settings {
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;
+  /**
+   * Test switch, solo (with ?boss=clown&power=stack; docs/decisions/2026-12-14-boingo-stack.md): ?stack=N (0 to 8), Boingo's tower plays
+   * your run for you, N rows straight up then a miss (core stackTapsFor), each tap as its row reaches the column, so a test or a still
+   * sees a real run land on a height.
+   */
+  bossStackTest?: number;
   /** Boss battle: the King's strike makes the boss's next move one that loses this many points (from its top moves). */
   kingStrikeLoss: readonly [number, number];
   /**
@@ -1696,6 +1702,12 @@ export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000, 
 
 export const TOWER_SHOP = {
   tickets: { base: 30, every: 20, step: 0 },
+  /**
+   * Boingo's tower on a tower floor (Eric, Dec 14: "always pays out tickets ... exponential, like 1,000 is the grand prize, and then
+   * 250, 100, 50, 25, 25"): tickets by the rows stacked, 0 to 8 (BOSS_POWERS.boingoStack), paid with the floor's end, won, lost or
+   * drawn, on top of the height's own result. The brief's `towerStackTickets`. Core tower-shop.ts stackTickets.
+   */
+  stackTickets: [25, 25, 25, 25, 25, 50, 100, 250, 1000] as readonly number[],
   startTickets: 100,
   show: 3,
   carry: 3,
@@ -1996,6 +2008,49 @@ export const BOSS_POWERS = {
   funhouseLoss: [10, 25] as readonly [number, number],
   /** ...and never one that gives away more than this in log-odds (a lost cause stays a fight). */
   funhouseMaxLogit: 1.6,
+  /**
+   * Boingo's tower, his second ultimate (Eric, Dec 14: "those tower stacking games ... as it gets higher it gets faster and fewer
+   * blocks"; core stack.ts, chess bosses/boingo.ts; docs/decisions/2026-12-14-boingo-stack.md). His ultimates take turns: the first in
+   * a battle the funhouse or the tower from the seed, then the other. The board freezes (nobody's clock runs) and the pieces fade off;
+   * a row of lit tiles slides from side to side over the crowd's back rank and a tap stops it; the tiles past the row below fall off,
+   * and the next row up is only as wide as what stayed. A row travels its own width past each edge, off the board, before it turns
+   * back (Eric: "disappear off the board ... and then come back in"); a tap while part of it is off keeps only the tiles over the row
+   * below (all of it off: a miss, the run ends). Odd rows come in from the left, even rows from the right.
+   * - `widths`: each row's widest, from the crowd's side up (3 on rows 1-3, at most 2 on rows 4-6, at most 1 on rows 7-8).
+   * - `stepMs`: how long each row takes to move one square (each row a little faster).
+   * - `rowMs`: a row not stopped this long after it starts is a miss.
+   * - `gapMs`: from a row's stop to the next row's start (the tiles that missed fall meanwhile).
+   * - `introMs`: from its start to the first row (the pieces fade off, the squares become the tower, his line); `holdMs` the tower
+   *   held after the run ends, then `outroMs` for the pieces to come back.
+   * - The height (rows stacked) decides: all of them, he loses one of his pawns; at least `safeFrom`, nothing; at least `pawnFrom`,
+   *   he takes one of your pawns; fewer, a rook, bishop or knight of yours (none he can take: a pawn). `resultMs`: its moment.
+   * - A crowd counts the median height of everyone who tapped (an even count: the lower middle). A run the rules can't have (a tap
+   *   past its row's time, taps after a miss, a run longer than the time that passed) counts as a miss on row 1.
+   * - On a Battle Tower floor every run pays tickets too (TOWER_SHOP.stackTickets); at most `runsMax` runs a floor are paid.
+   * - `minGapMs`: a solo floor's runs are paid only while they fit the server's clock since the floor began (the review of #1413, H1;
+   *   core tower-shop.ts stackHeightsOf): before each run, the shortest real time from the floor's start (`[0]`) or his last tower
+   *   (`[1]`) to it, then the run itself (`introMs`, its rows, `holdMs`, `outroMs`). Measured from the rules (docs/decisions/
+   *   2026-12-14-boingo-stack-fix-round.md): a crowd turn takes at least his thinking (bossThinkMs: 1200, Dash's 350 on a floor he
+   *   shares) and his move's show (BOSS_MOVE_ALONE_MS, 450), 800 in all. The first tower comes at crowd turn 3 at the earliest (nothing
+   *   fills his meter before your first move; then the warning's turn): 2 turns and the warning (POWER_FX.warn, 1700), 3,300. The next
+   *   comes 17 crowd turns after the last at the earliest (the funhouse between, by turns: its warning, its 12 turns with the meter
+   *   spent, the meter filled again in one move, his warning): 17 turns, 2 warnings, the funhouse's screen (5200) and its 3 spins
+   *   (2600 each), 30,000.
+   */
+  boingoStack: {
+    widths: [3, 3, 3, 2, 2, 2, 1, 1] as readonly number[],
+    stepMs: [240, 215, 190, 170, 150, 135, 120, 110] as readonly number[],
+    rowMs: 9000,
+    gapMs: 450,
+    introMs: 2600,
+    holdMs: 1500,
+    outroMs: 900,
+    resultMs: 2600,
+    safeFrom: 6,
+    pawnFrom: 3,
+    runsMax: 4,
+    minGapMs: [3300, 30_000] as readonly [number, number],
+  },
   /**
    * Grex's fire tiles: a tile burns in fireStages stages, one a crowd turn (a singe, more burn, ablaze); after the
    * crowd's move on its last stage, a crowd piece still on it is destroyed (never the king: it fizzles). Then

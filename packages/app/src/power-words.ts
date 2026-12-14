@@ -62,9 +62,15 @@ export const POWER_WORDS: Record<PowerId, string> = {
   fall: "The Fall",
   frostfire: "freezes your piece, then burns it, never his",
   storm: "Storm of Two Worlds",
+  stack: "Big Top Tower",
 };
 
-/** A boss's card line for its powers: its passive, then its ultimate; empty for a boss without powers yet. */
-export function powersLine(boss: Pick<BossDef, "powers">): string {
-  return boss.powers ? `${POWER_WORDS[boss.powers.passive]} · ${POWER_WORDS[boss.powers.ultimate]}` : "";
+/** A boss whose ultimates take turns (Boingo's, Dec 14): his second, after the one on his BOSS_ROSTER line. */
+export const SECOND_ULTIMATE: Readonly<Partial<Record<string, PowerId>>> = { clown: "stack" };
+
+/** A boss's card line for its powers: its passive, then its ultimate (two that take turns: both); empty for a boss without powers yet. */
+export function powersLine(boss: Pick<BossDef, "powers"> & { id?: string }): string {
+  if (!boss.powers) return "";
+  const second = boss.id ? SECOND_ULTIMATE[boss.id] : undefined;
+  return `${POWER_WORDS[boss.powers.passive]} · ${POWER_WORDS[boss.powers.ultimate]}${second ? ` or ${POWER_WORDS[second]}` : ""}`;
 }

@@ -2,9 +2,10 @@
  * The boss kit's parity test's two paths (boss-kit-parity.test.ts), in their own file so a script can replay them too
  * (boss-steps-trace.ts: the battles before and after a change to the runner's steps).
  */
-import { BATTLE_TOWER, BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, stackRun, type Settings } from "@chessroyale/core";
 import {
   KIT_TURN_STEPS,
+  stackStandInRun,
   MatchRunner,
   allowedSearch,
   answerStep,
@@ -149,6 +150,16 @@ export async function online(bossId: string, test: string, patch: Partial<Settin
       if (dodge && full && full.results.length === dodge.round && dodge.round < full.rounds.length) {
         now = Math.max(now, dodge.at + dodgeTimeline().rounds[dodge.round]!.voteAt);
         for (const id of ["p1", "p2"]) core.message(id, { t: "dodgeVote", key: dodge.key, round: dodge.round, square: full.rounds[dodge.round]!.safe });
+      }
+      // (Boingo's tower: each sends the stand-in's run, as solo's nobody-at-the-screen plays it, once it could have run that long.)
+      const stack = m.t === "boss" ? m.stack : undefined;
+      if (stack && stack.doneAt === undefined && !picked.has(stack.key) && runner.boss?.powers?.stack) {
+        picked.add(stack.key);
+        for (const id of ["p1", "p2"]) {
+          const taps = stackStandInRun(runner.boss.powers.seed, runner.boss.powers.stack.turn, id);
+          now = Math.max(now, stack.at + BOSS_POWERS.boingoStack.introMs + stackRun(taps).ms);
+          core.message(id, { t: "stackRun", key: stack.key, taps });
+        }
       }
       if (m.t === "results") trace.result = m.bossResult ?? "none";
       if (m.t === "scoreRequest") {

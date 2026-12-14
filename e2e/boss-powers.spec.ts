@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { BOSS_POWERS, type SplatMark } from "@chessroyale/core";
+import { BOSS_POWERS, stackRun, type SplatMark } from "@chessroyale/core";
 import { applyMove, behindSquares, choosePieThrow, followSplats, pieceAt } from "@chessroyale/chess";
 import { BOARD_SEL, createLobbyFromHome, engineTop, expectCoordsInSquares, pickMove, submitMove, test, watchFor, bossAloneFromHome } from "./helpers.ts";
 import { engineMove, phase, powers, submit, yourMove } from "./boss-battle.ts";
@@ -564,6 +564,64 @@ test("Boingo's funhouse at every angle (a computer: upside down): a move by tap 
   console.log(info.project.name, JSON.stringify(played));
   for (const a of phone ? [0, 180, 90, 270] : [0, 180]) for (const how of ["tap", "drag"]) expect(played.some((x) => x.startsWith(`${a}:${how}:`)), `${a}° by ${how}`).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("Boingo's Big Top Tower (solo, ?stack=8: your run played for you to the top): the pieces fade off, the rows stack, then they're back and he loses a pawn, in disbelief", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await page.goto("/?debug&clock=60&bossMoves=8&boss=clown&power=stack&stack=8&laststand=0");
+  await bossAloneFromHome(page);
+  await playBest(page);
+  await expect(banner(page, "RAGE!")).toBeVisible({ timeout: 30_000 });
+  expect((await powers(page)).boingoUlt).toBe("stack");
+  // (Watched from before it can show: the verdict's banner is up for a moment only.)
+  const top = await watchBanner(page, /TO THE TOP!/);
+  await playBest(page);
+  // The tower, as your turn begins: the layer over the squares, the board under it untouched.
+  await expect(page.locator(".bstk")).toBeVisible({ timeout: 30_000 });
+  const before = await page.evaluate(() => (window as any).match.runner.boards.get(0).fen as string);
+  await expect(page.locator(".bstk-tile").first()).toBeVisible({ timeout: 10_000 });
+  await sawBanner(top, 60_000);
+  await expect(page.locator(".bc-bubble:visible")).toContainText(/No way! Nobody gets to the top|You topped MY tower|Impossible! Did you practice/, { timeout: 6_000 });
+  await expect.poll(() => phase(page), { timeout: 30_000 }).toBe("play");
+  await expect(page.locator(".bstk")).toHaveCount(0);
+  const done = (await powers(page)).stack.done;
+  expect(done).toMatchObject({ height: 8, runs: 1, outcome: "top", side: "b", piece: "p" });
+  // One of his pawns is gone, and nothing else changed.
+  const after = await page.evaluate(() => (window as any).match.runner.boards.get(0).fen as string);
+  expect(pieceAt(before, done.square)).toEqual({ color: "b", type: "p" });
+  expect(pieceAt(after, done.square)).toBeNull();
+  expect(after.split(" ")[0]).not.toBe(before.split(" ")[0]);
+});
+
+test("Boingo's Big Top Tower online: your real taps stop the rows, the server judges your run, the verdict for everyone", async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  test.skip(test.info().project.name !== "desktop", "one run is enough");
+  await page.goto("/?debug&pace=quick&mode=raid&boss=clown&power=stack&bossMoves=6&clock=30&laststand=0");
+  await createLobbyFromHome(page);
+  await page.getByRole("button", { name: /^Start with 1 player$/ }).click();
+  await playBest(page);
+  await expect(banner(page, "RAGE!")).toBeVisible({ timeout: 60_000 });
+  await playBest(page);
+  // Your rows: a tap on the board's middle as each slides (real clicks), until the run ends.
+  await expect(page.locator(".bstk.live")).toBeVisible({ timeout: 60_000 });
+  const box = (await page.locator(".bstk").boundingBox())!;
+  const sliding = () => page.evaluate(() => (window as any).match.phase?.stack?.taps?.length ?? -1);
+  await expect.poll(() => page.locator(".bstk").getAttribute("data-stack"), { timeout: 10_000 }).toBe("slide");
+  for (let k = 0; k < 8 && (await page.locator(".bstk").getAttribute("data-stack").catch(() => null)) === "slide"; k++) {
+    const n = await sliding();
+    await page.waitForTimeout(700);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(sliding, { timeout: 5_000 }).toBeGreaterThan(n);
+    await page.waitForTimeout(BOSS_POWERS.boingoStack.gapMs + 100);
+  }
+  const taps: number[] = await page.evaluate(() => (window as any).match.phase.stack.taps);
+  expect(taps.length).toBeGreaterThan(0);
+  // The verdict, the server's: your run alone, its height worked out from your taps.
+  await expect.poll(async () => (await powers(page))?.stack?.done ?? null, { timeout: 60_000 }).not.toBeNull();
+  const done = (await powers(page)).stack.done;
+  expect(done.runs).toBe(1);
+  expect(done.height).toBe(stackRun(taps).height);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
 });
 
 test("Boingo online: the funhouse turns the board for everyone and the host plays your move (unscored)", async ({ page }) => {

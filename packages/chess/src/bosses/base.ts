@@ -409,6 +409,11 @@ export interface BossRules {
    */
   ultimate(next: BossPowerState, t: TurnContext): boolean;
   /**
+   * A test switch of his own that brings an ultimate of his as the template's does (warned as the second turn begins: Boingo's
+   * ?power=stack, his tower, where the template's is the funhouse), so the quiet's look ahead (quietAhead) foresees its warning too.
+   */
+  testUltimate?(test: string): boolean;
+  /**
    * Its ultimate's effect still runs on crowd turn `turn` (it came at `p.ultAt`): the meter stays empty and no other
    * ultimate can come. Without it, the effect is its own turn only (the Big Bounce). Read from the state
    * as the previous turn left it, before anything wears off.
@@ -671,8 +676,13 @@ export interface BossStep {
    * after his own move; Dash's Rush and his extra move after it, at any boss's turn change); then the order goes on.
    */
   holdsFocus?: boolean;
-  /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
+  /** The timed ones (Lights out, the Rush, the Dodge, Boingo's tower): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
+  /**
+   * What came of it can change the board outside a move (Boingo's tower takes a piece off): on a floor of several, every boss then lets
+   * go of a tracked piece no longer where he tracks it (BossRules.followBoard), as after a Dice Block's roll.
+   */
+  edits?: boolean;
   /**
    * By the kind due: it's his ultimate (or comes with it: Hollow's and Dash's extra moves), so the quiet around an ultimate never holds
    * it (BOSS_POWERS.ultQuiet). Any other step waits while the window holds (the runner's dueStep), unless it's `owed`.
@@ -727,8 +737,8 @@ export const pickOf = (answer: StepAnswer | null): string | null => (typeof answ
 
 /** A timed step (BossStep.timed): its timeline, the input each person gives, and what a person who isn't at the screen gives. */
 export interface TimedStep {
-  /** Each person's input: the pieces they missed (a count), their placements (square to piece), the square they voted. */
-  inputs: "misses" | "placements" | "square";
+  /** Each person's input: the pieces they missed (a count), their placements (square to piece), the square they voted, their taps (Boingo's tower: ms each). */
+  inputs: "misses" | "placements" | "square" | "taps";
   /** Its beats (ms from its start; `ended`: when each round ended, for a step whose rounds end early), the same on the server and every screen. */
   timeline(b: Battle, ended?: readonly (number | undefined)[]): { total: number };
   /** It begins (the clocks stop): what it sets up (Lights out's rounds). Left out: it set itself up as it came. */
@@ -910,7 +920,7 @@ export function quietAhead(boss: BossState, fen: string, rules: BossRules | null
   if (rules.ultimateMax !== undefined && (p.ults ?? 0) >= rules.ultimateMax) return false;
   if (rules.meter && !rules.meterWarns) return false;
   const powers = bossPowers(boss);
-  if (powers && test === powers.ultimate && turn >= 2 && !p.ults) return true;
+  if (powers && (test === powers.ultimate || !!rules.testUltimate?.(test)) && turn >= 2 && !p.ults) return true;
   // (His own meter that warns (Chandy's Dodge): full as that turn begins, its warning comes. Review of #1396, item 2.)
   if (rules.meter) return (rules.meter(p, turn, s) ?? 0) >= 1;
   const speed = rageSpeedOf(boss.id, s);

@@ -216,6 +216,17 @@ and best-move tickets (below, "The Crystal Ball and best moves"). An item whose 
   `MATCH_SAVE.strictMinutes`, then it's written without them). Where signing in is set up only a signed-in account earns them, as XP and
   boss tokens. A solo floor's tickets rest on the device's word and are uncapped (unlike SOLO_PAY's coins and tokens), because they only buy
   tower help: revisit if tickets ever buy anything outside the tower.
+- **Boingo's tower pays tickets** (Eric, Dec 14: "always pays out tickets ... 1,000 is the grand prize, and then 250, 100, 50, 25, 25";
+  [2026-12-14-boingo-stack.md](../decisions/2026-12-14-boingo-stack.md)): on a floor Boingo is on, each run of his Big Top Tower pays by
+  its height (`TOWER_SHOP.stackTickets`: 0-4 rows 25, 5 50, 6 100, 7 250, the top 1,000; at most `boingoStack.runsMax` runs a floor), on top
+  of the height's own result, in the floor's own tickets op with its end, **won, lost or drawn**, never on a leave (free or counted). A solo
+  floor's result sends your taps for each run (`stack`), and the server works each height out again (core `stackHeightsOf`: a run the rules
+  can't have, 0; the device's word, as the result is), paying only the runs that fit its own clock since the floor began (each after the
+  shortest gap the rules allow, `boingoStack.minGapMs`, then its own time; none sooner than `soloWinMinSeconds`; the gaps lifted where test
+  switches are on or for an admin, as the win's minimum: [2026-12-14-boingo-stack-fix-round.md](../decisions/2026-12-14-boingo-stack-fix-round.md));
+  a party floor's room pays the heights its runner counted (`PartyFloorEnd.stack`). The result
+  records what the tower paid (`last.stack`), so a retry answers the same split, and the result screen shows them in the XP's box on a lost
+  or drawn floor too.
 - **A climb's start tickets** (Eric, Dec 7: "the first time you go to the shop ... he says like, oh, it's your first time. Here's an extra
   100 tickets to get you started"; [2026-12-08-tower-start-tickets.md](../decisions/2026-12-08-tower-start-tickets.md)): `TOWER_SHOP.startTickets`
   (100), once a climb, on your first visit to the seal once that climb has won a floor (server tower.ts `payStartTickets`, run by `POST

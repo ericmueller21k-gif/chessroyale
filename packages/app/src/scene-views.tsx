@@ -233,6 +233,7 @@ function sceneMatch(m: Partial<GameView> & Pick<GameView, "settings" | "phase" |
     darkNote: null,
     lightsTap: noop,
     rushPlace: noop,
+    stackTap: noop,
     dodgeVote: noop,
     exit: null,
     exitHome: true,

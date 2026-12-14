@@ -451,7 +451,8 @@ test("an admin's test trigger against Ginger, pressed during your turn: the bliz
 test("an admin's test trigger against Boingo, pressed while the boss thinks: the funhouse", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await asAdmin(page);
-  await page.goto("/?debug&clock=40&bossMoves=6&boss=clown");
+  // (?power=funhouse: Boingo's ultimates take turns from the seed since Dec 14; this test means the funhouse.)
+  await page.goto("/?debug&clock=40&bossMoves=6&boss=clown&power=funhouse");
   await bossAloneFromHome(page);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   await playTurn(page);

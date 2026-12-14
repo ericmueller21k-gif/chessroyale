@@ -207,6 +207,20 @@ export interface RushView {
 }
 
 /**
+ * Boingo's tower as the screens see it (core stack.ts): its key, when it began (local time: each row's start follows from it and your
+ * taps: stackRowStarts), your taps so far (ms from each row's start), whether you play it on this device (`play` false: you came back to
+ * it after it began, or you're out, so you watch), and once judged, when the verdict came (`doneAt`: the pieces come back, then the piece
+ * he takes off). The verdict itself is the boss view's (`powers.stack.done`).
+ */
+export interface StackView {
+  key: string;
+  at: number;
+  taps: number[];
+  play: boolean;
+  doneAt?: number;
+}
+
+/**
  * Chandy's Dodge on this device's clock (online: `local` of the server's start): its key, when it began, the round being voted on, its
  * counts so far, and your own vote in it. The clones, the teleports as they come and each round's result are in the boss's view.
  */
@@ -279,7 +293,7 @@ export type Phase =
    * the loading step before the intro, while the boss's Maia brain loads (maia-gate.ts): the intro's first frame, held;
    * `afterLoading`: the intro that follows it. `toPhase2` (with `fall`): the Hidden Boss beaten, his phase change next (solo).
    */
-  | { kind: "boss"; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; fall?: boolean; toPhase2?: boolean }
+  | { kind: "boss"; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean; toPhase2?: boolean }
   /**
    * The Hidden Boss's phase change (`at`: when it began; PHASE_CHANGE in recluse-phase2.ts): the book's slam, the board
    * split into four, his revive, the Chess960 shuffle; `splitAt`: when the board cracks into four, Date.now()'s clock, where his
@@ -511,6 +525,8 @@ export interface GameView {
   rushPlace(from: string, to: string): void;
   /** Chandy's Dodge: your vote for the king's square in the round on (a later tap replaces it). */
   dodgeVote(square: string): void;
+  /** Boingo's tower: you tap to stop the row sliding now (`at`: the tap's own time, Date.now's clock; left out, now). */
+  stackTap(at?: number): void;
   /** Quick chat (online matches only; see `enabled`). */
   readonly chat?: MatchChat;
   /** It counts for your ranking (at least 30% real players; never solo). Null or missing: not known (yet). */

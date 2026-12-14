@@ -28696,6 +28696,66 @@ body.mo-on .mm-scrim {
   color: #ee3b3b;
 }
 
+/*
+ * Boingo's tower (components/BoingoStack.tsx; Eric, Dec 14): a layer exactly on the board's squares (eighths of --board-size), a dark
+ * arcade grid over the pieces (its opacity fades them off and back), its lit tiles a cool blue that's the same in light and dark mode.
+ * Taps anywhere on it stop the row (`live`); otherwise it takes none, and the board under it takes no move.
+ */
+.bstk {
+  --bstk-blue: #38c8ff;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: #0b1020;
+  background-image:
+    linear-gradient(rgba(120, 170, 255, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 170, 255, 0.13) 1px, transparent 1px);
+  background-size: 12.5% 12.5%;
+}
+.bstk.live {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.bstk-tile {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  box-sizing: border-box;
+  border: max(2px, calc(var(--board-size, 320px) / 140)) solid #c9f1ff;
+  border-radius: max(2px, calc(var(--board-size, 320px) / 120));
+  background: var(--bstk-blue);
+  box-shadow: 0 0 calc(var(--board-size, 320px) / 30) rgba(56, 200, 255, 0.75), inset 0 0 calc(var(--board-size, 320px) / 60) rgba(255, 255, 255, 0.55);
+}
+.bstk-tile.falling {
+  filter: saturate(0.6);
+}
+.bstk-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 31%;
+  text-align: center;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: calc(var(--board-size, 320px) / 16);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--bstk-blue);
+  text-shadow: 0 0 calc(var(--board-size, 320px) / 40) rgba(56, 200, 255, 0.9), 0 3px 0 #06233a;
+  pointer-events: none;
+}
+.bstk-title.top {
+  color: #ffe066;
+  text-shadow: 0 0 calc(var(--board-size, 320px) / 40) rgba(255, 210, 60, 0.9), 0 3px 0 #3a2a06;
+}
+
 /* Dash's Scramble Rush (components/DashRush.tsx; Eric, Nov 6): a layer exactly on the board's squares (eighths of --board-size). */
 .rush-layer {
   position: absolute;

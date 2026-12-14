@@ -734,6 +734,11 @@ describe("the quiet around an ultimate (BOSS_POWERS.ultQuiet; Eric, Dec 13: noth
     const noQueen = "r1b1k2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 6 6";
     expect(quietAhead({ ...b, powers: { ...b.powers!, charge: BOSS_POWERS.rageFull / 2 } }, noQueen, rules)).toBe(true);
     expect(quietAhead(b, RUY_FEN, rules, { ...BOSS_POWERS, ultQuiet: { ...BOSS_POWERS.ultQuiet, on: false } })).toBe(false);
+    // (A test switch's warning as the second turn begins: the template's ultimate, or one of his own: Boingo's ?power=stack, the review of #1413.)
+    const clown: BossState = { ...b, id: "clown", powers: { ...initPowers(7, RUY_FEN, "w"), turn: 1 } };
+    for (const test of ["funhouse", "stack"]) expect(quietAhead(clown, RUY_FEN, bossRules(clown)!, BOSS_POWERS, test), test).toBe(true);
+    expect(quietAhead(clown, RUY_FEN, bossRules(clown)!, BOSS_POWERS, "")).toBe(false);
+    expect(quietAhead(b, RUY_FEN, rules, BOSS_POWERS, "stack")).toBe(false);
   });
 
   it("a floor of several: while one boss's window holds, every boss's passive waits (floorWide); with floorWide off, each his own", async () => {

@@ -238,7 +238,7 @@ export const towerApi = {
   /** The clerk's End run (Dec 11): the solo run ends and none starts (server tower.ts endTowerRun). */
   endRun: () => ask<{ run: null }>("/api/tower/end", {}),
   start: (kind?: RunKind) => ask<FloorStart>("/api/tower/floor/start", { device: deviceId(), ...kindOf(kind) }),
-  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number, used: readonly string[] = [], bestMoves = 0) =>
+  finish: (fight: string, outcome: FloorOutcome, kind?: RunKind, moves?: number, used: readonly string[] = [], bestMoves = 0, stack: readonly (readonly number[])[] = []) =>
     ask<{ outcome: FloorOutcome; floor: number; status: string; lives?: number; lost?: number[]; run: TowerRun | null; best: number; squad?: boolean; tickets?: TicketsPaid }>("/api/tower/floor/finish", {
       fight,
       outcome,
@@ -246,6 +246,8 @@ export const towerApi = {
       ...(moves !== undefined ? { moves } : {}),
       ...(used.length ? { used } : {}),
       ...(bestMoves > 0 ? { bestMoves } : {}),
+      // (Boingo's towers on it, Dec 14: your taps for each, the server works each height out again and pays its tickets on any end.)
+      ...(stack.length ? { stack } : {}),
     }),
   stop: (fight: string, moves: number | undefined, free = false, kind?: RunKind, used: readonly string[] = []) =>
     ask<{ stopped: "between" | "free" | "lost"; floor?: number; status?: string; lives?: number; lost?: number[]; run: TowerRun | null; squad?: boolean }>("/api/tower/stop", { fight, ...(moves !== undefined ? { moves } : {}), ...(free ? { free: true } : {}), ...kindOf(kind), ...(used.length ? { used } : {}) }),
@@ -384,6 +386,8 @@ export interface KeptFloor {
   used?: string[] | true;
   /** The best moves found on it (v2, Dec 7, phase C; the runner's MatchState.bestMoves), kept as it's done: a win's result sends them. */
   bestMoves?: number;
+  /** Boingo's towers on it (Dec 14): your taps for each (his powers' `stacks`), kept as it's done: any end's result sends them. */
+  stack?: number[][];
 }
 
 const KEY = "brc.tower.solo";
@@ -595,7 +599,7 @@ export async function settleKept(k: KeptFloor): Promise<TowerEnd> {
     return { ...base, status, run, best, squad, ...lives(status, run, a.ok ? a.body : undefined), ...(free ? { free } : {}) };
   }
   // (Your moves on it: fair play's boss results guard records them with the floor, the device's word: server fairplay-bosses.ts.)
-  const a = await towerApi.finish(k.fight, done, k.kind, k.moves, usedOf(k), done === "won" ? (k.bestMoves ?? 0) : 0);
+  const a = await towerApi.finish(k.fight, done, k.kind, k.moves, usedOf(k), done === "won" ? (k.bestMoves ?? 0) : 0, Array.isArray(k.stack) ? k.stack : []);
   // (A 409 carrying the fight: the floor still under way (a win too soon): the result stays kept, sent again later; audit 2, finding 5.)
   if (!a.ok && a.status === 409 && a.body.fight) return { ...base, status: "open", run: a.body.run ?? null, best: a.body.best ?? 0, squad: !!a.body.squad, ...lives("open", a.body.run ?? null), error: a.body.message ?? TOWER_WORDS.offline };
   if (a.ok) {
@@ -717,10 +721,10 @@ export class FloorPlay {
    * The floor's over (a result, or you left after `moves` of your moves; `bestMoves`, the best moves found on it): the result to send, kept
    * until the server takes it.
    */
-  done(outcome: FloorOutcome | "left", moves: number, bestMoves = 0): void {
+  done(outcome: FloorOutcome | "left", moves: number, bestMoves = 0, stack: readonly (readonly number[])[] = []): void {
     if (this.kept.done) return;
     const { game: _game, ...rest } = this.kept;
-    this.kept = { ...rest, done: outcome, moves, ...(bestMoves > 0 ? { bestMoves } : {}) };
+    this.kept = { ...rest, done: outcome, moves, ...(bestMoves > 0 ? { bestMoves } : {}), ...(stack.length ? { stack: stack.map((t) => [...t]) } : {}) };
     saveKept(this.kept);
   }
   /**

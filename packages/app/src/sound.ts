@@ -926,6 +926,12 @@ export type SoundName =
   | "clownLaugh"
   | "clownSplat"
   | "clownFlip"
+  // (His tower, Dec 14: a blip a step, the lock, the drop, the top's jingle, a miss.)
+  | "clownStackBlip"
+  | "clownStackLock"
+  | "clownStackDrop"
+  | "clownStackTop"
+  | "clownStackMiss"
   // Ginger (a raid boss, the Freeze boss): synthesised, see characters/gingerbread-sounds.ts.
   | "gingerCrunch"
   | "gingerJingle"
@@ -1457,6 +1463,11 @@ const SOUNDS: Record<SoundName, (t: number) => void> = {
   clownLaugh: clown("laugh"),
   clownSplat: clown("splat"),
   clownFlip: clown("flip"),
+  clownStackBlip: clown("stackBlip"),
+  clownStackLock: clown("stackLock"),
+  clownStackDrop: clown("stackDrop"),
+  clownStackTop: clown("stackTop"),
+  clownStackMiss: clown("stackMiss"),
   gingerCrunch: ginger("crunch"),
   gingerJingle: ginger("jingle"),
   gingerCrackle: ginger("crackle"),
@@ -1869,6 +1880,11 @@ const MAKE: Partial<Record<SoundName, readonly BossSound[]>> = {
   clownLaugh: [["clown", "laugh"]],
   clownSplat: [["clown", "splat"]],
   clownFlip: [["clown", "flip"]],
+  clownStackBlip: [["clown", "stackBlip"]],
+  clownStackLock: [["clown", "stackLock"]],
+  clownStackDrop: [["clown", "stackDrop"]],
+  clownStackTop: [["clown", "stackTop"]],
+  clownStackMiss: [["clown", "stackMiss"]],
   gingerCrunch: [["ginger", "crunch"]],
   gingerJingle: [["ginger", "jingle"]],
   gingerCrackle: [["ginger", "crackle"]],

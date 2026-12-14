@@ -1,4 +1,4 @@
-import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
+import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
@@ -370,6 +370,14 @@ export interface NetBossPowers {
   angle?: 0 | 90 | 180 | 270;
   flipped: boolean;
   funhouse: { turn: number; side: 90 | 270; move?: string; san?: string } | null;
+  /**
+   * Boingo's tower (his second ultimate, Dec 14; missing for other bosses and from older servers): the last one this battle (the crowd
+   * turn it came, and its verdict once it's over), and which of his two ultimates his next warning brings (`boingoUlt`).
+   */
+  stack?: BoingoStack | null;
+  boingoUlt?: "funhouse" | "stack";
+  /** Every one of his towers' heights this battle, in order (a Battle Tower floor's result screen shows their tickets). */
+  stackHeights?: number[];
   /** What happened as this turn began (a freeze, a pie, the warning, the blizzard, the funhouse): each plays once. */
   events: PowerEvent[];
   /** The crowd's turn: the moves it may play (null: any legal move). */
@@ -817,7 +825,12 @@ export type ClientMessage =
   /** Dash's Scramble Rush: this player's placements so far (each swept piece's square before the sweep → the square put on). */
   | { t: "rushPlace"; key: string; places: Record<string, string> }
   /** Chandy's Dodge: this player's vote for the king's square in round `round` (0-based); a later vote replaces it. */
-  | { t: "dodgeVote"; key: string; round: number; square: string };
+  | { t: "dodgeVote"; key: string; round: number; square: string }
+  /**
+   * Boingo's tower: this player's run as it ended (each tap's ms from its row's start; core stackRun). Once a tower: sent again after a
+   * reconnect, the server keeps the first. No taps: this device watches (it heard of the tower after its intro), or row 1's time ran out.
+   */
+  | { t: "stackRun"; key: string; taps: number[] };
 
 /** Why a lobby closed (see LOBBY_LIFE in settings.ts). */
 export type LobbyCloseReason = "ended" | "idle" | "abandoned";
@@ -1095,6 +1108,8 @@ export type ServerMessage = { now: number } & (
       rush?: NetRush;
       /** Chandy's Dodge on the server's clock (the crowd's turn waits for it): see NetDodge. */
       dodge?: NetDodge;
+      /** Boingo's tower on the server's clock (the crowd's turn waits for it): see NetStack. */
+      stack?: NetStack;
       /** With `fall`: the Hidden Boss's phase change follows (his phase 2 online), not the results. */
       toPhase2?: true;
       /** With `toPhase2`: who takes his four boards (player ids, board order): for them, leaving from here on is resigning a board. */
@@ -1358,6 +1373,17 @@ export interface NetPhase2 {
 export interface NetRush {
   key: string;
   at: number;
+}
+
+/**
+ * Boingo's tower on the server's clock (the crowd's turn waits for it): its key and when it began (server time: each device plays its own
+ * run from it, core stack.ts), and once judged, when its verdict came (`doneAt`): the pieces come back from then, then the piece he takes
+ * off (the boss's view: `powers.stack.done`).
+ */
+export interface NetStack {
+  key: string;
+  at: number;
+  doneAt?: number;
 }
 
 /**

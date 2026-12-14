@@ -1,7 +1,7 @@
-import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
+import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
-import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, VoteView } from "./game.ts";
+import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
 import { PHASE_CHANGE, Phase2Game, cueSlash, phase2Follows, phase2Mates, phaseChangeRun } from "./recluse-phase2.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
 import { playInPlace, resetBeats, setSuitAt, setFigureRun } from "./components/BossCharacter.tsx";
@@ -427,6 +427,8 @@ export class SoloMatch implements GameView {
     this.timer = null;
     if (this.revealTimer) clearTimeout(this.revealTimer);
     this.revealTimer = null;
+    if (this.stackAuto) clearTimeout(this.stackAuto);
+    this.stackAuto = null;
     this.clearStall();
     this.freeBrain();
     this.runner?.showdownScout?.stop();
@@ -545,6 +547,8 @@ export class SoloMatch implements GameView {
    */
   private moment(): { at: number; mine?: unknown; reveals: readonly number[] } | null {
     if (this.dodge) return { at: this.dodge.at, ...(this.dodge.mine ? { mine: this.dodge.mine } : {}), reveals: dodgeTimeline().beats };
+    // (Boingo's tower until its verdict: your taps, and its beats so far, each row's start, the run's end and its hold's: stackBeats.)
+    if (this.stack && this.stack.doneAt === undefined) return { at: this.stack.at, mine: { taps: this.stack.taps }, reveals: stackBeats(this.stack.taps) };
     if (this.rush) {
       const swept = this.runner.state.boss?.powers?.dash?.rush;
       return { at: this.rush.at, mine: { places: this.rush.places, moved: this.rush.moved }, reveals: swept ? rushBeats(swept) : [] };
@@ -1259,6 +1263,7 @@ export class SoloMatch implements GameView {
       misses: (k) => this.lightsOutTurn(k),
       placements: (k) => this.rushTurn(k),
       square: (k) => this.dodgeTurn(k),
+      taps: (k) => this.stackTurn(k),
     };
     screens[due.step.timed!.inputs](kept);
   }
@@ -1427,6 +1432,90 @@ export class SoloMatch implements GameView {
     if (t < r.voteAt - 300 || t > r.voteEnd) return;
     d.mine = square;
     this.showDodge();
+  }
+
+  // ---------------- Boingo's tower ----------------
+
+  /** His tower on (your turn waits for it): its key, when it began, your taps so far, and once judged, when. */
+  private stack: StackView | null = null;
+  /** The test switch's taps still to come (?stack=N: your run played for you). */
+  private stackAuto: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * As your turn begins: the pieces fade off, the rows slide one by one and each tap stops one (stackTap), until a miss, the top or a
+   * row's time out; the tower holds a beat, then the verdict on your run (applyStep: yours alone), the pieces back and his moment, then
+   * your turn. `kept`: resumed during it (KeptGame.moment): on from the time kept, your taps as they were, never from its start again.
+   * Out of the battle, you watch: no run of yours, and nobody's (as online with nobody tapping): nothing happens.
+   */
+  private stackTurn(kept?: KeptGame["moment"]) {
+    if (this.timer) clearTimeout(this.timer);
+    const at = Date.now() - (kept?.ms ?? 0);
+    const mine = (kept?.mine ?? {}) as { taps?: unknown };
+    const taps = Array.isArray(mine.taps) && stackRun(mine.taps).ok ? (mine.taps as number[]) : [];
+    this.stack = { key: `s-${at}`, at, taps, play: this.you.alive };
+    this.showStack();
+    this.armStack();
+    this.autoStack();
+  }
+  private showStack() {
+    const s = this.stack!;
+    this.set({ kind: "boss", boss: this.bossSnapshot(), until: s.doneAt === undefined ? 0 : s.doneAt + this.stackShowMs(), stack: { ...s, taps: [...s.taps] } });
+  }
+  /** After the verdict: the pieces back, then his moment (none when nobody played). */
+  private stackShowMs(): number {
+    const done = this.runner.state.boss?.powers?.stack?.done;
+    return BOSS_POWERS.boingoStack.outroMs + (done && done.outcome !== "none" ? BOSS_POWERS.boingoStack.resultMs : 0);
+  }
+  /** The next beat: the verdict a hold after your run ends (it ends sooner with a tap that misses), or (judged) on with the battle. */
+  private armStack() {
+    const s = this.stack!;
+    if (this.timer) clearTimeout(this.timer);
+    const due = s.doneAt !== undefined ? s.doneAt + this.stackShowMs() : s.at + stackEndMs(s.taps) + BOSS_POWERS.boingoStack.holdMs;
+    this.timer = setTimeout(() => this.stackStep(), Math.max(0, due - Date.now()));
+  }
+  private stackStep() {
+    const s = this.stack;
+    if (!s || this.stopped) return;
+    if (s.doneAt === undefined) {
+      if (Date.now() < s.at + stackEndMs(s.taps) + BOSS_POWERS.boingoStack.holdMs) return this.armStack();
+      // (Solo: your run alone; out of the battle, nobody's.)
+      if (this.timedDue()) this.timedVerdict(s.play ? { [HUMAN]: s.taps } : {});
+      s.doneAt = Date.now();
+      this.showStack();
+      return this.armStack();
+    }
+    this.stack = null;
+    this.timed = null;
+    this.nextRound();
+  }
+  /** Boingo's tower: your tap stops the row sliding now (`at`: the tap's own time), while it slides. */
+  stackTap(at: number = Date.now()) {
+    const s = this.stack;
+    if (!s || !s.play || s.doneAt !== undefined || this.phase.kind !== "boss" || !this.phase.stack) return;
+    const t = stackTapMs(s.taps, at - s.at);
+    if (t === null) return;
+    s.taps = [...s.taps, t];
+    // (Kept as it's shown, so a reload goes on from this tap.)
+    this.showStack();
+    this.armStack();
+  }
+  /** The test switch (?stack=N): each of the run's taps as its row reaches its column. */
+  private autoStack() {
+    if (this.stackAuto) clearTimeout(this.stackAuto);
+    this.stackAuto = null;
+    const s = this.stack;
+    const n = this.settings.bossStackTest;
+    if (!s || n === undefined || !s.play || !stackSliding(s.taps)) return;
+    const k = s.taps.length;
+    const want = stackTapsFor(n)[k];
+    if (want === undefined) return;
+    const start = s.at + stackEndMs(s.taps) - BOSS_POWERS.boingoStack.rowMs;
+    this.stackAuto = setTimeout(() => {
+      this.stackAuto = null;
+      if (this.stack !== s) return;
+      this.stackTap(start + want);
+      this.autoStack();
+    }, Math.max(0, start + want - Date.now()));
   }
 
   // ---------------- Dash's Scramble Rush ----------------
@@ -2452,7 +2541,9 @@ export class SoloMatch implements GameView {
 
   private finish() {
     // (A tower floor: its result, kept until the server takes it.)
-    if (this.tower) this.tower.done(floorOutcome(this.runner.boss?.result ?? "boss"), this.runner.boss?.crowdMoves ?? 0, this.runner.state.bestMoves?.[HUMAN] ?? 0);
+    // (Boingo's towers on the floor, Dec 14: your taps for each, from his part of the side.)
+    const stacks = this.runner.boss ? this.runner.sideBosses().flatMap((b) => (b.powers?.stacks ?? []).map((x) => x.taps ?? [])) : [];
+    if (this.tower) this.tower.done(floorOutcome(this.runner.boss?.result ?? "boss"), this.runner.boss?.crowdMoves ?? 0, this.runner.state.bestMoves?.[HUMAN] ?? 0, stacks);
     this.lobbyChat.botsSay({ kind: "end" }, this.runner.state.players.filter((p) => p.isBot).map((p) => p.id));
     this.freeBrain();
     this.runner.showdownScout?.reset();

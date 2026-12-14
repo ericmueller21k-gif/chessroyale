@@ -12,6 +12,7 @@ export * from "./boss-tokens.ts";
 export * from "./tower.ts";
 export * from "./tower-shop.ts";
 export * from "./tower-dice.ts";
+export * from "./stack.ts";
 export { RATING_CURVE } from "./rating-curve.ts";
 export * from "./shop.ts";
 export * from "./boards.ts";

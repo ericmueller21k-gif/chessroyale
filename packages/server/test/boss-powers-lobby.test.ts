@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOSS_BRAIN, BOSS_POWERS, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, stackRun, stackTapsFor, type Settings } from "@chessroyale/core";
 import { FIRE_BURN_MS, KING_ATTACK, applyMove, materialOf, blockedBy, choosePieThrow, powerFxMs, bossMoveFrom, bossShowMs, bossTurnShowMs, dragOptions, powerMomentMs, extraMoveCandidates, inCheck, initPowers, legalMoves, runJudgeJob, lightsOutTimeline, lineups, passTurn, pieceAt, queenSlain, sanLineToUci, sideToMove, withPiece, withoutPiece, type BoardScore, type BossMoveKind, type EngineLike, type HumanEngineLike, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type LobbyIO, type ServerScoreRequest } from "../src/lobby.ts";
 import { serveAll } from "./engine-fake.ts";
@@ -262,6 +262,154 @@ describe("boss powers online", () => {
   });
 
   // (The quiet around an ultimate off (BOSS_POWERS.ultQuiet): a passive beside a test-switched ultimate, as written for; the quiet online: below.)
+  it("Boingo's tower online: each person's run checked as it comes (the rules, the server's clock, once), the crowd's median, the piece off for everyone, then the crowd's turn", () => quietOff(() => {
+    const L = raid({ bossId: "clown", bossPowerTest: "stack" });
+    crowdMove(L);
+    hostBoss(L);
+    const warned = L.last("p1", "boss")!;
+    expect(warned.boss.powers!.boingoUlt).toBe("stack");
+    L.advance(warned.until - L.now + 10);
+    crowdMove(L);
+    hostBoss(L);
+    const moved = L.last("p1", "boss")!;
+    L.advance(moved.until - L.now + 10);
+    // The tower begins for everyone: its key and start, the clocks stopped (no round), and it waits for the runs.
+    const start = L.last("p2", "boss")!;
+    expect(start.stack).toEqual({ key: expect.any(String), at: L.now });
+    const fen = start.boss.board.fen;
+    const key = start.stack!.key;
+    const S = BOSS_POWERS.boingoStack;
+    // A run sent before it could have run that long (the server's clock): kept as a miss on row 1. A second run from them: dropped.
+    L.core.message("p1", { t: "stackRun", key, taps: stackTapsFor(8) });
+    L.core.message("p1", { t: "stackRun", key, taps: stackTapsFor(3) });
+    // Junk, a wrong key and a run the rules can't have, from someone not in it: nothing.
+    L.core.message("p3", { t: "stackRun", key, taps: stackTapsFor(8) });
+    L.core.message("p2", { t: "stackRun", key: "nope", taps: stackTapsFor(8) });
+    const runs = () => (L.core as unknown as { r: { stack?: { runs: Record<string, unknown> } } }).r.stack?.runs;
+    expect(runs()).toEqual({ p1: "impossible" });
+    // p2's top, sent once it could have run: kept as sent.
+    L.advance(S.introMs + stackRun(stackTapsFor(8)).ms);
+    L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(8) });
+    expect(runs()).toEqual({ p1: "impossible", p2: stackTapsFor(8) });
+    // Everyone in: the verdict after a short hold (the last tower stands a beat), the same for everyone: the median of 0 and 8, the lower: 0.
+    expect(L.last("p1", "boss")!.stack!.doneAt).toBeUndefined();
+    L.advance(S.holdMs + 5);
+    const done = L.last("p1", "boss")!;
+    expect(done.stack!.doneAt).toBe(L.now);
+    const v = done.boss.powers!.stack!.done!;
+    expect(v).toMatchObject({ height: 0, runs: 2, outcome: "piece" });
+    expect(L.last("p2", "boss")!.boss.powers!.stack!.done).toEqual(v);
+    if (v.square) {
+      expect(pieceAt(done.boss.board.fen, v.square)).toBeNull();
+      expect(pieceAt(fen, v.square)?.color).toBe(done.boss.crowdSide);
+      expect(done.boss.powers!.events.some((e) => e.kind === "stackResult" && e.square === v.square)).toBe(true);
+    }
+    // The pieces come back and his moment plays, then the crowd's turn on the board as it's left.
+    expect(done.until).toBe(done.stack!.doneAt! + S.outroMs + S.resultMs);
+    L.advance(done.until - L.now + 10);
+    const r = L.last("p1", "round")!;
+    expect(r.board!.fen).toBe(done.boss.board.fen);
+    // A run after the verdict: nothing.
+    L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(8) });
+    expect(runs()).toBeUndefined();
+  }));
+
+  it("Boingo's tower online (the review of #1413, M1): a watcher's run with no taps neither holds the tower up nor counts as a height; one who leaves after the others sent brings the verdict at once", () => quietOff(() => {
+    const S = BOSS_POWERS.boingoStack;
+    /** A raid of two to the tower's start: its key. */
+    const toTower = () => {
+      const L = raid({ bossId: "clown", bossPowerTest: "stack" });
+      crowdMove(L);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      crowdMove(L);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      const start = L.last("p2", "boss")!;
+      expect(start.stack).toEqual({ key: expect.any(String), at: L.now });
+      return { L, key: start.stack!.key };
+    };
+    const runs = (L: ReturnType<typeof setup>) => (L.core as unknown as { r: { stack?: { runs: Record<string, unknown> } } }).r.stack?.runs;
+    // p1 watches (it heard of the tower after its intro): no taps, at once, kept as none (not a miss on row 1, as an early run is).
+    {
+      const { L, key } = toTower();
+      L.core.message("p1", { t: "stackRun", key, taps: [] });
+      expect(runs(L)).toEqual({ p1: "watch" });
+      L.advance(S.introMs + stackRun(stackTapsFor(8)).ms);
+      L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(8) });
+      // (Everyone in: the verdict after the hold, not at the tower's longest; p2's top alone counts.)
+      L.advance(S.holdMs + 5);
+      const done = L.last("p1", "boss")!;
+      expect(done.stack!.doneAt).toBe(L.now);
+      expect(done.boss.powers!.stack!.done).toMatchObject({ height: 8, runs: 1, outcome: "top" });
+    }
+    // p2 sends; p1 never does and leaves: the tower waits for nobody now, its verdict after the hold.
+    {
+      const { L, key } = toTower();
+      L.advance(S.introMs + stackRun(stackTapsFor(5)).ms);
+      L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(5) });
+      L.advance(S.holdMs + 5);
+      expect(L.last("p2", "boss")!.stack!.doneAt).toBeUndefined();
+      L.core.disconnect("p1");
+      L.advance(S.holdMs + 5);
+      const done = L.last("p2", "boss")!;
+      expect(done.stack!.doneAt).toBe(L.now);
+      expect(done.boss.powers!.stack!.done).toMatchObject({ height: 5, runs: 1, outcome: "pawn" });
+    }
+  }));
+
+  it("Boingo's tower online (the delta review of #1413): a tower only watchers saw does nothing; one who drops in the hold and comes back is waited for, and their run counts", () => quietOff(() => {
+    const S = BOSS_POWERS.boingoStack;
+    const toTower = () => {
+      const L = raid({ bossId: "clown", bossPowerTest: "stack" });
+      crowdMove(L);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      crowdMove(L);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      const start = L.last("p2", "boss")!;
+      return { L, key: start.stack!.key, fen: start.boss.board.fen };
+    };
+    // Both watch (no taps, at once): the verdict after the hold, "none": no piece off, no moment, the board as it was.
+    {
+      const { L, key, fen } = toTower();
+      L.core.message("p1", { t: "stackRun", key, taps: [] });
+      L.core.message("p2", { t: "stackRun", key, taps: [] });
+      L.advance(S.holdMs + 5);
+      const done = L.last("p1", "boss")!;
+      expect(done.stack!.doneAt).toBe(L.now);
+      expect(done.boss.powers!.stack!.done).toMatchObject({ height: 0, runs: 0, outcome: "none" });
+      expect(done.boss.powers!.events.some((e) => e.kind === "stackResult")).toBe(false);
+      expect(done.boss.board.fen).toBe(fen);
+    }
+    // No taps once row 1's time has run out: players who never stopped a row (height 0, a piece off), not watchers.
+    {
+      const { L, key } = toTower();
+      L.advance(S.introMs + S.rowMs + 5);
+      L.core.message("p1", { t: "stackRun", key, taps: [] });
+      L.core.message("p2", { t: "stackRun", key, taps: [] });
+      L.advance(S.holdMs + 5);
+      expect(L.last("p1", "boss")!.boss.powers!.stack!.done).toMatchObject({ height: 0, runs: 0, outcome: "piece" });
+    }
+    // p2 sends; p1 drops (the hold begins) and comes back before it ends: the hold's timer doesn't judge; p1's run then counts.
+    {
+      const { L, key } = toTower();
+      L.advance(S.introMs + stackRun(stackTapsFor(8)).ms);
+      L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(8) });
+      L.core.disconnect("p1");
+      L.advance(10);
+      L.core.connect(L.core.save().humans[0]!.token, undefined);
+      L.advance(S.holdMs + 5);
+      expect(L.last("p2", "boss")!.stack!.doneAt).toBeUndefined();
+      L.core.message("p1", { t: "stackRun", key, taps: stackTapsFor(8) });
+      L.advance(S.holdMs + 5);
+      const done = L.last("p1", "boss")!;
+      expect(done.stack!.doneAt).toBe(L.now);
+      expect(done.boss.powers!.stack!.done).toMatchObject({ height: 8, runs: 2, outcome: "top" });
+    }
+  }));
+
   it("Boingo: his pies kept off by both sides, his splat mark the same for everyone; the funhouse: the host plays the crowd's move once (unscored), the same for everyone, then the board turned for all", () => quietOff(() => {
     const L = raid({ bossId: "clown", bossPowerTest: "funhouse" });
     crowdMove(L);

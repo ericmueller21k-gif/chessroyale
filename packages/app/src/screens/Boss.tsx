@@ -18,7 +18,8 @@ import { useFrameNow } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
-import { bossFramed, type BossView, type DodgeRun, type GameView, type LightsView, type RushView } from "../game.ts";
+import { bossFramed, type BossView, type DodgeRun, type GameView, type LightsView, type RushView, type StackView } from "../game.ts";
+import { StackLayer, stackDock } from "../components/BoingoStack.tsx";
 import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
@@ -238,13 +239,15 @@ function ClaimDark({ boss, since, now }: { boss: BossView; since: number; now: n
  * the boss striking down the crowd's worst recent mover, with a flash and the
  * victim's name crossed out.
  */
-export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, fall }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; fall?: boolean }) {
+export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, stack, fall }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean }) {
   const now = useFrameNow();
   const layout = useBossLayout();
   // (Hollow's Lights out comes before his move, Dash's Scramble Rush after it: as far as the rest of the screen goes, nothing new
   // has moved and no moment plays.)
   // (Chandy's Dodge too, as your turn begins: nothing new has moved.)
-  const thinking = thinkingNow || !!lights || !!rush || !!dodge;
+  // (Boingo's tower too, as your turn begins, until its verdict: then its own moment plays.)
+  const stacking = !!stack && stack.doneAt === undefined;
+  const thinking = thinkingNow || !!lights || !!rush || !!dodge || stacking;
   const [mountedAt] = useState(Date.now());
   const victim = boss.justKilled ?? null;
   // The intro: the boss's card over the starting position, the game so far replayed quickly from the start,
@@ -300,7 +303,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
     if (intro || victim || fall) return [];
     if (mating) return mateMomentsOf(boss, until);
     // (A floor of several: each boss's own, from his own part of the view, named his for its banner and words: audit 2, finding 1.)
-    if (thinking) return lights || rush || dodge ? [] : turnMomentsOf(boss);
+    if (thinking) return lights || rush || dodge || stacking ? [] : turnMomentsOf(boss);
     return momentsOf(boss, until);
   }, [boss.board.fen, boss.powers?.events.length, until, thinking, intro, victim, mating, fall]);
   // (Moo's daze: he's drawn powered up until its `calm`, noted from the moment's start.)
@@ -311,8 +314,9 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const funhouse = moments.find((m) => m.kind === "funhouse") ?? null;
   // (Big Boy's Big Bounce and Chub & Chirp's hop and Pawn Bounce, before his move: as far as the rest of the screen goes, his
   // last move isn't news.)
-  // (The Stranger's Gravity Well, Dec 10, his Cyclone, Dec 13, and his Soul Blade, Dec 14: the same.)
-  const bounce = moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce" || m.kind === "gravity" || m.kind === "cyclone" || m.kind === "soulblade") ?? null;
+  // (The Stranger's Gravity Well, Dec 10, his Cyclone, Dec 13, and his Soul Blade, Dec 14: the same. Boingo's tower's verdict too, Dec 14:
+  // the piece it takes isn't a blunder of his, nor a move of his for the God King to call.)
+  const bounce = moments.find((m) => m.kind === "bounce" || m.kind === "hop" || m.kind === "pawnBounce" || m.kind === "gravity" || m.kind === "cyclone" || m.kind === "soulblade" || m.kind === "stackResult") ?? null;
   // Boingo's funhouse and its later steps: the board as it was until its spin, the spin, then the new angle. In the
   // funhouse's own screen, the crowd's move he plays for it lands at its beat (FUNHOUSE.moveAt).
   const fun = funhouseView(moments, now, own("clown").powers, bossKit(own("clown").name));
@@ -430,7 +434,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const gagAt = thinking && !intro && !victim ? hangOnAt(moments, now) : undefined;
   // (Dash's Scramble Rush: his sweep, your placements, then the position as it was: the game's never changed.)
   const boardFen = dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
-  const rushLines = rush ? rushDock(boss, rush, now) : dodge ? dodgeDock(boss, dodge, now) : null;
+  const rushLines = rush ? rushDock(boss, rush, now) : dodge ? dodgeDock(boss, dodge, now) : stack ? stackDock(own("clown"), stack, now) : null;
   const evalFen = top?.evalFen ?? fenShown;
   // (The board jolts: Big Boy's landings and crash, Sawyer's board saw, Alfil's Slam; BossUi.jolt.)
   const jolt = joltOf(boss, moments, moment, now);
@@ -482,9 +486,14 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                   his bubble's; the dock says what the snack means for you. A power's moment: its banner names it, so
                   the dock keeps the turn's own line, unless the moment has words of its own for you, dockLine.) */}
               {rushLines ? (
-                <>
-                  <BossTag boss={boss} />: <strong>{rushLines.line}</strong>
-                </>
+                // (Boingo's tower: its line alone, short enough for a 360 px phone beside the clock; his name would cut it.)
+                stack ? (
+                  <strong>{rushLines.line}</strong>
+                ) : (
+                  <>
+                    <BossTag boss={boss} />: <strong>{rushLines.line}</strong>
+                  </>
+                )
               ) : lightsStart ? (
                 <strong>Remember where his pieces are.</strong>
               ) : snacking ? (
@@ -566,7 +575,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         }
       />
     ),
-    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
+    [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
   );
   return (
     <div class={`screen game boss-screen${bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>
@@ -577,12 +586,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
         <div class={`board-row${fun.spin === "half" ? " pw-flipping" : fun.spin ? ` pw-turning-${fun.spin}` : ""}`}>
           {bossSide}
           <EvalBar fen={evalFen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
-          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
+          <Board fen={boardFen} orientation={orientation} turn={view.turn} lastMove={shown.under?.lastMove ?? (top && top.lastMove !== undefined ? top.lastMove : lastShown)} animate={!rush && !shown.under?.still && !top?.still} elephants={intro ? undefined : onSide(boss, (b) => b.powers?.elephants)} gold={intro ? undefined : zebraGold(own("zebra"), moments, now)} decor={top?.decor ?? (intro ? undefined : battleDecor(boss, { moments, now, burnt, since: burnAt }))} premove={{ key: seatKey(match, boss.board.id, boss.crowdSide), side: boss.crowdSide, watch: !!lights || !!rush || !!stack || !!loading || gagAt !== undefined, hold: gagAt !== undefined }}>
             {/* (A floor of several: every boss's marks, each from his own part of the view with his own moments: audit 2, finding 1.) */}
             {!intro && partsOf(boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} moments={sideOf(boss) ? moments.filter((m) => !m.boss || m.boss === b.id) : moments} now={now} fen={boardFen} />)}
             {!intro && <ItemBoard boss={boss} orientation={orientation} moments={moments} now={now} />}
             {rush && <RushLayer boss={boss} view={rush} now={now} orientation={orientation} onPlace={(from, to) => match.rushPlace(from, to)} />}
             {dodge && <DodgeLayer boss={boss} run={dodge} now={now} onPick={(sq) => match.dodgeVote(sq)} />}
+            {stack && <StackLayer view={stack} now={now} onTap={(at) => match.stackTap(at)} />}
             {lights && <LightsOutLayer boss={claimer} lights={lights} now={now} orientation={orientation} graceMs={match.settings.lateGraceMs} onTap={(sq) => match.lightsTap(sq)} />}
             {wipPower() && <WipPreview fen={fenShown} orientation={orientation} crowd={boss.crowdSide} />}
             <PowerMoment boss={boss} moment={moment} now={now} orientation={orientation} side={boss.crowdSide} />

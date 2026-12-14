@@ -1,4 +1,5 @@
-import { TOWER_SHOP, BATTLE_TOWER } from "./settings.ts";
+import { TOWER_SHOP, BATTLE_TOWER, BOSS_POWERS } from "./settings.ts";
+import { stackRun } from "./stack.ts";
 import { mulberry32, shuffle } from "./rng.ts";
 
 /**
@@ -66,6 +67,40 @@ export function floorTickets(floor: number): number {
  */
 export function bestMoveTickets(found: unknown): number {
   return typeof found === "number" && Number.isInteger(found) && found > 0 ? Math.min(TOWER_SHOP.bestMove.perFloor, found) : 0;
+}
+
+/**
+ * Boingo's tower on a floor (Eric, Dec 14): the tickets its runs pay, by each run's height (TOWER_SHOP.stackTickets: 1,000 for the top,
+ * then 250, 100, 50, 25, and 25 for 3 rows or fewer), at most BOSS_POWERS.boingoStack.runsMax runs. A height that isn't a whole number
+ * from 0 to the top pays nothing (it never came from stackRun).
+ */
+export function stackTickets(heights: unknown): number {
+  if (!Array.isArray(heights)) return 0;
+  const pay = TOWER_SHOP.stackTickets;
+  return heights
+    .slice(0, BOSS_POWERS.boingoStack.runsMax)
+    .reduce((n: number, h: unknown) => n + (typeof h === "number" && Number.isInteger(h) && h >= 0 && h < pay.length ? pay[h]! : 0), 0);
+}
+
+/**
+ * A solo floor's runs of Boingo's tower as its device sent them (each a run's taps, its word as its result is): each one's height (stackRun;
+ * one the rules can't have: 0), for the runs that fit `elapsedMs`, the server's clock since the floor began (the review of #1413, H1): in
+ * order, each needs a gap before it (`gaps[0]` the first, `gaps[1]` each later one: BOSS_POWERS.boingoStack.minGapMs, the shortest the
+ * rules allow) and its own time (the intro, its rows as stackRun times them, the hold and the pieces' return). The first that doesn't fit
+ * and every one after it are left out.
+ */
+export function stackHeightsOf(runs: unknown, elapsedMs: number, gaps: readonly [number, number] = BOSS_POWERS.boingoStack.minGapMs): number[] {
+  if (!Array.isArray(runs)) return [];
+  const s = BOSS_POWERS.boingoStack;
+  const out: number[] = [];
+  let need = 0;
+  for (const taps of runs.slice(0, s.runsMax)) {
+    const run = stackRun(taps);
+    need += (out.length ? gaps[1] : gaps[0]) + s.introMs + run.ms + s.holdMs + s.outroMs;
+    if (!(need <= elapsedMs)) break;
+    out.push(run.height);
+  }
+  return out;
 }
 
 /** A key's 32-bit FNV-1a hash (the shop's seed: the account's ledger id, its roll and the draw). */
