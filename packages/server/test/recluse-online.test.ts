@@ -6,6 +6,9 @@ import { LobbyCore, newLobbyRecord, type PartyLobby } from "../src/lobby.ts";
 import { SERVER_LOST_MS, hisChoices, hisStrength, hisTryOut, mateFirst, phase2NoResult, phase2NoResultFor, phase2Unvouched, pick, quickMove, withMates, type Phase2SearchRequest } from "../src/bosses/recluse.ts";
 import { lobbyOptions } from "../src/lobby-options.ts";
 import { library } from "./lobby-fixture.ts";
+import { ensureSchema } from "../src/accounts.ts";
+import { fightStrength } from "../src/recluse-stats.ts";
+import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it. `serverAllMovesAt` a mock, so the
 // Durable Object's tests see what it asks and can hold an answer back: none by default.)
@@ -196,27 +199,27 @@ describe("his forms: a list in settings, the child form to go first without touc
   });
 });
 
-describe("his child form online (Nov 13: RECLUSE_CHILD, the first of his forms)", () => {
-  /** Plays the fight on (the team's first legal move; the host's Maia loaded, his move the first legal one) until `plies` moves are on the board, or his form is beaten. */
-  const playOn = (F: ReturnType<typeof roomFight>, plies: number, people = 1) => {
-    const asked: { brain?: { rating: number }; elo: number; ply: number }[] = [];
-    for (let i = 0; i < 400 && F.runner().boards.get(F.runner().state.boards[0]!)!.history.length < plies && !F.runner().boss!.result; i++) {
-      const round = F.core.record.round;
-      const board = F.runner().boards.get(F.runner().state.boards[0]!)!;
-      if (F.core.record.phase === "play" && round) {
-        for (let k = 1; k <= people; k++) if (!round.picks[`p${k}`]) F.core.message(`p${k}`, { t: "pick", key: round.key, move: legalMoves(board.fen)[0]! });
-      }
-      F.hostScores();
-      const req = F.last("p1", "bossRequest");
-      if (F.core.record.phase === "boss" && req && req.key === F.core.record.bossKey) {
-        asked.push({ ...(req.brain ? { brain: { rating: req.brain.rating } } : {}), elo: req.elo, ply: board.history.length });
-        F.core.message("p1", { t: "bossMove", key: req.key, move: (req.allowed ?? legalMoves(req.fen))[0]! });
-      }
-      F.advance(1000);
+/** Plays the fight on (the team's first legal move; the host's Maia loaded, his move the first legal one) until `plies` moves are on the board, or his form is beaten. */
+const playOn = (F: ReturnType<typeof roomFight>, plies: number, people = 1) => {
+  const asked: { brain?: { rating: number }; elo: number; ply: number }[] = [];
+  for (let i = 0; i < 400 && F.runner().boards.get(F.runner().state.boards[0]!)!.history.length < plies && !F.runner().boss!.result; i++) {
+    const round = F.core.record.round;
+    const board = F.runner().boards.get(F.runner().state.boards[0]!)!;
+    if (F.core.record.phase === "play" && round) {
+      for (let k = 1; k <= people; k++) if (!round.picks[`p${k}`]) F.core.message(`p${k}`, { t: "pick", key: round.key, move: legalMoves(board.fen)[0]! });
     }
-    return asked;
-  };
+    F.hostScores();
+    const req = F.last("p1", "bossRequest");
+    if (F.core.record.phase === "boss" && req && req.key === F.core.record.bossKey) {
+      asked.push({ ...(req.brain ? { brain: { rating: req.brain.rating } } : {}), elo: req.elo, ply: board.history.length });
+      F.core.message("p1", { t: "bossMove", key: req.key, move: (req.allowed ?? legalMoves(req.fen))[0]! });
+    }
+    F.advance(1000);
+  }
+  return asked;
+};
 
+describe("his child form online (Nov 13: RECLUSE_CHILD, the first of his forms)", () => {
   it("his room's fight starts as the child: no powers, his level known; the host asked for his moves at the child's rating (Maia) and strength (Stockfish's stand-in), rising every 4 moves", () => {
     const F = roomFight(1, 3, { child: true });
     // (The host's Maia loaded: his own moves go out as Maia's, with their rating.)
@@ -1668,5 +1671,117 @@ describe("his strength and his slow moves online (Dec 7: Eric's playtest of Dec 
     expect(F.warms).toBe(2);
     F.toBoards();
     expect(F.warms).toBe(2);
+  });
+});
+
+describe("his measuring stick (Eric, Dec 13; recluse-stats.ts): each fight's row, written beside its results", () => {
+  /** The lobby's Durable Object on a fake runtime over `d1`, holding the fight's record (as match-end-save.test.ts's). */
+  const lobbyOver = async (d1: D1Database, rec: ReturnType<typeof roomFight>["core"]["record"]) => {
+    let loading: Promise<unknown> = Promise.resolve();
+    const ctx = {
+      storage: { get: async () => undefined, list: async () => new Map(), put: async () => undefined, setAlarm: async () => undefined, deleteAlarm: async () => undefined, deleteAll: async () => undefined },
+      getWebSockets: () => [],
+      acceptWebSocket: () => undefined,
+      waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined),
+      blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lobby = new Lobby(ctx as never, { DB: d1, RESEND_API_KEY: "x" } as never) as any;
+    await loading;
+    lobby.record = rec;
+    return lobby as { record: typeof rec; queueResults(core: LobbyCore, rec: typeof lobby.record): void; writeResults(): Promise<boolean> };
+  };
+
+  it("his room's fight, child first, then the man, then every board won (the admin's 🏆 each time: a test fight): the row from its start, written once", async () => {
+    const F = roomFight(1, 3, { child: true });
+    F.core.message("p1", { t: "maiaReady" });
+    F.advance(1000);
+    // Kept from his first intro: the people with their accounts and stored ratings, the bots, his settings.
+    const kept = F.core.record.recluseFight!;
+    expect(kept).toMatchObject({ people: [{ player: "p1", account: "u0", rating: 1500 }], bots: 3, strength: fightStrength(F.runner().boss!.elo, true) });
+    expect(kept.at).toBeLessThanOrEqual(F.now);
+    F.advance(60_000);
+    playOn(F, 4);
+    expect(F.core.winFormTrigger("p1", true)).toBe(true);
+    playOn(F, 99);
+    const childPlies = F.runner().boards.get(F.runner().state.boards[0]!)!.history.length;
+    F.advance(RECLUSE_CHILD.fallMs);
+    // (His adult form's intro adds nothing: once a fight.)
+    expect(F.core.record.recluseFight).toMatchObject({ at: kept.at, childPlies });
+    expect(F.core.recluseFight()).toBeNull();
+    playOn(F, 1);
+    F.advance(60_000);
+    playOn(F, 4);
+    F.beatAdult(true);
+    F.toBoards();
+    expect(F.core.winFormTrigger("p1", true)).toBe(true);
+    // (No engine server here, as in the e2e suite: his moves the server's quick ones; the bots' from the host's device.)
+    for (let i = 0; i < 30 && !F.p2().done; i++) {
+      F.answerAsks();
+      F.advance(1000);
+    }
+    F.advance(F.p2().done!.until - F.now);
+    expect(F.core.record.phase).toBe("results");
+    const row = F.core.recluseFight()!;
+    expect(row).toMatchObject({
+      id: `FIGHT:${kept.at}`,
+      at: kept.at,
+      kind: "room",
+      test: true,
+      people: 1,
+      bots: 3,
+      rated: 1,
+      avgRating: 1500,
+      childBeaten: 1,
+      manBeaten: 1,
+      boardsWon: 4,
+      heartsLost: 0,
+      outcome: "won",
+      how: "boards",
+      fighters: [{ seat: 0, account: "u0", rating: 1500 }],
+    });
+    expect(row.endedAt).toBe(F.core.record.endedAt);
+    const detail = JSON.parse(row.detail) as { child: number; man: number; boards: { seat: number | null; result: string }[] };
+    expect(detail.child).toBe(childPlies);
+    expect(detail.man).toBeGreaterThan(0);
+    // (Your board first, as phase 2 deals them; the bots' boards no one's seat.)
+    expect(detail.boards.map((b) => [b.seat, b.result])).toEqual([
+      [0, "won"],
+      [null, "won"],
+      [null, "won"],
+      [null, "won"],
+    ]);
+
+    // Its Durable Object writes it beside the results, once: queued again (as after a restart), nothing more.
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES ('u0', 'M0', 0, 0)");
+    const rec = F.core.record;
+    const lobby = await lobbyOver(d1, rec);
+    lobby.queueResults(F.core, rec);
+    expect(rec.recluseRow?.id).toBe(row.id);
+    await lobby.writeResults();
+    expect(rec.recluseRow).toBeUndefined();
+    rec.resultsSaved = false;
+    lobby.queueResults(F.core, rec);
+    await lobby.writeResults();
+    expect(await sql.all("SELECT id, kind, test, boards_won, outcome FROM recluse_fights")).toEqual([{ id: row.id, kind: "room", test: 1, boards_won: 4, outcome: "won" }]);
+    expect(await sql.all("SELECT fight, seat, user_id, rating FROM recluse_fighters")).toEqual([{ fight: row.id, seat: 0, user_id: "u0", rating: 1500 }]);
+  });
+
+  it("a real fight (no test marks): two people, no bots, both leave as the child: lost, nobody left to finish it; any other match keeps no row", () => {
+    const F = roomFight(2, 0, { child: true });
+    F.core.message("p1", { t: "maiaReady" });
+    F.advance(1000);
+    F.advance(60_000);
+    playOn(F, 6, 2);
+    const plies = F.runner().boards.get(F.runner().state.boards[0]!)!.history.length;
+    F.core.message("p2", { t: "resign" });
+    F.core.message("p1", { t: "resign" });
+    F.advance(LEAVING.awayMs + 60_000);
+    expect(F.core.record.phase).toBe("results");
+    const row = F.core.recluseFight()!;
+    expect(row).toMatchObject({ kind: "room", test: false, people: 2, bots: 0, rated: 2, avgRating: 1500, childBeaten: 0, manBeaten: 0, boardsWon: null, heartsLost: null, outcome: "lost", how: "left" });
+    expect(JSON.parse(row.detail)).toEqual({ child: plies, man: null, boards: null });
   });
 });
