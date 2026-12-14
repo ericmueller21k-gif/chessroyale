@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSS_POWERS, MATCH_SAVE, RECLUSE_CHILD, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_STATS, maiaTopRating } from "@chessroyale/core";
-import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { handleOpsAdmin } from "../src/ops-admin.ts";
 import { newLobbyRecord } from "../src/lobby.ts";
 import {
   bandName,
@@ -21,8 +22,15 @@ import {
 import { opsStats } from "../src/ops.ts";
 import { memoryDb } from "./memory-db.ts";
 
-// (The engine server is a Container, which needs the Workers runtime: the lobby's Durable Object imports it.)
-vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false }));
+// (The engine server is a Container, which needs the Workers runtime: the lobby's Durable Object imports it. The ops page's health
+// section reads its day: none here.)
+vi.mock("../src/engine.ts", () => ({
+  SERVER_RECHECK_NODES: 2_000_000,
+  serverRecheck: async () => null,
+  serverScoreAt: async () => null,
+  warmEngine: async () => false,
+  engineHealth: async () => ({ on: false, searches: 0, cap: 0, lastOk: null, lastFail: null, recluse: { searches: 0, noResults: 0, noResultsYesterday: 0 } }),
+}));
 const { writeRecluseRow } = await import("../src/lobby-do.ts");
 
 /**
@@ -333,6 +341,33 @@ describe("the admins' totals (fightSums, fightTables, fightsView)", () => {
     ]);
     // A wider window takes the older fight in.
     expect((await fightsView(sql, now, 60)).tables[0]!.bands[0]!.fights).toBe(4);
+  });
+
+  it("on /admin/ops (admins only): its table by band with each rate's count, the window asked (?fights=N), the latest fights, tests marked", async () => {
+    const { sql, d1, a, b } = await db();
+    const now = Date.now();
+    await writeFight(sql, rowWith(a, b, { start: start({ at: now - 2 * DAY, childPlies: 30 }) }));
+    await writeFight(sql, rowWith(a, b, { start: start({ at: now - 10 * DAY, childPlies: 30 }), test: true }));
+    // (An admin signed in just now: the admin pages take a session from the last ADMIN.sessionHours only.)
+    const token = await createSession(sql, a, now);
+    const assets = { fetch: async () => new Response(JSON.stringify({ version: "v1", commit: "", built: "" })) };
+    const e = { DB: d1, ASSETS: assets, ADMIN_EMAILS: "ann@example.com" } as never;
+    const page = async (q = "") => (await (await handleOpsAdmin(new Request(`https://hunchess.com/admin/ops${q}`, { headers: { cookie: `hc_session=${token}` } }), e))!.text());
+    const html = await page();
+    expect(html).toContain(`<h2 id="recluse-fights">The Hidden Boss's fights</h2>`);
+    expect(html).toContain(`in the last ${RECLUSE_STATS.days} days, test fights left out (1 in the window)`);
+    expect(html).toContain(`<b>${strengthLabel(CHILD).replace(/'/g, "&#39;")}</b>`);
+    // (One fight in the 1600 band: beaten on every board.)
+    expect(html).toContain(`<tr><td>1600 to 1799</td><td>1</td><td>1600</td><td>100% <span class="muted">(1 of 1)</span></td>`);
+    expect(html).toContain(`<td>His room <span class="muted">(test)</span></td>`);
+    expect(html).toContain("<td>Phase 2, 4 boards won</td><td>won (boards)</td>");
+    // A window of 1 day: no fights there; the list says so.
+    const narrow = await page("?fights=1");
+    expect(narrow).toContain("in the last 1 day, test fights left out (0 in the window)");
+    expect(narrow).toContain("No fights in this window.");
+    // Anyone else: Not found, as the rest of the page.
+    const guest = await createGuest(sql, now, "Guest");
+    expect((await handleOpsAdmin(new Request("https://hunchess.com/admin/ops", { headers: { cookie: `hc_session=${guest.token}` } }), e))!.status).toBe(404);
   });
 
   it("rates: a whole percent, none out of nothing; the page's days asked: 1 to maxDays, else the default", () => {

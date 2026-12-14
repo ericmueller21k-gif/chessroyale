@@ -149,7 +149,7 @@ const FIGHT_WHERE: Record<FightListed["kind"], string> = { room: "His room", tow
 
 /** How far a listed fight got, in words. */
 function fightReached(f: FightListed): string {
-  if (f.boards_won !== null) return `Phase 2, ${f.boards_won} of 4 boards won`;
+  if (f.boards_won !== null) return `Phase 2, ${f.boards_won} ${f.boards_won === 1 ? "board" : "boards"} won`;
   if (f.man_beaten) return "Beat the man";
   return f.child_beaten === 0 ? "The child" : "The man";
 }
@@ -184,8 +184,8 @@ function recluseSection(v: FightsView): string {
   return `<h2 id="recluse-fights">The Hidden Boss's fights</h2><div class="card">
 <p class="muted">His online fights in the last ${v.days} ${v.days === 1 ? "day" : "days"}, test fights left out (${v.tests} in the window). A fight's band is its
 team's average rating at its start (people only). Child beaten is of the fights that met him; Man beaten and Team won are of every fight;
-Phase 2 won is of the fights that reached phase 2 and were decided. Boards won (of 4) and Hearts lost (the people's boards) are the
-average of those phase 2 fights.</p>
+Phase 2 won is of the fights that reached phase 2 and were decided. Boards won and Hearts lost (the people's boards) are the average of
+those phase 2 fights.</p>
 <form class="row" method="get" action="/admin/ops#recluse-fights"><label>Days <input type="number" name="fights" min="1" max="${RECLUSE_STATS.maxDays}" value="${v.days}"></label><button>Show</button></form>
 ${tables || '<p class="muted">No fights in this window.</p>'}
 <p><b>The latest fights</b> (tests too)</p>
