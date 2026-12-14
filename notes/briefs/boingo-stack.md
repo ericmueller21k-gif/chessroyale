@@ -44,3 +44,16 @@ and it clears all the pieces from the board as well."
   grand prize, and then 250, 100, 50, 25, 25 or something, so you always kind of get a little something."** On a tower floor, by
   rows stacked: 8 = 1,000; 7 = 250; 6 = 100; 5 = 50; 4 = 25; 3 or fewer (even none) = 25. `towerStackTickets` in settings, one entry
   per height. Paid on top of the height's normal result (the pawn he takes still happens). Outside the tower there are no tickets.
+
+## Director's calls (Dec 14; record them in the decision note; Eric may change any)
+- Top (all 8 rows): he loses one of his pawns (the one whose removal is legal and costs him least to explain: the seed's pick among
+  legal ones), with his line of disbelief.
+- Rows 1-2: he takes a rook, bishop or knight of yours (the seed's pick among legal removals), never your queen or king. None legal:
+  a pawn. None at all: nothing.
+- Which ultimate: his first in a battle from the seed (50/50), then they alternate. A test switch for each (`?power=stack`).
+- Off the edges: the row travels as far as its own width past each edge before it turns back.
+- A crowd: the median height of everyone who played (ties round down); Boss alone and 1-on-1: yours. The server checks each run's taps
+  against the seed and its speeds and drops one that's impossible (then it counts as a miss on row 1).
+- Start from main once PR #1411 (Stranger floors) has merged if it touches the same files; otherwise from main now.
+Workflow: branch `claude/boingo-stack`; push at each real step; GIFs and key-size sheets on a separate branch
+`claude/boingo-stack-stills` (never merged); report to the director with send_message; don't open the PR.
