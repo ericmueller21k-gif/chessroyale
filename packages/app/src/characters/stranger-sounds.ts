@@ -16,13 +16,19 @@
  * of snaps; the three pieces flung out of it (`cycloneSplit`), three quick zaps, each with its own whoosh; the twister winding down
  * (`cycloneWind`), the wind sweeping down and thinning; and a fake gone (`cyclonePoof`), a soft puff of air under a short, bright
  * rising sparkle (never a capture's knock).
+ * Soul Blade's (Eric, Dec 13; the brief: "two stabs, a tear, an absorb hum, a charged blade, slashes, a shatter"): a blade driven into
+ * his own piece (`bladeStab`), a quick thrust's whoosh into a dull, wooden knock with a short ring; the piece torn in two (`bladeTear`), a
+ * rough rip of noise splitting into two falling tones; its halves taken into his blades (`bladeAbsorb`), his hum under a rising shimmer
+ * of fire and ice; the blades blazing (`bladeCharge`), a roar of fire and a ringing of ice swelling over his chord; each quick hit of
+ * his combo (`bladeHit`), a short whoosh into a hard knock with a spark; the heavy two-blade strike (`bladeHeavy`), both whooshes into a
+ * deep boom; and your rook shattering (`bladeShatter`), a stony crack and a spray of chunks falling (lower and heavier than the ice's).
  *
  * Each is a pure function of the sample rate (its noise is seeded), so a test can measure it: every one stays quieter than a piece's
  * move (peak and loudness). Which cue plays which: STRANGER_SOUNDS (stranger-lines.ts's kit wiring, kits.ts ART_KITS).
  */
 import { bandpass, lowpass, noise, osc, render, rng, saw, sine, soft, soundCache, type Voice } from "./synth.ts";
 
-export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter" | "wellOrb" | "wellSink" | "wellRipple" | "wellBeams" | "wellPulse" | "wellSqueeze" | "wellFade" | "cycloneSpin" | "cycloneCrackle" | "cycloneSplit" | "cycloneWind" | "cyclonePoof";
+export type StrangerSound = "draw" | "sheathe" | "slash" | "tips" | "cast" | "hit" | "fall" | "kneel" | "hum" | "voice" | "freeze" | "burn" | "clang" | "shatter" | "wellOrb" | "wellSink" | "wellRipple" | "wellBeams" | "wellPulse" | "wellSqueeze" | "wellFade" | "cycloneSpin" | "cycloneCrackle" | "cycloneSplit" | "cycloneWind" | "cyclonePoof" | "bladeStab" | "bladeTear" | "bladeAbsorb" | "bladeCharge" | "bladeHit" | "bladeHeavy" | "bladeShatter";
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * clamp01(u);
@@ -255,6 +261,64 @@ const SOUNDS: Record<StrangerSound, (rate: number) => Float32Array> = {
     const wind = bandpass(rate, expGlide(2200, 260, d), 1.4, noise(67));
     return unit(render(rate, d, (t) => Math.min(1, t / 0.04) * (1 - clamp01(t / d)) ** 1.6 * wind(t)));
   },
+  // Soul Blade. A blade into his piece: a thrust's quick whoosh, a dull wooden knock, a short ring of the blade.
+  bladeStab: (rate) => {
+    const wood = bandpass(rate, () => 900, 1.2, noise(72));
+    const knock = render(rate, 0.05, (t) => Math.exp(-t / 0.012) * wood(t));
+    return unit(mix(rate, 0.45, [[0, whoosh(rate, 1200, 5200, 0.1, 71), 0.6], [0.07, thump(rate, 210, 0.09), 1.1], [0.07, knock, 0.7], [0.08, ring(rate, 1480, 0.3), 0.45]]));
+  },
+  // The piece torn in two: a rough rip of noise, then two tones falling apart.
+  bladeTear: (rate) => {
+    const d = 0.5;
+    const rip = bandpass(rate, expGlide(700, 2600, 0.22), 1.1, noise(73));
+    const r = rng(74);
+    const grain = Array.from({ length: 40 }, () => r());
+    const ripping = render(rate, 0.24, (t) => clamp01(t / 0.02) * clamp01((0.24 - t) / 0.05) * (0.5 + grain[Math.floor(t * 160) % grain.length]!) * rip(t));
+    const lo = osc(rate, expGlide(330, 220, 0.3), sine);
+    const hi = osc(rate, expGlide(420, 620, 0.3), sine);
+    const apart = render(rate, 0.3, (t) => Math.exp(-t / 0.1) * (lo(t) + 0.8 * hi(t)));
+    return unit(mix(rate, d, [[0, ripping, 1.2], [0.16, apart, 0.5]]));
+  },
+  // Its halves taken into his blades: his hum under a rising shimmer of fire and ice.
+  bladeAbsorb: (rate) => {
+    const d = 1.0;
+    const shimmer = sweep(rate, expGlide(400, 4200, d), supersaw(rate, [A3, E3 * 2, A3 * 2], 75, 5, 0.008));
+    const rise = render(rate, d, (t) => clamp01(t / d) ** 1.2 * clamp01((d - t) / 0.12) * shimmer(t));
+    return unit(mix(rate, d, [[0, hm(rate, 0.9, 110, 124), 0.9], [0.05, rise, 0.55], [0.25, tinkle(rate, 0.6, 6, 76, true), 0.3]]));
+  },
+  // The blades blazing: a roar of fire and a ringing of ice swelling over his chord, then held.
+  bladeCharge: (rate) => {
+    const d = 1.1;
+    const chord = sweep(rate, expGlide(300, 3000, 0.5), supersaw(rate, CHORD, 77));
+    const swell = render(rate, d, (t) => Math.min(1, t / 0.35) * Math.exp((-1.6 * Math.max(0, t - 0.35)) / d) * chord(t));
+    return unit(mix(rate, d, [[0, crackle(rate, 1.0, 26, 78, 1.1), 0.7], [0, swell, 0.6], [0.05, ring(rate, 2620, 0.8), 0.5], [0.08, ring(rate, 1960, 0.8), 0.4]]));
+  },
+  // A quick hit of his combo: a short whoosh, a hard knock and a spark.
+  bladeHit: (rate) => unit(mix(rate, 0.32, [[0, whoosh(rate, 1400, 4800, 0.11, 79), 0.8], [0.08, thump(rate, 190, 0.1), 1.1], [0.08, ring(rate, 1720, 0.2), 0.4], [0.09, crackle(rate, 0.12, 6, 80, 0), 0.5]])),
+  // The heavy two-blade strike: both whooshes together into a deep boom.
+  bladeHeavy: (rate) => {
+    const dust = lowpass(rate, 2200, noise(81));
+    return unit(
+      mix(rate, 0.8, [
+        [0, whoosh(rate, 700, 3600, 0.18, 82), 0.8],
+        [0.02, whoosh(rate, 1000, 4400, 0.18, 83), 0.7],
+        [0.16, thump(rate, 90, 0.45), 1.3],
+        [0.16, render(rate, 0.3, (t) => Math.exp(-t / 0.06) * dust(t)), 0.6],
+        [0.16, ring(rate, 1180, 0.5), 0.4],
+        [0.17, ring(rate, 1560, 0.5), 0.35],
+      ]),
+    );
+  },
+  // Your rook shattering: a stony crack, then chunks scattering and falling (lower and heavier than the ice's).
+  bladeShatter: (rate) => {
+    const r = rng(84);
+    const chunk = (f: number, seed: number) => {
+      const v = bandpass(rate, () => f, 2, noise(seed));
+      return render(rate, 0.08, (t) => Math.exp(-t / 0.018) * v(t));
+    };
+    const chunks = Array.from({ length: 9 }, (_, i) => [0.05 + r() * 0.5, chunk(500 + r() * 1400, 85 + i), 0.4 + 0.5 * r()] as const);
+    return unit(mix(rate, 0.7, [[0, thump(rate, 150, 0.12), 1.0], [0, whoosh(rate, 5200, 1800, 0.1, 95), 0.7], ...chunks]));
+  },
   // A fake gone: a soft puff of air under a short, bright rising sparkle.
   cyclonePoof: (rate) => {
     const puff = lowpass(rate, 900, noise(68));
@@ -291,6 +355,13 @@ const LEVEL: Record<StrangerSound, number> = {
   cycloneSplit: 0.04,
   cycloneWind: 0.035,
   cyclonePoof: 0.045,
+  bladeStab: 0.05,
+  bladeTear: 0.045,
+  bladeAbsorb: 0.04,
+  bladeCharge: 0.045,
+  bladeHit: 0.05,
+  bladeHeavy: 0.05,
+  bladeShatter: 0.045,
 };
 
 const cache = soundCache("stranger");

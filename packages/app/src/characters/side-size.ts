@@ -126,10 +126,12 @@ export const SIDE_SWING: Readonly<Record<string, readonly [left: number, right: 
 
 /**
  * Animations whose drawing lies over the board on a computer, left out of a boss's SIDE_REACH (his room is his rest's): Chandy's level
- * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers and storm's scene, played on the board itself (Nov 27). Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
+ * rifle, aiming and firing (Nov 16), at every stage; the Stranger's hop, finishers, storm's scene (Nov 27) and Soul Blade's (Dec 14), played on the board itself. Over the board is fine (Eric's rule, Nov 4); the e2e guard still checks every frame
  * whole in the window.
  */
-export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*)$/ };
+export const OVER_BOARD: Readonly<Record<string, RegExp>> = { chandy: /^(aim|fire)(_s\d)?$/, stranger: /^(hop|fin_\w+|storm[A-Z]\w*|soul[A-Z]\w*)$/ };
+/** Scenes a boss plays only on the board, never in the phone's bar, so they don't size or place his bar (test/bar-fit.ts): the Stranger's Soul Blade (Dec 14). */
+export const BOARD_SCENES: Readonly<Record<string, RegExp>> = { stranger: /^soul[A-Z]\w*$/ };
 /** The God King's the same (characters/god-king.ts: his frame 108 × 104, his feet at 64, 99), measured by the same test. */
 export const KING_REACH = [38, 98, 34, 3] as const;
 

@@ -440,6 +440,7 @@ describe("his Gravity Well on screen (Eric, Dec 10)", () => {
     expect(wellNow(boss({}))).toBe(false);
     expect(STRANGER_UI.moments.gravity.own(boss({ well }))).toBe(true);
     expect(STRANGER_UI.ultimate.in(boss({ ult: "gravity" }))).toEqual({ name: "Gravity Well", when: "After your move" });
+    expect(STRANGER_UI.ultimate.in(boss({ ult: "soulblade" }))).toEqual({ name: "Soul Blade", when: "After your move" });
     expect(STRANGER_UI.ultimate.in(boss({}))).toBeNull();
     expect(STRANGER_UI.ultimate.name).toBe("the Storm of Two Worlds");
     // (The dock's words: no longer than his storm's, whole on a 360 px phone.)

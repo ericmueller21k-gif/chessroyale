@@ -34,6 +34,13 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
 export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you.", "The well wants you. Step in."] as const;
 
 /**
+ * His lines for Soul Blade (Eric, Dec 13; components/Stranger.tsx): as he lands by his own piece (STRANGER_BLADE_LINES), and as your rook
+ * shatters (STRANGER_BLADE_FALL_LINES). Never the same one twice running (soulLine). Placeholders for Eric, as his others began.
+ */
+export const STRANGER_BLADE_LINES = ["Give me your strength.", "Become part of my blade.", "Your strength is mine now.", "A small price for a sharper blade."] as const;
+export const STRANGER_BLADE_FALL_LINES = ["Your rook is gone.", "That trade favors me.", "Your tower crumbles.", "That rook was holding you together."] as const;
+
+/**
  * His line for the Cyclone, as the three pieces fly out of his twister (Eric, Dec 13; components/Stranger.tsx). Placeholders for Eric.
  */
 export const STRANGER_CYCLONE_LINES = ["Which one is me?", "Guess well.", "Only one of them is real.", "Find the true one, if you can."] as const;

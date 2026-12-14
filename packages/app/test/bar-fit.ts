@@ -1,5 +1,6 @@
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { BAR_TOP_GAP, BOSS_KITS, placeFacing, type BossKit } from "../src/characters/kits.ts";
+import { BOARD_SCENES } from "../src/characters/side-size.ts";
 import { renderFrame } from "../src/characters/sprite.ts";
 
 /**
@@ -147,10 +148,17 @@ const mirrored = (e: Extent): Extent => ({ ...e, left: e.right, right: e.left })
  * the name column (its rest frames, props too; with barUnder, the body and the rows above where the column's text and meters end, at its
  * fitted size); `under`, every frame's reach in those rows (Chandy's rifle: never into them).
  */
+/** A figure without the scenes it plays only on the board (BOARD_SCENES). */
+function barOnly(ch: Ch): Ch {
+  const scene = BOARD_SCENES[ch.id ?? ""];
+  return scene ? { ...ch, anims: Object.fromEntries(Object.entries(ch.anims).filter(([n]) => !scene.test(n))) } : ch;
+}
+
 export function barRows() {
   return PLAYABLE.map((def) => {
     const kit: BossKit = BOSS_KITS[def.kit!]!;
-    const ch = kit.bar ?? kit.ch;
+    // (A scene he plays only on the board, never in the bar, isn't his bar's room: the Stranger's Soul Blade, Dec 14.)
+    const ch = barOnly(kit.bar ?? kit.ch);
     const body = kit.barProps ? bodyOf(ch, kit.barProps) : ch;
     const idle = [kit.loops?.idle ?? "idle", ...(kit.powered ? [kit.powered.idle] : [])];
     const as = placeFacing(kit, ch, "bar").mirror ? mirrored : (e: Extent) => e;

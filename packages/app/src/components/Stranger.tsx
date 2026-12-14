@@ -1,9 +1,9 @@
-import { CYCLONE_SCENE, STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, withPiece, type Finisher } from "@chessroyale/chess";
+import { CYCLONE_SCENE, SOUL_SCENE, STORM_SCENE, STRANGER_FX, WELL_SCENE, applyMove, finisherOf, pieceAt, stormOn, withPiece, type Finisher } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
-import { STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND } from "../characters/stranger.ts";
-import { STRANGER_CYCLONE_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
+import { SOUL_HOLD, SOUL_ON_BLADE, SOUL_POSES, STRANGER, STRANGER_HOP, STRANGER_SOUNDS, WELL_HAND, alongBlade, soulPoint, soulStabPoint, swordsOf, type Pt as FramePt, type SoulSide, type SoulStab } from "../characters/stranger.ts";
+import { STRANGER_BLADE_FALL_LINES, STRANGER_BLADE_LINES, STRANGER_CYCLONE_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../characters/stranger-lines.ts";
 import cycloneUrl from "../characters/stranger-cyclone.webp?url";
 import poofUrl from "../characters/stranger-poof.webp?url";
 import riftUrl from "../characters/stranger-rift.webp?url";
@@ -1343,6 +1343,252 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   );
 }
 
+// ---------------- His third ultimate: Soul Blade (Eric, Dec 13) ----------------
+
+/**
+ * Where he stands to stab his own piece on a square whose middle is `c` (% of the board): beside it, toward the board's middle (the piece
+ * on our left of him, his fire blade's, when it's on the board's left half), at the first of his stabs that keeps his head within `room`
+ * above the board and his feet on it: down into it at his knee, up at his head (the board's top ranks), or low at his feet (its bottom
+ * rank). His feet (% of the board) at his board size, so his blade's point is in the piece. Pure.
+ */
+export function soulPlace(c: Pt, room: number): { side: SoulSide; stab: SoulStab; feet: Pt } {
+  const side: SoulSide = c.x < 50 ? "L" : "R";
+  const at = (stab: SoulStab): Pt => {
+    const pt = soulPoint(soulStabPoint(stab), side);
+    return { x: r2(c.x - (pt[0] - STRANGER.foot[0]) * PX), y: r2(c.y - (pt[1] - STRANGER.foot[1]) * PX) };
+  };
+  for (const stab of ["down", "up", "low"] as const) {
+    const feet = at(stab);
+    if (feet.y - UP * PX >= -room && feet.y <= 100.5) return { side, stab, feet };
+  }
+  return { side, stab: "low", feet: at("low") };
+}
+
+/** His animation at `t` ms into Soul Blade's scene (characters/stranger.ts, by SOUL_SCENE's beats), and when it began. */
+export function soulAnim(t: number, side: SoulSide, stab: SoulStab): { anim: string; since: number } {
+  const S = SOUL_SCENE;
+  const combo = S.leapAt + S.leapMs + 110;
+  if (t >= S.backAt) return { anim: "hop", since: S.backAt };
+  if (t >= combo) return { anim: "soulCombo", since: combo };
+  if (t >= S.leapAt) return { anim: "soulLeap", since: S.leapAt };
+  if (t >= S.chargeAt) return { anim: `soulBlaze${side}`, since: S.chargeAt };
+  if (t >= S.absorbAt) return { anim: `soulAbsorb${side}`, since: S.absorbAt };
+  if (t >= S.tearAt) return { anim: `soulTear${side}`, since: S.tearAt };
+  if (t >= S.stab2At - 150) return { anim: `soulSkewer${side}`, since: S.stab2At - 150 };
+  if (t >= S.stabAt - 120) return { anim: `soulStab${side}_${stab}`, since: S.stabAt - 120 };
+  if (t >= S.drawAt) return { anim: "soulDraw", since: S.drawAt };
+  return { anim: "hop", since: 0 };
+}
+
+/** A point of his frame (frame px) on the board (%), his feet at `feet` and his size there. */
+const onBoard = (feet: Stand, pt: FramePt): Pt => {
+  const k = PX * (feet.w / FIG_W);
+  return { x: feet.x + (pt[0] - STRANGER.foot[0]) * k, y: feet.y + (pt[1] - STRANGER.foot[1]) * k };
+};
+
+/**
+ * The board while Soul Blade plays: the position before it, held still, until his first blade goes into his piece; then without his piece
+ * (the scene draws it on his blades from then); without your rook too from his landing beside it (the scene draws it under his combo); and
+ * the board as it is from his heavy strike, both gone. Null: none playing.
+ */
+export function soulBoard(blade: { before: string; minor: string; rook: string } | null | undefined, moments: readonly Pick<Moment, "kind" | "at">[], now: number): { fen: string; still: boolean; evalFen: string } | null {
+  const m = moments.find((x) => x.kind === "soulblade");
+  const S = SOUL_SCENE;
+  if (!blade || !m || now >= m.at + S.heavyAt) return null;
+  const gone = [...(now >= m.at + S.stabAt ? [blade.minor] : []), ...(now >= m.at + S.leapAt + S.leapMs ? [blade.rook] : [])];
+  return { fen: withoutSquares(blade.before, gone), still: true, evalFen: blade.before };
+}
+
+/** The tear's line down the middle of a piece: each half a drawing of its own, the board's piece cut along it. */
+const TEAR = ["52% 0", "46% 16%", "56% 33%", "45% 51%", "55% 68%", "47% 85%", "52% 100%"] as const;
+const HALF_CLIP = {
+  left: `polygon(0 0, ${TEAR.join(", ")}, 0 100%)`,
+  right: `polygon(${[...TEAR].reverse().join(", ")}, 100% 100%, 100% 0)`,
+} as const;
+/**
+ * The rook's shards: each a piece of its drawing, which way it flies (`dx`, `dy`: % of the board at the end, before it falls a little) and
+ * how far it turns. They burst up and out and fall back within about half a square, so none leaves the board at its edge.
+ */
+const SHARDS = [
+  { clip: "polygon(0 0, 45% 0, 40% 40%, 0 50%)", dx: -5, dy: -6, turn: -40 },
+  { clip: "polygon(45% 0, 100% 0, 100% 45%, 55% 38%)", dx: 5, dy: -6.5, turn: 35 },
+  { clip: "polygon(0 50%, 40% 40%, 50% 70%, 0 100%)", dx: -6.5, dy: -2, turn: -70 },
+  { clip: "polygon(55% 38%, 100% 45%, 100% 100%, 60% 72%)", dx: 6.5, dy: -2.5, turn: 60 },
+  { clip: "polygon(40% 40%, 55% 38%, 60% 72%, 50% 70%)", dx: 0.5, dy: -8, turn: 120 },
+  { clip: "polygon(0 100%, 50% 70%, 60% 72%, 100% 100%)", dx: -1, dy: -1, turn: -25 },
+] as const;
+const SHATTER_MS = 650;
+/** A shard's middle at `u` of its flight from the rook's middle `c`, kept inside the board. */
+const shardAt = (c: Pt, sh: (typeof SHARDS)[number], u: number): Pt => ({ x: Math.max(4, Math.min(96, c.x + sh.dx * ease(u))), y: Math.max(4, Math.min(96, c.y + sh.dy * ease(u) + 4 * u * u)) });
+/** Each hit's streak across the rook (deg) and the way it knocks the rook (% of the board): the X, the sweep, the rising cut. */
+const HIT_LOOK = [
+  { deg: 45, knock: 1 },
+  { deg: -8, knock: 1.2 },
+  { deg: -50, knock: 1 },
+] as const;
+const HIT_MS = 170;
+
+/** A piece's drawing at `at` (its middle, % of the board), at `k` of a square's size; `extra`: its clip, its look. */
+const pieceStyle = (at: Pt, k: number, extra: Record<string, string> = {}) => ({ left: `${r2(at.x - 6.25)}%`, top: `${r2(at.y - 6.25)}%`, scale: String(r2(k)), ...extra });
+
+/**
+ * Soul Blade's scene (SOUL_SCENE; Eric, Dec 13): its banner (up through the moment's lead), then his hop from his place to his own piece
+ * (soulPlace: beside it, his near blade's side), his draw, his first blade into it, the piece lifted off the board before him on it, his
+ * other blade into it, the two pulled apart and the piece torn in two (each half the board's drawing of it, cut along the tear), each half
+ * on its blade drawn into it as light, the blades blazing; his leap across the board to your rook, his combo (three quick hits, a streak
+ * and a knock on the rook each, then the heavy two-blade strike), the rook shattering, his sheathe and his hop home.
+ */
+function soulView({ boss, moment, t, now, orientation, banner }: MomentProps) {
+  const S = SOUL_SCENE;
+  const blade = boss.powers?.stranger?.blade;
+  const [minor, rook] = moment.squares ?? (blade ? [blade.minor, blade.rook] : []);
+  const piece = (moment.shape ?? blade?.piece) === "n" ? "n" : "b";
+  const head = banner("SOUL BLADE!", `He trades his ${PIECE_WORD[piece]} for your rook`, "storm", 1);
+  if (!minor || !rook) return <div class="power-moment pm-soulblade">{head}</div>;
+  const computer = onComputer();
+  const home = homeOf(computer, moment.key);
+  const place = soulPlace(centreOf(minor, orientation), roomAbove(moment.key));
+  const stand: Stand = { ...place.feet, w: FIG_W };
+  const by: Stand = { ...finisherStand(rook, orientation, computer), w: FIG_W };
+  const waiting = Date.now() < moment.at;
+  const flight = STRANGER_HOP.landAt - STRANGER_HOP.upAt;
+  const flown = (start: number, ms = flight) => clamp01((t - start - STRANGER_HOP.upAt) / ms);
+  // (His leap across the board: higher than a hop, never his head over the board's top.)
+  const leapRise = Math.max(0, Math.min(16, Math.min(stand.y, by.y) - UP * PX - 2));
+  const feet = waiting
+    ? home
+    : t >= S.backAt
+      ? fly(by, home, hopHeight(home, by, computer), flown(S.backAt))
+      : t >= S.leapAt
+        ? fly(stand, by, leapRise, flown(S.leapAt, S.leapMs - STRANGER_HOP.upAt))
+        : fly(home, stand, hopHeight(home, stand, computer), flown(0));
+  const anim = waiting ? { anim: "idle", since: 0 } : soulAnim(t, place.side, place.stab);
+  const stage = waiting
+    ? "banner"
+    : t < S.landAt
+      ? "hop"
+      : t < S.stabAt
+        ? "draw"
+        : t < S.liftAt
+          ? "stab"
+          : t < S.stab2At
+            ? "lift"
+            : t < S.tearAt
+              ? "skewer"
+              : t < S.absorbAt
+                ? "tear"
+                : t < S.chargeAt
+                  ? "absorb"
+                  : t < S.leapAt
+                    ? "charge"
+                    : t < S.hits[0]!
+                      ? "leap"
+                      : t < S.heavyAt
+                        ? "combo"
+                        : t < S.backAt
+                          ? "shatter"
+                          : t < S.homeAt
+                            ? "back"
+                            : "done";
+  const his = boss.crowdSide === "w" ? "b" : "w";
+  const minorCode = `${COLOR[his]} ${PIECE_WORD[piece]}`;
+  const rookCode = `${COLOR[boss.crowdSide]} rook`;
+  const sq = centreOf(minor, orientation);
+  const held = onBoard(stand, soulPoint(SOUL_HOLD, place.side));
+  const jolt = (at: number, by: number) => (t >= at && t < at + 140 ? by * Math.sin(((t - at) / 140) * Math.PI * 3) * (1 - (t - at) / 140) : 0);
+  // His piece whole: on its square as his blade goes in, swung up before him, held there as his other blade goes in.
+  const whole: Pt | null = waiting || t < S.stabAt || t >= S.tearAt ? null : t < S.liftAt ? { x: sq.x + jolt(S.stabAt, 0.9), y: sq.y } : t < S.liftAt + S.liftMs ? { x: lerp(sq.x, held.x, ease((t - S.liftAt) / S.liftMs)), y: lerp(sq.y, held.y, ease((t - S.liftAt) / S.liftMs)) - 4 * Math.sin(Math.PI * clamp01((t - S.liftAt) / S.liftMs)) } : { x: held.x + jolt(S.stab2At, 0.8), y: held.y };
+  // Its two halves: pulled apart onto the blades' points, then drawn down each blade as light into its guard.
+  const halves = (["fire", "ice"] as const).map((kind) => {
+    if (waiting || t < S.tearAt || t >= S.absorbAt + S.absorbMs) return null;
+    const pose = t < S.absorbAt ? SOUL_POSES.tear : SOUL_POSES.absorb;
+    const sw = swordsOf(pose)[kind]!;
+    const u = t < S.absorbAt ? 0 : clamp01((t - S.absorbAt) / S.absorbMs);
+    const end = onBoard(stand, alongBlade(sw.at, sw.deg, lerp(SOUL_ON_BLADE, 7, ease(u))));
+    const pull = clamp01((t - S.tearAt) / S.tearMs);
+    const at = t < S.absorbAt ? { x: lerp(held.x, end.x, ease(pull)), y: lerp(held.y, end.y, ease(pull)) } : end;
+    // (Lit from the tear on, so each half reads as his against the pieces behind it.)
+    return { kind, at, k: lerp(0.85, 0.3, u), glow: 0.3 + 0.7 * u, gone: clamp01((u - 0.55) / 0.45) };
+  });
+  // The light running down each blade into its guard as its half goes in.
+  const motes =
+    !waiting && t >= S.absorbAt && t < S.absorbAt + S.absorbMs + 250
+      ? (["fire", "ice"] as const).flatMap((kind) => {
+          const sw = swordsOf(SOUL_POSES.absorb)[kind]!;
+          return [0, 1, 2, 3, 4].map((i) => {
+            const u = ((t - S.absorbAt) / 420 + i / 5) % 1;
+            const fade = clamp01((S.absorbAt + S.absorbMs + 250 - t) / 250);
+            return { kind, i, at: onBoard(stand, alongBlade(sw.at, sw.deg, lerp(SOUL_ON_BLADE + 4, 5, u))), o: r2(Math.sin(Math.PI * u) * fade) };
+          });
+        })
+      : [];
+  // Your rook under his combo: knocked by each hit and flashing white, until the heavy strike shatters it.
+  const rk = centreOf(rook, orientation);
+  const away = Math.sign(rk.x - by.x) || 1;
+  const comboOn = !waiting && t >= S.leapAt + S.leapMs && t < S.heavyAt;
+  const hitNow = S.hits.findIndex((h) => t >= h && t < h + HIT_MS);
+  const knock = S.hits.reduce((n, h, i) => n + jolt(h, HIT_LOOK[i]!.knock * away), 0);
+  const shatter = !waiting && t >= S.heavyAt && t < S.heavyAt + SHATTER_MS ? (t - S.heavyAt) / SHATTER_MS : -1;
+  const flashAt = (at: number, ms: number) => (t >= at && t < at + ms ? 1 - (t - at) / ms : 0);
+  const stabFlash = Math.max(flashAt(S.stabAt, 220), flashAt(S.stab2At, 220));
+  return (
+    <div class="power-moment pm-soulblade" data-stage={stage} data-square={minor} data-rook={rook} data-side={place.side} data-stab={place.stab}>
+      <WellMusic />
+      {head}
+      {!waiting && <SoundAt id={`${moment.key}:shatter`} at={moment.at + S.heavyAt + 40} now={now} sound={STRANGER_SOUNDS.bladeShatter!} />}
+      <div class="hb-pieces pg-layer" aria-hidden="true">
+        {whole && <piece class={`pg-piece sg-soul ${minorCode}`} data-piece="whole" style={pieceStyle(whole, 1)} />}
+        {stabFlash > 0 && whole && <span class="sg-burst sg-burst-soul" style={{ left: `${r2(whole.x - 7)}%`, top: `${r2(whole.y - 7)}%`, width: "14%", opacity: String(r2(stabFlash)), scale: String(r2(1.4 - 0.6 * stabFlash)) }} />}
+        {halves.map((h) =>
+          h ? (
+            <piece
+              key={h.kind}
+              class={`pg-piece sg-soul sg-soul-half sg-soul-${h.kind} ${minorCode}`}
+              data-piece={h.kind === "fire" ? "left" : "right"}
+              style={pieceStyle(h.at, h.k, { clipPath: h.kind === "fire" ? HALF_CLIP.left : HALF_CLIP.right, opacity: String(r2(1 - h.gone)), filter: `brightness(${r2(1 + 2.2 * h.glow)}) drop-shadow(0 0 ${r2(0.4 + 1.6 * h.glow)}cqw ${h.kind === "fire" ? "#ffb04a" : "#8fe6ff"})` })}
+            />
+          ) : null,
+        )}
+        {motes.map((m) => (m.o > 0 ? <span key={`${m.kind}${m.i}`} class={`sg-mote sg-mote-${m.kind}`} style={{ left: `${r2(m.at.x)}%`, top: `${r2(m.at.y)}%`, opacity: String(m.o) }} /> : null))}
+        {comboOn && <piece class={`pg-piece sg-soul ${rookCode}`} data-piece="rook" style={pieceStyle({ x: rk.x + knock, y: rk.y }, 1, hitNow >= 0 ? { filter: `brightness(${r2(1 + 2.5 * flashAt(S.hits[hitNow]!, HIT_MS))})` } : {})} />}
+        {comboOn && hitNow >= 0 && <span class="sg-streak" style={{ left: `${r2(rk.x - 10)}%`, top: `${r2(rk.y - 0.6)}%`, rotate: `${HIT_LOOK[hitNow]!.deg}deg`, opacity: String(r2(flashAt(S.hits[hitNow]!, HIT_MS))) }} />}
+        {shatter >= 0 &&
+          SHARDS.map((sh, i) => (
+            <piece
+              key={i}
+              class={`pg-piece sg-soul sg-shard ${rookCode}`}
+              style={pieceStyle(shardAt(rk, sh, shatter), 1, { clipPath: sh.clip, rotate: `${r2(sh.turn * shatter)}deg`, opacity: String(r2(1 - shatter * shatter)) })}
+            />
+          ))}
+        {shatter >= 0 && <span class="sg-burst sg-burst-heavy" style={{ left: `${r2(rk.x - 11)}%`, top: `${r2(rk.y - 11)}%`, width: "22%", opacity: String(r2(1 - shatter)), scale: String(r2(0.5 + shatter)) }} />}
+        <span class="pg-pig sg-fig" style={figBox(feet)} data-anim={anim.anim}>
+          <BossMoment key={`${moment.key}:${anim.anim}:${anim.since}`} boss={boss.name} anim={anim.anim} since={waiting ? 0 : moment.at + anim.since} then="idle" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * His lines for Soul Blade (STRANGER_BLADE_LINES as he lands by his piece, STRANGER_BLADE_FALL_LINES as your rook falls): by the event's
+ * pick from the seed, the same on every screen, and never the same one twice running on this device (Eric, Dec 13: "every boss needs
+ * multiple lines for ults and stuff, because otherwise it gets stale"): a pick that was this device's last for that set takes the next one.
+ * Kept by the moment's key, so a moment said again keeps its line.
+ */
+const soulSaid = new Map<string, string>();
+const soulLast: Record<string, number> = {};
+export function soulLine(set: readonly string[], name: string, m: Pick<Moment, "pick" | "key">): string {
+  const key = `${name}:${m.key}`;
+  const had = soulSaid.get(key);
+  if (had) return had;
+  let i = (m.pick ?? hash(m.key)) % set.length;
+  if (soulLast[name] === i) i = (i + 1) % set.length;
+  soulLast[name] = i;
+  soulSaid.set(key, set[i]!);
+  if (soulSaid.size > 20) soulSaid.delete(soulSaid.keys().next().value!);
+  return set[i]!;
+}
+
 // ---------------- His other passive: the Cyclone (Eric, Dec 13) ----------------
 
 /**
@@ -1605,8 +1851,14 @@ const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WEL
 
 export const STRANGER_UI = {
   id: "stranger",
-  // (In a battle that brings Gravity Well instead, at the start of his turn: its name and when it comes.)
-  ultimate: { name: "the Storm of Two Worlds", in: (boss) => (boss.powers?.stranger?.ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : null) },
+  // (In a battle that brings Gravity Well or Soul Blade instead, at the start of his turn: its name and when it comes.)
+  ultimate: {
+    name: "the Storm of Two Worlds",
+    in: (boss) => {
+      const ult = boss.powers?.stranger?.ult;
+      return ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : ult === "soulblade" ? { name: "Soul Blade", when: "After your move" } : null;
+    },
+  },
   moments: {
     frostfire: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + FREEZE.iceAt : undefined), view: strikeMoment },
     frostfireBurn: { order: 0, kit: "power", dock: (m) => (m.fizzled?.length ? "The fire spared the piece there." : m.shape ? "The square burnt." : "The square burnt empty."), view: burnMoment },
@@ -1624,6 +1876,16 @@ export const STRANGER_UI = {
     // move from his starting position") and its scene plays his own poses (wellAnim). His line as his hands go out; an ultimate's,
     // so it cuts in. The dock's words whole on a 360 px phone, as STORM_SHORT's.)
     gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
+    // Soul Blade, at the start of his turn before his move (no `kit`: its scene draws his hops and his blades).
+    soulblade: {
+      order: 3,
+      dock: () => "Rook traded.",
+      line: (_kit, m) => soulLine(STRANGER_BLADE_LINES, "begin", m),
+      lineAt: SOUL_SCENE.landAt,
+      lineLater: { at: SOUL_SCENE.heavyAt, line: (_kit, m) => soulLine(STRANGER_BLADE_FALL_LINES, "fall", m) },
+      priority: () => CRITICAL,
+      view: soulView,
+    },
     // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
     // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
     cyclone: { order: 3, dock: () => "One is real.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
@@ -1696,6 +1958,9 @@ export const STRANGER_UI = {
     // (Gravity Well: the position before it until its pieces land.)
     const well = wellBoard(boss.powers?.stranger?.well, moments, now);
     if (well) return well;
+    // (Soul Blade: the position before it, his piece gone as his blade goes in, your rook as he lands by it, until his heavy strike.)
+    const soul = soulBoard(boss.powers?.stranger?.blade, moments, now);
+    if (soul) return soul;
     // (The Cyclone: the position before it until the twister takes the piece, then none of the three until they land; its fakes until
     // their poofs.)
     const cy = cycloneBoard(boss, moments, now, fen);
