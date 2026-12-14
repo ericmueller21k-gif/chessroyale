@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 10:00: main d772d7ff green and live
+- Main d772d7ff (#1419) and 3a44b100 (#1420): each 1431 passed, 0 failed, 0 flaky; d772d7ff is live. ff072be0's run was cancelled; d772d7ff's run covers it.
+- Open: #1421 (full e2e, bz9jmv91j); Eric's question on the guest-then-sign-up count.
+
 ## Dec 14, 09:55: #1421 reviewed (safe; 3 L left, in the body)
 - #1421 review: no H or M. L1 (enforced only by api.ts; optional follow-up), L2 (recast P10 when touched), L3: asked Eric whether he wants a guest-then-sign-up count back (an app flag at sign-in, nothing stored for guests). No push, so no delta review. Merge on the full e2e green with 0 flaky (watcher bz9jmv91j).
 
