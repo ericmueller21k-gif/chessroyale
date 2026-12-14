@@ -85,6 +85,15 @@ describe("the boss kit: solo and online agree", () => {
     expect(local.result).toBe(net.result);
   }, 60_000);
 
+  it("clown, ?power=stack: his tower (each person's run, the crowd's median, the piece taken off) is the same solo and online", async () => {
+    const { trace: net, start } = await online("clown", "stack");
+    const local = await solo(start);
+    expect([...net.events].some((e) => e.includes("stackResult"))).toBe(true);
+    expect(local.turns).toEqual(net.turns);
+    expect({ onlyOnline: [...net.events].filter((e) => !local.events.has(e)), onlySolo: [...local.events].filter((e) => !net.events.has(e)) }).toEqual({ onlyOnline: [], onlySolo: [] });
+    expect(local.result).toBe(net.result);
+  }, 60_000);
+
   it("sawyer, ?power=sawswap: his Saw Swap (as the crowd's check lands, before his move) is the same solo and online", async () => {
     // (The crowd plays the switch's check when it can, from the position alone: the same on both paths.)
     const pick = (fen: string, allowed: readonly string[]) => Object.values(SAW_SWAP_TEST_CHECK).find((m) => allowed.includes(m)) ?? pickFor(fen, allowed);

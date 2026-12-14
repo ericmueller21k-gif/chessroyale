@@ -1,5 +1,6 @@
 import { hollowLobby } from "./bosses/hollow.ts";
 import { dashLobby } from "./bosses/dash.ts";
+import { boingoLobby } from "./bosses/boingo.ts";
 import { chandyLobby } from "./bosses/chandy.ts";
 import { SERVER_LOST_MS, lost, phase2Unvouched, quickMove, recluseLobby, mateFirst, recluseNoResult, recluseNoResultFor, retryDelay, type Phase2Lobby, type Phase2SearchRequest, type Recluse1Ask, type Recluse2Record } from "./bosses/recluse.ts";
 import type { BossLobby } from "./bosses/base.ts";
@@ -53,6 +54,7 @@ import {
   type NetStanding,
   type NetRush,
   type NetDodge,
+  type NetStack,
   type Opening,
   type RoundReport,
   type RunnerSnapshot,
@@ -360,6 +362,7 @@ export type Timer =
   | "rush"
   | "stall"
   | "dodge"
+  | "stack"
   | "partyStart"
   | "phase2";
 
@@ -556,6 +559,11 @@ export interface LobbyRecord {
   rush?: { key: string; at: number; places: Record<string, Record<string, string>>; moved?: Record<string, Record<string, number>>; judged?: boolean };
   /** Chandy's Dodge on (bosses/chandy.ts): its key, start, the round being voted on and each person's vote in it. */
   dodge?: { key: string; at: number; round: number; votes: Record<string, string> };
+  /**
+   * Boingo's tower on (bosses/boingo.ts): its key, start, each person's run as it came (their taps, or "impossible": a miss on row 1),
+   * whether everyone still in had sent theirs (`allIn`: its verdict after a short hold), and when its verdict came.
+   */
+  stack?: { key: string; at: number; runs: Record<string, unknown>; allIn?: boolean; doneAt?: number };
   /**
    * Matchmade ("Play now"): starts by itself when full or at `fillAt`, bots filling the rest. `filledAt`: the seats
    * were filled then (bots pop in on the queue screen) and the match begins FRONT_DOOR.fillShowMs later; `waitMs`:
@@ -1927,6 +1935,8 @@ export class LobbyCore {
   private nobodyToWaitFor() {
     if (this.r.phase === "play" && this.r.round && this.roundDone()) return this.lock();
     if (this.r.phase === "boss" && this.r.lights) hollowLobby.lightsStep(this.bossLobby);
+    // (Boingo's tower: the one who left was the last it waited for.)
+    if (this.r.phase === "boss" && this.r.stack) boingoLobby.stackStep(this.bossLobby, true);
   }
 
   /**
@@ -2165,6 +2175,8 @@ export class LobbyCore {
         return dashLobby.rushPlace(this.bossLobby, playerId, msg.key, msg.places);
       case "dodgeVote":
         return chandyLobby.dodgeVote(this.bossLobby, playerId, msg.key, msg.round, msg.square);
+      case "stackRun":
+        return boingoLobby.stackTaps(this.bossLobby, playerId, msg.key, msg.taps);
       case "kick":
         return this.partyKick(playerId, msg.playerId);
       case "phase2Move":
@@ -2332,6 +2344,8 @@ export class LobbyCore {
         return dashLobby.stallBeat(this.bossLobby);
       case "dodge":
         return chandyLobby.dodgeStep(this.bossLobby);
+      case "stack":
+        return boingoLobby.stackStep(this.bossLobby);
       case "phase2":
         return recluseLobby.step(this.phase2Lobby);
       case "partyStart":
@@ -2500,8 +2514,8 @@ export class LobbyCore {
 
   // ---------------- Boss battle ----------------
 
-  private bossMessage(until: number, opts: { thinking?: boolean; justKilled?: string | null; fall?: boolean; rush?: NetRush; dodge?: NetDodge } = {}): Outgoing {
-    return { t: "boss", boss: this.bossViewSent(opts.justKilled ?? null), standings: this.standings(), until, ...(opts.thinking ? { thinking: true } : {}), ...(opts.fall ? { fall: true } : {}), ...(opts.rush ? { rush: opts.rush } : {}), ...(opts.dodge ? { dodge: opts.dodge } : {}) };
+  private bossMessage(until: number, opts: { thinking?: boolean; justKilled?: string | null; fall?: boolean; rush?: NetRush; dodge?: NetDodge; stack?: NetStack } = {}): Outgoing {
+    return { t: "boss", boss: this.bossViewSent(opts.justKilled ?? null), standings: this.standings(), until, ...(opts.thinking ? { thinking: true } : {}), ...(opts.fall ? { fall: true } : {}), ...(opts.rush ? { rush: opts.rush } : {}), ...(opts.dodge ? { dodge: opts.dodge } : {}), ...(opts.stack ? { stack: opts.stack } : {}) };
   }
 
   /**

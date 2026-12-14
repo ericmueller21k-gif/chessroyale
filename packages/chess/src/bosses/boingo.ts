@@ -236,6 +236,12 @@ export function boingoUltimate(seed: number, ults: number, test = ""): "funhouse
   return ults % 2 === 0 ? first : first === "stack" ? "funhouse" : "stack";
 }
 
+/**
+ * A person's run with nobody at the screen (the test kit's stand-in; the parity test's online players send the same): a height from the
+ * seed, the turn and their id (0 to the top), straight up (stackTapsFor).
+ */
+export const stackStandInRun = (seed: number, turn: number, playerId: string): number[] => stackTapsFor(Math.floor(powerRoll(seed, "stack-stand-in", turn, playerId) * 9));
+
 /** His tower is due: it came as this crowd turn began and its verdict hasn't landed (the crowd's turn waits for it). */
 export const stackDue = (boss: BossState | null | undefined): boolean => {
   const st = boss?.powers?.stack;
@@ -488,12 +494,11 @@ export const boingoBattle = {
     return stackDue(b.state.boss) && !b.finalGameOver() && !b.bossToMove();
   },
 
-  /** Each person still in, with nobody at the screen: a run of a height from the seed (0 to the top), straight up (stackTapsFor). */
+  /** Each person still in, with nobody at the screen: a run of a height from the seed (stackStandInRun). */
   stackStandIn(b: Battle): Record<string, number[]> {
     const p = b.state.boss?.powers;
-    const turn = p?.stack?.turn ?? 0;
     const out: Record<string, number[]> = {};
-    for (const pl of b.alive()) if (!pl.isBot) out[pl.id] = stackTapsFor(Math.floor(powerRoll(p?.seed ?? 0, "stack-stand-in", turn, pl.id) * 9));
+    for (const pl of b.alive()) if (!pl.isBot) out[pl.id] = stackStandInRun(p?.seed ?? 0, p?.stack?.turn ?? 0, pl.id);
     return out;
   },
 
