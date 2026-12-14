@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, main 05482d49
+- Main CI 1431/0/0, 0 flaky; live (Cup computer page #1424 + shop fill #1423 + #1425). Open: #1422 fix helper.
+
 ## Dec 14, ~15:52 UTC
 - #1423 shop fill MERGED (05482d49; PR run 355/0/0). Main watcher on 05482d49 (covers 431f9408 too).
 - Open: #1422 fix helper session_01JuCWRtqNZKwS5UFbBnweSe (told to merge main for #1425). Then delta re-review.
