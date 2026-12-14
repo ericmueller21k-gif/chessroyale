@@ -89,7 +89,7 @@ export function stackStage(view: StackView, now: number): { stage: "intro" | "sl
 export function stackDock(boss: Pick<BossView, "powers">, view: StackView, now: number): { line: string; sub: string } {
   const st = stackStage(view, now);
   const done = boss.powers?.stack?.done;
-  if (st.stage === "done" && done) return done.outcome === "none" ? { line: "Nobody played", sub: "Nothing happens." } : { line: `${done.height} of ${stackRows()} rows`, sub: done.runs > 1 ? "The crowd's middle run." : "" };
+  if (st.stage === "done" && done) return done.outcome === "none" ? { line: "No taps", sub: "Nothing happens." } : { line: `${done.height} of ${stackRows()} rows`, sub: done.runs > 1 ? "The crowd's middle run." : "" };
   if (!view.play) return { line: "Hold on!", sub: "The others are stacking." };
   if (st.stage === "intro") return { line: "Get ready!", sub: "Tap to stop each row." };
   if (st.stage === "slide") return { line: "Tap to stop!", sub: `Row ${st.row + 1} of ${stackRows()}` };
