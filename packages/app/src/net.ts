@@ -1556,6 +1556,9 @@ export class NetMatch implements GameView {
   /**
    * The tower as the server says it: a new one is played here when it's heard during its intro (a device that hears of it later, after a
    * reload or a late join, watches: a run begun again would be a second try); one already on keeps your taps, and takes its verdict's time.
+   * A device that watches says so at once (a run with no taps, which the verdict leaves out), so the tower doesn't wait for it; a run sent
+   * and heard of again before its verdict (a reconnect: a send while the socket was closed was lost) is sent again, the server taking one
+   * run a person (the review of #1413, M1).
    */
   private stackHeard(st: { key: string; at: number; doneAt?: number } | undefined) {
     if (!st) {
@@ -1569,6 +1572,7 @@ export class NetMatch implements GameView {
     this.stack = same ? { ...same, ...doneAt } : { key: st.key, at, taps: [], play: Date.now() - at < BOSS_POWERS.boingoStack.introMs, ...doneAt };
     if (this.stack.doneAt !== undefined) this.stackStop();
     else if (!same && this.stack.play) this.stackArm();
+    else if (!this.stack.play || this.stackSent === st.key) this.stackPost(this.stack);
   }
   private stackStop() {
     if (this.stackTimer) clearTimeout(this.stackTimer);
@@ -1587,6 +1591,10 @@ export class NetMatch implements GameView {
     const s = this.stack;
     if (!s || !s.play || this.stackSent === s.key || s.doneAt !== undefined) return;
     if (stackSliding(s.taps) && Date.now() < s.at + stackEndMs(s.taps)) return this.stackArm();
+    this.stackPost(s);
+  }
+  /** A run to the server (a watcher's: no taps), marked sent for its tower. */
+  private stackPost(s: StackView) {
     this.stackSent = s.key;
     this.send({ t: "stackRun", key: s.key, taps: [...s.taps] });
   }

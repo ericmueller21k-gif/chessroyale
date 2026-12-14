@@ -32,3 +32,14 @@ What it doesn't stop: a device that waits long enough before sending made-up tap
 
 The director's call: keep the behavior. A tower pays on a floor won, lost or drawn, never on a leave, free or counted. The first note and
 `docs/areas/battle-tower.md` now say so.
+
+## M1: online, nobody holds the verdict who isn't playing
+
+One silent player held the tower's verdict for its longest (about 68 s, the clocks stopped):
+- A device that hears of the tower after its intro watches; it now says so at once, sending a run with no taps. The lobby keeps a run with
+  no taps as none whenever it comes (before, an early one failed the clock check and counted as a miss on row 1, a 0 dragging the median
+  down); the verdict leaves it out as it always left out a run with no taps.
+- Someone's connection closing now asks for the verdict as the last run in does: once everyone still here has sent theirs, it comes after
+  the usual hold (`lobby.ts` disconnect).
+- A device marked its run sent before the send, and a send while the socket was closed is dropped: the run was lost. Now a run sent and
+  heard of again before its verdict (a reconnect gets the last message again) is sent again; the server keeps the first run a person.

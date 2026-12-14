@@ -1546,6 +1546,8 @@ export class LobbyCore {
     this.broadcast(this.lobbyMessage(), false);
     // (A person away doesn't hold the round up: if everyone here has moved, it locks now.)
     if (this.r.phase === "play" && this.r.round && this.roundDone()) this.lock();
+    // (Nor Boingo's tower: if everyone here has sent their run, its verdict comes now, not at its longest. The review of #1413, M1.)
+    if (this.r.phase === "boss" && this.r.stack) boingoLobby.stackStep(this.bossLobby, true);
   }
 
   /** Leaving before the match starts (Cancel in the queue, Leave in a lobby): the seat is free again. */

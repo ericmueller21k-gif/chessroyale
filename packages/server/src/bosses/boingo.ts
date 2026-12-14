@@ -66,12 +66,18 @@ function stackStep(lobby: BossLobby, early = false) {
 /**
  * A player's run as it ended (`taps`: ms from each row's start), while the tower is on and before its verdict: once, from someone still
  * in. Kept as sent when the rules can have it and the server's clock allows it (stackRun; its length from the tower's start no later than
- * now, with STACK_GRACE_MS); else kept as a miss on row 1. The last one in brings the verdict sooner.
+ * now, with STACK_GRACE_MS); else kept as a miss on row 1. No taps (a device that watches: it heard of the tower too late; or row 1's time
+ * ran out) is kept as none, whenever it comes: the verdict leaves it out (stackVerdict), so it neither holds the tower up nor counts as a
+ * height (the review of #1413, M1). The last one in brings the verdict sooner.
  */
 function stackTaps(lobby: BossLobby, playerId: string, key: unknown, taps: unknown) {
   const s = lobby.r.stack;
   if (!s || s.key !== key || s.doneAt !== undefined || lobby.r.phase !== "boss" || s.runs[playerId] !== undefined) return;
   if (!lobby.runner?.alive().some((p) => p.id === playerId && !p.isBot)) return;
+  if (Array.isArray(taps) && !taps.length) {
+    s.runs[playerId] = [];
+    return stackStep(lobby, true);
+  }
   const run = stackRun(taps);
   const ranTo = s.at + BOSS_POWERS.boingoStack.introMs + run.ms;
   s.runs[playerId] = run.ok && ranTo <= lobby.now() + STACK_GRACE_MS ? [...(taps as number[])] : "impossible";

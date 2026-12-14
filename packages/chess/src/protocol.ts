@@ -826,7 +826,10 @@ export type ClientMessage =
   | { t: "rushPlace"; key: string; places: Record<string, string> }
   /** Chandy's Dodge: this player's vote for the king's square in round `round` (0-based); a later vote replaces it. */
   | { t: "dodgeVote"; key: string; round: number; square: string }
-  /** Boingo's tower: this player's run as it ended (each tap's ms from its row's start; core stackRun). Once a tower. */
+  /**
+   * Boingo's tower: this player's run as it ended (each tap's ms from its row's start; core stackRun). Once a tower: sent again after a
+   * reconnect, the server keeps the first. No taps: this device watches (it heard of the tower after its intro), or row 1's time ran out.
+   */
   | { t: "stackRun"; key: string; taps: number[] };
 
 /** Why a lobby closed (see LOBBY_LIFE in settings.ts). */

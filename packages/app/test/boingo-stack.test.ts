@@ -8,6 +8,7 @@ import { BOSS_POWERS, stackRowStarts, stackTapsFor } from "@chessroyale/core";
 import { STACK_LINES, STACK_RESULT, BOINGO_UI, stackBanner } from "../src/components/Boingo.tsx";
 import { stackDock, stackStage, stackTiles } from "../src/components/BoingoStack.tsx";
 import type { BossView, StackView } from "../src/game.ts";
+import { NetMatch } from "../src/net.ts";
 
 const S = BOSS_POWERS.boingoStack;
 const view = (taps: number[], extra: Partial<StackView> = {}): StackView => ({ key: "s-1", at: 0, taps, play: true, ...extra });
@@ -65,5 +66,44 @@ describe("Boingo's tower on screen", () => {
     expect(shown([{ kind: "stackResult", at: 1000 }], 1000 + STACK_RESULT.hitAt)).toBeNull();
     // (Another turn: never.)
     expect(BOINGO_UI.shownBoard!({ boss: { ...boss, crowdMoves: 3 } as BossView, moments: [], now: 0, fen, orientation: "white" })).toBeNull();
+  });
+});
+
+describe("Boingo's tower online (net.ts; the review of #1413, M1)", () => {
+  /** A device in a match (no socket: what it sends is kept), and the tower as the server says it (`at`: ms ago). */
+  function device() {
+    const m = new NetMatch("TEST", "Ann", async () => []);
+    (m as unknown as { onMessage(x: object): void }).onMessage({ now: Date.now(), t: "welcome", playerId: "me", token: "t", code: "TEST" });
+    const sent: object[] = [];
+    const inner = m as unknown as { send(x: object): void; stackHeard(st: { key: string; at: number; doneAt?: number }): void; stackSend(): void; stackStop(): void; stack: StackView | null };
+    inner.send = (x) => void sent.push(x);
+    const hear = (ago: number, doneAt?: number) => inner.stackHeard({ key: "s-1", at: Date.now() - ago, ...(doneAt !== undefined ? { doneAt } : {}) });
+    return { inner, sent, hear };
+  }
+
+  it("a device that hears of the tower after its intro watches, and says so at once: a run with no taps", () => {
+    const { inner, sent, hear } = device();
+    hear(S.introMs + 500);
+    expect(sent).toEqual([{ t: "stackRun", key: "s-1", taps: [] }]);
+    // (Heard again before the verdict: said again, the server keeping the first; with its verdict: nothing more.)
+    hear(S.introMs + 600);
+    expect(sent).toHaveLength(2);
+    hear(S.introMs + 700, Date.now());
+    expect(sent).toHaveLength(2);
+    inner.stackStop();
+  });
+
+  it("a run that has ended is sent again when the same tower is heard of again before its verdict (a send while the socket was closed is lost)", () => {
+    const { inner, sent, hear } = device();
+    hear(100);
+    expect(sent).toEqual([]);
+    inner.stack!.taps = stackTapsFor(0);
+    inner.stackSend();
+    expect(sent).toEqual([{ t: "stackRun", key: "s-1", taps: stackTapsFor(0) }]);
+    hear(5000);
+    expect(sent).toEqual([{ t: "stackRun", key: "s-1", taps: stackTapsFor(0) }, { t: "stackRun", key: "s-1", taps: stackTapsFor(0) }]);
+    hear(6000, Date.now());
+    expect(sent).toHaveLength(2);
+    inner.stackStop();
   });
 });
