@@ -1,3 +1,5 @@
+**Dec 14 05:53Z.** Bloat sweep fired (trig_01EXyf81R6VzRSvc7CSLr8hd): QUEUED, Opus slot busy (recluse-stats xhigh alone). Start the auditor (Opus medium, brief-pipeline-audit.md + the trigger's Trend changes; report notes/pipeline-audit-2026-12-14.md, compare with 2026-12-10) as soon as recluse-stats reports.
+
 **Dec 14 05:34Z.** Helper started: recluse-stats session_01JuCWRuvKFQqw7kZxZcJPUX (Opus xhigh, alone; full lane). Main d693393a watcher bptas4m1d.
 
 **Dec 14 05:32Z.** MERGED #1413 Boingo Big Top Tower (d693393a; own run 1432/0/0). Main CI + deploy watcher started. No helpers running. Next queue: recluse-stats (xhigh, full lane); small follow-ups.
