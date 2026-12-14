@@ -334,7 +334,7 @@ describe("boss powers online", () => {
     {
       const { L, key } = toTower();
       L.core.message("p1", { t: "stackRun", key, taps: [] });
-      expect(runs(L)).toEqual({ p1: [] });
+      expect(runs(L)).toEqual({ p1: "watch" });
       L.advance(S.introMs + stackRun(stackTapsFor(8)).ms);
       L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(8) });
       // (Everyone in: the verdict after the hold, not at the tower's longest; p2's top alone counts.)
@@ -355,6 +355,58 @@ describe("boss powers online", () => {
       const done = L.last("p2", "boss")!;
       expect(done.stack!.doneAt).toBe(L.now);
       expect(done.boss.powers!.stack!.done).toMatchObject({ height: 5, runs: 1, outcome: "pawn" });
+    }
+  }));
+
+  it("Boingo's tower online (the delta review of #1413): a tower only watchers saw does nothing; one who drops in the hold and comes back is waited for, and their run counts", () => quietOff(() => {
+    const S = BOSS_POWERS.boingoStack;
+    const toTower = () => {
+      const L = raid({ bossId: "clown", bossPowerTest: "stack" });
+      crowdMove(L);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      crowdMove(L);
+      hostBoss(L);
+      L.advance(L.last("p1", "boss")!.until - L.now + 10);
+      const start = L.last("p2", "boss")!;
+      return { L, key: start.stack!.key, fen: start.boss.board.fen };
+    };
+    // Both watch (no taps, at once): the verdict after the hold, "none": no piece off, no moment, the board as it was.
+    {
+      const { L, key, fen } = toTower();
+      L.core.message("p1", { t: "stackRun", key, taps: [] });
+      L.core.message("p2", { t: "stackRun", key, taps: [] });
+      L.advance(S.holdMs + 5);
+      const done = L.last("p1", "boss")!;
+      expect(done.stack!.doneAt).toBe(L.now);
+      expect(done.boss.powers!.stack!.done).toMatchObject({ height: 0, runs: 0, outcome: "none" });
+      expect(done.boss.powers!.events.some((e) => e.kind === "stackResult")).toBe(false);
+      expect(done.boss.board.fen).toBe(fen);
+    }
+    // No taps once row 1's time has run out: players who never stopped a row (height 0, a piece off), not watchers.
+    {
+      const { L, key } = toTower();
+      L.advance(S.introMs + S.rowMs + 5);
+      L.core.message("p1", { t: "stackRun", key, taps: [] });
+      L.core.message("p2", { t: "stackRun", key, taps: [] });
+      L.advance(S.holdMs + 5);
+      expect(L.last("p1", "boss")!.boss.powers!.stack!.done).toMatchObject({ height: 0, runs: 0, outcome: "piece" });
+    }
+    // p2 sends; p1 drops (the hold begins) and comes back before it ends: the hold's timer doesn't judge; p1's run then counts.
+    {
+      const { L, key } = toTower();
+      L.advance(S.introMs + stackRun(stackTapsFor(8)).ms);
+      L.core.message("p2", { t: "stackRun", key, taps: stackTapsFor(8) });
+      L.core.disconnect("p1");
+      L.advance(10);
+      L.core.connect(L.core.save().humans[0]!.token, undefined);
+      L.advance(S.holdMs + 5);
+      expect(L.last("p2", "boss")!.stack!.doneAt).toBeUndefined();
+      L.core.message("p1", { t: "stackRun", key, taps: stackTapsFor(8) });
+      L.advance(S.holdMs + 5);
+      const done = L.last("p1", "boss")!;
+      expect(done.stack!.doneAt).toBe(L.now);
+      expect(done.boss.powers!.stack!.done).toMatchObject({ height: 8, runs: 2, outcome: "top" });
     }
   }));
 

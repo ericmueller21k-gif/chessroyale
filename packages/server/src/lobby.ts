@@ -563,7 +563,7 @@ export interface LobbyRecord {
   /** Chandy's Dodge on (bosses/chandy.ts): its key, start, the round being voted on and each person's vote in it. */
   dodge?: { key: string; at: number; round: number; votes: Record<string, string> };
   /**
-   * Boingo's tower on (bosses/boingo.ts): its key, start, each person's run as it came (their taps, or "impossible": a miss on row 1),
+   * Boingo's tower on (bosses/boingo.ts): its key, start, each person's run as it came (their taps; "impossible": a miss on row 1; "watch": a device that only watched),
    * whether everyone still in had sent theirs (`allIn`: its verdict after a short hold), and when its verdict came.
    */
   stack?: { key: string; at: number; runs: Record<string, unknown>; allIn?: boolean; doneAt?: number };

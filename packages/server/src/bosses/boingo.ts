@@ -52,6 +52,12 @@ function stackStep(lobby: BossLobby, early = false) {
       s.allIn = true;
       return lobby.setTimer("stack", lobby.now() + BOSS_POWERS.boingoStack.holdMs);
     }
+    // (Someone who dropped and came back without a run since the hold began: wait for them as before it, up to the tower's longest. The
+    // delta review of #1413.)
+    if (s.allIn && !allIn(lobby)) {
+      s.allIn = false;
+      return lobby.setTimer("stack", s.at + stackMaxMs() + lobby.settings.lateGraceMs);
+    }
     runner.applyStep(s.runs, "stack");
     s.doneAt = lobby.now();
     const show = BOSS_POWERS.boingoStack.outroMs + (runner.boss?.powers?.stack?.done?.outcome === "none" ? 0 : BOSS_POWERS.boingoStack.resultMs);
@@ -66,16 +72,20 @@ function stackStep(lobby: BossLobby, early = false) {
 /**
  * A player's run as it ended (`taps`: ms from each row's start), while the tower is on and before its verdict: once, from someone still
  * in. Kept as sent when the rules can have it and the server's clock allows it (stackRun; its length from the tower's start no later than
- * now, with STACK_GRACE_MS); else kept as a miss on row 1. No taps (a device that watches: it heard of the tower too late; or row 1's time
- * ran out) is kept as none, whenever it comes: the verdict leaves it out (stackVerdict), so it neither holds the tower up nor counts as a
- * height (the review of #1413, M1). The last one in brings the verdict sooner.
+ * now, with STACK_GRACE_MS); else kept as a miss on row 1. No taps from a device that watches (it heard of the tower too late: sent
+ * before row 1's time could have run out) is kept as "watch": the verdict leaves it out (stackVerdict), so it neither holds the tower up
+ * nor counts (the review of #1413, M1, and its delta review); no taps after that time is a player who never stopped a row: height 0. The last one in brings the verdict sooner.
  */
 function stackTaps(lobby: BossLobby, playerId: string, key: unknown, taps: unknown) {
   const s = lobby.r.stack;
   if (!s || s.key !== key || s.doneAt !== undefined || lobby.r.phase !== "boss" || s.runs[playerId] !== undefined) return;
   if (!lobby.runner?.alive().some((p) => p.id === playerId && !p.isBot)) return;
   if (Array.isArray(taps) && !taps.length) {
-    s.runs[playerId] = [];
+    // (Sent before row 1's time could have run out, it's a device that watches: "watch", left out of the verdict altogether; after it, a
+    // player who never stopped a row: there, height 0. The delta review of #1413: a watcher's [] counted as "there", so a tower only
+    // watchers saw took a piece.)
+    const watch = lobby.now() < s.at + BOSS_POWERS.boingoStack.introMs + BOSS_POWERS.boingoStack.rowMs - STACK_GRACE_MS;
+    s.runs[playerId] = watch ? "watch" : [];
     return stackStep(lobby, true);
   }
   const run = stackRun(taps);

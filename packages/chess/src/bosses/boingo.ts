@@ -306,7 +306,8 @@ export function stackPick(fen: string, crowd: Side, outcome: BoingoStackDone["ou
  * lower middle); none tapped but someone was there, 0 (nobody stopped a row); nobody at all (the sims, the kit), nothing happens.
  */
 export function stackVerdict(runs: Readonly<Record<string, unknown>>, players: readonly string[]): { height: number; runs: number } | null {
-  const sent = players.filter((id) => runs[id] !== undefined);
+  // ("watch": a device that only watched (server bosses/boingo.ts stackTaps) wasn't there to play: left out altogether.)
+  const sent = players.filter((id) => runs[id] !== undefined && runs[id] !== "watch");
   if (!sent.length) return null;
   const tapped = sent.filter((id) => !(Array.isArray(runs[id]) && (runs[id] as unknown[]).length === 0));
   const heights = tapped.map((id) => stackRun(runs[id]).height);
