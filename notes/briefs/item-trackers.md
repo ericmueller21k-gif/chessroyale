@@ -27,3 +27,13 @@ the copy wherever the copy goes (a trade, a return's rules: decide).
 6. **Stored data.** The tracker and its count on the copy, through the ledger where it's value (a bought tracker), with a migration;
    counted at the match's end in the same write as its other results.
 Read CLAUDE.md, docs/areas/{shop,payments,accounts,fairplay}.md and the item-builder agent first. Report with send_message; no PR.
+
+## PARKED (Eric, Dec 14): don't build yet
+"Yea just a piece symbol with the total captures, or we could have one for like all pieces you captured with your queen even, etc,
+I'd say start with 15-20, feel free to come up with them, don't build this yet tho I wanna sit with it and see what makes sense for
+the UI cause it'd be adding a spot for a lot of what's built already and I don't want it to fuck anything up."
+Shown as a piece symbol and a total. The director's first list (Dec 14), for Eric to cut or change:
+- What you took: pawns, knights, bishops, rooks, queens, all pieces.
+- What took it: captures by your queen, by your knights, by your bishops, by your rooks, by your pawns, by your king.
+- Moments: checkmates, checks, promotions, en passant captures (rare), underpromotions (rare).
+- Results: wins, bosses beaten, best moves (moves matching the judge's top pick).
