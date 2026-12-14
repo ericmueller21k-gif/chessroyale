@@ -30,14 +30,12 @@ async function signInOn(page: Page) {
   });
 }
 
-const api = (page: Page, path: string, init?: { method: string; body?: unknown }) =>
-  page.evaluate(
-    async ([p, i]) => {
-      const r = await fetch(p, i ? { method: i.method, headers: { "content-type": "application/json" }, body: JSON.stringify(i.body ?? {}) } : undefined);
-      return { status: r.status, body: (await r.json().catch(() => null)) as Record<string, any> | null };
-    },
-    [path, init] as const,
-  );
+// (The test's own requests, sent from the test with the page's cookies: since Dec 14 the page's own fetch answers a guest's locked routes
+// itself, unsent (account.ts guardGuestRequests), and these check what the server says.)
+const api = async (page: Page, path: string, init?: { method: string; body?: unknown }) => {
+  const r = await page.request.fetch(path, init ? { method: init.method, headers: { "content-type": "application/json" }, data: JSON.stringify(init.body ?? {}) } : {});
+  return { status: r.status(), body: (await r.json().catch(() => null)) as Record<string, any> | null };
+};
 
 /** A 6-digit code for `email` in the local database, as if it had been emailed (no email service here). */
 async function codeFor(page: Page, email: string, code: string) {

@@ -13990,11 +13990,14 @@ button.fd-logo {
 }
 /* A guest's end screen (Dec 14, screens/Results.tsx): the result's place with one line and the ways in where the results were; the
    screen's own buttons under it, where they always are. */
+/* (The end screen's one width, `--es-col`, as every box on it: Eric, Dec 13, docs/rules/eric.md. The buttons fill it, as the actions'.) */
 .results-guest {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 12px;
+  width: min(var(--es-col, 340px), 100%);
+  margin: 0 auto;
   padding: 24px 0;
   text-align: center;
 }
@@ -14004,7 +14007,8 @@ button.fd-logo {
   font-weight: 700;
 }
 .results-guest .fd-btn {
-  width: min(100%, 320px);
+  width: 100%;
+  max-width: none;
 }
 .fd-sheet-head {
   display: flex;

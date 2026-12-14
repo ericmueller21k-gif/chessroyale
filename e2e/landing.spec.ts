@@ -486,6 +486,14 @@ test("a guest plays a boss on the device alone (Dec 14): only a guest's requests
   await expect(wiped.locator(".results-guest-line")).toHaveText(GUEST_LINES.results);
   for (const name of ["Sign up", "Sign in", "Home", "Play again"]) await expect(wiped.getByRole("button", { name, exact: true })).toBeVisible();
   for (const gone of [".es-head, .end-headline", ".end-rewards, .es-rewards", ".results-review", ".results-duo", ".team-result"]) await expect(page.locator(gone), gone).toHaveCount(0);
+  // (Every box on the end screen one width, `--es-col` (Eric, Dec 13: docs/rules/eric.md): the ways in as wide as Play again, to 1 px.)
+  const edges = await page.evaluate(() =>
+    ["Sign up", "Sign in", "Play again"].map((n) => {
+      const r = [...document.querySelectorAll(".results-wiped button")].find((b) => b.textContent?.trim() === n)!.getBoundingClientRect();
+      return [r.left, r.right];
+    }),
+  );
+  for (const [l, r] of edges.slice(0, 2)) expect([Math.abs(l! - edges[2]![0]!), Math.abs(r! - edges[2]![1]!)].every((d) => d <= 1), JSON.stringify(edges)).toBe(true);
   // Every request so far is a guest's: nothing recorded, timed, refreshed or searched on our servers.
   expect(asked.filter((r) => !guestMayCall(r.split(" ")[0]!, r.split(" ")[1]!)), asked.join(", ")).toEqual([]);
   // The trial's end, mid-battle: a trial that ends a little after this page opens (counted from the first guest visit, above).

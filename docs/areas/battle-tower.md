@@ -134,7 +134,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `moves` counts (a life, as a loss); free at any move when the floor's bosses no longer pass the pool: a kill switch since it began is our pause, not
   your leave, and its next start deals it again). Solo resting (PAUSE_SOLO) refuses a new run or floor (one under way still answers, finishes, stops); the bosses resting are never dealt. A solo result is the
   device's word (as Boss alone's).
-- **The sign-in merge** (`towerMoves`, in the sign-in's batch): the guest's runs and bests join the account; two open runs of a
+- **The sign-in merge** (`towerMoves`, in the sign-in's batch; unreachable since Dec 14, when a sign-in stopped joining a guest, and kept
+  until the merge's follow-up removes it: [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md)): the guest's runs and bests join the account; two open runs of a
   kind: the higher floor stays (the account's on a tie), the other is abandoned; bests: the higher. **Download** (store `tower`:
   each climb's floors met and last result, never the seed, deck or a floor's id; bests) and **deleting** (every row):
   `account-data.ts`; the privacy policy's "The Battle Tower".
