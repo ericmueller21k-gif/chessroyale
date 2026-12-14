@@ -23,6 +23,6 @@ Also:
 - Internal FAQ (faq-content.ts; npm run handbook:internal) one clause if it describes the order. No ?power= links in the FAQ.
 - Run the Stranger unit files, the boss kit, typecheck. Don't run the whole e2e.
 
-Push to the same branch (no force-push, no rebase); add a short "Fix round" section to the PR body file you write at
-`notes/pr-floor-fix.md`... no: send the section's text in your report instead. Report with send_message to the director.
+Push to the same branch (no force-push, no rebase). In your send_message report to the director, include a short "Fix round" section
+for the PR body (what changed, checks changed old -> new). Don't open or edit the PR.
 Commit messages end with the Claude-Session line only. American English.
