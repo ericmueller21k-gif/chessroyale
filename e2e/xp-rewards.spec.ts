@@ -1,6 +1,6 @@
-import { keyPrice, xpDayStart } from "@chessroyale/core";
+import { keyPrice } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
-import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, localSql, submitMove, test } from "./helpers.ts";
+import { asServerAdmin, bossAloneFromHome, giveCrates, hadDailyBefore, localSql, oneXpDay, submitMove, test } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests check the Crates tab's unowned rows (the Beta Crate's padlock, the boss crate choice with
 // none to choose), which show only with the box ticked.)
@@ -48,15 +48,6 @@ async function wonGame(page: Page, xp: number, moves: number | null = null) {
 /** The locker as the server has it. */
 const locker = async (page: Page) =>
   ((await (await page.request.get("/api/locker")).json()) as { seriesCrates: Record<string, number>; keys: number; bossPicks: number; bossCrates: Record<string, number> });
-
-/**
- * The test's games share one XP day: it turns at XP.dayStartUtcHour UTC (08:00), and a test begun just before then saw its second
- * game paid the next day's reward (main's run, Nov 15, 07:58 UTC). Within `minutes` of the turn, wait for it to pass first.
- */
-async function oneXpDay(minutes: number) {
-  const left = xpDayStart(Date.now()) + 24 * 3_600_000 - Date.now();
-  if (left < minutes * 60_000) await new Promise((r) => setTimeout(r, left + 5_000));
-}
 
 test("the daily reward: the day's first counted game of 15 moves says \"Daily reward +200\" in the XP box, and its card \"+1 Winter Crate\" (a new account's first with its key; OK closes it); the next game doesn't", async ({ page }) => {
   test.setTimeout(9 * 60_000);
