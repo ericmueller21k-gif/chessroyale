@@ -4,7 +4,7 @@ Effort: high, because this is research that needs judgment about CI timing, with
 
 Background: notes/pipeline-audit-2026-12-14.md, sections T1 and T3, on branch claude/director-notes. Several e2e flakes on main since Dec 10
 were put down to "a starved runner": #1377 town-chat, #1407 power scenes, and the open town-street-render.spec.ts:81/:143 miss in run
-49162464231 (a camera that didn't move for 20 s). Each shard runs two Playwright workers. The guess is that a stall happens when both
+49162464231 (a camera that didn't move for 20 s). Also town-street-render.spec.ts:515 (the pawn's heading) failed once on PR #1421's run (Dec 14, shard 15) and passed on the rerun: include PR runs' stalls of town files too. Each shard runs two Playwright workers. The guess is that a stall happens when both
 workers run a 3D file at once (town, world, town-street, battle-tower floors: anything that draws the WebGL town).
 
 Do (read only):
