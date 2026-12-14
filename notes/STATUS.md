@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, ~18:40 UTC
+- #1427 privacy page lists hc_emails (claude/privacy-hc-emails 9c3845c4, light, copy). Watcher btmd1scb5; merge on own green 0 flaky.
+
 ## Dec 14, ~18:30 UTC
 - #1426 MERGED (8f96de7b; re-run attempt 2: 1431/0/0). Main watcher on 8f96de7b. No helpers running. Queue: hc_emails cookie missing from the privacy page (small); town-street-render:515 flake if it recurs. Eric: Hidden Boss child top, podium "+18 RP".
 
