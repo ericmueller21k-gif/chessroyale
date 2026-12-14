@@ -219,10 +219,6 @@ export function onAccountChange(fn: () => void): () => void {
  * being signed out of the site, and an answer that can't be read a failure (never `{}`). Exported for the season ladder (ladder.ts).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  // (A guest where sign-in is set up asks our server only what core's guestMayCall names, Eric, Dec 14: "I don't want anything wasting our
-  // server resources for them". Anything else is refused here, as the server's guest gate would, with nothing sent: the caller reads it as
-  // the server's refusal, `signUp` included.)
-  if (limitedGuest() && !guestMayCall(init?.method ?? "GET", path.split("?")[0]!)) throw Object.assign(new Error(GUEST_LINES.account), { status: 403, signUp: true });
   // (A time limit, FRONT_DOOR.apiTimeoutMs, unless the caller gives its own `signal`: a request with no answer is given up as no answer at
   // all ("offline"), never waited on for good. Dec 3, the app audit: on a silent connection most buttons waited with no end.)
   const signal = init?.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) : undefined);
@@ -256,6 +252,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
+      // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
+      ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
     });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
@@ -263,6 +261,27 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
   if (!read || typeof read !== "object") throw Object.assign(new Error("Something went wrong (an answer that couldn't be read)."), { status: 502 });
   return read;
+}
+
+/**
+ * A guest where sign-in is set up asks our server only what core's guestMayCall names (Eric, Dec 14: "I don't want anything wasting our
+ * server resources for them"). Installed once as the app starts (main.tsx), around `fetch` itself, so every caller is covered, the ones
+ * that fetch on their own too (the tower, friends, Squads, 1 v 1): a request to any other `/api/` route is answered here, unsent, as the
+ * server's guest gate would answer it (403, the sign-up line, `signUp`). Anyone else's requests go as ever. (A lobby's WebSocket isn't a
+ * fetch: only the locked ways to play open one, and the gate refuses it.)
+ */
+export function guardGuestRequests(): void {
+  const real = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    if (limitedGuest()) {
+      const here = globalThis.location?.href ?? "http://localhost/";
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, here);
+      const method = init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET");
+      if (url.origin === new URL(here).origin && url.pathname.startsWith("/api/") && !guestMayCall(method, url.pathname))
+        return Promise.resolve(new Response(JSON.stringify({ message: GUEST_LINES.account, signUp: true }), { status: 403, headers: { "content-type": "application/json" } }));
+    }
+    return real(input, init);
+  };
 }
 
 /** The line a request given up for time shows (no status: read as "offline", failureOf). */

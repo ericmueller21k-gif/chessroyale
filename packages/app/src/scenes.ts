@@ -43,6 +43,7 @@ export const SCENES: readonly Scene[] = [
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "squads", name: "Squads: end page", view: "squads" },
+  { id: "trial-ended", name: "A guest's trial has ended", view: "trialEnded" },
 ];
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;

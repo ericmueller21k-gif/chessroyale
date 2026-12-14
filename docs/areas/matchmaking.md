@@ -5,7 +5,7 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 
 ## How it works today
 
-- **Guests** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, PLAY's 50 v 50 takes a guest once per device and XP day (`mayPlay`'s `crowd`; the lobby's claim, `guest-crowd.ts`); every other queue, party and lobby refuses a guest as before.
+- **Guests** (Dec 14, [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md), replacing Dec 2's daily 50 v 50): where sign-in is set up, no queue, party or lobby takes a guest: the guest gate refuses each before its route runs (`guest-gate.ts`), and home greys them with the sign-up prompt. `mayPlay` still refuses a request with no signed-in account.
 
 - **"Play now" is the queue.** POST `/api/play` hands the press to the matchmaker (a Durable Object), which answers
   with a lobby code, or "Servers are busy, you're in line: about N s" with a ticket to ask again with.

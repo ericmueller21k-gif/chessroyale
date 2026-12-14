@@ -174,8 +174,9 @@ removed (old → new) and says whether any of them guards a rule here.
   never falls back to the old Canvas 2D town, and no switch opens it (`?street=off` is gone). A context lost while the page is hidden
   doesn't count; one not back within 5 s of the page showing, or WebGL failing to start, reloads the street town once, then shows
   "The town didn't load. Please retry." with Retry. A device without WebGL 2 shows "Chess Town can't run on this device." Each is
-  reported once (`TOWN_GL_FALLBACK`, counted in the health view). Since Nov 13 the street town is everyone's (players and guests) and
-  the old Canvas 2D town's code is gone.
+  reported once (`TOWN_GL_FALLBACK`, counted in the health view). Since Nov 13 the street town is everyone's and
+  the old Canvas 2D town's code is gone. (Where sign-in is set up, guests have no town at all: Eric, Dec 14, "I would limit guests to
+  honestly just playing against the bosses"; [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md).)
   - Guard: `packages/app/test/town-gl-fail.test.ts` (the loss rules: hidden losses ignored, a loss not back fails once, one reload then
     the message); `e2e/town-street-render.spec.ts`, "the street town's WebGL context lost: …"; `e2e/problems.spec.ts`, "the town on a device
     without WebGL 2 never falls back to the old town …" (a player's on the phone, an admin's on the computer).
@@ -269,8 +270,9 @@ removed (old → new) and says whether any of them guards a rule here.
   (an emailed code, Google, any other), and sees only "Your account has been banned. For more information, email
   support@hunchess.com." (the address a mailto link) on every URL and from every API route, a tab already open included: no
   menus, town, solo or chat, and no appeal box in the game (appeals come by email, a person answers them). Enforced on the
-  server; the account's own sign-in cookie never gets it past. A lifted ban signs in as before. Guests and the engine pool are
-  unchanged. "No URLs work" covers the whole device (Eric, Nov 13, "so be it"): the browser the banned account was used or signed
+  server; the account's own sign-in cookie never gets it past. A lifted ban signs in as before. The engine pool is unchanged.
+  A guest (no session where sign-in is set up, Dec 14) passes the ban gate to its own few routes; the guest gate answers the rest with the
+  sign-up line, never the ban line (guest-gate.ts). "No URLs work" covers the whole device (Eric, Nov 13, "so be it"): the browser the banned account was used or signed
   in to on shows only the line to everyone who uses it, sign-in included, whatever account they bring (a session of another
   account on it is ended), until the ban is lifted.
   - Eric, Nov 13: "When I think of the word banned, I think of you can't sign in anymore. Just like every other game works."

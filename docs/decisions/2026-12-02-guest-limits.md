@@ -1,5 +1,8 @@
 # Guests get a small taste, then sign up (Dec 2, 2026)
 
+**Replaced on Dec 14, 2026** by [2026-12-14-guests-bosses-only.md](2026-12-14-guests-bosses-only.md): guests play only the first bosses, on
+the device, for a 15-minute trial; the daily 50 v 50, bots and the after-game prompt are gone. Kept below as it was.
+
 Eric: "guests should be super limited, a few bosses unlocked, no ranked, 50v50 allowed but 1 game only per device per day, no shop, no
 town". Where sign-in is set up (`GUEST`; core `guest.ts`, server `guest-crowd.ts`):
 
