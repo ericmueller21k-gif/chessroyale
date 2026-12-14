@@ -381,3 +381,5 @@ Paste into every helper brief, under "Before you start":
   own run, each pushing its work.
 
 - Haiku helpers run at xhigh by default (Eric, Dec 13: "we can probably just run it on extra"); CLAUDE.md via #1400. The effort list is for Opus helpers.
+
+- **Guests (Eric, Dec 14):** solo boss battles only, a 15-minute trial, end screen wiped, nothing stored or spent on servers, nothing carried to an account. No new feature builds guest storage or carry-over. Brief guest-lockdown.md; docs/decisions/2026-12-14-no-guest-carryover.md.
