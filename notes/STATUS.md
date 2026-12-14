@@ -3718,3 +3718,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 00:40 #1406 no-boss-black-shadow merged 4d8d638f (720/0/0 after one re-run of shard 10: town-street-render.spec:515 phone failed
   twice at its walk/camera steps under load, passed on re-run). That spec is a repeat load flake (main Dec 13 desktop x2 too): if it
   shows again on main, a helper fixes its timing at the cause. TODO: eric.md line for "no boss black shadow" pointing at the new guard.
+- 00:50 #1407 ult-scene-flakes merged fff3422f (81/0/0); main watcher running (covers #1406's run too).
