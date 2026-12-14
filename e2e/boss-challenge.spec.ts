@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { CHALLENGE_FEEL, introOf } from "../packages/app/src/town/shops/challenge.ts";
-import { BOARD_SEL, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, test } from "./helpers.ts";
+import { BOSS_INTROS, CHALLENGE_FEEL, introOf } from "../packages/app/src/town/shops/challenge.ts";
+import { GOODBYE_LINES } from "../packages/app/src/characters/boss-select.ts";
+import { BOARD_SEL, anyOf, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, test } from "./helpers.ts";
 
 /**
  * A boss challenged from the town, Pokémon-gym style (Eric, Nov 2; docs/areas/town-square.md, "Challenging a boss"), Alfil first, on a
@@ -227,7 +228,7 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
   expect(atLine.line).toBe(true);
   await shot("02-line");
   // His line is in the bubble by his head only, never in the town's chat log (Eric, Nov 2).
-  await expect(page.locator(".tc-line").filter({ hasText: "I'll show you the power of the old piece." })).toHaveCount(0);
+  await expect(page.locator(".tc-line").filter({ hasText: BOSS_INTROS.alfil!.line })).toHaveCount(0);
   await expect.poll(step, { message: "the pyramid rises", intervals: [50] }).toMatch(/rise|idle/);
   await expect.poll(step, { message: "it cracks", intervals: [50] }).toBe("crack");
   await shot("03-crack");
@@ -268,7 +269,7 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
   await back.click();
   await backAt(page, stood);
   // Alfil's goodbye (Eric, Nov 7), in his bubble as you walk back in: the town's own speech, read from its state (the bubble is canvas).
-  await expect.poll(() => page.evaluate(() => (window as any).__townCam().speechLine as string), { timeout: 3_000, intervals: [100] }).toMatch(/^(Good game! The Pyramid door stays open for you\.|The old elephant never forgets\. Come back\.|Good game\. Watch your step on the way out\.)$/);
+  await expect.poll(() => page.evaluate(() => (window as any).__townCam().speechLine as string), { timeout: 3_000, intervals: [100] }).toMatch(anyOf(GOODBYE_LINES.alfil!));
   // The server's lines: still the one start line (the quit left it open: no second), and this battle's outcome (?mate=1 plays
   // your moves for you, none of them yours: no count; the counts are packages/server/test/town-chat.test.ts's).
   await linesAre([expect.stringMatching(new RegExp(`\\] ${me} challenged Alfil!$`)), expect.stringMatching(new RegExp(`\\] Alfil beat ${me}( in \\d+ moves?)?\\.$`))]);
@@ -309,7 +310,7 @@ test("challenging Babur in the town: the default intro (his line, the table pops
   expect((await intro(page))!.stools).toEqual([[8.5, 12], [10.5, 12]]);
   await clearOfStools(page, 12);
   await shot("r2-babur-table");
-  await expect(page.locator(".tc-line").filter({ hasText: "Fine. One more show. Then I'm on break." })).toHaveCount(0);
+  await expect(page.locator(".tc-line").filter({ hasText: BOSS_INTROS.tiger!.line })).toHaveCount(0);
   // His attack, swung in place (where he stands), for a few seconds; the line gone.
   await expect.poll(step, { message: "he swings", intervals: [50] }).toBe("swing");
   const swing = (await intro(page))!;
@@ -641,7 +642,7 @@ async function smudgyChallenge(page: Page, opts: { gif: boolean }) {
   await expect.poll(async () => (await look())?.cloth, { message: "the cloth whipped off", intervals: [20] }).toBe("whip");
   await shot("smudgy-whip");
   await expect.poll(async () => (await look())?.cloth, { message: "the cloth in its heap", intervals: [30] }).toBe("heap");
-  await expect.poll(async () => (await look())?.chant ?? null, { message: "his reveal line", intervals: [30] }).toBe("Careful, don't get any paint on the pieces!");
+  await expect.poll(async () => BOSS_INTROS.smudgy!.chant!.includes((await look())?.chant ?? ""), { message: "his reveal line", intervals: [30] }).toBe(true);
   await shot("smudgy-reveal");
   // The order, from every look: covered, then whipped, then the heap; the reveal line only once the cloth is down; nobody moved; no attack.
   const firstOf = (f: (i: Look) => boolean) => looks.findIndex(f);
@@ -824,7 +825,7 @@ test("challenging Grex in the town: his own intro (in to your marks, one of his 
   expect(where(atLine)).toEqual(marks);
   expect(atLine.line).toBe(true);
   // One of his four calls (placeholders until Eric's Gemini lines), in the big bubble.
-  expect(["Boys! We got a challenger!", "Take five, everybody. We're playing chess.", "Who wants a fifteen-minute break?", "Forks down, boys. Somebody wants a game."]).toContain(lineOf(atLine));
+  expect(BOSS_INTROS.grex!.lines).toContain(lineOf(atLine));
   // The board on its crates is there from the start, where the room's stood; your lift flush with the floor; the crew at work.
   expect(crewOf(atLine)).toMatchObject({ move: null, stopped: -1, lift: "flush", plate: 0, tableAt: [9.5, 10.514] });
   expect(atLine.table).toBe(true);
@@ -923,7 +924,7 @@ test("challenging Ginger in the town: his own intro (in to your marks in his igl
   expect(where(atLine)).toEqual(marks);
   expect(atLine.line).toBe(true);
   // His line (a placeholder until Eric's Gemini lines), in the big bubble; no table yet, the battle spot's ice whole.
-  expect(lineOf(atLine)).toBe("Cold enough for you?");
+  expect(lineOf(atLine)).toBe(BOSS_INTROS.gingerbread!.line);
   expect(iceOf(atLine)).toMatchObject({ move: null, table: false, crack: null, carriers: null, onTable: false, pieces: 0 });
   await shot("ginger-start");
   // He charges his staff and blasts; the blast flies and bursts over the battle spot; the icicle forms there and falls point first.
@@ -1023,7 +1024,7 @@ test("challenging Big Boy in the town: his own intro (his line, his toy blocks b
   expect(atLine.facing).toEqual({ you: -1, boss: 1 });
   expect(atLine.line).toBe(true);
   expect(atLine.pyramid).toBeNull();
-  await expect(page.locator(".tc-line").filter({ hasText: "My blocks! My board! Big boy go first!" })).toHaveCount(0);
+  await expect(page.locator(".tc-line").filter({ hasText: BOSS_INTROS.bigboy!.line })).toHaveCount(0);
   // His blocks build the table under his line; the board drops onto it and plops on; the stools drop in at your sides (his dark B, your
   // bone W: the table's picture, a square either side of its middle).
   await expect.poll(step, { message: "the blocks build", intervals: [50] }).toBe("build");
@@ -1241,7 +1242,7 @@ test("challenging Timber in an admin's town: his own intro (his line, the log ca
   expect(atLine.line).toBe(true);
   expect(atLine.wood).toMatchObject({ move: null, log: "lying", fog: null, stumps: null });
   await shot("tm-line");
-  await expect(page.locator(".tc-line").filter({ hasText: "Hard hats on. We're building today." })).toHaveCount(0);
+  await expect(page.locator(".tc-line").filter({ hasText: BOSS_INTROS.timber!.line })).toHaveCount(0);
   // He walks west to the log (facing it), his line still over his head; heaves it up (the lying log gone: it's in his paws).
   await expect.poll(step, { message: "he walks to the log", intervals: [50] }).toBe("toLog");
   const toLog = (await intro(page))!;
@@ -1328,7 +1329,7 @@ test("challenging Boingo in the town (Nov 6): into his Funhouse, the default int
   for (const [c, r] of [atLine.you, atLine.boss]) expect(c >= 9 && c <= 14 && r >= 9 && r <= 14, `${c},${r} on the mat`).toBe(true);
   expect(atLine.boss[0]).toBeLessThan(atLine.you[0]);
   expect(atLine.facing).toEqual({ you: -1, boss: 1 });
-  expect(introOf("clown")).toMatchObject({ custom: false, line: "Step right up! Honk honk!" });
+  expect(introOf("clown")).toMatchObject({ custom: false, line: BOSS_INTROS.clown!.line });
   await shot("boingo-line");
   await expect.poll(async () => (await intro(page))?.table, { message: "the table pops in", intervals: [50] }).toBe(true);
   // (You both step back clear of the stools, about his table's middle: halfway between his mat's marks, column 11.5.)

@@ -3,6 +3,7 @@ import { Chess, type Move } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { testCapture } from "../packages/chess/src/bosses/chandy.ts";
 import { asAdmin, openBossRaid, submitMove, test } from "./helpers.ts";
+import { CHANDY_MATE_LINES } from "../packages/app/src/characters/chandy-lines.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -17,7 +18,7 @@ import { phase, playQuiet, yourMove } from "./boss-battle.ts";
  */
 const S = BOSS_POWERS.chandy;
 /** His line at his opening's `line` step (characters/chandy-lines.ts' CHANDY_MATE_LINES, the first): a phone's bar shows a sentence at a time. */
-const CHANDY_MATE_LINE = ["Mate? Negative.", "One shot left in the chamber."];
+const CHANDY_MATE_LINE = CHANDY_MATE_LINES[0]!;
 /** His first capture's test: your plain opening until a move of yours can give him a piece (e4, d4, the knights, the bishops). */
 const BAIT_OPENING = ["e2e4", "d2d4", "b1c3", "g1f3", "f1c4", "c1f4"];
 

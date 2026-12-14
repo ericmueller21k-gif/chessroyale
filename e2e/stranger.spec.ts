@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
 import { STRANGER_FAREWELL } from "../packages/app/src/town/shops/tower-floor.ts";
-import { STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
+import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
 import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
@@ -356,7 +356,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect(seen[0]!.go, "his entrance, about 10 s").toBeGreaterThan(8500);
   expect(seen[0]!.go).toBeLessThan(11_500);
   const lines = [...new Set(drawn.map((f) => f.line).filter(Boolean))];
-  expect(lines).toEqual(["You climbed this far. You must be strong.", "I crossed worlds for a real fight. Be one."]);
+  expect(lines).toEqual(STRANGER_FLOOR_LINES[0]);
   for (const l of lines) {
     const up = drawn.filter((f) => f.line === l);
     expect(up.at(-1)!.t - up[0]!.t, `"${l}" up about 3 s`).toBeGreaterThan(2500);
@@ -410,7 +410,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await expect.poll(async () => (await byeFrames()).some((f) => f.walking), { timeout: 40_000 }).toBe(true);
   const first = await byeFrames();
   expect([first[0]!.floor, first[0]!.mode, first[0]!.c, first[0]!.r], "floor 10's room, he on the boss's mark").toEqual([10, "won", 4.5, 2]);
-  expect([...new Set(first.map((f) => f.line).filter(Boolean))]).toEqual(["Don't think that was my real strength."]);
+  expect([...new Set(first.map((f) => f.line).filter(Boolean))]).toEqual([STRANGER_FAREWELL_LINES[0]![0]!]);
   // A reload as he walks out: the server still has it pending, so the next floor room plays it again from the start (the clerk's
   // Continue, up to floor 11: he's there before its bosses, whose walk-in waits for him and his notice).
   await page.reload();
@@ -463,7 +463,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect([out[0]!.floor, out[0]!.mode, out[0]!.c, out[0]!.r]).toEqual([11, "fight", 4.5, 2]);
   expect(out[0]!.t, "from the start").toBeLessThan(400);
   const said = [...new Set(out.map((f) => f.line).filter(Boolean))];
-  expect(said).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+  expect(said).toEqual(STRANGER_FAREWELL_LINES[0]);
   for (const l of said) {
     const up = out.filter((f) => f.line === l);
     expect(up.at(-1)!.t - up[0]!.t, `"${l}" up about 2.5 s`).toBeGreaterThan(2000);
