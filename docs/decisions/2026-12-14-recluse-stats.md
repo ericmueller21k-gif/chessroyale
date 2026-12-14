@@ -34,6 +34,7 @@ result is the lobby's own (`recluse1.none`, `recluse2.done.noResult`).
 2. **Deleting an account deletes its `recluse_fighters` rows; the fight's row stays.** It names nobody; its average rating still holds
    the deleted player's part, so his numbers stay right, as kept results do. The privacy policy's "Matches, ratings and ranks" already
    covers it ("each match's mode and result ... scores and stats ... your ratings ... balancing the game"), so its text is unchanged.
+   A guest signing in to an existing account moves its rows to the account with its results, so nothing stays under the guest's id.
 3. **Solo fights aren't recorded.** Today a solo fight against him is an admin's Boss alone or a solo 50 v 50 final, which nobody reaches
    since the 50 v 50 rework, and a solo result is the device's word. Recording it can come with a player-facing solo fight.
 4. **Test fights are marked, not dropped** (`test` = 1): a lobby a test switch made, an admin's 🏆 or ultimate trigger, a practice seat,

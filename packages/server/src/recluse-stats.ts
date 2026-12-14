@@ -466,5 +466,8 @@ export function fightsDownload(sql: FightSql, userId: string): Promise<Record<st
   );
 }
 
+/** A guest signing in to an existing account (accounts.ts signInWithIdentity): its places in fights are the account's. */
+export const fightsMove = (guestId: string, ownerId: string): Stmt[] => [{ sql: "UPDATE recluse_fighters SET user_id = ? WHERE user_id = ?", params: [ownerId, guestId] }];
+
 /** Deleting the account: its rows in the fights go (each fight's own row stays: its numbers, naming nobody). */
 export const fightsErase = (userId: string): Stmt[] => [{ sql: "DELETE FROM recluse_fighters WHERE user_id = ?", params: [userId] }];
