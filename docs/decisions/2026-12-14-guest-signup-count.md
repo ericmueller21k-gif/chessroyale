@@ -2,9 +2,9 @@
 
 **Eric:** "the guest thing I guess yea so we can see if guests are signing up or not."
 
-**The call:** "Play as a guest" already asks the server to count the tap, so that answer sets the mark (`hc_guest`, HttpOnly, 30 days)
-instead of the app writing a cookie. Every other cookie of ours is set by the server, and no app code changes. A new account made with
-the mark counts `signupAfterGuest` in the same batch as `signup`; every sign-in clears it. It is unverified and only feeds the count.
+**The call:** "Play as a guest"'s answer from the server sets the mark (`hc_guest`, HttpOnly, 30 days). A new account made with it counts
+`signupAfterGuest` in the same batch as `signup`; every sign-in clears it. It's unverified and only feeds that count.
 
-**Privacy:** a first-party mark that feeds a daily number naming nobody, so it rests on legitimate interest without consent. The privacy
-page lists it.
+**Privacy (#1422's review; [legal calls](2026-11-30-legal-calls.md)):** ePrivacy Art. 5(3), the UK's PECR reg. 6 and Swiss law ask
+consent for device storage that isn't strictly needed, and a count isn't. So the mark is never set or read in the EU, the EEA, the UK or
+Switzerland (`GUEST.markNotIn`, Cloudflare's country), nor where the country is unknown. The privacy page says so.

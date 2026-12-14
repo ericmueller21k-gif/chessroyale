@@ -26,7 +26,9 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **The guest mark** (Dec 14, [note](../decisions/2026-12-14-guest-signup-count.md)): POST `/api/auth/guest-start`'s answer ("Play as a
   guest", not from a signed-in account) sets `hc_guest=1` (api.ts `GUEST_COOKIE`, HttpOnly, `GUEST.markDays` 30). A new account made while
   it's there, by email or Google, also counts `signupAfterGuest` in its INSERT batch (`SignInExtra.afterGuest`); every sign-in (`signInAs`)
-  clears it. An unverified mark: it feeds only that count. Tests: `funnel.test.ts`, `sign-in-races.test.ts`, `e2e/landing.spec.ts`.
+  clears it. An unverified mark: it feeds only that count. Never set or read in the EU, the EEA, the UK or Switzerland, nor where the
+  country is unknown (`GUEST.markNotIn`, `request.cf.country`: api.ts `guestMarkHere`; consent rules for device storage). Tests:
+  `funnel.test.ts`, `sign-in-races.test.ts`, `e2e/landing.spec.ts`.
 - **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
   browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
