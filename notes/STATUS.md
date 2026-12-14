@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 08:15: #1416 held
+- #1416 (ci-timings refresh): unit red at ci-select's 3% shard test. town-chat phone alone is 1,308 s, over the 1,162 s limit (battle-tower 1,249 s, town 1,180 s too). Real, not this PR's fault: it's the H1 split's job. Commented on the PR. Hold it, then refresh from the first green main run after H1 merges (or close if H1's PR carries a refresh).
+
 ## Dec 13, 09:35Z
 - Part A → PR #1388, head 5357566f (Home card done; director reviewed the PGN route: owner-only, escaped). CI watcher started.
 - For Eric's morning: (a) mockup B only on the 1 v 1 end page; boss/tower/crowd/Squads keep the white XP box: change too? (c) sideways
