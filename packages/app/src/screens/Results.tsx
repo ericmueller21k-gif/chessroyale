@@ -9,7 +9,10 @@ import { ordinal } from "./StageBreak.tsx";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, useMedia } from "../components/QuickChat.tsx";
-import { bossInText, crowdFinalists, rankedMinHumans } from "@chessroyale/core";
+import { GUEST_LINES, bossInText, crowdFinalists, rankedMinHumans } from "@chessroyale/core";
+import { limitedGuest, youngGuest } from "../account.ts";
+import { goSignUp } from "../signup-prompt.ts";
+import { FdButton } from "../components/FrontDoor.tsx";
 import { ResultDuo } from "../components/ResultDuo.tsx";
 import { FlagIcon, MOUSE_LAYOUT, MatchMenu } from "../components/MatchMenu.tsx";
 import { exitFor } from "../match-exit.ts";
@@ -183,6 +186,51 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const hasReview = !!bossResult && (!!simulBoard || played.some((m) => m.bestMove));
   // (The 50 v 50's stage table: its rows, or one line when nothing was judged, never an empty table.)
   const rows = bossResult ? [] : lossRows(match);
+  // A guest where sign-in is set up (Eric, Dec 14: "the end game screen should just be completely wiped and just be like nothing here,
+  // sign in to view"): none of the result, standings, rewards or review, one line and the ways in where they were, and the screen's own
+  // buttons where they always are. Signing up or in leaves the match first.
+  if (limitedGuest())
+    return (
+      <div class="screen results mm-screen es-no-review es-screen results-wiped">
+        <div class="results-top">
+          <div class="mm-corner">
+            <MatchMenu exit={exitFor(match)} />
+          </div>
+          <div class="results-guest">
+            <p class="results-guest-line">{GUEST_LINES.results}</p>
+            {!youngGuest() && (
+              <>
+                <FdButton
+                  primary
+                  onClick={() => {
+                    onHome();
+                    goSignUp(true);
+                  }}
+                >
+                  Sign up
+                </FdButton>
+                <FdButton
+                  onClick={() => {
+                    onHome();
+                    goSignUp(false);
+                  }}
+                >
+                  Sign in
+                </FdButton>
+              </>
+            )}
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+              {homeText}
+            </button>
+            <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
+              Play again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   return (
     <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""} es-screen`}>
       {/* (The top part: a box of its own only on a computer, where a boss battle's review sits beside it.) */}

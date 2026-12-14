@@ -2,9 +2,10 @@ import { useEffect, useState } from "preact/hooks";
 import { limitedGuest, youngGuest } from "./account.ts";
 
 /**
- * The sign-up prompt (Eric, Dec 2; docs/decisions/2026-12-02-guest-limits.md): a guest where sign-in is set up sees it on tapping
- * anything locked (greyed: a boss beyond a guest's, ranked, Squads, the shop, Chess Town, a second 50 v 50 today), and once after their
- * first finished game; never more than that. Never on a device the age gate marked too young: it can't sign up (its things stay greyed).
+ * The sign-up prompt (Eric, Dec 2; docs/decisions/2026-12-14-guests-bosses-only.md): a guest where sign-in is set up sees it on tapping
+ * anything locked (greyed: a boss beyond a guest's, every other mode, the shop, Chess Town, chat and the rest). Since Dec 14 a guest's end
+ * screen has the ways in itself (screens/Results.tsx), so the prompt no longer opens after a first finished game. Never on a device the
+ * age gate marked too young: it can't sign up (its things stay greyed).
  * The card is components/SignUpPrompt.tsx; its Sign up opens the sign-in box at Sign up (App.tsx).
  */
 
@@ -43,24 +44,6 @@ export function useSignUpPrompt(): boolean {
   }, []);
   return open;
 }
-
-/** This device has had the prompt after a guest's first finished game (once ever, on this device). */
-const AFTER_GAME_KEY = "hunchess.signUpAfterGame";
-
-/** A guest's game just finished: the prompt once, the first time on this device. */
-export function signUpAfterGame(): void {
-  if (!limitedGuest() || youngGuest()) return;
-  try {
-    if (localStorage.getItem(AFTER_GAME_KEY)) return;
-    localStorage.setItem(AFTER_GAME_KEY, "1");
-  } catch {
-    // (No storage: once per page load at most.)
-    if (afterGameShown) return;
-  }
-  afterGameShown = true;
-  openSignUp();
-}
-let afterGameShown = false;
 
 /**
  * A locked thing's tap for a guest: the prompt (true: the tap is taken). Anyone else, or a device too young to sign up: false, and the

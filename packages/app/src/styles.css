@@ -13957,6 +13957,55 @@ button.fd-logo {
   filter: grayscale(1);
   opacity: 0.55;
 }
+/* A guest's trial has ended (Dec 14, components/TrialEnded.tsx): the whole screen, as the ban screen's, with a column in its middle the
+   sign-up prompt's width, its words centered. */
+.trial-ended {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--bg);
+}
+.trial-card {
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  text-align: center;
+}
+.trial-card .fd-logo {
+  align-self: center;
+}
+.trial-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+.trial-card .fd-sub {
+  margin: 0;
+}
+/* A guest's end screen (Dec 14, screens/Results.tsx): the result's place with one line and the ways in where the results were; the
+   screen's own buttons under it, where they always are. */
+.results-guest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+  text-align: center;
+}
+.results-guest-line {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.results-guest .fd-btn {
+  width: min(100%, 320px);
+}
 .fd-sheet-head {
   display: flex;
   align-items: center;

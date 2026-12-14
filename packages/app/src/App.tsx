@@ -24,9 +24,11 @@ import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget
 import { appDrawn, pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
+import { useTrialOver } from "./trial.ts";
+import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
@@ -641,6 +643,20 @@ export function App() {
   // /autochess, /friends, /ladder, an event's page) goes home, with the sign-up prompt. The server refuses them anyway.) Only once your
   // profile is in: the options arrive first, and until the profile does, a signed-in player looked like a guest, so /town?report sent
   // Eric home with the prompt (Dec 6).
+  // (A guest's trial, Dec 14: trial.ts. Its clock runs once the guest is past the landing page; at its end the trial-ended screen takes
+  // over (below), a battle under way dropped.)
+  const trialOver = useTrialOver(!!profile && limitedGuest() && guest);
+  useEffect(() => {
+    if (!trialOver) return;
+    closeSignUp();
+    if (match) {
+      setCurrentMatch(null);
+      match.dispose();
+      setMatch(null);
+    }
+    setRaidOpen(false);
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
+  }, [trialOver]);
   const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || !!eventView);
   useEffect(() => {
     if (!guestOut) return;
@@ -2261,8 +2277,6 @@ export function App() {
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
     setMatch(null);
-    // (A guest's first finished game: the sign-up prompt once, as they come away from its result. Dec 2, signup-prompt.ts.)
-    if (match?.phase.kind === "results") signUpAfterGame();
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
     const play = match instanceof NetMatch ? null : (match?.tower ?? null);
     // (A party floor's: back into the tower's floor room with your party, Nov 20.)
@@ -2622,6 +2636,8 @@ export function App() {
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
   const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
+  // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
+  if (trialOver) return <TrialEnded young={youngGuest()} onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (

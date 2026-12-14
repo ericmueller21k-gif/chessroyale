@@ -50,6 +50,8 @@ export const GUEST_LINES = {
   shop: "Sign up to use the shop.",
   town: "Sign up to visit Chess Town.",
   tower: "Sign up to climb the Battle Tower.",
+  /** The landing page's line under "Play as a guest". */
+  landing: `As a guest you can try ${GUEST.bosses === 3 ? "three" : GUEST.bosses} bosses for ${GUEST.trialMinutes} minutes. Everything else needs an account.`,
   /** A guest's own profile page, over its sign-in box. */
   profile: "You're playing as a guest, and guests can only try the bosses. Sign up to play everything and keep your results.",
   /** A guest's end screen, in place of the results (Eric, Dec 14: "nothing here, sign in to view"). */
