@@ -1,3 +1,5 @@
+**Dec 14 05:05Z.** L1 follow-up (Stranger floor card) CLOSED, no change needed: powersLine is drawn only where no floor applies (Home picker, Handbook list); in battle the rage warning already names the floor's ult (STRANGER_UI.ultimate.in). Helper archived. Waiting on #1413 CI (b2up9tr1q).
+
 **Dec 14 05:05Z.** #1413 delta re-review fixes pushed by director (0dee667f: watcher's [] kept as "watch", out of the verdict; the hold re-checks allIn after a reconnect; 3 new lobby tests); PR body updated; CI watcher b2up9tr1q. Starting helper for L1 follow-up (brief stranger-floor-card.md, Opus high).
 
 **Dec 14 04:50Z.** #1413 fix round done (8de9119c; helper archived; PR body updated), CI watcher brogmj79r; delta re-review helper (Opus xhigh) started (brief delta-review-boingo-stack.md). Merge when CI 0 flaky + re-review clean.
