@@ -104,8 +104,11 @@ import { seatName } from "./text-filter.ts";
  * result, or their leave after `moves` of the party's moves. (Here, not in tower.ts: that one's types reach accounts.ts, which the sim's
  * scripts that read this file don't load.)
  */
-/** A party floor's end for one member's copy; a win's `best`: the best moves they found on it (MatchState.bestMoves; v2, Dec 7, phase C). */
-export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number } | { uid: string; outcome: "left"; moves: number };
+/**
+ * A party floor's end for one member's copy; a win's `best`: the best moves they found on it (MatchState.bestMoves; v2, Dec 7, phase C);
+ * `stack`: Boingo's towers on it, each one's height as the room's runner counted it (Dec 14: tickets on any end but a leave).
+ */
+export type PartyFloorEnd = { uid: string; outcome: "won" | "lost" | "drawn"; best?: number; stack?: number[] } | { uid: string; outcome: "left"; moves: number };
 import { assignJudges, cutBubble, drawJudges, emptyStats, measuredNps, seedFor, serveNodes, type JudgeCandidate, type JudgeDevice, type JudgeHow, type JudgeReplay, type JudgeStats, type JudgeTask, type ServerKind } from "./judges.ts";
 
 /**
@@ -1768,7 +1771,10 @@ export class LobbyCore {
       const outcome = result === "crowd" ? "won" : result === "draw" ? "drawn" : "lost";
       // (A win pays each member's own best moves with its tickets: v2, Dec 7, phase C.)
       const best = (id: string) => (outcome === "won" && this.runner?.state.bestMoves?.[id] ? { best: this.runner.state.bestMoves[id] } : {});
-      for (const h of this.r.humans) add(this.r.accounts?.[h.id], (uid) => ({ uid, outcome, ...best(h.id) }));
+      // (Boingo's towers on the floor (Dec 14): each one's height, the room's own count (the crowd's median), the same for every member.)
+      const heights = (this.runner?.sideBosses() ?? []).flatMap((b) => (b.powers?.stacks ?? []).map((x) => x.height));
+      const stack = heights.length ? { stack: heights } : {};
+      for (const h of this.r.humans) add(this.r.accounts?.[h.id], (uid) => ({ uid, outcome, ...best(h.id), ...stack }));
       for (const a of Object.values(this.r.party!.admits)) add(a.userId, (uid) => ({ uid, outcome: "left", moves: 0 }));
     }
     if (out.length) t.told = [...told];
