@@ -3719,3 +3719,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   twice at its walk/camera steps under load, passed on re-run). That spec is a repeat load flake (main Dec 13 desktop x2 too): if it
   shows again on main, a helper fixes its timing at the cause. TODO: eric.md line for "no boss black shadow" pointing at the new guard.
 - 00:50 #1407 ult-scene-flakes merged fff3422f (81/0/0); main watcher running (covers #1406's run too).
+- 01:25 Soul Blade done (helper archived): #1408, CI watcher bkosbs62d; GIFs + sounds sent to Eric. Review helper (Opus high, read-only)
+  started on it. Then Birdie (xhigh, alone) once the review reports; Soul Blade's fixes go into the same PR or a follow-up (boss lane).
