@@ -266,7 +266,8 @@ export function fightStatements(row: FightRow): Stmt[] {
       params: [row.id, row.at, row.endedAt, row.kind, row.test ? 1 : 0, row.people, row.bots, row.rated, row.avgRating, row.strength, row.childBeaten, row.manBeaten, row.boardsWon, row.heartsLost, row.outcome, row.how, row.detail],
     },
     ...row.fighters.map((p) => ({
-      // (Signed-in accounts only: a guest gets no row, and nothing of a guest's is ever carried to an account. Eric, Dec 14.)
+      // (Signed-in accounts only: a guest gets no row, and nothing of a guest's is ever carried to an account. Eric, Dec 14. The same test
+      // as friends.ts SIGNED_IN, written out: importing it pulls the accounts module into the app's and e2e's typecheck.)
       sql: "INSERT OR IGNORE INTO recluse_fighters (fight, seat, user_id, rating) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))",
       params: [row.id, p.seat, p.account, p.rating, p.account],
     })),

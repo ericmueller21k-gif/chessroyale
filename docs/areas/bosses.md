@@ -518,13 +518,13 @@ below):
 - **His measuring stick** (Eric, Dec 13: "we should see the average ELO of the players challenging it, how far they get, who wins, and
   then we can adjust it"; [decision](../decisions/2026-12-14-recluse-stats.md)): every online fight against him is one row in D1
   (`recluse_fights`, `packages/server/src/recluse-stats.ts`), its people beside it (`recluse_fighters`: account, seat, rating at the
-  start). The lobby keeps the fight's start at his first intro (`LobbyRecord.recluseFight`: the people and their stored ratings, the
+  start; signed-in accounts only, never a guest's: Eric, Dec 14, [no guest carry-over](../decisions/2026-12-14-no-guest-carryover.md)). The lobby keeps the fight's start at his first intro (`LobbyRecord.recluseFight`: the people and their stored ratings, the
   bots, his strength settings in force, `fightStrength`), the child's moves at its fall, and builds the row as the match reaches its
   results (`LobbyCore.recluseFight`, the pure `fightRow`): where (his room, a tower floor, a party, a raid, a 50 v 50 final), test or not
   (a test switch's lobby, an admin's 🏆 or ultimate trigger, a practice seat, his room filled by an admin's test bots), child beaten, man
-  beaten, phase 2's boards won and the people's hearts lost, each board's seat, result, how, hearts and moves, the outcome (won, lost,
+  beaten, phase 2's boards won and the people's hearts lost, each board's seat (a phase 2 leaver's board keeps their seat and hearts though a bot plays it on: `FightStart.handed`), result, how, hearts and moves, the outcome (won, lost,
   draw, none) and how (boards, mate, time, draw, moves, left, none). The Durable Object writes it beside the results (`recluseRow`,
-  `writeRecluseRow`: keyed, a retry adds nothing; still failing `MATCH_SAVE.strictMinutes` after its first failure, dropped and counted).
+  `writeRecluseRow`: keyed, a retry adds nothing; still failing `MATCH_SAVE.strictMinutes` after its first failure, dropped and counted; a row that can't be built is counted, `lobby.recluseRowFailed`, and never stops the results).
   Solo fights aren't recorded (admins' only today, the device's word). The admins read it on `/admin/ops`, "The Hidden Boss's fights"
   ([ops.md](ops.md)): by the team's average rating band (`RECLUSE_STATS.bands`), one table per strength setting. Tests:
   `server/test/recluse-stats.test.ts`, `recluse-online.test.ts` ("his measuring stick"), `account-data.test.ts`,

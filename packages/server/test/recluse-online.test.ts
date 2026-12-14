@@ -1692,6 +1692,22 @@ describe("his measuring stick (Eric, Dec 13; recluse-stats.ts): each fight's row
     expect([row.outcome, row.how]).toEqual(["lost", "left"]);
   });
 
+  it("everyone gone in his end hold, after the boards decided it: it reads as the boards decided it (the delta review of #1414)", () => {
+    const F = roomFight(1, 3, { engine: true });
+    F.beatAdult();
+    F.toBoards();
+    expect(F.core.winFormTrigger("p1", true)).toBe(true);
+    for (const s of F.searches.splice(0)) F.answer(s);
+    F.answerAsks();
+    F.advance(RECLUSE_PHASE2.botMoveMs[1] + 100);
+    expect(F.p2().done).toMatchObject({ beaten: true, won: 4 });
+    F.core.message("p1", { t: "resign" });
+    expect(F.core.record.phase).toBe("results");
+    expect(F.core.record.wrapped).toBe(true);
+    const row = F.core.recluseFight()!;
+    expect([row.outcome, row.how]).toEqual(["won", "boards"]);
+  });
+
   /** The lobby's Durable Object on a fake runtime over `d1`, holding the fight's record (as match-end-save.test.ts's). */
   const lobbyOver = async (d1: D1Database, rec: ReturnType<typeof roomFight>["core"]["record"]) => {
     let loading: Promise<unknown> = Promise.resolve();

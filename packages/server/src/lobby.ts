@@ -5465,7 +5465,9 @@ export class LobbyCore {
       timedOut: !!start.timedOut || runner.bossTimedOut,
       movesOut: boss.crowdMoves >= this.settings.bossMaxMoves,
       noResult: this.r.recluse1?.none !== undefined,
-      left: !!this.r.wrapped,
+      // (Everyone gone before phase 2 was decided; one who leaves in his end hold after it, `done`, leaves it as the boards decided it.
+      // The delta review of #1414.)
+      left: !!this.r.wrapped && !p2?.done,
       plies: this.formPlies(),
       phase2: p2 ? { boards: p2.state.boards.map((b) => ({ player: b.player, result: b.result, hearts: b.hearts, plies: b.board.history.length })), noResult: !!p2.done?.noResult, beaten: !!p2.done?.beaten } : null,
     });
