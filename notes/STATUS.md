@@ -1,3 +1,5 @@
+**Dec 14 05:32Z.** MERGED #1413 Boingo Big Top Tower (d693393a; own run 1432/0/0). Main CI + deploy watcher started. No helpers running. Next queue: recluse-stats (xhigh, full lane); small follow-ups.
+
 **Dec 14 05:05Z.** L1 follow-up (Stranger floor card) CLOSED, no change needed: powersLine is drawn only where no floor applies (Home picker, Handbook list); in battle the rage warning already names the floor's ult (STRANGER_UI.ultimate.in). Helper archived. Waiting on #1413 CI (b2up9tr1q).
 
 **Dec 14 05:05Z.** #1413 delta re-review fixes pushed by director (0dee667f: watcher's [] kept as "watch", out of the verdict; the hold re-checks allIn after a reconnect; 3 new lobby tests); PR body updated; CI watcher b2up9tr1q. Starting helper for L1 follow-up (brief stranger-floor-card.md, Opus high).
