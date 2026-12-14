@@ -515,6 +515,20 @@ below):
   know it's the room's (no 🏆 after it). A third engine instance for him (`max_instances` 2 → 3) is Eric's spend, asked for only once the
   logs show other lobbies' searches delaying him. A mate in one is found with the position read once (`matingMoves`: 0.3 to 3.5 ms;
   a replay per move took 4.5 to 19.5 ms, measured).
+- **His measuring stick** (Eric, Dec 13: "we should see the average ELO of the players challenging it, how far they get, who wins, and
+  then we can adjust it"; [decision](../decisions/2026-12-14-recluse-stats.md)): every online fight against him is one row in D1
+  (`recluse_fights`, `packages/server/src/recluse-stats.ts`), its people beside it (`recluse_fighters`: account, seat, rating at the
+  start; signed-in accounts only, never a guest's: Eric, Dec 14, [no guest carry-over](../decisions/2026-12-14-no-guest-carryover.md)). The lobby keeps the fight's start at his first intro (`LobbyRecord.recluseFight`: the people and their stored ratings, the
+  bots, his strength settings in force, `fightStrength`), the child's moves at its fall, and builds the row as the match reaches its
+  results (`LobbyCore.recluseFight`, the pure `fightRow`): where (his room, a tower floor, a party, a raid, a 50 v 50 final), test or not
+  (a test switch's lobby, an admin's 🏆 or ultimate trigger, a practice seat, his room filled by an admin's test bots), child beaten, man
+  beaten, phase 2's boards won and the people's hearts lost, each board's seat (a phase 2 leaver's board keeps their seat and hearts though a bot plays it on: `FightStart.handed`), result, how, hearts and moves, the outcome (won, lost,
+  draw, none) and how (boards, mate, time, draw, moves, left, none). The Durable Object writes it beside the results (`recluseRow`,
+  `writeRecluseRow`: keyed, a retry adds nothing; still failing `MATCH_SAVE.strictMinutes` after its first failure, dropped and counted; a row that can't be built is counted, `lobby.recluseRowFailed`, and never stops the results).
+  Solo fights aren't recorded (admins' only today, the device's word). The admins read it on `/admin/ops`, "The Hidden Boss's fights"
+  ([ops.md](ops.md)): by the team's average rating band (`RECLUSE_STATS.bands`), one table per strength setting. Tests:
+  `server/test/recluse-stats.test.ts`, `recluse-online.test.ts` ("his measuring stick"), `account-data.test.ts`,
+  `e2e/hidden-boss-room.spec.ts` (the fight's row).
 - **The scoreboard through phase 2** (Nov 14, Eric's playtest; [decision](../decisions/2026-11-14-recluse-phase2-standings.md)): his
   battle's end places everyone still in (core `finishBoss`), and those placements stay the results' truth, untouched. From his fall
   (phase 2 to follow) until the results, what the screens show (NetMatch and SoloMatch `standings()`, through `phase2Standings` in

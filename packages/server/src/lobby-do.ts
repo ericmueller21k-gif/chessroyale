@@ -26,6 +26,7 @@ import { countBossBattle } from "./boss-tokens.ts";
 import { opKeys } from "./ledger.ts";
 import { grantXp, type XpGame } from "./xp.ts";
 import { hisTryOut, phase2Unvouched, type Phase2SearchRequest } from "./bosses/recluse.ts";
+import { writeFight } from "./recluse-stats.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
 import { socketAllows } from "./socket-limits.ts";
@@ -264,7 +265,18 @@ export class Lobby extends DurableObject<Env> {
     const left = core.takeLeftResults();
     const over = rec.phase === "results" && !rec.resultsSaved;
     if (!left.length && !over) return;
-    if (over) rec.resultsSaved = true;
+    if (over) {
+      rec.resultsSaved = true;
+      // (The Hidden Boss's measuring stick: his fight's row, written beside the results: recluse-stats.ts. A row that can't be built is
+      // counted and left out: it never stops the results. The review of #1414, L1.)
+      try {
+        const fight = core.recluseFight();
+        if (fight) rec.recluseRow = fight;
+      } catch (e) {
+        countCall("lobby.recluseRowFailed");
+        console.log(`lobby ${rec.code}: the Hidden Boss's fight row failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     const at = Date.now();
     for (const r of [...left, ...(over ? core.humanResults() : [])]) {
       // (The ops page: a player whose result pays as a solo game because a job they judged went unchecked; the review of #1194, S3.)
@@ -327,6 +339,10 @@ export class Lobby extends DurableObject<Env> {
       const tower = await writeTowerEnds(how, rec);
       written += tower.written;
       if (tower.failure !== null) failure = tower.failure;
+      // The Hidden Boss's fight's row (writeRecluseRow).
+      const fight = await writeRecluseRow(sql, rec);
+      written += fight.written;
+      if (fight.failure !== null) failure = fight.failure;
       for (const p of (rec.saveQueue ?? []).slice(0, MATCH_SAVE.perWake)) {
         try {
           await writeResult(how, rec, p);
@@ -1110,7 +1126,30 @@ export async function writeTowerEnds(
 }
 
 /** Results (and a Battle Tower party floor's ends) still to write. */
-const waitingWrites = (rec: LobbyRecord): number => (rec.saveQueue?.length ?? 0) + (rec.towerQueue?.length ?? 0);
+const waitingWrites = (rec: LobbyRecord): number => (rec.saveQueue?.length ?? 0) + (rec.towerQueue?.length ?? 0) + (rec.recluseRow ? 1 : 0);
+
+/**
+ * The Hidden Boss's fight's row waiting in the record (recluse-stats.ts), written (keyed: a retry adds nothing) and taken out once it's
+ * in. Numbers for tuning him, nobody's result: one still failing MATCH_SAVE.strictMinutes after its first failed try is dropped, logged
+ * and counted for the ops page, so a lasting bug in it never holds the lobby open (its failures before that are the wake's, tried again).
+ */
+export async function writeRecluseRow(sql: Sql, rec: LobbyRecord, now = Date.now()): Promise<{ written: number; failure: unknown }> {
+  const row = rec.recluseRow;
+  if (!row) return { written: 0, failure: null };
+  try {
+    const { failedAt: _failed, ...fight } = row;
+    await writeFight(sql, fight);
+    rec.recluseRow = undefined;
+    return { written: 1, failure: null };
+  } catch (e) {
+    row.failedAt ??= now;
+    if (now - row.failedAt < MATCH_SAVE.strictMinutes * 60_000) return { written: 0, failure: e };
+    rec.recluseRow = undefined;
+    countCall("lobby.recluseRowDropped");
+    console.log(`lobby ${rec.code}: the Hidden Boss's fight ${row.id} not written, dropped after ${MATCH_SAVE.strictMinutes} minutes (${String(e)})`);
+    return { written: 0, failure: null };
+  }
+}
 
 export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingResult): Promise<void> {
   const since = rec.createdAt;

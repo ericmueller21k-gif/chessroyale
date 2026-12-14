@@ -67,6 +67,7 @@ import { LIVE_SCHEMA } from "./live.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
+import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
@@ -276,6 +277,8 @@ const SCHEMA = [
   ...JUDGE_REPLAYS_SCHEMA,
   // The Weekly Cup (Dec 3): each week's event, who's in, its games, its payouts and the winners' chests (event-schema.ts).
   ...EVENT_SCHEMA,
+  // The Hidden Boss's measuring stick (Dec 14; Eric, Dec 13): one row a fight against him online, and its people (recluse-stats.ts).
+  ...RECLUSE_STATS_SCHEMA,
 ];
 
 /**

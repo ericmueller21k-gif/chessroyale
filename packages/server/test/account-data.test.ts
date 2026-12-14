@@ -33,6 +33,7 @@ import { equipLocker, openCrate } from "../src/locker.ts";
 import { countBossBattle, grantTestItems, startSoloBattle } from "../src/boss-tokens.ts";
 import { finishTowerFloor, newTowerRun, seenFarewell, startTowerFloor } from "../src/tower.ts";
 import { towerPool } from "@chessroyale/core";
+import { fightRow, fightStrength, writeFight } from "../src/recluse-stats.ts";
 import { memoryDb, stockCrates } from "./memory-db.ts";
 
 /**
@@ -122,6 +123,24 @@ async function world() {
   await sql.run("INSERT INTO boss_unlocks (user_id, boss, at) VALUES (?, 'stranger', ?)", a.id, T0 + 18);
   // (And his farewell seen in the floor room after: its own row, `farewell:stranger` (tower.ts seenFarewell), Nov 29.)
   await seenFarewell(sql, a.id, "stranger", T0 + 19);
+  // A fight against the Hidden Boss with Bo (recluse-stats.ts, Dec 14): beaten in phase 2, 3 of 4 boards won.
+  await writeFight(
+    sql,
+    fightRow({
+      code: "HIDDN",
+      start: { at: T0 + 20, people: [{ player: "p1", account: a.id, rating: 1400 }, { player: "p2", account: bo.user.id, rating: 1600 }], bots: 2, strength: fightStrength(2650, true), childPlies: 30 },
+      endedAt: T0 + 21,
+      kind: "room",
+      test: false,
+      form: "adult",
+      result: "boss",
+      timedOut: false,
+      movesOut: false,
+      noResult: false,
+      plies: 40,
+      phase2: { boards: ["p1", "p2", "b1", "b2"].map((player, i) => ({ player, result: { winner: i ? "crowd" : "boss", how: i ? "mate" : "slow" }, hearts: i ? 8 : 0, plies: 30 })), noResult: false, beaten: false },
+    }),
+  );
   return { sql, d1, ann, bo, cy, a, phone };
 }
 
@@ -189,6 +208,8 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   ranked_1v1_games: "id white_id black_id control result reason moves times started_at ended_at checked nonce white_points black_points pre judged fair_at server_wait human_wait away unrated test_ladder event",
   ranked_conduct: "user_id match_id at mode kind games rp nonce",
   ranked_modes: "user_id mode rating rd games wins ladder peak last_at last_match",
+  recluse_fighters: "fight seat user_id rating",
+  recluse_fights: "id at ended_at kind test people bots rated avg_rating strength child_beaten man_beaten boards_won hearts_lost outcome how detail",
   reports: "id reporter target reason at match line line_at lines",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at",
   results:
@@ -287,6 +308,22 @@ describe("download my data", () => {
     // (The seal's shop, Dec 5: floor 1's tickets (the wallet's above too), nothing carried, the counter re-rolled once, its odds kept
     // for floor 2, the floor she plays next.)
     expect(d.tower.shop).toEqual({ tickets: floorTickets(1), carrying: [], shopRoll: 1, shopRefreshed: false, shopFloor: 2, shopBought: [] });
+    // Her fight against the Hidden Boss (Dec 14): when, where, her rating then and how far it got; never Bo's rating or account.
+    expect(d.hiddenBoss.fights).toEqual([
+      {
+        started_at: new Date(T0 + 20).toISOString(),
+        ended_at: new Date(T0 + 21).toISOString(),
+        kind: "room",
+        rating: 1400,
+        people: 2,
+        bots: 2,
+        child_beaten: 1,
+        man_beaten: 1,
+        boards_won: 3,
+        outcome: "lost",
+        how: "boards",
+      },
+    ]);
     // Nothing of anyone else's but the names the app shows her: no other email, no report about her, no hash.
     const text = JSON.stringify(d);
     for (const secret of ["bo@example.com", "cy@example.com", "Offensive name or icon", "token_hash", "code_hash", DEVICE, "more bosses", "bang", "taunting", "eric@example.com", "spamming"]) {
@@ -342,6 +379,9 @@ describe("delete my account", () => {
     expect(await sql.all("SELECT id FROM ops_reports")).toEqual([{ id: "IDEA45" }]);
     // Chat moderation: the decisions about her chat are gone; Bo's ban stays his.
     expect(await sql.all("SELECT user_id, action FROM chat_mod_log")).toEqual([{ user_id: bo.user.id, action: "ban" }]);
+    // The Hidden Boss's fight stays, its numbers naming nobody (her rating there only in its average); Bo's place in it stays his.
+    expect(await sql.all("SELECT people, rated, avg_rating, boards_won FROM recluse_fights")).toEqual([{ people: 2, rated: 2, avg_rating: 1500, boards_won: 3 }]);
+    expect(await sql.all("SELECT seat, user_id, rating FROM recluse_fighters")).toEqual([{ seat: 1, user_id: bo.user.id, rating: 1600 }]);
     // Nothing of fair play kept for an account that wasn't banned or in review.
     expect(await caseOf(sql, a.id)).toBeNull();
     // Signing in with her email again makes a new, empty account.
