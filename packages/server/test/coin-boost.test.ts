@@ -375,12 +375,10 @@ describe("the Crate Bonus", () => {
 });
 
 describe("the account's data", () => {
-  it("a guest's boost joins the account it signs in to; the download has the counts; deleting closes them in the ledger", async () => {
+  it("the download has the boost's counts; deleting closes them in the ledger", async () => {
     const { sql } = await world();
     const owner = await boosted(sql, "owner@example.com");
-    const guest = (await createGuest(sql, T0, "Guest")).user;
-    await grantTestItems(sql, guest.id, { boost: 1, crateBonus: 1 }, T0);
-    await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 1);
+    await grantTestItems(sql, owner.id, { boost: 1, crateBonus: 1 }, T0);
     expect(await wallet(sql, owner.id)).toMatchObject({ boost_crates: 1, boost_minutes: 120, crate_bonus: 5 });
     expect(await ledgerMismatches(sql, owner.id)).toEqual([]);
     const d = (await accountDownload(sql, owner, T0 + 2)) as unknown as { shop: { wallet: Record<string, number> } };

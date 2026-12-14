@@ -230,19 +230,6 @@ describe("where the XP is kept", () => {
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 
-  it("a guest's XP (from before sign-in was set up) joins the account it signs in to; the ledger agrees", async () => {
-    const { sql } = await world();
-    const ann = await signedIn(sql, "ann@example.com");
-    await grantXp(sql, ann.id, game("a"));
-    const guest = (await createGuest(sql, T0, "Player")).user;
-    await grantXp(sql, guest.id, game("b", { signedInOnly: false }));
-    const back = await signInWithIdentity(sql, guest, "email", "ann@example.com", {}, T0);
-    expect(back.id).toBe(ann.id);
-    expect(await xpOf(sql, ann.id)).toBe(240);
-    expect(await xpOf(sql, guest.id)).toBe(0);
-    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
-  });
-
   it("download my data has the XP, each game's XP and an open solo game; deleting removes them and closes the balance", async () => {
     const { sql, db } = await world();
     const ann = await signedIn(sql, "ann@example.com");

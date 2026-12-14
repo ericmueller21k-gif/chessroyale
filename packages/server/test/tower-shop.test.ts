@@ -620,30 +620,22 @@ describe("selling back (Dec 6, the director's call: the seal buys any item you h
   });
 });
 
-describe("the wallet's life: a guest's sign-in, the download, deleting the account", () => {
-  it("a guest's tickets and carried items join the account; the account keeps its own counter; the download says them; deleting closes them", async () => {
+describe("the wallet's life: the download, deleting the account", () => {
+  it("the account's tickets and counter: the download says them; deleting closes them", async () => {
     const sql = await world();
-    // (Where signing in isn't set up (local, tests), a guest climbs and earns: their tickets move with them.)
-    const g = await guest(sql);
-    await payTickets(sql, g.id, { fight: "c".repeat(18), floor: 20, now: T0 });
     const ann = await signedIn(sql, "ann@example.com");
+    await payTickets(sql, ann.id, { fight: "c".repeat(18), floor: 20, now: T0 });
     await payTickets(sql, ann.id, { fight: "d".repeat(18), floor: 1, now: T0 });
     await payTickets(sql, ann.id, { fight: "e".repeat(18), floor: 1, now: T0 });
     await moveRoll(sql, ann.id);
     await moveRoll(sql, ann.id);
-    await refreshTowerShop(sql, g.id, T0, { roll: 0 }, { best: 0 });
-    const annRoll = await roll(sql, ann.id);
-    const merged = await signInWithIdentity(sql, g, "email", "ann@example.com", {}, T0 + 10);
-    expect(merged.id).toBe(ann.id);
     expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(20) + 2 * floorTickets(1));
-    expect(await roll(sql, ann.id)).toBe(annRoll);
-    expect(await sql.first("SELECT 1 AS x FROM tower_shop WHERE user_id = ?", g.id)).toBeNull();
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
-    const d = JSON.stringify(await accountDownload(sql, merged, T0 + 15));
+    const d = JSON.stringify(await accountDownload(sql, ann, T0 + 15));
     expect(d).toContain('"shopRoll":2');
     expect(d).toContain('"shopRefreshed":false');
     expect(d).toContain(`"tickets":${floorTickets(20) + 2 * floorTickets(1)}`);
-    await deleteAccount(sql, merged, T0 + 20);
+    await deleteAccount(sql, ann, T0 + 20);
     expect(await sql.first("SELECT 1 AS x FROM tower_shop WHERE user_id = ?", ann.id)).toBeNull();
     expect(await sql.first("SELECT 1 AS x FROM wallets WHERE user_id = ?", ann.id)).toBeNull();
     // (Closed in the ledger, naming nobody: its legs sum to zero.)

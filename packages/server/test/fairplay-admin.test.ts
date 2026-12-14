@@ -3,7 +3,6 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import { createGuest, createSession, ensureSchema, identityHashes, normalizeEmail, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { APPEAL_LIFTED, appeal, banCheck, caseOf, decide, decideAppeal, eligibleForRanked, fairStatus, purgeEvidence, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
-import { fairPlayMoves } from "../src/fairplay-schema.ts";
 import { caseEmail, caseMailer, fairplayFrom } from "../src/fairplay-mail.ts";
 import { handleAdmin, isAdmin, openCases } from "../src/admin.ts";
 import { forgetSecrets, handleAccountApi, withSecrets } from "../src/api.ts";
@@ -284,14 +283,15 @@ describe("appeals", () => {
   it("an appeal left open past its ban's lifting before Nov 30 stays open for a person (no repair runs: the delta review of this fix, S1'), and a person decides it", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
-    // (A guest banned, appealed and cleared the old way, its appeal left open, then signed in to an account: its old appeal comes too.)
+    // (A guest banned, appealed and cleared the old way, its appeal left open, then merged into an account before Dec 14: the appeal moved
+    // with it, as the merge left it, by hand.)
     const [ned, gil] = [await player(sql, "Ned"), (await createGuest(sql, 1000, "Gil")).user];
     await decide(sql, gil.id, "ban", "admin:e", "engine moves", 2000);
     await appeal(sql, gil.id, "I didn't cheat, I'm a FIDE master.", 3000);
     await decide(sql, gil.id, "clear", "admin:one", "a strong honest player", 4000);
     await sql.run("UPDATE fairplay_appeals SET status = 'open', decided_at = NULL, decided_by = NULL, reply = NULL");
     await sql.run("DELETE FROM fairplay_log WHERE action = 'appeal overturned'");
-    await sql.batch(fairPlayMoves(gil.id, ned.id, 6000, []));
+    await sql.run("UPDATE fairplay_appeals SET user_id = ? WHERE user_id = ?", ned.id, gil.id);
     // (The schema run again: nothing decides it.)
     await ensureSchema(sql);
     expect(await sql.all("SELECT status FROM fairplay_appeals")).toEqual([{ status: "open" }]);

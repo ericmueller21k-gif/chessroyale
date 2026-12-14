@@ -393,18 +393,10 @@ describe("completion: paid once through the ledger, in the game's XP", () => {
 });
 
 describe("the account's data", () => {
-  it("a guest's quests go at its merge (the account keeps its own); the download has them; deleting removes them", async () => {
+  it("the download has the quests; deleting removes them", async () => {
     const { sql } = await world();
     const owner = await signedIn(sql, "owner@example.com");
     await ensureQuests(sql, owner.id, T0);
-    const mine = (await quests(sql, owner.id)).map((q) => q.id);
-    const guest = (await createGuest(sql, T0, "Guest")).user;
-    await ensureQuests(sql, guest.id, T0);
-    expect((await sql.all("SELECT id FROM quests WHERE user_id = ?", guest.id)).length).toBe(3);
-    await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 1);
-    expect(await sql.all("SELECT * FROM quests WHERE user_id = ?", guest.id)).toEqual([]);
-    expect(await sql.all("SELECT * FROM quest_days WHERE user_id = ?", guest.id)).toEqual([]);
-    expect((await quests(sql, owner.id)).map((q) => q.id)).toEqual(mine);
     await grantXp(sql, owner.id, game("squads:AAAAA:1", "squads"));
     const d = (await accountDownload(sql, owner, T0 + 2)) as unknown as { quests: { quests: { kind: string; progress: number }[]; days: { day: number } } };
     expect(d.quests.quests.length).toBe(3);

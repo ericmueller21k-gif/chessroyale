@@ -214,7 +214,7 @@ describe("accounts", () => {
     expect(pub.boss.bossesBeaten).toBe(1);
   });
 
-  it("signing in: attaches to the guest, or switches to the existing account and brings the guest's results", async () => {
+  it("signing in: attaches to the guest, or switches to the existing account as if signed out, the guest's row and results left alone (Dec 14: no guest merge)", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
     const a = await createGuest(sql, 1000);
@@ -227,7 +227,10 @@ describe("accounts", () => {
     await recordResult(sql, b.user.id, { mode: "classic", online: false, placement: 5, players: 64 }, 3500);
     const back = await signInWithIdentity(sql, b.user, "google", "sub-1", {}, 4000);
     expect(back.id).toBe(a.user.id);
-    expect((await profile(sql, back)).stats.all.matches).toBe(1);
+    expect((await profile(sql, back)).stats.all.matches).toBe(0);
+    // (Nothing of the guest's moved: its row and its result stay under its own id.)
+    expect(await sql.first("SELECT id FROM users WHERE id = ?", b.user.id)).toEqual({ id: b.user.id });
+    expect((await profile(sql, b.user)).stats.all.matches).toBe(1);
     // The email from Google signs in to the same account too.
     const c = await createGuest(sql, 5000);
     expect((await signInWithIdentity(sql, c.user, "email", "e@x.com", {}, 6000)).id).toBe(a.user.id);
@@ -517,7 +520,7 @@ describe("account API", () => {
     expect((await call({}, "/api/me")).res.status).toBe(503);
   });
 
-  it("the shop: starters for everyone, get (free while testing) and equip, and a guest's items follow them when they sign in", async () => {
+  it("the shop: starters for everyone, get (free while testing) and equip", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
     const { user: guest } = await createGuest(sql, 1000, "Guest");
@@ -538,16 +541,6 @@ describe("account API", () => {
     await buyItem(sql, guest.id, "king-void", 1200);
     // The profile carries it, so a match knows your look.
     expect((await profile(sql, guest)).shop.equipped).toEqual({ king: "king-storm" });
-    // An existing account keeps its own choices; the guest's items join it.
-    const account = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1300);
-    await buyItem(sql, account.id, "king-hellfire", 1300);
-    await equipItem(sql, account.id, "king-hellfire");
-    const merged = await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, 1400);
-    expect(merged.id).toBe(account.id);
-    shop = await shopState(sql, account.id);
-    expect(shop.owned).toEqual(expect.arrayContaining(["king-void", "king-storm", "king-hellfire"]));
-    expect(shop.equipped).toEqual({ king: "king-hellfire" });
-    expect((await shopState(sql, guest.id)).owned).not.toContain("king-void");
   });
 
   it("the old pawn hats (now Beta crate items): stored from testing, they're simply gone, and nothing breaks", async () => {
@@ -630,7 +623,7 @@ describe("account API", () => {
     expect(ownedChatPacks((await shopState(sql, account.id)).owned)).toContain("godking");
   });
 
-  it("quick chat picks: the defaults until chosen; cleaned, in order, capped; a pack fills empty slots; they follow you when you sign in", async () => {
+  it("quick chat picks: the defaults until chosen; cleaned, in order, capped; a pack fills empty slots", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
     const { user: guest } = await createGuest(sql, 1000, "Guest");
@@ -670,16 +663,6 @@ describe("account API", () => {
     got = await buyItem(sql, other.id, "chat-winter", 1200);
     expect(got.ok && got.shop.chat).toEqual(defaultChatPicks());
     expect((await shopState(sql, other.id)).chat).toEqual(defaultChatPicks());
-    // Signing in to an existing account: the guest's picks come along unless the account has its own.
-    const fresh = await signInWithIdentity(sql, null, "email", "fresh@example.com", {}, 1300);
-    const merged = await signInWithIdentity(sql, guest, "email", "fresh@example.com", {}, 1400);
-    expect(merged.id).toBe(fresh.id);
-    expect((await shopState(sql, fresh.id)).chat.lines).toEqual(["gk-crown", "gg"]);
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1500);
-    await setChatPicks(sql, owner.id, { lines: ["thanks"] });
-    await setChatPicks(sql, other.id, { lines: ["wow"] });
-    await signInWithIdentity(sql, other, "email", "owner@example.com", {}, 1600);
-    expect((await shopState(sql, owner.id)).chat.lines).toEqual(["thanks"]);
   });
 
   it("two crates: each opens to its own items, Fischer Random included", async () => {
@@ -698,7 +681,7 @@ describe("account API", () => {
     }
   });
 
-  it("the locker: crates open on the server (one you hold and a key, Nov 9), items equip by slot, and a guest's items follow them", async () => {
+  it("the locker: crates open on the server (one you hold and a key, Nov 9), items equip by slot", async () => {
     const sql = memorySql();
     await ensureSchema(sql);
     const { user: guest } = await createGuest(sql, 1000, "Guest");
@@ -723,13 +706,7 @@ describe("account API", () => {
     // Someone else's item can't be equipped.
     const { user: other } = await createGuest(sql, 1200, "Other");
     expect(await equipLocker(sql, other.id, slot, r.item.id)).toEqual({ ok: false, message: "That isn't yours." });
-    // Signing in to an existing account brings the guest's items along.
-    const account = await signInWithIdentity(sql, null, "email", "crates@example.com", {}, 1300);
-    await signInWithIdentity(sql, guest, "email", "crates@example.com", {}, 1400);
-    const merged = await lockerState(sql, account.id);
-    expect(merged.items.map((i) => i.id)).toContain(r.item.id);
-    expect(merged.equipped[slot]).toBe(r.item.id);
-    const emptied = await equipLocker(sql, account.id, slot, null);
+    const emptied = await equipLocker(sql, guest.id, slot, null);
     expect(emptied.ok && emptied.locker.equipped[slot]).toBeUndefined();
   });
 

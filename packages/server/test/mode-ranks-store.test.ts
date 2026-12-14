@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
-import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
+import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
 import { forgetLadderTops, handleLadder } from "../src/ladder.ts";
@@ -425,27 +425,6 @@ describe("the account's data", () => {
     expect(await sql.all("SELECT rp FROM results")).toEqual([{ rp: null }]);
   });
 
-  it("a guest signing in: their rank becomes the account's where it has none (its own kept where it has one), marks rebased by that mode's matches", async () => {
-    const { sql } = await setup();
-    const guest = await createGuest(sql, T0, "Gus");
-    await store(sql, guest.user.id, settled(1600));
-    await recordCrowdResult(sql, guest.user.id, result("AAAAA", 10), T0, T0 - MIN, work(field(10, 9, { left: true }), { leave: true }));
-    // A first sign-in: the account is the guest's own, so nothing moves.
-    const owner = await createGuest(sql, T0, "Own");
-    const acct = await signInWithIdentity(sql, owner.user, "email", "own@example.com", {}, T0);
-    await store(sql, acct.id, { ...settled(1800), games: 5 });
-    await signInWithIdentity(sql, guest.user, "email", "own@example.com", {}, T0 + MIN);
-    expect(await sql.all("SELECT user_id, games FROM ranked_modes")).toEqual([{ user_id: acct.id, games: 5 }]);
-    // The guest had 21 matches when they left; the account has 5: the mark is as many matches back as it was, never newer than now.
-    expect(await sql.all("SELECT user_id, mode, games FROM ranked_conduct")).toEqual([{ user_id: acct.id, mode: "crowd", games: 5 }]);
-    // An account without a 50 v 50 rank takes the guest's.
-    const g2 = await createGuest(sql, T0, "Gil");
-    await store(sql, g2.user.id, settled(1600));
-    const o2 = await signInWithIdentity(sql, (await createGuest(sql, T0, "Oz")).user, "email", "oz@example.com", {}, T0);
-    await signInWithIdentity(sql, g2.user, "email", "oz@example.com", {}, T0 + MIN);
-    expect(await row(sql, o2.id)).toMatchObject({ games: 20 });
-    expect(await row(sql, g2.user.id)).toBeNull();
-  });
 });
 
 describe("the ladder, the profile and the results screen", () => {

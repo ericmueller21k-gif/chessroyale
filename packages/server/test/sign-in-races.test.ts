@@ -1,115 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
-import { SIGN_IN, shopItem } from "@chessroyale/core";
-import { buyItem, createGuest, ensureSchema, getUser, grantReward, recordResult, shopState, signInIfAnswered, signInWithIdentity, startEmailCode, stmt, verifyEmailCode, type Sql } from "../src/accounts.ts";
+import { describe, expect, it } from "vitest";
+import { SIGN_IN } from "@chessroyale/core";
+import { createGuest, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
 import { identityHashes } from "../src/identity.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
- * Sign-ins at once (docs/decisions/2026-10-16-sign-in-races.md): a guest's merge into an account is one transaction,
- * so its wallet joins the account exactly once and a buy can't land halfway; an email code works once and allows its
- * tries, however many requests arrive together. Prices count here, so SHOP_FREE is off.
+ * Sign-ins at once (docs/decisions/2026-10-16-sign-in-races.md): two tabs signing in, and an email code that works once and allows its
+ * tries, however many requests arrive together. (The guest merge's races went with the merge, Dec 14:
+ * docs/decisions/2026-12-14-guest-merge-deleted.md.)
  */
-vi.mock("@chessroyale/core", async (orig) => ({ ...(await orig<typeof import("@chessroyale/core")>()), SHOP_FREE: false }));
 
 async function setup() {
   const { sql, db } = memoryDb();
   await ensureSchema(sql);
-  // (Crates are held by series since Nov 9: a Squads placement's are Winter Crates, in series_crates.)
-  const wallet = (userId: string) =>
-    db.prepare("SELECT coins, (SELECT COALESCE(SUM(n), 0) FROM series_crates s WHERE s.user_id = w.user_id) AS crates FROM wallets w WHERE w.user_id = ?").get(userId) ?? null;
-  return { sql, db, wallet };
+  return { sql, db };
 }
-
-describe("a guest signing in to an existing account", () => {
-  it("twice at once: the guest's coins and crates join the account once", async () => {
-    const { sql, wallet } = await setup();
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1000);
-    await grantReward(sql, owner.id, 50, 0);
-    const { user: guest } = await createGuest(sql, 1100, "Guest");
-    await grantReward(sql, guest.id, 100, 2);
-    const both = await Promise.all([1, 2].map(() => signInWithIdentity(sql, guest, "email", "owner@example.com", {}, 1200)));
-    expect(both.map((u) => u.id)).toEqual([owner.id, owner.id]);
-    expect(wallet(owner.id)).toEqual({ coins: 150, crates: 2 });
-    expect((await shopState(sql, owner.id)).coins).toBe(150);
-    expect(wallet(guest.id)).toBeNull();
-  });
-
-  it("into an account with no wallet: it gets the guest's; a guest with nothing makes no wallet", async () => {
-    const { sql, wallet } = await setup();
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1000);
-    const { user: guest } = await createGuest(sql, 1100, "Guest");
-    await grantReward(sql, guest.id, 30, 0);
-    await Promise.all([1, 2].map(() => signInWithIdentity(sql, guest, "email", "owner@example.com", {}, 1200)));
-    expect(wallet(owner.id)).toEqual({ coins: 30, crates: 0 });
-    const other = await signInWithIdentity(sql, null, "email", "other@example.com", {}, 1300);
-    const { user: empty } = await createGuest(sql, 1300, "Guest");
-    await signInWithIdentity(sql, empty, "email", "other@example.com", {}, 1400);
-    expect(wallet(other.id)).toBeNull();
-  });
-
-  it("a buy in another tab lands wholly before the merge (the item and the charge move) or wholly after (no charge)", async () => {
-    const item = "king-storm";
-    const price = shopItem(item)!.price;
-    /** The guest signs in while, in another tab, the whole buy runs just before the sign-in's step `at` (or after it). */
-    async function buyDuringSignIn(at: number) {
-      const { sql, db, wallet } = await setup();
-      const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1000);
-      const { user: guest } = await createGuest(sql, 1100, "Guest");
-      await grantReward(sql, guest.id, price, 0);
-      let steps = 0;
-      let bought: Awaited<ReturnType<typeof buyItem>> | null = null;
-      const step = async () => {
-        if (steps++ === at) bought = await buyItem(sql, guest.id, item, 1150);
-      };
-      const tab: Sql = {
-        async run(q, ...p) {
-          await step();
-          return sql.run(q, ...p);
-        },
-        async first(q, ...p) {
-          await step();
-          return sql.first(q, ...p);
-        },
-        async all(q, ...p) {
-          await step();
-          return sql.all(q, ...p);
-        },
-        async batch(list) {
-          await step();
-          return sql.batch(list);
-        },
-      };
-      await signInWithIdentity(tab, guest, "email", "owner@example.com", {}, 1200);
-      bought ??= await buyItem(sql, guest.id, item, 1300);
-      const left = db.prepare("SELECT (SELECT COUNT(*) FROM inventory WHERE user_id = ?1) + (SELECT COUNT(*) FROM wallets WHERE user_id = ?1) AS n").get(guest.id);
-      return { steps, bought, shop: await shopState(sql, owner.id), wallet: wallet(owner.id), left };
-    }
-    const { steps } = await buyDuringSignIn(Infinity);
-    for (let at = 0; at <= steps; at++) {
-      const r = await buyDuringSignIn(at);
-      // Bought: the item is the account's, paid for. Not: no item, and every coin moved.
-      if (r.bought.ok) expect([at, r.shop.owned.includes(item), r.shop.coins]).toEqual([at, true, 0]);
-      else expect([at, r.bought.message, r.shop.owned.includes(item), r.shop.coins]).toEqual([at, "Not enough coins.", false, price]);
-      expect(r.left).toEqual({ n: 0 });
-    }
-  });
-
-  it("a merge that fails moves nothing: the whole merge is the one batch", async () => {
-    const { sql, db, wallet } = await setup();
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, 1000);
-    const { user: guest } = await createGuest(sql, 1100, "Guest");
-    await grantReward(sql, guest.id, 100, 0);
-    await sql.run("INSERT INTO inventory (user_id, item_id, acquired_at) VALUES (?, 'king-storm', 1150)", guest.id);
-    const failing: Sql = { ...sql, batch: (list) => sql.batch([...list, stmt("INSERT INTO nowhere VALUES (1)")]) };
-    await expect(signInWithIdentity(failing, guest, "email", "owner@example.com", {}, 1200)).rejects.toThrow();
-    expect(wallet(guest.id)).toEqual({ coins: 100, crates: 0 });
-    expect(wallet(owner.id)).toBeNull();
-    expect((await shopState(sql, guest.id)).owned).toContain("king-storm");
-    expect((await shopState(sql, owner.id)).owned).not.toContain("king-storm");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").get(guest.id)).toEqual({ n: 1 });
-  });
-});
 
 describe("Google after an email sign-up, and two tabs signing in (the outside audit of Dec 4, finding 4)", () => {
   // (`link: true`: Google vouches for the address, a Gmail address or its Workspace domain's, as the callback decides it: accounts.ts
@@ -117,14 +23,16 @@ describe("Google after an email sign-up, and two tabs signing in (the outside au
   it("signed up by email, then Google with the same verified address, signed out or as a guest: the same account, Google linked to it", async () => {
     const { sql, db } = await setup();
     const ann = await signInWithIdentity(sql, null, "email", "ann@gmail.com", {}, 1000);
-    // A guest on another device plays a game, then picks Google: Ann's account, with the guest's game.
+    // A guest on another device plays a game, then picks Google: Ann's account, as if signed out; the guest's row and game stay its own
+    // (Dec 14: no guest merge).
     const { user: guest } = await createGuest(sql, 1100, "Guest");
     await recordResult(sql, guest.id, { mode: "classic", online: false, placement: 2, players: 64 }, 1150);
     const viaGuest = await signInWithIdentity(sql, guest, "google", "sub-ann", { email: "Ann@Gmail.com", link: true }, 1200);
     expect(viaGuest.id).toBe(ann.id);
     expect((await getUser(sql, ann.id))!.google_sub).toBe("sub-ann");
-    expect(await getUser(sql, guest.id)).toBeNull();
-    expect(db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(ann.id)).toEqual({ n: 1 });
+    expect((await getUser(sql, guest.id))?.id).toBe(guest.id);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(ann.id)).toEqual({ n: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM results WHERE user_id = ?").get(guest.id)).toEqual({ n: 1 });
     // Google again from a signed-out device: the same account.
     expect((await signInWithIdentity(sql, null, "google", "sub-ann", {}, 1300)).id).toBe(ann.id);
     // Signed out with no guest: Bo's email account, linked too.

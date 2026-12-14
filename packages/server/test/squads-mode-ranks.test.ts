@@ -738,7 +738,7 @@ describe("what's shown: the ladder, the profile, the results screen, the account
     expect(await gameRankOf(sql, ann, "SQUAD", T0 - MIN, T0, (m) => m === "crowd")).toBeNull();
   });
 
-  it("the account's data: the Squads rank and its mark in the download, gone on deleting, a guest's moved to an account without one", async () => {
+  it("the account's data: the Squads rank and its mark in the download, gone on deleting", async () => {
     const { sql, user } = await setup();
     const ann = await user("Ann");
     await store(sql, ann, settled(1500));
@@ -754,15 +754,5 @@ describe("what's shown: the ladder, the profile, the results screen, the account
     await deleteAccount(sql, u, T0);
     expect(await sql.first("SELECT 1 FROM ranked_modes WHERE user_id = ?", ann)).toBeNull();
     expect(await sql.first("SELECT 1 FROM ranked_conduct WHERE user_id = ?", ann)).toBeNull();
-    // A guest's Squads rank, beside an account's 50 v 50 one: the account takes it.
-    const guest = await createGuest(sql, T0, "Gus");
-    await store(sql, guest.user.id, settled(1600));
-    const owner = await signInWithIdentity(sql, (await createGuest(sql, T0, "Own")).user, "email", "own@example.com", {}, T0);
-    await store(sql, owner.id, settled(1800), "crowd");
-    await signInWithIdentity(sql, guest.user, "email", "own@example.com", {}, T0 + MIN);
-    expect(await sql.all("SELECT user_id, mode FROM ranked_modes WHERE user_id IN (?, ?) ORDER BY mode", owner.id, guest.user.id)).toEqual([
-      { user_id: owner.id, mode: "crowd" },
-      { user_id: owner.id, mode: "squads" },
-    ]);
   });
 });

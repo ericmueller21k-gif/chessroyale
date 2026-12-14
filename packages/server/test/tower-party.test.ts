@@ -4,7 +4,7 @@ import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squ
 import { BOT_NAMES, legalMoves, type BoardScore, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
-import { commitPartyFloor, finishTowerFloor, holdsPartyCopy, membersOf, partyFloorWrite, partyPlan, preparePartyFloor, startTowerFloor, stopTower, towerBests, towerMoves, towerState, towerUnlocks, type Fight, type PartyFloorPrep } from "../src/tower.ts";
+import { commitPartyFloor, finishTowerFloor, membersOf, partyFloorWrite, partyPlan, preparePartyFloor, startTowerFloor, stopTower, towerBests, towerState, towerUnlocks, type Fight, type PartyFloorPrep } from "../src/tower.ts";
 import { TownChat } from "../src/town-chat.ts";
 import { forgetTownCache, partyCodesOf, townOpenParties } from "../src/town-chat-api.ts";
 import { PartyCore, TOWER_PARTY_LINES, newPartyRecord, towerPlanKey } from "../src/squads-party.ts";
@@ -433,7 +433,7 @@ describe("the party's own floor (the review of #835, finding 1: floors won alone
   });
 });
 
-describe("the sign-in merge and deleting an account", () => {
+describe("deleting an account", () => {
   it("a seat whose account has been deleted gets no copy, and its id goes into nobody's members (the review of #835, finding 5)", async () => {
     const sql = await world();
     const [ann, bo, cy] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com"), await signedIn(sql, "cy@example.com")];
@@ -448,46 +448,20 @@ describe("the sign-in merge and deleting an account", () => {
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM tower_runs"))!.n).toBe(0);
   });
 
-  it("merge: a copy naming both the guest and the account it signs in to names the account once; the statement only when the guest holds a party copy (finding 8)", async () => {
+  it("delete: a deleted account's id goes from the others' copies (the run's members still climb it); the download says how many climbed, never who", async () => {
     const sql = await world();
-    const guest = (await createGuest(sql, T0, "Player")).user;
-    const acct = await signedIn(sql, "ann@example.com");
-    const cy = await signedIn(sql, "cy@example.com");
-    // (Where signing in isn't asked for: the guest and the account it later signs in to climbed one run with Cy.)
-    const { fight } = await begin(sql, [guest.id, acct.id, cy.id], T0);
-    await end(sql, fight, [guest.id, acct.id, cy.id], "won", T0 + 60_000);
-    await sql.batch(towerMoves(guest.id, acct.id, T0 + 1, { party: await holdsPartyCopy(sql, guest.id) }));
-    expect(membersOf((await copyOf(sql, cy.id))!.members)!.uids).toEqual([acct.id, cy.id]);
-    expect(membersOf((await copyOf(sql, acct.id))!.members)!.uids).toEqual([acct.id, cy.id]);
-    const data = (await accountDownload(sql, cy, T0 + 2)) as { tower: { runs: Record<string, unknown>[] } };
-    expect(data.tower.runs[0]).toMatchObject({ climbers: 2 });
-    // (A guest with no party copy: no statement reads the party copies.)
-    expect(await holdsPartyCopy(sql, (await createGuest(sql, T0, "Player")).user.id)).toBe(false);
-    expect(towerMoves("g", "a", 1).some((x) => x.sql.includes("json_each"))).toBe(false);
-    expect(towerMoves("g", "a", 1, { party: true }).some((x) => x.sql.includes("json_each"))).toBe(true);
-  });
-
-  it("merge: a guest's id in the others' copies becomes the account's (the same person: the run's members still climb it); delete: gone from them", async () => {
-    const sql = await world();
-    const guest = (await createGuest(sql, T0, "Player")).user;
-    const bo = await signedIn(sql, "bo@example.com");
-    const cy = await signedIn(sql, "cy@example.com");
-    const { fight } = await begin(sql, [guest.id, bo.id, cy.id], T0);
-    await end(sql, fight, [guest.id, bo.id, cy.id], "won", T0 + 60_000);
-    const acct = "acct-of-the-guest";
-    expect(await holdsPartyCopy(sql, guest.id)).toBe(true);
-    await sql.batch(towerMoves(guest.id, acct, T0 + 1, { party: true }));
-    for (const u of [bo.id, cy.id, acct]) expect(membersOf((await copyOf(sql, u))!.members)!.uids).toEqual([acct, bo.id, cy.id]);
-    expect(await best(sql, acct, "solo")).toBe(1);
-    // (Bo deletes their account: their copy and best go, and their id from Cy's copy.)
+    const [ann, bo, cy] = [await signedIn(sql, "ann@example.com"), await signedIn(sql, "bo@example.com"), await signedIn(sql, "cy@example.com")];
+    const { fight } = await begin(sql, [ann.id, bo.id, cy.id], T0);
+    await end(sql, fight, [ann.id, bo.id, cy.id], "won", T0 + 60_000);
+    for (const u of [ann.id, bo.id, cy.id]) expect(membersOf((await copyOf(sql, u))!.members)!.uids).toEqual([ann.id, bo.id, cy.id]);
+    // (Bo deletes their account: their copy goes, and their id from Ann's and Cy's copies.)
     await deleteAccount(sql, bo, T0 + 2);
     expect(await copyOf(sql, bo.id)).toBeNull();
-    expect(membersOf((await copyOf(sql, cy.id))!.members)!.uids).toEqual([acct, cy.id]);
-    expect(membersOf((await copyOf(sql, acct))!.members)!.uids).toEqual([acct, cy.id]);
+    for (const u of [ann.id, cy.id]) expect(membersOf((await copyOf(sql, u))!.members)!.uids).toEqual([ann.id, cy.id]);
     // (Cy's download: how many climbed it, never who.)
     const data = (await accountDownload(sql, cy, T0 + 3)) as { tower: { runs: Record<string, unknown>[] } };
     expect(data.tower.runs[0]).toMatchObject({ kind: "party", climbers: 2, alone: false });
-    expect(JSON.stringify(data.tower)).not.toContain(acct);
+    expect(JSON.stringify(data.tower)).not.toContain(ann.id);
   });
 });
 

@@ -5,7 +5,7 @@ import { Matchmaker, type PlayAnswer } from "../src/matchmaker.ts";
 import { queueName } from "../src/queue.ts";
 import { SquadsCore, newSquadsRecord } from "../src/squads-lobby.ts";
 import { PartyCore, newPartyRecord, partyClosing } from "../src/squads-party.ts";
-import { createGuest, ensureSchema, grantReward, profile, recordResult, shopState, signInWithIdentity } from "../src/accounts.ts";
+import { createGuest, ensureSchema, grantReward, profile, recordResult, shopState } from "../src/accounts.ts";
 import { lockerState } from "../src/locker.ts";
 import { cleanTop } from "../src/squads-bots.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -242,19 +242,6 @@ describe("Squads results and rewards in the database", () => {
     // A ranked flag on a Squads result is ignored: it's unranked.
     const row = await sql.first<{ ranked: number }>("SELECT ranked FROM results WHERE user_id = ?", user.id);
     expect(row!.ranked).toBe(0);
-  });
-
-  it("signing in carries a guest's coins and crates to the account", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const first = await createGuest(sql, 1_000, "Ann");
-    await signInWithIdentity(sql, first.user, "email", "ann@example.com", {}, 1_500);
-    const guest = await createGuest(sql, 2_000, "Guest");
-    await grantReward(sql, guest.user.id, 60, 1);
-    const owner = await signInWithIdentity(sql, guest.user, "email", "ann@example.com", {}, 3_000);
-    expect(owner.id).toBe(first.user.id);
-    expect((await shopState(sql, owner.id)).coins).toBe(60);
-    expect((await lockerState(sql, owner.id)).seriesCrates).toEqual({ [XP.rewardCrate]: 1 });
   });
 });
 

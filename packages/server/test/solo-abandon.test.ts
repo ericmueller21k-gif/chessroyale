@@ -237,26 +237,6 @@ describe("a solo game left after SOLO_ABANDON.minMoves", () => {
     expect(await w.sql.first("SELECT COUNT(*) AS n FROM ledger WHERE account IN (SELECT account FROM wallets WHERE user_id = ?)", ann.id)).toEqual({ n: 0 });
   });
 
-  it("a guest joining an account: the guest's real game is recorded as left and moves with its results; an unmarked one goes (N4)", async () => {
-    const w = await world();
-    const ann = await w.player("ann@example.com");
-    const join = async (start: (g: { id: string; cookie: string }) => Promise<string | null>) => {
-      const guest = await w.player(null);
-      const game = await start(guest);
-      await signInWithIdentity(w.sql, (await getUser(w.sql, guest.id))!, "email", "ann@example.com", {}, Date.now());
-      expect(await w.sql.first("SELECT (SELECT COUNT(*) FROM solo_games WHERE user_id = ?) + (SELECT COUNT(*) FROM results WHERE user_id = ?) AS n", guest.id, guest.id)).toEqual({ n: 0 });
-      return game;
-    };
-    const left = await join(async (g) => {
-      const id = await w.start(g);
-      await w.real(g, id);
-      return id;
-    });
-    expect(await losses(w.sql, ann.id)).toEqual([{ solo_game: left }]);
-    await join((g) => w.start(g));
-    expect(await w.rows(ann.id)).toHaveLength(1);
-  });
-
   it("a result racing the loss: whichever takes the game first is recorded, the other writes nothing", async () => {
     const w = await world();
     const ann = await w.player("ann@example.com");

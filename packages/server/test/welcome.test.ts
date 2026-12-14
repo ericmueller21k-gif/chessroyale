@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CRATE_RIDES, HUNCHESS_RIDES, ITEM_DEFS, NOT_TRADEABLE, WELCOME_CRATE, WELCOME_CRATE_ID, WELCOME_GIFT, WELCOME_OPEN_XP, WELCOME_TEXT, XP, hunchessBase, isHunchess, itemDef, showsPurity, tradeable } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, profile, recordResult, signInWithIdentity, type MatchResult, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
-import { lockerMoves, lockerState } from "../src/locker.ts";
+import { lockerState } from "../src/locker.ts";
 import { setTestXp } from "../src/xp.ts";
 import { finishedGames, grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice, welcomeState } from "../src/welcome.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -177,22 +177,6 @@ describe("earning it", () => {
     expect(rows(db, id)).toBe(1);
   });
 
-  it("a guest's games join the account it signs in to, and count there; the guest brings no crate", async () => {
-    const { sql, db } = memoryDb();
-    await ensureSchema(sql);
-    const owner = await signInWithIdentity(sql, (await createGuest(sql, T0, "A")).user, "email", "owner@example.com", {}, T0);
-    await play(sql, owner.id, 2);
-    const guest = (await createGuest(sql, T0, "G")).user;
-    await play(sql, guest.id, 3);
-    expect(rows(db, guest.id)).toBe(0);
-    const back = await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 10);
-    expect(back.id).toBe(owner.id);
-    expect(await finishedGames(sql, owner.id)).toBe(5);
-    // (The owner had its first already, from its first visit: nothing more, one row.)
-    expect(await grantWelcomeCrate(sql, owner.id, T0 + 11)).toEqual([]);
-    expect(rows(db, owner.id)).toBe(1);
-  });
-
   it("the notice shows once: closed, it stays closed", async () => {
     const { sql, id } = await account();
     await play(sql, id, 5);
@@ -316,19 +300,12 @@ describe("the prize: a HunChess colorway of every ride, never tradeable, no puri
     expect(NOT_TRADEABLE).toMatch(/not tradeable/);
   });
 
-  it("the one path that moves items between accounts, a guest's sign-in, can't carry a HunChess ride or a crate: a guest can't earn or open one", async () => {
+  it("a guest can't earn or open one, so it holds no HunChess ride or crate (and nothing of a guest's moves to an account: Dec 14)", async () => {
     const { sql, db, id } = await account(true);
     await play(sql, id, 6);
     expect(await openWelcomeCrate(sql, id, T0)).toMatchObject({ ok: false });
     expect(hunchessItems(db, id)).toHaveLength(0);
-    // (Even a row put under a guest by hand is dropped at its sign-in, never moved onto the account.)
-    db.prepare("INSERT INTO welcome_crates (user_id, milestone, granted_at, games) VALUES (?, 5, 0, 5)").run(id);
-    const owner = await signInWithIdentity(sql, (await createGuest(sql, T0, "O")).user, "email", "o@example.com", {}, T0);
-    const guest = (await sql.first("SELECT id, name, icon, email, google_sub, created_at FROM users WHERE id = ?", id)) as never;
-    await signInWithIdentity(sql, guest, "email", "o@example.com", {}, T0 + 1);
     expect(rows(db, id)).toBe(0);
-    expect(rows(db, owner.id)).toBe(0);
-    expect(lockerMoves("a", "b").length).toBeGreaterThan(0);
   });
 
   it("no purity shown for the crate's rides (stored at 100%: nothing blotched); every other item shows its purity", () => {

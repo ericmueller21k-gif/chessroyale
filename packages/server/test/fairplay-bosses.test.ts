@@ -334,7 +334,7 @@ describe("the schedule's check", () => {
     expect(await bossFlagOf(sql, cy.id)).toMatchObject({ status: "flagged", flagged_at: T0 + DAY + DAY / 2, numbers: { battles: 13 } });
   });
 
-  it("battles past keepDays go, a flagged player's kept; a guest's battles and flag move to the account it signs in to; deleting takes them", async () => {
+  it("battles past keepDays go, a flagged player's kept; deleting takes them, the flag and the host it was", async () => {
     const { sql, player, battles } = await world();
     const old = await player("Old");
     const kept = await player("Kept");
@@ -344,19 +344,12 @@ describe("the schedule's check", () => {
     await bossGuardRun(sql, T0 + (FAIRPLAY.bosses.keepDays + 1) * DAY);
     expect(await battles(old.id)).toHaveLength(0);
     expect(await battles(kept.id)).toHaveLength(24);
-    const g = await createGuest(sql, T0, "Player");
-    await floorsWon(sql, g.user.id, 76, 24);
-    // (An online battle of Kept's that the guest's device hosted: its host moves with the guest (N3), and is blanked once deleted.)
-    await recordBossBattle(sql, kept.id, { kind: "raid", battle: "lobby:HOSTD:1", boss: null, level: 2000, outcome: "won", moves: 30, ms: 1000, host: g.user.id, checked: false }, T0);
+    // (Old plays again and is flagged; an online battle of Kept's that Old's device hosted is blanked once Old is deleted, N3.)
+    await floorsWon(sql, old.id, 76, 24);
+    await recordBossBattle(sql, kept.id, { kind: "raid", battle: "lobby:HOSTD:1", boss: null, level: 2000, outcome: "won", moves: 30, ms: 1000, host: old.id, checked: false }, T0);
     await bossGuardRun(sql, T0 + DAY);
-    expect(await bossFlagOf(sql, g.user.id)).toMatchObject({ status: "flagged" });
-    const signed = await signInWithIdentity(sql, g.user, "email", "old@example.com", {}, T0 + DAY);
-    expect(signed.id).toBe(old.id);
     expect(await battles(old.id)).toHaveLength(24);
-    // (Unread and with no strength: weighed afresh against the account's own, not the guest's, N1.)
-    expect((await battles(old.id)).every((b) => b.seen === null && b.strength === null && b.solid === null && b.duel === null)).toBe(true);
     expect(await bossFlagOf(sql, old.id)).toMatchObject({ status: "flagged" });
-    expect(await bossFlagOf(sql, g.user.id)).toBeNull();
     const host = async () => (await sql.first<{ host: string | null }>("SELECT host FROM fairplay_bosses WHERE battle = 'lobby:HOSTD:1'"))!.host;
     expect(await host()).toBe(old.id);
     await deleteAccount(sql, old, T0 + 2 * DAY);

@@ -470,7 +470,7 @@ describe("the backfill (backfill:v1:<ledger id>:<kind>:<asset>) and the daily ch
 });
 
 describe("reconciliation: each balance is its ledger's sum", () => {
-  it("over 500 random ops by three accounts, with guests signing in to them and accounts deleted, never below zero", { timeout: 120_000 }, async () => {
+  it("over 500 random ops by three accounts and some guests, with guests signing in (nothing moves) and accounts deleted, never below zero", { timeout: 120_000 }, async () => {
     const { sql, db } = await world();
     const rand = mulberry32(20261106);
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
@@ -541,9 +541,10 @@ describe("reconciliation: each balance is its ledger's sum", () => {
       const r = rand();
       if (r < 0.05) guests.push((await createGuest(sql, now, "Guest")).user);
       else if (r < 0.08 && guests.length) {
-        // A guest signs in to a person's account: its things join it.
+        // A guest signs in to a person's account: as if signed out (Dec 14: no guest merge). Nothing of the guest's moves; it plays no more.
         const g = guests.splice(Math.floor(rand() * guests.length), 1)[0]!;
         await signInWithIdentity(sql, g, "email", pick(people).email!, {}, now);
+        expect(await ledgerMismatches(sql, g.id), `step ${step}: ${g.id}`).toEqual([]);
       } else if (r < 0.1) {
         // A person deletes their account; someone new comes.
         const i = Math.floor(rand() * people.length);
@@ -574,7 +575,6 @@ describe("reconciliation: each balance is its ledger's sum", () => {
         "drop",
         "erase",
         "level",
-        "merge",
         "play",
         "play-bonus",
         "reward",
