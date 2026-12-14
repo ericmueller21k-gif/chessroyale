@@ -340,6 +340,8 @@ function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Set
     // stages blown (4: ready at once, so it lands or pops at the end of that same turn).
     ...(/^(?:pawn|knight|bishop|rook|queen|fakequeen)$/.test(q.get("balloon") ?? "") ? { bossBalloonTest: q.get("balloon") as NonNullable<Settings["bossBalloonTest"]> } : {}),
     ...(/^[1-4]$/.test(q.get("stage") ?? "") ? { bossStageTest: Number(q.get("stage")) } : {}),
+    // Testing, solo (with ?boss=clown&power=stack): ?stack=N (0 to 8), Boingo's tower plays your run for you, N rows then a miss.
+    ...(/^[0-8]$/.test(q.get("stack") ?? "") ? { bossStackTest: Number(q.get("stack")) } : {}),
     // Testing: ?weakbots=1, every bot plays loosely and people rank above bots (WEAK_BOTS), so a test's player surely
     // survives the cuts.
     ...(q.get("weakbots") === "1" ? WEAK_BOTS : {}),
@@ -3314,7 +3316,7 @@ export function App() {
       // (The loading step, then the intro on a screen of its own: the intro's timeline starts as it mounts.)
       return (
         <>
-          <BossScreen key={p.loading ? "boss-loading" : "boss"} match={match} boss={p.boss} until={p.until} thinking={p.thinking} intro={p.intro} loading={p.loading} afterLoading={p.afterLoading} lights={p.lights} rush={p.rush} dodge={p.dodge} fall={p.fall} />
+          <BossScreen key={p.loading ? "boss-loading" : "boss"} match={match} boss={p.boss} until={p.until} thinking={p.thinking} intro={p.intro} loading={p.loading} afterLoading={p.afterLoading} lights={p.lights} rush={p.rush} dodge={p.dodge} stack={p.stack} fall={p.fall} />
           {/* (The Hidden Boss beaten, his phase change next: his cutscene over his fall's screen, from its moment: solo's, or the server's.) */}
           {p.fall && p.toPhase2 && match.cutscene && <RecluseCutscene key={match.cutscene.at} at={match.cutscene.at} until={match.cutscene.until} />}
         </>

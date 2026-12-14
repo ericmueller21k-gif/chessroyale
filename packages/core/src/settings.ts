@@ -238,6 +238,12 @@ export interface Settings {
    */
   bossBalloonTest?: "pawn" | "knight" | "bishop" | "rook" | "queen" | "fakequeen";
   bossStageTest?: number;
+  /**
+   * Test switch, solo (with ?boss=clown&power=stack; docs/decisions/2026-12-14-boingo-stack.md): ?stack=N (0 to 8), Boingo's tower plays
+   * your run for you, N rows straight up then a miss (core stackTapsFor), each tap as its row reaches the column, so a test or a still
+   * sees a real run land on a height.
+   */
+  bossStackTest?: number;
   /** Boss battle: the King's strike makes the boss's next move one that loses this many points (from its top moves). */
   kingStrikeLoss: readonly [number, number];
   /**

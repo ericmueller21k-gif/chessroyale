@@ -1,13 +1,14 @@
 /**
  * Boingo's sounds, synthesized (no files, no licenses): a pogo boing, a bulb-horn honk, a rubber squeak, a slide
  * whistle up and down, a kazoo laugh (a clown's laugh with no voice), and for his powers a pie's splat and the
- * funhouse's boing-flip. Each is a pure function of the sample rate,
+ * funhouse's boing-flip, and his tower's arcade sounds (a blip a step, a lock, a drop, a jingle at the top, a sad slide for a miss).
+ * Each is a pure function of the sample rate,
  * so a test can measure it: every one stays quieter than a piece's move sound (peak and loudness; see
  * test/boss-character.test.ts).
  */
 import { bandpass, lowpass, noise, osc, render, saw, sine, soft, square, soundCache } from "./synth.ts";
 
-export type ClownSound = "boing" | "honk" | "squeak" | "slideUp" | "slideDown" | "laugh" | "splat" | "flip";
+export type ClownSound = "boing" | "honk" | "squeak" | "slideUp" | "slideDown" | "laugh" | "splat" | "flip" | "stackBlip" | "stackLock" | "stackDrop" | "stackTop" | "stackMiss";
 
 export { MOVE_MEAN_DB, MOVE_PEAK } from "./synth.ts";
 
@@ -66,10 +67,47 @@ const SOUNDS: Record<ClownSound, (rate: number) => Float32Array> = {
       return 0.26 * Math.exp(-t / 0.16) * spring(t) + 0.5 * whoosh * whoosh * air(t);
     });
   },
+  // His tower (Dec 14, Eric: "typical arcade sounds, like for tapping, for as it's moving back and forth ... get faster as you're going"):
+  // a tiny square-wave blip for each square the row moves (its rate is the row's speed), a two-note lock as a tap stops it, a falling
+  // zap for tiles that drop off, a rising jingle at the top and a sad two-note slide down for a miss.
+  stackBlip: (rate) => {
+    const o = osc(rate, () => 1320, square);
+    return render(rate, 0.035, (t) => 0.16 * Math.min(1, t / 0.002) * Math.max(0, 1 - t / 0.035) * o(t));
+  },
+  stackLock: (rate) => {
+    const o = osc(rate, (t) => (t < 0.05 ? 660 : 990), square);
+    const v = lowpass(rate, 3200, o);
+    return render(rate, 0.13, (t) => 0.22 * Math.min(1, t / 0.003) * Math.exp(-Math.max(0, t - 0.05) / 0.05) * v(t));
+  },
+  stackDrop: (rate) => {
+    const o = osc(rate, (t) => 700 * Math.pow(0.18, t / 0.32), square);
+    const v = lowpass(rate, 2400, o);
+    return render(rate, 0.34, (t) => 0.2 * Math.min(1, t / 0.004) * Math.max(0, 1 - t / 0.34) * v(t));
+  },
+  stackTop: (rate) => {
+    const notes = [523, 659, 784, 1047, 1319];
+    const note = (t: number) => Math.min(notes.length - 1, Math.floor(t / 0.09));
+    const o = osc(rate, (t) => notes[note(t)]!, square);
+    const v = lowpass(rate, 3600, o);
+    return render(rate, 0.8, (t) => {
+      const last = note(t) === notes.length - 1;
+      const inNote = last ? t - 0.36 : t % 0.09;
+      return 0.2 * Math.min(1, inNote / 0.004) * (last ? Math.exp(-inNote / 0.2) : 1) * v(t);
+    });
+  },
+  stackMiss: (rate) => {
+    const f = (t: number) => (t < 0.28 ? 392 : 330 * Math.pow(0.8, (t - 0.28) / 0.5)) * (1 + 0.02 * Math.sin(2 * Math.PI * 6 * t));
+    const o = osc(rate, f, saw);
+    const v = lowpass(rate, 1500, o);
+    return render(rate, 0.85, (t) => {
+      const env = t < 0.28 ? Math.sin(Math.PI * Math.min(1, t / 0.26)) : Math.min(1, (t - 0.28) / 0.02) * Math.max(0, 1 - (t - 0.28) / 0.57);
+      return 0.2 * env * v(t);
+    });
+  },
 };
 
 /** Trims each to sit a little under a move's loudness (mean about -24 dBFS, peaks well under the move's). */
-const LEVEL: Record<ClownSound, number> = { boing: 0.78, honk: 0.66, squeak: 0.63, slideUp: 0.51, slideDown: 0.54, laugh: 1, splat: 0.98, flip: 0.55 };
+const LEVEL: Record<ClownSound, number> = { boing: 0.78, honk: 0.66, squeak: 0.63, slideUp: 0.51, slideDown: 0.54, laugh: 1, splat: 0.98, flip: 0.55, stackBlip: 0.5, stackLock: 0.6, stackDrop: 0.6, stackTop: 0.55, stackMiss: 0.7 };
 
 const cache = soundCache("clown");
 /** The samples for one of his sounds at a sample rate (made once, then reused). */

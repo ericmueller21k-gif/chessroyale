@@ -141,3 +141,31 @@ export function stackTapsFor(height: number, col = 2, s: StackSettings = BOSS_PO
   }
   return h < n ? [...taps, 0] : taps;
 }
+
+/**
+ * When a run ends, ms from the tower's start (`introMs` then the run: stackRun's `ms`): its last tap's miss or the top, or the row on
+ * running out of time (a row still to tap: its time's end, unless a tap comes first).
+ */
+export const stackEndMs = (taps: readonly number[], introMs: number = BOSS_POWERS.boingoStack.introMs, s: StackSettings = BOSS_POWERS.boingoStack): number =>
+  introMs + stackRun(taps, s).ms;
+
+/** The run is still on: its last row has no tap yet (it slides until a tap or its time's end). */
+export const stackSliding = (taps: readonly number[], s: StackSettings = BOSS_POWERS.boingoStack): boolean => stackRun(taps, s).rows.at(-1)?.x === null;
+
+/**
+ * A tap `ms` after the tower's start, on a run with these taps: its ms from the sliding row's start, or null when there's nothing to stop
+ * (the run over, a row not started yet: the intro or the gap after a stop, or the row's time gone).
+ */
+export function stackTapMs(taps: readonly number[], ms: number, introMs: number = BOSS_POWERS.boingoStack.introMs, s: StackSettings = BOSS_POWERS.boingoStack): number | null {
+  if (!stackSliding(taps, s)) return null;
+  const start = stackRowStarts(taps, introMs, s)[taps.length];
+  if (start === undefined || ms < start) return null;
+  const t = Math.floor(ms - start);
+  return t < s.rowMs ? t : null;
+}
+
+/** The beats a tower's screen shows by the clock alone (ms from its start): each row's start so far, the run's end and its hold's end. */
+export function stackBeats(taps: readonly number[], introMs: number = BOSS_POWERS.boingoStack.introMs, s: typeof BOSS_POWERS.boingoStack = BOSS_POWERS.boingoStack): number[] {
+  const end = stackEndMs(taps, introMs, s);
+  return [...new Set([...stackRowStarts(taps, introMs, s).filter((t) => t <= end), end, end + s.holdMs])].sort((a, b) => a - b);
+}

@@ -5,7 +5,7 @@ import { EFFECTS, animLength, cueAt } from "../characters/power-art.ts";
 import { BossFace } from "./BossCharacter.tsx";
 import { BossEffect, BossMoment, SpriteAnim, prewarm } from "./BossEffect.tsx";
 import { onResetBeats } from "./boss-figure.ts";
-import { funhouseAngle, pieceAt, type BoardAngle } from "@chessroyale/chess";
+import { funhouseAngle, pieceAt, withPiece, type BoardAngle } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { BoardTurn, type QuarterTurn } from "../board-view.ts";
 import type { PieceDecor } from "../board/types.ts";
@@ -92,6 +92,52 @@ export function funhouseLine(m: Pick<Moment, "key" | "pick">): string {
 }
 /** His line as the board turns again (round to a side, or back the right way up). */
 export const SPIN_LINES = ["Wheee! Round we go!", "Dizzy yet? Honk!", "Hold on tight! Hee hee!"];
+
+/**
+ * His tower's verdict on screen (Dec 14; `stackResult`, a screen of its own after the pieces come back): its banner, then (a piece to take)
+ * his throw, the pie in that piece's face and the piece gone as it hits (shownBoard keeps it on the board until then). The top: one of his
+ * own pawns, with his disbelief.
+ */
+export const STACK_RESULT = { flyAt: PIE.flyAt, hitAt: PIE.hitAt } as const;
+
+/** His line on the tower's verdict, by what it did (Eric, Dec 14: at the top "he says something about how he can't believe it"). */
+export const STACK_LINES = {
+  top: ["No way! Nobody gets to the top!", "You topped MY tower? I can't believe it!", "Impossible! Did you practice this?"],
+  safe: ["So close! Lucky for you.", "Almost to the top. Not bad!", "Hmph. Nothing for me this time."],
+  pawn: ["Wobble wobble! I'll take a pawn for that.", "Timber! That pawn is mine.", "Down it goes, and so does a pawn!"],
+  piece: ["Did you even try? I'll take a big one!", "Crash! That's a juicy piece for me.", "Hee hee! That tower fell flat!"],
+} as const;
+
+/** What a height did, as the verdict's moment reads it (core stackOutcome's, from the event's height). */
+const outcomeOf = (height: number): keyof typeof STACK_LINES => (height >= BOSS_POWERS.boingoStack.widths.length ? "top" : height >= BOSS_POWERS.boingoStack.safeFrom ? "safe" : height >= BOSS_POWERS.boingoStack.pawnFrom ? "pawn" : "piece");
+
+/** His line on the verdict, picked by the moment's key (the same on every screen). */
+export function stackLine(m: Pick<Moment, "key" | "height">): string {
+  const lines = STACK_LINES[outcomeOf(m.height ?? 0)];
+  return lines[hash(m.key) % lines.length]!;
+}
+
+/** The verdict's banner: its word, and what it does to the board. */
+export function stackBanner(m: Pick<Moment, "height" | "square" | "shape">): { title: string; sub: string } {
+  const o = outcomeOf(m.height ?? 0);
+  const word = m.shape ? PIECE_WORD[m.shape] : undefined;
+  if (o === "top") return { title: "TO THE TOP!", sub: word ? "Boingo loses a pawn" : "He has no pawn to lose" };
+  if (o === "safe") return { title: "SO CLOSE!", sub: "Nothing happens" };
+  return { title: o === "pawn" ? "WOBBLE!" : "TIMBER!", sub: word ? `He takes your ${word}` : "Nothing he can take" };
+}
+
+function stackMoment({ moment, t, orientation, banner, cast }: MomentProps) {
+  const b = stackBanner(moment);
+  const sq = moment.square;
+  return (
+    <div class="power-moment pm-stack">
+      {banner(b.title, b.sub, "fun", STACK_RESULT.flyAt)}
+      {sq && cast("throw", STACK_RESULT.flyAt)}
+      {sq && t >= STACK_RESULT.flyAt && t < STACK_RESULT.hitAt && <Flight name="pieFly" square={sq} orientation={orientation} since={moment.at + STACK_RESULT.flyAt} ms={STACK_RESULT.hitAt - STACK_RESULT.flyAt} />}
+      {sq && t >= STACK_RESULT.hitAt && t < STACK_RESULT.hitAt + 260 && <FaceSplash square={sq} orientation={orientation} since={moment.at + STACK_RESULT.hitAt} />}
+    </div>
+  );
+}
 
 /** The throw froze its piece (its second splat): the piece the pie hit is the one frozen from this turn. */
 const pieFroze = (boss: Pick<BossView, "powers">, m: Pick<Moment, "square">): boolean => !!m.square && boss.powers?.frozen?.square === m.square && boss.powers.frozen.until === boss.powers.turn;
@@ -221,7 +267,8 @@ export function prewarmBoingo(): void {
 
 export const BOINGO_UI = {
   id: "clown",
-  ultimate: { name: "the Funhouse" },
+  // (His ultimates take turns, Dec 14: the warning names the one it brings.)
+  ultimate: { name: "the Funhouse", in: (boss) => (boss.powers?.boingoUlt === "stack" ? { name: "the Big Top Tower" } : null) },
   moments: {
     // (The pies on the two squares behind as the split pieces land; a second splat's cream heaping up just after the hit.)
     pie: { order: 0, kit: "power", appearAt: (m, square) => (m.squares?.includes(square) ? m.at + PIE.landAt : m.square === square ? m.at + PIE.iceAt : undefined), view: pieMoment },
@@ -234,6 +281,14 @@ export const BOINGO_UI = {
       lineAt: FUNHOUSE.lineAt,
       own: (boss) => !!boss.powers?.funhouse?.move && boss.powers.funhouse.turn === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "funhouse"),
       view: funhouseMoment,
+    },
+    stackResult: {
+      order: 3,
+      kit: "ultimate",
+      line: (_kit, m) => stackLine(m),
+      lineAt: STACK_RESULT.flyAt,
+      own: (boss) => !!boss.powers?.stack?.done && boss.powers.stack.turn === boss.crowdMoves + 1 && boss.powers.events.some((e) => e.kind === "stackResult"),
+      view: stackMoment,
     },
     spin: {
       order: 3,
@@ -273,6 +328,15 @@ export const BOINGO_UI = {
     };
   },
   // (His freeze, a piece his pie splatted twice: the cream heaping up, its loop and its slide.)
+  // (His tower's verdict: the piece it takes stays on the board through the pieces' return and until his pie hits it.)
+  shownBoard: ({ boss, moments, now, fen }) => {
+    const st = boss.powers?.stack;
+    const done = st?.done;
+    if (!done?.square || !done.piece || !done.side || st!.turn !== boss.crowdMoves + 1 || pieceAt(fen, done.square)) return null;
+    const m = moments.find((x) => x.kind === "stackResult");
+    if (m && now >= m.at + STACK_RESULT.hitAt) return null;
+    return { fen: withPiece(fen, done.square, { color: done.side, type: done.piece }), still: true };
+  },
   prewarm: (ch) => {
     if (ch.id === "clown") prewarmBoingo();
   },
