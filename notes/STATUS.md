@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, ~15:45 UTC
+- #1425 MERGED (c0745578; PR run 38/0/0). Main watcher barge5v2h. Main merged into #1423 (1f3c40cf) and #1424 (e86a0f32); watcher bdg1if2xq; merge each on own green 0 flaky (#1424's first run: e2e 100/0/0, only unit red).
+- #1422 fix helper session_01JuCWRtqNZKwS5UFbBnweSe still running.
+
 ## Dec 14, ~15:25 UTC
 - SHARED RED (main too, from Dec 14 12:00 UTC): fairplay-bosses "Pooled by" test, fixed T0 aged past personAfterDays (14 d) -> #1425 (claude/pool-tab-test-clock 183ffbd8, light), watcher b2gbmflbl. While red only #1425 merges; then merge main into #1423/#1424 (their check fails the same way) and merge them on green.
 - #1422 review IN (archived): code sound; M1 privacy (ePrivacy device storage) -> my call: no hc_guest for EU/EEA/UK/CH, privacy page line 315 made true; L1 evasion test; L2 funnel comment/body; L3 wording. Fix helper session_01JuCWRtqNZKwS5UFbBnweSe (Opus xhigh, alone; brief guest-signup-count-fixes.md). Then delta re-review, merge on green 0 flaky. Commented on #1422 (unit red is main's).
