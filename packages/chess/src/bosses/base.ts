@@ -409,6 +409,11 @@ export interface BossRules {
    */
   ultimate(next: BossPowerState, t: TurnContext): boolean;
   /**
+   * A test switch of his own that brings an ultimate of his as the template's does (warned as the second turn begins: Boingo's
+   * ?power=stack, his tower, where the template's is the funhouse), so the quiet's look ahead (quietAhead) foresees its warning too.
+   */
+  testUltimate?(test: string): boolean;
+  /**
    * Its ultimate's effect still runs on crowd turn `turn` (it came at `p.ultAt`): the meter stays empty and no other
    * ultimate can come. Without it, the effect is its own turn only (the Big Bounce). Read from the state
    * as the previous turn left it, before anything wears off.
@@ -915,7 +920,7 @@ export function quietAhead(boss: BossState, fen: string, rules: BossRules | null
   if (rules.ultimateMax !== undefined && (p.ults ?? 0) >= rules.ultimateMax) return false;
   if (rules.meter && !rules.meterWarns) return false;
   const powers = bossPowers(boss);
-  if (powers && test === powers.ultimate && turn >= 2 && !p.ults) return true;
+  if (powers && (test === powers.ultimate || !!rules.testUltimate?.(test)) && turn >= 2 && !p.ults) return true;
   // (His own meter that warns (Chandy's Dodge): full as that turn begins, its warning comes. Review of #1396, item 2.)
   if (rules.meter) return (rules.meter(p, turn, s) ?? 0) >= 1;
   const speed = rageSpeedOf(boss.id, s);

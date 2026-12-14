@@ -43,3 +43,27 @@ One silent player held the tower's verdict for its longest (about 68 s, the cloc
   the usual hold (`lobby.ts` disconnect).
 - A device marked its run sent before the send, and a send while the socket was closed is dropped: the run was lost. Now a run sent and
   heard of again before its verdict (a reconnect gets the last message again) is sent again; the server keeps the first run a person.
+
+## L1: never a second check, nor a new checker
+
+`stackTake` refused a removal that gave a check only when the side to move wasn't in check already, so taking a pawn could add a second
+check (`4r2k/8/8/8/1b6/8/4PP2/4K3 w`, taking e2: b4 and e8 both check). Now a removal is refused when any piece checks the side to move's
+king afterward that didn't before. That is the reviewer's rule (more checkers than before) and one step more, my call: a checker of his
+taken off (the top takes one of his pawns) can reveal another behind it, the same count but a check the crowd didn't have; that's refused
+too, as "never a check-giving removal" reads.
+
+## L2: his line agrees with the banner
+
+His verdict's line was picked by the height alone, so a low tower with nothing he could take said "I'll take a big one!" under "Nothing he
+can take", and one where he could only take a pawn spoke of a juicy piece. Now the top and safe go by the height, and below that by the
+piece he took: his pawn lines, his piece lines, or a new group for nothing taken. The top with no pawn of his to take reads "He keeps his
+pawns".
+
+## Nits
+
+- The tower's dock, watching (a device that heard of it late, or you're out): "You sit this one out." It said "The others are stacking.",
+  which isn't true in a solo raid, where bots never stack.
+- DashRush's doc comment is back above its interface.
+- The quiet's look ahead (`quietAhead`) now foresees `?power=stack`'s warning, as it does the template's ultimate's: a small optional hook,
+  `BossRules.testUltimate`, that Boingo fills. The Stranger's own test switches (`?power=gravity`, `soulblade`) have the same gap; out of
+  this round's scope.

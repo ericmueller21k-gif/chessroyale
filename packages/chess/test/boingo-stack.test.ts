@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, TOWER_SHOP, mulberry32, stackTapsFor, stackAt, stackHeightsOf, stackMaxMs, stackMedian, stackOutcome, stackRowStarts, stackRun, stackTickets, stackX, type Settings } from "@chessroyale/core";
-import { MatchRunner, boingoUltimate, legalMoves, pieceAt, stackPick, stackTake, stackVerdict } from "../src/index.ts";
+import { MatchRunner, boingoUltimate, kingAttackers, legalMoves, pieceAt, stackPick, stackTake, stackVerdict } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { battleOf, dueKind, landDue } from "./steps-lib.ts";
 import { boingoBattle } from "../src/bosses/boingo.ts";
@@ -163,6 +163,18 @@ describe("Boingo's tower: the piece taken off", () => {
     expect(stackTake("1n2k3/1P6/8/8/8/8/8/4K3 w - - 0 1", "b8")).toBeNull();
     // An empty square: nothing to take.
     expect(stackTake(quiet, "h4")).toBeNull();
+  });
+
+  it("never a second check on a king already in check, nor a new checker revealed behind one taken off (the review of #1413, L1)", () => {
+    // The crowd's king in check from b4; its e2 pawn shields it from the e8 rook: taking e2 gives a second check, refused. f2 changes no check.
+    const checked = "4r2k/8/8/8/1b6/8/4PP2/4K3 w - - 0 1";
+    expect(kingAttackers(checked, "w")).toEqual(["b4e1"]);
+    expect(stackTake(checked, "e2")).toBeNull();
+    expect(stackTake(checked, "f2")).not.toBeNull();
+    // His d2 pawn checks the crowd's king with his a5 bishop behind it: taking the pawn (the top) leaves a check from the bishop, refused.
+    const behind = "4k3/8/8/b7/8/8/3p4/4K3 w - - 0 1";
+    expect(kingAttackers(behind, "w")).toEqual(["d2e1"]);
+    expect(stackTake(behind, "d2")).toBeNull();
   });
 
   it("the pick by outcome: the top his pawn, a pawn of yours, a rook, bishop or knight of yours (never the queen; none: a pawn); safe none", () => {

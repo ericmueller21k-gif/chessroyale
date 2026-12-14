@@ -406,7 +406,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   Alfil's Slam; each boss's own window, or the side's), unless the turn can't go on without it (`BossStep.owed`: Hollow's dark playing
   your move in Boss alone, set off by your own tries; held, the turn never ended: review of #1396), and what his turn sets off waits
   (`Battle.calm`, the runner's `calm(ahead)`). At his turn the window is asked ahead too (`quietAhead`): his meter full as the next turn
-  begins (`meterAt`, the same numbers prepareTurn reads, the danger line, the test switch; his own meter where it warns,
+  begins (`meterAt`, the same numbers prepareTurn reads, the danger line, the test switch, or one of his own, `BossRules.testUltimate`: Boingo's `?power=stack`; his own meter where it warns,
   `BossRules.meterWarns`: Chandy's Dodge) holds what would show as that turn begins, so nothing shows beside a warning. Each power: Wrangler's drag (its moment moved to
   everyTurn: what his move did always shows), Moo's plain beams (the flurry is the Full Moon's), Babur's pump and a ready balloon (it waits on
   the nozzle), Timber's drop (it waits in the workshop), Don Dough's drop, rises and opening comment (his oven timers hold), Dash's slap,

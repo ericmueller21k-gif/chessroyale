@@ -100,20 +100,31 @@ export const SPIN_LINES = ["Wheee! Round we go!", "Dizzy yet? Honk!", "Hold on t
  */
 export const STACK_RESULT = { flyAt: PIE.flyAt, hitAt: PIE.hitAt } as const;
 
-/** His line on the tower's verdict, by what it did (Eric, Dec 14: at the top "he says something about how he can't believe it"). */
+/**
+ * His line on the tower's verdict (Eric, Dec 14: at the top "he says something about how he can't believe it"): the top, safe, or by what
+ * he took, a pawn of yours, a stronger piece, or nothing he could take (the review of #1413, L2: a line never says other than its banner).
+ */
 export const STACK_LINES = {
   top: ["No way! Nobody gets to the top!", "You topped MY tower? I can't believe it!", "Impossible! Did you practice this?"],
   safe: ["So close! Lucky for you.", "Almost to the top. Not bad!", "Hmph. Nothing for me this time."],
   pawn: ["Wobble wobble! I'll take a pawn for that.", "Timber! That pawn is mine.", "Down it goes, and so does a pawn!"],
   piece: ["Did you even try? I'll take a big one!", "Crash! That's a juicy piece for me.", "Hee hee! That tower fell flat!"],
+  none: ["Rats! There's nothing I can grab.", "It fell, and I get nothing? Phooey!", "Lucky you! I can't take a thing."],
 } as const;
 
 /** What a height did, as the verdict's moment reads it (core stackOutcome's, from the event's height). */
-const outcomeOf = (height: number): keyof typeof STACK_LINES => (height >= BOSS_POWERS.boingoStack.widths.length ? "top" : height >= BOSS_POWERS.boingoStack.safeFrom ? "safe" : height >= BOSS_POWERS.boingoStack.pawnFrom ? "pawn" : "piece");
+const outcomeOf = (height: number): "top" | "safe" | "pawn" | "piece" =>
+  height >= BOSS_POWERS.boingoStack.widths.length ? "top" : height >= BOSS_POWERS.boingoStack.safeFrom ? "safe" : height >= BOSS_POWERS.boingoStack.pawnFrom ? "pawn" : "piece";
+
+/** Which of his lines a verdict gets: the top or safe by its height; below that, by the piece he took (`shape`), or none taken. */
+const linesFor = (m: Pick<Moment, "height" | "shape">): keyof typeof STACK_LINES => {
+  const o = outcomeOf(m.height ?? 0);
+  return o === "top" || o === "safe" ? o : !m.shape ? "none" : m.shape === "p" ? "pawn" : "piece";
+};
 
 /** His line on the verdict, picked by the moment's key (the same on every screen). */
-export function stackLine(m: Pick<Moment, "key" | "height">): string {
-  const lines = STACK_LINES[outcomeOf(m.height ?? 0)];
+export function stackLine(m: Pick<Moment, "key" | "height" | "shape">): string {
+  const lines = STACK_LINES[linesFor(m)];
   return lines[hash(m.key) % lines.length]!;
 }
 
@@ -121,7 +132,7 @@ export function stackLine(m: Pick<Moment, "key" | "height">): string {
 export function stackBanner(m: Pick<Moment, "height" | "square" | "shape">): { title: string; sub: string } {
   const o = outcomeOf(m.height ?? 0);
   const word = m.shape ? PIECE_WORD[m.shape] : undefined;
-  if (o === "top") return { title: "TO THE TOP!", sub: word ? "Boingo loses a pawn" : "He has no pawn to lose" };
+  if (o === "top") return { title: "TO THE TOP!", sub: word ? "Boingo loses a pawn" : "He keeps his pawns" };
   if (o === "safe") return { title: "SO CLOSE!", sub: "Nothing happens" };
   return { title: o === "pawn" ? "WOBBLE!" : "TIMBER!", sub: word ? `He takes your ${word}` : "Nothing he can take" };
 }

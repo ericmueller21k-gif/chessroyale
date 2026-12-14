@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, stackRowStarts, stackTapsFor } from "@chessroyale/core";
-import { STACK_LINES, STACK_RESULT, BOINGO_UI, stackBanner } from "../src/components/Boingo.tsx";
+import { STACK_LINES, STACK_RESULT, BOINGO_UI, stackBanner, stackLine } from "../src/components/Boingo.tsx";
 import { stackDock, stackStage, stackTiles } from "../src/components/BoingoStack.tsx";
 import type { BossView, StackView } from "../src/game.ts";
 import { NetMatch } from "../src/net.ts";
@@ -53,7 +53,26 @@ describe("Boingo's tower on screen", () => {
     expect(stackBanner({ height: 4, shape: "p" }).sub).toBe("He takes your pawn");
     expect(stackBanner({ height: 1, shape: "n" }).sub).toBe("He takes your knight");
     expect(stackBanner({ height: 1 }).sub).toBe("Nothing he can take");
+    expect(stackBanner({ height: 8 })).toEqual({ title: "TO THE TOP!", sub: "He keeps his pawns" });
     for (const set of Object.values(STACK_LINES)) expect(set.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("his line never says other than the banner: picked by what he took, or that he took nothing (the review of #1413, L2)", () => {
+    const keys = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const said = (m: { height: number; shape?: "p" | "n" | "b" | "r" }) => new Set(keys.map((key) => stackLine({ key, ...m })));
+    const within = (m: { height: number; shape?: "p" | "n" | "b" | "r" }, set: readonly string[]) => [...said(m)].every((l) => set.includes(l));
+    // (A low tower with no rook, bishop or knight to take: his pawn lines, as the banner says "He takes your pawn".)
+    expect(within({ height: 1, shape: "p" }, STACK_LINES.pawn)).toBe(true);
+    expect(within({ height: 1, shape: "r" }, STACK_LINES.piece)).toBe(true);
+    expect(within({ height: 4, shape: "p" }, STACK_LINES.pawn)).toBe(true);
+    // (Nothing he can take, at any height that takes: the lines for nothing taken.)
+    expect(within({ height: 1 }, STACK_LINES.none)).toBe(true);
+    expect(within({ height: 4 }, STACK_LINES.none)).toBe(true);
+    expect(within({ height: 6 }, STACK_LINES.safe)).toBe(true);
+    expect(within({ height: 8 }, STACK_LINES.top)).toBe(true);
+    expect(within({ height: 8, shape: "p" }, STACK_LINES.top)).toBe(true);
+    // (Several lines a verdict.)
+    expect(said({ height: 1 }).size).toBeGreaterThan(1);
   });
 
   it("keeps the piece his verdict takes on the board until his pie hits it", () => {

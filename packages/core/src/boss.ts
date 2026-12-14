@@ -1476,12 +1476,6 @@ export interface DashState {
   tap?: { at: number } | null;
 }
 
-/**
- * Dash's Scramble Rush (the chess package's bosses/dash.ts): as crowd turn `at` + 1 began, he swept 3 of the crowd's pieces and 3
- * of his own (never a king) from `from` to empty squares of the middle ranks (`to`; `piece`: color then type, "wn"). Only the
- * screens see them moved: the game's board never changes. `correct`: how many of the six the crowd put back (its people's mean,
- * its bots' too; solo, yours alone), once it's over; under BOSS_POWERS.dashScramble.needCorrect, his extra move (`extra`).
- */
 /** Boingo's tower (BossPowerState.stack): the crowd turn it came, and its verdict once it's over (`done`). */
 export interface BoingoStack {
   turn: number;
@@ -1502,6 +1496,12 @@ export interface BoingoStackDone {
   side?: "w" | "b";
 }
 
+/**
+ * Dash's Scramble Rush (the chess package's bosses/dash.ts): as crowd turn `at` + 1 began, he swept 3 of the crowd's pieces and 3
+ * of his own (never a king) from `from` to empty squares of the middle ranks (`to`; `piece`: color then type, "wn"). Only the
+ * screens see them moved: the game's board never changes. `correct`: how many of the six the crowd put back (its people's mean,
+ * its bots' too; solo, yours alone), once it's over; under BOSS_POWERS.dashScramble.needCorrect, his extra move (`extra`).
+ */
 export interface DashRush {
   at: number;
   moves: { from: string; to: string; piece: string }[];

@@ -11,7 +11,7 @@
  */
 import { BOSS_POWERS, stackMaxMs, stackMedian, stackOutcome, stackRun, stackTapsFor, type BoingoStackDone, type BossPowerSettings, type BossPowerState, type BossState, type SplatMark } from "@chessroyale/core";
 import { playOnBoard } from "../boards.ts";
-import { applyMove, keptEnPassant, kingAttacked, legalMoves, pieceAt, sideToMove, toSan, withoutPiece } from "../rules.ts";
+import { applyMove, keptEnPassant, kingAttacked, kingAttackers, legalMoves, pieceAt, sideToMove, toSan, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
 import { heldBy, VALUE, bossPowers, from, moveLoss, other, pickOf, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
@@ -251,7 +251,8 @@ export const stackDue = (boss: BossState | null | undefined): boolean => {
 /**
  * Taking the piece on `square` off the board now (`fen`, the crowd to move; Eric, Dec 14: "he takes one of your pawns"), checked as any
  * change outside a move is: never a king, never one that leaves the side not to move in check (illegal) or gives the side to move a
- * check it didn't have (the brief: "never a check-giving removal"), hands the side to move a promotion it didn't have, leaves it no
+ * check it didn't have (the brief: "never a check-giving removal"; a second check on a king already in check counts, and so does a new
+ * checker revealed behind one taken off: the review of #1413, L1), hands the side to move a promotion it didn't have, leaves it no
  * legal move, or makes a position Stockfish refuses. The position after it, or null: it can't be taken.
  */
 export function stackTake(fen: string, square: string): string | null {
@@ -264,7 +265,8 @@ export function stackTake(fen: string, square: string): string | null {
   } catch {
     return null;
   }
-  if (kingAttacked(after, other(mover)) || (!kingAttacked(fen, mover) && kingAttacked(after, mover))) return null;
+  const checks = kingAttackers(fen, mover);
+  if (kingAttacked(after, other(mover)) || kingAttackers(after, mover).some((a) => !checks.includes(a))) return null;
   const moves = legalMoves(after);
   if (!moves.length) return null;
   const promos = (ms: readonly string[]) => new Set(ms.filter((m) => m.length === 5).map((m) => m.slice(0, 4)));
@@ -367,6 +369,8 @@ export const BOINGO: BossRules = {
     }
     return now;
   },
+  // (?power=stack brings his tower as ?power=funhouse, the template's, brings the funhouse: the quiet's look ahead foresees its warning too.)
+  testUltimate: (test) => test === "stack",
   // The funhouse runs until the board is back where it started (the meter fills again from then); the tower, its own turn.
   ultimateRunning: (p, turn, s) => (!!p.funhouse && turn < funhouseEnds(p.funhouse, s.funhouseStepTurns)) || (!!p.stack && turn <= p.stack.turn),
   // Each later step turns the board as its crowd turn begins: to his side, to the other side, then back.

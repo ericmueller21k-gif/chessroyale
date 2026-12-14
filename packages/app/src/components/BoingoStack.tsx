@@ -90,7 +90,8 @@ export function stackDock(boss: Pick<BossView, "powers">, view: StackView, now: 
   const st = stackStage(view, now);
   const done = boss.powers?.stack?.done;
   if (st.stage === "done" && done) return done.outcome === "none" ? { line: "No taps", sub: "Nothing happens." } : { line: `${done.height} of ${stackRows()} rows`, sub: done.runs > 1 ? "The crowd's middle run." : "" };
-  if (!view.play) return { line: "Hold on!", sub: "The others are stacking." };
+  // (Watching: this device heard of it late, or you're out. Bots never stack, so nothing here says anyone else is: the review of #1413.)
+  if (!view.play) return { line: "Hold on!", sub: "You sit this one out." };
   if (st.stage === "intro") return { line: "Get ready!", sub: "Tap to stop each row." };
   if (st.stage === "slide") return { line: "Tap to stop!", sub: `Row ${st.row + 1} of ${stackRows()}` };
   return st.top ? { line: "To the top!", sub: `${stackRows()} of ${stackRows()} rows` } : { line: "It fell!", sub: `${st.height} of ${stackRows()} rows` };
