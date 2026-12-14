@@ -254,8 +254,8 @@ export function levelOp(me: LedgerAccount, level: number, game: string, now: num
 
 /**
  * The level rewards an account has had, in SQL (`?1`: its ledger id): its own level ops, and those of every guest that signed in to it
- * (its merge's legs name the guest's ledger id: `merge:<ledger id>:…`, ledger.ts mergeMoves). The guest's XP joins the account, so
- * the levels that XP reached were paid already: the outside review of Nov 10 (a merge had them paid again). One row an op: whether it
+ * (its merge's legs name the guest's ledger id: `merge:<ledger id>:…`; the sign-in merge wrote them until Dec 14, when it was deleted, and
+ * they stay). The guest's XP joined the account, so the levels that XP reached were paid already: the outside review of Nov 10 (a merge had them paid again). One row an op: whether it
  * paid a boss crate pick.
  */
 const PAID_LEVELS_FROM = `FROM ledger WHERE reason = 'level' AND account IN (

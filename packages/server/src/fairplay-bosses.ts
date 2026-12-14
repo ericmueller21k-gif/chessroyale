@@ -55,7 +55,7 @@ export const FAIRPLAY_BOSSES_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS fairplay_bosses_at ON fairplay_bosses (at)`,
   // (The rows the schedule hasn't read, oldest first: it takes the oldest waiting, never the lowest ids (the review of #1088, S1).)
   `CREATE INDEX IF NOT EXISTS fairplay_bosses_waiting ON fairplay_bosses (id) WHERE seen IS NULL`,
-  // (Who hosted an online battle: an account's deletion blanks it, a guest's merge moves it, without reading the whole table.)
+  // (Who hosted an online battle: an account's deletion blanks it without reading the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_bosses_host ON fairplay_bosses (host) WHERE host IS NOT NULL`,
   // One row a flagged player: 'flagged' until a person clears it ('cleared': only battles after `decided_at` count again).
   `CREATE TABLE IF NOT EXISTS fairplay_boss_flags (
@@ -326,7 +326,7 @@ const WAITING_ROWS = 1000;
  *
  * The rows are marked read only with the verdict written, in one batch with the flag (the review of #1090, N1: marked first, a weigh that
  * failed after it lost its verdict until the player's next battle), and only those waiting when the weigh began (a battle recorded during
- * it waits for the next run). The verdict is the same: unread rows hold no strength (a guest's merged battles lose theirs: bossMoves), and
+ * it waits for the next run). The verdict is the same: unread rows hold no strength (a guest's battles merged before Dec 14 lost theirs), and
  * it weighs the strength now, which is what the mark writes on those rows.
  */
 export async function weighPlayer(sql: Sql, userId: string, now: number, resident?: boolean): Promise<"new" | "kept" | "none"> {
@@ -386,20 +386,3 @@ export async function bossFlagList(sql: Sql, limit = 200): Promise<(BossFlag & {
   return rows.map((r) => ({ ...flagOf(r), name: r.name }));
 }
 
-/** The statements that move a guest's battles and flag to the account it signs in to (fairplay-schema.ts fairPlayMoves runs them). */
-export function bossMoves(from: string, to: string): Stmt[] {
-  return [
-    // (Unread and with no strength, so they're weighed afresh against the account's own: the review of this fix, N1.)
-    { sql: "UPDATE OR IGNORE fairplay_bosses SET user_id = ?1, seen = NULL, strength = NULL, solid = NULL, duel = NULL WHERE user_id = ?2", params: [to, from] },
-    { sql: "DELETE FROM fairplay_bosses WHERE user_id = ?", params: [from] },
-    // (Another player's online battle the guest's device hosted: the account's now, as the guest goes.)
-    { sql: "UPDATE fairplay_bosses SET host = ?1 WHERE host = ?2", params: [to, from] },
-    // (The guest's flag stands for the account unless it has one of its own: a flag a person cleared stays cleared.)
-    {
-      sql: `INSERT OR IGNORE INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at, decided_at, decided_by, decided_why)
-        SELECT ?1, status, reasons, numbers, flagged_at, updated_at, decided_at, decided_by, decided_why FROM fairplay_boss_flags WHERE user_id = ?2`,
-      params: [to, from],
-    },
-    { sql: "DELETE FROM fairplay_boss_flags WHERE user_id = ?", params: [from] },
-  ];
-}

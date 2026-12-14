@@ -409,17 +409,6 @@ export async function grantTestItems(
 }
 
 /**
- * A guest's drops and open solo battle join the account it signs in to, for the sign-in's one batch: the drops come along, so the
- * account's window counts them; the account's own open battle wins. (Its tokens, crate keys and unopened boss crates move with their
- * ledger legs: ledger.ts, mergeMoves. Where sign-in is set up a guest earns none, so this moves nothing there.)
- */
-export const tokenMoves = (from: string, to: string): Stmt[] => [
-  stmt("UPDATE boss_token_drops SET user_id = ? WHERE user_id = ?", to, from),
-  stmt("INSERT OR IGNORE INTO solo_battles (user_id, id, started_at) SELECT ?, id, started_at FROM solo_battles WHERE user_id = ?", to, from),
-  stmt("DELETE FROM solo_battles WHERE user_id = ?", from),
-];
-
-/**
  * Drops are kept this long (the window needs a day; the rest is for a person looking into a question), then go. (Each drop's token
  * stays in the ledger, with its battle: ledger.ts.)
  */

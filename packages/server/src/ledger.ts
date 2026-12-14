@@ -605,70 +605,6 @@ const ensureAccount = (userId: string) =>
   stmt("INSERT INTO ledger_accounts (user_id, account) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) ON CONFLICT (user_id) DO NOTHING", userId, newId());
 
 /**
- * A guest signing in to an account (accounts.ts, the sign-in's one batch): the guest's balances join the account, and the ledger
- * records each move (op `merge:<guest's ledger id>:<asset>`: a leg out of the guest, a leg into the account for what it really gains:
- * nothing for a shop item it has already, or for the guest's Welcome Crates, which are dropped: a guest never earns one). Coins,
- * crates, keys, XP, boss picks, the coin boost's counts (Nov 26), series crates and tokens are added up (XP: a guest earns none where sign-in is set up, so only XP from before then); items and boss crates move; then the guest's ledger id goes, so nothing names the guest.
- * Purchases and their refunds move too (Nov 26): a guest can't buy (purchases.ts), so it has none, but if one ever did, its rows go with
- * their ledger legs, and the two still agree.
- */
-/** The wallet's counts, every one (a guest's merge adds each up). */
-const WALLET_COLS = Object.values(WALLET_COLUMN);
-export function mergeMoves(from: string, to: string, now: number): Stmt[] {
-  const nonce = newId(9);
-  return [
-    ensureAccount(from),
-    ensureAccount(to),
-    ...BALANCES.map((balance) =>
-      stmt(
-        `INSERT INTO ledger (${COLS})
-         SELECT 'merge:' || g.account || ':' || b.kind || ':' || b.asset, l.leg, CASE l.leg WHEN 0 THEN g.account ELSE o.account END, b.kind, b.asset,
-           CASE l.leg WHEN 0 THEN -b.n ELSE b.gets END, 'merge', NULL, ?3, ?4
-         FROM (SELECT kind, asset, n, CASE WHEN kind = 'welcome' OR kind = 'event_chest' OR (kind = 'shop' AND EXISTS (SELECT 1 FROM inventory WHERE user_id = ?2 AND item_id = asset)) THEN 0 ELSE n END AS gets
-               FROM (${balance})) b,
-           (SELECT 0 AS leg UNION ALL SELECT 1) l,
-           (SELECT account FROM ledger_accounts WHERE user_id = ?1) g,
-           (SELECT account FROM ledger_accounts WHERE user_id = ?2) o
-         WHERE b.n <> 0 AND (l.leg = 0 OR b.gets <> 0)`,
-        from,
-        to,
-        now,
-        nonce,
-      ),
-    ),
-    stmt("INSERT OR IGNORE INTO inventory (user_id, item_id, acquired_at) SELECT ?, item_id, acquired_at FROM inventory WHERE user_id = ?", to, from),
-    // (Every count of the wallet, the coin boost's three since Nov 26: WALLET_COLUMN.)
-    stmt(
-      `INSERT INTO wallets (user_id, ${WALLET_COLS.join(", ")}) SELECT ?, ${WALLET_COLS.join(", ")} FROM wallets WHERE user_id = ? AND (${WALLET_COLS.map((c) => `${c} > 0`).join(" OR ")})
-       ON CONFLICT (user_id) DO UPDATE SET ${WALLET_COLS.map((c) => `${c} = ${c} + excluded.${c}`).join(", ")}`,
-      to,
-      from,
-    ),
-    stmt("UPDATE items SET user_id = ? WHERE user_id = ?", to, from),
-    stmt(
-      "INSERT INTO boss_tokens (user_id, boss, n) SELECT ?, boss, n FROM boss_tokens WHERE user_id = ? AND n > 0 ON CONFLICT (user_id, boss) DO UPDATE SET n = n + excluded.n",
-      to,
-      from,
-    ),
-    stmt("UPDATE boss_crates SET user_id = ? WHERE user_id = ?", to, from),
-    stmt("UPDATE purchases SET user_id = ? WHERE user_id = ?", to, from),
-    stmt("UPDATE refunds SET user_id = ? WHERE user_id = ?", to, from),
-    stmt(
-      "INSERT INTO series_crates (user_id, crate, n) SELECT ?, crate, n FROM series_crates WHERE user_id = ? AND n > 0 ON CONFLICT (user_id, crate) DO UPDATE SET n = n + excluded.n",
-      to,
-      from,
-    ),
-    // (The tower items the guest carries, Dec 5: added to the account's, as tokens are. Its Tickets are the wallet's, above.)
-    stmt(
-      "INSERT INTO tower_items (user_id, item, n) SELECT ?, item, n FROM tower_items WHERE user_id = ? AND n > 0 ON CONFLICT (user_id, item) DO UPDATE SET n = n + excluded.n",
-      to,
-      from,
-    ),
-    ...["inventory", "wallets", "boss_tokens", "series_crates", "tower_items", "welcome_crates", "event_chests", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, from)),
-  ];
-}
-
-/**
  * Deleting an account (account-data.ts, its one batch): every balance it holds is closed in the ledger (op `erase:<ledger id>:<asset>`)
  * and its rows go; then its ledger id goes, so its ledger rows stay naming nobody. Its purchases stay (Nov 26: sales records, kept for
  * tax): their unspent coins closed with the rest, each row kept as `keptAs`'s (accounts.ts DELETED_ID, the shared "deleted" account),
@@ -779,7 +715,7 @@ export interface CoinsDay {
  * The XP day before the one holding `now`: every coin leg in the ledger in it, summed by reason, what came in (`minted`: play, rewards,
  * quests, a purchase, an item's return...) apart from what went out (`spent`: the coin shop, a refund's or chargeback's take-back, an
  * erase...). For the daily log line (Dec 3, the money review's section 3: a farm like its issue 1 shows there within a day; the Worker's
- * schedule logs it with the daily ledger check). A guest's merge shows on both sides. One read; it scans the day's legs by time, which the
+ * schedule logs it with the daily ledger check). A guest's merge (until Dec 14) shows on both sides. One read; it scans the day's legs by time, which the
  * ledger has no index for, as the daily check reads the whole ledger too.
  */
 export async function coinsDay(sql: Sql, now: number): Promise<CoinsDay> {

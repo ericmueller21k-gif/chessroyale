@@ -1,6 +1,6 @@
 /**
  * The mode ranks' table (made with the rest of the schema in accounts.ts), each mode's top tiers' place, the profile's read, the
- * download, deleting and a guest's merge: nothing from the server's own files at run time but ranked-schema.ts, so accounts.ts can
+ * download and deleting: nothing from the server's own files at run time but ranked-schema.ts, so accounts.ts can
  * include it without a cycle (mode-ranks.ts has the write and the join's read). docs/ideas/mode-ranks.md, section 3;
  * docs/areas/ranked.md, "Mode ranks".
  */
@@ -140,27 +140,3 @@ export async function modeRanksDownload(sql: Sql, userId: string): Promise<unkno
 /** Deleting the account: its mode ranks go (its marks go with ranked.ts rankedErase; its results' rp with the results' own rule). */
 export const modeRanksErase = (userId: string): Stmt[] => [stmt("DELETE FROM ranked_modes WHERE user_id = ?", userId)];
 
-/**
- * A guest signing in to an account (accounts.ts, signInWithIdentity's one batch; before ranked-schema.ts rankedMoves, whose last step
- * deletes the guest's marks left over): each of the guest's mode ranks becomes the account's where the account has none in that mode,
- * and its marks for leaving a mode's match early become the account's, each one's place in the last-20 window rebased from the guest's
- * matches of that mode onto the account's (as rankedMoves does for 1 v 1's). Nothing stays under the guest's id.
- */
-export function modeMoves(from: string, to: string): Stmt[] {
-  const games = (who: string) => `COALESCE((SELECT m.games FROM ranked_modes m WHERE m.user_id = ${who} AND m.mode = ranked_conduct.mode), 0)`;
-  return [
-    stmt(
-      `INSERT OR IGNORE INTO ranked_modes (user_id, mode, rating, rd, games, wins, ladder, peak, last_at, last_match)
-       SELECT ?, mode, rating, rd, games, wins, ladder, peak, last_at, last_match FROM ranked_modes WHERE user_id = ?`,
-      to,
-      from,
-    ),
-    stmt(
-      `UPDATE OR IGNORE ranked_conduct SET user_id = ?1, games = MAX(0, MIN(games - ${games("?2")} + ${games("?1")}, ${games("?1")}))
-       WHERE user_id = ?2 AND mode <> '1v1'`,
-      to,
-      from,
-    ),
-    stmt("DELETE FROM ranked_modes WHERE user_id = ?", from),
-  ];
-}

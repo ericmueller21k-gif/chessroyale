@@ -1,5 +1,5 @@
 /**
- * Ranked 1 v 1's tables (made with the rest of the schema in accounts.ts), a guest's merge and the profile's read:
+ * Ranked 1 v 1's tables (made with the rest of the schema in accounts.ts) and the profile's read:
  * nothing from the server's own files at run time, so accounts.ts can include it without a cycle (ranked.ts has the
  * rest).
  */
@@ -8,9 +8,7 @@ import { NO_ADMINS, looksOf, type AdminCheck } from "./locker.ts";
 
 /** A deleted account in its games (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
 const DELETED = "deleted";
-import type { Sql, Stmt } from "./accounts.ts";
-
-const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
+import type { Sql } from "./accounts.ts";
 
 export const RANKED_SCHEMA = [
   // One row per player who has played a ranked 1 v 1 game: the hidden rating (Glicko-1: rating, rd), the record, and
@@ -271,39 +269,6 @@ export async function rankedSummary(sql: Sql, userId: string, admins: AdminCheck
     streak: row?.streak ?? 0,
     recent,
   };
-}
-
-/**
- * A guest signing in to an account (accounts.ts, signInWithIdentity's one batch): the guest's rank becomes the
- * account's only if the account has none (online play needs signing in wherever sign-in is set up, so only a server
- * without sign-in has guests with ranks), and its games and its marks for leaving early become the account's (the marks' places
- * in the last-20 window rebased onto the account's games). Nothing stays under the guest's id.
- */
-export function rankedMoves(from: string, to: string): Stmt[] {
-  return [
-    stmt(
-      `INSERT OR IGNORE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, coin_day, coin_games, peak, streak)
-       SELECT ?, rating, rd, games, wins, losses, draws, ladder, last_game, last_at, coin_day, coin_games, peak, streak FROM ranked_1v1 WHERE user_id = ?`,
-      to,
-      from,
-    ),
-    // (Marks for leaving early go with the player, as their games do: each one's place in the last-20 window rebased from the
-    // guest's ranked games onto the account's, so it's as many games back as it was, never newer than now. Before the guest's
-    // rank row goes: both counts are read here.)
-    // (1 v 1's marks only: a mode's are moved by mode-ranks-schema.ts modeMoves, before this, against that mode's matches.)
-    stmt(
-      `UPDATE OR IGNORE ranked_conduct SET user_id = ?1,
-         games = MAX(0, MIN(games - COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?2), 0) + COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?1), 0),
-           COALESCE((SELECT games FROM ranked_1v1 WHERE user_id = ?1), 0)))
-       WHERE user_id = ?2 AND mode = '1v1'`,
-      to,
-      from,
-    ),
-    stmt("DELETE FROM ranked_conduct WHERE user_id = ?", from),
-    stmt("DELETE FROM ranked_1v1 WHERE user_id = ?", from),
-    stmt("UPDATE ranked_1v1_games SET white_id = ? WHERE white_id = ?", to, from),
-    stmt("UPDATE ranked_1v1_games SET black_id = ? WHERE black_id = ?", to, from),
-  ];
 }
 
 // ---------------- Leaving early (ranked's leave rules, L1; the writes are ranked.ts's) ----------------

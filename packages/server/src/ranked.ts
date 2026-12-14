@@ -2,7 +2,7 @@
  * Ranked 1 v 1's records in D1 (docs/areas/ranked.md): each player's rank (ranked_1v1: the hidden rating and the
  * ladder) and each ranked game (ranked_1v1_games: its moves and times, kept RANKED_1V1.gamesKeepDays for fair play's
  * engine check of a reported player). Ranks are worked out here, on the server, from the game object's own record of
- * the game, never from anything an app sends. The tables, a guest's merge and the profile's read are in
+ * the game, never from anything an app sends. The tables and the profile's read are in
  * ranked-schema.ts (accounts.ts includes them; this file needs accounts.ts).
  */
 import { LEAVES, RANKED_1V1, TEST_LADDER, colorHistoryGames, duelControl, dodgeCost, dodgeLevelAt, isNewAccount, ladderAfterFee, newRankedRecord, pairUnranked, rankedGame, ratingNow, type PairToday, type RankChange, type RankedRecord, type SeatColor } from "@chessroyale/core";
