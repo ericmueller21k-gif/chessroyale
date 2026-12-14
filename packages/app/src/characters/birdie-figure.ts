@@ -46,7 +46,7 @@ function moved(f: Frame, dx: number, dy: number, prefix = ""): Frame {
 }
 
 /** The figure as the frames are made (`ch.parts` the store above): it's what frameKeys reads to find a frame touching the edge. */
-const FIGURE_BASE = { id: "birdie", name: "Birdie", w: W, h: H, foot: FOOT, palette: { ...YOUNG.palette, ...ARMORED.palette }, halo: YOUNG.halo, parts: PARTS };
+const FIGURE_BASE = { id: "birdie", boss: true as const, name: "Birdie", w: W, h: H, foot: FOOT, palette: { ...YOUNG.palette, ...ARMORED.palette }, halo: YOUNG.halo, parts: PARTS };
 
 /**
  * A frame that would draw on the frame's edge, drawn as one part a pixel inside it: its pixels as it draws them (its parts, outlines,

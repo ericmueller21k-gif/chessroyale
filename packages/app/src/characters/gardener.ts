@@ -1085,6 +1085,7 @@ const shrug: Anim = lazyAnim(() => ({
 
 export const GARDENER: Character = {
   id: "gardener",
+  boss: true,
   name: "Gardener",
   w: W,
   h: H,

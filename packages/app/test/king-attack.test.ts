@@ -320,7 +320,8 @@ describe("the relentless assaults: Sawyer saws, Wrangler cracks his lasso, Boing
           });
           const first = hitFrames()[0]!;
           const [fx, fy] = ch.foot;
-          expect(frameKeys(ch, first)[fy - 1]!.slice(fx - 10, fx + 10).some(Boolean)).toBe(true);
+          // (The art's ground point: its ground shadow, as its art draws it, lies on it. Where he's drawn the shadow is left out: sprite.ts `Character.boss`.)
+          expect(frameKeys({ ...ch, boss: undefined }, first)[fy - 1]!.slice(fx - 10, fx + 10).some(Boolean)).toBe(true);
         });
 
         it("hits the king's square from his side, in turn, each about 200 ms and ending empty", () => {

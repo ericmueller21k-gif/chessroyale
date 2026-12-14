@@ -815,6 +815,7 @@ export type GodKingAnim = keyof typeof ANIMS;
 
 export const GOD_KING: Character = {
   id: "god-king",
+  boss: true,
   name: "The God King",
   w: 108,
   h: 104,

@@ -1444,6 +1444,7 @@ export const BOOK_ON_GROUND = [OX + OPEN_ON_GROUND[0], OY + OPEN_ON_GROUND[1]] a
 /** The whole standing figure (a computer, at 2x by the board's corner). */
 export const RECLUSE: Character = {
   id: "recluse",
+  boss: true,
   name: "Hidden Boss",
   w: W,
   h: H,
@@ -1472,6 +1473,7 @@ const toBust = (f: Frame): Frame => {
  */
 export const RECLUSE_BUST: Character = {
   id: "recluse-bust",
+  boss: true,
   name: "Hidden Boss (bust)",
   w: BUST.w,
   h: BUST.h,

@@ -768,9 +768,10 @@ const animsOf = (a: Age): Record<string, Anim> => ({
   grow: lazyAnim(() => ({ loop: false, frames: a === "child" ? growFrames("child", "child") : growFrames(a === "teen" ? "child" : "teen", a) })),
 });
 const PARTS_ALL = joinParts(PARTS, RECLUSE.parts);
-const ageChar = (a: Age): Character => ({ id: `recluse-${a}`, name: NAMES[a], w: W, h: H, foot: [OX + 46, OY + 128], palette: AGES_PALETTE, halo: "#2a2733", parts: PARTS_ALL, anims: animsOf(a) });
+const ageChar = (a: Age): Character => ({ id: `recluse-${a}`, boss: true, name: NAMES[a], w: W, h: H, foot: [OX + 46, OY + 128], palette: AGES_PALETTE, halo: "#2a2733", parts: PARTS_ALL, anims: animsOf(a) });
 const ageBust = (a: Age): Character => ({
   id: `recluse-${a}-bust`,
+  boss: true,
   name: `${NAMES[a]} (bust)`,
   w: BUST_W,
   h: BUST_H,
@@ -791,6 +792,7 @@ export const RECLUSE_YOUNG_BUST = ageBust("young");
 /** The growing steps, each a one-shot: child to 13, 13 to 20, 20 to today's sprite; `all`: the three in a row. */
 export const RECLUSE_GROW: Character = {
   id: "recluse-grow",
+  boss: true,
   name: "Hidden Boss growing up",
   w: W,
   h: H,
@@ -842,6 +844,7 @@ function growingAnims(crop: (w: Who) => (f: Frame) => Frame, todayIdle: () => Fr
 /** His figure in his child form: the child, 13, 20 and his adult look, each with its idle, and the steps up between them. */
 export const RECLUSE_GROWING: Character = {
   id: "recluse-growing",
+  boss: true,
   name: "Hidden Boss (child form)",
   w: W,
   h: H,
@@ -861,6 +864,7 @@ export const GROWING_HEADS: Readonly<Record<string, number>> = { idle: 85, age1:
 /** The same in a phone's boss bar: each age's bust (its own window, as RECLUSE_BUST's for his adult look), the same animations. */
 export const RECLUSE_GROWING_BUST: Character = {
   id: "recluse-growing-bust",
+  boss: true,
   name: "Hidden Boss (child form, bust)",
   w: BUST_W,
   h: BUST_H,
@@ -965,6 +969,7 @@ const GHOST_OUT = (): Frame[] => [1, 0.8, 0.6, 0.4, 0.25, 0.1].map((a, i): Frame
 
 export const RECLUSE_GHOST: Character = {
   id: "recluse-ghost",
+  boss: true,
   name: "Hidden Boss ghost child",
   w: SCENE_W,
   h: H,
@@ -1464,6 +1469,7 @@ export const SIDE_POSES: readonly SidePose[] = [
 /** The child side on: every pose the scene draws him in (one frame each, cue `pose`), and an idle (thinking on his heels, a blink). */
 export const RECLUSE_CHILD_SIDE: Character = {
   id: "recluse-child-side",
+  boss: true,
   name: "Hidden Boss age 9, side on",
   w: W_S,
   h: H,
@@ -1483,6 +1489,7 @@ const SIT_IDLE = (): Frame[] =>
 /** The child sitting on the floor: every pose the scene draws him in (one frame each, cue `pose`), and his idle. */
 export const RECLUSE_CHILD_SIT: Character = {
   id: "recluse-child-sit",
+  boss: true,
   name: "Hidden Boss age 9, on the floor",
   w: W,
   h: H,
@@ -1632,6 +1639,7 @@ const CUT_ALONE = (after: boolean): Frame[] =>
  */
 export const RECLUSE_CUTSCENE: Character = {
   id: "recluse-cutscene",
+  boss: true,
   name: "Hidden Boss cutscene",
   w: SCENE_W,
   h: CUT_H,

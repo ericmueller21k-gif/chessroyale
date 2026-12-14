@@ -1139,6 +1139,7 @@ const romanCandle: Anim = lazyAnim(() => ({
 
 export const GREX: Character = {
   id: "grex",
+  boss: true,
   name: "Jefferson",
   w: OX + 56 + 24,
   h: OY + GROUND + 4,

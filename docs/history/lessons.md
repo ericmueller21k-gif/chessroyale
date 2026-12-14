@@ -1636,6 +1636,17 @@ smoothed too. Only views where a shopper was drawn below its own pixels did it (
 at pixel ratio 2 or zoomed in looked fine. **The fix:** the room's loop sets nearest for each piece and after each figure.
 docs/decisions/2026-12-13-room-pieces-nearest.md.
 
+## A black shadow the tower still drew (Dec 13, 2026)
+
+Eric, Dec 13: the Stranger walking out of the Battle Tower's elevator "still has like a black shadow ... force drawn under his sprite",
+under the room's own soft one, though it "seems to be gone in other spots". Dec 4 had left every boss's ground-shadow layer out with
+`standing()`, a wrapper that only the match's two drawing components called, for characters a registry in kits.ts named as that module
+loaded. The tower floor drew him through `spriteCanvas`, the town and its rooms every boss through `renderFrame` and the bake: none called
+the wrapper, and the town's bake never loads kits.ts at all. Tests checked `standing()`'s output, not what each place drew. **The fix:** the
+rule moved into `frameKeys`, which every drawing of a frame goes through, for every character marked `boss` in its data (spread copies
+carry it); the wrapper and the registry are gone, and a test walks every character under characters/ that lays a ground shadow.
+docs/decisions/2026-12-13-no-boss-black-shadow.md.
+
 ## A beat skipped by a stalled page, and a bounce on empty squares (Dec 13, 2026)
 
 Two of main's runs on Dec 13 counted a test that passed only on its retry. `e2e/bigboy.spec.ts:220` saw the Big Bounce but no piece go up.
@@ -1649,4 +1660,3 @@ screen), but the failed one ran 1 to 2 s over. That fits a page that drew no fra
 clock, so the beats in between were never drawn, and the timer that ends the screen ran late. It didn't reproduce locally (10 runs green,
 none under a 6x slowed CPU or four busy loops beside the browser), so the specs now time the frames and excuse a missed beat only when a
 stretch with no frame covers its whole window (`docs/decisions/2026-12-13-scene-stalls.md`).
-

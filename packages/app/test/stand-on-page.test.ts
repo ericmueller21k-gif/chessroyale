@@ -1,30 +1,75 @@
 import { describe, expect, it } from "vitest";
-import { ART_KITS, BOSS_KITS, RECLUSE_CHILD_KIT, artOf, placeFacing } from "../src/characters/kits.ts";
-import { frameKeys, isGroundShadow, isOnPage, standing } from "../src/characters/sprite.ts";
+import { ART_KITS, BOSS_KITS, RECLUSE_CHILD_KIT, artOf, placeFacing, type KingAttackKit } from "../src/characters/kits.ts";
+import { frameKeys, isGroundShadow, type Character } from "../src/characters/sprite.ts";
 import { GOD_KING } from "../src/characters/god-king.ts";
+import { STRANGER } from "../src/characters/stranger.ts";
+import { BOSS_ART } from "../src/town/pictures.ts";
+import { BOSS_ZEBRA } from "../src/town/shops/zebra-don.ts";
 import { FOOT_AT, bodyOf, placeOnStage } from "../src/characters/stand.ts";
+
+/** Every Character a module exports (a table of them too, one level down). */
+function charactersIn(mod: Record<string, unknown>): Character[] {
+  const out: Character[] = [];
+  const isChar = (v: unknown): v is Character => !!v && typeof v === "object" && typeof (v as Character).id === "string" && !!(v as Character).parts && !!(v as Character).anims;
+  for (const v of Object.values(mod)) {
+    if (isChar(v)) out.push(v);
+    else if (v && typeof v === "object") for (const w of Object.values(v as object)) if (isChar(w)) out.push(w);
+  }
+  return out;
+}
+/** Whether any frame of any of its animations lays its ground shadow (sprite.ts `isGroundShadow`). */
+const laysShadow = (ch: Character) => Object.values(ch.anims).some((a) => a.frames.some((f) => f.layers.some((l) => isGroundShadow(ch, l.part))));
+/**
+ * The drawings under characters/ that keep a ground shadow of their own, each for its reason: none is a boss's figure.
+ * (Effects drawn on the board, and Folio's intro, whose own warm see-through shadow is its paper room's: intro-fx/folio.ts.)
+ */
+const KEEP_SHADOW: Record<string, string> = {
+  balloonLand: "an effect: Babur's balloon on the board",
+  "zebra-dough": "an effect: Don Dough's lump on its square",
+  "recluse-book": "an effect: the Hidden Boss's book on the board",
+  "folio-intro": "its room's own shadow, warm and see-through on the paper floor (no town shadow is drawn under it)",
+  "sidekick-tower-shopkeeper": "a sidekick, the town's",
+};
 
 /**
  * Every boss stands on the page (Eric, Dec 4): no drawn ground shadow under him wherever the page draws him, and on the select's stage his
- * body's middle over the platform's middle, his soles on one line. docs/decisions/2026-12-04-boss-stage-center.md.
+ * body's middle over the platform's middle, his soles on one line. docs/decisions/2026-12-04-boss-stage-center.md. And nowhere else either
+ * (Eric, Dec 13, the Stranger out of the tower's elevator: "a pure black shadow that's drawn underneath him"): the rule is in the one
+ * function every drawing of a frame goes through (sprite.ts `frameKeys`), for every drawing marked a boss's. 2026-12-13-no-boss-black-shadow.md.
  */
 describe("bosses standing on the page", () => {
   const kits = Object.entries({ ...BOSS_KITS, ...ART_KITS, child: RECLUSE_CHILD_KIT });
-  const chars = [...kits.flatMap(([, k]) => [k.ch, k.sprite?.ch, k.bar]), GOD_KING].filter((c) => !!c).map((c) => c!);
+  const attacks = (ka: KingAttackKit | undefined): Character[] => (ka ? [ka.ch, ...(ka.stages ?? []).map((s) => s.ch)] : []);
+  const chars = [
+    ...kits.flatMap(([, k]) => [k.ch, k.sprite?.ch, k.bar, ...attacks(k.kingAttack)]),
+    GOD_KING,
+    STRANGER,
+    BOSS_ZEBRA,
+    ...Object.values(BOSS_ART),
+  ]
+    .filter((c) => !!c)
+    .map((c) => c!);
 
-  it("registers every boss's drawings, and draws each of their rest frames with no ground shadow left: none baked into another part", () => {
-    for (const [name, k] of kits) for (const c of [k.ch, k.sprite?.ch, k.bar]) if (c) expect(isOnPage(c), name).toBe(true);
+  it("marks every boss's drawing (the battle's, the bar's, his attack's, the town's, the tower's) and draws none of its ground shadow", () => {
     for (const ch of chars) {
+      expect(ch.boss, `${ch.id}: marked a boss's`).toBe(true);
       const idle = ch.anims.idle ?? ch.anims[Object.keys(ch.anims)[0]!]!;
-      const f = idle.frames[0]!;
-      const shadowKeys = new Set(f.layers.filter((l) => isGroundShadow(ch, l.part)).flatMap((l) => ch.parts[l.part]!.grid.join("").replace(/[. ]/g, "").split("")));
-      const drawn = standing(ch, f);
-      expect(drawn.layers.some((l) => isGroundShadow(ch, l.part)), `${ch.id}: a shadow layer`).toBe(false);
-      // (A shadow's own color nowhere in what's left: a shadow drawn into a body part would show here, Eric's "black bar".)
-      const keys = frameKeys({ ...ch, halo: undefined }, { ...drawn, specks: undefined });
-      const left = keys.flat().filter((k) => k !== null && shadowKeys.has(k)).length;
-      expect(left, `${ch.id}: shadow pixels left`).toBe(0);
+      for (const f of idle.frames) {
+        const shadowKeys = new Set(f.layers.filter((l) => isGroundShadow(ch, l.part)).flatMap((l) => ch.parts[l.part]!.grid.join("").replace(/[. ]/g, "").split("")));
+        // (As every place draws it, the frame as it is: a shadow's own color nowhere in what's drawn. A shadow drawn into a body part would
+        // show here too, Eric's "black bar".)
+        const keys = frameKeys({ ...ch, halo: undefined }, { ...f, specks: undefined });
+        const left = keys.flat().filter((k) => k !== null && shadowKeys.has(k)).length;
+        expect(left, `${ch.id}: shadow pixels left`).toBe(0);
+      }
     }
+  });
+
+  it("marks every drawing under characters/ that lays a ground shadow a boss's, but the effects and rooms that keep their own", async () => {
+    const mods = import.meta.glob<Record<string, unknown>>("../src/characters/*.ts");
+    const unmarked = new Set<string>();
+    for (const load of Object.values(mods)) for (const ch of charactersIn(await load())) if (laysShadow(ch) && !ch.boss && !KEEP_SHADOW[ch.id]) unmarked.add(ch.id);
+    expect([...unmarked]).toEqual([]);
   });
 
   it("names each kit's props by parts its idle draws", () => {
