@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 15:06 UTC
+- #1422 guest sign-up count OPENED (bce48914, full-e2e, subscribed). Builder archived. Review session_01JuCWRrcY627CxyhGpDpkJy (Opus xhigh, alone; brief review-guest-signup-count.md). Then fixes (fresh helper) + delta re-review, merge on own green 0 flaky.
+- Builder's calls: server sets HttpOnly hc_guest (30 d); privacy page gains an hc_guest line (UPDATED Dec 14). Follow-up noted: hc_emails cookie missing from the privacy page's cookie list (pre-existing).
+
 ## Dec 14, 14:50 UTC
 - Cup computer mockup DONE (helper archived): code claude/cup-page-computer 9856f185, stills stills/cup-page-computer, body notes/pr-body-cup-page-computer.md. Stills sent to Eric with 6 questions (pile size, coins vs bills, rules column scrolls on short windows, cut names side by side, header title, laptop countdown size). Waits on Eric's OK; then open PR (light/targeted lane: app CSS+TSX only).
 - Shop wide-screen gradient: stills sent (1920 gray gutters vs 1366 none); recommended filling the gutters. Waits on Eric.
