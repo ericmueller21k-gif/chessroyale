@@ -400,7 +400,7 @@ The design: [docs/ideas/mode-ranks.md](../ideas/mode-ranks.md); the calls:
 lockouts, and what 50 v 50's rank rests on in the judges' scores).
 The math is core's `mode-ranks.ts` (`MODE_RANKS`); the server's `mode-ranks.ts` decides when it runs, `mode-ranks-schema.ts` stores and
 reads it. On screen since R2 (Dec 5, [the note](../decisions/2026-12-05-mode-ranks-screens.md); the pages: [hub.md](hub.md)): the 50 v 50
-podium's rank box and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs` while a
+podium's rank box (gone Dec 14: the rewards' rank row shows it, [note](../decisions/2026-12-14-podium-no-rank-box.md)) and Squads' rank line (`GET /api/xp`'s `rank`; Squads' `waiting` asked again every `MODE_RANK_WAIT.waitAskMs` while a
 screen shows the line, resting otherwise, and after `waitMinutes` "Your rank will show on your profile"; an answer with no rank, the
 ranks paused meanwhile, ends it unranked; a match that didn't count with
 other people in it reads "Gold II – 45 (no change)"), the profile card's

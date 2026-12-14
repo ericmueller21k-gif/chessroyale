@@ -161,34 +161,15 @@ export function homeModeRankLine(mode: RankMode | "1v1" | null): HomeRankLine {
 }
 
 /**
- * Whether anyone else in a 50 v 50 or Squads match was a person, for a result's words when its rank didn't move ("Only bots"): 50 v 50,
- * another person on the standings; Squads, another squad with a person in it. (The Resign confirm's cost line reads the server's word
+ * Whether anyone else in a Squads match was a person (another squad with a person in it), for a result's words when its rank
+ * didn't move. (The Resign confirm's cost line reads the server's word
  * instead, the lobby's `ranked`, which also knows your party and who's a guest: #1263's review, B1.)
  */
-export const crowdOthersReal = (rows: readonly { isYou?: boolean; isBot: boolean }[]) => rows.some((r) => !r.isYou && !r.isBot);
 export function squadsOthersReal(
   lobby: { squads: readonly { id: number; seats: readonly string[] }[]; players: readonly { id: string; isBot: boolean }[] } | null | undefined,
   mine: number | undefined,
 ): boolean {
   return !!lobby?.squads.some((sq) => sq.id !== mine && sq.seats.some((id) => lobby.players.some((p) => p.id === id && !p.isBot)));
-}
-
-/**
- * A 50 v 50's or Squads' result's rank, in two parts for a small fixed box (the podium's): `big` the change ("+18 RP", "Placed",
- * "No change") and `small` the rank or why ("Gold II – 45", "Only bots"). `r`: the server's answer (undefined while it's coming;
- * null: none, an unranked match). `othersReal`: whether anyone else in the match was a person (false: say so when nothing moved).
- * (The podium is 50 v 50's, which never waits past a deadline, so a wait's `late` has no words here: #1263's review, N2.)
- */
-export function modeRankParts(r: ShownModeRank | null | undefined, othersReal: boolean): { big: string; small: string; tone: "gain" | "loss" | "none" | "wait" } {
-  // (Short words: the box is narrow, so your row's middle keeps its room on a 360 px phone.)
-  if (r === undefined) return { big: "— RP", small: "Updating…", tone: "wait" };
-  if (r === null) return { big: "— RP", small: "Unranked", tone: "none" };
-  if (r.waiting) return { big: "— RP", small: "Waiting…", tone: "wait" };
-  if (!r.counted) return { big: "No change", small: othersReal ? r.rank.label : "Only bots", tone: "none" };
-  if (r.rank.placement) return { big: "Placement", small: `${r.rank.placement.played} of ${r.rank.placement.of}`, tone: "none" };
-  if (r.rp === null) return { big: "Placed", small: r.rank.label, tone: "none" };
-  // (A change of zero reads "+0 RP", as 1 v 1's result line's "(+0)": the review of #1258, N3.)
-  return { big: `${r.rp < 0 ? "−" : "+"}${Math.abs(r.rp)} RP`, small: r.rank.label, tone: r.rp > 0 ? "gain" : r.rp < 0 ? "loss" : "none" };
 }
 
 /**

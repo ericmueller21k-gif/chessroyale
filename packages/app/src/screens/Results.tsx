@@ -175,7 +175,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )
     ) : podium ? (
-      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} rank={rank} />
+      <CrowdPodium match={match} titles={podium} gameWinner={gameWinner} onAgain={onAgain} />
     ) : (
       <div class={`trophy${resigned ? " resigned" : ""}`} aria-hidden="true">
         {resigned ? <FlagIcon size={56} /> : <Glyph id={placement === 1 ? "trophy" : placement <= 4 ? "medal" : "pawn"} />}

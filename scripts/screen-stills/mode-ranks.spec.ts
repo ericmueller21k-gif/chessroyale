@@ -141,7 +141,7 @@ for (const mobile of [true, false]) {
       if (s.kind === "play" && s.fen) await submitMove(page, pickMove(s.fen, { allowed: s.allowed }), s.fen);
       await page.waitForTimeout(400);
     }
-    await expect(page.getByTestId("pod-rank")).toContainText("RP", { timeout: 30_000 });
+    await expect(page.locator(".pod-you")).toBeVisible({ timeout: 30_000 });
     for (const s of sizes) {
       await page.setViewportSize({ width: s.width, height: s.height });
       await page.waitForTimeout(700);
