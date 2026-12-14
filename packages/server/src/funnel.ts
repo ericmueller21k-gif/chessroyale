@@ -1,10 +1,12 @@
 /**
  * The front door's daily counts (Eric, Dec 3: "we should capture how many click through go that route first before signing up"): how
  * many chose "Play as a guest" on the landing page, how many accounts were made, and (Eric, Dec 14: "so we can see if guests are signing
- * up or not") how many of those were made on a browser with the guest mark (api.ts GUEST_COOKIE, left by "Play as a guest"). Counts per
- * day only, nothing about who: each is a number in `meta` under `funnel:<YYYY-MM-DD>:<kind>` (UTC days), so no table of their own. The
- * ops page shows today and the last 7 days. docs/decisions/2026-12-03-landing-guest-quiet.md, 2026-12-14-guest-signup-count.md.
- * (`signupAfterGuest` once counted guests signing up in place, always 0 from #1415 until it went, Dec 14; its old keys are read as they are.)
+ * up or not") how many of those were made on a browser with the guest mark (api.ts GUEST_COOKIE, left by "Play as a guest" outside the
+ * EU, the EEA, the UK and Switzerland: GUEST.markNotIn). Counts per day only, nothing about who: each is a number in `meta` under
+ * `funnel:<YYYY-MM-DD>:<kind>` (UTC days), so no table of their own. The ops page shows today and the last 7 days.
+ * docs/decisions/2026-12-03-landing-guest-quiet.md, 2026-12-14-guest-signup-count.md.
+ * (`signupAfterGuest` once meant guests who finished a game and then signed up in place. That count was 0 only from #1415 (Dec 14, 08:24
+ * UTC) until it went; older keys, read as they are, hold the old meaning, so "Last 7 days" may mix the two until about Dec 21.)
  */
 import { stmt, type Sql, type Stmt } from "./accounts.ts";
 

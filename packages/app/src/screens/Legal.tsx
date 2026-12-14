@@ -305,14 +305,16 @@ export function Privacy() {
       <h3>Why we're allowed to</h3>
       <p>
         For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
-        Keeping matches fair, stopping cheating and ban dodging, fixing bugs, keeping the servers safe, counting how many guests sign up and
-        showing your country's flag in 1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you
-        can object (below). We also keep what the law requires. Nothing is based on consent, because there are no ads, no ad tracking and no
-        analytics services.
+        Keeping matches fair, stopping cheating and ban dodging, fixing bugs, keeping the servers safe and showing your country's flag in
+        1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
+        is based on consent, because there are no ads, no ad tracking and no analytics services.
       </p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>We only store what the game needs to work, so there's nothing to accept and nothing from other companies.</p>
+      <p>
+        We only store what the game needs to work. The one exception is hc_guest, a cookie that helps us count how many guests sign up, and we
+        don't set it in the EU, the EEA, the UK or Switzerland. There's nothing to accept, and none of it comes from other companies.
+      </p>
       <ul>
         <li>
           <strong>hc_session</strong> keeps you signed in, for a year.
@@ -332,8 +334,9 @@ export function Privacy() {
           {AGE_GATE.tooYoungDays} days.
         </li>
         <li>
-          <strong>hc_guest</strong> says only that this browser played as a guest, for {GUEST.markDays} days or until you sign in. If you make
-          an account while it's there, we add one to a daily count of guests who signed up, which never says who.
+          <strong>hc_guest</strong> says only that this browser chose to play as a guest. It lasts {GUEST.markDays} days, or until you sign
+          in. If you make an account while it's there, we add one to a daily count of guests who signed up, and that count doesn't say who you
+          are.
         </li>
         <li>
           <strong>Local storage</strong> keeps your settings, the game you're in so you can come back to it, and an "under{" "}
