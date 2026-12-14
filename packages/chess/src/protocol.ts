@@ -1,4 +1,4 @@
-import type { BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
+import type { BoingoStack, BossBrain, BounceResult, MaiaDraw, BurnEvent, CharMark, Fusion, LassoDrag, LeapfrogHop, LightsOutTarget, PawnBounce, LongPull, PowerEvent, PowerId, RepaintResult, SawCut, ShowdownResult, SlamLanding, SlamPiece, SlamResult, SplatMark, SplitPawn, StopReason, TowerScatter, TusksCast } from "@chessroyale/core";
 import type { Base, Capture } from "./rules.ts";
 import type { ItemLook, TowerItemPlay } from "@chessroyale/core";
 import type { Augment, DrawRule, MaterialSlip, Settings } from "@chessroyale/core";
@@ -370,6 +370,12 @@ export interface NetBossPowers {
   angle?: 0 | 90 | 180 | 270;
   flipped: boolean;
   funhouse: { turn: number; side: 90 | 270; move?: string; san?: string } | null;
+  /**
+   * Boingo's tower (his second ultimate, Dec 14; missing for other bosses and from older servers): the last one this battle (the crowd
+   * turn it came, and its verdict once it's over), and which of his two ultimates his next warning brings (`boingoUlt`).
+   */
+  stack?: BoingoStack | null;
+  boingoUlt?: "funhouse" | "stack";
   /** What happened as this turn began (a freeze, a pie, the warning, the blizzard, the funhouse): each plays once. */
   events: PowerEvent[];
   /** The crowd's turn: the moves it may play (null: any legal move). */

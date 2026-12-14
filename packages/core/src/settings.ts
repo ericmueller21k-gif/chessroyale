@@ -1682,6 +1682,12 @@ export const TICKET_STACK = { pile: 10, gapMs: 35, tossMs: 700, waitMs: 15_000, 
 
 export const TOWER_SHOP = {
   tickets: { base: 30, every: 20, step: 0 },
+  /**
+   * Boingo's tower on a tower floor (Eric, Dec 14: "always pays out tickets ... exponential, like 1,000 is the grand prize, and then
+   * 250, 100, 50, 25, 25"): tickets by the rows stacked, 0 to 8 (BOSS_POWERS.boingoStack), paid with the floor's end, won, lost or
+   * drawn, on top of the height's own result. The brief's `towerStackTickets`. Core tower-shop.ts stackTickets.
+   */
+  stackTickets: [25, 25, 25, 25, 25, 50, 100, 250, 1000] as readonly number[],
   startTickets: 100,
   show: 3,
   carry: 3,
@@ -1982,6 +1988,39 @@ export const BOSS_POWERS = {
   funhouseLoss: [10, 25] as readonly [number, number],
   /** ...and never one that gives away more than this in log-odds (a lost cause stays a fight). */
   funhouseMaxLogit: 1.6,
+  /**
+   * Boingo's tower, his second ultimate (Eric, Dec 14: "those tower stacking games ... as it gets higher it gets faster and fewer
+   * blocks"; core stack.ts, chess bosses/boingo.ts; docs/decisions/2026-12-14-boingo-stack.md). His ultimates take turns: the first in
+   * a battle the funhouse or the tower from the seed, then the other. The board freezes (nobody's clock runs) and the pieces fade off;
+   * a row of lit tiles slides from side to side over the crowd's back rank and a tap stops it; the tiles past the row below fall off,
+   * and the next row up is only as wide as what stayed. A row travels its own width past each edge, off the board, before it turns
+   * back (Eric: "disappear off the board ... and then come back in"); a tap while part of it is off keeps only the tiles over the row
+   * below (all of it off: a miss, the run ends). Odd rows come in from the left, even rows from the right.
+   * - `widths`: each row's widest, from the crowd's side up (3 on rows 1-3, at most 2 on rows 4-6, at most 1 on rows 7-8).
+   * - `stepMs`: how long each row takes to move one square (each row a little faster).
+   * - `rowMs`: a row not stopped this long after it starts is a miss.
+   * - `gapMs`: from a row's stop to the next row's start (the tiles that missed fall meanwhile).
+   * - `introMs`: from its start to the first row (the pieces fade off, the squares become the tower, his line); `holdMs` the tower
+   *   held after the run ends, then `outroMs` for the pieces to come back.
+   * - The height (rows stacked) decides: all of them, he loses one of his pawns; at least `safeFrom`, nothing; at least `pawnFrom`,
+   *   he takes one of your pawns; fewer, a rook, bishop or knight of yours (none he can take: a pawn). `resultMs`: its moment.
+   * - A crowd counts the median height of everyone who tapped (an even count: the lower middle). A run the rules can't have (a tap
+   *   past its row's time, taps after a miss, a run longer than the time that passed) counts as a miss on row 1.
+   * - On a Battle Tower floor every run pays tickets too (TOWER_SHOP.stackTickets); at most `runsMax` runs a floor are paid.
+   */
+  boingoStack: {
+    widths: [3, 3, 3, 2, 2, 2, 1, 1] as readonly number[],
+    stepMs: [240, 215, 190, 170, 150, 135, 120, 110] as readonly number[],
+    rowMs: 9000,
+    gapMs: 450,
+    introMs: 2600,
+    holdMs: 1500,
+    outroMs: 900,
+    resultMs: 2600,
+    safeFrom: 6,
+    pawnFrom: 3,
+    runsMax: 4,
+  },
   /**
    * Grex's fire tiles: a tile burns in fireStages stages, one a crowd turn (a singe, more burn, ablaze); after the
    * crowd's move on its last stage, a crowd piece still on it is destroyed (never the king: it fizzles). Then

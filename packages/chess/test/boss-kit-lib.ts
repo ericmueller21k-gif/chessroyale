@@ -213,7 +213,7 @@ export interface KitBattle {
  * A boss's powers beyond its passive and ultimate, by their test switches (?power=): each gets a battle of its own in the kit, switched
  * on early, the trigger pulled from the middle (Ginger's Super Freeze, his second meter: Nov 18).
  */
-export const KIT_EXTRA_TESTS: Readonly<Record<string, readonly string[]>> = { gingerbread: ["superfreeze"], sawyer: ["sawswap"], hopper: ["pawnbounce"], stranger: ["gravity", "cyclone", "soulblade"] };
+export const KIT_EXTRA_TESTS: Readonly<Record<string, readonly string[]>> = { gingerbread: ["superfreeze"], clown: ["stack"], sawyer: ["sawswap"], hopper: ["pawnbounce"], stranger: ["gravity", "cyclone", "soulblade"] };
 
 /**
  * A test switch whose power waits on one move of the crowd's (Sawyer's Saw Swap, Nov 20: the check its position is set up for): the
@@ -822,7 +822,8 @@ export async function runBattle(
     }
     // (A step as the crowd's turn begins (Chandy's Dodge, Dash's Scramble Rush, his extra move, the funhouse): a timed one with nobody
     // at the screen (the Dodge's stand-in votes the safe square, so the battle goes on for the invariants; a hit ends it: chandy.test.ts)
-    // never changes the board; any other is checked as a position.)
+    // never changes the board, but one that edits it (Boingo's tower takes a piece off: BossStep.edits); any other, or one that edits, is
+    // checked as a position.)
     // (The crowd's own doing as its turn begins, before any step: the Dice Block's roll, tower-dice.test.ts.)
     if (!crowdRun) k.crowdTurn?.(r);
     const step = r.nextStep();
@@ -838,7 +839,7 @@ export async function runBattle(
       await r.playStep(engines);
       if (keptNow) keptAfter(keptNow, crowdBefore);
       note(step.kind);
-      if (!step.step.timed) await c.position(r, `the ${step.kind} step`);
+      if (!step.step.timed || step.step.edits) await c.position(r, `the ${step.kind} step`);
       else if (r.boards.get(r.state.boards[0]!)!.fen !== before) c.failures.push(`${where}: the ${step.kind} step changed the board`);
       continue;
     }

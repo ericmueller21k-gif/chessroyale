@@ -9,12 +9,12 @@
  * own on the turned board. Numbers: BOSS_POWERS.pie*, funhouse*. His art and moments are the app's (characters/clown.ts,
  * the pie in characters/effects/). docs/decisions/2026-11-12-boingo-face-pie.md.
  */
-import { BOSS_POWERS, type BossPowerSettings, type BossPowerState, type BossState, type SplatMark } from "@chessroyale/core";
+import { BOSS_POWERS, stackMaxMs, stackMedian, stackOutcome, stackRun, stackTapsFor, type BoingoStackDone, type BossPowerSettings, type BossPowerState, type BossState, type SplatMark } from "@chessroyale/core";
 import { playOnBoard } from "../boards.ts";
-import { applyMove, legalMoves, pieceAt, sideToMove, toSan } from "../rules.ts";
+import { applyMove, keptEnPassant, kingAttacked, legalMoves, pieceAt, sideToMove, toSan, withoutPiece } from "../rules.ts";
 import type { EngineLike } from "../runner.ts";
-import type { MoveScore } from "../uci.ts";
-import { heldBy, VALUE, bossPowers, from, moveLoss, pickOf, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
+import { stockfishRefuses, type MoveScore } from "../uci.ts";
+import { heldBy, VALUE, bossPowers, from, moveLoss, other, pickOf, powerRoll, to, turnOf, warnThenUnleash, type Battle, type BossRules, type Side } from "./base.ts";
 import { heldIn, marksStop, movePaths, type SquareMark } from "../board-layer.ts";
 
 /**
@@ -22,7 +22,7 @@ import { heldIn, marksStop, movePaths, type SquareMark } from "../board-layer.ts
  * pie in the piece's face, the two pieces of it landing on the squares behind (the app's PIE). The funhouse's is its own
  * screen, after the move he plays for the crowd: he pogos on, the board turns upside down, he speaks, the move lands, he goes.
  */
-export const BOINGO_FX = { pie: 2700, funhouse: 5200, spin: 2600 } as const;
+export const BOINGO_FX = { pie: 2700, funhouse: 5200, spin: 2600, stackResult: BOSS_POWERS.boingoStack.resultMs } as const;
 
 /**
  * The squares a move lands a piece on: its target, and castling's rook too (the review of the face pie, Nov 12: a rook could castle
@@ -223,6 +223,88 @@ export function funhousePlayed(boss: BossState, move: string, san: string): Boss
 export const shownAngle = (f: BossPowerState["funhouse"], turn: number, step: number = BOSS_POWERS.funhouseStepTurns): BoardAngle =>
   f && turn === f.turn && !f.move ? 0 : funhouseAngle(f, turn, step);
 
+// ---------------- His tower (his second ultimate, Dec 14) ----------------
+
+/**
+ * Which of his two ultimates comes next (Eric, Dec 14: the funhouse "but then this will be another one of his ults"): the first in a
+ * battle from the seed (50/50), then the other, by turns (`ults`: how many he's had this battle). The test switches pick one for
+ * every one: ?power=stack, ?power=funhouse.
+ */
+export function boingoUltimate(seed: number, ults: number, test = ""): "funhouse" | "stack" {
+  if (test === "stack" || test === "funhouse") return test;
+  const first = powerRoll(seed, "boingo-ult") < 0.5 ? "stack" : "funhouse";
+  return ults % 2 === 0 ? first : first === "stack" ? "funhouse" : "stack";
+}
+
+/** His tower is due: it came as this crowd turn began and its verdict hasn't landed (the crowd's turn waits for it). */
+export const stackDue = (boss: BossState | null | undefined): boolean => {
+  const st = boss?.powers?.stack;
+  return !!st && !boss!.result && st.turn === turnOf(boss!) && !st.done;
+};
+
+/**
+ * Taking the piece on `square` off the board now (`fen`, the crowd to move; Eric, Dec 14: "he takes one of your pawns"), checked as any
+ * change outside a move is: never a king, never one that leaves the side not to move in check (illegal) or gives the side to move a
+ * check it didn't have (the brief: "never a check-giving removal"), hands the side to move a promotion it didn't have, leaves it no
+ * legal move, or makes a position Stockfish refuses. The position after it, or null: it can't be taken.
+ */
+export function stackTake(fen: string, square: string): string | null {
+  const piece = pieceAt(fen, square);
+  if (!piece || piece.type === "k") return null;
+  const mover = sideToMove(fen);
+  let after: string;
+  try {
+    after = keptEnPassant(withoutPiece(fen, square));
+  } catch {
+    return null;
+  }
+  if (kingAttacked(after, other(mover)) || (!kingAttacked(fen, mover) && kingAttacked(after, mover))) return null;
+  const moves = legalMoves(after);
+  if (!moves.length) return null;
+  const promos = (ms: readonly string[]) => new Set(ms.filter((m) => m.length === 5).map((m) => m.slice(0, 4)));
+  const now = promos(moves);
+  const before = now.size ? promos(legalMoves(fen)) : now;
+  if ([...now].some((m) => !before.has(m))) return null;
+  return stockfishRefuses(after) ? null : after;
+}
+
+/**
+ * The piece his tower's verdict takes off (`fen`, the crowd to move; `crowd`, its side), by what the height did (stackOutcome): the top,
+ * one of his own pawns (Eric: "something that gives you a slight favor"); a pawn of yours; a stronger piece of yours, a rook, bishop or
+ * knight, never your queen or king (none he can take: a pawn); safe, none. Among those he can take (stackTake), the seed's pick (by
+ * square, so every device picks the same). Null: none.
+ */
+export function stackPick(fen: string, crowd: Side, outcome: BoingoStackDone["outcome"], seed: number, turn: number): { square: string; piece: string; side: Side; fen: string } | null {
+  const side: Side = outcome === "top" ? other(crowd) : crowd;
+  const kinds = outcome === "top" || outcome === "pawn" ? [["p"]] : outcome === "piece" ? [["r", "b", "n"], ["p"]] : [];
+  for (const want of kinds) {
+    const options: { square: string; piece: string; side: Side; fen: string }[] = [];
+    for (const f of "abcdefgh")
+      for (let r = 1; r <= 8; r++) {
+        const square = `${f}${r}`;
+        const pc = pieceAt(fen, square);
+        if (!pc || pc.color !== side || !want.includes(pc.type)) continue;
+        const after = stackTake(fen, square);
+        if (after) options.push({ square, piece: pc.type, side, fen: after });
+      }
+    if (options.length) return options[Math.floor(powerRoll(seed, "stack-take", turn) * options.length)]!;
+  }
+  return null;
+}
+
+/**
+ * The tower's verdict on everyone's runs (`runs`: each person's taps, by player id; core stackRun works each one out, a run the rules
+ * can't have counting as a miss on row 1). Bots never play it. Those who tapped count: the crowd's median height (an even count, the
+ * lower middle); none tapped but someone was there, 0 (nobody stopped a row); nobody at all (the sims, the kit), nothing happens.
+ */
+export function stackVerdict(runs: Readonly<Record<string, unknown>>, players: readonly string[]): { height: number; runs: number } | null {
+  const sent = players.filter((id) => runs[id] !== undefined);
+  if (!sent.length) return null;
+  const tapped = sent.filter((id) => !(Array.isArray(runs[id]) && (runs[id] as unknown[]).length === 0));
+  const heights = tapped.map((id) => stackRun(runs[id]).height);
+  return { height: stackMedian(heights) ?? 0, runs: tapped.length };
+}
+
 /** Boingo: the pie in a piece's face (its two squares behind pied, a splat on it, a second freezes it), and the funhouse turning the board round. */
 export const BOINGO: BossRules = {
   id: "clown",
@@ -240,6 +322,21 @@ export const BOINGO: BossRules = {
       crowdMove: true,
       ultimate: true,
     },
+    // (His tower, as the crowd's turn begins (the clocks stopped): each person plays it on their own device; the verdict on everyone's
+    // runs takes a piece off, or none. Nobody at the screen (the sims, the kit): nothing happens.)
+    {
+      kind: "stack",
+      when: "crowdTurn",
+      ultimate: true,
+      due: (b) => boingoBattle.stackDue(b),
+      apply: (b, runs, _kind, only) => boingoBattle.finishStack(b, runs && typeof runs === "object" ? (runs as Record<string, unknown>) : {}, only),
+      // (Nobody at the screen (the test kit, a played-out rest): each person still in plays a run from the seed, so the kit sees its
+      // verdicts take pieces off. Bots never play it: a battle of bots only, nothing happens.)
+      timed: { inputs: "taps", timeline: () => ({ total: stackMaxMs() }), standIn: (b) => boingoBattle.stackStandIn(b) },
+      moment: (done) => ((done as BoingoStackDone | null)?.outcome && (done as BoingoStackDone).outcome !== "none" ? "stackResult" : null),
+      edits: true,
+      holdsFocus: true,
+    },
   ],
   wearOff(next, t) {
     // The pies after their turn; the freeze after its turn (or once its piece is gone); a mark whose piece is gone.
@@ -251,16 +348,21 @@ export const BOINGO: BossRules = {
     if (next.splats?.length) next.splats = marksStanding(next.splats, t.fen, t.crowd);
   },
   ultimate(next, t) {
-    const now = warnThenUnleash(next, t);
-    if (now) {
+    // (Which one, by turns from the seed (boingoUltimate): the same from its warning to its coming, as `ults` counts it only once it's come.
+    // ?power=stack brings the tower early as ?power=funhouse does the funhouse.)
+    const which = boingoUltimate(t.seed, next.ults ?? 0, t.test);
+    next.boingoUlt = which;
+    const now = warnThenUnleash(next, which === "stack" ? { ...t, ultimate: "stack" } : t);
+    if (now && which === "stack") next.stack = { turn: t.turn };
+    else if (now) {
       // (The side of its quarter turn, from the seed: the same on every screen.)
       // (Its moment is the move he plays for the crowd: its event is added when it's played, funhousePlayed.)
       next.funhouse = { turn: t.turn, side: powerRoll(t.seed, "funhouse-side", t.turn) < 0.5 ? 90 : 270 };
     }
     return now;
   },
-  // The funhouse runs until the board is back where it started (the meter fills again from then).
-  ultimateRunning: (p, turn, s) => !!p.funhouse && turn < funhouseEnds(p.funhouse, s.funhouseStepTurns),
+  // The funhouse runs until the board is back where it started (the meter fills again from then); the tower, its own turn.
+  ultimateRunning: (p, turn, s) => (!!p.funhouse && turn < funhouseEnds(p.funhouse, s.funhouseStepTurns)) || (!!p.stack && turn <= p.stack.turn),
   // Each later step turns the board as its crowd turn begins: to his side, to the other side, then back.
   everyTurn(next, t) {
     const f = next.funhouse;
@@ -296,7 +398,8 @@ export const BOINGO: BossRules = {
     return frozen || pies.length ? { pieces: frozen?.pieces ?? [], squares: pies } : null;
   },
   stopReason: (boss, fen, m) => (marksStop({ squares: pieMarks((boss.powers?.pies ?? []).map((x) => x.square)) }, fen, m) ? "pie" : null),
-  powerTurn: (boss) => piedSquares(boss).length > 0 || !!boss.powers!.frozen || boardAngle(boss) !== 0,
+  // (The tower's turn, once it took a piece off: a power turn, as any change outside a move.)
+  powerTurn: (boss) => piedSquares(boss).length > 0 || !!boss.powers!.frozen || boardAngle(boss) !== 0 || (boss.powers!.stack?.turn === boss.powers!.turn && !!boss.powers!.stack.done?.square),
   // The frozen piece is iced (held, as Ginger's freeze; on screen buried in his pie's cream), through the boss's turn after it too.
   iced: (boss) => (boss.powers!.frozen ? [boss.powers!.frozen.square] : []),
   // The marks follow every move, his and the crowd's (the funhouse's move for the crowd too).
@@ -312,7 +415,7 @@ export const BOINGO: BossRules = {
     const splats = marksStanding(p.splats, b.boards.get(b.state.boards[0]!)!.fen, boss.crowdSide);
     if (splats.length < p.splats.length) b.state = { ...b.state, boss: { ...boss, powers: { ...p, splats } } };
   },
-  view: (p) => ({ splats: (p.splats ?? []).map((m) => ({ ...m })) }),
+  view: (p) => ({ splats: (p.splats ?? []).map((m) => ({ ...m })), stack: p.stack ? { ...p.stack, ...(p.stack.done ? { done: { ...p.stack.done } } : {}) } : null, ...(p.boingoUlt ? { boingoUlt: p.boingoUlt } : {}) }),
 };
 
 // ---------------- The funhouse's move in a match ----------------
@@ -378,8 +481,56 @@ function leavesQueen(fen: string, m: MoveScore): boolean {
   return target?.type === "q" && target.color === mover;
 }
 
-/** His part in the match runner (his sheet's funhouse step: MatchRunner's nextStep, playStep and applyStep). */
+/** His part in the match runner (his sheet's funhouse and tower steps: MatchRunner's nextStep, playStep and applyStep). */
 export const boingoBattle = {
+  /** His tower is due as this crowd turn begins (the crowd's turn waits for its verdict). */
+  stackDue(b: Battle): boolean {
+    return stackDue(b.state.boss) && !b.finalGameOver() && !b.bossToMove();
+  },
+
+  /** Each person still in, with nobody at the screen: a run of a height from the seed (0 to the top), straight up (stackTapsFor). */
+  stackStandIn(b: Battle): Record<string, number[]> {
+    const p = b.state.boss?.powers;
+    const turn = p?.stack?.turn ?? 0;
+    const out: Record<string, number[]> = {};
+    for (const pl of b.alive()) if (!pl.isBot) out[pl.id] = stackTapsFor(Math.floor(powerRoll(p?.seed ?? 0, "stack-stand-in", turn, pl.id) * 9));
+    return out;
+  },
+
+  /**
+   * The tower's verdict (applyStep: online the lobby's runs, each checked as it came; solo yours, `only`): the height (stackVerdict), what
+   * it does (stackOutcome) and the piece it takes off (stackPick), the board changed outside a move (a base) and the event its moment
+   * plays (`stackResult`). The piece's splat mark goes with it. Nobody played: nothing happens, and no moment. Returns the verdict.
+   */
+  finishStack(b: Battle, runs: Readonly<Record<string, unknown>>, only?: string): BoingoStackDone | null {
+    const boss = b.state.boss!;
+    const p = boss.powers!;
+    const st = p.stack;
+    if (!st || st.done || st.turn !== turnOf(boss)) return st?.done ?? null;
+    const players = b
+      .alive()
+      .filter((pl) => !pl.isBot && (only === undefined || pl.id === only))
+      .map((pl) => pl.id);
+    const v = stackVerdict(runs, players);
+    const id = b.state.boards[0]!;
+    const board = b.boards.get(id)!;
+    const outcome = v ? stackOutcome(v.height) : "none";
+    const pick = v && outcome !== "safe" ? stackPick(board.fen, boss.crowdSide, outcome, p.seed, st.turn) : null;
+    if (pick) {
+      const ply = board.history.length;
+      b.boards.set(id, { ...board, fen: pick.fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: pick.fen }] });
+    }
+    const done: BoingoStackDone = { height: v?.height ?? 0, runs: v?.runs ?? 0, outcome, ...(pick ? { square: pick.square, piece: pick.piece, side: pick.side } : {}) };
+    // (Solo keeps your taps with the height: a Battle Tower floor's result sends them, and the server works the height out again.)
+    const mine = only !== undefined && Array.isArray(runs[only]) ? { taps: (runs[only] as unknown[]).filter((x): x is number => typeof x === "number") } : {};
+    const stacks = v ? [...(p.stacks ?? []), { height: done.height, ...mine }] : (p.stacks ?? []);
+    const splats = pick && p.splats?.length ? marksStanding(p.splats, b.boards.get(id)!.fen, boss.crowdSide) : p.splats;
+    const frozen = pick && p.frozen?.square === pick.square ? null : p.frozen;
+    const events = v ? [...p.events, { kind: "stackResult" as const, turn: p.turn, height: done.height, ...(pick ? { square: pick.square, shape: pick.piece as "p" | "n" | "b" | "r" } : {}) }] : p.events;
+    b.state = { ...b.state, boss: { ...boss, powers: { ...p, stack: { ...st, done }, stacks, ...(splats ? { splats } : {}), frozen, events } } };
+    return done;
+  },
+
   /** The boss plays the crowd's move this turn (its funhouse's first), before the crowd picks. */
   funhouseDue(b: Battle): boolean {
     return funhouseDue(b.state.boss) && !b.finalGameOver() && !b.bossToMove();

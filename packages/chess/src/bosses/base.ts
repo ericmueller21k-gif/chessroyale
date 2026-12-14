@@ -671,8 +671,13 @@ export interface BossStep {
    * after his own move; Dash's Rush and his extra move after it, at any boss's turn change); then the order goes on.
    */
   holdsFocus?: boolean;
-  /** The timed ones (Lights out, the Rush, the Dodge): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
+  /** The timed ones (Lights out, the Rush, the Dodge, Boingo's tower): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
+  /**
+   * What came of it can change the board outside a move (Boingo's tower takes a piece off): on a floor of several, every boss then lets
+   * go of a tracked piece no longer where he tracks it (BossRules.followBoard), as after a Dice Block's roll.
+   */
+  edits?: boolean;
   /**
    * By the kind due: it's his ultimate (or comes with it: Hollow's and Dash's extra moves), so the quiet around an ultimate never holds
    * it (BOSS_POWERS.ultQuiet). Any other step waits while the window holds (the runner's dueStep), unless it's `owed`.
@@ -727,8 +732,8 @@ export const pickOf = (answer: StepAnswer | null): string | null => (typeof answ
 
 /** A timed step (BossStep.timed): its timeline, the input each person gives, and what a person who isn't at the screen gives. */
 export interface TimedStep {
-  /** Each person's input: the pieces they missed (a count), their placements (square to piece), the square they voted. */
-  inputs: "misses" | "placements" | "square";
+  /** Each person's input: the pieces they missed (a count), their placements (square to piece), the square they voted, their taps (Boingo's tower: ms each). */
+  inputs: "misses" | "placements" | "square" | "taps";
   /** Its beats (ms from its start; `ended`: when each round ended, for a step whose rounds end early), the same on the server and every screen. */
   timeline(b: Battle, ended?: readonly (number | undefined)[]): { total: number };
   /** It begins (the clocks stop): what it sets up (Lights out's rounds). Left out: it set itself up as it came. */

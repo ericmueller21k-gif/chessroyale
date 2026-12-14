@@ -78,7 +78,7 @@ export interface BossInfo {
 }
 
 /** The boss powers there are: a passive (or opening) and an ultimate per boss. */
-export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm";
+export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | "candle" | "dark" | "lightsout" | "blocks" | "bounce" | "cuts" | "boardsaw" | "drag" | "showdown" | "nohelp" | "bullet" | "tusks" | "slam" | "leapfrog" | "carrotpatch" | "camouflage" | "repaint" | "moonbeam" | "fullmoon" | "seeds" | "water" | "balloons" | "hoops" | "draft" | "crease" | "revision" | "scraps" | "gnaw" | "clockslap" | "scramble" | "rush" | "clockfit" | "popoff" | "split" | "dough" | "goldplate" | "lockon" | "dodge" | "scatter" | "beam" | "shields" | "rapidfire" | "queenlock" | "superfreeze" | "sawswap" | "pawnbounce" | "train" | "fall" | "frostfire" | "storm" | "stack";
 /**
  * Every power, for the test switch (?power=<id>: a boss's ultimate comes early; its passive as usual, but for Wrangler's
  * drag and Alfil's Tusks, which come sooner and more often, the hopper's Leapfrog, whose battle starts with a hop due
@@ -104,7 +104,7 @@ export type PowerId = "freeze" | "blizzard" | "pie" | "funhouse" | "sparkler" | 
  * Birdie's ?power=train brings his train's warning as every crowd turn begins from the second (no cooldown); ?power=fall brings his
  * fall at the start of his turn after the crowd's second move (the warning's train first, if it rides then).
  */
-export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm"];
+export const POWER_IDS: readonly PowerId[] = ["freeze", "blizzard", "pie", "funhouse", "sparkler", "candle", "dark", "lightsout", "blocks", "bounce", "cuts", "boardsaw", "drag", "showdown", "nohelp", "bullet", "tusks", "slam", "leapfrog", "carrotpatch", "camouflage", "repaint", "moonbeam", "fullmoon", "seeds", "water", "balloons", "hoops", "draft", "crease", "revision", "scraps", "gnaw", "clockslap", "scramble", "rush", "clockfit", "popoff", "split", "dough", "goldplate", "lockon", "dodge", "scatter", "beam", "shields", "rapidfire", "queenlock", "superfreeze", "sawswap", "pawnbounce", "train", "fall", "frostfire", "storm", "stack"];
 /**
  * Test switches that aren't a power of their own (?power=<id>), for one boss's moments: Dash's stall skit early (`stall`: its slam and
  * fake move a few seconds into the first move it can come on), his lying-down clock tap from the first move (`clocktap`) and his
@@ -670,6 +670,16 @@ export interface BossPowerState {
    * crowd's move he played for it on that first turn (Eric, Oct 12: "the forced move is the joke"), once played.
    */
   funhouse?: { turn: number; side: 90 | 270; move?: string; san?: string } | null;
+  /**
+   * Boingo's tower, his second ultimate (Eric, Dec 14; core stack.ts, chess bosses/boingo.ts): his ultimates take turns, the first
+   * from the seed. The last one this battle: the crowd turn it came (it plays as that turn begins, the clocks stopped), and once
+   * it's over its verdict (BoingoStackDone). `stacks`: every tower's height this battle, in order, and in solo your taps for it (a Battle
+   * Tower floor's tickets: the solo result sends them, the server works each height out again).
+   */
+  stack?: BoingoStack | null;
+  stacks?: { height: number; taps?: number[] }[];
+  /** Which of Boingo's two ultimates his next warning (or the test trigger) brings, from the seed and how many he's had (boingoUltimate). */
+  boingoUlt?: "funhouse" | "stack";
   /**
    * The meter's charge from time, the judged eval and the God King's strikes (rage points, never coming down); the
    * boss's material lost adds to it (BOSS_POWERS.ragePerMaterial a point). `judged`: the crowd's expected score after its
@@ -1457,6 +1467,26 @@ export interface DashState {
  * screens see them moved: the game's board never changes. `correct`: how many of the six the crowd put back (its people's mean,
  * its bots' too; solo, yours alone), once it's over; under BOSS_POWERS.dashScramble.needCorrect, his extra move (`extra`).
  */
+/** Boingo's tower (BossPowerState.stack): the crowd turn it came, and its verdict once it's over (`done`). */
+export interface BoingoStack {
+  turn: number;
+  done?: BoingoStackDone;
+}
+
+/**
+ * Boingo's tower's verdict: the height counted (the crowd's median; solo, yours), how many runs it was counted from (0: nobody played,
+ * nothing happens), what it did (core stackOutcome), and the piece taken off the board for it (`square`, `piece`, whose: `side`; none:
+ * nothing could be taken, or nothing to take).
+ */
+export interface BoingoStackDone {
+  height: number;
+  runs: number;
+  outcome: "top" | "safe" | "pawn" | "piece" | "none";
+  square?: string;
+  piece?: string;
+  side?: "w" | "b";
+}
+
 export interface DashRush {
   at: number;
   moves: { from: string; to: string; piece: string }[];
@@ -2069,6 +2099,9 @@ export type PowerEventKind =
   | "stormIce"
   | "stormFire"
   | "stormBurn"
+  // Boingo's tower's verdict (Dec 14): `height` the rows stacked; `square` and `shape` the piece taken off for it (his pawn at the top,
+  // else one of the crowd's), none when nothing could be taken.
+  | "stackResult"
   // His Gravity Well (Dec 10): at the start of his turn, after the crowd's move, before his (the pieces it pulled: `stranger.well`).
   | "gravity"
   // His Soul Blade (Dec 13): at the start of his turn, after the crowd's move, before his (`square` his minor, `shape` its kind, `squares`
