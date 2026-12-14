@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SIGN_IN } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
+import { funnelCounts } from "../src/funnel.ts";
 import { identityHashes } from "../src/identity.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -129,6 +130,17 @@ describe("Google after an email sign-up, and two tabs signing in (the outside au
     expect((await getUser(sql, b.id))!.email).toBe("b@example.com");
     expect(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(gia.id)).toEqual({ n: 1 });
   });
+
+  // (The guest mark, Dec 14: funnel.ts, api.ts GUEST_COOKIE. Its count is in the new account's batch, so the tab that loses counts nothing.)
+  for (const kind of ["email", "google"] as const)
+    it(`two tabs of a browser with the guest mark making the same new account by ${kind}: one account, counted once as a sign-up and once as one after a guest trial`, async () => {
+      const { sql, db } = await setup();
+      const value = kind === "email" ? "kim@example.com" : "sub-kim";
+      const [a, b] = await Promise.all([1, 2].map(() => signInWithIdentity(sql, null, kind, value, { afterGuest: true }, 1000)));
+      expect(a!.id).toBe(b!.id);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+      expect(await funnelCounts(sql, 1000)).toMatchObject({ today: { signup: 1, signupAfterGuest: 1 } });
+    });
 });
 
 describe("email codes", () => {

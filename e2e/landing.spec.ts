@@ -275,6 +275,8 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   page.on("request", (r) => void (r.url().endsWith("/api/auth/guest-start") && taps.push(r.method())));
   await page.getByRole("button", { name: "Play as a guest" }).click();
   await counted;
+  // (Its answer leaves the guest mark, so a sign-up on this browser later counts as one after a guest trial: funnel.ts, Dec 14.)
+  await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === "hc_guest")?.value).toBe("1");
   await expect(page.getByRole("radiogroup", { name: "RANKED" }).locator('[aria-checked="true"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeDisabled();
   await pickMode(page, "50 v 50");

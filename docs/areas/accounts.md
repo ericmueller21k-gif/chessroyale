@@ -23,6 +23,12 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
   signed-in account. Tests: `server/test/guest-limits.test.ts` (the gate, each locked route, nothing stored), app `guest-trial.test.ts`,
   `e2e/landing.spec.ts`.
+- **The guest mark** (Dec 14, [note](../decisions/2026-12-14-guest-signup-count.md)): POST `/api/auth/guest-start`'s answer ("Play as a
+  guest", not from a signed-in account) sets `hc_guest=1` (api.ts `GUEST_COOKIE`, HttpOnly, `GUEST.markDays` 30). A new account made while
+  it's there, by email or Google, also counts `signupAfterGuest` in its INSERT batch (`SignInExtra.afterGuest`); every sign-in (`signInAs`)
+  clears it. An unverified mark: it feeds only that count. Never set or read in the EU, the EEA, the UK or Switzerland, nor where the
+  country is unknown (`GUEST.markNotIn`, `request.cf.country`: api.ts `guestMarkHere`; consent rules for device storage). Tests:
+  `funnel.test.ts`, `sign-in-races.test.ts`, `e2e/landing.spec.ts`.
 - **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
   browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
@@ -59,7 +65,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   an account that has a Google account keeps it (another Google account with its address is its own account). `signInBan` checks the
   account a link would reach as the one signing in, and the account evasion makes (`evasionAccount`) never links, so a banned account's
   admin ban is never written over as evasion. **A guest never signs up in place** since Dec 14: the API passes only a signed-in account to a sign-in (`joining`), so a guest's new
-  email or Google id makes a new account, counted as a sign-up. signInOnce's guest branch (its session delete and the
+  email or Google id makes a new account, counted as a sign-up. signInOnce's guest branch (its session delete and its
   `signupAfterGuest` count) is deleted ([note](../decisions/2026-12-14-guest-signup-in-place-deleted.md)); a signed-in account adding its
   first email or Google id keeps its other devices' sessions. **Two tabs at once** (Dec 4): adding an email or Google account only fills an empty one (each
   batch starts with a guard on the row, `stillSo`); a sign-in whose batch fails runs once more on the row as it is now, as if it had

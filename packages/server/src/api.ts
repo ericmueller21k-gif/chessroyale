@@ -33,7 +33,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -170,6 +170,21 @@ const NEXT_COOKIE = "hc_next";
  * keeps "too young" in its storage too, and each puts the other back.
  */
 export const AGE_COOKIE = "hc_age";
+/**
+ * The guest mark (Eric, Dec 14: "so we can see if guests are signing up or not"; funnel.ts): "1", set by the answer to "Play as a guest"
+ * (POST /api/auth/guest-start) for GUEST.markDays, cleared by every sign-in (signInAs). A new account made while it's there also counts
+ * `signupAfterGuest`, in the same batch as `signup` (accounts.ts signInOnce); an evasion account, banned as it's made, doesn't. It's an
+ * unverified mark from the browser (anyone can set or clear it): it only feeds that count, never a reward, a limit or anything a player sees.
+ * Never set or read where GUEST.markNotIn says (the EU, the EEA, the UK, Switzerland, or an unknown country): guestMarkHere.
+ */
+export const GUEST_COOKIE = "hc_guest";
+/** Whether the guest mark may be set or read for this request: only where Cloudflare places it in a known country outside GUEST.markNotIn. */
+export const guestMarkHere = (request: Request): boolean => {
+  const c = countryOf(request);
+  return c !== null && !GUEST.markNotIn.includes(c);
+};
+/** Whether a sign-in brings the guest mark (and may count it): guestMarkHere, and the cookie. */
+const guestMarked = (request: Request): boolean => guestMarkHere(request) && readCookie(request, GUEST_COOKIE) === "1";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
@@ -516,6 +531,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       await endSession(sql, token);
     }
     headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    // (The guest mark has done its job once the browser signs in, whatever account it lands on. Cleared in every country: one a browser
+    // brought into the EU goes too.)
+    if (readCookie(request, GUEST_COOKIE) !== null) headers.append("set-cookie", cookie(GUEST_COOKIE, "", 0));
     if (redirect) {
       headers.set("location", redirect);
       return new Response(null, { status: 302, headers });
@@ -669,7 +687,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     }
     if (!finish) return askAgeFirst();
     if (ban) return refuse(await evasionAccount(sql, "email", address, {}, ban, answered, now));
-    const user = answered ? await signInWithIdentity(sql, joining, "email", address, {}, now) : await signInIfAnswered(sql, joining, "email", address, {}, now);
+    const mark = { afterGuest: guestMarked(request) };
+    const user = answered ? await signInWithIdentity(sql, joining, "email", address, mark, now) : await signInIfAnswered(sql, joining, "email", address, mark, now);
     // (The account went between the two reads: asked first, and the code's used: the finish fails and the player sends a new code.)
     // (The email boxes, sent with this check: kept by the account it makes.)
     return user ? signInAs(user, answered, undefined, signUpChoices(b.emails)) : askAgeFirst();
@@ -747,7 +766,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return new Response(null, { status: 302, headers });
     }
     if (ban && (answered || (await answeredSignIn(sql, joining, "google", claims.sub)))) return refuse(await evasionAccount(sql, "google", claims.sub, extra, ban, answered, now));
-    const user = ban ? null : answered ? await signInWithIdentity(sql, joining, "google", claims.sub, extra, now) : await signInIfAnswered(sql, joining, "google", claims.sub, extra, now);
+    const marked = { ...extra, afterGuest: guestMarked(request) };
+    const user = ban ? null : answered ? await signInWithIdentity(sql, joining, "google", claims.sub, marked, now) : await signInIfAnswered(sql, joining, "google", claims.sub, marked, now);
     if (!user) {
       // Asked first (?signin=age-google): nothing was made or kept, not even who the Google account is. After the answer the app
       // goes to Google again (one more pick of the account), and this time the callback finishes. This trip's state is spent.
@@ -775,10 +795,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
 
   // POST /api/auth/guest-start (Eric, Dec 3): "Play as a guest" on the landing page, counted for the day (funnel.ts: a number, nothing about
   // who). Never from a signed-in account. (Since Dec 14 a guest has no session where sign-in is set up: its tap counts without one. The
-  // one write a guest's device makes, and it's ours: the day's count.)
+  // one write a guest's device makes, and it's ours: the day's count.) Its answer leaves the guest mark (GUEST_COOKIE, Dec 14), so a sign-up
+  // on this browser later counts as one after a guest trial; not where guestMarkHere says no (the EU, the EEA, the UK, Switzerland, unknown).
   if (path === "/api/auth/guest-start" && request.method === "POST") {
-    if (!isSignedIn(current)) await countFunnel(sql, "guest", now);
-    return json({ ok: true });
+    if (isSignedIn(current)) return json({ ok: true });
+    await countFunnel(sql, "guest", now);
+    return json({ ok: true }, 200, guestMarkHere(request) ? { "set-cookie": cookie(GUEST_COOKIE, "1", GUEST.markDays * 86_400) } : {});
   }
 
   if (!current) return json({ message: "No account on this device yet." }, 401);

@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 13, 2026";
+export const UPDATED = "December 14, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -307,11 +307,14 @@ export function Privacy() {
         For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
         Keeping matches fair, stopping cheating and ban dodging, fixing bugs, keeping the servers safe and showing your country's flag in
         1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
-        is based on consent, because there are no ads, no ad tracking and no analytics.
+        is based on consent, because there are no ads, no ad tracking and no analytics services.
       </p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>We only store what the game needs to work, so there's nothing to accept and nothing from other companies.</p>
+      <p>
+        We only store what the game needs to work. The one exception is hc_guest, a cookie that helps us count how many guests sign up, and we
+        don't set it in the EU, the EEA, the UK or Switzerland. There's nothing to accept, and none of it comes from other companies.
+      </p>
       <ul>
         <li>
           <strong>hc_session</strong> keeps you signed in, for a year.
@@ -329,6 +332,11 @@ export function Privacy() {
         <li>
           <strong>hc_age</strong> holds only whether you're {AGE_GATE.minAge} or older, never your birth date, for up to{" "}
           {AGE_GATE.tooYoungDays} days.
+        </li>
+        <li>
+          <strong>hc_guest</strong> says only that this browser chose to play as a guest. It lasts {GUEST.markDays} days, or until you sign
+          in. If you make an account while it's there, we add one to a daily count of guests who signed up, and that count doesn't say who you
+          are.
         </li>
         <li>
           <strong>Local storage</strong> keeps your settings, the game you're in so you can come back to it, and an "under{" "}

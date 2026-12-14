@@ -582,8 +582,9 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   most frequent errors of the last 7 days (the last 24 hours' first, then the newest), with their versions, first and
   last seen, and the latest diagnostics a tap away; a search by message (`?q=`); player reports by id (`?report=ID`)
   and the latest 50, all or of one kind (`?kind=bug|feedback|idea`: the ideas as a list), a bug's with its full
-  diagnostics. Its "Front door" section (`funnel.ts`, Dec 3) counts guest starts from the landing page and sign-ups, today and the last
-  7 days; "Sign-ups after playing as a guest" went on Dec 14 ([note](../decisions/2026-12-14-guest-signup-in-place-deleted.md)).
+  diagnostics. Its "Front door" section (`funnel.ts`, Dec 3) counts guest starts from the landing page, sign-ups and, since Dec 14,
+  "Sign-ups after a guest trial" (a new account made on a browser with the guest mark: [accounts.md](accounts.md), "The guest mark";
+  [note](../decisions/2026-12-14-guest-signup-count.md)), today and the last 7 days.
 - **The Hidden Boss's fights** (Dec 14, Eric's measuring stick; [bosses.md](bosses.md), "His measuring stick";
   [decision](../decisions/2026-12-14-recluse-stats.md)): a section of `/admin/ops` (`ops-admin.ts` `recluseSection`, from
   `recluse-stats.ts` `fightsView`): his online fights of the last `RECLUSE_STATS.days` (30; `?fights=N`, up to `maxDays`), test fights
