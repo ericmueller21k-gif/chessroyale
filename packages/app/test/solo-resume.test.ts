@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_ADMIN_FIRST, DEFAULT_SETTINGS, RAID_SETTINGS, SOLO_ABANDON, ownMoves, type Settings } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, type Settings } from "@chessroyale/core";
 import { BIRDIE_BEATS, MatchRunner, birdieTurnLayout, START_FEN, chooseRush, dodgeArena, dodgeTimeline, legalMoves, lightsOutTimeline, lineSquares, powerWinShowMs, rushBeats, rushTimeline, type UciEngine } from "@chessroyale/chess";
 import { KEPT_ENDED, account, askForfeitFirst, forfeitKeptSolo, keptSoloOpen, loadAccount, offerKeptSolo, reofferKeptSolo, takeKeptSolo } from "../src/account.ts";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
@@ -427,7 +427,7 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
   // resumed from before it was seen. The rule, walked: every timed power and moment, in Boss alone and a Solo raid, checked at every update
   // that reaches the screen, and at every beat a timed moment shows by the clock alone, against the kept game as a rejoin would read it.
   for (const bots of [false, true])
-    for (const [bossId, power] of [["chandy", "dodge"], ["dash", "rush"], ["hollow", "lightsout"]] as const)
+    for (const [bossId, power] of [["chandy", "dodge"], ["dash", "rush"], ["hollow", "lightsout"], ["clown", "stack"]] as const)
       it(`keep before show: ${bots ? "a Solo raid" : "Boss alone"} against ${bossId}, its ${power}, the King's call, a power-up${bots ? ", the bots' picks" : ""}: every update kept before it shows, and a rejoin mid-${power} opens it there`, async () => {
         const admins = BOSS_ADMIN_FIRST as string[];
         const was = admins.indexOf(bossId);
@@ -439,17 +439,19 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
           const seen = new Set<string>();
           let checks = 0;
           const note = (ok: boolean, what: string, tick = false) => void (!ok && problems.length < 6 && problems.push(`${what} (${tick ? "a tick" : "an update"}: ${m.phase.kind}, move ${m.moves.length})`));
-          type Moment = { kind: "dodge"; at: number; mine?: string } | { kind: "rush"; at: number; places: Record<string, string> } | { kind: "lights"; at: number; rounds: { ms: number; endedAt?: number; answers?: string[] }[] };
+          type Moment = { kind: "dodge"; at: number; mine?: string } | { kind: "rush"; at: number; places: Record<string, string> } | { kind: "lights"; at: number; rounds: { ms: number; endedAt?: number; answers?: string[] }[] } | { kind: "stack"; at: number; taps: number[] };
           const momentOf = (x: SoloMatch): Moment | null => {
-            const p = x.phase as { kind: string; dodge?: { at: number; mine?: string }; rush?: { at: number; places: Record<string, string> }; lights?: { at: number; rounds: { ms: number; endedAt?: number; answers?: string[] }[] } };
+            const p = x.phase as { kind: string; dodge?: { at: number; mine?: string }; rush?: { at: number; places: Record<string, string> }; lights?: { at: number; rounds: { ms: number; endedAt?: number; answers?: string[] }[] }; stack?: { at: number; taps: number[]; doneAt?: number } };
             if (p.kind !== "boss") return null;
-            return p.dodge ? { kind: "dodge", ...p.dodge } : p.rush ? { kind: "rush", ...p.rush } : p.lights ? { kind: "lights", ...p.lights } : null;
+            // (Boingo's tower is timed until its verdict; after it, its moment is a plain show.)
+            return p.dodge ? { kind: "dodge", ...p.dodge } : p.rush ? { kind: "rush", ...p.rush } : p.lights ? { kind: "lights", ...p.lights } : p.stack && p.stack.doneAt === undefined ? { kind: "stack", at: p.stack.at, taps: p.stack.taps } : null;
           };
           // (What each screen shows by the clock alone, with no update, ms from the moment's start: its timeline's beats, the list its
           // screen draws by: the Dodge's lines and teleports, each piece of the Rush's sweep and its end, Lights out's drop and rounds.)
           const beats = (v: Moment): readonly number[] => {
             if (v.kind === "dodge") return dodgeTimeline().beats;
             if (v.kind === "rush") return rushBeats(m.runner.state.boss!.powers!.dash!.rush!);
+            if (v.kind === "stack") return stackBeats(v.taps);
             return lightsOutTimeline(v.rounds, m.settings.lateGraceMs).beats;
           };
           const check = (tick: boolean) => {
@@ -489,6 +491,7 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
             if (v.kind === "dodge") note(mine === v.mine, "the Dodge's vote kept");
             if (v.kind === "rush") note(JSON.stringify((mine as { places?: unknown })?.places ?? {}) === JSON.stringify(v.places), "the Rush's placements kept");
             if (v.kind === "lights") note(((mine as { endedAt?: unknown[] })?.endedAt?.length ?? 0) === v.rounds.filter((r) => r.answers).length, "Lights out's rounds over kept");
+            if (v.kind === "stack") note(JSON.stringify((mine as { taps?: unknown })?.taps ?? []) === JSON.stringify(v.taps), "the tower's taps kept");
           };
           m.subscribe(() => check(false));
           m.start();
@@ -532,6 +535,11 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
             if (v?.kind === "rush" && Object.keys(v.places).length === 0 && Date.now() - v.at >= rushTimeline().placeAt + 500) {
               const first = m.runner.state.boss!.powers!.dash!.rush!.moves[0]!;
               m.rushPlace(first.from, first.from);
+            }
+            // (Boingo's tower: a tap on each row 600 ms after it starts, until the run ends.)
+            if (v?.kind === "stack") {
+              const start = stackRowStarts(v.taps, BOSS_POWERS.boingoStack.introMs)[v.taps.length];
+              if (start !== undefined && stackTapMs(v.taps, Date.now() - v.at) !== null && Date.now() - v.at >= start + 600) m.stackTap();
             }
             if (v?.kind === "lights") {
               const tl = lightsOutTimeline(v.rounds, m.settings.lateGraceMs);
