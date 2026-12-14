@@ -1589,14 +1589,28 @@ export const BATTLE_TOWER = {
    */
   bossFloors: { 10: "stranger", 20: "stranger", 30: "stranger", 40: "stranger", 50: "stranger", 60: "stranger", 70: "stranger", 80: "stranger", 90: "stranger" } as Readonly<Record<number, string>>,
   /**
-   * Which ultimate a boss of his own floors brings on each of them (Eric, Dec 10: "every 10 levels he'll be back, but he'll have like
-   * some new moves ... he uses this ult instead of his other like fire and ice one"): his floors in order take these by turns (the
-   * Stranger: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80), until more are made. Outside the tower he keeps
-   * his roster ultimate (the storm). core tower.ts floorUltimate; docs/decisions/2026-12-10-stranger-gravity-well.md.
-   * (His third, Soul Blade, is "soulblade" in this list's words, built and on no floor yet: Eric, Dec 13, "floor 30 or whatever, where
-   * we might add that. I'll have to think about it". docs/decisions/2026-12-14-stranger-soul-blade.md.)
+   * Which ultimates a boss of his own floors brings on each of them, in order (Eric, Dec 10: "every 10 levels he'll be back, but he'll
+   * have like some new moves"; Dec 14, Soul Blade: "add this to floor 20 and 30 versions of him, at most once per game, but comes 2nd to
+   * his gravity ult in floor 20, comes first at floor 30, on floor 30 he uses 2 of his 3 ults every game and thereafter"): one entry per
+   * floor of his, in floor order (10, 20, … 90), the last repeating. An entry of one is that ultimate alone at its own cap (floor 10: his
+   * storm, up to stormMax); of two or more, each once, in that order (the battle's ultMax is their count). Words: "storm", "gravity"
+   * (Gravity Well), "soulblade" (Soul Blade). Floor 20: Gravity Well, then Soul Blade; 30 and after: Soul Blade, then the storm and
+   * Gravity Well by turns (the storm on 30, 50, 70, 90; the well on 40, 60, 80). Outside the tower he keeps his roster ultimate (the
+   * storm). core tower.ts floorUltimates; docs/decisions/2026-12-14-stranger-floor-ults.md.
    */
-  bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
+  bossFloorUltimates: {
+    stranger: [
+      ["storm"],
+      ["gravity", "soulblade"],
+      ["soulblade", "storm"],
+      ["soulblade", "gravity"],
+      ["soulblade", "storm"],
+      ["soulblade", "gravity"],
+      ["soulblade", "storm"],
+      ["soulblade", "gravity"],
+      ["soulblade", "storm"],
+    ],
+  } as Readonly<Record<string, readonly (readonly string[])[]>>,
   /**
    * Which passive a boss of his own floors brings on each, by meeting (Eric, Dec 13: "The second time you run into him, he no longer
    * freezes then burns your piece. We're gonna add a new move ... Cyclone"): his floors in order take the list's entries one by one, the

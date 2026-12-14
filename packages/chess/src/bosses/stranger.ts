@@ -22,7 +22,7 @@
  * His ultimate (Eric, Nov 27): the Storm of Two Worlds, `strangerult`: three of your turns of ice and fire, below (`stormPick`,
  * `stormCheck`); its numbers in settings.ts.
  */
-import { BOSS_POWERS, floorPower, floorUltimate, mulberry32, type BalloonShape, type BladeResult, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type WellResult } from "@chessroyale/core";
+import { BOSS_POWERS, floorPower, floorUltimates, mulberry32, type BalloonShape, type BladeResult, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type StrangerUlt, type WellResult } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard, type BoardState } from "../boards.ts";
 import { heldIn, heldNow, movePaths } from "../board-layer.ts";
 import { PIECE_VALUE, gridAttackers, gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
@@ -535,6 +535,43 @@ export function stormCheck(fen: string, kind: StormKind, code: string | null | u
   return { squares: [...list].sort(), ...more };
 }
 
+/** His ultimates' own caps a battle (BOSS_POWERS.stranger), for a battle that brings one of them alone. */
+type UltCaps = Pick<StrangerSettings, "stormMax" | "wellMax" | "bladeMax">;
+
+/**
+ * His ultimate in play this battle (Dec 14): with a Battle Tower floor's list (`ultOrder`), the one under way (`ultAt` set: the last to
+ * come), else the next to come (the one at `ults`; the last, once all have come); else `ult` alone (a test switch, a floor of that one
+ * alone), or his storm. The warning, the rage label and every step of his read it, so the next in the list waits for the one before.
+ */
+export function ultInPlay(p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | undefined): StrangerUlt {
+  const order = p?.stranger?.ultOrder;
+  if (!order?.length) return p?.stranger?.ult ?? "storm";
+  const i = (p!.ults ?? 0) - (p!.ultAt !== undefined ? 1 : 0);
+  return order[Math.max(0, Math.min(order.length - 1, i))]!;
+}
+
+/** Another ultimate may still come this battle: a floor's list not all come yet (`ultOrder`, each once), else his one's own cap. */
+export function ultsLeft(p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | undefined, s: UltCaps = BOSS_POWERS.stranger): boolean {
+  const ults = p?.ults ?? 0;
+  const order = p?.stranger?.ultOrder;
+  if (order?.length) return ults < order.length;
+  const kind = ultInPlay(p);
+  return ults < Math.round(kind === "gravity" ? s.wellMax : kind === "soulblade" ? s.bladeMax : s.stormMax);
+}
+
+/**
+ * Which ultimates a battle brings, as it starts (Dec 14): a test switch's (`?power=storm`, `gravity`, `soulblade`) alone at its own cap;
+ * else his Battle Tower floor's (BATTLE_TOWER.bossFloorUltimates, core floorUltimates): one alone at its own cap, or two or more each once
+ * in order (`ultOrder`, with `ultMax` their count, so the dispatcher's cap holds after the last); else his storm. What his state starts with.
+ */
+export function ultSetUp(floor: number | null | undefined, test: string | undefined): { ult?: "gravity" | "soulblade"; ultOrder?: StrangerUlt[]; ultMax?: number } {
+  const known = (x: string | undefined): x is StrangerUlt => x === "storm" || x === "gravity" || x === "soulblade";
+  if (known(test)) return test === "storm" ? {} : { ult: test };
+  const list = (floorUltimates(floor, "stranger") ?? []).filter(known);
+  if (list.length > 1) return { ultOrder: [...list], ultMax: list.length };
+  return list[0] && list[0] !== "storm" ? { ult: list[0] } : {};
+}
+
 /**
  * The storm's ask with his move now (the boss request's `storm`; solo's own), or null: the crowd's next turn (`turnOf`) is one of his
  * storm's: its 2nd or 3rd turn under way, or its first, due (the warning given a turn before, or the admins' trigger taken). Never while
@@ -548,7 +585,7 @@ export function stormWanted(boss: BossState, s: StrangerSettings = BOSS_POWERS.s
   const order = (ults: number) => Math.floor(powerRoll(p.seed, "storm", ults, turn) * 2 ** 32);
   if (st.storm && stormOn(st, turn, s)) return turn > st.storm.at ? { kind: stormKindOn(st.storm, turn), order: order(p.ults ?? 0) } : null;
   const ults = p.ults ?? 0;
-  if (p.ultAt !== undefined || ultCapped(p) || ults >= Math.round(s.stormMax) || st.strike) return null;
+  if (p.ultAt !== undefined || ultCapped(p) || !ultsLeft(p, s) || st.strike) return null;
   const due = !!p.ultNext || (p.warnAt !== undefined && turn > p.warnAt);
   return due ? { kind: stormFirst(p.seed, ults), order: order(ults) } : null;
 }
@@ -769,17 +806,17 @@ export async function wellFrom(engines: readonly EngineLike[], fen: string, cand
   return before === null ? null : pickWell(before, scored, s);
 }
 
-/** This battle's ultimate is Gravity Well (a Battle Tower floor of his that brings it, or the test switch): his storm never comes. */
-export const wellBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.ult === "gravity";
+/** His ultimate in play is Gravity Well (ultInPlay: a Battle Tower floor of his that brings it, or the test switch): no storm meanwhile. */
+export const wellBattle = (p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | undefined): boolean => ultInPlay(p) === "gravity";
 
 /**
  * Gravity Well is due: the start of his turn (the crowd has just moved) from the turn the rage meter warned, or after the test
  * trigger; not come yet (`wellMax` a battle), and never while his Frostfire's strike is under way (it waits for its burn).
  */
-export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSettings, "wellMax"> = BOSS_POWERS.stranger): boolean => {
+export const wellDue = (boss: BossState | null | undefined, s: UltCaps = BOSS_POWERS.stranger): boolean => {
   const p = boss?.powers;
   if (!boss || !p || boss.id !== "stranger" || boss.result || !wellBattle(p)) return false;
-  if (p.ultAt !== undefined || (p.ults ?? 0) >= Math.round(s.wellMax) || p.stranger?.strike) return false;
+  if (p.ultAt !== undefined || !ultsLeft(p, s) || p.stranger?.strike) return false;
   return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
 };
 
@@ -899,21 +936,21 @@ export const SOUL_TEST = {
   b: "rnbq1rk1/pp3ppp/2pp1n2/2b1p1B1/2B1P3/2NP1N2/PPP2PPP/R2Q1RK1 b - - 1 7",
 } as const;
 
-/** This battle's ultimate is Soul Blade (a Battle Tower floor of his that brings it, or the test switch): his storm never comes. */
-export const bladeBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.ult === "soulblade";
+/** His ultimate in play is Soul Blade (ultInPlay: a Battle Tower floor of his that brings it, or the test switch): no storm meanwhile. */
+export const bladeBattle = (p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | undefined): boolean => ultInPlay(p) === "soulblade";
 
-/** This battle brings an ultimate of his that isn't his storm (Gravity Well, Soul Blade): his storm never comes. */
-const ownUlt = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => wellBattle(p) || bladeBattle(p);
+/** His ultimate in play isn't his storm (Gravity Well, Soul Blade): no storm meanwhile. */
+const ownUlt = (p: Pick<BossPowerState, "stranger" | "ults" | "ultAt"> | null | undefined): boolean => ultInPlay(p) !== "storm";
 
 /**
  * Soul Blade may come: the start of his turn (the crowd has just moved) from the turn the rage meter warned, or after the test trigger;
  * not come yet (`bladeMax` a battle), and never while his Frostfire's strike is under way (it waits for its burn). Whether a pair fits
  * is the runner's (strangerBattle.bladeDue).
  */
-export const bladeDue = (boss: BossState | null | undefined, s: Pick<StrangerSettings, "bladeMax"> = BOSS_POWERS.stranger): boolean => {
+export const bladeDue = (boss: BossState | null | undefined, s: UltCaps = BOSS_POWERS.stranger): boolean => {
   const p = boss?.powers;
   if (!boss || !p || boss.id !== "stranger" || boss.result || !bladeBattle(p)) return false;
-  if (p.ultAt !== undefined || (p.ults ?? 0) >= Math.round(s.bladeMax) || p.stranger?.strike) return false;
+  if (p.ultAt !== undefined || !ultsLeft(p, s) || p.stranger?.strike) return false;
   return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
 };
 
@@ -1189,7 +1226,10 @@ export interface StrangerView {
   pick?: { turn: number; kind: StormKind; squares: string[]; free?: string[]; mild?: true; calm?: true } | null;
   /** A fire turn's burn (after crowd move `at`): each mark's outcome. */
   scorch?: { at: number; burnt: BurnResult[] } | null;
-  /** This battle's ultimate when it isn't his storm: "gravity", Gravity Well; "soulblade", Soul Blade. */
+  /**
+   * His ultimate in play when it isn't his storm (ultInPlay): "gravity", Gravity Well; "soulblade", Soul Blade. The next to come, or the
+   * one under way; on a Battle Tower floor with two (Dec 14) it moves on to the second once the first is over. What the warning names.
+   */
   ult?: "gravity" | "soulblade";
   /** His Gravity Well, once it has come: after crowd move `at`, the position before it and the pieces it pulled. */
   well?: WellResult | null;
@@ -1209,6 +1249,14 @@ const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
 const stormHolds = (next: BossPowerState, t: { turn: number; s: BossPowerSettings }): boolean => {
   const st = next.stranger;
   const s = t.s.stranger;
+  const rest = Math.round(s.stormRest);
+  // (A Battle Tower floor's list (Dec 14): from each warning until its ultimate comes, then `stormRest` turns after each that has come,
+  // the storm's after its turns. Each one's `ultAt` and warning clear once it's over, so the next can be warned.)
+  if (st?.ultOrder?.length) {
+    const warned = next.warnAt !== undefined && next.ultAt === undefined;
+    const storm = !!st.storm && t.turn >= st.storm.at && t.turn < st.storm.at + Math.round(s.stormTurns) + rest;
+    return warned || storm || (!!st.well && t.turn <= st.well.at + rest) || (!!st.blade && t.turn <= st.blade.at + rest);
+  }
   // (Gravity Well: from its warning until it comes, then `stormRest` turns after it. Its `ultAt` and warning are never cleared.)
   if (st?.ult === "gravity") return st.well ? t.turn <= st.well.at + Math.round(s.stormRest) : next.warnAt !== undefined;
   // (Soul Blade: the same.)
@@ -1269,7 +1317,8 @@ export const STRANGER: BossRules = {
   turnHoldMs: (view) => strangerTurnMs(view),
   // (The trigger waits for his move: each storm turn's pick comes with it.)
   triggerAtHisTurn: true,
-  // At most stormMax storms a battle (Eric, Nov 27: "up to 2 times a game"): after the last his meter stays empty, shown dimmed.
+  // At most stormMax storms a battle (Eric, Nov 27: "up to 2 times a game"): after the last his meter stays empty, shown dimmed. (A
+  // Battle Tower floor's list: its count, ultMax, as the battle starts; never more than this: the floors' test holds it.)
   get ultimateMax() {
     return Math.round(BOSS_POWERS.stranger.stormMax);
   },
@@ -1290,20 +1339,22 @@ export const STRANGER: BossRules = {
   ultimate(next, t) {
     const st = strangerOf(next);
     const busy = !!st.strike && st.strike.burnAt >= t.turn;
+    // (Which one is in play: a floor's list takes them in order, each once, the next waiting for the one before: ultInPlay.)
+    const ult = ultInPlay(next);
     // Gravity Well (this battle's ultimate instead): the meter full (or the test switch `gravity`), its warning this turn; it comes at
     // the start of his turn, after the crowd's move (wellDue, his sheet's step). The trigger (`ultNext`, kept): his next turn's start.
-    if (st.ult === "gravity") {
+    if (ult === "gravity") {
       const test = t.test === "gravity" && t.turn >= 2 && !next.ults;
-      if (next.warnAt === undefined && !t.ultNext && !busy && (next.ults ?? 0) < Math.round(t.s.stranger.wellMax) && (meterFull(next, t) || test)) {
+      if (next.warnAt === undefined && !t.ultNext && !busy && ultsLeft(next, t.s.stranger) && (meterFull(next, t) || test)) {
         next.warnAt = t.turn;
         t.events.push({ kind: "warn", turn: t.turn });
       }
       return false;
     }
     // Soul Blade (Dec 14): the same, once he has a bishop or a knight and you a rook (else the warning waits: no pair could fit).
-    if (st.ult === "soulblade") {
+    if (ult === "soulblade") {
       const test = t.test === "soulblade" && t.turn >= 2 && !next.ults;
-      if (next.warnAt === undefined && !t.ultNext && !busy && (next.ults ?? 0) < Math.round(t.s.stranger.bladeMax) && (meterFull(next, t) || test) && bladePieces(t.fen, t.crowd)) {
+      if (next.warnAt === undefined && !t.ultNext && !busy && ultsLeft(next, t.s.stranger) && (meterFull(next, t) || test) && bladePieces(t.fen, t.crowd)) {
         next.warnAt = t.turn;
         t.events.push({ kind: "warn", turn: t.turn });
       }
@@ -1328,9 +1379,10 @@ export const STRANGER: BossRules = {
     return t.turn > next.warnAt && ready && !busy ? land() : false;
   },
   // While its turns run, the meter stays empty; after his last, for the rest of the battle (none come).
-  // (Gravity Well: after it, the same: `wellMax` a battle. Soul Blade: `bladeMax`.)
+  // (Gravity Well: after it, the same: `wellMax` a battle. Soul Blade: `bladeMax`. A Battle Tower floor's list (Dec 14): each runs its
+  // own turn (the storm its turns), then the meter fills again for the next; after the last, ultMax holds it empty.)
   ultimateRunning: (p, turn, s) =>
-    wellBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.wellMax) : bladeBattle(p) ? (p.ults ?? 0) >= Math.round(s.stranger.bladeMax) : (p.ults ?? 0) >= Math.round(s.stranger.stormMax) || stormOn(p.stranger, turn, s.stranger),
+    stormOn(p.stranger, turn, s.stranger) || (p.stranger?.ultOrder?.length ? turn <= (p.ultAt ?? -1) : !ultsLeft(p, s.stranger)),
   // (The quiet around it (Eric, Dec 13): the storm's turns; Gravity Well's and Soul Blade's own turn.)
   ultEffect: (p, turn, s) => !ownUlt(p) && stormOn(p.stranger, turn, s.stranger),
   // Each storm turn as it begins: its pick (made with his move before it; none, or the wrong kind: calm), its frozen pieces still there.
@@ -1442,17 +1494,16 @@ export const STRANGER: BossRules = {
   // (The test switch ?power=finisher: the battle starts on FINISHER_TEST, your move first.)
   opening: {
     setUp(b, at) {
-      // (Which ultimate this battle brings: Gravity Well on the Battle Tower floors of his that take it, floorUltimate, or by the test
-      // switch `?power=gravity`; kept in his state from the start, so solo, the server and a restored battle agree.)
+      // (Which ultimates this battle brings: his Battle Tower floor's (floorUltimates: Gravity Well then Soul Blade on 20, Soul Blade
+      // then the storm or the well from 30, each once) or a test switch's alone (`?power=gravity`, `soulblade`, `storm`); kept in his state
+      // from the start, a list's count as ultMax, so solo, the server and a restored battle agree. ultSetUp.)
       const test = b.settings.bossPowerTest;
-      const well = test === "gravity" || floorUltimate(b.settings.towerFloor, "stranger") === "gravity";
-      // (Soul Blade, Dec 14: on no floor yet (bossFloorUltimates' "soulblade" once Eric places it), by the test switch `?power=soulblade`.)
-      const blade = !well && (test === "soulblade" || floorUltimate(b.settings.towerFloor, "stranger") === "soulblade");
+      const { ultMax, ...ult } = ultSetUp(b.settings.towerFloor, test);
       // (Which passive: the Cyclone on the floors of his that take it, floorPower, or by the test switch `?power=cyclone`; the switch
       // `?power=frostfire` keeps Frostfire on them, for its tests.)
       const cyclone = test === "cyclone" || (test !== "frostfire" && floorPower(b.settings.towerFloor, "stranger") === "cyclone");
-      const ult = well ? ({ ult: "gravity" } as const) : blade ? ({ ult: "soulblade" } as const) : {};
-      const own = well || blade || cyclone ? { stranger: { ...fresh(), ...ult, ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
+      const mine = ult.ult || ult.ultOrder || cyclone ? { stranger: { ...fresh(), ...ult, ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
+      const own = { ...mine, ...(ultMax !== undefined ? { ultMax } : {}) };
       if (test === "cyclone" || test === "soulblade") {
         const fen = (test === "cyclone" ? CYCLONE_TEST : SOUL_TEST)[at.crowdSide];
         const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);
@@ -1476,7 +1527,8 @@ export const STRANGER: BossRules = {
         // (Only the turn's own pick: the next one, made with his move, shows as its turn begins.)
         pick: st.pick && st.pick.turn === p.turn ? { ...st.pick, squares: [...st.pick.squares] } : null,
         scorch: st.scorch ? { at: st.scorch.at, burnt: st.scorch.burnt.map((x) => ({ ...x })) } : null,
-        ...(st.ult ? { ult: st.ult } : {}),
+        // (The ultimate in play: the next to come, or the one under way; with a floor's list, it moves on as each comes.)
+        ...(ultInPlay(p) !== "storm" ? { ult: ultInPlay(p) as "gravity" | "soulblade" } : {}),
         ...(st.well ? { well: { ...st.well, moves: st.well.moves.map((m) => ({ ...m })) } } : {}),
         ...(st.blade ? { blade: { ...st.blade } } : {}),
         // (His Cyclone: never which one is real.)

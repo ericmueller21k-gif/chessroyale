@@ -957,6 +957,9 @@ export interface BirdieState {
  * - `burn`: the last burn, after crowd move `at`: the piece on `square` (`piece` its kind, `side` whose) burnt; `spared`: a king or a
  *   piece of his (always spared), or one whose loss would leave a position no game can have; nothing there: neither.
  */
+/** One of the Stranger's ultimates: his Storm of Two Worlds, Gravity Well or Soul Blade (BATTLE_TOWER.bossFloorUltimates' words). */
+export type StrangerUlt = "storm" | "gravity" | "soulblade";
+
 export interface StrangerState {
   next: number;
   strike: { turn: number; square: string; piece: string; frozenUntil: number; burnAt: number } | null;
@@ -972,11 +975,18 @@ export interface StrangerState {
   /** A fire turn's burn, after crowd move `at`: each marked square's outcome (`piece`, `side` burnt; `spared`; neither: empty). */
   scorch?: { at: number; burnt: { square: string; piece?: string; side?: "w" | "b"; spared?: true }[] } | null;
   /**
-   * Which ultimate he brings this battle when it isn't his storm: "gravity", Gravity Well, or "soulblade", Soul Blade (a Battle Tower
-   * floor of his that BATTLE_TOWER.bossFloorUltimates gives it, or the test switch `?power=gravity` or `?power=soulblade`). Set as the
-   * battle starts; left out: the storm.
+   * Which ultimate he brings this battle, alone at its own cap, when it isn't his storm: "gravity", Gravity Well, or "soulblade", Soul
+   * Blade (the test switch `?power=gravity` or `?power=soulblade`, or a Battle Tower floor of his whose BATTLE_TOWER.bossFloorUltimates
+   * entry is that one alone). Set as the battle starts; left out: the storm (or `ultOrder`).
    */
   ult?: "gravity" | "soulblade";
+  /**
+   * His ultimates this battle in order, each once (a Battle Tower floor of his whose BATTLE_TOWER.bossFloorUltimates entry lists two or
+   * more: Gravity Well then Soul Blade on floor 20, Soul Blade then the storm or the well from 30; Dec 14). The next to come is the one
+   * at `ults` (the one under way, `ults - 1`), and the battle's `ultMax` is their count, so after the last his meter stays empty and
+   * dimmed. Set as the battle starts, so solo, the server and a restored battle agree; left out: `ult` alone (or the storm).
+   */
+  ultOrder?: StrangerUlt[];
   /** His Gravity Well, once it has come (at the start of his turn, after crowd move `at`): the position before it and what it pulled. */
   well?: WellResult | null;
   /** His Soul Blade, once it has come (at the start of his turn, after crowd move `at`): the position before it and the two pieces it took. */

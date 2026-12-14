@@ -393,7 +393,7 @@ He fights on your side in every boss battle and has ${n(src.raid.kingChargesMax,
 
 ### The bosses {#boss-list}
 ${meet.map(line).join("\n")}
-${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.${b.id === "stranger" ? " Some tower floors swap his storm for Gravity Well, which pulls pieces toward the middle. From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real." : ""}`).join("\n")}
+${won.map((b) => `${line(b)} Beat him in the Battle Tower to unlock him.${b.id === "stranger" ? " From floor 20 his Cyclone replaces Frostfire: one of his pieces becomes three, and only one is real. There he also brings two ultimates each battle, one after the other. On floor 20 it's Gravity Well, which pulls pieces toward the middle, and then Soul Blade, which takes one of his bishops or knights and one of your rooks off the board. From floor 30 Soul Blade comes first, and then his storm or Gravity Well." : ""}`).join("\n")}
 
 ### The Battle Tower's shop {#tower-shop}
 Every floor you win in the Battle Tower pays tickets, which you spend at the seal's shop in the tower's lobby. Tickets and items last for one climb. When it ends, they're gone. The first time you visit him in a climb that has won a floor, he gives you ${n(TOWER_SHOP.startTickets, "ticket")} to get you started. He buys and sells only while you're on a climb. His counter shows three items, and new ones come in after every floor. When you buy one, he puts a new item in its place. Once a visit you can see three more for free. Rarer items show up more often the higher you climb, and more kinds unlock as your best floor rises.

@@ -1851,7 +1851,8 @@ const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WEL
 
 export const STRANGER_UI = {
   id: "stranger",
-  // (In a battle that brings Gravity Well or Soul Blade instead, at the start of his turn: its name and when it comes.)
+  // (When his ultimate in play is Gravity Well or Soul Blade, at the start of his turn: its name and when it comes. The view's `ult` is the
+  // next to come, so on a tower floor with two (Dec 14) the warning names the second once the first is over; the storm: the default.)
   ultimate: {
     name: "the Storm of Two Worlds",
     in: (boss) => {

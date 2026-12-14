@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, floorUltimate, mulberry32, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, floorUltimates, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, POWER_FX, STRANGER_FX, applyMove, hisLoss, legalMoves, pieceAt, strangerTurnMs, type EngineLike } from "../src/index.ts";
-import { SOUL_SCENE, SOUL_TEST, bladeCandidates, bladeFen, bladeFrom } from "../src/bosses/stranger.ts";
+import { SOUL_SCENE, SOUL_TEST, bladeCandidates, bladeFen, bladeFrom, ultInPlay } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
 import { materialOf } from "../src/bosses/base.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
@@ -229,20 +229,18 @@ describe("Soul Blade in a battle (?power=soulblade)", () => {
     }
   });
 
-  it("which battles bring it: the test switch only; on no tower floor yet, but a floor that lists it would", () => {
+  it("which battles bring it: the test switch alone; every floor of his from 20, after Gravity Well on 20 and first from 30; outside the tower never", () => {
     const ultOn = (patch: Partial<Settings>, test = "") => {
       const r = new MatchRunner({ settings: { ...kitSettings({ boss: "stranger", test, maxMoves: 60 }, patch), bossUnfinished: true }, rng: mulberry32(9), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
-      return strangerOf(r)?.ult ?? "storm";
+      return { now: ultInPlay(r.boss!.powers), order: strangerOf(r)?.ultOrder ?? null };
     };
-    expect(ultOn({}, "soulblade")).toBe("soulblade");
-    expect(ultOn({})).toBe("storm");
-    for (const f of [10, 20, 30, 40, 50, 60, 70, 80, 90]) {
-      expect(floorUltimate(f, "stranger"), `floor ${f}`).not.toBe("soulblade");
-      expect(ultOn({ towerFloor: f }), `floor ${f}`).not.toBe("soulblade");
-    }
-    // (Once Eric places it, the list's word is all it takes: floor 30 in a list of three.)
-    const later = { ...BATTLE_TOWER, bossFloorUltimates: { stranger: ["storm", "gravity", "soulblade"] } };
-    expect(floorUltimate(30, "stranger", later)).toBe("soulblade");
+    expect(ultOn({}, "soulblade")).toEqual({ now: "soulblade", order: null });
+    expect(ultOn({})).toEqual({ now: "storm", order: null });
+    expect(floorUltimates(10, "stranger")).not.toContain("soulblade");
+    for (const f of [20, 30, 40, 50, 60, 70, 80, 90]) expect(floorUltimates(f, "stranger"), `floor ${f}`).toContain("soulblade");
+    expect(ultOn({ towerFloor: 10 })).toEqual({ now: "storm", order: null });
+    expect(ultOn({ towerFloor: 20 })).toEqual({ now: "gravity", order: ["gravity", "soulblade"] });
+    expect(ultOn({ towerFloor: 30 })).toEqual({ now: "soulblade", order: ["soulblade", "storm"] });
     expect(BOSS_POWERS.stranger.bladeMax).toBe(1);
   });
 });
