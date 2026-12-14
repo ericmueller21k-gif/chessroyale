@@ -1,3 +1,5 @@
+**Dec 14 05:05Z.** #1413 delta re-review fixes pushed by director (0dee667f: watcher's [] kept as "watch", out of the verdict; the hold re-checks allIn after a reconnect; 3 new lobby tests); PR body updated; CI watcher b2up9tr1q. Starting helper for L1 follow-up (brief stranger-floor-card.md, Opus high).
+
 **Dec 14 04:50Z.** #1413 fix round done (8de9119c; helper archived; PR body updated), CI watcher brogmj79r; delta re-review helper (Opus xhigh) started (brief delta-review-boingo-stack.md). Merge when CI 0 flaky + re-review clean.
 
 **Dec 14 04:40Z.** Main 641fe9d4 GREEN 1430/0/0 and LIVE (Soul Blade, Birdie softer Train, Frostfire fix, Stranger floor ults, town seat fix). #1413 fix helper session_01JuCWRrhfehhoeeaLVh7hu3 running.
