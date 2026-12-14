@@ -233,6 +233,53 @@ export function GoldPile({ size = 64 }: { size?: number }) {
   );
 }
 
+/** The cup on the event's page (a computer): a gold trophy on its stand, the Weekly Cup's own picture. */
+export function Trophy({ size = 64 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" class="ev-trophy">
+      <defs>
+        <linearGradient id="ev-trophy-gold" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#c8901f" />
+          <stop offset="0.45" stop-color="#ffe08a" />
+          <stop offset="1" stop-color="#d79b26" />
+        </linearGradient>
+      </defs>
+      <path d="M17 12H8v5a10 10 0 0 0 11 10M47 12h9v5a10 10 0 0 1-11 10" fill="none" stroke="#e2b33c" stroke-width="4" />
+      <path d="M15 6h34v14a17 17 0 0 1-34 0z" fill="url(#ev-trophy-gold)" stroke="#8a5a12" stroke-width="1.5" />
+      <path d="M32 12l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.9-3.8 5.4-.8z" fill="#fff6d6" opacity="0.9" />
+      <rect x="28" y="36" width="8" height="9" fill="url(#ev-trophy-gold)" />
+      <rect x="21" y="44" width="22" height="6" rx="2" fill="url(#ev-trophy-gold)" stroke="#8a5a12" stroke-width="1" />
+      <rect x="16" y="50" width="32" height="9" rx="2" fill="#4a2a12" stroke="#e2b33c" stroke-width="1.5" />
+    </svg>
+  );
+}
+
+/** Each place's pile of coins (Eric, Dec 13: "the prizes drawn as piles of cash"), rows from the bottom up; 1st the biggest. */
+const PILES: readonly (readonly number[])[] = [[5, 4, 3, 2, 1], [4, 3, 2, 1], [3, 2, 1], [3, 2, 1], [2, 1], [2, 1], [1, 1], [1]];
+const PILE_COIN = [1, 0.95, 0.95, 0.8, 0.85, 0.75, 0.75, 0.8];
+
+/**
+ * A place's pile: the game's coin heaped in rows, each coin `--ev-coin` (events.css) times the place's scale, so the piles grow with a tall
+ * window. Drawn on a computer's page only.
+ */
+function CashPile({ place }: { place: number }) {
+  const rows = PILES[Math.min(place, PILES.length) - 1]!;
+  const k = PILE_COIN[Math.min(place, PILE_COIN.length) - 1]!;
+  const wide = Math.max(...rows);
+  const u = (n: number) => `calc(var(--ev-coin) * ${+(n * k).toFixed(3)})`;
+  return (
+    <span class="ev-cash" style={{ width: u(wide * 0.62 + 0.38), height: u(1 + (rows.length - 1) * 0.5) }} aria-hidden="true">
+      {rows.flatMap((n, r) =>
+        Array.from({ length: n }, (_, i) => (
+          <span key={`${r}-${i}`} class="ev-cash-coin" style={{ left: u(((wide - n) * 0.62) / 2 + i * 0.62), bottom: u(r * 0.5), width: u(1), height: u(1) }}>
+            <CoinIcon size={40} />
+          </span>
+        )),
+      )}
+    </span>
+  );
+}
+
 const Coin = () => <span class="ev-coin" aria-hidden="true" />;
 
 const TILES = ["Days", "Hrs", "Min", "Sec"];
@@ -658,13 +705,18 @@ function Prizes({ page }: { page: CupPage }) {
       <ol class="ev-prizes">
         {page.payouts.map((p) => (
           <li key={p.uid} class={`ev-prize p${Math.min(p.place, 9)}`}>
+            <CashPile place={p.place} />
             <span class="ev-prize-place">{ordinal(p.place)}</span>
             <span class="ev-prize-who">{p.name}</span>
             <span class="ev-prize-coins">
               <Coin />
               {p.coins.toLocaleString("en-US")}
             </span>
-            {p.chest && <SecretChest size={24} />}
+            {p.chest && (
+              <span class="ev-prize-chest">
+                <SecretChest size={24} />
+              </span>
+            )}
             <span class={`ev-paid ${p.status}`}>
               {p.status === "paid"
                 ? "Paid"
@@ -674,19 +726,39 @@ function Prizes({ page }: { page: CupPage }) {
             </span>
           </li>
         ))}
+        {/* (A computer keeps every place of the table in its place at the end: the unpaid ones greyed.) */}
+        {page.event.prizes.slice(page.payouts.length).map((c, k) => {
+          const place = page.payouts!.length + k + 1;
+          return (
+            <li key={`pad${place}`} class={`ev-prize ev-pad unpaid p${Math.min(place, 9)}`}>
+              <CashPile place={place} />
+              <span class="ev-prize-place">{ordinal(place)}</span>
+              <span class="ev-prize-coins">
+                <Coin />
+                {c.toLocaleString("en-US")}
+              </span>
+            </li>
+          );
+        })}
       </ol>
     );
   return (
     <ol class="ev-prizes">
       {page.event.prizes.map((c, i) => (
-        <li key={i} class={`ev-prize p${i + 1}`}>
+        // (Once it starts, a place past the paid ones (a small field) shows greyed: still there, no prize this week.)
+        <li key={i} class={`ev-prize p${i + 1}${page.event.paid !== null && i >= page.event.paid ? " unpaid" : ""}`}>
+          <CashPile place={i + 1} />
           <span class="ev-prize-place">{ordinal(i + 1)}</span>
           {i === 0 && <GoldPile size={44} />}
           <span class="ev-prize-coins">
             <Coin />
             {c.toLocaleString("en-US")}
           </span>
-          {i === 0 && <SecretChest size={34} />}
+          {i === 0 && (
+            <span class="ev-prize-chest">
+              <SecretChest size={34} />
+            </span>
+          )}
         </li>
       ))}
     </ol>
@@ -821,8 +893,19 @@ export function EventPage({
         ? null
         : WEEKLY_CUP_TEXT.closed
       : page.refusal;
+  // (A computer's cup: the trophy, the event's name and its start, at the top of the hero in every state.)
+  const cupHead = (
+    <div class="ev-cup-head ev-wide-only">
+      <Trophy size={56} />
+      <span class="ev-cup-name">
+        <strong>{ev.name}</strong>
+        <span>{localStart(ev.startsAt)}</span>
+      </span>
+    </div>
+  );
   const hero = ended ? (
     <section class="ev-hero ev-end">
+      {cupHead}
       <div class="ev-podium" aria-label="The top three">
         {[1, 0, 2].map((k) => {
           const s = page.standings?.[k];
@@ -851,12 +934,14 @@ export function EventPage({
     </section>
   ) : calledOff ? (
     <section class="ev-hero">
+      {cupHead}
       <strong class="ev-round-sub">
         {ev.note ?? WEEKLY_CUP_TEXT.cancelled}
       </strong>
     </section>
   ) : running ? (
     <section class="ev-hero ev-live">
+      {cupHead}
       <div class="ev-round">
         <span class="ev-chip live small">
           <span class="ev-dot" /> LIVE
@@ -950,13 +1035,19 @@ export function EventPage({
     </section>
   ) : (
     <section class="ev-hero">
-      <span class="ev-next-when">{localStart(ev.startsAt)}</span>
+      {cupHead}
+      <span class="ev-next-when ev-narrow-only">{localStart(ev.startsAt)}</span>
       <div
-        class="ev-count big"
+        class="ev-count big ev-narrow-only"
         aria-label={`Starts in ${longLeft(ev.startsAt - now)}`}
       >
         <small>Starts in</small>
         <strong>{longLeft(ev.startsAt - now)}</strong>
+      </div>
+      {/* (A computer: the countdown much bigger (Eric, Dec 13), the pop-up's tiles to the second.) */}
+      <div class="ev-bigcount ev-wide-only">
+        <span class="ev-ms-label">Starts in</span>
+        <Countdown at={ev.startsAt} />
       </div>
       {you?.registered ? (
         !you.checkedIn && now >= checkInOpensAt(ev.startsAt) ? (
@@ -1078,8 +1169,34 @@ export function EventPage({
       })}
     </div>
   );
+  // The lists' box: who's in (before the start) or the standings, and the round's games. A phone shows one at a time (tabs while it
+  // runs, as before); a computer keeps the box in its place in every state, its Games tab greyed until there are games.
+  const hasGames = (running || ended) && page.games.length > 0;
+  const first = running
+    ? { label: "Standings", sub: `Live, round ${ev.round}` }
+    : ended
+      ? { label: "Final standings", sub: `${ev.rounds ?? WEEKLY_CUP.rounds} rounds` }
+      : {
+          label: PLAYER_COUNTS.show ? `Who's in · ${page.players.length}` : "Who's in",
+          sub: "Signed up",
+        };
+  const shown = hasGames ? tab : "standings";
+  const whos = page.players.length ? (
+    <div class="ev-list">
+      {page.players.map((p) => (
+        <PlayerRow
+          key={p.uid}
+          p={p}
+          you={p.uid === account_uid(page)}
+          onOpen={onProfile ? () => onProfile(p.uid) : undefined}
+        />
+      ))}
+    </div>
+  ) : (
+    <p class="ev-note">Nobody has signed up yet. Be the first.</p>
+  );
   return (
-    <div class={`fd-page ld ev-page ev-${ev.status}`}>
+    <div class={`fd-page ld ev-page ev-event ev-${ev.status}`}>
       {head}
       {note && (
         <p class="fd-notice ev-note-top" role="alert">
@@ -1089,93 +1206,60 @@ export function EventPage({
       <div class="ev-body">
         <div class="ev-main">
           {hero}
-          {(!running || ended) && !calledOff && (
-            <section class="ev-sec">
+          {/* (A phone shows the prizes and how it works before it runs, as before; a computer has them as columns in every state.) */}
+          {!calledOff && (
+            <section class={`ev-sec ev-prize-col${running ? " ev-wide-only" : ""}`}>
               <h2 class="ev-h">Prizes</h2>
               <Prizes page={page} />
             </section>
           )}
-          {running && (
-            <section class="ev-sec ev-wide-only">
-              <h2 class="ev-h">Round {page.gamesRound} games</h2>
-              {games}
-            </section>
-          )}
-          {!running && !ended && (
-            <section class="ev-sec ev-rules">
-              <h2 class="ev-h">How it works</h2>
-              <ul>
-                {rules(ev).map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-              {onRules && (
-                <button type="button" class="ev-rules-link" onClick={onRules}>
-                  Read the full Weekly Cup rules
-                </button>
-              )}
-            </section>
-          )}
+          <section class={`ev-sec ev-rules${running || ended ? " ev-wide-only" : ""}`}>
+            <h2 class="ev-h">How it works</h2>
+            <ul>
+              {rules(ev).map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+            {onRules && (
+              <button type="button" class="ev-rules-link" onClick={onRules}>
+                Read the full Weekly Cup rules
+              </button>
+            )}
+          </section>
         </div>
         <div class="ev-side-col">
-          {running ? (
-            <section class="ev-sec ev-tabbed">
-              <div class="ld-tabs ev-tabs ev-narrow-only" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === "standings"}
-                  class={tab === "standings" ? "on" : "off2"}
-                  onClick={() => setTab("standings")}
-                >
-                  Standings
-                  <span>Live, round {ev.round}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === "games"}
-                  class={tab === "games" ? "on" : "off2"}
-                  onClick={() => setTab("games")}
-                >
-                  Games
-                  <span>Round {page.gamesRound}</span>
-                </button>
+          <section class={`ev-sec ev-lists ${running ? "ev-tabbed" : "ev-whos"}`}>
+            <div class={`ld-tabs ev-tabs${running ? "" : " ev-wide-only"}`} role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shown === "standings"}
+                class={shown === "standings" ? "on" : "off2"}
+                onClick={() => setTab("standings")}
+              >
+                {first.label}
+                <span>{first.sub}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shown === "games"}
+                class={shown === "games" ? "on" : hasGames ? "off2" : "off"}
+                disabled={!hasGames}
+                onClick={() => setTab("games")}
+              >
+                Games
+                <span>{hasGames ? `Round ${page.gamesRound}` : "From round 1"}</span>
+              </button>
+            </div>
+            {!running && <h2 class="ev-h ev-narrow-only">{first.label}</h2>}
+            <div class={`ev-panes on-${shown}`}>
+              <div class="ev-tabbody ev-pane ev-pane-first">{running || ended ? standings : whos}</div>
+              <div class="ev-tabbody ev-pane ev-pane-games">
+                {hasGames ? games : <p class="ev-note ev-pane-empty">The round's games show here once the event starts.</p>}
               </div>
-              <h2 class="ev-h ev-wide-only">Standings</h2>
-              <div class="ev-narrow-only ev-tabbody">
-                {tab === "standings" ? standings : games}
-              </div>
-              <div class="ev-wide-only ev-tabbody">{standings}</div>
-            </section>
-          ) : ended ? (
-            <section class="ev-sec ev-whos">
-              <h2 class="ev-h">Final standings</h2>
-              {standings}
-            </section>
-          ) : (
-            <section class="ev-sec ev-whos">
-              <h2 class="ev-h">
-                {PLAYER_COUNTS.show
-                  ? `Who's in · ${page.players.length}`
-                  : "Who's in"}
-              </h2>
-              <div class="ev-list">
-                {page.players.length ? (
-                  page.players.map((p) => (
-                    <PlayerRow
-                      key={p.uid}
-                      p={p}
-                      you={p.uid === account_uid(page)}
-                      onOpen={onProfile ? () => onProfile(p.uid) : undefined}
-                    />
-                  ))
-                ) : (
-                  <p class="ev-note">Nobody has signed up yet. Be the first.</p>
-                )}
-              </div>
-            </section>
-          )}
+            </div>
+          </section>
         </div>
       </div>
     </div>
