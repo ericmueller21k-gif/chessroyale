@@ -459,4 +459,13 @@ test("the shop over the town (Dec 13): the side menu and the chat keep their col
   // (The side menu and the right column keep their widths, as on every other page.)
   const widths = await page.evaluate(() => [document.querySelector("nav[aria-label='Menu']")!.getBoundingClientRect().width, document.querySelector(".fd-right")!.getBoundingClientRect().width]);
   expect(widths).toEqual([232, 280]);
+  // (Eric, Dec 14: on a big window the color fills the whole middle too, from the side menu to the right column, with no page-color gutters.)
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await layer.getByRole("tab", { name: "Shop", exact: true }).click();
+  const [edges, sides] = await page.evaluate(() => {
+    const s = getComputedStyle(document.querySelector(".screen.shop > .area-backdrop")!, "::before");
+    const w = (sel: string) => `${document.querySelector(sel)!.getBoundingClientRect().width}px`;
+    return [[s.left, s.right], [w("nav[aria-label='Menu']"), w(".fd-right")]];
+  });
+  expect(edges, "the Shop's background runs from the side menu to the right column at 1920").toEqual(sides);
 });
