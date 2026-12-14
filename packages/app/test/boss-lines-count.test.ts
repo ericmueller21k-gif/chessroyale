@@ -16,7 +16,7 @@ import { PIG_LINES } from "../src/characters/pig.ts";
 import { RECLUSE_CHILD_LINES, RECLUSE_LINES } from "../src/characters/recluse-lines.ts";
 import { SAWYER_LINES } from "../src/characters/sawyer.ts";
 import { SMUDGY_LINES } from "../src/characters/smudgy.ts";
-import { STRANGER_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
+import { STRANGER_CYCLONE_LINES, STRANGER_LINES, STRANGER_POOF_LINES, STRANGER_WELL_LINES } from "../src/characters/stranger-lines.ts";
 import { TIGER_LINES } from "../src/characters/tiger-lines.ts";
 import { TIMBER_LINES } from "../src/characters/timber-lines.ts";
 import { ZEBRA_LINES } from "../src/characters/zebra-lines.ts";
@@ -74,9 +74,9 @@ describe("every boss moment has several lines (Eric, Dec 13)", () => {
     }
   });
 
-  it("the other boss sets: chandy's shot and mate, the Stranger's well, Hollow's bulbs, the dice freeze, goodbyes and select lines have 3", () => {
+  it("the other boss sets: chandy's shot and mate, the Stranger's well, Cyclone and poof, Hollow's bulbs, the dice freeze, goodbyes and select lines have 3", () => {
     const sets: [string, readonly unknown[]][] = [
-      ["CHANDY_SHOT", CHANDY_SHOT_LINES], ["CHANDY_MATE", CHANDY_MATE_LINES], ["STRANGER_WELL", STRANGER_WELL_LINES],
+      ["CHANDY_SHOT", CHANDY_SHOT_LINES], ["CHANDY_MATE", CHANDY_MATE_LINES], ["STRANGER_WELL", STRANGER_WELL_LINES], ["STRANGER_CYCLONE", STRANGER_CYCLONE_LINES], ["STRANGER_POOF", STRANGER_POOF_LINES],
       ["HOLLOW_BULB.forced", HOLLOW_BULB_LINES.forced], ["HOLLOW_BULB.blackout", HOLLOW_BULB_LINES.blackout],
       ["FREEZE.king", FREEZE_LINES.king], ["FREEZE.boss", FREEZE_LINES.boss],
     ];

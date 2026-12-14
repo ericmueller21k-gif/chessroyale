@@ -22,14 +22,14 @@
  * His ultimate (Eric, Nov 27): the Storm of Two Worlds, `strangerult`: three of your turns of ice and fire, below (`stormPick`,
  * `stormCheck`); its numbers in settings.ts.
  */
-import { BOSS_POWERS, floorUltimate, mulberry32, type BalloonShape, type BossPowerSettings, type BossPowerState, type BossState, type PowerEvent, type StormKind, type StrangerState, type WellResult } from "@chessroyale/core";
+import { BOSS_POWERS, floorPower, floorUltimate, mulberry32, type BalloonShape, type BossPowerSettings, type BossPowerState, type BossState, type CycloneState, type PowerEvent, type StormKind, type StrangerState, type WellResult } from "@chessroyale/core";
 import { BOSS_OPENING, boardEnd, newBoard, type BoardState } from "../boards.ts";
 import { heldIn, heldNow, movePaths } from "../board-layer.ts";
-import { gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
+import { PIECE_VALUE, gridAttackers, gridHanging, gridKingAttacked, gridOf, isLight, placementOf, sideOf, type Grid } from "./grid.ts";
 import { applyMove, fenAtPly, keptEnPassant, kingAttacked, legalMoves, pieceAt, positionOver, sideToMove, withoutPiece, type Base } from "../rules.ts";
 import type { EngineLike } from "../runner-tools.ts";
 import { stockfishRefuses, type MoveScore } from "../uci.ts";
-import { VALUE, calmNow, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
+import { VALUE, calmNow, eachOn, from, heldBy, logit, materialOf, meterFull, other, pickOf, powerRoll, testSwitch, to, topEach, turnOf, ultCapped, unleashed, type Battle, type BossRules, type JudgedEvaluation, type Side, type StepPick } from "./base.ts";
 import { capturedSquare } from "./chandy.ts";
 
 type StrangerSettings = BossPowerSettings["stranger"];
@@ -67,11 +67,24 @@ export const STORM_SCENE = { upAt: 90, landAt: 480, nudgeAt: 400, nudgeMs: 240, 
 export const WELL_SCENE = { tossAt: 450, sinkAt: 1050, sinkMs: 500, ripples: [1500, 2000, 2400, 2650, 2850], beamsAt: 3000, domeAt: 4167, handsAt: 4250, pulses: [4900, 5650, 6400], squeezeAt: 7150, landMs: 400, fadeAt: 8167, fadeMs: 833, ms: 9300 } as const;
 
 /**
+ * The Cyclone's scene (Eric, Dec 13: "he jumps behind the piece, starts spinning on the square where the piece was, turns into a green
+ * lightning twister ... the pieces materialize from the twister and get put into the new spots ... debris while he's spinning ... the
+ * game pauses for a second"), ms from its start (the moment's own clock, after its banner's lead): he leaps from his place at `leapAt`
+ * and lands behind the piece at `landAt`; he spins from `spinAt` and is a whole green lightning twister on its square from `twisterAt`
+ * (the piece taken into it: the board shows the position before it until then, the scene draws the piece from there); the three pieces
+ * fly out of it at `splitAt`, each on its square `flyMs` later (the board as it is takes them back as they land); the twister winds down
+ * from `windAt` and he leaps home from `backAt`, there at `homeAt`; the end, `ms`. The server and solo wait `ms`, the clock too. Its
+ * twister plays from its sheet (components/Stranger.tsx CYCLONE_ART): from `spinAt`, its rise and then whole loops until `windAt` (an app
+ * test keeps it), so its wind-down follows a loop's last frame; `landAt` is his hop's landing (STRANGER_HOP), `homeAt` his hop home's.
+ */
+export const CYCLONE_SCENE = { leapAt: 0, landAt: 480, spinAt: 700, twisterAt: 1250, splitAt: 2450, flyMs: 520, windAt: 3367, backAt: 3917, homeAt: 4397, ms: 4700 } as const;
+
+/**
  * How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): the strike (his banner, the swords' tips together,
  * the bolt onto the piece and its ice) as the crowd's turn after his move begins; the burn at the start of his turn. His art plays
  * within them (the characters lane's).
  */
-export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms } as const;
+export const STRANGER_FX = { frostfire: 2300, frostfireBurn: 1500, finisher: 4600, storm: STORM_SCENE.ms, stormIce: 1400, stormFire: 1400, stormBurn: 1500, gravity: WELL_SCENE.ms, cyclone: CYCLONE_SCENE.ms, cyclonePoof: 1900, cycloneGone: 1300 } as const;
 
 /**
  * His finishers (Eric, Nov 27: "a flame strike ... or a literal strike with a sword ... one of them could be he cuts the piece in half
@@ -115,7 +128,14 @@ export function hisLoss(board: { fen: string; history: readonly string[]; bases?
 export const strangerTurnMs = (boss: { id?: string; crowdSide: Side; board: { fen: string; history: readonly string[]; bases?: readonly Base[] | null }; powers?: { events?: readonly { kind: string }[] } | null } | null | undefined): number =>
   boss?.id !== "stranger"
     ? 0
-    : Math.max(hisLoss(boss.board, boss.crowdSide) >= 3 ? FINISHER_BLOCK_MS : 0, boss.powers?.events?.some((e) => e.kind === "stormBurn") ? STRANGER_FX.stormBurn : 0, boss.powers?.events?.some((e) => e.kind === "frostfireBurn") ? STRANGER_FX.frostfireBurn : 0);
+    : Math.max(
+        // (A fake of his Cyclone taken isn't a loss of his: its poof plays instead of his block.)
+        hisLoss(boss.board, boss.crowdSide) >= 3 && !boss.powers?.events?.some((e) => e.kind === "cyclonePoof") ? FINISHER_BLOCK_MS : 0,
+        boss.powers?.events?.some((e) => e.kind === "stormBurn") ? STRANGER_FX.stormBurn : 0,
+        boss.powers?.events?.some((e) => e.kind === "frostfireBurn") ? STRANGER_FX.frostfireBurn : 0,
+        boss.powers?.events?.some((e) => e.kind === "cyclonePoof") ? STRANGER_FX.cyclonePoof : 0,
+        boss.powers?.events?.some((e) => e.kind === "cycloneGone") ? STRANGER_FX.cycloneGone : 0,
+      );
 
 const finisherTest = (test: string): { on: boolean; kind: number } => ({ on: test === "finisher" || test.startsWith("finisher-"), kind: test.startsWith("finisher-") ? FINISHERS.indexOf(test.slice(9) as Finisher) : -1 });
 export const finisherOf = (pick: number | undefined): Finisher => FINISHERS[(((pick ?? 0) % FINISHERS.length) + FINISHERS.length) % FINISHERS.length]!;
@@ -739,6 +759,236 @@ export const wellDue = (boss: BossState | null | undefined, s: Pick<StrangerSett
   return !!p.ultNext || (p.warnAt !== undefined && p.warnAt <= boss.crowdMoves);
 };
 
+// ---------------- His other passive: the Cyclone ----------------
+
+/** This battle's passive is the Cyclone (a Battle Tower floor of his that brings it, or the test switch): his Frostfire never comes. */
+export const cycloneBattle = (p: Pick<BossPowerState, "stranger"> | null | undefined): boolean => p?.stranger?.passive === "cyclone";
+
+/**
+ * The Cyclone's test switch (`?power=cyclone`; test links only): the battle starts here (your move first: 1.e4 e5 2.Nf3 d6 3.Nc3 Nd7
+ * 4.Bc4 h6 5.d3 a6 6.Nd5 g6 with his a- and h-pawns off the board, so two copies of his queen are a position the engine takes; your
+ * side's colors as you play), his Cyclone comes at the start of his first turn, and the real one always stays on its own square, so a
+ * test knows the fakes: his queen's only squares (e7, f6, g5, h4 for Black) are all ones your knights can take. Nothing else changes.
+ */
+export const CYCLONE_TEST = {
+  w: "r1bqkbnr/1ppn1p2/3p2p1/3Np3/2B1P3/3P1N2/PPP2PPP/R1BQK2R w KQkq - 0 7",
+  b: "r1bqk2r/ppp2ppp/3p1n2/2b1p3/3nP3/3P2P1/1PPN1P2/R1BQKBNR b KQkq - 0 7",
+} as const;
+
+/** The squares the Cyclone's pieces stand on now (the real one, if you haven't taken it, and the fakes), a1 first: what every device sees. */
+export const cycloneSquares = (c: Pick<CycloneState, "real" | "fakes"> | null | undefined): string[] => (c ? [...(c.real ? [c.real] : []), ...c.fakes].sort() : []);
+
+/** `fen` with the pieces on `squares` taken off (the en passant square as the engine keeps it). */
+const without = (fen: string, squares: readonly string[]): string => keptEnPassant(squares.reduce((f, sq) => withoutPiece(f, sq), fen));
+
+/**
+ * The empty squares the piece on `sq` may stand on in a Cyclone (`fen`: him to move): where a move of it lands now, taking nothing,
+ * never the en passant square, and from where, its own square left, neither king is attacked (so none of its three gives check, and
+ * nothing stood behind it on a line to your king).
+ */
+export function cycloneRoom(fen: string, sq: string): string[] {
+  const his = sideToMove(fen);
+  const ep = fen.split(" ")[3];
+  const out: string[] = [];
+  for (const m of legalMoves(fen)) {
+    if (from(m) !== sq || m.length !== 4) continue;
+    const t = m.slice(2, 4);
+    if (t === ep || pieceAt(fen, t)) continue;
+    const after = applyMove(fen, m);
+    if (kingAttacked(after, other(his)) || kingAttacked(after, his)) continue;
+    out.push(t);
+  }
+  return out.sort();
+}
+
+/** What his Cyclone takes now: the piece on `from` (its kind `piece`) and the squares it may stand on besides its own (`room`). */
+export interface CycloneAsk {
+  from: string;
+  piece: string;
+  room: string[];
+}
+
+/**
+ * The piece his Cyclone takes now (`fen`: him to move; Eric, Dec 13: "preferably with one of his rooks, queen, bishop"): of the first
+ * kind in `cyclonePieces` he has one of that's fit, the seed's pick; fit: not pinned to his king (his king safe with it gone), with
+ * two squares of room at least (cycloneRoom), and two more of its kind a position the engine takes (cycloneFen: Stockfish refuses more
+ * pieces than promotions could have made, so two copies of his queen need two of his pawns gone, and a rook's or a bishop's one of
+ * that kind gone and a pawn, or two pawns). Null: none, his king in check, or not his move.
+ */
+export function cycloneOptions(fen: string, seed: number, at: number, s: Pick<StrangerSettings, "cyclonePieces"> = BOSS_POWERS.stranger): CycloneAsk | null {
+  const his = sideToMove(fen);
+  if (kingAttacked(fen, his)) return null;
+  for (const type of s.cyclonePieces) {
+    const fit = FILE_SQ.filter((sq) => pieceAt(fen, sq)?.color === his && pieceAt(fen, sq)?.type === type)
+      .filter((sq) => !kingAttacked(withoutPiece(fen, sq), his))
+      .map((sq) => ({ from: sq, piece: type, room: cycloneRoom(fen, sq) }))
+      .filter((x) => x.room.length >= 2 && cycloneFen(fen, x.from, [x.from, x.room[0]!, x.room[1]!]) !== null)
+      .map((x) => ({ x, roll: powerRoll(seed, "cyclone", at, x.from) }))
+      .sort((a, b) => a.roll - b.roll || (a.x.from < b.x.from ? -1 : 1));
+    if (fit.length) return fit[0]!.x;
+  }
+  return null;
+}
+
+/** The position with the piece on `from` standing on `sq` alone (him still to move): castling with a rook off its corner gone. */
+export function cycloneAlone(fen: string, from: string, sq: string): string {
+  if (sq === from) return fen;
+  const g = gridOf(fen);
+  const c = g.get(from)!;
+  g.delete(from);
+  g.set(sq, c);
+  const parts = fen.split(" ");
+  parts[0] = placementOf(g);
+  parts[2] = cornerKept(parts[2], c, from);
+  return parts.join(" ");
+}
+
+/** Castling rights `castling` with the right of a rook `c` taken off its own corner `from` gone (any other piece or square: as they are). */
+const cornerKept = (castling: string | undefined, c: string, from: string): string => {
+  const corner = CORNERS[from];
+  if (c.toLowerCase() !== "r" || !corner || (c === "R") !== (corner === corner.toUpperCase())) return castling ?? "-";
+  return (castling ?? "-").replace(corner, "").replace(/-/g, "") || "-";
+};
+
+/**
+ * The host's answer (solo: this device's; Eric: "if it's already in a good position, we keep it there, but maybe it gets shifted to a
+ * spot that's slightly better"): his expected score (0-1, him to move) with the piece alone on its own square and on each square of
+ * its room, at `nodes` (bounceScreenNodes) with its own moves left out (searchmoves: he leaves it there), as "square:score" by spaces.
+ * One engine's failure leaves its squares out. "": no engine.
+ */
+export async function cycloneScores(engines: readonly EngineLike[], fen: string, ask: CycloneAsk, nodes = BOSS_POWERS.bounceScreenNodes): Promise<string> {
+  if (!engines.length) return "";
+  const squares = [ask.from, ...ask.room];
+  const scored = await eachOn(engines, squares, async (e, sq) => {
+    try {
+      const pos = cycloneAlone(fen, ask.from, sq);
+      const others = legalMoves(pos).filter((m) => from(m) !== sq);
+      const [m] = await (e.topMovesAt ? e.topMovesAt(pos, 1, nodes, others.length ? others : undefined) : e.topMoves(pos, 1));
+      return m ? `${sq}:${m.expected.toFixed(4)}` : null;
+    } catch {
+      return null;
+    }
+  });
+  return scored.filter((x): x is string => !!x).join(" ");
+}
+
+/** The host's scores, checked: each a square of the ask's (its own, or its room's) once, a number 0 to 1; its own square's among them. Null: not an answer. */
+export function cycloneCheck(answer: string | null | undefined, ask: CycloneAsk): Map<string, number> | null {
+  if (typeof answer !== "string" || !answer.trim()) return null;
+  const scores = new Map<string, number>();
+  for (const part of answer.trim().split(/\s+/)) {
+    const [sq, e] = part.split(":");
+    const v = Number(e);
+    if (!sq || !(sq === ask.from || ask.room.includes(sq)) || scores.has(sq) || e === undefined || !Number.isFinite(v) || v < 0 || v > 1) return null;
+    scores.set(sq, v);
+  }
+  return scores.has(ask.from) ? scores : null;
+}
+
+/**
+ * The Cyclone's pick from the scores (cycloneCheck's; the piece on `from`): its two other squares, the best for him of those within
+ * `cycloneGain` pawns of staying put either way (the Big Bounce's measure: Eric's "slightly better"), a1 first after its own; and the
+ * real one on one of the three by `roll` (0 to 1: the server's draw from the battle's secret seed, so neither the host's own scores nor
+ * the squares' order tell which; Eric: "the real one may or may not have moved"). `roll` null (the test switch): the real one stays
+ * put, its two on any of its squares. Null: fewer than two squares fit (it may come next turn).
+ */
+export function pickCyclone(from: string, scores: ReadonlyMap<string, number>, s: Pick<StrangerSettings, "cycloneGain"> = BOSS_POWERS.stranger, roll: number | null = null): { squares: string[]; real: string } | null {
+  const base = scores.get(from);
+  if (base === undefined) return null;
+  const gain = (e: number) => (logit(e) - logit(base)) / BOSS_POWERS.bouncePawnLogit;
+  const room = [...scores]
+    .filter(([sq, e]) => sq !== from && (roll === null || Math.abs(gain(e)) <= s.cycloneGain + 1e-9))
+    .sort(([a, ea], [b, eb]) => eb - ea || (a < b ? -1 : 1));
+  if (room.length < 2) return null;
+  const squares = [from, ...room.slice(0, 2).map(([sq]) => sq).sort()];
+  return { squares, real: roll === null ? from : squares[Math.min(2, Math.floor(roll * 3))]! };
+}
+
+/**
+ * The position with the Cyclone landed (`fen`: him to move): the piece on `from` on each of `squares` too; castling with a rook taken
+ * off its corner gone (whichever of the three is real). Null: a square taken, a king attacked, no move for him, or the engine refuses it.
+ */
+export function cycloneFen(fen: string, from: string, squares: readonly string[]): string | null {
+  const g = gridOf(fen);
+  const c = g.get(from);
+  if (!c) return null;
+  for (const sq of squares) {
+    if (sq === from) continue;
+    if (g.has(sq)) return null;
+    g.set(sq, c);
+  }
+  const parts = fen.split(" ");
+  parts[0] = placementOf(g);
+  parts[2] = cornerKept(parts[2], c, from);
+  const after = parts.join(" ");
+  const his = sideToMove(fen);
+  try {
+    if (kingAttacked(after, other(his)) || (!kingAttacked(fen, his) && kingAttacked(after, his)) || !legalMoves(after).length || stockfishRefuses(after)) return null;
+  } catch {
+    return null;
+  }
+  return after;
+}
+
+/**
+ * What taking the Cyclone's piece on `sq` would win you now, were it the real one (`fen`; pawns, P1 N3 B3 R5 Q9): nothing if none of
+ * yours attacks it; its whole value if none of his defends it (the other two, `others`, never count: a fake never moves); else its
+ * value less your cheapest attacker's. The other two still block lines, as on the board. His danger line: cycloneDanger.
+ */
+export function cycloneExposure(fen: string, sq: string, others: readonly string[]): number {
+  const g = gridOf(fen);
+  const c = g.get(sq);
+  if (!c) return 0;
+  const his = sideOf(c);
+  const att = gridAttackers(g, sq, other(his));
+  if (!att.length) return 0;
+  const v = PIECE_VALUE[c.toLowerCase()] ?? 0;
+  const def = gridAttackers(g, sq, his).filter((x) => !others.includes(x));
+  if (!def.length) return v;
+  return Math.max(0, v - Math.min(...att.map((sq) => PIECE_VALUE[g.get(sq)!.toLowerCase()] ?? 0)));
+}
+
+/**
+ * The squares his moves may not start from now (`fen`: him to move; `at`: the crowd moves so far): the Cyclone's pieces standing
+ * (cycloneSquares) until the fakes vanish, decided from public facts alone so the moves he's sent never tell them apart (the review of
+ * #1401, B3). All three alike; from his turn after the one it landed on, any whose exchange would lose him `cycloneDanger` or more were
+ * it the real one (cycloneExposure, the other two never defending) may move, real or fake. When they leave him no move, the limit lifts
+ * for all three (bossAllowed). Empty: nothing held.
+ */
+export function cycloneHeld(c: CycloneState | null | undefined, fen: string, at: number, s: Pick<StrangerSettings, "cycloneDanger"> = BOSS_POWERS.stranger): string[] {
+  const three = cycloneSquares(c).filter((sq) => pieceAt(fen, sq));
+  if (!c || at <= c.at) return three;
+  return three.filter((sq) => cycloneExposure(fen, sq, three.filter((x) => x !== sq)) < s.cycloneDanger);
+}
+
+/**
+ * The fakes left vanish now (`fen`, either side to move), when that leaves a position a game can have: the side not to move not in
+ * check, the side to move not put in check by the gap, a move left, the engine accepting it (frostfireOutcome's rules). Null: not now
+ * (they wait for the next chance).
+ */
+export function cycloneVanish(fen: string, fakes: readonly string[]): string | null {
+  const there = fakes.filter((sq) => pieceAt(fen, sq));
+  if (!there.length) return fen;
+  try {
+    const after = without(fen, there);
+    const mover = sideToMove(fen);
+    if (kingAttacked(after, other(mover)) || (!kingAttacked(fen, mover) && kingAttacked(after, mover)) || !legalMoves(after).length || stockfishRefuses(after)) return null;
+    return after;
+  } catch {
+    return null;
+  }
+}
+
+/** His Cyclone's view for the screens: everything but which one is real (the server's alone; solo: never drawn). */
+export interface CycloneView {
+  at: number;
+  piece: string;
+  from: string;
+  /** The three squares as it landed (its own first), and the squares its pieces stand on now (cycloneSquares). */
+  landed: string[];
+  squares: string[];
+}
+
 // ---------------- His state ----------------
 
 const fresh = (s: Pick<StrangerSettings, "strikeFrom"> = BOSS_POWERS.stranger): StrangerState => ({ next: s.strikeFrom, strike: null });
@@ -779,6 +1029,12 @@ export interface StrangerView {
   ult?: "gravity";
   /** His Gravity Well, once it has come: after crowd move `at`, the position before it and the pieces it pulled. */
   well?: WellResult | null;
+  /** This battle's passive when it isn't Frostfire: "cyclone", the Cyclone. */
+  passive?: "cyclone";
+  /** His Cyclone on the board now (never which one is real), or none. */
+  cyclone?: CycloneView | null;
+  /** The fakes that vanished (after crowd move `at`; shown as crowd turn `turn` began, after his move; `piece` their kind), or none. */
+  gone?: { at: number; turn: number; squares: string[]; piece?: string } | null;
 }
 
 const boardOf = (b: Battle): BoardState => b.boards.get(b.state.boards[0]!)!;
@@ -812,6 +1068,21 @@ export const STRANGER: BossRules = {
       apply: (b, answer) => strangerBattle.applyWell(b, pickOf(answer)),
       moment: () => "gravity",
     },
+    // (His Cyclone, at the start of his turn in a battle that brings it (Dec 13): the host's engines score the piece's squares, the
+    // server picks and keeps which one is real; no answer, nothing. Not his ultimate: the quiet around one holds it.)
+    {
+      kind: "cyclone",
+      when: "hisTurn",
+      due: (b) => strangerBattle.cycloneDue(b),
+      ask: (b): CycloneAsk | null => strangerBattle.cycloneAsk(b),
+      answer: (engines, fen, ask) => cycloneScores(engines, fen, ask as CycloneAsk),
+      play: async (b, engines) => {
+        const ask = strangerBattle.cycloneAsk(b);
+        return strangerBattle.applyCyclone(b, ask ? await cycloneScores(engines, boardOf(b).fen, ask) : null);
+      },
+      apply: (b, answer) => strangerBattle.applyCyclone(b, pickOf(answer)),
+      moment: (result) => (result ? "cyclone" : null),
+    },
   ],
   // (What plays while he thinks, his thinking waiting for it: his block, his finisher. BossRules.turnHoldMs.)
   turnHoldMs: (view) => strangerTurnMs(view),
@@ -828,6 +1099,9 @@ export const STRANGER: BossRules = {
     if (st?.strike && t.turn > st.strike.burnAt) next.stranger = { ...st, strike: null };
     const now = next.stranger;
     if (now?.pick && now.pick.turn < t.turn) next.stranger = { ...now, pick: null };
+    // (The fakes' vanishing, shown as its turn began: gone after it.)
+    const gone = next.stranger?.gone;
+    if (gone && gone.turn < t.turn) next.stranger = { ...next.stranger!, gone: null };
   },
   // The storm: the meter full (or the test switch), a warning as this turn begins; as the next begins, it comes, with its first turn's
   // pick made with his move (stormWanted, stormPick). No pick (his move went without the ask): it waits a turn, the warning kept. The
@@ -870,6 +1144,10 @@ export const STRANGER: BossRules = {
   ultEffect: (p, turn, s) => !wellBattle(p) && stormOn(p.stranger, turn, s.stranger),
   // Each storm turn as it begins: its pick (made with his move before it; none, or the wrong kind: calm), its frozen pieces still there.
   everyTurn(next, t) {
+    // (His Cyclone's fakes vanished after his move: as this turn begins, their poof. An ending, so the quiet around an ultimate never
+    // holds it.)
+    const gone = next.stranger?.gone;
+    if (gone && gone.turn === t.turn && gone.squares.length) t.events.push({ kind: "cycloneGone", turn: t.turn, squares: [...gone.squares], ...(gone.piece ? { shape: gone.piece as BalloonShape } : {}) });
     // (The quiet around an ultimate (t.calm, BOSS_POWERS.ultQuiet; on a floor of several, another boss's too): the Frostfire strike's burn
     // due after this turn's move waits a turn, each quiet turn, as Grex's sparkler holds its stage, so it never burns inside it. Set as
     // the turn begins, so the judge weighs the burn only on the turn it comes (burnSquares). Review of #1396, item 4.)
@@ -889,6 +1167,11 @@ export const STRANGER: BossRules = {
   passive(next, t) {
     const s = t.s.stranger;
     const st = next.stranger ?? fresh(s);
+    // (A battle that brings his Cyclone instead (Dec 13): no Frostfire. The Cyclone is his turn's step.)
+    if (cycloneBattle(next)) {
+      if (!next.stranger) next.stranger = st;
+      return;
+    }
     const test = t.test === "frostfire";
     const from = test ? 2 : s.strikeFrom;
     if (st.strike || t.turn < from || (t.turn < st.next && !test) || stormHolds(next, t)) {
@@ -932,9 +1215,22 @@ export const STRANGER: BossRules = {
     return [...(sq ? [sq] : []), ...stormIced(boss, turnOf(boss), fen)];
   },
   // The frozen turn and the flee turn, and the storm's turns: a power touches them (no fair-play signal; the Last Stand sits out).
+  // (And every turn his Cyclone's fakes are on the board: the engine counts them as real pieces.)
   powerTurn: (boss) => {
     const st = strikeOf(boss.powers);
-    return (!!st && turnOf(boss) >= st.turn && turnOf(boss) <= st.burnAt) || stormOn(boss.powers?.stranger, turnOf(boss));
+    return (!!st && turnOf(boss) >= st.turn && turnOf(boss) <= st.burnAt) || stormOn(boss.powers?.stranger, turnOf(boss)) || !!boss.powers?.stranger?.cyclone?.fakes.length;
+  },
+  // (His Cyclone: all three held alike until the fakes vanish, any in danger free after the turn it landed, real or fake: cycloneHeld.
+  // The moves he's sent depend on public facts alone, so they never tell the host or a checking device which one is real.)
+  bossStops(boss) {
+    const c = boss.powers?.stranger?.cyclone;
+    if (!c?.fakes.length) return null;
+    const s = BOSS_POWERS.stranger;
+    let memo: { fen: string; held: string[] } | null = null;
+    return (move, fen) => {
+      if (memo?.fen !== fen) memo = { fen, held: cycloneHeld(c, fen, boss.crowdMoves, s) };
+      return memo.held.includes(from(move));
+    };
   },
   judge: {
     mustScore: (boss, fen) => burnEscapes(fen, burnSquares(boss), boss.crowdSide),
@@ -942,12 +1238,14 @@ export const STRANGER: BossRules = {
     rank: (boss, top, fen) => burnRanked(top, fen, burnSquares(boss), boss.crowdSide),
     evaluation: (boss, evaluation, fen) => burnJudged(evaluation, fen, burnSquares(boss), boss.crowdSide),
   },
-  afterCrowdMove(b) {
+  afterCrowdMove(b, move) {
+    strangerBattle.cycloneTaken(b, move);
     strangerBattle.afterCrowdMove(b);
     strangerBattle.stormBurn(b);
   },
-  // (His move made the storm's next turn's pick: kept for that turn, checked.)
-  afterBossMove(b, _move, extras) {
+  // (His move made the storm's next turn's pick: kept for that turn, checked. His Cyclone's pieces followed.)
+  afterBossMove(b, move, extras) {
+    strangerBattle.cycloneAfterHis(b, move);
     strangerBattle.afterHisMove(b, extras?.storm ?? null);
   },
   // (The test switch ?power=finisher: the battle starts on FINISHER_TEST, your move first.)
@@ -955,8 +1253,19 @@ export const STRANGER: BossRules = {
     setUp(b, at) {
       // (Which ultimate this battle brings: Gravity Well on the Battle Tower floors of his that take it, floorUltimate, or by the test
       // switch `?power=gravity`; kept in his state from the start, so solo, the server and a restored battle agree.)
-      const well = b.settings.bossPowerTest === "gravity" || floorUltimate(b.settings.towerFloor, "stranger") === "gravity";
-      if (!finisherTest(b.settings.bossPowerTest).on) return well ? { stranger: { ...fresh(), ult: "gravity" as const } } : {};
+      const test = b.settings.bossPowerTest;
+      const well = test === "gravity" || floorUltimate(b.settings.towerFloor, "stranger") === "gravity";
+      // (Which passive: the Cyclone on the floors of his that take it, floorPower, or by the test switch `?power=cyclone`; the switch
+      // `?power=frostfire` keeps Frostfire on them, for its tests.)
+      const cyclone = test === "cyclone" || (test !== "frostfire" && floorPower(b.settings.towerFloor, "stranger") === "cyclone");
+      const own = well || cyclone ? { stranger: { ...fresh(), ...(well ? { ult: "gravity" as const } : {}), ...(cyclone ? { passive: "cyclone" as const } : {}) } } : {};
+      if (test === "cyclone") {
+        const fen = CYCLONE_TEST[at.crowdSide];
+        const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);
+        b.boards.set(at.boardId, { ...board, fen, bases: [{ ply: 0, fen }] });
+        return own;
+      }
+      if (!finisherTest(test).on) return own;
       const fen = FINISHER_TEST[at.crowdSide];
       const board = newBoard(at.boardId, BOSS_OPENING, 0, at.generation);
       b.boards.set(at.boardId, { ...board, fen, bases: [{ ply: 0, fen }] });
@@ -975,6 +1284,10 @@ export const STRANGER: BossRules = {
         scorch: st.scorch ? { at: st.scorch.at, burnt: st.scorch.burnt.map((x) => ({ ...x })) } : null,
         ...(st.ult ? { ult: st.ult } : {}),
         ...(st.well ? { well: { ...st.well, moves: st.well.moves.map((m) => ({ ...m })) } } : {}),
+        // (His Cyclone: never which one is real.)
+        ...(st.passive ? { passive: st.passive } : {}),
+        ...(st.cyclone ? { cyclone: { at: st.cyclone.at, piece: st.cyclone.piece, from: st.cyclone.from, landed: [...st.cyclone.squares], squares: cycloneSquares(st.cyclone) } } : {}),
+        ...(st.gone ? { gone: { ...st.gone, squares: [...st.gone.squares] } } : {}),
       },
     };
   },
@@ -987,7 +1300,8 @@ function wellList(b: Battle): WellCandidate[] {
   const boss = b.state.boss!;
   const fen = boardOf(b).fen;
   // (The held pieces' rule's squares (BossState.heldSafe): those pieces are never pulled.)
-  const held = heldNow(boss, fen);
+  // (And his Cyclone's three, real or fake: the well never pulls them.)
+  const held = [...heldNow(boss, fen), ...cycloneSquares(boss.powers?.stranger?.cyclone)];
   const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}|${held.join(",")}`;
   const memo = b.memo.get("gravity") as { key: string; list: WellCandidate[] } | undefined;
   if (memo?.key === key) return memo.list;
@@ -1111,6 +1425,143 @@ export const strangerBattle = {
     return result;
   },
 
+  /**
+   * The Cyclone's piece and squares now (cycloneOptions, from the seed and the position), worked out once per position: what the host's
+   * engines are asked, and the list their answer is checked against. Null: no piece fit.
+   */
+  cycloneAsk(b: Battle): CycloneAsk | null {
+    const boss = b.state.boss!;
+    const fen = boardOf(b).fen;
+    const key = `${fen}|${boss.crowdMoves}|${boss.powers!.seed}`;
+    const memo = b.memo.get("cyclone") as { key: string; ask: CycloneAsk | null } | undefined;
+    if (memo?.key === key) return memo.ask;
+    const ask = cycloneOptions(fen, boss.powers!.seed, boss.crowdMoves, (b.rageRates?.() ?? BOSS_POWERS).stranger);
+    b.memo.set("cyclone", { key, ask });
+    return ask;
+  },
+
+  /**
+   * His Cyclone is due: a battle that brings it, the start of his turn, after crowd move `cycloneFrom` or later (the test switch: his
+   * first turn) and `cycloneEvery` after the last began, fewer than `cycloneMax` so far, no fakes of his on the board, a piece fit for
+   * it, and room before the move cap for its hold (its fakes never stand as the battle ends). The quiet around an ultimate holds it
+   * (the runner's dueStep: it isn't his ultimate).
+   */
+  cycloneDue(b: Battle): boolean {
+    const boss = b.state.boss;
+    const p = boss?.powers;
+    if (!boss || !p || boss.id !== "stranger" || boss.result || !cycloneBattle(p) || !b.bossToMove() || b.finalGameOver()) return false;
+    const st = strangerOf(p);
+    const s = (b.rageRates?.() ?? BOSS_POWERS).stranger;
+    const test = b.settings.bossPowerTest === "cyclone";
+    if (st.cyclone || (st.cyclones ?? 0) >= Math.round(s.cycloneMax)) return false;
+    if (boss.crowdMoves < Math.max(test ? 1 : s.cycloneFrom, st.cycloneNext ?? 0)) return false;
+    if (boss.crowdMoves + Math.max(1, Math.round(s.cycloneHold)) > b.settings.bossMaxMoves) return false;
+    return !!strangerBattle.cycloneAsk(b);
+  },
+
+  /**
+   * His Cyclone lands (the host's scores online, checked against the ask: cycloneCheck; this device's in solo): the piece on its three
+   * squares (pickCyclone; cycloneFen: a base on the board), which one is real kept in his state alone, never in the view. His material
+   * counts the fakes for as long as they stand, so taking one costs him nothing on his meter. No answer, or one off the list: nothing
+   * comes, and it may next turn. Returns what every device may see of it (its moment plays), or null.
+   */
+  applyCyclone(b: Battle, answer: string | null): CycloneView | null {
+    const boss = b.state.boss!;
+    const p = boss.powers!;
+    const st = strangerOf(p);
+    const s = (b.rageRates?.() ?? BOSS_POWERS).stranger;
+    const board = boardOf(b);
+    const test = b.settings.bossPowerTest === "cyclone";
+    const ask = strangerBattle.cycloneAsk(b);
+    const scores = ask ? cycloneCheck(answer, ask) : null;
+    // (Which one is real: the server's draw from the battle's seed, which never leaves it; the test switch's stays put.)
+    const pick = ask && scores ? pickCyclone(ask.from, scores, s, test ? null : powerRoll(p.seed, "cyclone-real", boss.crowdMoves)) : null;
+    const fen = ask && pick ? cycloneFen(board.fen, ask.from, pick.squares) : null;
+    if (!ask || !pick || !fen) {
+      b.state = { ...b.state, boss: { ...boss, powers: { ...p, stranger: { ...st, cycloneNext: boss.crowdMoves + 1 } } } };
+      return null;
+    }
+    const ply = board.history.length;
+    b.boards.set(board.id, { ...board, fen, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen }] });
+    const cyclone: CycloneState = { at: boss.crowdMoves, piece: ask.piece, from: ask.from, squares: [...pick.squares], real: pick.real, fakes: pick.squares.filter((sq) => sq !== pick.real).sort() };
+    const every = test ? Math.round(s.cycloneHold) + 1 : Math.round(s.cycloneEvery);
+    const event: PowerEvent = { kind: "cyclone", turn: p.turn, square: ask.from, shape: ask.piece as BalloonShape, squares: [...pick.squares] };
+    const material = p.material + cyclone.fakes.length * (PIECE_VALUE[ask.piece] ?? 0);
+    b.state = { ...b.state, boss: { ...boss, powers: { ...p, material, stranger: { ...st, cyclone, cyclones: (st.cyclones ?? 0) + 1, cycloneNext: boss.crowdMoves + every, gone: null }, events: [...p.events, event] } } };
+    return { at: cyclone.at, piece: cyclone.piece, from: cyclone.from, landed: [...cyclone.squares], squares: cycloneSquares(cyclone) };
+  },
+
+  /**
+   * After the crowd's move (`move`): a fake of his Cyclone it took vanishes in a poof, his line said (`cyclonePoof`: its square, its kind,
+   * the line's pick from the seed), and his material no longer counts it; the real one taken is an ordinary capture, and then the fakes
+   * left vanish at once (`cycloneGone`, the start of his turn), when the position allows it (cycloneVanish), else after his move.
+   */
+  cycloneTaken(b: Battle, move: string | null): void {
+    const boss = b.state.boss;
+    const p = boss?.powers;
+    const c = p?.stranger?.cyclone;
+    if (!boss || !p || boss.id !== "stranger" || !c) return;
+    const value = PIECE_VALUE[c.piece] ?? 0;
+    const sq = move ? to(move) : null;
+    let next: CycloneState = c;
+    let material = p.material;
+    const events: PowerEvent[] = [];
+    if (sq && c.fakes.includes(sq)) {
+      next = { ...c, fakes: c.fakes.filter((x) => x !== sq) };
+      material -= value;
+      events.push({ kind: "cyclonePoof", turn: p.turn, square: sq, shape: c.piece as BalloonShape, pick: Math.floor(powerRoll(p.seed, "cyclone-poof", boss.crowdMoves) * 4096) });
+    } else if (sq && c.real === sq) next = { ...c, real: null };
+    if (next === c) return;
+    const board = boardOf(b);
+    let kept: CycloneState | null = next.fakes.length ? next : null;
+    if (kept && !kept.real && !b.finalGameOver() && boardEnd(board) === null) {
+      const after = cycloneVanish(board.fen, kept.fakes);
+      if (after) {
+        const ply = board.history.length;
+        if (after !== board.fen) b.boards.set(board.id, { ...board, fen: after, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: after }] });
+        material -= kept.fakes.length * value;
+        events.push({ kind: "cycloneGone", turn: p.turn, squares: [...kept.fakes], shape: kept.piece as BalloonShape });
+        kept = null;
+      }
+    }
+    const st = strangerOf(p);
+    b.state = { ...b.state, boss: { ...boss, powers: { ...p, material, stranger: { ...st, cyclone: kept }, events: [...p.events, ...events] } } };
+  },
+
+  /**
+   * After his move (`move`): the Cyclone's pieces follow it (the real one moved: its hold is over; a fake moved, in danger or as his only
+   * move, stays a fake on its new square). Once the hold is over (`cycloneHold` of his turns), the real one has moved or been taken, the fakes left vanish (cycloneVanish;
+   * `gone`, its poof as the crowd's turn begins), or wait for the next chance when the position doesn't allow it yet.
+   */
+  cycloneAfterHis(b: Battle, move: string): void {
+    const boss = b.state.boss;
+    const p = boss?.powers;
+    const c = p?.stranger?.cyclone;
+    if (!boss || !p || boss.id !== "stranger" || !c) return;
+    const s = (b.rageRates?.() ?? BOSS_POWERS).stranger;
+    const f = from(move);
+    const t = to(move);
+    let next: CycloneState = c;
+    if (c.real === f) next = { ...c, real: t, moved: true };
+    else if (c.fakes.includes(f)) next = { ...c, fakes: c.fakes.map((x) => (x === f ? t : x)).sort() };
+    const board = boardOf(b);
+    const over = !!next.moved || !next.real || boss.crowdMoves >= c.at + Math.max(1, Math.round(s.cycloneHold)) - 1;
+    const st = strangerOf(p);
+    if (!over || !next.fakes.length || b.finalGameOver() || boardEnd(board) !== null) {
+      if (next !== c) b.state = { ...b.state, boss: { ...boss, powers: { ...p, stranger: { ...st, cyclone: next.fakes.length ? next : null } } } };
+      return;
+    }
+    const after = cycloneVanish(board.fen, next.fakes);
+    if (!after) {
+      b.state = { ...b.state, boss: { ...boss, powers: { ...p, stranger: { ...st, cyclone: next } } } };
+      return;
+    }
+    const ply = board.history.length;
+    if (after !== board.fen) b.boards.set(board.id, { ...board, fen: after, bases: [...(board.bases ?? []).filter((x) => x.ply !== ply), { ply, fen: after }] });
+    const material = p.material - next.fakes.length * (PIECE_VALUE[c.piece] ?? 0);
+    b.state = { ...b.state, boss: { ...boss, powers: { ...p, material, stranger: { ...st, cyclone: null, gone: { at: boss.crowdMoves, turn: turnOf(boss), squares: [...next.fakes], piece: c.piece } } } } };
+  },
+
   /** The storm's ask with his move now (the boss request's `storm`; solo's own), or null: none wanted (stormWanted). */
   stormAsk(b: Battle): StormAsk | null {
     const boss = b.state.boss;
@@ -1162,4 +1613,4 @@ export const strangerBattle = {
 };
 
 /** His events for a turn (the sims and tests read them). */
-export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn", "gravity"].includes(e.kind));
+export const strangerEvents = (events: readonly PowerEvent[]) => events.filter((e) => ["frostfire", "frostfireBurn", "finisher", "storm", "stormIce", "stormFire", "stormBurn", "gravity", "cyclone", "cyclonePoof", "cycloneGone"].includes(e.kind));

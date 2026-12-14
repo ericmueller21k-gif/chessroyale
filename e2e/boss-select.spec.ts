@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { adminFirstBosses, playableBosses, unlockBosses } from "@chessroyale/core";
 import { asAdmin, localSql, named, openBossRaid, openSoloBoss, test , readsProfile } from "./helpers.ts";
 import { SAY_AT, SAY_AT_DEFAULT, SELECT_LINES, rowSizes } from "../packages/app/src/characters/boss-select.ts";
+import { plainLine } from "../packages/app/src/speech-icons.ts";
 /** A guest's tiles, counted from the roster: the bosses you can meet, each boss unlocked by a win (his card: the Stranger, Nov 27), the
  * Hidden Boss's tile and "?". (Hard numbers here broke when he went live: 16 then 17.) */
 const GUEST_TILES = playableBosses().length + unlockBosses().length + 2;
@@ -26,14 +27,14 @@ type Box = { x: number; y: number; width: number; height: number };
 /** The biggest difference, in px, between two boxes' edges and sizes (nothing shifts: Eric's rule). */
 const boxGap = (a: Box, b: Box) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
 // (Each boss's lines on the stage: characters/boss-select.ts.)
-const BOINGO = ["Honk honk! Showtime!", "Step right up!", "Who ordered a clown?"];
-const HOLLOW = ["Hollow is here.", "Did you leave a light on?", "I was always here.", "Hush now."];
-const SMUDGY = ["Chameleons blend. I stand out.", "Artist at work. Wet paint!", "A masterpiece, if I say so myself."];
+const BOINGO = SELECT_LINES.clown!;
+const HOLLOW = SELECT_LINES.hollow!;
+const SMUDGY = SELECT_LINES.smudgy!;
 // (Moo & Moon's, as a screen reader reads them: the plain words, with his pixel icons left out.)
-const MOO = ["Hi! I'm Moo, best friend. (Moo!)", "I watched your farm. Let's play! (Moo?)", "Best friends, best moves! (Moo!)"];
-const PUDDLES = ["Mind the flower beds.", "Good soil here. Very good soil.", "Everything's coming up roses."];
-const BABUR = ["No roaring tonight. Balloons only.", "Another masterpiece.", "Don't rush the artist."];
-const HIDDEN = ["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."];
+const MOO = SELECT_LINES.moo!.map(plainLine);
+const PUDDLES = SELECT_LINES.gardener!;
+const BABUR = SELECT_LINES.tiger!;
+const HIDDEN = SELECT_LINES.recluse!;
 
 test("the tiles and the stage: a tap drops the boss on, plays its sound once and says one of its lines; '?' is random; the Hidden Boss is a silhouette, unnamed, every choice locked", async ({ page }) => {
   await named(page, "Selector");

@@ -1596,6 +1596,14 @@ export const BATTLE_TOWER = {
    */
   bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
   /**
+   * Which passive a boss of his own floors brings on each, by meeting (Eric, Dec 13: "The second time you run into him, he no longer
+   * freezes then burns your piece. We're gonna add a new move ... Cyclone"): his floors in order take the list's entries one by one, the
+   * last repeating (the Stranger: Frostfire on his first floor, 10, then the Cyclone on 20 to 90; a new move for floor 30 goes in as a
+   * third entry). His ultimates by floor stay as bossFloorUltimates has them; outside the tower he keeps his roster passive (Frostfire).
+   * core tower.ts floorPower; docs/decisions/2026-12-13-stranger-cyclone.md.
+   */
+  bossFloorPowers: { stranger: ["frostfire", "cyclone"] } as Readonly<Record<string, readonly string[]>>,
+  /**
    * Bosses whose ultimate never comes on a tower floor of several (2 or 3 bosses; solo and party alike; the runner sets it up as the
    * floor starts, so solo and online agree). Eric, Nov 20: "Disable wrangler ult plz in battle tower", then "if wrangler is solo in battle
    * tower he fires his ult off still ... just make sure in all modes for him he can only ult once a game then it turns gray": alone on a
@@ -2911,6 +2919,30 @@ export const BOSS_POWERS = {
     wellConfirm: 6,
     wellLoss: [0.3, 1.5] as readonly [number, number],
     wellTarget: 0.8,
+    /**
+     * His Cyclone (Eric, Dec 13: "one of his pieces copies itself twice, but they're both fakes. The real one may or may not have
+     * moved to one of the new fake positions ... there's no way to know which one's the real one"; docs/decisions/2026-12-13-stranger-
+     * cyclone.md): his passive instead of Frostfire on the Battle Tower floors BATTLE_TOWER.bossFloorPowers gives it (20 to 90), and by
+     * the test switch `?power=cyclone`. At the start of his turn, after crowd move `cycloneFrom` or later (then `cycloneEvery` turns
+     * after the last began), at most `cycloneMax` a battle, never while fakes of his are on the board or the quiet around an ultimate
+     * holds: his queen, else a rook, else a bishop (`cyclonePieces`, the seed's pick of that kind; never one pinned to his king, nor
+     * one without two empty squares it could move to now that give no check) stands on three squares, its own and two of those. The
+     * host's engines (solo: yours) score the piece on each square alone (bounceScreenNodes, him to move, its own moves left out), and
+     * the server picks from their scores (landing only squares on its own list): the two best for him within `cycloneGain` pawns of
+     * staying put either way (the Big Bounce's measure; fewer than two: it waits a turn), and which of the three is real by its own
+     * draw from the battle's secret seed, never from the scores. The other two are fakes: real pieces to the rules, the engine and the
+     * judge; which is real is the server's alone (solo: never in what the board draws). All three stay where they are until the fakes
+     * vanish (none on the turn it lands), but from his next turn any of them may move whose exchange would lose him `cycloneDanger`
+     * pawns or more were it the real one, the same rule for all three. After `cycloneHold` of his turns (its own included), or once
+     * the real one has moved, the fakes left vanish after his move. A fake you take vanishes.
+     */
+    cycloneFrom: 4,
+    cycloneEvery: 12,
+    cycloneMax: 2,
+    cycloneHold: 3,
+    cycloneDanger: 2,
+    cycloneGain: 1,
+    cyclonePieces: ["q", "r", "b"] as readonly string[],
     // (Eric, Dec 13: the music drops to about half while Gravity Well plays, so his line and the pulls are heard over it.)
     wellMusicDip: 0.5,
   },

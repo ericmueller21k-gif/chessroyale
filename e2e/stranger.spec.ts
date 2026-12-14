@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
 import { STRANGER_FAREWELL } from "../packages/app/src/town/shops/tower-floor.ts";
+import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
 import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
@@ -355,7 +356,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect(seen[0]!.go, "his entrance, about 10 s").toBeGreaterThan(8500);
   expect(seen[0]!.go).toBeLessThan(11_500);
   const lines = [...new Set(drawn.map((f) => f.line).filter(Boolean))];
-  expect(lines).toEqual(["You climbed this far. You must be strong.", "I crossed worlds for a real fight. Be one."]);
+  expect(lines).toEqual(STRANGER_FLOOR_LINES[0]);
   for (const l of lines) {
     const up = drawn.filter((f) => f.line === l);
     expect(up.at(-1)!.t - up[0]!.t, `"${l}" up about 3 s`).toBeGreaterThan(2500);
@@ -409,7 +410,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await expect.poll(async () => (await byeFrames()).some((f) => f.walking), { timeout: 40_000 }).toBe(true);
   const first = await byeFrames();
   expect([first[0]!.floor, first[0]!.mode, first[0]!.c, first[0]!.r], "floor 10's room, he on the boss's mark").toEqual([10, "won", 4.5, 2]);
-  expect([...new Set(first.map((f) => f.line).filter(Boolean))]).toEqual(["Don't think that was my real strength."]);
+  expect([...new Set(first.map((f) => f.line).filter(Boolean))]).toEqual([STRANGER_FAREWELL_LINES[0]![0]!]);
   // A reload as he walks out: the server still has it pending, so the next floor room plays it again from the start (the clerk's
   // Continue, up to floor 11: he's there before its bosses, whose walk-in waits for him and his notice).
   await page.reload();
@@ -462,7 +463,7 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   expect([out[0]!.floor, out[0]!.mode, out[0]!.c, out[0]!.r]).toEqual([11, "fight", 4.5, 2]);
   expect(out[0]!.t, "from the start").toBeLessThan(400);
   const said = [...new Set(out.map((f) => f.line).filter(Boolean))];
-  expect(said).toEqual(["Don't think that was my real strength.", "I look forward to our next battle."]);
+  expect(said).toEqual(STRANGER_FAREWELL_LINES[0]);
   for (const l of said) {
     const up = out.filter((f) => f.line === l);
     expect(up.at(-1)!.t - up[0]!.t, `"${l}" up about 2.5 s`).toBeGreaterThan(2000);
@@ -734,5 +735,101 @@ test("his Gravity Well (?power=gravity): warned by its name; at the start of his
   expect(await page.locator(".pm-storm, .sg-storm").count()).toBe(0);
   // Nothing of it left once your turn is back: no dome, no shade.
   await expect(page.locator(".sg-well, .sg-shade.on")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spin into a green twister from its sheet, three of his queens flung out of it, the board first his one queen then three; your knight takes a fake: its poof, his line and its own sound, never QUEEN SLAIN!", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // (Every frame from the start, recorded in the page: the Cyclone's stages, the twister's frames, the pieces flung out, his queens on the
+  // board's own drawing, his figure's box, the poof's squares, his text box's lines, the banners.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__soundLog = [];
+    w.__cy = { stages: [] as string[], frames: [] as number[], flung: 0, boards: [] as string[], off: [] as number[][], poofs: [] as string[], lines: [] as string[], banners: [] as string[], twice: 0 };
+    const look = () => {
+      const pm = document.querySelector(".pm-cyclone");
+      if (pm) {
+        const stage = pm.getAttribute("data-stage") ?? "";
+        if (w.__cy.stages.at(-1) !== stage) w.__cy.stages.push(stage);
+        const tw = pm.querySelector(".sg-twister");
+        const f = Number(tw?.getAttribute("data-frame") ?? -1);
+        if (f >= 0 && !w.__cy.frames.includes(f)) w.__cy.frames.push(f);
+        w.__cy.flung = Math.max(w.__cy.flung, pm.querySelectorAll(".sg-flung").length);
+        // (His figure and the twister whole on the screen, every frame: Eric's rule, sprites always on screen.)
+        for (const el of pm.querySelectorAll(".sg-fig, .sg-twister")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1)) w.__cy.off.push([Math.round(r.left), Math.round(r.top), Math.round(r.right)]);
+        }
+        // (His own figure, in a phone's bar or beside a computer's board, never shows beside the scene's: one of him at a time.)
+        if ([...document.querySelectorAll(".boss-char.ch-stranger .boss-char-sprite")].some((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== "hidden")) w.__cy.twice++;
+        const his = document.querySelector(".hb")?.classList.contains("orientation-black") ? "white" : "black";
+        const on = [...document.querySelectorAll(`.hb-board piece.${his}.queen[data-square]:not(.fading)`)]
+          .map((e) => e.getAttribute("data-square"))
+          .sort()
+          .join(" ");
+        if (w.__cy.boards.at(-1) !== on) w.__cy.boards.push(on);
+      }
+      for (const p of document.querySelectorAll(".sg-poof")) {
+        const sq = p.getAttribute("data-square") ?? "";
+        if (!w.__cy.poofs.includes(sq)) w.__cy.poofs.push(sq);
+      }
+      const said = document.querySelector(".bc-bubble")?.textContent?.trim() ?? "";
+      if (said && w.__cy.lines.at(-1) !== said) w.__cy.lines.push(said);
+      for (const b of document.querySelectorAll(".fight-banner, .power-banner")) {
+        const text = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (text && !w.__cy.banners.includes(text)) w.__cy.banners.push(text);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=stranger&wip=1&power=cyclone`);
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
+  // Your first move, a quiet one (the test switch's start: his queen's only squares are ones your knights reach).
+  const t = await turnIn(page);
+  const white = t.fen.split(" ")[1] === "w";
+  await submitMove(page, white ? "a2a3" : "a7a6", t.fen);
+  const cycloneOf = () => page.evaluate(() => (window as any).match?.boss?.powers?.stranger?.cyclone ?? null);
+  await expect.poll(async () => !!(await cycloneOf()), { timeout: 60_000 }).toBe(true);
+  const cy: { at: number; piece: string; from: string; landed: string[]; squares: string[] } = await cycloneOf();
+  expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.passive)).toBe("cyclone");
+  expect(cy).toMatchObject({ at: 1, piece: "q", from: white ? "d8" : "d1" });
+  expect(cy.landed.length).toBe(3);
+  // (Nothing a device sees tells which one is real.)
+  expect(JSON.stringify(await page.evaluate(() => (window as any).match.boss.powers))).not.toMatch(/"real"|"fakes"/);
+  // Your next turn: take a fake (the test switch keeps the real one on its own square).
+  const next = await turnIn(page);
+  expect(next.turn).toBe(2);
+  const fake = new Chess(next.fen)
+    .moves({ verbose: true })
+    .find((m) => cy.squares.includes(m.to) && m.to !== cy.from && (!next.allowed || next.allowed.includes(m.lan)));
+  expect(fake, "a capture of a fake").toBeTruthy();
+  const seen: { stages: string[]; frames: number[]; flung: number; boards: string[]; off: number[][]; twice: number } = await page.evaluate(() => (window as any).__cy);
+  // Its scene in Eric's order; the twister from its sheet, rising, spinning and winding down; three pieces flung out of it.
+  expect(seen.stages).toEqual(["banner", "hop", "spin", "twister", "split", "wind", "back", "done"].filter((x) => seen.stages.includes(x)));
+  for (const stage of ["banner", "hop", "spin", "twister", "split", "wind", "back"]) expect(seen.stages).toContain(stage);
+  expect(seen.frames.some((f) => f < 8)).toBe(true);
+  expect(seen.frames.some((f) => f >= 8 && f < 20)).toBe(true);
+  expect(seen.frames.some((f) => f >= 20)).toBe(true);
+  expect(seen.flung).toBe(3);
+  expect(seen.off).toEqual([]);
+  expect(seen.twice).toBe(0);
+  // The board: his one queen first (through the banner), none while they're in the twister, then all three.
+  expect(seen.boards[0]).toBe(cy.from);
+  expect(seen.boards).toContain("");
+  expect(seen.boards.at(-1)).toBe([...cy.squares].sort().join(" "));
+  await submitMove(page, fake!.lan, next.fen);
+  await turnIn(page);
+  const after: { poofs: string[]; lines: string[]; banners: string[] } = await page.evaluate(() => (window as any).__cy);
+  // Your knight took a fake: its poof where it stood, his line, its own sound; and no QUEEN SLAIN! for it.
+  expect(after.poofs).toContain(fake!.to);
+  expect(after.lines.some((l) => (STRANGER_POOF_LINES as readonly string[]).includes(l))).toBe(true);
+  expect(after.banners.filter((b) => /QUEEN SLAIN/.test(b))).toEqual([]);
+  expect(await page.evaluate(() => ((window as any).__soundLog as string[]).some((l) => l.startsWith("strangerCyclonePoof:")))).toBe(true);
+  expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.cyclone?.squares ?? [])).not.toContain(fake!.to);
   expect(errors).toEqual([]);
 });

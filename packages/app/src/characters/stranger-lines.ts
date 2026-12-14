@@ -34,6 +34,17 @@ export const STRANGER_LINES: Partial<Record<Beat, readonly string[]>> = {
 export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer. All of you.", "The well wants you. Step in."] as const;
 
 /**
+ * His line for the Cyclone, as the three pieces fly out of his twister (Eric, Dec 13; components/Stranger.tsx). Placeholders for Eric.
+ */
+export const STRANGER_CYCLONE_LINES = ["Which one is me?", "Guess well.", "Only one of them is real.", "Find the true one, if you can."] as const;
+
+/**
+ * His line when you take a fake (Eric, Dec 13: "he says something like 'not that one', or 'close' ... a couple variations"), as it
+ * vanishes in its poof. Which one: the event's pick, from the seed, the same on every screen.
+ */
+export const STRANGER_POOF_LINES = ["Not that one.", "Close, but no.", "That was only my shadow.", "That was only the wind."] as const;
+
+/**
  * How many times he has met you by this floor (Eric, Dec 13: "every time you see him, he needs to have new lines ... different things for
  * the first 5 times you see him"). He meets you on every tenth floor: floor 10 is the 1st meeting, floor 50 the 5th, and from the 6th on
  * (floors 60 to 90) he uses the 5th set. Returns the index into the sets below (0 to 4).

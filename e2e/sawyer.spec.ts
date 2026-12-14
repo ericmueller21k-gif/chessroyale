@@ -2,7 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS, SAWYER_LOOKS } from "@chessroyale/core";
 import { SAW_SWAP_TEST_CHECK, SAW_SWAP_TEST_MOVES, applyMove, chooseCut, fenAfter, fenAtPly, sawSwapFen } from "@chessroyale/chess";
-import { BOARD_SEL, test, watchFor, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { BOARD_SEL, inText, test, watchFor, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { SAWYER_LINES } from "../packages/app/src/characters/sawyer.ts";
+import { TIPS } from "../packages/app/src/power-tips.ts";
 import { engineMove, goesOn, phase, play, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 import { REFUSED, REFUSED_MS, REFUSED_OTHER, SAW_SWAP_LINE, THROUGH } from "../packages/app/src/refused.ts";
 
@@ -83,7 +85,7 @@ test("Sawyer: his first move a pawn's, then the split (two small whole pawns tha
     crack: { selector: ".sw-layer .sw-crack" },
     apart: { selector: `.sw-layer[data-split="apart"] ${inAir}` },
     // (Or, in a first battle with the split, its power tip in his place (power-tips.ts, Nov 24).)
-    line: { selector: ".bc-bubble", text: /Two for one!|Half off!|Double trouble!|Measure once, cut twice!/ },
+    line:{ selector: ".bc-bubble", text: inText([...SAWYER_LINES.split!, TIPS.find((t) => t.boss === "sawyer" && t.power === "split")!.lines[0]!.text]) },
   });
   // (A quiet move: its knock is the plain move's.)
   await play(page, await engineMove(page, fine(["g1f3", "b1c3", "g8f6", "b8c6", "h2h3", "h7h6"], true)), { timeout: 60_000 });
@@ -156,7 +158,7 @@ test("Sawyer's board saw (?power=boardsaw): he saws up the middle, the board spl
     groove: { selector: '.sw-gap[data-state="run"]' },
     part: { selector: '.sw-gap[data-state="part"]' },
     jolt: { selector: ".board-area.pw-crash" },
-    line: { selector: ".bc-bubble", text: /Timber!|Renovation time!|Down the middle!|Let's cut this one short!/ },
+    line: { selector: ".bc-bubble", text: inText(SAWYER_LINES.ultimate!) },
   });
   await play(page, await engineMove(page, fine(["b1c3", "g1f3", "h2h3", "b8c6", "g8f6", "h7h6"])), { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });
@@ -525,7 +527,7 @@ test("Sawyer's Saw Swap (?power=sawswap, Eric, Nov 20): your check on his king o
     cross: { selector: ".sw-gap.sw-cross" },
     down: { selector: ".sw-gap.sw-down" },
     slide: { selector: '.pm-sawswap[data-swap="slide"] .sw-slab.sw-lifted' },
-    line: { selector: ".bc-bubble", text: /Let me saw my way out of this\.|Pardon the renovation!|Measure twice, swap once\.|Swap shop's open!/ },
+    line: { selector: ".bc-bubble", text: inText(SAWYER_LINES.sawSwap!) },
   });
   await play(page, SAW_SWAP_TEST_CHECK.w, { timeout: 60_000 });
   await yourMove(page, { timeout: 60_000 });

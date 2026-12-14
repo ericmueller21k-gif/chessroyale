@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
-import { BOARD_SEL, createLobbyFromHome, test, watchFor, watchFrames, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, inText, test, watchFor, watchFrames, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { engineMove, goesOn, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
+import { PIG_LINES } from "../packages/app/src/characters/pig.ts";
 
 /**
  * Wrangler, the cowboy pig, played alone on a phone and a computer with real taps: his long pull as his first move
@@ -272,7 +273,7 @@ test("Wrangler's SHOWDOWN! (?power=showdown): the line-up yanked into the middle
   await yourMove(page);
   // His meter (the test switch: full from turn 2): his line in his text box, and his ready loop until he fires.
   const ready = await watchFor(page, {
-    line: { selector: ".bc-bubble", text: /I've got you in my sights\.|Reckon you're next, varmint\.|Draw! Your move, partner\./ },
+    line: { selector: ".bc-bubble", text: inText(PIG_LINES.ready!) },
     loop: { selector: '.boss-char[data-anim="ready"]' },
   });
   const seen = await watchFor(page, {

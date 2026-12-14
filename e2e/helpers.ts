@@ -327,6 +327,15 @@ export function expectSameBoxes<T>(actual: T, expected: T, message?: string) {
   if (!sameBoxes(actual, expected)) expect(actual as unknown, message).toEqual(expected);
 }
 
+/**
+ * Regexes for the game's own spoken lines, so a check reads the lists the game uses and a new line never breaks it (Eric, Dec 13:
+ * the e2e specs copied the lines word for word). `lineAlt` is the escaped alternation; `anyOf` matches the whole text to one of the
+ * lines; `inText` finds one of them inside the text (a "contains" check, as before).
+ */
+export const lineAlt = (lines: readonly string[]) => lines.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+export const anyOf = (lines: readonly string[]) => new RegExp(`^(${lineAlt(lines)})$`);
+export const inText = (lines: readonly string[]) => new RegExp(lineAlt(lines));
+
 export const BOARD_SEL = {
   /** The board element, with its `orientation-white` / `orientation-black` class. */
   wrap: ".hb",
