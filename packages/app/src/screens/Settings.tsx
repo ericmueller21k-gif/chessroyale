@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { InstallCard } from "../components/InstallCard.tsx";
 import { FriendSettings } from "../components/Friends.tsx";
-import { openReport } from "../components/Problems.tsx";
+import { openReport, reportLocked } from "../components/Problems.tsx";
 import { SignIn } from "../components/SignIn.tsx";
 import { AccountData } from "../components/AccountData.tsx";
 import { PurchasesSheet } from "./Coins.tsx";
@@ -542,7 +542,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
 
       <section class="fd-section">
         <h2 class="fd-label">HELP</h2>
-        <button type="button" class="fd-row-link" onClick={() => openReport("feedback")}>
+        <button type="button" class={`fd-row-link${reportLocked() ? " guest-locked" : ""}`} onClick={() => openReport("feedback")}>
           <Glyph id="speech" /> Feedback ›
         </button>
       </section>

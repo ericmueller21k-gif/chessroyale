@@ -43,7 +43,8 @@ export function trialStart(now: number): number {
  * first time `on` holds, and the answer turns true at the trial's end, as a timer fires; off, it's false and nothing runs.
  */
 export function useTrialOver(on: boolean): boolean {
-  const [over, setOver] = useState(false);
+  // (Already over on a reload: the trial's screen from the first frame, never a frame of home. The review of #1415, N2.)
+  const [over, setOver] = useState(() => on && trialLeft(trialStart(Date.now()), Date.now(), trialMinutes()) === 0);
   useEffect(() => {
     if (!on) return void setOver(false);
     const left = () => trialLeft(trialStart(Date.now()), Date.now(), trialMinutes());

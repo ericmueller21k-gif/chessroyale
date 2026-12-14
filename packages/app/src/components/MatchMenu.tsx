@@ -4,7 +4,8 @@ import { isMuted, onMuteChange, setMuted, unlockAudio } from "../sound.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange, setCrowdAnimations, setCrowdTrail } from "../prefs.ts";
 import { setThemePref, useTheme } from "../theme.ts";
-import { openReport } from "./Problems.tsx";
+import { openReport, reportLocked } from "./Problems.tsx";
+import { openSignUp } from "../signup-prompt.ts";
 
 /**
  * Resigning and leaving a match, the way chess sites do it (Eric, Oct 13; DECISIONS.md, "Resign: leaving a match in
@@ -326,7 +327,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
                 <ThemeRow />
                 {extra}
                 {exit && <ListRow className="mm-exit" label={rowLabel(exit)} onClick={() => setOpen("confirm")} />}
-                <ListRow label="Report a bug" onClick={() => setOpen("report")} />
+                <ListRow label="Report a bug" className={reportLocked() ? "guest-locked" : undefined} onClick={() => (reportLocked() ? openSignUp() : setOpen("report"))} />
               </div>
             </div>
           ) : open === "confirm" ? (

@@ -273,7 +273,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export function guardGuestRequests(): void {
   const real = globalThis.fetch.bind(globalThis);
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    if (limitedGuest()) {
+    // (Once the profile is known: before it, a signed-in player isn't taken for a guest, and the server's gate refuses a guest's early
+    // request anyway. The review of #1415, L1.)
+    if (state.profile && limitedGuest()) {
       const here = globalThis.location?.href ?? "http://localhost/";
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, here);
       const method = init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET");

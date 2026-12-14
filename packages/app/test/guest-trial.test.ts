@@ -86,6 +86,40 @@ describe("a guest's app asks our server only what guestMayCall names", () => {
     for (const r of asked) expect(guestMayCall(r.method, r.path), `${r.method} ${r.path}`).toBe(true);
   });
 
+  it("before the profile is known, nothing is answered on the device (a signed-in player isn't taken for a guest; the review of #1415, L1)", async () => {
+    // (The config answered, the profile not yet: as a signed-in player's load between its two answers.)
+    let answer: (r: Response) => void = () => undefined;
+    const stub = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
+      String(path).startsWith("/api/me") ? (asked.push({ method: "GET", path: "/api/me" }), new Promise<Response>((r) => (answer = r))) : stub(path, init),
+    );
+    const account = await import("../src/account.ts");
+    account.guardGuestRequests();
+    const loading = account.loadAccount();
+    for (let i = 0; i < 50 && !account.limitedGuest(); i++) await new Promise((r) => setTimeout(r, 0));
+    expect(account.limitedGuest()).toBe(true);
+    const before = asked.length;
+    await fetch("/api/tower");
+    expect(asked.slice(before)).toEqual([{ method: "GET", path: "/api/tower" }]);
+    answer(Response.json(GUEST_PROFILE));
+    await loading;
+  });
+
+  it("a report, feedback or idea: none sent, the sign-up prompt instead (the review of #1415, M1)", async () => {
+    const account = await import("../src/account.ts");
+    account.guardGuestRequests();
+    await account.loadAccount();
+    const prompted = vi.fn(() => true);
+    vi.doMock("../src/signup-prompt.ts", async (orig) => ({ ...(await orig<typeof import("../src/signup-prompt.ts")>()), openSignUp: prompted }));
+    const { openReport, reportLocked } = await import("../src/components/Problems.tsx");
+    expect(reportLocked()).toBe(true);
+    const before = asked.length;
+    for (const kind of ["bug", "feedback", "idea"] as const) openReport(kind);
+    expect(prompted).toHaveBeenCalledTimes(3);
+    expect(asked.slice(before)).toEqual([]);
+    vi.doUnmock("../src/signup-prompt.ts");
+  });
+
   it("the engine server is never asked", async () => {
     const account = await import("../src/account.ts");
     account.guardGuestRequests();
