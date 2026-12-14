@@ -1,8 +1,7 @@
 # The Stranger's Soul Blade (Dec 14, 2026)
 
-Eric, Dec 13: "he takes one of his knights or bishops … stabs it … absorbed into his sword … jumps over to one of your rooks and does
-a multi-hit combo on it and kills it … once per game … don't add that to the actual [floors]." Built, on no floor. How it works:
-`docs/areas/bosses.md` (the Stranger's row, "Soul Blade's scene").
+Eric, Dec 13: "he takes one of his knights or bishops … stabs it … jumps over to one of your rooks and does a multi-hit combo on it
+… once per game … don't add that to the actual [floors]." Built, on no floor; `docs/areas/bosses.md` has how it works.
 
 Calls made:
 - **No engine answer, or one off the list:** the server's first pair lands (his least active piece, your most active rook), not
