@@ -471,7 +471,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the cane's strand) is painted as its loop's frames once as the figure is dressed (`dressedPawn`'s `play`: its CSS animations stopped at each
   moment), each kept as a patch over the still (`patches`); render.ts `loopAt` picks one by the shared clock, drawn after the still in
   `drawSprite`. Identical looks share them (`looks` in Town.tsx); others' looks play `othersLooks` at most; riders, the far band and reduced
-  motion show the still. Kept on the loading screen. Tests: `e2e/town.spec.ts` "an item that plays", `@perf` "Chess Town busy … wearing".
+  motion show the still. Kept on the loading screen. Tests: `e2e/town-looks.spec.ts` "an item that plays", `@perf` "Chess Town busy … wearing".
 
 - **Rides** (Oct 31, Eric: "a GIF of it running around town with a piece mounted to it… and then… an idle animation, the usual";
   docs/decisions/2026-10-31-rides.md; Nov 1, every boss's, with views and trails: docs/decisions/2026-11-01-rides-v2.md). A pawn
@@ -540,7 +540,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   noise"; [2026-12-06-ride-sounds-five.md](../decisions/2026-12-06-ride-sounds-five.md)). Rides still to get a sound are on the test's
   `SOUND_TO_MAKE` list. The test holds every ride's file under the loudest Eric
   has OK'd, with nothing over 6 kHz but the sled's bells.
-  Tests: `test/ride-sound.test.ts`; `e2e/town.spec.ts`, "rides (Oct 31; …)", its end.
+  Tests: `test/ride-sound.test.ts`; `e2e/town-looks.spec.ts`, "rides (Oct 31; …)", its end.
   Test hook: `__townRide()` (yours: its ride, color and size, ready, the
   animation, frame and view the last frame drew, which way it faced, your box, foot and head on screen, your step's time, your trail's
   marks and droplets showing, its moving sound (`sound`: its ride, coming up or fading, the sources alive, its loop; the boings started and playing); every other rider's, with its step's time; and the sets of frames held); `__townAt("square", [c, r])` says where a square is on screen; `__townPlayer(…, wear)` dresses the
@@ -1527,7 +1527,7 @@ noted wherever a slice changed one.
   settable (the shoes: 45 ms); (Nov 1, rides lazy) the measured numbers are each drawing's (tile box, every view's frames, trail), and
   only `load.ts` imports a drawing, never statically; riders who look the same share one set of frames, freed by the last one out and by the town's close; a
   rider whose pictures don't come is forgotten, so the next one makes them again.
-- `e2e/town.spec.ts`, "rides (Oct 31; Nov 1, every boss's)" (phone and desktop): wearing Riding Chirp, nothing is fetched for it but
+- `e2e/town-looks.spec.ts`, "rides (Oct 31; Nov 1, every boss's)" (phone and desktop): wearing Riding Chirp, nothing is fetched for it but
   its drawing's chunk;
   standing, its idle frame after frame at 0.75; a tap on the square beside you walks you there, either way (the square read once the
   camera has settled, the bots standing still: Nov 1, the fix for main's flaky "beside you"); walking up, right, left and down: its
@@ -1535,7 +1535,7 @@ noted wherever a slice changed one.
   its prints in all three directions and never the droplets, none once you stand; your tag over your head; test players on Moon's
   Ride and Cheetah Shoes drawn riding (the shoes' steps 100 ms), Moon's tag over it; with `?rideScale=1` your ride as drawn, your tap
   box as wide, the picture taller, your head higher, the tag over it; Cheetah Shoes worn, your step 45 ms.
-- `e2e/town.spec.ts`, "rides lazy" (Nov 1, phone and desktop): Riding Chirp's chunk held back, you stand on foot in the box and under
+- `e2e/town-looks.spec.ts`, "rides lazy" (Nov 1, phone and desktop): Riding Chirp's chunk held back, you stand on foot in the box and under
   the tag your rider will have (`__townRide().you.coming`); let through, the ride appears there: the tap box and the tag unchanged.
 - `packages/app/test/town-sky.test.ts`: which look shows when, the looks always adding up to 1 and blending over their
   half hour in order, `?sky=`, and the tint (none by day, softer at dawn than dusk, coolest and darkest at night).
@@ -1587,7 +1587,7 @@ noted wherever a slice changed one.
   characters, never the Hidden Boss, anyone but who spoke last, all 28 reached, every 20 to 45 s); players' lines (who said them and
   their number, `unsay` by number or by player, a tap reaching the menu; the server's numbers); the box's place (`clampBox`: inside
   the map, off the buttons; stored and read in a try/catch).
-- `e2e/town-chat.spec.ts` (phone and desktop; the chat log): the box flush in the top left (8 px in) with its size per platform, a
+- `e2e/town-chat.spec.ts` and `e2e/town-chat-box.spec.ts` (phone and desktop; the chat log; split Dec 14, the box, its stream, its look and moving it in the second): the box flush in the top left (8 px in) with its size per platform, a
   line's time and bold name colored by kind (a player's from the palette), nothing behind or round the text until you type (computed: no
   background color, image or gradient, border, outline, box-shadow, text-shadow, backdrop, mask or filter on the box, the blur's `.tc-back`,
   the stream, a line, a name, the typing line and its placeholder), ink by day, the lines from the box's top and the newest last above the
@@ -1641,7 +1641,7 @@ noted wherever a slice changed one.
   blocked players' lines never reach the log; a removal and the switch reach it; sending mirrors the limits and shows the
   server's reasons, a try inside the 15 s never reaching the server, and the name color picked when the town opens (a new one
   each time) going out with each message; Report and Remove.
-- `e2e/town.spec.ts` (phone and desktop; `e2e/areas.json`, "the town square"): the page loads, the world is drawn and
+- `e2e/town.spec.ts` and `e2e/town-looks.spec.ts` (phone and desktop; `e2e/areas.json`, "the town square"; split Dec 14, the person cards, rides and an item that plays in the second): the page loads, the world is drawn and
   fills its box, a tap ahead walks you there, the zoom pair works (both live at the opening step) and sits in one row with the round focus
   button ("Back to me": no words, 14 px from the bottom right corner, bringing the camera back to you), back goes home; each statue (a
   tap walks you up, the camera zooms in close on it, its quote word for word in the live region, its letters at least 12
@@ -1672,7 +1672,7 @@ title; a bot waiting, two playing (the board's pixels change), a tap on their ga
   `__townGlide([c, r])` to any square, to measure a spot's frame rate,
   `__townBossBack("hollow")` keeps Hollow behind his home); Babur's card has no line. `__townBots()` also gives each bot's
   animation (`anim`: a sidekick's, null for a pawn).
-  The person card (Oct 28, Eric's mockup, phone and desktop; `town.spec.ts`, "a person's card" and after): `window.__townPlayer(uid, name,
+  The person card (Oct 28, Eric's mockup, phone and desktop; `town-looks.spec.ts`, "a person's card" and after): `window.__townPlayer(uid, name,
   icon?, rating?)` stands a test player (a pawn with an account id: a real player's card) beside you and answers its index,
   `window.__townAt("player", uid)` says where to tap it, and `window.__townFull(on)` puts someone unseen on one stool of every table
   (no table is free: a bot's Play greys). A sidekick's card (Glim): dark (`#20212a`, a gold border), 210 × 53 px, the picture a

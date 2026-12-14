@@ -168,7 +168,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   `over`), the other behind his shoulder on the left at `TT_BACK`, raised by half the tallest boss's height (`TT_PAIR_UP`: the room is
   about one figure wide at every window, so he shows above the front one's shoulder); two fixed places for the floor. A turn trades
   them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
-  Checks: `e2e/battle-tower.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
+  Checks: `e2e/battle-tower-shared.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
   two places), `test/tower-side.test.ts` (the turntable, the pair's places).
 - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
@@ -642,7 +642,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   own part whoever is in focus: Smudgy's mask (`camo.ts` `camoOf`, for every screen, solo and online) and the home page's live window
   (`lobby.ts` `hiddenRook`, the side's bosses); the reveal after your move draws every part's board layer (`Crowd.tsx`), so Hollow's dark
   stays on its squares while another boss is next. Checks: app `camo.test.ts`, `tower-side.test.ts`, server `smudgy-lobby.test.ts`,
-  e2e `battle-tower.spec.ts` ("a shared floor with Smudgy"). [2026-11-21-smudgy-shared-mask.md](../decisions/2026-11-21-smudgy-shared-mask.md).
+  e2e `battle-tower-shared.spec.ts` ("a shared floor with Smudgy"). [2026-11-21-smudgy-shared-mask.md](../decisions/2026-11-21-smudgy-shared-mask.md).
   Another boss's rook move of the hidden rook reveals it (`followRook`); under `?paint` the others never move it (`paintHeld`, so the
   e2e stays deterministic: [2026-11-27-flakes-shared-rook-dough.md](../decisions/2026-11-27-flakes-shared-rook-dough.md)).
 
@@ -651,7 +651,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   alone on a floor he keeps it, once, as in every mode (`showdownMax` 1, Eric: "if wrangler is solo in battle tower he fires his ult off
   still ... make sure in all modes for him he can only ult once a game then it turns gray"). Babur's pump on a shared floor (`BossUi.towerProp`): a phone's in his card of the split bar (where a lone bar has it,
   Nov 21's accordion, below), a computer's beside his figure by the board (`TowerSide`, 2x); one pump on the page. Sawyer's cut and gap over the square highlights on every screen (bosses.md). Checks: `several-bosses.test.ts` (every
-  `noUltimate` boss on a floor of two; Wrangler's one showdown on a lone floor and off the tower) and `e2e/battle-tower.spec.ts` ("a shared floor of Babur and Wrangler").
+  `noUltimate` boss on a floor of two; Wrangler's one showdown on a lone floor and off the tower) and `e2e/battle-tower-shared.spec.ts` ("a shared floor of Babur and Wrangler").
   [2026-11-20-tower-fixes.md](../decisions/2026-11-20-tower-fixes.md).
 - **A floor of three: one ultimate each (Eric, Nov 22:** "when there's 3 bosses, they should each be maxed out at 1 ult ... They only ult
   once each at most"; Smudgy had ulted twice). `BATTLE_TOWER.ultsOnFloorOf: { 3: 1 }`: the runner puts `ultMax: 1` on every boss's powers
@@ -673,7 +673,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   every boss's figure (`SideFigures`), every boss's board layer and the hearts. Nobody is dimmed: the yellow outline and TO MOVE mark the
   boss to move. A figure's box is the union of every frame of his idle (`drawnBox`), never clipping. On a computer the floor's title is in the
   bar's row beside it (two rows, 52 px, under the bar's 89), the bar 28 px taller than a boss battle's, in the board's room (`board-size.css`,
-  `--bd-room` 151 px), so the board is main's size and place and nothing scrolls at any window. Checks: `e2e/battle-tower.spec.ts` ("a shared
+  `--bd-room` 151 px), so the board is main's size and place and nothing scrolls at any window. Checks: `e2e/battle-tower-shared.spec.ts` ("a shared
   floor's moments"), `test/tower-side.test.ts` (every boss's box). Left: a computer's cast animation in place on the side figure.
 - **A boss's own-screen moment on a floor of several (Eric, Dec 10: "elephant ulted and didnt even do the animation"):** a moment that
   plays on a screen of its own (`MomentUi.own`: Alfil's Tusks and Slam, Big Boy's Bounce, Boingo's funhouse, Hollow's and Dash's extra
@@ -686,7 +686,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   ultimate battle on floors of two (beside Big Boy, either order) and three (a Dice Block rolled every turn it may be), and at every step
   checks the screens against each boss alone: the moments and own screens, the caster, his board through each moment (and that nobody's
   answer takes it from him), the jolt. Checks: app `alfil.test.ts` ("which moment plays where": a floor of two), `tower-boss-screens.test.ts`,
-  `e2e/battle-tower.spec.ts` ("a floor of Alfil and Big Boy": the banner, the shake, the pieces on their squares as the banner shows, the
+  `e2e/battle-tower-shared.spec.ts` ("a floor of Alfil and Big Boy": the banner, the shake, the pieces on their squares as the banner shows, the
   pieces flying, a computer's figure casting).
 - **The split bar as an accordion (Eric, Nov 21:** "maybe it's like 75% for the one that's active ... if you want to see what that boss
   is ... you just tap on theirs and then it expands their container"): `TowerBar.tsx`, `tower.css`. Each boss's card is the lone bar's own
@@ -703,7 +703,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   in it grows: his face in one 84 x 74 box for every boss (fit whole), his name, LVL and meters at 1.2, the status 13 px, Hollow's bulbs and
   Grex's candles at 1.5 (3x pixels, never wider than the room); Timber's workshop, Tick's tally and Don Dough's timers (not in the
   tower's pool yet) and Babur's pump (by his figure, or a taller bar of its own) keep their size. Short computer windows (under 600 px)
-  keep 61 px. Eric's named exception to "nothing shifts": this bar's parts. Checks: `e2e/battle-tower.spec.ts` ("the split
+  keep 61 px. Eric's named exception to "nothing shifts": this bar's parts. Checks: `e2e/battle-tower-shared.spec.ts` ("the split
   bar as an accordion", on a computer also the floor's title over the Moves box, nothing between the bar and the board, both bars 89 px and the board in one
   place; "a shared floor's moments": the board main's size and place and no scroll at 1280 × 800, 1366 × 768, 1440 × 900, 1600 × 900, 1880 × 1025; `@perf` "the split bar's slide on a slow phone"). [2026-11-21-tower-accordion-bar.md](../decisions/2026-11-21-tower-accordion-bar.md).
 - **One primary for the powers that add pieces (Eric, Nov 20: "Only one is active during the battle tower").** `BATTLE_TOWER.addsPieces`:
@@ -712,7 +712,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   `towerNoUlt`; solo and the party's room agree; a restore keeps it). Puddles off the primary: his Watering still comes, every seed that
   would grow a piece coming up as nothing. On screen: Babur's pump stays in his part (a computer's beside his figure), empty, greyed,
   tagged OFF ("Balloons: off on this floor"); Puddles' seed meter's label says no pieces grow. Checks: `several-bosses.test.ts` ("one
-  primary for the powers that add pieces") and `e2e/battle-tower.spec.ts` ("a shared floor of Puddles and Babur").
+  primary for the powers that add pieces") and `e2e/battle-tower-shared.spec.ts` ("a shared floor of Puddles and Babur").
   [2026-11-20-tower-primary-boss.md](../decisions/2026-11-20-tower-primary-boss.md).
 
 ### For PR 10 (the app)
