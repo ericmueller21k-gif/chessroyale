@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, ~16:55 UTC
+- #1422 guest sign-up count MERGED (cf7598b8; PR run 1431/0/0; delta review: can merge). Main watcher bmnxauyyr. Reviewers/helpers archived.
+- #1426 follow-up (claude/guest-mark-places 56ca2352, targeted): 6 French overseas codes, Swiss wording, every place named in the test. Watcher on CI; merge on own green 0 flaky.
+- Still parked/open: hc_emails cookie missing from the privacy page's list (pre-existing; small follow-up). Eric: Hidden Boss child top, podium "+18 RP".
+
 ## Dec 14, ~16:45 UTC
 - #1422 fix round DONE (helper archived): 078058df, CI full green 1431/0/0, 0 flaky; body updated. Delta re-review session_01JuCWRscaadM5yRhjZLvf7h (Opus xhigh, alone). Merge on its "can merge" (findings into a follow-up, no loop).
 
