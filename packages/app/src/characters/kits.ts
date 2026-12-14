@@ -55,7 +55,7 @@ import { RECLUSE_CHILD_LINES, RECLUSE_LINES } from "./recluse-lines.ts";
 import { GROWING_HEADS, RECLUSE_GROWING, RECLUSE_GROWING_BUST } from "./recluse-ages.ts";
 import { growUpExchange } from "../components/RecluseChild.ts";
 import type { BossView } from "../game.ts";
-import { mapFrames, standsOnPage, type Character } from "./sprite.ts";
+import { mapFrames, type Character } from "./sprite.ts";
 import { BIRDIE_ATTACK, CHANDY_ATTACKS, CHANDY_MUZZLES, STRANGER_ATTACK } from "./king-strikes.ts";
 import { ankusItem, balloonItem, bonkItem, bumpItem, chipItem, clawItem, cutItem, darkItem, flourItem, inkItem, carrotItem, frostItem, lashItem, lassoItem, moonItem, paintItem, pieItem, popItem, sawItem, waterItem, zapItem, type SquareItem } from "./power-art.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
@@ -1446,10 +1446,6 @@ export const RECLUSE_CHILD_KIT: BossKit = {
 /** A boss's kit for the form it's in: the Hidden Boss's child (RECLUSE_CHILD_KIT), else its own (bossKit). */
 export const bossKitOf = (boss: { name: string; form?: string } | null | undefined): BossKit | null =>
   boss?.form === "child" && bossKit(boss.name) === ADULT ? RECLUSE_CHILD_KIT : bossKit(boss?.name);
-
-// Every boss's drawings stand on the page (Eric, Dec 4): drawn without their ground shadows wherever the page draws a boss (sprite.ts
-// `standing`, BossEffect.tsx `frameImage`): beside the board, a phone's bar, casting, the result, the select's stage.
-for (const k of [...Object.values(BOSS_KITS), ...Object.values(ART_KITS), RECLUSE_CHILD_KIT]) standsOnPage(...[k.ch, k.sprite?.ch, k.bar].filter((c) => !!c).map((c) => c!.id));
 
 // Folio's voice (Eric, Oct 27): each of its lines heard as it starts, its chirp (speech.tsx, `lineSounds`).
 for (const lines of Object.values(FOLIO_LINES)) for (const line of lines ?? []) lineSounds.set(line, "folioVoice");

@@ -86,7 +86,7 @@ export const SIDE_REACH: Readonly<Record<string, readonly [left: number, up: num
   // (Chandy at rest: his frames with the rifle held level, aiming and firing, lie over the board: OVER_BOARD.)
   chandy: [57, 117, 43, 3],
   // (Birdie, young and armored: the armored stands taller.)
-  birdie: [37, 83, 35, 2],
+  birdie: [37, 83, 35, 1],
   // (The Stranger, Nov 27: his swords crossed on his back reach past his shoulders.)
   stranger: [50, 120, 51, 2],
 };

@@ -1285,6 +1285,7 @@ export const FIRE_ROOM = 56;
  */
 export const CHANDY: Character = {
   id: "chandy",
+  boss: true,
   name: "Chandy",
   w: W + FIRE_ROOM,
   h: H,

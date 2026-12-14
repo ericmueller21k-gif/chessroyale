@@ -1000,6 +1000,7 @@ export const CATCH_AT: Pt = [CATCH[0] + OX, CATCH[1] + OY];
 
 export const PIG: Character = {
   id: "pig",
+  boss: true,
   name: "Wrangler",
   w: W,
   h: H,

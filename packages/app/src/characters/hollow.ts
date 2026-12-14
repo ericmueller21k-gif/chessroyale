@@ -1150,6 +1150,7 @@ const kingAttack: Anim = lazyAnim(() => (() => {
 
 export const HOLLOW: Character = {
   id: "hollow",
+  boss: true,
   name: "Hollow",
   w: OX + 64 + 22,
   h: OY + GROUND + 6,

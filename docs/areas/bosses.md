@@ -170,11 +170,15 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   **The speech tail** (Eric, Nov 20: "pointing at the head or near the mouth"): the bubble stays where it is and only its tail moves along the bottom edge to the picked boss's mouth (`SAY_AT` in `characters/boss-select.ts`, a fraction of his art box; `BossSelect`'s placeSayTail sets `--say-tail`, `--say-tilt`, `--say-nudge`: a narrow bubble nudges left only as far as the tail needs, never off the stage, and a mouth past the edge tilts the tail). Guard: `e2e/boss-select.spec.ts` ("the speech tail points at the picked boss's mouth"). Decision: [2026-11-20-say-at-mouth.md](../decisions/2026-11-20-say-at-mouth.md).
 - **Every boss stands on the page, and on his platform's middle (Dec 4, Eric: "go through every fucking screen size and make sure that these
   bosses are standing in the center"; [2026-12-04-boss-stage-center.md](../decisions/2026-12-04-boss-stage-center.md)).**
-  - *No drawn ground shadows:* every boss's drawings (kit `ch`, `sprite.ch`, `bar`, registered by kits.ts `standsOnPage`) and the God King
-    are drawn without their ground-shadow layers wherever the page draws them (sprite.ts `standing`, used by BossEffect.tsx `frameImage` and
-    GodKing.tsx): beside the board, a phone's bar, casting, moments on the board, the results, the select's stage (whose platform keeps its
-    own shadow). A shadow is a part named for it with no outline (`isGroundShadow`); none is baked into a body part (a unit test walks every
-    rest frame). Specks that mark where a boss dropping in will land stay. The town and its rooms draw their own ground and keep theirs.
+  - *No drawn ground shadows, anywhere (Dec 4; everywhere since Dec 13, Eric: the Stranger out of the tower's elevator "still has like a
+    black shadow"):* every boss's drawing is marked `boss: true` in its data (sprite.ts `Character.boss`; every copy made by spreading one
+    carries it: his attack, intro, town figure, bar) and the God King's too, and its ground-shadow layers are left out in `frameKeys`, the one
+    function every drawing of a frame goes through (`renderFrame`, `spriteCanvas`, BossEffect, GodKing, the town, its bake, its rooms, the
+    tower floor, cutscenes, previews). Each place draws its own ground: the select's platform, the town's and the rooms' soft shadows, nothing
+    beside the board. A shadow is a part named for it with no outline (`isGroundShadow`); none is baked into a body part. Specks that mark
+    where a boss dropping in will land stay. Only Folio's intro keeps its own (warm, see-through: its paper room draws no other under it).
+    Guard: test/stand-on-page.test.ts (every boss drawing marked and none of its shadow drawn; every character under characters/ that lays a
+    ground shadow is a boss's, or an effect named there). [2026-12-13-no-boss-black-shadow.md](../decisions/2026-12-13-no-boss-black-shadow.md).
   - *Centered by his body, soles on one line:* the select's stage stands each boss by his body (characters/stand.ts `bodyOf`: his idle's
     first frame less his shadow, his props (kit `props`: a lollipop, a lasso, Moo's moon; plus `barProps`) and his no-outline glows): the
     mean column of its pixels over the platform's middle, its lowest row on the platform's line (`placeOnStage`, the canvas's `bottom`). A

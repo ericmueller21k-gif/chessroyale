@@ -388,6 +388,7 @@ const attack: Anim = lazyAnim(() => ({
 
 export const BLACK_KNIGHT: Character = {
   id: "black-knight",
+  boss: true,
   name: "The Black Knight",
   w: 126,
   h: 68,

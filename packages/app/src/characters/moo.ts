@@ -1485,6 +1485,7 @@ const kingAttack = (F: FrameFn): Anim => {
 
 export const MOO: Character = {
   id: "moo",
+  boss: true,
   name: "Moo",
   w: W,
   h: H,

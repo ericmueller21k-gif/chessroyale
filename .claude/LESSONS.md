@@ -171,6 +171,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     boss is the sign of a rule that's missing for all.
   - A layout that sizes one thing from "the window less N px" holds only where N was measured: measure the room the rest leaves instead.
   - Check a placement at every key size for every boss (one sweep), not the boss and size in the report.
+- **A black shadow the tower still drew** (Dec 13, [story](../docs/history/lessons.md#a-black-shadow-the-tower-still-drew-dec-13-2026)):
+  a rule about how something is drawn lives in the one function every drawing goes through (sprite.ts `frameKeys`), keyed by the data
+  itself (`Character.boss`, carried by every copy), never in a wrapper each place must remember to call or a list filled as some module
+  loads. Sweep every path that draws the thing (grep the drawing calls), not the screen in the report.
 - **A kept place is checked against what it promises** (Dec 8, [story](../docs/history/lessons.md#words-at-a-bosss-feet-kept-there-dec-8-2026)): a
   layout that keeps a placement (a line's bubble) re-checks every condition that placed it, not a looser one. Test it with the thing
   placed while the screen is still moving (an entrance, a crouch), then measured once it settles.

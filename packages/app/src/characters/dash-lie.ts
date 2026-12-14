@@ -633,6 +633,7 @@ function L0(pl: Placed, x: number, y: number): Layer {
 
 export const DASH_LIE: Character = {
   id: "dash-lie",
+  boss: true,
   name: "Dash, lying down",
   w: W,
   h: H,

@@ -1116,6 +1116,7 @@ export const TIGER_ANIMS = ["idle", "entrance", "thinking", "move", "capture", "
 
 export const TIGER: Character = {
   id: "tiger",
+  boss: true,
   name: "Tiger",
   w: W,
   h: H,

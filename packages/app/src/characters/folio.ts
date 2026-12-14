@@ -872,6 +872,7 @@ const anims: Record<string, Anim> = {
 
 export const FOLIO: Character = {
   id: "folio",
+  boss: true,
   name: "Folio",
   w: FW,
   h: H,

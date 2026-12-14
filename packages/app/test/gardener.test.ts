@@ -65,7 +65,8 @@ const length = (a: Anim) => a.frames.reduce((t, f) => t + f.ms, 0);
 
 describe("the hippo gardener's animations", () => {
   it("keeps the approved still as the first frame of his idle (the pixels of Eric's third pass)", () => {
-    const img = renderFrame(GARDENER, GARDENER.anims.idle!.frames[0]!);
+    // (The drawing as Eric approved it, its ground shadow too. Where he's drawn the shadow is left out: sprite.ts `Character.boss`.)
+    const img = renderFrame({ ...GARDENER, boss: undefined }, GARDENER.anims.idle!.frames[0]!);
     let [x0, y0, x1, y1] = [img.w, img.h, -1, -1];
     for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (img.data[(y * img.w + x) * 4 + 3]) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
     const h = createHash("sha1");

@@ -1635,3 +1635,14 @@ and left smoothing on. The engine's pen keeps that state like a 2D canvas, so th
 smoothed too. Only views where a shopper was drawn below its own pixels did it (pixel ratio 1, the room seen whole), so the room's stills
 at pixel ratio 2 or zoomed in looked fine. **The fix:** the room's loop sets nearest for each piece and after each figure.
 docs/decisions/2026-12-13-room-pieces-nearest.md.
+
+## A black shadow the tower still drew (Dec 13, 2026)
+
+Eric, Dec 13: the Stranger walking out of the Battle Tower's elevator "still has like a black shadow ... force drawn under his sprite",
+under the room's own soft one, though it "seems to be gone in other spots". Dec 4 had left every boss's ground-shadow layer out with
+`standing()`, a wrapper that only the match's two drawing components called, for characters a registry in kits.ts named as that module
+loaded. The tower floor drew him through `spriteCanvas`, the town and its rooms every boss through `renderFrame` and the bake: none called
+the wrapper, and the town's bake never loads kits.ts at all. Tests checked `standing()`'s output, not what each place drew. **The fix:** the
+rule moved into `frameKeys`, which every drawing of a frame goes through, for every character marked `boss` in its data (spread copies
+carry it); the wrapper and the registry are gone, and a test walks every character under characters/ that lays a ground shadow.
+docs/decisions/2026-12-13-no-boss-black-shadow.md.
