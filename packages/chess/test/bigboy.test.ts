@@ -12,6 +12,7 @@ import {
   bounceCandidates,
   bounceDue,
   bounceFrom,
+  bounceResult,
   bounceSpots,
   boardAltered,
   bossThinkMs,
@@ -703,7 +704,7 @@ describe("Big Boy's Big Bounce: the new position", () => {
       for (let seed = 0; seed < 10; seed++) {
         const crowd = sideToMove(fen) === "w" ? "b" : "w";
         for (const c of bounceCandidates(fen, crowd, seed, 4)) {
-          const spots = bounceSpots(c.moves, crowd, seed, 4);
+          const spots = bounceSpots(c.moves, crowd, seed, 4, fen);
           expect(spots).toHaveLength(3);
           expect(new Set(spots).size).toBe(3);
           for (const sp of spots) {
@@ -713,9 +714,37 @@ describe("Big Boy's Big Bounce: the new position", () => {
           // The first moved piece is under one of them.
           const m = c.moves[0]!;
           expect(spots.some((sp) => m.from.charCodeAt(0) - sp.charCodeAt(0) >= 0 && m.from.charCodeAt(0) - sp.charCodeAt(0) <= 1 && Number(m.from[1]) - Number(sp[1]) >= 0 && Number(m.from[1]) - Number(sp[1]) <= 1)).toBe(true);
-          expect(bounceSpots(c.moves, crowd, seed, 4)).toEqual(spots);
+          expect(bounceSpots(c.moves, crowd, seed, 4, fen)).toEqual(spots);
         }
       }
+  });
+
+  it("with nothing moved, every spot lands over a piece of the crowd's (not its king) while three apart can, and always one (Dec 13, main's flake)", () => {
+    // (After 1. Nf3 or 1. Nc3, a center pawn eaten: the old free spots could all fall on the empty third rank, as seed 54's a3, d3, g3,
+    // and a bounce that moved nothing knocked nothing up.)
+    const opening = (snack: string, mv: string) => applyMove(withoutPiece(START_FEN, snack), mv);
+    const knocks = (fen: string, crowd: "w" | "b", sp: string) =>
+      [0, 1].some((df) => [0, 1].some((dr) => {
+        const p = pieceAt(fen, `${String.fromCharCode(sp.charCodeAt(0) + df)}${Number(sp[1]) + dr}`);
+        return !!p && p.color === crowd && p.type !== "k";
+      }));
+    const check = (fen: string, crowd: "w" | "b", all: boolean) => {
+      for (let seed = 0; seed < 150; seed++) {
+        const spots = bounceResult(fen, crowd, seed, 1, null).spots;
+        expect(spots).toHaveLength(3);
+        expect(new Set(spots).size).toBe(3);
+        for (const sp of spots) {
+          expect(sp).toMatch(/^[a-g][1-7]$/);
+          expect(sp).not.toBe("d4");
+        }
+        const n = spots.filter((sp) => knocks(fen, crowd, sp)).length;
+        expect(n, `${fen} ${crowd} ${seed} ${spots.join(",")}`).toBe(all ? 3 : n);
+        expect(n, `${fen} ${crowd} ${seed} ${spots.join(",")}`).toBeGreaterThan(0);
+      }
+    };
+    for (const fen of [opening("d2", "g1f3"), opening("e2", "b1c3"), opening("d2", "e2e4")]) check(fen, "w", true);
+    check(applyMove(applyMove(START_FEN, "e2e4"), "g8f6"), "b", true);
+    for (const fen of POSITIONS) for (const crowd of ["w", "b"] as const) check(fen, crowd, false);
   });
 });
 
