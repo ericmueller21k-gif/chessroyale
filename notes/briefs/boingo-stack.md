@@ -33,3 +33,10 @@ and it clears all the pieces from the board as well."
   and its speeds and drops one that's impossible.
 - Cool blue lit tiles (a fixed color in both light and dark), his lines (≥ 3 per set; dock lines ≤ 12 characters at 360x640),
   sounds from what exists; every key size; real-speed GIFs on a phone and a computer for Eric.
+- **Sounds (Eric, Dec 14): "typical arcade sounds, like for tapping, for as it's moving back and forth... get faster as you're
+  going."** A short blip per step as the row moves (its rate follows the row's speed), a tap/lock sound, a drop for tiles that fall,
+  a jingle for topping out and a sad one for a miss. Muted devices stay silent like every sound (the sound log still records them).
+- **The Battle Tower Easter egg (Eric, Dec 14): "if this happens in the Battle Tower and you get to the top... we'll give 1,000
+  tickets for getting all the way to the top, because those tickets can be used for that same run."** On a tower floor, a full
+  tower adds 1,000 Tickets to the climb (on top of the slight favor), granted by the server from its own record of the run, said in
+  a line and shown on the ticket counter. In settings (`towerTopTickets: 1000`). docs/areas/battle-tower.md, "Tickets".
