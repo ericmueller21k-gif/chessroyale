@@ -527,7 +527,9 @@ describe("the way out of the engine pool", () => {
     for (const p of [ana, bo, cy]) expect((await caseOf(sql, p.id))?.status).toBe("pool");
     const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
     const tab = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay?status=pool", { headers: { cookie: eric.cookie } }), env))!.text();
-    const rowOf = (id: string) => tab.split("<tr>").find((r) => r.includes(`/admin/fairplay/case/${id}"`)) ?? "";
+    // (The pool tab's own table: from Dec 14 (T0 + personAfterDays) the page's "Pooled 14 days or more" block above it lists them too.)
+    const poolTable = tab.slice(tab.indexOf("<th>Pooled by</th>"));
+    const rowOf = (id: string) => poolTable.split("<tr>").find((r) => r.includes(`/admin/fairplay/case/${id}"`)) ?? "";
     expect(rowOf(ana.id)).toContain("<td>The crowd (released on its own)</td>");
     expect(rowOf(bo.id)).toContain("<td>The crowd (its one look is done: a person releases them)</td>");
     expect(rowOf(cy.id)).toContain("<td>The crowd (pooled again: a person releases them)</td>");

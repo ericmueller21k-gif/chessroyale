@@ -949,40 +949,37 @@
   min-height: 0;
 }
 
-/* A computer: the page in the frame's center, the event's facts on the left, the players (or standings, or games) on the right. */
-@media (min-width: 1024px) {
-  .ev-body {
-    display: grid;
-    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-    align-items: start;
-    gap: 16px;
-    overflow: hidden;
+/* Drawn on a computer's page only (the cup's head, the big countdown, the piles, the unpaid places at the end): hidden on a phone. */
+.ev-cash,
+.ev-trophy,
+.ev-prize.ev-pad {
+  display: none;
+}
+.ev-pane-empty {
+  padding: 8px 4px;
+}
+/* A phone: one list at a time (its tabs while it runs). */
+.ev-panes.on-standings .ev-pane-games,
+.ev-panes.on-games .ev-pane-first {
+  display: none;
+}
+
+/*
+ * A computer (Eric, Dec 13: "no scroll, use the width"): one screen, nothing scrolling but the lists. Left to right: the cup (the trophy,
+ * its name and start, the big countdown, sign-up; under it the lists' box: who's in or the standings, and the games), the prizes as piles
+ * of coins sized by place, and the rules as a tall column against the chat. Every state keeps each box's size and place. From 860 px, so
+ * the small window (900 px, no frame) has it too; the frame's center takes its whole width here.
+ */
+@media (min-width: 860px) {
+  .fd-root.fd-on-events .fd-center {
+    width: 100%;
+    --col: 100%;
   }
-  .ev-main {
-    max-height: 100%;
-    overflow-y: auto;
-    scrollbar-width: thin;
+  .fd-root.framed.fd-on-events .fd-center {
+    max-width: none;
   }
-  .ev-side-col {
-    height: 100%;
-    min-height: 0;
-  }
-  .ev-side-col > .ev-sec {
-    flex: 1;
-    min-height: 0;
-  }
-  .ev-side-col .ev-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .ev-row.ld-row {
-    grid-template-columns: 42px minmax(0, 1fr) 48px;
-    padding: 0 14px;
-  }
-  .ev-row.ld-row:has(.ld-place) {
-    grid-template-columns: 44px 42px minmax(0, 1fr) auto;
+  .fd-root.framed .fd-page.ld.ev-page {
+    padding-inline: 22px;
   }
   .ev-wide-only {
     display: flex !important;
@@ -990,16 +987,313 @@
   .ev-narrow-only {
     display: none !important;
   }
-  .ev-main .ev-games {
-    overflow: visible;
+  /* (Past winners: a readable column.) */
+  .ev-page:not(.ev-event) .ev-body {
+    width: min(100%, 760px);
+    margin-inline: auto;
   }
-  .ev-tabbody {
+  .ev-event .ld-head h1 {
+    /* (The cup's head names it on a computer; the head keeps its back button and its name for the screen reader.) */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ev-event .ev-body {
+    --ev-prize-w: clamp(196px, 15vw, 280px);
+    --ev-rules-w: clamp(236px, 18vw, 340px);
+    --ev-hero-h: clamp(290px, 43vh, 450px);
+    --ev-coin: 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ev-prize-w) var(--ev-rules-w);
+    grid-template-rows: var(--ev-hero-h) minmax(0, 1fr);
+    grid-template-areas:
+      "hero prizes rules"
+      "lists prizes rules";
+    gap: 14px;
+    overflow: hidden;
+  }
+  .ev-event .ev-main,
+  .ev-event .ev-side-col {
+    display: contents;
+  }
+  .ev-event .ev-hero {
+    grid-area: hero;
+    min-height: 0;
+    overflow: hidden;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 18px;
+    container: ev-hero / inline-size;
+  }
+  .ev-event .ev-hero > * {
+    flex: none;
+  }
+  .ev-cup-head {
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .ev-cup-head .ev-trophy {
+    display: block;
+    flex: none;
+    filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.45));
+  }
+  .ev-cup-name {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    text-align: left;
+  }
+  .ev-cup-name strong {
+    font:
+      400 28px/1.05 "Archivo Black",
+      Archivo,
+      system-ui,
+      sans-serif;
+    color: var(--fd-gold-text);
+  }
+  .ev-cup-name span {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--fd-sub);
+  }
+  .ev-bigcount {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .ev-bigcount .ev-ms {
+    width: min(100%, 720px);
+    gap: clamp(6px, 2cqi, 14px);
+  }
+  /* (The digits grow with the cup's width: about 48 px on a laptop, about 96 px on a big screen.) */
+  .ev-bigcount .ev-tile-d {
+    font-size: clamp(36px, 12cqi, 96px);
+  }
+  .ev-bigcount .ev-tile small {
+    font-size: clamp(10px, 1.8cqi, 14px);
+  }
+  .ev-event .ev-hero .ev-big {
+    width: min(100%, 420px);
+    align-self: center;
+  }
+  .ev-event .ev-yours {
+    align-items: center;
+  }
+  .ev-event .ev-yours > .ev-big {
+    width: min(100%, 420px);
+  }
+
+  /* The lists' box: tabs on a laptop, both lists side by side on a wide screen. */
+  .ev-event .ev-lists {
+    grid-area: lists;
+    min-height: 0;
+  }
+  .ev-event .ev-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+  }
+  .ev-panes {
     flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .ev-res {
-    width: 18px;
-    height: 18px;
-    font-size: 10px;
+  .ev-pane {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .ev-pane .ev-list {
+    flex: none;
+  }
+
+  /* The prizes: a column of piles, 1st the biggest. */
+  .ev-prize-col {
+    grid-area: prizes;
+    min-height: 0;
+  }
+  .ev-event .ev-prizes {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .ev-event .ev-prize,
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
+    /* (The boxes share the column's height, 1st's the biggest.) */
+    flex: 1 1 auto;
+    display: grid;
+    grid-auto-rows: auto;
+    align-content: center;
+    align-items: center;
+    justify-items: start;
+    column-gap: 10px;
+    row-gap: 1px;
+    min-height: 0;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  .ev-event .ev-prize.p1 {
+    flex-grow: 1.6;
+    padding-block: 10px;
+  }
+  /* (The text beside the pile: the place (and Paid), the winner at the end, the coins, 1st's chest.) */
+  .ev-event .ev-prize,
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
+    grid-template-columns: calc(var(--ev-coin) * 3.5) minmax(0, 1fr) auto;
+    grid-template-areas: "pile place paid" "pile who who" "pile coins coins" "pile chest chest";
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
+    grid-template-areas: "pile place paid" "pile who chest" "pile coins coins";
+    padding-block: 6px;
+  }
+  .ev-event .ev-prize-place {
+    grid-area: place;
+  }
+  .ev-event .ev-paid {
+    grid-area: paid;
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+  .ev-event .ev-prize-who {
+    grid-area: who;
+  }
+  .ev-event .ev-prize-coins {
+    grid-area: coins;
+  }
+  .ev-event .ev-prize-chest {
+    grid-area: chest;
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize-chest::after {
+    content: none;
+  }
+  .ev-event .ev-prize .ev-pile {
+    display: none;
+  }
+  .ev-cash {
+    display: block;
+    position: relative;
+    grid-area: pile;
+    justify-self: center;
+    align-self: center;
+    filter: drop-shadow(0 0 6px rgba(242, 193, 78, 0.5));
+  }
+  .ev-cash-coin {
+    position: absolute;
+    display: block;
+  }
+  .ev-cash-coin .coin-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .ev-event .ev-prize-place,
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize-place,
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize.p1 .ev-prize-place {
+    width: auto;
+    font:
+      800 12px Archivo,
+      system-ui,
+      sans-serif;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fd-sub);
+  }
+  .ev-event .ev-prize.p1 .ev-prize-place {
+    color: var(--fd-gold-text);
+  }
+  .ev-event .ev-prize-coins,
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize.p1 .ev-prize-coins {
+    font-size: 16px;
+  }
+  .ev-event .ev-prize.p1 .ev-prize-coins {
+    font-size: 18px;
+  }
+  .ev-event .ev-prize.p1 .ev-prize-coins::after {
+    content: none;
+  }
+  .ev-event .ev-prize-chest {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--fd-sub);
+  }
+  .ev-event .ev-prize-chest::after {
+    content: "Secret chest";
+  }
+  .ev-event .ev-prize-chest .ev-secret {
+    width: 22px;
+    height: 20px;
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize-who {
+    width: 100%;
+    font-size: 13px;
+  }
+  .ev-event .ev-prize.unpaid {
+    opacity: 0.4;
+  }
+
+  /* The rules: a tall column against the chat; on a short window its list scrolls inside it. */
+  .ev-event .ev-rules {
+    grid-area: rules;
+    min-height: 0;
+  }
+  .ev-event .ev-rules ul {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    font-size: 13px;
+    line-height: 1.38;
+    gap: 7px;
+  }
+  .ev-event .ev-rules-link {
+    flex: none;
+    margin-top: 0;
+  }
+}
+/* A wide screen: the standings (or who's in) and the games side by side, the tabs as their two headings. */
+@media (min-width: 1700px) {
+  .ev-event .ev-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ev-event .ev-panes .ev-pane {
+    display: flex !important;
+  }
+  .ev-event .ev-tabs button {
+    pointer-events: none;
+  }
+  .ev-event .ev-tabs button:not(.off) {
+    background: var(--fd-gold);
+    color: var(--fd-gold-ink);
+  }
+  .ev-event .ev-tabs button:not(.off) span {
+    color: var(--fd-gold-ink);
+    opacity: 0.75;
+  }
+}
+/* A tall window: bigger piles. */
+@media (min-width: 860px) and (min-height: 900px) {
+  .ev-event .ev-body {
+    --ev-coin: 26px;
+  }
+}
+@media (min-width: 1500px) and (min-height: 1000px) {
+  .ev-event .ev-body {
+    --ev-coin: 30px;
   }
 }
 
