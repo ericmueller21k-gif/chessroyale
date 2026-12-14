@@ -536,8 +536,10 @@ export class NetMatch implements GameView {
     const here = this.boss?.board.fen === fen;
     const look = here ? this.boss!.powers?.swap : undefined;
     const swapped = look ? swapIn(top, await swapScores((f) => this.top.get(engine, f), look)) : top;
-    // (Birdie's train warned this turn: a piece left on its square counts as gone, as the judge has it, so a hint never leaves it.)
-    const train = here ? this.boss!.powers?.birdie?.warn?.square : undefined;
+    // (Birdie's train warned this turn: a piece left on its square counts as gone, as the judge has it, so a hint never leaves it. An
+    // empty line's warning has no piece of yours: nothing to weigh.)
+    const warn = here ? this.boss!.powers?.birdie?.warn : undefined;
+    const train = warn && !warn.empty ? warn.square : undefined;
     if (!train) return swapped;
     const escapes = trainEscapes(fen, train).filter((m) => !swapped.some((x) => x.move === m));
     const all = escapes.length ? [...swapped, ...(await engine.scoreMoves(fen, escapes))] : swapped;
