@@ -13,7 +13,7 @@
  * Its own file, importing core alone: accounts.ts loads its schema, and the lobby (pure, which the sim's scripts load without the Workers'
  * types) builds the row with it, so not even accounts.ts's types (its SQL is accounts.ts's Sql, structurally: FightSql).
  */
-import { BOSS_POWERS, RECLUSE_CHILD, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_STATS, maiaTopRating, type RecluseStrength } from "@chessroyale/core";
+import { BOSS_POWERS, RECLUSE_CHILD, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_STATS, childTop, maiaTopRating, type RecluseStrength } from "@chessroyale/core";
 
 /** A statement for a batch (accounts.ts Stmt). */
 export interface Stmt {
@@ -90,7 +90,7 @@ export interface FightStrength {
 export function fightStrength(elo: number, child: boolean): FightStrength {
   const p2 = RECLUSE_ONLINE.strengths[RECLUSE_ONLINE.strength];
   return {
-    child: child ? { start: RECLUSE_CHILD.startRating, step: RECLUSE_CHILD.stepRating, everyPlies: RECLUSE_CHILD.everyPlies, top: maiaTopRating() } : null,
+    child: child ? { start: RECLUSE_CHILD.startRating, step: RECLUSE_CHILD.stepRating, everyPlies: RECLUSE_CHILD.everyPlies, top: childTop() } : null,
     man: { maia: maiaTopRating(), elo, bulletBank: BOSS_POWERS.bulletBankSeconds, bulletIncrement: BOSS_POWERS.bulletIncrementSeconds },
     phase2: { preset: RECLUSE_ONLINE.strength, nodes: p2.nodes, windowCp: p2.windowCp, hearts: RECLUSE_PHASE2.hearts, bankSeconds: RECLUSE_PHASE2.bankSeconds, slowMoveSeconds: RECLUSE_PHASE2.slowMoveSeconds },
   };

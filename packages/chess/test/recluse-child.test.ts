@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { BOSS_BRAIN, DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_CHILD, childAge, childRating, childStep, childSteps, levelForMaia, maiaRatingFor, maiaTopRating, mulberry32, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, DEFAULT_SETTINGS, RAID_SETTINGS, RECLUSE_CHILD, childAge, childRating, childTop, childStep, childSteps, levelForMaia, maiaRatingFor, maiaTopRating, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, START_FEN, WIN_TEST_MOVES, bossRules, bulletMeter, kingHelpBlocked, legalMoves, sanLineToUci, type EngineLike, type HumanEngineLike, type Opening } from "../src/index.ts";
 
 /**
@@ -59,32 +59,35 @@ function fakeMaia(asked: number[]): HumanEngineLike {
   };
 }
 
-describe("his strength in the child form: Maia from 1800, +100 every 6 moves on the board, up to Maia's top", () => {
-  it("the ramp by moves played (both sides'): 1800 for the first 6, then a step every 6, held at the top", () => {
-    expect(RECLUSE_CHILD).toMatchObject({ startRating: 1800, stepRating: 100, everyPlies: 6 });
-    const top = maiaTopRating();
-    expect(top).toBe(2500);
-    expect(BOSS_BRAIN.maiaRating.at(-1)![1]).toBe(top);
+describe("his strength in the child form: Maia from 1800, +30 every 6 moves on the board, up to 2000 (Eric, Dec 14)", () => {
+  it("the ramp by moves played (both sides'): 1800 for the first 6, then a step every 6, held at his top", () => {
+    expect(RECLUSE_CHILD).toMatchObject({ startRating: 1800, stepRating: 30, everyPlies: 6, topRating: 2000 });
+    expect(maiaTopRating()).toBe(2500);
+    expect(BOSS_BRAIN.maiaRating.at(-1)![1]).toBe(maiaTopRating());
+    expect(childTop()).toBe(2000);
     expect([0, 1, 4, 5].map((n) => childRating(n))).toEqual([1800, 1800, 1800, 1800]);
-    expect([6, 11, 12, 18, 24, 30, 36].map((n) => childRating(n))).toEqual([1900, 1900, 2000, 2100, 2200, 2300, 2400]);
-    expect([41, 42, 43, 60, 200].map((n) => childRating(n))).toEqual([2400, 2500, 2500, 2500, 2500]);
+    expect([6, 11, 12, 18, 24, 30, 36].map((n) => childRating(n))).toEqual([1830, 1830, 1860, 1890, 1920, 1950, 1980]);
+    expect([41, 42, 43, 60, 200].map((n) => childRating(n))).toEqual([1980, 2000, 2000, 2000, 2000]);
     expect(childSteps()).toBe(7);
     expect([0, 5, 6, 41, 42, 400].map((n) => childStep(n))).toEqual([0, 0, 1, 6, 7, 7]);
   });
 
-  it("the cap is Maia's top whatever its settings say (a higher top, more steps; the step never passes it)", () => {
-    expect(childRating(100, RECLUSE_CHILD, 2350)).toBe(2350);
-    expect(childSteps(RECLUSE_CHILD, 2350)).toBe(6);
-    expect(childRating(30, RECLUSE_CHILD, 2350)).toBe(2300);
-    expect(childRating(36, RECLUSE_CHILD, 2350)).toBe(2350);
+  it("the cap holds whatever it is (another top, other steps; the step never passes it)", () => {
+    const ramp = { startRating: 1800, stepRating: 100, everyPlies: 6 } as unknown as typeof RECLUSE_CHILD;
+    expect(childRating(100, ramp, 2350)).toBe(2350);
+    expect(childSteps(ramp, 2350)).toBe(6);
+    expect(childRating(30, ramp, 2350)).toBe(2300);
+    expect(childRating(36, ramp, 2350)).toBe(2350);
   });
 
   it("his drawings grow with it: about 9, 13, 20, then his adult look, the last exactly at the top (the man you meet next)", () => {
     expect(RECLUSE_CHILD.ages.length).toBe(4);
     expect(RECLUSE_CHILD.ages[0]).toBe(RECLUSE_CHILD.startRating);
-    expect(RECLUSE_CHILD.ages.at(-1)).toBe(maiaTopRating());
+    expect(RECLUSE_CHILD.ages.at(-1)).toBe(childTop());
     expect([...RECLUSE_CHILD.ages].sort((a, b) => a - b)).toEqual([...RECLUSE_CHILD.ages]);
-    expect([1800, 1900, 2000, 2100, 2200, 2400, 2500].map((r) => childAge(r))).toEqual([0, 0, 1, 1, 2, 2, 3]);
+    expect([1800, 1830, 1860, 1890, 1920, 1980, 2000].map((r) => childAge(r))).toEqual([0, 0, 1, 1, 2, 2, 3]);
+    // (He looks older at his 6th, 12th and 21st moves, as Eric set on Dec 13: plies 12, 24 and 42.)
+    expect([11, 12, 23, 24, 41, 42].map((n) => childAge(childRating(n)))).toEqual([0, 1, 1, 2, 2, 3]);
     // (Every age shows at some step of the ramp: none is skipped.)
     const seen = new Set(Array.from({ length: childSteps() + 1 }, (_, i) => childAge(childRating(i * RECLUSE_CHILD.everyPlies))));
     expect([...seen].sort()).toEqual([0, 1, 2, 3]);
@@ -134,9 +137,9 @@ describe("the child form in the match", () => {
       await step(r);
     }
     // (The crowd is White: he moves at plies 1, 3, 5...: 1800 for his first three, then a step every three of his.)
-    expect(asked.slice(0, 22)).toEqual([...[1800, 1900, 2000, 2100, 2200, 2300, 2400].flatMap((x) => [x, x, x]), 2500]);
+    expect(asked.slice(0, 22)).toEqual([...[1800, 1830, 1860, 1890, 1920, 1950, 1980].flatMap((x) => [x, x, x]), 2000]);
     expect(asked.length).toBeGreaterThan(22);
-    expect(asked.slice(22).every((x) => x === 2500)).toBe(true);
+    expect(asked.slice(22).every((x) => x === 2000)).toBe(true);
     expect(steps.slice(0, 13)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2]);
     // (The level: known, never "???", rising with each step and never falling.)
     expect(levels.every((l) => typeof l === "number")).toBe(true);

@@ -3193,21 +3193,22 @@ export const RECLUSE_TALK = {
  * (no "No help", no bullet clock; he never strikes, as his adult form), a kid's lines, and a brain that grows with the game.
  * - **His strength:** Maia, raw (his adult form's brain), at `startRating` for his first moves, `stepRating` more every
  *   `everyPlies` moves on the board (both sides' moves: Eric's "every 4 moves (all moves)"; 6 since Dec 13, Eric: "he grows up a
- *   little too quick… add 2 moves on average each to when he transforms to his next size"), up to Maia's top rating in our
- *   setup (core `maiaTopRating`: 2500, BOSS_BRAIN.maiaRating's last point), which is his adult form's own: the child at the top
- *   plays as the man does. 1800 to 2500: seven steps, the last after 42 moves on the board (his 21st move); he looks older at
- *   his 6th, 12th and 21st moves (his 4th, 8th and 14th before Dec 13).
+ *   little too quick… add 2 moves on average each to when he transforms to his next size"), up to `topRating` (Eric, Dec 14:
+ *   "should top out at 2000"; Maia's top, 2500, the man's, until then). 1800 to 2000: seven steps of 30 (the last held at 2000),
+ *   the last after 42 moves on the board (his 21st move), so he looks older at his 6th, 12th and 21st moves as before
+ *   (docs/decisions/2026-12-14-hidden-boss-child-top.md; his 4th, 8th and 14th before Dec 13).
  * - **He grows:** `ages`, the Maia rating from which each drawing shows (`recluse-ages.ts`): about 9, 13, 20 (the black suit),
- *   then his adult look, the last at the top (a test checks), so the child at his strongest is the man you meet next.
+ *   then his adult look, the last at his top (a test checks), so the child at his strongest looks like the man you meet next.
  * - **Beaten** (by mate, or the admins' "Win this form"): his line, then he grows up into the man (`fallMs` in all), and a new
  *   match starts from the starting position against his adult form (today's phase 1), solo and online (RECLUSE_FORMS). A draw
  *   or a loss ends the fight, as his adult form's does.
  */
 export const RECLUSE_CHILD = {
   startRating: 1800,
-  stepRating: 100,
+  stepRating: 30,
   everyPlies: 6,
-  ages: [1800, 2000, 2200, 2500],
+  topRating: 2000,
+  ages: [1800, 1860, 1920, 2000],
   /**
    * Beaten: his line first, then he grows up into the man at `growUpAt` ms into his fall (about 2.3 s), the fall `fallMs` in all.
    * 7.5 s since Nov 14 (was 4.2 s): the man answers the kid once he's grown, about 3.5 s in (Eric: "there was no conversation"),

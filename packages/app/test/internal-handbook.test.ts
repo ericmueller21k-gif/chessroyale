@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_BRAIN, FAIRPLAY, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_ROSTER, BOSS_TIERS, CROWD_START, DEFAULT_SETTINGS, LEAVES, LEAVING, PLAY_COINS, RANKED_1V1, SOLO_ABANDON, RECLUSE_CHILD, RECLUSE_PHASE2, HIDDEN_ROOM, crowdFinalBoss, fixedLevel, isPlayable, lastStandBar, maiaRatingFor, maiaTopRating } from "@chessroyale/core";
+import { BOSS_BRAIN, FAIRPLAY, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_ROSTER, BOSS_TIERS, CROWD_START, DEFAULT_SETTINGS, LEAVES, LEAVING, PLAY_COINS, RANKED_1V1, SOLO_ABANDON, RECLUSE_CHILD, RECLUSE_PHASE2, HIDDEN_ROOM, childTop, crowdFinalBoss, fixedLevel, isPlayable, lastStandBar, maiaRatingFor, maiaTopRating } from "@chessroyale/core";
 import { BOSS_BLOCKS, FAQ_DEFAULTS, eloExpected, faqAnchors, faqPage, faqPlainText, faqSections, num, ranked1v1, rankedLeaving, type FaqSources } from "../internal/faq-content.ts";
 import { inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
 
@@ -631,7 +631,7 @@ describe("the FAQ on the Hidden Boss (met in his room in Chess Town; the Crowd's
 
   it("his strength and brain are fixed (no rating decides it), the boy's climbing first (Nov 13); the God King can't help against the man", () => {
     const t = section("boss-brain");
-    expect(t).toContain(`The ${him.name} (his room in Chess Town) starts as a boy: Maia at ${num(RECLUSE_CHILD.startRating)}, ${num(RECLUSE_CHILD.stepRating)} stronger every ${RECLUSE_CHILD.everyPlies} moves on the board, up to ${num(maiaTopRating())}.`);
+    expect(t).toContain(`The ${him.name} (his room in Chess Town) starts as a boy: Maia at ${num(RECLUSE_CHILD.startRating)}, ${num(RECLUSE_CHILD.stepRating)} stronger every ${RECLUSE_CHILD.everyPlies} moves on the board, up to ${num(childTop())}.`);
     expect(t).toContain(`Beat the boy and the man comes next, whose strength is fixed at ${fixedLevel()}. Neither follows anyone's rating`);
     expect(t).toContain(`Maia at its top rating, ${maiaTopRating()}, with no guard`);
     expect(t).toContain("The boy he starts as has the same brain at his own rating");
