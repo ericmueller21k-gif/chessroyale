@@ -3,7 +3,8 @@
  * diagonal (one square across, then one along, so every step is the same as a tap's). The on-screen arrows (bottom right, over the
  * zoom pill) and the keyboard's arrow keys (and WASD) feed one set of held directions; the walker asks for its next square as it
  * begins each step (Walker.run), so the walk runs on without stopping between squares, and stops after the step in progress once
- * nothing is held: let go before that step ends and the square it asked for is dropped, so a tap walks one square (Nov 17). Walls, the floor and people are the walker's own checks (`ok`). Nothing here allocates on a frame that walks
+ * nothing is held: let go before that step ends and the square it asked for is dropped, so a tap walks one square (Nov 17), even one
+ * let go before a frame came (`seen`, Dec 14). Walls, the floor and people are the walker's own checks (`ok`). Nothing here allocates on a frame that walks
  * nowhere. No DOM beyond the window's key events, so the choices are tested on their own.
  */
 import { screenRow, type Walker, type Sq } from "./world.ts";
@@ -12,20 +13,34 @@ export type Dir = "up" | "down" | "left" | "right";
 
 /** Which directions are held (by a key or an on-screen arrow). Booleans, not a Set: a frame reads them without an iterator. */
 const on = { up: false, down: false, left: false, right: false };
+/**
+ * Directions pressed since the key walk last looked (`seen`). A press counts as held until a frame has looked at it, so a tap
+ * whose press and release both come between two frames (a long frame, a test's key press) still walks its one square instead of nothing.
+ */
+const fresh = { up: false, down: false, left: false, right: false };
 const listeners = new Set<() => void>();
 
 /** Presses (true) or releases (false) a direction; tells the listeners (the arrows' lit state). */
 export function hold(d: Dir, down: boolean): void {
   if (on[d] === down) return;
   on[d] = down;
+  if (down) fresh[d] = true;
   for (const f of listeners) f();
 }
+
+/** The presses have been looked at (keyWalk's `start`, each frame a direction is held): a press let go walks no more. */
+export function seen(): void {
+  fresh.up = fresh.down = fresh.left = fresh.right = false;
+}
+
+/** Held now, or pressed since the last frame looked: what a frame's key walk goes by. */
+const live = (d: Dir): boolean => on[d] || fresh[d];
 
 /** Whether a direction is held now. */
 export const isHeld = (d: Dir): boolean => on[d];
 
-/** Whether any direction is held now. */
-export const anyHeld = (): boolean => on.up || on.down || on.left || on.right;
+/** Whether any direction is held now, or was pressed since the last frame looked (`seen`). */
+export const anyHeld = (): boolean => live("up") || live("down") || live("left") || live("right");
 
 /** Whether the held directions ask for a step (opposite keys cancel): `keySteps` would give one. */
 export const wantsStep = (): boolean => on.left !== on.right || on.up !== on.down;
@@ -36,9 +51,10 @@ export function onHeld(f: () => void): () => void {
   return () => listeners.delete(f);
 }
 
-/** Every direction off (a window losing focus or going hidden: a key's release may never come). */
+/** Every direction off (a window losing focus or going hidden: a key's release may never come), and no press left to walk. */
 export function releaseAll(): void {
   for (const d of ["up", "down", "left", "right"] as const) hold(d, false);
+  seen();
 }
 
 /** The key (KeyboardEvent.code) to direction: the arrows, and WASD (it clashes with nothing in the app). */
@@ -91,8 +107,8 @@ export interface KeyStep {
  * objects it's given: nothing is allocated (a frame may ask every frame).
  */
 export function keySteps(lastAxis: 0 | 1, out: KeyStep[]): number {
-  const dc = (on.right ? 1 : 0) - (on.left ? 1 : 0);
-  const dr = (on.up ? 1 : 0) - (on.down ? 1 : 0);
+  const dc = (live("right") ? 1 : 0) - (live("left") ? 1 : 0);
+  const dr = (live("up") ? 1 : 0) - (live("down") ? 1 : 0);
   if (dc === 0 && dr === 0) return 0;
   if (dc !== 0 && dr !== 0) {
     const a: 0 | 1 = lastAxis === 0 ? 1 : 0;
@@ -151,8 +167,11 @@ export function keyWalk(
   w.run(next, wantsStep);
   return {
     start: () => {
-      if (w.moving() || !anyHeld()) return;
+      if (!anyHeld()) return;
+      // (A press is spent once this has looked at it, stepping or not: let go, it walks no more. `fresh`)
+      if (w.moving()) return seen();
       const n = next(w.hereC(), w.hereR());
+      seen();
       if (n) w.go([n]);
     },
   };

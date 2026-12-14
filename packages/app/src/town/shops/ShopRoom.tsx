@@ -41,7 +41,7 @@ import { SHOP_FEEL, TOWN_FEEL, type CamSet } from "../feel.ts";
 import { F as RF, FPS, P as RP, REC } from "../frame-report.ts";
 import type { LightPool, LightSpot } from "../houses/kit.ts";
 import { Press } from "../press.ts";
-import { anyHeld, keyWalk } from "../arrows.ts";
+import { anyHeld, keyWalk, seen } from "../arrows.ts";
 import { PAWN_HEAD, PAWN_PATH, type YouArt } from "../render.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "../sidekick-sheets.ts";
 import { TAG_STYLE, type TagKind } from "../tags.ts";
@@ -3289,7 +3289,8 @@ function startRoom(
   let alive = true;
   /** Held arrow keys walk you (the town's rule: a key set off closes the room's card and clears a tap's walk; the walk runs on). */
   const keysWalk = () => {
-    if (ci || roomFx?.hold?.()) return;
+    // (A press while the room holds you walks nothing later: seen.)
+    if (ci || roomFx?.hold?.()) return seen();
     if (!anyHeld()) {
       keysOn = false;
       return;
