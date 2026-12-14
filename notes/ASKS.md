@@ -179,7 +179,7 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
 - Dec 6 · Guard and Calm tower items: "nah. Let's pass on those"
 
 - Dec 12: an inflatable tube-man rook wobbling by the shop door (Eric: "Not important to do at the moment, but just an idea"). Later.
-- Dec 14: Item market/trading, simplest version, ready behind a switch before launch. Eric leans to a market (a town building +
+- Dec 14: Item market/trading (Eric then: "we realistically do need a way for players to cash out big ticket items"; the design covers a cash-out phase 2 and how to do it safely), simplest version, ready behind a switch before launch. Eric leans to a market (a town building +
   desktop side tab; list items at your price; one-time email check to list) over friend trades. Needs design + mockups first
   (he hasn't decided the UI): brief notes/briefs/market-design.md (Opus xhigh, research + design, no code). After recluse-stats;
   build later in the week once he picks from the mockups.

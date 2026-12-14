@@ -15,9 +15,21 @@ Write docs/decisions/<date>-item-market-design.md (plain, short sections) and on
 Cover, with a recommendation each:
 1. Market vs direct trades vs both (recommend one for launch; the other later or never), and where it lives (a town building, the
    side menu on a computer, the phone's way in).
-2. Money and law (a legal call is ours: docs/decisions/2026-11-30-legal-calls.md). Coins only, no cash-out ever (Steam's wallet
-   model): items with real-money cash-out value from paid crates is what got CS:GO-style loot boxes treated as gambling (the
-   Netherlands, Belgium, US skin-gambling suits). Say exactly where our line is and why, and what that means for crate odds pages.
+2. Money and law (a legal call is ours: docs/decisions/2026-11-30-legal-calls.md, with the reasoning written down). **Eric, Dec 14,
+   after the director first said coins only: "we realistically do need a way for players to cash out big ticket items like other
+   games already do, if possible... it's only a problem if we make it one and it can always be reverted."** So design a cash-out,
+   as a second phase after the coins market, and find the way it can be done, with the risks stated plainly:
+   - The line regulators drew: paid + chance + a prize worth real money = gambling (Valve: Washington State Gambling Commission
+     2016 and the skin-gambling suits, though Valve itself never paid cash; the Netherlands' 2018 ruling on transferable items,
+     partly overturned for FIFA in 2022; Belgium bans paid loot boxes outright). Our paid crates are the chance part.
+   - Ways to cash out without that combination, each with its cost: (a) items from paid crates can be sold for coins but never
+     cashed out, only items bought outright or won by skill (Weekly Cup) can; (b) crates earned only, never bought, so nothing
+     random is paid for; (c) others you find. Recommend one.
+   - Moving money: payouts through Stripe Connect (Stripe does the identity checks, holds and tax forms, so we aren't a money
+     transmitter); Stripe's rules on gambling-like businesses (a closed Stripe account stops every purchase); age (18+ to cash
+     out); countries where crates or cash-out must be switched off (Belgium at least).
+   - "It can always be reverted": what a switch-off does and doesn't undo (money already paid out, the time it was on).
+   - Coins stay never-withdrawable either way (Steam's wallet model); cash-out is per sale, for the listed items only.
 3. How bought vs earned coins work through a sale (docs/areas/payments.md: coinSplit, purchases' `remaining`, takeBackLegs on a
    refund or chargeback) and the chargeback-laundering risk (stolen card → coins → market → a second account). Holds: a new
    purchase's coins or items can't be listed or spent on the market for N days (Steam's trade hold idea); a one-time email check
