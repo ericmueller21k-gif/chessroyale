@@ -951,9 +951,11 @@ const SIGN_IN_READ = "SELECT id, name, icon, email, google_sub, created_at, age_
 /**
  * What a Google sign-in brings besides its id (api.ts reads it from Google's ID token): `email`, its address when Google marks it
  * verified, and `link`, true when Google is also the authority for that address (googleVouches), so the sign-in may link to the account
- * that has it (googleLink). An email sign-in brings nothing.
+ * that has it (googleLink). An email sign-in brings nothing of these. `afterGuest` (either kind, Dec 14): the browser has the guest mark
+ * (api.ts GUEST_COOKIE), so a new account it makes also counts `signupAfterGuest` (funnel.ts). An unverified mark from the browser: it
+ * only feeds that count, never a reward, a limit or anything a player sees.
  */
-export type SignInExtra = { email?: string | null; link?: boolean };
+export type SignInExtra = { email?: string | null; link?: boolean; afterGuest?: boolean };
 
 /**
  * Whether Google is the authority for a verified address (the review of #1244, R2; Google's sign-in guidance): a Gmail address, or one in
@@ -1029,7 +1031,12 @@ async function signInOnce(
   const id = randomToken(12);
   // A new account is "Player" until its owner picks a name: never their Google name or the start of their email,
   // which everyone would see (docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md).
-  await sql.batch([stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now), funnelStmt("signup", now)]);
+  // (Counted with the account, in its batch: a sign-up that loses a race to another tab's counts nothing, and its retry finds the account.)
+  await sql.batch([
+    stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now),
+    funnelStmt("signup", now),
+    ...(extra.afterGuest ? [funnelStmt("signupAfterGuest", now)] : []),
+  ]);
   if (kind === "google") await adoptGoogleEmail(sql, id, extra.email);
   return (await getUser(sql, id))!;
 }

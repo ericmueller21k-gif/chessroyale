@@ -5731,6 +5731,12 @@ export const GUEST = {
    */
   trialMinutes: 15,
   /**
+   * The guest mark's days (Eric, Dec 14: "so we can see if guests are signing up or not"; server api.ts GUEST_COOKIE): "Play as a guest"
+   * leaves a cookie this long, and a new account made on that browser while it lasts also counts as a sign-up after a guest trial
+   * (funnel.ts). The privacy page says the days.
+   */
+  markDays: 30,
+  /**
    * A guest account from before Dec 14, or one made where sign-in isn't set up (no email, no Google), unused this many days (its
    * `last_seen`) is erased by the Worker's 15-minute schedule as "Delete account" erases one (Dec 3, the accounts audit's issue 4: server
    * account-data.ts purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). Where sign-in is set up no guest account is
