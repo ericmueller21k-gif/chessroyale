@@ -15,10 +15,20 @@ The director's calls (the brief, `notes/briefs/stranger-floor-ults.md`):
 
 - **Which other one from floor 30:** by turns, as his floors already alternated. It's simple and predictable, and solo and online agree
   with no seed.
-- **Soul Blade waits while no pair fits, and the next waits for it,** which keeps the order Eric gave. No sim was run; an estimate instead:
-  over the repo's 10,187 master positions (`theory-masters.txt.gz`, him to move), a pair fits in 99% of those with 30 to 32 pieces, 97%
-  with 26 to 29 and 90% with 22 to 25 (only 7 have fewer). Those positions skew early, so a late first ultimate after he has traded all
-  his bishops and knights isn't measured; it needs his minors gone or your rooks gone before his meter first fills.
+- **When no Soul Blade pair can fit** (the review of #1411, M1; the director's call reverses the brief's "waits for Soul Blade"): when his
+  meter fills for Soul Blade (or its test switch or the admins' trigger brings it) and no pair could ever fit with the material left, it's
+  skipped for the battle. That means he has no bishop
+  or knight, you have no rook, or taking any pair would leave a dead draw (`bladeFits`). The same holds when that happens after its
+  warning (the warning is called off). Skipped means used: his list drops it and moves on, so from floor 30 the storm or Gravity Well is
+  warned at once, while his meter is full. On floor 20 none is left, so his meter goes empty and dimmed as after his last (`bladeSkip`:
+  `ultOrder` loses it, `ultMax` one fewer). Why: waiting froze his whole battle. His full meter with no warning made the quiet around an
+  ultimate's look ahead (`quietAhead`) hold every turn, so his Cyclone and finisher never came and the meter never warned, for the rest
+  of the battle. It's decided in his ultimate's step as a crowd turn begins, from the position, and kept in his state, so solo, the
+  server and a restored battle agree; the view's `ult` names the next. A pair the material allows but the position doesn't (his king in
+  check, a king left attacked) still waits, and the quiet holds meanwhile; it passes as the pieces move, and once the material can't fit
+  any pair, the skip takes over. The look ahead can still hold his turn just before a skip, one turn, as it does before any warning his
+  rules hold back. No sim was run; an estimate instead: over the repo's 10,187 master positions (`theory-masters.txt.gz`, him to move), a
+  pair fits in 99% of those with 30 to 32 pieces, 97% with 26 to 29 and 90% with 22 to 25 (only 7 have fewer), so the skip is rare.
 
 The helper's calls:
 
@@ -41,6 +51,4 @@ The helper's calls:
 - **Left as it was:** his card's power words and the tower's floor screens (`power-words.ts`) still name only his storm, as the Gravity
   Well note left them.
 
-Found, not changed (for the director): in a battle with his storm alone (floor 10, Boss Battle), his Frostfire never strikes again after
-his second storm. The last storm's warning is never cleared (`ultimateRunning` holds once `stormMax` is reached) and `stormHolds` reads
-any warning as "hold". Seen in two seeded floor-10 battles: no strike in the 50 turns after the second storm.
+Frostfire after his last storm (floor 10, Boss Battle): PR #1412, docs/decisions/2026-12-14-stranger-frostfire-after-storm.md.
