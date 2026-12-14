@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 09:20: #1420 merged (fix for main's red)
+- #1420 merged 3a44b100 (own run 43/0/0). Main watchers: cf684700 (CI only), 3a44b100 (CI and deploy, byf8k4b84).
+- #1419: delta review no H/M; wording fixed in 3b3446eb; full e2e watcher bl22as8lc. Merge on green, 0 flaky, once main is green.
+
 ## Dec 14, 09:05: #1419 review done, fixes pushed
 - #1419 review: no H or M; 3 L fixed in 56e693ea (wording; no sign-up in place either; a new retry test that's been shown to fail when its code is broken). PR body updated. Full e2e on 56e693ea: watcher blxr3r8dm. Delta review (Opus high): session_01JuCWRrUeZvxzkgGULABzUH.
 - Follow-up after #1419: delete signInOnce's dead guest branch (session delete and the signupAfterGuest count, which stays at 0). Ask whether the funnel's "signup after guest" row should go too.
