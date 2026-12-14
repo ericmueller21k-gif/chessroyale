@@ -1666,7 +1666,7 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   each gap, the press, the gold, the dark tile, the "?"; the unit tests check each boss's framing (the head inside the tile, the body
   running on past its foot, no bare strip at the sides) and that no color blends into its figure.
 - e2e: `e2e/pig.spec.ts` (Wrangler: the long pull, a drag, his meter's line and ready loop, a showdown with no warning,
-  its forced duel and his reply (the engine's best), phone and computer, solo and online; the admins' trigger),
+  its forced duel and his reply (the engine's best), phone and computer, solo and online; the admins' trigger; a beat it misses is excused only by a stretch with no frame drawn that covers it, `watchFrames`, Dec 13),
   `e2e/sawyer.spec.ts` "Sawyer's board saw on Maia" (his five replies under the saw never across it, a move of yours
   across it refused with the dock's words) and "Sawyer's board saw lifted for his only move" (Eric's position set on
   the runner: Qxb7 refused, Nf6+, his Qxf6 across the saw, and "His only move: across the saw." on every frame of your

@@ -502,6 +502,14 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A "no wait" promise is checked by the server's own measure (the first answer already has the game, within its hold), never the
     test's wall clock: a loaded runner's round trips are not the server's wait.
 
+- **A beat skipped by a stalled page, and a bounce on empty squares** (Dec 13, [story](../docs/history/lessons.md#a-beat-skipped-by-a-stalled-page-and-a-bounce-on-empty-squares-dec-13-2026)):
+  - A moment's beats keep to the clock (every screen sees the same beat at the same time), so a page that draws nothing for seconds skips
+    them. A spec that watches for a short beat times the frames too (`watchFrames` in `e2e/helpers.ts`) and excuses a missed beat only when
+    a stretch with no frame covers its whole window, saying the stretches when it fails. Never excuse a beat without that proof.
+  - Before calling a flake a stall, check that the rules did the same as the passing retry (moves, events, line-up) and that the turn ran
+    its full length: a stalled page runs long, a cut-short moment runs short.
+  - A power that can come to nothing (no pick) still shows on something real: Big Boy's free bounce spots land on the crowd's pieces.
+
 ## Eric's rules hold
 
 - **A God King move that moved the whole page** (Dec 2, [story](../docs/history/lessons.md#a-god-king-move-that-moved-the-whole-page-dec-2-2026)):

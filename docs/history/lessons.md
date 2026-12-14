@@ -1635,3 +1635,18 @@ and left smoothing on. The engine's pen keeps that state like a 2D canvas, so th
 smoothed too. Only views where a shopper was drawn below its own pixels did it (pixel ratio 1, the room seen whole), so the room's stills
 at pixel ratio 2 or zoomed in looked fine. **The fix:** the room's loop sets nearest for each piece and after each figure.
 docs/decisions/2026-12-13-room-pieces-nearest.md.
+
+## A beat skipped by a stalled page, and a bounce on empty squares (Dec 13, 2026)
+
+Two of main's runs on Dec 13 counted a test that passed only on its retry. `e2e/bigboy.spec.ts:220` saw the Big Bounce but no piece go up.
+When the engines pick no candidate (about 1 opening bounce in 6: the quick look and the proper look disagree), nothing moves and all three
+spots are free spots, drawn at random from the crowd's ranks 1 to 3. After 1. Nf3 one seed in 250 put all three over empty squares (seed 54:
+a3, d3, g3), so he bounced on nothing. Free spots now land over the crowd's pieces (`docs/decisions/2026-12-13-bounce-spots.md`).
+
+`e2e/pig.spec.ts:263` saw Wrangler's wind-up but not the yank or DRAW!. The failed attempt and its passing retry played the same moves and
+the same three-pair line-up, so the rules weren't it. The showdown screen should last 8.25 s; the retry's turn matched (2 s thinking and the
+screen), but the failed one ran 1 to 2 s over. That fits a page that drew no frame for about 5 s from the wind-up: the moment keeps to the
+clock, so the beats in between were never drawn, and the timer that ends the screen ran late. It didn't reproduce locally (10 runs green,
+none under a 6x slowed CPU or four busy loops beside the browser), so the specs now time the frames and excuse a missed beat only when a
+stretch with no frame covers its whole window (`docs/decisions/2026-12-13-scene-stalls.md`).
+
