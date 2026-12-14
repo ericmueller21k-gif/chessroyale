@@ -485,6 +485,9 @@ function newCrowdClient(code: string, placed: { readonly current: (p: PartyClien
 
 export function App() {
   const [match, setMatch] = useState<AnyMatch | null>(null);
+  // (The match under way, for callbacks set once: the sign-up prompt's route leaves it first.)
+  const matchRef = useRef(match);
+  matchRef.current = match;
   const savedResult = useRef<AnyMatch | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -625,6 +628,14 @@ export function App() {
   useEffect(
     () =>
       setSignUpRoute((up) => {
+        // (Signing up or in leaves a match under way first, as the end screen's own buttons do: the landing shows only with no match.
+        // The delta review of #1415: the match menu's greyed "Report a bug" opened the prompt inside a battle, and its Sign up did nothing.)
+        const m = matchRef.current;
+        if (m) {
+          setCurrentMatch(null);
+          m.dispose();
+          setMatch(null);
+        }
         setLandingUp(up);
         chooseGuest(false);
       }),

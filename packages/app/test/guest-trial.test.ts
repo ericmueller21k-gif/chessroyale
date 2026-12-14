@@ -111,13 +111,16 @@ describe("a guest's app asks our server only what guestMayCall names", () => {
     await account.loadAccount();
     const prompted = vi.fn(() => true);
     vi.doMock("../src/signup-prompt.ts", async (orig) => ({ ...(await orig<typeof import("../src/signup-prompt.ts")>()), openSignUp: prompted }));
-    const { openReport, reportLocked } = await import("../src/components/Problems.tsx");
-    expect(reportLocked()).toBe(true);
-    const before = asked.length;
-    for (const kind of ["bug", "feedback", "idea"] as const) openReport(kind);
-    expect(prompted).toHaveBeenCalledTimes(3);
-    expect(asked.slice(before)).toEqual([]);
-    vi.doUnmock("../src/signup-prompt.ts");
+    try {
+      const { openReport, reportLocked } = await import("../src/components/Problems.tsx");
+      expect(reportLocked()).toBe(true);
+      const before = asked.length;
+      for (const kind of ["bug", "feedback", "idea"] as const) openReport(kind);
+      expect(prompted).toHaveBeenCalledTimes(3);
+      expect(asked.slice(before)).toEqual([]);
+    } finally {
+      vi.doUnmock("../src/signup-prompt.ts");
+    }
   });
 
   it("the engine server is never asked", async () => {

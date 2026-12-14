@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { GUEST, trialLeft } from "@chessroyale/core";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
@@ -43,8 +43,10 @@ export function trialStart(now: number): number {
  * first time `on` holds, and the answer turns true at the trial's end, as a timer fires; off, it's false and nothing runs.
  */
 export function useTrialOver(on: boolean): boolean {
-  // (Already over on a reload: the trial's screen from the first frame, never a frame of home. The review of #1415, N2.)
-  const [over, setOver] = useState(() => on && trialLeft(trialStart(Date.now()), Date.now(), trialMinutes()) === 0);
+  const [over, setOver] = useState(false);
+  // (Already over when `on` turns true (a reload, once the profile is in): the trial's screen in that same render, never a frame of home.
+  // The review of #1415, N2, and its delta review. `on` false: no clock started.)
+  const overAtOn = useMemo(() => on && trialLeft(trialStart(Date.now()), Date.now(), trialMinutes()) === 0, [on]);
   useEffect(() => {
     if (!on) return void setOver(false);
     const left = () => trialLeft(trialStart(Date.now()), Date.now(), trialMinutes());
@@ -63,5 +65,5 @@ export function useTrialOver(on: boolean): boolean {
       document.removeEventListener("visibilitychange", seen);
     };
   }, [on]);
-  return on && over;
+  return on && (over || overAtOn);
 }
