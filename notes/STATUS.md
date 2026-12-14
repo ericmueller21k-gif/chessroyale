@@ -3721,3 +3721,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 00:50 #1407 ult-scene-flakes merged fff3422f (81/0/0); main watcher running (covers #1406's run too).
 - 01:25 Soul Blade done (helper archived): #1408, CI watcher bkosbs62d; GIFs + sounds sent to Eric. Review helper (Opus high, read-only)
   started on it. Then Birdie (xhigh, alone) once the review reports; Soul Blade's fixes go into the same PR or a follow-up (boss lane).
+- 01:30 Main fff3422f (#1406 + #1407) 1427/0/0, live. Main green.
