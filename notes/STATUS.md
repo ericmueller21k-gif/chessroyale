@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, ~15:50 UTC
+- #1424 Weekly Cup computer page MERGED (431f9408; PR run e2e 100/0/0, check green). Main watcher on 431f9408.
+- ASKS.md: the Cup page redo is DONE (Eric: "looks super good").
+
 ## Dec 14, ~15:45 UTC
 - #1425 MERGED (c0745578; PR run 38/0/0). Main watcher barge5v2h. Main merged into #1423 (1f3c40cf) and #1424 (e86a0f32); watcher bdg1if2xq; merge each on own green 0 flaky (#1424's first run: e2e 100/0/0, only unit red).
 - #1422 fix helper session_01JuCWRtqNZKwS5UFbBnweSe still running.
