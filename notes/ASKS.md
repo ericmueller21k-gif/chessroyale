@@ -187,4 +187,5 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
   New ask: "find a clever way to get players a reason to purchase items, knowing all the value isn't instantly gone, and knowing
   we take no gain from a reselling." Director proposed (chat, 00:20): a trade-in floor (any bought item back for a share of its
   coins, any time), numbered limited editions (#37 of 500, retired for good), items that grow with use (a win counter, looks
-  that level up). Waiting on Eric's pick before a brief.
+  that level up). Eric then (00:30): he meant players selling off-site for money with us not involved: brief
+  notes/briefs/friend-trades.md (parked until he says go).
