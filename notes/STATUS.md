@@ -1872,6 +1872,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14 ~23:30Z: H2 starved-runner study DONE (archived, $2.9)
+- Stalls do NOT follow 3D-on-both-workers (both-3D 2.6 per 100 test-h vs neither 2.0): no change to assign or worker count.
+- They follow (1) whole slow runners (10 of 23 stalled shards in the slowest 13%), (2) tight wall-clock boss timing checks (12 of 24:
+  zebra-home, boss-side, stranger, chandy, alfil, smudgy, pig, bigboy, claw, recluse, opening-animations, boss-select), (3) tsr:515 failed
+  BOTH tries twice on Dec 14 (main 49197035266 s14, #1421), hidden by reruns, (4) "re-run failed jobs" replaces the e2e-summary, so
+  the result job loses a failure a rerun cleared.
+- Started: tsr-walk helper (brief notes/briefs/tsr-walk.md, Opus high). QUEUED: (a) result job keeps each attempt's summary (name with
+  run_attempt; ops, small, director); (b) boss timing checks on frames/page clock like #1407 (Opus high, one job, after tsr-walk).
+- #1428 unit red: internal-handbook.test.ts:634 expected maiaTopRating (my miss: ran test/handbook* not internal-handbook). Fixed 0e162b3e.
+
 ## Dec 14 ~23:20Z: Eric answered both open asks
 - Hidden Boss child tops out at 2000: PR #1428 (claude/hidden-boss-child-top; start 1800, +30 x7, looks timing kept; light). CI watcher bknv234cc. Merge on own green 0 flaky.
 - Podium: Eric asked "Podium?"; made the call (feedback_obvious_calls): dropped the podium's duplicate rank box: PR #1429 (claude/podium-no-rank-box; targeted; key-size sheets checked; crowd.spec podium test passed locally). Merge on own green 0 flaky.
