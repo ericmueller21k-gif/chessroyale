@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOSS_POWERS, MATCH_SAVE, RECLUSE_CHILD, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_STATS, maiaTopRating } from "@chessroyale/core";
+import { BOSS_POWERS, MATCH_SAVE, RECLUSE_CHILD, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_STATS, childTop, maiaTopRating } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleOpsAdmin } from "../src/ops-admin.ts";
 import { newLobbyRecord } from "../src/lobby.ts";
@@ -124,7 +124,7 @@ describe("a fight's row (fightRow)", () => {
 
   it("his settings in force: the child's Maia ramp, the man's Maia and level and bullet clock, phase 2's preset and its nodes and window", () => {
     expect(CHILD).toEqual({
-      child: { start: RECLUSE_CHILD.startRating, step: RECLUSE_CHILD.stepRating, everyPlies: RECLUSE_CHILD.everyPlies, top: maiaTopRating() },
+      child: { start: RECLUSE_CHILD.startRating, step: RECLUSE_CHILD.stepRating, everyPlies: RECLUSE_CHILD.everyPlies, top: childTop() },
       man: { maia: maiaTopRating(), elo: 2650, bulletBank: BOSS_POWERS.bulletBankSeconds, bulletIncrement: BOSS_POWERS.bulletIncrementSeconds },
       phase2: {
         preset: RECLUSE_ONLINE.strength,
@@ -138,7 +138,7 @@ describe("a fight's row (fightRow)", () => {
     expect(fightStrength(2650, false).child).toBeNull();
     const p2 = RECLUSE_ONLINE.strengths[RECLUSE_ONLINE.strength];
     expect(strengthLabel(CHILD)).toBe(
-      `Child: Maia ${RECLUSE_CHILD.startRating}, +${RECLUSE_CHILD.stepRating} every ${RECLUSE_CHILD.everyPlies} moves, up to ${maiaTopRating()} · ` +
+      `Child: Maia ${RECLUSE_CHILD.startRating}, +${RECLUSE_CHILD.stepRating} every ${RECLUSE_CHILD.everyPlies} moves, up to ${childTop()} · ` +
         `Man: Maia ${maiaTopRating()} (level 2650), bullet ${BOSS_POWERS.bulletBankSeconds} s + ${BOSS_POWERS.bulletIncrementSeconds} s · ` +
         `Phase 2: ${RECLUSE_ONLINE.strength} (${p2.nodes.toLocaleString("en-US")} nodes, ${p2.windowCp} cp), ${RECLUSE_PHASE2.hearts} hearts, ${RECLUSE_PHASE2.bankSeconds / 60} min, ${RECLUSE_PHASE2.slowMoveSeconds} s a move`,
     );

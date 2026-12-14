@@ -491,15 +491,17 @@ export function levelForMaia(rating: number, s: Pick<BossBrainSettings, "maiaRat
 }
 
 type ChildRamp = Pick<typeof RECLUSE_CHILD, "startRating" | "stepRating" | "everyPlies">;
-/** The child form's last step: where his rating reaches Maia's top (`top`, his adult form's). */
-export const childSteps = (s: ChildRamp = RECLUSE_CHILD, top = maiaTopRating()): number => Math.max(0, Math.ceil((top - s.startRating) / s.stepRating));
+/** The child form's top: his own (`topRating`, Dec 14), never past Maia's. */
+export const childTop = (): number => Math.min(RECLUSE_CHILD.topRating, maiaTopRating());
+/** The child form's last step: where his rating reaches his top (`top`). */
+export const childSteps = (s: ChildRamp = RECLUSE_CHILD, top = childTop()): number => Math.max(0, Math.ceil((top - s.startRating) / s.stepRating));
 /**
  * The Hidden Boss's child form (RECLUSE_CHILD): the step of his ramp after `plies` moves on the board in this form (both sides'),
  * 0 at the start, one more every `everyPlies`, up to childSteps.
  */
-export const childStep = (plies: number, s: ChildRamp = RECLUSE_CHILD, top = maiaTopRating()): number => Math.min(childSteps(s, top), Math.floor(Math.max(0, plies) / s.everyPlies));
-/** His Maia rating after `plies` moves in the child form: startRating plus stepRating a step, held at Maia's top (`top`). */
-export const childRating = (plies: number, s: ChildRamp = RECLUSE_CHILD, top = maiaTopRating()): number => Math.min(top, s.startRating + s.stepRating * childStep(plies, s, top));
+export const childStep = (plies: number, s: ChildRamp = RECLUSE_CHILD, top = childTop()): number => Math.min(childSteps(s, top), Math.floor(Math.max(0, plies) / s.everyPlies));
+/** His Maia rating after `plies` moves in the child form: startRating plus stepRating a step, held at his top (`top`). */
+export const childRating = (plies: number, s: ChildRamp = RECLUSE_CHILD, top = childTop()): number => Math.min(top, s.startRating + s.stepRating * childStep(plies, s, top));
 /** Which of his drawings shows at a Maia `rating` in the child form (RECLUSE_CHILD.ages): 0 about 9, 1 about 13, 2 about 20, 3 his adult look. */
 export const childAge = (rating: number, ages: readonly number[] = RECLUSE_CHILD.ages): number => Math.max(0, ages.filter((a) => rating >= a).length - 1);
 
