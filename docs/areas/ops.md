@@ -134,6 +134,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
     each shard's counts and time; and the test time by file and project as a ready-made `ci-timings.json` (the fallback;
     refreshed Nov 6 from run 943). `result` is red if the plan or any shard is. A shard with a failed or flaky test uploads its HTML
     report with the retries' traces (`--trace on-first-retry`; recording every first try was tried Nov 14 and slowed tests into flaking) (`e2e-report-shard-N`, kept 7 days; `npx playwright show-report <folder>`).
+    A failed attempt's record is also kept as `e2e-failed-N-aK` (Dec 14): a rerun's summary lists what an earlier attempt failed, under
+    "Failed on an earlier attempt, cleared by a rerun" (a list only; the result is the rerun's).
     Each shard's record (`e2e-summary-N`: its failed and flaky tests) is kept 90 days, for a look at which tests
     catch real bugs and which only flake (Eric, Oct 18; the first look about two weeks on).
   - **Try the table locally:** `node e2e/ci-select.mjs files <path>...` prints what a PR changing those paths runs
