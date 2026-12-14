@@ -5,6 +5,7 @@
 import { resolve } from "node:path";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
+import { xpDayStart } from "@chessroyale/core";
 
 /** The local server's state folder (playwright.config.ts: a fresh temp folder each run, unless E2E_KEEP_STATE=1). */
 export const E2E_STATE = resolve(process.env.E2E_STATE_DIR || ".wrangler/state");
@@ -1421,4 +1422,17 @@ export function expectOpeningStart(frames: OpeningFrame[], { pullPx, stillMs }: 
     for (const f of spin.slice(end + 1)) expect(f.x! >= far - 0.5 && f.x! <= near + 0.5, `the tease stays on its two tiles (${far} to ${near} px) ${at(f)}`).toBe(true);
   }
   expect(new Set(frames.map((f) => f.room)).size, `the room under it drew no frames: ${frames[0]!.room} → ${frames.at(-1)!.room}`).toBe(1);
+}
+
+/**
+ * A test whose quests, rewards or streak must stay in one XP day: it turns at XP.dayStartUtcHour UTC (08:00; on Monday the week turns
+ * too), and a test begun just before then had its game paid or dealt the next day's (xp-rewards, Nov 15, 07:58 UTC; quests.spec:430,
+ * Dec 14, 07:59:58: a new day's daily finished by the game, its "Quest done!" card over the Home button). Within `minutes` of the turn,
+ * wait for it to pass first; with `testInfo`, the wait is added to the test's time.
+ */
+export async function oneXpDay(minutes: number, testInfo?: { timeout: number; setTimeout(ms: number): void }) {
+  const left = xpDayStart(Date.now()) + 24 * 3_600_000 - Date.now();
+  if (left >= minutes * 60_000) return;
+  testInfo?.setTimeout(testInfo.timeout + left + 5_000);
+  await new Promise((r) => setTimeout(r, left + 5_000));
 }

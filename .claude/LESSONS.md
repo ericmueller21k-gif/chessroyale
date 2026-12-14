@@ -681,3 +681,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **Whoever draws a picture sets its smoothing; nothing inherits it** (Dec 13, [story](../docs/history/lessons.md#the-town-shops-table-blurred-by-the-shoppers-before-it-dec-13-2026)):
   a draw that turns `imageSmoothingEnabled` on leaves it on for everything after it in the frame (a 2D canvas and the engine's pen alike).
   Pixel art sets nearest right before it draws; a figure drawn smoothed restores it (or uses save/restore). Look at stills at pixel ratio 1.
+- **A test that sets quests, rewards or a streak stays in one XP day** (Dec 14; `docs/decisions/2026-12-14-xp-day-turn-tests.md`): the day
+  turns at 08:00 UTC (and the week on Monday), and a test begun a moment before had its game dealt or paid the next day's. Call `oneXpDay`
+  (`e2e/helpers.ts`) first; a whole spec of them does it in a `beforeEach`.
