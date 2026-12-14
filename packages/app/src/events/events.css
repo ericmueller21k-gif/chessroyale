@@ -1001,7 +1001,7 @@
     clip: rect(0 0 0 0);
   }
   .ev-event .ev-body {
-    --ev-prize-w: clamp(184px, 14vw, 270px);
+    --ev-prize-w: clamp(196px, 15vw, 280px);
     --ev-rules-w: clamp(236px, 18vw, 340px);
     --ev-hero-h: clamp(290px, 43vh, 450px);
     --ev-coin: 18px;
@@ -1132,7 +1132,6 @@
   .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
     flex: none;
     display: grid;
-    grid-template-columns: calc(var(--ev-coin) * 3.5) minmax(0, 1fr);
     grid-auto-rows: auto;
     align-content: center;
     align-items: center;
@@ -1146,8 +1145,35 @@
   .ev-event .ev-prize.p1 {
     padding-block: 10px;
   }
-  .ev-event .ev-prize > :not(.ev-cash) {
-    grid-column: 2;
+  /* (The text beside the pile: the place (and Paid), the winner at the end, the coins, 1st's chest.) */
+  .ev-event .ev-prize,
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
+    grid-template-columns: calc(var(--ev-coin) * 3.5) minmax(0, 1fr) auto;
+    grid-template-areas: "pile place paid" "pile who who" "pile coins coins" "pile chest chest";
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
+    grid-template-areas: "pile place paid" "pile who chest" "pile coins coins";
+    padding-block: 6px;
+  }
+  .ev-event .ev-prize-place {
+    grid-area: place;
+  }
+  .ev-event .ev-paid {
+    grid-area: paid;
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+  .ev-event .ev-prize-who {
+    grid-area: who;
+  }
+  .ev-event .ev-prize-coins {
+    grid-area: coins;
+  }
+  .ev-event .ev-prize-chest {
+    grid-area: chest;
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize-chest::after {
+    content: none;
   }
   .ev-event .ev-prize .ev-pile {
     display: none;
@@ -1155,8 +1181,7 @@
   .ev-cash {
     display: block;
     position: relative;
-    grid-column: 1;
-    grid-row: 1 / span 4;
+    grid-area: pile;
     justify-self: center;
     align-self: center;
     filter: drop-shadow(0 0 6px rgba(242, 193, 78, 0.5));
