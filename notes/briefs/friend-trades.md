@@ -1,4 +1,4 @@
-# Friend trades: players move items to each other; any money is theirs, off our site (PARKED until Eric says go)
+# Friend trades: players move items to each other; any money is theirs, off our site (PARKED until Eric says go; its shape and the Belgium call AGREED by Eric, Dec 14)
 
 ## Eric's words (Dec 14)
 "No I mean like a way they can trade it even if off our site for money, like if someone wanted it and said hey I'll give you $100,
