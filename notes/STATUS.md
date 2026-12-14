@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14 ~23:20Z: PRs open #1428 (child top, fixed head 0e162b3e), #1429 (podium), #1430 (e2e-failed-N-aK attempts, reporting only; Eric's call whether a rerun-cleared failure should turn main red). Helper: tsr-walk session_01JuCWRtggvMZLpjsrTwcT6s (Opus high). Queued after it: boss timing checks on frames/page clock (Opus high). LESSON: run the impact map's starred tests, not a glob guess (internal-handbook missed).
+
 ## Dec 14 ~23:30Z: H2 starved-runner study DONE (archived, $2.9)
 - Stalls do NOT follow 3D-on-both-workers (both-3D 2.6 per 100 test-h vs neither 2.0): no change to assign or worker count.
 - They follow (1) whole slow runners (10 of 23 stalled shards in the slowest 13%), (2) tight wall-clock boss timing checks (12 of 24:
