@@ -263,6 +263,7 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
   // (The Slams' banners when the trigger went in: his meter can bring a Slam of its own before he takes your queen, Nov 19
   // (the trades' material fills it), so the loop waits for the one after the trigger, not the first.)
   let slamsAtTrigger: number | null = null;
+  let owed = false;
   // (A Slam of his meter's warned (RAGE!) or under way: the trigger is refused while one is (it never overlaps another), so
   // a take of your queen then can't test this. Nov 20: the queen offered on RAGE!'s turn, the Slam came at the start of his
   // turn and his move took it; the trigger did nothing, and the battle ended before another Slam. So while one is, the
@@ -294,16 +295,22 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
     if (s.captured === "q" && s.ply !== tookAt) {
       tookAt = s.ply;
       took++;
-      if (slamsAtTrigger === null) {
-        slamsAtTrigger = await count("MAMMOTH SLAM!");
-        await page.evaluate(() => (window as any).match.triggerUltimate());
-        // (It took: no Slam of his was under way, so the next Slam is the trigger's, not one his meter brings later.)
-        expect(await page.evaluate(() => !!(window as any).match.boss?.powers?.ultNext), "the trigger took as he took your queen").toBe(true);
-      }
+      owed ||= slamsAtTrigger === null;
+    }
+    // (The trigger as he took your queen. A Slam of his own under way refuses it (Dec 14, main's run on 157a1b66: the take came while one
+    // was, so it never took): then it's asked again each turn until it takes, and the Slam after it is the trigger's.)
+    if (owed) {
+      const before = await count("MAMMOTH SLAM!");
+      await page.evaluate(() => (window as any).match.triggerUltimate());
+      if (await page.evaluate(() => !!(window as any).match.boss?.powers?.ultNext)) {
+        slamsAtTrigger = before;
+        owed = false;
+      } else expect(await page.evaluate(() => (window as any).match.boss?.powers?.ultAt ?? null), "a refused trigger: a Slam was under way").not.toBeNull();
     }
     const legal = new Chess(s.fen).moves({ verbose: true }).filter((m) => !m.promotion && (!s.allowed || s.allowed.includes(m.from + m.to)));
     const takeQueen = legal.find((m) => m.captured === "q");
-    if (takeQueen) {
+    // (Not while a Slam is warned or under way: his recapture would take your queen then, when the trigger can't take.)
+    if (takeQueen && !(await slamPending())) {
       // Your queen takes his: the trade.
       slew++;
       await play(page, takeQueen.from + takeQueen.to);
