@@ -82,9 +82,25 @@ export function stackTickets(heights: unknown): number {
     .reduce((n: number, h: unknown) => n + (typeof h === "number" && Number.isInteger(h) && h >= 0 && h < pay.length ? pay[h]! : 0), 0);
 }
 
-/** A solo floor's runs of Boingo's tower as its device sent them (each a run's taps, its word as its result is): each one's height (stackRun; one the rules can't have: 0). */
-export function stackHeightsOf(runs: unknown): number[] {
-  return Array.isArray(runs) ? runs.slice(0, BOSS_POWERS.boingoStack.runsMax).map((taps) => stackRun(taps).height) : [];
+/**
+ * A solo floor's runs of Boingo's tower as its device sent them (each a run's taps, its word as its result is): each one's height (stackRun;
+ * one the rules can't have: 0), for the runs that fit `elapsedMs`, the server's clock since the floor began (the review of #1413, H1): in
+ * order, each needs a gap before it (`gaps[0]` the first, `gaps[1]` each later one: BOSS_POWERS.boingoStack.minGapMs, the shortest the
+ * rules allow) and its own time (the intro, its rows as stackRun times them, the hold and the pieces' return). The first that doesn't fit
+ * and every one after it are left out.
+ */
+export function stackHeightsOf(runs: unknown, elapsedMs: number, gaps: readonly [number, number] = BOSS_POWERS.boingoStack.minGapMs): number[] {
+  if (!Array.isArray(runs)) return [];
+  const s = BOSS_POWERS.boingoStack;
+  const out: number[] = [];
+  let need = 0;
+  for (const taps of runs.slice(0, s.runsMax)) {
+    const run = stackRun(taps);
+    need += (out.length ? gaps[1] : gaps[0]) + s.introMs + run.ms + s.holdMs + s.outroMs;
+    if (!(need <= elapsedMs)) break;
+    out.push(run.height);
+  }
+  return out;
 }
 
 /** A key's 32-bit FNV-1a hash (the shop's seed: the account's ledger id, its roll and the draw). */

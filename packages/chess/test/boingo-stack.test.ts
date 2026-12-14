@@ -115,8 +115,19 @@ describe("Boingo's tower: what a height does, and the crowd's", () => {
     expect(stackTickets([9, -1, 2.5, "8"])).toBe(0);
     expect(stackTickets("8")).toBe(0);
     // A solo floor's runs as sent: each height worked out again (one the rules can't have: 0).
-    expect(stackHeightsOf([runOf(8), runOf(4), [S.rowMs]])).toEqual([8, 4, 0]);
-    expect(stackHeightsOf(null)).toEqual([]);
+    expect(stackHeightsOf([runOf(8), runOf(4), [S.rowMs]], Infinity)).toEqual([8, 4, 0]);
+    expect(stackHeightsOf(null, Infinity)).toEqual([]);
+    // Only those that fit the server's clock since the floor began (the review of #1413, H1): a gap before each (the first's, then the
+    // later ones'), then the run's own time; the first that doesn't fit and the rest left out.
+    const own = (taps: number[]) => S.introMs + stackRun(taps).ms + S.holdMs + S.outroMs;
+    const [a, b] = [runOf(8), runOf(4)];
+    const both = S.minGapMs[0] + own(a) + S.minGapMs[1] + own(b);
+    expect(stackHeightsOf([a, b, a], both)).toEqual([8, 4]);
+    expect(stackHeightsOf([a, b, a], both - 1)).toEqual([8]);
+    expect(stackHeightsOf([a, b], S.minGapMs[0] + own(a) - 1)).toEqual([]);
+    expect(stackHeightsOf([a, b], own(a) + own(b), [0, 0])).toEqual([8, 4]);
+    // (The gaps, measured from the rules: the first tower's at crowd turn 3 at the earliest, the next 17 turns after the last.)
+    expect([...S.minGapMs]).toEqual([2 * 800 + 1700, 17 * 800 + 2 * 1700 + 5200 + 3 * 2600]);
   });
 });
 

@@ -1,0 +1,34 @@
+# Boingo's Big Top Tower: the review's fix round (PR #1413)
+
+Dec 14, 2026. The independent review of #1413 found one high, one medium and three low findings, and a few nits; the director's calls are in
+the brief (`notes/briefs/boingo-stack-fix.md`). What changed, and the calls made here:
+
+## H1: a solo floor's tower tickets only for runs that fit the server's clock
+
+A solo floor's result sends your taps for each tower, and the server worked each height out again, but nothing tied the runs to time: a
+floor dealt Boingo, ended 1 ms after its start with four top runs, paid 4,000 tickets. Now (core `stackHeightsOf`, server
+`finishTowerFloor`) the runs are walked in order against `now - fight.startedAt`, the server's own clock: each needs a gap before it and its
+own time (`introMs`, its rows as `stackRun` times them, `holdMs`, `outroMs`); the first that doesn't fit and every one after it aren't paid.
+None are paid sooner than `BATTLE_TOWER.soloWinMinSeconds` either (the win's minimum, now on any floor that pays tower tickets).
+
+**`BOSS_POWERS.boingoStack.minGapMs`, measured from the rules** (a pair: before his first tower, then before each later one; one number
+would have had to be the first's, far under the real gap between two towers):
+- A crowd turn on a solo floor takes at least his thinking (`bossThinkMs`: 1,200 ms; Dash's 350 on a floor he shares, so 350 is used) and
+  his move's show (`BOSS_MOVE_ALONE_MS`, 450): 800 ms. Your own thinking, the battle's intro and the verdict's moment aren't counted.
+- **The first tower** comes at crowd turn 3 at the earliest: nothing fills his meter before your first move (and the test switch warns on
+  turn 2 too), then the warning's turn. Turns 1 and 2 and the warning's moment (`POWER_FX.warn`, 1,700): 2 x 800 + 1,700 = **3,300 ms**.
+- **The next tower** comes 17 crowd turns after the last at the earliest: his ultimates take turns, so the funhouse comes between. The
+  meter is spent through the tower's turn (T); it can fill in one move (his queen taken with the move's own 8 points: (50 + 8) x his rageSpeed 1.8, over 100), so its warning
+  comes at T+2 and the funhouse at T+3; it runs 12 turns (`funhouseStepTurns` 4, three steps) with the meter spent, so the meter fills again
+  at T+15 at the earliest, its warning at T+16 and the tower at T+17. A floor of several only holds his step (it waits for his own turn
+  change) and slows the meter (`rageScale`), never sooner. 17 x 800 + 2 warnings (3,400) + the funhouse's screen (`BOINGO_FX.funhouse`,
+  5,200) + its 3 spins (2,600 each) = **30,000 ms**.
+- Where test switches are on (local, e2e, staging) and for an admin, the gaps are lifted (`?power=stack` brings one tower after another,
+  the test trigger brings one without a warning), as the win's minimum is; each run's own time still counts.
+
+What it doesn't stop: a device that waits long enough before sending made-up taps (a solo result is the device's word, as a solo win is).
+
+## L3: never on a leave
+
+The director's call: keep the behavior. A tower pays on a floor won, lost or drawn, never on a leave, free or counted. The first note and
+`docs/areas/battle-tower.md` now say so.

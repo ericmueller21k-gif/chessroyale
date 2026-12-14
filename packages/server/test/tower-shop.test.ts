@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, TOWER_ITEM_IDS, TOWER_SHOP, finishFloor, floorTickets, newRun, sellPrice, shopShelf, shopStock, stackTapsFor, towerItem, towerPool, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, TOWER_ITEM_IDS, TOWER_SHOP, finishFloor, floorTickets, newRun, sellPrice, shopShelf, shopStock, stackRun, stackTapsFor, towerItem, towerPool, type TowerItemDef, type TowerItemId } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { applyOp, ledgerAccount, ledgerMismatches, leg } from "../src/ledger.ts";
@@ -207,8 +207,13 @@ describe("Boingo's tower on a floor pays tickets (Eric, Dec 14: \"always pays ou
       await sql.run("UPDATE tower_runs SET met = ? WHERE id = ?", JSON.stringify(met), row.id);
     }
   }
-  const finishWith = (sql: Sql, userId: string, fight: string, outcome: "won" | "lost" | "drawn", now: number, stack: unknown) =>
-    finishTowerFloor(sql, userId, now, { fight, outcome, stack }, { pool: POOL, minWinMs: MIN_WIN });
+  const finishWith = (sql: Sql, userId: string, fight: string, outcome: "won" | "lost" | "drawn", now: number, stack: unknown, gaps?: readonly [number, number]) =>
+    finishTowerFloor(sql, userId, now, { fight, outcome, stack }, { pool: POOL, minWinMs: MIN_WIN, ...(gaps ? { stackGapMs: gaps } : {}) });
+  /** Long enough after a floor's start (T0 + 1) for every run a floor pays (runsMax of them, each the longest a run takes, and its gap). */
+  const LATE = T0 + 10 * 60 * SEC;
+  const G = BOSS_POWERS.boingoStack;
+  /** A run's own time, from its tower's start to the pieces back (the intro, its rows, the hold, the return). */
+  const runMs = (taps: number[]) => G.introMs + stackRun(taps).ms + G.holdMs + G.outroMs;
 
   it("solo: each run's height worked out on the server from the device's taps (one the rules can't have: a miss on row 1); won: the floor's and the tower's in one op; sent again, the same answer", async () => {
     const sql = await world();
@@ -217,11 +222,11 @@ describe("Boingo's tower on a floor pays tickets (Eric, Dec 14: \"always pays ou
     await dealFloor1(sql, ann.id, ["clown"]);
     // (The top and a run the rules can't have: 1,000 + 25, with the floor's own.)
     const runs = [stackTapsFor(8), [BOSS_POWERS.boingoStack.rowMs]];
-    const a = await finishWith(sql, ann.id, fight, "won", T0 + 1 + MIN_WIN, runs);
+    const a = await finishWith(sql, ann.id, fight, "won", LATE, runs);
     expect(a.status).toBe(200);
     expect(a.body.tickets).toEqual({ earned: floorTickets(1) + 1025, total: floorTickets(1) + 1025, stack: 1025 });
     expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(1) + 1025);
-    const again = await finishWith(sql, ann.id, fight, "won", T0 + 2 + MIN_WIN, runs);
+    const again = await finishWith(sql, ann.id, fight, "won", LATE + 1, runs);
     expect(again.body.tickets).toEqual(a.body.tickets);
     expect(await ticketsOf(sql, ann.id)).toBe(floorTickets(1) + 1025);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
@@ -233,7 +238,7 @@ describe("Boingo's tower on a floor pays tickets (Eric, Dec 14: \"always pays ou
     let t = T0;
     const f1 = await floorUnderWay(sql, ann.id, t);
     await dealFloor1(sql, ann.id, ["clown", "grex"]);
-    const lost = await finishWith(sql, ann.id, f1, "lost", (t += MIN_WIN), [stackTapsFor(7), stackTapsFor(5), stackTapsFor(0), stackTapsFor(6), stackTapsFor(8)]);
+    const lost = await finishWith(sql, ann.id, f1, "lost", (t = LATE), [stackTapsFor(7), stackTapsFor(5), stackTapsFor(0), stackTapsFor(6), stackTapsFor(8)]);
     // (250 + 50 + 25 + 100; the fifth run isn't paid.)
     expect(lost.body.tickets).toEqual({ earned: 425, total: 425, stack: 425 });
     const again = await finishWith(sql, ann.id, f1, "lost", t + 5, []);
@@ -244,8 +249,55 @@ describe("Boingo's tower on a floor pays tickets (Eric, Dec 14: \"always pays ou
     const bo = await signedIn(sql2, "bo@example.com");
     const f2 = await floorUnderWay(sql2, bo.id, T0);
     await dealFloor1(sql2, bo.id, ["grex"]);
-    expect((await finishWith(sql2, bo.id, f2, "drawn", T0 + MIN_WIN, [stackTapsFor(8)])).body.tickets).toBeUndefined();
+    expect((await finishWith(sql2, bo.id, f2, "drawn", LATE, [stackTapsFor(8)])).body.tickets).toBeUndefined();
     expect(await ticketsOf(sql2, bo.id)).toBe(0);
+  });
+
+  it("solo: only the runs that fit the server's clock pay (the review of #1413, H1): four tops 1 ms after the start pay none; one real-timed run pays; four in too little time, those that fit", async () => {
+    const top = stackTapsFor(8);
+    const four = [top, top, top, top];
+    // (The probe: a floor dealt Boingo alone, four tops sent 1 ms after its start (T0 + 1): the result is taken, the tower pays nothing.)
+    const sql = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const f1 = await floorUnderWay(sql, ann.id);
+    await dealFloor1(sql, ann.id, ["clown"]);
+    const probe = await finishWith(sql, ann.id, f1, "lost", T0 + 2, four);
+    expect(probe.status).toBe(200);
+    expect(probe.body.tickets).toBeUndefined();
+    expect(await ticketsOf(sql, ann.id)).toBe(0);
+    // (One tower, real-timed: the shortest gap before the first, then its own time. A ms sooner, it isn't paid.)
+    const first = G.minGapMs[0] + runMs(top);
+    for (const [at, paid] of [[first - 1, 0], [first, 1000]] as const) {
+      const db = await world();
+      const bo = await signedIn(db, "bo@example.com");
+      const f = await floorUnderWay(db, bo.id);
+      await dealFloor1(db, bo.id, ["clown"]);
+      const end = await finishWith(db, bo.id, f, "lost", T0 + 1 + at, [top]);
+      expect(end.status).toBe(200);
+      expect(await ticketsOf(db, bo.id)).toBe(paid);
+    }
+    // (Four tops sent when only two fit (each later one after the gap between towers): the first two pay.)
+    const two = first + G.minGapMs[1] + runMs(top);
+    const db = await world();
+    const cy = await signedIn(db, "cy@example.com");
+    const f = await floorUnderWay(db, cy.id);
+    await dealFloor1(db, cy.id, ["clown"]);
+    const end = await finishWith(db, cy.id, f, "won", T0 + 1 + two + G.minGapMs[1], four);
+    expect(end.body.tickets).toEqual({ earned: floorTickets(1) + 2000, total: floorTickets(1) + 2000, stack: 2000 });
+  });
+
+  it("solo: where the gaps are lifted (test switches, admins: ?power=stack brings one tower after another), each run's own time still counts, and none pays sooner than minWinMs", async () => {
+    const [miss, top] = [stackTapsFor(0), stackTapsFor(8)];
+    expect(runMs(miss)).toBeLessThan(MIN_WIN);
+    expect(runMs(miss) + runMs(top)).toBeGreaterThan(MIN_WIN);
+    for (const [at, paid] of [[MIN_WIN - 1, 0], [MIN_WIN, 25], [runMs(miss) + runMs(top) - 1, 25], [runMs(miss) + runMs(top), 1025]] as const) {
+      const sql = await world();
+      const ann = await signedIn(sql, "ann@example.com");
+      const f = await floorUnderWay(sql, ann.id);
+      await dealFloor1(sql, ann.id, ["clown"]);
+      expect((await finishWith(sql, ann.id, f, "drawn", T0 + 1 + at, [miss, top], [0, 0])).status).toBe(200);
+      expect(await ticketsOf(sql, ann.id)).toBe(paid);
+    }
   });
 
   it("a party floor: the room's heights (the crowd's), each member's on any end but a leave, once; the room's retry pays nothing more", async () => {

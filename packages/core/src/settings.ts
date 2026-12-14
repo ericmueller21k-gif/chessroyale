@@ -2027,6 +2027,15 @@ export const BOSS_POWERS = {
    * - A crowd counts the median height of everyone who tapped (an even count: the lower middle). A run the rules can't have (a tap
    *   past its row's time, taps after a miss, a run longer than the time that passed) counts as a miss on row 1.
    * - On a Battle Tower floor every run pays tickets too (TOWER_SHOP.stackTickets); at most `runsMax` runs a floor are paid.
+   * - `minGapMs`: a solo floor's runs are paid only while they fit the server's clock since the floor began (the review of #1413, H1;
+   *   core tower-shop.ts stackHeightsOf): before each run, the shortest real time from the floor's start (`[0]`) or his last tower
+   *   (`[1]`) to it, then the run itself (`introMs`, its rows, `holdMs`, `outroMs`). Measured from the rules (docs/decisions/
+   *   2026-12-14-boingo-stack-fix-round.md): a crowd turn takes at least his thinking (bossThinkMs: 1200, Dash's 350 on a floor he
+   *   shares) and his move's show (BOSS_MOVE_ALONE_MS, 450), 800 in all. The first tower comes at crowd turn 3 at the earliest (nothing
+   *   fills his meter before your first move; then the warning's turn): 2 turns and the warning (POWER_FX.warn, 1700), 3,300. The next
+   *   comes 17 crowd turns after the last at the earliest (the funhouse between, by turns: its warning, its 12 turns with the meter
+   *   spent, the meter filled again in one move, his warning): 17 turns, 2 warnings, the funhouse's screen (5200) and its 3 spins
+   *   (2600 each), 30,000.
    */
   boingoStack: {
     widths: [3, 3, 3, 2, 2, 2, 1, 1] as readonly number[],
@@ -2040,6 +2049,7 @@ export const BOSS_POWERS = {
     safeFrom: 6,
     pawnFrom: 3,
     runsMax: 4,
+    minGapMs: [3300, 30_000] as readonly [number, number],
   },
   /**
    * Grex's fire tiles: a tile burns in fireStages stages, one a crowd turn (a singe, more burn, ablaze); after the

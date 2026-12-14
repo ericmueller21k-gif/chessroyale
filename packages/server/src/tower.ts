@@ -857,7 +857,7 @@ const isOutcome = (v: unknown): v is FloorOutcome => v === "won" || v === "lost"
  * the run is out. The answer carries the lives left and the floors lost (the result screen's words). The best is worked out again
  * as it's read (towerBests).
  */
-export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown; used?: unknown; bestMoves?: unknown; stack?: unknown }, opts: { pool: readonly string[]; minWinMs: number; kind?: TowerKind; signedInOnly?: boolean }): Promise<TowerAnswer> {
+export async function finishTowerFloor(sql: Sql, userId: string, now: number, body: { fight?: unknown; outcome?: unknown; moves?: unknown; used?: unknown; bestMoves?: unknown; stack?: unknown }, opts: { pool: readonly string[]; minWinMs: number; stackGapMs?: readonly [number, number]; kind?: TowerKind; signedInOnly?: boolean }): Promise<TowerAnswer> {
   if (typeof body.fight !== "string" || !FIGHT_ID.test(body.fight) || !isOutcome(body.outcome)) return { status: 400, body: { message: TOWER_LINES.bad } };
   const outcome = body.outcome;
   const kind = opts.kind ?? "solo";
@@ -876,9 +876,12 @@ export async function finishTowerFloor(sql: Sql, userId: string, now: number, bo
   const after = await withQueen(sql, finishFloor(before, outcome, opts.pool), fight.id);
   const floor = before.floors.length;
   // (Boingo's tower on it (Dec 14): each run's tickets by its height, worked out here from the taps the device sent (stackHeightsOf: its word,
-  // as its result is; a run the rules can't have, a miss on row 1), won, lost or drawn. Only on a floor he's on; at most runsMax runs.)
+  // as its result is; a run the rules can't have, a miss on row 1), won, lost or drawn. Only on a floor he's on; at most runsMax runs; only the
+  // runs that fit the server's clock since the floor began (the review of #1413, H1: BOSS_POWERS.boingoStack.minGapMs, lifted with minWinMs
+  // where test switches are on), and none sooner than minWinMs.)
   const won = outcome === "won";
-  const stack = (before.floors[floor - 1] ?? []).includes("clown") ? stackHeightsOf(body.stack) : [];
+  const elapsed = now - fight.startedAt;
+  const stack = (before.floors[floor - 1] ?? []).includes("clown") && elapsed >= opts.minWinMs ? stackHeightsOf(body.stack, elapsed, opts.stackGapMs) : [];
   const stackPaid = stackTickets(stack);
   // (The result, only while the floor is still under way as read. A win raises the climb's kept best to its floor (`peak`, Dec 4): a floor
   // won after it was lost once (a party gone back below it) counts, though core's `won` skips floors on `lost`.)
@@ -1135,7 +1138,10 @@ export interface TowerEnv {
   off: readonly string[];
   /** Solo resting (PAUSE_SOLO): no new run or floor; a floor under way still answers, finishes and stops (a match running finishes). */
   soloPaused: boolean;
-  /** TEST_SWITCHES is "1" here (local, e2e, staging): a win isn't held to BATTLE_TOWER.soloWinMinSeconds. */
+  /**
+   * TEST_SWITCHES is "1" here (local, e2e, staging): a win isn't held to BATTLE_TOWER.soloWinMinSeconds, nor Boingo's towers to the gaps
+   * between them (BOSS_POWERS.boingoStack.minGapMs: ?power=stack brings one tower after another), only to their own time.
+   */
   testSwitches: boolean;
   /**
    * The session is an admin's (ADMIN_EMAILS, api.ts): neither is their win (the 🏆 "Win this match" ends a floor on their next move:
@@ -1235,7 +1241,7 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
   if (path === "/api/tower/item/use") return answer(await useFloorItem(sql, userId, now, b, { kind }));
   if (path === "/api/tower/floor/start") return answer(await startTowerFloor(sql, userId, now, { pool, paused: env.soloPaused, device: b.device, kind, ...(env.lobbyGone ? { lobbyGone: env.lobbyGone } : {}) }));
   if (path === "/api/tower/floor/finish")
-    return answer(await finishTowerFloor(sql, userId, now, b, { pool, minWinMs: env.testSwitches || env.admin ? 0 : BATTLE_TOWER.soloWinMinSeconds * 1000, kind, ...(env.signedInOnly ? { signedInOnly: true } : {}) }));
+    return answer(await finishTowerFloor(sql, userId, now, b, { pool, ...(env.testSwitches || env.admin ? { minWinMs: 0, stackGapMs: [0, 0] as const } : { minWinMs: BATTLE_TOWER.soloWinMinSeconds * 1000 }), kind, ...(env.signedInOnly ? { signedInOnly: true } : {}) }));
   return answer(await stopTower(sql, userId, now, b, { pool, kind }));
 }
 

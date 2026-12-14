@@ -38,7 +38,8 @@ Tower floor, tickets every time ("1,000 is the grand prize, and then 250, 100, 5
   claims to have run longer than the time since the tower's start (1.5 s of grace for the clocks) counts as a miss on row 1. One run a
   person; one sent after the verdict is ignored. A device that hears of a tower after its 2.6 s intro (a reload, a late join) watches.
 - The tower's turn counts as a power turn once it took a piece off (fair play's `powerTurn`).
-- Tickets on a tower floor are paid with the floor's end in the floor's own tickets op, **won, lost or drawn** (never a free leave), on
+- Tickets on a tower floor are paid with the floor's end in the floor's own tickets op, **won, lost or drawn** (never on a leave, free or
+  counted: the director's call in the fix round, [2026-12-14-boingo-stack-fix-round.md](2026-12-14-boingo-stack-fix-round.md)), on
   top of the floor's own: solo by the heights the server works out from the taps the result sends (the device's word, as a solo
   result is); a party by the room's own count. At most `runsMax` (4) runs a floor are paid, only on a floor Boingo is on. The result
   records them (`last.stack`), so a retry answers the same split of floor, best moves and tower.
