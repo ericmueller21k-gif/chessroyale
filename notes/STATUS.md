@@ -1,3 +1,5 @@
+**Dec 14 06:20Z.** #1414 review: no High; M1/L1/L2/N1/N2 fixed by director (171ff411), PR body updated; CI watcher on 171ff411. Delta re-review brief delta-review-recluse-stats.md QUEUED (xhigh; after guest-lockdown frees the slot). Guest lockdown helper session_01JuCWRuYogCKtqf4793TcHD running (Opus xhigh, alone). Bloat sweep after.
+
 **Dec 14 06:13Z.** #1414: pushed 7049a910 (fightsMove gone; fighter rows for signed-in accounts only), PR body updated, reviewer told; CI watcher b0kgz1s8p. Queue: #1414 review → guest-lockdown (xhigh) → bloat sweep.
 
 **Dec 14 06:25Z. ERIC: GUESTS LOCKED DOWN.** Guests: solo bosses only (no 50v50, bots, town, multiplayer), 15-minute trial then a "trial ended, sign up (any email)" screen, end screen wiped, nothing stored or spent on servers, no carry-over. Brief guest-lockdown.md (Opus xhigh, full lane) NEXT after the #1414 review (ahead of the bloat sweep). #1414: director removing fightsMove, guests get no fighter row (decision 2026-12-14-no-guest-carryover.md).
