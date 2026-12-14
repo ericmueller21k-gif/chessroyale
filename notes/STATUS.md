@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 10:15: #1421 shard 15 red (town-street-render:515 phone, twice)
+- The pawn walked to row 31 instead of 27, and the camera heading was 0 instead of 180. The PR doesn't touch the town, and main passed this spec on d772d7ff. Commented on the PR. When run 49257603670 ends (watcher bz9jmv91j), re-run the failed jobs once. If it fails again, treat it as real and find the cause.
+
 ## Dec 14, 10:00: main d772d7ff green and live
 - Main d772d7ff (#1419) and 3a44b100 (#1420): each 1431 passed, 0 failed, 0 flaky; d772d7ff is live. ff072be0's run was cancelled; d772d7ff's run covers it.
 - Open: #1421 (full e2e, bz9jmv91j); Eric's question on the guest-then-sign-up count.
