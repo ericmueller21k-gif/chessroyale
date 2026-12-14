@@ -40,3 +40,7 @@ and it clears all the pieces from the board as well."
   tickets for getting all the way to the top, because those tickets can be used for that same run."** On a tower floor, a full
   tower adds 1,000 Tickets to the climb (on top of the slight favor), granted by the server from its own record of the run, said in
   a line and shown on the ticket counter. In settings (`towerTopTickets: 1000`). docs/areas/battle-tower.md, "Tickets".
+- **Tickets every time (Eric, Dec 14, replacing "1,000 at the top only"): "always pays out tickets... exponential, like 1,000 is the
+  grand prize, and then 250, 100, 50, 25, 25 or something, so you always kind of get a little something."** On a tower floor, by
+  rows stacked: 8 = 1,000; 7 = 250; 6 = 100; 5 = 50; 4 = 25; 3 or fewer (even none) = 25. `towerStackTickets` in settings, one entry
+  per height. Paid on top of the height's normal result (the pawn he takes still happens). Outside the tower there are no tickets.
