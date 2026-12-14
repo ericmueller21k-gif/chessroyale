@@ -6,7 +6,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
 
 ## How it works today
 
-- **A guest's bosses** (Dec 2, [2026-12-02-guest-limits.md](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, the boss menu's first `GUEST.bosses` (3); the rest show greyed on the select and in Boss alone's menu, a tap puts him on the stage with START greyed ("Sign up to play this boss.") and opens the sign-up prompt, a random boss is one of the 3 (`bossesOff`), and the server refuses a guest's result against another. The Battle Tower is locked for guests.
+- **A guest's bosses** (Dec 2; since Dec 14 the only thing a guest plays, [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md)): where sign-in is set up, the boss menu's first `GUEST.bosses` (3), on the device alone (no start, result, XP or engine-server call sent: the guest gate refuses each), for the 15-minute trial; the rest show greyed on the select and in Boss alone's menu, a tap puts him on the stage with START greyed ("Sign up to play this boss.") and opens the sign-up prompt, a random boss is one of the 3 (`bossesOff`). The invite to a party is greyed too. A guest's end screen is one line, "Sign in to see your results.", with the ways in. The Battle Tower is locked for guests.
 - **Power tips** (Nov 24, a pilot of five; [2026-11-24-power-tips.md](../decisions/2026-11-24-power-tips.md); `packages/app/src/power-tips.ts`):
   the first time you see a power (Birdie's train warning, Hollow's first dark square, Sawyer's split, Chandy's first lock after his taught
   captures, Boingo's pie), the boss says a line to the God King and he answers, explaining it, in place of the boss's own line for that

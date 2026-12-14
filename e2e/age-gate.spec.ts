@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
-import { AGE_STEP_LINE, TOO_YOUNG_LINE } from "@chessroyale/core";
+import { AGE_STEP_LINE, GUEST_LINES, TOO_YOUNG_LINE } from "@chessroyale/core";
 import { localSql, pickMode } from "./helpers.ts";
 
 /**
@@ -30,14 +30,12 @@ async function signInOn(page: Page) {
   });
 }
 
-const api = (page: Page, path: string, init?: { method: string; body?: unknown }) =>
-  page.evaluate(
-    async ([p, i]) => {
-      const r = await fetch(p, i ? { method: i.method, headers: { "content-type": "application/json" }, body: JSON.stringify(i.body ?? {}) } : undefined);
-      return { status: r.status, body: (await r.json().catch(() => null)) as Record<string, any> | null };
-    },
-    [path, init] as const,
-  );
+// (The test's own requests, sent from the test with the page's cookies: since Dec 14 the page's own fetch answers a guest's locked routes
+// itself, unsent (account.ts guardGuestRequests), and these check what the server says.)
+const api = async (page: Page, path: string, init?: { method: string; body?: unknown }) => {
+  const r = await page.request.fetch(path, init ? { method: init.method, headers: { "content-type": "application/json" }, data: JSON.stringify(init.body ?? {}) } : {});
+  return { status: r.status(), body: (await r.json().catch(() => null)) as Record<string, any> | null };
+};
 
 /** A 6-digit code for `email` in the local database, as if it had been emailed (no email service here). */
 async function codeFor(page: Page, email: string, code: string) {
@@ -85,7 +83,7 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   const words = await box.evaluate((el) => {
     const c = el.cloneNode(true) as HTMLElement;
     // (What's shown: the selects' options aside, and the room kept for the other steps, never seen. The guest link's note under the
-    // question, "... one 50 v 50 a day", is the landing's own line and no part of the question.)
+    // question, "Everything else needs an account", is the landing's own line and no part of the question.)
     c.querySelectorAll("select, .signin-reserve, .lp-guest").forEach((s) => s.remove());
     return c.textContent ?? "";
   });
@@ -134,10 +132,10 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   await expect(page.getByRole("status").filter({ hasText: TOO_YOUNG_LINE })).toBeVisible();
   await expect.poll(async () => (await api(page, "/api/auth/config")).body?.age).toBe("under");
 
-  // Guest play: solo against bots, under the default name, nothing to type to anyone.
+  // Guest play: the first few bosses (Dec 14: every mode here greyed), under the default name, nothing to type to anyone.
   await page.getByRole("button", { name: "Play as a guest" }).click();
   await pickMode(page);
-  await expect(page.locator(".fd-hint")).toContainText("Solo vs 99 bots");
+  await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.mode);
   await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "Player", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit name & icon" })).toHaveCount(0);

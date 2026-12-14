@@ -340,7 +340,7 @@ export function BossSelect({
                         <HeadBadges leader={m.leader} ready={m.ready} />
                       </button>
                     ) : (
-                      <button type="button" class="bs-inv-btn" aria-label="Invite a friend" onClick={onInvite} disabled={!onInvite}>
+                      <button type="button" class={`bs-inv-btn${guest ? " guest-locked" : ""}`} aria-label="Invite a friend" onClick={onInvite} disabled={!onInvite}>
                         <InviteCircle />
                       </button>
                     )}

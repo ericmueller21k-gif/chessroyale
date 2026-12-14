@@ -24,9 +24,11 @@ import { closeProfile, openProfile, profileBack, profileTarget, useProfileTarget
 import { appDrawn, pageBack, stepTaken, syncStep, viewId, viewOfAddress, viewOfStep, viewUnder, type FrontView } from "./front-steps.ts";
 import { ShopScreen } from "./screens/Shop.tsx";
 import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
-import { guestTap, openSignUp, setSignUpRoute, signUpAfterGame } from "./signup-prompt.ts";
+import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
+import { useTrialOver } from "./trial.ts";
+import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, noteGuestCrowdPlayed, offerKeptSolo, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
@@ -483,6 +485,9 @@ function newCrowdClient(code: string, placed: { readonly current: (p: PartyClien
 
 export function App() {
   const [match, setMatch] = useState<AnyMatch | null>(null);
+  // (The match under way, for callbacks set once: the sign-up prompt's route leaves it first.)
+  const matchRef = useRef(match);
+  matchRef.current = match;
   const savedResult = useRef<AnyMatch | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -623,6 +628,14 @@ export function App() {
   useEffect(
     () =>
       setSignUpRoute((up) => {
+        // (Signing up or in leaves a match under way first, as the end screen's own buttons do: the landing shows only with no match.
+        // The delta review of #1415: the match menu's greyed "Report a bug" opened the prompt inside a battle, and its Sign up did nothing.)
+        const m = matchRef.current;
+        if (m) {
+          setCurrentMatch(null);
+          m.dispose();
+          setMatch(null);
+        }
         setLandingUp(up);
         chooseGuest(false);
       }),
@@ -637,14 +650,34 @@ export function App() {
     }
   };
   const { config, profile, soloKept } = useAccount();
-  // (A guest where sign-in is set up has no shop or town, Dec 2: an address that opens one (/shop, /town, /tower) goes home, with the
-  // sign-up prompt. The server refuses them anyway.) Only once your profile is in: the options arrive first, and until the profile
-  // does, a signed-in player looked like a guest, so /town?report sent Eric home with the prompt (Dec 6).
-  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown);
+  // (A guest where sign-in is set up plays only the bosses, Dec 14: an address that opens anything else (/shop, /town, /tower, /colosseum,
+  // /autochess, /friends, /ladder, an event's page) goes home, with the sign-up prompt. The server refuses them anyway.) Only once your
+  // profile is in: the options arrive first, and until the profile does, a signed-in player looked like a guest, so /town?report sent
+  // Eric home with the prompt (Dec 6).
+  // (A guest's trial, Dec 14: trial.ts. Its clock runs once the guest is past the landing page; at its end the trial-ended screen takes
+  // over (below), a battle under way dropped.)
+  const trialOver = useTrialOver(!!profile && limitedGuest() && guest);
+  useEffect(() => {
+    if (!trialOver) return;
+    closeSignUp();
+    if (match) {
+      setCurrentMatch(null);
+      match.dispose();
+      setMatch(null);
+    }
+    setRaidOpen(false);
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
+  }, [trialOver]);
+  const guestOut = !!profile && limitedGuest() && (!!showShop || showTown || showColosseum || showAutoChess || showFriends || showLadder || !!eventView);
   useEffect(() => {
     if (!guestOut) return;
     setShowShop(false);
     setShowTown(false);
+    setShowColosseum(false);
+    setShowAutoChess(false);
+    setShowFriends(false);
+    setShowLadder(false);
+    setEventView(null);
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     openSignUp();
   }, [guestOut]);
@@ -2112,10 +2145,9 @@ export function App() {
         const res = await fetch(`/api/play${q.size ? `?${q}` : ""}`, { method: "POST" });
         const body = (await res.json()) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean; signUp?: boolean };
         if (run !== lineRun.current) return; // Canceled while asking.
-        // (A guest's 50 v 50 today was played, Dec 2: Solo queue greys, and the sign-up prompt in place of an error line.)
+        // (A guest where sign-in is set up, refused by the server's guest gate: the sign-up prompt in place of an error line.)
         if (body.signUp) {
           setInLine(null);
-          noteGuestCrowdPlayed();
           openSignUp();
           return;
         }
@@ -2256,8 +2288,6 @@ export function App() {
     // Done with a match that's over: this device forgets its seat (its old link then says it has ended).
     if (match instanceof NetMatch && match.phase.kind === "results") forgetSeat(match.code);
     setMatch(null);
-    // (A guest's first finished game: the sign-up prompt once, as they come away from its result. Dec 2, signup-prompt.ts.)
-    if (match?.phase.kind === "results") signUpAfterGame();
     // A Battle Tower floor: back into the town's tower (the floor room, or the lobby after a free leave), its result sent there.
     const play = match instanceof NetMatch ? null : (match?.tower ?? null);
     // (A party floor's: back into the tower's floor room with your party, Nov 20.)
@@ -2334,12 +2364,16 @@ export function App() {
       setRaidFull(false);
       setRaidOpen(true);
     },
+    // (A guest where sign-in is set up, Dec 14: Play with friends, Daily Quests, friends, the ladder and the Weekly Cup are locked, each
+    // tap the sign-up prompt with the page as it was.)
     friends: () => {
+      if (guestTap()) return;
       goHome();
       setHomeIntent({ kind: "friends", n: Date.now() });
     },
     // (Daily Quests, the computer's side menu (Eric, Nov 10): home, its quests overlay open.)
     quests: () => {
+      if (guestTap()) return;
       goHome();
       setRaidOpen(false);
       setHomeIntent({ kind: "quests", n: Date.now() });
@@ -2358,6 +2392,7 @@ export function App() {
       setShowSettings(true);
     },
     friendsList: () => {
+      if (guestTap()) return;
       goHome();
       setShowFriends(true);
     },
@@ -2368,11 +2403,12 @@ export function App() {
     },
     // (The season ladder: Eric, Nov 25, "visible from the left panel on desktop"; a phone's way in is home's "LADDER ›".)
     ladder: () => {
+      if (guestTap()) return;
       goHome();
       setShowLadder(true);
     },
     // (The Weekly Cup: the live or next event's page; a computer's side menu has it under Ladder.)
-    events: () => openEvent(null),
+    events: () => void (guestTap() || openEvent(null)),
     signIn: () => chooseGuest(false),
   };
   /**
@@ -2611,6 +2647,8 @@ export function App() {
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
   const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
   const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
+  // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
+  if (trialOver) return <TrialEnded young={youngGuest()} onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
   // Ranked 1 v 1: the search and the versus moment (one stage, in the home screen's frame, as every queue), then the game.
   if ((duel || (duelQueue && !duelAway && !townSearch)) && !match && !squads) {
     const overlayD = profileOpen && (

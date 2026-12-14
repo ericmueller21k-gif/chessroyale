@@ -12,9 +12,9 @@
  * Stored: what ops.md lists, nothing else (no IP addresses: the rate limits use them in memory only; emails are
  * scrubbed from any text). Rows older than OPS.store.keepDays go with the 15-minute cron (pruneProblems).
  */
-import { OPS } from "@chessroyale/core";
+import { GUEST_LINES, OPS } from "@chessroyale/core";
 import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
-import { SESSION_COOKIE, ageAnswer, isSignedIn, readCookie, type WaitUntil } from "./api.ts";
+import { SESSION_COOKIE, ageAnswer, isSignedIn, readCookie, signInRequired, signUpFirst, type AccountEnv, type WaitUntil } from "./api.ts";
 import { readCapped } from "./body.ts";
 import { randomCode } from "./codes.ts";
 import { RateLimiter, TOO_MANY, isSessionToken, problemLimited } from "./limits.ts";
@@ -23,7 +23,7 @@ import { cachedUserId } from "./presence.ts";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export interface ProblemsEnv {
+export interface ProblemsEnv extends Pick<AccountEnv, "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "RESEND_API_KEY"> {
   DB?: D1Database;
   /** The built app (its version.json says which commit this deploy is). */
   ASSETS?: Fetcher;
@@ -485,9 +485,13 @@ export async function handleProblems(request: Request, env: ProblemsEnv, waitUnt
   // A guest on a device that answered the age question "too young" sends nothing it typed: a bug keeps its diagnostics
   // without the note, and feedback or an idea (a note alone) isn't taken. Someone signed in there is as anywhere
   // (docs/decisions/2026-10-16-age-gate-and-real-money.md). (A read only for such a device's reports.)
-  if (p.kind !== "errors" && ageAnswer(request) === "under") {
+  // A guest where sign-in is set up (Eric, Dec 14: guest-gate.ts) sends only the device's errors: a report (a bug, feedback, an idea) needs
+  // an account, as every other route does. (A read only for a report from a device without a signed-in session's cookie or too young.)
+  const young = ageAnswer(request) === "under";
+  if (p.kind !== "errors" && (young || signInRequired(env))) {
     const uid = isSessionToken(token) ? await cachedUserId(sql, token, now) : null;
     if (!isSignedIn(uid ? await getUser(sql, uid) : null)) {
+      if (signInRequired(env) && !young) return signUpFirst(GUEST_LINES.account);
       if (p.kind !== "bug") return json({ message: "Bad request" }, 400);
       p.note = "";
     }

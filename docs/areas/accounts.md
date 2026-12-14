@@ -4,16 +4,25 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 
 ## How it works today
 
-- **Guest by default.** The first visit makes a guest account with a session cookie (`hc_session`, HttpOnly, 365
-  days). Guests get a profile and stats too.
-- **What a guest may play** (Dec 2; [guest limits](../decisions/2026-12-02-guest-limits.md)): where sign-in is set up, the first 3 bosses, bots and
-  one public 50 v 50 per device and guest per XP day (`guest-crowd.ts`, table `guest_crowd`, claimed as a seat is taken; GET `/api/me`'s
-  `guest.crowdPlayed`). The shop's writes, the town, the tower and other bosses' results answer `{message, signUp}`; the app greys them and
-  opens the sign-up prompt (`signup-prompt.ts`). Deleting an account erases its own rows; the device's stays until the purge.
+- **A guest has no account where sign-in is set up** (Dec 14; [guests play only the bosses](../decisions/2026-12-14-guests-bosses-only.md),
+  replacing Dec 2's limits): no `users` row and no session. GET/POST `/api/me` answers an empty profile made without the database
+  (`guest-profile.ts`, id `guest`, name "Guest"); signing out answers the same. Where sign-in isn't set up (local, the e2e, staging) the
+  first visit makes a guest account with a session cookie (`hc_session`, HttpOnly, 365 days), as before, with a profile and stats.
+- **What a guest may play** (Dec 14): the first `GUEST.bosses` (3) bosses on the device alone, for a trial of `GUEST.trialMinutes` (15)
+  counted on the device (app `trial.ts`, `brc.guestTrial`; `?trial=SECONDS` its test switch), then the trial-ended screen
+  (`components/TrialEnded.tsx`), mid-battle too. Everything else shows greyed with the sign-up prompt (`signup-prompt.ts`), and a guest's
+  end screen is one line, "Sign in to see your results.", with Sign up and Sign in. **The guest gate** (`guest-gate.ts`, in `index.ts`
+  after the ban gate, before every `/api/*` route and WebSocket): a request without a signed-in session reaches only what core's
+  `guestMayCall` names (`/api/auth/…`, `/api/me`, `/api/status`, `/api/problems` with errors only, an invite's GET `/api/lobby/CODE`) and
+  the machines' routes (Stripe's webhook, `/api/admin/…`); every other answers 403 `{message: GUEST_LINES.account, signUp: true}`. Its
+  session read is the ban gate's, kept (`ban-gate.ts` `sessionSignedIn`). The app asks nothing else (`account.ts` `api`), never polls the
+  live line or calls the engine server for a guest, and never sends or keeps a guest's result. A guest session from before Dec 14 is
+  refused the same way and ended by its next `/api/me`; the idle guests' purge erases its row.
   **Email choices** ([note](../decisions/2026-12-02-email-choices.md)): two boxes wherever the next step can make an account (the ways in
   once the age is answered, the question a sign-in waits on), sent with the code's check or Google's start, the first ticked only in the
   US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
-  signed-in account. Tests: `server/test/guest-limits.test.ts`, `e2e/landing.spec.ts`.
+  signed-in account. Tests: `server/test/guest-limits.test.ts` (the gate, each locked route, nothing stored), app `guest-trial.test.ts`,
+  `e2e/landing.spec.ts`.
 - **Every sign-in gets a new session** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-new-session-at-sign-in.md)): the
   browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
@@ -92,8 +101,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   first Buy the device asks a birth month and year and posts only the band (`users.buy_band`: under-16, 16-17, 18+; `buy_band_at`):
   under 16 never buys, 16-17 at most $50 a month, an under-18 band asked again after 6 months. A closed account (`closed_at`) can't
   buy; its sign-in refusal comes with PR 9 (a TODO in `api.ts`).
-- **Signing in keeps what you played as a guest.** A new identity attaches to your current account; one that already
-  belongs to an account switches you to it, moves your guest results, items, coins, crates, crate keys, boss tokens and Battle Tower
+- **Nothing of a guest's carries to an account** (Dec 14): a sign-in joins only a signed-in account (`api.ts` `joining`): a new identity
+  attaches to the account you're signed in to, or makes a new one; one that already belongs to an account switches you to it. A guest
+  session (from before Dec 14, or where sign-in isn't set up) signs in as if signed out. **The old merge, still in `accounts.ts` until a
+  follow-up removes it, can't be reached from the API:** it moved a guest's results, items, coins, crates, crate keys, boss tokens and Battle Tower
   climbs and bests over (of two open climbs of a kind the higher floor stays, the account's on a tie; a party copy naming the guest names
   the account instead: `towerMoves`, tower.ts) and deletes the
   empty guest. That whole merge is one batch (one transaction): two sign-ins at once move the coins once, a buy in

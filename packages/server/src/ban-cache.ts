@@ -8,6 +8,8 @@ export interface BanCheck {
   /** The account the answer is about (null: a session that's unknown or ended). */
   userId: string | null;
   banned: boolean;
+  /** A session's answer only: whether its account is signed in (an email or Google; the guest gate's question, guest-gate.ts). */
+  signedIn?: boolean;
   until: number;
 }
 

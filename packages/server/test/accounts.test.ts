@@ -289,12 +289,13 @@ describe("account API", () => {
     return { res, cookie: set?.split(";")[0] ?? init.cookie, body };
   };
 
-  it("config says what's set up; /api/me makes a guest; email code sign-in works end to end", async () => {
+  it("config says what's set up; /api/me answers a guest with no account (Dec 14; made where sign-in isn't set up); email code sign-in works end to end", async () => {
+    // (Where sign-in isn't set up, a first visit makes a guest account under the name it asks for.)
+    expect((await call({ DB: memoryD1() }, "/api/me?name=Eric")).body.user.name).toBe("Eric");
     const env = { DB: memoryD1(), RESEND_API_KEY: "re_test" };
     expect((await call(env, "/api/auth/config")).body).toEqual({ accounts: true, google: false, email: true, onlineNeedsSignIn: true });
     const me = await call(env, "/api/me?name=Eric");
-    expect(me.body.user.name).toBe("Eric");
-    expect(me.body.user.signedIn).toBe(false);
+    expect(me.body.user).toMatchObject({ id: "guest", name: "Guest", signedIn: false });
     let sentCode = "";
     const fakeResend = (async (_url: string, init: RequestInit) => {
       sentCode = /(\d{6}) is your/.exec(JSON.parse(String(init.body)).subject)![1]!;

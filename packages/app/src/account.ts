@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, LOCKER_SAVE, SOLO_ABANDON, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CHAT_MOD, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, guestMayCall, oldEnough, pawnColorOf, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -63,8 +63,6 @@ export interface Profile {
   soloOpen?: boolean;
   /** A signed-in account's email choices (Dec 2; Settings shows them): account, fair play and game updates; events, sponsors and offers. */
   emails?: EmailChoices;
-  /** A guest where sign-in is set up (Dec 2): whether this device or guest has played today's 50 v 50 (guest.ts, the server's guest-crowd.ts). */
-  guest?: { crowdPlayed: boolean };
   /** A chargeback's one-time message is due (payments PR 9; screens/Coins.tsx ChargebackNotice). */
   chargebackNotice?: true;
   /**
@@ -254,6 +252,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
+      // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
+      ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
     });
   }
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
@@ -261,6 +261,29 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
   if (!read || typeof read !== "object") throw Object.assign(new Error("Something went wrong (an answer that couldn't be read)."), { status: 502 });
   return read;
+}
+
+/**
+ * A guest where sign-in is set up asks our server only what core's guestMayCall names (Eric, Dec 14: "I don't want anything wasting our
+ * server resources for them"). Installed once as the app starts (main.tsx), around `fetch` itself, so every caller is covered, the ones
+ * that fetch on their own too (the tower, friends, Squads, 1 v 1): a request to any other `/api/` route is answered here, unsent, as the
+ * server's guest gate would answer it (403, the sign-up line, `signUp`). Anyone else's requests go as ever. (A lobby's WebSocket isn't a
+ * fetch: only the locked ways to play open one, and the gate refuses it.)
+ */
+export function guardGuestRequests(): void {
+  const real = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    // (Once the profile is known: before it, a signed-in player isn't taken for a guest, and the server's gate refuses a guest's early
+    // request anyway. The review of #1415, L1.)
+    if (state.profile && limitedGuest()) {
+      const here = globalThis.location?.href ?? "http://localhost/";
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, here);
+      const method = init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET");
+      if (url.origin === new URL(here).origin && url.pathname.startsWith("/api/") && !guestMayCall(method, url.pathname))
+        return Promise.resolve(new Response(JSON.stringify({ message: GUEST_LINES.account, signUp: true }), { status: 403, headers: { "content-type": "application/json" } }));
+    }
+    return real(input, init);
+  };
 }
 
 /** The line a request given up for time shows (no status: read as "offline", failureOf). */
@@ -950,7 +973,8 @@ export async function grantTestItems(body: { keys?: number; boss?: string; token
  * the boss challenged from the town (Nov 2), whose start the server announces in the town's chat ("Ann challenged Alfil!").
  */
 export async function startSoloBossBattle(town?: string): Promise<string | null> {
-  if (!state.profile) return null;
+  // (A limited guest's battle is the device's alone, Dec 14: nothing asked or kept.)
+  if (!hasAccount()) return null;
   // (Asked again as a finish is: a start lost on the way earned no token and, from the town, said nothing in its chat. A second
   // start replaces the first on the server, one open battle an account, and the chat's line goes out once: the CI flake of Nov 10.)
   return (await askTwice(() => api<{ battle: string | null }>("/api/boss/solo/start", { method: "POST", body: JSON.stringify(town ? { town } : {}) }))).battle;
@@ -978,6 +1002,7 @@ export async function finishSoloBossBattle(
   end: { outcome: "won" | "lost" | "drew" | "surrendered"; moves: number } | null = null,
   log: SoloLog | null = null,
 ): Promise<{ counted: boolean; token: string | null }> {
+  if (!hasAccount()) return { counted: false, token: null };
   // (`end`: how it ended and your moves, for the town's chat when it was a challenge from the town: "Ann beat Alfil in 34 moves!".
   // `log`: the game, which the server replays before it counts (Dec 3, SoloMatch.soloLog).)
   return askTwice(() => api<{ counted: boolean; token: string | null }>("/api/boss/solo/finish", { method: "POST", body: JSON.stringify({ battle, ...(end ?? {}), ...(log ? { log } : {}) }) }));
@@ -990,7 +1015,7 @@ export async function onlineBattleToken(code: string): Promise<string | null> {
 
 /** Your profile again (after a token dropped: its count in your locker). */
 export async function refreshProfile(): Promise<void> {
-  if (state.profile) set({ profile: await api<Profile>(meUrl()) });
+  if (hasAccount()) set({ profile: await api<Profile>(meUrl()) });
 }
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
@@ -1106,20 +1131,20 @@ export const signInWithGoogle = (next = location.pathname, emails?: EmailChoices
   location.href = `/api/auth/google/start?next=${encodeURIComponent(next)}${emails ? `&emails=${emails.updates ? 1 : 0}${emails.offers ? 1 : 0}` : ""}`;
 };
 
-/** Online play needs signing in (once sign-in is set up); guests play solo against bots. */
-export const mustSignInToPlayOnline = () => !!state.config?.onlineNeedsSignIn && !state.profile?.user.signedIn;
-/**
- * A guest where sign-in is set up (Dec 2, guest.ts): the first few bosses and one 50 v 50 a day; the rest shows greyed and opens the
- * sign-up prompt (signup-prompt.ts). The same rule as mustSignInToPlayOnline, named for what it limits.
- */
-export const limitedGuest = mustSignInToPlayOnline;
-/** A limited guest's 50 v 50 today is played (the server's word, GET /api/me; or PLAY's refusal since). */
-export const guestCrowdPlayed = () => limitedGuest() && !!state.profile?.guest?.crowdPlayed;
-/** PLAY or a lobby refused a guest's second 50 v 50 today: Solo queue greys at once, as the next read would say. */
-export function noteGuestCrowdPlayed(): void {
-  const p = state.profile;
-  if (p && limitedGuest() && !p.guest?.crowdPlayed) set({ profile: { ...p, guest: { crowdPlayed: true } } });
+/** Online play needs signing in (once sign-in is set up). */
+export function mustSignInToPlayOnline(): boolean {
+  return !!state.config?.onlineNeedsSignIn && !state.profile?.user.signedIn;
 }
+/**
+ * A guest where sign-in is set up (Eric, Dec 14; core guest.ts): the first few bosses on this device alone, for a trial (trial.ts); the
+ * rest shows greyed and opens the sign-up prompt (signup-prompt.ts), and nothing is asked of our server but what guestMayCall names (`api`).
+ * The same rule as mustSignInToPlayOnline, named for what it limits.
+ */
+export function limitedGuest(): boolean {
+  return mustSignInToPlayOnline();
+}
+/** An account the server keeps things for: signed in, or a guest account where sign-in isn't set up. Never a limited guest's. */
+const hasAccount = () => !!state.profile && !limitedGuest();
 /**
  * Settings' "1 V 1" rows (Dec 6): "Show my flag" and the country, either. Shown at once; saved one at a time in the order changed, and
  * the server's answer to the last stands. Not saved (offline, an error): the rows go back to what's stored.
@@ -1248,13 +1273,14 @@ export async function recordSoloResult(r: {
   /** The game, for the server's replay before it pays anything (Dec 3; SoloMatch.soloLog, chess's checkSoloLog). */
   log?: SoloLog;
 }): Promise<XpGrant | null> {
-  if (!state.profile) return null;
+  // (A limited guest's game is never sent or kept to send later, Dec 14: nothing of a guest's reaches the server or an account made later.)
+  if (!hasAccount()) return null;
   // (A game you finished is never recorded as left (SOLO_ABANDON): its result is kept on the device before it's posted, so a page closed
   // or reloaded mid-post still has it, and taken off only once the server has answered; sent again before your next solo game and at
   // the next load (sendUnsentResult). `keepalive`: the post itself outlives a page that goes.)
   if (r.game) {
     sendOtherFirst(r.game);
-    keepUnsent({ user: state.profile.user.id, result: r, at: Date.now() });
+    keepUnsent({ user: state.profile!.user.id, result: r, at: Date.now() });
   }
   let answer: { xp?: XpGrant | null };
   try {
@@ -1287,7 +1313,7 @@ const sendAgain = (e: unknown): boolean => {
  * goes back with the result. Null: no account yet.
  */
 export async function startSoloGame(body: { xpgame?: number; mode: "classic" | "crowd" | "boss" }): Promise<string | null> {
-  if (!state.profile) return null;
+  if (!hasAccount()) return null;
   // (A start records the open game as left if it's real (SOLO_ABANDON): a finished game's result that couldn't be sent goes first, and
   // if it still can't be, the start names it (`unsent`) so its game is never recorded as left.)
   await sendUnsentResult(true);
@@ -1311,6 +1337,7 @@ export interface SoloRealFacts {
  * (a refusal too: the game isn't open any more); false: try again at your next move (no answer, a server error, too many requests).
  */
 export async function markSoloGameReal(game: string, facts: SoloRealFacts): Promise<boolean> {
+  if (!hasAccount()) return true;
   try {
     await api("/api/xp/solo/real", { method: "POST", body: JSON.stringify({ game, ...facts }) });
     return true;
@@ -1401,7 +1428,7 @@ function unsentResult(): Unsent | null {
  * on its way yet. The result screen's post then takes it over (recordSoloResult); a page gone first has it sent at the next load.
  */
 export function keepSoloResult(game: string, result: Record<string, unknown>): void {
-  if (!state.profile) return;
+  if (!state.profile || !hasAccount()) return;
   sendOtherFirst(game);
   keepUnsent({ user: state.profile.user.id, result: { ...result, game } });
 }
@@ -1562,5 +1589,35 @@ export async function reportPlayer(target: string, reason: string, match?: strin
 }
 
 export async function fetchProfile(id: string): Promise<PublicProfile> {
+  // (A guest's own page where sign-in is set up, Dec 14: made here, with nothing asked. A guest has nothing stored to show.)
+  if (limitedGuest() && state.profile && id === state.profile.user.id) return guestPublicProfile(state.profile);
   return api<PublicProfile>(`/api/profile/${encodeURIComponent(id)}`);
+}
+
+/** A guest's own profile page: the empty one every new account starts with (no games, no rank, level 1), in this device's look. */
+function guestPublicProfile(me: Profile): PublicProfile {
+  const none = { brilliant: null };
+  return {
+    id: me.user.id,
+    name: me.user.name,
+    icon: me.user.icon,
+    look: me.locker?.look ?? {},
+    pawn: me.user.pawn,
+    joinedAt: Date.now(),
+    lastSeen: null,
+    online: false,
+    level: 1,
+    rating: null,
+    topPercent: null,
+    ranked1v1: null,
+    crowdRank: null,
+    squadsRank: null,
+    crowd: { games: 0, wins: 0, avgPlace: null, best: null, cutsSurvivedPct: null, ...none },
+    boss: { raids: 0, bossesBeaten: 0, strikesSurvived: null, lastStands: null, survivedPct: null, ...none },
+    ratingHistory: [],
+    bossesBeaten: [],
+    towerBests: null,
+    bestStreak: 0,
+    recent: [],
+  };
 }

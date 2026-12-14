@@ -1,214 +1,298 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-// (The engine server is a Container, which needs the Workers runtime: not here.)
-vi.mock("../src/engine.ts", () => ({ SERVER_RECHECK_NODES: 2_000_000, serverRecheck: async () => null, serverScoreAt: async () => null, warmEngine: async () => false, countRecluseNoResult: async () => undefined, serverAllMovesAt: async () => null }));
-import { GUEST, GUEST_LINES, guestBosses, playableBosses, xpDayStart } from "@chessroyale/core";
-import { Lobby, guestCrowdLobby } from "../src/lobby-do.ts";
-import { createGuest, ensureSchema, markAgeOk, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { SIGN_IN_TO_PLAY, handleAccountApi } from "../src/api.ts";
-import { claimGuestCrowd, guestCrowdPlayed, purgeGuestCrowd, releaseGuestCrowd } from "../src/guest-crowd.ts";
-import { deleteAccount } from "../src/account-data.ts";
-import type { LobbyRecord } from "../src/lobby.ts";
+import { GUEST, GUEST_LINES, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses, trialLeft } from "@chessroyale/core";
+import { createGuest, createSession, ensureSchema, markAgeOk, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { forgetSecrets, handleAccountApi } from "../src/api.ts";
+import { guestProfile } from "../src/guest-profile.ts";
 import { memoryDb } from "./memory-db.ts";
 
+// (The engine server's container needs the Workers runtime; nothing here reaches it.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => ({ fetch: async () => new Response("{}") }) }));
+vi.mock("../src/engine.ts", async (real) => ({ ...(await real<object>()), serverScoreAt: async () => null }));
+const { default: worker } = await import("../src/index.ts");
+
 /**
- * Guests where sign-in is set up (Eric, Dec 2; docs/decisions/2026-12-02-guest-limits.md): the first GUEST.bosses bosses, one public
- * 50 v 50 a day per device, and no shop, town or Battle Tower; each lock is the server's. And sign up's email choices, stored on the account
- * (docs/decisions/2026-12-02-email-choices.md).
+ * Guests where sign-in is set up (Eric, Dec 14: "I would limit guests to honestly just playing against the bosses"; "I don't want anything
+ * wasting our server resources for them"; docs/decisions/2026-12-14-guests-bosses-only.md): a guest has no account, session or stored row,
+ * its /api/me is an empty profile made without the database, and every route but the few a guest's device needs is refused by the guest
+ * gate before it runs (guest-gate.ts), writing nothing. A sign-in carries nothing of a guest's. And sign up's email choices, stored on the
+ * account (docs/decisions/2026-12-02-email-choices.md).
  */
 
 const origin = "https://hunchess.com";
-const DAY = 86_400_000;
+const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException() {} } as unknown as ExecutionContext;
 
-afterEach(() => void vi.useRealTimers());
+afterEach(() => void vi.unstubAllGlobals());
 
-describe("a guest's bosses", () => {
+describe("a guest's bosses and trial (core guest.ts)", () => {
   it("the first GUEST.bosses of the boss menu, in its order", () => {
     expect(guestBosses()).toEqual(playableBosses().slice(0, GUEST.bosses).map((b) => b.id));
     expect(guestBosses()).toHaveLength(GUEST.bosses);
   });
-});
 
-describe("the daily 50 v 50 claim (guest-crowd.ts)", () => {
-  const now = xpDayStart(Date.UTC(2026, 11, 2, 15)) + 3_600_000;
-  it("one lobby a day per device and per guest; the same lobby again; given back before the match; the next XP day allowed", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const ann = { uid: "guest-ann", device: "dev-1" };
-    expect(await guestCrowdPlayed(sql, ann, now)).toBe(false);
-    expect(await claimGuestCrowd(sql, ann, "AAAAA", now)).toBe("new");
-    expect(await claimGuestCrowd(sql, ann, "AAAAA", now + 1000)).toBe("again");
-    expect(await guestCrowdPlayed(sql, ann, now)).toBe(true);
-    // A second game the same day: refused, in another lobby, by a new guest on the same device, or by the guest on another device.
-    expect(await claimGuestCrowd(sql, ann, "BBBBB", now + 2000)).toBeNull();
-    expect(await claimGuestCrowd(sql, { uid: "guest-bo", device: "dev-1" }, "BBBBB", now + 2000)).toBeNull();
-    expect(await claimGuestCrowd(sql, { uid: "guest-ann", device: "dev-2" }, "BBBBB", now + 2000)).toBeNull();
-    // (A refused claim writes nothing: the other guest and the other device are still free elsewhere.)
-    expect(await guestCrowdPlayed(sql, { uid: "guest-bo", device: "dev-9" }, now)).toBe(false);
-    expect(await guestCrowdPlayed(sql, { uid: "guest-zed", device: "dev-2" }, now)).toBe(false);
-    // Leaving before the match began gives it back.
-    await releaseGuestCrowd(sql, ann, "AAAAA", now + 3000);
-    expect(await guestCrowdPlayed(sql, ann, now)).toBe(false);
-    expect(await claimGuestCrowd(sql, ann, "BBBBB", now + 4000)).toBe("new");
-    // The next XP day: a game again.
-    const tomorrow = xpDayStart(now) + DAY + 60_000;
-    expect(await guestCrowdPlayed(sql, ann, tomorrow)).toBe(false);
-    expect(await claimGuestCrowd(sql, ann, "CCCCC", tomorrow)).toBe("new");
-    // Past GUEST.keepDays, the schedule purges them.
-    await purgeGuestCrowd(sql, tomorrow + GUEST.keepDays * DAY + DAY);
-    expect(await sql.all("SELECT * FROM guest_crowd")).toEqual([]);
+  it("the trial: GUEST.trialMinutes (15) from its start on the device, then none left", () => {
+    expect(GUEST.trialMinutes).toBe(15);
+    const start = 1_000_000;
+    expect(trialLeft(start, start)).toBe(15 * 60_000);
+    expect(trialLeft(start, start + 14 * 60_000)).toBe(60_000);
+    expect(trialLeft(start, start + 15 * 60_000)).toBe(0);
+    expect(trialLeft(start, start + 60 * 60_000)).toBe(0);
+    // (A test switch shortens it: the minutes given.)
+    expect(trialLeft(start, start + 6_000, 0.1)).toBe(0);
+    // The screen's words keep Eric's points (Dec 14).
+    expect(TRIAL_ENDED.title).toBe("Your guest trial has ended.");
+    expect(TRIAL_ENDED.body.join(" ")).toMatch(/sign up with an email address/);
+    expect(TRIAL_ENDED.body.join(" ")).toMatch(/throwaway/);
+    expect(TRIAL_ENDED.body.join(" ")).toMatch(/cheaters out of HunChess, which is why guests can only try the bosses/);
   });
 
-  it("deleting the guest's account doesn't give the day back: the device's claim stays (the #1130 review's 1)", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const { user } = await createGuest(sql, now);
-    expect(await claimGuestCrowd(sql, { uid: user.id, device: "dev-1" }, "AAAAA", now)).toBe("new");
-    await deleteAccount(sql, user, now + 1000);
-    // (The account's own row is gone; the device's names no account.)
-    expect(await sql.all("SELECT who FROM guest_crowd")).toEqual([{ who: "d:dev-1" }]);
-    // The app starts again as a new guest on the same device: today's game is played.
-    const again = (await createGuest(sql, now + 2000)).user.id;
-    expect(await guestCrowdPlayed(sql, { uid: again, device: "dev-1" }, now + 2000)).toBe(true);
-    expect(await claimGuestCrowd(sql, { uid: again, device: "dev-1" }, "BBBBB", now + 2000)).toBeNull();
-  });
-
-  it("two tabs claiming two lobbies at once get one", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const key = { uid: "guest-ann", device: "dev-1" };
-    const both = await Promise.all([claimGuestCrowd(sql, key, "AAAAA", now), claimGuestCrowd(sql, key, "BBBBB", now)]);
-    expect(both.filter((c) => c === "new")).toHaveLength(1);
-    expect(both.filter((c) => c === null)).toHaveLength(1);
+  it("what a guest's device may ask: signing in and up, its profile, the kill switches, crash reports and an invite's check; nothing else", () => {
+    for (const [m, p] of [
+      ["GET", "/api/auth/config"],
+      ["POST", "/api/auth/age"],
+      ["POST", "/api/auth/email/start"],
+      ["POST", "/api/auth/email/verify"],
+      ["GET", "/api/auth/google/start"],
+      ["GET", "/api/auth/google/callback"],
+      ["POST", "/api/auth/guest-start"],
+      ["GET", "/api/me"],
+      ["POST", "/api/me"],
+      ["GET", "/api/status"],
+      ["POST", "/api/problems"],
+      ["GET", "/api/lobby/ABCDE"],
+    ])
+      expect(guestMayCall(m!, p!), `${m} ${p}`).toBe(true);
+    for (const [m, p] of [
+      ["PATCH", "/api/me"],
+      ["GET", "/api/me/data"],
+      ["POST", "/api/me/delete"],
+      ["GET", "/api/live"],
+      ["GET", "/api/lobby/ABCDE/ws"],
+      ["POST", "/api/lobby"],
+      ["POST", "/api/results"],
+      ["POST", "/api/boss/solo/start"],
+      ["POST", "/api/engine/score"],
+      ["GET", "/api/profile/abc"],
+    ])
+      expect(guestMayCall(m!, p!), `${m} ${p}`).toBe(false);
   });
 });
 
-/** A lobby's Durable Object on a fake runtime with D1 and sign-in set up; `kind`: a matchmade 50 v 50, a private one, or a raid. */
-async function lobbyOf(code: string, sql: Sql, d1: D1Database, kind: "crowd" | "private" | "raid" = "crowd") {
-  const store = new Map<string, unknown>();
-  const sockets: FakeSocket[] = [];
-  let loading: Promise<unknown> = Promise.resolve();
-  const ctx = {
-    storage: {
-      get: async (k: string) => store.get(k),
-      list: async () => new Map(),
-      put: async (k: string | Record<string, unknown>, v?: unknown) => {
-        for (const [key, val] of Object.entries(typeof k === "string" ? { [k]: v } : k)) store.set(key, JSON.parse(JSON.stringify(val)));
-      },
-      setAlarm: async () => undefined,
-      deleteAlarm: async () => undefined,
-      deleteAll: async () => store.clear(),
-    },
-    getWebSockets: () => sockets,
-    acceptWebSocket: (ws: FakeSocket) => void sockets.push(ws),
-    waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined),
-    blockConcurrencyWhile: (fn: () => Promise<unknown>) => (loading = fn()),
+/** A fresh database and the Worker's environment over it (`signIn`: email sign-in set up, as in production; else none, as locally). */
+async function setUp(signIn = true) {
+  // (The sign-in secrets are kept 5 minutes per Worker instance: withSecrets. Each world starts with its own.)
+  forgetSecrets();
+  const { sql, d1 } = memoryDb();
+  await ensureSchema(sql, d1);
+  const codes = new Map<string, string>();
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const b = JSON.parse(String(init.body)) as { to: string[]; subject: string };
+    const code = /(\d{6}) is your/.exec(b.subject)?.[1];
+    if (code) codes.set(b.to[0]!, code);
+    return new Response("{}");
+  });
+  const env = { DB: d1, LOAD_TEST: "1", ...(signIn ? { RESEND_API_KEY: "re_test" } : {}) };
+  return { sql, env, codes };
+}
+type World = Awaited<ReturnType<typeof setUp>>;
+
+/** A browser: its cookies kept between requests (Max-Age=0 removes one), every request through the whole Worker, its gates included. */
+function browser(w: World) {
+  const jar = new Map<string, string>();
+  const call = async (path: string, init: RequestInit & { json?: unknown } = {}) => {
+    const headers = new Headers(init.headers);
+    if (jar.size) headers.set("cookie", [...jar].map(([k, v]) => `${k}=${v}`).join("; "));
+    if (init.json !== undefined) headers.set("content-type", "application/json");
+    if (init.json !== undefined && !headers.has("origin")) headers.set("origin", origin);
+    const body = init.json !== undefined ? JSON.stringify(init.json) : init.body;
+    const res = await worker.fetch(new Request(origin + path, { method: init.method ?? (init.json !== undefined ? "POST" : "GET"), headers, body }), w.env as never, ctx);
+    for (const c of res.headers.getSetCookie()) {
+      const [pair, ...attrs] = c.split(";");
+      const i = pair!.indexOf("=");
+      if (attrs.some((a) => a.trim().toLowerCase() === "max-age=0")) jar.delete(pair!.slice(0, i));
+      else jar.set(pair!.slice(0, i), pair!.slice(i + 1));
+    }
+    const text = await res.text();
+    let read: Record<string, unknown> | null = null;
+    try {
+      read = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      // (A redirect, or nothing.)
+    }
+    return { status: res.status, body: read };
   };
-  void sql;
-  const lobby = new Lobby(ctx as unknown as DurableObjectState, { DB: d1, RESEND_API_KEY: "re_test" } as never);
-  await loading;
-  const overrides = (kind === "raid" ? { raid: true } : { mode: "crowd" }) as LobbyRecord["overrides"];
-  await lobby.create(code, overrides, kind === "private" ? undefined : { fillAt: Date.now() + 600_000 });
-  const record = () => store.get("lobby") as LobbyRecord;
-  /** Someone's hello on a socket opened as `attached` says (as fetch() attaches it: a guest's, a 50 v 50 guest's, an account's). */
-  const hello = async (userId: string, attached: Record<string, unknown>) => {
-    const ws = new FakeSocket();
-    ws.serializeAttachment({ userId, banned: false, ...attached });
-    sockets.push(ws);
-    await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name: "Player", device: "phone" }));
-    return ws;
-  };
-  const leave = async (ws: FakeSocket) => lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "leave" }));
-  return { record, hello, leave };
+  return { jar, call };
 }
 
-class FakeSocket {
-  sent: { t: string; message?: string; signUp?: boolean }[] = [];
-  closed = false;
-  private attachment: unknown = null;
-  serializeAttachment(a: unknown) {
-    this.attachment = JSON.parse(JSON.stringify(a));
-  }
-  deserializeAttachment() {
-    return this.attachment;
-  }
-  send(text: string) {
-    this.sent.push(JSON.parse(text));
-  }
-  close() {
-    this.closed = true;
-  }
+/** Rows in the tables a player's play writes, all together. */
+async function stored(sql: Sql) {
+  const n = async (t: string) => (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`))!.n;
+  return { users: await n("users"), sessions: await n("sessions"), results: await n("results"), solo: await n("solo_games"), engine: await n("engine_calls") };
 }
+const NOTHING = { users: 0, sessions: 0, results: 0, solo: 0, engine: 0 };
 
-const seated = (ws: FakeSocket) => ws.sent.some((m) => m.t === "welcome") && !ws.closed;
+/** Every route a guest tapping a locked thing (or a modified app) could ask, each refused with the sign-up line. */
+const LOCKED: [string, string, unknown?][] = [
+  // 50 v 50 (each queue, its party), 1 v 1, Squads, raids' and the tower's parties, private lobbies and their sockets.
+  ["POST", "/api/play?mode=crowd&type=default"],
+  ["POST", "/api/play?mode=crowd&type=botsoff"],
+  ["POST", "/api/crowd/party"],
+  ["POST", "/api/1v1/play"],
+  ["POST", "/api/squads/play"],
+  ["POST", "/api/squads/party"],
+  ["POST", "/api/boss/party"],
+  ["POST", "/api/tower/party"],
+  ["POST", "/api/lobby?mode=crowd"],
+  ["GET", "/api/lobby/ABCDE/ws"],
+  // The Battle Tower, the shop, the locker, buying coins, quests, events and the ladder.
+  ["GET", "/api/tower"],
+  ["POST", "/api/tower/run", {}],
+  ["GET", "/api/shop"],
+  ["POST", "/api/shop/buy", { item: "x" }],
+  ["POST", "/api/locker/open", {}],
+  ["POST", "/api/buy/band", {}],
+  ["GET", "/api/quests"],
+  ["GET", "/api/events"],
+  ["GET", "/api/ladder?mode=duel"],
+  // Results, XP, boss tokens and the engine server: a guest's boss battle is the device's alone.
+  ["POST", "/api/results", { mode: "boss", placement: 1, players: 1, bossId: guestBosses()[0], bossElo: 1500 }],
+  ["POST", "/api/xp/solo/start", { mode: "boss" }],
+  ["POST", "/api/boss/solo/start", {}],
+  ["POST", "/api/boss/solo/finish", { battle: "x" }],
+  ["POST", "/api/engine/score", {}],
+  ["POST", "/api/engine/ping"],
+  // Chat, the town, friends, profiles, the live line; the profile's edits and its data.
+  ["POST", "/api/chat", { text: "hi" }],
+  ["POST", "/api/town/chat", { text: "hi" }],
+  ["POST", "/api/town/here", { beat: true }],
+  ["GET", "/api/live"],
+  ["GET", "/api/friends"],
+  ["GET", "/api/profile/someone"],
+  ["PATCH", "/api/me", { name: "Ann" }],
+  ["GET", "/api/me/data"],
+  ["POST", "/api/me/delete", { confirm: "delete" }],
+  ["POST", "/api/report", {}],
+];
 
-describe("the daily 50 v 50 in the lobby (lobby-do.ts)", () => {
-  it("a guest sits in one matchmade 50 v 50; a second game is refused; the next UTC day allowed; an account is unaffected", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.UTC(2026, 11, 2, 15));
-    const { sql, d1 } = memoryDb();
-    await ensureSchema(sql, d1);
-    const guest = (await createGuest(sql, Date.now())).user.id;
-    const crowdGuest = { crowdGuest: { device: "dev-1" } };
-    const one = await lobbyOf("AAAAA", sql, d1);
-    const first = await one.hello(guest, crowdGuest);
-    expect(seated(first)).toBe(true);
-    // Back in the same lobby (a reload): the same game.
-    expect(seated(await one.hello(guest, crowdGuest))).toBe(true);
-    // Another lobby the same day: refused with the sign-up line, no seat.
-    const two = await lobbyOf("BBBBB", sql, d1);
-    const refused = await two.hello(guest, crowdGuest);
-    expect(refused.closed).toBe(true);
-    expect(refused.sent.find((m) => m.t === "error")).toMatchObject({ message: GUEST_LINES.crowdRefused, signUp: true });
-    expect(two.record().humans).toHaveLength(0);
-    // A signed-in account plays as many as it likes.
-    const ann = (await signInWithIdentity(sql, null, "email", "ann@example.com", {}, Date.now())).id;
-    expect(seated(await one.hello(ann, {}))).toBe(true);
-    expect(seated(await two.hello(ann, {}))).toBe(true);
-    // The next UTC XP day: a game again.
-    vi.setSystemTime(xpDayStart(Date.now()) + DAY + 60_000);
-    const three = await lobbyOf("CCCCC", sql, d1);
-    expect(seated(await three.hello(guest, crowdGuest))).toBe(true);
+describe("a guest where sign-in is set up: nothing on our servers", () => {
+  it("GET and POST /api/me: the empty guest profile, with no account, session or row made; only the device's marker", async () => {
+    const w = await setUp();
+    const b = browser(w);
+    const me = await b.call("/api/me");
+    expect(me.status).toBe(200);
+    expect(me.body).toEqual(JSON.parse(JSON.stringify(await guestProfile())));
+    expect(me.body).toMatchObject({ user: { signedIn: false, email: null, name: "Guest" }, xp: 0, recent: [], rating: null });
+    expect(b.jar.has("hc_session")).toBe(false);
+    expect(b.jar.has("hc_device")).toBe(true);
+    expect((await b.call("/api/me?settle=1", { method: "POST", headers: { origin } })).status).toBe(200);
+    expect(await stored(w.sql)).toEqual(NOTHING);
   });
 
-  it("a seated guest back after the XP day turns (08:00 UTC) doesn't use the new day's game (the #1130 review's 6)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(xpDayStart(Date.UTC(2026, 11, 2, 15)) + DAY - 60_000);
-    const { sql, d1 } = memoryDb();
-    await ensureSchema(sql, d1);
-    const guest = (await createGuest(sql, Date.now())).user.id;
-    const crowdGuest = { crowdGuest: { device: "dev-1" } };
-    const one = await lobbyOf("AAAAA", sql, d1);
-    expect(seated(await one.hello(guest, crowdGuest))).toBe(true);
-    // The day turns; the socket drops and comes back to the same seat.
-    vi.setSystemTime(Date.now() + 120_000);
-    expect(seated(await one.hello(guest, crowdGuest))).toBe(true);
-    expect(await guestCrowdPlayed(sql, { uid: guest, device: "dev-1" }, Date.now())).toBe(false);
-    // So the new day's game is still theirs, in another lobby.
-    const two = await lobbyOf("BBBBB", sql, d1);
-    expect(seated(await two.hello(guest, crowdGuest))).toBe(true);
+  it("each locked route answers the sign-up line before it runs, and writes nothing", async () => {
+    const w = await setUp();
+    const b = browser(w);
+    await b.call("/api/me");
+    for (const [method, path, json] of LOCKED) {
+      const r = await b.call(path, { method, ...(json !== undefined ? { json } : { headers: { origin } }) });
+      expect([method, path, r]).toEqual([method, path, { status: 403, body: { message: GUEST_LINES.account, signUp: true } }]);
+    }
+    expect(await stored(w.sql)).toEqual(NOTHING);
   });
 
-  it("leaving before the match begins gives the day back", async () => {
-    const { sql, d1 } = memoryDb();
-    await ensureSchema(sql, d1);
-    const guest = (await createGuest(sql, Date.now())).user.id;
-    const one = await lobbyOf("AAAAA", sql, d1);
-    const ws = await one.hello(guest, { crowdGuest: { device: "dev-1" } });
-    expect(await guestCrowdPlayed(sql, { uid: guest, device: "dev-1" }, Date.now())).toBe(true);
-    await one.leave(ws);
-    expect(await guestCrowdPlayed(sql, { uid: guest, device: "dev-1" }, Date.now())).toBe(false);
+  it("what a guest may ask still answers: the sign-in options, the kill switches, the landing's count, the device's errors (a report needs an account)", async () => {
+    const w = await setUp();
+    const b = browser(w);
+    expect((await b.call("/api/auth/config")).body).toMatchObject({ email: true, onlineNeedsSignIn: true });
+    expect((await b.call("/api/status")).status).toBe(200);
+    expect((await b.call("/api/auth/guest-start", { json: {} })).status).toBe(200);
+    // ("Play as a guest" on the landing: the day's count, the one write a guest's device makes, and nothing about who: funnel.ts.)
+    expect(await w.sql.first("SELECT value FROM meta WHERE key LIKE 'funnel:%:guest'")).toEqual({ value: "1" });
+    const diag = { version: "test", screen: "home", ua: "test" };
+    expect((await b.call("/api/problems", { json: { kind: "errors", diag, errors: [{ kind: "error", message: "boom", stack: "" }] } })).status).toBe(200);
+    expect(await b.call("/api/problems", { json: { kind: "bug", diag, note: "a bug" } })).toEqual({ status: 403, body: { message: GUEST_LINES.account, signUp: true } });
+    expect(await stored(w.sql)).toEqual(NOTHING);
   });
 
-  it("only a matchmade 50 v 50 lets a guest in: a private lobby or a raid refuses them as before", async () => {
-    const { sql, d1 } = memoryDb();
-    await ensureSchema(sql, d1);
-    expect([await lobbyOf("AAAAA", sql, d1), await lobbyOf("BBBBB", sql, d1, "private"), await lobbyOf("CCCCC", sql, d1, "raid")].map((l) => guestCrowdLobby(l.record()))).toEqual([true, false, false]);
-    const guest = (await createGuest(sql, Date.now())).user.id;
-    const raid = await lobbyOf("DDDDD", sql, d1, "raid");
-    const ws = await raid.hello(guest, { guest: true });
-    expect(ws.sent.find((m) => m.t === "error")?.message).toBe(SIGN_IN_TO_PLAY);
-    expect(await guestCrowdPlayed(sql, { uid: guest, device: null }, Date.now())).toBe(false);
+  it("signing out leaves an empty guest, with no account made", async () => {
+    const w = await setUp();
+    const ann = await signInWithIdentity(w.sql, null, "email", "ann@example.com", {}, 1000);
+    const b = browser(w);
+    b.jar.set("hc_session", await createSession(w.sql, ann.id, Date.now()));
+    expect((await b.call("/api/shop")).status).toBe(200);
+    const out = await b.call("/api/auth/logout", { json: {} });
+    expect(out.body).toMatchObject({ user: { signedIn: false, name: "Guest" } });
+    expect(b.jar.has("hc_session")).toBe(false);
+    expect(await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM users")).toEqual({ n: 1 });
+    expect(await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM sessions")).toEqual({ n: 0 });
+  });
+
+  it("a signed-in account passes the gate as ever", async () => {
+    const w = await setUp();
+    const ann = await signInWithIdentity(w.sql, null, "email", "ann@example.com", {}, 1000);
+    const b = browser(w);
+    b.jar.set("hc_session", await createSession(w.sql, ann.id, Date.now()));
+    expect((await b.call("/api/tower")).status).toBe(200);
+    expect((await b.call("/api/shop")).status).toBe(200);
+    expect((await b.call("/api/quests")).body?.signUp).toBeUndefined();
+    expect((await b.call("/api/me")).body).toMatchObject({ user: { id: ann.id, signedIn: true } });
+  });
+
+  it("a made-up session cookie is a guest", async () => {
+    const w = await setUp();
+    const b = browser(w);
+    b.jar.set("hc_session", "x".repeat(43));
+    expect(await b.call("/api/tower")).toEqual({ status: 403, body: { message: GUEST_LINES.account, signUp: true } });
+  });
+});
+
+describe("a guest account from before Dec 14 (or made where sign-in wasn't set up)", () => {
+  it("is refused as any guest; its /api/me ends its session and answers the empty guest", async () => {
+    const w = await setUp();
+    const { user, token } = await createGuest(w.sql, Date.now());
+    const b = browser(w);
+    b.jar.set("hc_session", token);
+    expect(await b.call("/api/tower")).toEqual({ status: 403, body: { message: GUEST_LINES.account, signUp: true } });
+    const me = await b.call("/api/me");
+    expect(me.body).toMatchObject({ user: { id: "guest", signedIn: false } });
+    expect(b.jar.has("hc_session")).toBe(false);
+    expect(await w.sql.first("SELECT user_id FROM sessions WHERE user_id = ?", user.id)).toBeNull();
+  });
+
+  it("nothing of it carries to the account it signs in to, or becomes a new one", async () => {
+    const w = await setUp();
+    const ann = await signInWithIdentity(w.sql, null, "email", "ann@example.com", {}, 1000);
+    await markAgeOk(w.sql, ann.id, 1000);
+    const { user: guest, token } = await createGuest(w.sql, Date.now());
+    await w.sql.run("INSERT INTO results (user_id, mode, online, placement, players, played_at) VALUES (?, 'boss', 0, 1, 1, ?)", guest.id, Date.now());
+    const b = browser(w);
+    b.jar.set("hc_session", token);
+    // Signs in to Ann's account by email: Ann's own, the guest's result left where it was (for the idle guests' purge).
+    await b.call("/api/auth/email/start", { json: { email: "ann@example.com" } });
+    const done = await b.call("/api/auth/email/verify", { json: { email: "ann@example.com", code: w.codes.get("ann@example.com") } });
+    expect(done.body).toMatchObject({ user: { id: ann.id, signedIn: true } });
+    expect(await w.sql.all("SELECT user_id FROM results")).toEqual([{ user_id: guest.id }]);
+    expect(await w.sql.first("SELECT id FROM users WHERE id = ?", guest.id)).toEqual({ id: guest.id });
+    // A new address from another old guest: a new account, never the guest's row.
+    const other = await createGuest(w.sql, Date.now());
+    const c = browser(w);
+    c.jar.set("hc_session", other.token);
+    await c.call("/api/auth/age", { json: { oldEnough: true } });
+    await c.call("/api/auth/email/start", { json: { email: "bo@example.com" } });
+    const bo = await c.call("/api/auth/email/verify", { json: { email: "bo@example.com", code: w.codes.get("bo@example.com") } });
+    expect((bo.body as { user: { id: string } }).user.id).not.toBe(other.user.id);
+    expect(await w.sql.first("SELECT email FROM users WHERE id = ?", other.user.id)).toEqual({ email: null });
+  });
+});
+
+describe("where sign-in isn't set up (local, the e2e, staging): guests as before", () => {
+  it("a guest account is made, and nothing is gated", async () => {
+    const w = await setUp(false);
+    const b = browser(w);
+    const me = await b.call("/api/me");
+    expect(b.jar.has("hc_session")).toBe(true);
+    expect((me.body as { user: { id: string } }).user.id).not.toBe("guest");
+    expect((await b.call("/api/tower")).status).toBe(200);
+    expect((await b.call("/api/shop")).status).toBe(200);
+    expect((await b.call("/api/results", { json: { mode: "boss", placement: 1, players: 1, bossId: playableBosses().at(-1)!.id, bossElo: 1500 } })).status).toBe(200);
   });
 });
 
@@ -238,84 +322,6 @@ async function world() {
   await ensureSchema(sql, d1);
   return { sql, env: { DB: d1, RESEND_API_KEY: "re_test" } };
 }
-
-describe("the shop, the town and the Battle Tower: a guest is refused, an account isn't", () => {
-  const locked: [string, string][] = [
-    ["/api/shop/buy", GUEST_LINES.shop],
-    ["/api/shop/equip", GUEST_LINES.shop],
-    ["/api/shop/boss-crate", GUEST_LINES.shop],
-    ["/api/shop/claw", GUEST_LINES.shop],
-    ["/api/shop/key", GUEST_LINES.shop],
-    ["/api/shop/crate", GUEST_LINES.shop],
-    ["/api/locker/open", GUEST_LINES.shop],
-    ["/api/locker/equip", GUEST_LINES.shop],
-    ["/api/locker/pick", GUEST_LINES.shop],
-    ["/api/buy/band", GUEST_LINES.shop],
-    ["/api/tower/run", GUEST_LINES.tower],
-    ["/api/tower/floor/start", GUEST_LINES.tower],
-  ];
-  it("each with its sign-up line", async () => {
-    const w = await world();
-    const p = phone(w.env);
-    await p.call("/api/me");
-    for (const [path, line] of locked) expect([path, await p.post(path)]).toEqual([path, { status: 403, body: { message: line, signUp: true } }]);
-    expect(await p.call("/api/tower")).toEqual({ status: 403, body: { message: GUEST_LINES.tower, signUp: true } });
-    // The town's presence: refused (Chess Town needs an account). The LIVE binding is a stub here: a guest never reaches it.
-    const town = phone({ ...w.env, LIVE: { idFromName: () => "hub", get: () => ({}) } });
-    await town.call("/api/me");
-    expect(await town.post("/api/town/here", { beat: true })).toEqual({ status: 403, body: { message: GUEST_LINES.town, signUp: true } });
-  });
-
-  it("where sign-in isn't set up (local, the e2e), a guest isn't limited", async () => {
-    const { sql, d1 } = memoryDb();
-    await ensureSchema(sql, d1);
-    const p = phone({ DB: d1 });
-    await p.call("/api/me");
-    expect((await p.call("/api/tower")).status).toBe(200);
-    expect((await p.post("/api/shop/equip", { item: "nothing" })).body?.signUp).toBeUndefined();
-  });
-
-  it("a signed-in account goes on as ever", async () => {
-    const w = await world();
-    const p = phone(w.env);
-    await p.call("/api/me");
-    const me = await signInWithIdentity(w.sql, null, "email", "ann@example.com", {}, Date.now());
-    await markAgeOk(w.sql, me.id, Date.now());
-    // (Signed in as Ann: her session in the jar, as a sign-in leaves it.)
-    const { createSession } = await import("../src/accounts.ts");
-    p.jar.set("hc_session", await createSession(w.sql, me.id, Date.now()));
-    expect((await p.call("/api/tower")).status).toBe(200);
-    expect((await p.post("/api/shop/equip", { item: "nothing" })).body?.signUp).toBeUndefined();
-  });
-});
-
-describe("a guest's Boss Battle results", () => {
-  it("a guest's boss is recorded; one beyond them is refused and never written", async () => {
-    const w = await world();
-    const p = phone(w.env);
-    await p.call("/api/me");
-    const [mine] = guestBosses();
-    const beyond = playableBosses().find((b) => !guestBosses().includes(b.id))!.id;
-    const result = (bossId: string) => ({ mode: "boss", placement: 1, players: 1, bossId, bossElo: 1500 });
-    expect((await p.post("/api/results", result(mine!))).status).toBe(200);
-    expect(await p.post("/api/results", result(beyond))).toEqual({ status: 403, body: { message: GUEST_LINES.boss, signUp: true } });
-    expect((await w.sql.all<{ boss_id: string }>("SELECT boss_id FROM results")).map((r) => r.boss_id)).toEqual([mine]);
-  });
-});
-
-describe("GET /api/me tells a guest whether today's 50 v 50 is played", () => {
-  it("by this device or this guest; never for an account", async () => {
-    const w = await world();
-    const p = phone(w.env);
-    const me = await p.call("/api/me");
-    expect(me.body.guest).toEqual({ crowdPlayed: false });
-    await claimGuestCrowd(w.sql, { uid: me.body.user.id, device: p.jar.get("hc_device") }, "AAAAA", Date.now());
-    expect((await p.call("/api/me")).body.guest).toEqual({ crowdPlayed: true });
-    // Another guest on the same device: played too.
-    p.jar.delete("hc_session");
-    expect((await p.call("/api/me")).body.guest).toEqual({ crowdPlayed: true });
-  });
-});
 
 describe("email choices at sign-up", () => {
   /** Sign up by email on a fresh phone with the two boxes as given (sent with the code's check). `ask`: from the Sign in view, the age
@@ -396,14 +402,15 @@ describe("email choices at sign-up", () => {
     expect(p.jar.has("hc_emails")).toBe(false);
   });
 
-  it("changed in Settings (PATCH /api/me) by a signed-in account; a guest's change is ignored", async () => {
+  it("changed in Settings (PATCH /api/me) by a signed-in account; a guest has none to change", async () => {
     const { w, p } = await signUp({ updates: true, offers: false });
     const patch = (emails: object) => p.call("/api/me", { method: "PATCH", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ emails }) });
     expect((await patch({ offers: true })).body.emails).toEqual({ updates: true, offers: true });
     expect((await patch({ updates: false })).body.emails).toEqual({ updates: false, offers: true });
+    // (A guest has no account to change: refused, nothing written. Since Dec 14 there's no guest row where sign-in is set up.)
     const g = phone(w.env);
-    const me = await g.call("/api/me");
-    await g.call("/api/me", { method: "PATCH", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ emails: { offers: true } }) });
-    expect(await w.sql.first("SELECT email_offers FROM users WHERE id = ?", me.body.user.id)).toEqual({ email_offers: null });
+    await g.call("/api/me");
+    expect((await g.call("/api/me", { method: "PATCH", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ emails: { offers: true } }) })).status).toBe(401);
+    expect(await w.sql.all("SELECT email_offers FROM users WHERE email IS NULL")).toEqual([]);
   });
 });

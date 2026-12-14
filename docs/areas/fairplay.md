@@ -265,7 +265,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   those open a watch or a review, never a ban. A real ban of another account with its identity after the clearing
   catches it. A watch closing on its own doesn't count as a clearing. An account never cleared counts every row
   ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
-- **A guest's file follows it** when it signs in to an existing account, in the sign-in's one batch
+- **A guest's file follows it** (until Dec 14: since then a sign-in never joins a guest, [2026-12-14-guests-bosses-only.md](../decisions/2026-12-14-guests-bosses-only.md), and a guest plays nothing with others, so it has no file; the code stays until the merge's follow-up removes it) when it signs in to an existing account, in the sign-in's one batch
   (`fairPlayMoves`, `fairplay-schema.ts`): its reports (made and about it), log, judged matches, appeals, device
   markers and boss battles (unread, their strength cleared, so they're weighed afresh) become the account's; its log lines are marked "guest …". A guest's open appeal goes if the account has
   one open. Its case does too if it's open or a ban and stricter than the account's (a cleared or closed one stays

@@ -62,21 +62,21 @@ describe("the front door's daily counts", () => {
     expect(frontDoorSection(c)).toContain("<td>Guest starts from the landing page</td><td>2</td><td>6</td>");
   });
 
-  it("POST /api/auth/guest-start counts a guest's own tap; a signed-in account's, or one with no session, counts nothing", async () => {
+  it("POST /api/auth/guest-start counts a guest's tap (with no session since Dec 14, or a guest account's); a signed-in account's counts nothing", async () => {
     const { sql, d1 } = await fresh();
     const origin = "https://hunchess.com";
     const post = (cookie?: string) =>
       handleAccountApi(new Request(`${origin}/api/auth/guest-start`, { method: "POST", headers: { origin, ...(cookie ? { cookie } : {}) } }), { DB: d1 } as never);
     const g = await createGuest(sql, Date.now(), "Guest");
     expect((await post(`hc_session=${g.token}`))!.status).toBe(200);
-    // (No session: the API's own 401, before any account route.)
-    expect((await post())!.status).toBe(401);
+    // (No session: a guest where sign-in is set up, Dec 14. Counted.)
+    expect((await post())!.status).toBe(200);
     const s = await createGuest(sql, Date.now(), "Signed");
     await signInWithIdentity(sql, s.user, "email", "s@example.com", {}, Date.now());
     await post(`hc_session=${await createSession(sql, s.user.id, Date.now())}`);
-    expect((await funnelCounts(sql, Date.now())).today.guest).toBe(1);
+    expect((await funnelCounts(sql, Date.now())).today.guest).toBe(2);
     // (The review of #1225, S4: "thirty POSTs counted 31". Each POST counts once; 29 more make 30.)
-    for (let i = 0; i < 29; i++) await post(`hc_session=${g.token}`);
+    for (let i = 0; i < 28; i++) await post(`hc_session=${g.token}`);
     expect((await funnelCounts(sql, Date.now())).today.guest).toBe(30);
   });
 });

@@ -275,8 +275,9 @@ describe("the engine server's open routes need an account and stop at a cap (Nov
   it("where sign-in is set up, a guest is refused and a signed-in account searches", async () => {
     const { d1, guest, ann } = await accountsDb();
     const env = { ENGINE: {} as never, DB: d1, RESEND_API_KEY: "re_test" };
-    expect((await score(env, legal, guest)).status).toBe(401);
-    expect((await ping(env, guest)).status).toBe(401);
+    // (Refused by the guest gate since Dec 14, before the route's own 401: guest-gate.ts. Nothing is searched or counted.)
+    expect((await score(env, legal, guest)).status).toBe(403);
+    expect((await ping(env, guest)).status).toBe(403);
     expect((await score(env, legal, ann)).status).toBe(200);
     expect(sent).toHaveLength(1);
   });

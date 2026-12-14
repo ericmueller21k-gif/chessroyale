@@ -96,17 +96,19 @@ async function accountBanned(sql: Sql, userId: string, now: number): Promise<boo
  * on another instance, signed out) or expired: this instance's presence cache forgets its token too (presence.ts keeps one 10 minutes,
  * and the routes that read it would otherwise still serve the banned account: the review of #687, M2).
  */
-async function sessionBanned(sql: Sql, token: string, now: number): Promise<{ userId: string | null; banned: boolean }> {
+async function sessionBanned(sql: Sql, token: string, now: number): Promise<{ userId: string | null; banned: boolean; signedIn?: boolean }> {
   const key = `s:${token}`;
   const hit = cachedBanCheck(key, now);
   if (hit) return hit;
-  const s = await sql.first<{ user_id: string; expires_at: number; status: string | null }>(
-    "SELECT s.user_id, s.expires_at, c.status FROM sessions s LEFT JOIN fairplay_cases c ON c.user_id = s.user_id WHERE s.token_hash = ?",
+  // (And whether its account is signed in, for the guest gate (guest-gate.ts) in the same read: a session's account never changes, and
+  // signing in always makes a new session, so the answer kept with the token holds for the token's life.)
+  const s = await sql.first<{ user_id: string; expires_at: number; status: string | null; signed_in: number | null }>(
+    "SELECT s.user_id, s.expires_at, c.status, (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed_in FROM sessions s LEFT JOIN fairplay_cases c ON c.user_id = s.user_id LEFT JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
     await sha256(token),
   );
   const live = !!s && s.expires_at >= now;
   if (!live) forgetToken(token);
-  const answer = { userId: live ? s.user_id : null, banned: live && s.status === "banned" };
+  const answer = { userId: live ? s.user_id : null, banned: live && s.status === "banned", signedIn: live && !!s.signed_in };
   if (!answer.banned) keepBanCheck(key, { ...answer, until: now + FAIRPLAY.banCheckMs });
   return answer;
 }
@@ -120,6 +122,15 @@ async function sessionBanned(sql: Sql, token: string, now: number): Promise<{ us
  * - anything else: null (no session and no mark: nothing read).
  * A database that doesn't answer lets the request through (its route fails or works as before).
  */
+/**
+ * Whether this session token is a live session of a signed-in account (the guest gate's question: guest-gate.ts). The ban gate's own read,
+ * kept FAIRPLAY.banCheckMs, so after the gate it's rarely a read at all. A banned session never gets here (the gate answered it).
+ */
+export async function sessionSignedIn(sql: Sql, db: object, token: string, now: number): Promise<boolean> {
+  await ensureSchema(sql, db);
+  return !!(await sessionBanned(sql, token, now)).signedIn;
+}
+
 export async function banGate(sql: Sql, db: object, request: Request, now: number): Promise<{ refused: Response } | { unmark: true } | null> {
   const token = cookieOf(request, SESSION);
   const marked = cookieOf(request, BAN_COOKIE);

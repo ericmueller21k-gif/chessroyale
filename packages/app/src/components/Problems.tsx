@@ -1,7 +1,8 @@
 import { Component, type ComponentChildren } from "preact";
 import { dropShell } from "../shell.ts";
 import { useEffect, useState } from "preact/hooks";
-import { youngGuest } from "../account.ts";
+import { limitedGuest, youngGuest } from "../account.ts";
+import { openSignUp } from "../signup-prompt.ts";
 import { captureError, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
@@ -49,7 +50,14 @@ const KINDS: { id: ReportKind; glyph: GlyphId; label: string; placeholder: strin
 /** The feedback sheet: closed, or open on a kind; kept here so anything can open it (the match menu, Settings). */
 let sheet: ReportKind | null = null;
 const sheetSeen = new Set<(kind: ReportKind | null) => void>();
+/**
+ * A guest where sign-in is set up sends us no report, feedback or idea (Eric, Dec 14: nothing on our servers for a guest): its ways in
+ * show greyed and open the sign-up prompt (the review of #1415, M1). A device the age gate marked too young keeps its bug report.
+ */
+export const reportLocked = (): boolean => limitedGuest() && !youngGuest();
+
 export function openReport(kind: ReportKind | null) {
+  if (kind && reportLocked()) return void openSignUp();
   // (A guest on a device that answered the age question "too young" types nothing to us: a bug report, its diagnostics
   // only. The sheet opens on that kind, whichever was asked for.)
   sheet = kind && youngGuest() ? "bug" : kind;
