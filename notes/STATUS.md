@@ -3723,3 +3723,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   started on it. Then Birdie (xhigh, alone) once the review reports; Soul Blade's fixes go into the same PR or a follow-up (boss lane).
 - 01:30 Main fff3422f (#1406 + #1407) 1427/0/0, live. Main green.
 - 01:40 Soul Blade review: no blockers; director pushed its fixes (69e5d31a); CI watcher running. Next Opus: birdie-train-softer (xhigh, alone) now.
+- 01:42 Birdie softer Train started: session_01JuCWRtxdNeYbjSAa5ifjod (Opus xhigh, alone). Then boingo-stack, recluse-stats.
