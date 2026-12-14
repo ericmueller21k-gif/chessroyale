@@ -5738,14 +5738,16 @@ export const GUEST = {
   markDays: 30,
   /**
    * Where the guest mark is never set or read, by Cloudflare's country (the review of #1422, Dec 14; docs/decisions/2026-12-14-guest-signup-count.md):
-   * their device-storage rules (the EU's ePrivacy Art. 5(3), the UK's PECR reg. 6, Switzerland's) ask consent for storage a page doesn't
-   * strictly need, and a count isn't needed. The EU (with its outermost regions and Åland), the rest of the EEA, the UK (with Gibraltar
-   * and the Crown Dependencies) and Switzerland. An unknown country (none, Cloudflare's "XX", Tor's "T1") gets no mark either: the safe side.
+   * the EU's ePrivacy Art. 5(3) and the UK's PECR reg. 6 ask consent for storage a page doesn't strictly need, and a count isn't needed
+   * (Switzerland asks notice and a way to refuse: left out too, the safe side). The EU (with its outermost regions and Åland), France's
+   * overseas collectivities (French cookie law applies there: its delta review, Dec 14), the rest of the EEA, the UK (with Gibraltar and
+   * the Crown Dependencies) and Switzerland. An unknown country (none, Cloudflare's "XX", Tor's "T1") gets no mark either: the safe side.
    * The privacy page names these places.
    */
   markNotIn: [
     ...["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT"],
     ...["RO", "SK", "SI", "ES", "SE", "GF", "GP", "MQ", "RE", "YT", "MF", "AX", "IS", "LI", "NO", "GB", "GI", "GG", "JE", "IM", "CH"],
+    ...["BL", "PM", "NC", "PF", "WF", "TF"],
     ...["XX", "T1"],
   ] as readonly string[],
   /**
