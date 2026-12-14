@@ -5,8 +5,11 @@
 // stopped before its tests ended. NOTE, if given, goes under the heading (the plan's one line: what this run tests and
 // why).
 // Usage: node e2e/ci-summary-merge.mjs SHARDS DIR [NOTE] >> "$GITHUB_STEP_SUMMARY"
+// EARLIER_DIR and ATTEMPT (a re-run's): the folder of failed attempts' summaries (`e2e-failed-N-aK`, one folder each) and this
+// attempt's number; the tests that failed on an earlier attempt, cleared by "Re-run failed jobs", are listed under their own heading
+// so a failure a rerun cleared still shows (Dec 14, the starved-runner study). A list only: it doesn't change the run's result.
 // SHARDS: how many (1 to N), or the plan's list as JSON ([1, 2, 3]).
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const [arg, dir, note] = [process.argv[2], process.argv[3], process.argv[4]];
@@ -42,6 +45,19 @@ const table = (title, list, how) => {
 };
 if (flaky.length) table("⚠️ Flaky: failed, then passed on the retry", flaky, "CI retries a failed test once, for its trace. These passed the second time: on main that turns the run red (Nov 10).");
 if (failed.length) table("❌ Failed", failed, "Failed twice. Run one alone: `npx playwright test <file:line> --project <project>`.");
+const earlierDir = process.env.EARLIER_DIR;
+const attempt = Number(process.env.ATTEMPT ?? 1);
+const earlier =
+  earlierDir && existsSync(earlierDir)
+    ? readdirSync(earlierDir).flatMap((d) => {
+        const m = d.match(/^e2e-failed-(\d+)-a(\d+)$/);
+        if (!m || Number(m[2]) >= attempt) return [];
+        const path = join(earlierDir, d, `shard-${m[1]}.json`);
+        if (!existsSync(path)) return [];
+        return (JSON.parse(readFileSync(path, "utf8")).failed ?? []).map((t) => ({ n: `${m[1]} (try ${m[2]})`, ...t }));
+      })
+    : [];
+if (earlier.length) table("🔁 Failed on an earlier attempt, cleared by a rerun", earlier, "A rerun passed, so these don't change the result. Each one failed twice in its attempt: look for the cause.");
 out.push("### Shards", "", "| Shard | Result | Passed | Failed | Flaky | Skipped | Time |", "| --- | --- | --- | --- | --- | --- | --- |");
 for (const { n, record: r } of shards) {
   if (!r) out.push(`| ${n} | ❌ no results: it stopped before its tests ended (see its log) | | | | | |`);

@@ -167,6 +167,16 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
           overwrite: true
+      # (A failed attempt's summary under its own name too: "Re-run failed jobs" replaces e2e-summary-N, which left no record of the
+      # failure the rerun cleared (Dec 14, the starved-runner study). The result job lists them; nothing reads them for timings.)
+      - name: Keep a failed attempt's summary
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failed-${{ matrix.shard }}-a${{ github.run_attempt }}
+          path: e2e-summary/
+          retention-days: 90
+          if-no-files-found: ignore
       # (On a failure, or when a test only passed on its retry: e2e/ci-summary.ts leaves shard-N.flaky.)
       - name: Keep the report
         if: ${{ failure() || hashFiles('e2e-summary/*.flaky') != '' }}
@@ -196,9 +206,17 @@ jobs:
           pattern: e2e-summary-*
           path: e2e-summary
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        if: ${{ github.run_attempt != '1' }}
+        continue-on-error: true
+        with:
+          pattern: e2e-failed-*
+          path: e2e-failed
       - name: Summary
         if: ${{ needs.plan.result == 'success' }}
         env:
+          EARLIER_DIR: e2e-failed
+          ATTEMPT: ${{ github.run_attempt }}
           # (Main's run is red on a test that passed only on its retry: the summary's title says "red: flaky only (N)".)
           FLAKY_RED: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         run: node e2e/ci-summary-merge.mjs "$SHARDS" e2e-summary "$NOTE" >> "$GITHUB_STEP_SUMMARY"
