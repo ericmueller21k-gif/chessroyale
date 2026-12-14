@@ -642,7 +642,6 @@ export function matingMoves(fen: string): string[] {
   }
 }
 
-/** The game is over in this position (mate or stalemate), with nothing else to go on. */
 /** Neither side has the material left to mate (chess.js's rule): a position the game would end in at once, drawn. */
 export function deadDraw(fen: string): boolean {
   try {
@@ -652,6 +651,7 @@ export function deadDraw(fen: string): boolean {
   }
 }
 
+/** The game is over in this position (mate or stalemate), with nothing else to go on. */
 export function positionOver(fen: string): boolean {
   try {
     // (Chess960: a legal castling move can be all that keeps it from stalemate.)

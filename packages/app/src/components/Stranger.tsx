@@ -1851,8 +1851,14 @@ const wellLine = (_kit: unknown, m: Pick<Moment, "key">): string => STRANGER_WEL
 
 export const STRANGER_UI = {
   id: "stranger",
-  // (In a battle that brings Gravity Well instead, at the start of his turn: its name and when it comes.)
-  ultimate: { name: "the Storm of Two Worlds", in: (boss) => (boss.powers?.stranger?.ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : null) },
+  // (In a battle that brings Gravity Well or Soul Blade instead, at the start of his turn: its name and when it comes.)
+  ultimate: {
+    name: "the Storm of Two Worlds",
+    in: (boss) => {
+      const ult = boss.powers?.stranger?.ult;
+      return ult === "gravity" ? { name: "Gravity Well", when: "After your move" } : ult === "soulblade" ? { name: "Soul Blade", when: "After your move" } : null;
+    },
+  },
   moments: {
     frostfire: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + FREEZE.iceAt : undefined), view: strikeMoment },
     frostfireBurn: { order: 0, kit: "power", dock: (m) => (m.fizzled?.length ? "The fire spared the piece there." : m.shape ? "The square burnt." : "The square burnt empty."), view: burnMoment },
@@ -1870,8 +1876,6 @@ export const STRANGER_UI = {
     // move from his starting position") and its scene plays his own poses (wellAnim). His line as his hands go out; an ultimate's,
     // so it cuts in. The dock's words whole on a 360 px phone, as STORM_SHORT's.)
     gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
-    // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
-    // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
     // Soul Blade, at the start of his turn before his move (no `kit`: its scene draws his hops and his blades).
     soulblade: {
       order: 3,
@@ -1882,6 +1886,8 @@ export const STRANGER_UI = {
       priority: () => CRITICAL,
       view: soulView,
     },
+    // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
+    // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
     cyclone: { order: 3, dock: () => "One is real.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
     cyclonePoof: { order: 0, dock: () => "It's a fake.", line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
     cycloneGone: { order: 1, dock: () => "Fakes fade.", view: cycloneGoneView },

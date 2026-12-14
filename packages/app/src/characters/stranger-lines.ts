@@ -38,7 +38,7 @@ export const STRANGER_WELL_LINES = ["My world pulls harder than yours.", "Closer
  * shatters (STRANGER_BLADE_FALL_LINES). Never the same one twice running (soulLine). Placeholders for Eric, as his others began.
  */
 export const STRANGER_BLADE_LINES = ["Give me your strength.", "Become part of my blade.", "Your strength is mine now.", "A small price for a sharper blade."] as const;
-export const STRANGER_BLADE_FALL_LINES = ["Your rook is gone.", "That was a fair trade, for me.", "Your tower crumbles.", "That rook was holding you together."] as const;
+export const STRANGER_BLADE_FALL_LINES = ["Your rook is gone.", "That trade favors me.", "Your tower crumbles.", "That rook was holding you together."] as const;
 
 /**
  * His line for the Cyclone, as the three pieces fly out of his twister (Eric, Dec 13; components/Stranger.tsx). Placeholders for Eric.

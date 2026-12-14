@@ -1596,7 +1596,7 @@ export const BATTLE_TOWER = {
    * (His third, Soul Blade, is "soulblade" in this list's words, built and on no floor yet: Eric, Dec 13, "floor 30 or whatever, where
    * we might add that. I'll have to think about it". docs/decisions/2026-12-14-stranger-soul-blade.md.)
    */
-  bossFloorUltimates:{ stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
+  bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
   /**
    * Which passive a boss of his own floors brings on each, by meeting (Eric, Dec 13: "The second time you run into him, he no longer
    * freezes then burns your piece. We're gonna add a new move ... Cyclone"): his floors in order take the list's entries one by one, the
