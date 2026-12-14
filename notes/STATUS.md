@@ -1872,6 +1872,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 08:52: #1417 and #1418 merged; #1419 opened (full lane)
+- #1417 (spec split) merged b5a3abc0; #1418 (oneXpDay) merged cf684700. Main watchers: bv212wffr (157a1b66), bb8mwa9gy (b5a3abc0), bgj1ak60g (cf684700).
+- #1416: main merged in, keeping main's timings (green). Next: regenerate from the first green main run with the split files (ci-summary-merge.mjs 15 <dir>).
+- #1419 (delete the guest merge): full-e2e, watcher bx9ng0kb8. Reviewer (Opus xhigh, read-only, alone): session_01JuCWRveQZ94yjB29xYfpdh. Then a delta review.
+- Helper notes: owedLevels keeps reading old `merge` legs (a later cleanup if Eric doesn't care); app comments at account.ts:1126/:1459 still mention the merge.
+
 ## Dec 14, 08:45: H2 verdict; guest-merge deletion started
 - H2 (starved runner): no change. Only 1 of 14 stalls had a 3D partner; 10 had fixed test or game causes; the rest were runner-wide hiccups against fixed test budgets. A 3D partner does slow 3D tests (12.8% vs 2.0% ran >1.5x median), but the tests absorb it. Splitting 3D across workers costs +8-14 min a run. town-street-render:81/143 is still open (its fix is in the test: no fixed 20 s budget while the page is alive). Watch.
 - Guest-merge deletion helper (Opus xhigh, runs alone): brief notes/briefs/delete-guest-merge.md. Full lane when it comes back (full-e2e label, review, delta review).
