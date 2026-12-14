@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { POWER_FX } from "@chessroyale/chess";
-import { BOARD_SEL, anyOf, inText, test, watchFor, watchSpans, bossAloneFromHome , readsProfile } from "./helpers.ts";
+import { BOARD_SEL, anyOf, inText, test, watchFor, watchFrames, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { BIGBOY_LINES } from "../packages/app/src/characters/bigboy.ts";
 import { phase, play, powers, quietMove, squareAt, tap, yourMove } from "./boss-battle.ts";
 
@@ -242,6 +242,7 @@ test("Big Boy's Big Bounce (the admins' trigger): pieces knocked up, the crash, 
   });
   // (Its banner off the board before he leaps: Eric, Oct 16, "they are ulting while the banner is still up".)
   const order = await watchSpans(page, { banner: { selector: ".fight-banner.power-cut", text: /BIG BOUNCE!/ }, boy: { selector: ".bb-layer .bb-boy" } });
+  const frames = await watchFrames(page);
   await page.evaluate(() => ((window as any).__soundLog = []));
   await play(page, await quietMove(page, offTower(["g1f3", "b1c3"])), { timeout: 60_000 });
   // At the start of his turn, before his move: the bounce.
@@ -253,8 +254,12 @@ test("Big Boy's Big Bounce (the admins' trigger): pieces knocked up, the crash, 
   // It plays out, then he moves: your turn again.
   await yourMove(page, { timeout: 60_000 });
   const s = await seen.seen();
-  expect(s).toEqual({ banner: true, boy: true, piece: true, crash: true, jolt: true, settled: true });
   const leap = await order.spans();
+  // (Every piece is drawn up in the air, unless the page drew nothing after he leapt in for longer than its hops last: with nothing
+  // moved, only the hops, at 1.85 to 3.57 s. The moment keeps to the clock and skips them, as every screen would. Dec 13, main's flake.)
+  const stalls = (await frames.stalls(250)).filter(([a]) => !!leap.boy && a >= leap.boy.first - 50);
+  const skipped = !b.moves.length && stalls.some(([a, z]) => z - a >= 1700);
+  expect(s, `no frame drawn: ${JSON.stringify(stalls)}`).toEqual({ banner: true, boy: true, piece: skipped ? s.piece : true, crash: true, jolt: true, settled: true });
   expect(leap.banner!.last).toBeLessThan(leap.boy!.first);
   const end = await page.evaluate(() => (window as any).match.boss);
   // Not a move: the crowd's one and his one.

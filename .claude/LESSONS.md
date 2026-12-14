@@ -171,6 +171,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     boss is the sign of a rule that's missing for all.
   - A layout that sizes one thing from "the window less N px" holds only where N was measured: measure the room the rest leaves instead.
   - Check a placement at every key size for every boss (one sweep), not the boss and size in the report.
+- **A black shadow the tower still drew** (Dec 13, [story](../docs/history/lessons.md#a-black-shadow-the-tower-still-drew-dec-13-2026)):
+  a rule about how something is drawn lives in the one function every drawing goes through (sprite.ts `frameKeys`), keyed by the data
+  itself (`Character.boss`, carried by every copy), never in a wrapper each place must remember to call or a list filled as some module
+  loads. Sweep every path that draws the thing (grep the drawing calls), not the screen in the report.
 - **A kept place is checked against what it promises** (Dec 8, [story](../docs/history/lessons.md#words-at-a-bosss-feet-kept-there-dec-8-2026)): a
   layout that keeps a placement (a line's bubble) re-checks every condition that placed it, not a looser one. Test it with the thing
   placed while the screen is still moving (an entrance, a crouch), then measured once it settles.
@@ -501,6 +505,14 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     after `goto` can race the app's first one: two guests, and the rows a test writes go on the one the page never plays as.
   - A "no wait" promise is checked by the server's own measure (the first answer already has the game, within its hold), never the
     test's wall clock: a loaded runner's round trips are not the server's wait.
+
+- **A beat skipped by a stalled page, and a bounce on empty squares** (Dec 13, [story](../docs/history/lessons.md#a-beat-skipped-by-a-stalled-page-and-a-bounce-on-empty-squares-dec-13-2026)):
+  - A moment's beats keep to the clock (every screen sees the same beat at the same time), so a page that draws nothing for seconds skips
+    them. A spec that watches for a short beat times the frames too (`watchFrames` in `e2e/helpers.ts`) and excuses a missed beat only when
+    a stretch with no frame covers its whole window, saying the stretches when it fails. Never excuse a beat without that proof.
+  - Before calling a flake a stall, check that the rules did the same as the passing retry (moves, events, line-up) and that the turn ran
+    its full length: a stalled page runs long, a cut-short moment runs short.
+  - A power that can come to nothing (no pick) still shows on something real: Big Boy's free bounce spots land on the crowd's pieces.
 
 ## Eric's rules hold
 

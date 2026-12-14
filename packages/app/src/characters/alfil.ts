@@ -945,6 +945,7 @@ const mammothSlam: Anim = lazyAnim(() => ({
 
 export const ALFIL: Character = {
   id: "alfil",
+  boss: true,
   name: "Alfil",
   w: W,
   h: H,

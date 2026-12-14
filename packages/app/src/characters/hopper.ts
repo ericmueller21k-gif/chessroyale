@@ -1109,6 +1109,7 @@ const raceLost: Anim = lazyAnim(() => ({
 
 export const HOPPER: Character = {
   id: "hopper",
+  boss: true,
   name: "Chub & Chirp",
   w: W,
   h: H,

@@ -760,6 +760,7 @@ const blizzard: Anim = lazyAnim(() => ({
 
 export const GINGERBREAD: Character = {
   id: "gingerbread",
+  boss: true,
   name: "Ginger",
   w: OX + 50 + 20,
   h: OY + GROUND + 5,

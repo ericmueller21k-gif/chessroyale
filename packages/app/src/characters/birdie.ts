@@ -979,6 +979,7 @@ const fall: Anim = lazyAnim(() => ({
 
 export const BOSS_BIRDIE: Character = {
   id: "boss-birdie",
+  boss: true,
   name: "Birdie",
   w: W,
   h: H,

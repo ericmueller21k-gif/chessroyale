@@ -1254,6 +1254,7 @@ const kingAttack: Anim = lazyAnim(() => (() => {
 
 export const SMUDGY: Character = {
   id: "smudgy",
+  boss: true,
   name: "Smudgy",
   w: W,
   h: H,

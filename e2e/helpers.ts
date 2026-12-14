@@ -635,6 +635,33 @@ export async function watchSpans(page: Page, what: Record<string, { selector: st
 }
 
 /**
+ * Starts timing the page's frames (for 120 s, as watchSpans): `stalls(ms)` then lists each stretch of at least `ms` with no frame
+ * drawn, as [from, to] on the page's clock (performance.now, as watchSpans' spans). A moment's beats keep to the clock (every
+ * screen sees the same beat at the same time), so a page that draws nothing for seconds skips the beats in between: a spec that
+ * watches for a short beat tells that apart from the beat never being drawn (Dec 13: main's Wrangler and Big Boy flakes).
+ */
+export async function watchFrames(page: Page) {
+  const tag = Math.random().toString(36).slice(2);
+  await page.evaluate((tag) => {
+    const w = window as unknown as { __stalls?: Record<string, [number, number][]> };
+    const gaps: [number, number][] = [];
+    (w.__stalls ??= {})[tag] = gaps;
+    const end = performance.now() + 120_000;
+    let last = performance.now();
+    const frame = () => {
+      const now = performance.now();
+      if (now - last >= 250) gaps.push([last, now]);
+      last = now;
+      if (now < end) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, tag);
+  return {
+    stalls: (ms: number) => page.evaluate(([t, ms]) => (window as unknown as { __stalls: Record<string, [number, number][]> }).__stalls[t as string]!.filter(([a, b]) => b - a >= (ms as number)), [tag, ms] as const),
+  };
+}
+
+/**
  * Starts watching the page for a selector (and, optionally, text in another): `seen()` then says whether each ever
  * showed, however briefly. For things on screen for a moment (a piece burning for 1.5 s), so a test never misses one
  * by checking a beat too late.

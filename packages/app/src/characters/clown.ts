@@ -637,6 +637,7 @@ const funhouse: Anim = lazyAnim(() => ({
 
 export const CLOWN: Character = {
   id: "clown",
+  boss: true,
   name: "Boingo the Clown",
   w: 72,
   h: 94,

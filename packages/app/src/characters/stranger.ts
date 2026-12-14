@@ -1639,6 +1639,7 @@ export const STRANGER_LOCKED: Record<string, string> = Object.fromEntries(
 
 export const STRANGER: Character = {
   id: "stranger",
+  boss: true,
   name: "The Stranger",
   w: STRANGER_W,
   h: STRANGER_H,

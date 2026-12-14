@@ -82,7 +82,8 @@ describe("the circus tiger's still", () => {
   it("keeps his approved figure: everything but the balloons and their strings is the pixels Eric approved (d570e8f)", () => {
     // (His frame has headroom above the still's now: the still's 76 x 78 is `TIGER_STILL_BOX` in it, and nothing is drawn outside it.)
     const layers = tigerLayers().filter((l) => !l.part.startsWith("balloon:") && !l.part.startsWith("strings:"));
-    const img = renderFrame(TIGER, { layers, ms: 1 });
+    // (The drawing as Eric approved it, its ground shadow too. Where he's drawn the shadow is left out: sprite.ts `Character.boss`.)
+    const img = renderFrame({ ...TIGER, boss: undefined }, { layers, ms: 1 });
     const b = TIGER_STILL_BOX;
     const h = createHash("sha256");
     let outside = 0;

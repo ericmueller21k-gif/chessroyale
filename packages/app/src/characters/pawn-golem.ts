@@ -253,6 +253,7 @@ const attack: Anim = lazyAnim(() => ({
 
 export const PAWN_GOLEM: Character = {
   id: "pawn-golem",
+  boss: true,
   name: "The Pawn Golem",
   w: 120,
   h: 78,

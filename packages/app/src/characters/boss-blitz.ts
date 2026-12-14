@@ -1114,6 +1114,7 @@ const jkLaugh: Anim = lazyAnim(() => ({
 
 export const BOSS_BLITZ: Character = {
   id: "dash",
+  boss: true,
   name: "Dash",
   w: W,
   h: H,

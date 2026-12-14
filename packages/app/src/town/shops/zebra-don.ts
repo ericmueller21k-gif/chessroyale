@@ -426,6 +426,7 @@ const sitScoff: Anim = lazyAnim(() => ({
 
 export const BOSS_ZEBRA: Character = {
   id: "boss-zebra",
+  boss: true,
   name: "Don Dough",
   w: W,
   h: H,
