@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { STORM_SCENE } from "@chessroyale/chess";
 import { STRANGER_FAREWELL } from "../packages/app/src/town/shops/tower-floor.ts";
-import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
+import { STRANGER_BLADE_FALL_LINES, STRANGER_BLADE_LINES, STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
 import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
@@ -831,5 +831,95 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
   expect(after.banners.filter((b) => /QUEEN SLAIN/.test(b))).toEqual([]);
   expect(await page.evaluate(() => ((window as any).__soundLog as string[]).some((l) => l.startsWith("strangerCyclonePoof:")))).toBe(true);
   expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.cyclone?.squares ?? [])).not.toContain(fake!.to);
+  expect(errors).toEqual([]);
+});
+
+test("his Soul Blade (?power=soulblade; built, on no floor yet): its banner, his hop to his own bishop, the stab, the lift, the tear, the halves taken into his blades, his leap and combo on your rook, the shatter; both pieces gone, then his move", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // (Every frame from the start, recorded in the page: its stages, what the scene draws (his piece whole, its halves, your rook, the
+  // shards), the board's own drawing on the two squares, his figure's box, his text box's lines, the banners.)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__soundLog = [];
+    w.__sb = { stages: [] as string[], drawn: [] as string[], squares: null as null | { minor: string; rook: string }, board: [] as string[], off: [] as number[][], twice: 0, lines: [] as string[], banners: [] as string[] };
+    const look = () => {
+      const pm = document.querySelector(".pm-soulblade");
+      if (pm) {
+        const stage = pm.getAttribute("data-stage") ?? "";
+        if (w.__sb.stages.at(-1) !== stage) w.__sb.stages.push(stage);
+        const minor = pm.getAttribute("data-square");
+        const rook = pm.getAttribute("data-rook");
+        if (minor && rook) w.__sb.squares = { minor, rook };
+        for (const el of pm.querySelectorAll("piece[data-piece], .sg-shard")) {
+          const k = el.getAttribute("data-piece") ?? "shard";
+          if (!w.__sb.drawn.includes(k)) w.__sb.drawn.push(k);
+        }
+        // (His figure whole on the screen, every frame: Eric's rule, sprites always on screen; and one of him at a time.)
+        for (const el of pm.querySelectorAll(".sg-fig")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1)) w.__sb.off.push([Math.round(r.left), Math.round(r.top), Math.round(r.right)]);
+        }
+        if ([...document.querySelectorAll(".boss-char.ch-stranger .boss-char-sprite")].some((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== "hidden")) w.__sb.twice++;
+        // (The board's own drawing on the two squares, by stage: "stage:minor's piece|rook's piece".)
+        if (minor && rook) {
+          const at = (sq: string) => document.querySelector(`.hb-board piece[data-square="${sq}"]:not(.fading)`)?.className.replace(/\s*pg-\S+/g, "").trim() ?? "";
+          const row = `${stage}:${at(minor)}|${at(rook)}`;
+          if (w.__sb.board.at(-1) !== row) w.__sb.board.push(row);
+        }
+      }
+      const said = document.querySelector(".bc-bubble")?.textContent?.trim() ?? "";
+      if (said && w.__sb.lines.at(-1) !== said) w.__sb.lines.push(said);
+      for (const b of document.querySelectorAll(".fight-banner, .power-banner")) {
+        const text = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (text && !w.__sb.banners.includes(text)) w.__sb.banners.push(text);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=stranger&wip=1&power=soulblade`);
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
+  await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
+  expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.ult)).toBe("soulblade");
+  // Your two moves, quiet ones; it's warned as your 2nd turn begins and comes at the start of his turn after it.
+  const first = await turnIn(page);
+  await submitMove(page, moveBut(first, null)!, first.fen);
+  const second = await turnIn(page);
+  expect(second.turn).toBe(2);
+  expect(second.kinds).toContain("warn");
+  await submitMove(page, moveBut(second, null)!, second.fen);
+  const bladeOf = () => page.evaluate(() => (window as any).match?.boss?.powers?.stranger?.blade ?? null);
+  await expect.poll(async () => !!(await bladeOf()), { timeout: 60_000 }).toBe(true);
+  const blade: { at: number; before: string; minor: string; piece: string; rook: string } = await bladeOf();
+  const white = second.fen.split(" ")[1] === "w";
+  expect(blade).toMatchObject({ at: 2, piece: "b" });
+  expect(new Chess(blade.before).get(blade.minor as any)).toMatchObject({ type: "b", color: white ? "b" : "w" });
+  expect(new Chess(blade.before).get(blade.rook as any)).toMatchObject({ type: "r", color: white ? "w" : "b" });
+  await turnIn(page);
+  const seen: { stages: string[]; drawn: string[]; squares: { minor: string; rook: string }; board: string[]; off: number[][]; twice: number; lines: string[]; banners: string[] } = await page.evaluate(() => (window as any).__sb);
+  // Its scene in Eric's order.
+  const ORDER = ["banner", "hop", "draw", "stab", "lift", "skewer", "tear", "absorb", "charge", "leap", "combo", "shatter", "back", "done"];
+  expect(seen.stages).toEqual(ORDER.filter((x) => seen.stages.includes(x)));
+  for (const stage of ORDER.slice(0, -1)) expect(seen.stages, stage).toContain(stage);
+  expect(seen.squares).toEqual({ minor: blade.minor, rook: blade.rook });
+  for (const k of ["whole", "left", "right", "rook", "shard"]) expect(seen.drawn, k).toContain(k);
+  expect(seen.off).toEqual([]);
+  expect(seen.twice).toBe(0);
+  // The board's own drawing: both pieces on their squares through the banner; his piece gone from his stab, your rook from his landing;
+  // both gone from the shatter until his move shows.
+  const rowAt = (stage: string) => seen.board.filter((r) => r.startsWith(`${stage}:`));
+  expect(rowAt("banner")[0]).toMatch(/:\S.*bishop\|.*rook$/);
+  for (const r of [...rowAt("lift"), ...rowAt("tear"), ...rowAt("absorb")]) expect(r, r).toMatch(/:\|.*rook$/);
+  for (const r of [...rowAt("shatter"), ...rowAt("back")]) expect(r, r).toMatch(/:\|$/);
+  // His banner by name, his two lines (as he lands by his piece, as your rook falls), the shatter's own sound.
+  expect(seen.banners.some((b) => /SOUL BLADE/.test(b) && /bishop for your rook/i.test(b))).toBe(true);
+  expect(seen.lines.some((l) => (STRANGER_BLADE_LINES as readonly string[]).includes(l))).toBe(true);
+  expect(seen.lines.some((l) => (STRANGER_BLADE_FALL_LINES as readonly string[]).includes(l))).toBe(true);
+  expect(await page.evaluate(() => ((window as any).__soundLog as string[]).some((l) => l.startsWith("strangerBladeShatter:")))).toBe(true);
+  // Once a battle: no second warning by your next turns.
+  expect(await page.evaluate(() => (window as any).match.boss.powers.ults)).toBe(1);
   expect(errors).toEqual([]);
 });
