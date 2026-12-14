@@ -1,3 +1,5 @@
+**Dec 14 08:05Z.** MERGED #1414 Hidden Boss stats (2b11af03; own run 1432/0/0); main watcher bh13m6lan. #1415: delta re-review done (Low: sign-up from a battle menu now leaves the battle; N2 trial first frame fixed properly); main merged in; head cce212af, CI watcher on it. Merge #1415 on green 0 flaky. Then: bloat sweep (Opus medium), guest-merge-code deletion follow-up.
+
 **Dec 14 07:50Z.** #1415 review: no High; M1/L1/L2/N2 fixed by director (881d3d6a; app 3685 tests + typecheck green); L3/L4/L5/N1/N3 left (in PR body). First CI run 1430/0 with 1 flaky (smudgy.spec.ts:376 drip sound, unrelated; watch on the new run). Delta re-review helper starting. #1414 CI watcher bvbdn2phz on 952aa6ce.
 
 **Dec 14 07:28Z.** #1414 delta re-review: 1 Low + nits fixed by director (952aa6ce: end-hold "left"; bosses.md); SIGNED_IN import reverted (pulls accounts into app/e2e typecheck). CI watcher bvbdn2phz; merge on green 0 flaky. #1415 review helper session_01JuCWRsZfUSVVCwqc8We1db running (xhigh alone).
