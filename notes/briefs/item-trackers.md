@@ -1,0 +1,25 @@
+# Item trackers ("Tally", working name): an item that counts your captures (Opus xhigh; full lane: odds, wallets, stored data)
+
+## Eric's words (Dec 14)
+"That stat track is a huge brain idea, let's do some for like pawns captured, knights captured etc. each transcendent item or rider
+has a small chance at one of these, we can start with those, and maybe the shop offers the ability to buy these and equip them to an
+item you own?" (Context: the director's ideas for giving bought items lasting value, inspired by CS:GO's StatTrak. Don't use
+Valve's name "StatTrak": it's their trademark. Pick our own plain name; "Tally" is the working one.)
+
+## The job: design + mockups first (Eric picks), then build behind `TRACKERS.enabled`
+1. **What it counts.** One stat per tracker: pawns, knights, bishops, rooks, queens captured (and maybe wins, checkmates). Decide what
+   "your capture" means in each mode: a move you played (duels, Classic, the tower, Boss alone), a crowd move you voted for that was
+   played (Crowd, raids, 50 v 50)? Counted only from the server's match record, never the client; which modes count (bots? solo
+   Boss alone? private lobbies?) so it can't be farmed; fair play's view (docs/areas/fairplay.md).
+2. **Which items.** Each copy (copies already carry color and purity: docs/areas/shop.md) can hold one tracker, its count starting at
+   0 and kept with that copy. Which item kinds show it (Eric: Transcendent items and riders first; then which others).
+3. **Drops.** A Transcendent item or a rider from a crate has a small chance to come with a tracker (its stat even, or weighted).
+   That changes crate odds: every odds panel, the FAQ and the Handbook show it (the crates' odds rules in shop.md); retried opens land
+   the same (`landedOn`).
+4. **The shop.** A tracker sold for coins, attached to a copy you own (only one per copy; can it be moved or removed? price?).
+   Earned-first spending and returns as for every coin buy (docs/areas/payments.md).
+5. **Where it shows.** The count on the item (locker, profile, the match when worn: a small counter like "♞ 214"), a tick when it goes
+   up at a match's end. Mockups on a phone and a computer first; every key size.
+6. **Stored data.** The tracker and its count on the copy, through the ledger where it's value (a bought tracker), with a migration;
+   counted at the match's end in the same write as its other results.
+Read CLAUDE.md, docs/areas/{shop,payments,accounts,fairplay}.md and the item-builder agent first. Report with send_message; no PR.

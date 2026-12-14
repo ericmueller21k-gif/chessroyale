@@ -189,3 +189,5 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
   coins, any time), numbered limited editions (#37 of 500, retired for good), items that grow with use (a win counter, looks
   that level up). Eric then (00:30): he meant players selling off-site for money with us not involved: brief
   notes/briefs/friend-trades.md (parked until he says go).
+- Dec 14: Item trackers (Eric: "huge brain idea"): count pawns/knights/etc. captured; Transcendent items and riders get a small chance
+  of one; the shop sells trackers to put on an item you own. Brief notes/briefs/item-trackers.md (design + mockups first).
