@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { countFunnel, frontDoorSection, funnelCounts, funnelDay } from "../src/funnel.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
- * The front door's daily counts (Eric, Dec 3; funnel.ts): guest starts from the landing page, sign-ups, and sign-ups by a guest that had
- * already played. Numbers per day only, in `meta`.
+ * The front door's daily counts (Eric, Dec 3; funnel.ts): guest starts from the landing page and sign-ups. Numbers per day only, in
+ * `meta`. (Sign-ups by a guest that had played went with guests signing up in place, Dec 14.)
  */
 const T0 = Date.UTC(2026, 11, 3, 12);
 const DAY = 86_400_000;
@@ -18,15 +18,14 @@ async function fresh() {
 }
 
 describe("the front door's daily counts", () => {
-  it("a guest signing up counts a sign-up; one that had finished a game counts as after playing as a guest too", async () => {
+  it("sign-ups after playing as a guest, no longer counted (Dec 14): their old keys are skipped, and the ops page has no row for them", async () => {
     const { sql } = await fresh();
-    const quiet = await createGuest(sql, T0, "Quiet");
-    await signInWithIdentity(sql, quiet.user, "email", "quiet@example.com", {}, T0);
-    expect((await funnelCounts(sql, T0)).today).toEqual({ guest: 0, signup: 1, signupAfterGuest: 0 });
-    const player = await createGuest(sql, T0, "Player");
-    await recordResult(sql, player.user.id, { mode: "crowd", online: false, placement: 3, players: 100 }, T0);
-    await signInWithIdentity(sql, player.user, "google", "sub-1", {}, T0);
-    expect((await funnelCounts(sql, T0)).today).toEqual({ guest: 0, signup: 2, signupAfterGuest: 1 });
+    await countFunnel(sql, "signup", T0);
+    await sql.run("INSERT INTO meta (key, value) VALUES (?, '4')", `funnel:${funnelDay(T0)}:signupAfterGuest`);
+    const c = await funnelCounts(sql, T0);
+    expect(c).toEqual({ today: { guest: 0, signup: 1 }, week: { guest: 0, signup: 1 } });
+    expect(frontDoorSection(c)).toContain("<td>Sign-ups</td><td>1</td><td>1</td>");
+    expect(frontDoorSection(c)).not.toContain("after playing");
   });
 
   it("a brand-new account counts; signing in to an account that exists, or adding a way in, counts nothing", async () => {
@@ -36,7 +35,7 @@ describe("the front door's daily counts", () => {
     const g = await createGuest(sql, T0, "Guest");
     await signInWithIdentity(sql, g.user, "email", "owner@example.com", {}, T0);
     await signInWithIdentity(sql, owner, "google", "sub-2", {}, T0);
-    expect((await funnelCounts(sql, T0)).today).toEqual({ guest: 0, signup: 1, signupAfterGuest: 0 });
+    expect((await funnelCounts(sql, T0)).today).toEqual({ guest: 0, signup: 1 });
   });
 
   it("counts by UTC day: today's and the last 7 days' (today among them), never older", async () => {

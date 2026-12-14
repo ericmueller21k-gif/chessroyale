@@ -71,9 +71,8 @@ async function world() {
 }
 /** A signed-in account that may buy (its band answered 18+). */
 async function signedIn(sql: Sql, email: string, now = T0) {
+  // (One session: the guest's, now the account's. Only tests sign a guest up in place since #1415, and it keeps its session: Dec 14.)
   const user = await signInWithIdentity(sql, (await createGuest(sql, now, "Player")).user, "email", email, {}, now);
-  // (Its own session, as the API's sign-in gives one: signing a guest up in place ends the guest's, the review of #1193's S1.)
-  await createSession(sql, user.id, now);
   expect(await answerBand(sql, user.id, "18+", "US", now)).toMatchObject({ ok: true });
   return user;
 }
@@ -588,8 +587,8 @@ describe("a chargeback: never fought; the purchase's coins come back", () => {
   it("the 2nd closes the account: its sessions ended, buying greyed, its sign-in refused (closedSignIn); another account untouched", async () => {
     const { sql, db } = await world();
     const g = await createGuest(sql, T0, "Pia");
+    // (Its one session is the guest's, now the account's.)
     const pia = await signInWithIdentity(sql, g.user, "email", "pia@example.com", {}, T0);
-    await createSession(sql, pia.id, T0);
     await answerBand(sql, pia.id, "18+", "US", T0);
     const qu = await signedIn(sql, "qu@example.com");
     await buy(sql, pia, 200, "cs_test_pia_1");
