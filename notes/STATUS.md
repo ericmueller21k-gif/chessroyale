@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14 ~23:20Z: Eric answered both open asks
+- Hidden Boss child tops out at 2000: PR #1428 (claude/hidden-boss-child-top; start 1800, +30 x7, looks timing kept; light). CI watcher bknv234cc. Merge on own green 0 flaky.
+- Podium: Eric asked "Podium?"; made the call (feedback_obvious_calls): dropped the podium's duplicate rank box: PR #1429 (claude/podium-no-rank-box; targeted; key-size sheets checked; crowd.spec podium test passed locally). Merge on own green 0 flaky.
+- H2 starved-runner study running (session_01JuCWRtpkbb8ZLR6LguDmAt). Nothing waiting on Eric.
+
 ## Dec 14 22:45Z: H2 starved-runner study started
 - session_01JuCWRtpkbb8ZLR6LguDmAt (Opus high, read-only; brief notes/briefs/starved-runner.md, now with town-street-render:515 from #1421). Reports by send_message. Monday sweep (Dec 14 05:52Z) otherwise closed: Q1 open-pr.sh, Q3 #1416, H1 #1417 merged; Q2 branch delete is Eric's click.
 
