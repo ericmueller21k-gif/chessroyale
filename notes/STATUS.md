@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14 ~19:40 UTC: main b6be67da green and live
+- main 8f96de7b (#1426) and b6be67da (#1427): both 1431/0/0, 0 flaky. b6be67da36f4 live, /api/status paused [] banner null.
+- Queue empty: no open PRs, no helpers. Waiting on Eric: Hidden Boss child's top height; podium "+18 RP". Scoresheets parked.
+
 ## Dec 14, ~19:05 UTC
 - #1427 MERGED (b6be67da; PR run 58/0/0). Main watchers on 8f96de7b and b6be67da. No helpers, no open PRs. Eric open: Hidden Boss child top, podium "+18 RP".
 
