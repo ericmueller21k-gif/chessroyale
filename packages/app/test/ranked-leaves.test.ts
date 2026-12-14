@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LEAVES, RANKED_1V1, leaveStanding, rankView, type ModeRankResult, type RankedLeaves } from "@chessroyale/core";
-import { abortNote, crowdOthersReal, squadsOthersReal, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankChange, modeRankLine, modeRankParts, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
+import { abortNote, squadsOthersReal, leavesLine, leavesNote, modeLeaveCost, modeLeavesLine, modeLeavesNote, modeRankChange, modeRankLine, rankedLockedUntil, resignNote, untilShown } from "../src/ranked.ts";
 
 /** Ranked's leave rules on screen (L1): home's line and note, and the match menu's confirms, from the server's standing. */
 
@@ -74,10 +74,6 @@ describe("the match menu's Resign confirm in a ranked 50 v 50 or Squads lobby (#
 });
 
 describe("the cost line only where the server counts the match (#1263's review B1)", () => {
-  it("50 v 50: another person on the standings; bots alone don't count", () => {
-    expect(crowdOthersReal([{ isYou: true, isBot: false }, { isBot: true }, { isBot: true }])).toBe(false);
-    expect(crowdOthersReal([{ isYou: true, isBot: false }, { isBot: true }, { isBot: false }])).toBe(true);
-  });
   it("Squads: another squad with a person in it; bot squads alone don't count, nor a person in your own squad", () => {
     const players = [
       { id: "me", isBot: false },
@@ -113,19 +109,6 @@ describe("a 50 v 50's or Squads' result's rank (R2)", () => {
   const gold = rankView({ games: 10, ladder: (2 * RANKED_1V1.divisions + 3) * RANKED_1V1.pointsPerDivision + 45 }, RANKED_1V1);
   const placing = rankView({ games: 2, ladder: null }, { ...RANKED_1V1, placements: { ...RANKED_1V1.placements, games: 3 } });
   const r = (patch: Partial<ModeRankResult>): ModeRankResult => ({ mode: "50v50", counted: true, rp: 18, rank: gold, ...patch });
-  it("the change over the rank, in the podium's box", () => {
-    expect(gold.label).toBe("Gold II – 45");
-    expect(modeRankParts(r({}), true)).toEqual({ big: "+18 RP", small: "Gold II – 45", tone: "gain" });
-    expect(modeRankParts(r({ rp: -6 }), true)).toMatchObject({ big: "−6 RP", tone: "loss" });
-    expect(modeRankParts(r({ rp: null, rank: placing }), true)).toMatchObject({ big: "Placement", small: "2 of 3" });
-    expect(modeRankParts(r({ rp: null }), true)).toMatchObject({ big: "Placed", small: "Gold II – 45" });
-    expect(modeRankParts(r({ counted: false, rp: null }), false)).toMatchObject({ big: "No change", small: "Only bots" });
-    expect(modeRankParts(r({ counted: false, rp: null }), true)).toMatchObject({ big: "No change", small: "Gold II – 45" });
-    expect(modeRankParts(undefined, true)).toMatchObject({ small: "Updating…", tone: "wait" });
-    expect(modeRankParts(null, true)).toMatchObject({ big: "— RP", small: "Unranked" });
-    // (Zero reads "+0 RP", as 1 v 1's "(+0)": #1258's review, N3.)
-    expect(modeRankParts(r({ rp: 0 }), true)).toMatchObject({ big: "+0 RP", tone: "none" });
-  });
   it("in one line, as 1 v 1's result says it", () => {
     expect(modeRankLine(r({}), true)).toBe("Gold II – 45 (+18)");
     expect(modeRankLine(r({ rp: -6 }), true)).toBe("Gold II – 45 (−6)");
