@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 09:55: #1421 reviewed (safe; 3 L left, in the body)
+- #1421 review: no H or M. L1 (enforced only by api.ts; optional follow-up), L2 (recast P10 when touched), L3: asked Eric whether he wants a guest-then-sign-up count back (an app flag at sign-in, nothing stored for guests). No push, so no delta review. Merge on the full e2e green with 0 flaky (watcher bz9jmv91j).
+
 ## Dec 14, 09:35: #1419 merged; sign-up-in-place follow-up started
 - #1419 merged at d772d7ff (own run 1431/0/0; check and unit green). Main watcher: bnza1maok.
 - Follow-up helper (Opus xhigh, alone): session_01JuCWRvsyd7Vbxqph9QUU4a, brief notes/briefs/delete-guest-signup-in-place.md. It also drops the funnel's signupAfterGuest row, which is always 0 now. Sign-ups still count through the new-account path.
