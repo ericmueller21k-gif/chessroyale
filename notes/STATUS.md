@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, ~17:55 UTC
+- Main cf7598b8 (#1422) 1431/0/0, live. #1426 red: shards 5-7 cancelled at the 60-min job limit after 40-51 min in GitHub's runner image setup (not tests; all ran green). Re-ran failed jobs once (watcher b0wdkf079); commented. Merge on green 0 flaky.
+
 ## Dec 14, ~16:55 UTC
 - #1422 guest sign-up count MERGED (cf7598b8; PR run 1431/0/0; delta review: can merge). Main watcher bmnxauyyr. Reviewers/helpers archived.
 - #1426 follow-up (claude/guest-mark-places 56ca2352, targeted): 6 French overseas codes, Swiss wording, every place named in the test. Watcher on CI; merge on own green 0 flaky.
