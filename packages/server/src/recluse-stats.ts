@@ -71,8 +71,8 @@ export type FightKind = "room" | "tower" | "party" | "raid" | "final";
 export type FightOutcome = "won" | "lost" | "draw" | "none";
 /**
  * How it ended: on the four boards ("boards"); else his form's end: a mate (either way; an admin's 🏆 too, a test fight), the bullet
- * clock ("time"), a draw by the rules ("draw"), the moves run out ("moves": bossMaxMoves, a draw), nobody left to finish it ("left"),
- * or no result ("none").
+ * clock ("time"), a draw by the rules ("draw"), the moves run out ("moves": bossMaxMoves, the engine's verdict
+ * deciding it either way), nobody left to finish it ("left": phase 2 too, when everyone left and it was wrapped up), or no result ("none").
  */
 export type FightEnd = "boards" | "mate" | "time" | "draw" | "moves" | "left" | "none";
 
@@ -116,6 +116,11 @@ export interface FightStart {
   childPlies?: number;
   /** His bullet clock ran out (set as the match ends: the runner keeps it for that event only, never in what's stored). */
   timedOut?: true;
+  /**
+   * Phase 2's boards handed to a bot as their person left (lobby.ts leaveMatch): the bot's id → the person's player id, so a leaver's
+   * board keeps their seat and its hearts count (the review of #1414, M1).
+   */
+  handed?: Record<string, string>;
 }
 
 /** A phase 2 board as the fight ended: who played it (a person's player id, or a bot's), its result, the hearts left and its moves. */
@@ -142,6 +147,8 @@ export interface FightEndIn {
   movesOut: boolean;
   /** Phase 1 ended with no result (his move never came: recluse1's `none`). */
   noResult: boolean;
+  /** Everyone had left, and the match was wrapped up early (lobby.ts wrapUpIfEmpty). */
+  left?: boolean;
   /** Moves on the board (both sides') in the form phase 1 ended in. */
   plies: number;
   /** Phase 2 (null: it never began): its boards, no result, and whether every board was won. */
@@ -192,7 +199,8 @@ export function fightRow(f: FightEndIn): FightRow {
   const { start } = f;
   const ratings = start.people.map((p) => p.rating).filter((r): r is number => typeof r === "number" && Number.isFinite(r));
   const seatOf = (player: string) => {
-    const i = start.people.findIndex((p) => p.player === player);
+    const who = start.handed?.[player] ?? player;
+    const i = start.people.findIndex((p) => p.player === who);
     return i >= 0 ? i : null;
   };
   const boards: FightBoard[] | null = f.phase2
@@ -208,16 +216,16 @@ export function fightRow(f: FightEndIn): FightRow {
   const [outcome, how]: [FightOutcome, FightEnd] = f.phase2
     ? f.phase2.noResult
       ? ["none", "none"]
-      : [f.phase2.beaten ? "won" : "lost", "boards"]
+      : [f.phase2.beaten ? "won" : "lost", f.left ? "left" : "boards"]
     : f.noResult
       ? ["none", "none"]
       : f.result === "crowd"
         ? // (His adult form beaten with no phase 2 to follow: a win. His child's fall that went no further: nobody left to finish it.)
           f.form === "adult"
-          ? ["won", "mate"]
+          ? ["won", f.movesOut ? "moves" : "mate"]
           : ["lost", "left"]
         : f.result === "boss"
-          ? ["lost", f.timedOut ? "time" : "mate"]
+          ? ["lost", f.timedOut ? "time" : f.movesOut ? "moves" : "mate"]
           : f.result === "draw"
             ? ["draw", f.movesOut ? "moves" : "draw"]
             : ["lost", "left"];
@@ -404,6 +412,15 @@ export function fightTables(sums: readonly FightSums[], bands: readonly number[]
 /** A strength setting in words, for its table's heading. */
 export function strengthLabel(s: FightStrength | null, raw = ""): string {
   if (!s) return `Settings: ${raw}`;
+  // (A row from an older shape of the settings: shown raw, never a broken page. The review of #1414, N2.)
+  try {
+    return strengthWords(s);
+  } catch {
+    return `Settings: ${raw}`;
+  }
+}
+
+function strengthWords(s: FightStrength): string {
   const child = s.child ? `Child: Maia ${s.child.start}, +${s.child.step} every ${s.child.everyPlies} moves, up to ${s.child.top}` : "No child form";
   const man = `Man: Maia ${s.man.maia} (level ${s.man.elo}), bullet ${s.man.bulletBank} s + ${s.man.bulletIncrement} s`;
   const p2 = `Phase 2: ${s.phase2.preset} (${s.phase2.nodes.toLocaleString("en-US")} nodes, ${s.phase2.windowCp} cp), ${s.phase2.hearts} hearts, ${s.phase2.bankSeconds / 60} min, ${s.phase2.slowMoveSeconds} s a move`;

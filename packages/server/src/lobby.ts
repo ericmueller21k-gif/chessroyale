@@ -1911,6 +1911,8 @@ export class LobbyCore {
       const bot = this.freshBot();
       this.r.bots.push(bot);
       recluseLobby.handOver(this.phase2Lobby, id, bot);
+      // (His measuring stick: the board keeps its person's seat and hearts in the fight's row. The review of #1414, M1.)
+      if (this.r.recluseFight) (this.r.recluseFight.handed ??= {})[bot.id] = id;
     } else if (p.alive) {
       how = why;
       const placement = runner.alive().length;
@@ -5463,6 +5465,7 @@ export class LobbyCore {
       timedOut: !!start.timedOut || runner.bossTimedOut,
       movesOut: boss.crowdMoves >= this.settings.bossMaxMoves,
       noResult: this.r.recluse1?.none !== undefined,
+      left: !!this.r.wrapped,
       plies: this.formPlies(),
       phase2: p2 ? { boards: p2.state.boards.map((b) => ({ player: b.player, result: b.result, hearts: b.hearts, plies: b.board.history.length })), noResult: !!p2.done?.noResult, beaten: !!p2.done?.beaten } : null,
     });

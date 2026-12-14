@@ -268,9 +268,15 @@ export class Lobby extends DurableObject<Env> {
     if (!left.length && !over) return;
     if (over) {
       rec.resultsSaved = true;
-      // (The Hidden Boss's measuring stick: his fight's row, written beside the results: recluse-stats.ts.)
-      const fight = core.recluseFight();
-      if (fight) rec.recluseRow = fight;
+      // (The Hidden Boss's measuring stick: his fight's row, written beside the results: recluse-stats.ts. A row that can't be built is
+      // counted and left out: it never stops the results. The review of #1414, L1.)
+      try {
+        const fight = core.recluseFight();
+        if (fight) rec.recluseRow = fight;
+      } catch (e) {
+        countCall("lobby.recluseRowFailed");
+        console.log(`lobby ${rec.code}: the Hidden Boss's fight row failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
     const at = Date.now();
     for (const r of [...left, ...(over ? core.humanResults() : [])]) {

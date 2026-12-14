@@ -143,6 +143,8 @@ describe("a fight's row (fightRow)", () => {
         `Phase 2: ${RECLUSE_ONLINE.strength} (${p2.nodes.toLocaleString("en-US")} nodes, ${p2.windowCp} cp), ${RECLUSE_PHASE2.hearts} hearts, ${RECLUSE_PHASE2.bankSeconds / 60} min, ${RECLUSE_PHASE2.slowMoveSeconds} s a move`,
     );
     expect(strengthLabel({ ...CHILD, child: null })).toMatch(/^No child form · Man: /);
+    // (A row from an older shape of the settings: its raw JSON, never a broken page. The review of #1414, N2.)
+    expect(strengthLabel({ child: null } as unknown as typeof CHILD, '{"child":null}')).toBe('Settings: {"child":null}');
     expect(strengthLabel(null, "{bad")).toBe("Settings: {bad");
   });
 
@@ -153,6 +155,28 @@ describe("a fight's row (fightRow)", () => {
     const row = fightRow(e);
     expect([row.outcome, row.how, row.boardsWon, row.heartsLost, row.manBeaten]).toEqual(["lost", "boards", 3, 8, 1]);
     expect(JSON.parse(row.detail).boards[0]).toEqual({ seat: 0, result: "lost", how: "slow", hearts: 0, plies: 18 });
+  });
+
+  it("a person who left phase 2: the bot the lobby handed their board to plays it under the person's seat, and their hearts count (the review of #1414, M1); everyone gone reads \"left\"", () => {
+    const e = end({ start: start({ handed: { rb7: "p1" } }), left: true });
+    e.phase2!.beaten = false;
+    e.phase2!.boards[0] = { player: "rb7", result: { winner: "boss", how: "slow" }, hearts: 5, plies: 18 };
+    const row = fightRow(e);
+    expect(JSON.parse(row.detail).boards[0].seat).toBe(0);
+    expect([row.outcome, row.how, row.heartsLost]).toEqual(["lost", "left", 3]);
+    // (A bot's id the lobby never handed a board to: a bot's board, no seat.)
+    e.start = start();
+    expect(JSON.parse(fightRow(e).detail).boards[0].seat).toBeNull();
+  });
+
+  it("the moves run out with a winner (the engine's verdict at bossMaxMoves): \"moves\" either way (the review of #1414, L2)", () => {
+    const p1 = (o: Partial<FightEndIn>) => {
+      const r = fightRow(end({ phase2: null, start: start({ childPlies: 40 }), ...o }));
+      return [r.outcome, r.how];
+    };
+    expect(p1({ form: "adult", result: "boss", movesOut: true })).toEqual(["lost", "moves"]);
+    expect(p1({ form: "adult", result: "crowd", movesOut: true })).toEqual(["won", "moves"]);
+    expect(p1({ form: "adult", result: "boss", timedOut: true, movesOut: true })).toEqual(["lost", "time"]);
   });
 
   it("phase 1's ends: the child's mate, the man on time, the moves run out, a draw, nobody left, no result, and the man beaten with no phase 2", () => {

@@ -1675,6 +1675,23 @@ describe("his strength and his slow moves online (Dec 7: Eric's playtest of Dec 
 });
 
 describe("his measuring stick (Eric, Dec 13; recluse-stats.ts): each fight's row, written beside its results", () => {
+  it("phase 2's leavers keep their seats (the bot that plays their board on is theirs in the row), and everyone gone reads \"left\" (the review of #1414, M1 and L2)", () => {
+    const F = roomFight(2, 2, { engine: true });
+    F.beatAdult();
+    F.toBoards();
+    const mine = F.p2().state.boards.map((b) => b.player);
+    expect(mine.filter((p) => p === "p1" || p === "p2")).toHaveLength(2);
+    F.core.message("p2", { t: "resign" });
+    F.core.message("p1", { t: "resign" });
+    expect(F.core.record.phase).toBe("results");
+    const row = F.core.recluseFight()!;
+    expect(row).toBeTruthy();
+    const seats = (JSON.parse(row.detail) as { boards: { seat: number | null }[] }).boards.map((b) => b.seat);
+    // (Each person's board under their own seat, though a bot plays it now; the bots' boards none.)
+    expect(seats).toEqual(mine.map((p) => (p === "p1" ? 0 : p === "p2" ? 1 : null)));
+    expect([row.outcome, row.how]).toEqual(["lost", "left"]);
+  });
+
   /** The lobby's Durable Object on a fake runtime over `d1`, holding the fight's record (as match-end-save.test.ts's). */
   const lobbyOver = async (d1: D1Database, rec: ReturnType<typeof roomFight>["core"]["record"]) => {
     let loading: Promise<unknown> = Promise.resolve();
