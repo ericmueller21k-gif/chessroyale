@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 09:45: main green on cf684700; #1416 merged
+- Main cf684700: 1431 passed, 0 failed, 0 flaky (the guest lockdown, the spec split, oneXpDay). Main runs to watch: 3a44b100 (#1420, byf8k4b84) and ff072be0 (#1416, the timings).
+- #1416 merged at ff072be0: ci-timings from cf684700's run, 140 specs; the shard test passes.
+- #1419: full e2e on 3b3446eb (bl22as8lc). Merge on green with 0 flaky. Then the follow-up: delete signInOnce's dead guest branch.
+
 ## Dec 14, 09:20: #1420 merged (fix for main's red)
 - #1420 merged 3a44b100 (own run 43/0/0). Main watchers: cf684700 (CI only), 3a44b100 (CI and deploy, byf8k4b84).
 - #1419: delta review no H/M; wording fixed in 3b3446eb; full e2e watcher bl22as8lc. Merge on green, 0 flaky, once main is green.
