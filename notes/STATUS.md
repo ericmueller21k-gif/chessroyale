@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, ~15:45 UTC
+- ERIC: shop color fills menu to chat on big windows ("why is that even a question"). Done by me: #1423 (claude/shop-bg-full-width 99d6c275, light lane; new check fails on main, passes with fix). Watcher b7bcsr5o7; merge on own green, 0 flaky.
+- LESSON: don't send Eric questions whose answer follows from his standing rules (fill/consistency across sizes): make the call and note it.
+
 ## Dec 14, 15:06 UTC
 - #1422 guest sign-up count OPENED (bce48914, full-e2e, subscribed). Builder archived. Review session_01JuCWRrcY627CxyhGpDpkJy (Opus xhigh, alone; brief review-guest-signup-count.md). Then fixes (fresh helper) + delta re-review, merge on own green 0 flaky.
 - Builder's calls: server sets HttpOnly hc_guest (30 d); privacy page gains an hc_guest line (UPDATED Dec 14). Follow-up noted: hc_emails cookie missing from the privacy page's cookie list (pre-existing).
