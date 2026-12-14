@@ -439,8 +439,8 @@ export async function pruneFriends(sql: Sql, now: number): Promise<void> {
 }
 
 /**
- * Everything friends keeps about an account, on either side (account deletion; a guest's account when its player
- * signs in to another). The two settings live on the users row and go with it.
+ * Everything friends keeps about an account, on either side (account deletion). The two settings live on the users row and go
+ * with it.
  */
 export async function deleteSocial(sql: Sql, userId: string): Promise<void> {
   for (const s of socialDeletes(userId)) await sql.run(s.sql, ...s.params);

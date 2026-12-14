@@ -606,8 +606,8 @@ describe("levels reached in a game whose pay rests on one device's word wait for
   });
 });
 
-describe("level rewards through a guest's merge (the outside review of Nov 10)", () => {
-  it("a guest's merge doesn't pay its levels again: the account is owed only levels neither was paid", async () => {
+describe("level rewards after a guest's merge from before Dec 14 (the outside review of Nov 10; the merge itself deleted Dec 14)", () => {
+  it("the account isn't paid the guest's levels again: an old merge's ledger legs name the guest's ledger id, and its levels count as paid", async () => {
     const { sql } = await world();
     const owner = await signedIn(sql, "owner@example.com");
     const guest = (await createGuest(sql, T0, "Guest")).user;
@@ -617,16 +617,23 @@ describe("level rewards through a guest's merge (the outside review of Nov 10)",
     // The account reaches level 2: level 2 paid to it.
     await setTestXp(sql, owner.id, 600, T0);
     expect((await grantXp(sql, owner.id, game("lobby:BBBBB:1")))?.rewards?.levels).toEqual([2]);
-    const before = await holdings(sql, guest.id);
-    const mine = await holdings(sql, owner.id);
-    await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 1);
+    // (The rows an old merge left in the database: the guest's XP moved to the account by an op `merge:<guest's ledger id>:xp:`.)
+    const [g, o] = [(await ledgerAccount(sql, guest.id))!.account, (await ledgerAccount(sql, owner.id))!.account];
+    const xp = await xpOf(sql, guest.id);
+    await sql.batch([
+      {
+        sql: `INSERT INTO ledger (op_id, leg, account, asset_kind, asset_id, delta, reason, source_id, created_at, nonce)
+              VALUES (?1, 0, ?2, 'xp', '', ?4, 'merge', NULL, ?5, 'old'), (?1, 1, ?3, 'xp', '', ?6, 'merge', NULL, ?5, 'old')`,
+        params: [`merge:${g}:xp:`, g, o, -xp, T0 + 1, xp],
+      },
+      { sql: "UPDATE wallets SET xp = xp + ? WHERE user_id = ?", params: [xp, owner.id] },
+      { sql: "UPDATE wallets SET xp = 0 WHERE user_id = ?", params: [guest.id] },
+    ]);
     // Together: 920 + 2,320 XP, level 7. Its next game pays level 6 only (before Nov 10: 4 and 6; level 4 the guest's again).
     expect(await xpOf(sql, owner.id)).toBe(3_240);
-    const next = await grantXp(sql, owner.id, game("lobby:CCCCC:1", 20, { now: T0 + 60 * MIN }));
-    expect(next?.rewards?.levels).toEqual([6]);
-    const after = await holdings(sql, owner.id);
-    expect(after.keys).toBe(mine.keys + before.keys + XP.levelKeys);
-    expect(after.crates["winter-1"]).toBe((mine.crates["winter-1"] ?? 0) + (before.crates["winter-1"] ?? 0) + XP.levelCrates);
+    const mine = await holdings(sql, owner.id);
+    expect((await grantXp(sql, owner.id, game("lobby:CCCCC:1", 20, { now: T0 + 60 * MIN })))?.rewards?.levels).toEqual([6]);
+    expect((await holdings(sql, owner.id)).keys).toBe(mine.keys + XP.levelKeys);
     // Nothing more at the game after.
     expect((await grantXp(sql, owner.id, game("lobby:DDDDD:1", 20, { now: T0 + 90 * MIN })))?.rewards?.levels ?? []).toEqual([]);
     expect(await ledgerMismatches(sql, owner.id)).toEqual([]);
@@ -713,34 +720,17 @@ describe("levels of 500 (Nov 20): what the levels of 1,000 paid is never paid ag
     expect(paid).toEqual([[], [10]]);
     expect(h).toEqual({ crates: { "winter-1": 5 }, keys: 5, picks: 0 });
   });
-
-  it("a guest's old levels, merged in, count as paid for the account", async () => {
-    const { sql } = await world();
-    const owner = await signedIn(sql, "owner@example.com");
-    const guest = (await createGuest(sql, T0, "Guest")).user;
-    await oldLevels(sql, guest.id, [2, 3]);
-    await setTestXp(sql, guest.id, 2_000, T0);
-    await setTestXp(sql, owner.id, 600, T0);
-    await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 1);
-    // (2,600 + 120 XP: level 6; the guest's old 2 and 3 are today's 2 and 4.)
-    expect((await grantXp(sql, owner.id, game("lobby:AAAAA:1", 14)))?.rewards?.levels).toEqual([6]);
-    expect(await ledgerMismatches(sql, owner.id)).toEqual([]);
-  });
 });
 
-describe("the account's data: the new rows through a merge, the download and deleting", () => {
-  it("a guest's series crates and boss picks join the account it signs in to; the download has them; deleting closes them", async () => {
+describe("the account's data: the new rows, the download and deleting", () => {
+  it("series crates and boss picks: the download has them; deleting closes them", async () => {
     const { sql } = await world();
     const owner = await signedIn(sql, "owner@example.com");
-    const guest = (await createGuest(sql, T0, "Guest")).user;
-    // (A guest earns where sign-in isn't set up: the local and e2e servers. From level 19, a game reaching 20: its pick.)
-    await setTestXp(sql, guest.id, 9_400, T0);
-    await grantXp(sql, guest.id, { ...game("lobby:AAAAA:1"), signedInOnly: false });
-    const before = await holdings(sql, guest.id);
+    // (From level 19, a game reaching 20: its pick.)
+    await setTestXp(sql, owner.id, 9_400, T0);
+    await grantXp(sql, owner.id, game("lobby:AAAAA:1"));
+    const before = await holdings(sql, owner.id);
     expect(before.picks).toBe(1);
-    const merged = await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 1);
-    expect(merged.id).toBe(owner.id);
-    expect(await holdings(sql, owner.id)).toEqual(before);
     expect(await ledgerMismatches(sql, owner.id)).toEqual([]);
     const d = (await accountDownload(sql, owner, T0 + 2)) as unknown as {
       xp: { seriesCrates: unknown[] };
@@ -749,8 +739,7 @@ describe("the account's data: the new rows through a merge, the download and del
     };
     expect(d.xp.seriesCrates).toEqual([{ crate: "winter-1", n: before.crates["winter-1"] }]);
     expect(d.shop.wallet.boss_picks).toBe(1);
-    // (The guest's own history stays under its dropped ledger id: the account's has the merge's legs in.)
-    expect(d.ledger.changes.filter((c) => c.reason === "merge").map((c) => c.asset_kind)).toEqual(expect.arrayContaining(["series_crate", "boss_pick", "keys", "xp"]));
+    expect(d.ledger.changes.map((c) => c.asset_kind)).toEqual(expect.arrayContaining(["series_crate", "boss_pick", "keys", "xp"]));
     await deleteAccount(sql, owner, T0 + 2);
     expect(await sql.all("SELECT * FROM series_crates")).toEqual([]);
     expect(await sql.all("SELECT * FROM wallets")).toEqual([]);

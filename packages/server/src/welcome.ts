@@ -210,6 +210,3 @@ export async function openWelcomeCrate(
   const item: ItemInstance = { id: it.id, def: it.def, color: it.color, ...(it.color2 ? { color2: it.color2 } : {}), blemish: it.blemish, seed: it.seed };
   return { ok: true, roll: { fischer: true, def: item.def, color: item.color, ...(item.color2 ? { color2: item.color2 } : {}), blemish: item.blemish, seed: item.seed }, item, again: true };
 }
-
-// (A guest signing in to an account: a guest never earns a Welcome Crate (the grant needs a signed-in account), so it has none to
-// bring; any row under its id is dropped with its ledger leg, never moved: ledger.ts, mergeMoves.)

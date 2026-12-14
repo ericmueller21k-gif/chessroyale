@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { LEAVES, RANKED_1V1, itemDef, placeLadder, rankView } from "@chessroyale/core";
-import { DELETED_ID, createGuest, ensureSchema, profile, publicProfile, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { DELETED_ID, createGuest, ensureSchema, profile, publicProfile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { equipLocker, lockerState, openCrate } from "../src/locker.ts";
 import { appeal, setCase } from "../src/fairplay.ts";
@@ -573,21 +573,6 @@ describe("keeping, the profile and the account", () => {
     expect(await duelGamesOf(sql, a.id)).toEqual([]);
   });
 
-  it("a guest signing in: its rank moves to an account without one, and its games with it", async () => {
-    const { sql, a, b } = await setup();
-    await recordDuel(sql, game(a.id, b.id, "1-0"));
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, T0);
-    await signInWithIdentity(sql, a, "email", "owner@example.com", {}, T0);
-    expect((await rankedRecordOf(sql, owner.id)).record).toMatchObject({ games: 1, wins: 1 });
-    expect((await rankedRecordOf(sql, a.id)).stored).toBe(false);
-    expect((await duelGamesOf(sql, owner.id))[0]!.white_id).toBe(owner.id);
-    // An account with a rank of its own keeps it.
-    const guest = (await createGuest(sql, T0, "Dee")).user;
-    await recordDuel(sql, game(guest.id, b.id, "0-1"));
-    await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0);
-    expect((await rankedRecordOf(sql, owner.id)).record).toMatchObject({ games: 1, wins: 1 });
-    expect(await sql.first("SELECT user_id FROM ranked_1v1 WHERE user_id = ?", guest.id)).toBeNull();
-  });
 });
 
 describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
@@ -729,7 +714,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     expect((await rankedLeaves(sql, a.id, t + 3 * MIN)).dodged).toBeNull();
   });
 
-  it("marks go after LEAVES.keepDays; the download has them, deleting erases them, a guest's go to the account", async () => {
+  it("marks go after LEAVES.keepDays; the download has them, deleting erases them", async () => {
     const { sql, a, b } = await setup();
     await recordDuel(sql, dodged(a.id, b.id, "w", { id: "old", endedAt: T0 }));
     await recordDuel(sql, dodged(a.id, b.id, "w", { id: "new", endedAt: T0 + 5 * 86_400_000 }));
@@ -739,12 +724,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     expect((await marksOf(sql, a.id)).map((m) => m.at)).toEqual([T0 + 5 * 86_400_000]);
     const data = (await accountDownload(sql, a, T0)) as { ranked1v1: { leaves: Record<string, unknown>[] } };
     expect(data.ranked1v1.leaves).toEqual([{ game: "new", at: new Date(T0 + 5 * 86_400_000).toISOString(), mode: "1v1", kind: "dodge", rp: 0 }]);
-    // A guest signing in: its marks become the account's.
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, T0);
-    await signInWithIdentity(sql, a, "email", "owner@example.com", {}, T0);
-    expect(await marksOf(sql, owner.id)).toHaveLength(1);
-    expect(await marksOf(sql, a.id)).toEqual([]);
-    await deleteAccount(sql, owner, T0);
+    await deleteAccount(sql, a, T0);
     expect(await sql.all("SELECT * FROM ranked_conduct")).toEqual([]);
   });
 
@@ -789,20 +769,6 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
     expect(await marksOf(sql, a.id)).toEqual([expect.objectContaining({ kind: "dodge", rp: 5 })]);
     // The win's points on top of the ladder after the fee: 395, not 400.
     expect(await ladderOf(sql, a.id)).toBe(395 + out!.w.change!.points!);
-  });
-
-  it("a guest's marks moved to an account with more games: still as many games back (in the window), never newer than now", async () => {
-    const { sql, a, b } = await setup();
-    // The guest: a leave in its first game, then a dodge.
-    await recordDuel(sql, game(a.id, b.id, "0-1", { id: "left", reason: "resign", moves: ["e2e4", "e7e5"], conduct: { w: "leave" } }));
-    await recordDuel(sql, dodged(a.id, b.id, "w", { id: "dodge", endedAt: T0 + 10 * MIN }));
-    expect(await marksOf(sql, a.id)).toEqual([expect.objectContaining({ kind: "dodge", games: 1 }), expect.objectContaining({ kind: "leave", games: 1 })]);
-    // The account: 30 ranked games of its own (it keeps its rank).
-    const owner = await signInWithIdentity(sql, null, "email", "owner@example.com", {}, T0);
-    await onLadder(sql, owner.id, 400, 30);
-    await signInWithIdentity(sql, a, "email", "owner@example.com", {}, T0);
-    expect((await marksOf(sql, owner.id)).map((m) => m.games)).toEqual([30, 30]);
-    expect((await rankedLeaves(sql, owner.id, T0 + 11 * MIN)).marks).toBe(2);
   });
 
   it("the profile carries the standing (null with the kill switch on)", async () => {

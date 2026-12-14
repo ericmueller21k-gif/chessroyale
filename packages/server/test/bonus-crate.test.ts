@@ -316,24 +316,20 @@ describe("the bonus crate: retries and opens at once", () => {
 });
 
 describe("the bonus crate: the account's data", () => {
-  it("a guest's bonus crates (it opens as anyone's) join the account it signs in to, still bonus ones; the download has them; deleting closes them", async () => {
+  it("bonus crates stay bonus ones; the download has them; deleting closes them", async () => {
     const { sql } = await world();
     const owner = await signedIn(sql, "owner@example.com");
-    const guest = (await createGuest(sql, T0, "Guest")).user;
-    await stockCrates(sql, guest.id, "winter-1", 2);
-    await openCrate(sql, guest.id, "winter-1", {}, T0, false, rid(), { bonus: force("beta-001") });
-    await openCrate(sql, guest.id, "winter-1", {}, T0, false, rid(), { bonus: force("boss-tiger") });
-    const before = await stock(sql, guest.id);
-    expect(before).toEqual({ series: { "beta-001": 1 }, boss: { "boss-tiger": 1 }, bonus: { "beta-001": 1, "boss-tiger": 1 }, keys: 1 });
-    const merged = await signInWithIdentity(sql, guest, "email", "owner@example.com", {}, T0 + 1);
-    expect(merged.id).toBe(owner.id);
-    expect(await stock(sql, owner.id)).toEqual(before);
+    await stockCrates(sql, owner.id, "winter-1", 2);
+    await openCrate(sql, owner.id, "winter-1", {}, T0, false, rid(), { bonus: force("beta-001") });
+    await openCrate(sql, owner.id, "winter-1", {}, T0, false, rid(), { bonus: force("boss-tiger") });
+    expect(await stock(sql, owner.id)).toEqual({ series: { "beta-001": 1 }, boss: { "boss-tiger": 1 }, bonus: { "beta-001": 1, "boss-tiger": 1 }, keys: 1 });
     expect(await ledgerMismatches(sql, owner.id)).toEqual([]);
     // Still bonus ones: opening them rolls nothing.
     const b = await openBossCrate(sql, owner.id, "boss-tiger", T0 + 2, false, rid(), { bonus: force(true) });
     expect(b.ok && b.bonus).toBeUndefined();
     const d = (await accountDownload(sql, owner, T0 + 3)) as unknown as { xp: { seriesCrates: { crate: string; n: number }[] }; ledger: { changes: { asset_id: string }[] } };
-    expect(d.xp.seriesCrates).toEqual([{ crate: "bonus:beta-001", n: 1 }]);
+    // (The Winter Crates opened leave their row at 0.)
+    expect(d.xp.seriesCrates).toEqual([{ crate: "bonus:beta-001", n: 1 }, { crate: "winter-1", n: 0 }]);
     expect(d.ledger.changes.some((c) => c.asset_id === "bonus:boss-tiger")).toBe(true);
     await deleteAccount(sql, owner, T0 + 4);
     expect(await ledgerMismatches(sql, owner.id)).toEqual([]);

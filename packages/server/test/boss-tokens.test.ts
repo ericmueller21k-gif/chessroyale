@@ -532,29 +532,3 @@ describe("admins' test grants", () => {
     expect(await call(env, "/api/locker/grant", { crate: "winter-1", crates: 5 }, playerCookie)).toEqual({ status: 404, body: { message: "Not found" } });
   });
 });
-
-describe("a guest signing in to an existing account", () => {
-  it("brings its tokens, keys, drops and unopened boss crates along (added up; the account's window counts the drops)", async () => {
-    const { sql, db } = memoryDb();
-    await ensureSchema(sql);
-    const a = await createGuest(sql, T0, "Owner");
-    const owner = await signInWithIdentity(sql, a.user, "email", "owner@example.com", {}, T0);
-    await grantTestItems(sql, owner.id, { boss: "tiger", tokens: 1, keys: 1 });
-    const guest = await createGuest(sql, T0, "Guest");
-    await grantTestItems(sql, guest.user.id, { boss: "tiger", tokens: 5, keys: 2 });
-    // (The guest buys a crate and keeps it unopened: it comes along too.)
-    expect((await buyBossCrate(sql, guest.user.id, babur.id, "tokens", T0)).ok).toBe(true);
-    await countBossBattle(sql, guest.user.id, T0, { battle: "AAAAA", rng: UNLUCKY });
-    await signInWithIdentity(sql, guest.user, "email", "owner@example.com", {}, T0 + MIN);
-    const held = await tokenHoldings(sql, owner.id);
-    expect(held.keys).toBe(3);
-    expect(Object.values(held.tokens).reduce((x, y) => x + y, 0)).toBe(4);
-    expect(drops(db, owner.id)).toBe(1);
-    expect(db.prepare("SELECT COUNT(*) AS n FROM boss_tokens WHERE user_id = ?").get(guest.user.id)).toEqual({ n: 0 });
-    // The moved drop fills the window's first place: an unlucky battle now drops nothing.
-    expect(await countBossBattle(sql, owner.id, T0 + 2 * MIN, { battle: "AAAAB", rng: UNLUCKY })).toBeNull();
-    expect((await lockerState(sql, owner.id)).keys).toBe(3);
-    expect(await bossCrateHoldings(sql, owner.id)).toEqual({ "boss-tiger": 1 });
-    expect(await bossCrateHoldings(sql, guest.user.id)).toEqual({});
-  });
-});

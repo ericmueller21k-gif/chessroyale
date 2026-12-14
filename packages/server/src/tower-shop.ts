@@ -26,8 +26,8 @@ import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opO
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
  *
  *   - **Tickets** are the wallet's `tickets` (an account's, for one climb: a climb's end takes them, Dec 8: tower.ts endTickets), moved
- *     only through the ledger (asset kind `tickets`), as coins and boss tokens are: a guest's join the account it signs in to (ledger.ts
- *     mergeMoves), deleting closes them (eraseMoves), the daily check reconciles them. A floor WON pays floorTickets(floor) once (ticketsOp: op `tower-tickets:<floor's fight id>:<ledger id>`),
+ *     only through the ledger (asset kind `tickets`), as coins and boss tokens are: deleting closes them (eraseMoves), the daily check
+ *     reconciles them. A floor WON pays floorTickets(floor) once (ticketsOp: op `tower-tickets:<floor's fight id>:<ledger id>`),
  *     however often its result is sent or written: the solo finish pays in its result's own batch, so a result taken is a floor paid
  *     (takeWithTickets; the review of #1276, M1), and a result sent again only answers what it paid (ticketsPaidFor); a party floor's
  *     match room pays each copy's holder before writing their copy (payTickets; tower.ts partyFloorWrite), as a crate floor's crate.
@@ -303,8 +303,8 @@ export async function carriedItemsOf(sql: Sql, userId: string): Promise<TowerIte
 /**
  * The items these accounts carry into a floor (v2, Dec 7: everything each holds, one of each item, each used at most once a floor), in the
  * order given and, for each, the card's order (cheapest first: core TOWER_ITEM_IDS): a party's START (tower.ts preparePartyFloor) and a
- * solo floor's (carriedItemsOf), `holder` each one's account. At most TOWER_SHOP.carry each (a guest's merged in could hold more: the
- * first ones). Accounts carrying none are left out. `idle` (a party's START): an account with a floor under way elsewhere carries none in,
+ * solo floor's (carriedItemsOf), `holder` each one's account. At most TOWER_SHOP.carry each (a guest's merged in before Dec 14 could hold
+ * more: the first ones). Accounts carrying none are left out. `idle` (a party's START): an account with a floor under way elsewhere carries none in,
  * since what it holds is in that floor (the delta review of #1316, n2: the same item used twice for one payment); the party still starts.
  */
 export async function carriedItems(sql: Sql, uids: readonly string[], opts: { idle?: boolean } = {}): Promise<{ item: TowerItemId; holder: string }[]> {
@@ -787,22 +787,6 @@ export async function sellTowerItem(
   if (out === "refused") return { status: 409, body: { message: shopClosed(after, body.party) ? TOWER_SHOP_LINES.closed : after.busy ? TOWER_SHOP_LINES.sellMidFloor : TOWER_SHOP_LINES.notHeld, shop: after } };
   return { status: 200, body: { sold: id, message: TOWER_SHOP_LINES.sold(def.name, pay), shop: after } };
 }
-
-/**
- * A guest's counter joins the account it signs in to, for the sign-in's one batch (accounts.ts): the account keeps its own roll (its
- * counter doesn't change under it), or takes the guest's if it has none. (Tickets and carried items move with the ledger: mergeMoves.)
- */
-export const towerShopMoves = (from: string, to: string): Stmt[] => [
-  // (The account keeps its own counter. The run the seal's hint was said for comes too (the review of #1305): the guest's runs move to
-  // the account (towerMoves), so the hint isn't said again in a run that heard it; an account that has a row keeps its own, or takes the
-  // guest's where it has none.)
-  stmt(
-    "INSERT INTO tower_shop (user_id, roll, at, hinted_run, refreshed, floor, shelf) SELECT ?, roll, at, hinted_run, refreshed, floor, shelf FROM tower_shop WHERE user_id = ? ON CONFLICT (user_id) DO UPDATE SET hinted_run = COALESCE(tower_shop.hinted_run, excluded.hinted_run)",
-    to,
-    from,
-  ),
-  stmt("DELETE FROM tower_shop WHERE user_id = ?", from),
-];
 
 /** Deleting the account: its counter's roll. (Its tickets and carried items close with the ledger: eraseMoves.) */
 export const towerShopDeletes = (userId: string): Stmt[] => [stmt("DELETE FROM tower_shop WHERE user_id = ?", userId)];

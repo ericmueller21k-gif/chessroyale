@@ -279,7 +279,7 @@ export interface XpGame {
   key: string;
   facts: Omit<XpFacts, "guest" | "banned">;
   cap?: WinCap;
-  /** Sign-in is set up here: a guest earns nothing (as boss tokens: guests could be many, merging into one account). */
+  /** Sign-in is set up here: a guest earns nothing (as boss tokens; since Dec 14 a guest has no row there). */
   signedInOnly: boolean;
   now: number;
   /** The kill switch PAUSE_REWARDS is on (Nov 9): no XP and no rewards for this game; the box says so. */

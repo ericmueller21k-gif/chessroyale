@@ -423,7 +423,7 @@ export async function setTestQuests(sql: Sql, userId: string, list: unknown, now
   return true;
 }
 
-/** An account's quest rows, gone (deleting the account; a guest's merge into the account it signs in to: the account keeps its own). */
+/** An account's quest rows, gone (deleting the account). */
 export const questDeletes = (userId: string): Stmt[] => ["quest_progress", "quests", "quest_days", "quest_games"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId));
 
 /**

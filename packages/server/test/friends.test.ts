@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAPACITY, FRIENDS } from "@chessroyale/core";
-import { createGuest, d1Sql, ensureSchema, publicProfile, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { createGuest, d1Sql, ensureSchema, publicProfile, recordResult, type Sql } from "../src/accounts.ts";
 import { dayOf, handleAccountApi } from "../src/api.ts";
 import {
   FRIEND_TEXT,
@@ -303,15 +303,6 @@ describe("keeping it tidy", () => {
     expect(await rows(sql, "friend_limits")).toBe(0);
   });
 
-  it("a guest who signs in to an existing account takes nothing of friends with them (their rows go)", async () => {
-    const { sql, ids } = await world();
-    const [a, b] = ids as [string, string];
-    await sql.run("UPDATE users SET email = 'bo@example.com' WHERE id = ?", b);
-    await sendRequest(sql, a, b, false, T0);
-    const guest = (await sql.first<{ id: string; name: string; icon: string; email: null; google_sub: null; created_at: number }>("SELECT id, name, icon, email, google_sub, created_at FROM users WHERE id = ?", a))!;
-    await signInWithIdentity(sql, guest, "email", "bo@example.com", {}, T0);
-    expect(await rows(sql, "friend_requests")).toBe(0);
-  });
 });
 
 describe("the friends API", () => {

@@ -709,30 +709,7 @@ describe("deleting the account, and Download my data", () => {
   });
 });
 
-describe("a guest's merge, and the reconciliation", () => {
-  it("a guest can't buy, but if one had a purchase its row would move with its coins on sign-in, and the two still agree", async () => {
-    const { sql } = await world();
-    const bo = await signedIn(sql, "bo@example.com");
-    await buy(sql, bo, 200, "cs_test_bo");
-    const { user: gus } = await createGuest(sql, T0, "Gus");
-    // (Made by hand, past the guards: a pending row, then its coins in through the ledger as a credit would.)
-    await sql.run("INSERT INTO purchases (session_id, ref, user_id, pack, coins, cents, created_at) VALUES ('cs_test_gus', 'r-gus', ?, 'coins-520', 520, 499, ?)", gus.id, T0);
-    const g = (await ledgerAccount(sql, gus.id))!;
-    await applyOp(sql, g, { id: "test:gus", reason: "test", now: T0, legs: [leg.coins(gus.id, 520), leg.purchase(gus.id, "r-gus", 520)] });
-    await sql.run("UPDATE purchases SET status = 'paid', paid_at = ? WHERE session_id = 'cs_test_gus'", T0);
-    await sql.run("INSERT INTO refunds (op_id, session_id, user_id, kind, status, created_at) VALUES ('refund:gus', 'cs_test_gus', ?, 'coins', 'done', ?)", gus.id, T0);
-    expect(await ledgerMismatches(sql, gus.id)).toEqual([]);
-
-    await signInWithIdentity(sql, gus, "email", "bo@example.com", {}, T0 + 1);
-    expect(await sql.all("SELECT session_id, user_id, remaining FROM purchases ORDER BY session_id")).toEqual([
-      { session_id: "cs_test_bo", user_id: bo.id, remaining: 200 },
-      { session_id: "cs_test_gus", user_id: bo.id, remaining: 520 },
-    ]);
-    expect(await sql.all("SELECT user_id FROM refunds")).toEqual([{ user_id: bo.id }]);
-    expect(await coinSplit(sql, bo.id)).toEqual({ coins: 720, bought: 720, earned: 0 });
-    expect(await ledgerMismatches(sql, bo.id)).toEqual([]);
-  });
-
+describe("the reconciliation", () => {
   it("covers the new kind: a purchase's remaining changed outside the ledger is found by the daily check and the backfill evens it", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");

@@ -30,8 +30,9 @@ import {
 
 /**
  * The Battle Tower's saving (docs/decisions/2026-11-18-battle-tower-design.md, section 5; docs/areas/battle-tower.md, "Saving"): a
- * climb is stored on the server, a guest's too (a guest is a server account: its cookie), so it's stopped after any floor and
- * continued later, on any device, and it moves to the account a guest signs in to (towerMoves, in the sign-in's one batch).
+ * climb is stored on the server, a guest's too where sign-in isn't set up (a guest is a server account there: its cookie), so it's
+ * stopped after any floor and continued later, on any device. A guest's stays with the guest when it signs in (nothing of a guest's
+ * moves to an account since Dec 14).
  * The rules are core's (tower.ts: newRun, startFloor, finishFloor, leaveFloor): this file only keeps their run, notes when each
  * floor began by the server's own clock, and takes a floor's result once, for the floor it started.
  *
@@ -262,7 +263,7 @@ export async function towerUnlocks(sql: Sql, userId: string): Promise<string[]> 
 /**
  * A boss's farewell seen (Eric, Nov 27: the first time you beat the Stranger, he's still in the floor room when you come back, says his two
  * lines and walks out; once): kept as a row of its own in `boss_unlocks` (`farewell:<boss>`, when it played to its end), so it needs no
- * new column, and it goes where the unlock goes (a guest's sign-in, deleting the account). A boss unlocked with no such row: his farewell
+ * new column, and it goes where the unlock goes (deleting the account). A boss unlocked with no such row: his farewell
  * is pending (GET /api/tower's `farewell`).
  */
 const FAREWELL = "farewell:";
@@ -479,7 +480,7 @@ const RUN_BEST = `MIN(MAX(peak, COALESCE(CASE WHEN json_valid(met) THEN json_ext
  * tickets to get you started"; docs/decisions/2026-12-08-tower-start-tickets.md): on a visit to the seal's shop (POST /api/tower/shop/visit,
  * as his page opens), every open climb of yours (your solo climb, your own party copy) that has won a floor (RUN_BEST: `peak` keeps a copy
  * taken back counting) and hasn't had them is paid TOWER_SHOP.startTickets, once: op `tower-start:<run id>`, its guard the same facts in its
- * own statement. A run is one account's and keeps its id through the sign-in merge, so a guest's climb is never paid again as the account's;
+ * own statement. A run is one account's and keeps its id (a guest's merged in before Dec 14 too), so a guest's climb is never paid again as the account's;
  * a party's members are each paid once, for their own copies. A host's guests hold no climb of theirs: nothing. Where signing in is set up,
  * only a signed-in account, as a floor's tickets. Null: nothing paid on this visit. With startTickets 0 (turned off) or anything but a
  * whole number above 0, nothing is ever paid or read: the ledger refuses a leg of 0 or a fraction, and his page must still open (the review
@@ -521,8 +522,7 @@ export async function payStartTickets(sql: Sql, userId: string, now: number, opt
  * party's room: partyFloorWrite), or replaced by a new one (newTowerRun; a party's new run: commitPartyFloor). A floor's pay, a buy, a sale
  * or a start-ticket visit just before it is taken with the rest; one just after finds the climb ended, 0 tickets and no items (ledger.ts
  * zeroStatements, zeroItemStatements), so a sale can't pay after it. The next climb's start tickets key on its own id, so starting over gains
- * nothing. A solo climb and a party copy open together share one purse: either one's end takes it all. Not the sign-in merge's abandoned
- * climb: a guest can't climb where signing in is set up (api.ts), so that never meets tickets or items there.
+ * nothing. A solo climb and a party copy open together share one purse: either one's end takes it all.
  */
 async function endHoldings(sql: Sql, userId: string, run: string, now: number, when: Cond): Promise<Stmt[]> {
   // (No ledger id: the account has never held a ticket or an item, which only the ledger moves.)
@@ -1246,61 +1246,6 @@ export async function towerResponse(request: Request, sql: Sql, userId: string, 
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-
-/**
- * A guest's climbs, bests and unlocks join the account it signs in to, for the sign-in's one batch (accounts.ts). Bests: the higher of each
- * kind's; unlocks: each one either holds. Two open runs of one kind: the higher floor stays open (the account's on a tie), the other is abandoned; then every run of
- * the guest's is the account's (one open each: the unique index holds). A party copy's `members` naming the guest (a party played
- * where signing in isn't asked for: local and tests) name the account instead: the same person, so the run's members can still climb
- * it together (Nov 20; deleting an account takes its id out of them: towerDeletes); a copy naming both names the account once. That
- * statement reads every party copy, so it's only in the batch when the guest holds a party copy (`party`: holdsPartyCopy, read before
- * the batch; in production never, as guests can't sit in a tower party: the review of #835, finding 8).
- */
-export const towerMoves = (from: string, to: string, now: number, opts: { party?: boolean } = {}): Stmt[] => [
-  stmt(
-    `INSERT INTO tower_best (user_id, kind, floor, at) SELECT ?, kind, floor, at FROM tower_best WHERE user_id = ?
-     ON CONFLICT (user_id, kind) DO UPDATE SET floor = excluded.floor, at = excluded.at WHERE excluded.floor > tower_best.floor`,
-    to,
-    from,
-  ),
-  stmt("DELETE FROM tower_best WHERE user_id = ?", from),
-  // (The bosses the guest unlocked are the account's too: the earlier unlock kept where both have one.)
-  stmt("INSERT INTO boss_unlocks (user_id, boss, at) SELECT ?, boss, at FROM boss_unlocks WHERE user_id = ? ON CONFLICT (user_id, boss) DO UPDATE SET at = MIN(at, excluded.at)", to, from),
-  stmt("DELETE FROM boss_unlocks WHERE user_id = ?", from),
-  stmt(
-    `UPDATE tower_runs SET status = 'abandoned', fight = NULL, updated_at = ? WHERE user_id = ? AND status = 'open'
-     AND EXISTS (SELECT 1 FROM tower_runs o WHERE o.user_id = ? AND o.kind = tower_runs.kind AND o.status = 'open' AND o.floor >= tower_runs.floor)`,
-    now,
-    from,
-    to,
-  ),
-  stmt(
-    `UPDATE tower_runs SET status = 'abandoned', fight = NULL, updated_at = ? WHERE user_id = ? AND status = 'open'
-     AND EXISTS (SELECT 1 FROM tower_runs g WHERE g.user_id = ? AND g.kind = tower_runs.kind AND g.status = 'open')`,
-    now,
-    to,
-    from,
-  ),
-  stmt("UPDATE tower_runs SET user_id = ? WHERE user_id = ?", to, from),
-  ...(opts.party
-    ? [
-        stmt(
-          `UPDATE tower_runs SET members = json_set(members, '$.uids', json((
-             SELECT json_group_array(CASE WHEN value = ? THEN ? ELSE value END) FROM json_each(tower_runs.members, '$.uids')
-             WHERE value <> ? OR NOT EXISTS (SELECT 1 FROM json_each(tower_runs.members, '$.uids') WHERE value = ?))))
-           WHERE kind = 'party' AND json_valid(members) AND EXISTS (SELECT 1 FROM json_each(tower_runs.members, '$.uids') WHERE value = ?)`,
-          from,
-          to,
-          from,
-          to,
-          from,
-        ),
-      ]
-    : []),
-];
-
-/** Whether this account holds a party copy, open or not (the sign-in merge's towerMoves `party`): one indexed read. */
-export const holdsPartyCopy = async (sql: Sql, userId: string): Promise<boolean> => !!(await sql.first("SELECT 1 AS x FROM tower_runs WHERE user_id = ? AND kind = 'party' LIMIT 1", userId));
 
 /** The last result taken, for the download: its outcome and floor (not the floor's id, the game's own). */
 function lastResult(text: string | null) {

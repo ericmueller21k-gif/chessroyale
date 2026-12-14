@@ -35,8 +35,8 @@ import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg,
  *     5 minutes or more passed between the two by the server's clock (its moves are the device's word, so they don't count: the
  *     review of #1192, S1). One open at a time per account (a new start replaces the last), and each counts once. Since Dec 3 it drops
  *     no token (SOLO_PAY.tokensPerDay 0, Eric's option 2): a record the replay takes can be sent again, so nothing a device reports pays.
- *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`): a guest's things move to the account it signs
- *     in to, so many guests could fill one account past the window's cap.
+ *   - Only signed-in accounts earn tokens where sign-in is set up (`signedInOnly`). (Until Dec 14 a guest's things moved to the account
+ *     it signed in to, so many guests could fill one account past the window's cap; since then a guest has no row there at all.)
  *
  * Tables (each an account's: account-data.ts, "bossTokens"): `boss_tokens` (how many of each boss's tokens an account holds),
  * `boss_token_drops` (every token a battle dropped: the rolling window counts these, and the result screen finds its battle's),
@@ -407,17 +407,6 @@ export async function grantTestItems(
   });
   return { ok: true };
 }
-
-/**
- * A guest's drops and open solo battle join the account it signs in to, for the sign-in's one batch: the drops come along, so the
- * account's window counts them; the account's own open battle wins. (Its tokens, crate keys and unopened boss crates move with their
- * ledger legs: ledger.ts, mergeMoves. Where sign-in is set up a guest earns none, so this moves nothing there.)
- */
-export const tokenMoves = (from: string, to: string): Stmt[] => [
-  stmt("UPDATE boss_token_drops SET user_id = ? WHERE user_id = ?", to, from),
-  stmt("INSERT OR IGNORE INTO solo_battles (user_id, id, started_at) SELECT ?, id, started_at FROM solo_battles WHERE user_id = ?", to, from),
-  stmt("DELETE FROM solo_battles WHERE user_id = ?", from),
-];
 
 /**
  * Drops are kept this long (the window needs a day; the rest is for a person looking into a question), then go. (Each drop's token

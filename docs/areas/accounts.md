@@ -58,9 +58,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   verified only when Google sends a real `true`. Signed in to an account without Google, adding one still attaches it to that account, and
   an account that has a Google account keeps it (another Google account with its address is its own account). `signInBan` checks the
   account a link would reach as the one signing in, and the account evasion makes (`evasionAccount`) never links, so a banned account's
-  admin ban is never written over as evasion. **A guest signing up in place** loses its session in the batch that gives it the
-  email or Google id, so a copied guest token is never the account's. **Two tabs at once** (Dec 4): a guest's merge into an account
-  fails as a whole if another tab signed the guest up meanwhile, and adding an email or Google account only fills an empty one (each
+  admin ban is never written over as evasion. **A guest never signs up in place** since Dec 14: the API passes only a signed-in account to a sign-in (`joining`), so a guest's new
+  email or Google id makes a new account (signInOnce's guest branch, its session delete and the `signupAfterGuest` count, is unreachable). **Two tabs at once** (Dec 4): adding an email or Google account only fills an empty one (each
   batch starts with a guard on the row, `stillSo`); a sign-in whose batch fails runs once more on the row as it is now, as if it had
   come second.
 - **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
@@ -103,16 +102,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   buy; its sign-in refusal comes with PR 9 (a TODO in `api.ts`).
 - **Nothing of a guest's carries to an account** (Dec 14): a sign-in joins only a signed-in account (`api.ts` `joining`): a new identity
   attaches to the account you're signed in to, or makes a new one; one that already belongs to an account switches you to it. A guest
-  session (from before Dec 14, or where sign-in isn't set up) signs in as if signed out. **The old merge, still in `accounts.ts` until a
-  follow-up removes it, can't be reached from the API:** it moved a guest's results, items, coins, crates, crate keys, boss tokens and Battle Tower
-  climbs and bests over (of two open climbs of a kind the higher floor stays, the account's on a tie; a party copy naming the guest names
-  the account instead: `towerMoves`, tower.ts) and deletes the
-  empty guest. That whole merge is one batch (one transaction): two sign-ins at once move the coins once, a buy in
-  another tab lands wholly before it or wholly after, and a failure moves nothing (`sign-in-races.test.ts`;
-  [docs/decisions/2026-10-16-sign-in-races.md](../decisions/2026-10-16-sign-in-races.md)). The guest's reports (made
-  and about it) and fair-play file move in the same batch (`fairPlayMoves`, [fairplay.md](fairplay.md)), so nothing
-  stays under the guest's id, where deleting the account couldn't reach it
-  ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
+  session (from before Dec 14, or where sign-in isn't set up) signs in as if signed out: the browser gets the account's session, and the
+  guest's row is left alone, nothing of it moved (the idle guests' purge erases it). **The guest merge is deleted** (Dec 14;
+  [2026-12-14-guest-merge-deleted.md](../decisions/2026-12-14-guest-merge-deleted.md)): until #1415 it moved a guest's results, items,
+  coins, crates, tokens, ranks, climbs, reports and fair-play and chat files to the account it signed in to, in one batch, and deleted
+  the guest. Rows it wrote stay as they are (the ledger's `merge` ops, which `owedLevels` still reads so a level is never paid twice;
+  fair play's "guest …" and chat's "merged" log lines). Tests: `accounts.test.ts`, "signing in: attaches to the guest, or switches to the
+  existing account as if signed out…"; `sign-in-races.test.ts`, "signed up by email, then Google…"; `rewards.test.ts`, "level rewards after
+  a guest's merge from before Dec 14…".
 - **Sign-in buttons appear only once their secrets are set** (`/api/auth/config`): `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET` for Google, `RESEND_API_KEY` for email. They live in the account's Secrets Store (bound in
   `wrangler.jsonc`, `secrets_store_secrets`); `withSecrets()` reads them from the store or as Worker secrets.
@@ -201,15 +198,15 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   on any other number until its guard is written). The grant answers `XpGrant.coins` (core's `PlayCoins`: play, bonus, the bonus's parts as earned, the step, the
   day's totals, or why none) and the result row keeps it (`results.coins`, JSON; NULL before Nov 25 and while rewards are paused), so
   `GET /api/xp` answers it. Ranked's own coins and Squads' placement coins are gone ([ranked.md](ranked.md), [squads.md](squads.md)).
-- **The coin boost and the Crate Bonus** (Nov 26; server `coin-boost.ts`; [shop.md](shop.md)): the wallet's `boost_crates`, `boost_minutes`, `crate_bonus`, moved only by the ledger (kinds `boost_crate`, `boost_min`, `crate_bonus`; merged, erased and downloaded with the wallet). A daily's completion op carries its drop's leg (rolled from the op's key); `boost-open:<ledger id>:<request>` opens a crate; `boost:<game>:<ledger id>` (reason `coin-boost`, after the game's coins settle, guarded by the minutes left and the coin ops' amounts; refused, worked out again up to 3 times) pays a game's extra once; `lvlbonus:<level>:<ledger id>` (reason `crate-bonus`) doubles a paying level's crates beside its `lvl:` op. The grant answers `PlayCoins.boost` and `XpRewards.doubled` / `QuestPaid.boost`, `crateBonus`.
+- **The coin boost and the Crate Bonus** (Nov 26; server `coin-boost.ts`; [shop.md](shop.md)): the wallet's `boost_crates`, `boost_minutes`, `crate_bonus`, moved only by the ledger (kinds `boost_crate`, `boost_min`, `crate_bonus`; erased and downloaded with the wallet). A daily's completion op carries its drop's leg (rolled from the op's key); `boost-open:<ledger id>:<request>` opens a crate; `boost:<game>:<ledger id>` (reason `coin-boost`, after the game's coins settle, guarded by the minutes left and the coin ops' amounts; refused, worked out again up to 3 times) pays a game's extra once; `lvlbonus:<level>:<ledger id>` (reason `crate-bonus`) doubles a paying level's crates beside its `lvl:` op. The grant answers `PlayCoins.boost` and `XpRewards.doubled` / `QuestPaid.boost`, `crateBonus`.
 - **The Battle Tower's Tickets** (Dec 5; server `tower-shop.ts`; [battle-tower.md](battle-tower.md), "Tickets and the seal's shop"): the wallet's
-  `tickets` and the items you carry (`tower_items`, a count per item), moved only by the ledger (kinds `tickets`, `tower_item`; merged, erased
+  `tickets` and the items you carry (`tower_items`, a count per item), moved only by the ledger (kinds `tickets`, `tower_item`; erased
   and downloaded with the wallet and the tower's store). `tower-tickets:<floor's fight id>:<ledger id>` (reason `tower-floor`) pays a floor won
   once (the seal's counter, `tower_shop.roll`, moves with every floor's end since v2, Dec 7, outside the ledger, and so do the spots bought
   at it, `tower_shop.shelf`, Dec 8); `tower-buy:<ledger id>:<request>` (reason `tower-shop`) is a buy and `tower-sell:<ledger
   id>:<request>` (reason `tower-sell`) a sale back to the seal for half its price, only in a climb (Dec 8). `tower-start:<run id>` (reason `tower-start`, Dec 8) pays a climb's
   `TOWER_SHOP.startTickets` once, on the first visit to the seal once it has won a floor (server tower.ts `payStartTickets`): keyed by the
-  run, which keeps its id through the sign-in merge, so a guest's climb is never paid twice. `tower-end:<run id>` (reason `tower-end`, Dec 8)
+  run, so a climb is never paid twice. `tower-end:<run id>` (reason `tower-end`, Dec 8)
   takes the tickets and `tower-end:<run id>:<item>` each item held when that climb ends, however it ends, in the batch that ends it (server
   tower.ts `endHoldings`; ledger.ts `zeroStatements`, `zeroItemStatements`: one leg of minus the balance as the statement reads it, none when
   it's 0), so tickets and items last for one climb.
@@ -236,8 +233,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   `level:<n>` ops are levels of 1,000: counted as today's by reward, the nth crate and key and the nth pick (`paidLevels`), so none is
   paid again ([2026-11-20-levels-500.md](../decisions/2026-11-20-levels-500.md)). Both go through the ledger in the game's XP grant; what a game paid is kept on its result
   (`results.xp_rewards`) and shown on a card once the end screen's sequence ends (`components/RewardBox.tsx`; on the end screen only the crates and keys: the bar shows the level and the rows the quests, Nov 20). Since Nov 22 the card is centered in the crate screens' blue window and pops in as a crate's reveal, the crate and key big with their counts, and waits for you: **OK** (Escape, a tap outside) and **Go to inventory**, which opens your inventory (the shop screen's own Crates, Locker and Shop tabs, `components/InventoryLayer.tsx`) as a layer over the screen you're on: nothing under it unmounts (a Battle Tower run, a party), its Back, Escape or the phone's back gesture return you there, and if that screen moves on, the layer goes with it ([2026-11-22-inventory-layer.md](../decisions/2026-11-22-inventory-layer.md)). `PAUSE_REWARDS` grants
-  nothing ("Rewards are paused for a moment."). Merge adds the crates and picks; deleting closes them; the download has them. A level
-  a merged guest was paid counts as paid for the account (`owedLevels` reads the merge's ledger legs; Nov 10: it was paid again).
+  nothing ("Rewards are paused for a moment."). Deleting closes the crates and picks; the download has them. A level
+  a guest merged in before Dec 14 was paid counts as paid for the account (`owedLevels` reads the old merge's ledger legs; Nov 10: it was paid again).
 - **Quests** (Nov 9, phase 3; `server/quests.ts`, the rules in core's `quests.ts`, the numbers and pool `QUESTS` in settings.ts; decisions
   `2026-11-09-quests-*.md`): 2 dailies a day and a weekly a week, dealt lazily on the day's first read (GET /api/quests or a game's XP grant)
   from a seed of the account and the day, once (`quest_days`' nonce claim). Unfinished dailies carry over, topped up to 3 at most; the weekly
@@ -246,10 +243,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   completion (op `quest:<kind>:<quest id>:<ledger id>`: 300 XP a daily, some a Winter Crate; the weekly 1,500 XP, a crate and a key) go in the
   game's own XP batch, only for a counted game (online by the room's facts; solo only "finish games" quests and, for a solo Boss Battle (the result's `mode: "boss"`, quest mode `soloBoss`, Nov 10), the boss quests, with 3 of the server's minutes and only while its time XP is paid (not past the day's solo minutes); a
   win only when its win XP went in), so each quest pays once. Its XP is a part of the box ("Quest +300") and can level you up; the quests are in
-  the result's rewards (`XpRewards.quests`). Nothing while `PAUSE_REWARDS` is on. A guest's merge drops the guest's quests; deleting removes
+  the result's rewards (`XpRewards.quests`). Nothing while `PAUSE_REWARDS` is on. Deleting removes
   them; the download has them (store `quests`). The screens: [hub.md](hub.md) (the overlay opens by itself at most once per 12 hours after a close, `QUESTS.autoOpenGapHours`, Nov 24).
 - **Squads' placements** (unranked): a result with mode "squads" (placement 1, 2, 3 or 5 of 8 squads) and its reward: crates (Winter
-  Crates since Nov 9, in `series_crates`; before, counted in `wallets.crates`), carried over when a guest signs in (`grantReward`). Its
+  Crates since Nov 9, in `series_crates`; before, counted in `wallets.crates`; `grantReward`). Its
   coins since Nov 25 are play coins and the placement's bonus, with its XP (above).
 - **Admins** are the emails in `ADMIN_EMAILS` (a Worker variable or secret, never in the repo): the fair-play review
   page (chat moderation included), the boss battle's "Trigger ultimate (testing)" button, and the test switches in the
@@ -295,15 +292,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   Cloudflare's) the first time GET or POST `/api/me` sees the account (`profile`'s `country`), saved once, so travel or a VPN never changes
   it; XX and T1 save nothing. Settings → 1 V 1 ("Show my flag", "Country", grayed while off) posts `/api/me/flag {show?, country?}`, any
   account's, a guest's and a too-young device's too. GET `/api/me` answers `flag: {country, show}` (the country stored, even when another
-  load saved first). A guest signing in to an existing account carries its "Show my flag" off, and its country only where the account
-  has none. A resident's country is its own (`residentCountry`, saved by the residents route first: [fairplay.md](fairplay.md),
+  load saved first). A resident's country is its own (`residentCountry`, saved by the residents route first: [fairplay.md](fairplay.md),
   "Residents"). Others see it only in 1 v 1's strips ([ranked.md](ranked.md)). The download's account row has both; deleting removes the
   row. Tests: `server/test/country-flag.test.ts`, `residents.test.ts`, `residents-program.test.ts`.
 - **Names** pass the server's name filter (since Dec 3 chat's list, and no invisible characters or direction overrides:
   [chat.md](chat.md), "Moderation"; one check, `accounts.ts` `checkName`): a profile can't take such a name, and a lobby or Squads
   seat asked for with one is "Player N". A moderator can reset a name and icon from the player's page on fair play's review page,
   and the reset holds (`users.name_held`, Dec 3): the player can't change either until a moderator lets them. A lobby seat takes its
-  account's name as the player joins. A held guest signing in to an account holds the account, its name and icon reset (`chatModMoves`).
+  account's name as the player joins.
   **"HunChess" and staff's words in a name are staff's only** (Eric, Nov 27 and Dec 3; `isReservedName`, read as the filter reads
   names: Moderator, Admin, Mod, Staff, Support, System): a non-admin's profile change to one is refused, a new guest under one is
   "Player", a non-admin's lobby seat under one is "Player N". Admins keep them.
@@ -312,7 +308,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   - **The download:** GET `/api/me/data` answers a JSON file of everything kept about the account (every store's rows,
     the global chat's lines from the live hub). It leaves out who has blocked them and fair play's detection records
     (on request, by email). Ranked's marks for leaving early (`ranked_conduct`, Nov 9) are in its `ranked1v1` part as
-    `leaves`; deleting erases them, and a guest's move to the account on sign-in ([ranked.md](ranked.md), "Leaving early").
+    `leaves`; deleting erases them ([ranked.md](ranked.md), "Leaving early").
   - **Deleting:** POST `/api/me/delete` `{confirm: "delete"}`, from the site's own origin, as JSON, after the app's
     confirmation. It removes everything personal in every store, in one batch (one transaction), and signs the
     account out on every device. The live hub forgets it (online, global chat lines). The app clears its local
@@ -330,16 +326,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   - **Ranked 1 v 1** (store `ranked1v1`: `ranked_1v1`, `ranked_1v1_games`; [ranked.md](ranked.md), "Data stored"):
     the download has the rank and the player's kept games (the opponent by name); deleting removes the rank and makes
     the player "deleted" in their opponents' games, and their side's rank points and hidden rating (`pre`) go once a game is slim
-    (at once in one already slim; Dec 2, the delta review of #1143). A guest's rank moves to the account on sign-in only if the account
-    has none.
+    (at once in one already slim; Dec 2, the delta review of #1143).
   - **The ledger** (store `ledger`: `ledger`, `ledger_accounts`; `ledger.ts`, Nov 6): the download has every change to the balances;
     deleting closes each balance in it and drops the account's random ledger id, so its rows stay naming nobody (append-only).
   - **Purchases** (store `purchases`: `purchases`, `refunds`; `purchases.ts`, Nov 26; [payments.md](payments.md)): the download has
     every purchase and refund (the refund's comment too), and the account's buying columns (`buy_band`, `buy_band_at`, `refund_count`, `hold_until`,
     `chargebacks`, `closed_at`, `closed_reason`, `held_taps`) in `account`. Deleting keeps both tables' rows as the shared `deleted`
     account's (sales records, for tax), their unspent coins closed in the ledger, a refund's comment erased, and with no key left that
-    joins them to the ledger (a purchase's `ref` set to NULL, a refund given a random op id). A guest can't buy; a
-    guest's merge would move any rows with their ledger legs. (Nothing is sold yet; the privacy page's lines come with PR 8.)
+    joins them to the ledger (a purchase's `ref` set to NULL, a refund given a random op id). A guest can't buy. (Nothing is sold yet; the privacy page's lines come with PR 8.)
   - **An erase that isn't the player's** (Dec 2): an admin's Erase of a closed or banned account and the schedule's erase of a closed one
     after its 90 days run the same `deleteAccount`, with an `EraseBy`: its `payments_log` row first in the batch, which refuses the whole
     batch if the account no longer qualifies or its fair-play case changed since the read; fair play's log names the admin or `schedule`.
@@ -374,7 +368,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 ## Data stored by friends (for the privacy page and account deletion)
 
 Every row is about two accounts; `deleteSocial(sql, userId)` (`friends.ts`) deletes an account's rows on both sides.
-A guest's merge into the account it signs in to runs its statements (`socialDeletes`), and so does deleting an account (`account-data.ts`, whose
+Deleting an account runs its statements (`socialDeletes`, `account-data.ts`, whose
 download has the account's own rows: friends, requests sent and received, blocks made, invites, the caps' counts). The privacy
 policy's "Friends" entry (`screens/Legal.tsx`) says the same in plain words.
 
@@ -423,7 +417,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | Purchases, refunds and the account's buying columns (D1): the checkout, the credit, earned-first spending, refundable | `packages/server/src/purchases.ts`, `ledger.ts`; [payments.md](payments.md) |
 | App side: Settings → ACCOUNT's download link and delete confirmation | `packages/app/src/components/AccountData.tsx`, `account.ts` (`deleteMyAccount`) |
 | Fair play's tables (made with the rest of the schema) | `packages/server/src/fairplay-schema.ts` |
-| The Battle Tower's climbs, bests and bosses unlocked there (`tower_runs`, `tower_best`, `boss_unlocks`), `/api/tower*`, its part of the merge, the download and deleting | `packages/server/src/tower.ts`, routed from `api.ts`; [battle-tower.md](battle-tower.md) |
+| The Battle Tower's climbs, bests and bosses unlocked there (`tower_runs`, `tower_best`, `boss_unlocks`), `/api/tower*`, the download and deleting | `packages/server/src/tower.ts`, routed from `api.ts`; [battle-tower.md](battle-tower.md) |
 | Friends: requests, blocks, invites, settings, caps (D1); the API (`/api/friends`, its kill switch) | `packages/server/src/friends.ts`, `friends-api.ts`; shared types `packages/core/src/friends.ts` |
 | App side: the friends list, actions, the invite toast, who's blocked | `packages/app/src/friends.ts`; screens on [hub.md](hub.md) |
 
@@ -439,18 +433,18 @@ offered, how long each answer lasts).
 
 - Quests: `packages/core/test/quests.test.ts` (what counts, the pool, seeded picks, the cap, countdowns, the toast's lines),
   `packages/server/test/quests.test.ts` (dealing, resets, carry-over, the reroll, progress per mode, paid once under replays and races,
-  the weekly, the pause, merge, download and delete, the API); `e2e/quests.spec.ts`.
+  the weekly, the pause, download and delete, the API); `e2e/quests.spec.ts`.
 - Purchases (Nov 26): `packages/server/test/purchases.test.ts` (the migration on a copy of the schema from before, the credit once,
-  earned first, the races, refundable, the download and deleting, a guest's merge), `packages/core/test/payments.test.ts`; [payments.md](payments.md).
+  earned first, the races, refundable, the download and deleting), `packages/core/test/payments.test.ts`; [payments.md](payments.md).
 - Play coins: `packages/core/test/play-coins.test.ts` (each rule, the steps, the day's 300, the 600 ceiling, solo, the reasons for none,
   the stored JSON), `packages/server/test/play-coins.test.ts` (once, replays and races, the day's caps with games at once, the XP day's
   boundary, held, the bonus's facts and the friends' lobby rule, the 50 v 50 scoreboard's top places), coins in `xp.test.ts`,
   `ledger.test.ts`, `ledger-do.test.ts` (a Squads lobby's, once after D1 was down), `duel-do.test.ts`; `e2e/xp.spec.ts` (a counted solo
   game's 22). The report: `npx tsx packages/sim/scripts/coin-report.ts` → `reports/coin-report.md`.
 - XP: `packages/core/test/xp.test.ts` (the rules, the fill), `packages/server/test/xp.test.ts` (granted once, races, the caps, each "No
-  XP" reason, the result row, the solo clock, merge, download and delete, each match room's facts); your own moves counting God King
+  XP" reason, the result row, the solo clock, download and delete, each match room's facts); your own moves counting God King
   turns: `packages/app/test/tower-keep.test.ts` (solo) and `packages/server/test/boss-powers-lobby.test.ts` (online); `e2e/xp.spec.ts`.
-- The Battle Tower: `packages/server/test/tower.test.ts` (the routes, a floor's result once, the merge, the download and deleting).
+- The Battle Tower: `packages/server/test/tower.test.ts` (the routes, a floor's result once, the download and deleting).
 - Unit: `packages/server/test/accounts.test.ts` (an in-memory SQLite, `memory-db.ts`); `ban-sign-in.test.ts` (each sign-in refused
   for a banned account and ban evasion, no session; [fairplay.md](fairplay.md)); `age-gate.test.ts` (Sign up behind the
   answer; Sign in with no question into an account that answered; asked first, with nothing written, for an unknown email or

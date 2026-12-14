@@ -58,35 +58,35 @@ import {
   cleanCountry,
   shownFlag,
 } from "@chessroyale/core";
-import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerMoves, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
-import { BOSS_TOKENS_SCHEMA, tokenMoves } from "./boss-tokens.ts";
+import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, lockerState, openingRng, type AdminCheck, type LockerState } from "./locker.ts";
+import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
-import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, mergeMoves, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
+import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
-import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, fairPlayMoves, keepIdentities } from "./fairplay-schema.ts";
+import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
-import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN, socialDeletes } from "./friends.ts";
+import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
-import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedMoves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
+import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
-import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeMoves, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
+import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
-import { XP_COLUMNS, XP_SCHEMA, abandonStatements, xpColumns, xpOf } from "./xp.ts";
+import { XP_COLUMNS, XP_SCHEMA, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
-import { QUESTS_COLUMNS, QUESTS_SCHEMA, questDeletes } from "./quests.ts";
-import { TOWER_COLUMNS, TOWER_SCHEMA, holdsPartyCopy, towerBests, towerMoves } from "./tower.ts";
-import { TOWER_SHOP_SCHEMA, towerShopMoves } from "./tower-shop.ts";
+import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
+import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
+import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
 import { cut16, nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
-import { chatModMoves, chatStanding, type ChatNotice } from "./chat-mod.ts";
+import { chatStanding, type ChatNotice } from "./chat-mod.ts";
 import { pointsBackNotice, type PointsBackNotice } from "./rank-protection.ts";
 import type { ChatBlock } from "@chessroyale/chess";
 
@@ -332,7 +332,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   { table: "fairplay_matches", column: "deep_done", type: "INTEGER" },
   // Crates earned (Squads' placement rewards, Oct 10, 2026), counted for when crates stop being free. Since Nov 9 (XP phase 2) crates
   // are held by series (ledger.ts, series_crates): a count here is turned into crates of the newest series as the locker is read
-  // (rewards.ts, seriesFromWallet), and nothing adds to it any more but a guest's merge.
+  // (rewards.ts, seriesFromWallet), and nothing adds to it any more (a guest's merge did until Dec 14, when it was deleted).
   { table: "wallets", column: "crates", type: "INTEGER NOT NULL DEFAULT 0" },
   // Crate keys (Nov 2, 2026: a boss crate takes one; an admin's test grant gives them): boss-tokens.ts.
   { table: "wallets", column: "crate_keys", type: "INTEGER NOT NULL DEFAULT 0" },
@@ -852,8 +852,8 @@ export async function resetNameAndIcon(sql: Sql, userId: string): Promise<void> 
 
 /**
  * Signs in with a Google account or an email address. If that identity already
- * has an account, you switch to it (and a guest account's results move over);
- * otherwise it's attached to the account you're on, or a new one if that
+ * has an account, you switch to it (a guest's row is left alone: nothing of it
+ * moves); otherwise it's attached to the account you're on, or a new one if that
  * account already has a different identity of the same kind.
  */
 export async function signInWithIdentity(
@@ -1000,66 +1000,23 @@ async function signInOnce(
   // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
   if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
   if (found) {
+    // (A guest signing in to an account, where sign-in isn't set up (api.ts passes only a signed-in account): as if signed out. The guest's
+    // row is left alone and nothing of it moves (Eric, Dec 14: docs/decisions/2026-12-14-guest-merge-deleted.md).)
     const { age_ok_at: _answeredAt, ...owner } = found;
     if (link) {
       // (Only while it still has no Google account: the guard fails the batch if another sign-in gave it one meanwhile.)
       await sql.batch([stmt("UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL", value, owner.id), stillSo("id = ? AND google_sub = ?", owner.id, value)]);
       owner.google_sub = value;
     }
-    if (current && current.id !== owner.id && !current.email && !current.google_sub) {
-      // A guest signing in to an existing account: its matches, items, coins, reports, fair-play and chat files and the rest join
-      // the account and the guest goes, in one batch (one transaction), so nothing lands halfway: a buy in another tab
-      // is wholly before it (and moves) or wholly after (and finds no guest wallet), two sign-ins at once move the wallet
-      // once, and a failure moves nothing (docs/decisions/2026-10-16-sign-in-races.md). Nothing stays under the guest's
-      // id, where deleting the account couldn't reach it, and a case can't be shed by signing in
-      // (docs/decisions/2026-10-16-integrity-followups.md).
-      await sql.batch([
-        // (Only while it's still a guest: another tab may have signed it up meanwhile, and a signed-up account is never deleted here.)
-        stillSo("id = ? AND email IS NULL AND google_sub IS NULL", current.id),
-        // (The guest's open solo game (xp.ts): if real (SOLO_ABANDON), recorded as left first, so the loss moves with its results; then
-        // taken off, as nothing could reach it under the guest's id.)
-        ...abandonStatements(current.id, {}),
-        stmt("DELETE FROM solo_games WHERE user_id = ?", current.id),
-        stmt("UPDATE results SET user_id = ? WHERE user_id = ?", owner.id, current.id),
-        ...fairPlayMoves(current.id, owner.id, now, await identityHashes(owner)),
-        ...chatModMoves(current.id, owner.id, now),
-        stmt(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, owner.id),
-        ...shopMoves(current.id, owner.id),
-        ...lockerMoves(current.id, owner.id),
-        ...tokenMoves(current.id, owner.id),
-        // (The balances themselves, with their ledger legs: ledger.ts.)
-        ...mergeMoves(current.id, owner.id, now),
-        // (The mode ranks, Nov 30: before rankedMoves, whose last step deletes the guest's marks left over.)
-        ...modeMoves(current.id, owner.id),
-        ...rankedMoves(current.id, owner.id),
-        // (Quests, Nov 9: the guest's go; the account keeps its own. What they paid is in the balances moved above.)
-        ...questDeletes(current.id),
-        // (The Battle Tower, Nov 19: the guest's climbs and bests; of two open runs of a kind, the higher floor's stays open.)
-        // (Its party copies' others name the account in its place: only read through when the guest holds a party copy.)
-        ...towerMoves(current.id, owner.id, now, { party: await holdsPartyCopy(sql, current.id) }),
-        // (The seal's counter, Dec 5: the account keeps its own; its tickets and carried items moved with the balances above.)
-        ...towerShopMoves(current.id, owner.id),
-        // (The guest's calls to the engine server today: the account's own count stands.)
-        stmt("DELETE FROM engine_calls WHERE user_id = ?", current.id),
-        stmt("DELETE FROM sessions WHERE user_id = ?", current.id),
-        ...socialDeletes(current.id),
-        // (The 1 v 1 flag, Dec 6: the guest's "Show my flag" off always carries, as it's the player's own choice; the guest's country
-        // only where the account has none, as the account's is its own pick or its first-seen guess. The review of #1290, M2.)
-        stmt("UPDATE users SET flag_off = 1 WHERE id = ? AND (SELECT flag_off FROM users WHERE id = ?) = 1", owner.id, current.id),
-        stmt("UPDATE users SET country = (SELECT country FROM users WHERE id = ?) WHERE id = ? AND country IS NULL", current.id, owner.id),
-        stmt("DELETE FROM users WHERE id = ?", current.id),
-      ]);
-      // (A held guest's hold is the account's now, its name and icon reset: chatModMoves.)
-      if (current.name_held) Object.assign(owner, await sql.first<Pick<User, "name" | "icon" | "name_held">>("SELECT name, icon, name_held FROM users WHERE id = ?", owner.id));
-    }
     if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
     // (A Google sign-in to an account: its Google id kept as fair play keeps a banned or pooled account's others, as one attached below
-    // is; nothing is written for any other account. Every time, not only as it's linked: a retry after a link that landed (its guest's
-    // merge failing on another tab's change) finds the account by its Google id, with no link left to see: the review of #1244, R4.)
+    // is; nothing is written for any other account. Every time, not only as it's linked: a retry after a link that landed (a later write
+    // failing) finds the account by its Google id, with no link left to see: the review of #1244, R4.)
     if (kind === "google") return keptIdentities(sql, owner, now);
     return owner;
   }
   if (current && !current[col]) {
+    // (Unreachable from the API since #1415, which passes only a signed-in account: a follow-up deletes the guest part.)
     // (A guest signing up in place: its sessions end in the same batch that gives it the identity, so a guest token copied off a shared
     // computer is never the account's, not even until signInAs ends it (the review of #1193, S1). A guest has only the one session, and
     // signInAs gives the browser a new one. A signed-in account adding a way in keeps its other devices.)
@@ -1088,7 +1045,7 @@ async function signInOnce(
 
 /**
  * A banned or pooled account's new email or Google id kept as fair play keeps its others (fairplay-schema.ts keepIdentities): a pooled guest
- * signing up in place keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
+ * signing up in place (unreachable since #1415) keeps its case, so setCase never runs again for it (the #1169 review's S3). Answers the account.
  */
 async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
   await sql.batch(keepIdentities(u.id, now, await identityHashes(u)));
@@ -2177,17 +2134,4 @@ export async function grantReward(sql: Sql, userId: string, coins: number, crate
     ...(cap ? { when: cap(me.account) } : {}),
     legs: [...(c ? [leg.coins(userId, c)] : []), ...(k ? [leg.seriesCrates(userId, XP.rewardCrate, k)] : [])],
   });
-}
-
-/**
- * A guest's equipped choices and chat picks join the account they sign in to (the account's own choices win): the statements, for
- * the sign-in's one batch. (Its items, coins, crates and crate keys move with their ledger legs: ledger.ts, mergeMoves.)
- */
-function shopMoves(from: string, to: string): Stmt[] {
-  return [
-    stmt("INSERT OR IGNORE INTO equipped (user_id, slot, item_id) SELECT ?, slot, item_id FROM equipped WHERE user_id = ?", to, from),
-    stmt("INSERT OR IGNORE INTO chat_picks (user_id, lines, emoji) SELECT ?, lines, emoji FROM chat_picks WHERE user_id = ?", to, from),
-    stmt("DELETE FROM equipped WHERE user_id = ?", from),
-    stmt("DELETE FROM chat_picks WHERE user_id = ?", from),
-  ];
 }

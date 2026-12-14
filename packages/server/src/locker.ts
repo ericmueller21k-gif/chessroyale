@@ -15,7 +15,7 @@ import {
   type ItemSlot,
   type Rng,
 } from "@chessroyale/core";
-import type { Sql, Stmt } from "./accounts.ts";
+import type { Sql } from "./accounts.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, keyFor, leg, ledgerAccount, openedBonus, opKeys } from "./ledger.ts";
@@ -321,11 +321,3 @@ export async function deleteLockerItems(
   return { ok: true, locker: await lockerState(sql, userId, admin) };
 }
 
-/**
- * A guest's choices join the account they sign in to (the account's own choices win): the statements, for the sign-in's one batch.
- * (Its crate items move with their ledger legs: ledger.ts, mergeMoves.)
- */
-export const lockerMoves = (from: string, to: string): Stmt[] => [
-  { sql: "INSERT OR IGNORE INTO equipped_items (user_id, slot, item_id) SELECT ?, slot, item_id FROM equipped_items WHERE user_id = ?", params: [to, from] },
-  { sql: "DELETE FROM equipped_items WHERE user_id = ?", params: [from] },
-];
