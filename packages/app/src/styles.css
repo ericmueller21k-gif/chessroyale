@@ -8893,29 +8893,18 @@ body:has(.gk-command) > .dk-plus {
   width: 0;
   height: 0;
 }
-/* On a computer (Eric, Dec 13: the side menu and the chat must stay when the shop opens over the town or from the menu): the shop's
-   background fills the shop's own column and nothing else. The screen is its containing block and its own stacking context, so the
-   layer can't paint over the side menu or the right column; the phone keeps the fixed layer that fills the window. */
+/* On a computer (Eric, Dec 13: the side menu and the chat must stay when the shop opens over the town or from the menu; Dec 14: the
+   color fills the whole middle, menu to chat, on a big window too): the shop's background fills the frame's middle track, between the
+   side menu and the right column, and nothing else. A window without the frame (no --fd-menu) keeps the whole window, as a phone. */
 @media (min-width: 1024px) {
   .screen.shop:has(> .crates-backdrop),
   .screen.shop:has(.crates-tab) {
-    position: relative;
     isolation: isolate;
-  }
-  .screen.shop > .area-backdrop.crates-backdrop {
-    position: absolute;
-    inset: 0;
-    width: auto;
-    height: auto;
-    pointer-events: none;
-  }
-  /* (The Crates tab is a relative box of its own: it steps aside so its layer fills the shop's column, top to bottom, as the others do.) */
-  .screen.shop > .crates-tab {
-    position: static;
   }
   .screen.shop > .area-backdrop.crates-backdrop::before,
   .screen.shop .crates-tab::before {
-    position: absolute;
+    left: var(--fd-menu, 0px);
+    right: var(--fd-rail, 0px);
     min-height: 0;
   }
 }
