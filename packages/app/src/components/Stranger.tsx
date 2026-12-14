@@ -1343,6 +1343,14 @@ function wellView({ boss, moment, t, now, orientation, banner }: MomentProps) {
   );
 }
 
+// ---------------- His third ultimate: Soul Blade (Eric, Dec 13) ----------------
+
+/** Soul Blade's scene (a stand-in until its scene lands: its banner). */
+function soulView({ moment, banner }: MomentProps) {
+  const piece = moment.shape === "n" ? "knight" : "bishop";
+  return <div class="power-moment pm-soulblade">{banner("SOUL BLADE!", `He trades his ${piece} for your rook`, "storm", 1)}</div>;
+}
+
 // ---------------- His other passive: the Cyclone (Eric, Dec 13) ----------------
 
 /**
@@ -1626,6 +1634,8 @@ export const STRANGER_UI = {
     gravity: { order: 3, dock: () => "Pieces pulled in.", own: (boss) => wellNow(boss), line: wellLine, lineAt: WELL_SCENE.handsAt, priority: () => CRITICAL, view: wellView },
     // His Cyclone, at the start of his turn before his move (no `kit`: its scene draws his hop and his spin, as his finisher's does); his
     // line as the pieces fly out. A fake you took, at the start of his turn, his line with its poof; the fakes vanishing.
+    // Soul Blade, at the start of his turn before his move (no `kit`: its scene draws his hops and his blades).
+    soulblade: { order: 3, dock: () => "A rook fell.", view: soulView },
     cyclone: { order: 3, dock: () => "One is real.", line: cycloneLine, lineAt: CYCLONE_SCENE.splitAt, view: cycloneView },
     cyclonePoof: { order: 0, dock: () => "It's a fake.", line: poofLine, lineAt: POOF_PEAK, view: cyclonePoofView },
     cycloneGone: { order: 1, dock: () => "Fakes fade.", view: cycloneGoneView },

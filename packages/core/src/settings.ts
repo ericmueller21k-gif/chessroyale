@@ -1593,8 +1593,10 @@ export const BATTLE_TOWER = {
    * some new moves ... he uses this ult instead of his other like fire and ice one"): his floors in order take these by turns (the
    * Stranger: the storm on 10, 30, 50, 70 and 90, Gravity Well on 20, 40, 60 and 80), until more are made. Outside the tower he keeps
    * his roster ultimate (the storm). core tower.ts floorUltimate; docs/decisions/2026-12-10-stranger-gravity-well.md.
+   * (His third, Soul Blade, is "soulblade" in this list's words, built and on no floor yet: Eric, Dec 13, "floor 30 or whatever, where
+   * we might add that. I'll have to think about it". docs/decisions/2026-12-14-stranger-soul-blade.md.)
    */
-  bossFloorUltimates: { stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
+  bossFloorUltimates:{ stranger: ["storm", "gravity"] } as Readonly<Record<string, readonly string[]>>,
   /**
    * Which passive a boss of his own floors brings on each, by meeting (Eric, Dec 13: "The second time you run into him, he no longer
    * freezes then burns your piece. We're gonna add a new move ... Cyclone"): his floors in order take the list's entries one by one, the
@@ -2943,6 +2945,18 @@ export const BOSS_POWERS = {
     cycloneDanger: 2,
     cycloneGain: 1,
     cyclonePieces: ["q", "r", "b"] as readonly string[],
+    /**
+     * His Soul Blade (Eric, Dec 13: "once per game ... he takes one of his knights or bishops ... stabs it with his sword and it gets
+     * absorbed into his sword ... then he jumps over to one of your rooks and does a multi-hit combo on it and kills it"; docs/decisions/
+     * 2026-12-14-stranger-soul-blade.md): an ultimate of his built for a later floor and on none yet (BATTLE_TOWER.bossFloorUltimates'
+     * "soulblade"; the test switch `?power=soulblade`). The rage meter's, `bladeMax` a battle, at the start of his turn once its warning
+     * is out (Gravity Well's way): his piece of the first kind in `bladePieces` he has (a bishop before a knight: Eric's lean) and your
+     * rook leave the board, then he plays his move. The host's engines (solo: yours) pick the pair best for him (bounceNodes); the server
+     * lands only a pair on its own list, else the first on it. It waits while no pair fits: no bishop or knight of his, no rook of yours,
+     * or none whose removal leaves a position a game can have.
+     */
+    bladeMax: 1,
+    bladePieces: ["b", "n"] as readonly ("b" | "n")[],
     // (Eric, Dec 13: the music drops to about half while Gravity Well plays, so his line and the pulls are heard over it.)
     wellMusicDip: 0.5,
   },
