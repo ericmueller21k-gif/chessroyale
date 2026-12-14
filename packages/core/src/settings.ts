@@ -2828,11 +2828,14 @@ export const BOSS_POWERS = {
   /**
    * Birdie (Eric, Nov 23; packages/chess/src/bosses/birdie.ts; docs/decisions/2026-11-23-birdie-rules.md):
    * - The Train: as crowd turn `trainFrom` begins (2: at the end of his reply to your first move) he warns a rank or file where
-   *   exactly one of your pieces stands (any piece, your king too; one your move can save: it has a move, and the smash would be
-   *   legal now); then `trainEvery` crowd turns from one warning to the next (Eric: "a 3 (6 total turn) turn cooldown"). No line
-   *   fits: it waits a turn. Your next move moves that piece, or at the start of his turn his train rides the line and smashes it
-   *   (your king: the battle is his). The judge counts a piece left there as gone: its value at `trainPawnLogit` log-odds a pawn
-   *   (the fire's way, firePawnLogit), your king as the battle lost.
+   *   exactly one of your pieces stands (any piece, your king too; one your move can save: it has a legal move off the line, and the
+   *   smash would be legal now); then `trainEvery` crowd turns from one warning to the next. No line fits: it waits a turn. Your
+   *   next move moves that piece, or at the start of his turn his train rides the line and smashes it (your king: the battle is
+   *   his). The judge counts a piece left there as gone: its value at `trainPawnLogit` log-odds a pawn (the fire's way,
+   *   firePawnLogit), your king as the battle lost.
+   * - An empty line (Eric, Dec 13: "it should also target rows where you don't even have any pieces sometimes"): a warning comes on
+   *   a rank or file with none of your pieces at `emptyLineChance` (the seed's roll for the turn), and rides it the same way, hitting
+   *   nothing (none fits: a line with your piece, as ever). Nothing of yours can be hit: not a power turn, and the judge unchanged.
    * - The Fall, once a battle: at the start of his turn once he has lost `fallLost` points of material since the battle began
    *   (P1 N3 B3 R5 Q9: the most he has been down), or once he's in danger (Eric, Nov 26: the crowd's expected score after its move,
    *   the judge's, at BOSS_POWERS.dangerAt or more, for `fallDangerMoves` of its moves in a row; he can be lost on the board with far
@@ -2847,8 +2850,11 @@ export const BOSS_POWERS = {
    */
   birdie: {
     trainFrom: 2,
-    // (Eric, Nov 25: "Birdie's normal move is coming too often ... about double it ... maybe once every 4 to 5 turns": was 3.)
-    trainEvery: 5,
+    // (Eric, Dec 13: "I think Birdie does his normal move too much ... it's like a bit too strong": was 5 (Nov 25: was 3, "maybe once
+    // every 4 to 5 turns"). docs/decisions/2026-12-14-birdie-train-softer.md.)
+    trainEvery: 7,
+    // (About one ride in three on a line with none of your pieces, Dec 13.)
+    emptyLineChance: 1 / 3,
     trainPawnLogit: 1,
     fallLost: 9,
     // (Two in a row, not one (Nov 26, docs/decisions/2026-11-26-ult-danger.md): in the audit's battles about half the crowd's moves

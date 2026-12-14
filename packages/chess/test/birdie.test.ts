@@ -14,6 +14,8 @@ import {
   birdieTurnMs,
   bossRules,
   chooseLine,
+  emptyLines,
+  emptyRoll,
   legalMoves,
   lineSquares,
   pieceAt,
@@ -54,6 +56,18 @@ function battle(seed = 7, side: "w" | "b" = "w", test = "", engines: EngineLike[
   return new MatchRunner({ settings, rng: mulberry32(seed), engines, library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: side });
 }
 
+/**
+ * A battle whose first warning (turn 2) the seed puts on one of your pieces, never an empty line (emptyRoll, Dec 13): `seed` or the
+ * first one after it that does (the tests that need your piece warned say so, rather than trusting a seed).
+ */
+function pieceBattle(seed: number, side: "w" | "b" = "w", test = "") {
+  for (let s = seed; s < seed + 50; s++) {
+    const r = battle(s, side, test);
+    if (!emptyRoll(r.boss!.powers!.seed, BOSS_POWERS.birdie.trainFrom, test)) return r;
+  }
+  throw new Error("no seed warns a piece first");
+}
+
 /** The board set to `fen` (a base at the ply, as a power's change is). */
 function setBoard(r: MatchRunner, fen: string) {
   const id = r.state.boards[0]!;
@@ -91,14 +105,38 @@ describe("the Train's lines", () => {
   });
 
   it("takes only a line with exactly one of your pieces, any piece, your king too", () => {
-    // White (the crowd): king e1, knight b1 alone on the b-file and with the king on rank 1; pawns a2, h2.
-    const fen = "4k3/8/8/8/8/8/P6P/1N2K3 w - - 0 1";
+    // White (the crowd): king e1, knight b1 alone on the b-file and with the king on rank 1; pawns a2 (it can take his b3 pawn), h2.
+    const fen = "4k3/8/8/8/8/1p6/P6P/1N2K3 w - - 0 1";
     const lines = trainLines(fen, "w").map((l) => `${l.line}:${l.square}`);
     expect(lines).toContain("b:b1");
     expect(lines).toContain("e:e1");
     expect(lines).toContain("a:a2");
     // (Rank 1 has two of yours, rank 2 two.)
     expect(lines.some((l) => l.startsWith("1:") || l.startsWith("2:"))).toBe(false);
+    // (Dec 13: the h2 pawn can only push up its own file, staying on the lit line: never warned on it.)
+    expect(lines).not.toContain("h:h2");
+  });
+
+  it("never a piece that can't get off the line (Eric, Dec 13: his queen): every legal move of it along the line, pinned, or you in check", () => {
+    // Your queen d1 hemmed in by your c1 bishop, e1 king and c2 and e2 pawns: its only moves run up the d-file (his rook d8 at its end).
+    // Moving it up the file would save it, but the whole file is lit: it read as trapped. Before Dec 13 it was a target (it "can move").
+    const hemmed = "3rk3/8/8/8/8/8/2P1P3/2BQK3 w - - 0 1";
+    expect(legalMoves(hemmed).filter((m) => m.startsWith("d1")).every((m) => m[2] === "d")).toBe(true);
+    // (It has moves and its smash is legal: the old rule's two tests both passed.)
+    expect(legalMoves(hemmed).some((m) => m.startsWith("d1")) && smashLegalNow(hemmed, "d1", "w")).toBe(true);
+    expect(trainLines(hemmed, "w").map((l) => l.square)).not.toContain("d1");
+    // Your queen f2 pinned to your g1 king by his c5 bishop, alone on the f-file and rank 2: never (its smash would open your king).
+    const pinned = "4k3/8/8/2b5/8/8/5Q2/6K1 w - - 0 1";
+    expect(legalMoves(pinned).filter((m) => m.startsWith("f2")).sort()).toEqual(["f2c5", "f2d4", "f2e3"]);
+    expect(trainLines(pinned, "w").map((l) => l.square)).not.toContain("f2");
+    // You in check (his e8 rook on your e1 king): never a piece of yours, even your a4 queen that can block on e4; only your king.
+    const check = "4r1k1/8/8/8/Q7/8/8/4K3 w - - 0 1";
+    expect(legalMoves(check)).toContain("a4e4");
+    expect([...new Set(trainLines(check, "w").map((l) => l.square))]).toEqual(["e1"]);
+    // (The allowed moves decide it: a piece whose only allowed moves stay on the line isn't warned.)
+    const open = "4k3/8/8/8/8/2B5/8/4K3 w - - 0 1";
+    expect(trainLines(open, "w").map((l) => `${l.line}:${l.square}`)).toEqual(expect.arrayContaining(["c:c3", "3:c3"]));
+    expect(trainLines(open, "w", ["c3c1", "e1d1"]).map((l) => `${l.line}:${l.square}`)).toEqual(["e:e1", "3:c3"]);
   });
 
   it("never a piece you couldn't save: one without a move, the last shield of your king, one in front of his pawn about to promote", () => {
@@ -115,7 +153,8 @@ describe("the Train's lines", () => {
   });
 
   it("the seed picks among them, the same every time", () => {
-    const fen = "4k3/8/8/8/8/8/P6P/1N2K3 w - - 0 1";
+    // (Your b1 knight, c3 bishop and e1 king: four lines, c and 3 the bishop's.)
+    const fen = "4k3/8/8/8/8/2B5/P6P/1N2K3 w - - 0 1";
     const a = chooseLine(fen, "w", 123, 2);
     expect(a).toEqual(chooseLine(fen, "w", 123, 2));
     const picks = new Set(Array.from({ length: 40 }, (_, s) => chooseLine(fen, "w", s, 2)!.line));
@@ -141,6 +180,93 @@ describe("what his train does after your move", () => {
     // Your king e1 behind the e2 bishop, his rook e8: removing the bishop would leave your king attacked with him to move.
     const fen = "4r1k1/8/8/8/8/8/4B3/4K3 b - - 0 1";
     expect(trainOutcome(fen, "e2", "w")).toMatchObject({ spared: true, fen });
+  });
+});
+
+describe("an empty line (Eric, Dec 13: \"target rows where you don't even have any pieces sometimes\")", () => {
+  it("the lines with none of your pieces, his own allowed; the seed's roll about emptyLineChance, the same everywhere; the test switches", () => {
+    // (The start: ranks 3 to 8 have none of yours, his on 7 and 8 stepping aside; every file has yours.)
+    const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    expect(emptyLines(start, "w").map((l) => l.line)).toEqual(["3", "4", "5", "6", "7", "8"]);
+    expect(emptyLines(start, "w").every((l) => l.empty && l.square === "" && l.piece === "")).toBe(true);
+    expect(emptyLines(start, "b").map((l) => l.line)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    // (About one turn in three, from the seed and the turn alone.)
+    const rolls = Array.from({ length: 3000 }, (_, i) => emptyRoll(i * 7919, 2 + (i % 40)));
+    const share = rolls.filter(Boolean).length / rolls.length;
+    expect(share).toBeGreaterThan(BOSS_POWERS.birdie.emptyLineChance - 0.04);
+    expect(share).toBeLessThan(BOSS_POWERS.birdie.emptyLineChance + 0.04);
+    expect(emptyRoll(42, 9)).toBe(emptyRoll(42, 9));
+    expect(Array.from({ length: 50 }, (_, i) => emptyRoll(i, 2, "train")).some(Boolean)).toBe(false);
+    expect(Array.from({ length: 50 }, (_, i) => emptyRoll(i, 2, "emptyline")).every(Boolean)).toBe(true);
+    expect(emptyRoll(5, 2, "", { emptyLineChance: 0 })).toBe(false);
+    expect(emptyRoll(5, 2, "", { emptyLineChance: 1 })).toBe(true);
+  });
+
+  it("rolled empty: the seed's pick among the empty lines; none empty: a line with your piece, as ever", () => {
+    const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const picks = new Set(Array.from({ length: 40 }, (_, s) => chooseLine(start, "w", s, 2, undefined, true)!.line));
+    expect([...picks].every((l) => "345678".includes(l))).toBe(true);
+    expect(picks.size).toBeGreaterThan(2);
+    // (Not rolled: the start has no line for your piece, so he waits.)
+    expect(chooseLine(start, "w", 1, 2)).toBeNull();
+    // Your pieces on every rank and file: no empty line, so a line with your piece.
+    const full = "1N6/7K/3k2P1/5P2/4P3/3P4/2P5/R7 w - - 0 1";
+    expect(emptyLines(full, "w")).toEqual([]);
+    const pick = chooseLine(full, "w", 3, 2, undefined, true);
+    expect(pick?.empty).toBeUndefined();
+    expect(pick).toEqual(chooseLine(full, "w", 3, 2));
+  });
+
+  it("in a battle: warned the same way, but nothing to save and nothing hit: not a power turn, the judge unchanged, the ride misses", async () => {
+    const r = battle(3, "w", "emptyline");
+    await untilTurn(r, 2);
+    const w = birdieOf(r)!.warn!;
+    expect(w).toMatchObject({ turn: 2, square: "", piece: "", empty: true });
+    expect(w.squares).toEqual(lineSquares(w.line, "w"));
+    expect(w.squares.some((sq) => pieceAt(fenOf(r), sq)?.color === "w")).toBe(false);
+    expect(w.pick).toBeGreaterThanOrEqual(0);
+    const signal = r.boss!.powers!.events.find((e) => e.kind === "trainSignal")!;
+    expect(signal).toMatchObject({ turn: 2, squares: w.squares, empty: true, pick: w.pick });
+    expect(signal.square).toBeUndefined();
+    expect(signal.shape).toBeUndefined();
+    // (Nothing of yours on it: fair play and the Last Stand as on any turn, and the judge's numbers unchanged.)
+    expect(powerTurn(r.boss!, fenOf(r))).toBe(false);
+    expect(trainSquare(r.boss!)).toBeNull();
+    expect(r.trainJob()).toBeNull();
+    const evaluation = { bestMove: "a2a3", bestExpected: 0.5, expectedAfter: { a2a3: 0.5 } };
+    expect(bossRules(r.boss!)!.judge!.evaluation!(r.boss!, evaluation, fenOf(r))).toEqual(evaluation);
+    // A piece of yours moved onto the line is never hit: the train only ever hits the warned piece.
+    const before = fenOf(r);
+    const allowed = r.crowdAllowed() ?? legalMoves(before);
+    const onto = allowed.filter((m) => w.squares.includes(m.slice(2, 4))).sort()[0] ?? [...allowed].sort()[0]!;
+    await crowdMove(r, () => onto);
+    const board = r.boards.get(r.state.boards[0]!)!;
+    expect(board.fen).toBe(applyMove(before, onto));
+    expect(board.bases?.some((b) => b.ply === board.history.length) ?? false).toBe(false);
+    expect(birdieOf(r)!.ride).toEqual({ at: 2, line: w.line, squares: w.squares, square: "", piece: "", missed: true, empty: true });
+    const ride = r.boss!.powers!.events.find((e) => e.kind === "trainSmash")!;
+    expect(ride).toMatchObject({ squares: w.squares, missed: true, empty: true });
+    expect(ride.square).toBeUndefined();
+    expect(r.boss!.powers!.events.some((e) => e.kind === "trainWin")).toBe(false);
+    // (Ridden and timed as any ride, solo and online.)
+    expect(birdieTurnMs(r.bossView()!)).toBe(POWER_FX.trainSmash + BIRDIE_CINEMATIC.tailPadMs);
+    expect(r.bossToMove()).toBe(true);
+    await r.playBoss();
+    expect(r.boss!.crowdMoves).toBe(2);
+    // (The switch: the next turn's warning on an empty line again, no cooldown.)
+    r.deal();
+    expect(birdieOf(r)!.warn).toMatchObject({ turn: 3, empty: true });
+  });
+
+  it("an empty ride counts as a ride: the next warning trainEvery turns on, as after any", async () => {
+    let r: MatchRunner | null = null;
+    for (let s = 1; s < 80 && !r; s++) {
+      const x = battle(s);
+      if (emptyRoll(x.boss!.powers!.seed, BOSS_POWERS.birdie.trainFrom)) r = x;
+    }
+    await untilTurn(r!, 2);
+    expect(birdieOf(r!)!.warn).toMatchObject({ turn: 2, empty: true });
+    expect(birdieOf(r!)!.next).toBe(2 + BOSS_POWERS.birdie.trainEvery);
   });
 });
 
@@ -181,8 +307,14 @@ describe("the judge sees the train", () => {
 });
 
 describe("the Train in a battle", () => {
+  it("comes less often (Eric, Dec 13: \"I think Birdie does his normal move too much\"): every 7th of your turns, Armored Birdie's every 3rd", () => {
+    expect(BOSS_POWERS.birdie.trainEvery).toBe(7);
+    expect(BOSS_POWERS.birdie.armoredTrainEvery).toBe(3);
+    expect(BOSS_POWERS.birdie.emptyLineChance).toBeCloseTo(1 / 3);
+  });
+
   it("warns as your second turn begins (after his reply to your first move), then every trainEvery turns", async () => {
-    const r = battle(3);
+    const r = pieceBattle(3);
     await untilTurn(r, 2);
     const w = birdieOf(r)!.warn;
     expect(w?.turn).toBe(2);
@@ -212,7 +344,7 @@ describe("the Train in a battle", () => {
   });
 
   it("a move of the warned piece saves it: his train still rides the line and misses (Eric, Nov 24), the board unchanged, no base", async () => {
-    const r = battle(3);
+    const r = pieceBattle(3);
     await untilTurn(r, 2);
     const w = birdieOf(r)!.warn!;
     const before = fenOf(r);
@@ -237,7 +369,7 @@ describe("the Train in a battle", () => {
   });
 
   it("another piece of yours on the warned square is never smashed: the warned piece is gone, the train misses", async () => {
-    const r = battle(3);
+    const r = pieceBattle(3);
     await untilTurn(r, 2);
     const w = birdieOf(r)!.warn!;
     // (As if another power had swapped it: a piece of yours of another kind stands there now.)
@@ -250,7 +382,7 @@ describe("the Train in a battle", () => {
   });
 
   it("a miss and his fall on the same turn: the train first, then his fall", async () => {
-    const r = battle(3, "w", "fall");
+    const r = pieceBattle(3, "w", "fall");
     await untilTurn(r, 2);
     const w = birdieOf(r)!.warn!;
     expect(w.turn).toBe(2);
@@ -263,7 +395,7 @@ describe("the Train in a battle", () => {
   });
 
   it("nothing rides once the game is over on the board, saved or not", async () => {
-    const r = battle(3);
+    const r = pieceBattle(3);
     await untilTurn(r, 2);
     const p = r.boss!.powers!;
     // (Your rook mates his king on its back rank with the move that leaves the warned b1 knight's square: no ride after a mate.)
@@ -275,7 +407,7 @@ describe("the Train in a battle", () => {
   });
 
   it("any other move: at the start of his turn his train smashes it (a base on the board), and he moves on", async () => {
-    const r = battle(3);
+    const r = pieceBattle(3);
     await untilTurn(r, 2);
     const w = birdieOf(r)!.warn!;
     const before = fenOf(r);
@@ -293,7 +425,7 @@ describe("the Train in a battle", () => {
   });
 
   it("your king left on the line: the battle is his, whatever the board says", async () => {
-    const r = battle(5);
+    const r = pieceBattle(5);
     await untilTurn(r, 2);
     // A position where the king is the only piece on its rank and the warning is on it.
     setBoard(r, "4k3/8/8/8/8/8/P6P/1N2K3 w - - 0 1");
@@ -306,13 +438,25 @@ describe("the Train in a battle", () => {
     expect(r.finishBossBattle()).toBe("boss");
   });
 
-  it("the test switch warns every turn from the second", async () => {
+  it("the test switch warns your piece every turn from the second that has a line for it (no cooldown, never an empty line)", async () => {
     const r = battle(3, "w", "train");
-    await untilTurn(r, 3, (fen, allowed) => {
+    const save = (_fen: string, allowed: string[]) => {
       const w = birdieOf(r)?.warn;
-      return w ? allowed.filter((m) => m.startsWith(w.square)).sort()[0] ?? allowed.sort()[0]! : [...allowed].sort()[0]!;
-    });
-    expect(birdieOf(r)!.warn?.turn).toBe(3);
+      return (w && allowed.filter((m) => m.startsWith(w.square)).sort()[0]) || [...allowed].sort()[0]!;
+    };
+    let warned = 0;
+    for (let turn = 2; turn <= 12; turn++) {
+      await untilTurn(r, turn, save);
+      if (r.stageComplete()) break;
+      const w = birdieOf(r)!.warn;
+      // (A turn with no line for your piece (chooseLine, not an empty one): none that turn, as ever.)
+      const fits = chooseLine(fenOf(r), "w", r.boss!.powers!.seed, turn, r.crowdAllowed() ?? undefined) !== null;
+      expect(w?.turn === turn, `turn ${turn}`).toBe(fits);
+      expect(w?.empty, `turn ${turn}: your piece`).toBeUndefined();
+      if (w?.turn === turn) warned++;
+      await crowdMove(r, save);
+    }
+    expect(warned).toBeGreaterThan(1);
   });
 });
 

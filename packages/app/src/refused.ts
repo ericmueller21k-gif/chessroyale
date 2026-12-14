@@ -11,6 +11,7 @@
  */
 import type { StopReason } from "@chessroyale/core";
 import { stopReason, heldIn, type StopFields } from "@chessroyale/chess";
+import { birdieClearLine } from "./characters/birdie-lines.ts";
 
 /** How long a refused move's reason stays in the dock (unless the position changes first). */
 export const REFUSED_MS = 3000;
@@ -105,11 +106,13 @@ export const swapLine = (boss: { crowdMoves?: number; powers?: { sawSwap?: { at:
 
 /**
  * Birdie's train warned a line this turn (Nov 23): the dock's words through your turn, in place of "Your move." (its crossing on the line
- * shows where), the piece on it named. Short enough to be whole in the dock at 320 px. Null: no warning now.
+ * shows where), the piece on it named; a line with none of your pieces (Dec 13), his empty line's words (birdieClearLine). Short enough
+ * to be whole in the dock at 320 px. Null: no warning now.
  */
-export const trainLine = (boss: { id?: string; powers?: { turn?: number; birdie?: { warn: { turn: number; piece: string } | null } | null } | null } | null | undefined): string | null => {
+export const trainLine = (boss: { id?: string; powers?: { turn?: number; birdie?: { warn: { turn: number; piece: string; empty?: true; pick?: number } | null } | null } | null } | null | undefined): string | null => {
   const w = boss?.powers?.birdie?.warn;
-  return w && w.turn === boss?.powers?.turn ? `Move your ${PIECE_NAMES[w.piece] ?? "piece"}!` : null;
+  if (!w || w.turn !== boss?.powers?.turn) return null;
+  return w.empty ? birdieClearLine(w.pick) : `Move your ${PIECE_NAMES[w.piece] ?? "piece"}!`;
 };
 const PIECE_NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
