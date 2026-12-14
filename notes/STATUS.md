@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 14, 09:10: main red on 157a1b66 (flaky only); fix #1420
+- Main 157a1b66 (#1415): 1430 passed, 1 flaky (alfil.spec:215: the trigger was refused because his own meter's Slam was under way when he took your queen). b5a3abc0's run was cancelled (superseded); cf684700 is running (watcher bgj1ak60g).
+- Fix: #1420 (claude/alfil-slam-test). No queen trade while a Slam is pending, and a refused trigger is asked again each turn. Passed twice locally. Watcher on CI. While main is red, only fixes merge: #1419 waits for this.
+
 ## Dec 14, 08:52: #1417 and #1418 merged; #1419 opened (full lane)
 - #1417 (spec split) merged b5a3abc0; #1418 (oneXpDay) merged cf684700. Main watchers: bv212wffr (157a1b66), bb8mwa9gy (b5a3abc0), bgj1ak60g (cf684700).
 - #1416: main merged in, keeping main's timings (green). Next: regenerate from the first green main run with the split files (ci-summary-merge.mjs 15 <dir>).
