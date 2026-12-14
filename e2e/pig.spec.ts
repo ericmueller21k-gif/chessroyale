@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
-import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome, readsProfile } from "./helpers.ts";
+import { BOARD_SEL, createLobbyFromHome, test, watchFor, watchFrames, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { engineMove, goesOn, phase, play, powers, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -283,15 +283,27 @@ test("Wrangler's SHOWDOWN! (?power=showdown): the line-up yanked into the middle
     duels: { selector: ".pg-duels[data-duels] .pg-duel" },
     dock: { selector: ".duel-note", text: /^Take one of his (three|two) duels\.$/ },
   });
+  // (When the wind-up first showed and your move began, and any stretch the page drew no frame: below.)
+  const spans = await watchSpans(page, { windup: { selector: '.pg-layer[data-showdown="windup"] .pg-pig' }, dock: { selector: ".duel-note" } });
+  const frames = await watchFrames(page);
   await page.evaluate(() => ((window as any).__soundLog = []));
   await play(page, "e2e4");
   const b = await untilShowdown(page);
   const duels = await checkLineup(page, b);
-  expect(await seen.seen()).toEqual({ banner: true, windup: true, yank: true, draw: true, duels: true, dock: true });
+  // Every beat is drawn, unless the page drew nothing for longer than that beat lasts, between the wind-up and your move: the
+  // moment keeps to the clock and skips it, as every screen would (main 0446b622, Dec 13: a loaded runner; the rules did the same as the
+  // retry's, and the turn ran its whole length and 2 s more). The ropes are out about 1.8 s, DRAW! 2.25 s.
+  const sp = await spans.spans();
+  const stalled = async (ms: number) => (await frames.stalls(ms)).filter(([a, z]) => !!sp.windup && a >= sp.windup.first - 50 && (!sp.dock || z <= sp.dock.first + 50));
+  const s = await seen.seen();
+  const skip = { yank: (await stalled(1800)).length > 0, draw: (await stalled(2200)).length > 0 };
+  expect(s, `no frame drawn: ${JSON.stringify(await stalled(250))}`).toEqual({ banner: true, windup: true, yank: skip.yank ? s.yank : true, draw: skip.draw ? s.draw : true, duels: true, dock: true });
   expect(await ready.seen()).toEqual({ line: true, loop: true });
   await expect(page.locator(".pg-duels")).toHaveAttribute("data-duels", duels.join(" "));
   const heard = (await soundsHeard(page)).map((s) => s.split(":")[0]);
-  expect(heard).toEqual(expect.arrayContaining(["pigWindup", "pigYank", "pigDraw"]));
+  // (Each heard within 1.5 s of its beat: the yanks' three from 3 s to 5.5 s, the draw's from 4.6 s; skipped by a longer stall, as above.)
+  const quiet = { yank: (await stalled(2500)).length > 0, draw: (await stalled(1500)).length > 0 };
+  expect(heard).toEqual(expect.arrayContaining(["pigWindup", ...(quiet.yank ? [] : ["pigYank"]), ...(quiet.draw ? [] : ["pigDraw"])]));
   // His meter spent on it (shown full on the showdown's turn, then empty, filling again over his next moves).
   expect(b.powers.ultAt).toBe(b.powers.turn);
   expect(b.powers.ults).toBe(1);
