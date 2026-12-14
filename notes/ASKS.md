@@ -191,3 +191,5 @@ merged on main = live. "Unverified" means no merged PR or record was found; it s
   notes/briefs/friend-trades.md (parked until he says go).
 - Dec 14: Item trackers (Eric: "huge brain idea"): count pawns/knights/etc. captured; Transcendent items and riders get a small chance
   of one; the shop sells trackers to put on an item you own. Brief notes/briefs/item-trackers.md (design + mockups first).
+- Dec 14: Boingo (the Clown) second ultimate: an arcade-style stacking tower on the board (freeze, pieces off, blue lit rows, tap to
+  stop, shrinking and faster, results by height). Brief notes/briefs/boingo-stack.md. Queue: after birdie-train-softer.

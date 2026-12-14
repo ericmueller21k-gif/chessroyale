@@ -3708,7 +3708,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   ground-shadow character marked). After merge: add an eric.md line for Eric's Dec 13 ask pointing at that guard.
   Opus now: only ult-scene-flakes (high). Soul Blade (xhigh) waits for it to finish.
 - 23:45 #1401 Cyclone merged 8c7187aa (CI 1427/0/0); main watcher running. Soul Blade next once ult-scene-flakes is done (xhigh alone).
-- 00:05 market-design SHELVED; friend-trades parked. Opus order: Soul Blade, birdie-train-softer, recluse-stats (item-trackers PARKED: Eric is thinking about the UI).
+- 00:05 market-design SHELVED; friend-trades parked. Opus order: Soul Blade, birdie-train-softer, boingo-stack, recluse-stats (item-trackers PARKED: Eric is thinking about the UI).
 - 00:15 #1405 e2e-import-lines merged 77d52869 (CI 264/0/0); main watcher running. #1406 CI on c4e44633 running.
 - 00:20 ult-scene-flakes done (helper archived): #1407 (bounceSpots over crowd pieces; watchFrames excuses a beat only under an
   observed no-frame stall). CI watcher bvl3oti0b. Helper's aside: ~1 in 6 opening bounces move nothing (no pick within 0-1.5 pawns):

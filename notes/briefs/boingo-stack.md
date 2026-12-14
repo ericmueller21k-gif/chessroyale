@@ -1,0 +1,30 @@
+# Boingo's second ultimate: the stacking tower (Eric, Dec 14). Opus xhigh, boss lane. Design numbers below; mockup/GIF for Eric.
+
+## Eric's words (Dec 14, condensed; whole message in the director's chat)
+"Like in the arcade... those tower stacking games... a few blocks and they go left and right, so when you stack them, but then as you
+get taller and taller, they get down to 2 blocks and 1 block, so we can actually recreate this on the chessboard. He does his normal
+Funhouse ult, but then this will be another one of his ults... you stop it just tapping anywhere on the board... 3 to start or 4...
+if you stacked 4 and then 3, but one of them was off to the side, it would show a falling animation. It's really simple since we
+already have the blocks, it doesn't need to be fancy, it just lights up the tiles... as it gets higher it gets faster and fewer
+blocks... If you get 3 from the top, nothing happens. Lower than that... he takes one of your pawns, and if you do really, really bad,
+he takes one of your stronger pieces, but basically no one would ever fail that bad. If you get all the way to the top... something
+that gives you a slight favor, and he says something about how he can't believe it... utilize this cool blue color."
+And: "when it does this... we can screenshot the board and it kind of freezes everything for a moment while you play this mini game,
+and it clears all the pieces from the board as well."
+(Our own name and look: a generic mechanic, not a copy of any arcade cabinet's name or art.)
+
+## Director's first numbers (put in settings.ts; change if play shows better)
+- The board freezes (the clock paused, the position kept), the pieces fade off, the squares become the tower; after, the pieces
+  come back exactly as they were, then the result.
+- Rows from the crowd's side up, 8 of them. A row of lit tiles slides left and right; a tap anywhere on the board (or Space/Enter
+  on a computer) stops it. Tiles past the row below fall off (a short drop and fade); the next row is only as wide as what stayed.
+- Width: 3 on rows 1-3, at most 2 on rows 4-6, at most 1 on rows 7-8 (the arcade's squeeze). Each row a little faster.
+- Results: all 8 rows = a slight favor for the crowd (proposal: he loses a pawn, his line of disbelief); topping out on rows 6-7
+  ("3 from the top") = nothing; rows 3-5 = he takes one of your pawns; rows 1-2 = he takes a stronger piece (never the king or
+  queen? decide), all through the normal power path (legal, judged as a power turn, never a check-giving removal).
+- How he picks: funhouse or the tower (alternate, or random from the battle's seed; decide).
+- Online and crowds: where each player taps on their own device, decide whose result counts (proposal: Boss alone = yours; a crowd
+  = the median height of everyone who played); taps are timed on the device, so the server checks each run's taps against the seed
+  and its speeds and drops one that's impossible.
+- Cool blue lit tiles (a fixed color in both light and dark), his lines (≥ 3 per set; dock lines ≤ 12 characters at 360x640),
+  sounds from what exists; every key size; real-speed GIFs on a phone and a computer for Eric.
