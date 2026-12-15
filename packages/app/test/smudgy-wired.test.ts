@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_POWERS, BOSS_ROSTER, isPlayable, menuBosses, playableBosses, type PowerEvent } from "@chessroyale/core";
-import { KING_ATTACKERS, POWER_FX, SMUDGY_BEATS, START_FEN, pieceAt } from "@chessroyale/chess";
+import { KING_ATTACKERS, POWER_FX, SMUDGY_BEATS, START_FEN, pieceAt, smudgyTurnMs } from "@chessroyale/chess";
 import { momentsOf, noMoveLine, powerLine } from "../src/components/BossPowers.tsx";
 import { REPAINT_LINE, SMUDGY_UI, TAKEN_LINE, UNMASK_LINE, pawnSquares, rookTakenMoment, smudgyFen, splashItems, splashRow } from "../src/components/Smudgy.tsx";
 import { SMUDGY, SMUDGY_ATTACK, SMUDGY_CHANCE, SMUDGY_LINES, SMUDGY_SPRITE } from "../src/characters/smudgy.ts";
@@ -18,6 +18,7 @@ import { readPieces } from "../src/board/logic.ts";
 import { moveKnock } from "../src/move-sound.ts";
 import type { BossView } from "../src/game.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
+import { LATE_CUE_MS } from "../src/components/BossEffect.tsx";
 
 /**
  * Smudgy in the game (Oct 19: live, his art wired in): his kit, lines, sounds, his moments timed by his animations' cues
@@ -147,10 +148,11 @@ describe("his moments, timed by his animations' cues", () => {
     expect(u.dripAt + u.dripMs).toBeLessThanOrEqual(u.total);
   });
 
-  it("the rook taken: its drip is inside the moment, which fits the shortest thinking (1200 ms)", () => {
+  it("the rook taken: his thinking waits for the moment, and its drip, first drawn up to `lateMs` late, ends 250 ms before that hold does", () => {
     const t = B.rookTaken;
-    expect(t.dripAt + t.dripMs).toBeLessThanOrEqual(t.total);
-    expect(t.total).toBeLessThanOrEqual(1200);
+    expect(t.dripAt + t.lateMs + t.dripMs + 250).toBeLessThanOrEqual(t.total);
+    expect(t.lateMs).toBeLessThanOrEqual(LATE_CUE_MS);
+    expect(smudgyTurnMs({ powers: { turn: 5, events: [{ kind: "rookTaken", turn: 5 }] } })).toBe(t.total);
   });
 
   it("Repaint: his `stroke1` and `stroke2` cues are the two strokes, in his pawn's square (cream) then the piece's (charcoal), his whole animation inside the moment", () => {

@@ -65,7 +65,10 @@ import { passTurn } from "./hollow.ts";
  *   its `drip` cue (110 ms in) lands at `dripAt`: the paint drips off the piece's square (`paintDrip`, 470 ms) and it
  *   shows as the rook it is.
  * - **rookTaken** (the crowd takes the hidden rook, as its move lands, while he thinks): a drip on that square at
- *   `dripAt`, his line and the dock's "That was his rook!"; it fits the boss's shortest thinking (1200 ms).
+ *   `dripAt`, his line and the dock's "That was his rook!"; his thinking waits for it (`smudgyTurnMs`). A busy page that first
+ *   draws the drip up to `lateMs` late plays it whole from there (the board's `whole`): what the hold leaves after `dripAt` and
+ *   `dripMs`, less 250 ms for the moment starting on this device after his thinking does (its first drawing, 94 to 142 ms measured;
+ *   online, also the trip to the device, which his move makes too).
  * - **repaint** (his whole turn, as the crowd's turn after it begins): "REPAINT!" for the banner's length, his `repaint`
  *   animation starting so its `stroke1` cue (210 ms in) lands at `stroke1At` (a cream stroke on his pawn's square, which
  *   becomes the crowd's) and its `stroke2` cue (670 ms in) at `stroke2At` (a charcoal one on the crowd's piece's square,
@@ -74,14 +77,14 @@ import { passTurn } from "./hollow.ts";
 export const SMUDGY_BEATS = {
   camouflage: { splashAt: 1500, flyMs: 380, stagger: 25, landMs: 220, swapAt: 2300, holdMs: 450, fadeMs: 260, total: 3300 },
   unmask: { dripAt: 400, dripMs: 470, total: 1500 },
-  rookTaken: { dripAt: 150, dripMs: 470, total: 1200 },
+  rookTaken: { dripAt: 150, dripMs: 470, lateMs: 630, total: 1500 },
   repaint: { stroke1At: 1500, stroke2At: 1960, total: 3000 },
 } as const;
 
-/** How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): SMUDGY_BEATS's totals, so the server waits for them. */
 /** How long his thinking waits for what plays in it: the rook taken, as your move took it (its moment's length; 0: none this turn). */
 export const smudgyTurnMs = (boss: { powers?: { turn?: number; events?: readonly { kind: string; turn?: number }[] } | null } | null | undefined): number =>
   boss?.powers?.events?.some((e) => e.kind === "rookTaken" && e.turn === boss.powers!.turn) ? SMUDGY_BEATS.rookTaken.total : 0;
+/** How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): SMUDGY_BEATS's totals, so the server waits for them. */
 export const SMUDGY_FX = { camouflage: SMUDGY_BEATS.camouflage.total, unmask: SMUDGY_BEATS.unmask.total, rookTaken: SMUDGY_BEATS.rookTaken.total, repaint: SMUDGY_BEATS.repaint.total } as const;
 
 type CamoSettings = Pick<BossPowerSettings, "camoTries" | "camoStrikeTurn">;
@@ -563,8 +566,8 @@ export const SMUDGY: BossRules = {
   },
   // (Camouflage works through his moves: afterCrowdMove, afterBossMove, bossStops.)
   passive() {},
-  // (What plays while he thinks, his thinking waiting for it: the rook taken, as your move lands. BossRules.turnHoldMs. Before, only
-  // his think's 1200 ms floor, counted from your move, covered it: a page that stalled as the screen changed lost its drip, Dec 15.)
+  // (What plays while he thinks, his thinking waiting for it: the rook taken, as your move lands. BossRules.turnHoldMs. Before, solo's
+  // think floor (1200 ms, from your move) covered it and online nothing did: a page that stalled as the screen changed lost its drip, Dec 15.)
   turnHoldMs: (view) => smudgyTurnMs(view),
   // The crowd's moves: only those legal on the board it sees as well as on the true one (the hidden rook drawn as a pawn).
   crowdFilter(allowed, boss, fen) {

@@ -712,7 +712,8 @@ export interface SquareItem {
   then?: string;
   since: number;
   quiet?: boolean;
-  whole?: true;
+  /** BoardItem.whole: how late (ms) its first drawing may be and still play whole. */
+  whole?: number;
 }
 
 /** A dark square's look: forming (gather, then dark), dark, thinning (its last turn), or clearing (ends empty). */

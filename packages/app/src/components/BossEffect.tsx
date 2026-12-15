@@ -41,7 +41,7 @@ export function onEachFrame(fn: () => void): () => void {
 }
 
 /** What shows at `now`: `anim` once from `since`, then `then` by the clock (or `anim`'s last frame held). */
-export function spriteFrameAt(ch: Character, anim: string, then: string | undefined, now: number, since: number): { anim: string; frame: number; tag: string } {
+export function spriteFrameAt(ch: Character, anim: string, then: string | undefined, now: number, since: number): Shown {
   const a = ch.anims[anim];
   if (!a) throw new Error(`${ch.id}: no animation "${anim}"`);
   const at = (frames: readonly Frame[], t: number) => {
@@ -52,13 +52,13 @@ export function spriteFrameAt(ch: Character, anim: string, then: string | undefi
   const len = animLength(a);
   if (a.loop) {
     const cycle = Math.floor(Math.max(0, now - since) / len);
-    return { anim, frame: at(a.frames, now - since - cycle * len), tag: `${anim}:${since}:${cycle}` };
+    return { anim, frame: at(a.frames, now - since - cycle * len), tag: `${anim}:${since}:${cycle}`, start: since + cycle * len };
   }
   const loop = then ? ch.anims[then] : undefined;
-  if (now - since < len || !loop) return { anim, frame: at(a.frames, Math.max(0, now - since)), tag: `${anim}:${since}` };
+  if (now - since < len || !loop) return { anim, frame: at(a.frames, Math.max(0, now - since)), tag: `${anim}:${since}`, start: since };
   const total = animLength(loop);
   const cycle = Math.floor(now / total);
-  return { anim: then!, frame: at(loop.frames, now - cycle * total), tag: `${then}:${cycle}` };
+  return { anim: then!, frame: at(loop.frames, now - cycle * total), tag: `${then}:${cycle}`, start: cycle * total };
 }
 
 /**
@@ -207,35 +207,42 @@ export interface SpriteAnimProps {
   pick?: (now: number) => string | { anim: string; since: number; sounds?: Record<string, SoundName> };
 }
 
-/** A frame of a sprite's animation as shown (spriteFrameAt): which animation, which frame, and its run's tag. */
-export type Shown = { anim: string; frame: number; tag: string };
+/** A frame of a sprite's animation as shown (spriteFrameAt): which animation, which frame, its run's tag and when that run began. */
+export type Shown = { anim: string; frame: number; tag: string; start: number };
+
+/** Into `out`: frames `from` to `to` (not included) of `name`'s run begun at `start`, those begun at `oldest` or later. */
+function passedFrames(out: Shown[], ch: Character, name: string, tag: string, start: number, from: number, to: number, oldest: number): void {
+  const frames = ch.anims[name]!.frames;
+  let t = start;
+  for (let i = 0; i < to; i++) {
+    if (i >= from && t >= oldest) out.push({ anim: name, frame: i, tag, start });
+    t += frames[i]!.ms;
+  }
+}
 
 /**
- * The frames whose sounds are due now `s` shows, `prev` having shown last (null: the first drawn): `s`, after any passed
- * over since in the same run, or in the one-shot `anim` before its loop took over. A slow frame on a busy phone jumps
- * past a short one (Wrangler's 60 ms "tug"), and its sound would never play. Their sounds come a moment late instead.
+ * The frames whose sounds are due now `s` shows (at `at.now`; `at.since`: the one-shot `anim`'s start), `prev` having shown last
+ * (null: the first drawn): `s`, after any passed over since in the same run, or in the one-shot `anim` before its loop took over,
+ * or since the one-shot began (the first drawing). A slow frame on a busy phone jumps past a short one (Wrangler's 60 ms "tug"),
+ * and its sound would never play. Their sounds come a moment late instead, those begun at most LATE_CUE_MS ago: a tab back from
+ * the background (no frames drawn meanwhile) plays none of what it missed (Dec 15).
  */
-export function framesSince(ch: Character, anim: string, prev: Shown | null, s: Shown, first?: { now: number; since: number }): Shown[] {
+export function framesSince(ch: Character, anim: string, prev: Shown | null, s: Shown, at: { now: number; since: number }): Shown[] {
   const out: Shown[] = [];
-  if (prev && prev.tag === s.tag) for (let i = prev.frame + 1; i < s.frame; i++) out.push({ anim: s.anim, frame: i, tag: s.tag });
-  else if (prev && prev.anim === anim && s.anim !== anim) for (let i = prev.frame + 1; i < ch.anims[anim]!.frames.length; i++) out.push({ anim, frame: i, tag: prev.tag });
-  else if (!prev && first && !ch.anims[anim]!.loop) {
-    // The first drawing, after the one-shot began (`first`: now, its start): the frames it passed over meanwhile, those at most
-    // LATE_CUE_MS ago. (A seed's plop drawn 100 ms late on a busy page skipped its 55 ms first frame, and its plip with it.)
-    const tag = `${anim}:${first.since}`;
-    let t = first.since;
-    for (const [i, f] of ch.anims[anim]!.frames.entries()) {
-      if (s.tag === tag && i >= s.frame) break;
-      if (t >= first.now - LATE_CUE_MS) out.push({ anim, frame: i, tag });
-      t += f.ms;
-    }
+  const oldest = at.now - LATE_CUE_MS;
+  if (prev && prev.tag === s.tag) passedFrames(out, ch, s.anim, s.tag, s.start, prev.frame + 1, s.frame, oldest);
+  else if (prev && prev.anim === anim && s.anim !== anim) passedFrames(out, ch, anim, prev.tag, prev.start, prev.frame + 1, ch.anims[anim]!.frames.length, oldest);
+  else if (!prev && !ch.anims[anim]!.loop) {
+    // (A seed's plop drawn 100 ms late on a busy page skipped its 55 ms first frame, and its plip with it.)
+    const tag = `${anim}:${at.since}`;
+    passedFrames(out, ch, anim, tag, at.since, 0, s.tag === tag ? s.frame : ch.anims[anim]!.frames.length, oldest);
   }
   out.push(s);
   return out;
 }
 /**
- * How late a cue's sound may come when the sprite is first drawn after its frame (a busy page): later than this (a reload, a screen
- * opened mid-animation) it isn't played. A copy drawn again (the match's screens are rebuilt every phase) never plays a cue twice: each
+ * How late a passed-over cue's sound may come (a busy page's stall, a sprite first drawn after its frame): later than this (a reload, a
+ * screen opened mid-animation, a tab back from the background) it isn't played. A copy drawn again (the match's screens are rebuilt every phase) never plays a cue twice: each
  * is played once, by its tag.
  */
 export const LATE_CUE_MS = 1_000;
@@ -270,7 +277,7 @@ export function SpriteAnim({ ch, anim, since, then, sounds = {}, id = "", class:
         g.putImageData(frameImage(ch, frame, look), 0, 0);
         onFrame?.(frame);
         cv.current?.setAttribute("data-frame", shown);
-        for (const f of framesSince(ch, a, prev, s, prev ? undefined : { now, since: from })) {
+        for (const f of framesSince(ch, a, prev, s, { now, since: from })) {
           const fr = ch.anims[f.anim]!.frames[f.frame]!;
           const sound = fr.cue ? cues[fr.cue] : undefined;
           const tag = `${ch.id}:${id}:${f.tag}:${f.frame}`;
@@ -319,20 +326,20 @@ export interface BoardItem {
   /** No sounds (a dozen tiles catching at once: one sound is enough). */
   quiet?: boolean;
   /**
-   * First drawn late (a busy page's stall), it plays whole from that first drawing, if at most LATE_CUE_MS late, instead of from its
-   * clock. Only for an effect nothing else waits on, on this device's own clock: Smudgy's drip on the rook taken (Dec 15). Never for
-   * one the board's changes are timed under (his splash hides the swap).
+   * First drawn late (a busy page's stall), it plays whole from that first drawing, if at most this late (ms, at most LATE_CUE_MS),
+   * instead of from its clock: what's left after it of whatever waits on it (Smudgy's rook-taken drip: his thinking's hold, Dec 15).
+   * Only for an effect on this device's own clock; never for one the board's changes are timed under (his splash hides the swap).
    */
-  whole?: true;
+  whole?: number;
 }
 
 /** Where each `whole` item's run started as drawn (its clock's start, or its first drawing): a screen drawn again carries on. */
 const wholeStarts = new Map<string, number>();
-/** A `whole` item's start as drawn: its own, or (first drawn at most LATE_CUE_MS late) its first drawing's. */
-function wholeStart(run: string, since: number, now: number): number {
+/** A `whole` item's start as drawn: its own, or (first drawn at most `late` ms late, and LATE_CUE_MS) its first drawing's. */
+function wholeStart(run: string, since: number, now: number, late: number): number {
   let at = wholeStarts.get(run);
   if (at === undefined) {
-    wholeStarts.set(run, (at = now > since && now - since <= LATE_CUE_MS ? now : since));
+    wholeStarts.set(run, (at = now > since && now - since <= Math.min(late, LATE_CUE_MS) ? now : since));
     if (wholeStarts.size > 50) wholeStarts.delete(wholeStarts.keys().next().value!);
   }
   return at;
@@ -350,36 +357,52 @@ export interface BoardCue {
   tag: string;
 }
 
+/** No cues due (a frame that plays none allocates none). */
+const NO_CUES: readonly BoardCue[] = Object.freeze([]);
+
 /**
- * What the board's effects show at `now`, square by square (the frames drawn there and a key that changes with them), the cue sounds
- * due (every frame each item showed or passed over since `last`, its runs' frames as last drawn: framesSince, as a sprite's), and each
- * run's frame now, for the next call. A slow frame on a busy page that jumps past a short cue frame (Smudgy's 70 ms drip, Dec 15), or
- * an item first drawn after its start (at most LATE_CUE_MS), still plays its sound, a moment late.
+ * What the board's effects show at `now`, square by square (the frames drawn there and a key that changes with them; null: no item's
+ * frame changed since `last`, nothing to draw), the cue sounds due (every frame each item showed or passed over since `last`, its runs'
+ * frames as last drawn: framesSince, as a sprite's), and each run's frame now (into `seen`, emptied first), for the next call. A slow
+ * frame on a busy page that jumps past a short cue frame (Smudgy's 70 ms drip, Dec 15), or an item first drawn after its start (at
+ * most LATE_CUE_MS), still plays its sound, a moment late.
  */
-export function boardFrames(items: readonly BoardItem[], last: ReadonlyMap<RunKey, Shown>, now: number): { want: Map<string, { key: string; frames: { ch: Character; frame: Frame }[] }>; cues: BoardCue[]; seen: Map<RunKey, Shown> } {
-  const want = new Map<string, { key: string; frames: { ch: Character; frame: Frame }[] }>();
-  const cues: BoardCue[] = [];
-  const seen = new Map<RunKey, Shown>();
+export function boardFrames(items: readonly BoardItem[], last: ReadonlyMap<RunKey, Shown>, now: number, seen = new Map<RunKey, Shown>()): { want: Map<string, { key: string; frames: { ch: Character; frame: Frame }[] }> | null; cues: readonly BoardCue[]; seen: Map<RunKey, Shown> } {
+  seen.clear();
+  // (Each item's frame now, and whether any changed: the same items on the same frames, nothing more to do.)
+  let changed = items.length !== last.size;
   for (const it of items) {
     const fx = EFFECTS[it.name];
     const a = it.anim ?? fx.start ?? fx.loop!;
     const run = `${it.square}:${it.name}:${a}:${it.since}`;
-    const since = it.whole ? wholeStart(run, it.since, now) : it.since;
+    const since = it.whole !== undefined ? wholeStart(run, it.since, now, it.whole) : it.since;
     const s = spriteFrameAt(fx.ch, a, it.then ?? (a === fx.start ? fx.loop : undefined), now, since);
+    const prev = last.get(run);
+    if (!prev || prev.tag !== s.tag || prev.frame !== s.frame) changed = true;
+    seen.set(run, s);
+  }
+  if (!changed) return { want: null, cues: NO_CUES, seen };
+  const want = new Map<string, { key: string; frames: { ch: Character; frame: Frame }[] }>();
+  let cues: BoardCue[] | null = null;
+  for (const it of items) {
+    const fx = EFFECTS[it.name];
+    const a = it.anim ?? fx.start ?? fx.loop!;
+    const run = `${it.square}:${it.name}:${a}:${it.since}`;
+    const s = seen.get(run)!;
+    const since = it.whole !== undefined ? wholeStart(run, it.since, now, it.whole) : it.since;
     const w = want.get(it.square) ?? { key: "", frames: [] };
     w.key += `${it.name}:${s.anim}:${s.frame};`;
     w.frames.push({ ch: fx.ch, frame: fx.ch.anims[s.anim]!.frames[s.frame]! });
     want.set(it.square, w);
     const prev = last.get(run) ?? null;
-    seen.set(run, s);
     if (it.quiet || (prev && prev.tag === s.tag && prev.frame === s.frame)) continue;
-    for (const f of framesSince(fx.ch, a, prev, s, prev ? undefined : { now, since })) {
+    for (const f of framesSince(fx.ch, a, prev, s, { now, since })) {
       const fr = fx.ch.anims[f.anim]!.frames[f.frame]!;
       const sound = fr.cue ? fx.sounds[fr.cue] : undefined;
-      if (sound) cues.push({ ch: fx.ch, frame: fr, sound, anim: f.anim, tag: `${fx.ch.id}:${it.square}:${f.tag}:${f.frame}` });
+      if (sound) (cues ??= []).push({ ch: fx.ch, frame: fr, sound, anim: f.anim, tag: `${fx.ch.id}:${it.square}:${f.tag}:${f.frame}` });
     }
   }
-  return { want, cues, seen };
+  return { want, cues: cues ?? NO_CUES, seen };
 }
 
 /**
@@ -399,22 +422,34 @@ export function BoardEffects({ items, orientation, class: cls = "", style }: { i
     g.clearRect(0, 0, 8 * SQUARE, 8 * SQUARE);
     // What each square shows now (the frames drawn there), so an unchanged square is left alone.
     const shown = new Map<string, string>();
+    // (The runs' frames as last drawn, and a second map the next frame fills: the two swap, so a frame allocates no map of its own.)
     let last = new Map<RunKey, Shown>();
+    let spare = new Map<RunKey, Shown>();
+    const paint = (sq: string, frames: readonly { ch: Character; frame: Frame }[]) => {
+      const f = sq.charCodeAt(0) - 97;
+      const r = Number(sq[1]) - 1;
+      const x = (orientation === "white" ? f : 7 - f) * SQUARE;
+      const y = (orientation === "white" ? 7 - r : r) * SQUARE;
+      g.clearRect(x, y, SQUARE, SQUARE);
+      for (const fr of frames) g.drawImage(frameCanvas(fr.ch, fr.frame), x, y);
+    };
     const draw = () => {
-      const { want, cues, seen } = boardFrames(live.current, last, Date.now());
+      const { want, cues, seen } = boardFrames(live.current, last, Date.now(), spare);
+      spare = last;
       last = seen;
+      // (No item's frame changed: nothing to draw or play.)
+      if (!want) return;
       let changed = false;
-      for (const sq of new Set([...shown.keys(), ...want.keys()])) {
-        const w = want.get(sq);
-        if ((w?.key ?? "") === (shown.get(sq) ?? "")) continue;
-        const f = sq.charCodeAt(0) - 97;
-        const r = Number(sq[1]) - 1;
-        const x = (orientation === "white" ? f : 7 - f) * SQUARE;
-        const y = (orientation === "white" ? 7 - r : r) * SQUARE;
-        g.clearRect(x, y, SQUARE, SQUARE);
-        for (const fr of w?.frames ?? []) g.drawImage(frameCanvas(fr.ch, fr.frame), x, y);
-        if (w) shown.set(sq, w.key);
-        else shown.delete(sq);
+      for (const sq of shown.keys())
+        if (!want.has(sq)) {
+          paint(sq, []);
+          shown.delete(sq);
+          changed = true;
+        }
+      for (const [sq, w] of want) {
+        if (w.key === shown.get(sq)) continue;
+        paint(sq, w.frames);
+        shown.set(sq, w.key);
         changed = true;
       }
       // (What it shows, square by square, for the tests: `e4=paintDrip:drip:2;`.)
@@ -422,12 +457,12 @@ export function BoardEffects({ items, orientation, class: cls = "", style }: { i
       // (One sound of a kind a frame, however many squares cue it at once: Big Boy's ten blocks popping together played ten copies of his
       // pop on the same instant, ten times as loud (Eric, Dec 11: "with 10, it gets quite loud because of the way the sound stacks ... it
       // should probably just sound like whatever when like 1 pops"). Each square's cue still counts as played.)
-      const heard = new Set<SoundName>();
+      const heard = cues.length ? new Set<SoundName>() : null;
       for (const c of cues) {
         if (played.has(c.tag)) continue;
         played.add(c.tag);
-        if (heard.has(c.sound)) continue;
-        heard.add(c.sound);
+        if (heard!.has(c.sound)) continue;
+        heard!.add(c.sound);
         play(c.sound);
         cueHaptic(c.ch.id, c.anim, c.frame.cue!);
       }
