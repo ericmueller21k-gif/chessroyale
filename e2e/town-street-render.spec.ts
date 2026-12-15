@@ -587,13 +587,22 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
       for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
       return seen.size;
     });
-  await canvas(page).evaluate((el) => {
-    const ext = (el as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+  await canvas(page).evaluate(async (el) => {
+    const cv = el as HTMLCanvasElement;
+    const ext = cv.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+    const lost = new Promise((ok) => cv.addEventListener("webglcontextlost", ok, { once: true }));
     ext.loseContext();
-    setTimeout(() => ext.restoreContext(), 300);
+    await lost;
+    await new Promise((ok) => setTimeout(ok, 300));
+    const back = new Promise((ok) => cv.addEventListener("webglcontextrestored", ok, { once: true }));
+    ext.restoreContext();
+    await back;
+    await new Promise((ok) => requestAnimationFrame(ok));
   });
-  await page.waitForTimeout(600);
-  // (As many colors as before it was lost, or nearly: without its buildings a frame has far fewer.)
+  // (Back is a load (Nov 28): everything uploaded again under the loading card, with no time cap, so it's waited for with the first load's
+  // budget, as the context-lost test above does. Dec 15: a 15 s poll from the restore ran out while a starved page's upload drew nothing
+  // for 11.8 s.) Then as many colors as before it was lost, or nearly: without its buildings a frame has far fewer.
+  await expect(page.locator(".town-loading"), "the town's pictures on the GPU again: the loading card lifts").toHaveCount(0, { timeout: 40_000 });
   await expect.poll(count, { timeout: 15_000 }).toBeGreaterThan(colors * 0.8);
 
   // A tap on a square walks you there; an arrow key walks you on.

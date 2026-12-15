@@ -297,6 +297,8 @@ const aimOf = (at: [number, number], x: number, y: number) => {
   for (let k = 1; k < AIM_ANGLES.length; k++) if (Math.abs(AIM_ANGLES[k]! - deg) < Math.abs(AIM_ANGLES[i]! - deg)) i = k;
   return { i, flip: dx < 0 };
 };
+/** The crew's aim as the beat's frames drew it (the walk-in's check). */
+type Aim = { east: string[]; west: string[]; bad: string[]; last: number; westAt: Record<string, number> };
 const CREW: Record<string, [number, number]> = { "crew-c": [5.15, 5.06], "crew-d": [6.15, 5.06], "crew-e": [7.15, 5.06] };
 
 test("Rolling Dough: Challenge plays the beat (the crew aim at you, following you), the walk-out from the back room, the set-up in the front room, and the battle against Don Dough", async ({ page }) => {
@@ -324,14 +326,14 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await expect(don).toBeVisible({ timeout: 15_000 });
   // (Every frame from here, in the page: the back room's walk-out (the set kept, what's carried, who fades through the door), the
   // front room's goons (where each carrier is first drawn), Beanie's line, and which wipe covers the screen.)
-  await page.evaluate(() => {
-    type Z = { part: string; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[]; fades: Record<string, number> } | null };
+  await page.evaluate(([CREW, ANGLES]) => {
+    type Z = { part: string; drawnAt: number; youDrawn: [number, number]; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; frame: number; flip: boolean; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[]; fades: Record<string, number> } | null };
     const w = window as unknown as {
-      __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] };
+      __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, { drawn: number; gap: number | null; from: number; same: boolean }>; frontAt: number | null; aim: Aim; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] };
       __shopIntro?: () => { crewLine?: boolean } | null;
-      __shopZebra?: () => (Z & { steps: [string, number][] | null }) | null;
+      __shopZebra?: ((t?: undefined) => (Z & { steps: [string, number][] | null }) | null) & ((t: number) => { figs: Z["figs"] } | null);
     };
-    w.__zb = { crew: false, storm: false, wipe: false, outOn: false, kept: [], carried: [], faded: [], frontFirst: {}, steps: [], lengths: null, lines: [] };
+    w.__zb = { crew: false, storm: false, wipe: false, outOn: false, kept: [], carried: [], faded: [], frontFirst: {}, frontAt: null, aim: { east: [], west: [], bad: [], last: 0, westAt: {} }, steps: [], lengths: null, lines: [] };
     const look = () => {
       const z = w.__shopZebra?.();
       const b = w.__zb;
@@ -345,6 +347,25 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
         b.lengths ??= z.steps;
       }
       if (z?.part === "back" && z.beat && z.say && b.lines[b.lines.length - 1] !== z.say.text) b.lines.push(z.say.text);
+      // (Every frame of the beat the crew aim in: each roll at you as you stood in that same frame (`youDrawn`), facing your side; and when
+      // you first stood west of each. Dec 15: read once after the walk, a loaded page's walk outlasted the aim, about 4 s.)
+      if (z?.part === "back" && z.beat) {
+        for (const [n, at] of Object.entries(CREW)) {
+          const f = z.figs.find((x) => x.name === n);
+          const dx = z.youDrawn[0] - at[0];
+          if (dx < 0 && !(n in b.aim.westAt)) b.aim.westAt[n] = z.drawnAt;
+          if (f?.anim !== "aimAt") continue;
+          const deg = (Math.atan2((z.youDrawn[1] - at[1]) * 0.8 + 0.7, Math.max(0.25, Math.abs(dx))) * 180) / Math.PI;
+          let i = 0;
+          for (let k = 1; k < ANGLES.length; k++) if (Math.abs(ANGLES[k]! - deg) < Math.abs(ANGLES[i]! - deg)) i = k;
+          b.aim.last = z.drawnAt;
+          if (Math.floor(f.frame / 8) !== i || f.flip !== dx < 0) b.aim.bad.push(`${n} ${f.frame} ${f.flip} (want ${i * 8}+ ${dx < 0}) at ${z.youDrawn.map((v) => v.toFixed(2))}`);
+          else {
+            const side = f.flip ? b.aim.west : b.aim.east;
+            if (!side.includes(n)) side.push(n);
+          }
+        }
+      }
       if (z?.part === "back" && z.out) {
         b.outOn = true;
         if (b.kept[b.kept.length - 1] !== z.out.kept.length) b.kept.push(z.out.kept.length);
@@ -354,7 +375,20 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
         b.faded = Object.keys(z.out.fades);
       }
       if (z?.part === "front") {
-        for (const f of z.figs) if (f.anim === "carry" && !(f.name in b.frontFirst)) b.frontFirst[f.name] = f.at[1];
+        // (Each carrier's first frame drawn, by the frame's own moment (`drawnAt`: a read can come before the frame's drawing). Drawn
+        // already through the door, as a slow page's frames come a few hundred ms apart and he's behind it about 140 ms: where the
+        // scene's clock had him between the frame before and that one (`__shopZebra(t)`, every 10 ms), and that it's what was drawn.)
+        for (const f of z.figs) {
+          if (f.anim !== "carry" || f.name in b.frontFirst) continue;
+          const came = (t: number) => w.__shopZebra?.(t)?.figs.find((x) => x.name === f.name && x.anim === "carry")?.at[1];
+          let from = f.at[1];
+          if (from >= 6 && b.frontAt !== null) {
+            from = NaN;
+            for (let t = b.frontAt; t <= z.drawnAt && Number.isNaN(from); t += 10) from = came(t) ?? NaN;
+          }
+          b.frontFirst[f.name] = { drawn: f.at[1], gap: b.frontAt === null ? null : Math.round(z.drawnAt - b.frontAt), from, same: came(z.drawnAt) === f.at[1] };
+        }
+        b.frontAt = z.drawnAt;
       }
       if (w.__shopIntro?.()?.crewLine) b.crew = true;
       if (document.querySelector(".boss-storm")) b.storm = true;
@@ -362,7 +396,7 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
-  });
+  }, [CREW, AIM_ANGLES] as const);
   // His Challenge: his card steps aside and the beat plays (no other button).
   await expect(don.getByRole("button")).toHaveText(["Challenge"]);
   await don.getByRole("button", { name: "Challenge" }).click();
@@ -383,7 +417,7 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await expect.poll(() => aiming("east"), { message: "they aim at you at the table's foot", timeout: 8000, intervals: [100] }).toBe("ok, ok, ok");
   await shot(page, "aim-east");
   await walkTo(page, [4, 8]);
-  await expect.poll(() => aiming("west"), { message: "they turn and aim at you by the door", timeout: 3000, intervals: [100] }).toBe("ok, ok, ok");
+  if (SHOTS) await expect.poll(() => aiming("west"), { message: "they turn and aim at you by the door", timeout: 3000, intervals: [100] }).toBe("ok, ok, ok");
   await shot(page, "aim-west");
   // The rest of the beat: Don's "Relax", they lower, his challenge line; then the walk-out (you're walked out of the door last).
   await expect.poll(async () => (await zebra(page))?.beat, { message: "the beat plays through", timeout: 20_000 }).toBe("done");
@@ -416,13 +450,22 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   expect(musicLog.slice(0, splashAt).filter((l) => l === "music:town:start" || l === "music:town:end")).toEqual(["music:town:start", "music:town:end"]);
   // (Each piece once: fetched as his challenge started (Eric, Nov 29: the town fetches no boss's theme ahead), not before.)
   expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
-  const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] } }).__zb);
+  const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, { drawn: number; gap: number | null; from: number; same: boolean }>; frontAt: number | null; aim: Aim; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] } }).__zb);
   // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line. (Every step drawn,
   // unless the page drew no frame for longer than it lasts: the beat keeps to the clock and skips it, as every screen would. Dec 11, two
   // PR runs on slow runners. "done" lasts, so it's always drawn.)
   const steps = stepsDrawn(zb.steps, [...(zb.lengths ?? []), ["done", Infinity]]);
   expect(steps, `the steps drawn: ${JSON.stringify(zb.steps.map((s) => [s.step, Math.round(s.first), Math.round(s.last)]))}`).toEqual(["stand", "draw", "aim", "relax", "lower", "challenge", "done"]);
   expect(zb.lines).toEqual([ZEBRA_TALK.draw.text, ZEBRA_TALK.relax.text, ZEBRA_TALK.challenge.text]);
+  // The aim followed you: every frame they aimed, each roll at you and facing your side; each aimed east at the table's foot, then turned
+  // and aimed west once you were west of him. (A slow page's walk can reach the door only after they've lowered: then the frames say you
+  // first stood west of him after his last aimed frame.)
+  expect(zb.aim.bad, "each roll at you, every frame").toEqual([]);
+  expect([...zb.aim.east].sort(), "they aim at you at the table's foot").toEqual(Object.keys(CREW).sort());
+  for (const n of Object.keys(CREW)) {
+    const late = zb.aim.westAt[n] !== undefined && zb.aim.westAt[n]! > zb.aim.last;
+    expect(zb.aim.west.includes(n) || late, `${n} turns and aims at you by the door: ${JSON.stringify({ westAt: zb.aim.westAt[n], lastAim: zb.aim.last })}`).toBe(true);
+  }
   // The walk-out: all four kept in the back room, picked up one by one, each carried, every goon and Don fading out through the door.
   expect(zb.outOn).toBe(true);
   expect(zb.kept[0]).toBe(4);
@@ -430,9 +473,14 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   expect([...zb.kept].sort((a, b) => b - a)).toEqual(zb.kept);
   expect([...zb.carried].sort()).toEqual(["board", "bossChair", "table", "youChair"]);
   expect([...zb.faded].sort()).toEqual(["crew-c", "crew-d", "crew-e", "don", "guard-a"]);
-  // The front room: each carrier first drawn behind the back door (row 6), coming through it: nobody pops in.
+  // The front room: each carrier comes through the back door, first behind it (row 6): nobody pops in. First drawn there; or, drawn
+  // first already through it, behind it by the scene's clock between that frame and the one before (Dec 15: a desktop under load drew
+  // 120 to 570 ms apart), and drawn where the clock has him.
   expect(Object.keys(zb.frontFirst).sort()).toEqual(["crew-c", "crew-d", "crew-e", "guard-a"]);
-  for (const [n, r] of Object.entries(zb.frontFirst)) expect(r, n).toBeLessThan(6);
+  for (const [n, q] of Object.entries(zb.frontFirst)) {
+    expect(q.from, `${n}: ${JSON.stringify(q)}`).toBeLessThan(6);
+    expect(q.drawn < 6 || (q.gap !== null && q.same), `${n} drawn through the door after a frame before it, where the clock has him: ${JSON.stringify(q)}`).toBe(true);
+  }
   expect({ crew: zb.crew, storm: zb.storm, wipe: zb.wipe }, "Beanie's line, then his bread splash as the wipe").toEqual({ crew: true, storm: true, wipe: false });
   expect(streetFiles, "none of the street's pictures is fetched in his rooms or as his challenge opens the front room").toEqual([]);
   expect(errors).toEqual([]);
