@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test, readsProfile } from "./helpers.ts";
-import { asSignedIn, openSoloBoss, pickMode, submitMove } from "./helpers.ts";
-import { AGE_STEP_LINE, FRONT_DOOR, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses } from "@chessroyale/core";
+import { asSignedIn, openSoloBoss, pickMode, playAsGuest, submitMove } from "./helpers.ts";
+import { AGE_STEP_LINE, FRONT_DOOR, GUEST, GUEST_LINES, SIGN_IN, SIGN_UP_PROMPT, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses } from "@chessroyale/core";
 import { CHESS_FIRST } from "../packages/app/src/handbook/chess-first.ts";
 import { LANDING_SLIDES, SOUND_CREDIT } from "../packages/app/src/landing-slides.ts";
 
@@ -273,7 +273,7 @@ test("landing (Dec 3): the mode carousel (its dots, moving on by itself until a 
   const counted = page.waitForRequest((r) => r.url().endsWith("/api/auth/guest-start") && r.method() === "POST");
   const taps: string[] = [];
   page.on("request", (r) => void (r.url().endsWith("/api/auth/guest-start") && taps.push(r.method())));
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await counted;
   // (Its answer leaves the guest mark, so a sign-up on this browser later counts as one after a guest trial: funnel.ts, Dec 14.)
   await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === "hc_guest")?.value).toBe("1");
@@ -337,7 +337,7 @@ async function guestHome(page: Page, path = "/", me?: (body: Record<string, unkn
       }
     });
   await page.goto(path);
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await pickMode(page);
 }
 
@@ -426,7 +426,7 @@ test("a guest where sign-in is set up (Dec 2; Dec 14): Chess Town, the shop, the
   await prompt(page).getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
   // Back as a guest, on the Boss Battle screen as it was: the locked boss on the stage, START greyed with its line (the prompt closed first).
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   await page.locator(`.bs-tile[data-boss="${beyond.id}"]`).click();
   await promptShown(page, "the locked boss again");
@@ -513,7 +513,7 @@ test("a guest plays a boss on the device alone (Dec 14): only a guest's requests
   // Sign up: the landing's box. Back as a guest: the trial's end again.
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await expect(ended).toBeVisible();
 });
 
@@ -702,7 +702,7 @@ test("the email boxes (Dec 2): Sign up's under its ways in, and the age question
   // In the US: Sign in has none; Sign up asks the question, then shows them under its ways in, the first ticked. (A guest's profile: the
   // landing has one way in since Dec 3, the boxes with its question.)
   await page.goto("/");
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await page.goto("/profile");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
@@ -763,5 +763,25 @@ test("a guest's boss battle resigned: the end screen wiped too, and no sign-up p
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "RANKED" })).toBeVisible();
   await expect(prompt(page)).toHaveCount(0);
+});
+
+test("Play as a guest opens a pop-up first (Dec 15): it says the trial's minutes; Escape closes it and sends nothing, the landing stays; I understand takes the guest in and sends the one request", async ({ page }) => {
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
+  const sent: string[] = [];
+  page.on("request", (r) => void (r.url().endsWith("/api/auth/guest-start") && sent.push(r.method())));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  const box = page.getByRole("dialog", { name: GUEST_LINES.popup.title });
+  await expect(box).toBeVisible();
+  await expect(box).toContainText(`${GUEST.trialMinutes} minutes`);
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Sign in or sign up" })).toBeVisible();
+  expect(sent, "Escape sends nothing").toEqual([]);
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await page.getByRole("button", { name: GUEST_LINES.popup.ok, exact: true }).click();
+  await expect(page.getByRole("radiogroup", { name: "RANKED" })).toBeVisible();
+  await expect.poll(() => sent).toEqual(["POST"]);
 });
 

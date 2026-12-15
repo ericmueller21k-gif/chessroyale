@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 import { AGE_STEP_LINE, GUEST_LINES, TOO_YOUNG_LINE } from "@chessroyale/core";
-import { localSql, pickMode } from "./helpers.ts";
+import { localSql, pickMode, playAsGuest } from "./helpers.ts";
 
 /**
  * The age gate (docs/decisions/2026-10-16-age-gate-and-real-money.md; since Nov 12, 2026-11-12-signin-without-age.md), on a
@@ -133,7 +133,7 @@ test("under 13: a neutral question, a friendly line, guest play, and no sign-in 
   await expect.poll(async () => (await api(page, "/api/auth/config")).body?.age).toBe("under");
 
   // Guest play: the first few bosses (Dec 14: every mode here greyed), under the default name, nothing to type to anyone.
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await pickMode(page);
   await expect(page.locator(".fd-hint")).toHaveText(GUEST_LINES.mode);
   await page.goto("/profile");
@@ -187,7 +187,7 @@ test("Sign up (a guest's profile) asks the question first, then shows the ways i
   // (No email service here: the code goes into the local database instead of an inbox.)
   await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   // Sign up, where it still is (a guest's profile; the landing has one way in since Dec 3): the question first, no ways in yet.
   await page.goto("/profile");
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
