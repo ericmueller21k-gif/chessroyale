@@ -205,6 +205,11 @@ export class BackScene {
     const T = this.T;
     return t < T.up ? "stand" : t < T.drawn ? "draw" : t < T.relax ? "aim" : t < T.lower ? "relax" : t < T.challenge ? "lower" : t < T.end ? "challenge" : "done";
   }
+  /** Each step's length (ms), in order, "done" last (it lasts): the test hook's, so a spec tells a step a stalled page skipped. */
+  stepLengths(): [BeatStep, number][] {
+    const T = this.T;
+    return [["stand", T.up], ["draw", T.drawn - T.up], ["aim", T.relax - T.drawn], ["relax", T.lower - T.relax], ["lower", T.challenge - T.lower], ["challenge", T.end - T.challenge]];
+  }
   /** The beat's length (ms): from Challenge to his challenge line gone. */
   beatLength(): number {
     return this.T.end;

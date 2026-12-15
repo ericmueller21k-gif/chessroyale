@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { test, bossAloneFromHome, pickMove, submitMove } from "./helpers.ts";
+import { test, bossAloneFromHome, pickMove, submitMove, watchFrames } from "./helpers.ts";
+import { SMUDGY_BEATS } from "../packages/chess/src/bosses/smudgy.ts";
 import { phase, play, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
 import { REFUSED } from "../packages/app/src/refused.ts";
 
@@ -399,14 +400,19 @@ test("Smudgy's hidden rook taken: stepped like a pawn, named as one, then your r
   await tap(page, "d1");
   expect(await dots(page)).toContain("d5");
   await tap(page, "d1");
+  const drawing = await watchFrames(page);
+  const takenFrom: number = await page.evaluate(() => performance.now());
   await play(page, "d1d5", WAIT);
   await expect.poll(async () => (await frames(page)).some((r) => r.taken === "d5"), { timeout: 20_000 }).toBe(true);
   await expect.poll(async () => (await frames(page)).some((r) => /That was his rook!/.test(r.dock)), { timeout: 20_000 }).toBe(true);
-  // The drip comes 150 ms into the moment (SMUDGY_BEATS.rookTaken.dripAt), the dock's words from its start: watched for
-  // until the moment is over (POWER_FX.rookTaken, 1200 ms), not read the instant the words show (PR #300's CI read it
-  // in the moment's first frame: the frames recorded stop there).
-  await expect.poll(() => heard(page), { timeout: 2_000 }).toContain("smudgyDrip");
+  // The drip comes 150 ms into the moment (SMUDGY_BEATS.rookTaken.dripAt), the dock's words from its start: heard once the moment is
+  // over (1200 ms) and he has moved, not read the instant the words show (PR #300's CI read it in the moment's first frame: the frames
+  // recorded stop there), nor polled for 2 s of the runner's time (Dec 14: a slow runner's page ran past that). Its sound comes from its
+  // frame, so a page that drew no frame from the drip to the moment's end skips it, as every screen would: excused only by that stall.
   await yourMove(page, WAIT);
+  const R = SMUDGY_BEATS.rookTaken;
+  const dripSkipped = (await drawing.within(R.total - R.dripAt, takenFrom)).length > 0;
+  expect(dripSkipped || (await heard(page)).includes("smudgyDrip"), `the drip heard; no frame drawn: ${JSON.stringify(await drawing.within(250, takenFrom))}`).toBe(true);
   const t = await state(page);
   expect(t.boss.powers.camo.square).toBeNull();
   expect(t.boss.powers.camo.reveal).toMatchObject({ how: "taken", square: "d5" });

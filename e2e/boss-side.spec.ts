@@ -431,7 +431,14 @@ for (const id of ["smudgy", "moo"]) {
     const line = "Artist at work. Wet paint! Hold still while I find the right shade of you.";
     await page.evaluate((t) => (globalThis as { sayBoss?: (t: string) => boolean }).sayBoss?.(t), line);
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
-    await page.waitForTimeout(600);
+    // (Read once it's settled: shown and its pop-in over (160 ms rising 6 px, `gk-bubble-in`), by the page's own animations. Until Dec 15 a
+    // fixed 600 ms wait, which a slow runner's page could still be popping it in after: its bottom 2 px low, 8 over his head for 10.)
+    await expect
+      .poll(() => page.evaluate((bub) => {
+        const b = [...document.querySelectorAll<HTMLElement>(bub)].find((e) => e.getBoundingClientRect().width > 0);
+        return !!b && !b.classList.contains("speech-wait") && b.getAnimations().every((a) => a.playState === "finished");
+      }, bub), { timeout: 10_000 })
+      .toBe(true);
     const at = await page.evaluate(
       ([fig, bub]) => {
         const c = [...document.querySelectorAll<HTMLCanvasElement>(fig)].find((e) => e.getBoundingClientRect().width > 0)!;
