@@ -79,6 +79,9 @@ export const SMUDGY_BEATS = {
 } as const;
 
 /** How long each of his moments holds the screen (ms; POWER_FX in boss-timing.ts): SMUDGY_BEATS's totals, so the server waits for them. */
+/** How long his thinking waits for what plays in it: the rook taken, as your move took it (its moment's length; 0: none this turn). */
+export const smudgyTurnMs = (boss: { powers?: { turn?: number; events?: readonly { kind: string; turn?: number }[] } | null } | null | undefined): number =>
+  boss?.powers?.events?.some((e) => e.kind === "rookTaken" && e.turn === boss.powers!.turn) ? SMUDGY_BEATS.rookTaken.total : 0;
 export const SMUDGY_FX = { camouflage: SMUDGY_BEATS.camouflage.total, unmask: SMUDGY_BEATS.unmask.total, rookTaken: SMUDGY_BEATS.rookTaken.total, repaint: SMUDGY_BEATS.repaint.total } as const;
 
 type CamoSettings = Pick<BossPowerSettings, "camoTries" | "camoStrikeTurn">;
@@ -560,6 +563,9 @@ export const SMUDGY: BossRules = {
   },
   // (Camouflage works through his moves: afterCrowdMove, afterBossMove, bossStops.)
   passive() {},
+  // (What plays while he thinks, his thinking waiting for it: the rook taken, as your move lands. BossRules.turnHoldMs. Before, only
+  // his think's 1200 ms floor, counted from your move, covered it: a page that stalled as the screen changed lost its drip, Dec 15.)
+  turnHoldMs: (view) => smudgyTurnMs(view),
   // The crowd's moves: only those legal on the board it sees as well as on the true one (the hidden rook drawn as a pawn).
   crowdFilter(allowed, boss, fen) {
     const sq = boss.powers?.camo?.square;
