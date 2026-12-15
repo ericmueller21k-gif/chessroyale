@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LATE_CUE_MS, framesSince, spriteFrameAt } from "../src/components/BossEffect.tsx";
+import { LATE_CUE_MS, boardFrames, framesSince, spriteFrameAt, type BoardItem } from "../src/components/BossEffect.tsx";
 import { PIG } from "../src/characters/pig.ts";
+import { EFFECTS } from "../src/characters/power-art.ts";
 import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
 import { SKIP_STEP_MS, showing, skippedFrames } from "../src/components/BossCharacter.tsx";
 
@@ -102,5 +103,42 @@ describe("a boss figure's cue sounds survive a skipped frame", () => {
   it("every boss's cued frame lasts over two of the look's steps: none falls between two looks, and a tick that short skips none", () => {
     for (const k of Object.values(BOSS_KITS))
       for (const [name, a] of Object.entries(k.ch.anims)) for (const [i, f] of a.frames.entries()) if (f.cue) expect(f.ms, `${k.ch.id} ${name} ${i}`).toBeGreaterThan(2 * SKIP_STEP_MS);
+  });
+});
+
+/**
+ * The board's effects (BoardEffects: Smudgy's paint, fire tiles, Big Boy's blocks) play their cues as the sprites do: Smudgy's drip
+ * (`drip` on its 70 ms first frame) first drawn 300 ms into it on a busy page (Dec 15, smudgy.spec.ts under load) still sounds.
+ */
+describe("a board effect's cue sounds survive a skipped frame", () => {
+  const drip: BoardItem = { square: "d5", name: "paintDrip", since: 1_000 };
+  const sounds = (items: BoardItem[], ms: number, last = new Map()) => boardFrames(items, last, 1_000 + ms).cues.map((c) => c.sound);
+
+  it("first drawn after its cue frame: the drip is still due, once; older than LATE_CUE_MS it is not", () => {
+    expect(sounds([drip], 300)).toEqual(["smudgyDrip"]);
+    expect(sounds([drip], 0)).toEqual(["smudgyDrip"]);
+    expect(sounds([drip], LATE_CUE_MS + 100)).toEqual([]);
+    const first = boardFrames([drip], new Map(), 1_000 + 300);
+    expect(boardFrames([drip], first.seen, 1_000 + 400).cues).toEqual([]);
+  });
+
+  it("drawn on time then a long frame: the frames passed over are due; a quiet item's never are", () => {
+    // (The pie's splat: its `splat` cue on its third frame, 120 ms in.)
+    const pie: BoardItem = { square: "e4", name: "pieSplat", since: 1_000 };
+    const a = boardFrames([pie], new Map(), 1_000 + 10);
+    expect(a.cues).toEqual([]);
+    expect(boardFrames([pie], a.seen, 1_000 + 260).cues.map((c) => c.sound)).toEqual([EFFECTS.pieSplat.sounds.splat]);
+    expect(sounds([{ ...drip, quiet: true }], 300)).toEqual([]);
+  });
+
+  it("a `whole` item first drawn late plays whole from that drawing (Smudgy's rook-taken drip); within LATE_CUE_MS only", () => {
+    const frame = (it: BoardItem, ms: number) => boardFrames([it], new Map(), 1_000 + ms).want.get("d5")!.key;
+    const whole: BoardItem = { ...drip, since: 5_000, whole: true };
+    // (Plain, 600 ms late: its last, empty frame. Whole: its first, then on from there.)
+    expect(boardFrames([{ ...drip, since: 5_000 }], new Map(), 5_600).want.get("d5")!.key).toBe("paintDrip:drip:6;");
+    expect(boardFrames([whole], new Map(), 5_600).want.get("d5")!.key).toBe("paintDrip:drip:0;");
+    expect(boardFrames([whole], new Map(), 5_600 + 160).want.get("d5")!.key).toBe("paintDrip:drip:2;");
+    expect(boardFrames([whole], new Map(), 5_600).cues.map((c) => c.sound)).toEqual(["smudgyDrip"]);
+    expect(frame({ ...drip, whole: true, since: 1_000 - LATE_CUE_MS - 1 }, 0)).toBe("paintDrip:drip:6;");
   });
 });

@@ -221,10 +221,13 @@ function unmaskMoment({ boss, moment, now, orientation, cast }: MomentProps) {
   );
 }
 
-/** The rook taken: a drip on its square (its own sound), in the thinking screen: he stays where he is. */
+/**
+ * The rook taken: a drip on its square (its own sound), in the thinking screen: he stays where he is. On this device's own clock, so
+ * a busy page's stall as the screen changes doesn't skip it: it plays whole from its first drawing (`whole`, Dec 15).
+ */
 function rookTakenView({ moment, now, orientation }: MomentProps) {
   const d = B.rookTaken;
-  const items: SquareItem[] = moment.square && now >= moment.at + d.dripAt ? [{ square: moment.square, name: "paintDrip", since: moment.at + d.dripAt }] : [];
+  const items: SquareItem[] = moment.square && now >= moment.at + d.dripAt ? [{ square: moment.square, name: "paintDrip", since: moment.at + d.dripAt, whole: true }] : [];
   return (
     <div class="power-moment pm-taken pm-stay">
       <div class="sm-layer" aria-hidden="true" data-taken={moment.square ?? ""}>

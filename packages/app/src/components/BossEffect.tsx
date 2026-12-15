@@ -318,13 +318,75 @@ export interface BoardItem {
   since: number;
   /** No sounds (a dozen tiles catching at once: one sound is enough). */
   quiet?: boolean;
+  /**
+   * First drawn late (a busy page's stall), it plays whole from that first drawing, if at most LATE_CUE_MS late, instead of from its
+   * clock. Only for an effect nothing else waits on, on this device's own clock: Smudgy's drip on the rook taken (Dec 15). Never for
+   * one the board's changes are timed under (his splash hides the swap).
+   */
+  whole?: true;
+}
+
+/** Where each `whole` item's run started as drawn (its clock's start, or its first drawing): a screen drawn again carries on. */
+const wholeStarts = new Map<string, number>();
+/** A `whole` item's start as drawn: its own, or (first drawn at most LATE_CUE_MS late) its first drawing's. */
+function wholeStart(run: string, since: number, now: number): number {
+  let at = wholeStarts.get(run);
+  if (at === undefined) {
+    wholeStarts.set(run, (at = now > since && now - since <= LATE_CUE_MS ? now : since));
+    if (wholeStarts.size > 50) wholeStarts.delete(wholeStarts.keys().next().value!);
+  }
+  return at;
+}
+
+/** A board item's run (its square, effect, animation and start), for the frame it showed last. */
+type RunKey = string;
+/** A cue's sound due on the board. */
+export interface BoardCue {
+  ch: Character;
+  frame: Frame;
+  sound: SoundName;
+  anim: string;
+  /** Played once, by this. */
+  tag: string;
+}
+
+/**
+ * What the board's effects show at `now`, square by square (the frames drawn there and a key that changes with them), the cue sounds
+ * due (every frame each item showed or passed over since `last`, its runs' frames as last drawn: framesSince, as a sprite's), and each
+ * run's frame now, for the next call. A slow frame on a busy page that jumps past a short cue frame (Smudgy's 70 ms drip, Dec 15), or
+ * an item first drawn after its start (at most LATE_CUE_MS), still plays its sound, a moment late.
+ */
+export function boardFrames(items: readonly BoardItem[], last: ReadonlyMap<RunKey, Shown>, now: number): { want: Map<string, { key: string; frames: { ch: Character; frame: Frame }[] }>; cues: BoardCue[]; seen: Map<RunKey, Shown> } {
+  const want = new Map<string, { key: string; frames: { ch: Character; frame: Frame }[] }>();
+  const cues: BoardCue[] = [];
+  const seen = new Map<RunKey, Shown>();
+  for (const it of items) {
+    const fx = EFFECTS[it.name];
+    const a = it.anim ?? fx.start ?? fx.loop!;
+    const run = `${it.square}:${it.name}:${a}:${it.since}`;
+    const since = it.whole ? wholeStart(run, it.since, now) : it.since;
+    const s = spriteFrameAt(fx.ch, a, it.then ?? (a === fx.start ? fx.loop : undefined), now, since);
+    const w = want.get(it.square) ?? { key: "", frames: [] };
+    w.key += `${it.name}:${s.anim}:${s.frame};`;
+    w.frames.push({ ch: fx.ch, frame: fx.ch.anims[s.anim]!.frames[s.frame]! });
+    want.set(it.square, w);
+    const prev = last.get(run) ?? null;
+    seen.set(run, s);
+    if (it.quiet || (prev && prev.tag === s.tag && prev.frame === s.frame)) continue;
+    for (const f of framesSince(fx.ch, a, prev, s, prev ? undefined : { now, since })) {
+      const fr = fx.ch.anims[f.anim]!.frames[f.frame]!;
+      const sound = fr.cue ? fx.sounds[fr.cue] : undefined;
+      if (sound) cues.push({ ch: fx.ch, frame: fr, sound, anim: f.anim, tag: `${fx.ch.id}:${it.square}:${f.tag}:${f.frame}` });
+    }
+  }
+  return { want, cues, seen };
 }
 
 /**
  * Many square effects at once on one canvas over the whole board (a dozen fire tiles, a piece burning on one, a
  * fireball landing): one canvas, one shared loop, and only the squares whose frame changed are redrawn. Size its box
  * to the board. Items on the same square draw in order (a piece's burn over its tile). Sounds from the frames' cues,
- * once each, through the mute switch.
+ * once each, through the mute switch, a passed-over cue's a moment late (boardFrames).
  */
 export function BoardEffects({ items, orientation, class: cls = "", style }: { items: readonly BoardItem[]; orientation: "white" | "black"; class?: string; style?: Record<string, string | number> }) {
   const cv = useRef<HTMLCanvasElement>(null);
@@ -337,23 +399,11 @@ export function BoardEffects({ items, orientation, class: cls = "", style }: { i
     g.clearRect(0, 0, 8 * SQUARE, 8 * SQUARE);
     // What each square shows now (the frames drawn there), so an unchanged square is left alone.
     const shown = new Map<string, string>();
+    let last = new Map<RunKey, Shown>();
     const draw = () => {
-      const now = Date.now();
-      const want = new Map<string, { key: string; frames: { ch: Character; frame: Frame; sound?: SoundName; anim: string; tag: string }[] }>();
-      for (const it of live.current) {
-        const fx = EFFECTS[it.name];
-        const a = it.anim ?? fx.start ?? fx.loop!;
-        const s = spriteFrameAt(fx.ch, a, it.then ?? (a === fx.start ? fx.loop : undefined), now, it.since);
-        const frame = fx.ch.anims[s.anim]!.frames[s.frame]!;
-        const w = want.get(it.square) ?? { key: "", frames: [] };
-        w.key += `${it.name}:${s.anim}:${s.frame};`;
-        w.frames.push({ ch: fx.ch, frame, sound: frame.cue && !it.quiet ? fx.sounds[frame.cue] : undefined, anim: s.anim, tag: `${fx.ch.id}:${it.square}:${s.tag}:${s.frame}` });
-        want.set(it.square, w);
-      }
-      // (One sound of a kind a frame, however many squares cue it at once: Big Boy's ten blocks popping together played ten copies of his
-      // pop on the same instant, ten times as loud (Eric, Dec 11: "with 10, it gets quite loud because of the way the sound stacks ... it
-      // should probably just sound like whatever when like 1 pops"). Each square's cue still counts as played.)
-      const heard = new Set<SoundName>();
+      const { want, cues, seen } = boardFrames(live.current, last, Date.now());
+      last = seen;
+      let changed = false;
       for (const sq of new Set([...shown.keys(), ...want.keys()])) {
         const w = want.get(sq);
         if ((w?.key ?? "") === (shown.get(sq) ?? "")) continue;
@@ -362,18 +412,24 @@ export function BoardEffects({ items, orientation, class: cls = "", style }: { i
         const x = (orientation === "white" ? f : 7 - f) * SQUARE;
         const y = (orientation === "white" ? 7 - r : r) * SQUARE;
         g.clearRect(x, y, SQUARE, SQUARE);
-        for (const fr of w?.frames ?? []) {
-          g.drawImage(frameCanvas(fr.ch, fr.frame), x, y);
-          if (fr.sound && !played.has(fr.tag)) {
-            played.add(fr.tag);
-            if (heard.has(fr.sound)) continue;
-            heard.add(fr.sound);
-            play(fr.sound);
-            cueHaptic(fr.ch.id, fr.anim, fr.frame.cue!);
-          }
-        }
+        for (const fr of w?.frames ?? []) g.drawImage(frameCanvas(fr.ch, fr.frame), x, y);
         if (w) shown.set(sq, w.key);
         else shown.delete(sq);
+        changed = true;
+      }
+      // (What it shows, square by square, for the tests: `e4=paintDrip:drip:2;`.)
+      if (changed) cv.current?.setAttribute("data-shown", [...shown].map(([sq, k]) => `${sq}=${k}`).join(" "));
+      // (One sound of a kind a frame, however many squares cue it at once: Big Boy's ten blocks popping together played ten copies of his
+      // pop on the same instant, ten times as loud (Eric, Dec 11: "with 10, it gets quite loud because of the way the sound stacks ... it
+      // should probably just sound like whatever when like 1 pops"). Each square's cue still counts as played.)
+      const heard = new Set<SoundName>();
+      for (const c of cues) {
+        if (played.has(c.tag)) continue;
+        played.add(c.tag);
+        if (heard.has(c.sound)) continue;
+        heard.add(c.sound);
+        play(c.sound);
+        cueHaptic(c.ch.id, c.anim, c.frame.cue!);
       }
     };
     draw();

@@ -712,6 +712,7 @@ export interface SquareItem {
   then?: string;
   since: number;
   quiet?: boolean;
+  whole?: true;
 }
 
 /** A dark square's look: forming (gather, then dark), dark, thinning (its last turn), or clearing (ends empty). */
