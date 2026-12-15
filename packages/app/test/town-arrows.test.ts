@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { KEY_DIR, hold, isHeld, keySteps, keyWalk, releaseAll, type KeyStep } from "../src/town/arrows.ts";
+import { KEY_DIR, anyHeld, hold, isHeld, keySteps, keyWalk, releaseAll, type KeyStep } from "../src/town/arrows.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { Walker, ease, screenRow } from "../src/town/world.ts";
 import { makeRoom, stepFor } from "../src/town/shops/room.ts";
@@ -152,6 +152,45 @@ describe("keyWalk: a held key runs the walker on, at a tap's pace, and a release
         expect(now).toBeGreaterThan(0);
       });
     }
+    // Dec 14 (CI, a slow runner): a press and its release both between two frames walked nothing. A press counts until the key
+    // walk has looked at it (`start`), as each frame of Town.tsx's and ShopRoom.tsx's loops asks it while a direction is held.
+    /** Frames every `dt` ms from `now` for `ms`, as the town's loop runs them; returns the time after. */
+    const loop = (w: Walker, k: { start: () => void }, now: number, ms: number, dt: number): number => {
+      for (let t = 0; t < ms; t += dt) {
+        if (anyHeld()) k.start();
+        w.update(now + t);
+      }
+      return now + ms;
+    };
+    it("a tap pressed and let go between two frames walks exactly one square, never none and never two", () => {
+      const w = new Walker({ c: 5, r: 5 }, S, true, TOWN_FEEL.walkEase);
+      const k = keyWalk(w, () => true);
+      let now = loop(w, k, 0, 50, 16);
+      hold("right", true);
+      hold("right", false);
+      expect(isHeld("right"), "the key itself is up").toBe(false);
+      now = loop(w, k, now, 1000, 16);
+      expect(w.moving()).toBe(false);
+      expect([w.hereC(), w.hereR()]).toEqual([6, 5]);
+      // (Spent: the frames after it walk nothing more.)
+      loop(w, k, now, 1000, 16);
+      expect(w.hereC()).toBe(6);
+    });
+    it("a press a frame has seen counts no more once let go: a run turned mid-step (run.ts) and let go stops after that step, no step more", () => {
+      const w = new Walker({ c: 5, r: 5 }, S, true, TOWN_FEEL.walkEase);
+      const k = keyWalk(w, () => true);
+      hold("right", true);
+      let now = loop(w, k, 0, S / 2, 8);
+      // (The finger steers down, then lets go, all within the step: frames see the new way while the walker is mid-step.)
+      hold("right", false);
+      hold("down", true);
+      now = loop(w, k, now, 24, 8);
+      hold("down", false);
+      now = loop(w, k, now, 1000, 8);
+      expect(w.moving()).toBe(false);
+      expect([w.hereC(), w.hereR()], "the step it was on, no more").toEqual([6, 5]);
+      expect(now).toBeGreaterThan(0);
+    });
     it("held across two step-times walks two or more squares with no stop between them, then stops after the step it's on", () => {
       const w = new Walker({ c: 5, r: 5 }, S, true, TOWN_FEEL.walkEase);
       const k = keyWalk(w, () => true);

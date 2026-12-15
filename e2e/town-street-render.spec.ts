@@ -632,16 +632,16 @@ test("/town (Dec 7: the world engine, everyone's; Dec 6: `?engine=3d`): the engi
   // (Its heading on the world, 0 to 359: a turn may come round to 360.)
   const headingTo = () => page.evaluate(() => (((window as unknown as { __townCam: () => { headingTo: number } }).__townCam().headingTo % 360) + 360) % 360);
   expect(await headingTo()).toBe(0);
-  // (The key is held until you've stepped, as the other specs' arrows are: a tap walks you only if a frame comes while it's down.)
-  await page.keyboard.down("ArrowDown");
+  // (A tap of the key walks one square, even pressed and let go between two frames (arrows.ts `fresh`, Dec 14). Held until a poll saw
+  // the step, a slow runner's poll came back after the pawn had run on to (47,31), and the camera had turned back.)
+  await page.keyboard.press("ArrowDown");
   await expect.poll(() => you(page)).toEqual([47, 26]);
-  await page.keyboard.up("ArrowDown");
   await expect.poll(headingTo).toBe(180);
   // (The keys go by the screen: down the screen is now away from the row.) Back on the street, the camera stays as it turned.
-  await page.keyboard.down("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await expect.poll(() => you(page)).toEqual([47, 27]);
-  await page.keyboard.up("ArrowDown");
   await page.waitForTimeout(1200);
+  expect(await you(page), "one square for one tap").toEqual([47, 27]);
   expect(await headingTo()).toBe(180);
 
   // The look pass (Dec 7; feel.ts `look3d`): at night the lights' pools are baked and their soft glows drawn; by day (above) none is
