@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~00:15Z: main d7c9016a GREEN 1431/0/0, live (covers #1428 child top 2000, #1429 podium, #1430 attempts list; a174502b also 1431/0/0). Helper: tsr-walk running. Open ask to Eric: rerun-cleared failure on main -> red?
+
 ## Dec 14 ~23:35Z: MERGED #1430 (a174502b), #1429 podium (9c525586; its run 546/0/0), #1428 child top 2000 (d7c9016a; its run 1431/0/0). Main watchers on all three. Helper: tsr-walk running. Asked Eric: should a rerun-cleared failure on main turn main red (gate change)?
 
 ## Dec 14 ~23:20Z: PRs open #1428 (child top, fixed head 0e162b3e), #1429 (podium), #1430 (e2e-failed-N-aK attempts, reporting only; Eric's call whether a rerun-cleared failure should turn main red). Helper: tsr-walk session_01JuCWRtggvMZLpjsrTwcT6s (Opus high). Queued after it: boss timing checks on frames/page clock (Opus high). LESSON: run the impact map's starred tests, not a glob guess (internal-handbook missed).
