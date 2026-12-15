@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~01:00Z: MERGED #1431 tsr-walk (27b71a80; its run 1431/0/0). Main watcher on it. Helper: boss-beat-clocks session_01JuCWRt2cCi2NGHQag6LUoZ (Opus high). Open ask to Eric: rerun-cleared failure on main -> red?
+
 ## Dec 15 ~00:25Z: tsr-walk DONE (archived): PR #1431 (7c21f65a; targeted, ShopRoom = whole suite). Cause: a key tap pressed+released between two frames walked nothing (1 in 10 on main locally); the test held the key until a slow poll saw the step and ran past. Fix arrows.ts `fresh`/`seen`. Director checked every reader (Town.tsx keysWalk, ShopRoom keysWalk: both clear via start/keysSeen). Open (not fixed, noted in PR): at nice-0 load :604 tap walk and :597 context-lost colors failed 2/10 before any key. NEXT: boss timing checks on frames/page clock (Opus high; brief to write).
 
 ## Dec 15 ~00:15Z: main d7c9016a GREEN 1431/0/0, live (covers #1428 child top 2000, #1429 podium, #1430 attempts list; a174502b also 1431/0/0). Helper: tsr-walk running. Open ask to Eric: rerun-cleared failure on main -> red?
