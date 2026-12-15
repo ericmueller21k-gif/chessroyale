@@ -1873,7 +1873,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 ## Dec 15 ~03:05Z
-- #1433 (board effects' late cues, Smudgy's drip; rook-taken hold 1200->1500 ms) MERGED at 302cbb13 on its own green (e0ece2ae, 246/0/0, 0 flaky). Review M1/M2/L1 fixed in the PR (boss lane, no second review). Fix helper session archived. Main watcher running (log scratchpad/main-1433.log).
+- #1433 (board effects' late cues, Smudgy's drip; rook-taken hold 1200->1500 ms) MERGED at 302cbb13 on its own green (e0ece2ae, 246/0/0, 0 flaky). Review M1/M2/L1 fixed in the PR (boss lane, no second review). Fix helper session archived. Main 302cbb13 green 1431/0/0, 0 flaky, live.
 - Still open to Eric: should a rerun-cleared failure on main turn main red?
 - Queue: zebra-home front-room pop-in under load; recluse:592 theme decode; tsr :604/:597 under heavy load.
 ## Dec 15 ~02:30Z: #1433 review in (no High; M1 whole's 1000 ms vs ~400-580 ms hold; M2 framesSince no lateness cap within a run (tab back -> stacked late cues); L1 allocs; L2 body). Fix helper session_01JuCWRsmiGXhwGuQTMhxPrx (Opus high, same branch; brief smudgy-taken-paint-fixes.md). No second review (boss lane). Merge on green after its push.
