@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~22:50Z: MERGED #1437 guest pop-up (0cc6769f; its run 1433/0/0). Main #1436 eb857d7d GREEN 1431/0/0, live. Watcher on 0cc6769f. No helpers running, no open PRs. Held: music intro-first player; recluse frame reads; dash:346.
+
 ## Dec 15 ~22:15Z: guest-popup helper blocked ~2.5 h on a send_message permission prompt (archived); director picked up its branch: PR #1437 (e6ef73d1; light; stills checked at every key size, light+dark; typecheck green). CI watcher b93s65n77. Merge on green 0 flaky. LESSON: check a quiet helper's status after ~45 min; a permission prompt can hold its report.
 
 ## Dec 15 ~22:06Z: MERGED #1436 load flakes (eb857d7d; its run 315/0/0). Main watcher on it. Running: guest-popup (Haiku). Queue (a)/(b) HELD: only if they show on CI or a real phone (director's call, simple beats flashy).
