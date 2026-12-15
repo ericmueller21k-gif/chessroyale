@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~20:32Z: ERIC tried Boingo's stack live: way too easy. MERGED #1435 (03c0409e; its run 1431/0/0): stepMs 240,175,130,95,70,52,38,28 (row 1 same, top ~4x). Main d3ead34a (#1434) GREEN 1431/0/0, live. Watcher on 03c0409e. Running: guest-popup (Haiku), load-flakes (Opus high).
+
 ## Dec 15 ~20:30Z: MERGED #1434 leftovers (d3ead34a; its run 489/0/0, check green). Main watcher on it (scratchpad/main-1434.log). Running: guest-popup (Haiku xhigh), load-flakes (Opus high).
 
 ## Dec 15 ~19:40Z: leftovers-dec15 DONE (archived): PR #1434 (c1362a11; targeted; subscribed; CI watcher biv1e56f5). Fixed: wake lock holds on party screens; :root font-variant-emoji:text (iPhone ▶↩™ as type; unverified on a real iPhone). Already fine: tower Victory centered, Big Boy line after toss, shop pick by design (line for Eric in the PR's helper report), stock emoji gone. Helper started: load-flakes session_01JuCWRrJA36TNx2oqqKmQne (Opus high; recluse:592, zebra-home pop-in, tsr :604/:597, dash:346). Running: guest-popup (Haiku xhigh). Merge #1434 on green 0 flaky.
