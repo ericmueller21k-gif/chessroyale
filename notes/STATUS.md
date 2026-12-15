@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~19:12Z: ERIC asked what's next + a guest pop-up. The Dec 11-13 small-changes list was all built Dec 13 (#1387, #1388; list ticked). Helpers started: guest-popup session_01JuCWRuzoccZUjTTVaeWYaC (Haiku xhigh, light; "Play as a guest" opens a pop-up: limited modes, 15 min, no PvP, accounts make cheating harder; "I understand"); leftovers-dec15 session_01JuCWRskJw3dQ8Y6h7UR6WP (Opus high, targeted: wake lock, tower Victory centering, Big Boy line after toss, tower shop pick, stock emoji). Next: the 3 load-only flaky tests (one Opus slot free). Eric's call on rerun-cleared failures: he doesn't care -> no gate change; director reads the summary's rerun list every main run (RULES.md).
+
 ## Dec 15 ~03:05Z
 - #1433 (board effects' late cues, Smudgy's drip; rook-taken hold 1200->1500 ms) MERGED at 302cbb13 on its own green (e0ece2ae, 246/0/0, 0 flaky). Review M1/M2/L1 fixed in the PR (boss lane, no second review). Fix helper session archived. Main 302cbb13 green 1431/0/0, 0 flaky, live.
 - Still open to Eric: should a rerun-cleared failure on main turn main red?
