@@ -1572,6 +1572,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 
 ## Tests and tools
 
+- **A beat's timing in e2e** (Dec 15, [decision](../decisions/2026-12-15-boss-beat-clocks.md)): a moment keeps to the clock, so a spec times
+  it on the page (its frames, `performance.now`, its animations), never the runner's wall time, and excuses a missed beat only by a stretch
+  with no frame drawn that covers it: `watchFrames` (`stalls`, `within`) and `stepsDrawn` for a moment's steps, in `e2e/helpers.ts`.
 - The shared boss test kit (every boss in the roster, no edit per boss): `packages/chess/test/boss-kit.test.ts` (with
   `boss-kit-lib.ts`; `KIT_SEEDS=<n>` for more seeds by hand), `packages/server/test/boss-kit-parity.test.ts` (solo and
   online agree), `e2e/boss-smoke.spec.ts` (every playable boss on a phone, the first on a computer). What each checks:

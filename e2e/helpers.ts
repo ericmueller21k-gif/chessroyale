@@ -657,9 +657,39 @@ export async function watchFrames(page: Page) {
     };
     requestAnimationFrame(frame);
   }, tag);
+  const stalls = (ms: number) => page.evaluate(([t, ms]) => (window as unknown as { __stalls: Record<string, [number, number][]> }).__stalls[t as string]!.filter(([a, b]) => b - a >= (ms as number)), [tag, ms] as const);
   return {
-    stalls: (ms: number) => page.evaluate(([t, ms]) => (window as unknown as { __stalls: Record<string, [number, number][]> }).__stalls[t as string]!.filter(([a, b]) => b - a >= (ms as number)), [tag, ms] as const),
+    stalls,
+    /** The stretches of at least `ms` with no frame drawn that lie between `from` and `to` (the page's clock; 50 ms either side). */
+    within: async (ms: number, from: number, to = Infinity) => (await stalls(ms)).filter(([a, z]) => a >= from - 50 && z <= to + 50),
   };
+}
+
+/**
+ * A moment's steps as the page drew them (each change: the step, its first and last frame on the page's clock) against the steps it
+ * plays, in order, each with its length (ms). The steps keep to the clock, so a page that draws nothing for longer than a step skips
+ * it, as every screen would: the result is the steps drawn, with a missing one (or a run of them) put back only when the frames on
+ * either side of it are at least its length apart. Compared with the steps it plays, a step never drawn without that proof still
+ * fails. (Dec 15: Don Dough's challenge beat on a slow runner, as #1407's watchFrames did for the power scenes.)
+ */
+export function stepsDrawn(drawn: readonly { step: string; first: number; last: number }[], plays: readonly (readonly [string, number])[]): string[] {
+  const out: string[] = [];
+  let i = 0;
+  for (let k = 0; k < plays.length; ) {
+    if (drawn[i]?.step === plays[k]![0]) {
+      out.push(plays[k++]![0]);
+      i++;
+      continue;
+    }
+    let j = k;
+    let ms = 0;
+    while (j < plays.length && drawn[i]?.step !== plays[j]![0]) ms += plays[j++]![1];
+    const prev = drawn[i - 1]?.last;
+    const next = drawn[i]?.first;
+    if (j < plays.length && prev !== undefined && next !== undefined && next - prev >= ms) out.push(...plays.slice(k, j).map((p) => p[0]));
+    k = j;
+  }
+  return [...out, ...drawn.slice(i).map((d) => d.step)];
 }
 
 /**

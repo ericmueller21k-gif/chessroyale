@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, tapInTown, test, townReady } from "./helpers.ts";
+import { asAdmin, stepsDrawn, tapInTown, test, townReady } from "./helpers.ts";
 import { ZEBRA_BACK_LINES, ZEBRA_OUTSIDE_LINES, ZEBRA_TALK } from "../packages/app/src/town/shops/zebra-lines.ts";
 
 /**
@@ -327,16 +327,23 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   await page.evaluate(() => {
     type Z = { part: string; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[]; fades: Record<string, number> } | null };
     const w = window as unknown as {
-      __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: string[]; lines: string[] };
+      __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] };
       __shopIntro?: () => { crewLine?: boolean } | null;
-      __shopZebra?: () => Z | null;
+      __shopZebra?: () => (Z & { steps: [string, number][] | null }) | null;
     };
-    w.__zb = { crew: false, storm: false, wipe: false, outOn: false, kept: [], carried: [], faded: [], frontFirst: {}, steps: [], lines: [] };
+    w.__zb = { crew: false, storm: false, wipe: false, outOn: false, kept: [], carried: [], faded: [], frontFirst: {}, steps: [], lengths: null, lines: [] };
     const look = () => {
       const z = w.__shopZebra?.();
       const b = w.__zb;
-      // (The beat's steps and lines, from its start: until its first frame the hook can still report the chatter line that was up.)
-      if (z?.part === "back" && z.beat && b.steps[b.steps.length - 1] !== z.beat) b.steps.push(z.beat);
+      // (The beat's steps and lines, from its start: until its first frame the hook can still report the chatter line that was up. Each
+      // step with its first and last frame on the page's clock, and each step's length: a step is skipped only by a page drawing nothing.)
+      const now = performance.now();
+      if (z?.part === "back" && z.beat) {
+        const at = b.steps[b.steps.length - 1];
+        if (at?.step === z.beat) at.last = now;
+        else b.steps.push({ step: z.beat, first: now, last: now });
+        b.lengths ??= z.steps;
+      }
       if (z?.part === "back" && z.beat && z.say && b.lines[b.lines.length - 1] !== z.say.text) b.lines.push(z.say.text);
       if (z?.part === "back" && z.out) {
         b.outOn = true;
@@ -409,9 +416,12 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   expect(musicLog.slice(0, splashAt).filter((l) => l === "music:town:start" || l === "music:town:end")).toEqual(["music:town:start", "music:town:end"]);
   // (Each piece once: fetched as his challenge started (Eric, Nov 29: the town fetches no boss's theme ahead), not before.)
   expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
-  const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: string[]; lines: string[] } }).__zb);
-  // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line.
-  expect(zb.steps).toEqual(["stand", "draw", "aim", "relax", "lower", "challenge", "done"]);
+  const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] } }).__zb);
+  // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line. (Every step drawn,
+  // unless the page drew no frame for longer than it lasts: the beat keeps to the clock and skips it, as every screen would. Dec 11, two
+  // PR runs on slow runners. "done" lasts, so it's always drawn.)
+  const steps = stepsDrawn(zb.steps, [...(zb.lengths ?? []), ["done", Infinity]]);
+  expect(steps, `the steps drawn: ${JSON.stringify(zb.steps.map((s) => [s.step, Math.round(s.first), Math.round(s.last)]))}`).toEqual(["stand", "draw", "aim", "relax", "lower", "challenge", "done"]);
   expect(zb.lines).toEqual([ZEBRA_TALK.draw.text, ZEBRA_TALK.relax.text, ZEBRA_TALK.challenge.text]);
   // The walk-out: all four kept in the back room, picked up one by one, each carried, every goon and Don fading out through the door.
   expect(zb.outOn).toBe(true);

@@ -287,6 +287,8 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
       figs: sceneFigs.map((p) => ({ name: p.name, anim: p.anim, frame: p.frame, at: [p.c, p.r], flip: p.flip })),
       say,
       beat,
+      // (Each step's length, ms: a spec excuses a step only when no frame was drawn for that long, e2e/helpers.ts stepsDrawn.)
+      steps: backScene?.stepLengths() ?? null,
       chatter: backScene?.where() ?? null,
       you: [pose.x, pose.y],
       // (The walk-out: whether it's on, the set's things still kept, what's carried where, how solid, and who fades through the door.)
