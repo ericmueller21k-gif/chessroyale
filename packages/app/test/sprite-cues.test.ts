@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LATE_CUE_MS, framesSince, spriteFrameAt } from "../src/components/BossEffect.tsx";
+import { LATE_CUE_MS, boardFrames, framesSince, spriteFrameAt, type BoardItem } from "../src/components/BossEffect.tsx";
 import { PIG } from "../src/characters/pig.ts";
+import { EFFECTS } from "../src/characters/power-art.ts";
 import { BOSS_KITS, bossKit } from "../src/characters/kits.ts";
 import { SKIP_STEP_MS, showing, skippedFrames } from "../src/components/BossCharacter.tsx";
 
@@ -20,6 +21,8 @@ describe("a sprite's cue sounds survive a skipped frame", () => {
     throw new Error(name);
   };
   const at = (ms: number) => spriteFrameAt(PIG, "lasso", "idle", 1_000 + ms, 1_000);
+  /** Due drawing `ms` in, `prev` drawn last. */
+  const due = (prev: ReturnType<typeof at> | null, ms: number, s = at(ms)) => framesSince(PIG, "lasso", prev, s, { now: 1_000 + ms, since: 1_000 });
 
   it("passes over the throw and the tug in one long frame each: both are still due", () => {
     const throwAt = start("throw");
@@ -28,18 +31,16 @@ describe("a sprite's cue sounds survive a skipped frame", () => {
     const a = at(throwAt - 10);
     const b = at(throwAt + 200);
     expect(b.frame - a.frame).toBeGreaterThan(1);
-    const due = framesSince(PIG, "lasso", a, b).map((f) => lasso.frames[f.frame]!.cue).filter(Boolean);
-    expect(due).toContain("throw");
+    expect(due(a, throwAt + 200).map((f) => lasso.frames[f.frame]!.cue).filter(Boolean)).toContain("throw");
     const c = at(tugAt - 10);
-    const d = at(tugAt + 200);
-    expect(framesSince(PIG, "lasso", c, d).map((f) => lasso.frames[f.frame]!.cue)).toContain("tug");
+    expect(due(c, tugAt + 200).map((f) => lasso.frames[f.frame]!.cue)).toContain("tug");
   });
 
   it("the frame shown is always due, once: none twice when no frame was skipped", () => {
     const a = at(0);
-    expect(framesSince(PIG, "lasso", null, a)).toEqual([a]);
+    expect(due(null, 0)).toEqual([a]);
     const b = at(lasso.frames[0]!.ms);
-    expect(framesSince(PIG, "lasso", a, b)).toEqual([b]);
+    expect(due(a, lasso.frames[0]!.ms)).toEqual([b]);
   });
 
   it("the one-shot's last frames are due when its loop takes over at once", () => {
@@ -47,18 +48,32 @@ describe("a sprite's cue sounds survive a skipped frame", () => {
     const a = at(start("tug") - 10);
     const b = at(total + 50);
     expect(b.anim).toBe("idle");
-    const due = framesSince(PIG, "lasso", a, b);
-    expect(due.filter((f) => f.anim === "lasso").map((f) => lasso.frames[f.frame]!.cue)).toContain("tug");
-    expect(due.at(-1)).toEqual(b);
+    const d = due(a, total + 50);
+    expect(d.filter((f) => f.anim === "lasso").map((f) => lasso.frames[f.frame]!.cue)).toContain("tug");
+    expect(d.at(-1)).toEqual(b);
   });
 
   it("first drawn late (a busy page), a cue passed over since the one-shot began is still due; one older than LATE_CUE_MS is not", () => {
     const throwAt = start("throw");
-    const cues = (ms: number) => framesSince(PIG, "lasso", null, at(ms), { now: 1_000 + ms, since: 1_000 }).map((f) => lasso.frames[f.frame]!.cue);
+    const cues = (ms: number) => due(null, ms).map((f) => lasso.frames[f.frame]!.cue);
     expect(cues(throwAt + 200)).toContain("throw");
     expect(cues(throwAt + LATE_CUE_MS + 100)).not.toContain("throw");
     // (Drawn on time: only the frame shown.)
-    expect(framesSince(PIG, "lasso", null, at(0), { now: 1_000, since: 1_000 })).toEqual([at(0)]);
+    expect(due(null, 0)).toEqual([at(0)]);
+  });
+
+  it("drawn, then no frame for seconds (a tab back from the background): the cues passed over meanwhile are not due, in the run or into its loop", () => {
+    const throwAt = start("throw");
+    const total = lasso.frames.reduce((s, f) => s + f.ms, 0);
+    const cues = (d: ReturnType<typeof due>) => d.filter((f) => f.anim === "lasso").map((f) => lasso.frames[f.frame]!.cue).filter(Boolean);
+    // (No loop after: the one-shot holds its last frame, the same run.)
+    const held = (ms: number) => spriteFrameAt(PIG, "lasso", undefined, 1_000 + ms, 1_000);
+    expect(held(total + 5_000).tag).toBe(held(throwAt - 10).tag);
+    expect(cues(due(held(throwAt - 10), total + 5_000, held(total + 5_000)))).toEqual([]);
+    // (Its loop after: the one-shot's frames left are not due either.)
+    expect(cues(due(at(throwAt - 10), total + 5_000))).toEqual([]);
+    // (Within LATE_CUE_MS they still are: the tug, near the end, from a long frame that ends just after the one-shot.)
+    expect(cues(due(at(start("tug") - 10), total + 50))).toContain("tug");
   });
 });
 
@@ -102,5 +117,55 @@ describe("a boss figure's cue sounds survive a skipped frame", () => {
   it("every boss's cued frame lasts over two of the look's steps: none falls between two looks, and a tick that short skips none", () => {
     for (const k of Object.values(BOSS_KITS))
       for (const [name, a] of Object.entries(k.ch.anims)) for (const [i, f] of a.frames.entries()) if (f.cue) expect(f.ms, `${k.ch.id} ${name} ${i}`).toBeGreaterThan(2 * SKIP_STEP_MS);
+  });
+});
+
+/**
+ * The board's effects (BoardEffects: Smudgy's paint, fire tiles, Big Boy's blocks) play their cues as the sprites do: Smudgy's drip
+ * (`drip` on its 70 ms first frame) first drawn 300 ms into it on a busy page (Dec 15, smudgy.spec.ts under load) still sounds.
+ */
+describe("a board effect's cue sounds survive a skipped frame", () => {
+  const drip: BoardItem = { square: "d5", name: "paintDrip", since: 1_000 };
+  const sounds = (items: BoardItem[], ms: number, last = new Map()) => boardFrames(items, last, 1_000 + ms).cues.map((c) => c.sound);
+
+  it("first drawn after its cue frame: the drip is still due, once; older than LATE_CUE_MS it is not", () => {
+    expect(sounds([drip], 300)).toEqual(["smudgyDrip"]);
+    expect(sounds([drip], 0)).toEqual(["smudgyDrip"]);
+    expect(sounds([drip], LATE_CUE_MS + 100)).toEqual([]);
+    const first = boardFrames([drip], new Map(), 1_000 + 300);
+    expect(boardFrames([drip], first.seen, 1_000 + 400).cues).toEqual([]);
+  });
+
+  it("drawn on time then a long frame: the frames passed over are due; a quiet item's never are", () => {
+    // (The pie's splat: its `splat` cue on its third frame, 120 ms in.)
+    const pie: BoardItem = { square: "e4", name: "pieSplat", since: 1_000 };
+    const a = boardFrames([pie], new Map(), 1_000 + 10);
+    expect(a.cues).toEqual([]);
+    expect(boardFrames([pie], a.seen, 1_000 + 260).cues.map((c) => c.sound)).toEqual([EFFECTS.pieSplat.sounds.splat]);
+    expect(sounds([{ ...drip, quiet: true }], 300)).toEqual([]);
+  });
+
+  it("a `whole` item first drawn late plays whole from that drawing (Smudgy's rook-taken drip); within LATE_CUE_MS only", () => {
+    const frame = (it: BoardItem, ms: number) => boardFrames([it], new Map(), 1_000 + ms).want!.get("d5")!.key;
+    const whole: BoardItem = { ...drip, since: 5_000, whole: LATE_CUE_MS };
+    // (Plain, 600 ms late: its last, empty frame. Whole: its first, then on from there.)
+    expect(boardFrames([{ ...drip, since: 5_000 }], new Map(), 5_600).want!.get("d5")!.key).toBe("paintDrip:drip:6;");
+    expect(boardFrames([whole], new Map(), 5_600).want!.get("d5")!.key).toBe("paintDrip:drip:0;");
+    expect(boardFrames([whole], new Map(), 5_600 + 160).want!.get("d5")!.key).toBe("paintDrip:drip:2;");
+    expect(boardFrames([whole], new Map(), 5_600).cues.map((c) => c.sound)).toEqual(["smudgyDrip"]);
+    expect(frame({ ...drip, whole: LATE_CUE_MS, since: 1_000 - LATE_CUE_MS - 1 }, 0)).toBe("paintDrip:drip:6;");
+    // (Later than its own `whole` ms (what the hold leaves Smudgy's drip): on its clock.)
+    expect(boardFrames([{ ...whole, since: 9_000, whole: 500 }], new Map(), 9_600).want!.get("d5")!.key).toBe("paintDrip:drip:6;");
+  });
+
+  it("drawn, then no frame for seconds (a tab back): none of the cues passed over meanwhile; a frame with nothing changed draws and plays nothing", () => {
+    const pie: BoardItem = { square: "e4", name: "pieSplat", since: 1_000 };
+    const a = boardFrames([pie], new Map(), 1_000 + 10);
+    expect(boardFrames([pie], a.seen, 1_000 + 5_000).cues).toEqual([]);
+    const b = boardFrames([pie], a.seen, 1_000 + 11);
+    expect(b.want).toBeNull();
+    expect(b.cues).toEqual([]);
+    // (An item gone: drawn again, its square cleared.)
+    expect(boardFrames([], a.seen, 1_000 + 11).want).toEqual(new Map());
   });
 });

@@ -8,6 +8,7 @@ import {
   REPAINT_TEST_MOVES,
   SMUDGY_BEATS,
   SMUDGY_FX,
+  smudgyTurnMs,
   bossAllowed,
   bossRules,
   camoDue,
@@ -123,8 +124,8 @@ describe("Smudgy on the roster", () => {
   it("has every moment's length in POWER_FX, the beats' totals (his animations' cues: packages/app/test/smudgy-wired.test.ts)", () => {
     for (const [k, v] of Object.entries(SMUDGY_FX)) expect(POWER_FX[k as keyof typeof POWER_FX]).toBe(v);
     expect(SMUDGY_FX).toEqual({ camouflage: SMUDGY_BEATS.camouflage.total, unmask: SMUDGY_BEATS.unmask.total, rookTaken: SMUDGY_BEATS.rookTaken.total, repaint: SMUDGY_BEATS.repaint.total });
-    // (His rook taken plays while he thinks, which lasts at least bossThinkMs's 1200 ms.)
-    expect(SMUDGY_FX.rookTaken).toBeLessThanOrEqual(1200);
+    // (His rook taken plays while he thinks, his thinking waiting for it: his turn's hold.)
+    expect(smudgyTurnMs({ powers: { turn: 3, events: [{ kind: "rookTaken", turn: 3 }] } })).toBe(SMUDGY_FX.rookTaken);
   });
 });
 

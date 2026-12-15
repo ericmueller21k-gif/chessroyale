@@ -117,6 +117,8 @@ interface Rec {
   covered: number;
   unmask: string | null;
   taken: string | null;
+  /** What the rook taken's paint layer draws, square by square (BoardEffects' `data-shown`: `d5=paintDrip:drip:2;`). */
+  paint: string | null;
   repaint: string | null;
   banner: string;
   bannerIn: boolean;
@@ -147,6 +149,7 @@ async function record(page: Page) {
         covered: Number(q(".sm-layer[data-camo]")?.dataset.covered ?? -1),
         unmask: q(".sm-layer[data-unmask]")?.dataset.unmask ?? null,
         taken: q(".sm-layer[data-taken]")?.dataset.taken ?? null,
+        paint: q(".sm-layer[data-taken] .fx-board")?.dataset.shown ?? null,
         repaint: q(".sm-layer[data-repaint]")?.dataset.repaint ?? null,
         banner: banner?.textContent ?? "",
         bannerIn: !b || (b.left >= -1 && b.right <= innerWidth + 1),
@@ -420,6 +423,8 @@ test("Smudgy's hidden rook taken: stepped like a pawn, named as one, then your r
   await expectMasked(page, "after the rook is taken");
   log = await frames(page);
   expect(log.filter((r) => r.hidden && r.pieces[r.hidden] === "br").length, "a rook drawn on the hidden square").toBe(0);
+  // The paint shows on d5 (a frame of its drip before the last, empty one), however late a busy page first draws it (Dec 15).
+  expect(dripSkipped || log.some((r) => /\bd5=paintDrip:drip:[0-5];/.test(r.paint ?? "")), "the drip's paint drawn on d5").toBe(true);
   expect(errors).toEqual([]);
 });
 
