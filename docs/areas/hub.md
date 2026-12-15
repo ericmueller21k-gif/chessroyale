@@ -233,8 +233,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     in one row at any width (`game-frame.css`), so the narrower column costs it no row. Elsewhere icons only (labels as tooltips). An item leaves the match through the gear's own Resign or Leave confirm,
     then goes to its page. A phone and a touch tablet have none.
 - **The screen stays awake** (Eric, Dec 4; [decision](../decisions/2026-12-11-screen-wake-lock.md)) in any queue (its screen or stepped
-  out of it), a lobby waiting to start, and any match or game played or watched, its result too until you leave it; it sleeps as usual
-  everywhere else. One check in App.tsx (`useWakeLock`, `wake-lock.ts`); no Wake Lock API or a refused request: nothing happens.
+  out of it), a lobby waiting to start (a party on its own screen too since Dec 15: Squads' party sheet, the Boss Battle screen with your
+  party, 50 v 50's party screen; [decision](../decisions/2026-12-15-wake-lock-parties.md)), and any match or game played or watched, its
+  result too until you leave it; it sleeps as usual everywhere else. One check in App.tsx (`useWakeLock`, `wake-lock.ts`); no Wake Lock API or a refused request: nothing happens.
     wait above PLAY. The shop, your profile and Play with friends are in a phone's top bar and a computer's side menu,
     not on home's column (Eric, Oct 18; [docs/decisions/2026-10-18-play-at-the-bottom.md](../decisions/2026-10-18-play-at-the-bottom.md)).
   - **Play with friends** (the friends page's **Private lobby**, a computer's side menu): **Get friend code** makes a

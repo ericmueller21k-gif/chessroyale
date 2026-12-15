@@ -273,7 +273,28 @@ test("50 v 50 Party (Eric, Nov 16): seven + seats; a + opens the friends sheet; 
   const ann = await player(browser, "Ann Party");
   const bo = await player(browser, "Bo Party");
   await befriend(ann, bo);
+  // (A stand-in Wake Lock API counting the locks Ann holds: the party's screen is a lobby, so it keeps her screen awake. Dec 15, wake-lock.ts.)
+  await ann.page.addInitScript(() => {
+    const w = window as any;
+    w.__wake = 0;
+    const request = async () => {
+      w.__wake++;
+      let released = false;
+      return {
+        get released() {
+          return released;
+        },
+        release: async () => {
+          if (!released) w.__wake--;
+          released = true;
+        },
+      };
+    };
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+  });
+  const awake = () => ann.page.evaluate(() => (window as any).__wake as number);
   for (const p of [ann.page, bo.page]) await p.goto(`/?nolanding&debug&pool=${q}`);
+  expect(await awake(), "home: asleep as usual").toBe(0);
 
   // Ann: 50 v 50, Party, PLAY: the queue screen, idle: her seat, seven "+", the party's count, her Find match beside Leave.
   await pickMode(ann.page, "50 v 50");
@@ -285,6 +306,7 @@ test("50 v 50 Party (Eric, Nov 16): seven + seats; a + opens the friends sheet; 
   await expect(ann.page.getByRole("button", { name: "Find match" })).toBeEnabled();
   // (Party matches are ranked, Eric, Nov 16: no line saying otherwise.)
   await expect(ann.page.locator(".fd-party-note")).toHaveCount(0);
+  await expect.poll(awake, { message: "the party's screen: awake" }).toBe(1);
   await partyShot(ann.page, "1-alone");
   // (A laptop's window, 1280 × 600: Leave and Find match, the party's last row, still inside it, the grid giving way. The fix round of #747.)
   if (isComputer()) {

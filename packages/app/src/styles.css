@@ -92,6 +92,13 @@ body {
   touch-action: manipulation;
 }
 
+/* The marks kept as type (▶ on buttons, ↩ for undo, ™: chat-emoji.test.ts) are drawn as type on every phone. An iPhone otherwise draws ↩
+   and ▶ as its color emoji when the text's font lacks them (Eric, Dec 4: no stock emoji in the game). A player's typed emoji keeps its
+   look, since a keyboard's emoji carries its own color selector. docs/decisions/2026-12-15-marks-as-type.md. */
+:root {
+  font-variant-emoji: text;
+}
+
 body {
   /* (Room for the maintenance banner, when one shows: the page starts under it.) */
   padding-top: var(--banner-h);

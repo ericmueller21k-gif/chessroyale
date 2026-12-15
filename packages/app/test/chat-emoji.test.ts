@@ -55,6 +55,11 @@ describe("our own pictures, no stock emoji (Dec 11)", () => {
     expect(found).toEqual([]);
   });
 
+  it("the marks kept as text are drawn as type on every phone (Dec 15: an iPhone draws ↩ and ▶ as its color emoji otherwise)", () => {
+    const css = code(readFileSync(join(SRC, "styles.css"), "utf8"));
+    expect(css).toMatch(/:root\s*\{\s*font-variant-emoji:\s*text;\s*\}/);
+  });
+
   it("each drawing is 12 × 12 in the palette, and every old emoji icon has its own", () => {
     for (const [id, rows] of Object.entries(GLYPH_ART)) {
       expect(rows, id).toHaveLength(12);
