@@ -56,9 +56,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   the battle is picked (or its room or splash needs it), one theme at a time (`forgetTheme` after); late, it starts when it arrives.
   A theme let go stays let go (Dec 6, audit pass 3 item 45: [decision](../decisions/2026-12-06-audit-e.md)): a decode that finishes
   after its file was let go isn't kept (sound.ts `loadFile`), a theme let go while its intro decodes never decodes its loop
-  (`loadTheme`), and the theme a door (`roomMusicLoad`) or a battle's `next` loaded is let go when another replaces it. A battle's `next`
-  is decoded only once the theme starting now is, never beside it (Dec 15: side by side on a busy device, the Hidden Boss's beaten theme
-  started seconds late; [decision](../decisions/2026-12-15-load-flakes.md)).
+  (`loadTheme`), and the theme a door (`roomMusicLoad`) or a battle's `next` loaded is let go when another replaces it.
   [Decision](../decisions/2026-11-12-music-mono-preload.md). **Music** in Settings → Sound and
   the match's options (on by default, per device, `brc.music`; greyed while Sound is off, which silences it too): off, or the page
   hidden, fades it out in 0.3 s (`MUSIC.fadeMs`) with the loop running on, so on again picks it up where it is. A boss with no theme
