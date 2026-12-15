@@ -460,8 +460,8 @@ let playing: (Playing & { key: unknown; boss: string; theme: string }) | null = 
 let leaving: Playing[] = [];
 /** The theme a battle said is due next, decoded as it said so (`next`). */
 let nextLoaded: string | undefined;
-/** The battle and theme whose start is waiting for it to load. */
-let starting: { b: MusicBattle; theme: string } | null = null;
+/** The battle and theme whose start is waiting for it to load (`load`: its loading, which the theme due next waits for). */
+let starting: { b: MusicBattle; theme: string; load: Promise<Theme | null> } | null = null;
 /** When a battle's `then` is due to take over (Date.now()'s clock), and the timer that looks then (`wantNow`). */
 let thenDue: number | null = null;
 let thenTimer: ReturnType<typeof setTimeout> | null = null;
@@ -526,6 +526,8 @@ export function undipMusic(ms = 600) {
 export function bossMusic(b: MusicBattle | null) {
   if (battle && (!b || battle.key !== b.key || battle.boss !== b.boss)) endBattle();
   if (!b) return;
+  /** Its own theme's loading, begun here (a new battle): the theme due next waits for it, as for `starting`'s. */
+  let first: Promise<Theme | null> | null = null;
   if (!battle) {
     battle = { ...b };
     // (Its splash's music, started as the challenge's splash started, carries on: no restart at "START!".)
@@ -537,7 +539,7 @@ export function bossMusic(b: MusicBattle | null) {
     // (Any room's music ends: a battle picked from the menu. Not forgotten: forgetTheme keeps a theme whose battle has begun.)
     endRoom();
     if (wanted()) {
-      void loadTheme(themeOf(b));
+      first = loadTheme(themeOf(b));
       if (b.ahead?.length) void fetchAhead(b.ahead);
     }
   } else if (themeOf(b) !== themeOf(battle) || b.dropAt !== battle.dropAt) {
@@ -550,14 +552,21 @@ export function bossMusic(b: MusicBattle | null) {
     clearThen();
   }
   if (b.live && !battle.live) battle.live = true;
+  maybeStart();
   if (b.next !== nextLoaded) {
     const was = nextLoaded;
-    nextLoaded = b.next;
+    const next = (nextLoaded = b.next);
     // (The one it said before, now neither due nor playing: let go. forgetTheme keeps it if it's the theme now.)
     if (was) forgetTheme(was);
-    if (b.next && wanted()) void loadTheme(b.next);
+    // (Decoded once the theme starting now is, never beside it (Dec 15): the Hidden Boss's fall asks for his beaten theme now and his
+    // transformation's next, and decoding both at once, on a busy device, started the beaten one seconds late and the transformation's
+    // after it.)
+    if (next && wanted()) {
+      void (starting?.load ?? first ?? Promise.resolve()).then(() => {
+        if (nextLoaded === next && wanted()) void loadTheme(next);
+      });
+    }
   }
-  maybeStart();
   townCheck();
 }
 
@@ -607,8 +616,9 @@ function maybeStart() {
   if (!b || !b.live || !wanted()) return;
   const { theme } = wantNow(b);
   if (playing?.theme === theme || (starting?.b === b && starting.theme === theme)) return;
-  const tok = (starting = { b, theme });
-  void loadTheme(theme).then((got) => {
+  const load = loadTheme(theme);
+  const tok = (starting = { b, theme, load });
+  void load.then((got) => {
     if (starting === tok) starting = null;
     const want = battle === b ? wantNow(b) : null;
     if (!got || !want || want.theme !== theme || playing?.theme === theme || !wanted()) return;

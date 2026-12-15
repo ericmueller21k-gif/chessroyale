@@ -739,6 +739,26 @@ describe("the Hidden Boss: a theme for each point of his fight, switched mid-fig
       expect(ctx.sources[0]!.started).toEqual([10 + MUSIC.startDelayS, undefined]);
     });
 
+    it("beaten (Dec 15): the transformation's theme, due next, is decoded only once his beaten theme (due now) is, never beside it", async () => {
+      fight(H.adult);
+      await settle();
+      files.length = 0;
+      let open = () => {};
+      gate.intro = new Promise<void>((r) => (open = r));
+      try {
+        fight(H.beaten, { next: H.transform });
+        await settle();
+        await settle();
+        expect(files, "his beaten theme first, alone").toEqual(["/music/recluse-beaten-intro.mp3"]);
+        open();
+        for (let i = 0; i < 6; i++) await settle();
+        expect(files).toEqual(["/music/recluse-beaten-intro.mp3", "/music/recluse-house-loop.mp3", "/music/recluse-phase3-intro.mp3", "/music/recluse-phase3-loop.mp3"]);
+        expect(musicTheme()).toBe(H.beaten);
+      } finally {
+        gate.intro = null;
+      }
+    });
+
     it("beaten: his beaten theme at once, what was playing faded over 0.3 s and stopped there; then the transformation's intro its length before the split, the beaten one fading over 0.5 s from there, its loop on the split", async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
       try {

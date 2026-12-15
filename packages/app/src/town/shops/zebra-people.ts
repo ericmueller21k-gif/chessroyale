@@ -173,8 +173,11 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
   };
   /** (Tests) A seated figure's top part drawn over its table in the last frame (RoomArt `overTable`): its frame, its rows, its row. */
   let overDrawn: { img: CanvasImageSource & { width: number; height: number }; rows: number; z: number } | null = null;
+  /** (Tests) The moment the people were last placed for (the last frame drawn's, on the page's clock). */
+  let figsAt = 0;
   /** Rolling Dough's people where they stand this frame, into `crewFigs` (each by its row among the pieces). */
   const collectPeople = (now: number) => {
+    figsAt = now;
     overDrawn = null;
     if (!pf) return;
     if (setup) setup.figs(now, sceneFigs, carriedNow);
@@ -278,12 +281,22 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
    * (Tests) Rolling Dough's people: each one drawn (its name, animation, frame, foot and mirroring), who's talking and what, the talk
    * beat's step, the chatter's place, and you. Null in any other room.
    */
-  const hookZebra = () => {
+  const hookZebra = (at?: number) => {
     if (!testSwitchesAllowed() || !pf) return null;
+    // (His challenge's set-up as its clock has it at `at` (the page's clock), drawn or not: a spec checks where each goon was between two
+    // frames a slow page drew far apart. Dec 15.)
+    if (at !== undefined) {
+      if (!setup) return null;
+      const figs: SceneFig[] = [];
+      setup.figs(at, figs, []);
+      return { at, figs: figs.map((p) => ({ name: p.name, anim: p.anim, at: [p.c, p.r] })) };
+    }
     const now = performance.now();
     you.pose(now, pose);
     return {
       part: def.part ?? "front",
+      // (When the figures below were placed: the last frame drawn's moment.)
+      drawnAt: figsAt,
       figs: sceneFigs.map((p) => ({ name: p.name, anim: p.anim, frame: p.frame, at: [p.c, p.r], flip: p.flip })),
       say,
       beat,

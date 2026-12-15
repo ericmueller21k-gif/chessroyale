@@ -325,13 +325,13 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   // (Every frame from here, in the page: the back room's walk-out (the set kept, what's carried, who fades through the door), the
   // front room's goons (where each carrier is first drawn), Beanie's line, and which wipe covers the screen.)
   await page.evaluate(() => {
-    type Z = { part: string; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[]; fades: Record<string, number> } | null };
+    type Z = { part: string; drawnAt: number; beat: string | null; say: { text: string } | null; figs: { name: string; anim: string; at: [number, number] }[]; out: { kept: string[]; carried: { item: string; a: number }[]; fades: Record<string, number> } | null };
     const w = window as unknown as {
-      __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] };
+      __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, { drawn: number; gap: number | null; from: number; same: boolean }>; frontAt: number | null; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] };
       __shopIntro?: () => { crewLine?: boolean } | null;
-      __shopZebra?: () => (Z & { steps: [string, number][] | null }) | null;
+      __shopZebra?: ((t?: undefined) => (Z & { steps: [string, number][] | null }) | null) & ((t: number) => { figs: Z["figs"] } | null);
     };
-    w.__zb = { crew: false, storm: false, wipe: false, outOn: false, kept: [], carried: [], faded: [], frontFirst: {}, steps: [], lengths: null, lines: [] };
+    w.__zb = { crew: false, storm: false, wipe: false, outOn: false, kept: [], carried: [], faded: [], frontFirst: {}, frontAt: null, steps: [], lengths: null, lines: [] };
     const look = () => {
       const z = w.__shopZebra?.();
       const b = w.__zb;
@@ -354,7 +354,20 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
         b.faded = Object.keys(z.out.fades);
       }
       if (z?.part === "front") {
-        for (const f of z.figs) if (f.anim === "carry" && !(f.name in b.frontFirst)) b.frontFirst[f.name] = f.at[1];
+        // (Each carrier's first frame drawn, by the frame's own moment (`drawnAt`: a read can come before the frame's drawing). Drawn
+        // already through the door, as a slow page's frames come a few hundred ms apart and he's behind it about 140 ms: where the
+        // scene's clock had him between the frame before and that one (`__shopZebra(t)`, every 10 ms), and that it's what was drawn.)
+        for (const f of z.figs) {
+          if (f.anim !== "carry" || f.name in b.frontFirst) continue;
+          const came = (t: number) => w.__shopZebra?.(t)?.figs.find((x) => x.name === f.name && x.anim === "carry")?.at[1];
+          let from = f.at[1];
+          if (from >= 6 && b.frontAt !== null) {
+            from = NaN;
+            for (let t = b.frontAt; t <= z.drawnAt && Number.isNaN(from); t += 10) from = came(t) ?? NaN;
+          }
+          b.frontFirst[f.name] = { drawn: f.at[1], gap: b.frontAt === null ? null : Math.round(z.drawnAt - b.frontAt), from, same: came(z.drawnAt) === f.at[1] };
+        }
+        b.frontAt = z.drawnAt;
       }
       if (w.__shopIntro?.()?.crewLine) b.crew = true;
       if (document.querySelector(".boss-storm")) b.storm = true;
@@ -416,7 +429,7 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   expect(musicLog.slice(0, splashAt).filter((l) => l === "music:town:start" || l === "music:town:end")).toEqual(["music:town:start", "music:town:end"]);
   // (Each piece once: fetched as his challenge started (Eric, Nov 29: the town fetches no boss's theme ahead), not before.)
   expect(themeGets.sort()).toEqual(["/music/zebra-intro.mp3", "/music/zebra-loop.mp3"]);
-  const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, number>; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] } }).__zb);
+  const zb = await page.evaluate(() => (window as unknown as { __zb: { crew: boolean; storm: boolean; wipe: boolean; outOn: boolean; kept: number[]; carried: string[]; faded: string[]; frontFirst: Record<string, { drawn: number; gap: number | null; from: number; same: boolean }>; frontAt: number | null; steps: { step: string; first: number; last: number }[]; lengths: [string, number][] | null; lines: string[] } }).__zb);
   // The beat, in order: they stand, draw and aim with Fedora's line, Don's "Relax", they lower, his challenge line. (Every step drawn,
   // unless the page drew no frame for longer than it lasts: the beat keeps to the clock and skips it, as every screen would. Dec 11, two
   // PR runs on slow runners. "done" lasts, so it's always drawn.)
@@ -430,9 +443,14 @@ test("Rolling Dough: Challenge plays the beat (the crew aim at you, following yo
   expect([...zb.kept].sort((a, b) => b - a)).toEqual(zb.kept);
   expect([...zb.carried].sort()).toEqual(["board", "bossChair", "table", "youChair"]);
   expect([...zb.faded].sort()).toEqual(["crew-c", "crew-d", "crew-e", "don", "guard-a"]);
-  // The front room: each carrier first drawn behind the back door (row 6), coming through it: nobody pops in.
+  // The front room: each carrier comes through the back door, first behind it (row 6): nobody pops in. First drawn there; or, drawn
+  // first already through it, behind it by the scene's clock between that frame and the one before (Dec 15: a desktop under load drew
+  // 120 to 570 ms apart), and drawn where the clock has him.
   expect(Object.keys(zb.frontFirst).sort()).toEqual(["crew-c", "crew-d", "crew-e", "guard-a"]);
-  for (const [n, r] of Object.entries(zb.frontFirst)) expect(r, n).toBeLessThan(6);
+  for (const [n, q] of Object.entries(zb.frontFirst)) {
+    expect(q.from, `${n}: ${JSON.stringify(q)}`).toBeLessThan(6);
+    expect(q.drawn < 6 || (q.gap !== null && q.same), `${n} drawn through the door after a frame before it, where the clock has him: ${JSON.stringify(q)}`).toBe(true);
+  }
   expect({ crew: zb.crew, storm: zb.storm, wipe: zb.wipe }, "Beanie's line, then his bread splash as the wipe").toEqual({ crew: true, storm: true, wipe: false });
   expect(streetFiles, "none of the street's pictures is fetched in his rooms or as his challenge opens the front room").toEqual([]);
   expect(errors).toEqual([]);
