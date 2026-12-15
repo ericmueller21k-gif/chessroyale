@@ -173,8 +173,9 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
   };
   /** (Tests) A seated figure's top part drawn over its table in the last frame (RoomArt `overTable`): its frame, its rows, its row. */
   let overDrawn: { img: CanvasImageSource & { width: number; height: number }; rows: number; z: number } | null = null;
-  /** (Tests) The moment the people were last placed for (the last frame drawn's, on the page's clock). */
+  /** (Tests) The moment the people were last placed for (the last frame drawn's, on the page's clock), and where you stood then. */
   let figsAt = 0;
+  const youDrawn: [number, number] = [0, 0];
   /** Rolling Dough's people where they stand this frame, into `crewFigs` (each by its row among the pieces). */
   const collectPeople = (now: number) => {
     figsAt = now;
@@ -189,6 +190,8 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
       you.pose(now, pose);
       backScene.figs(now, sceneFigs, pose.x, pose.y);
     }
+    youDrawn[0] = pose.x;
+    youDrawn[1] = pose.y;
     for (const p of sceneFigs) {
       if (R.figsFull()) return;
       const an = pf[p.name]?.[p.anim];
@@ -295,8 +298,9 @@ function peopleIn(R: RoomKit, part: "front" | "back", { people, over, frames: pf
     you.pose(now, pose);
     return {
       part: def.part ?? "front",
-      // (When the figures below were placed: the last frame drawn's moment.)
+      // (When the figures below were placed: the last frame drawn's moment; and where you stood in it.)
       drawnAt: figsAt,
+      youDrawn: [youDrawn[0], youDrawn[1]],
       figs: sceneFigs.map((p) => ({ name: p.name, anim: p.anim, frame: p.frame, at: [p.c, p.r], flip: p.flip })),
       say,
       beat,
