@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~02:30Z: #1433 review in (no High; M1 whole's 1000 ms vs ~400-580 ms hold; M2 framesSince no lateness cap within a run (tab back -> stacked late cues); L1 allocs; L2 body). Fix helper session_01JuCWRsmiGXhwGuQTMhxPrx (Opus high, same branch; brief smudgy-taken-paint-fixes.md). No second review (boss lane). Merge on green after its push.
+
 ## Dec 15 ~02:25Z: smudgy-taken-paint DONE (archived): PR #1433 (36c1e78a; boss lane). Cause: a 250-550 ms stall as the screen changed; BoardEffects dropped cues on skipped frames (every boss's board effects), the drip first drawn on its last empty frame, Smudgy had no turnHoldMs. Fixes: late cues via framesSince/boardFrames, BoardItem.whole, smudgyTurnMs (his reply waits for the drip). Boss-lane review started: session_01JuCWRthcjJ4AM2fCePP6ZX (Opus high, read-only, notes/review-smudgy-taken-paint.md). CI watcher bkqyzcq0a. Merge after review findings handled + green.
 
 ## Dec 15 ~01:45Z: MERGED #1432 boss-beat-clocks (c74702bf; its run 442/0/0); main c74702bf GREEN 1431/0/0, live. 27b71a80 (#1431) also 1431/0/0. Container restarted ~01:20Z; nothing lost. Helper: smudgy-taken-paint (told #1432 is on main). Open ask to Eric: rerun-cleared failure on main -> red?
