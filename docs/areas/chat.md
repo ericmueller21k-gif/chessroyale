@@ -101,7 +101,8 @@ Lane: `social`.
 - **Global chat** (a computer's right column on every framed page; typed since Nov 7, [docs/decisions/2026-11-07-typed-chat-column.md](../decisions/2026-11-07-typed-chat-column.md)):
   one shared room. Off until you turn it on (the gear or Settings; "Turn on chat?" once; `users.chat_on`, a guest's on the device).
   Signed-in players type (the town square's tidy and filter, `GLOBAL_CHAT.maxChars`, `:name:` pixel emoji from `chat-emoji.tsx`, whose drawing `components/Glyph.tsx` shares: every
-  little picture outside chat too, no stock emoji anywhere, Dec 11); a device
+  little picture outside chat too, no stock emoji anywhere, Dec 11; the marks kept as type, ▶ ↩ ™, drawn as type on an iPhone too by
+  `font-variant-emoji: text`, Dec 15); a device
   answered "too young" reads as a guest does, its field greyed with "Chat is read-only." (the server refuses its posts,
   Dec 3); guests read. One message every `gapMs` (5 s), and server-wide
   `capCount` a `capWindowMs` with a line up to `queueMs`, then "Chat is busy, try again." `CHAT_TYPED` false brings the chips back.

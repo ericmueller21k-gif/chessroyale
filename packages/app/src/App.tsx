@@ -2267,13 +2267,17 @@ export function App() {
     }),
   );
   // The screen stays awake (Dec 4, wake-lock.ts) in any queue (on its screen or stepped out of it), a lobby waiting to start, and any
-  // match or game you play or watch, its result too until you leave it; it sleeps as usual everywhere else.
+  // match or game you play or watch, its result too until you leave it; it sleeps as usual everywhere else. A party waiting on its own
+  // screen is a lobby too (Dec 15): Squads' party sheet, the Boss Battle screen with your party, 50 v 50's party screen.
   useWakeLock(
     !!match ||
       !!inLine ||
       !!awayMatch ||
       !!awaySquads ||
       (!!squads && !squads.error) ||
+      (partyOpen && !!party && !party.done) ||
+      (raidOpen && !!bossParty && !bossParty.done) ||
+      (!!crowdParty && !crowdParty.done) ||
       !!duel ||
       !!watching ||
       duelQueue?.state.kind === "searching",
