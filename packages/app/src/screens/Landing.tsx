@@ -283,6 +283,17 @@ export function LandingScreen({
     void fetch("/api/auth/guest-start", { method: "POST", keepalive: true }).catch(() => undefined);
     onGuest();
   };
+  // The guest pop-up (Dec 15, Eric: guests are limited to protect the game's integrity): "Play as a guest" opens it first, and only its
+  // "I understand" does `guest`. Escape closes it, as does a tap outside the box. Its key and its focus go in a layout effect, as it's drawn.
+  const [ask, setAsk] = useState(false);
+  const okBtn = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!ask) return;
+    okBtn.current?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setAsk(false);
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [ask]);
   return (
     <div ref={root} class={`screen landing lp${joinCode ? " lp-invite" : ""}`}>
       <header class="lp-head">
@@ -307,7 +318,7 @@ export function LandingScreen({
               steady
               after={() => (
                 <div class="lp-guest">
-                  <button type="button" class="lp-guest-link" onClick={guest}>
+                  <button type="button" class="lp-guest-link" onClick={() => setAsk(true)}>
                     Play as a guest
                   </button>
                   <p class="muted small landing-note">{GUEST_LINES.landing}</p>
@@ -325,6 +336,25 @@ export function LandingScreen({
         {/* (Eric, Dec 3: a quiet line at the foot. True once every sound is our own: the sounds PR, claude/own-sounds-all.) */}
         <p class="lp-credit">{SOUND_CREDIT}</p>
       </footer>
+      {/* (The sign-up prompt's card and scrim, over the page: a fixed layer that moves nothing. components/SignUpPrompt.tsx.) */}
+      {ask && (
+        <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && setAsk(false)}>
+          <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="gp-title" aria-describedby="gp-body">
+            <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={() => setAsk(false)}>
+              ✕
+            </button>
+            <h2 id="gp-title" class="su-title">
+              {GUEST_LINES.popup.title}
+            </h2>
+            <p id="gp-body" class="fd-sub su-body">
+              {GUEST_LINES.popup.body}
+            </p>
+            <button ref={okBtn} type="button" class="fd-btn primary" onClick={guest}>
+              {GUEST_LINES.popup.ok}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

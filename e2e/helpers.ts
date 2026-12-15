@@ -495,6 +495,15 @@ export async function leaveQueue(page: Page) {
 }
 
 /**
+ * The landing's "Play as a guest" (Dec 15): its pop-up opens first, and "I understand" takes the guest in (the same POST and entry as
+ * before). Tapping the link alone only opens the pop-up.
+ */
+export async function playAsGuest(page: Page) {
+  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await page.getByRole("button", { name: "I understand", exact: true }).click();
+}
+
+/**
  * Home's RANKED row: tap `mode` ("50 v 50", "1 v 1", "Squads", "Classic"), or with none, 50 v 50 unless a mode is
  * picked already (by ?mode= or an earlier tap). Home opens with nothing picked and PLAY dimmed (Eric, Oct 18).
  */

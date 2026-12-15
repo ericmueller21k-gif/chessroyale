@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, pickMode, leaveQueue, submitMove, test } from "./helpers.ts";
+import { asSignedIn, bossAloneFromHome, endGaps, oneXpDay, pickMode, playAsGuest, leaveQueue, submitMove, test } from "./helpers.ts";
 import { SIGN_UP_PROMPT } from "@chessroyale/core";
 
 /**
@@ -311,7 +311,7 @@ test("a guest where sign-in is set up: the Quests entry is there, greyed, \"Sign
     await route.fulfill({ response: res, json: { ...((await res.json()) as object), onlineNeedsSignIn: true } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Play as a guest" }).click();
+  await playAsGuest(page);
   await expect(entry(page)).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".fd-top-quests, .fd-side [data-tour=quests]").first()).toHaveAttribute("title", "Sign in for quests");
   // (Greyed as every locked thing of a guest's is since Dec 14: a tap that opens the sign-up prompt, so not disabled.)

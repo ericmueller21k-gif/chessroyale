@@ -52,6 +52,12 @@ export const GUEST_LINES = {
   tower: "Sign up to climb the Battle Tower.",
   /** The landing page's line under "Play as a guest". */
   landing: `As a guest you can try ${GUEST.bosses === 3 ? "three" : GUEST.bosses} bosses for ${GUEST.trialMinutes} minutes. Everything else needs an account.`,
+  /** The pop-up that opens first when "Play as a guest" is tapped (screens/Landing.tsx): only its "I understand" takes the guest in. */
+  popup: {
+    title: "Guest play is limited",
+    body: `Guests can play the first ${GUEST.bosses} solo boss battles for ${GUEST.trialMinutes} minutes. They can't play against other people. An account makes cheating much harder, which keeps every match fair.`,
+    ok: "I understand",
+  },
   /** A guest's own profile page, over its sign-in box. */
   profile: "You're playing as a guest, and guests can only try the bosses. Sign up to play everything and keep your results.",
   /** A guest's end screen, in place of the results (Eric, Dec 14: "nothing here, sign in to view"). */
