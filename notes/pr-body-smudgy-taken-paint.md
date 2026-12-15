@@ -21,7 +21,7 @@ His think never waited for the moment: solo's 1200 ms think floor, counted from 
   needs a second, non-allocating copy of `spriteFrameAt` (shared by every sprite): more code to keep in step for little gain, so no.
 - Test hook: the board effects canvas carries `data-shown` (`d5=paintDrip:drip:2;`).
 
-**Changed checks (old → new):**
+**Changed checks (old → new; none guards a rule in docs/rules/eric.md):**
 - smudgy.spec "hidden rook taken": new: the paint drawn on d5 (drip frame 0 to 5), excused only by the drip-sound check's ≥1050 ms stall.
 - smudgy-wired.test "the rook taken": drip inside the moment, total ≤ 1200 → the drip, up to `lateMs` late, ends 250 ms before the
   hold; `lateMs` ≤ `LATE_CUE_MS`; the hold is the moment's length.
@@ -29,7 +29,6 @@ His think never waited for the moment: solo's 1200 ms think floor, counted from 
 - boss-kit.test "the one sum for his turn's hold": both sums add `smudgyTurnMs`; "the eleven terms" → "the terms".
 - sprite-cues.test: framesSince calls pass `now`; new "a board effect's cue sounds survive a skipped frame" (4 cases) and "no frame
   for seconds" (sprites, board effects: none due; a no-change frame returns nothing).
-No check guarding a rule in docs/rules/eric.md was changed.
 
 **Tests:** CI green on e0ece2ae (check, unit, e2e 8/8 shards). Typecheck clean; sprite-cues, smudgy-wired, smudgy, boss-kit 123/123.
 smudgy "hidden rook taken" under 4 busy loops (in their own scheduler group at the browser's +10): 3 of 5 passed every check (drip heard,
