@@ -1173,6 +1173,9 @@ below):
   since its last drawing are looked up again (`skippedFrames` in `components/BossCharacter.tsx`, every `SKIP_STEP_MS`, the last
   `LATE_CUE_MS`) and their cues play a moment late. Before, a busy computer skipped Smudgy's 60 ms `drip` and he dripped in silence.
   The phone's cast at the corner (`SpriteAnim`) has done the same since Oct (`framesSince`). `app/test/sprite-cues.test.ts`.
+  The board's effects (`BoardEffects`: paint, fire, ice, blocks) do too since Dec 15 (`boardFrames`, the same `framesSince`). An item
+  marked `whole` (only Smudgy's rook-taken drip, on this device's own clock) first drawn late plays whole from that drawing, at most
+  `LATE_CUE_MS` late; never an effect the board's changes are timed under. `docs/decisions/2026-12-15-board-effect-cues.md`.
 - **Their size and place (round 2, Nov 4).** From 1100 px wide the figures grow toward twice their old size (`characters/side-size.ts`:
   the boss `SIDE_FEEL.boardPerPx` 170, 2 to 4 screen px a sprite px; the God King and your pawn half that, 1 to 2): the boss in the room
   left of the board (to the empty column's edge), your pawn and the God King in the room right of it (to the window's edge, or a chat
