@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 15 ~22:06Z: MERGED #1436 load flakes (eb857d7d; its run 315/0/0). Main watcher on it. Running: guest-popup (Haiku). Queue (a)/(b) HELD: only if they show on CI or a real phone (director's call, simple beats flashy).
+
 ## Dec 15 ~21:55Z: load-flakes DONE (archived): PR #1436 (b5ffb186; test-only + zebra test hook; decision note trimmed by director to 209 words). Main 03c0409e (#1435) GREEN 1431/0/0, live. Told Eric how to reach the stack test (admin, browser not the home-screen app, Boss Battle > START, comes on turn 2). QUEUE: (a) music player: start a theme once its intro is decoded (beaten theme late under load; every boss's player: handOver, loopPlace, endings; Opus high, targeted); (b) recluse :599/:622/:636 frame-aware reads + dash:346 (Opus medium). Running: guest-popup (Haiku).
 
 ## Dec 15 ~20:32Z: ERIC tried Boingo's stack live: way too easy. MERGED #1435 (03c0409e; its run 1431/0/0): stepMs 240,175,130,95,70,52,38,28 (row 1 same, top ~4x). Main d3ead34a (#1434) GREEN 1431/0/0, live. Watcher on 03c0409e. Running: guest-popup (Haiku), load-flakes (Opus high).
