@@ -2017,7 +2017,9 @@ export const BOSS_POWERS = {
    * back (Eric: "disappear off the board ... and then come back in"); a tap while part of it is off keeps only the tiles over the row
    * below (all of it off: a miss, the run ends). Odd rows come in from the left, even rows from the right.
    * - `widths`: each row's widest, from the crowd's side up (3 on rows 1-3, at most 2 on rows 4-6, at most 1 on rows 7-8).
-   * - `stepMs`: how long each row takes to move one square (each row a little faster).
+   * - `stepMs`: how long each row takes to move one square. Row 1 stays slow; each row after it is about a quarter faster, the top
+   *   row about 4x the old top's speed (Eric, Dec 15: "way, way, way too easy ... the last one needs to be like super fast, like 4 times
+   *   what it is now"; was 240, 215, 190, 170, 150, 135, 120, 110).
    * - `rowMs`: a row not stopped this long after it starts is a miss.
    * - `gapMs`: from a row's stop to the next row's start (the tiles that missed fall meanwhile).
    * - `introMs`: from its start to the first row (the pieces fade off, the squares become the tower, his line); `holdMs` the tower
@@ -2039,7 +2041,7 @@ export const BOSS_POWERS = {
    */
   boingoStack: {
     widths: [3, 3, 3, 2, 2, 2, 1, 1] as readonly number[],
-    stepMs: [240, 215, 190, 170, 150, 135, 120, 110] as readonly number[],
+    stepMs: [240, 175, 130, 95, 70, 52, 38, 28] as readonly number[],
     rowMs: 9000,
     gapMs: 450,
     introMs: 2600,
