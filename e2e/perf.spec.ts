@@ -1104,3 +1104,21 @@ test("Chess Town doubled: a frame of the same walk costs about what today's town
   expect(mid(d.map((x) => x.ours)) / mid(t.map((x) => x.ours)), "our frame on the same walk, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_FRAME);
   expect(mid(d.map((x) => x.loaded)) / mid(t.map((x) => x.loaded)), "the tap to the first frame, the town doubled against today's").toBeLessThan(TOWN_DOUBLE_LOAD);
 });
+
+test("the rank-up on a slow phone: the light building, the burst and the new rank stay within budget, the first time they show (Dec 16)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/?scene=duel-tier-up");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const up = page.getByTestId("rank-up");
+  await up.waitFor({ timeout: 60_000 });
+  await page.evaluate(() => ((window as any).__perf.frames = []));
+  // From its first frame to the new rank out (its name's arrival).
+  await expect(up).toHaveAttribute("data-shown", "", { timeout: 30_000 });
+  const s = frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((f) => f[0]));
+  console.log(`The rank-up (slowed phone): ${f(s)}`);
+  expect(s.p95, "95th percentile frame (ms)").toBeLessThan(50);
+  expect(s.slow, "share of dropped frames").toBeLessThan(0.15);
+});
