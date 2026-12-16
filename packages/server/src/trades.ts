@@ -1,6 +1,7 @@
 import {
   TRADES,
   TRADE_LINES,
+  adminCopies,
   copyTradeable,
   copyTradeableAt,
   holdLine,
@@ -9,6 +10,7 @@ import {
   traderHold,
   type TradeHolds,
   type TradeItem,
+  type TradePulse,
   type TradeView,
   type TraderHold,
 } from "@chessroyale/core";
@@ -104,6 +106,8 @@ interface Party {
   closed_at: number | null;
   resident: number | null;
   banned: number;
+  /** In fair play's review or its silent pool (the review's N3): no trading meanwhile, and nothing said about why. */
+  watched: number;
 }
 interface TradeRow {
   id: string;
@@ -137,7 +141,8 @@ interface CopyRow {
 const party = (sql: Sql, id: string) =>
   sql.first<Party>(
     `SELECT u.id, u.name, u.icon, u.email, u.way_in_at, u.closed_at, u.resident,
-       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned
+       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned,
+       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('review', 'pool')) AS watched
      FROM users u WHERE u.id = ?`,
     id,
   );
@@ -173,11 +178,17 @@ const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
 
 /** Why this person can't trade with that one (the switch, signed in, friends, neither closed, banned or a resident), or null. */
 async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: TradeCtx): Promise<{ message: string; status: number } | null> {
-  // (A closed or banned account can't sign in at all: its own requests stop at the gates. Here too, so a trade never runs for one.)
-  if (!me || me.closed_at !== null || me.banned) return { message: TRADE_LINES.signIn, status: 401 };
-  if (!them || them.closed_at !== null || them.banned || them.resident) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
+  if (!me) return { message: TRADE_LINES.signIn, status: 401 };
+  // (A closed or banned account can't sign in at all: its own requests stop at the gates. Here too, so a trade never runs for one: the
+  // review's N4. One in fair play's review or pool: a pause, with no reason given, N3.)
+  if (me.closed_at !== null || me.banned) return { message: TRADE_LINES.accountCant, status: 403 };
+  if (me.watched) return { message: TRADE_LINES.paused, status: 403 };
+  if (!them || them.closed_at !== null || them.banned || them.watched || them.resident) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
   if (them.id === me.id) return { message: TRADE_LINES.self, status: 400 };
   if (!TRADES.enabled && !(ctx.isAdmin(me) && ctx.isAdmin(them))) return { message: TRADE_LINES.off, status: 403 };
+  // (An admin's locker holds a copy of every item and can open crates it's granted: admins trade only with each other, so nothing they
+  // make reaches a player's locker. The review's M1. While the switch is off, only admins trade anyway.)
+  if (ctx.isAdmin(me) !== ctx.isAdmin(them)) return { message: TRADE_LINES.adminsOnly, status: 403 };
   if (!(await areFriends(sql, me.id, them.id))) return { message: TRADE_LINES.notFriends, status: 403 };
   const hold = holdOf(me, ctx);
   if (hold) return { message: holdLine(hold), status: 403 };
@@ -229,14 +240,18 @@ async function view(sql: Sql, t: TradeRow, me: string, now: number): Promise<Tra
   };
 }
 
-/** Your copies that can't be traded now, each with when it can (null: never): the window greys them with their day. */
-export async function tradeHolds(sql: Sql, userId: string, now: number): Promise<TradeHolds> {
+/**
+ * Your copies that can't be traded now, each with when it can (null: never): the window greys them with their day. An admin's locker also
+ * shows admin copies (never stored, never tradeable: the review's L4), each null here.
+ */
+export async function tradeHolds(sql: Sql, userId: string, now: number, admin = false): Promise<TradeHolds> {
   const [mine, paid] = await Promise.all([lockerOf(sql, userId), paidTimes(sql, userId)]);
   const out: TradeHolds = {};
   for (const c of mine) {
     const at = copyTradeableAt(asCopy(c), paid);
     if (!copyTradeable(at, now)) out[c.id] = at;
   }
+  if (admin) for (const c of adminCopies(mine)) out[c.id] = null;
   return out;
 }
 
@@ -259,12 +274,36 @@ export async function myTrades(sql: Sql, userId: string, ctx: TradeCtx): Promise
 }
 
 /** GET /api/trades/ID: one trade (yours), with your copies' holds and the other person's tradeable copies. */
-export async function oneTrade(sql: Sql, userId: string, id: string, now: number): Promise<{ trade: TradeView; holds: TradeHolds; theirs: TradeItem[] } | null> {
+export async function oneTrade(sql: Sql, userId: string, id: string, now: number, admin = false): Promise<{ trade: TradeView; holds: TradeHolds; theirs: TradeItem[] } | null> {
   const t = await tradeRow(sql, id);
   const s = t && sideOf(t, userId);
   if (!t || !s) return null;
-  const [trade, holds, theirs] = await Promise.all([view(sql, t, userId, now), tradeHolds(sql, userId, now), isOpen(t, now) ? tradeableOf(sql, t[other(s)], now) : []]);
+  // (Their locker only while the trade is open and you're still friends: the review's L2.)
+  const show = isOpen(t, now) && (await areFriends(sql, userId, t[other(s)]));
+  const [trade, holds, theirs] = await Promise.all([view(sql, t, userId, now), tradeHolds(sql, userId, now, admin), show ? tradeableOf(sql, t[other(s)], now) : []]);
   return { trade, holds, theirs };
+}
+
+/**
+ * GET /api/trades/ID/pulse: an open window's cheap check (the review's L5), one row read: the version, where it stands, when it last
+ * changed (`at`: any write, Ready and Confirm too) and who's Ready and confirmed. The window reads the whole trade (oneTrade) only when
+ * `version` or `at` moves.
+ */
+export async function tradePulse(sql: Sql, userId: string, id: string, now: number): Promise<TradePulse | null> {
+  const t = await tradeRow(sql, id);
+  const s = t && sideOf(t, userId);
+  if (!t || !s) return null;
+  const o = other(s);
+  const open = isOpen(t, now);
+  const ready = (x: "a" | "b") => open && t[`${x}_ready`] === t.version;
+  const ok = (x: "a" | "b") => (t.status === "done" ? true : open && t[`${x}_ok`] === t.version);
+  return {
+    version: t.version,
+    status: t.status === "open" && !open ? "expired" : t.status,
+    at: t.updated_at,
+    ready: { me: ready(s), them: ready(o) },
+    confirmed: { me: ok(s), them: ok(o) },
+  };
 }
 
 /**
@@ -285,7 +324,8 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
     `INSERT INTO trades (id, a, b, status, version, nonce, created_at, updated_at)
      SELECT ?4, ?1, ?2, 'open', 1, ?5, ?6, ?6
      WHERE NOT EXISTS (SELECT 1 FROM trades WHERE ${between})
-       AND (SELECT COUNT(*) FROM trades WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?3) < ?7`,
+       AND (SELECT COUNT(*) FROM trades WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?3) < ?7
+       AND (SELECT COUNT(*) FROM trades WHERE (a = ?2 OR b = ?2) AND status = 'open' AND updated_at > ?3) < ?7`,
     userId,
     friendId,
     fresh,
@@ -295,7 +335,11 @@ export async function openTrade(sql: Sql, userId: string, friendId: string, ctx:
     TRADES.openPerAccount,
   );
   const t = await found();
-  if (!t) return { ok: false, message: TRADE_LINES.tooManyOpen, status: 409 };
+  if (!t) {
+    // (Who's full: you, or them (the review's L3: both sides' open trades count).)
+    const mine = await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM trades WHERE (a = ?1 OR b = ?1) AND status = 'open' AND updated_at > ?2", userId, fresh);
+    return { ok: false, message: (mine?.n ?? 0) >= TRADES.openPerAccount ? TRADE_LINES.tooManyOpen : TRADE_LINES.theyTooManyOpen(them!.name), status: 409 };
+  }
   return { ok: true, trade: await view(sql, t, userId, ctx.now) };
 }
 
@@ -434,24 +478,28 @@ export function moveStatements(
     sql: `EXISTS (SELECT 1 FROM trades WHERE id = ? AND status = 'open' AND updated_at > ? AND version = ? AND a_ready = ? AND b_ready = ? AND ${o}_ok = ?)
       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?)
       AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL) = 2
-      AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')`,
+      AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status IN ('banned', 'review', 'pool'))`,
     params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, t.a, t.b],
   };
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
     stmt(`UPDATE trades SET status = 'done', a_ok = version, b_ok = version, ended_at = ?, updated_at = ?, nonce = ? WHERE id = ? AND ${ours.sql}`, now, now, nonce, t.id, ...ours.params),
     stmt(
+      // (Only open trades still fresh: one past TRADES.openHours that the schedule hasn't marked yet stays ended, never revived by a
+      // new `updated_at`: the review's L1.)
       `UPDATE trades SET version = version + 1, a_ready = 0, b_ready = 0, a_ok = 0, b_ok = 0, nonce = ?, updated_at = ?
-       WHERE status = 'open' AND id <> ? AND id IN (SELECT trade_id FROM trade_items WHERE item_id IN (SELECT value FROM json_each(?))) AND ${ours.sql}`,
+       WHERE status = 'open' AND updated_at > ? AND id <> ? AND id IN (SELECT trade_id FROM trade_items WHERE item_id IN (SELECT value FROM json_each(?))) AND ${ours.sql}`,
       nonce,
       now,
+      now - TRADES.openHours * HOUR,
       t.id,
       ids,
       ...ours.params,
     ),
     stmt(
-      `DELETE FROM trade_items WHERE trade_id <> ? AND item_id IN (SELECT value FROM json_each(?)) AND trade_id IN (SELECT id FROM trades WHERE status = 'open') AND ${ours.sql}`,
+      `DELETE FROM trade_items WHERE trade_id <> ? AND item_id IN (SELECT value FROM json_each(?)) AND trade_id IN (SELECT id FROM trades WHERE status = 'open' AND nonce = ?) AND ${ours.sql}`,
       t.id,
       ids,
+      nonce,
       ...ours.params,
     ),
   ];
@@ -546,14 +594,17 @@ export async function cancelTrade(sql: Sql, userId: string, id: string, now: num
  * The Worker's schedule (index.ts): open trades nobody changed for TRADES.openHours are marked expired, and trades that ended more than
  * TRADES.keepDays ago go, with their copies' rows. Answers how many went.
  */
+/** The ended trades, as the trades_age index (status, updated_at) can read them (the review's N1). */
+const ENDED = "status IN ('done', 'canceled', 'expired')";
+
 export async function pruneTrades(sql: Sql, now: number): Promise<number> {
   const old = now - TRADES.keepDays * DAY;
   await sql.batch([
     stmt("UPDATE trades SET status = 'expired', ended_at = updated_at + ? WHERE status = 'open' AND updated_at <= ?", TRADES.openHours * HOUR, now - TRADES.openHours * HOUR),
-    stmt("DELETE FROM trade_items WHERE trade_id IN (SELECT id FROM trades WHERE status <> 'open' AND updated_at < ?)", old),
+    stmt(`DELETE FROM trade_items WHERE trade_id IN (SELECT id FROM trades WHERE ${ENDED} AND updated_at < ?)`, old),
   ]);
-  const n = (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM trades WHERE status <> 'open' AND updated_at < ?", old))?.n ?? 0;
-  if (n) await sql.run("DELETE FROM trades WHERE status <> 'open' AND updated_at < ?", old);
+  const n = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM trades WHERE ${ENDED} AND updated_at < ?`, old))?.n ?? 0;
+  if (n) await sql.run(`DELETE FROM trades WHERE ${ENDED} AND updated_at < ?`, old);
   return n;
 }
 
@@ -578,6 +629,18 @@ export async function tradesDownload(sql: Sql, userId: string) {
   }
   return out;
 }
+
+/**
+ * Two people stop being friends (friends.ts removeFriend, and block through it: the review's L2): their open trade ends, canceled by the
+ * one who ended the friendship.
+ */
+export const cancelPairStatement = (meId: string, otherId: string, now: number): Stmt =>
+  stmt(
+    "UPDATE trades SET status = 'canceled', ended_at = ?1, ended_by = ?2, updated_at = ?1 WHERE status = 'open' AND ((a = ?2 AND b = ?3) OR (a = ?3 AND b = ?2))",
+    now,
+    meId,
+    otherId,
+  );
 
 /**
  * Deleting an account (account-data.ts): its open trades are canceled, and its trades' records stay naming nobody (`deletedId`, the

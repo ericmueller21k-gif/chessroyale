@@ -6,6 +6,7 @@ import { rateLimited } from "../src/limits.ts";
 import { CAPACITY } from "@chessroyale/core";
 import { applyOp, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
+import { block, removeFriend } from "../src/friends.ts";
 import {
   cancelTrade,
   confirmTrade,
@@ -17,11 +18,15 @@ import {
   setOffer,
   setReady,
   tradeOpId,
+  tradePulse,
   type TradeCtx,
 } from "../src/trades.ts";
 import { memoryDb } from "./memory-db.ts";
 
 const T0 = 1_800_000_000_000;
+/** A fair-play case row: the account and its status (fairplay-schema.ts). */
+const CASE_COLS = "user_id, status, opened_at, updated_at";
+const CASE_VALS = `?, ?, ${1_800_000_000_000}, ${1_800_000_000_000}`;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** A request's context: signed in on this device a week before, both admins (TRADES.enabled is off until launch). */
@@ -264,7 +269,63 @@ describe("who may trade, and which copies", () => {
     // A closed or banned friend: can't trade.
     await sql.run("UPDATE users SET closed_at = ? WHERE id = ?", T0, bo);
     expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.cantTrade("Bo") });
-    expect(await openTrade(sql, bo, ann, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.signIn });
+    // (The closed account itself: its own line and 403, the review's N4.)
+    expect(await openTrade(sql, bo, ann, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.accountCant, status: 403 });
+  });
+
+  it("fair play's review or pool: no trading, nothing said about why; the other side reads it as can't trade (the review's N3)", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann);
+    const { id, version } = await readyTrade(sql, ann, bo, [hat], []);
+    await confirmTrade(sql, ann, id, { version }, ctx());
+    for (const status of ["review", "pool"]) {
+      await sql.run("DELETE FROM fairplay_cases");
+      await sql.run(`INSERT INTO fairplay_cases (${CASE_COLS}) VALUES (${CASE_VALS})`, ann, status);
+      expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.paused, status: 403 });
+      expect(await confirmTrade(sql, bo, id, { version }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.cantTrade("Ann") });
+      expect(await owner(sql, hat)).toBe(ann);
+    }
+    // (The move's own guard refuses too, whatever the read before it said.)
+    const accts = [(await ledgerAccount(sql, ann))!, (await ledgerAccount(sql, bo))!];
+    await sql.run("UPDATE trades SET b_ok = version WHERE id = ?", id);
+    await sql.batch(moveStatements({ id, a: ann, b: bo, version }, "b", accts, [{ item: hat, from: ann, to: bo }], T0, "n-review"));
+    expect(await owner(sql, hat)).toBe(ann);
+    await sql.run("DELETE FROM fairplay_cases");
+    expect(await confirmTrade(sql, bo, id, { version }, ctx())).toMatchObject({ ok: true, done: true });
+  });
+
+  it("once the switch is on, an admin trades only with admins (the review's M1); off, admin to admin as before", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const annAdmin = { isAdmin: (u: { email: string | null }) => u.email === "ann@example.com" };
+    (TRADES as { enabled: boolean }).enabled = true;
+    try {
+      expect(await openTrade(sql, ann, bo, ctx(T0, annAdmin))).toMatchObject({ ok: false, message: TRADE_LINES.adminsOnly, status: 403 });
+      expect(await openTrade(sql, bo, ann, ctx(T0, annAdmin))).toMatchObject({ ok: false, message: TRADE_LINES.adminsOnly });
+      expect(await openTrade(sql, ann, bo, ctx(T0, { isAdmin: () => false }))).toMatchObject({ ok: true });
+      // (An open trade between them, one made an admin since: no Ready, no Confirm.)
+      const t = (await openTrade(sql, ann, bo, ctx(T0, { isAdmin: () => false })))!;
+      if (!t.ok) throw new Error(t.message);
+      expect(await setReady(sql, bo, t.trade.id, { version: t.trade.version, ready: true }, ctx(T0, annAdmin))).toMatchObject({ ok: false, message: TRADE_LINES.adminsOnly });
+    } finally {
+      (TRADES as { enabled: boolean }).enabled = false;
+    }
+    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: true });
+  });
+
+  it("an admin's holds list its admin copies as never (the review's L4)", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const t = await openTrade(sql, ann, bo, ctx());
+    if (!t.ok) throw new Error(t.message);
+    const holds = (await oneTrade(sql, ann, t.trade.id, T0, true))!.holds;
+    expect(holds["admin:santa-hat"]).toBeNull();
+    expect(Object.keys(holds).every((k) => k.startsWith("admin:"))).toBe(true);
+    expect((await oneTrade(sql, ann, t.trade.id, T0, false))!.holds).toEqual({});
   });
 
   it("adding a Google account to an email account sets the way-in time (trading waits TRADES.wayInDays)", async () => {
@@ -423,5 +484,84 @@ describe("rate limit (CAPACITY.rateLimits.trades)", () => {
     // (Its reads aren't counted here, only toward the account's own limit.)
     expect(rateLimited({ ip: null, session, play: false }, at)).toBeNull();
     expect(rateLimited({ ip: null, session, play: false, trades: true }, at + L.windowMs)).toBeNull();
+  });
+});
+
+describe("the review of #1438 (L1, L2, L3, L5, N2)", () => {
+  it("unfriending or blocking ends the pair's open trade, and their locker stops showing (L2)", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo, cy] = ids as [string, string, string];
+    await befriend(sql, ann, bo);
+    await befriend(sql, ann, cy);
+    await copy(sql, bo, "gift-tube");
+    const t = await openTrade(sql, ann, bo, ctx());
+    if (!t.ok) throw new Error(t.message);
+    expect((await oneTrade(sql, ann, t.trade.id, T0))!.theirs).toHaveLength(1);
+    // (Their locker shows only while friends, even before the trade's row says it ended.)
+    await sql.run("DELETE FROM friends WHERE (user_id = ?1 AND friend_id = ?2) OR (user_id = ?2 AND friend_id = ?1)", ann, bo);
+    expect((await oneTrade(sql, ann, t.trade.id, T0))!.theirs).toEqual([]);
+    await befriend(sql, ann, bo);
+    await removeFriend(sql, bo, ann, T0 + 1);
+    expect((await oneTrade(sql, ann, t.trade.id, T0 + 2))!.trade).toMatchObject({ status: "canceled" });
+    const withCy = await openTrade(sql, ann, cy, ctx());
+    if (!withCy.ok) throw new Error(withCy.message);
+    await block(sql, cy, ann, T0 + 3);
+    expect((await oneTrade(sql, ann, withCy.trade.id, T0 + 4))!.trade).toMatchObject({ status: "canceled" });
+    expect((await oneTrade(sql, ann, withCy.trade.id, T0 + 4))!.theirs).toEqual([]);
+  });
+
+  it("the open-trade cap counts both sides (L3)", async () => {
+    const names = ["Ann", "Bo", ...Array.from({ length: TRADES.openPerAccount }, (_, i) => `P${i}`)];
+    const { sql, ids } = await world(names);
+    const [ann, bo, ...others] = ids as [string, string, ...string[]];
+    for (const o of others) {
+      await befriend(sql, bo, o);
+      expect(await openTrade(sql, o, bo, ctx())).toMatchObject({ ok: true });
+    }
+    await befriend(sql, ann, bo);
+    // Bo has TRADES.openPerAccount open, all opened by others: Ann can't open one more with him.
+    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.theyTooManyOpen("Bo"), status: 409 });
+    expect(await openTrade(sql, bo, ann, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.tooManyOpen });
+  });
+
+  it("a trade past TRADES.openHours that the schedule hasn't marked stays ended when another trade moves its copy (L1)", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo, cy] = ids as [string, string, string];
+    await befriend(sql, ann, bo);
+    await befriend(sql, ann, cy);
+    const hat = await copy(sql, ann);
+    const stale = await readyTrade(sql, ann, bo, [hat], []);
+    const later = T0 + TRADES.openHours * HOUR + HOUR;
+    const gift = await readyTrade(sql, ann, cy, [hat], [], later);
+    await confirmTrade(sql, ann, gift.id, { version: gift.version }, ctx(later));
+    expect(await confirmTrade(sql, cy, gift.id, { version: gift.version }, ctx(later))).toMatchObject({ ok: true, done: true });
+    const row = (await sql.first<{ version: number; updated_at: number; status: string }>("SELECT version, updated_at, status FROM trades WHERE id = ?", stale.id))!;
+    expect(row).toEqual({ version: stale.version, updated_at: T0, status: "open" });
+    expect((await oneTrade(sql, bo, stale.id, later))!.trade.status).toBe("expired");
+    expect((await myTrades(sql, bo, ctx(later))).trades).toEqual([]);
+  });
+
+  it("the pulse: one row, the version and the last change, who's Ready and confirmed (L5)", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const hat = await copy(sql, ann);
+    const t = await openTrade(sql, ann, bo, ctx());
+    if (!t.ok) throw new Error(t.message);
+    expect(await tradePulse(sql, bo, t.trade.id, T0)).toEqual({ version: 1, status: "open", at: T0, ready: { me: false, them: false }, confirmed: { me: false, them: false } });
+    await setOffer(sql, ann, t.trade.id, { version: 1, give: [hat], get: [] }, ctx(T0 + 1));
+    await setReady(sql, ann, t.trade.id, { version: 2, ready: true }, ctx(T0 + 2));
+    expect(await tradePulse(sql, bo, t.trade.id, T0 + 3)).toEqual({ version: 2, status: "open", at: T0 + 2, ready: { me: false, them: true }, confirmed: { me: false, them: false } });
+    expect(await tradePulse(sql, ids[2]!, t.trade.id, T0)).toBeNull();
+  });
+
+  it("a Google account's email adopted by an account sets the way-in time too (N2)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const g = await createGuest(sql, T0, "Player");
+    await sql.run("UPDATE users SET google_sub = 'g-eve' WHERE id = ?", g.user.id);
+    const u = (await getUser(sql, g.user.id))!;
+    await signInWithIdentity(sql, u, "google", "g-eve", { email: "eve@gmail.com" }, T0 + DAY);
+    expect(await sql.first("SELECT email, way_in_at FROM users WHERE id = ?", u.id)).toEqual({ email: "eve@gmail.com", way_in_at: T0 + DAY });
   });
 });

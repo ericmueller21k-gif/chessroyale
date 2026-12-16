@@ -2,7 +2,7 @@ import { TRADE_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, sha256 } from "./accounts.ts";
 import { SESSION_COOKIE, accountOf, isSignedIn, readCookie, type AccountEnv, type WaitUntil } from "./api.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
-import { cancelTrade, confirmTrade, myTrades, oneTrade, openTrade, setOffer, setReady, type TradeAnswer, type TradeCtx } from "./trades.ts";
+import { cancelTrade, confirmTrade, myTrades, oneTrade, openTrade, setOffer, setReady, tradePulse, type TradeAnswer, type TradeCtx } from "./trades.ts";
 
 /**
  * Friend trades' routes (Dec 16; trades.ts has the rules and the storage). Signed-in accounts only (the guest gate refuses a guest
@@ -10,6 +10,7 @@ import { cancelTrade, confirmTrade, myTrades, oneTrade, openTrade, setOffer, set
  *
  *   GET  /api/trades                          → { trades: TradeView[], off, hold }: your open trades, and your own hold if any
  *   GET  /api/trades/ID                       → { trade, holds, theirs }: one of yours, your copies' holds, their tradeable copies
+ *   GET  /api/trades/ID/pulse                 → TradePulse: an open window's cheap check (one row): read the trade only when it moved
  *   POST /api/trades {with}                   → { trade }: opens a trade with a friend (or answers the open one)
  *   PUT  /api/trades/ID {version, give, get}  → { trade }: the offer, whole (a new version: both Ready clear)
  *   POST /api/trades/ID/ready {version, ready} → { trade }
@@ -44,11 +45,15 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   if (parts.length > 2 || !/^[a-f0-9]{24}$/.test(id)) return json({ message: "Not found" }, 404);
   if (!action) {
     if (request.method === "GET") {
-      const one = await oneTrade(sql, me.id, id, now);
+      const one = await oneTrade(sql, me.id, id, now, isAdmin(env, me));
       return one ? json(one) : json({ message: TRADE_LINES.gone }, 404);
     }
     if (request.method === "PUT") return answer(await setOffer(sql, me.id, id, body, ctx));
     return json({ message: "Not found" }, 404);
+  }
+  if (action === "pulse" && request.method === "GET") {
+    const p = await tradePulse(sql, me.id, id, now);
+    return p ? json(p) : json({ message: TRADE_LINES.gone }, 404);
   }
   if (request.method !== "POST") return json({ message: "Not found" }, 404);
   if (action === "ready") return answer(await setReady(sql, me.id, id, body, ctx));

@@ -1,5 +1,6 @@
 import { FRIENDS, FRONT_DOOR, CAPACITY, isInviteSetting, levelOf, type FriendsState, type InviteKind, type InviteSetting, type PlayerSearchEntry } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { cancelPairStatement } from "./trades.ts";
 import type { Presence } from "./live.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 
@@ -194,9 +195,12 @@ export async function cancelRequest(sql: Sql, meId: string, toId: string): Promi
   return { ok: true };
 }
 
-/** No longer friends (both sides). */
-export async function removeFriend(sql: Sql, meId: string, otherId: string): Promise<Done> {
-  await sql.run("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)", meId, otherId, otherId, meId);
+/** No longer friends (both sides); their open trade ends with it (trades.ts, Dec 16). */
+export async function removeFriend(sql: Sql, meId: string, otherId: string, now = Date.now()): Promise<Done> {
+  await sql.batch([
+    { sql: "DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)", params: [meId, otherId, otherId, meId] },
+    cancelPairStatement(meId, otherId, now),
+  ]);
   return { ok: true };
 }
 
@@ -215,7 +219,7 @@ export async function block(sql: Sql, meId: string, otherId: string, now: number
   if ((await countOf(sql, "SELECT COUNT(*) AS n FROM blocks WHERE user_id = ?", meId)) >= FRIENDS.maxBlocked) return fail(FRIEND_TEXT.maxBlocked);
   // (The block first: an accept at the same moment then can't make them friends again, befriend.)
   await sql.run("INSERT OR IGNORE INTO blocks (user_id, blocked_id, at) VALUES (?, ?, ?)", meId, otherId, now);
-  await removeFriend(sql, meId, otherId);
+  await removeFriend(sql, meId, otherId, now);
   await sql.run("DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", meId, otherId, otherId, meId);
   const gone = await sql.all<{ to_id: string; kind: InviteKind; code: string }>(
     "DELETE FROM invites WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) RETURNING to_id, kind, code",

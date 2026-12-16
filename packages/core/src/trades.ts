@@ -80,6 +80,9 @@ export const TRADE_LINES = {
   wayIn: (day: string) => `A new way to sign in was added to your account, so trading is paused until ${day}.`,
   notFriends: "You can only trade with friends.",
   cantTrade: (name: string) => `${name} can't trade right now.`,
+  accountCant: "This account can't trade.",
+  paused: "Trading is paused on your account for now.",
+  adminsOnly: "Admin accounts trade only with other admin accounts.",
   self: "That's you.",
   held: (day: string) => `Tradeable ${day}`,
   heldLine: (day: string) => `One of these items can't be traded until ${day}.`,
@@ -93,6 +96,7 @@ export const TRADE_LINES = {
   notReady: "You both need to press Ready first.",
   gone: "This trade has ended.",
   tooManyOpen: `You have ${TRADES.openPerAccount} trades open. Finish or cancel one first.`,
+  theyTooManyOpen: (name: string) => `${name} has ${TRADES.openPerAccount} trades open already.`,
   moved: "Something in this trade has left its owner's locker, so it was taken out. Check the trade again.",
   done: "Trade complete.",
   finalTitle: "Trades are final.",
@@ -167,3 +171,13 @@ export interface TradeView {
 
 /** A copy of yours that can't be traded now, and when it can (null: never). The app greys it with its day. */
 export type TradeHolds = Record<string, number | null>;
+
+/** An open window's cheap check (GET /api/trades/ID/pulse): read the whole trade again only when `version` or `at` moves. */
+export interface TradePulse {
+  version: number;
+  status: TradeView["status"];
+  /** When the trade last changed (any write: an offer, Ready, Confirm, Cancel). */
+  at: number;
+  ready: { me: boolean; them: boolean };
+  confirmed: { me: boolean; them: boolean };
+}
