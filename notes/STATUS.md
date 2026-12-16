@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~03:33Z: #1439 review in, fix round started
+- Quick review: no High. M1 empty trade leaves an unclearable badge; M2 Check-your-trade sheet can trap (Back fails under pause/hold). L3 loadTrades drops a reload; L4 pulse lacks paused; L5 Terms promise reversal, but no admin tool. 2 copy nits.
+- Fixer session_01JuCWRrzpH5Dd7QKGhP15YX (Opus, high; brief fix-friend-trades-screens.md). No re-review: I read the diff, then merge on green.
+- BEFORE LAUNCH (not before the switch): an admin tool that reverses a trade (until then, done by hand in D1).
+
 ## Dec 16 ~03:32Z: #1439 OPEN (friend trades screens, option A)
 - Head fcc0afb9 (main merged in). Stills checked by me and sent to Eric. CI watcher byh531lbv. Builder archived.
 - Quick reviewer session_01JuCWRuWFPaDFGgy9UzL8iK (Opus, high; brief review-friend-trades-screens.md). Findings go to a fresh fixer; no re-review.
