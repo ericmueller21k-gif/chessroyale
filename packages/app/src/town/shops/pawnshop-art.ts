@@ -100,6 +100,20 @@ const PALETTE: Record<string, string> = {
   "7": "#d77d8e",
   "8": "#d9a93b",
   "9": "#4aa6a0",
+  // (MOCKUP ONLY, claude/forge-mockup) The walrus's forge: brick, its shade, the mortar; the hood's iron, lit, dark; soot; the fire's
+  // white-hot, yellow, orange, red; the coals.
+  K: "#a24d36",
+  J: "#7c3727",
+  M: "#cbb59a",
+  L: "#454c56",
+  l: "#69737f",
+  Q: "#2b2f36",
+  "#": "#241a17",
+  "0": "#fff4c2",
+  "~": "#ffd45a",
+  "*": "#ff9a2e",
+  "!": "#d8542a",
+  H: "#5a1d12",
   ...Object.fromEntries(BOARD_SKINS.flatMap((b, i) => [[BOARD_KEYS[2 * i]!, b.light], [BOARD_KEYS[2 * i + 1]!, b.dark]])),
 };
 
@@ -442,6 +456,86 @@ stall("stall-season", false);
 /** Where the game writes on a stall's card. */
 export const SHOP_PAWNSHOP_STALL_SIGN = signFace(CARD.x, CARD.y, CARD.w, CARD.h);
 
+// ==== (MOCKUP ONLY, claude/forge-mockup, Dec 16) The walrus's forge, in the seasonal stall's corner (columns 7-8, row 1, reaching up
+// over the back wall): a brick hearth with an arched fire mouth (its flames four frames, 120 ms each), an iron hood over it with a
+// plate (the game writes FORGE on it), and a chimney up through the ceiling. The walrus stands before it on row 2 (his own sprite:
+// characters/sidekicks/walrus.ts, the room's second keeper), his anvil in front of him.
+const FW = 2 * T;
+const FH = 120;
+const FF = FH - 3;
+/** The hood's plate (its pixels): where the game writes. */
+const FPLATE = { x: 21, y: 40, w: 32, h: 16 } as const;
+/** The fire's mouth: its box in the forge's pixels (the light's box). */
+const FMOUTH = { x: 17, y: FF - 40, w: 40, h: 28 } as const;
+function forge() {
+  const frames: Bit[][] = [];
+  for (let f = 0; f < 4; f++) {
+    const c = cv(FW, FH);
+    // The chimney: a round iron pipe up through the top, its bands.
+    for (let y = 0; y < 34; y++) for (let x = 28; x < 46; x++) put(c, x, y, y % 11 === 3 ? "Q" : x < 31 ? "l" : x > 42 ? "Q" : "L");
+    // The hood: iron, wide at its foot, narrowing up to the chimney; rivets along its foot.
+    for (let y = 30; y <= 62; y++) {
+      const half = 9 + (y - 30) * 0.86;
+      for (let x = Math.round(FW / 2 - half); x <= Math.round(FW / 2 + half); x++) {
+        const edgeL = x < FW / 2 - half + 2;
+        const edgeR = x > FW / 2 + half - 2;
+        put(c, x, y, y >= 60 ? "Q" : edgeL ? "l" : edgeR ? "Q" : "L");
+      }
+    }
+    for (let x = 6; x < FW - 6; x += 6) put(c, x, 60, "y");
+    // The hearth: bricks in courses, the mortar between, lit at its left.
+    for (let y = 63; y <= FF; y++)
+      for (let x = 3; x < FW - 3; x++) {
+        const row = Math.floor((y - 63) / 5);
+        const off = row % 2 ? 4 : 0;
+        const mortar = (y - 63) % 5 === 4 || (x + off) % 9 === 0;
+        put(c, x, y, mortar ? "M" : x < 6 ? "K" : x > FW - 7 ? "J" : (hash(Math.floor((x + off) / 9), row, 7) > 0.6 ? "J" : "K"));
+      }
+    // Its top edge: a stone ledge.
+    for (let x = 1; x < FW - 1; x++) {
+      put(c, x, 63, "P");
+      put(c, x, 64, "p");
+    }
+    // The mouth: an arch of soot, the coals at its foot, the flames over them (this frame's).
+    const mx0 = FMOUTH.x;
+    const mx1 = FMOUTH.x + FMOUTH.w;
+    const my0 = FMOUTH.y;
+    const my1 = FMOUTH.y + FMOUTH.h;
+    const cx = (mx0 + mx1) / 2;
+    for (let y = my0 - 2; y <= my1; y++)
+      for (let x = mx0 - 2; x <= mx1 + 2; x++) {
+        const archY = my0 + 8 - Math.sqrt(Math.max(0, 1 - ((x - cx) / (FMOUTH.w / 2)) ** 2)) * 8;
+        if (y < archY - 2 || x < mx0 - 2 || x > mx1 + 2) continue;
+        const rim = y < archY || x < mx0 || x > mx1;
+        put(c, x, y, rim ? "P" : "#");
+      }
+    for (let x = mx0; x <= mx1; x++) {
+      for (let y = my1 - 4; y <= my1; y++) put(c, x, y, hash(x, y, 30 + f) > 0.55 ? "!" : "H");
+      // The flames: each column's height by the frame, white-hot at its root.
+      const hgt = 5 + Math.round(13 * Math.abs(Math.sin(x * 0.55 + f * 1.7)) * (0.55 + 0.45 * hash(x, f, 31)));
+      for (let k = 0; k < hgt; k++) {
+        const y = my1 - 4 - k;
+        const t = k / hgt;
+        put(c, x, y, t < 0.25 ? "0" : t < 0.55 ? "~" : t < 0.85 ? "*" : "!");
+      }
+    }
+    // A few sparks rising out of the mouth (this frame's).
+    for (let i = 0; i < 3; i++) put(c, mx0 + 6 + hash(i, f, 33) * (FMOUTH.w - 12), my0 - 1 - hash(i, f, 34) * 6, i % 2 ? "~" : "*");
+    // The tongs hung on the hearth's left; a poker leaning at its right.
+    for (let y = 68; y < 92; y++) {
+      put(c, 8, y, "Q");
+      put(c, 11 + (y > 84 ? 1 : 0), y, "Q");
+    }
+    for (let i = 0; i < 30; i++) put(c, FW - 9 + i * 0.12, FF - 2 - i, "L");
+    const plate = signBoard(FPLATE.x, FPLATE.y, FPLATE.w, FPLATE.h, "hgGY", "pcW", "h");
+    frames.push([groundShadow(FW / 2, FF, FW / 2, 3), whole(c, true), plate]);
+  }
+  def("forge", [2, 1], FW, FH, [FW / 2, FF], frames, 120);
+}
+forge();
+/** Where the game writes on the forge's plate. */
+export const SHOP_PAWNSHOP_FORGE_SIGN = signFace(FPLATE.x, FPLATE.y, FPLATE.w, FPLATE.h);
+
 // ==== The boards table (4 squares): a long pale-wood table, six boards on little stands along it (the other six: Pearlescent,
 // Transcendent, Slate, Lagoon, Blossom, Graphite), each leaning back a touch.
 
@@ -590,8 +684,13 @@ widen("entrance");
 
 export const SHOP_PAWNSHOP_LIGHTS: readonly (LightSpot & { piece: string })[] = [
   { piece: "entrance", x: 8, y: 14, w: 58, h: 60, keys: "zZV", color: "#e8f4ff", strength: 0.35, halo: 26 },
+  // (MOCKUP ONLY) The forge's fire: a warm flickering glow round its mouth.
+  { piece: "forge", x: FMOUTH.x, y: FMOUTH.y, w: FMOUTH.w, h: FMOUTH.h, keys: "0~*", color: "#ffb24a", strength: 0.55, flicker: true, halo: 34 },
 ];
-export const SHOP_PAWNSHOP_POOLS: readonly (LightPool & { piece: string })[] = [{ piece: "counter", x: 74, y: CFOOT + 30, rx: 80, ry: 22, color: "#ffe2a0", strength: 0.14 }];
+export const SHOP_PAWNSHOP_POOLS: readonly (LightPool & { piece: string })[] = [
+  { piece: "counter", x: 74, y: CFOOT + 30, rx: 80, ry: 22, color: "#ffe2a0", strength: 0.14 },
+  { piece: "forge", x: FW / 2, y: FF + 30, rx: 60, ry: 20, color: "#ffa040", strength: 0.18 },
+];
 
 // ==== The layout.
 
@@ -629,8 +728,9 @@ for (let row = 1; row < N - 1; row++) {
 }
 // -- The stalls (columns 1-2 and 7-8, row 2, reaching back over row 1: solid blanks there).
 at("stall-king", 1, 2, true);
-at("stall-season", 7, 2, true);
-for (const c of [1, 2, 7, 8]) at("wall-none", c, 1, true);
+// (MOCKUP ONLY, claude/forge-mockup: the seasonal stall's corner is the walrus's forge, on row 1; he stands on row 2.)
+at("forge", 7, 1, true);
+for (const c of [1, 2]) at("wall-none", c, 1, true);
 // -- The counter (columns 3-6, row 3, facing south); the keeper stands behind it on row 2; the rest behind it is the staff's, solid.
 at("counter", 3, 3, true);
 for (const [c, r] of [[3, 1], [4, 1], [5, 1], [6, 1], [3, 2], [6, 2]] as const) at("wall-none", c, r, true);
@@ -657,10 +757,17 @@ export const SHOP_PAWNSHOP_KEEPER: readonly { c: number; r: number }[] = [
   { c: 5, r: 2 },
 ];
 export const SHOP_PAWNSHOP_KEEPER_AT = [4.5, 2.5] as const;
+/** (MOCKUP ONLY) The walrus's squares (before his forge, row 2) and where he stands. */
+export const SHOP_PAWNSHOP_SMITH: readonly { c: number; r: number }[] = [
+  { c: 7, r: 2 },
+  { c: 8, r: 2 },
+];
+export const SHOP_PAWNSHOP_SMITH_AT = [7.35, 2.55] as const;
 /** The two shoppers' squares (the scene draws them: a pawn in a Beanie and Scarf by the God King's stand, one in a Party Hat by the season's). */
 export const SHOP_PAWNSHOP_SHOPPERS: readonly { c: number; r: number }[] = [
   { c: 1, r: 4 },
-  { c: 8, r: 4 },
+  // (MOCKUP ONLY: a row nearer, out from before the walrus's anvil.)
+  { c: 8, r: 5 },
 ];
 /** The camera's fixed look at the town's zoom (the room seen whole). */
 export const SHOP_PAWNSHOP_CAM = { x: 4.5, y: 4.0 } as const;

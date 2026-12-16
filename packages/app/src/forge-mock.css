@@ -1,0 +1,696 @@
+/* MOCKUP ONLY (branch claude/forge-mockup): the walrus's Forge and etchings (forge-mock.tsx). */
+
+/* ---- The tier's gem: a little cut diamond in its color; Transcendent's a prism. ---- */
+.fg-gem {
+  display: inline-block;
+  flex: none;
+  rotate: 45deg;
+  border: 1.5px solid #14161b;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #fff 0 22%, var(--gem) 22% 70%, color-mix(in srgb, var(--gem) 70%, #000) 70%);
+}
+.fg-gem-transcendent {
+  background: linear-gradient(135deg, #fff 0 18%, #c4b5fd 18% 42%, #67e8f9 42% 66%, #fde047 66%);
+}
+.fg-prism {
+  background: linear-gradient(90deg, #8b5cf6, #06b6d4, #ca8a04);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- An etching's row. ---- */
+.fg-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: 13px;
+  color: #1d1d1f;
+}
+.fg-row .ss-mark-sym {
+  font-size: 12px;
+}
+.fg-row-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.fg-row-count {
+  font: 800 13px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  white-space: nowrap;
+}
+.fg-own {
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #3a2405;
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.fg-plus {
+  margin-left: 4px;
+  color: #15803d;
+  font-style: normal;
+  font-weight: 800;
+}
+.fg-row-grand {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  row-gap: 1px;
+}
+.fg-grand-piece img {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.fg-row-grand .fg-row-name {
+  font-weight: 900;
+}
+.fg-grand-counts {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding-left: 18px;
+  font-size: 11px;
+  color: #4b3a20;
+  white-space: nowrap;
+}
+.fg-grand-counts b {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color: #1d1d1f;
+}
+
+/* ---- The item card's Scoresheet: the plate of scoresheet paper, its slots by its head. ---- */
+.fg-plate {
+  display: grid;
+  gap: 3px;
+  width: min(270px, 100%);
+  padding-top: 15px;
+  background: #fff8e6;
+}
+.fg-plate-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.fg-slots {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #fff8e6;
+  color: #3a2405;
+  font: 8px/1 "Press Start 2P", ui-monospace, monospace;
+}
+.fg-slots.over {
+  background: linear-gradient(90deg, #c4b5fd, #67e8f9, #fde047);
+  color: #1d1d1f;
+}
+.fg-item-card {
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+
+/* ---- The walrus's card in the room (and its scene's stand-in). ---- */
+.town-card:has(.fg-card) {
+  width: 300px;
+  max-width: calc(100vw - 24px);
+}
+.fg-card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.fg-card-say {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.fg-buy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 180px;
+  min-height: 44px;
+}
+.fg-odds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  list-style: none;
+  font-size: 13px;
+}
+.fg-odds li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fg-odds b {
+  margin-left: auto;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+.fg-odds .fg-prism {
+  background: linear-gradient(90deg, #c4b5fd, #67e8f9, #fde047);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.fg-card-note {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.fg-buy-scene {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 70% 30%, rgba(255, 160, 64, 0.35), transparent 55%),
+    repeating-linear-gradient(0deg, #c49d6c 0 12px, #b08959 12px 13px);
+}
+.fg-buy-scene .town-card {
+  position: relative;
+  inset: auto;
+  transform: none;
+}
+
+/* ---- The forge's layer: the crate opening's (OpenLayer), its own column inside. ---- */
+.fg-layer {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+  color: #fff;
+}
+.fg-title {
+  margin: 0;
+}
+.fg-say {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  min-height: 2.6em;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.fg-say span {
+  color: #fca5a5;
+  font-weight: 700;
+}
+.fg-body {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.fg-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.fg-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  align-self: start;
+}
+@media (min-width: 700px) {
+  .fg-pick-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.fg-copy:disabled {
+  opacity: 0.4;
+  filter: grayscale(0.7);
+}
+.fg-replace {
+  display: grid;
+  gap: 8px;
+  width: min(360px, 100%);
+}
+.fg-replace-row {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 2px solid #3a2405;
+  border-radius: 8px;
+  background: #fff8e6;
+  font: inherit;
+  text-align: left;
+}
+.fg-replace-row.on {
+  outline: 3px solid #f87171;
+  outline-offset: 1px;
+}
+.fg-replace-row:disabled {
+  opacity: 0.6;
+}
+.fg-replace-why {
+  font-size: 11px;
+  color: #6b4a14;
+}
+
+/* ---- The forge moment (FORGE_MS 2.9 s; every part on its own delay `--d`, so a scene can hold it at a time: `.fg-frozen`). ---- */
+.fg-forge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+}
+.fg-glow {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--etch) 75%, white) 0%, color-mix(in srgb, var(--etch) 50%, transparent) 32%, transparent 68%);
+  opacity: 0;
+  animation: fg-glow 2900ms ease-out both;
+}
+@keyframes fg-glow {
+  0%,
+  12% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  /* (A pulse with each strike, growing.) */
+  16% {
+    opacity: 0.35;
+    transform: scale(0.55);
+  }
+  30% {
+    opacity: 0.15;
+  }
+  37% {
+    opacity: 0.55;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 0.3;
+  }
+  57% {
+    opacity: 0.8;
+    transform: scale(0.95);
+  }
+  74%,
+  100% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+.fg-rays {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  animation: fg-rays 2900ms linear both;
+}
+.fg-rays i {
+  position: absolute;
+  bottom: 0;
+  left: -14px;
+  width: 28px;
+  height: 340px;
+  transform-origin: 50% 100%;
+  transform: rotate(var(--a));
+  background: linear-gradient(to top, color-mix(in srgb, var(--etch) 85%, white), transparent);
+  clip-path: polygon(40% 100%, 60% 100%, 100% 0, 0 0);
+}
+@keyframes fg-rays {
+  0%,
+  72% {
+    opacity: 0;
+    rotate: 0deg;
+    scale: 0.3;
+  }
+  80% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0.9;
+    rotate: 25deg;
+    scale: 1.05;
+  }
+}
+.fg-forge-transcendent .fg-rays i:nth-child(3n + 1) {
+  background: linear-gradient(to top, #c4b5fd, transparent);
+}
+.fg-forge-transcendent .fg-rays i:nth-child(3n + 2) {
+  background: linear-gradient(to top, #67e8f9, transparent);
+}
+.fg-forge-transcendent .fg-rays i:nth-child(3n) {
+  background: linear-gradient(to top, #fde047, transparent);
+}
+.fg-anvil-wrap {
+  position: relative;
+  width: 220px;
+  height: 230px;
+}
+.fg-anvil {
+  position: absolute;
+  left: 20px;
+  bottom: 0;
+  width: 180px;
+}
+.fg-item {
+  position: absolute;
+  left: 50px;
+  bottom: 80px;
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 0 0 transparent);
+  animation: fg-item 2900ms ease-out both;
+}
+@keyframes fg-item {
+  0% {
+    filter: brightness(1);
+  }
+  15% {
+    filter: brightness(1.8) drop-shadow(0 0 10px var(--etch));
+  }
+  25% {
+    filter: brightness(1.1);
+  }
+  36% {
+    filter: brightness(2) drop-shadow(0 0 14px var(--etch));
+  }
+  46% {
+    filter: brightness(1.2);
+  }
+  57% {
+    filter: brightness(2.3) drop-shadow(0 0 18px var(--etch));
+  }
+  74%,
+  100% {
+    filter: brightness(1.3) drop-shadow(0 0 22px var(--etch));
+    transform: translateY(-10px) scale(1.06);
+  }
+}
+/* (The hammer: raised over the item's right, down onto it at each strike: 420, 1020, 1620 ms.) */
+.fg-hammer {
+  position: absolute;
+  right: -6px;
+  bottom: 110px;
+  width: 60px;
+  height: 90px;
+  transform-origin: 50% 100%;
+  animation: fg-hammer 2900ms both;
+}
+.fg-hammer svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes fg-hammer {
+  0% {
+    transform: rotate(40deg) translateY(-30px);
+    opacity: 0;
+  }
+  6% {
+    transform: rotate(40deg) translateY(-30px);
+    opacity: 1;
+  }
+  12% {
+    transform: rotate(52deg);
+  }
+  14.5% {
+    transform: rotate(-38deg) translate(-12px, 20px);
+  }
+  22% {
+    transform: rotate(40deg) translateY(-30px);
+  }
+  33% {
+    transform: rotate(52deg);
+  }
+  35.2% {
+    transform: rotate(-38deg) translate(-12px, 20px);
+  }
+  43% {
+    transform: rotate(40deg) translateY(-30px);
+  }
+  53% {
+    transform: rotate(52deg);
+  }
+  55.8% {
+    transform: rotate(-38deg) translate(-12px, 20px);
+  }
+  64% {
+    transform: rotate(30deg) translateY(-20px);
+    opacity: 1;
+  }
+  72%,
+  100% {
+    transform: rotate(30deg) translateY(-60px);
+    opacity: 0;
+  }
+}
+/* (The sparks: three bursts, one a strike, out from the item and falling.) */
+.fg-sparks {
+  position: absolute;
+  left: 98px;
+  bottom: 128px;
+  width: 0;
+  height: 0;
+}
+.fg-sparks i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2px;
+  background: #fff4c2;
+  box-shadow: 0 0 6px #ffb24a;
+  opacity: 0;
+  animation: fg-spark 520ms ease-out both;
+  animation-delay: calc(var(--d) + var(--fz, 0ms));
+}
+.fg-sparks i:nth-child(2n) {
+  background: var(--etch);
+}
+.fg-sparks-0 i {
+  --d: 420ms;
+}
+.fg-sparks-1 i {
+  --d: 1020ms;
+}
+.fg-sparks-2 i {
+  --d: 1620ms;
+}
+@keyframes fg-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateX(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(var(--r)) translateY(18px);
+  }
+}
+.fg-flash {
+  position: absolute;
+  inset: -200px;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.9), transparent 45%);
+  opacity: 0;
+  animation: fg-flash 2900ms both;
+  pointer-events: none;
+}
+@keyframes fg-flash {
+  0%,
+  72% {
+    opacity: 0;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* A scene holds the moment at a time (`--fz`, a negative delay), paused. */
+.fg-frozen .fg-glow,
+.fg-frozen .fg-rays,
+.fg-frozen .fg-item,
+.fg-frozen .fg-hammer,
+.fg-frozen .fg-flash {
+  animation-delay: var(--fz) !important;
+  animation-play-state: paused !important;
+}
+.fg-frozen .fg-sparks i {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fg-hammer,
+  .fg-sparks,
+  .fg-rays,
+  .fg-flash {
+    display: none;
+  }
+}
+
+/* ---- The reveal: the crate's reveal card, the new etching on scoresheet paper in it. ---- */
+.fg-reveal {
+  width: min(320px, 100%);
+}
+.fg-reveal-art {
+  box-shadow: 0 0 24px var(--etch);
+}
+.fg-reveal-etch {
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid #3a2405;
+  border-radius: 6px;
+  background: #fff8e6;
+}
+
+/* ---- The end page's line and its popup. ---- */
+.fg-end-line {
+  justify-self: center;
+  margin: 6px auto 0;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.fg-pop {
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+}
+.fg-pop-title {
+  margin: 0;
+  text-align: center;
+}
+.fg-pop-list {
+  display: grid;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+.fg-pop-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px;
+  border: 2px solid #3a2405;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #1d1d1f;
+}
+.fg-pop-art,
+.fg-tap-art {
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--tier);
+  border-radius: 8px;
+  background: #fffdf7;
+}
+.fg-pop-rows {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.fg-pop-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+/* ---- The 1 v 1: the pop in a player's strip, and a pawn's tap card. ---- */
+.dv-strip {
+  position: relative;
+}
+.fg-duel-pop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1.5px solid var(--etch);
+  border-radius: 999px;
+  background: rgba(20, 22, 27, 0.92);
+  color: #fff;
+  font: 9px/1.2 "Press Start 2P", ui-monospace, monospace;
+  white-space: nowrap;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: fg-duel-pop 3600ms ease both;
+}
+@keyframes fg-duel-pop {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  8%,
+  80% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fg-scene-still .fg-duel-pop {
+  animation: none;
+}
+.fg-tap {
+  position: absolute;
+  left: 6px;
+  top: calc(100% + 4px);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 8px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 8px;
+  border: 2px solid #3a2405;
+  border-radius: 10px;
+  background: #fff8e6;
+  color: #1d1d1f;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.dv-strip.dv-you .fg-tap {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.fg-tap-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}

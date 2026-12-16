@@ -28,6 +28,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { ScoresheetBuyScene, ScoresheetCardScene, ScoresheetLockerScene, setScoresheetEndRow } from "./scoresheet-mock.tsx";
+import { ForgeBuyScene, ForgeCardScene, ForgeFlowScene, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -79,7 +80,9 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 
 // ---------------- 1 v 1 ----------------
 
-type DuelStep = "vote" | "countdown" | "win" | "loss";
+type DuelStep = "vote" | "countdown" | "win" | "loss" | "play";
+/** (MOCKUP ONLY, forge-mock.tsx) A game under way for the Forge's pop: your rook has just taken a pawn on e6. */
+const PLAY_SAN = ["e4", "d5", "exd5", "Qxd5", "Nc3", "Qa5", "d4", "Nf6", "Nf3", "Bf5", "Bc4", "e6", "O-O", "c6", "Re1", "Be7", "Rxe6"];
 
 /** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
 function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
@@ -88,8 +91,9 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: before };
   const them: DuelSide = { uid: null, name: "Knightowl", look: null, rank: goldRank(31) };
   const over = step === "win" || step === "loss";
-  const moves = over ? (step === "win" ? UCI : UCI.slice(0, 6)) : [];
-  const sans = over ? (step === "win" ? SAN : SAN.slice(0, 6)) : [];
+  const playing = step === "play";
+  const moves = playing ? sanLineToUci(PLAY_SAN) : over ? (step === "win" ? UCI : UCI.slice(0, 6)) : [];
+  const sans = playing ? PLAY_SAN : over ? (step === "win" ? SAN : SAN.slice(0, 6)) : [];
   const xp = sampleXp(step === "win");
   const talk: DuelTalk = {
     lines: () => [],
@@ -111,7 +115,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       code: "SCENE",
       bot: false,
       you: "w",
-      phase: over ? "over" : "overlay",
+      phase: over ? "over" : playing ? "play" : "overlay",
       players: { w: you, b: them },
       versusAt: now - 30_000,
       voteAt: now - 20_000,
@@ -124,7 +128,7 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
       moves,
       sans,
       lastMove: moves.at(-1) ?? null,
-      clocks: { w: over ? 142_000 : 180_000, b: over ? 151_000 : 180_000 },
+      clocks: { w: over ? 142_000 : playing ? 151_400 : 180_000, b: over ? 151_000 : playing ? 138_900 : 180_000 },
       turnAt: now,
       running: false,
       firstMoveBy: null,
@@ -467,6 +471,20 @@ export const VIEWS: Record<string, () => VNode> = {
   ssBuyCopy: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="copy" /></FrontFrame>,
   ssBuyConfirm: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="confirm" /></FrontFrame>,
   ssBuyDone: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="done" /></FrontFrame>,
+  // (MOCKUP ONLY: the Forge and etchings, forge-mock.tsx.)
+  fgBuy: () => <ForgeBuyScene />,
+  fgPick: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="pick" /></FrontFrame>,
+  fgReplace: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="replace" /></FrontFrame>,
+  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={1700} /></FrontFrame>,
+  fgForgingLight: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={2450} /></FrontFrame>,
+  fgReveal: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" /></FrontFrame>,
+  fgRevealGrand: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal-grand" /></FrontFrame>,
+  fgCard: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeCardScene which="three" /></FrontFrame>,
+  fgCardFour: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeCardScene which="four" /></FrontFrame>,
+  fgEnd: () => (setScoresheetEndRow(false), setForgeEndLine(true), <DuelScene step="win" />),
+  fgEndOpen: () => (setScoresheetEndRow(false), setForgeEndLine("open"), <DuelScene step="win" />),
+  fgDuelPop: () => (setForgeDuel({ pop: "w", tap: null }), <DuelScene step="play" />),
+  fgDuelTap: () => (setForgeDuel({ pop: null, tap: "b" }), <DuelScene step="play" />),
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

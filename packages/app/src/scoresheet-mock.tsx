@@ -139,7 +139,7 @@ const WORN: ItemLook = { head: MINE[0]!, ride: MINE[1]! } as ItemLook;
 const wornIds = new Set(["c1", "c2"]);
 
 /** The Locker as ShopScreen draws it (the head, the three tabs, the gold backdrop), its panel as LockerPanel draws it. */
-function ShopShell({ area, children }: { area: "shop" | "locker"; children: JSX.Element | JSX.Element[] }) {
+export function ShopShell({ area, children }: { area: "shop" | "locker"; children: JSX.Element | JSX.Element[] }) {
   return (
     <div class="screen shop">
       <div class="shop-head">

@@ -25,6 +25,7 @@ import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from 
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
+import { EtchPop, EtchTapCard } from "../forge-mock.tsx";
 
 /**
  * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, with Cancel and after
@@ -269,6 +270,9 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
         {away && <span class="dv-away">away</span>}
       </span>
       {lead}
+      {/* (MOCKUP ONLY, forge-mock.tsx: a crate etching's pop, and a pawn's tap card.) */}
+      <EtchPop side={c} />
+      <EtchTapCard side={c} />
       {tail ?? (
         <span class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={`${you ? "Your" : `${p.name}'s`} clock: ${clockShownNow ? clockShown(ms, { tenths: true }) : "not set"}`}>
           {clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}

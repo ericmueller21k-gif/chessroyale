@@ -403,6 +403,16 @@ export const TOWN_SHOP: ShopDef = {
   tall: 46,
   keeper: [{ c: 4, r: 2 }, { c: 5, r: 2 }],
   talkAt: [{ c: 3, r: 4 }, { c: 4, r: 4 }, { c: 5, r: 4 }, { c: 6, r: 4 }],
+  // (MOCKUP ONLY, claude/forge-mockup, Dec 16: the blacksmith walrus at his forge in the back right corner; his card is the Forge's
+  // window, forge-mock.tsx. His lines are in character.)
+  aside: {
+    name: "Forge",
+    at: [7.35, 2.55],
+    keeper: [{ c: 7, r: 2 }, { c: 8, r: 2 }],
+    talk: ["forge"],
+    talkAt: [{ c: 7, r: 3 }, { c: 8, r: 3 }],
+    says: ["Bring me something good and I'll put my mark on it.", "The fire's hot. What are we etching today?", "Every etching keeps count, and it never forgets."],
+  },
   prizes: [],
   roof: "store",
   chatTone: "day",
