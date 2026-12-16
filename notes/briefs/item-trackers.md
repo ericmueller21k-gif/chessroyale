@@ -137,3 +137,15 @@ forgeable non-rider item (Legendary and Mythic, forgeable() true), opened with n
 usual 25% etching roll. Its copy is marked never tradeable (a copy-level flag, `items.no_trade`; trades' holds read it) but is
 forgeable. When the quest finishes, a pop-up says what you got and points to the walrus ("Take your Forge to the blacksmith in the
 town shop"), with a "Go there" button.
+
+## Eric (Dec 16 late): changes after the forge mockup
+- **No lightning.** The sword moment is only the rank-up's light shining onto the sword, building, bursting, then the reveal. ("It doesn't
+  fit with the rest of it like I thought it would.")
+- **A unique sword**, its hilt blended with a chess-piece "forge" look, without the base looking like a piece's base (a trophy you can't
+  hold). He wants 3 designs to pick from.
+- **The quest** (replaces "the first quest" section above): no coins ("somebody could easily run a script that just like plays quickly
+  and loses several games, gets those 300 coins, buys... crates and keys... and anything you get you would just trade"). It isn't the
+  only quest any more: it's one of the quests every new account starts with, until it's done. Name: **"Item Forger"** (Play 5 games).
+  Rewards: **a Forge** and **the Forge Crate** (renamed from the Starter Crate: one forgeable non-rider item, no spin, the copy never
+  tradeable). Director's call: the +250 XP stays (nothing tradeable comes of it). Forges are never tradeable (they aren't copies).
+  The vertical reward layout he floated is dropped ("we don't need that anymore").
