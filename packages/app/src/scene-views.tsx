@@ -56,6 +56,20 @@ function sampleXp(won: boolean): XpGrant {
 /** A rank on the ladder: Gold 3 with 45 points (ladder = division index × 80 + points), moved by `rp`. */
 const goldRank = (rp = 0) => rankView({ games: 40, ladder: 1005 + rp });
 
+/**
+ * A won game's rank change for the rank-up scenes (Eric, Dec 16: "testable at any rank"): from a ladder, by `points`; `place`, where the new
+ * ladder stands among the top ladders (a top tier's).
+ */
+type RankMove = { from: number; points: number; place?: number };
+const RANK_MOVES = {
+  // Gold III 45 → Gold II 15: a division up.
+  division: { from: 1005, points: 50 },
+  // Gold I 60 → Paragon V 5: a new tier.
+  tier: { from: 1180, points: 25 },
+  // Radiant I 70 → Pearlescent 10 (300th of the top ladders).
+  top: { from: 2790, points: 20, place: 300 },
+} satisfies Record<string, RankMove>;
+
 /** Scholar's mate, the game a 1 v 1's end page steps through. */
 const SAN = ["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7#"];
 const UCI = sanLineToUci(SAN);
@@ -67,8 +81,10 @@ const fenAfter = (moves: readonly string[]) => moves.reduce((f, m) => applyMove(
 type DuelStep = "vote" | "countdown" | "win" | "loss";
 
 /** A 1 v 1 that stands still at one moment: the vote's result, the countdown (at 4), or its end, a win or a loss. */
-function sceneDuel(step: DuelStep): DuelSession {
-  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: goldRank() };
+function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
+  const before = move ? rankView({ games: 40, ladder: move.from }) : goldRank();
+  const after = move ? rankView({ games: 40, ladder: move.from + move.points, place: move.place }) : goldRank(step === "win" ? 18 : -16);
+  const you: DuelSide = { uid: account().profile?.user.id ?? null, name: youName(), look: youLook(), rank: before };
   const them: DuelSide = { uid: null, name: "Knightowl", look: null, rank: goldRank(31) };
   const over = step === "win" || step === "loss";
   const moves = over ? (step === "win" ? UCI : UCI.slice(0, 6)) : [];
@@ -117,7 +133,7 @@ function sceneDuel(step: DuelStep): DuelSession {
       end: over ? (step === "win" ? { result: "1-0", reason: "checkmate", by: null, at: now - 5_000 } : { result: "0-1", reason: "resign", by: "w", at: now - 5_000 }) : null,
       outcome: over
         ? {
-            change: { before: you.rank, after: goldRank(step === "win" ? 18 : -16), points: step === "win" ? 18 : -16, placed: false },
+            change: { before: you.rank, after, points: move ? move.points : step === "win" ? 18 : -16, placed: false },
             coins: step === "win" ? 30 : 10,
             xp,
           }
@@ -128,8 +144,8 @@ function sceneDuel(step: DuelStep): DuelSession {
   return { snapshot, subscribe: () => noop, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: null, talk, dispose: noop };
 }
 
-function DuelScene({ step }: { step: DuelStep }) {
-  const [session] = useState(() => sceneDuel(step));
+function DuelScene({ step, move }: { step: DuelStep; move?: RankMove }) {
+  const [session] = useState(() => sceneDuel(step, move));
   return (
     <DuelFront
       queue={null}
@@ -396,6 +412,9 @@ export const VIEWS: Record<string, () => VNode> = {
   duelCountdown: () => <DuelScene step="countdown" />,
   duelWin: () => <DuelScene step="win" />,
   duelLoss: () => <DuelScene step="loss" />,
+  duelDivisionUp: () => <DuelScene step="win" move={RANK_MOVES.division} />,
+  duelTierUp: () => <DuelScene step="win" move={RANK_MOVES.tier} />,
+  duelTopUp: () => <DuelScene step="win" move={RANK_MOVES.top} />,
   bossWin: () => (
     <GameFrame nav={NO_NAV}>
       <BossScene end="win" />

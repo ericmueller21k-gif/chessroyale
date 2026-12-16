@@ -1046,6 +1046,7 @@
         "packages/app/src/components/DuelVote.tsx",
         "packages/app/src/components/VoteZoneHits.tsx",
         "packages/app/src/components/RankEmblem.tsx",
+        "packages/app/src/components/RankUp.tsx",
         "packages/app/src/emblems/**",
         "packages/app/src/characters/rank-set.ts",
         "scripts/bake-emblems.ts",

@@ -285,3 +285,47 @@ test("?rank= shows that rank on an admin's own screens, and does nothing for a p
   await a.emulateMedia({ reducedMotion: "reduce" });
   expect(await loop.evaluate((e) => [getComputedStyle(e).animationName, getComputedStyle(e).transform])).toEqual(["none", "none"]);
 });
+
+test("a new tier opens the rank-up over the end page and closes back to it; a division up only bounces its emblem (Eric, Dec 16)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const rewards = page.getByTestId("es-rewards");
+  const up = page.getByTestId("rank-up");
+  const emblem = () => page.getByTestId("es-track-rp").locator(".re-box");
+  // A division up (the scene's Gold III 45, +50): the new division's emblem bounces once, and nothing opens.
+  await page.goto("/?scene=duel-division-up");
+  await expect(page.locator(".es-plate-emblem.es-bounce")).toHaveCount(1, { timeout: 30_000 });
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  await expect(up).toHaveCount(0);
+  await expect(emblem()).toHaveAttribute("data-emblem", "gold-d2");
+
+  // A new tier (Gold I 60, +25): the bar fills, then the rank-up opens over the page, which keeps its place and waits under it.
+  await page.goto("/?scene=duel-tier-up");
+  const plate = page.getByTestId("es-plate");
+  await expect(emblem()).toHaveAttribute("data-emblem", "gold-d1", { timeout: 30_000 });
+  const before = (await plate.boundingBox())!;
+  await expect(up).toBeVisible({ timeout: 30_000 });
+  expectSameBoxes((await plate.boundingBox())!, before);
+  await expect(page.getByTestId("es-spot")).toHaveAttribute("data-show", "rp");
+  await expect(up.locator(".ru-old")).toHaveAttribute("data-emblem", "gold-d1");
+  await expect(up.locator(".ru-new")).toHaveAttribute("data-emblem", "paragon-d5");
+  await expect(page.getByTestId("rank-up-name")).toHaveText("Paragon V");
+  // Done is greyed until the new rank is out; a tap on the layer jumps there.
+  await expect(page.getByTestId("rank-up-done")).toHaveAttribute("aria-disabled", "true");
+  await up.click({ position: { x: 4, y: 4 } });
+  await expect(up).toHaveAttribute("data-shown", "", { timeout: 5_000 });
+  await expect(page.getByTestId("rank-up-done")).not.toHaveAttribute("aria-disabled", /./);
+  await page.getByTestId("rank-up-done").click();
+  // Closed: the page under it as it was, now the new rank, and the sequence goes on to its end.
+  await expect(up).toHaveCount(0);
+  await expect(emblem()).toHaveAttribute("data-emblem", "paragon-d5");
+  await expect(page.getByTestId("es-track-rp").getByTestId("es-who-rp")).toHaveText("Paragon V");
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  expectSameBoxes((await plate.boundingBox())!, before);
+
+  // Reduced motion (Radiant I to Pearlescent): the end at once, the new rank shown, nothing opened.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?scene=duel-top-up");
+  await expect(rewards).toHaveAttribute("data-es", "done", { timeout: 30_000 });
+  await expect(emblem()).toHaveAttribute("data-emblem", "pearlescent");
+  await expect(up).toHaveCount(0);
+});

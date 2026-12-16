@@ -13,6 +13,7 @@ import { BossPortrait } from "./BossPortrait.tsx";
 import { CoinStrip, type CoinStripApi } from "./CoinStrip.tsx";
 import { QuestPicture } from "./QuestsOverlay.tsx";
 import { BarRow, fmt, rankColor, unit, type TrackRefs } from "./RankBar.tsx";
+import { RankUp } from "./RankUp.tsx";
 import { RewardBox } from "./RewardBox.tsx";
 import { pixelCentered } from "../pixel-type.ts";
 import { play, questSound, warmSounds, xpPing } from "../sound.ts";
@@ -43,6 +44,13 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 /** The fill's: smooth at both ends. */
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** "+150", "−14". */
+/** A division up's emblem: one small bounce (end-screen.css `.es-bounce`), begun again if it's still going. */
+function bounce(el: HTMLElement | null) {
+  if (!el) return;
+  el.classList.remove("es-bounce");
+  void el.offsetWidth;
+  el.classList.add("es-bounce");
+}
 const signed = (n: number) => `${n < 0 ? "−" : "+"}${fmt(Math.abs(n))}`;
 
 // ---- The headline ----
@@ -196,6 +204,13 @@ export interface TrackPlan {
   still?: boolean;
   /** Placements: the bar counts games ("1 of 5 games"), not RP (Eric, Nov 25). */
   games?: boolean;
+  /** RP: the tier a count is in ("Gold"), so the fill knows a new tier from a new division. */
+  tier?: (at: number) => string;
+  /**
+   * RP: the game took you up a tier (Eric, Dec 16): where you were and the new rank. A counting bar opens the rank-up as it crosses into the
+   * new tier; a still one (Radiant I to Pearlescent, Pearlescent to Transcendent) shows where you were until its rank-up has shown.
+   */
+  up?: { from: RankView; to: RankView } | null;
 }
 
 function useTrackRefs(): TrackRefs {
@@ -213,8 +228,10 @@ const within = (at: number, per: number) => ((at % per) + per) % per;
  */
 function Track({ plan, refs, emblem }: { plan: TrackPlan; refs: TrackRefs; emblem?: string | null }) {
   const w = plan.still ? plan.before : within(plan.before, plan.per);
-  const lvl = plan.label(plan.before);
-  const id = plan.kind === "rp" ? (emblem !== undefined ? emblem : (plan.emblem?.(plan.before) ?? null)) : null;
+  // (A still rank that went up a tier shows where you were until the rank-up has shown: the sequence then writes the new one.)
+  const was = plan.still && plan.up ? plan.up.from : null;
+  const lvl = was ? was.label : plan.label(plan.before);
+  const id = plan.kind === "rp" ? (emblem !== undefined ? emblem : was ? was.emblem : (plan.emblem?.(plan.before) ?? null)) : null;
   return (
     <BarRow
       kind={plan.kind}
@@ -319,12 +336,25 @@ export function rpPlan(c: RankChange | null, now: RankView | null): TrackPlan {
   const per = RANKED_1V1.pointsPerDivision;
   const b = c?.before;
   const a = c?.after ?? now;
+  const up = tierUp(c);
   const counts = !!c && c.points !== null && !c.placed && b!.ladder !== null && a!.ladder !== null && b!.division !== null && a!.division !== null && b!.points < per && a!.points < per;
-  if (counts) return { kind: "rp", before: b!.ladder!, earned: c!.points!, per, label: (at) => divisionTitle(ladderView(at)), emblem: (at) => ladderView(at).emblem };
+  if (counts) return { kind: "rp", before: b!.ladder!, earned: c!.points!, per, label: (at) => divisionTitle(ladderView(at)), emblem: (at) => ladderView(at).emblem, tier: (at) => ladderView(at).tier, up };
   // (Still: placements fill by games played; a placed or top-tier rank shows its points.)
   const v = a ?? rankView(null);
   const p = v.placement;
-  return { kind: "rp", before: p ? p.played : Math.min(per, v.points), earned: 0, per: p ? p.of : per, label: () => v.label, emblem: () => v.emblem, still: true, games: !!p };
+  return { kind: "rp", before: p ? p.played : Math.min(per, v.points), earned: 0, per: p ? p.of : per, label: () => v.label, emblem: () => v.emblem, still: true, games: !!p, up };
+}
+
+/** Every tier, lowest first (Wood … Radiant, Pearlescent, Transcendent). */
+const TIER_ORDER = [...RANKED_1V1.tiers, ...RANKED_1V1.topTiers].map((t) => t.name);
+
+/**
+ * A game that took you up a tier (Gold to Paragon, Radiant to Pearlescent; Eric, Dec 16): where you were and where you are. A division up
+ * inside a tier, a demotion, placements and the game that places you are none.
+ */
+export function tierUp(c: RankChange | null | undefined): { from: RankView; to: RankView } | null {
+  if (!c || c.placed || c.before.placement || c.after.placement) return null;
+  return TIER_ORDER.indexOf(c.after.tier) > TIER_ORDER.indexOf(c.before.tier) ? { from: c.before, to: c.after } : null;
 }
 
 // ---- The sequence ----
@@ -340,7 +370,7 @@ interface Step {
  * fill; then the quests (`quests`: their rows drawn). Only transforms, opacity and texts change. A tap anywhere but a button or a field
  * skips to the end, the same as a remount after it ran (`already`). `onLevel`: a level reached (the pawn's hop).
  */
-function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly Step[]; coins: RefObject<CoinStripApi>; quests: RefObject<HTMLDivElement>; questsIn: () => Promise<void>; root: RefObject<HTMLElement>; spot?: RefObject<HTMLDivElement>; onLevel: () => void; onEmblem: (id: string | null) => void; onStart: () => void; onDone: () => void }) {
+function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly Step[]; coins: RefObject<CoinStripApi>; quests: RefObject<HTMLDivElement>; questsIn: () => Promise<void>; root: RefObject<HTMLElement>; spot?: RefObject<HTMLDivElement>; onLevel: () => void; onEmblem: (id: string | null) => void; onUp: (up: { from: RankView; to: RankView }) => Promise<void>; closeUp: () => void; onStart: () => void; onDone: () => void }) {
   const opts = useRef(o);
   opts.current = o;
   // (The skip, from the first frame: a tap before the game's XP has come skips too.)
@@ -408,9 +438,16 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       if (t) t.textContent = fmt(w);
     };
     const shownNum = (st: Step, v: number) => (st.plan.kind === "rp" && st.plan.earned < 0 ? fmt(Math.abs(v)) : signed(v));
+    // (A still rank that went up a tier: the new one, as the rank-up leaves it.)
+    const stillUp = (st: Step) => {
+      const { plan, refs } = st;
+      if (!plan.still || !plan.up) return;
+      if (refs.who.current) refs.who.current.textContent = plan.label(plan.before);
+      if (plan.emblem) opts.current.onEmblem(plan.emblem(plan.before));
+    };
     const endState = (st: Step) => {
       const { plan, refs, slot } = st;
-      if (plan.still) return;
+      if (plan.still) return stillUp(st);
       const after = plan.before + plan.earned;
       const w = within(after, plan.per);
       if (slot.current) {
@@ -441,6 +478,7 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
     // (Skipped, reduced motion, or already run: every number at its end; the quests at theirs once they're drawn.)
     const finish = (ding: boolean) => {
       stopped = true;
+      opts.current.closeUp();
       timers.forEach(clearTimeout);
       frames.forEach(cancelAnimationFrame);
       anim?.cancel();
@@ -555,16 +593,29 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         // bar's other end.
         level += dir;
         const at = dir > 0 ? level * plan.per : level * plan.per + plan.per - 1;
-        if (dir > 0) {
-          refs.box.current?.classList.remove("es-lvl");
-          void refs.box.current?.offsetWidth;
-          refs.box.current?.classList.add("es-lvl");
-          if (refs.pop.current) refs.pop.current.textContent = `${plan.label(at)}!`;
-          sound("acLevel");
-          if (plan.kind === "xp") opts.current.onLevel();
+        // (A new tier (Eric, Dec 16): the bar full, then the rank-up over the page in place of the emblem's change; the new rank under it
+        // as it closes, and on.)
+        const newTier = dir > 0 && !!plan.up && !!plan.tier && plan.tier(at) !== plan.tier(at - 1);
+        if (newTier) {
+          await wait(FX.rankUpWaitMs);
+          if (stopped) return;
+          await opts.current.onUp({ from: ladderView(at - 1), to: ladderView(at) });
+          if (stopped) return;
+          label(st, at);
+        } else {
+          if (dir > 0) {
+            refs.box.current?.classList.remove("es-lvl");
+            void refs.box.current?.offsetWidth;
+            refs.box.current?.classList.add("es-lvl");
+            if (refs.pop.current) refs.pop.current.textContent = `${plan.label(at)}!`;
+            sound("acLevel");
+            if (plan.kind === "xp") opts.current.onLevel();
+            // (A division up: its new emblem's one small bounce, Eric, Dec 16.)
+            if (plan.kind === "rp") bounce(refs.emblem.current);
+          }
+          label(st, at);
+          await wait(FX.levelMs);
         }
-        label(st, at);
-        await wait(FX.levelMs);
         start = dir > 0 ? level * plan.per : level * plan.per + plan.per;
         if (refs.fill.current) refs.fill.current.style.transform = `scaleX(${dir > 0 ? 0 : 1})`;
       }
@@ -617,6 +668,14 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         if (!st.plan.still && st.plan.earned !== 0) await wait(FX.holdMs);
         await lob(st);
         await fill(st);
+        // (A still rank that went up a tier: its rank-up in its turn, then the new rank on the plate.)
+        if (!stopped && st.plan.still && st.plan.up) {
+          await wait(FX.rankUpWaitMs);
+          if (stopped) return;
+          await opts.current.onUp(st.plan.up);
+          if (stopped) return;
+          stillUp(st);
+        }
       }
       if (stopped) return;
       // (The coins when the XP fill ends: the eye goes XP, then coins.)
@@ -665,6 +724,14 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
   const rpRefs = useTrackRefs();
   const [hopAt, setHopAt] = useState(0);
   const [emblem, setEmblem] = useState<string | null | undefined>(undefined);
+  // (A new tier's rank-up (Eric, Dec 16): the ranks it shows while it's up, and the sequence's wait for its close.)
+  const [up, setUp] = useState<{ from: RankView; to: RankView } | null>(null);
+  const upClosed = useRef<(() => void) | null>(null);
+  const closeUp = () => {
+    setUp(null);
+    upClosed.current?.();
+    upClosed.current = null;
+  };
   // (Your XP as your profile had it when the screen appeared, read once: a profile refreshed while waiting never moves the bar.)
   const [waited] = useState(() => account().profile?.xp ?? 0);
   // (Whether this grant already ran on an earlier screen (Squads' card, then its results): decided once, as it first comes.)
@@ -717,6 +784,12 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
     spot,
     onLevel: () => setHopAt(Date.now()),
     onEmblem: setEmblem,
+    onUp: (u) =>
+      new Promise<void>((r) => {
+        upClosed.current = r;
+        setUp(u);
+      }),
+    closeUp,
     onStart: () => {
       if (xp) markXpFilled(xp);
     },
@@ -750,6 +823,7 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
       <QuestRows moves={moves} box={qBox} line={questLine} day={day} />
       {/* (What the bars and rows don't show, once the sequence has ended: a level's or the daily reward's crates and keys.) */}
       {ended && counted && xp!.rewards && <RewardBox xp={xp!} endScreen />}
+      {up && <RankUp from={up.from} to={up.to} onClose={closeUp} />}
     </div>
   );
 }
