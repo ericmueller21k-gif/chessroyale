@@ -23158,6 +23158,16 @@ button.sq-tiny {
   gap: 2px;
   font-size: 14px;
 }
+/* A friend's row (Friends): a trade of theirs waiting for you, its count by their name. The name keeps its own line and cut. */
+.fr-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fr-name-line .fr-name {
+  min-width: 0;
+}
 .fr-row-text .fr-name {
   font-weight: 800;
   max-width: 100%;

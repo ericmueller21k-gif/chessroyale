@@ -168,6 +168,14 @@ export interface TradeView {
   endsAt: number;
 }
 
+/**
+ * Whether a trade waits for you (the badge on Friends and on the friend's Trade button): open, with something in it, and either both are
+ * Ready and you haven't confirmed, or you aren't Ready while they started it or are Ready themselves. An empty trade waits for nobody: its
+ * Ready is greyed, so its badge couldn't be cleared (the review of #1439, M1).
+ */
+export const tradeWaiting = (t: Pick<TradeView, "status" | "final" | "started" | "ready" | "confirmed" | "give" | "get">): boolean =>
+  t.status === "open" && t.give.length + t.get.length > 0 && (t.final ? !t.confirmed.me : !t.ready.me && (!t.started || t.ready.them));
+
 /** A copy of yours that can't be traded now, and when it can (null: never). The app greys it with its day. */
 export type TradeHolds = Record<string, number | null>;
 
@@ -179,4 +187,6 @@ export interface TradePulse {
   at: number;
   ready: { me: boolean; them: boolean };
   confirmed: { me: boolean; them: boolean };
+  /** PAUSE_TRADES is on: the page shows its line (the review of #1439, L4). */
+  paused?: boolean;
 }

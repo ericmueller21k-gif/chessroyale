@@ -390,6 +390,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   [accounts.md](accounts.md)),
   `PAUSE_EVENTS` (Dec 3: the Weekly Cup; sign-up and its pop-up stop with "Events are resting for a bit. Back soon.", an event due to
   start is cancelled with that line, and one already running plays on: [events.md](events.md)),
+  `PAUSE_TRADES` (Dec 16: friend trades; every change to a trade answers 503 "Trading is resting for a bit. Back soon." and the trade page
+  says it, while open trades can still be looked at; nothing moves: [shop.md](shop.md), "Friend trades"),
   `PAUSE_BOSS_<ID>` (one boss by its roster id, e.g. `PAUSE_BOSS_PIG` for Wrangler; DEPLOY.md lists them all).
   `PAUSE_RESIDENTS` (Nov 25; `residents.ts`): the server's own, never in `/api/status`: a resident's session gets 503 "Residents are paused." on
   every `/api/*` route, every room (Lobby, DuelGame, SquadsLobby, SquadsParty) refuses its hello and closes its socket on its next message.

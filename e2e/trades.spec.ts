@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { TRADE_LINES } from "@chessroyale/core";
+import { TRADE_LINES, pausedLine } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, giveItems, localSql, named, test } from "./helpers.ts";
 
 /**
@@ -71,4 +71,84 @@ test("two signed-in friends trade: an offer, both Ready, both confirm, each copy
   await localSql(cy.page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${cy.id}', '${bo.id}', 1), ('${bo.id}', '${cy.id}', 1)`);
   await settled(cy.page, cy.id);
   expect(await api(cy.page, "POST", "/api/trades", { with: bo.id })).toEqual({ status: 403, body: { message: TRADE_LINES.off } });
+});
+
+/** A copy in the trade page's locker by its name and color ("Santa Hat, Sage"): its button. */
+const lockerCell = (page: Page, nameColor: string) => page.locator(`.trade-locker .locker-item[aria-label^="${nameColor}"]`);
+
+test("two admin friends trade through the screens: Trade on the profile (its badge), each puts in their own item, both Ready, Check your trade, both confirm", async ({ browser }) => {
+  test.setTimeout(4 * 60_000);
+  const ann = await player(browser, "Ann Screens");
+  const bo = await player(browser, "Bo Screens");
+  await asServerAdmin(ann.page, "ops");
+  await asServerAdmin(bo.page, "chat");
+  await localSql(ann.page, `INSERT INTO friends (user_id, friend_id, since) VALUES ('${ann.id}', '${bo.id}', 1), ('${bo.id}', '${ann.id}', 1)`);
+  await settled(ann.page, ann.id);
+  await settled(bo.page, bo.id);
+  await giveItems(ann.page, [{ def: "santa-hat", color: "sage" }]);
+  await giveItems(bo.page, [{ def: "candy-cane", color: "cobalt" }]);
+
+  // Ann opens Bo's profile: Trade, under Challenge and the friend button. Its page opens over the profile.
+  await ann.page.goto(`/profile/${bo.id}?nolanding`);
+  await ann.page.getByRole("button", { name: /^Trade/ }).click();
+  const annTrade = ann.page.getByTestId("trade-layer");
+  await expect(annTrade.getByRole("heading", { name: "Trade with Bo Screens" })).toBeVisible();
+  // She puts her hat in (from her locker, under the sides) and presses Ready.
+  await lockerCell(ann.page, "Santa Hat, Sage").click();
+  await expect(annTrade.locator(".trade-side").first().locator(".locker-item")).toHaveCount(1);
+  // (Only her side has something: a gift so far, its own title and button.)
+  await expect(annTrade.getByRole("heading", { name: "Gift to Bo Screens" })).toBeVisible();
+  await expect(annTrade.getByText("Bo Screens gets your items as a gift.")).toBeVisible();
+  await annTrade.getByRole("button", { name: "Ready to send", exact: true }).click();
+  await expect(annTrade.locator(".trade-side").first().locator(".trade-ready.on")).toBeVisible();
+
+  // Bo: Ann's Trade button carries the count of trades waiting for him.
+  await bo.page.goto(`/profile/${ann.id}?nolanding`);
+  const boButton = bo.page.getByRole("button", { name: /^Trade/ });
+  await expect(boButton.locator(".fr-badge")).toHaveText("1 new", { timeout: 15_000 });
+  await boButton.click();
+  const boTrade = bo.page.getByTestId("trade-layer");
+  await expect(boTrade.getByRole("heading", { name: "A gift from Ann Screens" })).toBeVisible();
+  // He puts his cane in: the trade changes, so Ann's Ready clears; he presses Ready.
+  await lockerCell(bo.page, "Candy Cane, Cobalt").click();
+  await expect(boTrade.getByRole("heading", { name: "Trade with Ann Screens" })).toBeVisible();
+  await boTrade.getByRole("button", { name: "Ready", exact: true }).click();
+  // Ann's page sees it within a pulse: her Ready is off, his cane is on his side. She presses Ready again.
+  await expect(annTrade.locator(".trade-side").nth(1).locator(".locker-item")).toHaveCount(1, { timeout: 15_000 });
+  await expect(annTrade.locator(".trade-side").first().locator(".trade-ready.on")).toHaveCount(0);
+  await annTrade.getByRole("button", { name: "Ready", exact: true }).click();
+
+  // Both Ready: "Check your trade" on both, listing exactly what each gets.
+  const annFinal = annTrade.getByRole("dialog", { name: "Check your trade" });
+  await expect(annFinal).toBeVisible();
+  await expect(annFinal).toContainText("YOU GET");
+  await expect(annFinal).toContainText("Candy Cane");
+  await expect(annFinal).toContainText("BO SCREENS GETS");
+  await expect(annFinal).toContainText("Santa Hat");
+  await expect(annFinal).toContainText("Trades are final.");
+  const boFinal = boTrade.getByRole("dialog", { name: "Check your trade" });
+  await expect(boFinal).toBeVisible({ timeout: 15_000 });
+  // Back always closes the sheet on her device, even when the un-Ready is refused (here a pause): its scrim never traps her. Once the
+  // refusal's gone, she presses Not ready and Ready again on the page, and the sheet opens again (the review of #1439, M2).
+  await ann.page.route("**/api/trades/*/ready", (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: pausedLine("trades") }) }));
+  await annFinal.getByRole("button", { name: "Back" }).click();
+  await expect(annFinal).toHaveCount(0);
+  await expect(annTrade.getByRole("status")).toHaveText(pausedLine("trades"));
+  await ann.page.unroute("**/api/trades/*/ready");
+  await annTrade.getByRole("button", { name: "Not ready", exact: true }).click();
+  await annTrade.getByRole("button", { name: "Ready", exact: true }).click();
+  await expect(annFinal).toBeVisible();
+  await annFinal.getByRole("button", { name: "Confirm trade" }).click();
+  await expect(annFinal).toContainText("Waiting for Bo Screens to confirm.");
+  await expect(boFinal).toContainText("Ann Screens has confirmed.", { timeout: 15_000 });
+  await boFinal.getByRole("button", { name: "Confirm trade" }).click();
+  await expect(boTrade.getByRole("dialog", { name: "Trade complete." })).toBeVisible();
+  await expect(annTrade.getByRole("dialog", { name: "Trade complete." })).toBeVisible({ timeout: 15_000 });
+  await boTrade.getByRole("button", { name: "Done" }).click();
+  await expect(boTrade).toHaveCount(0);
+
+  // Each item is in the other's locker.
+  expect(await lockerNames(bo.page)).toContain("Santa Hat, Sage");
+  expect(await lockerNames(ann.page)).toContain("Candy Cane, Cobalt");
+  expect(await lockerNames(ann.page)).not.toContain("Santa Hat, Sage");
 });

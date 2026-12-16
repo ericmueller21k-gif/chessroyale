@@ -343,7 +343,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     faded; the theme's light yellow with the default pawn) with a green dot while they're online; their name; "Online now · Joined
     Oct 2026" (or "Last seen 2h ago · …", or just "Joined …" if they hide it); "Level 7" (everyone's, from their XP, since Nov 9; the line is there while the page loads),
     and under it "Battle Tower: best solo floor 12 · best squad floor 30" (Dec 4, `towerBests`, `TowerBests` in `ProfileParts.tsx`: two lines on a phone,
-    one on the wide page, a dash for none or if banned or boss-flagged; on your own profile's card too); **Challenge** (today's invite) and **Add Friend** (today's request), both greyed on your
+    one on the wide page, a dash for none or if banned or boss-flagged; on your own profile's card too); **Challenge** (today's invite) and **Add Friend** (today's request), and under them **Trade** (Dec 16, friend trades: only where trading
+    is open to you, the switch or an admin while it's off; greyed until you're friends; its count of their trades waiting for you; it opens the
+    trade page over the profile: [shop.md](shop.md), "Friend trades"), all greyed on your
     own page, for a guest, while loading and for someone you blocked; then three cards: **Ranked Standing** (1v1 / 50 v 50 /
     Squads menu, "Season 1": the mode's emblem, tier and division, RP, peak rank, then 1 v 1's win rate, W / L and win streak, or 50 v 50's and
     Squads' matches, 1st places and "1st %" (their share, the ladder's word; R2, Dec 5: `crowdRank`, `squadsRank`, `modeStats`); "Placement 2/5", "Unranked", "Banned" and

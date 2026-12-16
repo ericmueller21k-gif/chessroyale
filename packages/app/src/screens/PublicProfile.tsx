@@ -3,7 +3,9 @@ import type { ComponentChildren } from "preact";
 import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/core";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { BossArt } from "../components/BossPortrait.tsx";
-import { InviteButton, useProfileActions } from "../components/Friends.tsx";
+import { FriendsBadge, InviteButton, useProfileActions } from "../components/Friends.tsx";
+import { TradeLayer } from "../components/Trade.tsx";
+import { onTradesChange, openTradeWith, tradesWaiting, tradingOn } from "../trades.ts";
 import { ItemArt } from "../components/Items.tsx";
 import { Recent, RecluseForms, ReportSheet, TowerBests, WearingRows } from "../components/ProfileParts.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
@@ -72,6 +74,13 @@ const ChevronDown = () => (
 const ChevronRight = () => (
   <Svg size={16} width={2.4}>
     <path d="M9 5l7 7-7 7" />
+  </Svg>
+);
+/** Two arrows passing each other: a trade. */
+const TradeArrows = () => (
+  <Svg size={22} width={2.2}>
+    <path d="M4 8h14l-4-4" />
+    <path d="M20 16H6l4 4" />
   </Svg>
 );
 /** Two swords crossed: a blade each from the top corners, a crossguard and a grip with its pommel at the bottom. */
@@ -545,6 +554,26 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
   }, []);
 
   const name = p?.name ?? target.name;
+  // (Friend trades: the open trade with them, its page over this one; the count of theirs waiting for you on the button.)
+  const [trade, setTrade] = useState<{ id: string; framed: boolean } | null>(null);
+  const [trading, setTrading] = useState(false);
+  const [, redraw] = useState(0);
+  useEffect(() => onTradesChange(() => redraw((n) => n + 1)), []);
+  const waiting = uid ? tradesWaiting(uid) : 0;
+  const startTrade = async (button: HTMLElement) => {
+    if (!uid) return;
+    // (A computer's frame under the profile: the trade page takes its middle column, the side menu and the right column staying.)
+    const framed = !!button.closest(".fd-root.framed") && matchMedia("(min-width: 1024px)").matches;
+    setTrading(true);
+    try {
+      const r = await openTradeWith(uid);
+      setTrade({ id: r.trade.id, framed });
+    } catch (e) {
+      act.setNote(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setTrading(false);
+    }
+  };
   const seen = p ? seenLine(p, now) : null;
   const level = levelLine(p?.level);
   const rows = p ? recentRows(p.ranked1v1?.recent ?? [], p.recent, now) : [];
@@ -632,6 +661,15 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
             {act.confirm === "remove" ? null : <PersonPlus />}
             {friend.label}
           </button>
+          {/* (Friend trades, Dec 16: under Challenge and the friend button, the whole row; greyed until you're friends. Only where trading
+              is open to you: TRADES.enabled, or an admin while it's off.) */}
+          {tradingOn() && (
+            <button type="button" class="fd-btn pp-trade" disabled={idle || blocked || act.rel !== "friend" || trading} onClick={(e) => void startTrade(e.currentTarget)}>
+              <TradeArrows />
+              Trade
+              <FriendsBadge n={waiting} />
+            </button>
+          )}
         </div>
       </section>
 
@@ -648,6 +686,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
         </p>
       )}
 
+      {trade && <TradeLayer id={trade.id} framed={trade.framed} onClose={() => setTrade(null)} />}
       {sheet === "report" && p && <ReportSheet p={p} match={match} onClose={() => setSheet(null)} />}
       {sheet === "matches" && p && (
         <Sheet id="pp-matches-title" title="Recent matches" onClose={() => setSheet(null)}>

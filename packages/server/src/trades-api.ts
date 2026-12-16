@@ -2,6 +2,9 @@ import { TRADE_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, sha256 } from "./accounts.ts";
 import { SESSION_COOKIE, accountOf, isSignedIn, readCookie, type AccountEnv, type WaitUntil } from "./api.ts";
 import { isAdmin, type AdminEnv } from "./admin.ts";
+import { isPaused } from "./kill-switches.ts";
+import { liveHub } from "./live-hub.ts";
+import { pausedLine } from "@chessroyale/core";
 import { cancelTrade, confirmTrade, myTrades, oneTrade, openTrade, setOffer, setReady, tradePulse, type TradeAnswer, type TradeCtx } from "./trades.ts";
 
 /**
@@ -35,16 +38,28 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   // nit 2.)
   if (request.method === "GET" && id && action === "pulse" && parts.length === 2 && /^[a-f0-9]{24}$/.test(id)) {
     const p = await tradePulse(sql, me.id, id, now);
-    return p ? json(p) : json({ message: TRADE_LINES.gone }, 404);
+    // (A pause that starts while a window is open shows on its page: the review of #1439, L4.)
+    return p ? json({ ...p, ...(isPaused(env, "trades") ? { paused: true } : {}) }) : json({ message: TRADE_LINES.gone }, 404);
   }
   const token = readCookie(request, SESSION_COOKIE);
   const session = token ? await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token)) : null;
   const ctx: TradeCtx = { now, sessionAt: session?.created_at ?? null, isAdmin: (u) => isAdmin(env, u) };
   const body = request.method === "GET" ? null : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
-  const answer = (r: TradeAnswer) => (r.ok ? json({ trade: r.trade, ...(r.done ? { done: true } : {}) }) : json({ message: r.message, ...(r.trade ? { trade: r.trade } : {}) }, r.status));
+  // (A change reaches the other person's app at once: their live line's inbox grows, and their app reads its trades again (the badge).)
+  const hub = env.LIVE ? liveHub(env as Required<Pick<AccountEnv, "LIVE">>) : null;
+  const tell = (r: TradeAnswer) => {
+    if (r.ok && hub) waitUntil(hub.notify([r.trade.with.id], now).catch(() => undefined));
+  };
+  const answer = (r: TradeAnswer) => {
+    tell(r);
+    return r.ok ? json({ trade: r.trade, ...(r.done ? { done: true } : {}) }) : json({ message: r.message, ...(r.trade ? { trade: r.trade } : {}) }, r.status);
+  };
+  // (PAUSE_TRADES: reads go on, so an open window still shows where it stood; every change waits with the part's line.)
+  const paused = isPaused(env, "trades");
+  if (paused && request.method !== "GET") return json({ message: pausedLine("trades") }, 503);
 
   if (!id) {
-    if (request.method === "GET") return json(await myTrades(sql, me.id, ctx));
+    if (request.method === "GET") return json({ ...(await myTrades(sql, me.id, ctx)), ...(paused ? { paused: true } : {}) });
     if (request.method === "POST") return typeof body?.with === "string" ? answer(await openTrade(sql, me.id, body.with, ctx)) : json({ message: "Bad request" }, 400);
     return json({ message: "Not found" }, 404);
   }
@@ -52,7 +67,7 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   if (!action) {
     if (request.method === "GET") {
       const one = await oneTrade(sql, me.id, id, now, isAdmin(env, me));
-      return one ? json(one) : json({ message: TRADE_LINES.gone }, 404);
+      return one ? json({ ...one, ...(paused ? { paused: true } : {}) }) : json({ message: TRADE_LINES.gone }, 404);
     }
     if (request.method === "PUT") return answer(await setOffer(sql, me.id, id, body, ctx));
     return json({ message: "Not found" }, 404);

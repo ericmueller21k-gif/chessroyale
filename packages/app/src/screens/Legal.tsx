@@ -512,12 +512,32 @@ export function Terms() {
       <h3>Virtual items</h3>
       <ul>
         <li>Crates, coins, items, God King effects and chat packs are cosmetic and never change how a match is played or scored.</li>
-        <li>They have no cash value and can't be sold, traded or exchanged for money, in the game or outside it.</li>
+        {/* (Friend trades, Dec 16: once trading is open to players (TRADES.enabled), items move between friends, and a deal made outside
+            the game is the players' own. Until then, the line before it. docs/decisions/2026-12-16-friend-trades.md.) */}
+        {TRADES.enabled ? (
+          <>
+            <li>They have no cash value. We never buy them back, sell them for money or pay anything out for them.</li>
+            <li>
+              You can trade items from your locker with your friends, or give them as gifts, as <a href="#hb-trades">Trades</a> says.
+              Trades are final, and we can't undo one.
+            </li>
+            <li>
+              Anything you agree to outside HunChess for a trade, such as money, is between you and the other player. We aren't part of
+              it, we can't see it, and we can't refund or reverse it.
+            </li>
+            <li>
+              If someone got into your account and traded your items away, email us. We look into it, and we can put the items back and
+              ban the account that took them.
+            </li>
+          </>
+        ) : (
+          <li>They have no cash value and can't be sold, traded or exchanged for money, in the game or outside it.</li>
+        )}
         <li>You get a license to use them in the game, not ownership. They go when your account is deleted.</li>
         <li>Every crate's odds are in <a href="#hb-crates">Crates and items</a>, above, and our server opens every crate.</li>
         <li>
           Only coins can be bought with real money, as <a href="#hb-buying">Buying coins</a> below says. Everything else is earned by
-          playing or bought with coins. Crates and crate keys are sold for coins in the Shop.
+          playing or bought with coins. Crates and crate keys are sold for coins in the Shop, except in Belgium.
         </li>
         <li>We may change or retire items, and items, coins and stats from the testing period may be reset at launch.</li>
       </ul>
