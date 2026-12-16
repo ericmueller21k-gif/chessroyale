@@ -597,6 +597,8 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         // as it closes, and on.)
         const newTier = dir > 0 && !!plan.up && !!plan.tier && plan.tier(at) !== plan.tier(at - 1);
         if (newTier) {
+          await wait(FX.rankUpWaitMs);
+          if (stopped) return;
           await opts.current.onUp({ from: ladderView(at - 1), to: ladderView(at) });
           if (stopped) return;
           label(st, at);
@@ -668,6 +670,8 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         await fill(st);
         // (A still rank that went up a tier: its rank-up in its turn, then the new rank on the plate.)
         if (!stopped && st.plan.still && st.plan.up) {
+          await wait(FX.rankUpWaitMs);
+          if (stopped) return;
           await opts.current.onUp(st.plan.up);
           if (stopped) return;
           stillUp(st);

@@ -6567,6 +6567,11 @@ export const END_SCREEN = {
   stretchMinMs: 120,
   /** A level (a division) reached: the pause at full while "Level 3!" pops. */
   levelMs: 650,
+  /**
+   * A new tier (Eric, Dec 16; components/RankUp.tsx): the full bar (or a top tier's plate) held this long before the rank-up opens over
+   * the page, so you see where you got to first.
+   */
+  rankUpWaitMs: 500,
   /** Between the RP's bar and the XP's count (ranked), and before the quests. */
   gapMs: 300,
   /** The pings at most this often (a 150 XP count would otherwise ask for 90 a second). */
