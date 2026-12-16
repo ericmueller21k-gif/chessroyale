@@ -84,3 +84,14 @@ they may contain one of these but this allows you to break past the total barrie
   shows 4/3. Forging onto a full item: pick what to overwrite (a Transcendent overwrites both forged singles; a single over a forged
   Transcendent replaces it). The confirm names what's lost; a count overwritten is gone. No exact duplicate on one item.
 - Only Legendary and Mythic items, riders and top-spin items can be forged.
+
+## Eric (Dec 16 night): "X captured with Y" etchings, to fill the pool
+"one of them could just be like... a bunch of variations of like, you know, rooks captured with knight, or pawns captured with bishop, or,
+you know, queens captured with king... that fills us up a bunch, and those can just be spread out across the tiers with like keeping the
+higher pieces, or I don't even really care how they're done, but that'll fluff out a lot for us."
+Director's spread (30: 6 capturers × 5 pieces taken; a big piece taken by a small one is rarer, so higher), wording "Rooks taken with a knight":
+- Silver (13): pawns taken with a pawn, knight, bishop, rook or queen; knights and bishops each taken with a knight, bishop, rook or queen.
+- Gold (11): pawns taken with the king; knights and bishops each taken with a pawn or the king; rooks taken with a knight, bishop, rook or
+  queen; queens taken with a rook or queen.
+- Platinum (6): rooks taken with a pawn or the king; queens taken with a pawn, knight, bishop or the king.
+With the 18 singles that makes 48 in the forge's pool (plus the 4 Transcendent). Within a tier the roll is even.
