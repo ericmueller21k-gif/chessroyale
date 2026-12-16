@@ -61,18 +61,24 @@ export const SCENES: readonly Scene[] = [
   { id: "scoresheet-buy-confirm", name: "Scoresheet mockup: buy, confirm", view: "ssBuyConfirm" },
   { id: "scoresheet-buy-done", name: "Scoresheet mockup: buy, done", view: "ssBuyDone" },
   // (MOCKUP ONLY, branch claude/forge-mockup: the walrus's Forge and etchings. forge-mock.tsx.)
+  { id: "forge-sword", name: "Forge mockup: the sword, struck by lightning", view: "fgSword" },
+  { id: "forge-sword-gold", name: "Forge mockup: the sword, Gold", view: "fgSwordGold" },
+  { id: "forge-sword-transcendent", name: "Forge mockup: the sword, Transcendent", view: "fgSwordTrans" },
   { id: "forge-pick", name: "Forge mockup: pick an item", view: "fgPick" },
   { id: "forge-replace", name: "Forge mockup: pick one to replace", view: "fgReplace" },
-  { id: "forge-forging", name: "Forge mockup: the forge moment (a strike)", view: "fgForging" },
-  { id: "forge-forging-light", name: "Forge mockup: the forge moment (its light)", view: "fgForgingLight" },
-  { id: "forge-reveal", name: "Forge mockup: the reveal (Gold)", view: "fgReveal" },
-  { id: "forge-reveal-grand", name: "Forge mockup: the reveal (Transcendent)", view: "fgRevealGrand" },
+  { id: "forge-forging", name: "Forge mockup: the sword comes down", view: "fgForging" },
+  { id: "forge-reveal", name: "Forge mockup: the etching named (Platinum)", view: "fgReveal" },
+  { id: "forge-reveal-gold", name: "Forge mockup: the etching named (Gold)", view: "fgRevealGold" },
+  { id: "forge-reveal-grand", name: "Forge mockup: the etching named (Transcendent)", view: "fgRevealGrand" },
   { id: "forge-card", name: "Forge mockup: an item card, 3 of 3", view: "fgCard" },
   { id: "forge-card-four", name: "Forge mockup: an item card, 4 of 3", view: "fgCardFour" },
   { id: "forge-end", name: "Forge mockup: the end page's line", view: "fgEnd" },
   { id: "forge-end-open", name: "Forge mockup: the end page's popup", view: "fgEndOpen" },
   { id: "forge-duel-pop", name: "Forge mockup: the 1 v 1's pop", view: "fgDuelPop" },
   { id: "forge-duel-tap", name: "Forge mockup: a pawn's tap in a 1 v 1", view: "fgDuelTap" },
+  { id: "forge-first-quest", name: "Forge mockup: the first quest, 3 of 5", view: "fgFirst" },
+  { id: "forge-first-done", name: "Forge mockup: the first quest's rewards", view: "fgFirstDone" },
+  { id: "forge-starter-crate", name: "Forge mockup: the Starter Crate's reveal", view: "fgStarter" },
 ];
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;

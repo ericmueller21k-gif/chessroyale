@@ -142,8 +142,8 @@
 }
 .fg-odds {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
   width: 100%;
   margin: 0;
   padding: 8px 10px;
@@ -156,6 +156,16 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  text-align: left;
+}
+.fg-odds-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.fg-odds-name small {
+  font-size: 11px;
+  opacity: 0.8;
 }
 .fg-odds b {
   margin-left: auto;
@@ -256,14 +266,114 @@
   color: #6b4a14;
 }
 
-/* ---- The forge moment (FORGE_MS 2.9 s; every part on its own delay `--d`, so a scene can hold it at a time: `.fg-frozen`). ---- */
+/* ---- (1) The sword's moment: the rank-up's window and light (end-screen.css `ru-*`), a sword in the emblem's place, lightning. ---- */
+.fg-sword-box {
+  width: 64px;
+  height: 192px;
+}
+.fg-sword-box .fg-sword {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fg-sword-layer .ru-lit {
+  image-rendering: auto;
+}
+/* (The lightning: three strikes down onto the sword, each a white flash in the tier's color, the stage lit a moment with it.) */
+.fg-strike {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 5;
+  width: 70px;
+  height: 52%;
+  margin-left: -35px;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px var(--ru-c));
+  animation: fg-strike 320ms steps(4, end) both;
+  animation-delay: var(--d);
+}
+.fg-strike svg {
+  width: 100%;
+  height: 100%;
+}
+.fg-strike::after {
+  content: "";
+  position: absolute;
+  left: -200px;
+  right: -200px;
+  top: -40px;
+  bottom: -300px;
+  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--ru-c) 40%, white), transparent 60%);
+  opacity: 0.5;
+  mix-blend-mode: screen;
+}
+@keyframes fg-strike {
+  0% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.2;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fg-sword-name {
+  font-size: 16px;
+}
+.fg-prism-name {
+  background: linear-gradient(90deg, #e9d5ff, #a5f3fc, #fde68a, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+.fg-sword-note {
+  min-height: 2.6em;
+  margin: 0;
+  color: #c7d2fe;
+  font-size: 13px;
+  text-align: center;
+}
+/* (The Transcendent sword's shine: a glint across it, on and on.) */
+.fg-shiny {
+  filter: drop-shadow(0 0 6px #c4b5fd) drop-shadow(0 0 12px #67e8f9);
+  animation: fg-shine 1600ms ease-in-out infinite alternate;
+}
+@keyframes fg-shine {
+  to {
+    filter: drop-shadow(0 0 10px #fde68a) drop-shadow(0 0 18px #c4b5fd) brightness(1.15);
+  }
+}
+.fg-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fg-title-sword {
+  display: inline-block;
+  width: 13px;
+  height: 38px;
+}
+.fg-title-sword svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- (3) The forging (FORGE_MS 2.3 s): the sword raised point down over the item, down onto it at 650 ms (a clang, sparks), the light
+   in its color at 1050 ms. Every part on the one start, so a scene can hold it at a time (`.fg-frozen`, `--fz`). ---- */
 .fg-forge {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  min-height: 320px;
+  min-height: 340px;
   overflow: hidden;
 }
 .fg-glow {
@@ -273,34 +383,22 @@
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--etch) 75%, white) 0%, color-mix(in srgb, var(--etch) 50%, transparent) 32%, transparent 68%);
   opacity: 0;
-  animation: fg-glow 2900ms ease-out both;
+  animation: fg-glow 2300ms ease-out both;
 }
 @keyframes fg-glow {
   0%,
-  12% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  /* (A pulse with each strike, growing.) */
-  16% {
-    opacity: 0.35;
-    transform: scale(0.55);
-  }
-  30% {
+  27% {
     opacity: 0.15;
+    transform: scale(0.45);
   }
-  37% {
-    opacity: 0.55;
-    transform: scale(0.75);
-  }
-  50% {
-    opacity: 0.3;
-  }
-  57% {
+  31% {
     opacity: 0.8;
-    transform: scale(0.95);
+    transform: scale(0.8);
   }
-  74%,
+  40% {
+    opacity: 0.5;
+  }
+  55%,
   100% {
     opacity: 1;
     transform: scale(1.35);
@@ -311,7 +409,7 @@
   width: 0;
   height: 0;
   opacity: 0;
-  animation: fg-rays 2900ms linear both;
+  animation: fg-rays 2300ms linear both;
 }
 .fg-rays i {
   position: absolute;
@@ -326,12 +424,12 @@
 }
 @keyframes fg-rays {
   0%,
-  72% {
+  44% {
     opacity: 0;
     rotate: 0deg;
     scale: 0.3;
   }
-  80% {
+  54% {
     opacity: 1;
     scale: 1;
   }
@@ -353,11 +451,11 @@
 .fg-anvil-wrap {
   position: relative;
   width: 220px;
-  height: 230px;
+  height: 250px;
 }
 @media (min-width: 1024px) {
   .fg-anvil-wrap {
-    scale: 1.45;
+    scale: 1.4;
   }
 }
 .fg-anvil {
@@ -368,103 +466,80 @@
 }
 .fg-item {
   position: absolute;
-  left: 50px;
-  bottom: 80px;
+  left: 62px;
+  bottom: 60px;
   width: 96px;
   height: 96px;
-  filter: drop-shadow(0 0 0 transparent);
-  animation: fg-item 2900ms ease-out both;
+  animation: fg-item 2300ms ease-out both;
 }
 @keyframes fg-item {
-  0% {
+  0%,
+  27% {
     filter: brightness(1);
   }
-  15% {
-    filter: brightness(1.8) drop-shadow(0 0 10px var(--etch));
+  29% {
+    filter: brightness(2.2) drop-shadow(0 0 14px var(--etch));
+    transform: translateY(3px) scaleY(0.94);
   }
-  25% {
-    filter: brightness(1.1);
+  38% {
+    filter: brightness(1.3) drop-shadow(0 0 8px var(--etch));
+    transform: none;
   }
-  36% {
-    filter: brightness(2) drop-shadow(0 0 14px var(--etch));
-  }
-  46% {
-    filter: brightness(1.2);
-  }
-  57% {
-    filter: brightness(2.3) drop-shadow(0 0 18px var(--etch));
-  }
-  74%,
+  55%,
   100% {
     filter: brightness(1.3) drop-shadow(0 0 22px var(--etch));
     transform: translateY(-10px) scale(1.06);
   }
 }
-/* (The hammer: raised over the item's right, down onto it at each strike: 420, 1020, 1620 ms.) */
-.fg-hammer {
+/* (The sword, point down: in over the item, held, down onto it, then up and away in the light.) */
+.fg-down {
   position: absolute;
-  right: -6px;
-  bottom: 110px;
-  width: 60px;
-  height: 90px;
-  transform-origin: 50% 100%;
-  animation: fg-hammer 2900ms both;
+  left: 90px;
+  bottom: 140px;
+  width: 40px;
+  height: 120px;
+  transform-origin: 50% 50%;
+  animation: fg-down 2300ms both;
 }
-.fg-hammer svg {
+.fg-down .fg-sword {
+  display: block;
   width: 100%;
   height: 100%;
+  rotate: 180deg;
 }
-@keyframes fg-hammer {
+@keyframes fg-down {
   0% {
-    transform: rotate(40deg) translateY(-30px);
     opacity: 0;
+    transform: translateY(-90px);
   }
-  6% {
-    transform: rotate(40deg) translateY(-30px);
+  10% {
     opacity: 1;
-  }
-  12% {
-    transform: rotate(52deg);
-  }
-  14.5%,
-  16.5% {
-    transform: rotate(-38deg) translate(-12px, 20px);
+    transform: translateY(-40px);
   }
   22% {
-    transform: rotate(40deg) translateY(-30px);
+    transform: translateY(-56px);
   }
-  33% {
-    transform: rotate(52deg);
+  28.3% {
+    transform: translateY(6px);
   }
-  35.2%,
-  37.4% {
-    transform: rotate(-38deg) translate(-12px, 20px);
+  32% {
+    transform: translateY(0);
   }
-  43% {
-    transform: rotate(40deg) translateY(-30px);
-  }
-  53% {
-    transform: rotate(52deg);
-  }
-  55.8%,
-  59.5% {
-    transform: rotate(-38deg) translate(-12px, 20px);
-  }
-  64% {
-    transform: rotate(30deg) translateY(-20px);
+  42% {
     opacity: 1;
+    transform: translateY(-10px);
   }
-  72%,
+  52%,
   100% {
-    transform: rotate(30deg) translateY(-60px);
     opacity: 0;
+    transform: translateY(-120px);
   }
 }
-/* (The sparks: three bursts, one a strike, out from the item and falling.) */
+/* (The sparks: one burst at the strike, out from the item and falling.) */
 .fg-sparks {
   position: absolute;
-  left: 98px;
-  bottom: 128px;
+  left: 110px;
+  bottom: 140px;
   width: 0;
   height: 0;
 }
@@ -476,20 +551,11 @@
   background: #fff4c2;
   box-shadow: 0 0 6px #ffb24a;
   opacity: 0;
-  animation: fg-spark 520ms ease-out both;
-  animation-delay: calc(var(--d) + var(--fz, 0ms));
+  animation: fg-spark 620ms ease-out both;
+  animation-delay: calc(650ms + var(--fz, 0ms));
 }
 .fg-sparks i:nth-child(2n) {
   background: var(--etch);
-}
-.fg-sparks-0 i {
-  --d: 420ms;
-}
-.fg-sparks-1 i {
-  --d: 1020ms;
-}
-.fg-sparks-2 i {
-  --d: 1620ms;
 }
 @keyframes fg-spark {
   0% {
@@ -501,34 +567,41 @@
   }
   100% {
     opacity: 0;
-    transform: rotate(var(--a)) translateX(var(--r)) translateY(18px);
+    transform: rotate(var(--a)) translateX(var(--r)) translateY(24px);
   }
 }
 .fg-flash {
   position: absolute;
   inset: -200px;
-  background: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.9), transparent 45%);
+  background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.9), transparent 45%);
   opacity: 0;
-  animation: fg-flash 2900ms both;
+  animation: fg-flash 2300ms both;
   pointer-events: none;
 }
 @keyframes fg-flash {
   0%,
-  72% {
+  27.5% {
     opacity: 0;
   }
-  75% {
+  29% {
+    opacity: 0.8;
+  }
+  36%,
+  44% {
+    opacity: 0;
+  }
+  47% {
     opacity: 1;
   }
   100% {
     opacity: 0;
   }
 }
-/* A scene holds the moment at a time (`--fz`, a negative delay), paused. */
+/* A scene holds the forging at a time (`--fz`, a negative delay), paused. */
 .fg-frozen .fg-glow,
 .fg-frozen .fg-rays,
 .fg-frozen .fg-item,
-.fg-frozen .fg-hammer,
+.fg-frozen .fg-down,
 .fg-frozen .fg-flash {
   animation-delay: var(--fz) !important;
   animation-play-state: paused !important;
@@ -537,10 +610,11 @@
   animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .fg-hammer,
+  .fg-down,
   .fg-sparks,
   .fg-rays,
-  .fg-flash {
+  .fg-flash,
+  .fg-strike {
     display: none;
   }
 }
@@ -548,6 +622,9 @@
 /* ---- The reveal: the crate's reveal card, the new etching on scoresheet paper in it. ---- */
 .fg-reveal {
   width: min(320px, 100%);
+}
+.fg-reveal-named {
+  font-size: 15px;
 }
 .fg-reveal-art {
   box-shadow: 0 0 24px var(--etch);
@@ -692,4 +769,86 @@
   gap: 2px;
   min-width: 0;
   font-size: 13px;
+}
+
+/* ---- A "taken with" mark: the piece that took × the piece taken. ---- */
+.fg-combo-mark img {
+  width: 1.25em;
+  height: 1.25em;
+}
+.fg-combo-mark .ss-x {
+  margin: 0 1px;
+  font-size: 0.85em;
+}
+
+/* ---- The first quest: its card (home's quests card, one row), its finish pop-up and the Starter Crate's reveal. ---- */
+.fg-first .qo-when {
+  justify-content: center;
+}
+.fg-thing-sword .fg-sword,
+.fg-first-pic .fg-sword {
+  width: 12px;
+  height: 36px;
+}
+.fg-first-done {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(360px, calc(100vw - 24px));
+  text-align: center;
+}
+.fg-first-done .ff-title {
+  margin: 0;
+}
+.fg-first-line,
+.fg-first-go {
+  margin: 0;
+  font-size: 14px;
+}
+.fg-first-go {
+  font-weight: 800;
+  color: #fde68a;
+}
+.fg-first-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fg-first-list li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 2px solid #3a2405;
+  border-radius: 10px;
+  background: #fff8e6;
+  color: #1d1d1f;
+  font-size: 14px;
+  font-weight: 800;
+}
+.fg-first-pic {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+}
+.fg-first-pic > svg:not(.fg-sword) {
+  width: 44px;
+  height: 44px;
+}
+.fg-first-xp {
+  font: 14px/1 "Press Start 2P", ui-monospace, monospace;
+  color: #b98a2e;
+}
+.fg-starter {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: linear-gradient(180deg, #2a3cbd 0%, #13207a 55%, #0a1150 100%);
 }

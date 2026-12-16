@@ -1,28 +1,42 @@
 /**
  * MOCKUP ONLY (branch claude/forge-mockup, Dec 16): the walrus's Forge and etchings, Eric's design of Dec 16 night (notes/briefs/
- * item-trackers.md, "THE DESIGN NOW"). Nothing here is real: no server, no stored data, made-up copies and counts. Built on the
- * Scoresheet mockup (scoresheet-mock.tsx: its stat marks, its Locker shell) and drawn with the game's own windows, item art and crate
- * reveal card, so Eric sees them as they would look.
- * - The walrus's card in the town shop (shops.ts TOWN_SHOP.aside, board-cards.tsx `aside`): one buy, the odds, then the forge's layer:
- *   your items (only the forgeable lit), the overwrite step on a full item, the forge moment and the reveal.
+ * item-trackers.md: "THE DESIGN NOW", the "X taken with Y" etchings, "the forge's animation", the forgeable flag and the first quest).
+ * Nothing here is real: no server, no stored data, made-up copies and counts. Built on the Scoresheet mockup (scoresheet-mock.tsx: its
+ * stat marks, its Locker shell) and drawn with the game's own windows, item art, the rank-up's light (RankUp.tsx, end-screen.css `ru-*`)
+ * and the crate's reveal card, so Eric sees them as they would look.
+ * - The walrus's card in the town shop (shops.ts TOWN_SHOP.aside, board-cards.tsx `aside`): one buy and the odds. Then the forge's flow,
+ *   in Eric's order: (1) the sword: a dull black-gray sword, struck by lightning, glowing, revealed in its tier's color; (2) your items
+ *   (only the forgeable lit; the rest greyed in place with why), and on a full item the one to replace; (3) the sword comes down on the
+ *   item (sparks, a clang) and the etching is named ("Gold · Rooks taken with a knight").
  * - The item card with its etchings (3 slots; "4/3" with a crate etching and a Transcendent), the end page's one line and its popup,
- *   and the 1 v 1's pop by a player's name and the tap on a player's pawn.
+ *   the 1 v 1's pop by a player's name and the tap on a player's pawn; the first quest ("Play 5 games"), its rewards and the Starter
+ *   Crate's reveal.
  * The scenes (scenes.ts `forge-*`) open each; scripts/forge-mockup.mjs takes the stills.
  */
 import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import { frameClass, itemDef, itemName, sideOfPawn, tierInfo, SLOT_NAMES, type ItemInstance, type ItemLook } from "@chessroyale/core";
-import { Avatar, ItemArt } from "./components/Items.tsx";
+import { createPortal } from "preact/compat";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { HUNCHESS_FINISH, frameClass, itemDef, itemName, sideOfPawn, tierInfo, SLOT_NAMES, type ItemInstance, type ItemLook } from "@chessroyale/core";
+import { Avatar, ItemArt, MythicCrateArt } from "./components/Items.tsx";
 import { Coin } from "./components/Coin.tsx";
-import { colorName, finishLine } from "./screens/Crates.tsx";
+import { NotTradeable, finishLine } from "./screens/Crates.tsx";
 import { OpenLayer } from "./crate-open/CrateOpenStage.tsx";
+import { maskVars } from "./crate-open/masks.ts";
+import { holdOpening } from "./crate-open/cover.ts";
 import { play, playCrateCues } from "./sound.ts";
 import { ShopShell, StatMark, type StatId } from "./scoresheet-mock.tsx";
 import "./forge-mock.css";
-import wq from "./board/pieces/hunchess/wq.svg?url";
-import wr from "./board/pieces/hunchess/wr.svg?url";
+import wp from "./board/pieces/hunchess/wp.svg?url";
 import wn from "./board/pieces/hunchess/wn.svg?url";
 import wb from "./board/pieces/hunchess/wb.svg?url";
+import wr from "./board/pieces/hunchess/wr.svg?url";
+import wq from "./board/pieces/hunchess/wq.svg?url";
+import wk from "./board/pieces/hunchess/wk.svg?url";
+import bp from "./board/pieces/hunchess/bp.svg?url";
+import bn from "./board/pieces/hunchess/bn.svg?url";
+import bb from "./board/pieces/hunchess/bb.svg?url";
+import br from "./board/pieces/hunchess/br.svg?url";
+import bq from "./board/pieces/hunchess/bq.svg?url";
 
 // ---------------- Etchings ----------------
 
@@ -36,9 +50,10 @@ export const ETCH_TIERS: readonly { id: EtchTier; name: string; color: string; o
 const etchTier = (id: EtchTier) => ETCH_TIERS.find((t) => t.id === id)!;
 /** The Forge's one price (FORGE.price, tunable). */
 export const FORGE_PRICE = 500;
+type Single = Exclude<EtchTier, "transcendent">;
 
 /** The singles, by tier (one stat each). */
-const SINGLE: Record<Exclude<EtchTier, "transcendent">, { id: StatId; name: string }[]> = {
+const SINGLE: Record<Single, { id: StatId; name: string }[]> = {
   silver: [
     { id: "pawns", name: "Pawns taken" },
     { id: "knights", name: "Knights taken" },
@@ -64,6 +79,42 @@ const SINGLE: Record<Exclude<EtchTier, "transcendent">, { id: StatId; name: stri
     { id: "bosses", name: "Bosses beaten" },
   ],
 };
+
+/** The "X taken with Y" etchings (Eric, Dec 16): 30, the taken piece by the piece that took it; a big piece taken by a small one is rarer. */
+type Taken = "pawn" | "knight" | "bishop" | "rook" | "queen";
+type By = Taken | "king";
+const TAKEN_IMG: Record<Taken, string> = { pawn: bp, knight: bn, bishop: bb, rook: br, queen: bq };
+const BY_IMG: Record<By, string> = { pawn: wp, knight: wn, bishop: wb, rook: wr, queen: wq, king: wk };
+const COMBOS: Record<Single, [Taken, By][]> = {
+  silver: [
+    ...(["pawn", "knight", "bishop", "rook", "queen"] as const).map((b): [Taken, By] => ["pawn", b]),
+    ...(["knight", "bishop", "rook", "queen"] as const).map((b): [Taken, By] => ["knight", b]),
+    ...(["knight", "bishop", "rook", "queen"] as const).map((b): [Taken, By] => ["bishop", b]),
+  ],
+  gold: [
+    ["pawn", "king"],
+    ["knight", "pawn"],
+    ["knight", "king"],
+    ["bishop", "pawn"],
+    ["bishop", "king"],
+    ...(["knight", "bishop", "rook", "queen"] as const).map((b): [Taken, By] => ["rook", b]),
+    ["queen", "rook"],
+    ["queen", "queen"],
+  ],
+  platinum: [
+    ["rook", "pawn"],
+    ["rook", "king"],
+    ["queen", "pawn"],
+    ["queen", "knight"],
+    ["queen", "bishop"],
+    ["queen", "king"],
+  ],
+};
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+const comboName = (t: Taken, b: By) => `${cap(t)}s taken with ${b === "king" ? "the" : "a"} ${b}`;
+/** How many etchings each tier holds (its singles and its "taken with"s; Transcendent's four). */
+const tierCount = (t: EtchTier) => (t === "transcendent" ? 4 : SINGLE[t].length + COMBOS[t].length);
+
 /** The four Transcendent etchings: one per piece, three counts each (its captures, its moves, the checks it gave). */
 export const GRAND = [
   { id: "queens-guard", name: "Queen's Guard", piece: wq, of: "queen" },
@@ -73,21 +124,34 @@ export const GRAND = [
 ] as const;
 type GrandId = (typeof GRAND)[number]["id"];
 
-/** One etching on a copy: a single (its stat and count) or a Transcendent (its three counts); from the crate (the item's own) or forged. */
+/** One etching on a copy: a single stat, an "X taken with Y" or a Transcendent; from the crate (the item's own) or forged. */
 export type Etching =
-  | { kind: "single"; tier: Exclude<EtchTier, "transcendent">; stat: StatId; count: number; crate?: boolean }
+  | { kind: "single"; tier: Single; stat: StatId; count: number; crate?: boolean }
+  | { kind: "combo"; tier: Single; taken: Taken; by: By; count: number; crate?: boolean }
   | { kind: "grand"; id: GrandId; caps: number; moves: number; checks: number; crate?: boolean };
-const singleName = (e: Extract<Etching, { kind: "single" }>) => SINGLE[e.tier].find((s) => s.id === e.stat)!.name;
 const grand = (id: GrandId) => GRAND.find((g) => g.id === id)!;
 const tierOf = (e: Etching): EtchTier => (e.kind === "grand" ? "transcendent" : e.tier);
+/** An etching's name ("Rooks taken with a knight", "Queen's Guard"). */
+export const etchName = (e: Etching) => (e.kind === "grand" ? grand(e.id).name : e.kind === "combo" ? comboName(e.taken, e.by) : SINGLE[e.tier].find((s) => s.id === e.stat)!.name);
 const fmt = (n: number) => n.toLocaleString("en-US");
-/** Slots an etching takes: a Transcendent forged takes all three; a crate etching takes none (it's the item's own and goes past the limit). */
-export const slotsUsed = (list: readonly Etching[]) => list.reduce((n, e) => n + (e.crate ? 0 : e.kind === "grand" ? 3 : 1), 0) + (list.some((e) => e.crate) ? 1 : 0);
+/** Slots an etching takes: a Transcendent forged takes all three; a crate etching takes one but goes past the limit. */
+export const slotsUsed = (list: readonly Etching[]) => list.reduce((n, e) => n + (e.crate ? 1 : e.kind === "grand" ? 3 : 1), 0);
 
 /** The tier's little cut gem (its color; Transcendent's a prism). */
 export function TierGem({ tier, size = 12 }: { tier: EtchTier; size?: number }) {
   return <span class={`fg-gem fg-gem-${tier}`} style={{ "--gem": etchTier(tier).color, width: `${size}px`, height: `${size}px` }} aria-hidden="true" />;
 }
+/** A "taken with" mark: the piece that took (light) × the piece taken (dark). */
+function ComboMark({ taken, by }: { taken: Taken; by: By }) {
+  return (
+    <span class="ss-mark-sym fg-combo-mark" aria-hidden="true">
+      <img src={BY_IMG[by]} alt="" draggable={false} />
+      <b class="ss-x">×</b>
+      <img src={TAKEN_IMG[taken]} alt="" draggable={false} />
+    </span>
+  );
+}
+const Mark = ({ e }: { e: Etching }) => (e.kind === "combo" ? <ComboMark taken={e.taken} by={e.by} /> : e.kind === "single" ? <StatMark id={e.stat} /> : null);
 
 /** An etching's row: its tier's gem, its mark, its name and its count (a Transcendent: its name and its three counts under it). */
 export function EtchRow({ e, plus }: { e: Etching; plus?: number | readonly [number, number, number] }) {
@@ -120,8 +184,8 @@ export function EtchRow({ e, plus }: { e: Etching; plus?: number | readonly [num
   return (
     <div class="fg-row" style={{ "--etch": t.color }}>
       <TierGem tier={e.tier} />
-      <StatMark id={e.stat} />
-      <span class="fg-row-name">{singleName(e)}</span>
+      <Mark e={e} />
+      <span class="fg-row-name">{etchName(e)}</span>
       {e.crate && <span class="fg-own">In game</span>}
       <strong class="fg-row-count">
         {fmt(e.count)}
@@ -148,46 +212,70 @@ export function EtchPlate({ list }: { list: readonly Etching[] }) {
 
 // ---------------- The made-up copies ----------------
 
-type Copy = ItemInstance & { etch: Etching[] };
-const copy = (id: string, def: string, color: string, blemish: number, seed: number, etch: Etching[] = []): Copy => ({ id, def, color, blemish, seed, etch });
-/** Your items: the forgeable ones (Legendary, Mythic, riders) and the rest, greyed in the pick. */
+type Copy = ItemInstance & { etch: Etching[]; welcome?: boolean };
+const copy = (id: string, def: string, color: string, blemish: number, seed: number, etch: Etching[] = [], more: Partial<Copy> = {}): Copy => ({ id, def, color, blemish, seed, etch, ...more });
+/** Your items: the forgeable ones (Legendary, Mythic, riders), a Welcome ride (never forgeable) and the rest, greyed in the pick. */
 const MINE: Copy[] = [
   copy("f1", "fire-ice-crown", "pearl", 8, 11, [
     { kind: "single", tier: "gold", stat: "by-rook", count: 1235, crate: true },
-    { kind: "single", tier: "silver", stat: "knights", count: 412 },
+    { kind: "combo", tier: "silver", taken: "pawn", by: "knight", count: 412 },
     { kind: "single", tier: "platinum", stat: "en-passant", count: 9 },
   ]),
   copy("f2", "moon-ride", "galaxy", 12, 4, [
     { kind: "single", tier: "silver", stat: "pawns", count: 2087, crate: true },
     { kind: "grand", id: "queens-guard", caps: 318, moves: 4102, checks: 655 },
   ]),
-  copy("f3", "tommy-gun", "midnight", 33, 7, [{ kind: "single", tier: "silver", stat: "wins", count: 57 }]),
+  copy("f3", "tommy-gun", "midnight", 33, 7, [{ kind: "combo", tier: "gold", taken: "rook", by: "bishop", count: 57 }]),
   copy("f4", "pirate-hat", "red", 41, 8),
   copy("f5", "candy-cane", "cobalt", 17, 12),
+  { ...copy("f11", "moon-ride-hunchess", HUNCHESS_FINISH.color, 0, 3, [], { welcome: true }), color2: HUNCHESS_FINISH.color2 },
   copy("f6", "santa-hat", "red", 11, 16),
   copy("f7", "ski-goggles", "oceanic", 52, 15),
   copy("f8", "antlers", "sage", 31, 17),
   copy("f9", "scarf", "yellow", 45, 18),
   copy("f10", "party-hat", "emerald", 66, 19),
 ];
-const forgeable = (c: Copy) => {
+/** Why a copy can't be forged (null: it can). The real build is core's `forgeable()`; here, by hand. */
+const whyNot = (c: Copy): string | null => {
+  if (c.welcome) return "Welcome items can't be forged";
   const d = itemDef(c.def)!;
-  return d.tier === "legendary" || d.tier === "mythic" || d.slot === "ride";
+  return d.tier === "legendary" || d.tier === "mythic" || d.slot === "ride" ? null : "Can't be forged";
 };
-/** What the scenes' Forge gives: a Gold "Queens taken" (and the Transcendent for its own scene). */
-const ROLLED: Etching = { kind: "single", tier: "gold", stat: "queens", count: 0 };
-const ROLLED_GRAND: Etching = { kind: "grand", id: "rooks-rampart", caps: 0, moves: 0, checks: 0 };
+/** What a forge of each tier gives in the mockup. */
+const ROLL: Record<EtchTier, Etching> = {
+  silver: { kind: "combo", tier: "silver", taken: "knight", by: "bishop", count: 0 },
+  gold: { kind: "combo", tier: "gold", taken: "rook", by: "knight", count: 0 },
+  platinum: { kind: "combo", tier: "platinum", taken: "queen", by: "pawn", count: 0 },
+  transcendent: { kind: "grand", id: "rooks-rampart", caps: 0, moves: 0, checks: 0 },
+};
+/** The room's roll (the scenes give theirs): `?forgeroll=<tier>` in the address, Gold otherwise. */
+const roomRoll = (): EtchTier => {
+  const t = typeof location !== "undefined" ? new URLSearchParams(location.search).get("forgeroll") : null;
+  return ETCH_TIERS.some((x) => x.id === t) ? (t as EtchTier) : "gold";
+};
 
 // ---------------- The walrus's card: one buy and its odds ----------------
 
-/** The odds, as every paid random reward shows them (the crates' panels): each tier's gem, name and chance. */
+/** An example of each tier's etchings, under its odds. */
+const EXAMPLE: Record<EtchTier, string> = {
+  silver: "Knights taken with a bishop",
+  gold: "Rooks taken with a knight",
+  platinum: "Queens taken with a pawn",
+  transcendent: "Queen's Guard",
+};
+/** The odds, as every paid random reward shows them (the crates' panels): each tier's gem, name, chance, and what it holds. */
 function Odds() {
   return (
     <ul class="fg-odds" aria-label="Odds">
       {ETCH_TIERS.map((t) => (
         <li key={t.id} style={{ "--etch": t.color }}>
           <TierGem tier={t.id} />
-          <span class={t.id === "transcendent" ? "fg-prism" : ""}>{t.name}</span>
+          <span class="fg-odds-name">
+            <span class={t.id === "transcendent" ? "fg-prism" : ""}>{t.name}</span>
+            <small>
+              {tierCount(t.id)} etchings, like {EXAMPLE[t.id]}
+            </small>
+          </span>
           <b>{t.odds}%</b>
         </li>
       ))}
@@ -197,41 +285,192 @@ function Odds() {
 
 /**
  * The walrus's card (his tap, in the room): its head "Forge" is the room's (the card's title); his line, the one buy and the odds. Buying
- * opens the forge's layer over everything (`ForgeLayer`), your items first.
+ * opens the forge's flow: the sword first.
  */
 export function ForgeCard({ coins = 1240, onClose }: { coins?: number; onClose?: () => void }) {
-  const [open, setOpen] = useState<null | FlowStep>(null);
+  const [open, setOpen] = useState(false);
   return (
     <div class="fg-card" data-testid="forge-card">
-      <p class="fg-card-say">Pick an item and I'll etch a scoresheet onto it. What you get is up to the fire.</p>
-      <button type="button" class="town-btn primary fg-buy" disabled={coins < FORGE_PRICE} onClick={() => setOpen("pick")}>
+      <p class="fg-card-say">Buy a forge and I'll etch a scoresheet onto one of your items. The fire decides how good it is.</p>
+      <button type="button" class="town-btn primary fg-buy" disabled={coins < FORGE_PRICE} onClick={() => setOpen(true)}>
         Forge <Coin size={18} /> {FORGE_PRICE}
       </button>
       <Odds />
       <p class="fg-card-note">Only Legendary and Mythic items and riders can be forged. Your coins: {fmt(coins)}.</p>
-      {open && <ForgeLayer start={open} onClose={() => (setOpen(null), onClose?.())} />}
+      {open && <ForgeFlow tier={roomRoll()} onClose={() => (setOpen(false), onClose?.())} />}
     </div>
   );
 }
 
-// ---------------- The forge's layer: your items, the overwrite, the forge moment, the reveal ----------------
+// ---------------- (1) The sword: dull, struck by lightning, revealed in its tier's color ----------------
 
-export type FlowStep = "pick" | "replace" | "forging" | "reveal" | "reveal-grand";
+/** The sword's colors: the dull one before, each tier's after (Transcendent's blade a prism). */
+const SWORD: Record<"dull" | EtchTier, { blade: string; edge: string; guard: string; gem: string }> = {
+  dull: { blade: "#4a4d53", edge: "#6a6d73", guard: "#34363b", gem: "#2a2b2f" },
+  silver: { blade: "#dfe5ec", edge: "#ffffff", guard: "#9aa3ad", gem: "#c9d1db" },
+  gold: { blade: "#f6d77a", edge: "#fff3c4", guard: "#b98a2e", gem: "#fff0a0" },
+  platinum: { blade: "#c6f3ee", edge: "#ffffff", guard: "#5fb8ae", gem: "#e0fffb" },
+  transcendent: { blade: "url(#fg-prism)", edge: "#ffffff", guard: "#8b5cf6", gem: "#67e8f9" },
+};
+/** The sword's outline, point up (its own 40 × 120 box): blade, guard, grip, pommel. */
+const SWORD_PATH = "M20 2 L27 14 L27 78 L36 78 L36 86 L24 86 L24 104 L28 108 L20 118 L12 108 L16 104 L16 86 L4 86 L4 78 L13 78 L13 14 Z";
+export function SwordArt({ look, cls = "" }: { look: "dull" | EtchTier; cls?: string }) {
+  const c = SWORD[look];
+  return (
+    <svg class={`fg-sword ${cls}`} viewBox="0 0 40 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="fg-prism" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c4b5fd" />
+          <stop offset="0.3" stop-color="#67e8f9" />
+          <stop offset="0.55" stop-color="#fde047" />
+          <stop offset="0.8" stop-color="#f9a8d4" />
+          <stop offset="1" stop-color="#a78bfa" />
+        </linearGradient>
+      </defs>
+      {/* The blade, its fuller (a line down its middle) and its lit edge. */}
+      <path d="M20 2 L27 14 L27 78 L13 78 L13 14 Z" fill={c.blade} stroke="#14161b" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="M20 12 V74" stroke="#14161b" stroke-opacity="0.25" stroke-width="2" />
+      <path d="M15.5 15 V76" stroke={c.edge} stroke-width="2" stroke-linecap="round" />
+      {/* The guard, the grip and the pommel. */}
+      <path d="M4 78 H36 V86 H4 Z" fill={c.guard} stroke="#14161b" stroke-width="2.5" stroke-linejoin="round" />
+      <circle cx="20" cy="82" r="2.6" fill={c.gem} stroke="#14161b" stroke-width="1.2" />
+      <path d="M16 86 H24 V104 H16 Z" fill={look === "dull" ? "#2a2b2f" : "#5a3a1e"} stroke="#14161b" stroke-width="2.5" />
+      <path d="M16 91 H24 M16 96 H24 M16 101 H24" stroke="#14161b" stroke-opacity="0.4" stroke-width="1.5" />
+      <path d="M20 104 L28 109 L20 118 L12 109 Z" fill={c.guard} stroke="#14161b" stroke-width="2.5" stroke-linejoin="round" />
+    </svg>
+  );
+}
+/** The sword's shape as a mask (the light lies on it alone, as the rank-up's on its emblem). */
+const SWORD_MASK = (() => {
+  const u = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 120'><path d='${SWORD_PATH}' fill='black'/></svg>`)}")`;
+  return { maskImage: u, WebkitMaskImage: u, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" };
+})();
+/** A lightning bolt, top to bottom of its box. */
+function Bolt({ i }: { i: number }) {
+  const pts = [
+    "30,0 18,44 32,44 12,100 26,100 8,160",
+    "14,0 26,40 12,46 30,96 16,100 28,160",
+    "22,0 10,50 26,52 14,104 30,106 18,160",
+  ][i % 3];
+  return (
+    <svg class={`fg-bolt fg-bolt-${i}`} viewBox="0 0 40 160" aria-hidden="true">
+      <polyline points={pts} fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="bevel" />
+      <polyline points={pts} fill="none" stroke="var(--ru-c)" stroke-width="2.4" stroke-linejoin="bevel" />
+    </svg>
+  );
+}
+/** The lightning's strikes (ms from the window's start), each a crack (the God King's bolt). */
+const BOLTS = [700, 1500, 2300] as const;
+
+/**
+ * The sword's moment (the rank-up's: RankUp.tsx's window and its light, end-screen.css `ru-*`, in the forge's tier color): the dull sword
+ * in the middle, three strikes of lightning, the light building on it until it's all light, the burst, and the sword in its tier's
+ * color with its name ("GOLD FORGE"). A tap before the end jumps there; then "Pick an item".
+ */
+function SwordMoment({ tier, onNext, still }: { tier: EtchTier; onNext: () => void; still?: number }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => holdOpening(), []);
+  useEffect(() => {
+    if (still !== undefined) {
+      // (A scene: every animation held at `still` ms.)
+      for (const a of root.current?.getAnimations({ subtree: true }) ?? []) {
+        a.pause();
+        a.currentTime = still;
+      }
+      if (still >= 3900) setShown(true);
+      return;
+    }
+    const ts = BOLTS.map((at) => setTimeout(() => play("gkBolt"), at));
+    return () => ts.forEach(clearTimeout);
+  }, []);
+  const end = () =>
+    root.current
+      ?.getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .forEach((a) => a.finish());
+  const t = etchTier(tier);
+  const name = `${t.name.toUpperCase()} FORGE`;
+  return createPortal(
+    <div
+      ref={root}
+      class={`ru-layer fg-sword-layer fg-sword-${tier}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Your forge: ${t.name}`}
+      tabIndex={-1}
+      data-testid="forge-sword"
+      style={{ ...maskVars(), "--ru-c": tier === "transcendent" ? "#c4b5fd" : t.color }}
+      onClick={() => (shown ? onNext() : end())}
+      onAnimationStart={(e) => {
+        if (e.animationName === "ru-flash" && still === undefined) play("acLevel");
+      }}
+      onAnimationEnd={(e) => {
+        if (e.animationName === "ru-name-in") setShown(true);
+      }}
+    >
+      <div class="ff-window ru-window">
+        <h2 class="ff-title ru-title">FORGE</h2>
+        <div class="ru-stage" aria-hidden="true">
+          <div class="ru-light ru-rays">
+            {Array.from({ length: 16 }, (_, i) => (
+              <i key={i} style={{ "--a": `${(i / 16) * 360 + ((i * 37) % 11) - 5}deg`, "--len": String(0.55 + 0.45 * (((i * 53) % 10) / 10)) }} />
+            ))}
+          </div>
+          <div class="ru-light ru-glow" />
+          <div class="ru-light ru-in">
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ "--a": `${(i / 14) * 360 + ((i * 29) % 13)}deg`, animationDelay: `${400 + ((i * 233) % 700)}ms` }} />
+            ))}
+          </div>
+          <div class="ru-emblems fg-swords">
+            <span class="ru-emblem ru-old fg-sword-box">
+              <SwordArt look="dull" />
+              <span class="ru-lit" style={SWORD_MASK} />
+            </span>
+            <span class="ru-emblem ru-new fg-sword-box">
+              <SwordArt look={tier} cls={tier === "transcendent" ? "fg-shiny" : ""} />
+              <span class="ru-lit" style={SWORD_MASK} />
+            </span>
+          </div>
+          {BOLTS.map((at, i) => (
+            <span key={i} class="fg-strike" style={{ "--d": `${at}ms` }}>
+              <Bolt i={i} />
+            </span>
+          ))}
+          <div class="ru-light ru-flash" />
+        </div>
+        <p class="ru-names">
+          <span class="ru-name ru-name-old fg-sword-name" aria-hidden="true">
+            FORGE
+          </span>
+          <span class={`ru-name ru-name-new fg-sword-name${tier === "transcendent" ? " fg-prism-name" : ""}`}>{name}</span>
+        </p>
+        <p class="fg-sword-note">{shown ? `If you close this, it waits in your inventory as a ${t.name} Forge.` : " "}</p>
+        <button type="button" class="ff-button small ru-done" aria-disabled={shown ? undefined : "true"}>
+          ▶ Pick an item
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// ---------------- (2) Pick the item; the one to replace ----------------
 
 function PickGrid({ chosen, onPick }: { chosen: string | null; onPick: (c: Copy) => void }) {
   return (
     <div class="fg-pick-grid">
       {MINE.map((c) => {
         const d = itemDef(c.def)!;
-        const ok = forgeable(c);
-        const used = slotsUsed(c.etch);
+        const why = whyNot(c);
         return (
-          <button type="button" key={c.id} class={`ss-copy fg-copy${frameClass(d.tier)}${chosen === c.id ? " on" : ""}`} disabled={!ok} style={{ "--tier": tierInfo(d.tier).color }} aria-pressed={chosen === c.id} onClick={() => onPick(c)}>
+          <button type="button" key={c.id} class={`ss-copy fg-copy${frameClass(d.tier)}${chosen === c.id ? " on" : ""}`} disabled={!!why} style={{ "--tier": tierInfo(d.tier).color }} aria-pressed={chosen === c.id} onClick={() => onPick(c)}>
             <span class="ss-copy-art">
               <ItemArt def={c.def} finish={c} />
             </span>
             <span class="ss-copy-name">{itemName(c)}</span>
-            <span class="ss-copy-line">{ok ? `${used}/3 etched` : "Can't be forged"}</span>
+            <span class="ss-copy-line">{why ?? `${slotsUsed(c.etch)}/3 etched`}</span>
           </button>
         );
       })}
@@ -253,7 +492,9 @@ function Replace({ it, pick, onPick }: { it: Copy; pick: number; onPick: (i: num
   );
 }
 
-/** The forge moment: the item on the anvil, three hammer strikes with sparks and a glow in the tier's color, then its light. */
+// ---------------- (3) The sword comes down on the item; the etching named ----------------
+
+/** The forging (FORGE_MS): the item on the anvil, the sword raised over it and down onto it (a clang, sparks, a flash in its color). */
 function Forging({ it, tier }: { it: Copy; tier: EtchTier }) {
   const t = etchTier(tier);
   return (
@@ -265,14 +506,12 @@ function Forging({ it, tier }: { it: Copy; tier: EtchTier }) {
           <ItemArt def={it.def} finish={it} />
         </span>
         <AnvilArt />
-        <span class="fg-hammer">
-          <HammerArt />
+        <span class="fg-down">
+          <SwordArt look={tier} cls={tier === "transcendent" ? "fg-shiny" : ""} />
         </span>
-        {[0, 1, 2].map((s) => (
-          <span key={s} class={`fg-sparks fg-sparks-${s}`}>
-            {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--a": `${-170 + i * 12 + (s * 7) % 11}deg`, "--r": `${60 + ((i * 37 + s * 13) % 50)}px` }} />)}
-          </span>
-        ))}
+        <span class="fg-sparks fg-sparks-0">
+          {Array.from({ length: 22 }, (_, i) => <i key={i} style={{ "--a": `${-178 + i * 8.3}deg`, "--r": `${70 + ((i * 37) % 70)}px` }} />)}
+        </span>
         <span class="fg-flash" />
       </div>
     </div>
@@ -288,18 +527,9 @@ function AnvilArt() {
     </svg>
   );
 }
-function HammerArt() {
-  return (
-    <svg viewBox="0 0 60 90" aria-hidden="true">
-      <rect x="26" y="22" width="8" height="64" rx="3" fill="#b07a43" stroke="#2a1a14" stroke-width="3" />
-      <rect x="6" y="4" width="48" height="22" rx="4" fill="#9ba4ae" stroke="#2a1a14" stroke-width="3" />
-      <path d="M10 9 H50" stroke="#e1e6eb" stroke-width="3" stroke-linecap="round" />
-    </svg>
-  );
-}
 
-/** The reveal: the crate's reveal card (its look and pop-in), its head the etching's tier, the item, the new etching on it. */
-function Reveal({ it, e, onDone, onAgain }: { it: Copy; e: Etching; onDone: () => void; onAgain: () => void }) {
+/** The reveal: the crate's reveal card, its head the etching named ("GOLD · ROOKS TAKEN WITH A KNIGHT"), the item, the etching on it. */
+function Reveal({ it, e, onDone }: { it: Copy; e: Etching; onDone: () => void }) {
   const tier = tierOf(e);
   const t = etchTier(tier);
   const special = tier === "platinum" || tier === "transcendent";
@@ -309,15 +539,16 @@ function Reveal({ it, e, onDone, onAgain }: { it: Copy; e: Etching; onDone: () =
       <span class="reveal-art fg-reveal-art">
         <ItemArt def={it.def} finish={it} />
       </span>
-      <strong class="reveal-name">{itemName(it)}</strong>
+      <strong class="reveal-name fg-reveal-named">
+        {t.name} · {etchName(e)}
+      </strong>
       <div class="fg-reveal-etch">
         <EtchRow e={e} />
       </div>
-      <span class="reveal-desc">{e.kind === "grand" ? "It takes all three slots and counts from 0." : "Its count starts at 0 in your next online game."}</span>
+      <span class="reveal-desc">
+        {itemName(it)}. {e.kind === "grand" ? "It takes all three slots and counts from 0." : "Its count starts at 0 in your next online game."}
+      </span>
       <div class="reveal-actions">
-        <button type="button" class="ff-button small" onClick={onAgain}>
-          ▶ Forge another
-        </button>
         <button type="button" class="ff-button small" onClick={onDone}>
           ▶ Done
         </button>
@@ -326,33 +557,44 @@ function Reveal({ it, e, onDone, onAgain }: { it: Copy; e: Etching; onDone: () =
   );
 }
 
-const FORGE_MS = 2900;
-/** The hammer's three strikes (ms into the forge moment): the clang with each; the tier's sting as its light comes. */
-const STRIKES = [420, 1020, 1620] as const;
-const STING_AT = 2150;
+const FORGE_MS = 2300;
+/** The sword's strike (ms into the forging): the clang with it; the tier's sting as its light comes. */
+const STRIKE_AT = 650;
+const STING_AT = 1050;
 const STING: Record<EtchTier, string> = { silver: "sting-rare", gold: "sting-legendary", platinum: "sting-mythic", transcendent: "transcendent" };
 
+export type FlowStep = "sword" | "pick" | "replace" | "forging" | "reveal";
+
 /**
- * The forge's layer (the crate opening's own: the whole phone, a computer's middle column), from a step: your items, the overwrite on a
- * full item, the forge moment (FORGE_MS) and the reveal. `still`: the scenes' fixed step and time (no clock).
+ * The forge's flow, in Eric's order: the sword's moment (its own layer, the rank-up's), then the crate opening's layer: your items, the
+ * overwrite on a full item, the forging and the etching named. `still`: the scenes' fixed step, item and time (no clock).
  */
-export function ForgeLayer({ start, onClose, still }: { start: FlowStep; onClose: () => void; still?: { item?: string; at?: number } }) {
-  const [step, setStep] = useState<FlowStep>(start);
-  const [chosen, setChosen] = useState<string | null>(still?.item ?? (start === "pick" ? null : "f1"));
+export function ForgeFlow({ tier, onClose, still }: { tier: EtchTier; onClose: () => void; still?: { step: FlowStep; item?: string; at?: number } }) {
+  const [step, setStep] = useState<FlowStep>(still?.step ?? "sword");
+  const [chosen, setChosen] = useState<string | null>(still?.item ?? null);
   const [over, setOver] = useState(1);
   const it = MINE.find((c) => c.id === chosen) ?? MINE[0]!;
-  const rolled = step === "reveal-grand" || (still?.item === "f2" && step !== "reveal") ? ROLLED_GRAND : ROLLED;
-  const tier = tierOf(rolled);
+  const rolled = ROLL[tier];
   useEffect(() => {
     if (step !== "forging" || still) return;
-    const ts = STRIKES.map((at) => setTimeout(() => play("strangerClang"), at));
+    const strike = setTimeout(() => play("strangerClang"), STRIKE_AT);
     const stop = playCrateCues([{ at: STING_AT, sound: STING[tier] }], 0);
     const done = setTimeout(() => setStep("reveal"), FORGE_MS);
-    return () => (ts.forEach(clearTimeout), clearTimeout(done), stop());
+    return () => (clearTimeout(strike), clearTimeout(done), stop());
   }, [step]);
-  const full = slotsUsed(it.etch.filter((e) => !e.crate)) >= 2 || it.etch.some((e) => e.kind === "grand" && !e.crate);
+  if (step === "sword") return <SwordMoment tier={tier} onNext={() => setStep("pick")} still={still?.at} />;
+  // (Full: two forged singles, or a forged Transcendent. A Transcendent onto a full item replaces every forged etching: no pick, a confirm.)
+  const forged = it.etch.filter((e) => !e.crate);
+  const full = forged.some((e) => e.kind === "grand") || forged.length >= 2;
+  const t = etchTier(tier);
   const say: Partial<Record<FlowStep, ComponentChildren>> = {
-    pick: "Which item should I forge?",
+    pick: (
+      <>
+        <strong>
+          Your {t.name} Forge is ready. Which item should it go on?
+        </strong>
+      </>
+    ),
     replace: (
       <>
         <strong>Your {itemName(it)} is full. Pick one to replace.</strong>
@@ -368,7 +610,7 @@ export function ForgeLayer({ start, onClose, still }: { start: FlowStep; onClose
     ) : step === "forging" ? (
       <Forging it={it} tier={tier} />
     ) : (
-      <Reveal it={it} e={rolled} onDone={onClose} onAgain={() => (setStep("pick"), setChosen(null))} />
+      <Reveal it={it} e={rolled} onDone={onClose} />
     );
   const actions =
     step === "pick" ? (
@@ -377,7 +619,7 @@ export function ForgeLayer({ start, onClose, still }: { start: FlowStep; onClose
           ▶ Forge
         </button>
         <button type="button" class="ff-button small" onClick={onClose}>
-          ▶ Cancel
+          ▶ Later
         </button>
       </>
     ) : step === "replace" ? (
@@ -394,7 +636,12 @@ export function ForgeLayer({ start, onClose, still }: { start: FlowStep; onClose
   return (
     <OpenLayer label="The forge">
       <div class={`fg-layer fg-step-${step}${frozen ? " fg-frozen" : ""}`} style={frozen} data-testid="forge-layer">
-        <h2 class="ff-title fg-title">Forge</h2>
+        <h2 class="ff-title fg-title">
+          <span class="fg-title-sword">
+            <SwordArt look={tier} cls={tier === "transcendent" ? "fg-shiny" : ""} />
+          </span>
+          {t.name} Forge
+        </h2>
         {say[step] && (
           <p class="fg-say" role="status">
             {say[step]}
@@ -436,11 +683,11 @@ function ItemCard({ it }: { it: Copy }) {
 
 // ---------------- The end page's line and its popup ----------------
 
-/** The scenes' switch for the end page's line (EndScreen's quest box reads it). */
+/** The scenes' switch for the end page's line (EndScreen's quest box reads it); "open": its popup open. */
 let endLine: boolean | "open" = false;
 export const setForgeEndLine = (on: boolean | "open") => (endLine = on);
 
-/** What this game added, by worn item: the crown's rook captures and knights; the Moon ride's pawns and its Queen's Guard. */
+/** What this game added, by worn item: the crown's rook captures and pawns taken with a knight; the Moon ride's pawns and its Queen's Guard. */
 const GAME: { it: Copy; plus: (number | readonly [number, number, number])[] }[] = [
   { it: MINE[0]!, plus: [2, 1, 0] },
   { it: MINE[1]!, plus: [3, [1, 14, 2]] },
@@ -505,16 +752,16 @@ const CRATE_OF: Record<"w" | "b", { it: Copy; e: Etching }> = {
   w: { it: MINE[0]!, e: MINE[0]!.etch[0]! },
   b: { it: MINE[1]!, e: MINE[1]!.etch[0]! },
 };
-const popWords = (e: Etching) => (e.kind === "grand" ? `${grand(e.id).name.toUpperCase()} ${fmt(e.caps)}` : `${singleName(e).toUpperCase()} ${fmt(e.count)}`);
+const popWords = (e: Etching) => `${etchName(e).toUpperCase()} ${fmt(e.kind === "grand" ? e.caps : e.count)}`;
 
 /**
- * The pop: a small line in the player's strip, over the space between their name and their clock, that fades in, holds a few seconds and
- * fades (never over the board). Both players see it. Off with Focus mode. The scene's: "ROOK CAPTURES 1,236" in your strip.
+ * The pop: a small line in the player's strip, beside their clock, that fades in, holds a few seconds and fades (never over the board).
+ * Both players see it. Off with Focus mode. The scene's: "ROOK CAPTURES 1,236" in your strip, held (`fg-held`).
  */
 export function EtchPop({ side }: { side: "w" | "b" }) {
   if (duel.pop !== side) return null;
   const { e } = CRATE_OF[side];
-  const shown: Etching = e.kind === "single" ? { ...e, count: e.count + 1 } : e;
+  const shown: Etching = e.kind !== "grand" ? { ...e, count: e.count + 1 } : e;
   return (
     <span class="fg-duel-pop fg-held" style={{ "--etch": etchTier(tierOf(e)).color }} role="status">
       <TierGem tier={tierOf(e)} size={10} />
@@ -523,7 +770,7 @@ export function EtchPop({ side }: { side: "w" | "b" }) {
   );
 }
 
-/** A player's pawn's tap: a small card under their strip with the item that carries their crate etching and its count. */
+/** A player's pawn's tap: a small card by their strip with the item that carries their crate etching and its count. */
 export function EtchTapCard({ side }: { side: "w" | "b" }) {
   if (duel.tap !== side) return null;
   const { it, e } = CRATE_OF[side];
@@ -540,6 +787,155 @@ export function EtchTapCard({ side }: { side: "w" | "b" }) {
   );
 }
 
+// ---------------- The first quest: "Play 5 games", its rewards and the Starter Crate ----------------
+
+const FIRST = { xp: 250, coins: 300 } as const;
+/** The Starter Crate's picture (a stand-in: the Mythic Crate's art, its name ours for Eric to change). */
+const StarterCrateArt = () => <MythicCrateArt />;
+
+/** The quests card as a new account sees it: only "Play 5 games", 3 of 5, and its four rewards. */
+function FirstQuestCard({ done = false }: { done?: boolean }) {
+  const at = done ? 5 : 3;
+  return (
+    <div class="qo-back">
+      <div class="qo-card qo-quests fg-first" role="dialog" aria-modal="true" aria-labelledby="fg-first-title">
+        <span class="qo-crest" aria-hidden="true">
+          <img class="qo-crest-img" src="/icons/icon.svg" alt="" />
+        </span>
+        <header class="qo-head">
+          <h2 id="fg-first-title" class="qo-title">
+            Your First Quest
+          </h2>
+          <span class="qo-when">Daily quests start once it's done.</span>
+        </header>
+        <ul class="qo-rows">
+          <li class={`qo-row${done ? " qo-done" : ""}`}>
+            <span class="qo-pic">
+              <span class="hb-pieces qo-pieces qo-board" aria-hidden="true">
+                <piece class="white pawn" />
+              </span>
+            </span>
+            <div class="qo-text">
+              <div class="qo-name-line">
+                <strong class="qo-name">Play 5 games</strong>
+              </div>
+              <span class="qo-goal">Finish 5 games in any mode.</span>
+              <div class="qo-progress">
+                <span class="qo-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={at}>
+                  <span class="qo-fill" style={{ transform: `scaleX(${at / 5})` }} />
+                </span>
+                <span class="qo-count">{at}/5</span>
+              </div>
+              <FirstRewards />
+            </div>
+          </li>
+        </ul>
+        <button type="button" class="fd-btn primary qo-ok">
+          Got it
+        </button>
+      </div>
+    </div>
+  );
+}
+/** Its four rewards, drawn as a quest's: the XP in gold, then each thing with its picture. */
+function FirstRewards() {
+  return (
+    <div class="qo-reward" aria-label={`Reward: ${FIRST.xp} XP, ${FIRST.coins} coins, a Forge, a Starter Crate`}>
+      <span class="qo-reward-tag" aria-hidden="true">
+        Reward
+      </span>
+      <span class="qo-xp" aria-hidden="true">
+        +{FIRST.xp} XP
+      </span>
+      <span class="qo-things" aria-hidden="true">
+        <span class="qo-thing">
+          <Coin size={26} />
+          <small>{FIRST.coins}</small>
+        </span>
+        <span class="qo-thing fg-thing-sword">
+          <SwordArt look="dull" />
+          <small>Forge</small>
+        </span>
+        <span class="qo-thing">
+          <StarterCrateArt />
+          <small>Starter Crate</small>
+        </span>
+      </span>
+    </div>
+  );
+}
+/** The pop-up as it finishes: what you got, where to take your Forge, and "Go there". */
+function FirstQuestDone() {
+  return (
+    <div class="locker-dialog-back">
+      <div class="ff-window locker-dialog fg-first-done" role="dialog" aria-modal="true" aria-label="First quest done">
+        <h2 class="ff-title">Quest complete!</h2>
+        <p class="fg-first-line">You played your first 5 games. Here's what you got:</p>
+        <ul class="fg-first-list">
+          <li>
+            <span class="fg-first-pic fg-first-xp">XP</span>
+            <span>+{FIRST.xp} XP</span>
+          </li>
+          <li>
+            <span class="fg-first-pic">
+              <Coin size={30} />
+            </span>
+            <span>{FIRST.coins} coins</span>
+          </li>
+          <li>
+            <span class="fg-first-pic">
+              <SwordArt look="dull" />
+            </span>
+            <span>A Forge</span>
+          </li>
+          <li>
+            <span class="fg-first-pic">
+              <StarterCrateArt />
+            </span>
+            <span>A Starter Crate</span>
+          </li>
+        </ul>
+        <p class="fg-first-go">Take your Forge to the blacksmith in the town shop.</p>
+        <div class="locker-dialog-actions">
+          <button type="button" class="ff-button small">
+            ▶ Go there
+          </button>
+          <button type="button" class="ff-button small">
+            ▶ Later
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+/** The Starter Crate's reveal: no spin, the one item straight in the crate's reveal card, "Not tradeable" under it. */
+function StarterReveal() {
+  const it = MINE[3]!;
+  const t = tierInfo(itemDef(it.def)!.tier);
+  return (
+    <div class="fg-starter">
+      <div class="ff-window reveal-card special" style={{ "--tier": t.color }}>
+        <span class="reveal-tier">{t.name}</span>
+        <span class="reveal-art">
+          <ItemArt def={it.def} finish={it} />
+        </span>
+        <strong class="reveal-name">{itemName(it)}</strong>
+        <span class="reveal-finish">{finishLine(it)}</span>
+        <NotTradeable />
+        <span class="reveal-desc">From your Starter Crate. You can forge it at the blacksmith.</span>
+        <div class="reveal-actions">
+          <button type="button" class="ff-button small">
+            ▶ Wear
+          </button>
+          <button type="button" class="ff-button small">
+            ▶ Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ---------------- Scenes ----------------
 
 /** Scene: the item card over the Locker: "three" (a crate etching and 2 forged) or "four" (a crate etching and a Transcendent: 4/3). */
@@ -551,12 +947,16 @@ export function ForgeCardScene({ which }: { which: "three" | "four" }) {
     </ShopShell>
   );
 }
-/** Scene: the forge's layer at a step (over the Shop, as it would be over the room). */
-export function ForgeFlowScene({ step, at }: { step: FlowStep; at?: number }) {
+/** Scene: the forge's flow at a step, a tier and a time (over the Shop, as it would be over the room). */
+export function ForgeFlowScene({ step, tier = "gold", item, at }: { step: FlowStep; tier?: EtchTier; item?: string; at?: number }) {
   return (
     <ShopShell area="shop">
       <span />
-      <ForgeLayer start={step} onClose={() => undefined} still={{ item: step === "pick" ? "f4" : step === "reveal-grand" ? "f2" : "f1", ...(at !== undefined ? { at } : {}) }} />
+      <ForgeFlow tier={tier} onClose={() => undefined} still={{ step, item: item ?? (step === "pick" ? "f4" : "f1"), ...(at !== undefined ? { at } : {}) }} />
     </ShopShell>
   );
+}
+/** Scene: the first quest, 3 of 5 (home's quests card), or its finish pop-up; or the Starter Crate's reveal. */
+export function FirstQuestScene({ which }: { which: "list" | "done" | "crate" }) {
+  return which === "list" ? <FirstQuestCard /> : which === "done" ? <FirstQuestDone /> : <StarterReveal />;
 }

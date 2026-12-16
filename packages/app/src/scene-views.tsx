@@ -28,7 +28,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { ScoresheetBuyScene, ScoresheetCardScene, ScoresheetLockerScene, setScoresheetEndRow } from "./scoresheet-mock.tsx";
-import { ForgeCardScene, ForgeFlowScene, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
+import { FirstQuestScene, ForgeCardScene, ForgeFlowScene, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -472,18 +472,24 @@ export const VIEWS: Record<string, () => VNode> = {
   ssBuyConfirm: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="confirm" /></FrontFrame>,
   ssBuyDone: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="done" /></FrontFrame>,
   // (MOCKUP ONLY: the Forge and etchings, forge-mock.tsx.)
+  fgSword: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" at={760} /></FrontFrame>,
+  fgSwordGold: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" at={5000} /></FrontFrame>,
+  fgSwordTrans: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="sword" tier="transcendent" at={5000} /></FrontFrame>,
   fgPick: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="pick" /></FrontFrame>,
   fgReplace: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="replace" /></FrontFrame>,
-  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={1720} /></FrontFrame>,
-  fgForgingLight: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={2450} /></FrontFrame>,
-  fgReveal: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" /></FrontFrame>,
-  fgRevealGrand: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal-grand" /></FrontFrame>,
+  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={800} /></FrontFrame>,
+  fgReveal: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" tier="platinum" item="f4" /></FrontFrame>,
+  fgRevealGold: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" /></FrontFrame>,
+  fgRevealGrand: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" tier="transcendent" item="f5" /></FrontFrame>,
   fgCard: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeCardScene which="three" /></FrontFrame>,
   fgCardFour: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeCardScene which="four" /></FrontFrame>,
   fgEnd: () => (setScoresheetEndRow(false), setForgeEndLine(true), <DuelScene step="win" />),
   fgEndOpen: () => (setScoresheetEndRow(false), setForgeEndLine("open"), <DuelScene step="win" />),
   fgDuelPop: () => (setForgeDuel({ pop: "w", tap: null }), <DuelScene step="play" />),
   fgDuelTap: () => (setForgeDuel({ pop: null, tap: "b" }), <DuelScene step="play" />),
+  fgFirst: () => <FrontFrame page="home" nav={NO_NAV}><FirstQuestScene which="list" /></FrontFrame>,
+  fgFirstDone: () => <FrontFrame page="home" nav={NO_NAV}><FirstQuestScene which="done" /></FrontFrame>,
+  fgStarter: () => <FirstQuestScene which="crate" />,
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */
