@@ -1,6 +1,6 @@
 # Friend trades (Dec 16, 2026)
 
-Eric, Dec 14 and 16; shape: notes/briefs/friend-trades.md.
+Eric, Dec 14 and 16.
 
 **As built.** Only locker copies move. A trade between friends is kept on the server: up to 6 copies a side, or a gift (one side empty;
 the other still accepts). Any change clears both Ready; both Ready, each confirms the same version, and one D1 batch
