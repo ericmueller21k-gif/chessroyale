@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~16:05Z: #1440 OPEN (rank-up moment)
+- Head 845d4fc4; videos sent to Eric (phone/computer tier-up, division bounce, dark). CI watcher b30p113x0; subscribed. Helper archived.
+- Merge on green, 0 flaky, unless Eric asks for changes after the videos. Possible Eric note: on a computer the window is a tall card over the board, not 'most of the space'.
+
 ## Dec 16 ~15:35Z: ERIC: RANK-UP MOMENT (his design)
 - Division up = small bounce only; new tier = a big container: crate light from all sides in the new tier's color, builds to a gradient, bursts, new emblem + name. Eric wants a RECORDING when done.
 - Helper session_01JuCWRsFKA8nsmb4Me7k46L (Opus high, targeted; brief rank-up-moment.md; branch claude/rank-up-moment; videos to stills/rank-up).
