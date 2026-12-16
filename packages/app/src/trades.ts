@@ -29,11 +29,19 @@ export function tradingOn(): boolean {
 /** Trades waiting for you (core tradeWaiting), all of them or with one friend. */
 export const tradesWaiting = (withId?: string): number => trades.filter((t) => (!withId || t.with.id === withId) && tradeWaiting(t)).length;
 
-/** Reads your open trades again (once at a time; nothing for an account that can't trade). */
+/** Reads your open trades again (once at a time, and once more after it when asked meanwhile; nothing for an account that can't trade). */
 let inFlight = false;
+let again = false;
 export async function loadTrades(): Promise<void> {
-  if (!forAccount || !tradingOn() || inFlight) return;
+  if (!forAccount || !tradingOn()) return;
+  // (A call while one runs isn't dropped: the running one reads once more when it ends, so a change it missed still reaches the badges.
+  // The review of #1439, L3.)
+  if (inFlight) {
+    again = true;
+    return;
+  }
   inFlight = true;
+  again = false;
   const asked = forAccount;
   try {
     const r = await api<{ trades: TradeView[] }>("/api/trades");
@@ -45,6 +53,7 @@ export async function loadTrades(): Promise<void> {
     // Offline, or no server: the badges stay as they were.
   } finally {
     inFlight = false;
+    if (again) void loadTrades();
   }
 }
 

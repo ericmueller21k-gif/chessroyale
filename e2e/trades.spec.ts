@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { TRADE_LINES } from "@chessroyale/core";
+import { TRADE_LINES, pausedLine } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, giveItems, localSql, named, test } from "./helpers.ts";
 
 /**
@@ -98,7 +98,7 @@ test("two admin friends trade through the screens: Trade on the profile (its bad
   await expect(annTrade.locator(".trade-side").first().locator(".locker-item")).toHaveCount(1);
   // (Only her side has something: a gift so far, its own title and button.)
   await expect(annTrade.getByRole("heading", { name: "Gift to Bo Screens" })).toBeVisible();
-  await expect(annTrade.getByText("Nothing. Bo Screens gets your items as a gift.")).toBeVisible();
+  await expect(annTrade.getByText("Bo Screens gets your items as a gift.")).toBeVisible();
   await annTrade.getByRole("button", { name: "Ready to send", exact: true }).click();
   await expect(annTrade.locator(".trade-side").first().locator(".trade-ready.on")).toBeVisible();
 
@@ -128,6 +128,16 @@ test("two admin friends trade through the screens: Trade on the profile (its bad
   await expect(annFinal).toContainText("Trades are final.");
   const boFinal = boTrade.getByRole("dialog", { name: "Check your trade" });
   await expect(boFinal).toBeVisible({ timeout: 15_000 });
+  // Back always closes the sheet on her device, even when the un-Ready is refused (here a pause): its scrim never traps her. Once the
+  // refusal's gone, she presses Not ready and Ready again on the page, and the sheet opens again (the review of #1439, M2).
+  await ann.page.route("**/api/trades/*/ready", (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: pausedLine("trades") }) }));
+  await annFinal.getByRole("button", { name: "Back" }).click();
+  await expect(annFinal).toHaveCount(0);
+  await expect(annTrade.getByRole("status")).toHaveText(pausedLine("trades"));
+  await ann.page.unroute("**/api/trades/*/ready");
+  await annTrade.getByRole("button", { name: "Not ready", exact: true }).click();
+  await annTrade.getByRole("button", { name: "Ready", exact: true }).click();
+  await expect(annFinal).toBeVisible();
   await annFinal.getByRole("button", { name: "Confirm trade" }).click();
   await expect(annFinal).toContainText("Waiting for Bo Screens to confirm.");
   await expect(boFinal).toContainText("Ann Screens has confirmed.", { timeout: 15_000 });

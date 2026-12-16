@@ -597,7 +597,7 @@ function trades(): HandbookSection {
     id: "trades",
     title: "Trades",
     body: `
-**You can trade items with your friends, or give them as gifts.** Open a friend's profile and tap Trade. Each of you puts in up to ${n(T.maxItems, "item")} from your own locker and presses Ready, and if either of you changes anything, you both press Ready again. Then you both see exactly what each of you gets, and the items move once you both confirm. To give a gift, leave your friend's side empty. Your friend still accepts it.
+**You can trade items with your friends, or give them as gifts.** Open a friend's profile and tap Trade. Each of you puts in up to ${n(T.maxItems, "item")} from your own locker and presses Ready, and if either of you changes anything, you both press Ready again. Then you both see exactly what each of you gets, and the items move once you both confirm. To give a gift, leave your friend's side empty. Your friend still has to accept it.
 
 - **Trades are final.** We can't undo a trade.
 - **Anything you agree to outside HunChess, such as money, is between you and the other player.** We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.

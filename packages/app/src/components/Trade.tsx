@@ -32,7 +32,7 @@ import "../trade.css";
  * each with its Ready, in fixed slots (TRADES.maxItems: nothing shifts as items go in); your locker under them, where a tap puts a copy in
  * or takes it out (each side adds only its own items). A copy that can't be traded stays in place, greyed, with why ("Tradeable Dec 30",
  * "Can't be traded"). Both Ready: "Check your trade" lists what each of you gets, says trades are final, and each confirms. A gift is a
- * trade with their side empty; they still accept it.
+ * trade with their side empty; they still have to accept it.
  *
  * The page asks the server for the trade's pulse every TRADES.pollMs (one row: GET /api/trades/ID/pulse) and reads the whole trade
  * again only when it moved. Every refusal reads the trade again too, so the page always shows the trade as the server has it.
@@ -130,6 +130,10 @@ export interface TradePageProps {
   onCancel: () => void;
   onConfirm: () => void;
   onBack: () => void;
+  /** "Check your trade"'s Back: un-Ready. Optional: without it, Back calls onReady(false). */
+  onFinalBack?: () => void;
+  /** The player backed out of this version's "Check your trade": it stays closed on this device even if the un-Ready was refused. */
+  finalClosed?: boolean;
 }
 
 /** The trade page as drawn from a trade (the layer feeds it; the sizes page's scenes give it a made-up one). */
@@ -151,7 +155,7 @@ export function TradePage(p: TradePageProps) {
     : p.hold
     ? p.hold
     : "Tap your items to add or take them out. If either of you changes anything, you both press Ready again.";
-  const showFinal = (open && t.final) || t.status === "done";
+  const showFinal = (open && t.final && !p.finalClosed) || t.status === "done";
   return (
     <div class="screen shop trade-page">
       <div class="area-backdrop crates-backdrop crates-bg-gold" aria-hidden="true" />
@@ -175,7 +179,7 @@ export function TradePage(p: TradePageProps) {
           </div>
           {gift ? (
             <div class="trade-slots">
-              <div class="trade-nothing">Nothing. {name} gets your items as a gift.</div>
+              <div class="trade-nothing">{name} gets your items as a gift.</div>
             </div>
           ) : (
             <Slots items={t.get} />
@@ -255,7 +259,7 @@ function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
             </button>
           ) : (
             <>
-              <button type="button" class="fd-btn" disabled={p.busy} onClick={() => p.onReady(false)}>
+              <button type="button" class="fd-btn" onClick={() => (p.onFinalBack ? p.onFinalBack() : p.onReady(false))}>
                 Back
               </button>
               <button type="button" class="fd-btn primary" disabled={p.busy || t.confirmed.me || p.paused || !!p.hold} onClick={p.onConfirm}>
@@ -283,8 +287,13 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [cancelAsked, setCancelAsked] = useState(false);
+  // (The version whose "Check your trade" the player backed out of: it closes on the device at once, even when the un-Ready is refused
+  // (a pause, a hold, the friend can't trade), so the sheet's scrim never traps them. The review of #1439, M2.)
+  const [closedAt, setClosedAt] = useState<number | null>(null);
   const shown = useRef<TradeView | null>(null);
   shown.current = read?.trade ?? null;
+  const shownPaused = useRef(false);
+  shownPaused.current = !!read?.paused;
   const noteTimer = useRef<ReturnType<typeof setTimeout>>();
   const askTimer = useRef<ReturnType<typeof setTimeout>>();
   const say = (line: string) => {
@@ -297,6 +306,8 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
       const r = await readTrade(id);
       // (Done, here or by the other person's confirmation: your locker as it is now.)
       if (r.trade.status === "done" && shown.current?.status !== "done") void refreshProfile().catch(() => undefined);
+      // (Once the trade isn't on its final list, a later one (even on the same version) opens the sheet again.)
+      if (!r.trade.final) setClosedAt(null);
       setRead(r);
     } catch (e) {
       say(e instanceof Error ? e.message : TRADE_LINES.gone);
@@ -329,7 +340,8 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
           p.ready.me !== t.ready.me ||
           p.ready.them !== t.ready.them ||
           p.confirmed.me !== t.confirmed.me ||
-          p.confirmed.them !== t.confirmed.them;
+          p.confirmed.them !== t.confirmed.them ||
+          !!p.paused !== shownPaused.current;
         if (moved) void load();
       } catch {
         // Offline for a moment: the next pulse asks again.
@@ -382,6 +394,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
           busy={busy}
           note={note}
           cancelAsked={cancelAsked}
+          finalClosed={closedAt === t.version}
           onBack={onClose}
           onToggle={(itemId) => {
             play("menuSelect");
@@ -389,7 +402,14 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
             if (give.length > TRADES.maxItems) return say(TRADE_LINES.tooMany);
             void act(() => changeOffer(t.id, t.version, give, t.get.map((i) => i.id)));
           }}
-          onReady={(on) => void act(() => setTradeReady(t.id, t.version, on))}
+          onReady={(on) => {
+            if (on) setClosedAt(null);
+            void act(() => setTradeReady(t.id, t.version, on));
+          }}
+          onFinalBack={() => {
+            setClosedAt(t.version);
+            void act(() => setTradeReady(t.id, t.version, false));
+          }}
           onConfirm={() => void act(() => confirmTrade(t.id, t.version))}
           onCancel={() => {
             if (!cancelAsked) {

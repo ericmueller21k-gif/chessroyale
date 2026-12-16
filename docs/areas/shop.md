@@ -19,7 +19,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
   [2026-12-16-friend-trades-screens.md](../decisions/2026-12-16-friend-trades-screens.md)):
-  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still accepts). Any money is between
+  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still has to accept it). Any money is between
   them, off our site. Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
   a side; every change makes a new version and clears both Ready and both confirmations; both Ready, each confirms that version, and the
   second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
@@ -49,6 +49,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   asks `GET /api/trades/ID/pulse` every `TRADES.pollMs` and reads the trade again only when it moved; each change tells the other's app at
   once (the live line's inbox). The Handbook's **Trades** section and the terms' lines show once `TRADES.enabled` is on (only what's live).
   Scenes `trade`, `trade-final`, `trade-gift` (scenes.ts) for the sizes page and `key-sizes.mjs`.
+  **Reversing a trade** (the Handbook and the terms promise we can put items back and ban the taker): no admin tool yet, so it's done by
+  hand in the database (move the copies back, ban the account); the tool is on the list before launch.
 - **Item returns** (payments PR 9, Dec 2; [payments.md](payments.md)): an account may return 2 coin shop items in all, for life, each for
   the coins it cost (Purchases → Item returns). A returned item can be bought again: the buy's ledger op is `shop:<ledger id>:<item>`,
   then `…:r<n>` after its n-th return (purchases.ts `shopOpId`; accounts.ts `buyItem`).

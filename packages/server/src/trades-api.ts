@@ -38,7 +38,8 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   // nit 2.)
   if (request.method === "GET" && id && action === "pulse" && parts.length === 2 && /^[a-f0-9]{24}$/.test(id)) {
     const p = await tradePulse(sql, me.id, id, now);
-    return p ? json(p) : json({ message: TRADE_LINES.gone }, 404);
+    // (A pause that starts while a window is open shows on its page: the review of #1439, L4.)
+    return p ? json({ ...p, ...(isPaused(env, "trades") ? { paused: true } : {}) }) : json({ message: TRADE_LINES.gone }, 404);
   }
   const token = readCookie(request, SESSION_COOKIE);
   const session = token ? await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token)) : null;
