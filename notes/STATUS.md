@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~23:30Z: Forge mockup round 2 DONE (helper archived)
+- claude/forge-mockup fdac92a1; stills/forge-mockup (videos forge-flow-transcendent/gold). Sent Eric both flow videos, first quest, Starter Crate. Waiting on his OK or changes.
+- For the build: the quest card's reward block sits off-center (fix); Starter Crate art is a stand-in; Transcendent onto a full item not mocked; 'own a forgeable item to buy' greyed state not mocked.
+- The build: Opus xhigh ALONE, full lane, behind TRACKERS.enabled, in several PRs (core + stored data first). Brief to write from item-trackers.md 'THE DESIGN NOW' + Eric's later sections.
+
 ## Dec 16 ~22:55Z: Forge mockup round 1 in; round 2 running
 - Code claude/forge-mockup (c962c0d3), stills/forge-mockup. Sent Eric the walrus idle video, room, 4/3 card, duel pop.
 - Same helper now doing Eric's later asks: the sword + lightning animation, a greyed welcome item in the picker, the first-quest stills; then a re-recorded flow video. Eric added: the first quest 'Play 5 games' and the Starter Crate (item-trackers.md).
