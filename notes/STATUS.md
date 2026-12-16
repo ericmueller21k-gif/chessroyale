@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~23:55Z: Forge sword designs helper started
+session_01JuCWRsvpCqY3veJEMe5PLQ (Opus, high) on claude/forge-mockup, brief notes/briefs/forge-sword-designs.md: 3 swords (Rook's Guard, Knight's Hilt, Checkered Blade) in dull + 4 tiers, lightning removed (light only), re-recorded flow video, the "Item Forger" quest still (+250 XP, a Forge, the Forge Crate; no coins). Safety check in ~50 min. Then send Eric the 3 designs and the video; the real build waits for his pick and go.
+
 ## Dec 16 ~23:30Z: Forge mockup round 2 DONE (helper archived)
 - claude/forge-mockup fdac92a1; stills/forge-mockup (videos forge-flow-transcendent/gold). Sent Eric both flow videos, first quest, Starter Crate. Waiting on his OK or changes.
 - For the build: the quest card's reward block sits off-center (fix); Starter Crate art is a stand-in; Transcendent onto a full item not mocked; 'own a forgeable item to buy' greyed state not mocked.
