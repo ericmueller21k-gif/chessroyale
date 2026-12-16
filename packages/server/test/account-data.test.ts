@@ -190,7 +190,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   friends: "user_id friend_id since",
   inventory: "user_id item_id acquired_at",
   invites: "from_id to_id kind code at expires_at",
-  items: "id user_id def color blemish seed crate fischer created_at color2",
+  items: "id user_id def color blemish seed crate fischer created_at color2 got_at",
   ledger: "op_id leg account asset_kind asset_id delta reason source_id created_at nonce",
   ledger_accounts: "user_id account",
   live_lobbies: "code mode kind phase humans alive total boss_elo started_at updated_at",
@@ -222,8 +222,10 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_items: "user_id item n",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at squad peak",
   tower_shop: "user_id roll at hinted_run refreshed floor shelf",
+  trade_items: "trade_id item_id from_user def color",
+  trades: "id a b status version a_ready b_ready a_ok b_ok nonce created_at updated_at ended_at ended_by",
   users:
-    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off",
+    "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
   welcome_crates: "user_id milestone granted_at games seen_at opened_at item_id def",
 };

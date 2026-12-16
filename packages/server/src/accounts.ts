@@ -80,6 +80,7 @@ import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
 import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
+import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -279,6 +280,8 @@ const SCHEMA = [
   ...EVENT_SCHEMA,
   // The Hidden Boss's measuring stick (Dec 14; Eric, Dec 13): one row a fight against him online, and its people (recluse-stats.ts).
   ...RECLUSE_STATS_SCHEMA,
+  // Friend trades (Dec 16): each trade and the copies in it (trades.ts).
+  ...TRADES_SCHEMA,
 ];
 
 /**
@@ -439,6 +442,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // (Dec 7, tower shop v2 phase C: fairplay-bosses.ts). NULL: none, or a row from before.
   { table: "fairplay_bosses", column: "items", type: "TEXT" },
   { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
+  // Friend trades' (trades.ts, Dec 16): when a trade brought a copy (items.got_at), when a way in was last added (users.way_in_at).
+  ...TRADES_COLUMNS,
 ];
 const AFTER_COLUMNS = [
   // (Fair play's kept identities by their owner, for setCase's forgetting and purgeEvidence's end date: without it each read the table. Here,
@@ -1007,7 +1012,8 @@ async function signInOnce(
     const { age_ok_at: _answeredAt, ...owner } = found;
     if (link) {
       // (Only while it still has no Google account: the guard fails the batch if another sign-in gave it one meanwhile.)
-      await sql.batch([stmt("UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL", value, owner.id), stillSo("id = ? AND google_sub = ?", owner.id, value)]);
+      // (`way_in_at`: a new way in pauses trading for TRADES.wayInDays: trades.ts.)
+      await sql.batch([stmt("UPDATE users SET google_sub = ?, way_in_at = ? WHERE id = ? AND google_sub IS NULL", value, now, owner.id), stillSo("id = ? AND google_sub = ?", owner.id, value)]);
       owner.google_sub = value;
     }
     if (kind === "google" && !owner.email && (await adoptGoogleEmail(sql, owner.id, extra.email))) return keptIdentities(sql, (await getUser(sql, owner.id))!, now);
@@ -1022,7 +1028,8 @@ async function signInOnce(
     // which passes only a signed-in account (api.ts `joining`): a guest's new email or Google id makes a new account below.)
     // (Only while it has none of this kind: two tabs adding two different ones never leave the second in place of the first.)
     await sql.batch([
-      stmt(`UPDATE users SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, value, current.id),
+      // (`way_in_at`: a new way in pauses trading for TRADES.wayInDays: trades.ts.)
+      stmt(`UPDATE users SET ${col} = ?, way_in_at = ? WHERE id = ? AND ${col} IS NULL`, value, now, current.id),
       stillSo(`id = ? AND ${col} = ?`, current.id, value),
     ]);
     if (kind === "google" && !current.email) await adoptGoogleEmail(sql, current.id, extra.email);

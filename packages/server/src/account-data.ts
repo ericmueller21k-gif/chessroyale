@@ -42,6 +42,7 @@ import { towerDeletes, towerDownload } from "./tower.ts";
 import { towerShopDeletes, towerShopDownload } from "./tower-shop.ts";
 import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 import { fightsDownload, fightsErase } from "./recluse-stats.ts";
+import { tradeErase, tradesDownload } from "./trades.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -132,11 +133,20 @@ export const ACCOUNT_STORES: AccountStore[] = [
     name: "locker",
     tables: ["items", "equipped_items"],
     export: async (sql, u) => ({
-      items: await all(sql, "SELECT id, def, color, color2, blemish, seed, crate, fischer, created_at FROM items WHERE user_id = ? ORDER BY created_at", u.id),
+      items: await all(sql, "SELECT id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at FROM items WHERE user_id = ? ORDER BY created_at", u.id),
       equipped: await all(sql, "SELECT slot, item_id FROM equipped_items WHERE user_id = ?", u.id),
     }),
     // (The items go with the ledger's store, below.)
     erase: (u) => [stmt("DELETE FROM equipped_items WHERE user_id = ?", u.id)],
+  },
+  {
+    // Friend trades (trades.ts, Dec 16): each trade the player was in, still kept (TRADES.keepDays after it ended), with whom, how it
+    // ended and what each side gave. Deleting: its open trades are cancelled, and its records stay for the other person's history and a
+    // stolen account's case, naming nobody (DELETED_ID).
+    name: "trades",
+    tables: ["trades", "trade_items"],
+    export: (sql, u) => tradesDownload(sql, u.id),
+    erase: (u, { now }) => tradeErase(u.id, now, DELETED_ID),
   },
   {
     // Boss tokens (boss-tokens.ts): how many of each boss's tokens the player has, the tokens their battles dropped (when, and
