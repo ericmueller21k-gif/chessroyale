@@ -75,6 +75,7 @@
   display: flex;
   justify-content: space-between;
   gap: 6px;
+  flex-wrap: wrap;
   padding-left: 18px;
   font-size: 11px;
   color: #4b3a20;
@@ -170,21 +171,6 @@
   font-size: 12px;
   opacity: 0.85;
 }
-.fg-buy-scene {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(ellipse at 70% 30%, rgba(255, 160, 64, 0.35), transparent 55%),
-    repeating-linear-gradient(0deg, #c49d6c 0 12px, #b08959 12px 13px);
-}
-.fg-buy-scene .town-card {
-  position: relative;
-  inset: auto;
-  transform: none;
-}
-
 /* ---- The forge's layer: the crate opening's (OpenLayer), its own column inside. ---- */
 .fg-layer {
   box-sizing: border-box;
@@ -633,21 +619,22 @@
   position: relative;
 }
 .fg-duel-pop {
+  /* (Beside the clock, over the strip's own space between the name and the clock: never on the board or the name's start.) */
   position: absolute;
-  left: 50%;
+  right: 84px;
   top: 50%;
   z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
+  padding: 4px 7px;
   border: 1.5px solid var(--etch);
   border-radius: 999px;
-  background: rgba(20, 22, 27, 0.92);
+  background: rgba(20, 22, 27, 0.94);
   color: #fff;
-  font: 9px/1.2 "Press Start 2P", ui-monospace, monospace;
+  font: 8px/1.2 "Press Start 2P", ui-monospace, monospace;
   white-space: nowrap;
-  translate: -50% -50%;
+  translate: 0 -50%;
   pointer-events: none;
   animation: fg-duel-pop 3600ms ease both;
 }
@@ -687,6 +674,9 @@
 .dv-strip.dv-you .fg-tap {
   top: auto;
   bottom: calc(100% + 4px);
+}
+.fg-tap .fg-own {
+  display: none;
 }
 .fg-tap-text {
   display: grid;

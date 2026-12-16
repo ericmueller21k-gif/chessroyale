@@ -560,14 +560,3 @@ export function ForgeFlowScene({ step, at }: { step: FlowStep; at?: number }) {
     </ShopShell>
   );
 }
-/** Scene: the walrus's card alone, as the room shows it (its title the room's), over a stand-in of the room's floor. */
-export function ForgeBuyScene() {
-  return (
-    <div class="fg-buy-scene">
-      <div class="town-card town-mid fg-buy-card" role="dialog" aria-label="Forge">
-        <h2>Forge</h2>
-        <ForgeCard />
-      </div>
-    </div>
-  );
-}

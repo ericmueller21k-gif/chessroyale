@@ -61,7 +61,6 @@ export const SCENES: readonly Scene[] = [
   { id: "scoresheet-buy-confirm", name: "Scoresheet mockup: buy, confirm", view: "ssBuyConfirm" },
   { id: "scoresheet-buy-done", name: "Scoresheet mockup: buy, done", view: "ssBuyDone" },
   // (MOCKUP ONLY, branch claude/forge-mockup: the walrus's Forge and etchings. forge-mock.tsx.)
-  { id: "forge-buy", name: "Forge mockup: the walrus's card", view: "fgBuy" },
   { id: "forge-pick", name: "Forge mockup: pick an item", view: "fgPick" },
   { id: "forge-replace", name: "Forge mockup: pick one to replace", view: "fgReplace" },
   { id: "forge-forging", name: "Forge mockup: the forge moment (a strike)", view: "fgForging" },

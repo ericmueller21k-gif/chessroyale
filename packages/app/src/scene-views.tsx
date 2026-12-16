@@ -28,7 +28,7 @@ import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { ScoresheetBuyScene, ScoresheetCardScene, ScoresheetLockerScene, setScoresheetEndRow } from "./scoresheet-mock.tsx";
-import { ForgeBuyScene, ForgeCardScene, ForgeFlowScene, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
+import { ForgeCardScene, ForgeFlowScene, setForgeDuel, setForgeEndLine } from "./forge-mock.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -472,10 +472,9 @@ export const VIEWS: Record<string, () => VNode> = {
   ssBuyConfirm: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="confirm" /></FrontFrame>,
   ssBuyDone: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="done" /></FrontFrame>,
   // (MOCKUP ONLY: the Forge and etchings, forge-mock.tsx.)
-  fgBuy: () => <ForgeBuyScene />,
   fgPick: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="pick" /></FrontFrame>,
   fgReplace: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="replace" /></FrontFrame>,
-  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={1700} /></FrontFrame>,
+  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={1690} /></FrontFrame>,
   fgForgingLight: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={2450} /></FrontFrame>,
   fgReveal: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" /></FrontFrame>,
   fgRevealGrand: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal-grand" /></FrontFrame>,
