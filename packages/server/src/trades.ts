@@ -106,8 +106,6 @@ interface Party {
   closed_at: number | null;
   resident: number | null;
   banned: number;
-  /** In fair play's review or its silent pool (the review's N3): no trading meanwhile, and nothing said about why. */
-  watched: number;
 }
 interface TradeRow {
   id: string;
@@ -141,8 +139,7 @@ interface CopyRow {
 const party = (sql: Sql, id: string) =>
   sql.first<Party>(
     `SELECT u.id, u.name, u.icon, u.email, u.way_in_at, u.closed_at, u.resident,
-       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned,
-       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('review', 'pool')) AS watched
+       EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned
      FROM users u WHERE u.id = ?`,
     id,
   );
@@ -180,10 +177,10 @@ const other = (s: "a" | "b") => (s === "a" ? "b" : "a");
 async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: TradeCtx): Promise<{ message: string; status: number } | null> {
   if (!me) return { message: TRADE_LINES.signIn, status: 401 };
   // (A closed or banned account can't sign in at all: its own requests stop at the gates. Here too, so a trade never runs for one: the
-  // review's N4. One in fair play's review or pool: a pause, with no reason given, N3.)
+  // review's N4. An account in fair play's review or silent pool trades as anyone does until a ban: the pool is quiet, so nothing here
+  // may differ for it (the delta review of #1438 reverted a gate only pooled accounts met).)
   if (me.closed_at !== null || me.banned) return { message: TRADE_LINES.accountCant, status: 403 };
-  if (me.watched) return { message: TRADE_LINES.paused, status: 403 };
-  if (!them || them.closed_at !== null || them.banned || them.watched || them.resident) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
+  if (!them || them.closed_at !== null || them.banned || them.resident) return { message: TRADE_LINES.cantTrade(them?.name ?? "That player"), status: 403 };
   if (them.id === me.id) return { message: TRADE_LINES.self, status: 400 };
   if (!TRADES.enabled && !(ctx.isAdmin(me) && ctx.isAdmin(them))) return { message: TRADE_LINES.off, status: 403 };
   // (An admin's locker holds a copy of every item and can open crates it's granted: admins trade only with each other, so nothing they
@@ -478,7 +475,7 @@ export function moveStatements(
     sql: `EXISTS (SELECT 1 FROM trades WHERE id = ? AND status = 'open' AND updated_at > ? AND version = ? AND a_ready = ? AND b_ready = ? AND ${o}_ok = ?)
       AND EXISTS (SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?)
       AND (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND closed_at IS NULL) = 2
-      AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status IN ('banned', 'review', 'pool'))`,
+      AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id IN (?, ?) AND status = 'banned')`,
     params: [t.id, now - TRADES.openHours * HOUR, t.version, t.version, t.version, t.version, t.a, t.b, t.a, t.b, t.a, t.b],
   };
   const also = (ours: { sql: string; params: unknown[] }): Stmt[] => [
@@ -636,10 +633,12 @@ export async function tradesDownload(sql: Sql, userId: string) {
  */
 export const cancelPairStatement = (meId: string, otherId: string, now: number): Stmt =>
   stmt(
-    "UPDATE trades SET status = 'canceled', ended_at = ?1, ended_by = ?2, updated_at = ?1 WHERE status = 'open' AND ((a = ?2 AND b = ?3) OR (a = ?3 AND b = ?2))",
+    // (Only one still fresh: a trade past TRADES.openHours has ended already, and its record keeps that.)
+    "UPDATE trades SET status = 'canceled', ended_at = ?1, ended_by = ?2, updated_at = ?1 WHERE status = 'open' AND updated_at > ?4 AND ((a = ?2 AND b = ?3) OR (a = ?3 AND b = ?2))",
     now,
     meId,
     otherId,
+    now - TRADES.openHours * HOUR,
   );
 
 /**

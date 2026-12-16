@@ -1044,7 +1044,8 @@ async function signInOnce(
     funnelStmt("signup", now),
     ...(extra.afterGuest ? [funnelStmt("signupAfterGuest", now)] : []),
   ]);
-  if (kind === "google") await adoptGoogleEmail(sql, id, extra.email, now);
+  // (A new account gets no way-in time: its email came with it, as an email sign-up's does. The delta review of #1438, low 1.)
+  if (kind === "google") await adoptGoogleEmail(sql, id, extra.email, null);
   return (await getUser(sql, id))!;
 }
 
@@ -1062,11 +1063,11 @@ async function keptIdentities(sql: Sql, u: User, now: number): Promise<User> {
  * A Google account brings its (verified) email to an account that has none, when no other account uses it: on every
  * Google sign-in, so accounts made before this, or made fresh by Google, get it too (admins and fair play match on it).
  */
-async function adoptGoogleEmail(sql: Sql, userId: string, email: string | null | undefined, now: number): Promise<boolean> {
+async function adoptGoogleEmail(sql: Sql, userId: string, email: string | null | undefined, now: number | null): Promise<boolean> {
   const e = cleanEmail(email);
   if (!e || (await sql.first("SELECT id FROM users WHERE email = ?", e))) return false;
   // (`way_in_at`: an email added is a new way in, as below: trading waits TRADES.wayInDays. The review of #1438, N2.)
-  await sql.run("UPDATE users SET email = ?, way_in_at = ? WHERE id = ? AND email IS NULL", e, now, userId);
+  await sql.run("UPDATE users SET email = ?, way_in_at = COALESCE(?, way_in_at) WHERE id = ? AND email IS NULL", e, now, userId);
   return true;
 }
 

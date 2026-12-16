@@ -273,27 +273,20 @@ describe("who may trade, and which copies", () => {
     expect(await openTrade(sql, bo, ann, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.accountCant, status: 403 });
   });
 
-  it("fair play's review or pool: no trading, nothing said about why; the other side reads it as can't trade (the review's N3)", async () => {
-    const { sql, ids } = await world();
-    const [ann, bo] = ids as [string, string];
-    await befriend(sql, ann, bo);
-    const hat = await copy(sql, ann);
-    const { id, version } = await readyTrade(sql, ann, bo, [hat], []);
-    await confirmTrade(sql, ann, id, { version }, ctx());
+  it("an account in fair play's review or pool trades as anyone does: no line or hold of its own (the pool is quiet)", async () => {
     for (const status of ["review", "pool"]) {
-      await sql.run("DELETE FROM fairplay_cases");
+      const { sql, ids } = await world();
+      const [ann, bo] = ids as [string, string];
+      await befriend(sql, ann, bo);
       await sql.run(`INSERT INTO fairplay_cases (${CASE_COLS}) VALUES (${CASE_VALS})`, ann, status);
-      expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.paused, status: 403 });
-      expect(await confirmTrade(sql, bo, id, { version }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.cantTrade("Ann") });
-      expect(await owner(sql, hat)).toBe(ann);
+      const hat = await copy(sql, ann);
+      const tube = await copy(sql, bo, "gift-tube");
+      const { id, version } = await readyTrade(sql, ann, bo, [hat], [tube]);
+      expect(await myTrades(sql, ann, ctx())).toMatchObject({ off: false, hold: null });
+      await confirmTrade(sql, bo, id, { version }, ctx());
+      expect(await confirmTrade(sql, ann, id, { version }, ctx())).toMatchObject({ ok: true, done: true });
+      expect([await owner(sql, hat), await owner(sql, tube)]).toEqual([bo, ann]);
     }
-    // (The move's own guard refuses too, whatever the read before it said.)
-    const accts = [(await ledgerAccount(sql, ann))!, (await ledgerAccount(sql, bo))!];
-    await sql.run("UPDATE trades SET b_ok = version WHERE id = ?", id);
-    await sql.batch(moveStatements({ id, a: ann, b: bo, version }, "b", accts, [{ item: hat, from: ann, to: bo }], T0, "n-review"));
-    expect(await owner(sql, hat)).toBe(ann);
-    await sql.run("DELETE FROM fairplay_cases");
-    expect(await confirmTrade(sql, bo, id, { version }, ctx())).toMatchObject({ ok: true, done: true });
   });
 
   it("once the switch is on, an admin trades only with admins (the review's M1); off, admin to admin as before", async () => {
@@ -553,6 +546,18 @@ describe("the review of #1438 (L1, L2, L3, L5, N2)", () => {
     await setReady(sql, ann, t.trade.id, { version: 2, ready: true }, ctx(T0 + 2));
     expect(await tradePulse(sql, bo, t.trade.id, T0 + 3)).toEqual({ version: 2, status: "open", at: T0 + 2, ready: { me: false, them: true }, confirmed: { me: false, them: false } });
     expect(await tradePulse(sql, ids[2]!, t.trade.id, T0)).toBeNull();
+  });
+
+  it("a new account, by email or by Google, has no way-in time; adding the other way in later sets it (the delta review's low 1)", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const byEmail = await signInWithIdentity(sql, null, "email", "fay@example.com", {}, T0);
+    const byGoogle = await signInWithIdentity(sql, null, "google", "g-gus", { email: "gus@gmail.com" }, T0);
+    const row = (id: string) => sql.first<{ email: string | null; way_in_at: number | null }>("SELECT email, way_in_at FROM users WHERE id = ?", id);
+    expect(await row(byEmail.id)).toEqual({ email: "fay@example.com", way_in_at: null });
+    expect(await row(byGoogle.id)).toEqual({ email: "gus@gmail.com", way_in_at: null });
+    await signInWithIdentity(sql, byEmail, "google", "g-fay", { email: "fay@example.com" }, T0 + DAY);
+    expect((await row(byEmail.id))!.way_in_at).toBe(T0 + DAY);
   });
 
   it("a Google account's email adopted by an account sets the way-in time too (N2)", async () => {

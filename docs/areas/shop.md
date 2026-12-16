@@ -27,9 +27,10 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   other open trade. Holds (core `traderHold`, `copyTradeableAt`; an admin skips the device and way-in waits): an email on the account, a device signed in `sessionHours` (72), no email or
   Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
   waits `receivedDays` (7). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
-  Weekly Cup chest's item), a crate in `lockedCrates`, residents, an account in fair play's review or pool (told only "Trading is paused");
-coin-shop items, coins, crates, keys and tokens aren't copies. Once the switch is on, an admin trades only with admins (an admin's locker
-can make free copies: the review of #1438, M1). Unfriending or blocking cancels the pair's open trade, and a trade shows the other's
+  Weekly Cup chest's item), a crate in `lockedCrates`, residents; coin-shop items, coins, crates, keys and tokens aren't copies. An account
+in fair play's review or pool trades like anyone until a ban (the pool is quiet: no gate or line only it meets; the delta review of #1438).
+Once the switch is on, an admin trades only with admins (an admin's locker can make free copies: the review of #1438, M1). **Before an
+account comes off ADMIN_EMAILS, delete it or clear its locker**: the copies it made as an admin would become tradeable. Unfriending or blocking cancels the pair's open trade, and a trade shows the other's
 locker only while they're friends. Both sides' open trades count toward `openPerAccount`. Open trades
   end after `openHours` (72) unchanged; records go after `keepDays` (400) (`pruneTrades`, the 15-minute schedule). Routes: `GET/POST
   /api/trades`, `GET/PUT /api/trades/ID`, `GET /api/trades/ID/pulse` (an open window's one-row check: read the trade again only when its

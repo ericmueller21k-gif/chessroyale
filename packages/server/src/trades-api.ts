@@ -29,11 +29,17 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
   if (!me) return json({ message: "No account on this device yet." }, 401);
   if (!isSignedIn(me)) return json({ message: TRADE_LINES.signIn }, 401);
   const now = Date.now();
+  const parts = path.split("/").slice(3);
+  const [id, action] = parts as [string | undefined, string | undefined];
+  // (An open window's pulse: the account's session read once (accountOf, above), then its one trade row; nothing else. The delta review's
+  // nit 2.)
+  if (request.method === "GET" && id && action === "pulse" && parts.length === 2 && /^[a-f0-9]{24}$/.test(id)) {
+    const p = await tradePulse(sql, me.id, id, now);
+    return p ? json(p) : json({ message: TRADE_LINES.gone }, 404);
+  }
   const token = readCookie(request, SESSION_COOKIE);
   const session = token ? await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token)) : null;
   const ctx: TradeCtx = { now, sessionAt: session?.created_at ?? null, isAdmin: (u) => isAdmin(env, u) };
-  const parts = path.split("/").slice(3);
-  const [id, action] = parts as [string | undefined, string | undefined];
   const body = request.method === "GET" ? null : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
   const answer = (r: TradeAnswer) => (r.ok ? json({ trade: r.trade, ...(r.done ? { done: true } : {}) }) : json({ message: r.message, ...(r.trade ? { trade: r.trade } : {}) }, r.status));
 
@@ -50,10 +56,6 @@ export async function handleTradesApi(request: Request, env: AccountEnv & AdminE
     }
     if (request.method === "PUT") return answer(await setOffer(sql, me.id, id, body, ctx));
     return json({ message: "Not found" }, 404);
-  }
-  if (action === "pulse" && request.method === "GET") {
-    const p = await tradePulse(sql, me.id, id, now);
-    return p ? json(p) : json({ message: TRADE_LINES.gone }, 404);
   }
   if (request.method !== "POST") return json({ message: "Not found" }, 404);
   if (action === "ready") return answer(await setReady(sql, me.id, id, body, ctx));

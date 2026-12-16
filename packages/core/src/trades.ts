@@ -81,7 +81,6 @@ export const TRADE_LINES = {
   notFriends: "You can only trade with friends.",
   cantTrade: (name: string) => `${name} can't trade right now.`,
   accountCant: "This account can't trade.",
-  paused: "Trading is paused on your account for now.",
   adminsOnly: "Admin accounts trade only with other admin accounts.",
   self: "That's you.",
   held: (day: string) => `Tradeable ${day}`,
