@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~15:35Z: ERIC: RANK-UP MOMENT (his design)
+- Division up = small bounce only; new tier = a big container: crate light from all sides in the new tier's color, builds to a gradient, bursts, new emblem + name. Eric wants a RECORDING when done.
+- Helper session_01JuCWRsFKA8nsmb4Me7k46L (Opus high, targeted; brief rank-up-moment.md; branch claude/rank-up-moment; videos to stills/rank-up).
+- Proposed next (no answer yet): core-mode polish pass, then the launch safety pack (xhigh alone), rare-item borders and preview.
+
 ## Dec 16 ~04:15Z: #1439 MERGED (friend trades screens; switch still off)
 - Fix head dab30813 (all review findings fixed; I read the diff), its run 1436/0/0/0 flaky; merge d33556b6. Unsubscribed. Main d33556b6: 1436/0/0, 0 flaky; LIVE (built 04:16Z).
 - Friend trades are fully built. To switch on (TRADES.enabled): Eric glances at Stripe's restricted list; Eric's tryout with two admin friend accounts (admins can trade now, switch off).
