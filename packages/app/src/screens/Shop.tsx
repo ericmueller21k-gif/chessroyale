@@ -256,7 +256,7 @@ const POP = {
  * (0 since Dec 3), every card and the bundle wear its red ribbon ("50% OFF") and their pills strike the full price through beside the
  * discounted one. `onCrates`: the Crates tab, where what you bought waits to be opened.
  */
-function ShopPage({ onCrates }: { onCrates: () => void }) {
+export function ShopPage({ onCrates, extra }: { onCrates: () => void; extra?: JSX.Element }) {
   const [pop, setPop] = useState<keyof typeof POP | Offer | null>(null);
   const ribbon = discountLabel();
   const tap = (id: Offer) => (offerOnSale(id) ? () => (play("menuSelect"), setPop(id)) : () => setPop("soon"));
@@ -311,6 +311,8 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
             <Price id={id} onTap={tap(id)} />
           </div>
         ))}
+        {/* (MOCKUP ONLY, scoresheet-mock.tsx: the Scoresheet's card.) */}
+        {extra}
       </div>
       </div>
       {pop === "soon" || pop === "limited" ? <ShopPop text={POP[pop]} onClose={() => setPop(null)} /> : pop && <BuyPop offer={pop} onClose={() => setPop(null)} onCrates={onCrates} />}

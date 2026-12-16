@@ -50,6 +50,16 @@ export const SCENES: readonly Scene[] = [
   { id: "trade", name: "Friend trade: the trade page", view: "trade" },
   { id: "trade-final", name: "Friend trade: Check your trade", view: "tradeFinal" },
   { id: "trade-gift", name: "Friend trade: a gift", view: "tradeGift" },
+  // (MOCKUP ONLY, branch claude/scoresheet-mockup: Scoresheets. scoresheet-mock.tsx.)
+  { id: "scoresheet-card", name: "Scoresheet mockup: the item card", view: "ssCard" },
+  { id: "scoresheet-card-ride", name: "Scoresheet mockup: a rider's card", view: "ssCardRide" },
+  { id: "scoresheet-locker", name: "Scoresheet mockup: the Locker", view: "ssLocker" },
+  { id: "scoresheet-end", name: "Scoresheet mockup: the end page's row", view: "ssEnd" },
+  { id: "scoresheet-shop", name: "Scoresheet mockup: the shop's card", view: "ssShop" },
+  { id: "scoresheet-buy-stat", name: "Scoresheet mockup: buy, pick the stat", view: "ssBuyStat" },
+  { id: "scoresheet-buy-copy", name: "Scoresheet mockup: buy, pick the item", view: "ssBuyCopy" },
+  { id: "scoresheet-buy-confirm", name: "Scoresheet mockup: buy, confirm", view: "ssBuyConfirm" },
+  { id: "scoresheet-buy-done", name: "Scoresheet mockup: buy, done", view: "ssBuyDone" },
 ];
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;

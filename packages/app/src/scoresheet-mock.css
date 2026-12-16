@@ -1,0 +1,297 @@
+/* MOCKUP ONLY (branch claude/scoresheet-mockup): Scoresheets. scoresheet-mock.tsx. */
+
+/* A stat's mark: the game's pieces at text size, or notation. */
+.ss-mark-sym {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0;
+  height: 1.5em;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-weight: 900;
+  line-height: 1;
+}
+.ss-mark-sym img {
+  width: 1.5em;
+  height: 1.5em;
+  display: block;
+}
+.ss-mark-sym.ss-many img + img {
+  margin-left: -0.75em;
+}
+.ss-mark-sym .ss-x {
+  margin-left: -0.15em;
+  font-size: 1.05em;
+}
+.ss-mark-sym .ss-text {
+  min-width: 1.5em;
+  text-align: center;
+  font-size: 1.05em;
+}
+.ss-mark-sym .glyph {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+/* The item card's plate: a strip of scoresheet paper (cream, ruled), the same in light and dark (it sits on the blue window). */
+.ss-plate {
+  box-sizing: border-box;
+  position: relative;
+  width: min(250px, 100%);
+  margin: 4px 0 2px;
+  padding: 14px 10px 6px;
+  border: 2px solid #3a2405;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 21px, rgba(201, 130, 12, 0.35) 21px 22px) 0 14px / 100% 100% no-repeat,
+    #fff8e6;
+  color: #3a2405;
+  box-shadow: 2px 2px 0 #0b0b1a;
+}
+.ss-plate-head {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 3px 8px 2px;
+  border: 2px solid #6b3f0a;
+  border-radius: 4px;
+  background: #c9820c;
+  font: 8px/1 "Press Start 2P", ui-monospace, monospace;
+  color: #fff;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ss-plate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+}
+.ss-plate-name {
+  flex: 1;
+  min-width: 0;
+}
+.ss-plate-count {
+  font: 14px/1 "Press Start 2P", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tile's corner mark: bottom left, the one corner a locker tile leaves free (Worn top left, ×N or Admin top right, the
+   magnifier on the right). */
+.ss-glyph {
+  display: block;
+  width: 14px;
+  height: 16px;
+}
+.ss-corner {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  border-radius: 5px;
+  background: #3a2405;
+  box-shadow: 0 0 0 1.5px #c9820c;
+}
+
+/* The shop's card art. */
+.ss-card-art {
+  width: 64px;
+  height: 64px;
+  display: block;
+  margin: auto;
+}
+
+/* The buy pop-up: one size through every step (as BuyPop), the step's body scrolling inside if it must. */
+.ss-pop {
+  box-sizing: border-box;
+  width: min(380px, 100%);
+  height: min(600px, calc(100dvh - 24px));
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  align-content: stretch;
+}
+.ss-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 8px/1 "Press Start 2P", ui-monospace, monospace;
+  color: #8f9bd6;
+}
+.ss-steps li {
+  padding: 4px 6px;
+  border: 2px solid #3a4a9e;
+  border-radius: 4px;
+}
+.ss-steps li.on {
+  border-color: #fde047;
+  color: #fde047;
+}
+.ss-steps li.past {
+  color: #c7d2fe;
+}
+.ss-say {
+  height: calc(3 * 1.35em);
+}
+.ss-pop-confirm .ss-say,
+.ss-pop-done .ss-say {
+  height: calc(5 * 1.35em);
+  font-size: 14px;
+}
+.ss-say span {
+  font-weight: 600;
+  color: #e0e7ff;
+}
+.ss-body {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.ss-pick {
+  display: grid;
+  gap: 8px;
+}
+.ss-pick-head {
+  margin: 2px 0 4px;
+  font: 8px/1 "Press Start 2P", ui-monospace, monospace;
+  color: #c7d2fe;
+  text-align: left;
+}
+.ss-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.ss-stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 3px 8px 3px 4px;
+  border: 2px solid #3a2405;
+  border-radius: 7px;
+  background: #fff8e6;
+  color: #3a2405;
+  font: 800 12.5px/1.1 inherit;
+  font-family: inherit;
+  text-align: left;
+}
+.ss-stat .ss-mark-sym {
+  font-size: 13px;
+}
+.ss-stat.on {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px #fde047;
+}
+.ss-stat:disabled {
+  opacity: 0.45;
+}
+.ss-copy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.ss-copy {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 2px 5px;
+  border: 2px solid var(--line, #3a4a9e);
+  border-radius: 9px;
+  background: #fffdf7;
+  color: #1d1d1f;
+  font-family: inherit;
+}
+.ss-copy.frame-gold,
+.ss-copy.frame-diamond {
+  border-color: transparent;
+  background:
+    linear-gradient(#fffdf7, #fffdf7) padding-box,
+    var(--frame) border-box;
+}
+.ss-copy.on {
+  outline: 3px solid #fde047;
+  outline-offset: 1px;
+}
+.ss-copy:disabled {
+  opacity: 0.45;
+}
+.ss-copy-art {
+  width: 52px;
+  height: 52px;
+}
+.ss-copy-art > * {
+  width: 100%;
+  height: 100%;
+}
+.ss-copy-name {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.ss-copy-line {
+  font-size: 10px;
+  color: #555;
+}
+.ss-copy-glyph {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+}
+.ss-confirm {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+.ss-confirm-art {
+  width: 84px;
+  height: 84px;
+  padding: 6px;
+  border-radius: 12px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tier) 30%, #13207a) 0%, #0a1150 75%);
+  border: 3px solid var(--line, #3a4a9e);
+}
+.ss-confirm-art > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* The end page's row: a quest row's grid, the stat's count where the bar and count go. */
+.ss-es-row {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  border-color: #c9820c;
+  background: rgba(255, 248, 230, 0.9);
+}
+.ss-es-pic > * {
+  width: 30px;
+  height: 30px;
+}
+.ss-es-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 11px/1 "Press Start 2P", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.ss-es-count .ss-mark-sym {
+  font-size: 12px;
+}
+.ss-es-plus {
+  min-width: 2.4em;
+  text-align: right;
+}
+.ss-inline {
+  display: inline-block;
+  width: 11px;
+  height: 13px;
+  vertical-align: -2px;
+}

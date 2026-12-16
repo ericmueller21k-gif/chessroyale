@@ -27,6 +27,7 @@ import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { TradePage } from "./components/Trade.tsx";
+import { ScoresheetBuyScene, ScoresheetCardScene, ScoresheetLockerScene, setScoresheetEndRow } from "./scoresheet-mock.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
@@ -456,6 +457,16 @@ export const VIEWS: Record<string, () => VNode> = {
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),
+  // (MOCKUP ONLY: Scoresheets, scoresheet-mock.tsx.)
+  ssCard: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetCardScene /></FrontFrame>,
+  ssCardRide: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetCardScene which="ride" /></FrontFrame>,
+  ssLocker: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetLockerScene /></FrontFrame>,
+  ssEnd: () => (setScoresheetEndRow(true), <DuelScene step="win" />),
+  ssShop: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="page" /></FrontFrame>,
+  ssBuyStat: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="stat" /></FrontFrame>,
+  ssBuyCopy: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="copy" /></FrontFrame>,
+  ssBuyConfirm: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="confirm" /></FrontFrame>,
+  ssBuyDone: () => <FrontFrame page="shop" nav={NO_NAV}><ScoresheetBuyScene step="done" /></FrontFrame>,
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

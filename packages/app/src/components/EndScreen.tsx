@@ -15,6 +15,7 @@ import { QuestPicture } from "./QuestsOverlay.tsx";
 import { BarRow, fmt, rankColor, unit, type TrackRefs } from "./RankBar.tsx";
 import { RankUp } from "./RankUp.tsx";
 import { RewardBox } from "./RewardBox.tsx";
+import { ScoresheetEndRowView } from "../scoresheet-mock.tsx";
 import { pixelCentered } from "../pixel-type.ts";
 import { play, questSound, warmSounds, xpPing } from "../sound.ts";
 // (Its stylesheet, end-screen.css, is imported in main.tsx after styles.css: home draws its rank row (RankBar.tsx) from it, so it loads with the
@@ -309,6 +310,8 @@ function QuestRows({ moves, box, line, day = false }: { moves: readonly (QuestMo
           );
         })
       )}
+      {/* (MOCKUP ONLY: a Scoresheet's row, scoresheet-mock.tsx.) */}
+      <ScoresheetEndRowView />
     </div>
   );
 }
