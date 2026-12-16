@@ -61,3 +61,26 @@ plus riders and the Transcendent spin's items. "Tap your piece" = the player's p
 (it hides the pops). Overwriting a forged slot resets that count to 0 (the confirm says so); the unboxed slot can't be overwritten. Paid
 random forge = a paid loot box: odds shown, off in Belgium, like crates.
 Open to Eric: 5 tier names but 4 prices; whether a forger's stat is random from its tier's pool or picked.
+
+## Eric's answers (Dec 16 night, verbatim)
+"Random for all, but let's do this, just one buy option, but a chance at silver gold platinum or transcendent (2%) split the others up
+however you'd like. I don't like your ideas for it, maybe let's do 4 for now, also better idea, it takes up 3 slots, if you happen to have
+a crate opened etching then it bypasses the limit and you have 4/3 showing. So transcendenta would be the following "queen's guard" "rook
+something" knight something etc, come up with the names. Each tracks total captures, total moves, checks handed out, . For the other tiers
+they may contain one of these but this allows you to break past the total barrier"
+
+## THE DESIGN NOW (director's reading + calls, Dec 16; supersedes the shop parts above)
+- Name for one: an **etching** (Eric's word). The item's card says "Scoresheet" over its etchings.
+- **One buy: the Forge** from the walrus, a single price (FORGE.price, start 500 coins; tunable). Random tier: Silver 60%, Gold 28%,
+  Platinum 10%, Transcendent 2%. A paid random reward: odds shown, off in Belgium (crateBuyingHere), like crates.
+- **Single etchings** (Silver, Gold, Platinum: one stat each, random from that tier's pool):
+  - Silver: Pawns taken, Knights taken, Bishops taken, Rooks taken, Wins, Pawn captures.
+  - Gold: Queens taken, Pieces taken, Knight captures, Bishop captures, Rook captures, Checkmates, Promotions.
+  - Platinum: Queen captures, King captures, En passant, Underpromotions, Bosses beaten.
+- **Transcendent etchings** (4, one per piece; three counts each: captures by that piece, moves by that piece, checks given by that
+  piece): **Queen's Guard** (Eric's), **Rook's Rampart**, **Knight Errant**, **Bishop's Mitre**.
+- **Slots: 3 per item.** A crate-opened etching (Legendary, Mythic, riders, the top spin: 25% chance, same tier odds) is the item's own,
+  shown in game, and can't be overwritten. Forged: up to 2 singles. A Transcendent forged takes all 3 slots, so with a crate one the item
+  shows 4/3. Forging onto a full item: pick what to overwrite (a Transcendent overwrites both forged singles; a single over a forged
+  Transcendent replaces it). The confirm names what's lost; a count overwritten is gone. No exact duplicate on one item.
+- Only Legendary and Mythic items, riders and top-spin items can be forged.
