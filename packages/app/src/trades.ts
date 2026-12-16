@@ -23,7 +23,7 @@ export function onTradesChange(fn: () => void): () => void {
 /** Whether trading is open to you: the switch, or (while it's off) an admin. A signed-in account only. */
 export function tradingOn(): boolean {
   const p = account().profile;
-  return !!p?.user.signedIn && (TRADES.enabled || !!p.admin);
+  return !!p?.user?.signedIn && (TRADES.enabled || !!p.admin);
 }
 
 /** Trades waiting for you (core tradeWaiting), all of them or with one friend. */
@@ -50,7 +50,7 @@ export async function loadTrades(): Promise<void> {
 
 function syncAccount() {
   const p = account().profile;
-  const key = p?.user.signedIn ? p.user.id : null;
+  const key = p?.user?.signedIn ? p.user.id : null;
   if (key === forAccount) return;
   forAccount = key;
   trades = [];

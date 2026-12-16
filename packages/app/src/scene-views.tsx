@@ -457,7 +457,7 @@ function tradeScene(kind: "trade" | "final" | "gift") {
   const give = [TRADE_MINE[1]!, TRADE_MINE[5]!];
   const t: TradeView = {
     id: "0123456789abcdef01234567",
-    with: { id: "maya", name: "Maya", icon: "♟" },
+    with: { id: "maya", name: "Maya", icon: "" },
     status: "open",
     version: 4,
     give,

@@ -17,7 +17,8 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   on (its items are free: "Get · Free"; the "free while we test" note is gone since Nov 9). The pawn hats it used to sell are Beta crate items now (Oct 11, 2026); the shop
   is kept for God King packs and, later, things like boss and attack animations.
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
-  core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens wait for Eric's pick of the mockups on branch `stills/friend-trades`):
+  core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
+  [2026-12-16-friend-trades-screens.md](../decisions/2026-12-16-friend-trades-screens.md)):
   two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still accepts). Any money is between
   them, off our site. Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
   a side; every change makes a new version and clears both Ready and both confirmations; both Ready, each confirms that version, and the
@@ -36,7 +37,18 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   /api/trades`, `GET/PUT /api/trades/ID`, `GET /api/trades/ID/pulse` (an open window's one-row check: read the trade again only when its
   version or last change moves), `POST /api/trades/ID/ready|confirm|cancel`; changes have their own burst limit
   (`CAPACITY.rateLimits.trades`). **Belgium** (`TRADES.noCrateBuying`): coins don't buy crates or crate keys there (`/api/shop/crate`,
-  `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the cards aren't greyed yet: the screens' step).
+  `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the Handbook's Crates and the terms say so).
+  **The screens** (`components/Trade.tsx`, `trade.css`, app `trades.ts`): the friend's profile has **Trade** under Challenge and the friend
+  button (greyed until you're friends; shown only where trading is open to you), with the count of their trades waiting for you (core
+  `tradeWaiting`); the same count joins the Friends badge (`friendsBadge`) and their row in Friends. Trade opens the trade page as a page
+  layer over the profile, in the shop's frame and the Locker's gold: on a computer the middle column (the side menu and the right column
+  stay), on a phone the whole screen. YOU GIVE and <NAME> GIVES side by side, each with its Ready, in fixed slots; your locker under them,
+  where a tap puts a copy in or takes it out (each side adds only its own); a copy that can't go in stays in place, greyed, with "Tradeable
+  <day>" or "Can't be traded" (admin copies too). Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
+  or Confirm; a gift reads "Gift to <name>" / "Ready to send" / "Send gift", and the receiver's "A gift from <name>" / "Accept gift". The page
+  asks `GET /api/trades/ID/pulse` every `TRADES.pollMs` and reads the trade again only when it moved; each change tells the other's app at
+  once (the live line's inbox). The Handbook's **Trades** section and the terms' lines show once `TRADES.enabled` is on (only what's live).
+  Scenes `trade`, `trade-final`, `trade-gift` (scenes.ts) for the sizes page and `key-sizes.mjs`.
 - **Item returns** (payments PR 9, Dec 2; [payments.md](payments.md)): an account may return 2 coin shop items in all, for life, each for
   the coins it cost (Purchases → Item returns). A returned item can be bought again: the buy's ledger op is `shop:<ledger id>:<item>`,
   then `…:r<n>` after its n-th return (purchases.ts `shopOpId`; accounts.ts `buyItem`).
