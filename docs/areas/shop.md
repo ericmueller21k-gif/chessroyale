@@ -24,7 +24,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
   a leg into the receiver, guarded on each copy still its giver's, the trade's version, both Ready, the other's confirmation, still friends,
   neither closed nor banned; worn copies taken off; `items.got_at` set). A copy that moved meanwhile moves nothing and is taken out of any
-  other open trade. Holds (core `traderHold`, `copyTradeableAt`): an email on the account, a device signed in `sessionHours` (72), no email or
+  other open trade. Holds (core `traderHold`, `copyTradeableAt`; an admin skips the device and way-in waits): an email on the account, a device signed in `sessionHours` (72), no email or
   Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
   waits `receivedDays` (7). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
   Weekly Cup chest's item), a crate in `lockedCrates`, residents; coin-shop items, coins, crates, keys and tokens aren't copies. Open trades

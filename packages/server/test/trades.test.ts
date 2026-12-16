@@ -235,17 +235,30 @@ describe("who may trade, and which copies", () => {
     expect(TRADES.enabled).toBe(false);
     expect(await openTrade(sql, ann, bo, ctx(T0, { isAdmin: () => false }))).toMatchObject({ ok: false, message: TRADE_LINES.off });
     expect(await openTrade(sql, ann, bo, ctx(T0, { isAdmin: (u) => u.email === "ann@example.com" }))).toMatchObject({ ok: false, message: TRADE_LINES.off });
-    // A device signed in less than TRADES.sessionHours ago.
-    const fresh = await openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - HOUR }));
+    // A device signed in less than TRADES.sessionHours ago (an admin skips this wait: Eric's second account for trying it).
+    const notAdmins = { isAdmin: () => false };
+    const switchOn = async <T>(f: () => Promise<T>) => {
+      (TRADES as { enabled: boolean }).enabled = true;
+      try {
+        return await f();
+      } finally {
+        (TRADES as { enabled: boolean }).enabled = false;
+      }
+    };
+    expect(await openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - HOUR }))).toMatchObject({ ok: true });
+    await sql.run("UPDATE trades SET status = 'canceled'");
+    const fresh = await switchOn(() => openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - HOUR, ...notAdmins })));
     expect(fresh).toMatchObject({ ok: false, message: TRADE_LINES.newSignIn(tradeDay(T0 - HOUR + TRADES.sessionHours * HOUR)) });
-    expect(await openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - TRADES.sessionHours * HOUR }))).toMatchObject({ ok: true });
-    // A way in added in the last TRADES.wayInDays.
+    expect(await switchOn(() => openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - TRADES.sessionHours * HOUR, ...notAdmins })))).toMatchObject({ ok: true });
+    // A way in added in the last TRADES.wayInDays (an admin skips it too).
     await sql.run("UPDATE users SET way_in_at = ? WHERE id = ?", T0 - DAY, ann);
-    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.wayIn(tradeDay(T0 - DAY + TRADES.wayInDays * DAY)) });
-    expect(await openTrade(sql, ann, bo, ctx(T0 + TRADES.wayInDays * DAY))).toMatchObject({ ok: true });
+    expect(await switchOn(() => openTrade(sql, ann, bo, ctx(T0, notAdmins)))).toMatchObject({ ok: false, message: TRADE_LINES.wayIn(tradeDay(T0 - DAY + TRADES.wayInDays * DAY)) });
+    expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: true });
+    expect(await switchOn(() => openTrade(sql, ann, bo, ctx(T0 + TRADES.wayInDays * DAY, notAdmins)))).toMatchObject({ ok: true });
     // No email on the account.
     await sql.run("UPDATE users SET email = NULL, google_sub = 'g-ann' WHERE id = ?", ann);
     expect(await openTrade(sql, ann, bo, ctx(T0 + 30 * DAY))).toMatchObject({ ok: false, message: TRADE_LINES.email });
+    expect(await switchOn(() => openTrade(sql, ann, bo, ctx(T0 + 30 * DAY, notAdmins)))).toMatchObject({ ok: false, message: TRADE_LINES.email });
     // A closed or banned friend: can't trade.
     await sql.run("UPDATE users SET closed_at = ? WHERE id = ?", T0, bo);
     expect(await openTrade(sql, ann, bo, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.cantTrade("Bo") });

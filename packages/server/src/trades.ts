@@ -179,16 +179,25 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
   if (them.id === me.id) return { message: TRADE_LINES.self, status: 400 };
   if (!TRADES.enabled && !(ctx.isAdmin(me) && ctx.isAdmin(them))) return { message: TRADE_LINES.off, status: 403 };
   if (!(await areFriends(sql, me.id, them.id))) return { message: TRADE_LINES.notFriends, status: 403 };
-  const hold = traderHold({ email: me.email, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at }, ctx.now);
+  const hold = holdOf(me, ctx);
   if (hold) return { message: holdLine(hold), status: 403 };
   return null;
 }
+
+/**
+ * Someone's own hold (core traderHold). An admin skips the new device's and the new way in's waits (the email still counts), so Eric can
+ * try trades on the live site with a second admin account signed in today; an admin account is ours, and its sign-in is checked anyway.
+ */
+const holdOf = (me: Pick<Party, "email" | "way_in_at">, ctx: TradeCtx): TraderHold | null => {
+  const h = traderHold({ email: me.email, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at }, ctx.now);
+  return h && h.kind !== "email" && ctx.isAdmin(me) ? null : h;
+};
 
 /** Your own hold, if any (the window shows it before you try): the switch first, then core traderHold. */
 export async function myTradeHold(sql: Sql, userId: string, ctx: TradeCtx): Promise<{ off: boolean; hold: TraderHold | null }> {
   const me = await party(sql, userId);
   if (!me) return { off: !TRADES.enabled, hold: { kind: "email", until: null } };
-  return { off: !TRADES.enabled && !ctx.isAdmin(me), hold: traderHold({ email: me.email, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at }, ctx.now) };
+  return { off: !TRADES.enabled && !ctx.isAdmin(me), hold: holdOf(me, ctx) };
 }
 
 /** A trade as one of its people sees it. */
