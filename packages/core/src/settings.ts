@@ -5274,6 +5274,38 @@ export const PAYMENTS = {
 } as const;
 
 /**
+ * Friend trades (Eric, Dec 14 and 16; docs/decisions/2026-12-16-friend-trades.md; core trades.ts, server trades.ts): two friends move
+ * locker copies to each other, a trade both ways or a gift one way. Any money is between them, off our site: we sell no items, take no
+ * fee and pay nothing out. The server's rules read these; the app shows the same numbers.
+ */
+export const TRADES = {
+  /** The switch. Off: only admins trade (both sides), so Eric can try it on the live site first. */
+  enabled: false,
+  /** Copies a side at most (the window's fixed slots). */
+  maxItems: 6,
+  /** A device trades once its sign-in is this old (a new sign-in, a thief's included, waits; the owner has time to notice). */
+  sessionHours: 72,
+  /** No trading for this long after an email or a Google account is added to the account (a new way in). */
+  wayInDays: 7,
+  /** A copy that came into a locker after a coin purchase waits this long from that purchase (a card dispute comes mostly in a month). */
+  boughtDays: 30,
+  /** A copy got by a trade waits this long before it can be traded on (a stolen account's items stay where support can find them). */
+  receivedDays: 7,
+  /** An open trade nobody has changed for this long ends (expired). */
+  openHours: 72,
+  /** Open trades an account may be in at once. */
+  openPerAccount: 10,
+  /** How long a finished trade's record is kept (a stolen account's case is looked into by hand: it covers a late card dispute too). */
+  keepDays: 400,
+  /** Crates whose items never trade (the Welcome Crate's ride is everyone's starter, always left out: core trades.ts NEVER_CRATES). */
+  lockedCrates: [] as readonly string[],
+  /** Countries (Cloudflare's code) where coins don't buy crates or crate keys (Belgium: paid crates with tradeable items are gambling there). */
+  noCrateBuying: ["BE"] as readonly string[],
+  /** How often an open trade window asks for the other side's changes. */
+  pollMs: 3000,
+} as const;
+
+/**
  * Quick chat in matches and in the lobby before them (preset phrases and emoji only; see DECISIONS.md, "Quick chat
  * in matches" and "Lobby chat"). The server enforces the limits; the app mirrors them to gray out its buttons.
  */
@@ -5919,6 +5951,8 @@ export const CAPACITY = {
     friends: { limit: 30, windowMs: 60_000 },
     /** The friends page's player search, per account (a search asks after a pause in typing: FRIENDS.searchDebounceMs). */
     search: { limit: 40, windowMs: 60_000 },
+    /** Friend trades' changes (an offer, Ready, Confirm, Cancel), per account; an open window's reads aren't counted here. */
+    trades: { limit: 60, windowMs: 60_000 },
   },
 } as const;
 

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, XP, dollars } from "@chessroyale/core";
+import { AGE_GATE, CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PAYMENTS, RANKED_1V1, SUPPORT_EMAIL, TRADES, XP, dollars } from "@chessroyale/core";
 import { countryNames } from "../handbook/content.ts";
 
 /**
@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 14, 2026";
+export const UPDATED = "December 16, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -249,6 +249,12 @@ export function Privacy() {
         kept={`friends and blocks until you remove them or delete your account; a request until it's answered, or ${FRIENDS.requestDays} days; an invite ${FRIENDS.inviteMinutes} minutes.`}
       />
       <Item
+        title="Trades"
+        what={<p>The trades you make with friends: who with, what each of you gave, and when.</p>}
+        why="to move the items between your lockers, and to look into a trade made from an account someone else got into."
+        kept={`an open trade until it's finished, canceled, or left unchanged for ${TRADES.openHours / 24} days; a finished trade's record for ${TRADES.keepDays} days.`}
+      />
+      <Item
         title="Fair play"
         what={
           <p>
@@ -418,7 +424,7 @@ export function Privacy() {
           <strong>We keep, without you,</strong> your match results under one shared "deleted" account, with only the day and no name,
           so the game's numbers stay right, and your ranked 1 v 1 games, so your opponents' games stay whole. Your rank points and hidden
           rating in each of those games go when its moves do. The record of
-          changes to coins and items stays, naming nobody. A match you're in shows your name to its players until it closes. Your purchases and refunds stay as sales records, as Purchases says above.
+          changes to coins and items stays, naming nobody, and so do the records of your trades, for the friends you traded with. A match you're in shows your name to its players until it closes. Your purchases and refunds stay as sales records, as Purchases says above.
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your

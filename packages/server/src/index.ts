@@ -47,6 +47,8 @@ import { REGION_HINT, queueName, regionOf } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
 import { handleFriendsApi } from "./friends-api.ts";
+import { handleTradesApi } from "./trades-api.ts";
+import { pruneTrades } from "./trades.ts";
 import { handleLadder } from "./ladder.ts";
 import { countCall, countRoute, opsStats, routeOf } from "./ops.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
@@ -167,6 +169,8 @@ export default {
           .catch(failed("replays"));
         // Chat moderation's decisions past keeping (chat-mod.ts).
         await pruneChatMod(sql, Date.now()).catch(failed("chat"));
+        // Friend trades: open ones nobody changed in TRADES.openHours end, records past TRADES.keepDays go (trades.ts).
+        await pruneTrades(sql, Date.now()).catch(failed("trades"));
         // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
         // player in a fair-play review).
         await purgeDuelGames(sql, Date.now()).catch(failed("duels"));
@@ -269,6 +273,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
       play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party"),
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),
       search: request.method === "GET" && url.pathname === "/api/friends/search",
+      trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
     },
     t,
     rawEnv.LOAD_TEST === "1",
@@ -382,6 +387,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Friends and invites: /api/friends (friends-api.ts).
     const friends = await handleFriendsApi(request, env, waitUntil);
     if (friends) return friends;
+    // Friend trades: /api/trades (trades-api.ts, Dec 16).
+    const trades = await handleTradesApi(request, env, waitUntil);
+    if (trades) return trades;
     // GET /api/ladder?mode=1v1: the season ladder's top 200 and your place (ladder.ts; the rows kept a minute in this Worker).
     const ladder = await handleLadder(request, env);
     if (ladder) return ladder;

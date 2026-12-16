@@ -553,6 +553,54 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
 }
 
 /**
+ * Copies moving between two accounts in one op (friend trades, Dec 16; trades.ts moveStatements), for a caller's own batch, as opStatements:
+ * for each copy a leg out of its giver's ledger account and a leg into its receiver's, so each account's sums stay its balances (the daily
+ * check covers trades with no change). The first leg goes in only if `op.when` holds, every copy is still its giver's, both ledger ids
+ * are still theirs, and the op isn't there yet (`op.id`: a retry or a race moves the copies once). Every other write goes in only if that
+ * first leg is this attempt's: the rest of the legs, the copies taken off if worn, each copy's owner set to its receiver with `got_at`
+ * (when a trade brought it), and `op.also`'s rows.
+ */
+export function moveCopiesStatements(
+  op: Pick<Op, "id" | "reason" | "now" | "also"> & { when: Cond; source: string },
+  accounts: readonly LedgerAccount[],
+  moves: readonly { item: string; from: string; to: string }[],
+  nonce: string,
+): Stmt[] {
+  if (!moves.length) throw new Error(`ledger: op ${op.id} moves no copies`);
+  const account = (u: string) => {
+    const a = accounts.find((x) => x.user === u);
+    if (!a) throw new Error(`ledger: op ${op.id} has no ledger id for ${u}`);
+    return a.account;
+  };
+  const ours = cond("EXISTS (SELECT 1 FROM ledger WHERE op_id = ? AND leg = 0 AND nonce = ?)", op.id, nonce);
+  const owned = JSON.stringify(moves.map((m) => ({ i: m.item, f: m.from })));
+  const legs = moves.flatMap((m) => [
+    { account: account(m.from), item: m.item, delta: -1 },
+    { account: account(m.to), item: m.item, delta: 1 },
+  ]);
+  const row = (l: (typeof legs)[number], i: number) => [op.id, i, l.account, "item", l.item, l.delta, op.reason, op.source, op.now, nonce];
+  const [first, ...rest] = legs;
+  const theirs = accounts.map(() => "EXISTS (SELECT 1 FROM ledger_accounts WHERE user_id = ? AND account = ?)").join(" AND ");
+  return [
+    stmt(
+      `INSERT INTO ledger (${COLS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE (SELECT COUNT(*) FROM items i JOIN json_each(?) j ON i.id = json_extract(j.value, '$.i') AND i.user_id = json_extract(j.value, '$.f')) = ?
+         AND ${theirs} AND (${op.when.sql})
+       ON CONFLICT (op_id, leg) DO NOTHING`,
+      ...row(first!, 0),
+      owned,
+      moves.length,
+      ...accounts.flatMap((a) => [a.user, a.account]),
+      ...op.when.params,
+    ),
+    ...rest.map((l, i) => stmt(`INSERT INTO ledger (${COLS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ours.sql}`, ...row(l, i + 1), ...ours.params)),
+    stmt(`DELETE FROM equipped_items WHERE item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`, JSON.stringify(moves.map((m) => m.item)), ...ours.params),
+    ...moves.map((m) => stmt(`UPDATE items SET user_id = ?, got_at = ? WHERE id = ? AND user_id = ? AND ${ours.sql}`, m.to, op.now, m.item, m.from, ...ours.params)),
+    ...(op.also?.(ours) ?? []),
+  ];
+}
+
+/**
  * Every balance there is, each table's as rows (user_id, asset, n) of one kind: what the ledger's sums must equal. (A boss crate counts
  * by its kind; a Welcome Crate while it's unopened.) One SELECT each: D1 refuses a compound SELECT of more than a few terms, so a
  * statement reads one of these at a time.

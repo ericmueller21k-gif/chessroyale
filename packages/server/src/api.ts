@@ -33,7 +33,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { XP, SIGN_IN, SUPPORT_EMAIL, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -921,6 +921,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // POST /api/shop/key {request}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
   // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
   if (path === "/api/shop/key" && request.method === "POST") {
+    // (Not in a country of TRADES.noCrateBuying: Belgium, Dec 16, friend trades' legal call. Its line answers at once, nothing spent.)
+    if (!crateBuyingHere(countryOf(request))) return json({ message: TRADE_LINES.noCrateBuying }, 403);
     const b = (await jsonBody(request)) as { request?: unknown };
     const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
     return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
@@ -929,6 +931,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // coins (Dec 13; accounts.ts buyShopCrates): one transaction, once per request id, anything random rolled once and stored with the buy.
   // Answers {shop, locker, bought: {crates, keys}}; short of coins, a 402 with the line, as a key's; a card with nothing to sell, a 400.
   if (path === "/api/shop/crate" && request.method === "POST") {
+    // (Not in a country of TRADES.noCrateBuying, as a key's above.)
+    if (!crateBuyingHere(countryOf(request))) return json({ message: TRADE_LINES.noCrateBuying }, 403);
     const b = (await jsonBody(request)) as { offer?: unknown; request?: unknown };
     const r = await buyShopCrates(sql, current.id, b?.offer, requestId(b?.request), now, admin);
     return r.ok ? json({ shop: r.shop, locker: r.locker, bought: r.bought }) : json({ message: r.message }, r.short ? 402 : 400);

@@ -388,6 +388,8 @@ policy's "Friends" entry (`screens/Legal.tsx`) says the same in plain words.
 | `invites` (from_id, to_id, kind, code, at, expires_at) | An open invite: the lobby's mode, "squads", "crowdparty" or "tower" (a Battle Tower party, Nov 20), and its code | `FRIENDS.inviteMinutes` (10), then pruned within 10 minutes; one per pair |
 | `friend_limits` (user_id, kind, window_start, n) | Requests sent today, invites sent this hour (the caps) | A day |
 | `users.allow_invites` | Who may invite you: NULL everyone, "friends", "none" | With the account |
+| `trades` (id, a, b, status, version, a_ready, b_ready, a_ok, b_ok, nonce, created_at, updated_at, ended_at, ended_by), `trade_items` (trade_id, item_id, from_user, def, color) | Friend trades (Dec 16, [shop.md](shop.md) "Friend trades"; `trades.ts`): who with, each copy and its giver, how it ended | Open: until done, canceled, or `TRADES.openHours` (72) unchanged; a record `TRADES.keepDays` (400) after it ends. Deleting an account cancels its open trades and leaves its records naming nobody (`tradeErase`); the privacy policy's "Trades" entry |
+| `users.way_in_at`, `items.got_at` | When an email or Google account was last added (trading waits `TRADES.wayInDays`); when a trade brought a copy (it waits `TRADES.receivedDays` to move on) | With the account; with the copy |
 | `users.hide_online` | 1: online and last seen hidden from everyone | With the account |
 | `users.dnd` | 1: Do Not Disturb (Streamer mode since Dec 3): no invites or friend requests reach you, and join codes show as dots until tapped | With the account |
 
