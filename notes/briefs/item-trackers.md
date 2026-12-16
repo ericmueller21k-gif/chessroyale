@@ -149,3 +149,13 @@ town shop"), with a "Go there" button.
   Rewards: **a Forge** and **the Forge Crate** (renamed from the Starter Crate: one forgeable non-rider item, no spin, the copy never
   tradeable). Director's call: the +250 XP stays (nothing tradeable comes of it). Forges are never tradeable (they aren't copies).
   The vertical reward layout he floated is dropped ("we don't need that anymore").
+
+## Eric (Dec 17): the Forge window
+- The Forge button (the buy) goes at the bottom; the tier odds rows sit above it.
+- The "which items can be forged" line moves to just below the top explanation: italic, smaller, a lighter color.
+- With no forgeable item, the button stays in place, greyed, with a short reason why.
+- The real build adds a line to the players' Handbook on which items can be forged.
+Eric: "Forge should be at the bottom, like the button you actually press... the rarities above it... if you have no forgeable items
+available then again it's greyed out with a little reason why... we'll just add somewhere in the handbook like which items... it'll go
+right below the top explanation thing, but just put it in kind of like more italic... lighter color... smaller text."
+(Sent to the sword designs helper, same job.)
