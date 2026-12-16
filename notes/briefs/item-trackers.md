@@ -119,3 +119,21 @@ from what `tradeable()` (welcome.ts) refuses: the Welcome Crate's items and ever
 admin-made copies and residents' copies. Then the tier rule: Legendary, Mythic, riders, top-spin items. The same check also decides
 whether a crate open can roll an etching. In the forge's item picker, those copies show greyed in place with the reason ("Welcome items
 can't be forged"). One unit test per exclusion.
+
+## Eric (Dec 16 night): the first quest, "Play 5 games"
+"After you play 5 games, make this the first one by default one of the quests that shows up when you make an account... this should be
+the only quest that shows for your first until you complete it, and it's 5 games. And then what you get is you get some bonus amount of
+experience, you get a small coin package, you get a single random forge thing... when you're finished, it shows like an on-screen thing
+that tells you like, you know, where to go to like activate it. And then you also get a special crate that contains an item that is
+etchable basically, and it can it's literally any available one, and just make that a new crate. But it doesn't even need I don't think
+it needs like a shuffle thing for it... we already have a welcome crate, so this would have to be like the second one. That way it
+guarantees someone plays 5 games, they get a special item. ...people might just farm that and then make new accounts until they get an
+item... make whatever they get from that non-tradable from that particular crate. That item is marked as non-tradable. And actually,
+let's just make it easier. No riders in that crate, but everything else is okay."
+Director's calls: a new account's quest list shows only "Play 5 games" until it's done; then the daily quests start. Any finished game
+counts (guests can't hold quests). Rewards (tunable in settings): +250 XP, 300 coins (earned coins), one Forge (random tier, the
+Forge's odds; free, so no paid-loot-box rule), and the **Starter Crate** (name for Eric to change): one item, picked evenly from every
+forgeable non-rider item (Legendary and Mythic, forgeable() true), opened with no spin (a straight reveal). It's the crate opening's
+usual 25% etching roll. Its copy is marked never tradeable (a copy-level flag, `items.no_trade`; trades' holds read it) but is
+forgeable. When the quest finishes, a pop-up says what you got and points to the walrus ("Take your Forge to the blacksmith in the
+town shop"), with a "Go there" button.
