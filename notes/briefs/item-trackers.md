@@ -110,3 +110,12 @@ light build, RankUp.tsx), and it's revealed in its tier's color (silver, gold, p
 2) Pick the item (only forgeable ones; on a full item, pick what to replace). 3) The forging: the sword comes down on the item (sparks,
 clang), and the etching is named ("Gold · Rooks taken with a knight"). A forge you bought but haven't used yet stays in your inventory as
 "Gold Forge", to use later. You can only buy one while you own a forgeable item (greyed with the reason otherwise).
+
+## Eric (Dec 16 night): a flag for which items can take etchings
+"Make a flag for items too... some of them are noted as like welcome items, like the riders that are all like gold colored. Those you
+can't use those, so those don't count as like items that this can be done to."
+Build: core `forgeable(def, copy)`, its own function and its own explicit exclusion list (so it can differ from trading later), starting
+from what `tradeable()` (welcome.ts) refuses: the Welcome Crate's items and every HunChess (gold) ride, the Weekly Cup chest's item. Also
+admin-made copies and residents' copies. Then the tier rule: Legendary, Mythic, riders, top-spin items. The same check also decides
+whether a crate open can roll an etching. In the forge's item picker, those copies show greyed in place with the reason ("Welcome items
+can't be forged"). One unit test per exclusion.
