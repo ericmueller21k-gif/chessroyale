@@ -168,6 +168,13 @@ export interface TradeView {
   endsAt: number;
 }
 
+/**
+ * Whether a trade waits for you (the badge on Friends and on the friend's Trade button): open, and either both are Ready and you haven't
+ * confirmed, or you aren't Ready while they started it or are Ready themselves.
+ */
+export const tradeWaiting = (t: Pick<TradeView, "status" | "final" | "started" | "ready" | "confirmed">): boolean =>
+  t.status === "open" && (t.final ? !t.confirmed.me : !t.ready.me && (!t.started || t.ready.them));
+
 /** A copy of yours that can't be traded now, and when it can (null: never). The app greys it with its day. */
 export type TradeHolds = Record<string, number | null>;
 

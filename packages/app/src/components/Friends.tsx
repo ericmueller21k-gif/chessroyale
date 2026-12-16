@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { tradesWaiting } from "../trades.ts";
 import { ACTIVITY_LINES, CROWD_PARTY_MAX, FRIENDS, inviteWhat, type FriendEntry, type InviteEntry } from "@chessroyale/core";
 import {
   addFriend,
@@ -110,11 +111,16 @@ export function InviteButton({
 
 /** A friend: their dot, name (it opens their profile), whether they're online, and the buttons given. */
 export function FriendRow({ f, children }: { f: FriendEntry; children?: ComponentChildren }) {
+  // (A trade of theirs waiting for you (trades.ts, Dec 16): its count by their name, as on Friends; their profile's Trade opens it.)
+  const waiting = tradesWaiting(f.id);
   return (
     <div class="fr-row">
       <Dot f={f} />
       <span class="fr-row-text">
-        <PlayerName name={f.name} uid={f.id} class="fr-name" />
+        <span class="fr-name-line">
+          <PlayerName name={f.name} uid={f.id} class="fr-name" />
+          <FriendsBadge n={waiting} />
+        </span>
         <span class="fr-status">{friendStatus(f)}</span>
       </span>
       {children && <span class="fr-row-actions">{children}</span>}

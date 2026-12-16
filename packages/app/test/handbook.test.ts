@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
+import { TRADES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections } from "../src/handbook/content.ts";
 import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
@@ -294,7 +294,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("We never contest a chargeback.");
     expect(t).toContain("A second closes the account.");
     // (What's sold for coins today: the review of #1192, S5; the Crate Key since Dec 3.)
-    expect(t).toContain("Everything else is earned by playing or bought with coins. Crates and crate keys are sold for coins in the Shop.");
+    expect(t).toContain("Everything else is earned by playing or bought with coins. Crates and crate keys are sold for coins in the Shop, except in Belgium.");
     expect(t).not.toContain("aren't on sale yet");
     expect(t).not.toContain("Everything else costs coins.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
@@ -403,5 +403,33 @@ describe("the Handbook's addresses (handbook/route.ts)", () => {
     expect(handbookTarget("/handbook", "", has)).toBeNull();
     // Every old id it maps lands somewhere real.
     for (const [old, now] of Object.entries(OLD_FAQ_IDS)) expect(has(now), `${old} → ${now}`).toBe(true);
+  });
+});
+
+describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, only once trading is open to players", () => {
+  it("off (TRADES.enabled false): no Trades section and the terms' old line; on: the section, final trades, deals outside the game the players' own, every number from TRADES", () => {
+    const T = TRADES as { enabled: boolean };
+    expect(T.enabled).toBe(false);
+    expect(handbookSections().map((s) => s.id)).not.toContain("trades");
+    expect(legal(Terms)).toContain("can't be sold, traded or exchanged for money, in the game or outside it.");
+    T.enabled = true;
+    try {
+      const sections = handbookSections().map((s) => s.id);
+      expect(sections.slice(sections.indexOf("crates"), sections.indexOf("crates") + 3)).toEqual(["crates", "trades", "xp"]);
+      const s = plainText(parse(handbookSections().find((x) => x.id === "trades")!.body));
+      expect(s).toContain("Trades are final. We can't undo a trade.");
+      expect(s).toContain("Anything you agree to outside HunChess, such as money, is between you and the other player. We can't see it, and we can't refund or reverse it");
+      expect(s).toContain(`up to ${TRADES.maxItems} items`);
+      expect(s).toContain(`${TRADES.boughtDays} days after that purchase`);
+      expect(s).toContain(`again after ${TRADES.receivedDays} days`);
+      expect(s).toContain(`${TRADES.sessionHours / 24} days after you sign in on it`);
+      expect(s).toContain(`pauses for ${TRADES.wayInDays} days`);
+      const t = legal(Terms);
+      expect(t).not.toContain("can't be sold, traded or exchanged");
+      expect(t).toContain("Trades are final, and we can't undo one.");
+      expect(t).toContain("is between you and the other player. We aren't part of it, we can't see it, and we can't refund or reverse it.");
+    } finally {
+      T.enabled = false;
+    }
   });
 });

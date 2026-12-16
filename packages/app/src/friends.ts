@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
 import { account, mustSignInToPlayOnline, onAccountChange } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
+import { onTradesChange, tradesWaiting } from "./trades.ts";
 
 /**
  * Friends and invites, app side (docs/decisions/2026-10-15-friends-and-invites.md): your friends list as the server keeps it
@@ -34,8 +35,8 @@ export const isBlocked = (uid: string | null | undefined) => !!uid && blockedIds
 /** Open invites to you (the server's list, less any that have expired since). */
 export const openInvites = (now = Date.now()) => (state?.invites ?? []).filter((i) => i.expiresAt > now);
 
-/** Requests and open invites waiting for you: the badge. */
-export const friendsBadge = () => (state?.requests.length ?? 0) + openInvites().length;
+/** Requests, open invites and trades waiting for you (trades.ts, Dec 16): the badge. */
+export const friendsBadge = () => (state?.requests.length ?? 0) + openInvites().length + tradesWaiting();
 
 export type Relation = "self" | "friend" | "sent" | "received" | "blocked" | "none";
 export function relationTo(uid: string): Relation {
@@ -179,6 +180,8 @@ function syncAccount() {
 }
 onAccountChange(syncAccount);
 syncAccount();
+// (A trade waiting for you counts in the badge: every list on screen draws again when your trades change.)
+onTradesChange(emit);
 
 /** The live line's `inbox` grew: something new for you (a request, an invite, a request accepted). */
 let lastInbox = 0;

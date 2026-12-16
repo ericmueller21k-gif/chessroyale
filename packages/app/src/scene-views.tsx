@@ -24,8 +24,10 @@ import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { DuelFront } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
-import { GameFrame } from "./components/FrontMenu.tsx";
+import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
+import { TradePage } from "./components/Trade.tsx";
+import type { ItemInstance, TradeView } from "@chessroyale/core";
 import type { FrontNav } from "./components/FrontMenu.tsx";
 import { SquadsClient } from "./squads.ts";
 import { sceneGame } from "./xp.ts";
@@ -432,7 +434,60 @@ export const VIEWS: Record<string, () => VNode> = {
   squads: () => <SquadsScene />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
+  trade: () => tradeScene("trade"),
+  tradeFinal: () => tradeScene("final"),
+  tradeGift: () => tradeScene("gift"),
 };
+
+/** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */
+const TRADE_DAY = Date.UTC(2026, 11, 30, 12);
+const tradeItem = (id: string, def: string, color: string, blemish: number, seed: number, color2?: string): ItemInstance => ({ id, def, color, blemish, seed, ...(color2 ? { color2 } : {}) });
+const TRADE_MINE: ItemInstance[] = [
+  tradeItem("s1", "fire-ice-crown", "pearl", 38, 11),
+  tradeItem("s2", "candy-cane", "cobalt", 17, 12),
+  tradeItem("s3", "snowman", "midnight", 59, 13),
+  tradeItem("s4", "present", "opal", 24, 14, "yellow"),
+  tradeItem("s5", "ski-goggles", "oceanic", 52, 15, "sage"),
+  tradeItem("s6", "santa-hat", "red", 10, 16),
+  tradeItem("s7", "antlers", "sage", 31, 17),
+  tradeItem("s8", "scarf", "yellow", 45, 18),
+  tradeItem("s9", "party-hat", "emerald", 66, 19),
+];
+function tradeScene(kind: "trade" | "final" | "gift") {
+  const give = [TRADE_MINE[1]!, TRADE_MINE[5]!];
+  const t: TradeView = {
+    id: "0123456789abcdef01234567",
+    with: { id: "maya", name: "Maya", icon: "♟" },
+    status: "open",
+    version: 4,
+    give,
+    get: kind === "gift" ? [] : [tradeItem("m1", "gift-tube", "red", 15, 31)],
+    ready: { me: kind === "final", them: kind !== "gift" },
+    confirmed: { me: false, them: kind === "final" },
+    final: kind === "final",
+    started: true,
+    endsAt: TRADE_DAY,
+  };
+  return (
+    <FrontFrame page="shop" nav={NO_NAV}>
+      <TradePage
+        trade={t}
+        holds={{ s4: TRADE_DAY }}
+        mine={TRADE_MINE}
+        hold={null}
+        paused={false}
+        busy={false}
+        note={null}
+        cancelAsked={false}
+        onToggle={noop}
+        onReady={noop}
+        onCancel={noop}
+        onConfirm={noop}
+        onBack={noop}
+      />
+    </FrontFrame>
+  );
+}
 
 /** A scene's screen (main.tsx), in the page's `#app`. */
 export function SceneRoot({ view }: { view: string }) {

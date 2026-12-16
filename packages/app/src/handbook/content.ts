@@ -16,6 +16,7 @@
  */
 import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
 import {
+  TRADES,
   TOWER_SHOP,
   WEEKLY_CUP,
   LADDER,
@@ -478,7 +479,7 @@ function crates(src: HandbookSources): HandbookSection {
 **Everything here is cosmetic.** Items dress your pawn. Only coins can be bought with real money (see [Coins and prices](#prices)).
 
 - **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells both for coins.
-- **The Shop sells crates for coins.** ${series}, and each opens with a key. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine}
+- **The Shop sells crates for coins.** ${series}, and each opens with a key. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
 - **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}
 - **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
@@ -586,9 +587,31 @@ function refunds(src: HandbookSources): HandbookSection {
   };
 }
 
+/**
+ * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md): how a trade goes, that it's final, that a deal made outside the game
+ * is the players' own, and what waits or never trades. Shown once trading is open to players (TRADES.enabled): only what's live.
+ */
+function trades(): HandbookSection {
+  const T = TRADES;
+  return {
+    id: "trades",
+    title: "Trades",
+    body: `
+**You can trade items with your friends, or give them as gifts.** Open a friend's profile and tap Trade. Each of you puts in up to ${n(T.maxItems, "item")} from your own locker and presses Ready, and if either of you changes anything, you both press Ready again. Then you both see exactly what each of you gets, and the items move once you both confirm. To give a gift, leave your friend's side empty. Your friend still accepts it.
+
+- **Trades are final.** We can't undo a trade.
+- **Anything you agree to outside HunChess, such as money, is between you and the other player.** We can't see it, and we can't refund or reverse it, even if they don't keep their side. Only trade with people you trust.
+- **Some items wait before they can be traded.** An item you got after buying coins can be traded ${n(T.boughtDays, "day")} after that purchase, and an item you got in a trade can be traded again after ${n(T.receivedDays, "day")}. Your locker shows the day on each item that's waiting.
+- **To trade, you need an email address on your account.** A device can trade ${n(T.sessionHours / 24, "day")} after you sign in on it, and trading pauses for ${n(T.wayInDays, "day")} after an email address or a Google account is added to yours.
+- **Some items never trade:** the Welcome Crate's ride, HunChess rides, the Weekly Cup's prize, and what you buy in the Shop other than crates. Coins, crates, keys and tokens don't trade either.
+- **If someone got into your account and traded your items away,** email ${SUPPORT_EMAIL}. We look into it, and we can put the items back and ban the account that took them.
+`,
+  };
+}
+
 /** The Handbook's own sections, in order (the privacy policy, the terms and Contact follow them on the screen). */
 export function handbookSections(src: HandbookSources = HANDBOOK_DEFAULTS): HandbookSection[] {
-  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), xp(src), prices(src), refunds(src)];
+  return [chessFirst(), ranked(src), crowd(src), squads(src), weeklyCup(), bosses(src), fairPlay(src), crates(src), ...(TRADES.enabled ? [trades()] : []), xp(src), prices(src), refunds(src)];
 }
 
 /**
