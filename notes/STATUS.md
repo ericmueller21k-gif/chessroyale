@@ -1882,7 +1882,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Quick reviewer session_01JuCWRuWFPaDFGgy9UzL8iK (Opus, high; brief review-friend-trades-screens.md). Findings go to a fresh fixer; no re-review.
 
 ## Dec 16 ~03:20Z: #1438 MERGED (friend trades server, TRADES.enabled false)
-- Head d09fcdc9, its run 1434/0/0/0 flaky; merge 4edb1cbe. Unsubscribed. Main + deploy watcher btp1smri9.
+- Head d09fcdc9, its run 1434/0/0/0 flaky; merge 4edb1cbe.
+- Main 4edb1cbe: 1434/0/0, 0 flaky; LIVE (built 03:19Z). Unsubscribed. Main + deploy watcher btp1smri9.
 - Builder merging main into claude/friend-trades-screens; then the screens (targeted + one quick review, stills at key sizes).
 - Before the switch goes on: Terms rewrite, PAUSE_TRADES, Eric glances at Stripe's restricted list, two admin friend accounts for his tryout.
 
