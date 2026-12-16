@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~21:50Z: Scoresheet mockups DONE (helper archived)
+- Code claude/scoresheet-mockup (proposal notes/scoresheet-proposal.md there), stills stills/scoresheet-mockup. Sent Eric 5 phone stills + the proposal: 18 stats (8 in shop), 10% on Transcendent/rider drops, 400 coins, counts only server-recorded PvP (no bots/solo/private lobbies), stays on the copy in trades, bought one = 30-day trade wait.
+- Waiting on Eric's picks; then the build: Opus xhigh alone, full lane, behind TRACKERS.enabled.
+
 ## Dec 16 ~21:25Z: SCORESHEETS UNPARKED (mockups first)
 - Eric asked to build the item trackers next. Mockup helper session_01JuCWRs66HWVm4tNpRHD4xw (Opus high; brief scoresheet-mockup.md; branch claude/scoresheet-mockup; stills/scoresheet-mockup). Director's proposal: item card is the main home, a corner mark on tiles, one line on the end page, nothing on the board.
 - Then Eric picks; the build is xhigh, full lane (odds, wallets, stored data), behind TRACKERS.enabled.
