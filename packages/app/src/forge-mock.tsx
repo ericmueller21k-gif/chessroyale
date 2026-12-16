@@ -516,7 +516,7 @@ export function EtchPop({ side }: { side: "w" | "b" }) {
   const { e } = CRATE_OF[side];
   const shown: Etching = e.kind === "single" ? { ...e, count: e.count + 1 } : e;
   return (
-    <span class="fg-duel-pop" style={{ "--etch": etchTier(tierOf(e)).color }} role="status">
+    <span class="fg-duel-pop fg-held" style={{ "--etch": etchTier(tierOf(e)).color }} role="status">
       <TierGem tier={tierOf(e)} size={10} />
       {popWords(shown)}
     </span>

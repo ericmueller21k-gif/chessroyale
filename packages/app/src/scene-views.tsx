@@ -474,7 +474,7 @@ export const VIEWS: Record<string, () => VNode> = {
   // (MOCKUP ONLY: the Forge and etchings, forge-mock.tsx.)
   fgPick: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="pick" /></FrontFrame>,
   fgReplace: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="replace" /></FrontFrame>,
-  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={1690} /></FrontFrame>,
+  fgForging: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={1720} /></FrontFrame>,
   fgForgingLight: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="forging" at={2450} /></FrontFrame>,
   fgReveal: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal" /></FrontFrame>,
   fgRevealGrand: () => <FrontFrame page="shop" nav={NO_NAV}><ForgeFlowScene step="reveal-grand" /></FrontFrame>,

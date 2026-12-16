@@ -355,6 +355,11 @@
   width: 220px;
   height: 230px;
 }
+@media (min-width: 1024px) {
+  .fg-anvil-wrap {
+    scale: 1.45;
+  }
+}
 .fg-anvil {
   position: absolute;
   left: 20px;
@@ -421,7 +426,8 @@
   12% {
     transform: rotate(52deg);
   }
-  14.5% {
+  14.5%,
+  16.5% {
     transform: rotate(-38deg) translate(-12px, 20px);
   }
   22% {
@@ -430,7 +436,8 @@
   33% {
     transform: rotate(52deg);
   }
-  35.2% {
+  35.2%,
+  37.4% {
     transform: rotate(-38deg) translate(-12px, 20px);
   }
   43% {
@@ -439,7 +446,8 @@
   53% {
     transform: rotate(52deg);
   }
-  55.8% {
+  55.8%,
+  59.5% {
     transform: rotate(-38deg) translate(-12px, 20px);
   }
   64% {
@@ -652,7 +660,8 @@
     opacity: 0;
   }
 }
-.fg-scene-still .fg-duel-pop {
+/* (A scene holds it, shown.) */
+.fg-duel-pop.fg-held {
   animation: none;
 }
 .fg-tap {

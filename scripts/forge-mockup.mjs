@@ -19,6 +19,9 @@ const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const base = opt("--base", "http://localhost:8787");
 const only = opt("--only", "scenes,room,sizes,video").split(",");
 const SCENES = ["forge-pick", "forge-replace", "forge-forging", "forge-forging-light", "forge-reveal", "forge-reveal-grand", "forge-card", "forge-card-four", "forge-end", "forge-end-open", "forge-duel-pop", "forge-duel-tap"];
+// (`--scenes a,b`: only these.)
+const PICKED = opt("--scenes", "");
+if (PICKED) SCENES.splice(0, SCENES.length, ...PICKED.split(","));
 const SIZES = [
   { name: "phone", width: 390, height: 844, mobile: true },
   { name: "computer", width: 1366, height: 768, mobile: false },
