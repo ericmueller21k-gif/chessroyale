@@ -95,3 +95,18 @@ Director's spread (30: 6 capturers × 5 pieces taken; a big piece taken by a sma
   queen; queens taken with a rook or queen.
 - Platinum (6): rooks taken with a pawn or the king; queens taken with a pawn, knight, bishop or the king.
 With the 18 singles that makes 48 in the forge's pool (plus the 4 Transcendent). Within a tier the roll is even.
+
+## Eric (Dec 16 night): the forge's animation
+"we want to make some sort of like forging piece of equipment maybe, or just like a hammer... It could be like a sword, maybe a sword's
+just better. But what happens is the sword changes, like the way that you determine which one you get is I think it gets struck with like
+a maybe like lightning. So like the piece, it's like in the middle of the screen, right, in the middle of the pop-up, and then something
+like hits it to make it, you know, get like glowing. So it's kind of similar, I guess, to the way that the ranking up works already... and
+then when it's done and it shows the new sword, it's either in a color, it's in like the shiny transcendent color, or one of the other
+options. So there's like 4 different colors, and it starts out as kind of like a musty black gray looking like sword, and then once you
+get that, then it does like the maybe it does one more like animation then where it does something to symbolize like it's you're forging
+your or whatever the item, and then it tells you which one you got maybe."
+Director's order of the flow: 1) Buy: a pop-up, a dull black-gray sword in the middle; lightning strikes it, it glows (the rank-up's
+light build, RankUp.tsx), and it's revealed in its tier's color (silver, gold, platinum, or a shiny Transcendent). The tier is known now.
+2) Pick the item (only forgeable ones; on a full item, pick what to replace). 3) The forging: the sword comes down on the item (sparks,
+clang), and the etching is named ("Gold · Rooks taken with a knight"). A forge you bought but haven't used yet stays in your inventory as
+"Gold Forge", to use later. You can only buy one while you own a forgeable item (greyed with the reason otherwise).
