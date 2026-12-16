@@ -21,7 +21,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
-import { lightMasks } from "../components/recluse-light.ts";
+import { maskVars } from "./masks.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
@@ -34,28 +34,6 @@ export const reducedMotion = () => typeof matchMedia === "function" && matchMedi
 /** The capture hooks (the preview page's frames script): every running stage's animations, to stop the clock anywhere. */
 type Hooks = { __crateAnims?: Animation[] };
 const hooks = globalThis as Hooks;
-
-/**
- * The light's masks as CSS images, made once (the first opening: a few ms, while "Opening…" waits), colored by CSS in the tier's
- * color (crate-open.css).
- */
-let masks: Record<string, string> | null = null;
-function maskVars(): Record<string, string> {
-  if (!masks) {
-    const m = lightMasks();
-    const url = (c: HTMLCanvasElement | OffscreenCanvas) => `url(${(c as HTMLCanvasElement).toDataURL()})`;
-    masks = { "--m-ray": url(m.ray), "--m-tinted": url(m.tinted), "--m-shaft": url(m.shaft), "--m-core": url(m.core), "--m-round": url(m.round) };
-  }
-  return masks;
-}
-
-// (Made ahead, once, in the app's first idle moment, for whichever screen opens a crate first: its first frames don't wait on them. Dec 2,
-// docs/decisions/2026-12-02-crate-open-start.md.)
-// (Safari without requestIdleCallback: a few seconds on.)
-if (typeof document !== "undefined") {
-  if (typeof requestIdleCallback === "function") requestIdleCallback(() => void maskVars());
-  else setTimeout(() => void maskVars(), 3000);
-}
 
 /** The stage's own size (crate-open.css `.cox-stages`), and on a computer how far it's scaled up at most. */
 const STAGE_W = 430;
