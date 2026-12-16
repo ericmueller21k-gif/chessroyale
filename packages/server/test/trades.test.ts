@@ -249,6 +249,8 @@ describe("who may trade, and which copies", () => {
     await sql.run("UPDATE trades SET status = 'canceled'");
     const fresh = await switchOn(() => openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - HOUR, ...notAdmins })));
     expect(fresh).toMatchObject({ ok: false, message: TRADE_LINES.newSignIn(tradeDay(T0 - HOUR + TRADES.sessionHours * HOUR)) });
+    // (Once the switch is on, admins wait as anyone.)
+    expect(await switchOn(() => openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - HOUR })))).toMatchObject({ ok: false, message: fresh.ok ? "" : fresh.message });
     expect(await switchOn(() => openTrade(sql, ann, bo, ctx(T0, { sessionAt: T0 - TRADES.sessionHours * HOUR, ...notAdmins })))).toMatchObject({ ok: true });
     // A way in added in the last TRADES.wayInDays (an admin skips it too).
     await sql.run("UPDATE users SET way_in_at = ? WHERE id = ?", T0 - DAY, ann);

@@ -185,12 +185,12 @@ async function refusal(sql: Sql, me: Party | null, them: Party | null, ctx: Trad
 }
 
 /**
- * Someone's own hold (core traderHold). An admin skips the new device's and the new way in's waits (the email still counts), so Eric can
- * try trades on the live site with a second admin account signed in today; an admin account is ours, and its sign-in is checked anyway.
+ * Someone's own hold (core traderHold). While TRADES.enabled is off, an admin skips the new device's and the new way in's waits (the email
+ * still counts), so Eric can try trades on the live site with a second admin account signed in today. Once it's on, admins wait as anyone.
  */
 const holdOf = (me: Pick<Party, "email" | "way_in_at">, ctx: TradeCtx): TraderHold | null => {
   const h = traderHold({ email: me.email, sessionAt: ctx.sessionAt, wayInAt: me.way_in_at }, ctx.now);
-  return h && h.kind !== "email" && ctx.isAdmin(me) ? null : h;
+  return h && h.kind !== "email" && !TRADES.enabled && ctx.isAdmin(me) ? null : h;
 };
 
 /** Your own hold, if any (the window shows it before you try): the switch first, then core traderHold. */
