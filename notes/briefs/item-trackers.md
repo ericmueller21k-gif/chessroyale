@@ -37,3 +37,27 @@ Shown as a piece symbol and a total. The director's first list (Dec 14), for Eri
 - What took it: captures by your queen, by your knights, by your bishops, by your rooks, by your pawns, by your king.
 - Moments: checkmates, checks, promotions, en passant captures (rare), underpromotions (rare).
 - Results: wins, bosses beaten, best moves (moves matching the judge's top pick).
+
+## Eric's design (Dec 16 evening, verbatim; replaces the mockup's one-per-copy shop design)
+"Few things, so I think items that are in the super rare category have a 25% chance at these. In the shop in town, add a blacksmith
+walrus with a hammer and an anvil/fire oven thing etc and a welder mask etc. he forges these onto items, each item can hold up to 3 at a
+time, they are permanent 1 is exclusive to unboxing, then 2 can be forged onto it. They all share the same pool, exlusive ones are the
+ones that are shown in game, you view it by tapping on your piece or anyone's piece in a match, so in 50v50 and squad maybe its not shown
+idk. Post game screen add one small line for item scoresheet, when tapped it's a popup of a breakdown of all your current equip ones on
+each item and their updated progress. So during a game say you have an exclusive engravement for rooks captured, when you capture their
+rook, it should show somewhere subtle but nicely this, non interuptive, and off when focus mode is enabled, otherwise it shows to both
+players somewhere like it would show the item, and something like ROOKS CAPTURED: 1234 or something
+So this walrus, you buy from him is one item, a forger, 4 tiers, bronze, silver, gold, platinum, transcendent - 250,500,1500,5000 coins.
+A transcendent contains unique ones (but still can be gotten randomly from crate openings) these are the cooler ones (idk help me come up
+with a few)
+How it works is you buy one, then your inventory pops up, you pick the item (only available on premium items) it does an animation and
+forging sound and the new one is forged, if you already have 2 forges, you have to select the one you want to overwrite, cant have 2 of
+the same exact one. But you could have 3 similar ones like all pawn related etc.
+If any of these negates the code you've already built let me know and we can work them in"
+
+Director's calls (Dec 16), sent to Eric: "super rare" and "premium" = Legendary and Mythic (the gold and diamond frames, ITEM_FRAMES),
+plus riders and the Transcendent spin's items. "Tap your piece" = the player's pawn figure in the player strip (a board tap moves).
+50 v 50 and Squads: counts still go up, but there's no tap view or in-game pop. Focus mode doesn't exist yet: add a "Focus mode" setting
+(it hides the pops). Overwriting a forged slot resets that count to 0 (the confirm says so); the unboxed slot can't be overwritten. Paid
+random forge = a paid loot box: odds shown, off in Belgium, like crates.
+Open to Eric: 5 tier names but 4 prices; whether a forger's stat is random from its tier's pool or picked.
