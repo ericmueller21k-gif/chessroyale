@@ -1873,7 +1873,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 ## Dec 16 ~16:45Z: #1440 MERGED (rank-up moment)
-- Its run 1438/0/0/0 flaky; merge 2dedbdca. Main + deploy watcher on it. Eric's feedback on the videos still open (possible: wider window on computer); a follow-up PR if he asks.
+- Its run 1438/0/0/0 flaky; merge 2dedbdca. Main 2dedbdca green, LIVE (built 16:29Z). Eric's feedback on the videos still open (possible: wider window on computer); a follow-up PR if he asks.
 
 ## Dec 16 ~16:05Z: #1440 OPEN (rank-up moment)
 - Head 845d4fc4; videos sent to Eric (phone/computer tier-up, division bounce, dark). CI watcher b30p113x0; subscribed. Helper archived.
