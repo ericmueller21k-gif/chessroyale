@@ -301,12 +301,14 @@
 .fg-strike::after {
   content: "";
   position: absolute;
-  left: -200px;
-  right: -200px;
-  top: -40px;
-  bottom: -300px;
-  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--ru-c) 40%, white), transparent 60%);
-  opacity: 0.5;
+  left: -60px;
+  right: -60px;
+  top: auto;
+  bottom: -40px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--ru-c) 40%, white), transparent 65%);
+  opacity: 0.6;
   mix-blend-mode: screen;
 }
 @keyframes fg-strike {
