@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~02:52Z: #1438 delta fixes in (d09fcdc9)
+- N3 reverted (pooled accounts trade like anyone until a ban), L1 Google sign-up way_in_at null, L2 admin-list doc line, both nits. Diff checked by me. CI watcher byc4xfwd6; merge on green, 0 flaky, switch stays off.
+- Builder now on claude/friend-trades-screens (option A).
+
 ## Dec 16 ~02:55Z: ERIC PICKED A for trades ("if A is easier, go ahead"). Builder told: finish delta fixes on claude/friend-trades -> director merges #1438 (switch off); then screens on claude/friend-trades-screens (option A, pulse polling, grayed holds, Terms + Handbook, PAUSE_TRADES, count badge, key sizes, e2e). Screens PR: targeted + one quick review.
 
 ## Dec 16 ~02:47Z: #1438 delta re-review done (archived): item safety holds. MEDIUM N3 was a fair-play tell (pooled accounts got a unique 'paused' line) -> revert N3. L1 new Google sign-up waited 7 d; L2 doc: clear an account's locker before removing it from ADMIN_EMAILS; nits (cancelPair freshness, pulse session read). Sent to builder; director checks the diff (no more review rounds), then merge on green 0 flaky.
