@@ -1872,6 +1872,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~01:50Z: friend-trades mockups in (stills/friend-trades; A = profile Trade button + trade page, each side adds own items; B = Friends row Trade + card, Add/Ask). Sent to Eric, recommended A (simpler). Helper on step 2 (server/core). Its calls: holds email, 72 h session, 7 d after email/Google added, 30 d for copies after a coin purchase, 7 d before re-trade; NL open (Council of State 2022), BE crates off. Open for Eric: Stripe restricted-business check.
+
 ## Dec 16 ~01:30Z: ERIC GO on friend trades (was parked Dec 14). Helper session_01JuCWRvWEfk2m1rUeiqLoXu (Opus xhigh, ALONE, full lane; brief friend-trades-build.md): mockups first (2 options, phone+computer) -> director sends to Eric; server/core meanwhile; UI only from Eric's pick. Main 0cc6769f (#1437 guest pop-up) GREEN 1433/0/0, live. Check-in set +60 min.
 
 ## Dec 15 ~22:50Z: MERGED #1437 guest pop-up (0cc6769f; its run 1433/0/0). Main #1436 eb857d7d GREEN 1431/0/0, live. Watcher on 0cc6769f. No helpers running, no open PRs. Held: music intro-first player; recluse frame reads; dash:346.
