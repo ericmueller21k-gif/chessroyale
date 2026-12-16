@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { TRADES, TRADE_LINES, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
+import { HUNCHESS_RIDES, TRADES, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, copyTradeableAt, crateBuyingHere, readOffer, traderHold, tradeDay } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
+import { rateLimited } from "../src/limits.ts";
+import { CAPACITY } from "@chessroyale/core";
 import { applyOp, deleteItems, ledgerAccount, ledgerMismatches, leg, newId } from "../src/ledger.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import {
@@ -305,13 +307,16 @@ describe("who may trade, and which copies", () => {
   });
 
   it("the rules alone (core): a copy's day, the offer's shape, the trader's holds, Belgium", () => {
-    const c = { id: "x", crate: "winter-1", createdAt: 100 * DAY, gotAt: null };
+    const c = { id: "x", def: "santa-hat", crate: "winter-1", createdAt: 100 * DAY, gotAt: null };
     expect(copyTradeableAt(c, [])).toBe(0);
     expect(copyTradeableAt(c, [101 * DAY])).toBe(0);
     expect(copyTradeableAt(c, [50 * DAY, 99 * DAY])).toBe(99 * DAY + TRADES.boughtDays * DAY);
     expect(copyTradeableAt({ ...c, gotAt: 120 * DAY }, [99 * DAY])).toBe(120 * DAY + TRADES.receivedDays * DAY);
     expect(copyTradeableAt({ ...c, crate: WELCOME_CRATE_ID }, [])).toBeNull();
     expect(copyTradeableAt({ ...c, id: "admin:santa-hat" }, [])).toBeNull();
+    // (Core's `tradeable`: a HunChess ride and the Weekly Cup chest's item never trade, wherever they came from.)
+    expect(copyTradeableAt({ ...c, def: HUNCHESS_RIDES[0]!.id }, [])).toBeNull();
+    expect(copyTradeableAt({ ...c, crate: WEEKLY_CUP.chestCrate }, [])).toBeNull();
     expect(readOffer({ give: ["a", "b"], get: [] })).toEqual({ give: ["a", "b"], get: [] });
     expect(readOffer({ give: Array.from({ length: TRADES.maxItems + 1 }, (_, i) => `i${i}`), get: [] })).toEqual({ line: TRADE_LINES.tooMany });
     expect(readOffer({ give: ["a"], get: ["a"] })).toEqual({ line: TRADE_LINES.changed });
@@ -390,5 +395,18 @@ describe("Belgium: no crates or keys for coins (TRADES.noCrateBuying)", () => {
     // Elsewhere, the usual answer (no coins: the short line).
     expect((await call("/api/shop/key", "US")).body.message).not.toBe(TRADE_LINES.noCrateBuying);
     expect((await call("/api/shop/crate", "NL")).body.message).not.toBe(TRADE_LINES.noCrateBuying);
+  });
+});
+
+describe("rate limit (CAPACITY.rateLimits.trades)", () => {
+  it("an account's trade changes past the limit in a window wait; a new window lets them through", () => {
+    const L = CAPACITY.rateLimits.trades;
+    const session = "t".repeat(43);
+    const at = 7_000_000_000_000;
+    for (let i = 0; i < L.limit; i++) expect(rateLimited({ ip: null, session, play: false, trades: true }, at)).toBeNull();
+    expect(rateLimited({ ip: null, session, play: false, trades: true }, at)).toBeGreaterThan(0);
+    // (Its reads aren't counted here, only toward the account's own limit.)
+    expect(rateLimited({ ip: null, session, play: false }, at)).toBeNull();
+    expect(rateLimited({ ip: null, session, play: false, trades: true }, at + L.windowMs)).toBeNull();
   });
 });

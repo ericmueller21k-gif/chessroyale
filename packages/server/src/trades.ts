@@ -155,7 +155,7 @@ const copies = (sql: Sql, ids: readonly string[]) =>
     : Promise.resolve([] as CopyRow[]);
 const lockerOf = (sql: Sql, userId: string) =>
   sql.all<CopyRow>("SELECT id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, got_at FROM items WHERE user_id = ?", userId);
-const asCopy = (r: CopyRow) => ({ id: r.id, crate: r.crate, createdAt: r.created_at, gotAt: r.got_at });
+const asCopy = (r: CopyRow) => ({ id: r.id, def: r.def, crate: r.crate, createdAt: r.created_at, gotAt: r.got_at });
 const asItem = (r: { id: string; def: string; color: string; color2?: string | null; blemish: number; seed: number; fischer?: number }): TradeItem => ({
   id: r.id,
   def: r.def,

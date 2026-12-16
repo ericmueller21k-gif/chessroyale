@@ -1,5 +1,5 @@
 import { TRADES } from "./settings.ts";
-import { WELCOME_CRATE_ID } from "./welcome.ts";
+import { WELCOME_CRATE_ID, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
 
 /**
@@ -11,25 +11,28 @@ import { isAdminCopy } from "./admin-copies.ts";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** Crates whose items never trade, whatever the settings: the Welcome Crate's ride is everyone's starter. */
+/** Crates whose items never trade, whatever the settings: the Welcome Crate's ride is everyone's starter (core welcome.ts `tradeable` too). */
 export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
 
-/** A copy as the trade rules see it: its id, the crate it came from, when it was made, and when a trade brought it (null: never). */
+/** A copy as the trade rules see it: its id, its item, the crate it came from, when it was made, and when a trade brought it (null: never). */
 export interface TradeCopy {
   id: string;
+  def: string;
   crate: string;
   createdAt: number;
   gotAt: number | null;
 }
 
 /**
- * When a copy may be traded: 0 now (or any time from then), a time it waits for, or null never (an admin copy, the Welcome Crate's ride,
- * a crate in TRADES.lockedCrates). A copy a trade brought waits TRADES.receivedDays from then. Any other copy that came into the locker
+ * When a copy may be traded: 0 now (or any time from then), a time it waits for, or null never (an admin copy, anything core's `tradeable`
+ * refuses: the Welcome Crate's ride, a HunChess ride, the Weekly Cup chest's item; a crate in TRADES.lockedCrates). A copy a trade brought waits TRADES.receivedDays from then. Any other copy that came into the locker
  * at or after one of its owner's coin purchases (`paid`: each paid purchase's time) waits TRADES.boughtDays from the latest such purchase,
  * so coins bought with a card that's later disputed can't leave the game as items at once. One that came before every purchase is free.
  */
 export function copyTradeableAt(copy: TradeCopy, paid: readonly number[]): number | null {
-  if (isAdminCopy(copy.id) || NEVER_CRATES.includes(copy.crate) || TRADES.lockedCrates.includes(copy.crate)) return null;
+  // (Core's `tradeable`, which every path moving an item between accounts asks (Eric, Nov 6): the Welcome Crate, its HunChess rides, the
+  // Weekly Cup's chest.)
+  if (isAdminCopy(copy.id) || !tradeable(copy.def) || !tradeable(copy.crate) || NEVER_CRATES.includes(copy.crate) || TRADES.lockedCrates.includes(copy.crate)) return null;
   if (copy.gotAt !== null) return copy.gotAt + TRADES.receivedDays * DAY;
   let last = -Infinity;
   for (const p of paid) if (p <= copy.createdAt && p > last) last = p;

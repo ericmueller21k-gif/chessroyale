@@ -16,6 +16,22 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Light the free starter) and chat packs (not equipped: you use every pack you own). Prices in coins (God King effects `SHOP.godKing`, 300-400; chat packs `QUICK_CHAT.packPrices`, 100-150; both since Nov 18); `SHOP_FREE` is
   on (its items are free: "Get · Free"; the "free while we test" note is gone since Nov 9). The pawn hats it used to sell are Beta crate items now (Oct 11, 2026); the shop
   is kept for God King packs and, later, things like boss and attack animations.
+- **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
+  core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens wait for Eric's pick of the mockups on branch `stills/friend-trades`):
+  two friends move locker copies, a trade both ways or a gift one way (one side empty; the other still accepts). Any money is between
+  them, off our site. Kept on the server (`trades`, `trade_items`), so it works whether the friend is online or not: up to `maxItems` (6)
+  a side; every change makes a new version and clears both Ready and both confirmations; both Ready, each confirms that version, and the
+  second confirmation moves every copy in one batch (ledger.ts `moveCopiesStatements`, op `trade:<id>:<version>`: a leg out of the giver,
+  a leg into the receiver, guarded on each copy still its giver's, the trade's version, both Ready, the other's confirmation, still friends,
+  neither closed nor banned; worn copies taken off; `items.got_at` set). A copy that moved meanwhile moves nothing and is taken out of any
+  other open trade. Holds (core `traderHold`, `copyTradeableAt`): an email on the account, a device signed in `sessionHours` (72), no email or
+  Google added in `wayInDays` (7, `users.way_in_at`), a copy that came after a coin purchase waits `boughtDays` (30) from it, a traded copy
+  waits `receivedDays` (7). Never: admin copies, anything core welcome.ts `tradeable` refuses (the Welcome Crate's ride, HunChess rides, the
+  Weekly Cup chest's item), a crate in `lockedCrates`, residents; coin-shop items, coins, crates, keys and tokens aren't copies. Open trades
+  end after `openHours` (72) unchanged; records go after `keepDays` (400) (`pruneTrades`, the 15-minute schedule). Routes: `GET/POST
+  /api/trades`, `GET/PUT /api/trades/ID`, `POST /api/trades/ID/ready|confirm|cancel`; changes have their own burst limit
+  (`CAPACITY.rateLimits.trades`). **Belgium** (`TRADES.noCrateBuying`): coins don't buy crates or crate keys there (`/api/shop/crate`,
+  `/api/shop/key` answer `TRADE_LINES.noCrateBuying`; the cards aren't greyed yet: the screens' step).
 - **Item returns** (payments PR 9, Dec 2; [payments.md](payments.md)): an account may return 2 coin shop items in all, for life, each for
   the coins it cost (Purchases → Item returns). A returned item can be bought again: the buy's ledger op is `shop:<ledger id>:<item>`,
   then `…:r<n>` after its n-th return (purchases.ts `shopOpId`; accounts.ts `buyItem`).
@@ -488,6 +504,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 | The ledger: the only writer of coins, crates, keys, tokens, shop items, items, boss crates and Welcome Crates, each change an op with its legs, append-only (Nov 6; a buy, an open or a grant keyed by the app's request id, so its retry applies once; an open's every attempt answers the item as stored, never its own roll) | `packages/server/src/ledger.ts`; `docs/decisions/2026-11-06-ledger.md`, `2026-11-06-ledger-2.md` |
 | The token pictures, the inventory's tokens, the result box | `packages/app/src/components/tokens/`, `TokenArt.tsx`, `TokenBox.tsx`; `boss-tokens.ts` (the app's asking); `screens/Crates.tsx` (`TokenStock`, `AdminGrants`) |
 | Boingo's claw machine (the play, its log `claw_plays`; the app's machine, flow and sounds) | `packages/server/src/claw.ts`; `packages/app/src/claw/` (`index.ts`: `openClawMachine`; `flow.ts`; `ClawMachine.tsx`; `sounds.ts`) |
+| Friend trades: the rules and lines (`copyTradeableAt`, `traderHold`, `readOffer`, `TRADE_LINES`, `crateBuyingHere`); the storage, guards and moves (`openTrade`, `setOffer`, `setReady`, `confirmTrade`, `moveStatements`, `pruneTrades`, `tradeErase`); the copies' move (`moveCopiesStatements`); the routes | `packages/core/src/trades.ts`; `packages/server/src/trades.ts`; `ledger.ts`; `trades-api.ts` |
 | Admins' copies of every item (never stored) | `packages/core/src/admin-copies.ts`; added in `locker.ts` and `accounts.ts` (`shopState`) |
 | Bots' outfits | `packages/core/src/bot-looks.ts`, `packages/app/src/looks.ts` |
 | The icon builder | `packages/app/src/components/PixelIcon.tsx`, `icon-pixels.ts`; server check `isPixelIcon` in `accounts.ts` |
@@ -498,11 +515,17 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
 reward give, `rewardCrate`), `BOSS_TOKENS` and
 `BOSS_CRATE_PRICE` and `SHOP` (the Shop page's discount, prices, limited items, the bundle's Mythic chance) and `PLAY_COINS` (what play pays: Nov 25) in settings.ts, `shop.ts` (`SHOP_ITEMS`,
 `SHOP_FREE`), `BOT_LOOKS` and `QUICK_CHAT.packPrices` in settings.ts. `CRATE_BONUS.chance` (settings.ts): an opening's chance of a
-bonus crate (0.25, Nov 24). `CRATE_OPEN.spinMs` (settings.ts): how long the crate opening's strip
+bonus crate (0.25, Nov 24). `TRADES` (settings.ts, Dec 16): friend trades' switch, holds, limits and Belgium. `CRATE_OPEN.spinMs` (settings.ts): how long the crate opening's strip
 spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 
 ## Tests and tools
 
+- Friend trades (Dec 16): unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
+  a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
+  trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new
+  way in, closed accounts; holds on copies after a purchase and after a trade, the starter and admin copies; expiry, pruning, one open trade a
+  pair, cancel, deleting an account and its download; Belgium's refusals), e2e `e2e/trades.spec.ts` (two signed-in admin friends trade through
+  the API, each copy in the other's locker; a non-admin refused while it's off).
 - The bonus crate (Nov 24): unit `packages/core/test/bonus-crate.test.ts` (the pool, built from the lists, its exclusions; 25% and
   evenness over seeded rolls; the key; the switch), `packages/server/test/bonus-crate.test.ts` (one op's legs; series and boss crates;
   2,000 seeded openings at about 25%; crypto's own; a bonus crate never rolls and opens last; retries and opens at once; a guest's
