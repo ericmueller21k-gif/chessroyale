@@ -1872,6 +1872,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~03:20Z: #1438 MERGED (friend trades server, TRADES.enabled false)
+- Head d09fcdc9, its run 1434/0/0/0 flaky; merge 4edb1cbe. Unsubscribed. Main + deploy watcher btp1smri9.
+- Builder merging main into claude/friend-trades-screens; then the screens (targeted + one quick review, stills at key sizes).
+- Before the switch goes on: Terms rewrite, PAUSE_TRADES, Eric glances at Stripe's restricted list, two admin friend accounts for his tryout.
+
 ## Dec 16 ~02:52Z: #1438 delta fixes in (d09fcdc9)
 - N3 reverted (pooled accounts trade like anyone until a ban), L1 Google sign-up way_in_at null, L2 admin-list doc line, both nits. Diff checked by me. CI watcher byc4xfwd6; merge on green, 0 flaky, switch stays off.
 - Builder now on claude/friend-trades-screens (option A).
