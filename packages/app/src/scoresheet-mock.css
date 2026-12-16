@@ -112,7 +112,7 @@
 .ss-pop {
   box-sizing: border-box;
   width: min(380px, 100%);
-  height: min(600px, calc(100dvh - 24px));
+  height: min(660px, calc(100dvh - 24px));
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   align-content: stretch;
 }
@@ -138,7 +138,7 @@
   color: #c7d2fe;
 }
 .ss-say {
-  height: calc(3 * 1.35em);
+  height: calc(2 * 1.35em);
 }
 .ss-pop-confirm .ss-say,
 .ss-pop-done .ss-say {
@@ -156,7 +156,7 @@
 }
 .ss-pick {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .ss-pick-head {
   margin: 2px 0 4px;
@@ -167,24 +167,26 @@
 .ss-stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 4px;
 }
 .ss-stat {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 3px 8px 3px 4px;
+  min-height: 31px;
+  padding: 2px 6px 2px 4px;
   border: 2px solid #3a2405;
   border-radius: 7px;
   background: #fff8e6;
   color: #3a2405;
-  font: 800 12.5px/1.1 inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
   font-family: inherit;
   text-align: left;
 }
 .ss-stat .ss-mark-sym {
-  font-size: 13px;
+  font-size: 12px;
 }
 .ss-stat.on {
   border-color: #fde047;

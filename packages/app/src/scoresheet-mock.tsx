@@ -488,7 +488,7 @@ export function ScoresheetEndRowView() {
         <strong>
           <SheetGlyph class="ss-inline" /> {stat(s.id).name}
         </strong>
-        <span class="es-q-goal">Your {itemName(r.it)}'s Scoresheet</span>
+        <span class="es-q-goal">{itemName(r.it)}</span>
       </span>
       <span class="ss-es-count">
         <StatMark id={s.id} /> {(s.count + r.plus).toLocaleString("en-US")}
