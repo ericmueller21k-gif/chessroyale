@@ -1873,7 +1873,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
 ## Dec 16 ~04:15Z: #1439 MERGED (friend trades screens; switch still off)
-- Fix head dab30813 (all review findings fixed; I read the diff), its run 1436/0/0/0 flaky; merge d33556b6. Unsubscribed. Main + deploy watcher on d33556b6.
+- Fix head dab30813 (all review findings fixed; I read the diff), its run 1436/0/0/0 flaky; merge d33556b6. Unsubscribed. Main d33556b6: 1436/0/0, 0 flaky; LIVE (built 04:16Z).
 - Friend trades are fully built. To switch on (TRADES.enabled): Eric glances at Stripe's restricted list; Eric's tryout with two admin friend accounts (admins can trade now, switch off).
 - Before launch: an admin tool that reverses a trade.
 
