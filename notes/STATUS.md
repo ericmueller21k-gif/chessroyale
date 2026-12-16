@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 16 ~22:55Z: Forge mockup round 1 in; round 2 running
+- Code claude/forge-mockup (c962c0d3), stills/forge-mockup. Sent Eric the walrus idle video, room, 4/3 card, duel pop.
+- Same helper now doing Eric's later asks: the sword + lightning animation, a greyed welcome item in the picker, the first-quest stills; then a re-recorded flow video. Eric added: the first quest 'Play 5 games' and the Starter Crate (item-trackers.md).
+
 ## Dec 16 ~22:05Z: SCORESHEETS / FORGE: Eric's design set
 - One Forge buy (500, random: Silver 60 / Gold 28 / Platinum 10 / Transcendent 2), from a blacksmith walrus in the town shop. 3 slots; crate etching (25% on Legendary/Mythic/riders) shown in game; Transcendent = 4 piece etchings (Queen's Guard, Rook's Rampart, Knight Errant, Bishop's Mitre; captures/moves/checks) take 3 slots, 4/3 with a crate one. All in item-trackers.md, 'THE DESIGN NOW'.
 - Forge mockup helper session_01JuCWRrUpUsioUEQkG5frs6 (Opus high; brief forge-mockup.md; claude/forge-mockup; stills/forge-mockup). Then the build: xhigh alone, full lane.
