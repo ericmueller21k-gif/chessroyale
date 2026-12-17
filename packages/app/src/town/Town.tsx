@@ -3439,16 +3439,14 @@ function startTown(
     if (!testSwitchesAllowed()) return;
     town.nextBotAt = Infinity;
     const table = TABLES[i]!;
-    const on = (b: (typeof town.bots)[number], sq: Sq) => {
-      const h = b.walker.here();
-      return h.c === sq.c && h.r === sq.r;
-    };
-    // Its first n stools: each one nobody stands on gets the nearest bot out and not sitting or headed to sit, walking or not, that has a
-    // way there; with none, one out from home. (Dec 14, main cfadc01a: only a bot standing still was taken, so with one of the two
-    // mid-walk when it was asked, the table waited for a second forever: `waiting:1`.) It stays out (stayOut), as `__townCall`'s.
+    // Its first n stools: each one nobody will end their walk on (`taken`, keepApart's rule for who keeps a square) gets the nearest bot
+    // out and not sitting or headed to sit, walking or not, that has a way there; with none, one out from home. (Dec 14, main cfadc01a:
+    // only a bot standing still was taken. Dec 17, #1451: a stool counted as filled when a bot stood on it at that moment, even one only
+    // walking over it on its way elsewhere, so the stool stayed empty and the table waited for a second forever: `waiting:1`.) It stays
+    // out (stayOut), as `__townCall`'s.
     const free = town.bots.filter((b) => !b.home && !b.sit && !seated(b)).sort((a, b) => tdist(a.walker.here(), table) - tdist(b.walker.here(), table));
     for (const sq of table.stools.slice(0, n)) {
-      if (town.bots.some((b) => on(b, sq))) continue;
+      if (taken(town, sq.c, sq.r, null)) continue;
       let b = free.shift();
       while (b && !walkWalker(b.walker, sq)) b = free.shift();
       if (!b) {

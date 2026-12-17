@@ -1,6 +1,6 @@
 # Ops: hosting, deploy, capacity and limits
 
-Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
+Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbooks and the launch-day list are in `RUNBOOK.md` and `docs/launch-checklist.md`.
 
 ## How it works today
 
@@ -348,7 +348,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   - **Quests'** (Nov 9, phase 3): `quests=<kind>[:<progress>[:<drop>]],…` (e.g. `?quests=warm-up:2,squad-up,regular:9`: your quests replaced by
     these as home loads, `POST /api/quests/test`; only where TEST_SWITCHES is "1"). The drop (Nov 26: `none`, the default, | `boost` |
     `bonus`, e.g. `warm-up:2:boost`) is what finishing that quest rolls: the server draws the quest's id until its completion op's key
-    gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1).
+    gives it, so a test's drop is never chance (a daily quest's drop is otherwise 4% + 4%: the review of #966's B1). The list is **held**
+    (Dec 17, [2026-12-17-test-quests-hold.md](../decisions/2026-12-17-test-quests-hold.md)): nothing is dealt over it whatever the day,
+    so a test's game that ends after the XP day turns (08:00 UTC) gets no other quest.
   - **The scenes and the sizes page** (Dec 13; [2026-12-13-sizes-page.md](../decisions/2026-12-13-sizes-page.md)): `scene=<id>`
     opens one screen straight from its address with made-up props (every end page, the 1 v 1's vote result and countdown, home, the shop,
     the locker, the boss picker, your profile, the Handbook: the list is `packages/app/src/scenes.ts`). A drawn scene is a test switch
@@ -743,6 +745,12 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   (needs a server with the test switches on). An admin sees the same live at `/sizes`. A screen with no scene yet gets one line in
   `scenes.ts` (and its drawing in `scene-views.tsx`). Unit: `packages/app/test/scenes.test.ts`; e2e: `e2e/sizes.spec.ts`.
 - Load: see `DEPLOY.md`, "Load testing". Run wrangler from a copy you aren't editing (it reloads on every change).
+  **Last staging run: Dec 17, 1,000 players** ([report](../../reports/load/staging-1000-dec.md)): 677 failed on arrival with D1
+  overloaded ("too many resources consumed within a 10 second window"). An arriving player costs about 62 D1 statements (a new guest's
+  `/api/me` alone 37; October's whole arrival was about 11), and steady play about 7 reads per player per minute. D1 on the arrival path
+  is the first choke point, already at 1,000; the lobbies, matchmaker and live hub held (moves 42 ms p50). The proposed fixes are listed
+  in the report. Since Dec 17 the generator also asks `/api/status` and `/api/events` (each a minute), `/api/quests` (home) and sends the
+  heartbeat with `?busy=1`, as the app does.
 
 ## Rules for this area
 

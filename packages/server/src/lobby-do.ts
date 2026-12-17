@@ -66,8 +66,11 @@ export class Lobby extends DurableObject<Env> {
    * (a pick, a vote, a chat line) change none of it. One value, so the standings the messages share are stored once.
    */
   private lastStored = new Map<string, unknown>();
-  /** Matchmaking: seats promised to players on their way (expiry times), so a surge never overfills the lobby. */
-  private reservations: number[] = [];
+  /**
+   * Matchmaking: seats promised to players on their way (until when, and whose account: one each, reserveSeats), so a surge never
+   * overfills the lobby.
+   */
+  private reservations: { until: number; uid?: string }[] = [];
   /** A live-line report held back by the 2 s limit is on its way. */
   private reportQueued = false;
   /** Many judges: deep searches the lobby asked of the engine server, sent once the lobby is stored. */
@@ -679,7 +682,7 @@ export class Lobby extends DurableObject<Env> {
   async create(
     code: string,
     overrides?: LobbyRecord["overrides"],
-    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string } },
+    auto?: { fillAt: number | null; botsOff?: boolean; reserve?: number; reserveFor?: readonly (string | null)[]; reserveMs?: number; engine?: boolean; party?: { size: number; pass: string } },
     keepMs?: number,
     party?: PartyLobby,
   ): Promise<boolean | number> {
@@ -703,7 +706,7 @@ export class Lobby extends DurableObject<Env> {
       // (Not held, never so in a new lobby: 0, not false, so the matchmaker doesn't take it for a code in use.)
       return held ? true : 0;
     }
-    if (auto?.reserve) return this.reserveSeats(core, auto.reserve, auto.reserveMs ?? CAPACITY.queue.reservationMs);
+    if (auto?.reserve) return this.reserveSeats(core, auto.reserve, auto.reserveMs ?? CAPACITY.queue.reservationMs, auto.reserveFor);
     return true;
   }
 
@@ -715,7 +718,7 @@ export class Lobby extends DurableObject<Env> {
     if (!this.record || (await this.closeIfDue())) return false;
     const core = this.core(this.record.code);
     const now = Date.now();
-    this.reservations = this.reservations.filter((t) => t > now);
+    this.reservations = this.reservations.filter((r) => r.until > now);
     const held = core.reserveParty(size, pass, ms, this.reservations.length);
     if (held) await this.persist(core);
     return held;
@@ -729,19 +732,36 @@ export class Lobby extends DurableObject<Env> {
 
   /**
    * Matchmaking: up to `n` seats for players on their way (each held `ms` for them to connect); how many it gave.
-   * None once it no longer takes players.
+   * None once it no longer takes players. `accounts`: each one's account, in order (reserveSeats).
    */
-  async reserve(n: number, ms: number): Promise<number> {
+  async reserve(n: number, ms: number, accounts: readonly (string | null)[] = []): Promise<number> {
     if (!this.record || (await this.closeIfDue())) return 0;
-    return this.reserveSeats(this.core(this.record.code), n, ms);
+    return this.reserveSeats(this.core(this.record.code), n, ms, accounts);
   }
 
-  private reserveSeats(core: LobbyCore, n: number, ms: number): number {
+  /**
+   * Seats held for the first of `n` players on their way, in order, while there's room; how many it took (always the first ones). One
+   * per account (ROADMAP, "Launch readiness" 7; PR #601's review, minor 8): a player whose account already holds one here, or a seat,
+   * is taken with nothing more held, since a second tab takes over that seat. Before, an account that queued twice held two, and the
+   * one never claimed kept a seat from others until it lapsed (a bot took it at the fill). `accounts[i]` null: a seat held as before.
+   * None once it no longer takes players (about to fill, playing, its results up), a ticket of someone seated here included: their
+   * PLAY after the match gets a new lobby (Dec 17, Neon round 1: it was taken here, holding nothing, and led them back into this one).
+   */
+  private reserveSeats(core: LobbyCore, n: number, ms: number, accounts: readonly (string | null)[] = []): number {
+    if (!core.joinable()) return 0;
     const now = Date.now();
-    this.reservations = this.reservations.filter((t) => t > now);
-    const give = Math.max(0, Math.min(n, core.seatsLeft() - this.reservations.length));
-    for (let i = 0; i < give; i++) this.reservations.push(now + ms);
-    return give;
+    this.reservations = this.reservations.filter((r) => r.until > now);
+    const seated = new Set(Object.values(this.record?.accounts ?? {}));
+    let room = core.seatsLeft() - this.reservations.length;
+    let took = 0;
+    for (; took < n; took++) {
+      const uid = accounts[took] ?? null;
+      if (uid && (seated.has(uid) || this.reservations.some((r) => r.uid === uid))) continue;
+      if (room <= 0) break;
+      room--;
+      this.reservations.push({ until: now + ms, ...(uid ? { uid } : {}) });
+    }
+    return took;
   }
 
   /** Bots off → Default: this seat leaves (see LobbyCore.release); when its person first joined, or null. */
@@ -880,8 +900,13 @@ export class Lobby extends DurableObject<Env> {
       // residents alone never asks the engine server (lobby.ts). What they wear is their locker's, never the app's word (`msg.look`, a
       // modified app's, would show everyone an item it doesn't own: audit job D, Dec 6); none read leaves a held seat's look as it was.
       const result = core.connect(msg.token, joining?.name ?? msg.name, msg.device, practice, joining?.rating ?? null, joining?.look, attached?.userId, typeof msg.lastBoss === "string" ? msg.lastBoss : null, typeof msg.evalBar === "boolean" ? msg.evalBar : null, !!attached?.admin || this.env.MAIA_TEST === "1", { pass: msg.party, seat: msg.seat }, msg.seeded === true, !!attached?.resident, msg.steps === true, msg.firstGames === true);
-      // A new player took a seat: one held for the players on their way is theirs (the oldest). (A party's member had their own.)
-      if (result.ok && this.record.humans.length > before && !core.inCrowdParty(result.playerId)) this.reservations.shift();
+      // A new player took a seat: the one held for their account, else the oldest held for the players on their way. (A party's member
+      // had their own.) Their account's hold goes once they're seated anyway (a second tab: reserveSeats held nothing more for it).
+      if (result.ok && !core.inCrowdParty(result.playerId)) {
+        const mine = attached?.userId ? this.reservations.findIndex((r) => r.uid === attached.userId) : -1;
+        if (mine >= 0) this.reservations.splice(mine, 1);
+        else if (this.record.humans.length > before) this.reservations.shift();
+      }
       if (!result.ok) {
         ws.send(JSON.stringify({ t: "error", message: result.message, ...("ended" in result ? { ended: true } : {}), ...("left" in result ? { left: result.left } : {}), now: Date.now() }));
         ws.close(1008, result.message);

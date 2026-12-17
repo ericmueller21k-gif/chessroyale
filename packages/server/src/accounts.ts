@@ -679,11 +679,15 @@ export function cleanName(name: unknown, staff = false): string | null {
   return "name" in c ? c.name : null;
 }
 
-/** A normalized email address, or null if it doesn't look like one. */
+/**
+ * A normalized email address, or null if it doesn't look like one. A plain address only (Dec 17, the outside review of #1449): none of
+ * the characters mail puts around an address (`( ) < > [ ] \ , ; : "`: a name, a comment, a list, a literal), which a mail service
+ * may read as something else, so "x<y@mailinator.com>" would be kept as one address and sent to another (throwaway-emails.ts).
+ */
 export function cleanEmail(email: unknown): string | null {
   if (typeof email !== "string") return null;
   const e = email.trim().toLowerCase();
-  return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
+  return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !/[()<>[\]\\,;:"]/.test(e) ? e : null;
 }
 
 

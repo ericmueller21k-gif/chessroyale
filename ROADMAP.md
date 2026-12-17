@@ -115,7 +115,8 @@ decisions. In this order:
      hosts and fair play is told (PR #601 review, minor 4): done (Dec 17): at `JUDGES.hostFaultRounds` (2) rounds another device hosts, and the rounds go on its fair-play record
      (docs/decisions/2026-12-17-host-faults.md);
    - the matchmaker's reservations per account, not per ticket: an account that queued twice holds two, one never
-     filled (a bot takes it) (PR #601 review, minor 8);
+     filled (a bot takes it) (PR #601 review, minor 8): done for 50 v 50s, raids and Squads' solo players (Dec 17;
+     docs/decisions/2026-12-17-holds-per-account.md);
    - a lone device's word where a reward rides on it (Squads' bots with one human; the main lobby's host under two
      judges): a server sample, or no extra reward (outside review, finding 5);
    - close the test accounts' token path: `npx tsx scripts/cheater-demo.ts --delete` first (the demo's accounts and

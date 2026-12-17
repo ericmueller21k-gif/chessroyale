@@ -316,3 +316,22 @@ describe("the queue (pure)", () => {
     expect(regionOf({ continent: "XX" }, true)).toBeNull();
   });
 });
+
+describe("one ticket per account in every queue (ROADMAP, Launch readiness 7; PR #601's review, minor 8)", () => {
+  it("a 50 v 50's PLAY from an account already in line or being seated is that ticket; only ranked 1 v 1's tickets remember a game", () => {
+    let n = 0;
+    const q = new QueueCore({ ...CAPACITY.queue, maxPlayers: 1000 }, 0, () => `t${++n}`);
+    const first = q.enqueue(null, 0, { uid: "u1" });
+    expect(q.enqueue(null, 10, { uid: "u1" }).id).toBe(first.id);
+    expect(q.enqueue(null, 10, { uid: "u2" }).id).not.toBe(first.id);
+    expect(q.waiting).toBe(2);
+    const [group] = q.admit(1_000, 0);
+    expect(group!.tickets.map((t) => t.id)).toEqual([first.id, "t2"]);
+    // Being seated: the same ticket again.
+    expect(q.enqueue(null, 1_001, { uid: "u1" }).id).toBe(first.id);
+    q.place(group!.tickets, "ABCDE", 1_002);
+    expect(q.placedIn(first.id)).toBe("ABCDE");
+    // (Not a ranked ticket: no "playing" kept for it, nothing for the matchmaker to store or forget.)
+    expect(q.playingOf("u1")).toBeUndefined();
+  });
+});

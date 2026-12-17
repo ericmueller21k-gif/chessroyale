@@ -147,6 +147,12 @@ export class SquadsLobby extends DurableObject<Env> {
   private writeAgain = false;
   /** Fair play's picks (the record's `fair`) as last stored, by its count (`fairV`). */
   private fairStored = 0;
+  /**
+   * The matchmaker's solo seats held here, by account, until when (reserveGroups): one each. In memory only, so the stored record's
+   * `solos` stay plain times. An object the runtime put to sleep (no call for about 10 s) wakes without them and holds for the next
+   * ticket as it did before: an account can then hold two for a moment, never one per press.
+   */
+  private soloHolds = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -374,11 +380,11 @@ export class SquadsLobby extends DurableObject<Env> {
 
   /**
    * A new lobby under this code (false: the code is in use). Matchmade: bots fill at `fillAt`, and `reserve` holds
-   * seats for the groups on their way (the answer: which it took). A test lobby: `test`.
+   * seats for the groups on their way (the answer: which it took; `reserveFor`: each one's account, reserveGroups). A test lobby: `test`.
    */
   async create(
     code: string,
-    opts: { fillAt: number | null; reserve?: { size: number; pass: string }[]; reserveMs?: number; test?: SquadsRecord["test"]; keepMs?: number; engine?: boolean },
+    opts: { fillAt: number | null; reserve?: { size: number; pass: string }[]; reserveFor?: readonly (string | null)[]; reserveMs?: number; test?: SquadsRecord["test"]; keepMs?: number; engine?: boolean },
   ): Promise<false | number[]> {
     if (this.record && !(await this.closeIfDue())) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -386,19 +392,48 @@ export class SquadsLobby extends DurableObject<Env> {
     if (opts.engine) this.record.engine = true;
     this.matches = {};
     this.fairStored = 0;
+    this.soloHolds.clear();
     const core = this.core();
-    const took = opts.reserve?.length ? core.reserve(opts.reserve, opts.reserveMs ?? 20_000) : [];
+    const took = opts.reserve?.length ? this.reserveGroups(core, opts.reserve, opts.reserveMs ?? 20_000, opts.reserveFor).took : [];
     await this.persist(core);
     return took;
   }
 
-  /** The matchmaker's seats for groups on their way: which it took (none once it no longer takes players). */
-  async reserve(groups: { size: number; pass: string }[], ms: number): Promise<number[]> {
+  /**
+   * The matchmaker's seats for groups on their way: which it took (none once it no longer takes players). `accounts`: each one's
+   * account, in order (reserveGroups).
+   */
+  async reserve(groups: { size: number; pass: string }[], ms: number, accounts: readonly (string | null)[] = []): Promise<number[]> {
     if (!this.record || (await this.closeIfDue())) return [];
     const core = this.core();
-    const took = core.reserve(groups, ms);
-    if (took.length) await this.persist(core);
+    const { took, held } = this.reserveGroups(core, groups, ms, accounts);
+    if (held) await this.persist(core);
     return took;
+  }
+
+  /**
+   * Seats for the groups on their way (SquadsCore.reserve), one per account for solo players (Dec 17, Neon round 1 on #1454). A solo
+   * player (size 1, no pass) whose account already holds a seat here, or sits here, is taken with nothing more held, since a second tab
+   * takes over that seat. Before, every PLAY of an account after its last one was placed held another seat for `ms`, so one account
+   * pressing over and over could hold every seat of the filling lobby and send everyone else to new ones. `accounts[i]` null (a party,
+   * or a ticket with no account): held as before. Which groups it took, and whether it held any seat (the record changed).
+   */
+  private reserveGroups(core: SquadsCore, groups: readonly { size: number; pass: string }[], ms: number, accounts: readonly (string | null)[] = []): { took: number[]; held: boolean } {
+    if (!core.joinable()) return { took: [], held: false };
+    const now = Date.now();
+    for (const [uid, until] of this.soloHolds) if (until <= now) this.soloHolds.delete(uid);
+    const seated = new Set(Object.values(core.record.accounts));
+    const took: number[] = [];
+    let held = false;
+    groups.forEach((g, i) => {
+      const uid = !g.pass && Math.round(g.size) === 1 ? (accounts[i] ?? null) : null;
+      if (uid && (seated.has(uid) || this.soloHolds.has(uid))) return void took.push(i);
+      if (!core.reserve([g], ms).length) return;
+      held = true;
+      if (uid) this.soloHolds.set(uid, now + ms);
+      took.push(i);
+    });
+    return { took, held };
   }
 
   /**
@@ -499,6 +534,8 @@ export class SquadsLobby extends DurableObject<Env> {
         // connect() sent the welcome before this socket was attached: once more, now it can be found.
         core.resendTo(result.playerId);
       }
+      // (Seated: the hold kept under their account has done its work; a new seat took a promised one, SquadsCore.connect.)
+      if (attached.userId) this.soloHolds.delete(attached.userId);
       await this.persist(core);
       return;
     }
