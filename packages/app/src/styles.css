@@ -4654,6 +4654,12 @@ button.history-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (A small phone (Dec 17): "How do the boards start?" whole beside the test controls; the top line keeps its 36 px.) */
+@media (max-width: 374px) {
+  .vote-title h1 {
+    font-size: 16px;
+  }
+}
 .vote-step {
   font-size: 10px;
   font-weight: 800;
@@ -20885,6 +20891,24 @@ img.qicon {
 .sq-strip-chip .sq-clock b {
   display: none;
 }
+/* (A small window, 900 to 1099 px (Dec 17): the strip sits over the 280 px panel, too narrow for eight names in a row, so two rows of four,
+   every name whole at 11 px. Its top stays where it was.) */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .sq-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sq-strip-name {
+    font-size: 11px;
+  }
+  /* (The votes' strip shares the top line, so each name and its "–" sit side by side: two rows in the line's 42 px, the board where it was.) */
+  .vote-screen > .sq-strip .sq-strip-chip {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: baseline;
+    gap: 4px;
+    padding: 1px 2px 2px;
+  }
+}
 @media (min-width: 1100px) and (min-height: 600px) {
   .sq-arena .sq-strip {
     display: none;
@@ -21450,7 +21474,9 @@ button.sq-tiny {
   }
   .sq-clockline .sq-free {
     width: 52px;
-    padding: 2px 4px;
+    padding: 2px 1px;
+    font-size: 10px;
+    letter-spacing: -0.2px;
   }
 }
 @media (max-width: 374px) {
@@ -21460,6 +21486,7 @@ button.sq-tiny {
 }
 .sq-free {
   min-width: 52px;
+  white-space: nowrap;
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -21622,6 +21649,50 @@ button.sq-tiny {
   .sq-game.sq-final .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 372px));
     min-width: 180px;
+  }
+}
+/* A Mercenary final on a phone or tablet (Dec 17): the coins' line under the vote card too, so the board is 20 px smaller than a
+   Classic final's (632 at 1024; a 390 phone's is narrower anyway), and Lock in and Block share a row in a one-column card. */
+@media (max-width: 899px) {
+  .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 392px));
+    min-width: 180px;
+  }
+  @container (max-width: 479px) {
+    .sq-duty.vote:has(> .sq-block-btn) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .sq-duty.vote > :not(.sq-lockin, .sq-block-btn) {
+      grid-column: 1 / -1;
+    }
+    .sq-duty.vote > .sq-block-btn {
+      grid-column: auto;
+      gap: 4px;
+      padding: 0 4px;
+    }
+  }
+  /* (A tablet's wide card: Block under Lock in, beside the list.) */
+  @container (min-width: 480px) {
+    .sq-duty.vote:has(> .sq-block-btn) > .sq-choices {
+      grid-row: 1 / span 2;
+    }
+    .sq-duty.vote:has(> .sq-block-btn) > .sq-lockin {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .sq-duty.vote > .sq-block-btn {
+      grid-column: 2;
+      grid-row: 2;
+    }
+  }
+}
+/* (A small phone's Mercenary final: 230 px, room for a two-line shield note too; Lock in and Block 40 px tall.) */
+@media (max-width: 899px) and (max-height: 650px) {
+  .sq-game.sq-final:has(.mc-kitline) .board-area .board-wrap {
+    width: min(100%, calc(var(--app-h) - 410px));
+  }
+  .sq-game.sq-final:has(.mc-kitline) .sq-duty.vote > :is(.sq-lockin, .sq-block-btn) {
+    min-height: 40px;
   }
 }
 .sq-explain {

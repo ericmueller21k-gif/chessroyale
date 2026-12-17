@@ -79,16 +79,18 @@ async function nextDuty(page: Page, after: string | null, timeout = 90_000): Pro
 }
 
 /** Into a test lobby (the test controls' link), past the votes ("Skip votes": the test control in the votes). */
-async function testLobby(page: Page, start: "relay" | "pairs" | "final", clock = "90,0,3,0") {
+async function testLobby(page: Page, start: "relay" | "pairs" | "final", clock = "90,0,3,0", mode?: "mercenary") {
   await named(page, "Tess");
   await page.addInitScript(() => ((window as any).__soundLog = []));
-  await page.goto(`/squads/test/${start}?nolanding&debug&clock=${clock}`);
+  // (`mode`: no Mode vote; the Start vote first.)
+  await page.goto(`/squads/test/${start}?nolanding&debug&clock=${clock}${mode ? `&mode=${mode}` : ""}`);
   // The waiting room: a test lobby fills with bots a few seconds after it opens.
   await expect(page.locator(".fd-queue-mode")).toHaveText("Squads · 8 squads of 4", { timeout: 20_000 });
   await expect(page.locator(".fd-queue-line")).toContainText(/Test lobby|Squads formed/);
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 30_000 });
   // (The Mode vote first; nobody voting in it here: Classic.)
-  await expect(page.locator(".vote-title h1")).toHaveText("Which mode?");
+  await expect(page.locator(".vote-title h1")).toHaveText(mode ? "How do the boards start?" : "Which mode?");
+  expect(await page.locator(".vote-title h1").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "Skip votes" }).click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 20_000 }).toBe("bracket");
 }
@@ -166,9 +168,15 @@ test("Pairs (a test lobby): your partner's pick shows live, both squads' tokens 
   if ((await next.seen()).out) await expect(page.locator(".sq-out .es-earned-xp .es-earned-why")).toHaveText("No XP: test game.");
 });
 
-test("the final (a test lobby): the whole squad votes, teammates' picks named on the board, Lock in and every Copy whole on a small phone and in a computer's panel, copy one, lock in, the most picked plays", { tag: "@phone-only" }, async ({ page }) => {
+for (const mode of ["classic", "mercenary"] as const)
+test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the whole squad votes, teammates' picks named on the board, Lock in and every Copy whole on a small phone and in a computer's panel, copy one, lock in, the most picked plays`, { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(300_000);
-  await testLobby(page, "final");
+  if (mode === "mercenary") {
+    // The longest vote title, whole on a small phone beside the test controls (Dec 17: "How do the boards st…" at 360 × 640).
+    await page.setViewportSize({ width: 360, height: 640 });
+  }
+  await testLobby(page, "final", undefined, mode === "mercenary" ? "mercenary" : undefined);
+  await page.setViewportSize({ width: 390, height: 844 });
   const reveal = await watchFor(page, {
     intro: { selector: ".sq-banner-title", text: /SQUAD FINAL/ },
     tags: { selector: ".sq-pick-tag" },
@@ -188,7 +196,9 @@ test("the final (a test lobby): the whole squad votes, teammates' picks named on
   expect(theirs).not.toBeNull();
   // Lock in, every Copy button and every name tag whole and on screen (Dec 17, the vote's fit): on a small phone (360 × 640, where the
   // page can't scroll: the final's board smaller) and in a computer's 280 px panel (the tablet across: the list over the button).
-  for (const [width, height] of [[360, 640], [1024, 768]] as const) {
+  // Mercenary's coins line on screen under them too (Dec 17: 13 px below a small phone's foot, 13 below a tablet's); every squad's name
+  // in the strip whole (900 × 700: two rows of four); the free pill on one line with its widest text ("free 17.5" wrapped on a 360 phone).
+  for (const [width, height] of [[360, 640], [768, 1024], [900, 700], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await expect
       .poll(() =>
@@ -199,15 +209,24 @@ test("the final (a test lobby): the whole squad votes, teammates' picks named on
             return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !!hit && el.contains(hit);
           };
           const lock = document.querySelector(".sq-lockin");
+          const kit = document.querySelector(".mc-kitline");
+          const pill = document.querySelector<HTMLElement>(".sq-clockline .sq-free");
+          const text = pill?.textContent ?? "";
+          if (pill) pill.textContent = "free 17.5";
+          const pillH = pill ? pill.getBoundingClientRect().height : 0;
+          if (pill) pill.textContent = text;
           return {
             lockIn: !!lock && on(lock),
+            kit: kit ? on(kit) : null,
+            namesCut: [...document.querySelectorAll(".sq-strip-name")].filter((e) => e.getBoundingClientRect().width > 0 && e.scrollWidth > e.clientWidth + 0.5).map((e) => e.textContent),
+            pillOneLine: pillH > 0 && pillH < 22,
             copies: [...document.querySelectorAll(".sq-copy")].every(on),
             cutRows: [...document.querySelectorAll(".sq-choice")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
             tagsOff: [...document.querySelectorAll(".sq-pick-tag")].filter((e) => e.getBoundingClientRect().left < 0 || e.getBoundingClientRect().right > innerWidth).length,
           };
         }),
       )
-      .toEqual({ lockIn: true, copies: true, cutRows: [], tagsOff: 0 });
+      .toEqual({ lockIn: true, kit: mode === "mercenary" ? true : null, namesCut: [], pillOneLine: true, copies: true, cutRows: [], tagsOff: 0 });
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await copy.click();
