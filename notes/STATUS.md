@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 ~02:50Z: #1441 MERGED (Scoresheets part 1), merge commit 08890137
+Its run on e0907b40: 1438 passed, 0 failed, 0 flaky (full-e2e). Watching main's run and the deploy. TRACKERS.enabled off (admins only). Part 2 helper merges main in.
+
 ## Dec 17 ~02:16Z: #1441 delta review done, final fixes in (head e0907b40); part 2 started
 Delta review: 5/6 fixes right; the Low (seat reclaimed mid-half got the bot's move) fixed with half.byBot + a test; etchStored nit. Builder and reviewers archived. Waiting on CI for e0907b40 (full-e2e), then merge on green with 0 flaky. Part 2 (screens) started: session_01JuCWRuSnHStZCFw848mb4Q (Opus high), branch claude/scoresheets-screens from scoresheets-core, brief notes/briefs/scoresheets-build-2.md.
 
