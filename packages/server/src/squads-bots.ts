@@ -52,6 +52,40 @@ export function verdictMovesOf(answers: readonly (readonly MoveScore[])[], max: 
   return out;
 }
 
+/**
+ * The moves a lone answer's sample puts to the engine server (SQUADS_LOBBY.botWork.loneSample): every move the answer lists, its best
+ * first (the groups' anchor past the container's 8: engine.ts serverJudgeAt), then the first `extra` moves of the server's own quick look
+ * (`fallbackTop`) it left out, so a better move it hid can show.
+ */
+export function loneMovesOf(fen: string, answer: readonly MoveScore[], s: SquadsSettings = SQUADS, extra: number = SQUADS_LOBBY.botWork.loneExtra): string[] {
+  const listed = answer.map((m) => m.move);
+  const hidden = fallbackTop(fen, listed.length + extra, s)
+    .map((m) => m.move)
+    .filter((m) => !listed.includes(m))
+    .slice(0, extra);
+  return [...listed, ...hidden];
+}
+
+/**
+ * How far an answer is from the engine server's numbers, in points as the judges count them (chess `distanceFrom`): each list's moves as
+ * losses from its own best (expected × 100), the largest difference on a move both scored. A better move the answer left out raises the
+ * server's loss on the answer's best, so it shows too. 0 when they share no move.
+ */
+export function topLossGap(answer: readonly MoveScore[], server: readonly MoveScore[]): number {
+  const losses = (xs: readonly MoveScore[]) => {
+    const best = Math.max(...xs.map((m) => m.expected));
+    return new Map(xs.map((m) => [m.move, (best - m.expected) * 100]));
+  };
+  const a = losses(answer);
+  const v = losses(server);
+  let worst = 0;
+  for (const [m, loss] of a) {
+    const theirs = v.get(m);
+    if (theirs !== undefined) worst = Math.max(worst, Math.abs(loss - theirs));
+  }
+  return worst;
+}
+
 /** How far an answer is from the engine server's verdict: the largest gap on a move both scored (1 if it scored none of them). */
 export function distanceFromVerdict(answer: readonly MoveScore[], verdict: readonly MoveScore[]): number {
   let d = 0;

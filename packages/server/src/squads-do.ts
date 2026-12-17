@@ -16,10 +16,10 @@ import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
 import { LOBBY_CODE, endRankWait, modeLockOf, modeRanksOn, modeRecordOf, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
-import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, type CaseMailer } from "./fairplay.ts";
+import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin } from "./admin.ts";
-import { serverScoreAt } from "./engine.ts";
+import { serverJudgeAt } from "./engine.ts";
 import { countCall } from "./ops.ts";
 import { LiveReporter } from "./live.ts";
 import { liveHub } from "./live-hub.ts";
@@ -309,10 +309,13 @@ export class SquadsLobby extends DurableObject<Env> {
     return { failed: !!done.failure, waiting: !done.failure && rec.rewardQueue.length > 0 };
   }
 
-  /** The engine server's verdict on bot work two devices disagreed about. */
+  /**
+   * The engine server's verdict on bot work two devices disagreed about, or its numbers for a lone party's answer sampled (more than the
+   * container's 8 moves: searched in groups that share the first, the answer's best, and merged: engine.ts serverJudgeAt).
+   */
   private async serve(req: SquadsServerRequest) {
     const t = Date.now();
-    const moves = await serverScoreAt(this.env, req.fen, req.moves, req.nodes).catch(() => null);
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, req.nodes, "match").catch(() => null);
     console.log(`squads engine verdict: ${req.id} ${moves ? `${moves.length} moves` : "no answer"} in ${Date.now() - t} ms`);
     if (!this.record) return;
     const core = this.core();
@@ -1099,7 +1102,8 @@ export function heldUntil(rec: Pick<SquadsRecord, "rewardQueue">, now: number): 
  */
 export async function writeRewardQueue(
   sql: Sql,
-  rec: Pick<SquadsRecord, "code" | "createdAt" | "rewardQueue" | "unvouched" | "fair" | "fairV"> & Partial<Pick<SquadsRecord, "auto" | "test" | "testUsed" | "phase" | "squads" | "modes" | "placed" | "bracket" | "humans" | "etch">>,
+  rec: Pick<SquadsRecord, "code" | "createdAt" | "rewardQueue" | "unvouched" | "fair" | "fairV"> &
+    Partial<Pick<SquadsRecord, "auto" | "test" | "testUsed" | "phase" | "squads" | "modes" | "placed" | "bracket" | "humans" | "etch" | "loneChecks" | "loneWhy">>,
   signedInOnly: boolean,
   paused: boolean,
   mail?: CaseMailer,
@@ -1109,8 +1113,10 @@ export async function writeRewardQueue(
   let written = 0;
   const refused: string[] = [];
   // (Waiting this pass: a rank whose place can't be compared yet, or a reward held a moment for fair play's picks.)
+  // (Or, the same moment at most, while the engine server checks a lone party's answer its squad rested on: its crates ride on it.)
+  const sampled = (r: SquadsReward) => Object.values(rec.loneChecks ?? {}).some((c) => c.squads.includes(r.squadId));
   const waits = (r: SquadsReward, rank: SquadsRankWork | null, now: number) =>
-    r.rankOnly ? !!rank && !rank.settled : r.queuedAt !== undefined && now < r.queuedAt + SQUADS_LOBBY.fairHoldMs && !!open?.(r.playerId);
+    r.rankOnly ? !!rank && !rank.settled : r.queuedAt !== undefined && now < r.queuedAt + SQUADS_LOBBY.fairHoldMs && (!!open?.(r.playerId) || sampled(r));
   const done = (r: SquadsReward) => {
     const i = rec.rewardQueue.indexOf(r);
     if (i >= 0) rec.rewardQueue.splice(i, 1);
@@ -1124,7 +1130,7 @@ export async function writeRewardQueue(
       if (whole) {
         // (Its rank's time is its row's: kept with it.)
         if (rank) r.queuedAt ??= now;
-        const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail }, rank, squadsEtch(rec, r));
+        const out = await writeReward(sql, rec.code, rec.createdAt, r, now, signedInOnly, paused, !!rec.unvouched?.[r.squadId], { moves: rec.fair?.[r.playerId] ?? [], mail, lone: rec.loneWhy?.[r.playerId] ?? [] }, rank, squadsEtch(rec, r));
         if (rec.fair?.[r.playerId]) {
           delete rec.fair[r.playerId];
           rec.fairV = (rec.fairV ?? 0) + 1;
@@ -1227,7 +1233,7 @@ export async function writeReward(
   signedInOnly: boolean,
   paused = false,
   unvouched = false,
-  fair: { moves: readonly FairMove[]; mail?: CaseMailer } = { moves: [] },
+  fair: { moves: readonly FairMove[]; mail?: CaseMailer; lone?: readonly string[] } = { moves: [] },
   rank: SquadsRankWork | null = null,
   etch?: ResultEtch,
 ): Promise<Outcome | null> {
@@ -1242,6 +1248,14 @@ export async function writeReward(
         console.log(`fair play for squads ${code}: ${String(e)}`);
         countCall("squads.fairPlayFailed");
         return null;
+      });
+    // Their device's lone answers the engine server's sample found grossly off (SquadsCore loneVerdict): a watch case, a person looks, as a
+    // 50 v 50 judge's strikes (recordJudgeStrikes: once per lobby and reason).
+    if (fair.lone?.length)
+      await recordJudgeStrikes(sql, r.userId, `${code}:${created}`, fair.lone, now).catch((e: unknown) => {
+        if (!lenient) throw e;
+        console.log(`lone samples for squads ${code}: ${String(e)}`);
+        countCall("squads.loneStrikesFailed");
       });
     // XP (Nov 9): your moves and time as this lobby counted them; a win is your squad winning the lobby (1st). Once: keyed by this
     // lobby (code and creation).

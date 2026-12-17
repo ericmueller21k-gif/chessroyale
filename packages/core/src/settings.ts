@@ -4927,6 +4927,19 @@ export const SQUADS_LOBBY = {
     strikes: 2,
     fallbackMarginMs: 1_500,
     fallbackScale: 0.6,
+    /**
+     * A lone party's word (ROADMAP, "Launch readiness" 7: a lone device's word where a reward rides on it): this share of the bot work
+     * settled on one party's answer with no other party's device up (the squads it moves are `unvouched`, and still paid their crates,
+     * Eric, Nov 10) is also searched on the engine server (its moves and the server's quick look's, at `serverNodes`). Drawn from the
+     * lobby's own seed and the job, so an app can't tell which. JUDGES.soloBlame points or more off it: a strike, no crates for the
+     * squads it moved, and a watch case (docs/decisions/2026-12-17-squads-lone-sample.md). About 0.03 cents a search; 0 turns it off.
+     */
+    loneSample: 0.15,
+    /**
+     * The quick look's moves (squads-bots.ts fallbackTop) a sample adds to the answer's own: the answer lists bots.candidates (8, the
+     * container's limit), so a sample searches two groups that share the answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
+     */
+    loneExtra: 3,
   },
   /**
    * The test controls (Eric): "Next round" in a match, and a test lobby that starts at round 2 or the final (with its
