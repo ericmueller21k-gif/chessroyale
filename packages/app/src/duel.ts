@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PROTOCOL,
@@ -116,13 +116,13 @@ export interface DuelSnapshot {
 /**
  * The game's link as your screen shows it (F04: a dropped socket showed nothing, and a move made then looked played). `down`: the socket is
  * being reconnected. `waiting`: your move is drawn as waiting (its squares in the premove color), at once while down, else once it has
- * waited RANKED_1V1.link.pendingShowMs on the server. `line`: what your status line says then, in place of its usual words. All off once
+ * waited DUEL_LINK.pendingShowMs on the server. `line`: what your status line says then, in place of its usual words. All off once
  * the game is over.
  */
 export function linkShown(s: Pick<DuelSnapshot, "pending" | "reconnecting" | "end">, now: number): { down: boolean; waiting: boolean; line: string | null } {
   if (s.end) return { down: false, waiting: false, line: null };
   const down = !!s.reconnecting;
-  const waiting = !!s.pending && (down || now - s.pending.at >= RANKED_1V1.link.pendingShowMs);
+  const waiting = !!s.pending && (down || now - s.pending.at >= DUEL_LINK.pendingShowMs);
   return { down, waiting, line: down ? "Reconnecting…" : waiting ? "Sending your move…" : null };
 }
 
@@ -323,7 +323,7 @@ export class NetDuel implements DuelSession {
       }
       const again = () => {
         if (this.closed) return;
-        this.retryTimer = setTimeout(() => this.connect(), Math.min(RANKED_1V1.link.reconnectMaxMs, 500 * 2 ** this.retry++));
+        this.retryTimer = setTimeout(() => this.connect(), Math.min(DUEL_LINK.reconnectMaxMs, 500 * 2 ** this.retry++));
       };
       if (opened) return again();
       // Refused before it opened (a refused socket says nothing about why): ask.
