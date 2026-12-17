@@ -17,6 +17,7 @@ import {
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { ledgerAccount, moveCopiesStatements, newId, opOutcome, type LedgerAccount } from "./ledger.ts";
+import { etchingsOn, trackersOpen, type EtchingView } from "./scoresheets-store.ts";
 
 /**
  * Friend trades (Dec 16; docs/decisions/2026-12-16-friend-trades.md; the rules: core trades.ts). Two friends move locker copies to each
@@ -275,14 +276,23 @@ export async function myTrades(sql: Sql, userId: string, ctx: TradeCtx): Promise
 }
 
 /** GET /api/trades/ID: one trade (yours), with your copies' holds and the other person's tradeable copies. */
-export async function oneTrade(sql: Sql, userId: string, id: string, now: number, admin = false): Promise<{ trade: TradeView; holds: TradeHolds; theirs: TradeItem[] } | null> {
+export async function oneTrade(
+  sql: Sql,
+  userId: string,
+  id: string,
+  now: number,
+  admin = false,
+): Promise<{ trade: TradeView; holds: TradeHolds; theirs: TradeItem[]; etchings?: Record<string, EtchingView[]> } | null> {
   const t = await tradeRow(sql, id);
   const s = t && sideOf(t, userId);
   if (!t || !s) return null;
   // (Their locker only while the trade is open and you're still friends: the review's L2.)
   const show = isOpen(t, now) && (await areFriends(sql, userId, t[other(s)]));
   const [trade, holds, theirs] = await Promise.all([view(sql, t, userId, now), tradeHolds(sql, userId, now, admin), show ? tradeableOf(sql, t[other(s)], now) : []]);
-  return { trade, holds, theirs };
+  // (Scoresheets, Dec 17: the etchings on the trade's copies and on theirs you can ask for, so each shows its Scoresheet; yours come with
+  // your locker. Only where scoresheets are open to you: TRACKERS.enabled, or an admin while it's off. One read.)
+  const etchings = trackersOpen(admin) ? await etchingsOn(sql, [...trade.give, ...trade.get, ...theirs].map((i) => i.id)) : null;
+  return { trade, holds, theirs, ...(etchings && Object.keys(etchings).length ? { etchings } : {}) };
 }
 
 /**

@@ -32,6 +32,7 @@ import {
   topPercent,
   type ChatPickKind,
   type ItemLook,
+  type ItemSlot,
   type EquipSlot,
   type ShopState,
   type StoredChatPicks,
@@ -82,7 +83,7 @@ import { QUESTS_COLUMNS, QUESTS_SCHEMA } from "./quests.ts";
 import { TOWER_COLUMNS, TOWER_SCHEMA, towerBests } from "./tower.ts";
 import { TOWER_SHOP_SCHEMA } from "./tower-shop.ts";
 import { TRADES_COLUMNS, TRADES_SCHEMA } from "./trades.ts";
-import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements } from "./scoresheets-store.ts";
+import { SCORESHEETS_COLUMNS, SCORESHEETS_SCHEMA, countStatements, type EtchingView } from "./scoresheets-store.ts";
 import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturned, restoreCounts, shopOpId } from "./purchases.ts";
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
@@ -1692,6 +1693,11 @@ export interface PublicProfile {
   icon: string;
   /** What they wear: crate items. */
   look: ItemLook;
+  /**
+   * The etchings on what they wear, by slot (Dec 17, scoresheets: only slots with any; only where scoresheets are open to the account,
+   * TRACKERS.enabled or theirs an admin's while it's off). Its profile's worn rows show each one's Scoresheet.
+   */
+  etchings?: Partial<Record<ItemSlot, EtchingView[]>>;
   /** Their default pawn color (white unless they chose black). */
   pawn: PawnColor;
   joinedAt: number;
@@ -1813,6 +1819,16 @@ export function raidStats(rows: ResultRow[]): RaidStats {
  * look has the admin copies they wear (the email is read only for that, never answered). `modeRanks`: which mode ranks are recorded
  * here now (mode-ranks.ts modeRanksOn, by mode; true: every one): their entries and their rank points shown.
  */
+/** The etchings on what a locker wears, by slot (only slots with any), or nothing: none, or scoresheets aren't open to it. */
+function wornEtchings(l: LockerState): { etchings?: Partial<Record<ItemSlot, EtchingView[]>> } {
+  const out: Partial<Record<ItemSlot, EtchingView[]>> = {};
+  for (const [slot, id] of Object.entries(l.equipped) as [ItemSlot, string][]) {
+    const on = l.scoresheets?.etchings[id];
+    if (on?.length) out[slot] = on;
+  }
+  return Object.keys(out).length ? { etchings: out } : {};
+}
+
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null; test_ladder: number | null }>(
@@ -1844,11 +1860,13 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   const raids = rows.filter((r) => r.mode === "boss");
   const banned = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "banned";
   const bot = u.test === 1 && isFriendBot(u.id) ? botPresence(u.id, now) : null;
+  const locker = await lockerState(sql, u.id, admins(u));
   return {
     id: u.id,
     name: u.name,
     icon: u.icon,
-    look: (await lockerState(sql, u.id, admins(u))).look,
+    look: locker.look,
+    ...wornEtchings(locker),
     pawn: pawnColorOf(u.pawn_color),
     joinedAt: u.created_at,
     // (A friend bot's from its schedule, as its friends list shows it: friend-bot-schedule.ts.)

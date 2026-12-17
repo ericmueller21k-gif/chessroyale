@@ -1,6 +1,7 @@
 import {
   CRATE_SLOT,
   ITEM_SLOTS,
+  forgeBlock,
   adminCopies,
   adminCopyDef,
   crateDef,
@@ -13,6 +14,7 @@ import {
   type BonusRoll,
   type CrateRoll,
   type EtchTier,
+  type ForgeBlock,
   type ItemInstance,
   type ItemLook,
   type ItemSlot,
@@ -92,9 +94,10 @@ export interface LockerState {
   welcome: WelcomeState;
   /**
    * Scoresheets (Dec 17; scoresheets-store.ts), only where they're open to the account (TRACKERS.enabled, or an admin while it's off):
-   * the etchings on its copies, by copy (only copies with one), and its unused forges.
+   * the etchings on its copies, by copy (only copies with one), and its unused forges. `blocks` (Dec 17, the Forge's item picker): why
+   * each of its stored copies can't take a forge (core forgeBlock), only those that can't; an admin copy is never listed (it's "admin").
    */
-  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[] };
+  scoresheets?: { etchings: Record<string, EtchingView[]>; forges: ForgeView[]; blocks: Record<string, ForgeBlock> };
 }
 
 /** A player's locker. `admin`: theirs is an admin's, so it has an admin copy of every item they don't own. */
@@ -103,12 +106,21 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
   // the items, what's worn and the old crates' move (with `before`, a write the holdings must see: the profile's Welcome Crate);
   // then the holdings.
   const [stored, rows] = await Promise.all([
-    sql.all<ItemInstance>("SELECT id, def, color, color2, blemish, seed FROM items WHERE user_id = ? ORDER BY created_at DESC", userId),
+    // (Its crate and the top spin, Dec 17: only for the Forge's picker's `blocks` below; not answered with the items.)
+    sql.all<ItemInstance & { crate?: string; fischer?: number }>("SELECT id, def, color, color2, blemish, seed, crate, fischer FROM items WHERE user_id = ? ORDER BY created_at DESC", userId),
     sql.all<{ slot: ItemSlot; item_id: string }>("SELECT slot, item_id FROM equipped_items WHERE user_id = ?", userId),
     // (Crates held before Nov 9 had no series: they're Winter Crates from now on, moved once as the locker is read: rewards.ts.)
     seriesFromWallet(sql, userId, Date.now()).catch((e: unknown) => console.log(`crates to series: ${String(e)}`)),
     before,
   ]);
+  const open = trackersOpen(admin);
+  const blocks: Record<string, ForgeBlock> = {};
+  for (const it of stored) {
+    const b = open ? forgeBlock(it.def, { id: it.id, crate: it.crate ?? "", fischer: it.fischer === 1 }) : null;
+    if (b) blocks[it.id] = b;
+    delete it.crate;
+    delete it.fischer;
+  }
   const items = admin ? [...stored, ...adminCopies(stored)] : stored;
   const equipped: LockerState["equipped"] = {};
   const look: ItemLook = {};
@@ -127,8 +139,8 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     tokenHoldings(sql, userId),
     bossCrateStock(sql, userId),
     welcomeState(sql, userId),
-    trackersOpen(admin) ? etchingsOf(sql, userId) : null,
-    trackersOpen(admin) ? forgesOf(sql, userId) : null,
+    open ? etchingsOf(sql, userId) : null,
+    open ? forgesOf(sql, userId) : null,
   ]);
   const crates = Object.values(seriesCrates).reduce((s, n) => s + n, 0);
   const bonusCrates = { ...seriesBonus, ...boss.bonus };
@@ -147,7 +159,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     bossCrates: boss.all,
     bonusCrates,
     welcome,
-    ...(etchings && forges ? { scoresheets: { etchings, forges } } : {}),
+    ...(etchings && forges ? { scoresheets: { etchings, forges, blocks } } : {}),
   };
 }
 

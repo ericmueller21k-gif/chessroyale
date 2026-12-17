@@ -4,7 +4,15 @@
  */
 import { BoardKeeper } from "./BoardKeeper.tsx";
 import type { RoomCards } from "./shops/extras.ts";
+import { ForgeWindow } from "../scoresheets/Forge.tsx";
 
 export const BOARD_SHOP_CARDS: RoomCards = {
   talk: (_h, close) => <BoardKeeper close={close} />,
+  // (Dec 17: the blacksmith walrus's card, the Forge's window: scoresheets/Forge.tsx.)
+  aside: () => (
+    <>
+      <h2>Forge</h2>
+      <ForgeWindow />
+    </>
+  ),
 };

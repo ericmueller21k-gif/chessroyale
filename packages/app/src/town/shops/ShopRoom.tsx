@@ -261,7 +261,9 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
   // (The town shop, Dec 12: the board keeper's room, a 10 x 10 box room seen whole as the Battle Tower's lobby is; its side walls, shoppers
   // and display items are its scene's, pawnshop-scene.ts. The game writes on the board wall's head, the counter's plaque and the stalls' cards.)
   shop: () =>
-    chunk(import("./pawnshop-art.ts")).then((m) => ({
+    // (The blacksmith walrus, the room's second keeper since Dec 17: shops.ts TOWN_SHOP.aside, scoresheets/Forge.tsx.)
+    Promise.all([chunk(import("./pawnshop-art.ts")), chunk(import("../../characters/sidekicks/walrus.ts"))]).then(([m, k]) => ({
+      aside: k.SIDEKICK_WALRUS,
       n: m.SHOP_PAWNSHOP_N,
       layout: m.SHOP_PAWNSHOP_LAYOUT,
       pieces: m.SHOP_PAWNSHOP_PIECES,
@@ -276,7 +278,7 @@ const ART: Partial<Record<string, (light: RoomLight) => Promise<RoomArt>>> = {
         { piece: "board-wall", face: m.SHOP_PAWNSHOP_WALL_SIGN, lines: ["BOARD", "SKINS"], ink: "#f2c75a" },
         { piece: "counter", face: m.SHOP_PAWNSHOP_COUNTER_SIGN, lines: ["BOARDS"], ink: "#173f31" },
         { piece: "stall-king", face: m.SHOP_PAWNSHOP_STALL_SIGN, lines: ["COMING", "SOON"], ink: "#20232a" },
-        { piece: "stall-season", face: m.SHOP_PAWNSHOP_STALL_SIGN, lines: ["COMING", "SOON"], ink: "#20232a" },
+        { piece: "forge", face: m.SHOP_PAWNSHOP_FORGE_SIGN, lines: ["FORGE"], ink: "#20232a", low: true },
       ],
     })),
   // (The Battle Tower's lobby, Nov 19: a 10 x 10 box room seen whole, its side walls one surface each (its scene, shops/tower-scene.ts,
