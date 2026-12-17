@@ -93,9 +93,12 @@ const FORGER_QUESTS: QuestView[] = [
 ];
 const NEW_STREAK: StreakView = { days: 1, today: true, forgivenRecently: false, savedYesterday: false, week: 1, played: 1, todayCell: 1, best: 1 };
 
-/** Scene `forger-quest`: the quests card as a new account sees it, the Item Forger 3 of 5 first, its reroll greyed. */
-export function ForgerQuestScene() {
-  return <QuestsOverlay quests={FORGER_QUESTS} dailyResetIn="12h" weeklyResetIn="4d" onReroll={noop} onClose={noop} streak={NEW_STREAK} />;
+/**
+ * Scene `forger-quest`: the quests card as a new account sees it, the Item Forger 3 of 5 first, its reroll greyed. `plain` (scene `quests`):
+ * the ordinary card, its two dailies and the weekly.
+ */
+export function ForgerQuestScene({ plain = false }: { plain?: boolean }) {
+  return <QuestsOverlay quests={plain ? FORGER_QUESTS.slice(1) : FORGER_QUESTS} dailyResetIn="12h" weeklyResetIn="4d" onReroll={noop} onClose={noop} streak={NEW_STREAK} />;
 }
 /** Scene `forger-done`: the Item Forger's "Quest complete!" pop-up. */
 export function ForgerDoneScene() {

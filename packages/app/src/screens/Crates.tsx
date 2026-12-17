@@ -1097,7 +1097,7 @@ function ForgeCrateRow({ onOpen }: { onOpen: () => void }) {
 
 /**
  * Opening the Forge Crate (Eric, Dec 16 night: "I don't think it needs like a shuffle thing for it"): the server's one item straight on the
- * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; Open another greyed (there's one).
+ * crate opening's layer as its reveal card, with "Not tradeable" and where it's from. Wear, or Done; no Open another (there's only one).
  * A refusal says the server's line with OK.
  */
 export function ForgeCrateOpening({ onClose, scene }: { onClose: () => void; /** A scene's (scenes.ts `forge-crate-reveal`): its copy, with no server. */ scene?: ForgeCrateOpened }) {

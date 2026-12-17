@@ -528,6 +528,28 @@ describe("the Item Forger (Dec 17, scoresheets part 4): Play 5 games for 250 XP,
     ]);
   });
 
+  it("scoresheets switched off (no `forger`) hide its row, done or not; its count goes on, and switched on again it shows as counted", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 2], ["warm-up"], ["regular"]]);
+    expect((await questsAnswer(sql, ann.id, T0)).quests.map((q) => q.name)).toEqual(["Warm Up", "Regular"]);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:1", "crowd"));
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN)).quests)).toEqual([]);
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN, false, true)).quests)).toMatchObject([{ progress: 3 }]);
+  });
+
+  it("the test switch refuses `item-forger` once the account has its Forge Crate, so no row is held at 5 of 5 unpaid", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await set(sql, ann.id, [["item-forger", 4], ["regular"]]);
+    await grantXp(sql, ann.id, game("lobby:AAAAA:1", "crowd"));
+    expect((await sql.all("SELECT user_id FROM forge_crates")).length).toBe(1);
+    expect(await set(sql, ann.id, [["item-forger", 2], ["regular"]])).toBe(false);
+    // (Nothing changed: the finished row is still the one held, and a list without it is still taken.)
+    expect(forger((await questsAnswer(sql, ann.id, T0 + MIN, false, true)).quests)).toMatchObject([{ progress: F.target }]);
+    expect(await set(sql, ann.id, [["warm-up"], ["regular"]])).toBe(true);
+  });
+
   it("the download has it; deleting the account removes it, the Forge and the Forge Crate", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");

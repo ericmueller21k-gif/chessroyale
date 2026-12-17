@@ -523,6 +523,11 @@ export const VIEWS: Record<string, () => VNode> = {
   scoresheetEnd: () => (setScoresheetsScene({ moved: END_MOVED, open: false }), <DuelScene step="win" />),
   scoresheetEndOpen: () => (setScoresheetsScene({ moved: END_MOVED, open: true }), <DuelScene step="win" />),
   // (The Item Forger quest, Dec 17, part 4: the quests card, its finish pop-up over home, the Forge Crate's reveal.)
+  quests: () => (
+    <FrontFrame page="home" nav={NO_NAV}>
+      <ForgerQuestScene plain />
+    </FrontFrame>
+  ),
   forgerQuest: () => (
     <FrontFrame page="home" nav={NO_NAV}>
       <ForgerQuestScene />

@@ -611,11 +611,12 @@ describe("reconciliation: each balance is its ledger's sum", () => {
 });
 
 /** The balance tables: only ledger.ts writes them. (series_crates since Nov 28: a balance since Nov 9, the guard never had it; tower_items since Dec 5; forges since Dec 17.) */
-const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates", "tower_items", "forges"];
+const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates", "tower_items", "forges", "forge_crates"];
 const WRITE = new RegExp(`\\b(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO)\\s+(${BALANCE_TABLES.join("|")})\\b`, "g");
 /** Writes to them elsewhere, each with why: none is a balance. (Part II moved the last paths, grantReward and openCrate.) */
 const NOT_YET: Record<string, Record<string, { n: number; why: string }>> = {
   "welcome.ts": { welcome_crates: { n: 1, why: "not a balance: the notice closed (seen_at)" } },
+  "scoresheets.ts": { forge_crates: { n: 1, why: "not a balance: the Item Forger's pop-up closed (seen_at)" } },
   // (Nov 26: a purchase's balance is its `remaining`, which by rule only ledger.ts moves: leg.purchase, the merge, the erase. This counts
   // purchases.ts's writes to the table; it can't see which columns they set: review n5.)
   "purchases.ts": {

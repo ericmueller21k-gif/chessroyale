@@ -1,5 +1,5 @@
 import { isAdminCopy } from "./admin-copies.ts";
-import { CRATE_RIDES, ITEM_COLORS, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, type CrateRoll, type ItemSlot } from "./crates.ts";
+import { CRATE_RIDES, MYTHIC_CRATE, isHunchess, itemDef, rollBlemish, rollItemColor, type CrateRoll, type ItemSlot } from "./crates.ts";
 import type { Rng } from "./rng.ts";
 import { FORGE_CRATE_ID, TRACKERS, WEEKLY_CUP } from "./settings.ts";
 import { WELCOME_CRATE_ID } from "./welcome.ts";
@@ -200,7 +200,6 @@ export function rollCrateEtching(rng: Rng, def: string, copy: ForgeCopy): { tier
   return { tier, etching };
 }
 
-/** A tier's share of the Forge (and of a crate etching's tier), out of 1. */
 // ---------------- The Forge Crate (the Item Forger quest's, Dec 17) ----------------
 
 /**
@@ -221,18 +220,13 @@ export function forgeCrateItems(): string[] {
 export function rollForgeCrate(rng: Rng): CrateRoll {
   const pool = forgeCrateItems();
   const def = evenly(rng, pool);
-  const color = weightedColor(rng);
+  const color = rollItemColor(rng);
   const roll: CrateRoll = { fischer: false, def, color, blemish: rollBlemish(rng), seed: Math.floor(rng() * 2 ** 31) };
-  if (itemDef(def)?.colors === 2) roll.color2 = weightedColor(rng);
+  if (itemDef(def)?.colors === 2) roll.color2 = rollItemColor(rng);
   return roll;
 }
-/** One of ITEM_COLORS by its weight. */
-function weightedColor(rng: Rng): string {
-  let r = rng() * ITEM_COLORS.reduce((a, c) => a + c.weight, 0);
-  for (const c of ITEM_COLORS) if ((r -= c.weight) < 0) return c.id;
-  return ITEM_COLORS[ITEM_COLORS.length - 1]!.id;
-}
 
+/** A tier's share of the Forge (and of a crate etching's tier), out of 1. */
 export const tierChance = (tier: EtchTier): number => TRACKERS.tierOdds[tier] / ETCH_TIERS.reduce((s, t) => s + TRACKERS.tierOdds[t], 0);
 /** One etching's chance from a Forge (or a crate etching once there is one), on a copy with none: its tier's share, split evenly. */
 export const etchingChance = (id: string): number => {

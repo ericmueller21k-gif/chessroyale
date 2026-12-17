@@ -30077,6 +30077,8 @@ body.mo-on .mm-scrim {
   overscroll-behavior: contain;
   font-family: Archivo, system-ui, sans-serif;
   color: var(--fd-text);
+  /* (Its height, for the quests' short-screen steps: the box the card is really in, a tablet across's 768 px frame too.) */
+  container: qo-back / size;
 }
 .qo-card {
   position: relative;
@@ -30812,10 +30814,13 @@ body.mo-on .mm-scrim {
   opacity: 0.55;
   filter: grayscale(1);
 }
-/* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling.) */
-@media (max-height: 760px) {
+/* (With the streak at its top, the quests shrink on a short screen so the card still fits a 360 × 640 phone with nothing scrolling. A window
+   800 px tall or less, the review of #1444: a 768-tall laptop or tablet across scrolled the four-row card, the Item Forger's, "Got it"
+   below the fold. Its back's height, not the window's: a tablet across lays its page out 1024 tall in a 768 px frame, which a media query
+   never sees. 738 is 800 less the back's padding, 46 above and 16 below.) */
+@container qo-back (max-height: 738px) {
   .qo-card.qo-quests {
-    gap: 7px;
+    gap: 6px;
     padding-top: 36px;
   }
   .qo-card.qo-quests .qo-rows {
@@ -30862,6 +30867,27 @@ body.mo-on .mm-scrim {
     margin-top: 0;
   }
 }
+/* (A tighter step for the shortest phones, 640 and 667 tall, the review of #1444: four quests and the weekly fit with "Got it" on screen.
+   The gaps, the rows' padding and the reward's crate shrink; the tap targets keep their size. Five rows may still scroll here. 618 is a
+   680 px window less the back's padding.) */
+@container qo-back (max-height: 618px) {
+  .qo-card.qo-quests {
+    gap: 5px;
+  }
+  .qo-card.qo-quests .qo-rows {
+    gap: 5px;
+  }
+  .qo-card.qo-quests .qo-row {
+    padding: 5px 8px;
+  }
+  .qo-card.qo-quests .qo-reward {
+    gap: 1px;
+  }
+  .qo-card.qo-quests .qo-thing .item-art {
+    width: 22px;
+    height: 22px;
+  }
+}
 /* The Item Forger (Dec 17, scoresheets part 4; QuestsOverlay.tsx): its picture is the Forge's dull sword, upright in the row's tile, and
    its rewards the sword ("Forge") and the Forge Crate, each the size of a reward's crate (the sword its height, a third as wide). */
 .qo-pic .qo-forge {
@@ -30883,7 +30909,7 @@ body.mo-on .mm-scrim {
     height: 30px;
   }
 }
-@media (max-height: 760px) {
+@container qo-back (max-height: 738px) {
   .qo-card.qo-quests .qo-pic .qo-forge {
     width: 12px;
     height: 36px;
@@ -30891,6 +30917,12 @@ body.mo-on .mm-scrim {
   .qo-card.qo-quests .qo-thing-sword .fg-sword {
     width: 9px;
     height: 26px;
+  }
+}
+@container qo-back (max-height: 618px) {
+  .qo-card.qo-quests .qo-thing-sword .fg-sword {
+    width: 8px;
+    height: 22px;
   }
 }
 /* ---------------- The friends page (Nov 11; screens/Friends.tsx) ----------------

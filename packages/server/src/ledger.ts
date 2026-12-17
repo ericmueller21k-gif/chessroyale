@@ -90,7 +90,7 @@ export type AssetKind =
   | "tower_item"
   // (Scoresheets, Dec 17: scoresheets-store.ts. A Forge you hold, unused, by its row's id: a buy's, or later a quest's. Its use takes it.)
   | "forge"
-  // (The Forge Crate, Dec 17: the Item Forger quest's, one per account, ever, while it's unopened; asset_id ''. forge-crate.ts.)
+  // (The Forge Crate, Dec 17: the Item Forger quest's, one per account, ever, while it's unopened; asset_id ''. scoresheets.ts; its table in scoresheets-store.ts.)
   | "forge_crate";
 
 /** A condition in SQL with its parameters. */
@@ -364,7 +364,7 @@ export const leg = {
     writes: (o) => [stmt(`INSERT INTO forges (id, user_id, tier, source, got_at) SELECT ?, ?, ?, ?, ? WHERE ${o.sql}`, id, user, tier, source, now, ...o.params)],
   }),
   /**
-   * The Forge Crate (Dec 17; forge-crate.ts): got from the Item Forger quest (one per account, ever: the table's key), or opened (to `item`,
+   * The Forge Crate (Dec 17; scoresheets.ts, its table in scoresheets-store.ts): got from the Item Forger quest (one per account, ever: the table's key), or opened (to `item`,
    * its one copy, never tradeable).
    */
   forgeCrateIn: (user: string, now: number): Leg => ({
@@ -687,7 +687,7 @@ const HOLDINGS: readonly { kind: AssetKind; rows: string }[] = [
   { kind: "tower_item", rows: "SELECT user_id, item AS asset, n FROM tower_items" },
   // (A Forge held, unused, Dec 17: scoresheets-store.ts.)
   { kind: "forge", rows: "SELECT user_id, id AS asset, 1 AS n FROM forges WHERE used_at IS NULL" },
-  // (The Forge Crate while unopened, Dec 17: forge-crate.ts.)
+  // (The Forge Crate while unopened, Dec 17: scoresheets.ts, its table in scoresheets-store.ts.)
   { kind: "forge_crate", rows: "SELECT user_id, '' AS asset, 1 AS n FROM forge_crates WHERE opened_at IS NULL" },
 ];
 /** One account's balances (`?1`, its id), as rows (kind, asset, n), a table at a time. */

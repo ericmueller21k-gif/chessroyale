@@ -70,6 +70,7 @@ export const SCENES: readonly Scene[] = [
   { id: "scoresheet-card-four", name: "Scoresheets: an item card, 4 of 3", view: "scoresheetCardFour" },
   { id: "scoresheet-end", name: "Scoresheets: the end page's line", view: "scoresheetEnd" },
   { id: "scoresheet-end-open", name: "Scoresheets: the end page's popup", view: "scoresheetEndOpen" },
+  { id: "quests", name: "Daily quests: the card (two dailies and the weekly)", view: "quests" },
   { id: "forger-quest", name: "Item Forger: the quests card, 3 of 5", view: "forgerQuest" },
   { id: "forger-done", name: "Item Forger: Quest complete!", view: "forgerDone" },
   { id: "forge-crate-reveal", name: "Forge Crate: its reveal", view: "forgeCrateReveal" },

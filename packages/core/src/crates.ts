@@ -655,6 +655,9 @@ function pick<T extends { weight: number }>(rng: Rng, list: readonly T[]): T {
   return list[list.length - 1]!;
 }
 
+/** An item's color by ITEM_COLORS' weights (one draw of `rng`): a crate's, and the Forge Crate's (core scoresheets.ts). */
+export const rollItemColor = (rng: Rng): string => pick(rng, ITEM_COLORS).id;
+
 export interface CrateRoll {
   /** Landed on Fischer Random first (then the second spin gave the item). */
   fischer: boolean;
@@ -680,11 +683,11 @@ export function rollCrate(rng: Rng, crate: CrateDef, force: { fischer?: boolean;
   const first = force.fischer && odds.length ? FISCHER : pick(rng, liveStrip(crate)).tier;
   const fischer = first === FISCHER;
   const def = fischer ? pick(rng, odds).item : first === RIDER ? evenly(rng, crate.riders!) : evenly(rng, presentItems(crate, first));
-  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : pick(rng, ITEM_COLORS).id;
+  const color = fischer && def === (crate as Partial<BossCrateDef>).ride ? evenly(rng, BOSS_CRATE_RIDERS.exclusiveColors) : rollItemColor(rng);
   const blemish = force.shiny ? Math.round(rng() * 99) / 10 : rollBlemish(rng);
   const seed = Math.floor(rng() * 2 ** 31);
   const roll: CrateRoll = { fischer, def, color, blemish, seed };
-  if (itemDef(def)?.colors === 2) roll.color2 = pick(rng, ITEM_COLORS).id;
+  if (itemDef(def)?.colors === 2) roll.color2 = rollItemColor(rng);
   return roll;
 }
 

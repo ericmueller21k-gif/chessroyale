@@ -273,7 +273,8 @@ export async function questsAnswer(sql: Sql, userId: string, now: number, paused
   return {
     quests: rows.flatMap((q) => {
       const def = questDef(q.kind);
-      return def && shown(q, day) ? [view(q, def, day)] : [];
+      // (The Item Forger's row only while it's open to you, the review of #1444: scoresheets switched off hide it; its count may go on.)
+      return def && shown(q, day) && (q.period !== "once" || forger) ? [view(q, def, day)] : [];
     }),
     day,
     dailyResetAt: day + 86_400_000,
@@ -439,7 +440,8 @@ const TEST_DRAWS = 10_000;
  * every reroll unused. `drop` (none | boost | bonus; none unless asked,
  * Nov 26, the review of #966's B1): what finishing it rolls (core's questDrop, from its completion op's key, which holds the account's
  * ledger id): the quest's id is drawn until its key gives that, so a test's drop is never chance. Only a daily rolls; a weekly's id is
- * drawn the same (a key that would give it as a daily's). Answers false for an unknown kind or drop, or a drop the odds never give.
+ * drawn the same (a key that would give it as a daily's). Answers false for an unknown kind or drop, a drop the odds never give, or
+ * `item-forger` on an account that already has the Forge Crate.
  */
 export async function setTestQuests(sql: Sql, userId: string, list: unknown, now: number): Promise<boolean> {
   if (!Array.isArray(list) || list.length > 6) return false;
@@ -453,6 +455,9 @@ export async function setTestQuests(sql: Sql, userId: string, list: unknown, now
   if (want.some((w) => !w)) return false;
   const me = await ledgerAccount(sql, userId);
   if (!me) return false;
+  // (The Item Forger listed on an account that already has its Forge Crate: refused, the review of #1444, so no row is held at 5 of 5 with
+  // its pay never coming: the crate is one per account, ever.)
+  if (want.some((w) => w!.def === QUESTS.forger) && (await sql.first("SELECT 1 AS x FROM forge_crates WHERE user_id = ?", userId))) return false;
   const ids: string[] = [];
   for (const w of want) {
     let id = newId();

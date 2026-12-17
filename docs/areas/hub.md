@@ -43,7 +43,10 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   "New quests in 12h" ("Quests are paused for a moment." under PAUSE_REWARDS), two or three daily rows (one carried over) and the weekly under its own
   label ("Resets in 4d"), each with its picture (a live boss's portrait, Squads' pawns, the board's pieces), goal, bar and count ("Done!"), and its
   reward in the shop's art (the Winter crate, the key); a reroll on each daily (each its own, once a day: only that one greys once used, or on a done quest; Nov 10); "Got it", ×, Escape
-  or a tap outside close it. **By itself** on the XP day's first home visit, signed in, on this device (`hunchess.quests.seenDay`), never over the
+  or a tap outside close it. On a short screen it tightens in two steps, by the height of its own box (`.qo-back` is a size container, so a tablet across's
+  768 px frame counts, which a media query never sees): a window 800 px tall or less shrinks the rows, pictures and type; 680 px or less
+  also the gaps, the rows' padding and the reward's crate, so four quests and the weekly fit 360 × 640 with "Got it" on screen (Dec 17,
+  the review of #1444). Five rows may still scroll on a phone up to 844 px tall and a 700 px window. **By itself** on the XP day's first home visit, signed in, on this device (`hunchess.quests.seenDay`), never over the
   walkthrough (it waits for it to close, then opens in the same visit: Dec 9), the queue or another notice (chat's, the Welcome Crate's): then it stays due, and the day counts as seen only when it shows
   (review of #575, m3). **After a game that moved a quest** (Nov 10, [decision](../decisions/2026-11-10-quest-progress.md)): home compares the counts
   with the ones this device last saw (`hunchess.quests.shown`, per account) and opens it by itself (same "never over" rules), each moved bar sliding to

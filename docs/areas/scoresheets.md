@@ -87,8 +87,10 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
   the dailies on the quests card, its reroll greyed ("can't be swapped"), its picture the dull sword; shown until the XP day it was done
   on ends. Any finished game counts ("any"). The finishing game's one quest op pays the XP, a Forge (`leg.forgeIn`, source "quest", its
   tier rolled then and stored) and the Forge Crate (`leg.forgeCrateIn`), guarded on the account having none; the result's card says
-  "Quest done: Item Forger · +1 Forge · +1 Forge Crate". The test switch `?quests=item-forger:4,…` sets it; a list without it holds it
-  as done.
+  "Quest done: Item Forger · +1 Forge · +1 Forge Crate". Its row shows only where scoresheets are open (switched off, it's hidden; its
+  count goes on). Its reward's crate is captioned "Crate", as every quest crate (its art says FORGE). The test switch
+  `?quests=item-forger:4,…` sets it, refused once the account has its Forge Crate (no row held at 5 of 5 unpaid); a list without it
+  holds it as done.
 - **"Quest complete!"** (`scoresheets/ItemForger.tsx`, on home): due while `forge_crates.seen_at` is empty (the locker's
   `scoresheets.crate.notice`); after the quests card closes in that visit, or by itself as the visit's one pop-up. Go there opens Chess
   Town and, once it's drawn, walks you in at the town shop's door as its card's Go in does (`town/spot.ts` `goToRoom`, Town.tsx `goShop`);
@@ -145,7 +147,3 @@ capture popping for both players, Focus mode hiding it, a pawn's tap); `e2e/perf
 scoresheet pops on a slow phone" (@perf). Scenes: `forge-*`, `scoresheet-*`, `duel-etch-*`, `forger-quest`, `forger-done`,
 `forge-crate-reveal`. Unit (part 3): core's pops and `etchingNow`; the server's worn crate etchings (queue and Cup), the test ladder's
 seat without them.
-`packages/app/test/town-shop.test.ts` (the walrus's squares). E2E: `e2e/scoresheets.spec.ts` (the window greyed with why; a forge bought
-and used; the Locker's mark and plate; a 1 v 1's capture popping for both players, Focus mode hiding it, a pawn's tap); `e2e/perf.spec.ts`
-"the Forge on a slow phone" and "the 1 v 1's scoresheet pops on a slow phone" (@perf). Scenes: `forge-*`, `scoresheet-*` and `duel-etch-*`.
-Unit (part 3): core's pops and `etchingNow`; the server's worn crate etchings (queue and Cup), the test ladder's seat without them.

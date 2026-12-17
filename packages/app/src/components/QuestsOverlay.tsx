@@ -150,7 +150,8 @@ function Reward({ reward }: { reward: QuestView["reward"] }) {
           {!!reward.forgeCrates && (
             <span class="qo-thing">
               <ForgeCrateArt />
-              <small>{reward.forgeCrates === 1 ? "Forge Crate" : `${reward.forgeCrates} Forge Crates`}</small>
+              {/* ("Crate" as every quest crate, the review of #1444: its art says FORGE, and "Forge Crate" wrapped the row at 360 px.) */}
+              <small>{reward.forgeCrates === 1 ? "Crate" : `${reward.forgeCrates} Crates`}</small>
             </span>
           )}
         </span>
