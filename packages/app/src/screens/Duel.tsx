@@ -3,6 +3,7 @@ import { GameSteps, StepNav, useSteps } from "../components/Breakdown.tsx";
 import { XP_NONE_LINES } from "@chessroyale/core";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { EtchPopTag, EtchTapCard, useDuelEtchings } from "../scoresheets/DuelEtchings.tsx";
 import { createPortal } from "preact/compat";
 import { controlLabel, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
@@ -248,17 +249,33 @@ function rankLine(snap: DuelSnapshot): string | null {
   return `${after.label} (${c.points >= 0 ? "+" : "−"}${Math.abs(c.points)})`;
 }
 
+/** Scoresheets in a player's strip (part 3, scoresheets/DuelEtchings.tsx): the pop showing there, and their pawn's tap (when they wear a crate etching). */
+interface StripEtch {
+  pop: ComponentChildren;
+  onPawn?: (strip: DOMRect) => void;
+}
+
 /**
  * A player's strip: pawn, name (and their flag), rank, and their clock (always in the same place, readable at a glance). `lead`: what sits just before the
  * clock on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
  */
-function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked }: { p: DuelSide; c: Color; you: boolean; ranked: boolean; ms: number; running: boolean; clockShownNow: boolean; away: boolean; lead?: ComponentChildren; tail?: ComponentChildren }) {
+function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked, etch }: { p: DuelSide; c: Color; you: boolean; ranked: boolean; ms: number; running: boolean; clockShownNow: boolean; away: boolean; lead?: ComponentChildren; tail?: ComponentChildren; etch?: StripEtch }) {
   const low = clockShownNow && ms < 20_000;
+  const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} />;
+  const onPawn = etch?.onPawn;
   return (
     <div class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>
-      <span class="dv-strip-pawn" aria-hidden="true">
-        {p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} />}
-      </span>
+      {/* (Scoresheets, part 3: a player who wears a crate etching has their pawn as a button, the same figure in the same box, that opens
+          their card. Everyone else's pawn is a picture, as before.) */}
+      {onPawn ? (
+        <button type="button" class="dv-strip-pawn ss-pawn-btn" aria-label={`${you ? "Your" : `${p.name}'s`} scoresheet`} data-testid="etch-pawn" onClick={(e) => onPawn((e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect())}>
+          {pawn}
+        </button>
+      ) : (
+        <span class="dv-strip-pawn" aria-hidden="true">
+          {pawn}
+        </span>
+      )}
       <span class="dv-strip-who">
         <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" />
         {/* (Their country's flag, Dec 6: right after the name and always whole; a long name is cut before it.) */}
@@ -269,6 +286,7 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
         {away && <span class="dv-away">away</span>}
       </span>
       {lead}
+      {etch?.pop}
       {tail ?? (
         <span class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={`${you ? "Your" : `${p.name}'s`} clock: ${clockShownNow ? clockShown(ms, { tenths: true }) : "not set"}`}>
           {clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}
@@ -431,6 +449,15 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   const placed = (account().profile?.ranked1v1?.rank.ladder ?? null) !== null;
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
   const declined = useDeclined(snap.drawOffer === you, over, mine);
+  // Scoresheets (part 3, Dec 17): each player's crate etchings pop by their clock as a move adds to them (both players see them; Focus mode
+  // turns them off), and a tap on a player's pawn shows them. Only where the server sent any: a 1 v 1 against a person that counts.
+  const etch = useDuelEtchings({ w: snap.players.w.etchings, b: snap.players.b.etchings }, snap.moves, snap.phase === "play" && !over);
+  const [tap, setTap] = useState<{ c: Color; from: DOMRect } | null>(null);
+  const stripEtch = (c: Color): StripEtch => {
+    const pop = etch.pop[c];
+    return { pop: pop && <EtchPopTag key={pop.key} pop={pop} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
+  };
+  const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} onClose={() => setTap(null)} />;
   const exit: MatchExit | null = over
     ? null
     : abortable
@@ -548,13 +575,14 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         class={over ? " over" : ""}
         exit={exit}
         extra={testRows}
-        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine, snap)} />}
+        top={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} lead={modeLine(clockLine, snap)} etch={stripEtch(them)} />}
         board={board}
-        bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} lead={chip} />}
+        bottom={<DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} lead={chip} etch={stripEtch(you)} />}
         panel={
           <>
             {chat}
             {row}
+            {card}
           </>
         }
       />
@@ -570,10 +598,11 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         <MatchMenu exit={exit} extra={testRows} />
       </div>
       <div class="board-area">
-        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} />
+        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[them]} c={them} you={false} ms={clockAt(snap, them, now)} running={snap.running && toMove === them && !over} clockShownNow={set} away={!snap.bot && !snap.connected[them] && !over} etch={stripEtch(them)} />
         <div class="board-row">{board}</div>
-        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} />
+        <DuelStrip ranked={!snap.town && !snap.bot} p={snap.players[you]} c={you} you ms={clockAt(snap, you, now)} running={snap.running && toMove === you && !over} clockShownNow={set} away={false} etch={stripEtch(you)} />
       </div>
+      {card}
       <div class="play-footer dv-panel">
         {/* (Nothing shifts, Dec 11: the status line and the draw row keep their room from the vote to the end, so the chat under them
             never moves. Through the vote's result and the countdown the line says the control; Offer a draw shows greyed until play, as on a

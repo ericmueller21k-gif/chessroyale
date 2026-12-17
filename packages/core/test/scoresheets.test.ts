@@ -12,6 +12,9 @@ import {
   copyTradeableAt,
   crateEtchingOddsLine,
   emptyStats,
+  etchPops,
+  etchingNow,
+  addMove,
   etchingChance,
   etchingCounts,
   forgeBlock,
@@ -243,5 +246,35 @@ describe("trades: a forged copy waits, a no-trade copy never goes (copyTradeable
   });
   it("a copy marked no_trade is never tradeable", () => {
     expect(copyTradeableAt({ ...base, noTrade: true }, [])).toBeNull();
+  });
+});
+
+describe("a 1 v 1's pops (part 3): what a move adds to a worn crate etching, with its total now", () => {
+  const worn = (etching: string, count = 0, moves = 0, checks = 0) => ({ slot: "head" as const, etching, tier: "silver" as const, count, moves, checks });
+  const play = (list: Parameters<typeof addMove>[1][]) => list.reduce((s, m) => addMove(s, m), emptyStats());
+  it("a capture pops each etching it adds to, in the order worn, with the count when the game began plus this game's", () => {
+    const on = [worn("rooks", 1235), worn("pieces", 40), worn("knights", 7)];
+    const first = { piece: "b" as const, captured: "r" as const };
+    expect(etchPops(on, first, play([first]))).toEqual([
+      { slot: "head", etching: "rooks", tier: "silver", words: "ROOKS TAKEN", total: 1236 },
+      { slot: "head", etching: "pieces", tier: "silver", words: "PIECES TAKEN", total: 41 },
+    ]);
+    const second = { piece: "q" as const, captured: "r" as const };
+    expect(etchPops(on, second, play([first, second])).map((p) => p.total)).toEqual([1237, 42]);
+  });
+  it("a plain move pops nothing; a win and a boss aren't moves", () => {
+    expect(etchPops([worn("rooks", 5), worn("wins", 3), worn("bosses", 1)], { piece: "p" }, play([{ piece: "p" }]))).toEqual([]);
+  });
+  it("a Transcendent pops for its piece's capture or check, never a plain move; a capture with check pops its captures", () => {
+    const guard = [worn("queens-guard", 318, 4102, 655)];
+    expect(etchPops(guard, { piece: "q" }, play([{ piece: "q" }]))).toEqual([]);
+    const check = { piece: "q" as const, checkers: ["q"] as const };
+    expect(etchPops(guard, check, play([check]))).toEqual([{ slot: "head", etching: "queens-guard", tier: "silver", words: "QUEEN'S GUARD CHECKS", total: 656 }]);
+    const both = { piece: "q" as const, captured: "n" as const, checkers: ["q"] as const };
+    expect(etchPops(guard, both, play([both]))).toEqual([{ slot: "head", etching: "queens-guard", tier: "silver", words: "QUEEN'S GUARD CAPTURES", total: 319 }]);
+  });
+  it("the tap view's counts: the game's start plus this game's moves (a Transcendent's three)", () => {
+    expect(etchingNow(worn("queens-guard", 318, 4102, 655), play([{ piece: "q" }, { piece: "q", captured: "p", checkers: ["q"] }]))).toEqual({ count: 319, moves: 4104, checks: 656 });
+    expect(etchingNow(worn("no-such-etching", 9), play([{ piece: "q", captured: "p" }]))).toEqual({ count: 9, moves: 0, checks: 0 });
   });
 });

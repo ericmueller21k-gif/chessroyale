@@ -415,7 +415,8 @@ describe("the queue's seating", () => {
     const { sql, admin } = await setup();
     const waits: number[] = [];
     let made: { players: Record<Color, DuelPlayerView>; opts: { testLadder: TestLadderMark } } | null = null;
-    const me: DuelPlayerView = { uid: admin.user.id, name: "Admin", look: null, rank: rankView(null) };
+    // (Scoresheets, part 3: a test game never counts, so the tester's worn etchings aren't seated with them.)
+    const me: DuelPlayerView = { uid: admin.user.id, name: "Admin", look: null, rank: rankView(null), etchings: [{ slot: "head", etching: "rooks", tier: "silver", count: 3, moves: 0, checks: 0 }] };
     const seated: string[] = [];
     const seat = await seatTestLadder(
       sql as Sql,
@@ -434,6 +435,7 @@ describe("the queue's seating", () => {
     // (Two Whites in a row: Black this time, as the queue gives colors.)
     expect(made!.opts.testLadder.tester).toBe("b");
     expect(made!.players.b.uid).toBe(admin.user.id);
+    expect(made!.players.b).not.toHaveProperty("etchings");
     expect(made!.players.w).toMatchObject({ uid: TEST_LADDER.botId, name: TEST_LADDER.fallbackName });
     expect(Math.abs(made!.opts.testLadder.botRating - 1500)).toBeLessThanOrEqual(TEST_LADDER.ratingSpread);
   });

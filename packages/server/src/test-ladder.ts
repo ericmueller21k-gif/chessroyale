@@ -176,7 +176,9 @@ export async function seatTestLadder(
   const botRating = testBotRating(entrant.rating, rand());
   const bot = await testBotView(sql, botRating);
   const tester: Color = firstGetsWhite(entrant.colors, [], () => rand() < 0.5) ? "w" : "b";
-  const players = tester === "w" ? { w: entrant.player, b: bot } : { w: bot, b: entrant.player };
+  // (Scoresheets, part 3: a test-ladder game never counts, so the tester's etchings aren't shown in it: no pops, no tap view.)
+  const { etchings: _uncounted, ...seat } = entrant.player;
+  const players = tester === "w" ? { w: seat, b: bot } : { w: bot, b: seat };
   const code = await openLobbyCode((c) => create(c, players, { testLadder: { tester, botRating } }));
   if (!code) return null;
   // (A failed write leaves the game open all the same: the tester plays it, only a second tab isn't refused meanwhile.)
