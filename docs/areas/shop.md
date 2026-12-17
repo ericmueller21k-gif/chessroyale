@@ -161,10 +161,14 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   `Coin` (components/Coin.tsx: a king's head on a boss-token-style gold coin, Nov 17), in the top bar, price pills and Buy buttons. **The Mythic Crate** (`MythicCrateArt`: purple and black, gold crown, the HunChess crate's glint tinted lilac;
   each of the bundle's crates `SHOP.bundleMythicChance` likely, with purchases) rolls since Nov 27: see "The Mythic Crate" below.
   `BossCrateArt({ boss })` lays a boss's token over the seal (for the inventory, not wired there yet).
-- **Crates** (`core/crates.ts`): two series, **Beta Crate · Series 001** (listed first; it ships in batches, the plan
+- **Crates** (`core/crates.ts`): three series, **Beta Crate · Series 001** (listed first; it ships in batches, the plan
   is in the history: complete since Oct 14, 28 items: the Classics, the secret agent, the pirate, the ninja and a
   one-off Smiley Face) and
-  **Winter Crate · Series 1**. Each lists its items once; an item's tier says where it is.
+  **Winter Crate · Series 1**, and **Spring Crate · #1** (Dec 17, [the note](../decisions/2026-12-17-spring-crate.md)): Winter's odds, its tiers in
+  Easter eggs, 17 items (3, 2, 2, 4, 3, 3). It is `only`: its items are in no other crate, so not in the Mythic or Forge Crate. Its Carrot
+  Sword rolls its own colors (`CARROT_COLORS`, odds in `SPRING_CRATE.carrot`; `ownColors`), which `rollCrate`, `cleanLook`, admin copies and
+  the drawing all keep. The Shop sells it (`spring`, the sixth card), so the bundle and the bonus crate can give it.
+  Each lists its items once; an item's tier says where it is.
   Every drop rolls three things independently:
   1. **its tier**, which decides the item: the opening strip lands on a tier's box (Common to Epic, color-coded:
      Winter's presents, Beta's supply boxes), which opens to one of that tier's items evenly, or on **Transcendent** (called
