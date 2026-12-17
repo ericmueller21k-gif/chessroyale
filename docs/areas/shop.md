@@ -51,6 +51,12 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Scenes `trade`, `trade-final`, `trade-gift` (scenes.ts) for the sizes page and `key-sizes.mjs`.
   **Reversing a trade** (the Handbook and the terms promise we can put items back and ban the taker): no admin tool yet, so it's done by
   hand in the database (move the copies back, ban the account); the tool is on the list before launch.
+- **Scoresheets** (Dec 17, part 1 of 4, behind `TRACKERS.enabled`: admins only; [scoresheets.md](scoresheets.md)): etchings on a copy
+  that count what its owner does in games. The Forge (`POST /api/shop/forge`, 500 coins, earned first, a random tier) and its use
+  (`POST /api/locker/forge`); a crate or boss crate opening's forgeable item (Legendary, Mythic, rides, top-spin wins; never Welcome or
+  HunChess rides, the Cup's chest item, admin or residents' copies) has a 25% chance of its own etching, stored with it (`etching` in the
+  open's answer). Etchings go with the copy in a trade and on deleting it; a forged copy waits 30 days to trade, and an `items.no_trade`
+  copy never trades (`copyTradeableAt`). No screens yet.
 - **Item returns** (payments PR 9, Dec 2; [payments.md](payments.md)): an account may return 2 coin shop items in all, for life, each for
   the coins it cost (Purchases → Item returns). A returned item can be bought again: the buy's ledger op is `shop:<ledger id>:<item>`,
   then `…:r<n>` after its n-th return (purchases.ts `shopOpId`; accounts.ts `buyItem`).
@@ -523,6 +529,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 | The ledger: the only writer of coins, crates, keys, tokens, shop items, items, boss crates and Welcome Crates, each change an op with its legs, append-only (Nov 6; a buy, an open or a grant keyed by the app's request id, so its retry applies once; an open's every attempt answers the item as stored, never its own roll) | `packages/server/src/ledger.ts`; `docs/decisions/2026-11-06-ledger.md`, `2026-11-06-ledger-2.md` |
 | The token pictures, the inventory's tokens, the result box | `packages/app/src/components/tokens/`, `TokenArt.tsx`, `TokenBox.tsx`; `boss-tokens.ts` (the app's asking); `screens/Crates.tsx` (`TokenStock`, `AdminGrants`) |
 | Boingo's claw machine (the play, its log `claw_plays`; the app's machine, flow and sounds) | `packages/server/src/claw.ts`; `packages/app/src/claw/` (`index.ts`: `openClawMachine`; `flow.ts`; `ClawMachine.tsx`; `sounds.ts`) |
+| Scoresheets: etchings, the Forge, a crate's etching, counting | `packages/core/src/scoresheets.ts`; `packages/server/src/scoresheets.ts`, `scoresheets-store.ts`, `scoresheets-count.ts`: [scoresheets.md](scoresheets.md) |
 | Friend trades: the rules and lines (`copyTradeableAt`, `traderHold`, `readOffer`, `TRADE_LINES`, `crateBuyingHere`); the storage, guards and moves (`openTrade`, `setOffer`, `setReady`, `confirmTrade`, `moveStatements`, `pruneTrades`, `tradeErase`); the copies' move (`moveCopiesStatements`); the routes | `packages/core/src/trades.ts`; `packages/server/src/trades.ts`; `ledger.ts`; `trades-api.ts` |
 | Admins' copies of every item (never stored) | `packages/core/src/admin-copies.ts`; added in `locker.ts` and `accounts.ts` (`shopState`) |
 | Bots' outfits | `packages/core/src/bot-looks.ts`, `packages/app/src/looks.ts` |
@@ -534,7 +541,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 reward give, `rewardCrate`), `BOSS_TOKENS` and
 `BOSS_CRATE_PRICE` and `SHOP` (the Shop page's discount, prices, limited items, the bundle's Mythic chance) and `PLAY_COINS` (what play pays: Nov 25) in settings.ts, `shop.ts` (`SHOP_ITEMS`,
 `SHOP_FREE`), `BOT_LOOKS` and `QUICK_CHAT.packPrices` in settings.ts. `CRATE_BONUS.chance` (settings.ts): an opening's chance of a
-bonus crate (0.25, Nov 24). `TRADES` (settings.ts, Dec 16): friend trades' switch, holds, limits and Belgium. `CRATE_OPEN.spinMs` (settings.ts): how long the crate opening's strip
+bonus crate (0.25, Nov 24). `TRADES` (settings.ts, Dec 16): friend trades' switch, holds, limits and Belgium. `TRACKERS` (Dec 17): scoresheets' switch, the Forge's
+price and tier odds, a crate's etching chance, slots, a forged copy's trade wait, how long games stay listed. `CRATE_OPEN.spinMs` (settings.ts): how long the crate opening's strip
 spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 
 ## Tests and tools

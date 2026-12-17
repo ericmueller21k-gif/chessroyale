@@ -250,7 +250,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   Refund is greyed (PR 9; support's email path still refunds); earning and spending work. **`POST /api/buy/tap`** (`heldTap`; this site's page only): a greyed Buy tapped while held adds 1 to
   `held_taps`, at most one a minute an account (`tapGapMs`, in each Worker instance's memory as the API's limits), never when not held
   (nor closed, nor a guest's row: its statement checks all three); answers {counted}.
-- **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` and, since Dec 3, the Crate Key's `buyKey`), then the oldest purchase's
+- **Spending: earned coins first** (`applySpend`, every coin spend: the coin shop's `buyItem` and, since Dec 3, the Crate Key's `buyKey`; since Dec 17 the Forge's `buyForge`, behind `TRACKERS.enabled`: [scoresheets.md](scoresheets.md)), then the oldest purchase's
   `remaining`, then the next (core's `spendPlan`), all in the spend's own op (`spendLegs`: coins −price, purchase −take per draw). Its
   guard: drawing on no purchase, the coins are there and earned covers the price; drawing on purchases, the coins and earned are both
   as read (so bought is too) and each purchase drawn on holds what was read. A change meanwhile (a grant, a spend, a refund, a
@@ -310,6 +310,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
 | The admin pages' tab bar and the forms' confirm (`adminPage`'s `tab`, `ADMIN_TABS`, `data-confirm`) | `packages/server/src/admin.ts` |
 | The delete confirmation's refundable offer | `packages/app/src/components/AccountData.tsx` |
 | The coin shop's spend: catalog items (`buyItem`), the Crate Key (`buyKey`, `POST /api/shop/key`, Dec 3), crates and the bundle (`buyShopCrates`, `POST /api/shop/crate`, Dec 13) | `packages/server/src/accounts.ts` |
+| The Forge (Dec 17, scoresheets: a random tier, stored with the buy; a copy it's used on waits `TRACKERS.forgedTradeDays` to trade) | `packages/server/src/scoresheets.ts` (`buyForge`, `POST /api/shop/forge`) |
 | The download's store and deleting | `packages/server/src/account-data.ts` (store `purchases`; the ledger's store keeps the purchase rows) |
 
 ## Settings
