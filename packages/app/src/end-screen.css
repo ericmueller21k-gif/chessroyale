@@ -1106,6 +1106,9 @@
 }
 .es-screen .results-duo .boss-char.place-results.ch-recluse {
   --bc-scale: var(--rd-k);
+  /* (His box's floor, 172 px at 1.25 (his tallest pose, hair in the wind), at his scale here: drawn smaller on a small phone, his box
+     kept 172 px and pushed Home off a 360 x 640 screen, Dec 17.) */
+  height: max(calc(172px * var(--rd-k) / 1.25), calc(var(--bc-fy) * var(--bc-scale) * 1px));
 }
 .es-screen .rd-boss {
   margin-left: calc(var(--rd-fx) - var(--rd-bw) / 2);

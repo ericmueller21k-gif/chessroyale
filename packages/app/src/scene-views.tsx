@@ -356,7 +356,8 @@ type BossEnd = "win" | "loss" | "raid";
 function BossScene({ end, stand }: { end: BossEnd; stand?: boolean }) {
   const [match] = useState(() => {
     const raid = end === "raid";
-    const settings = bossSettings("gingerbread", raid ? { lobbySize: 12 } : {});
+    // (Ginger, or the boss in the address's `boss` (its id: `&boss=recluse`, an admin's hidden one too), for one boss's sheet: Dec 17.)
+    const settings = bossSettings(new URLSearchParams(location.search).get("boss") || "gingerbread", { bossHidden: true, ...(raid ? { lobbySize: 12 } : {}) });
     const players = raid ? 12 : 1;
     // (A Last Stand's card, for the sheet (Dec 13): the start position, his blunder f2f3, the best move e2e4 (the card's own
     // words and chances; the same shape the match sets, match.ts lastStand).)
