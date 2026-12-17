@@ -8,6 +8,7 @@ import {
   LOCKER_ART,
   MYTHIC_CRATE,
   FISCHER,
+  CARROT_COLORS,
   EXCLUSIVE_COLORS,
   BOSS_CRATE_RIDERS,
   RIDER,
@@ -109,9 +110,14 @@ import { EtchPlate, EtchRow, SheetMark, tierName } from "../scoresheets/etchings
 
 const tierIndex = (def: string) => TIERS.findIndex((t) => t.id === itemDef(def)?.tier);
 // (An exclusive color, Dec 5, after every ordinary one: the rarest.)
+// (The carrot's own colors, Dec 17, by their odds among the ordinary ones: its 80% Orange with the commonest, its 10% Yellow and
+// Purple just above it.)
 const colorIndex = (c: string) => {
   const i = ITEM_COLORS.findIndex((x) => x.id === c);
-  return i >= 0 ? i : ITEM_COLORS.length + EXCLUSIVE_COLORS.findIndex((x) => x.id === c);
+  if (i >= 0) return i;
+  const own = CARROT_COLORS.findIndex((x) => x.id === c);
+  if (own >= 0) return ITEM_COLORS.filter((x) => x.weight > CARROT_COLORS[own]!.weight).length + own / 10;
+  return ITEM_COLORS.length + EXCLUSIVE_COLORS.findIndex((x) => x.id === c);
 };
 /** FISCHER RANDOM!'s banner (ms): 2.5 s since Oct 15, and the banners' extra since Oct 24 (bannerPlusMs). */
 const fischerBannerMs = () => 2500 + bannerPlusMs();
