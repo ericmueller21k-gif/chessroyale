@@ -22,6 +22,7 @@ Spring Crate #1 (Eric, Dec 17): a new crate, the only source of its 17 Easter, s
 - core `crates.test.ts`: crate ids plus `spring-1`; the Mythic Crate's list is the crates that aren't `only`. core `shop.test.ts`: bundle shares 0.475 × 2 → 0.95 / 3 × 3.
 - app `handbook.test.ts`: a Spring column and the price and bundle lines. server `crate-buy.test.ts`: the bundle's scripted draws.
 - New: `crates.test.ts` "Spring Crate #1", `spring-magic.test.ts`, `crate-buy.test.ts` (card, bundle, open).
+- Review fixes: `e2e/shop.spec.ts` six-up fit: box within the card ± 4 px → within the card's border box exactly, plus every line of the words inside the card (names 14 px at six-up). `crates.test.ts` adds a boss ride in each carrot color → red, and `itemColorName` names. Also: the opening's "#1" clear of the title, the card line "A crate of Easter, magic and garden items.", the bunny hood's ears upright, the internal handbook's Spring paragraph.
 
 **Lane:** full (crate odds, the bundle, coins): `full-e2e` and an independent review. Stills: `claude/spring-crate-stills`, `claude/spring-crate-magic-stills`.
 
