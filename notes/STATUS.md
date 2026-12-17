@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:05 Dec 17
+- Intro chain helper done (archived): boingo 54982edd, babur dbddd7b9, puddles b0fa672a; check green, e2e cancelled by me. After #1484: merge main into boingo, babur, puddles (in that order) and rerun; merge #1471 → #1467 → #1468. Stills sent to Eric.
+
 ## 22:12 Dec 17
 - Cancelled 14 PR e2e runs that would fail on main's red (their merge ref predates #1484) or are about to be superseded, so #1484 runs sooner. Kept: #1480, #1479, #1477, #1470, #1473, #1484.
 - After #1484 merges: merge origin/main into (and so rerun) ranked-end-bars, end-page-sizes, room-sawyer, stranger-solo-ults, tower-end-anims, room-chubchirp, crowd-end-page, loading-view, intro-puddles/babur/boingo, friend-notices (skip branches whose helper is still pushing: tower-end-anims, intros, victory-loops-three, wrangler-celebrations).
