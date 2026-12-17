@@ -920,7 +920,6 @@ const CrateOdds = memo(
     // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
     // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
     const [bonusOpen, setBonusOpen] = useState(false);
-    const [etchOpen, setEtchOpen] = useState(false);
     const bonusCrates = bonusPool(admin).length;
     return (
       <>
@@ -940,23 +939,6 @@ const CrateOdds = memo(
         </summary>
         <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusCrates)}</p>
       </details>
-      {/* Scoresheets (Dec 17): a forgeable item's chance of its own etching, and the tiers' (core crateEtchingOddsLine). Where they're open. */}
-      {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
-        <details class="odds-more odds-etchings" open={etchOpen}>
-          <summary
-            onClick={(e) => {
-              e.preventDefault();
-              setEtchOpen(!etchOpen);
-            }}
-          >
-            <span>Etchings · {Number((TRACKERS.crateChance * 100).toFixed(2))}%</span>
-            <span class="tier-chev" aria-hidden="true">
-              ›
-            </span>
-          </summary>
-          <p class="small" data-testid="crate-etching-odds">{crateEtchingOddsLine()}</p>
-        </details>
-      )}
       <details class="odds-more odds-colors" open={colorsOpen}>
         <summary
           onClick={(e) => {
@@ -988,6 +970,14 @@ const CrateOdds = memo(
             </span>
           ))}
         </div>
+        {/* Scoresheets (Dec 17): a forgeable item's chance of its own etching, and the tiers' (core crateEtchingOddsLine), where they're open.
+            A section of this panel, not a row of its own: one more closed row pushed the closed page past a 390 × 844 phone. */}
+        {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
+          <div class="odds-etchings" data-testid="crate-etching-odds">
+            <h4 class="odds-sub">Etchings · {Number((TRACKERS.crateChance * 100).toFixed(2))}%</h4>
+            <p class="small">{crateEtchingOddsLine()}</p>
+          </div>
+        )}
       </details>
       </>
     );

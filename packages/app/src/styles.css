@@ -9704,6 +9704,15 @@ body:has(.gk-command) > .dk-plus {
 .color-odds + .color-odds {
   margin-top: 8px;
 }
+/* The etchings' odds (Scoresheets, Dec 17): a short section at the foot of Colors and purity. */
+.crate-room .odds-more > .odds-etchings {
+  margin-top: 12px;
+}
+.odds-sub {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
 .color-chip {
   display: inline-flex;
   align-items: center;
