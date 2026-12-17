@@ -590,7 +590,11 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
             sound("xpPing", asXp(plan, shown - plan.before));
           }
         });
-        if (stopped || stop === to) break;
+        if (stopped) break;
+        // (Landing exactly on a level's end going up reaches the next level, as levelOf and rankView count it: 57 + 23 of 80 is the next
+        // division at 0, never "80 / 80" (Eric, Dec 17). Going down, exactly 0 stays in the level.)
+        const reached = dir > 0 && stop === edge;
+        if (stop === to && !reached) break;
         // A level (or a division) reached, or a division lost (RP down): the flash and the pop going up; the label; then on from the
         // bar's other end.
         level += dir;
@@ -620,6 +624,11 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
         }
         start = dir > 0 ? level * plan.per : level * plan.per + plan.per;
         if (refs.fill.current) refs.fill.current.style.transform = `scaleX(${dir > 0 ? 0 : 1})`;
+        if (stop === to) {
+          // (Landed exactly on the edge: the new level's empty bar, at 0.)
+          setNow(st, 0);
+          break;
+        }
       }
       if (stopped) return;
       sound("xpDing");

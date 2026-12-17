@@ -274,7 +274,9 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   **Not drawn** (the pawn alone, as before): a match's screens, the Colosseum's crowd, the
   queue's and Squads' cards, the boss stage, the town's person card, and the public profile's Equipped Cosmetics row (four tiles at
   most; its View all lists the ride). Changing a ride's drawing or the paint (`item-paint.tsx`): `npx tsx scripts/measure-rides.ts`
-  (the town's cells for it; a test fails until it's run).
+  (the town's cells for it; a test fails until it's run). **A new ride goes in `RIDE_ITEM_DEFS` (crates.ts) and needs its moving sound in
+  `RIDE_SOUND` (settings.ts) in the same change, or the typecheck fails** (Eric, Dec 17: "every riding thing has a sound"; how they're made:
+  `scripts/ride-synths.ts`; [2026-12-17-ride-sounds-every.md](../decisions/2026-12-17-ride-sounds-every.md)).
 - **Crate riders** (Nov 27; Eric: "5 riders... crate exclusives"): the Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket, rides
   with no boss, drawn like the others (`components/rides/<id>.tsx`), no HunChess colorway (`CRATE_RIDES` in crates.ts).
   [2026-11-27-crate-riders.md](../decisions/2026-11-27-crate-riders.md). **Only from boss crates** (Eric, Dec 5; drawn Nov 27 for the

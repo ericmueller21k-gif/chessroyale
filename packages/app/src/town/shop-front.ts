@@ -7,8 +7,9 @@
  * look-alike's box in every other way the row cares about (its width closes the same gap, a flat roof), drawn as a shop: a sign board on
  * a false front over the eave ("SHOP" in the signs' own pixel capitals), a pilaster at each end, a string of bunting under the cornice
  * (pennants of four colors in turn), two floors of windows, a striped awning over two lit display windows (crates, a boss crate, a hat on
- * a pawn, coins) and the open double doors between them (a chessboard floor and the counter inside, a small "OPEN" card), and a
- * sidewalk sign ("NEW") by the door.
+ * a pawn, coins) and the open double doors between them (a chessboard floor and the counter inside, a small "OPEN" card).
+ * Its sidewalk sign (Dec 12's "NEW", painted on this front by the door) is its own prop since Dec 17: a "BIG SALE" A-frame standing on
+ * the sidewalk (houses/sale-sign.ts, world.ts SALE_SIGN_PROP).
  *
  * Pixel scale and palette as the town's (37 px a square, town-kit.ts's keys, a few of its own below).
  */
@@ -104,22 +105,6 @@ function pawnWithHat(cx: number, foot: number, out: Piece[]): void {
   // The hat over its head: a brim and a crown with a band.
   out.push(box(x0 + 1, y0 - 2, 9, 2, "5"));
   out.push(box(x0 + 3, y0 - 9, 5, 7, (i, j) => (j === 5 ? "5" : i === 0 ? "4" : i === 4 ? "Q" : "4")));
-}
-
-/** A sidewalk sign (an A-frame board on two legs) standing with its feet on `foot`, its middle at `cx`: "NEW" in gold on deep green. */
-function sidewalkSign(cx: number, foot: number, out: Piece[]): void {
-  const w = 18, bh = 13, legs = 4;
-  const x0 = Math.round(cx - w / 2), y0 = foot - bh - legs;
-  // The legs, splayed a pixel, under the board.
-  out.push(box(x0 + 1, y0 + bh - 1, w - 2, legs + 1, (i, j) => (i === Math.floor(j / 3) || i === w - 3 - Math.floor(j / 3) ? "V" : null)));
-  // The board: narrower at its top (an A-frame seen from the front), a gold frame, the word, a red stripe under it.
-  out.push(box(x0, y0, w, bh, (i, j) => {
-    const inset = j < 4 ? 1 : 0;
-    if (i < inset || i >= w - inset) return null;
-    if (i === inset || i === w - 1 - inset || j === 0 || j === bh - 1) return "Y";
-    return j === bh - 3 ? "q" : "z";
-  }));
-  letters("NEW", Math.round(cx - wordW("NEW", 1) / 2), y0 + 3, 1, "y", null, out);
 }
 
 /** The shop's box for a row's slot `spec` (its width, depth and scale; its seed and height class aren't used: one design). */
@@ -230,7 +215,7 @@ export function shopFront(spec: LookSpec): TownBox {
   const paneB = (x: number) => x + Math.round(mull > 0 ? mull + 1 + (winW - mull - 2) / 2 : winW * 0.7);
   const fl = wy + winH - 3;
   const shelf = wy + shelfY;
-  // Left window: a crate on the floor, coins on the shelf over it; a boss crate on the shelf (the sidewalk sign stands before its floor).
+  // Left window: a crate on the floor, coins on the shelf over it; a boss crate on the shelf.
   P.push(crate(paneA(winL) - 5, fl - 10, 11, 10, "VvvG"));
   P.push(coin(paneA(winL) - 4, shelf - 4, 3), coin(paneA(winL) + 3, shelf - 4, 3), coin(paneA(winL), shelf - 8, 3));
   P.push(bossCrate(paneB(winL) - 5, shelf - 10, 11, 10));
@@ -263,8 +248,6 @@ export function shopFront(spec: LookSpec): TownBox {
     P.push(lantern(lx, wy - 2, "k", "wy"));
     L.push({ x: lx + 2, y: wy, w: 4, h: 9, color: LANTERN_LIGHT, strength: 1, halo: 10 });
   }
-  // A sidewalk sign by the door, as a shop puts out (Dec 12, Eric: "something that sits outside the door that's like what a shop would have").
-  sidewalkSign(dx - 11, F, P);
 
   const front = character(key, W, H, pal, P);
   const D = Math.round(spec.depth * (spec.px ?? SQ));

@@ -31,3 +31,12 @@ file is its one-shots back to back (`RIDE_SOUND`'s `boings` and `lengthS`).
 | balloon-pup.wav | Balloon Pup | rubber balloon squeaks as it bends and its round paws' soft bonks (Eric, Dec 6) |
 | bigboy-buggy.wav | Big Boy's Buggy | a baby buggy: wheels over cobbles, one squeaky wheel and a rattle toy (Eric, Dec 6) |
 | folio-crane.wav | Paper Crane | paper wings flapping three times a second: a soft whoosh, the fold's snap and a crinkle (Eric, Dec 6) |
+| shopping-cart.wav | Shopping Cart | wheels bumping over floor tiles four times a second, the wire basket rattling and the wobbly wheel's flutter (Eric, Dec 17) |
+| robot-vacuum.wav | Robo Vac | an airy, whiny vacuum: the suction's rush and a little hiss from its vent, the motor's whine (1.1 kHz) easing up and down once a second, a faint hum and its side brush twice a second, 4 dB under the usual level (Eric, Dec 17: "quiet, how an actual vacuum sounds"; take B) |
+| magic-carpet.wav | Magic Carpet | twelve twinkles a second on high bells (A major pentatonic, A6 to A7) at scattered times, glitter dusting through them, over a soft airy pad (Eric, Dec 17: "more like a sparkly thing") |
+| skateboard.wav | Skateboard | the bearings up front, like one spun in the hand: a bright metal whir of tiny rings (2.6 to 4 kHz) swelling 12 times a second over a light roll, and a very faint sidewalk seam once a second (Eric, Dec 17: "almost like ball bearings, more like a wheel spinning"; take B) |
+| rocket.wav | Rocket | a retro spaceship's engine: a buzzy 55 Hz drone through a resonant filter opening and closing twice a second ("wow, wow"), a slow beat in its hum and a thin warble over it (Eric, Dec 17: "an outer space kind of repetitive thing") |
+
+The last four were remade on Dec 17 after Eric heard the first takes. Each has two takes, made by
+`scripts/ride-sounds.ts <dir> --variants` (as `variants/<id>-A.wav` and `-B.wav`; also on branch `claude/ride-sounds-variants`).
+Eric's picks, Dec 17: "vacuum and skateboard B, rocket A, Magic Carpet A."

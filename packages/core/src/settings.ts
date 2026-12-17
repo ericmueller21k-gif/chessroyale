@@ -2,6 +2,7 @@
  * Every tunable in HunChess lives here, so playtest changes never
  * touch game code. Starting values come from buildspec.md.
  */
+import type { RideId } from "./crates.ts";
 
 export type ScoreCarry = "reset" | "carry";
 
@@ -4053,6 +4054,23 @@ export const APP_CACHE = {
 } as const;
 
 /**
+ * The security headers every response carries (Dec 17; server/src/security-headers.ts, docs/areas/ops.md "Security headers"): the app's
+ * pages and files through the `_headers` file the build writes, the Worker's own answers through `secured`.
+ */
+export const SECURITY_HEADERS = {
+  /**
+   * How long a browser keeps to HTTPS for this site and every subdomain (Strict-Transport-Security, seconds): one year. Never `preload`
+   * here: that list is one-way and Eric's to choose.
+   */
+  hstsMaxAgeSeconds: 31_536_000,
+  /**
+   * The hosts the game's sockets connect to, named in the policy beside 'self': Safari hasn't always counted a wss: socket to the page's
+   * own host as 'self' (WebKit bug 201591). Other hosts (a local server, staging) rely on 'self' alone.
+   */
+  socketHosts: ["hunchess.com", "www.hunchess.com"],
+} as const;
+
+/**
  * The front door (home, queue, profiles): the live line's timing and the queue's show. (A rating's own names, RATING_RANKS
  * "Novice … Transcendent", were retired on Oct 28, 2026: the rank shown everywhere is ranked 1 v 1's tier, RANKED_1V1.)
  * See DECISIONS.md, "The front door".
@@ -4567,6 +4585,26 @@ export interface RankTierDef {
 }
 
 /**
+ * The puzzle board on the 1 v 1 search (Eric, Dec 17: "a small chessboard that has puzzles with difficulty ratings"; screens/Duel.tsx,
+ * components/SearchPuzzle.tsx, search-puzzles.ts; docs/decisions/2026-12-17-duel-search-puzzles.md). The puzzles are Lichess's
+ * (`packages/app/src/search-puzzles.json`), each with its Lichess rating, shown as 1 to 5 stars.
+ */
+export const SEARCH_PUZZLES = {
+  /** The lowest rating of 2, 3, 4 and 5 stars; under the first, 1 star. */
+  starsFrom: [1000, 1400, 1800, 2200],
+  /** What the board's center says when a puzzle is solved: one at random, never the same twice running. */
+  solvedWords: ["Great!", "Nice solve!", "Well done!", "Solved!", "Brilliant!"],
+  /** How long the solved word shows before the next puzzle loads (ms). */
+  nextMs: 1600,
+  /** The other side's first move, after a puzzle loads (ms). */
+  firstMoveMs: 600,
+  /** The other side's reply, after your right move (ms). */
+  replyMs: 450,
+  /** A wrong move stays on the board, its square red, this long before it's taken back (ms). */
+  wrongMs: 700,
+} as const;
+
+/**
  * Ranked 1 v 1 ("1 v 1 · Classic chess"; Eric, Oct 16, 2026; docs/areas/ranked.md and
  * docs/decisions/2026-10-16-ranked-1v1.md): normal chess between two signed-in players, matched by a hidden rating,
  * with ranks of tiers and divisions (Wood 5 … Radiant 1, then Pearlescent and Transcendent; Eric, Oct 28). Every number
@@ -4624,7 +4662,7 @@ export const RANKED_1V1 = {
    */
   recordRetrySeconds: 60,
   recordRetryHours: 24,
-  /** In the queue: after this long, "Expanding the search" offers Keep waiting and Play a bot (unranked). */
+  /** In the queue: after this long, PLAY's search says "Expanding the search…"; a town table's offers Keep waiting and Play a bot (unranked). */
   fewPlayersSeconds: 45,
   /**
    * Pairing by the hidden rating, widening with the wait: two players meet when their ratings are within
@@ -4911,9 +4949,9 @@ export const SQUADS_LOBBY = {
    * Fair play (docs/decisions/2026-12-02-squads-fairplay.md): a reward waits for its person's picks still with the judge (a match's
    * last half, judged on players' devices) at most this long after it's queued (ms). Its XP and coins arrive up to this much later.
    * A squad's reward waits as long for the engine server's check of a lone party's answer it rested on (botWork.loneSample), so the
-   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) with room for D1's count and the write
-   * (the outside review of Dec 17: at 12 s a slow check answered after the crates were paid; squads-lone.test.ts holds the order).
-   * Was 12 s (3 × botWork.answerMs) until Dec 17.
+   * hold must outlast one request to the engine server (ENGINE_SERVER.requestMs, 12 s) and a spot check's whole wait
+   * (botWork.spotWaitMs, 15 s), each by 3 s for D1's count and the write (the outside review of Dec 17: at 12 s a slow check answered
+   * after the crates were paid; squads-lone.test.ts holds the order). Was 12 s (3 × botWork.answerMs) until Dec 17.
    */
   fairHoldMs: 18_000,
   /**
@@ -4958,10 +4996,18 @@ export const SQUADS_LOBBY = {
      */
     loneSample: 0.15,
     /**
-     * The quick look's moves (squads-bots.ts fallbackTop) a sample adds to the answer's own: the answer lists bots.candidates (8, the
-     * container's limit), so a sample searches two groups that share the answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
+     * The engine server picks its own top moves too (ROADMAP, "Launch readiness" 7; the outside review's finding 3): a verdict on two
+     * answers that disagree, a spot check of a lone answer and a lone party's sample each ask this many of the server's quick look's
+     * moves (squads-bots.ts fallbackTop) that no answer listed, so its numbers can name a better move the devices left out. Past the
+     * container's 8 moves the search goes in groups that share the first answer's best (engine.ts serverJudgeAt, 1.5 searches' nodes).
      */
     loneExtra: 3,
+    /**
+     * A same-move token's or a brilliant's verdict settled on one party's word (`how` "one") waits for the engine server's spot check
+     * (its numbers then decide, and a device JUDGES.soloBlame points or more off is struck), at most this long after it was asked; with
+     * no answer by then, the device's answer stands (docs/decisions/2026-12-17-squads-server-top.md).
+     */
+    spotWaitMs: 15_000,
   },
   /**
    * The test controls (Eric): "Next round" in a match, and a test lobby that starts at round 2 or the final (with its
@@ -6310,8 +6356,23 @@ export const RIDE_SOUND = {
     "bigboy-buggy": { kind: "loop", rate: 1 },
     /** Paper Crane: paper wings flapping three times a second, with the fold's snap and a crinkle. */
     "folio-crane": { kind: "loop", rate: 1 },
-  } as Readonly<Record<string, RideLoopSound | RideStepSound>>,
+    // (Dec 17, Eric: "every riding thing has a sound ... I'm in the grocery cart and there isn't one": the five crate riders, made in
+    // code as the Dec 2 ones were; docs/decisions/2026-12-17-ride-sounds-every.md.)
+    /** Shopping Cart: wheels over the floor's tiles, the wire basket rattling and the wobbly wheel's flutter. */
+    "shopping-cart": { kind: "loop", rate: 1 },
+    /** Robo Vac: a quiet vacuum's steady drone: its motor's hum, the air rushing through and its fan's gentle whine (remade Dec 17). */
+    "robot-vacuum": { kind: "loop", rate: 1 },
+    /** Magic Carpet: a sparkly cloud of high twinkling bells and glitter over a soft, airy pad (remade Dec 17). */
+    "magic-carpet": { kind: "loop", rate: 1 },
+    /** Skateboard: a smooth roll with the wheels' bearings whirring as they spin, and no cracks (remade Dec 17). */
+    skateboard: { kind: "loop", rate: 1 },
+    /** Rocket: a retro spaceship's engine: a deep synth drone throbbing "wow, wow" twice a second, a thin warble over it (remade Dec 17). */
+    rocket: { kind: "loop", rate: 1 },
+    // (Keyed by `RideId`, every ride in crates.ts: a ride with no sound here, or a sound for no ride, fails the typecheck (Dec 17).)
+  } satisfies Readonly<Record<RideId, RideSound>> as Readonly<Record<string, RideSound>>,
 } as const;
+/** A ride's moving sound (RIDE_SOUND). */
+export type RideSound = RideLoopSound | RideStepSound;
 /** A ride whose sound loops while it moves (RIDE_SOUND). */
 /**
  * `bright`: played round the game sounds' 6 kHz softening (sound.ts `gameBus(true)`), for a sound whose highs are the point (a bell).
