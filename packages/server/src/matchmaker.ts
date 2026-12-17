@@ -409,7 +409,8 @@ export class Matchmaker extends DurableObject<Env> {
 
   /**
    * Squads: each ticket is a party (or one player) seated whole. The filling lobby takes the ones that still fit its
-   * squads (one call for the batch); the rest open new lobbies.
+   * squads (one call for the batch); the rest open new lobbies. A solo player's account goes with its ticket: the lobby
+   * holds one seat per account (squads-do.ts reserveGroups).
    */
   private async seatSquads(key: string, tickets: Ticket[]): Promise<boolean> {
     const groups = (ts: Ticket[]) => ts.map((t) => ({ size: Math.max(1, Math.round(Number(t.info?.size) || 1)), pass: typeof t.info?.pass === "string" ? t.info.pass : "" }));
@@ -417,7 +418,7 @@ export class Matchmaker extends DurableObject<Env> {
     const code = this.current.get(key);
     if (code) {
       countCall("mm.reserve");
-      const took = new Set(await this.squadsLobby(code).reserve(groups(rest), CAPACITY.queue.reservationMs).catch(() => [] as number[]));
+      const took = new Set(await this.squadsLobby(code).reserve(groups(rest), CAPACITY.queue.reservationMs, accountsOf(rest)).catch(() => [] as number[]));
       if (took.size) {
         this.placeAll(rest.filter((_, i) => took.has(i)), code);
         rest = rest.filter((_, i) => !took.has(i));
@@ -428,7 +429,7 @@ export class Matchmaker extends DurableObject<Env> {
       const fillAt = Date.now() + this.lobbyOptions.fillMs;
       let took: number[] | false = false;
       const fresh = await openLobbyCode(async (c) => {
-        took = await this.squadsLobby(c).create(c, { fillAt, reserve: groups(rest), reserveMs: CAPACITY.queue.reservationMs, ...(this.lobbyOptions.engine ? { engine: true } : {}) });
+        took = await this.squadsLobby(c).create(c, { fillAt, reserve: groups(rest), reserveFor: accountsOf(rest), reserveMs: CAPACITY.queue.reservationMs, ...(this.lobbyOptions.engine ? { engine: true } : {}) });
         return took !== false;
       });
       const placed = fresh && took ? rest.filter((_, i) => (took as number[]).includes(i)) : [];
@@ -524,7 +525,10 @@ export class Matchmaker extends DurableObject<Env> {
 const PLAYING_PREFIX = "playing:";
 const playingKey = (uid: string) => PLAYING_PREFIX + uid;
 
-/** Each ticket's account (none: a ticket from before Dec 17, or a test's), in order: a lobby holds one seat per account (lobby-do.ts reserveSeats). */
+/**
+ * Each ticket's account (none: a party's ticket, one from before Dec 17, or a test's), in order: a lobby holds one seat per account
+ * (lobby-do.ts reserveSeats; a Squads lobby: squads-do.ts reserveGroups).
+ */
 const accountsOf = (tickets: readonly Ticket[]): (string | null)[] => tickets.map((t) => (typeof t.info?.uid === "string" ? t.info.uid : null));
 
 /** A 50 v 50 party's ticket (its Durable Object asks with `info` { size, pass }): its seats and pass, else null (one player). */

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOBBY_LIFE, SQUADS_LOBBY } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, squadsLegalMoves, type SquadsServerMessage } from "@chessroyale/chess/squads";
+import { Matchmaker } from "../src/matchmaker.ts";
 import { SquadsLobby } from "../src/squads-do.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -221,6 +222,83 @@ describe("the Squads lobby's Durable Object", () => {
     const ws = usual.socket({ userId: "cheat", pooled: true });
     await send(clean, ws, { t: "hello", v: SQUADS_PROTOCOL, name: "P" });
     expect(ws.last("error")?.message).toBe("This match has already started.");
+  });
+
+  it("the matchmaker's holds: a solo player's account holds one seat here, however many of its tickets are placed; a party and a ticket with no account hold as before", async () => {
+    const rt = runtime();
+    const lobby = await rt.make();
+    const held = () => (rt.store.get("lobby") as SquadsRecord).solos.filter((t) => t > Date.now()).length;
+    const solo = { size: 1, pass: "" };
+    // A batch with two of Ann's tickets and one of Bo's: all three placed, two seats held.
+    expect(await lobby.create("HOLDS", { fillAt: Date.now() + 60_000, reserve: [solo, solo, solo], reserveFor: ["ann", "ann", "bo"] })).toEqual([0, 1, 2]);
+    expect(held()).toBe(2);
+    // Ann presses over and over (each press a new ticket once her last was placed): placed here every time, nothing more held.
+    for (let i = 0; i < 40; i++) expect(await lobby.reserve([solo], 20_000, ["ann"])).toEqual([0]);
+    expect(held()).toBe(2);
+    // A ticket with no account and a party's hold as before; the party's leader's account plays no part.
+    expect(await lobby.reserve([solo, solo, { size: 2, pass: "DUO" }], 20_000, [null, null, "ann"])).toEqual([0, 1, 2]);
+    expect(held()).toBe(4);
+    expect(Object.values((rt.store.get("lobby") as SquadsRecord).parties).map((p) => p.size)).toEqual([2]);
+    // The other seats are everyone else's: 32 seats, 6 taken or held, so 26 more accounts fit and the 27th doesn't.
+    const others = Array.from({ length: 27 }, (_, i) => `u${i}`);
+    expect(await lobby.reserve(others.map(() => solo), 20_000, others)).toEqual(Array.from({ length: 26 }, (_, i) => i));
+    expect(held()).toBe(30);
+    // Full of players on their way, Ann's next ticket is still placed here (her seat is held already).
+    expect(await lobby.reserve([solo, solo], 20_000, ["ann", "late"])).toEqual([0]);
+    // Ann takes her seat: one promised seat goes with it. Seated, her tickets (a second tab) are placed here holding nothing.
+    await send(lobby, rt.socket({ userId: "ann" }), { t: "hello", v: SQUADS_PROTOCOL, name: "Ann" });
+    expect(held()).toBe(29);
+    expect(await lobby.reserve([solo], 20_000, ["ann"])).toEqual([0]);
+    expect(held()).toBe(29);
+    // Bo never came. His hold over, his next ticket holds a seat again, once.
+    vi.setSystemTime(Date.now() + 21_000);
+    expect(held()).toBe(0);
+    expect(await lobby.reserve([solo], 20_000, ["bo"])).toEqual([0]);
+    expect(await lobby.reserve([solo], 20_000, ["bo"])).toEqual([0]);
+    expect(held()).toBe(1);
+    // About to fill, it takes nobody, the seated Ann included: her PLAY after this match gets a new lobby.
+    vi.setSystemTime(10_000_000 + 59_000);
+    expect(await lobby.reserve([solo, solo], 20_000, ["ann", "bo"])).toEqual([]);
+  });
+
+  it("through the matchmaker: one account pressing PLAY 40 times holds one seat of the filling lobby, and 31 other players still share it", async () => {
+    // The real matchmaker over real Squads lobby objects, one per code.
+    const made = new Map<string, { rt: ReturnType<typeof runtime>; lobby: Promise<SquadsLobby> }>();
+    const at = (code: string) => {
+      if (!made.has(code)) {
+        const rt = runtime();
+        made.set(code, { rt, lobby: rt.make() });
+      }
+      return made.get(code)!;
+    };
+    const ns = {
+      idFromName: (name: string) => name,
+      get: (code: string) => ({
+        create: async (...a: Parameters<SquadsLobby["create"]>) => (await at(code).lobby).create(...a),
+        reserve: async (...a: Parameters<SquadsLobby["reserve"]>) => (await at(code).lobby).reserve(...a),
+      }),
+    };
+    const store = new Map<string, unknown>();
+    const ctx = { storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async () => new Map() }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn() };
+    const mm = new (class extends Matchmaker {
+      protected override holdMs = 500;
+    })(ctx as unknown as DurableObjectState, { SQUADS: ns } as never);
+    const play = async (uid: string) => {
+      const a = await mm.next({}, 60_000, { squads: true }, null, { size: 1, pass: "", uid });
+      if (!("code" in a)) throw new Error("not seated");
+      return a.code;
+    };
+    const held = (code: string) => (at(code).rt.store.get("lobby") as SquadsRecord).solos.filter((t) => t > Date.now()).length;
+    const first = await play("ann");
+    for (let i = 0; i < 39; i++) expect(await play("ann")).toBe(first);
+    expect(held(first)).toBe(1);
+    // (A seat per ticket: her 32nd press took the lobby's last seat, and every player after her opened a lobby of their own.)
+    const codes = await Promise.all(Array.from({ length: 31 }, (_, i) => play(`u${i}`)));
+    expect(codes.every((c) => c === first)).toBe(true);
+    expect(held(first)).toBe(32);
+    expect(made.size).toBe(1);
+    // The lobby is promised to 32 accounts: the next one opens a new lobby.
+    expect(await play("zed")).not.toBe(first);
   });
 
   it("a seat takes its account's name, whatever the device asks for (a moderator's reset sticks); no account's name: the device's", async () => {

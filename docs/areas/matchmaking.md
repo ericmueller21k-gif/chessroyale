@@ -26,8 +26,9 @@ Lanes: `hub` (joining and filling a lobby, the queue screen), `ranked` (the matc
 - **The queue as pure logic** (`queue.ts`): a PLAY press is a ticket held in memory, one per account (Dec 17: every queue's ticket
   carries its account, `info.uid`, so a second tab's press is the same ticket while it's in line or being seated); tickets are seated in
   batches (one seat reservation per ticket, but one per account: an account already holding one in that lobby, or seated there, is
-  placed holding nothing more, and its hold goes as it takes its seat: `lobby-do.ts reserveSeats`; a Squads lobby's holds are still per
-  ticket; [decision](../decisions/2026-12-17-holds-per-account.md)); admission is limited per second and by `maxPlayers` on the servers
+  placed holding nothing more, and its hold goes as it takes its seat: `lobby-do.ts reserveSeats`; a Squads lobby does the same for solo
+  players, from memory: `squads-do.ts reserveGroups`; a lobby that no longer takes players takes no ticket, its own players' included;
+  [decision](../decisions/2026-12-17-holds-per-account.md)); admission is limited per second and by `maxPlayers` on the servers
   (`CAPACITY.queue`, `CAPACITY.overload`). `MatchRules.group` splits a batch into groups that must not share a lobby
   (where ranked's skill bands will go); the default keeps everyone together in the order they pressed.
 - **A seating that fails** (a lobby or game that couldn't be opened, or any call in it that threw: `create`, `reserve`,
