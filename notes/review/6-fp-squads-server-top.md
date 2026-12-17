@@ -1,4 +1,6 @@
 PR: https://github.com/ericmueller21k-gif/chessroyale/pull/1455 (draft, not merged; full-e2e). Repo is public. One of four fair-play PRs (#1452-#1455); the audit is notes/review/6-fairplay-audit.md.
+
+**Neon round 1 (Dec 17, merge 0a96e7b57 + 63c16422a) changed this packet's calls:** the same pool change (Squads' own row, not "audit"); new call "one check an answer" (`LiveMatch.checked`: each answer taken on one party's word goes to the engine server once; `spotAnswered` finds the check by request id and serves every verdict waiting on it). #1455 contains #1452: merge #1452 first. See `neon-1455-answer.md`.
 **Merge note:** #1452 and #1455 conflict in 3 files (settings.ts botWork: keep loneSample, one loneExtra and spotWaitMs; squads-bots.ts one doc line on loneMovesOf naming both uses; squads-lobby.ts import union and serverAnswered keeping both ~lone and ~spot handlers). The author resolved it locally: typechecks, 175 Squads tests pass.
 
 # Squads: the engine server picks its own top moves; lone paying answers get a spot check

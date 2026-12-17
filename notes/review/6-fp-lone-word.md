@@ -1,4 +1,6 @@
 PR: https://github.com/ericmueller21k-gif/chessroyale/pull/1452 (draft, not merged; full-e2e). Repo is public. One of four fair-play PRs (#1452-#1455); the audit is notes/review/6-fairplay-audit.md.
+
+**Neon round 1 (Dec 17, 98a070dfa) changed this packet's calls:** checks (`~lone`, `~spot`) now count on Squads' own row `<day>:squads` (`ENGINE_SERVER.squadsShare`, a tenth of the day, taken from the rest, never the audits'), not the "audit" row; `fairHoldMs` is 18 s (was 12); the watch case is written by `writeLoneStrikes` (pending `loneWhy` by account, retried each minute), not with the reward row, so the `squads-do.ts:1120`/`:1258` bullets below are out of date; `serve()`'s pool choice is now tested (`squadsPool`). See `neon-1452-answer.md`.
 **Merge note:** #1452 and #1455 conflict in 3 files (settings.ts botWork: keep loneSample, one loneExtra and spotWaitMs; squads-bots.ts one doc line on loneMovesOf naming both uses; squads-lobby.ts import union and serverAnswered keeping both ~lone and ~spot handlers). The author resolved it locally: typechecks, 175 Squads tests pass.
 
 # A lone party's word in Squads: a server sample
