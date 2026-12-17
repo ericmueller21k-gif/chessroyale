@@ -76,7 +76,7 @@ describe("the challenge's flow", () => {
     expect(run(["fight", "atDoor", "cancel", "fight"])).toBe("toDoor");
   });
 
-  it("every boss whose home has an inside has an intro (Alfil, Big Boy, Timber, Hollow, Wrangler, Grex, Ginger, Dash, Folio, Smudgy, Don Dough, Birdie, Chub & Chirp and Sawyer their own, Babur, Puddles and Boingo the default); every other boss is challenged as before (the Boss raid screen)", () => {
+  it("every boss whose home has an inside has an intro (Alfil, Big Boy, Timber, Hollow, Wrangler, Grex, Ginger, Dash, Folio, Smudgy, Don Dough, Birdie, Chub & Chirp, Sawyer and Boingo their own, Babur and Puddles the default); every other boss is challenged as before (the Boss raid screen)", () => {
     const withIntro = ALL_HOMES.filter((h) => introOf(h.id)).map((h) => h.id).sort();
     expect(withIntro).toEqual(["alfil", "bigboy", "birdie", "chandy", "clown", "dash", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "pig", "sawyer", "smudgy", "tiger", "timber", "zebra"]);
     // (Every shop's boss but the Battle Tower's lobby, Nov 19: no boss, its clerk's Talk opens the tower's screen.)

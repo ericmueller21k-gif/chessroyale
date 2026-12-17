@@ -377,13 +377,15 @@ export const BOSS_INTROS: Readonly<Partial<Record<HomeId, BossIntro>>> = {
       storm: "grexFizz",
     },
   },
-  // (Nov 6: Boingo's Funhouse; no custom intro this round (Eric): the default on his carnival mat, his slide whistle as the wipe.)
+  // (Nov 6: Boingo's Funhouse. Dec 17: his own, shops/intros/clown.ts (Eric: every boss its own intro in its building): two honks of his
+  // nose with his line; the table drops onto his carnival mat and bounces in, a boing each landing; his pie swing; the default flash and
+  // wipe, his slide whistle.)
   clown: {
     name: "Boingo",
     line: "Step right up! Honk honk!",
     layout: "across",
-    custom: false,
-    cues: { table: "pop", wipe: "clownSlideUp" },
+    custom: true,
+    cues: { honk: "clownHonk", boing: "clownBoing", wipe: "clownSlideUp" },
   },
   // (Nov 11: Don Dough, met in his bakery's back room; the fight in its front room, on the pad: shops/intros/zebra.ts. Played once his
   // boss is in the game, from his card there (shops.ts canChallengeInside); his line the art's battle start. You both walk out of the
@@ -681,6 +683,11 @@ export const CHALLENGE_FEEL = {
     afterMs: 300,
     splat: { coverMs: 1200, firstGapMs: 150, lastGapMs: 12, perSplat: 2, minR: 0.06, maxR: 0.2, holdMinMs: 250, wipeMs: 500, strokeW: 0.12, splatSounds: 6 },
   },
+  /**
+   * Boingo's intro (Dec 17, shops/intros/clown.ts): his nose's honks `honkAt` ms into his line (its "Honk honk!"); the table, dropped
+   * onto his mat, bounces `bounceUp` squares and back over `bounceMs`, twice, a boing each landing.
+   */
+  boingo: { honkAt: [1300, 1650], bounceUp: [0.55, 0.18], bounceMs: [320, 200] },
   folio: {
     lineMs: 2200,
     backMs: 400,
