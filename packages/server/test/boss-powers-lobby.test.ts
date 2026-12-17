@@ -73,7 +73,9 @@ function setup(settings: Partial<Settings> = {}, icons: Record<string, string> =
     const req = last(hostId, "scoreRequest");
     if (!req) return false;
     const boards: BoardScore[] = req.jobs.map((j) => {
-      const legal = legalMoves(j.fen);
+      // (Only the moves a boss power leaves open, as a real app's scores have them (judge.ts): a host scoring frozen pieces' moves fails
+      // hostBoardOk, and two such rounds pass it over since Dec 17, JUDGES.hostFaultRounds.)
+      const legal = j.allowed ?? legalMoves(j.fen).filter((m) => m !== j.barred);
       const exp = Object.fromEntries(legal.map((m) => [m, 0.3 + 0.4 * hash(j.fen + m)]));
       const best = legal.reduce((a, b) => (exp[b]! > exp[a]! ? b : a));
       return {
