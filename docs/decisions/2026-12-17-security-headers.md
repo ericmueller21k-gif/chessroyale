@@ -13,3 +13,7 @@ rules and a Content-Security-Policy, enforced from the start. Calls made here (d
 - **Refusals are reported** (`csp` in /admin/ops), and every e2e test fails on one.
 - **Known cost:** Safari 15 (iOS 15: iPhone 6s, 7, first SE) can't run WebAssembly without `'unsafe-eval'`, so the device engines stop there.
   The app already needs Safari 15.4; this makes the engines need Safari 16. Eric's call if he wants those phones kept.
+
+## Neon round 1
+
+The one app page the Worker hands on (`/admin/<unknown>`) gets the app's policy from the Worker itself (`appFile`), never the API's.

@@ -6,6 +6,8 @@
  *   from the build, with the rules of `dist/_headers`. The build writes that file from `headersFile` (packages/app/vite.config.ts), with
  *   the hashes of the page's own inline scripts, so the policy always matches the page it was built with.
  * - Everything the Worker answers goes through `secured` (index.ts): the API's answers, the admin pages, redirects, errors.
+ * - The one app page the Worker does hand on (a path under /admin/ that isn't an admin page) goes through `appFile`, which sets the app's
+ *   headers itself: it never counts on Cloudflare having applied `dist/_headers` to a file the Worker fetched.
  *
  * No Node and no Workers-only names here: the app's build loads this file too.
  */
@@ -88,9 +90,52 @@ export function inlineScripts(html: string): string[] {
 }
 
 /**
+ * The sha256 (base64) of each inline script of a page, as a policy names them. One function for the build's `_headers` and the Worker's
+ * `appFile`, so the two can't hash differently. (Web Crypto: the build's Node and the Worker both have it.)
+ */
+export async function scriptHashes(html: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const script of inlineScripts(html)) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script)));
+    out.push(btoa(String.fromCharCode(...digest)));
+  }
+  return out;
+}
+
+/** Where the Worker gets the app's files: the ASSETS binding (its `fetch` alone, so this file needs no Workers-only name). */
+export interface AppFiles {
+  fetch(request: Request): Promise<Response>;
+}
+
+/**
+ * A file of the app's that the Worker hands on (index.ts: a path under /admin/ that isn't an admin page, which Cloudflare answers with
+ * the app's page). It always leaves under the app's headers, whatever it arrived with: a page with the policy of its own inline
+ * scripts, hashed here exactly as the build hashes them. So an app page never depends on Cloudflare having applied `dist/_headers` to a
+ * file the Worker fetched, and `secured` below never puts the API's policy on one: under `default-src 'none'` the page would be blank
+ * (Dec 17, the outside review).
+ *
+ * The file is asked for without the browser's conditions (If-None-Match, If-Modified-Since), so the answer is the page itself and never
+ * a bodiless 304: there'd be nothing to hash, and a browser replaces the headers of the page it kept with a 304's.
+ */
+export async function appFile(assets: AppFiles, request: Request): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.delete("if-none-match");
+  headers.delete("if-modified-since");
+  const res = await assets.fetch(new Request(request, { headers }));
+  const page = (res.headers.get("content-type") ?? "").includes("text/html");
+  // (A page with no body, a HEAD's answer: nothing to hash and nothing to show.)
+  const html = page ? (await res.text()) || null : null;
+  const out = new Response(page ? html : res.body, res);
+  // (The page's length is the new body's to state.)
+  if (page) out.headers.delete("content-length");
+  for (const [name, value] of Object.entries(appHeaders(html === null ? [] : await scriptHashes(html)))) out.headers.set(name, value);
+  return out;
+}
+
+/**
  * A response of the Worker's with the headers on (index.ts, every answer but a socket's). A policy or framing rule the response already
- * has is kept: the admin pages' (admin.ts: their nonce), and the app's own from the build when the Worker hands on one of its files
- * (ASSETS). The rest are set, never added twice. Always a new Response: a redirect's and a fetched one's headers can't be changed.
+ * has is kept: the admin pages' (admin.ts: their nonce), and the app's own on a file the Worker hands on (`appFile` above). The rest
+ * are set, never added twice. Always a new Response: a redirect's and a fetched one's headers can't be changed.
  */
 export function secured(res: Response): Response {
   const out = new Response(res.body, res);

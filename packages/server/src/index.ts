@@ -10,7 +10,7 @@ import { forgetKept, handleEventsApi } from "./events-api.ts";
 import { eventsCron } from "./events-cron.ts";
 import { inCupPlay } from "./events.ts";
 import { LiveHub, liveHub } from "./live-hub.ts";
-import { secured } from "./security-headers.ts";
+import { appFile, secured } from "./security-headers.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
@@ -260,7 +260,8 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
   const admin = /^\/admin\/(fairplay|payments|ops|events)(\/|$)/.test(url.pathname);
-  if (!url.pathname.startsWith("/api/") && !admin) return rawEnv.ASSETS.fetch(request);
+  // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
+  if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a

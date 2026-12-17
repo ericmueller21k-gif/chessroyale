@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 import { APP_CACHE } from "../core/src/settings.ts";
-import { headersFile, inlineScripts } from "../server/src/security-headers.ts";
+import { headersFile, scriptHashes } from "../server/src/security-headers.ts";
 import { TOWN_PICTURES_DIR, bakeTown, report, type BakeResult } from "../../scripts/bake-town.ts";
 import { BAKED_NAME, TOWNS, TOWN_FILE_PATH, filesOf } from "./src/town/manifest.ts";
 import { media } from "./src/media.ts";
@@ -137,10 +137,11 @@ function securityHeaders(): Plugin {
   return {
     name: "brc-security-headers",
     apply: "build",
-    writeBundle(options) {
+    async writeBundle(options) {
       const outDir = options.dir ?? "dist";
       const pages = listFiles(outDir).filter((f) => f.endsWith(".html")).sort();
-      const hashes = [...new Set(pages.flatMap((f) => inlineScripts(readFileSync(f, "utf8")).map((s) => createHash("sha256").update(s, "utf8").digest("base64"))))];
+      // (Hashed by the same function the Worker uses on a page it hands on, `appFile`: the two can't differ.)
+      const hashes = [...new Set((await Promise.all(pages.map((f) => scriptHashes(readFileSync(f, "utf8"))))).flat())];
       writeFileSync(join(outDir, HEADERS_FILE), headersFile(hashes));
     },
   };
