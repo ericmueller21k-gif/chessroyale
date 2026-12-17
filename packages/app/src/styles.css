@@ -24521,6 +24521,10 @@ button.sq-tiny {
 .dv-status.mine {
   color: var(--text);
 }
+/* (The game's socket dropped, F04: "Reconnecting…" in the status line's own place, in the away tag's red.) */
+.dv-status.dv-link {
+  color: var(--bad);
+}
 .btn.dv-small {
   min-height: 40px;
   font-size: 15px;
@@ -24779,6 +24783,10 @@ button.sq-tiny {
   .dv-status.dv-chip.mine {
     background: color-mix(in srgb, var(--good) 18%, var(--surface));
     color: var(--good);
+  }
+  .dv-status.dv-chip.dv-link {
+    background: color-mix(in srgb, var(--bad) 16%, var(--surface));
+    color: var(--bad);
   }
 }
 
