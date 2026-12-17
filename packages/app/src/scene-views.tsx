@@ -5,6 +5,7 @@
  * front (xp.ts `sceneGame`), so no screen asks for them. Loaded only when a scene opens (main.tsx).
  */
 import { useEffect, useState } from "preact/hooks";
+import { useMedia } from "./components/QuickChat.tsx";
 import type { VNode } from "preact";
 import {
   DEFAULT_SETTINGS,
@@ -22,7 +23,7 @@ import {
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
-import { DuelFront } from "./screens/Duel.tsx";
+import { DuelFront, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
@@ -194,6 +195,24 @@ function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?:
       onHome={noop}
       onAgain={noop}
     />
+  );
+}
+
+/**
+ * The 1 v 1's search (Eric, Dec 17), as PLAY opens it: in the home screen's frame (the side menu and the chat panel on a computer, the whole
+ * screen on a phone), your dressed pawn with its rank, the other platform waiting at 0:05, and the bot offer's box (Keep waiting greyed).
+ * A still: the clock doesn't run.
+ */
+function DuelSearchScene() {
+  const computer = useMedia("(min-width: 1024px)");
+  const [since] = useState(() => Date.now() - 5_000);
+  const stage = searchStage({ state: { kind: "searching", since } }, since + 5_000, false, noop, noop, noop, noop, true, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) });
+  return (
+    <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
+      <div class="fd-home queueing">
+        <div class="fd-home-main">{stage}</div>
+      </div>
+    </FrontFrame>
   );
 }
 
@@ -444,6 +463,7 @@ function SquadsScene() {
 
 /** Each `view` of scenes.ts, by name. */
 export const VIEWS: Record<string, () => VNode> = {
+  duelSearch: () => <DuelSearchScene />,
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
   // Scoresheets in a 1 v 1 (part 3): both strips' pops held, and their pawn's card.

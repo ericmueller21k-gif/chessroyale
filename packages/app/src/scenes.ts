@@ -31,6 +31,7 @@ export const SCENES: readonly Scene[] = [
   { id: "boss-pick", name: "Boss Battle: pick a boss", path: "/boss" },
   { id: "profile", name: "Your profile", path: "/profile" },
   { id: "handbook", name: "Handbook", path: "/handbook" },
+  { id: "duel-search", name: "1 v 1: searching, the bot offer showing", view: "duelSearch" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },
   { id: "duel-countdown", name: "1 v 1: the countdown", view: "duelCountdown" },
   { id: "duel-etch-pop", name: "1 v 1: scoresheet pops in both strips (a capture each)", view: "duelEtchPop" },

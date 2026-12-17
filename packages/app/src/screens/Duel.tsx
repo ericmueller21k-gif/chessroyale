@@ -72,16 +72,16 @@ function youOnStage(): StageSide {
  * The search: your pawn on its platform, the other platform empty and waiting ("Finding opponent…" and the time),
  * Cancel; after RANKED_1V1.fewPlayersSeconds, "Expanding the search" (Keep waiting, or a bot). (A function
  * returning the stage, not a component of its own: the search and the versus moment must be the same `DuelStage`, so
- * Preact keeps it, and your pawn on it, from one to the other.)
+ * Preact keeps it, and your pawn on it, from one to the other.) `you`: the scenes' made-up player (scene-views.tsx duelSearch).
  */
-function searchStage(queue: DuelQueue, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, whileWaiting: boolean) {
+export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: boolean, onKeep: () => void, onCancel: () => void, onBot: () => void, onAway: (() => void) | null, whileWaiting: boolean, you: StageSide = youOnStage()) {
   const s = queue.state;
   const waited = s.kind === "searching" ? Math.max(0, now - s.since) : 0;
   const delayLeft = s.kind === "searching" && s.delayUntil ? Math.max(0, s.delayUntil - now) : 0;
   return (
     <DuelStage
       label="Finding opponent"
-      you={youOnStage()}
+      you={you}
       them={null}
       head={
         <>
