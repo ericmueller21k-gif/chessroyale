@@ -4,10 +4,10 @@ import { CRATES, ITEM_COLORS, TOWN_ITEM_FRAMES, itemDef, mulberry32, rollCrate }
 /** Spring Crate #1's magician and garden items (Eric, Dec 17; docs/decisions/2026-12-17-spring-crate-magic.md). */
 describe("Spring Crate #1: the magician and the garden", () => {
   it("the named items: the staff and the hose Mythic weapons in two colors, Rabbit in a Hat a Legendary hat", () => {
-    expect(itemDef("magic-staff")).toMatchObject({ name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2 });
+    expect(itemDef("magician-staff")).toMatchObject({ name: "Magician's Staff", tier: "mythic", slot: "weapon", colors: 2 });
     expect(itemDef("puddles-hose")).toMatchObject({ name: "Puddles' Watering Hose", tier: "mythic", slot: "weapon", colors: 2 });
-    expect(itemDef("magic-hat")).toMatchObject({ name: "Rabbit in a Hat", tier: "legendary", slot: "head" });
-    expect(itemDef("magic-hat")!.colors).toBeUndefined();
+    expect(itemDef("rabbit-top-hat")).toMatchObject({ name: "Rabbit in a Hat", tier: "legendary", slot: "head" });
+    expect(itemDef("rabbit-top-hat")!.colors).toBeUndefined();
   });
 
   it("the simple ones: two Commons and two Uncommons, one color each; the bow tie is worn under a hat", () => {
@@ -18,11 +18,11 @@ describe("Spring Crate #1: the magician and the garden", () => {
   });
 
   it("the staff plays the Candy Cane's strand in the town: the same parts and timing", () => {
-    expect(TOWN_ITEM_FRAMES.items["magic-staff"]).toEqual(TOWN_ITEM_FRAMES.items["candy-cane"]);
+    expect(TOWN_ITEM_FRAMES.items["magician-staff"]).toEqual(TOWN_ITEM_FRAMES.items["candy-cane"]);
   });
 
   it("the hat's and the hose's town frames sit inside their loops, at rest most of the time", () => {
-    for (const id of ["magic-hat", "puddles-hose"]) {
+    for (const id of ["rabbit-top-hat", "puddles-hose"]) {
       const f = TOWN_ITEM_FRAMES.items[id]!;
       expect(f.toMs).toBeLessThanOrEqual(f.loopMs);
       expect((f.toMs - f.fromMs) / f.loopMs).toBeLessThan(0.3);
@@ -30,17 +30,17 @@ describe("Spring Crate #1: the magician and the garden", () => {
   });
 
   it("a rolled staff or hose has both colors, each one of the usual colors", () => {
-    const spring = CRATES.find((c) => c.items.includes("magic-staff"))!;
+    const spring = CRATES.find((c) => c.items.includes("magician-staff"))!;
     const ids = new Set(ITEM_COLORS.map((c) => c.id));
     const seen = new Set<string>();
     const rng = mulberry32(17);
     for (let i = 0; i < 4000 && seen.size < 2; i++) {
       const it = rollCrate(rng, spring, { fischer: true });
-      if (it.def !== "magic-staff" && it.def !== "puddles-hose") continue;
+      if (it.def !== "magician-staff" && it.def !== "puddles-hose") continue;
       seen.add(it.def);
       expect(ids.has(it.color)).toBe(true);
       expect(ids.has(it.color2!)).toBe(true);
     }
-    expect([...seen].sort()).toEqual(["magic-staff", "puddles-hose"]);
+    expect([...seen].sort()).toEqual(["magician-staff", "puddles-hose"]);
   });
 });

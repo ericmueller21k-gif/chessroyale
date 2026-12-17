@@ -6293,8 +6293,8 @@ export const TOWN_ITEM_FRAMES = {
   items: {
     "gift-tube": { play: ["ia-twist"], loopMs: 1500, fromMs: 0, toMs: 1500, n: 8 },
     "candy-cane": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
-    "magic-staff": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
-    "magic-hat": { play: ["ia-peek"], loopMs: 7000, fromMs: 4900, toMs: 6500, n: 8 },
+    "magician-staff": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
+    "rabbit-top-hat": { play: ["ia-peek"], loopMs: 7000, fromMs: 4900, toMs: 6500, n: 8 },
     "puddles-hose": { play: ["ia-squirt"], loopMs: 8000, fromMs: 6200, toMs: 7900, n: 8 },
   } as Readonly<Record<string, { readonly play: readonly string[]; readonly loopMs: number; readonly fromMs: number; readonly toMs: number; readonly n: number }>>,
   othersLooks: 6,

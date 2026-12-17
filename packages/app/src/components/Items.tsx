@@ -1405,24 +1405,6 @@ function SunHat({ p }: { p: Paint }) {
   );
 }
 
-/** A garden trowel (Spring Crate #1) at the pawn's side: its pointed blade in its color, a steel neck and a wooden handle. */
-function Trowel({ p }: { p: Paint }) {
-  return (
-    <g transform="rotate(12 78 70)">
-      <path d="M75.4 74.6 H80.6 L81.2 87.6 Q81.2 90.6 78 90.6 Q74.8 90.6 74.8 87.6 Z" fill="#a9713a" {...LINE} {...lw(2)} />
-      <path d="M76.6 77.6 V87" stroke="#fff" opacity="0.35" stroke-linecap="round" {...lw(1)} />
-      <path d="M76.6 66 H79.4 V75 H76.6 Z" fill="#cfd5dc" {...LINE} {...lw(1.6)} />
-      <Region
-        p={p}
-        name="blade"
-        d={["M78 42 Q86.4 52 85.4 63 Q85 67.4 78 67.4 Q71 67.4 70.6 63 Q69.6 52 78 42 Z"]}
-        over={<path d="M78 46 V66" stroke="#000" opacity="0.25" {...lw(1.2)} />}
-        line={2.2}
-      />
-    </g>
-  );
-}
-
 const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => ComponentChildren> = {
   "santa-hat": SantaHat,
   antlers: Antlers,
@@ -1466,13 +1448,12 @@ const ITEM_ART: Record<string, (p: { p: Paint; p2: Paint; side: "w" | "b" }) => 
   katana: Katana,
   "ninja-hood": NinjaHood,
   "ninja-gi": NinjaGi,
-  "magic-staff": MagicStaff,
-  "magic-hat": MagicHat,
+  "magician-staff": MagicStaff,
+  "rabbit-top-hat": MagicHat,
   "puddles-hose": WateringHose,
   "bow-tie": BowTie,
   "card-fan": CardFan,
   "sun-hat": SunHat,
-  trowel: Trowel,
 };
 
 /** The shine's box where an item is drawn in its own coordinates (the tube is drawn tilted, in a group). */
@@ -1488,8 +1469,7 @@ const SHINE_BOX: Record<string, [number, number, number, number]> = {
   parrot: [58, 9, 23, 49],
   shuriken: [59, 44, 36, 36],
   katana: [-2, -6, 89, 12],
-  "magic-staff": [74, 9, 18, 88],
-  trowel: [69, 41, 18, 51],
+  "magician-staff": [74, 9, 18, 88],
 };
 
 /** Where each item sits on the pawn's square, to frame it alone (a card, the strip): x, y, w, h. */
@@ -1536,13 +1516,12 @@ const FRAMES: Record<string, [number, number, number, number]> = {
   katana: [60, 10, 36, 84],
   "ninja-hood": [32, 15, 36, 34],
   "ninja-gi": [20, 15, 60, 76],
-  "magic-staff": [62, 6, 36, 92],
-  "magic-hat": [29, -9, 42, 38],
+  "magician-staff": [62, 6, 36, 92],
+  "rabbit-top-hat": [29, -9, 42, 38],
   "puddles-hose": [61, 16, 38, 78],
   "bow-tie": [37, 27, 26, 18],
   "card-fan": [60, 46, 36, 36],
   "sun-hat": [24, 5, 52, 26],
-  trowel: [64, 38, 32, 56],
 };
 
 /**
@@ -1595,7 +1574,7 @@ const ATTACH: Record<string, number> = {
   "ninja-headband": 25,
   "ninja-mask": 29,
   "ninja-hood": 29,
-  "magic-hat": 25,
+  "rabbit-top-hat": 25,
   "bow-tie": 33,
   "sun-hat": 25,
 };
