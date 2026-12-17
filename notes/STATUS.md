@@ -1872,6 +1872,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17, 23:25 UTC
+- Eric OK'd the guard setup changes in #1487 (Freeze) and #1485 (boss party): "it seems fine". Spring Crate fillers: no vetoes ("I liked everything"). #1485 still after #1477.
+- Duet (Eric's other tool) is planning the dungeon from docs/briefs/holiday-dungeon.md; nothing pushed yet. Review its plan PR when it appears.
+
 ## Dec 17, 22:35 UTC
 - Main green again: #1484 (CSP test fix + stray .pr-body files) merged; then #1470, #1473, #1475, #1480 merged (all 0 flaky).
 - Merged main into 21 waiting branches (#1465-#1493 except #1479/#1481/#1485, whose fix helpers were told to merge main). Duel.tsx conflicts in #1483 and #1489 resolved by hand (both sides; #1489 keeps its always-shown status line plus main's dv-link class).
