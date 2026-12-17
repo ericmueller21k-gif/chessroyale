@@ -23948,7 +23948,7 @@ button.sq-tiny {
 }
 .dv-puzzling .dv-st-pair,
 .fd-root.framed .dv-puzzling .dv-st-pair {
-  --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.17, 240px);
+  --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.22, 300px);
 }
 .dv-puzzling .dv-st-foot {
   flex: 1 1 0;
@@ -23965,18 +23965,21 @@ button.sq-tiny {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* (Right under the pawns: the board grows into the height, and what's left goes under it, above the row.) */
+  /* (Right under the pawns; what's left goes under the board, above the row. Its padding keeps a clear buffer over the row: with the
+     foot's 10px gap, about 36px on a small phone and 40px from 750px tall up.) */
   justify-content: flex-start;
   gap: 6px;
+  padding-bottom: clamp(14px, var(--app-h) * 0.04, 30px);
 }
+/* (Eric, Dec 17: "those puzzles are way too big": at most 76% of the width, the room's height, and 440px.) */
 .dv-pz-board {
   flex: none;
-  width: min(100cqw, 100cqh - 38px, 900px);
+  width: min(76cqw, 100cqh - 38px, 440px);
 }
 /* (Its line as wide as the board, and never too narrow for the stars and Retry: wider than a really small phone's board.) */
 .dv-pz-head {
   flex: none;
-  width: min(100cqw, max(100cqh - 38px, 250px), 900px);
+  width: min(100cqw, max(min(76cqw, 100cqh - 38px, 440px), 250px));
 }
 .dv-pz-head {
   display: flex;
@@ -24034,13 +24037,15 @@ button.sq-tiny {
   justify-content: center;
   pointer-events: none;
 }
+/* (Its size follows the board's (.board-wrap is a container), so it stays on one line inside a small board.) */
 .dv-pz-solved span {
-  padding: 8px 20px;
+  padding: 8px 14px;
   border-radius: 14px;
   background: rgba(16, 16, 20, 0.78);
   color: #fff;
   font-family: "Archivo Black", "Archivo", sans-serif;
-  font-size: 24px;
+  font-size: clamp(14px, 8.5cqw, 24px);
+  white-space: nowrap;
   line-height: 1.2;
   animation: dv-pz-pop 260ms cubic-bezier(0.25, 0.6, 0.35, 1) both;
 }
@@ -24091,7 +24096,7 @@ button.sq-tiny {
     min-height: 0;
   }
   .dv-pz-solved span {
-    font-size: 30px;
+    font-size: clamp(14px, 8.5cqw, 30px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
