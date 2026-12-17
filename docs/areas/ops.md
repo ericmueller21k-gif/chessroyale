@@ -508,6 +508,34 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`.
   goes private; not precached by the service worker. Updating the `stockfish` package needs its source
   archive first (the build stops without one).
 
+## Security headers
+
+Built Dec 17 (`docs/decisions/2026-12-17-security-headers.md`). One module, `packages/server/src/security-headers.ts`, holds every
+header; its tunables are `SECURITY_HEADERS` in settings.ts (HSTS's age, the socket hosts).
+- **Two ways out.** The app's pages and files never reach the Worker (`run_worker_first` is only /api/* and /admin/*), so the build
+  writes `dist/_headers` (`packages/app/vite.config.ts`, `securityHeaders`) from `headersFile`, one `/*` rule Cloudflare applies to
+  every static file, the workers' and the service worker's scripts included (a worker's policy is its own script's). Everything the
+  Worker answers goes through `secured` (index.ts `fetch`, every answer but a socket's 101): base headers set, and the API's policy and
+  `X-Frame-Options: DENY` only where the answer has none, so the admin pages keep their own nonce policy (`admin.ts`, `adminCsp`) and a
+  file the Worker hands on from ASSETS keeps the build's. The e2e's next-deploy worker (`/api/e2e/sw.js`) copies the real one's policy.
+- **Every response:** `Strict-Transport-Security: max-age=31536000; includeSubDomains` (no `preload`: Eric's to choose),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` turning off camera,
+  microphone, geolocation, payment (Stripe's Checkout is its own page), USB, serial, HID, MIDI and screen capture.
+- **The app's policy** (`appCsp`): scripts from the site, the page's inline scripts by their sha256 (hashed from the built pages, so a
+  change to `index.html`'s scripts needs nothing here), `'wasm-unsafe-eval'` for Stockfish and Maia, never `'unsafe-eval'`; styles from
+  the site and inline (the app adds style elements: prefs.ts's board colors, the flags font); images, fonts and media from the site,
+  `data:` and `blob:`; connections to the site, with `wss://hunchess.com` and `wss://www.hunchess.com` named for Safari; Turnstile's
+  script, frame and connection (`https://challenges.cloudflare.com`); frames of the site itself (the admins' `/sizes`), and only the
+  site frames the app (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`). The API's (`API_CSP`): `default-src 'none'`, never framed.
+- **A new source** (a script from another site, a socket to another host): add it to `appCsp`, with its reason, and its unit check.
+- **When the policy refuses something:** a player's device reports it as an error of kind `csp` (`packages/app/src/problems.ts`:
+  which rule refused what; an address's origin and path, never its query), in /admin/ops with the rest; every e2e test fails on a
+  refusal the browser logs (`e2e/helpers.ts`, `cspHolds`).
+- **Known gaps:** Safari 15 can't run WebAssembly without `'unsafe-eval'`, so the device engines need Safari 16 (iOS 16) under this
+  policy. Cloudflare scripts the zone may inject (Bot Fight Mode's JavaScript detections, Web Analytics' automatic beacon) are inline or
+  from another site and would be refused, reported as `csp`; neither is on as far as the repository shows.
+- Tests: `packages/server/test/security-headers.test.ts`.
+
 ## Errors and player reports
 
 Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-and-feedback-sheet.md`.
