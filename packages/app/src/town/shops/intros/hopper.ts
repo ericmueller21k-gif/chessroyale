@@ -12,7 +12,7 @@ import { faceBeat, hopBack, pauseBeat, swingBeat, tableBeat, tableIn } from "./c
 
 const F = CHALLENGE_FEEL;
 /** The carrot's place at Chirp's feet: on the lawn between the boss's mark and the table, a touch nearer you (squares from the table). */
-export const HOPPER_CARROT_FROM: Place = { at: "table", dc: -0.8, dr: 0.3 };
+export const HOPPER_CARROT_FROM: Place = { at: "table", dc: -0.55, dr: 0.3 };
 /** Chirp's hop as he kicks: this long (ms), this high (squares). */
 const KICK = { ms: 260, hop: 0.22 };
 /** The carrot's flight: up this high (squares) and down, over this long (ms) each way. */

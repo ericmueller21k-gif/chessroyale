@@ -715,6 +715,11 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
+- **Chub & Chirp's burrow (Dec 17).** Hollow's cave recolored as theirs (`shops/hopper-art.ts`): earth, moss and hanging roots, the pond
+  a clover lawn (their carrot mark, your gold one); his tree, sled, heap, stocking, bulbs, crack and calendar left out; their knoll,
+  shamrocks and flowers cut from `houses/hopper.ts`, carrot crates drawn at room scale. Roof `"burrow"` (roots). Bun & Bug keep the shop in
+  the dog's spot; no crate yet: Talk says one of `says` in a bubble (any crate-less room without a scene of its own: `__shopKeeperSay()`).
+  Intro (`intros/hopper.ts`): line and chirp, Chirp kicks a carrot onto the table's spot, the table pops up, the shamrock wave rises.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its
   piece stands (`lightsAt`, made once as the room loads: Hollow's five lanterns, Alfil's two braziers, Dash's shelves and windows),
   mirrored with a mirrored piece (`litDx`), moved with the crate on its counter, and fading with its piece near the camera. Until then
