@@ -202,7 +202,14 @@ export function modeRankChange(r: ShownModeRank | null | undefined): RankChange 
   const after = r.rank;
   if (after.placement) return { before: after, after, points: null, placed: false };
   if (r.rp === null || after.ladder === null) return { before: rankView(null), after, points: null, placed: true };
-  return { before: rankView({ games: RANKED_1V1.placements.games, ladder: Math.max(0, after.ladder - r.rp) }), after, points: r.rp, placed: false };
+  const ladder = Math.max(0, after.ladder - r.rp);
+  // (A top tier is a place among the top ladders, which only the server knows. Where you were in it, past the floor, is taken as the same
+  // tier: without it every top-tier game read as Radiant I to a top tier, a rank-up each time (Dec 17).)
+  if (after.division === null && ladder >= RANKED_1V1.topFloor) {
+    const points = ladder - RANKED_1V1.topFloor;
+    return { before: { ...after, ladder, points, label: `${after.tier} – ${points}` }, after, points: r.rp, placed: false };
+  }
+  return { before: rankView({ games: RANKED_1V1.placements.games, ladder }), after, points: r.rp, placed: false };
 }
 
 /** Your standing with a mode's leave rules (its own marks), as /api/me last said: null with none, or while they rest. */
