@@ -1872,6 +1872,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## 22:25 Dec 17
+- Main had 6 stray .pr-body-*.md at the root (from #1458/#1461/#1462/#1463 and two earlier): removed in #1484 (318dacde).
+- #1487 conflicted (lessons files): merged main, kept both (c8fa6b96).
+- #1473 green 472/0 flaky: merge after #1484.
+- #1489 duel small fixes (F06/F08/F09/F10/F12/F14/F15) opened; helper archived. F12 call: abort/bot/town result card over the board's middle (covers the final position): told Eric, reversible.
+- Eric: Spring Crate #1 (notes/briefs/spring-crate.md). Fable medium x2: A session_01JuCWRu491K9RFaAXm6MDuT (claude/spring-crate: crate, bunny hood mythic, basket legendary, carrot sword legendary), B session_01JuCWRtmXt95vLzPJBqy5HW (claude/spring-crate-magic: staff mythic, magician legendary, Puddles hose mythic). I merge B into A, one PR, full lane.
+
 ## 22:22 Dec 17
 - #1488 squads vote fit (1/3/7/11/17/18) opened 676b76d; helper archived. Leftovers helper session_01JuCWRw6TiVk1BanpnbrYAJ on claude/squads-leftovers (from #1488's branch).
 
