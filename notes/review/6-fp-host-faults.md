@@ -74,3 +74,8 @@ failed it two rounds running and this PR's rule passed hosting to the other devi
 `j.allowed ?? legalMoves(j.fen)` less `j.barred`, as the app does. **Worth confirming:** no honest app path sends a board whose
 bestMove or bot picks fall outside `job.allowed` (other test files' stand-ins still score all legal moves, but none had a power
 restricting moves, so they passed). This is exactly the risk the design note names: a boss power an app scores differently.
+
+## Neon round 1 (Dec 17, ae585ded2)
+- "Where to look hardest", replace the bullet "Hosting moves silently": "Every change of host is told: `setHost` (lobby.ts:1420) broadcasts the lobby message, so each app's `isHost` is right for the cross-check, the showdown scout and Maia's fetch."
+    - Add to "Design calls": "A missed score window (`hostMissed`) moves only who scores, is forgiven on the device's next answer, and is never a fair-play note. One request is asked `JUDGES.hostAsks` (3) times at most."
+    - Add to "Where to look hardest": "`scoreTimeout` (lobby.ts:3930) must always end a round: each timeout either raises `scoreAsks` or scores the round flat. `hostOut` counts misses only while `scoreRequest` is open."
