@@ -7,8 +7,7 @@ so the mockup helper's plan stands (claude/boss-rooms-mockups, stills/PLAN.md §
   the room's own scale.
 - **His intro**: the tape measure, his rev and the table's pop. The wipe is a column of his spinning blades ahead of Timber's sawdust.
   It has no God King attack because the blades are his ending.
-- **Chip's Talk** says a line. A keeper with no crate said nothing unless its room's scene handled it (Chandy's frog too), so ShopRoom
-  now shows the line in a bubble for any such keeper.
+- **Chip's Talk** says a line in a bubble, through ShopRoom's crate-less keeper's line (from Chub & Chirp's room, merged in).
 - His line follows the no-repeat rule. If you tapped him in the town and he said "Measure twice, cut once.", the intro uses another of
   his lines.
 

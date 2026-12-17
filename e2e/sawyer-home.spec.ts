@@ -5,14 +5,14 @@ import { asAdmin, tapInTown, test, townReady } from "./helpers.ts";
  * Sawyer's Woodshed (Dec 17; docs/areas/town-square.md, "Sawyer's Woodshed"), on a phone and a computer: in by Go in, the room's name
  * banner, Chip the Shopkeeper on the workbench, his Talk saying a line (no Boss Crate yet). Then Sawyer's challenge played to its wipe
  * (`introPreview`): the tape run out and snapped back, his line, his rev, the table's pop, his spinning blades' wipe.
- * Test hooks: the room's canvas (`data-room`, `data-ready`), `__shopAt`, `__shopSay`, `__shopIntro()`, `__soundLog`.
+ * Test hooks: the room's canvas (`data-room`, `data-ready`), `__shopAt`, `__shopKeeperSay`, `__shopIntro()`, `__soundLog`.
  */
 test.use({ actionTimeout: 15_000 });
 
 type Hooks = {
   __soundLog?: string[];
   __shopAt?: (k: string, s?: [number, number]) => { x: number; y: number } | null;
-  __shopSay?: () => string | null;
+  __shopKeeperSay?: () => string | null;
   __shopIntro?: () => { step: string } | null;
   __sawyerSteps?: string[];
   __covered?: boolean;
@@ -48,7 +48,7 @@ test("Sawyer's Woodshed: in by Go in, its banner, Chip on the workbench; his Tal
   }).toPass({ timeout: 20_000 });
   await keeper.getByRole("button", { name: "Talk" }).click();
   // (His card closes and his line shows in a bubble over him.)
-  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopSay?.() ?? null)).toMatch(/Chip/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay?.() ?? null)).toMatch(/Chip/);
   await expect(keeper).toBeHidden();
   if (STILLS) await page.screenshot({ path: `${STILLS}/talk-${info.project.name}.png` });
 });

@@ -695,7 +695,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
 - **Sawyer's Woodshed (Dec 17): his room** (`shops/sawyer-art.ts`): Timber's lodge's pieces recolored to a weathered shed, the windows
   boarded (one patched with tin), his blade on the octagon's emblem, his big blades, stumps and logs in place of Timber's showroom. Chip
   keeps the shop on the workbench (`lift` 26); no crate yet, so his Talk closes his card and he says one of the room's `says` lines in a bubble (ShopRoom's
-  fallback for any crate-less keeper without a scene, `__shopSay()`). His intro (`intros/sawyer.ts`): the tape out, his line, the snap, his `rev`,
+  crate-less keeper's line, `__shopKeeperSay()`). His intro (`intros/sawyer.ts`): the tape out, his line, the snap, his `rev`,
   the table's pop, his spinning blades' wipe. Tests `shop-sawyer.test.ts`, `e2e/sawyer-home.spec.ts`.
 - **Dash's Kicks and Tick (Nov 3): an admin's town only,** exactly as Timber's lodge and Rivet (Dash is in `BOSS_ADMIN_FIRST` too).
   His sneaker store (`houses/blitz.ts`, the art branch's `house-blitz`, 144 × 134: charcoal brick, a neon sneaker on the roof, the
@@ -720,6 +720,11 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's
   night tone. His home's card keeps his line (the next each time) over "Go in". The tree of presents, 3 × 2, stands up whole
   (`RoomArt.upright`). docs/decisions/2026-11-03-hollow-shop.md.
+- **Chub & Chirp's burrow (Dec 17).** Hollow's cave recolored as theirs (`shops/hopper-art.ts`): earth, moss and hanging roots, the pond
+  a clover lawn (their carrot mark, your gold one); his tree, sled, heap, stocking, bulbs, crack and calendar left out; their knoll,
+  shamrocks and flowers cut from `houses/hopper.ts`, carrot crates drawn at room scale. Roof `"burrow"` (roots). Bun & Bug keep the shop in
+  the dog's spot; no crate yet: Talk says one of `says` in a bubble (any crate-less room without a scene of its own: `__shopKeeperSay()`).
+  Intro (`intros/hopper.ts`): line and chirp, Chirp kicks a carrot onto the table's spot, the table pops up, the shamrock wave rises.
 - **Lights at every placement (Nov 3, every shop).** A light (`*_LIGHTS`, `*_POOLS`, named by its piece) shines on every place its
   piece stands (`lightsAt`, made once as the room loads: Hollow's five lanterns, Alfil's two braziers, Dash's shelves and windows),
   mirrored with a mirrored piece (`litDx`), moved with the crate on its counter, and fading with its piece near the camera. Until then
