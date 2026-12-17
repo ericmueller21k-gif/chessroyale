@@ -23,7 +23,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   inside the column's clip). Since Dec 17 ([2026-12-17-end-page-sizes.md](../decisions/2026-12-17-end-page-sizes.md)) a
   computer's panel is zoomed at most its column's width over 340 px, and scaled (`--es-u`) at most to what the column's own height holds with the
   quest rows shown (`.dv-side` a size container; `--es-b` in styles.css; least 0.6, 0.55 for four quests and the scoresheets line at 900 × 700).
-  The coin strip's words are 9 px; the quest bar is 40 px so the goal shows whole; the review board is never wider than its column (test:
+  The coin strip's words are 9 px, its "No coins: …" line 10 px (two even lines when long); the quest bar is 40 px so the goal shows whole; the review board is never wider than its column (test:
   `ranked-tiers.spec.ts`, "the end page fits its window"). Your own profile's Recent Matches: a "PGN" pill on each 1 v 1 game (`GET /api/1v1/games/<id>.pgn`, its players
   only, while its moves are kept: server `ranked.ts` `duelPgnOf`; `RankedRecentGame.game` and `.pgn`). Tests: `ranked-1v1.spec.ts` "real
   screens", `ranked-tiers.spec.ts`, chess `duel-pgn.test.ts`, server `ranked-store.test.ts` "a game's PGN".

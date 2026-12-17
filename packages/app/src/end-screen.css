@@ -424,13 +424,16 @@
   font-weight: normal;
   color: #ffd54a;
 }
+/* (10 px, Dec 17, the Crowd playtest: "No coins: resigned before move 10." was 8 px in its 80 px strip. Two lines where it is long, split
+   evenly.) */
 .es-cs-why {
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: 8px;
-  line-height: 13px;
+  font-size: 10px;
+  line-height: 14px;
+  text-wrap: balance;
   color: #fff;
 }
 .es-cs-waiting {
