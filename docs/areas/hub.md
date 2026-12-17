@@ -16,6 +16,11 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   Past `FRONT_DOOR.loadBarAfterMs` (2 s) the shell shows a thin bar and what's loading (under the splash's logo, centered; the shell is always the splash since Eric's Nov 10 call, never home's outline),
   moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload).
   [Decision](../decisions/2026-11-10-loading-bar.md); guard: `e2e/home-layout.spec.ts`, "the loading bar".
+- **The loading view (Eric, Dec 17, [decision](../decisions/2026-12-17-loading-view.md)):** a menu page whose content isn't here yet draws
+  `components/PageLoading.tsx` where its content goes: the logo with "Loading…" under it, centered, on the page's own background, shown after
+  `FRONT_DOOR.loadingViewAfterMs` (200 ms). The head, Back, side menu and chat stay. Used by the Weekly Cup and Past winners, the shop and locker,
+  your profile, the ladder's list, Friends, the Handbook and Auto chess chunks, and Squads' waiting room. Not the town, its shops or a match.
+  Scene `loading`; guard: `e2e/events.spec.ts`, "the loading view".
   The splash's logo is about half the window's width (Eric, Dec 2): `--splash-logo` in `index.html` (8.5vw, at most 18vh, at least 34 px),
   shared by the shell's and the app's splash; the bar sits 17 px under it at every size.
   [Decision](../decisions/2026-12-02-splash-logo-half-width.md); guard: `e2e/home-layout.spec.ts`, "the splash's logo".

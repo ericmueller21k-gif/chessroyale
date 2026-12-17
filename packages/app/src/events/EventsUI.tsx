@@ -789,8 +789,9 @@ function waitLine(
 
 /** The Weekly Cup's page while it loads (its own, or the list that says which event is on): its head, and the loading view under it. */
 export function EventLoading({ onBack }: { onBack: () => void }) {
+  // (`ev-event`: its head as the event's, the name left to the hero on a computer, so nothing in it moves when the page comes.)
   return (
-    <div class="fd-page ld ev-page">
+    <div class="fd-page ld ev-page ev-event">
       <header class="fd-page-head ld-head">
         <BackButton onClick={onBack} />
         <h1>{WEEKLY_CUP.name}</h1>

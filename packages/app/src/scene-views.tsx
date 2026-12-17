@@ -27,6 +27,7 @@ import { ResultsScreen } from "./screens/Results.tsx";
 import { SquadsScreen } from "./screens/Squads.tsx";
 import { FrontFrame, GameFrame } from "./components/FrontMenu.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
+import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
@@ -493,6 +494,12 @@ export const VIEWS: Record<string, () => VNode> = {
   squads: () => <SquadsScene />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
+  // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)
+  loadingCup: () => (
+    <FrontFrame page="events" nav={NO_NAV}>
+      <EventLoading onBack={noop} />
+    </FrontFrame>
+  ),
   trade: () => tradeScene("trade"),
   tradeFinal: () => tradeScene("final"),
   tradeGift: () => tradeScene("gift"),

@@ -16085,6 +16085,11 @@ button.fd-seat {
   .fd-root.framed .fd-profile > .fd-page-head {
     grid-column: 1 / -1;
   }
+  /* (While it loads: the page's own column, so the loading view is centered under the head, Dec 17.) */
+  .fd-root.framed .fd-profile:has(> .page-loading) {
+    display: flex;
+    align-items: stretch;
+  }
   .fd-root.framed .fd-profile-col {
     display: flex;
     flex-direction: column;
