@@ -905,7 +905,7 @@ test("a boss you've beaten wears a green ribbon on his platform (Eric, Dec 4): a
   await expect(row.locator(".br-icon .boss-mark.won")).toHaveAttribute("data-level", "hard");
 });
 
-test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; five difficulty levels, the arrows stepping through them and stopping at the ends (greyed there, not hidden); your two invite circles are there, named, and nothing moves", async ({ page }) => {
+test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; five difficulty levels, the arrows stepping through them and stopping at the ends (greyed there, not hidden); your two bot circles (\"Add a bot\", Dec 17) are there, named, and nothing moves", async ({ page }) => {
   await named(page, "Party");
   await page.goto("/");
   await expect(page.getByRole("main").locator(".rd-card").filter({ hasText: /^Boss Battle$/ })).toBeVisible();
@@ -916,7 +916,7 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   // (Boxes on the page, not the window: a tap may scroll the page a little, which moves nothing in it.)
   const frame = () => page.evaluate(() => [".bs-stage", ".bs-start", ".bs-diff", ".bs-dots", ".bs-back.bs-l", ".bs-back.bs-r"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.x + scrollX, r.y + scrollY, r.width, r.height]; }));
   await expect(page.locator(".bs-dot")).toHaveCount(5);
-  await expect(page.getByRole("button", { name: "Invite a friend", exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Add a bot", exact: true })).toHaveCount(2);
   await expect(page.locator(".bs-back")).toHaveCount(2);
   // Medium is the default (id normal); step down to the end, then up to the other end, then each stop holds.
   await expect(level).toHaveText("Medium");

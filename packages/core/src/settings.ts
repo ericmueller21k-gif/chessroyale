@@ -497,6 +497,11 @@ export interface Settings {
    * or "random" (each bot's rating uniform over BOT_LOBBY.ratings' range). Unset: BOT_LOBBY's own curve, as before (online lobbies).
    */
   botLevel?: number | "random";
+  /**
+   * Solo's party (Eric, Dec 17; SOLO_PARTY): the bots you brought into a Boss Battle, each its name and the rating its slider set, in
+   * seat order behind you. Set: they're the battle's only other players, each picking at that rating (botSkillForRating). Solo only.
+   */
+  soloParty?: readonly SoloBot[];
   botRandomMoveChance: number;
   /** Crowd 50 v 50's bots (CROWD_BOTS): spread over the good lines with each turn's shared lean. Unset: botPick as before. */
   crowdBots?: CrowdBotSpread;
@@ -1365,6 +1370,38 @@ export const BOSS_CLOCK = { bankSeconds: 600, incrementSeconds: 10 } as const;
  * - `joinWaitSec`: after START, how long the battle waits for every member to arrive before it begins without them.
  */
 export const BOSS_PARTY = { max: 3, closeCp: 30, afkKickSec: 60, joinWaitSec: 30 } as const;
+
+/**
+ * Solo's party (Eric, Dec 17: "solo mode always a local thing. You could invite 2 bots to play with you still, and you could choose how
+ * difficult you want them ... little sliders for their skill level"; docs/decisions/2026-12-17-solo-bot-party.md): on the Boss Battle
+ * screen, up to `bots` bots on the platforms behind you, each with a slider for its rating, from `min` to `max` in steps of `step`
+ * (a new bot at `start`). Played on this device: each bot picks from the judge's top moves at the temperature its rating plays like
+ * (botSkillForRating, BOT_LOBBY.skillAt), as every solo bot does. The battle is a Boss Battle party's (soloPartySettings). Friends play
+ * together in the Battle Tower.
+ */
+export const SOLO_PARTY = { bots: BOSS_PARTY.max - 1, min: 600, max: 2400, step: 100, start: 1200 } as const;
+
+/** A bot in solo's party: its name (its look and its seat's) and the rating its slider set. */
+export type SoloBot = { name: string; rating: number };
+
+/** A bot's rating from its slider, kept on SOLO_PARTY's scale (a stored number from an older range, or none, lands inside it). */
+export function soloBotRating(r: unknown): number {
+  const { min, max, step, start } = SOLO_PARTY;
+  if (typeof r !== "number" || !Number.isFinite(r)) return start;
+  return Math.max(min, Math.min(max, Math.round((r - min) / step) * step + min));
+}
+
+/**
+ * Solo's party battle (SOLO_PARTY), on top of Boss alone's settings (`base`: the boss picked, the difficulty, any test switch): a Boss
+ * Battle party's rules (bossPartySettings: the party rule, Boss Battle's clock for the team, anyone's God King call, no strikes), its
+ * players you and `bots`.
+ */
+export function soloPartySettings(bots: readonly SoloBot[], base: Pick<Settings, "bossMaxMoves" | "bossAloneClock">): Partial<Settings> {
+  const team = bots.slice(0, SOLO_PARTY.bots).map((b) => ({ name: b.name, rating: soloBotRating(b.rating) }));
+  // (A test link's ?clock= keeps its own clock, as in Boss alone.)
+  const clock = base.bossAloneClock === false ? {} : bossClockSettings(base);
+  return { ...clock, drawRuleByStage: ["party"], kingAnyCall: true, bossNoStrikes: true, lobbySize: team.length + 1, groupSize: team.length + 1, soloParty: team };
+}
 
 /**
  * The Battle Tower's party (Eric, Nov 18 and 20; docs/decisions/2026-11-20-tower-party.md): Boss Battle's party (its seats, READY and

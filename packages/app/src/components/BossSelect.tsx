@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { newVisit } from "../characters/said.ts";
-import { BOSS_DIFFICULTY, GUEST_LINES, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, GUEST_LINES, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { limitedGuest } from "../account.ts";
 import { isAdmin } from "../boss-brain.ts";
 import { DressedPawn } from "./FrontDoor.tsx";
@@ -14,6 +14,8 @@ import { portraitName } from "../characters/portraits.ts";
 import { useMedia } from "./QuickChat.tsx";
 import { markLabel, ribbonAt, unlockLine, unlockTest, useUnlocks } from "../unlocks.ts";
 import { BossRibbon } from "./BossRibbon.tsx";
+import { PARTY_COLORS } from "../board/logic.ts";
+import type { SoloSeat } from "../solo-party.ts";
 
 /**
  * The Boss raid screen's character select (Eric, Oct 16: "old school Street Fighter 2 style… slanted squares… the current
@@ -59,64 +61,19 @@ export function selectBosses(admin = isAdmin()): { bosses: BossDef[]; hidden: Bo
 /** The "?" tile's value, and the stage's when a random boss is picked. */
 export const RANDOM = "";
 
-/** A Boss Battle party's member on a back platform (docs/decisions/2026-10-30-boss-party.md). */
-export interface PartySlot {
-  id: string;
-  name: string;
-  look?: ItemLook;
-  leader: boolean;
-  ready: boolean;
-  uid?: string;
-  bot?: boolean;
-}
-
-/** The party on the stage: the two back platforms (a member, or nobody: an invite circle), your own check and crown. */
-export interface StageParty {
-  back: readonly [PartySlot | null, PartySlot | null];
-  me: { leader: boolean; ready: boolean };
-  /** A member's view: the leader picks the boss and the difficulty (the tiles muted, the arrows greyed). */
-  locked: boolean;
-  onProfile: (m: PartySlot) => void;
-  /** The leader's: Kick from party, Promote to party leader. */
-  onKick?: (m: PartySlot) => void;
-  onPromote?: (m: PartySlot) => void;
-}
-
-const CheckIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-  </svg>
-);
-const CrownIcon = () => (
-  <svg viewBox="0 0 24 18" aria-hidden="true" focusable="false">
-    <path d="M2 15 1 4l6 5 5-8 5 8 6-5-1 11z" fill="#f2c14e" stroke="#1a1406" stroke-width="1.6" stroke-linejoin="round" />
-  </svg>
-);
-/** Over a head: the leader's crown, a ready member's green check (Eric's picture). */
-const HeadBadges = ({ leader, ready, me }: { leader: boolean; ready: boolean; me?: boolean }) => (
-  <span class={`bs-head${me ? " bs-head-me" : ""}`} aria-hidden="true">
-    {leader && (
-      <span class="bs-crown">
-        <CrownIcon />
-      </span>
-    )}
-    {ready && (
-      <span class="bs-check">
-        <CheckIcon />
-      </span>
-    )}
-  </span>
-);
-
-/** An invite circle: a crisp dashed ring, a very light fill and a person-plus, as in Eric's picture. */
-const InviteCircle = () => (
+/**
+ * A seat's circle with nobody in it (Eric, Oct 29's invite circle; Dec 17: solo's party is bots only): a crisp dashed ring, a very light
+ * fill and a bot's head with a plus. A tap brings a bot.
+ */
+const BotCircle = () => (
   <span class="bs-inv" aria-hidden="true">
     <svg class="bs-inv-ring" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
       <circle cx="20" cy="20" r="19.2" />
     </svg>
     <svg class="bs-inv-icon" viewBox="0 0 28 22" fill="currentColor" aria-hidden="true" focusable="false">
-      <circle cx="9" cy="5.6" r="4.6" />
-      <path d="M0 21.5c0-5.600 3.800-8.600 9-8.600s9 3 9 8.600z" />
+      <path d="M8 2.2v2.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" />
+      <circle cx="8" cy="1.8" r="1.6" />
+      <path d="M2.6 6.4h10.8a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2H2.6a2 2 0 0 1-2-2V8.4a2 2 0 0 1 2-2zM5 10.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm6 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM4.6 15.2h6.8v1.4H4.6z" fill-rule="evenodd" />
       <path d="M22 4.200v8M18 8.200h8" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" fill="none" />
     </svg>
   </span>
@@ -134,8 +91,8 @@ export function BossSelect({
   look,
   onPick,
   onDifficulty,
-  onInvite,
-  party,
+  seats,
+  onSeat,
   fit = false,
 }: {
   value: string;
@@ -144,17 +101,20 @@ export function BossSelect({
   look?: ItemLook;
   onPick: (id: string) => void;
   onDifficulty: (id: BossDifficultyId) => void;
-  /** An invite circle: your party (made the first time), to invite a friend into. */
-  onInvite?: () => void;
-  /** In a Boss Battle party: who stands behind you, the checks and crowns, and the member menu. */
-  party?: StageParty;
+  /**
+   * Solo's party (SOLO_PARTY; Eric, Dec 17): the seats behind you, each its bot or nobody and its slider's rating. Missing: the stage
+   * shows the seats' circles greyed and no sliders' row (the full Boss raid screen).
+   */
+  seats?: readonly SoloSeat[];
+  /** A seat changed: a bot brought or sent away (`bot`), or its slider moved (`rating`). */
+  onSeat?: (i: number, seat: SoloSeat) => void;
   /** The START form (a window's height, never a scroll): the stage's platforms sized to the room the grid leaves (`--bs-fit`). */
   fit?: boolean;
 }) {
   useServerStatus();
-  // The member menu open (by member id): above their head; a tap elsewhere or Escape closes it.
-  const [menu, setMenu] = useState<string | null>(null);
-  const menuFor = party?.back.find((m) => m?.id === menu) ?? null;
+  // A bot's menu open (by seat): above its head; a tap elsewhere or Escape closes it.
+  const [menu, setMenu] = useState<number | null>(null);
+  const menuFor = menu !== null && seats?.[menu]?.bot ? { seat: menu, name: seats[menu]!.bot! } : null;
   // (A layout effect: Escape closes it from its first frame; an effect waits for a paint, and an Escape meanwhile was lost.)
   useLayoutEffect(() => {
     if (!menuFor) return;
@@ -162,7 +122,6 @@ export function BossSelect({
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, [!!menuFor]);
-  const locked = !!party?.locked;
   const { bosses, hidden, unlock } = selectBosses();
   const unlocked = useUnlocks();
   const lockedIds = new Set(unlock.filter((b) => !unlocked.includes(b.id)).map((b) => b.id));
@@ -185,8 +144,6 @@ export function BossSelect({
     return () => selectVoice.reset();
   }, []);
   const tap = (id: string) => {
-    // (A member's view: the leader picks the boss; the tiles don't take a tap.)
-    if (locked) return;
     warmSounds(Object.values(SELECT_SOUND));
     onPick(id);
     setDrop((d) => ({ n: d.n + 1, at: Date.now() }));
@@ -201,7 +158,6 @@ export function BossSelect({
   };
   const at = Math.max(0, BOSS_DIFFICULTY.findIndex((d) => d.id === difficulty));
   const step = (by: number) => {
-    if (locked) return;
     const next = BOSS_DIFFICULTY[at + by];
     if (next) onDifficulty(next.id);
   };
@@ -315,7 +271,7 @@ export function BossSelect({
   return (
     <div class="bs-select" ref={selRef}>
       {/* (Rows are layout only: the radios stay one group, in order.) */}
-      <div class={`bs-tiles${locked ? " bs-theirs" : ""}`} role="radiogroup" aria-label="Bosses" aria-disabled={locked || undefined} style={{ "--bs-per": TILES_PER_ROW, "--bs-two": two, "--bs-gap": `${TILE_GAP}px`, "--bs-ratio": TILE_RATIO }}>
+      <div class="bs-tiles" role="radiogroup" aria-label="Bosses" style={{ "--bs-per": TILES_PER_ROW, "--bs-two": two, "--bs-gap": `${TILE_GAP}px`, "--bs-ratio": TILE_RATIO }}>
         {rows.map((row, i) => (
           <div class="bs-row" role="presentation" key={i}>
             {row}
@@ -328,20 +284,19 @@ export function BossSelect({
         </div>
         <div class="bs-row-stage">
           <div class="bs-side">
-            {/* Your pawn in front, two smaller platforms behind you: a party member on each, or an invite circle (Eric, Oct 29). */}
+            {/* Your pawn in front, two smaller platforms behind you: a bot on each, or a circle that brings one (Eric, Oct 29 and Dec 17). */}
             <div class="bs-spot bs-mine">
               {(["l", "r"] as const).map((k, i) => {
-                const m = party?.back[i] ?? null;
+                const bot = seats?.[i]?.bot ?? null;
                 return (
-                  <span class={`bs-back bs-${k}${m && menu === m.id ? " bs-menu-on" : ""}`} key={k}>
-                    {m ? (
-                      <button type="button" class="bs-mate" aria-label={`${m.name}${m.leader ? ", party leader" : m.ready ? ", ready" : ""}`} aria-haspopup="menu" aria-expanded={menu === m.id} onClick={() => setMenu((x) => (x === m.id ? null : m.id))}>
-                        <DressedPawn look={m.look} size="stage" />
-                        <HeadBadges leader={m.leader} ready={m.ready} />
+                  <span class={`bs-back bs-${k}${bot && menu === i ? " bs-menu-on" : ""}`} key={k} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
+                    {bot ? (
+                      <button type="button" class="bs-mate" aria-label={`${bot}, a bot in your party`} aria-haspopup="menu" aria-expanded={menu === i} onClick={() => setMenu((x) => (x === i ? null : i))}>
+                        <DressedPawn look={botLook(bot).look} size="stage" />
                       </button>
                     ) : (
-                      <button type="button" class={`bs-inv-btn${guest ? " guest-locked" : ""}`} aria-label="Invite a friend" onClick={onInvite} disabled={!onInvite}>
-                        <InviteCircle />
+                      <button type="button" class="bs-inv-btn" aria-label="Add a bot" onClick={() => onSeat?.(i, { bot: "", rating: seats?.[i]?.rating ?? SOLO_PARTY.start })} disabled={!onSeat}>
+                        <BotCircle />
                       </button>
                     )}
                     <span class="dv-st-plat" aria-hidden="true" />
@@ -351,31 +306,43 @@ export function BossSelect({
               <span class="dv-st-plat" aria-hidden="true" />
               <span class="bs-me" aria-hidden="true">
                 <DressedPawn look={look} size="stage" own />
-                {party && <HeadBadges leader={party.me.leader} ready={party.me.ready} me />}
               </span>
-              {menuFor && party && (
+              {menuFor && (
                 <>
                   <div class="bs-menu-scrim" onClick={() => setMenu(null)} />
-                  <div class={`bs-menu bs-menu-${party.back[0]?.id === menuFor.id ? "l" : "r"}`} role="menu" aria-label={menuFor.name}>
+                  <div class={`bs-menu bs-menu-${menuFor.seat === 0 ? "l" : "r"}`} role="menu" aria-label={menuFor.name}>
                     <div class="bs-menu-title">{menuFor.name}</div>
-                    <button type="button" role="menuitem" disabled={!menuFor.uid} onClick={() => (setMenu(null), party.onProfile(menuFor))}>
-                      View profile
+                    <button type="button" role="menuitem" class="bs-danger" onClick={() => (setMenu(null), onSeat?.(menuFor.seat, { bot: null, rating: seats![menuFor.seat]!.rating }))}>
+                      Remove from party
                     </button>
-                    {party.onPromote && (
-                      <button type="button" role="menuitem" disabled={!!menuFor.bot} onClick={() => (setMenu(null), party.onPromote!(menuFor))}>
-                        Promote to party leader
-                      </button>
-                    )}
-                    {party.onKick && (
-                      <button type="button" role="menuitem" class="bs-danger" onClick={() => (setMenu(null), party.onKick!(menuFor))}>
-                        Kick from party
-                      </button>
-                    )}
                   </div>
                 </>
               )}
             </div>
             <strong class="bs-you-name">{name}</strong>
+            {/* Each bot's skill (Eric, Dec 17: "little sliders for their skill level"): under its side of the stage, in its seat's color,
+                greyed until a bot sits there (nothing hidden); its rating over it. */}
+            {seats && (
+              <div class="bs-bots" role="group" aria-label="Your bots' skill">
+                {seats.slice(0, 2).map((seat, i) => (
+                  <label class={`bs-bot-skill${seat.bot ? "" : " off"}`} key={i} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
+                    <span class="bs-bot-rating" aria-hidden="true">
+                      {seat.rating}
+                    </span>
+                    <input
+                      type="range"
+                      min={SOLO_PARTY.min}
+                      max={SOLO_PARTY.max}
+                      step={SOLO_PARTY.step}
+                      value={seat.rating}
+                      disabled={!seat.bot}
+                      aria-label={seat.bot ? `${seat.bot}'s skill` : `Seat ${i + 1}'s skill: add a bot first`}
+                      onInput={(e) => onSeat?.(i, { ...seat, rating: Number((e.currentTarget as HTMLInputElement).value) })}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
           <span class="bs-vs">VS</span>
           <div class="bs-side" aria-label="Your boss" role="group">
@@ -400,13 +367,13 @@ export function BossSelect({
             </strong>
             {/* The difficulty: arrows step through the five levels and stop at the ends (greyed there); the dots show where you are. */}
             <div class="bs-diff" role="group" aria-label="Difficulty">
-              <button type="button" class="bs-arrow" aria-label="Easier" aria-disabled={locked || at === 0 || undefined} onClick={() => step(-1)}>
+              <button type="button" class="bs-arrow" aria-label="Easier" aria-disabled={at === 0 || undefined} onClick={() => step(-1)}>
                 <Arrow left />
               </button>
               <span class="bs-level" data-level={difficulty} aria-live="polite">
                 {BOSS_DIFFICULTY[at]!.label}
               </span>
-              <button type="button" class="bs-arrow" aria-label="Harder" aria-disabled={locked || at === BOSS_DIFFICULTY.length - 1 || undefined} onClick={() => step(1)}>
+              <button type="button" class="bs-arrow" aria-label="Harder" aria-disabled={at === BOSS_DIFFICULTY.length - 1 || undefined} onClick={() => step(1)}>
                 <Arrow />
               </button>
             </div>

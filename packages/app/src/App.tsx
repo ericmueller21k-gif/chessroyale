@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -246,6 +246,12 @@ function withTestDice(items: Settings["towerItems"]): NonNullable<Settings["towe
  * `matchBoss`: a Solo raid (you and bots): its strength is matched to you, with no difficulty on top; its boss is the
  * Boss raid screen's pick, as Boss alone's is.
  */
+/** A solo game's "again": the same bots (a Solo raid's, home's Bot level) or the same party (solo's party, its bots and their ratings). */
+function soloAgain(s: Settings, filled: boolean): { fill: boolean; botLevel?: number | "random"; party?: readonly SoloBot[] } {
+  if (s.soloParty?.length) return { fill: false, party: s.soloParty };
+  return { fill: filled, ...(s.botLevel !== undefined ? { botLevel: s.botLevel } : {}) };
+}
+
 function overridesFromUrl(modeId?: ModeChoiceId, matchBoss = false): Partial<Settings> {
   const q = testParams();
   const n = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
@@ -402,7 +408,7 @@ const rejoinCode = (() => {
  * /squads/test or /squads/test/start: the whole tournament from the first vote, bots in every other seat at once).
  */
 const partyLinkCode = location.pathname.match(/^\/squads\/party\/([A-Za-z2-9]{5})\/?$/)?.[1]?.toUpperCase();
-/** Boss Battle's party: its invite link (/boss/party/CODE) opens the Boss Battle screen in that party. */
+/** Boss Battle's old party link (/boss/party/CODE): the Boss Battle screen (solo's party is bots since Dec 17; friends play in the Battle Tower). */
 const bossPartyLinkCode = location.pathname.match(/^\/boss\/party\/([A-Za-z2-9]{5})\/?$/)?.[1]?.toUpperCase();
 const squadsLinkCode = location.pathname.match(/^\/squads\/([A-Za-z2-9]{5})\/?$/)?.[1]?.toUpperCase();
 const squadsTestStart = ((m) => (m ? (m[1] === undefined || m[1] === "start" ? "votes" : m[1]) : undefined))(location.pathname.match(/^\/squads\/test(?:\/(start|relay|pairs|final))?\/?$/)) as
@@ -593,9 +599,6 @@ export function App() {
   const [party, setParty] = useState<PartyClient | null>(null);
   const [partyOpen, setPartyOpen] = useState(!!partyLinkCode);
   const [partyError, setPartyError] = useState<string | null>(null);
-  /** Boss Battle's party (docs/decisions/2026-10-30-boss-party.md): its socket on the Boss Battle screen, and a note. */
-  const [bossParty, setBossParty] = useState<PartyClient | null>(null);
-  const [bossPartyError, setBossPartyError] = useState<string | null>(null);
   /**
    * 50 v 50's party (Nov 16; docs/decisions/2026-11-16-crowd-party.md): its socket while its screen or its lobby's queue is up
    * (closed as the match begins; home's Party then opens it again), and the pass of the lobby it placed you in.
@@ -1621,47 +1624,6 @@ export function App() {
     queuedSquads(lobby);
     joinSquads(lobby, pass);
   };
-  /** Boss Battle's party placed in its battle: everyone joins it with the party's pass and their seat. */
-  const bossPlaced = (client: PartyClient) => (lobby: string, pass: string, seat: number) => {
-    const b = client.party?.boss;
-    setBossParty(null);
-    joinLobby(lobby, { party: { pass, seat, boss: b?.id ?? "", difficulty: b?.difficulty ?? "normal" } });
-  };
-  const joinBossParty = async (code: string) => {
-    setBossPartyError(null);
-    const open = await partyStatus(code, "boss");
-    if (open === false) {
-      forgetParty(code, "boss");
-      return setBossPartyError("That party has closed.");
-    }
-    const p: PartyClient = new PartyClient(code.toUpperCase(), (lobby, pass, seat) => bossPlaced(p)(lobby, pass, seat), "boss");
-    setBossParty((old) => {
-      old?.close();
-      return p;
-    });
-    if (location.pathname.startsWith("/boss/party")) history.replaceState(null, "", `/${location.search}`);
-    p.connect();
-  };
-  /** The Boss Battle screen's invite circles: your party (made the first time), to invite from. */
-  const makeBossParty = async (): Promise<boolean> => {
-    if (bossParty && !bossParty.done) return true;
-    setBossPartyError(null);
-    const r = await createParty("boss");
-    if ("banned" in r) {
-      showBanNotice();
-      return false;
-    }
-    if ("error" in r) {
-      setBossPartyError(r.error);
-      return false;
-    }
-    await joinBossParty(r.code);
-    return true;
-  };
-  const leaveBossParty = () => {
-    bossParty?.leave();
-    setBossParty(null);
-  };
   /**
    * 50 v 50's party: into it (`code`), its screen up. Placed (the leader's Find match found a lobby): everyone joins that lobby with
    * the party's pass, the party's socket still open (the leader's Cancel brings them back). `inside`: told once whether you got in
@@ -1757,14 +1719,10 @@ export function App() {
       markCrowdPartyScreen(null);
     }
   });
-  // (An invite link, or back on the Boss Battle screen after its battle: into the party, once.)
+  // (An old Boss Battle party link: the Boss Battle screen, its address plain.)
   useEffect(() => {
-    if (bossPartyLinkCode) void joinBossParty(bossPartyLinkCode);
+    if (bossPartyLinkCode) history.replaceState(null, "", `/boss${location.search}`);
   }, []);
-  useEffect(() => {
-    const code = currentParty("boss");
-    if (raidOpen && !match && code && (!bossParty || bossParty.done)) void joinBossParty(code);
-  }, [raidOpen, !!match]);
   const joinParty = async (code: string) => {
     setPartyError(null);
     setPartyOpen(true);
@@ -1850,7 +1808,7 @@ export function App() {
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; party?: readonly SoloBot[] } = {}) => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
@@ -1879,7 +1837,11 @@ export function App() {
     const child = testParams().get("form") !== "adult" && testParams().get("phase") !== "2";
     // (`waiting`: a random boss, never the Hidden Boss.)
     const random = opts.waiting ? { bossId: "", bossHidden: false } : {};
-    const m = new SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random }, practiceOn(), fill);
+    const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl(mode, fill), recluseChild: child && recluseChildFirst(), ...(opts.botLevel !== undefined ? { botLevel: opts.botLevel } : {}), ...random };
+    // (Solo's party, the bots you brought on the Boss Battle screen (Eric, Dec 17): Boss alone's battle with them in it, a party's rules.)
+    const party = mode === "raid" && !opts.waiting && opts.party?.length ? opts.party : null;
+    const bots = fill || !!party;
+    const m = new SoloMatch(engines, playerName(), party ? { ...base, ...soloPartySettings(party, base) } : base, practiceOn(), bots);
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
     if (opts.waiting) {
       waitingBattles.add(m);
@@ -1893,7 +1855,7 @@ export function App() {
     // your own moves, it counts as a loss (Nov 22): the server is told at that move (never for a game with a test switch on).
     noteSoloGame(m, soloTestGame(practiceOn()) ? undefined : soloWatch(m));
     // (A boss battle, kept on this device as it's played, so a reload can resume it: step 2. Not a test game: it counts for nothing.)
-    if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, fill, lostToTab(m));
+    if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m));
     use(m);
     if (fill) m.fill();
     else m.start();
@@ -2280,7 +2242,7 @@ export function App() {
   );
   // The screen stays awake (Dec 4, wake-lock.ts) in any queue (on its screen or stepped out of it), a lobby waiting to start, and any
   // match or game you play or watch, its result too until you leave it; it sleeps as usual everywhere else. A party waiting on its own
-  // screen is a lobby too (Dec 15): Squads' party sheet, the Boss Battle screen with your party, 50 v 50's party screen.
+  // screen is a lobby too (Dec 15): Squads' party sheet, 50 v 50's party screen.
   useWakeLock(
     !!match ||
       !!inLine ||
@@ -2288,7 +2250,6 @@ export function App() {
       !!awaySquads ||
       (!!squads && !squads.error) ||
       (partyOpen && !!party && !party.done) ||
-      (raidOpen && !!bossParty && !bossParty.done) ||
       (!!crowdParty && !crowdParty.done) ||
       !!duel ||
       !!watching ||
@@ -3102,7 +3063,6 @@ export function App() {
         intent={homeIntent}
         raid={raidOpen}
         full={raidFull}
-        bossParty={{ client: bossParty, error: bossPartyError, onInvite: makeBossParty, onLeave: leaveBossParty }}
         onChessTown={nav.chessTown}
         onRaid={(open) => {
           // (Its Back: the step before. Its address, /boss (?mode=raid for the full one), follows it: front-steps.ts.)
@@ -3241,7 +3201,7 @@ export function App() {
     },
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
     // (A random boss fight while the search goes on: another, if it's still going.)
-    again: () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, { fill: match.players.length > 0, ...(match.settings.botLevel !== undefined ? { botLevel: match.settings.botLevel } : {}) }) : leave()),
+    again: () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : leave()),
     homeText: townReturn.current ? "Back to town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the

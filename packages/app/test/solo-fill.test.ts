@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, MATCHMAKING, RAID_SETTINGS, modeSettings, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, MATCHMAKING, RAID_SETTINGS, botSkillForRating, modeSettings, soloPartySettings, type Settings } from "@chessroyale/core";
 import { loadOpenings, SoloMatch } from "../src/solo.ts";
 
 // (The opening library is its own chunk, loaded on first use: solo.ts.)
@@ -65,6 +65,22 @@ describe("Solo's fill", () => {
     alone.start();
     expect(alone.runner.state.players).toHaveLength(1);
     alone.dispose();
+  });
+
+  it("solo's party (Eric, Dec 17): just you and the bots you brought, each at its slider's rating, in its seat behind you; a party's rules", () => {
+    const raid = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossFixedElo: 1600 } as Settings;
+    const m = new SoloMatch([], "Ann", { ...raid, ...soloPartySettings([{ name: "Queenie", rating: 700 }, { name: "Gambit Gus", rating: 2450 }], raid) }, false, true);
+    m.start();
+    // (A rating past the slider's range lands at its end: 2400.)
+    expect(m.runner.state.players.map((p) => [p.id, p.name, p.isBot, p.isBot ? p.skill : null])).toEqual([
+      ["you", "Ann", false, null],
+      ["bot0", "Queenie", true, botSkillForRating(700)],
+      ["bot1", "Gambit Gus", true, botSkillForRating(2400)],
+    ]);
+    expect(m.party).toEqual({ seats: { you: 0, bot0: 1, bot1: 2 }, leader: "you" });
+    expect(m.settings.drawRuleByStage).toEqual(["party"]);
+    expect([m.settings.kingAnyCall, m.settings.bossNoStrikes, m.settings.bossClock]).toEqual([true, true, true]);
+    m.dispose();
   });
 
   it("Cancel while it fills: nothing more happens", () => {

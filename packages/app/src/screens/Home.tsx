@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
-import { CROWD_PARTY_MAX, BOSS_TIERS, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -17,8 +17,7 @@ import { BackStep } from "../components/PageLayer.tsx";
 import { useLive } from "../live.ts";
 import { BossCardFace, BossSelect, RANDOM, selectBosses } from "../components/BossSelect.tsx";
 import { markLabel, unlockLine, unlockTest, unlockedNow, useUnlocks } from "../unlocks.ts";
-import { BossInviteSheet } from "../components/BossParty.tsx";
-import type { PartyClient } from "../squads.ts";
+import { newSoloBot, saveSoloSeats, soloSeats, soloTeam, type SoloSeat } from "../solo-party.ts";
 import { openProfile } from "../profile-nav.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
 import { BossMark } from "../components/BossMark.tsx";
@@ -630,7 +629,6 @@ export function HomeScreen({
   onLadder,
   onEvent,
   onEventsPast,
-  bossParty,
 }: {
   /** In the queue: the queue screen (or the line for a seat), shown in place of the play column. */
   queue?: ComponentChildren;
@@ -663,7 +661,7 @@ export function HomeScreen({
    * PLAY with Bots, or a Solo raid: you and bots, in your browser (`fill`: the queue screen first; `botLevel`: the Bot level box's
    * pick). Boss alone: you against a boss you pick.
    */
-  onSolo: (mode: ModeChoiceId, opts?: { fill?: boolean; botLevel?: number | "random" }) => void;
+  onSolo: (mode: ModeChoiceId, opts?: { fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[] }) => void;
   /** Make a lobby; `made` hears its code once it's open (null if it couldn't be made). */
   onCreateLobby: (mode: ModeChoiceId, made?: (code: string | null) => void) => void;
   /** Your friends list. */
@@ -699,11 +697,6 @@ export function HomeScreen({
   onEvent: (id: string) => void;
   onEventsPast: () => void;
   onSignIn: () => void;
-  /**
-   * Boss Battle's party (docs/decisions/2026-10-30-boss-party.md): its client once there is one, a note, the invite
-   * circles' action (the party made the first time), and leaving it.
-   */
-  bossParty?: { client: PartyClient | null; error: string | null; onInvite: () => Promise<boolean>; onLeave: () => void };
 }) {
   const { profile } = useAccount();
   // The locker's drawings made ahead in home's idle time (Eric, Nov 27), so the Locker opens with them ready (Crates.tsx, warmLocker).
@@ -778,31 +771,22 @@ export function HomeScreen({
   // (A test link's boss, `?boss=` where test switches are allowed, starts whoever it names, as the Hidden Boss's does: the guard
   // tests meet every boss in BOSS_KITS that way. Online the server still checks the account's unlocks.)
   const unlockPicked = lockedPick(pick) && !bossInUrl();
-  // Boss Battle's party: in one with someone else, the stage shows them and START becomes the party's.
-  const bp = bossParty?.client && !bossParty.client.done ? bossParty.client : null;
-  const [, partyDrawn] = useState(0);
-  useEffect(() => bp?.subscribe(() => partyDrawn((n) => n + 1)), [bp]);
-  const pv = bp?.party ?? null;
-  const meId = bp?.memberId ?? null;
-  const inParty = !!pv && !!meId && pv.members.some((m) => m.id === meId) && pv.members.length > 1;
-  const leading = inParty && pv!.leaderId === meId;
-  const [inviting, setInviting] = useState(false);
-  // A party error ("That party has closed.") is a pop-up: it sits over the screen with an X, and never takes a line
-  // under START (Eric, Nov 16: "They shouldn't ever push anything around on the screen"). Dismissed, it's gone until
-  // the next attempt clears it.
-  const partyErr = !inParty ? (bp?.error ?? bossParty?.error ?? null) : null;
-  const [partyErrGone, setPartyErrGone] = useState(false);
-  useEffect(() => {
-    if (!partyErr) setPartyErrGone(false);
-  }, [partyErr]);
-  const partyNotice: HomeNotice | null = partyErr && !partyErrGone ? { text: partyErr, onDismiss: () => setPartyErrGone(true) } : null;
+  // Solo's party (Eric, Dec 17; SOLO_PARTY): the bots behind you on the stage and their sliders, remembered on this device. Friends play
+  // together in the Battle Tower. A bot brought (`bot: ""` from the stage) gets a name the other seat hasn't.
+  const [seats, setSeats] = useState<SoloSeat[]>(soloSeats);
+  const onSeat = (i: number, seat: SoloSeat) => {
+    setSeats((all) => {
+      const next = all.map((s, at) => (at === i ? { ...seat, bot: seat.bot === "" ? newSoloBot(all) : seat.bot } : s));
+      saveSoloSeats(next);
+      return next;
+    });
+  };
   const pickTile = (id: string) => {
     setPick(id);
     // (A guest's locked boss: on the stage, START greyed with its line, and the sign-up prompt.)
     if (guestBossLocked(id)) guestTap();
     const off = selectBosses().hidden.some((b) => b.id === id) || lockedPick(id);
     if (!off) rememberBossPick(id);
-    if (leading && !off) bp!.choose(id, difficulty);
   };
   // Boss alone's menu ("solo": the difficulty for the tiles' pick) or the full picker (/bosses: "pick").
   const [bossMenu, setBossMenu] = useState<null | "solo" | "pick">(null);
@@ -811,16 +795,7 @@ export function HomeScreen({
   const pickDifficulty = (d: BossDifficultyId) => {
     rememberDifficulty(d);
     setDifficulty(d);
-    if (leading) bp!.choose(pick, d);
   };
-  // (A member sees the leader's boss and difficulty, and keeps them if promoted; leading, the party plays yours.)
-  useEffect(() => {
-    if (!inParty || !pv?.boss) return;
-    if (!leading) {
-      setPick(pv.boss.id);
-      setDifficulty(pv.boss.difficulty);
-    } else if (pv.boss.id !== pick || pv.boss.difficulty !== difficulty) bp!.choose(pick, difficulty);
-  }, [inParty, leading, pv?.boss?.id, pv?.boss?.difficulty]);
   // The bosses' tiles and faces draw from the first load's portraits (BossPortrait.tsx: nothing to make). Their figures, powers and the
   // match's screens are the match's chunk (lazy-game.ts, Nov 16: the bundle split), fetched a moment after home shows (where the tiles'
   // faces were made until then), so the Boss Battle screen's stage and a match don't wait for it; and there, the picked boss's moves
@@ -851,7 +826,9 @@ export function HomeScreen({
   const start = () => {
     if (rest("solo")) return;
     prefetchBossAlone(pick, profile?.rating ?? null, difficulty);
-    onSolo("raid");
+    // (With bots behind you, their party's battle; alone, Boss alone.)
+    const team = soloTeam(seats);
+    onSolo("raid", team.length ? { party: team } : undefined);
   };
   const pickBoss = (id: string) => {
     rememberBossPick(id);
@@ -1135,26 +1112,8 @@ export function HomeScreen({
         </div>
       </div>
     );
-  // Boss Battle's party on the stage: the others on the platforms behind you (by seat), the checks and crowns, the menu.
-  const others = inParty ? pv!.members.filter((m) => m.id !== meId).sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0)) : [];
-  const me = inParty ? pv!.members.find((m) => m.id === meId)! : null;
-  const leaderName = inParty ? (pv!.members.find((m) => m.id === pv!.leaderId)?.name ?? "The leader") : "";
-  const waiting = inParty ? pv!.members.filter((m) => m.id !== pv!.leaderId && m.connected && !m.ready) : [];
-  const slot = (m: (typeof others)[number] | undefined) => (m ? { id: m.id, name: m.name, look: m.look, leader: m.id === pv!.leaderId, ready: !!m.ready, ...(m.uid ? { uid: m.uid } : {}), ...(m.bot ? { bot: true } : {}) } : null);
-  const stage = inParty
-    ? {
-        back: [slot(others[0]), slot(others[1])] as const,
-        me: { leader: leading, ready: !!me?.ready },
-        locked: !leading,
-        onProfile: (m: { uid?: string; name: string }) => m.uid && openProfile({ uid: m.uid, name: m.name }),
-        ...(leading ? { onKick: (m: { id: string }) => bp!.kick(m.id), onPromote: (m: { id: string }) => bp!.promote(m.id) } : {}),
-      }
-    : undefined;
-  const names = (xs: { name: string }[]) => (xs.length > 1 ? `${xs.slice(0, -1).map((x) => x.name).join(", ")} and ${xs.at(-1)!.name}` : (xs[0]?.name ?? ""));
-  const partyLine = !inParty ? "" : leading ? (waiting.length ? `Waiting for ${names(waiting)} to ready up` : "Everyone's ready.") : `${leaderName} picks the boss and the difficulty.`;
-  const invite = () => {
-    void bossParty?.onInvite().then((ok) => ok && setInviting(true));
-  };
+  // (Where the invite used to be: friends play together in the Battle Tower now, so solo stays on this device. Eric, Dec 17.)
+  const partyLine = "To play with friends, use the Battle Tower in Chess Town.";
   if (raid) {
     // The Boss raid screen (?mode=raid, the test link): every way to play a raid, each through its flow from before (Eric,
     // Oct 16: "from there you can pick if you want to solo against bosses or play with bots or queue with other players").
@@ -1172,9 +1131,9 @@ export function HomeScreen({
           <span class="fd-head-spacer" />
         </header>
         {/* (Why you're here: a match that closed while this screen was where you'd come back to, as on home.) */}
-        {notice ? <Notice notice={notice} /> : partyNotice && <Notice notice={partyNotice} />}
+        {notice && <Notice notice={notice} />}
         {/* The character select (Eric, Oct 16): the tiles, the stage; the ways to play under it. */}
-        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} onInvite={full || !bossParty ? undefined : onlineLocked ? onSignIn : invite} party={stage} fit={!full} />
+        <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} seats={full ? undefined : seats} onSeat={full ? undefined : onSeat} fit={!full} />
         <div class="rd-options">
           {/* (The public queues share their lobby: always a random boss.) */}
           {full && (
@@ -1200,19 +1159,12 @@ export function HomeScreen({
             <RaidOption label="Boss alone" sub={pick === RANDOM ? "Just you vs a random boss" : "Just you vs this boss"} disabled={loading || !!soloResting} locked={locked} onClick={bossAlone} />
           ) : (
             // (Boss Battle's START: straight into the battle with the picked boss at the screen's difficulty; the old Boss alone menu is skipped.
-            // In a party: the leader's START once everyone is ready, a member's READY; the line under it says why.)
+            // With bots behind you, START is their party's battle; the line under it says where friends play.)
             <>
-              {inParty ? (
-                <button type="button" class="bs-start" disabled={leading ? loading || locked || waiting.length > 0 : false} aria-pressed={leading ? undefined : !!me?.ready} onClick={() => (leading ? bp!.start() : bp!.ready(!me?.ready))}>
-                  <SwordsIcon />
-                  {leading ? "START" : me?.ready ? "READY ✓" : "READY"}
-                </button>
-              ) : (
-                <button type="button" class="bs-start" disabled={loading || !!soloResting || locked} onClick={start}>
-                  <SwordsIcon />
-                  START
-                </button>
-              )}
+              <button type="button" class="bs-start" disabled={loading || !!soloResting || locked} onClick={start}>
+                <SwordsIcon />
+                START
+              </button>
               <p class="bs-line" role="status">
                 {unlockPicked ? (guestBossLocked(pick) ? GUEST_LINES.boss : unlockLine(pick)) : partyLine}
               </p>
@@ -1226,17 +1178,6 @@ export function HomeScreen({
         {loading && <p class="fd-hint">Loading the engine…</p>}
         {error && <p class="fd-error">{error}</p>}
         {overlays}
-        {inviting && bp && (
-          <BossInviteSheet
-            client={bp}
-            test={testSwitchesAllowed() || isAdmin()}
-            onClose={() => setInviting(false)}
-            onLeave={() => {
-              setInviting(false);
-              bossParty?.onLeave();
-            }}
-          />
-        )}
       </div>
     );
   }
