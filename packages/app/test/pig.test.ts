@@ -55,6 +55,19 @@ describe("Wrangler, the cowboy pig", () => {
     for (const sound of Object.values(kit.sounds)) expect(sound).toMatch(/^pig/);
   });
 
+  it("cheers once on a victory, then loops it silently (Dec 17: a looping victory replayed his laugh every cycle)", () => {
+    expect(kit.anims.victory).toBe("victory");
+    const win = PIG.anims.victory!;
+    expect(win.loop).toBe(false);
+    expect(win.frames.map((f) => f.cue).filter(Boolean)).toEqual(["laugh", "jingle", "stomp"]);
+    expect(kit.loops?.victory).toBe("victoryLoop");
+    const loop = PIG.anims.victoryLoop!;
+    expect(loop.loop).toBe(true);
+    expect(loop.frames.every((f) => !f.cue), "the loop is silent").toBe(true);
+    // (The same frames, so the loop picks up where the one-shot ends.)
+    expect(loop.frames.map((f) => f.layers)).toEqual(win.frames.map((f) => f.layers));
+  });
+
   it("renders every frame without anything cut off at the frame's edge", () => {
     for (const [name, anim] of Object.entries(PIG.anims))
       anim.frames.forEach((f, i) => {
