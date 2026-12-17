@@ -349,19 +349,21 @@ cowDef("cow-d", "holstein", 6);
 cowDef("cow-e", "jersey", 10);
 cowDef("cow-f", "red", 2);
 
-// ==== The battle spot: the board's big hay stack (two bales, the board's slab on its top) between two hay-bale seats. The park table's
-//      size and foot (park.ts PARK_TABLE: 111 x 50, its foot [55, 44]), the stack's top TABLE_BOARD.top over it, so the board lies on it.
+// ==== The battle spot: the board's big hay stack (three tiers of bales, the board's slab on its top) between two low hay-bale seats, the
+//      stack twice their height. The park table's size and foot (park.ts PARK_TABLE: 111 x 50, its foot [55, 44]), the stack's top
+//      TABLE_BOARD.top over it, so the board lies on it.
 
 export const SHOP_MOO_TABLE: Character = (() => {
   const { w, h, foot } = PARK_TABLE;
   const c = cv(w, h);
   const [fx, fy] = foot;
-  bale(c, 3, fy - 15, 30, 14, 4, 73); // the boss's seat
-  bale(c, w - 33, fy - 15, 30, 14, 4, 74); // yours
-  bale(c, fx - 19, fy - 14, 38, 13, 3, 71); // the stack: a wide bale on the floor,
-  bale(c, fx - 15, fy - 25, 31, 11, 3, 72); // a second on it, its top where the board lies
-  for (let n = 0; n < 9; n++) put(c, fx - 21 + Math.floor(grain(n, 3, 75) * 42), fy - 1 - (n % 2), n % 3 ? "q" : "p"); // loose wisps
-  const shadows = [groundShadow(fx, fy - 1, 23, 3), groundShadow(18, fy - 1, 16, 2.5), groundShadow(w - 18, fy - 1, 16, 2.5)];
+  bale(c, 3, fy - 10, 28, 9, 4, 73); // the boss's seat: one low bale
+  bale(c, w - 31, fy - 10, 28, 9, 4, 74); // yours
+  bale(c, fx - 23, fy - 10, 46, 9, 3, 71); // the stack: a wide tier on the floor,
+  bale(c, fx - 19, fy - 18, 38, 8, 3, 72); // a narrower one on it,
+  bale(c, fx - 15, fy - 25, 31, 7, 3, 76); // and the top one, its top where the board lies
+  for (let n = 0; n < 9; n++) put(c, fx - 25 + Math.floor(grain(n, 3, 75) * 50), fy - 1 - (n % 2), n % 3 ? "q" : "p"); // loose wisps
+  const shadows = [groundShadow(fx, fy - 1, 26, 3), groundShadow(17, fy - 1, 15, 2.5), groundShadow(w - 17, fy - 1, 15, 2.5)];
   return def("hay-table", w, h, foot, [[...shadows, crop(c)]]);
 })();
 /** The board's slab and squares on the stack (the renderer's keys, as park.ts's): his blue rim and front, cream and blue squares. */
@@ -375,7 +377,7 @@ const BH = 340;
 const BF = BH - 4; // its foot: the battle spot's floor, right under it
 /** Where it hangs: its rope's top (off the view's top in the room), and the bell's top this far over the floor. */
 const PIVOT: Pt = [BW / 2, 0];
-const BELL_UP = 122;
+const BELL_UP = 80;
 const BELL_H = 22;
 /** The bell's mouth's middle over the floor (room pixels): the beam comes out of it. */
 export const SHOP_MOO_BELL_MOUTH = BELL_UP - BELL_H;

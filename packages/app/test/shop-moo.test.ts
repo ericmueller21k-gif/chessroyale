@@ -67,10 +67,20 @@ describe("Moo & Moon's challenge: the hay table, the cowbell, the beam", () => {
     for (const c of [7, 8]) expect(walkable(room, c, 10), `${c},10`).toBe(false);
     // (The park table's size and foot: the board's slab lies on the stack's top.)
     expect([A.SHOP_MOO_TABLE.w, A.SHOP_MOO_TABLE.h, A.SHOP_MOO_TABLE.foot]).toEqual([PARK_TABLE.w, PARK_TABLE.h, PARK_TABLE.foot]);
-    // (The cowbell hangs right over it, above everyone's heads; its rope runs up off the room's top.)
+    // (Eric: "a big stack of hay that the board sits on": the stack's top at the board's, at least twice as tall as the seats.)
+    const t = A.SHOP_MOO_TABLE;
+    const layers = t.anims.idle!.frames[0]!.layers;
+    const top = layers[layers.length - 1]!;
+    const grid = t.parts[top.part]!.grid;
+    const height = (x: number) => t.foot[1] - (top.y + grid.findIndex((row) => row[x - top.x] !== undefined && row[x - top.x] !== "."));
+    expect(Math.abs(height(t.foot[0]) - TABLE_BOARD.top)).toBeLessThanOrEqual(2);
+    for (const x of [17, t.w - 17]) expect(height(t.foot[0]), `seat at ${x}`).toBeGreaterThanOrEqual(2 * height(x));
+    // (The cowbell hangs right over it, its rope running up off the room's top; low enough to hang over the board, not over the counter
+    // and Twinkle at the far end, with room under its mouth for the board to float down.)
     const bell = at("cowbell")[0]!;
     expect([bell.col, bell.row, bell.w]).toEqual([7, 10, 2]);
-    expect(A.SHOP_MOO_BELL_MOUTH).toBeGreaterThan(2.5 * 37);
+    expect(A.SHOP_MOO_BELL_MOUTH).toBeGreaterThan(TABLE_BOARD.top + 16);
+    expect(A.SHOP_MOO_BELL_MOUTH).toBeLessThanOrEqual(60);
   });
   it("plays Moo's line, the star up to the bell and its smack, the bell's ring, the beam with the board floating down it, the table, the swing", () => {
     const intro = introOf("moo")!;
