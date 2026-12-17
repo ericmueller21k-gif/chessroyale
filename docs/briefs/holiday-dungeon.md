@@ -129,6 +129,33 @@ right.", "Yep, seems legit to me." or "Oh, I don't have time to fix that. I've g
   gives check to your king, so the game starts in a legal, fair position. Write any other limit you need in the plan.
 - The bag is part of his sprite: slung over his shoulder, with an animation for bringing it around, reaching in, and throwing.
 
+**2. Naughty and nice (all game; Eric, Dec 17).** Two of Santa's pawns are marked: his **naughty pawn wears a black Santa cap**
+and his **nice pawn wears a red Santa hat**, each with a little face drawn on (the naughty one looks a bit evil). Eric: "we
+always maintain that the chessboard doesn't really get manipulated too much", so the hats sit on the pieces, and the board stays as it is.
+- **The rule:** you can't capture his nice pawn while his naughty pawn is still on the board. Try it and the move doesn't happen,
+  and someone says a line that hints at the way through (Santa gloating, or your God King explaining: "Naughty first, then nice."
+  in a cleverer wording).
+- **His brain:** he actively defends his naughty pawn and plays his nice pawn aggressively, since you can't touch it. You have to
+  hunt the naughty pawn down quickly before the nice one wreaks havoc. Build it with the boss brain we already use (Maia with a
+  boss's own preferences, as other bosses do) and the board layer's rule marks for the capture ban
+  (`packages/chess/src/board-layer.ts`, "always a legal move"). Say in the plan how the brain weighs defending and pushing.
+- The director's calls (change them in the plan if they don't work):
+  - The two hatted pawns are picked at random from his pawns, never the one the missing-piece power took.
+  - A pawn's hat comes off when it promotes, so a promoted nice pawn can be captured like any piece.
+  - If the naughty pawn promotes, it counts as gone, so the nice pawn can be captured.
+
+**Ultimate: The Ultimate Sleigh Ride (Eric, Dec 17).** When his meter fills, the banner says "The Ultimate Sleigh Ride". A sleigh
+comes across the board, Santa jumps on, and rides past his pieces. Two of his pawns, picked at random, hop on, and then one other
+piece (any, the queen included). He rides them into **better, more aggressive squares in your half**, drops them there, and then
+plays his turn as usual.
+- **The limit, and the fun of it** (Eric: "these calculations that make it fun"): the new position must give him a small edge over
+  where he was, never a crushing one. Pick the drop squares with the engine: among the legal placements, choose one whose
+  evaluation for him rises by a modest, set amount, and that leaves no forced mate or decisive loss against you. Every number
+  goes in settings: the edge's band, in centipawns, is the main one Eric will tune.
+- Use the engine on the player's device, as solo bosses already do (CLAUDE.md's computing priorities), with a time budget, so
+  the ride never stalls the game.
+- The drops are legal: no pawn on the first or last rank, and no piece giving check to your king when it lands.
+
 ## What done looks like
 
 - The plan PR, then a short series of PRs (the director suggests: the dungeon kit and map; minions and encounters; the
