@@ -32,6 +32,11 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   [2026-12-02-results-board-bigger.md](../decisions/2026-12-02-results-board-bigger.md); check in `e2e/boss-review.spec.ts`. Its height is
   the app's (`--app-h`), so a bar over the page (the queue's) never pushes the caption out (the layout sweep, Dec 2).
 
+- **Wrangler's hurt and victory (Dec 17; [2026-12-17-wrangler-celebrations.md](../decisions/2026-12-17-wrangler-celebrations.md)):** `hurt` (a piece of
+  his taken): a flash, his hat knocked up and dropped back askew, a squeal and a huff (`pigOof`), a glare and a snort, then he shoves it
+  straight and spins on (ends in his idle's pose). `victory` (he beat you), once: the loop overhead, his other fist pumping, two laughing
+  hops with his hat bouncing (`pigLaugh`, `pigJingle` as he lands), a spur stomp (`pigStomp`); then `victoryLoop` runs the same frames on, silent. Both inside his resting box (SIDE_REACH,
+  the bar's fit), so his size is unchanged on every screen; the taunt is no longer his victory.
 - **Music** (Eric, Nov 11; [2026-11-11-boss-music.md](../decisions/2026-11-11-boss-music.md); `packages/app/src/music.ts`): a boss with a
   theme in `packages/app/public/music/themes.json` (Grex, `grex`, so far) has it played from the battle's start (the intro's end,
   "START!" done) until it's decided (`boss.result`; then a 1.5 s fade, `MUSIC.endFadeMs`, and nothing on the result screen); solo,
@@ -760,7 +765,9 @@ below):
 - **Resigning never waits for a moment** (Oct 13; DECISIONS.md, "Resign: leaving a match in every mode"): the top
   line's gear works through every moment (the God King's Last Stand, Lights out, a power's banner, the boss's
   turn). Solo, the battle stops there (Boss alone: "You resigned", the boss won) and the moment's timers, its engine
-  work, Maia and both voices are cleared. Online, the others' battle goes on: a host who resigns hands the boss's move
+  work, Maia and both voices are cleared. His figure then plays his victory, as at a mate (Dec 17): it reads `bossOver`
+  (BossCharacter.tsx), the board's result or else the screen's `bossResult`, since a resign or a removal for being away keeps none in the
+  runner (the record would count the battle seen through). [2026-12-17-boss-resign-victory.md](../decisions/2026-12-17-boss-resign-victory.md) Online, the others' battle goes on: a host who resigns hands the boss's move
   to the next device at once, and someone resigning in Lights out leaves the test (a round no longer waits for them).
 - **Banners** (Eric, Oct 16: "when the bosses ult they are ulting while the banner is still up, same thing for Toy
   Blocks: he threw it and we couldn't even see due to long banner time. Do 1 second less";
@@ -1085,6 +1092,10 @@ below):
   strike (`kingAttack`, never the save's default slashes), a defeat that collapses (his `defeat`, then `loops.defeat` where he has one:
   `showing` plays it after a one-shot of the same name) and a nervous `rattled` under `mood` (3+ pawns down). New ones stay inside the
   figure's old rest bounds, so its bar and side numbers don't move. Checked in boss-character.test.ts ("his three moments").
+- **Every boss's own hurt and victory** (Eric, Dec 17; the audit's table: `claude/boss-audit-stills`, `stills/REPORT.md`). Sawyer's
+  (Dec 17): `hurt`, his saw kicks back and chokes (`kick`); `victory`, he springs up with the saw held high (`cheer`, two revs), then
+  `loops.victory` (`victoryLoop`, silent) holds it there, buzzing. Both inside his old rest bounds (bar and side numbers unchanged);
+  sawyer.test.ts checks the wiring.
 - **A boss's attack on a king** (Eric, Oct 10; Hollow's first, Alfil's Oct 17, Boingo's, Sawyer's and Wrangler's Oct 18;
   Big Boy's, Ginger's and Grex's Oct 18: every playable boss but the Hidden Boss, who blocks the God King; Chandy's, Birdie's and the
   Stranger's Nov 28, `characters/king-strikes.ts`, in the God King's save and on the loss screen only, not at their mate; each drawn

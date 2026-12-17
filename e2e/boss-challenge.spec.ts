@@ -1132,10 +1132,31 @@ test("challenging Dash in an admin's town: his own intro in his store (you both 
    * 3 alone (60 ms), then him standing between his last dash and his brag (80 ms: the wait then matched after the brag, and the wait
    * for the brag found it over). Each moment's length, from the intro's own timings (challenge.ts blitzTimes), is beside its wait.
    */
-  const when = async (name: string, pred: string) => {
-    const hold = SHOTS ? "window.__hold = true;" : "";
-    const order = JSON.stringify(["face", "line", "dashTable", "dashBoard", "dashPieces", "dashStools", "brag", "swing", "done"]);
-    await page.waitForFunction(`(() => { const i = window.__shopIntro?.(); const b = i?.blitz; const O = ${order}; const past = (s) => !!i && O.indexOf(i.step) > O.indexOf(s); const ok = !!(i && b && (${pred})); if (ok) { ${hold} } return ok; })()`, null, { timeout: 20_000, polling: 16 });
+  // (A function, not a string: a string is evaluated in the page, which the site's Content-Security-Policy refuses since Dec 17.)
+  type Moment = "bolt" | "drop" | "pop" | "stools" | "brag";
+  const when = async (name: string, moment: Moment) => {
+    await page.waitForFunction(
+      ({ moment, hold }) => {
+        type B = { move: string | null; frame: number; gone: boolean; table: unknown; board: unknown; pieces: boolean; stools: unknown };
+        const w = window as unknown as { __shopIntro?: () => { step: string; blitz?: B } | null; __hold?: boolean };
+        const i = w.__shopIntro?.();
+        const b = i?.blitz;
+        if (!i || !b) return false;
+        const O = ["face", "line", "dashTable", "dashBoard", "dashPieces", "dashStools", "brag", "swing", "done"];
+        const past = (s: string) => O.indexOf(i.step) > O.indexOf(s);
+        const ok = {
+          bolt: () => (i.step === "dashTable" && ((b.move === "bolt" && b.frame >= 3) || b.gone || b.move === "arrive" || !!b.table)) || past("dashTable"),
+          drop: () => (i.step === "dashBoard" && b.board !== null) || past("dashBoard"),
+          pop: () => b.pieces && (i.step === "dashPieces" || past("dashPieces")),
+          stools: () => b.stools === "idle",
+          brag: () => (b.move === "brag" && b.frame >= 4) || past("brag"),
+        }[moment]();
+        if (ok && hold) w.__hold = true;
+        return ok;
+      },
+      { moment, hold: !!SHOTS },
+      { timeout: 20_000, polling: 16 },
+    );
     await shot(name);
     if (SHOTS) await page.evaluate(() => (window as unknown as { __go: () => void }).__go());
   };
@@ -1153,15 +1174,15 @@ test("challenging Dash in an admin's town: his own intro in his store (you both 
   expect(atLine.blitz).toMatchObject({ move: null, gone: false, here: true, table: null, board: null, pieces: false, stools: null });
   // The first bolt: off his spot in a trail of dust; the table lands; the board's toss; the pieces' pop; the stools; his brag.
   // (His launch: bolt frame 3 is 60 ms; from it to the end of the first dash is 1,190 ms, then any later step.)
-  await when("dash-bolt", "(i.step === 'dashTable' && ((b.move === 'bolt' && b.frame >= 3) || b.gone || b.move === 'arrive' || !!b.table)) || past('dashTable')");
+  await when("dash-bolt", "bolt");
   // (The board's toss: 460 ms with his arrive still playing; the board is there from then on.)
-  await when("dash-drop", "(i.step === 'dashBoard' && b.board !== null) || past('dashBoard')");
+  await when("dash-drop", "drop");
   // (The pieces' pop: its own frames show for 350 ms; the pieces are on the board from then on.)
-  await when("dash-pop", "b.pieces && (i.step === 'dashPieces' || past('dashPieces'))");
+  await when("dash-pop", "pop");
   // (The stools standing: with him standing too it was 80 ms before his brag; they stand from then on.)
-  await when("dash-stools", "b.stools === 'idle'");
+  await when("dash-stools", "stools");
   // (His brag's finger guns: 620 ms; then any later step.)
-  await when("dash-brag", "(b.move === 'brag' && b.frame >= 4) || past('brag')");
+  await when("dash-brag", "brag");
   // The attack's beat: no God King attack was drawn for him, so he stands.
   await expect.poll(step, { message: "the attack's beat", intervals: [50] }).toBe("swing");
   expect((await intro(page)) as Look).toMatchObject({ attack: false, line: false, table: true, stools: [[8.5, 10.5], [10.5, 10.5]], blitz: { move: null, here: true, table: "idle", board: 0, pieces: true, stools: "idle" } });

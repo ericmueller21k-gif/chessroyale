@@ -216,6 +216,8 @@ test("a boss battle resigned: one gap between every container, nothing stretched
     // (A tap as the page appears, before its XP has come, skips the sequence: the "No XP" line still comes in full, never "+0" in its
     // place: Eric's "XP EARNED +0", Nov 25.)
     await expect(page.getByTestId("es-title")).toBeVisible({ timeout: 20_000 });
+    // (A resign is his win: he plays his victory, as at a mate, never a draw's look. Eric, Dec 17: every boss celebrates when he beats you.)
+    if (s.phone) await expect(page.locator(".boss-char.place-results")).toHaveAttribute("data-anim", "victory", { timeout: 10_000 });
     await page.mouse.click(4, 4);
     await expect(page.locator(".es-earned-xp .es-earned-why")).toHaveText("No XP: test game.", { timeout: 20_000 });
     await expect(page.getByTestId("es-quests")).toHaveText("Quests No quests this game.", { timeout: 20_000 });
