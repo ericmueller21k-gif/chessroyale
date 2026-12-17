@@ -1872,6 +1872,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Nov 10 08:23 UTC: #605 (Banana Suit, outfit) merged 539ce42; #606 (quick fixes + bot xpChanceFull 0.7) merged 6e3caeb. Watching deploy + main run.
 - Nov 10 08:20 UTC: quick fixes PR #606 opened (light lane), CI running.
 # Director status: the current state only (keep under ~40 lines; old entries go to CHANGELOG.md). Rules: RULES.md.
+## Dec 17 ~01:45Z: PR #1441 opened (Scoresheets part 1), full-e2e
+Head fb29308d (the stray notes/pr-body file removed). Subscribed. CI watcher running. Independent review: session_01JuCWRrrB86h8QwCRc9XaXW (xhigh, read-only, brief notes/briefs/review-scoresheets-core.md). Builder session_01JuCWRu3Zmq6pnbF2F4Mw29 idle, gets the findings. Then one delta re-review, merge on green.
+
 ## Dec 17 ~01:45Z: Scoresheets part 1 reported (claude/scoresheets-core)
 Built: settings, 52 etchings, forgeable(), slot rules, counting, D1 tables etchings/etching_games/forges + items.no_trade/forged_at, /api/shop/forge, /api/locker/forge, crate 25% roll, trades carry etchings + 30-day wait, counting in result batches, ban voids 90 days. 3,319 unit tests pass. My calls: count during the lock (no tell; only a ban voids); forge on a copy in an open trade stays (trade fails at confirm). Waiting on the lock fix, then open the PR with full-e2e + independent review.
 
